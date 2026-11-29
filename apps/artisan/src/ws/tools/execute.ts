@@ -1,7 +1,8 @@
-import type { ToolContext } from "../agent-loop.js";
+import type { ToolContext, AgentFrameEmitter } from "../agent-loop.js";
 import { runAgentLoop, MAX_DEPTH, type RunDeps } from "../agent-loop.js";
 import { canInvoke } from "./subagents.js";
 import { parseJson } from "../../db/repository.js";
+import type { AgentRow, SessionRow } from "../../db/schema.js";
 
 /** Shared shape subagent tool modules need. */
 export interface RunContext {
@@ -11,21 +12,28 @@ export interface RunContext {
   tools: import("../agent-loop.js").ToolSpec[];
 }
 
+export interface SpawnResult {
+  session?: SessionRow;
+  agent?: AgentRow;
+  model?: string;
+  error?: string;
+}
+
 /**
- * invoke_subagent execution: spawns a child session (parent_session_id set),
- * runs the full agent loop headless, returns the final assistant message.
- * Ad-hoc (prompt-only) children inherit the caller's model + tools.
+ * Creates the child session + agent row for a subagent call (shared by the
+ * blocking invoke_subagent and the non-blocking spawn path). Does not run
+ * anything — the caller runs (or schedules) runChild next.
  */
-export async function executeSubagentTool(args: Record<string, unknown>, ctx: ToolContext): Promise<string> {
+async function spawnChild(args: Record<string, unknown>, ctx: ToolContext): Promise<SpawnResult> {
   const agentId = args.agent_id ? String(args.agent_id) : null;
   const prompt = String(args.prompt ?? "");
-  if (!prompt) return "prompt required";
+  if (!prompt) return { error: "prompt required" };
 
   const deps = ctx.deps;
   const callerType = ctx.agent.type === "directory" ? "main" : ctx.agent.type;
   const callerTags = parseJson<string[]>(ctx.agent.tags_json, ["default"]);
 
-  let targetAgent: import("../../db/schema.js").AgentRow | undefined;
+  let targetAgent: AgentRow | undefined;
   let model = ctx.model;
   let runner = ctx.session.runner;
   let directory = ctx.session.directory;
@@ -36,16 +44,16 @@ export async function executeSubagentTool(args: Record<string, unknown>, ctx: To
     // Models pass the agent's name (that's what list_subagents prints), not its
     // ULID — resolve either.
     const agent = (await deps.repo.getAgent(ctx.session.workspace_id, agentId)) ?? (await deps.repo.getAgentByName(ctx.session.workspace_id, agentId));
-    if (!agent) return `unknown agent_id ${agentId}`;
-    if (!canInvoke(callerType, agent.type)) return `cannot invoke ${agent.type} from a ${callerType} session`;
+    if (!agent) return { error: `unknown agent_id ${agentId}` };
+    if (!canInvoke(callerType, agent.type)) return { error: `cannot invoke ${agent.type} from a ${callerType} session` };
     // An agent may live in several spaces (space_ids_json); the primary
     // space_id is just the first. Only block when the session's space isn't
     // among the agent's spaces at all.
     const agentSpaces = parseJson<string[]>(agent.space_ids_json, agent.space_id ? [agent.space_id] : []);
-    if (agentSpaces.length > 0 && !agentSpaces.includes(ctx.session.space_id)) return "agent belongs to a different space";
+    if (agentSpaces.length > 0 && !agentSpaces.includes(ctx.session.space_id)) return { error: "agent belongs to a different space" };
     // tag visibility
     const tags = parseJson<string[]>(agent.tags_json, ["default"]);
-    if (!(tags.includes("default") || tags.some((t) => callerTags.includes(t)))) return "agent not visible in this session";
+    if (!(tags.includes("default") || tags.some((t) => callerTags.includes(t)))) return { error: "agent not visible in this session" };
     targetAgent = agent;
     model = agent.model ?? ctx.model;
     if (agent.runner) runner = agent.runner;
@@ -56,7 +64,7 @@ export async function executeSubagentTool(args: Record<string, unknown>, ctx: To
     toolsAllow = mine.length === 0 ? allow : allow.length === 0 ? mine : allow.filter((t) => mine.includes(t));
   }
 
-  if (ctx.session.depth >= MAX_DEPTH) return `subagent depth cap (${MAX_DEPTH}) reached`;
+  if (ctx.session.depth >= MAX_DEPTH) return { error: `subagent depth cap (${MAX_DEPTH}) reached` };
 
   const childSession = await deps.repo.createSession({
     workspaceId: ctx.session.workspace_id,
@@ -74,7 +82,7 @@ export async function executeSubagentTool(args: Record<string, unknown>, ctx: To
   });
 
   // Child agent row for the loop: reuse target config or synthesize ad-hoc.
-  const childAgent: import("../../db/schema.js").AgentRow = targetAgent ?? {
+  const childAgent: AgentRow = targetAgent ?? {
     ...(ctx.agent),
     id: "adhoc",
     name: "adhoc-subagent",
@@ -91,26 +99,121 @@ export async function executeSubagentTool(args: Record<string, unknown>, ctx: To
     childAgent.tools_json = toolsAllow ? JSON.stringify(toolsAllow) : targetAgent.tools_json;
   }
 
+  return { session: childSession, agent: childAgent, model };
+}
+
+/** Runs a spawned child's loop, streaming frames to its own room, and returns
+ * the final assistant message (the summary). */
+async function runChild(ctx: ToolContext, session: SessionRow, agent: AgentRow, model: string): Promise<string> {
+  const deps = ctx.deps;
   // Buffer the summary AND stream every frame to the child's own room, so a
   // viewer of the subagent thread sees thinking/deltas/tool activity live
   // (previously emitOverride swallowed everything except the final text).
   let finalMessage = "";
-  const emitChild: import("../agent-loop.js").AgentFrameEmitter = (frame) => {
+  const emitChild: AgentFrameEmitter = (frame) => {
     if (frame.type === "delta") finalMessage += String(frame.text ?? "");
-    deps.hub.broadcast(childSession.workspace_id, childSession.id, frame);
+    deps.hub.broadcast(session.workspace_id, session.id, frame);
   };
   await runAgentLoop({
     deps,
-    session: childSession,
-    agent: childAgent,
+    session,
+    agent,
     model,
-    apiKey: (ctx as ToolContext & { apiKey?: string }).apiKey ?? "",
+    apiKey: ctx.apiKey ?? "",
     emitOverride: emitChild,
   });
 
   // The loop's final assistant message is the summary.
-  const msgs = await deps.repo.listSessionMessages(childSession.id);
+  const msgs = await deps.repo.listSessionMessages(session.id);
   const last = [...msgs].reverse().find((m) => m.role === "assistant" && m.content.trim());
   const summary = last?.content ?? finalMessage ?? "(no output)";
   return summary.slice(0, 30_000);
+}
+
+/**
+ * invoke_subagent execution (blocking): spawns a child session, runs the full
+ * agent loop headless, returns the final assistant message. For parallel work
+ * the model should use spawn_subagent + wait_subagent instead.
+ */
+export async function executeSubagentTool(args: Record<string, unknown>, ctx: ToolContext): Promise<string> {
+  const spawned = await spawnChild(args, ctx);
+  if (spawned.error || !spawned.session || !spawned.agent || !spawned.model) return spawned.error ?? "failed to spawn subagent";
+  return runChild(ctx, spawned.session, spawned.agent, spawned.model);
+}
+
+/** spawn_subagent execution (non-blocking): creates the child session, starts
+ * the loop in the background, and returns immediately with the session id. */
+export async function executeSpawnSubagent(args: Record<string, unknown>, ctx: ToolContext): Promise<string> {
+  const spawned = await spawnChild(args, ctx);
+  if (spawned.error || !spawned.session || !spawned.agent || !spawned.model) return spawned.error ?? "failed to spawn subagent";
+  const session = spawned.session;
+  const promise = runChild(ctx, session, spawned.agent, spawned.model);
+  registerChildRun(session.id, promise);
+  return JSON.stringify({ sessionId: session.id, title: session.title, status: "started" });
+}
+
+// --- Child run registry: spawn resolves here; wait_subagent / check_subagent_status read it.
+interface ChildRun {
+  promise: Promise<string>;
+  settled: boolean;
+  result?: string;
+  error?: string;
+}
+const childRuns = new Map<string, ChildRun>();
+
+function registerChildRun(sessionId: string, promise: Promise<string>): void {
+  const entry: ChildRun = { promise, settled: false };
+  childRuns.set(sessionId, entry);
+  promise
+    .then((result) => {
+      entry.settled = true;
+      entry.result = result;
+    })
+    .catch((e) => {
+      entry.settled = true;
+      entry.error = (e as Error).message;
+    });
+}
+
+/**
+ * wait_subagent execution: returns the subagent's summary once it has finished.
+ * Non-blocking — if the child is still running it returns a "still running"
+ * note and the model calls it again (this keeps several wait_subagent calls in
+ * one turn from serializing, since the loop runs tool calls sequentially).
+ */
+export async function executeWaitSubagent(args: Record<string, unknown>, ctx: ToolContext): Promise<string> {
+  const sessionId = String(args.sessionId ?? "");
+  if (!sessionId) return "sessionId required";
+  const child = await ctx.repo.getSession(ctx.session.workspace_id, sessionId);
+  if (!child) return "unknown session";
+  const entry = childRuns.get(sessionId);
+  if (entry) {
+    if (!entry.settled) {
+      return `subagent ${sessionId} is still running — call wait_subagent again (do other work first if you can).`;
+    }
+    childRuns.delete(sessionId);
+    return entry.error ? `subagent failed: ${entry.error}` : entry.result ?? "(no output)";
+  }
+  // Not spawned in this process (blocking invoke, another viewer, or a restart):
+  // report the latest assistant message from the transcript.
+  const msgs = await ctx.repo.listSessionMessages(sessionId);
+  const last = [...msgs].reverse().find((m) => m.role === "assistant" && m.content.trim());
+  if (last) return last.content.slice(0, 30_000);
+  return "subagent produced no output yet";
+}
+
+/** check_subagent_status: non-blocking snapshot of a subagent session. */
+export async function executeCheckSubagentStatus(args: Record<string, unknown>, ctx: ToolContext): Promise<string> {
+  const sessionId = String(args.sessionId ?? "");
+  if (!sessionId) return "sessionId required";
+  const child = await ctx.repo.getSession(ctx.session.workspace_id, sessionId);
+  if (!child) return "unknown session";
+  const entry = childRuns.get(sessionId);
+  const msgs = await ctx.repo.listSessionMessages(child.id);
+  const last = msgs[msgs.length - 1];
+  return JSON.stringify({
+    title: child.title,
+    running: entry ? !entry.settled : false,
+    lastMessage: last ? { role: last.role, content: last.content.slice(0, 2000) } : null,
+  });
 }
