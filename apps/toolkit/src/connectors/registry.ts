@@ -2,9 +2,10 @@ import type { ConnectorTemplate } from "./types.js";
 import { planeTemplate } from "./plane.js";
 import { aiRunnerTemplate } from "./ai-runner.js";
 import { redditTemplate } from "./reddit.js";
+import { browserlessTemplate } from "./browserless.js";
 
 /** All code-owned connector templates. UI gallery + validation both read this. */
-const TEMPLATES: ConnectorTemplate[] = [planeTemplate, aiRunnerTemplate, redditTemplate];
+const TEMPLATES: ConnectorTemplate[] = [planeTemplate, aiRunnerTemplate, browserlessTemplate, redditTemplate];
 
 export function listTemplates(): ConnectorTemplate[] {
   return TEMPLATES;
