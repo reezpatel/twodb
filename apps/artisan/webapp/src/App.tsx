@@ -353,7 +353,10 @@ function Shell() {
                     <SessionScreen
                       connected={connected}
                       sessionId={tabs.active}
-                      onOpenChild={(id) => tabs.open(id)}
+                      onOpenChild={(id) => {
+                        tabs.open(id);
+                        navigate(`/s/${id}`);
+                      }}
                       title={tabs.tabs.find((t) => t.sessionId === tabs.active)?.label}
                     />
                   )
@@ -488,6 +491,7 @@ function AgentRoute(props: {
 
 function ChatViewRoute(props: { tabs: ReturnType<typeof useTabs>; connected: boolean; chatIds: Set<string> }) {
   const { sessionId } = useParams2();
+  const navigate = useNavigate();
   const found = props.tabs.tabs.some((t) => t.sessionId === sessionId);
   useEffect(() => {
     if (sessionId && !found) props.tabs.open(sessionId);
@@ -495,7 +499,18 @@ function ChatViewRoute(props: { tabs: ReturnType<typeof useTabs>; connected: boo
   }, [sessionId, found]);
   if (!sessionId) return null;
   if (props.chatIds.has(sessionId)) return <ChatScreen connected={props.connected} sessionId={sessionId} title={props.tabs.tabs.find((t) => t.sessionId === sessionId)?.label} />;
-  return <SessionScreen key={sessionId} connected={props.connected} sessionId={sessionId} onOpenChild={(id) => props.tabs.open(id)} title={undefined} />;
+  return (
+    <SessionScreen
+      key={sessionId}
+      connected={props.connected}
+      sessionId={sessionId}
+      onOpenChild={(id) => {
+        props.tabs.open(id);
+        navigate(`/s/${id}`);
+      }}
+      title={undefined}
+    />
+  );
 }
 
 function useParams2(): { sessionId?: string } {
