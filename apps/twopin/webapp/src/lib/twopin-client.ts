@@ -53,6 +53,7 @@ export interface BookmarkFolderDto {
   id: string;
   name: string;
   parentId: string | null;
+  position: number;
   bookmarkCount: number;
   createdBy: string | null;
   createdAt: string;
@@ -141,6 +142,12 @@ export const twopinClient = {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(patch),
+    }).then((r) => json<BookmarkFolderDto>(r)),
+  moveBookmarkFolder: (id: string, parentId: string | null, position: number) =>
+    fetch(`${BASE}/bookmark-folders/${id}/move`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ parentId, position }),
     }).then((r) => json<BookmarkFolderDto>(r)),
   deleteBookmarkFolder: (id: string) => fetch(`${BASE}/bookmark-folders/${id}`, { method: "DELETE" }).then((r) => json<{ ok: true }>(r)),
 

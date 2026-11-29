@@ -9,7 +9,7 @@ Pinterest-style link boards: save URLs to boards; metadata (title, description, 
 - **Capabilities**: boards, pins, bookmarks, link-metadata
 - **Core deps**: core-data, core-platform, core-async
 
-_Generated: 2026-11-28T18:38:27.997Z_
+_Generated: 2026-11-28T19:06:56.857Z_
 
 ## Endpoints
 
@@ -1640,6 +1640,9 @@ Lists the caller's workspace bookmark folders with bookmark counts, oldest first
           "null"
         ]
       },
+      "position": {
+        "type": "number"
+      },
       "bookmarkCount": {
         "type": "number"
       },
@@ -1657,6 +1660,7 @@ Lists the caller's workspace bookmark folders with bookmark counts, oldest first
       "id",
       "name",
       "parentId",
+      "position",
       "bookmarkCount",
       "createdBy",
       "createdAt"
@@ -1713,6 +1717,9 @@ Creates a bookmark folder; pass `parentId` to nest it under another folder.
         "null"
       ]
     },
+    "position": {
+      "type": "number"
+    },
     "bookmarkCount": {
       "type": "number"
     },
@@ -1730,6 +1737,7 @@ Creates a bookmark folder; pass `parentId` to nest it under another folder.
     "id",
     "name",
     "parentId",
+    "position",
     "bookmarkCount",
     "createdBy",
     "createdAt"
@@ -1788,6 +1796,9 @@ Renames a bookmark folder or moves it under another folder (`parentId`, null = t
         "null"
       ]
     },
+    "position": {
+      "type": "number"
+    },
     "bookmarkCount": {
       "type": "number"
     },
@@ -1805,6 +1816,87 @@ Renames a bookmark folder or moves it under another folder (`parentId`, null = t
     "id",
     "name",
     "parentId",
+    "position",
+    "bookmarkCount",
+    "createdBy",
+    "createdAt"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `POST /bookmark-folders/:id/move` — moveBookmarkFolder
+
+Moves a bookmark folder under a new parent (`parentId`, null = top level) and/or to a fractional `position` between its new siblings. Used by the sidebar's drag-to-reorder/drag-to-nest. Rejects cycles.
+
+- **Auth**: `session-or-apiKey`
+
+**Request**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "parentId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "position": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "id",
+    "position"
+  ],
+  "additionalProperties": false
+}
+```
+
+**Response**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "parentId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "position": {
+      "type": "number"
+    },
+    "bookmarkCount": {
+      "type": "number"
+    },
+    "createdBy": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "createdAt": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "parentId",
+    "position",
     "bookmarkCount",
     "createdBy",
     "createdAt"

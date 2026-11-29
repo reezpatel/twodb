@@ -34,6 +34,7 @@ export function BookmarksPage({ selection }: { selection: BookmarkSelection }) {
         onSelect={state.select}
         onCreateFolder={state.createFolder}
         onRenameFolder={state.renameFolder}
+        onMoveFolder={state.moveFolder}
         onDeleteFolder={state.deleteFolder}
       />
 

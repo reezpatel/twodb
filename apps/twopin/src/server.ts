@@ -58,6 +58,7 @@ function bookmarkFolderDto(folder: Selectable<BookmarkFolderRow> & { bookmark_co
     id: folder.id,
     name: folder.name,
     parentId: folder.parent_id,
+    position: Number(folder.position),
     bookmarkCount: folder.bookmark_count ?? 0,
     createdBy: folder.created_by,
     createdAt: new Date(folder.created_at).toISOString(),
@@ -478,6 +479,26 @@ export async function buildServer(config: TwoPinConfig) {
     return bookmarkFolderDto(folder);
   });
 
+  /** Drag-and-drop: move a folder under a new parent and/or to a fractional position between siblings. */
+  app.post("/bookmark-folders/:id/move", async (req, reply) => {
+    const ctx = auth(req, reply);
+    if (!ctx) return;
+    const { id } = req.params as { id: string };
+    const body = req.body as { parentId?: string | null; position?: number };
+    if (typeof body?.position !== "number") return reply.code(400).send({ error: "position is required" });
+    const parentId = body.parentId ?? null;
+    if (parentId) {
+      if (parentId === id) return reply.code(400).send({ error: "a folder cannot be its own parent" });
+      if (!(await bookmarkFolders.get(ctx.workspaceId, parentId))) return reply.code(404).send({ error: "parent folder not found" });
+      // Prevent dropping a folder into its own descendant (would create a cycle).
+      const subtree = await bookmarkFolders.descendantIds(ctx.workspaceId, id);
+      if (subtree.includes(parentId)) return reply.code(400).send({ error: "cannot nest a folder inside its own descendant" });
+    }
+    const folder = await bookmarkFolders.move(ctx.workspaceId, id, parentId, body.position);
+    if (!folder) return reply.code(404).send({ error: "folder not found" });
+    return bookmarkFolderDto(folder);
+  });
+
   app.delete("/bookmark-folders/:id", async (req, reply) => {
     const ctx = auth(req, reply);
     if (!ctx) return;
@@ -491,6 +512,11 @@ export async function buildServer(config: TwoPinConfig) {
     const ctx = auth(req, reply);
     if (!ctx) return;
     const { folderId } = req.query as { folderId?: string };
+    // A specific folder includes its subfolders (the whole subtree); "unfiled" and no-filter are unchanged.
+    if (folderId && folderId !== "unfiled") {
+      const subtree = await bookmarkFolders.descendantIds(ctx.workspaceId, folderId);
+      return (await bookmarks.list(ctx.workspaceId, undefined, subtree)).map(bookmarkDto);
+    }
     return (await bookmarks.list(ctx.workspaceId, folderId)).map(bookmarkDto);
   });
 

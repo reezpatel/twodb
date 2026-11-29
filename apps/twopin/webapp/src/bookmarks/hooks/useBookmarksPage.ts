@@ -34,6 +34,14 @@ export function useBookmarksPage(selection: BookmarkSelection) {
     [folders],
   );
 
+  const moveFolder = useCallback(
+    async (id: string, parentId: string | null, position: number) => {
+      await folders.moveFolder(id, parentId, position);
+      await bookmarks.reload(); // subtree contents can change when a folder moves
+    },
+    [folders, bookmarks],
+  );
+
   const deleteFolder = useCallback(
     async (id: string) => {
       await folders.deleteFolder(id);
@@ -73,6 +81,7 @@ export function useBookmarksPage(selection: BookmarkSelection) {
     foldersLoading: folders.loading,
     createFolder,
     renameFolder,
+    moveFolder,
     deleteFolder,
     selection,
     selectedFolder,

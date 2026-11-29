@@ -16,7 +16,7 @@
     "core-async"
   ],
   "basePath": "/apps/twopin/api",
-  "generatedAt": "2026-11-28T18:38:27.992Z",
+  "generatedAt": "2026-11-28T19:06:56.852Z",
   "endpoints": [
     {
       "name": "listBoards",
@@ -1539,6 +1539,9 @@
                 "null"
               ]
             },
+            "position": {
+              "type": "number"
+            },
             "bookmarkCount": {
               "type": "number"
             },
@@ -1556,6 +1559,7 @@
             "id",
             "name",
             "parentId",
+            "position",
             "bookmarkCount",
             "createdBy",
             "createdAt"
@@ -1605,6 +1609,9 @@
               "null"
             ]
           },
+          "position": {
+            "type": "number"
+          },
           "bookmarkCount": {
             "type": "number"
           },
@@ -1622,6 +1629,7 @@
           "id",
           "name",
           "parentId",
+          "position",
           "bookmarkCount",
           "createdBy",
           "createdAt"
@@ -1673,6 +1681,9 @@
               "null"
             ]
           },
+          "position": {
+            "type": "number"
+          },
           "bookmarkCount": {
             "type": "number"
           },
@@ -1690,6 +1701,80 @@
           "id",
           "name",
           "parentId",
+          "position",
+          "bookmarkCount",
+          "createdBy",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "moveBookmarkFolder",
+      "method": "POST",
+      "path": "/bookmark-folders/:id/move",
+      "auth": "session-or-apiKey",
+      "description": "Moves a bookmark folder under a new parent (`parentId`, null = top level) and/or to a fractional `position` between its new siblings. Used by the sidebar's drag-to-reorder/drag-to-nest. Rejects cycles.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "position"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": "number"
+          },
+          "bookmarkCount": {
+            "type": "number"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "parentId",
+          "position",
           "bookmarkCount",
           "createdBy",
           "createdAt"

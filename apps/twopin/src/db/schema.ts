@@ -54,6 +54,8 @@ export interface BookmarkFolderRow {
   name: string;
   /** Parent folder for nesting; null = top level. */
   parent_id: string | null;
+  /** Sort order within its siblings (fractional indexing). */
+  position: Generated<number>;
   created_by: string | null;
   created_at: Generated<Date>;
 }
@@ -152,6 +154,7 @@ export async function applySchema(db: Kysely<TwoPinDb>): Promise<void> {
     .addColumn("workspace_id", "text", (c) => c.notNull())
     .addColumn("name", "text", (c) => c.notNull())
     .addColumn("parent_id", "text", (c) => c.references("bookmark_folder.id").onDelete("cascade"))
+    .addColumn("position", "double precision", (c) => c.notNull().defaultTo(0))
     .addColumn("created_by", "text")
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
@@ -208,6 +211,7 @@ export async function applySchema(db: Kysely<TwoPinDb>): Promise<void> {
 
   // Bookmark folder nesting + per-workspace settings.
   await db.schema.alterTable("bookmark_folder").addColumn("parent_id", "text").execute().catch(swallowDuplicateColumn);
+  await db.schema.alterTable("bookmark_folder").addColumn("position", "double precision", (c) => c.notNull().defaultTo(0)).execute().catch(swallowDuplicateColumn);
 
   await db.schema
     .createTable("workspace_settings")

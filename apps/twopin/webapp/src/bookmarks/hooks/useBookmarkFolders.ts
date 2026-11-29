@@ -34,11 +34,20 @@ export function useBookmarkFolders() {
     return folder;
   }, []);
 
+  /** Drag-and-drop move/reorder; reload to re-sort the whole tree. */
+  const moveFolder = useCallback(
+    async (id: string, parentId: string | null, position: number) => {
+      await twopinClient.moveBookmarkFolder(id, parentId, position);
+      await reload();
+    },
+    [reload],
+  );
+
   const deleteFolder = useCallback(async (id: string) => {
     await twopinClient.deleteBookmarkFolder(id);
     setFolders((prev) => prev.filter((f) => f.id !== id));
   }, []);
 
-  return { folders, loading, error, reload, createFolder, updateFolder, deleteFolder };
+  return { folders, loading, error, reload, createFolder, updateFolder, moveFolder, deleteFolder };
 }
 

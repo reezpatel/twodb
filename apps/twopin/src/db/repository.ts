@@ -266,9 +266,20 @@ export function createBookmarkFoldersRepo(db: Kysely<TwoPinDb>) {
         .select((eb) => eb.fn.count("bookmark.id").as("bookmark_count"))
         .where("bookmark_folder.workspace_id", "=", workspaceId)
         .groupBy("bookmark_folder.id")
+        .orderBy("bookmark_folder.position", "asc")
         .orderBy("bookmark_folder.created_at", "asc")
         .execute();
       return rows.map((r) => ({ ...r, bookmark_count: Number(r.bookmark_count) }));
+    },
+
+    /** Next position among a parent's children (for appending a new folder). */
+    async nextPosition(workspaceId: string, parentId: string | null): Promise<number> {
+      const q = db
+        .selectFrom("bookmark_folder")
+        .select((eb) => eb.fn.max("position").as("max"))
+        .where("workspace_id", "=", workspaceId);
+      const row = await (parentId ? q.where("parent_id", "=", parentId) : q.where("parent_id", "is", null)).executeTakeFirst();
+      return (Number(row?.max) || 0) + 1;
     },
 
     async get(workspaceId: string, id: string): Promise<Selectable<BookmarkFolderRow> | undefined> {
@@ -280,21 +291,51 @@ export function createBookmarkFoldersRepo(db: Kysely<TwoPinDb>) {
         .executeTakeFirst();
     },
 
+    /** Ids of a folder plus all its descendant folders (for "show this folder's subtree"). */
+    async descendantIds(workspaceId: string, id: string): Promise<string[]> {
+      const rows = await db.selectFrom("bookmark_folder").select(["id", "parent_id"]).where("workspace_id", "=", workspaceId).execute();
+      const children = new Map<string | null, string[]>();
+      for (const r of rows) children.set(r.parent_id, [...(children.get(r.parent_id) ?? []), r.id]);
+      const out: string[] = [id];
+      const queue = [id];
+      while (queue.length) {
+        const cur = queue.shift()!;
+        for (const child of children.get(cur) ?? []) {
+          out.push(child);
+          queue.push(child);
+        }
+      }
+      return out;
+    },
+
     async create(input: { workspaceId: string; name: string; parentId?: string | null; createdBy: string | null }): Promise<Selectable<BookmarkFolderRow>> {
+      const position = await this.nextPosition(input.workspaceId, input.parentId ?? null);
       return db
         .insertInto("bookmark_folder")
-        .values({ id: ulid(), workspace_id: input.workspaceId, name: input.name, parent_id: input.parentId ?? null, created_by: input.createdBy })
+        .values({ id: ulid(), workspace_id: input.workspaceId, name: input.name, parent_id: input.parentId ?? null, position, created_by: input.createdBy })
         .returningAll()
         .executeTakeFirstOrThrow();
     },
 
-    async update(workspaceId: string, id: string, patch: { name?: string; parentId?: string | null }): Promise<Selectable<BookmarkFolderRow> | undefined> {
+    async update(workspaceId: string, id: string, patch: { name?: string; parentId?: string | null; position?: number }): Promise<Selectable<BookmarkFolderRow> | undefined> {
       return db
         .updateTable("bookmark_folder")
         .set({
           ...(patch.name !== undefined ? { name: patch.name } : {}),
           ...(patch.parentId !== undefined ? { parent_id: patch.parentId } : {}),
+          ...(patch.position !== undefined ? { position: patch.position } : {}),
         })
+        .where("workspace_id", "=", workspaceId)
+        .where("id", "=", id)
+        .returningAll()
+        .executeTakeFirst();
+    },
+
+    /** Move/reorder a folder: set a new parent and/or a fractional position between siblings. */
+    async move(workspaceId: string, id: string, parentId: string | null, position: number): Promise<Selectable<BookmarkFolderRow> | undefined> {
+      return db
+        .updateTable("bookmark_folder")
+        .set({ parent_id: parentId, position })
         .where("workspace_id", "=", workspaceId)
         .where("id", "=", id)
         .returningAll()
@@ -314,14 +355,18 @@ export function createBookmarkFoldersRepo(db: Kysely<TwoPinDb>) {
 
 export function createBookmarksRepo(db: Kysely<TwoPinDb>) {
   return {
-    /** `folderId` undefined = all bookmarks; "unfiled" = only folderless ones. */
-    async list(workspaceId: string, folderId?: string | "unfiled"): Promise<Selectable<BookmarkRow>[]> {
+    /**
+     * `folderId` undefined = all bookmarks; "unfiled" = only folderless ones;
+     * a folder id = that folder PLUS its subfolders (the subtree).
+     */
+    async list(workspaceId: string, folderId?: string | "unfiled", folderIds?: string[]): Promise<Selectable<BookmarkRow>[]> {
       let q = db
         .selectFrom("bookmark")
         .selectAll()
         .where("workspace_id", "=", workspaceId)
         .orderBy("created_at", "desc");
-      if (folderId === "unfiled") q = q.where("folder_id", "is", null);
+      if (folderIds) q = q.where("folder_id", "in", folderIds);
+      else if (folderId === "unfiled") q = q.where("folder_id", "is", null);
       else if (folderId) q = q.where("folder_id", "=", folderId);
       return q.execute();
     },

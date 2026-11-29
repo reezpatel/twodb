@@ -242,6 +242,7 @@ const bookmarkFolder = z.object({
   id: z.string(),
   name: z.string(),
   parentId: z.string().nullable(),
+  position: z.number(),
   bookmarkCount: z.number(),
   createdBy: z.string().nullable(),
   createdAt: z.string(),
@@ -284,6 +285,19 @@ const updateBookmarkFolder = defineEndpoint({
   auth: "session-or-apiKey",
   description: "Renames a bookmark folder or moves it under another folder (`parentId`, null = top level).",
   request: z.object({ id: z.string(), name: z.string().optional(), parentId: z.string().nullable().optional() }),
+  response: bookmarkFolder,
+});
+
+/** Drag-and-drop reorder/nest. */
+const moveBookmarkFolder = defineEndpoint({
+  name: "moveBookmarkFolder",
+  method: "POST",
+  path: "/bookmark-folders/:id/move",
+  auth: "session-or-apiKey",
+  description:
+    "Moves a bookmark folder under a new parent (`parentId`, null = top level) and/or to a fractional `position` " +
+    "between its new siblings. Used by the sidebar's drag-to-reorder/drag-to-nest. Rejects cycles.",
+  request: z.object({ id: z.string(), parentId: z.string().nullable().optional(), position: z.number() }),
   response: bookmarkFolder,
 });
 
@@ -424,6 +438,7 @@ export const manifest = defineAppManifest({
     listBookmarkFolders,
     createBookmarkFolder,
     updateBookmarkFolder,
+    moveBookmarkFolder,
     deleteBookmarkFolder,
     listBookmarks,
     createBookmark,
