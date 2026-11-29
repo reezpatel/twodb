@@ -728,6 +728,10 @@ export async function buildServer(config: TwoRouteConfig) {
         const tail = translator.finalize();
         if (tail) reply.raw.write(tail);
         reply.raw.write("data: [DONE]\n\n");
+      } else if (buffer) {
+        // Flush the last partial line. A provider's JSON error body is usually one line with no trailing newline; it
+        // used to be dropped here, so callers saw "HTTP 400" with an empty message.
+        reply.raw.write(buffer);
       }
     } finally {
       reply.raw.end();
