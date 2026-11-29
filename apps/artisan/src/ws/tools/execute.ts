@@ -116,6 +116,7 @@ async function runChild(ctx: ToolContext, session: SessionRow, agent: AgentRow, 
     if (frame.type === "delta") finalMessage += String(frame.text ?? "");
     deps.hub.broadcast(session.workspace_id, session.id, frame);
   };
+  try {
   await runAgentLoop({
     deps,
     session,
@@ -128,6 +129,15 @@ async function runChild(ctx: ToolContext, session: SessionRow, agent: AgentRow, 
     userMessage: prompt,
     emitOverride: emitChild,
   });
+  } catch (err) {
+    // A child that dies (provider error, abort) used to leave an empty session. Keep the reason in its transcript so
+    // opening it from the parent's Subagents list shows what happened; the parent still gets the error as the tool result.
+    const thread = await deps.repo.currentThread(session.id).catch(() => undefined);
+    if (thread) {
+      await deps.repo.addMessage({ threadId: thread.id, sessionId: session.id, role: "assistant", content: `Subagent failed: ${(err as Error).message}`, meta: { error: true } }).catch(() => undefined);
+    }
+    throw err;
+  }
 
   // The loop's final assistant message is the summary.
   const msgs = await deps.repo.listSessionMessages(session.id);

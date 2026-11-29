@@ -404,7 +404,14 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
       const anchorRows = await anchors.orderBy("created_at", "desc").limit(rounds + 1).execute();
       const hasMore = anchorRows.length > rounds;
       const window = anchorRows.slice(0, rounds);
-      if (window.length === 0) return { messages: [], hasMore };
+      if (window.length === 0) {
+        // No user message to anchor on: subagent sessions created before their task became a user message hold only
+        // assistant/tool rows. Return them as one block instead of an empty transcript (when paging back past the
+        // first round there is nothing older, so stay empty).
+        if (before) return { messages: [], hasMore };
+        const rows = await db.selectFrom("message").selectAll().where("session_id", "=", sessionId).orderBy("created_at", "asc").execute();
+        return { messages: rows, hasMore: false };
+      }
       // Oldest first.
       window.reverse();
       let rows = db.selectFrom("message").selectAll().where("session_id", "=", sessionId).where("created_at", ">=", window[0].created_at);

@@ -4,7 +4,7 @@ import { executeSubagentTool } from "./execute.js";
 import type { ToolContext } from "../agent-loop.js";
 
 /** In-memory stand-in for the repo bits a subagent run touches; records what the model would receive. */
-function harness(opts: { agent?: Record<string, unknown> } = {}) {
+function harness(opts: { agent?: Record<string, unknown>; failWith?: string } = {}) {
   const sent: Array<Array<{ role: string; content: string | null }>> = [];
   const msgs: Array<{ role: string; content: string; meta_json?: string }> = [];
   const sessions = new Map<string, any>();
@@ -27,6 +27,7 @@ function harness(opts: { agent?: Record<string, unknown> } = {}) {
   const tworoute: any = {
     getModel: async () => ({ contextWindow: 8192 }),
     async *streamChat(input: any) {
+      if (opts.failWith) throw new Error(opts.failWith);
       sent.push(input.messages.map((m: any) => ({ role: m.role, content: m.content })));
       yield { delta: { content: "all done" }, finish_reason: "stop", usage: null };
     },
@@ -38,7 +39,7 @@ function harness(opts: { agent?: Record<string, unknown> } = {}) {
     agent: { id: "main", name: "main", type: "persona", tools_json: "[]", tags_json: '["default"]' },
     model: "GLM/glm-4.5", apiKey: "", tools: [], emit() {}, askUser: async () => ({ cancelled: true }),
   } as unknown as ToolContext;
-  return { ctx, sent };
+  return { ctx, sent, msgs };
 }
 
 test("an ad-hoc subagent's task reaches the model as a user message (system-only requests are rejected by providers)", async () => {
@@ -63,4 +64,12 @@ test("the task is not duplicated in the system prompt", async () => {
   const { ctx, sent } = harness();
   await executeSubagentTool({ prompt: "UNIQUE-TASK-TEXT" }, ctx);
   assert.equal(sent[0]!.filter((m) => (m.content ?? "").includes("UNIQUE-TASK-TEXT")).length, 1);
+});
+
+test("a subagent that fails keeps its task and the error in its own transcript", async () => {
+  const { ctx, msgs } = harness({ failWith: "tworoute chat 400: bad request" });
+  await assert.rejects(executeSubagentTool({ prompt: "Do X." }, ctx), /tworoute chat 400/);
+  assert.deepEqual(msgs.map((m) => m.role), ["user", "assistant"]);
+  assert.equal(msgs[0]!.content, "Do X.");
+  assert.match(msgs[1]!.content, /Subagent failed: tworoute chat 400: bad request/);
 });
