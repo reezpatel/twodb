@@ -78,8 +78,8 @@ const PROFILE_ROOT = '${XDG_CONFIG_HOME:-$HOME/.config}/twodb/browserless';
 /** Idempotent: make the container exist (with the right config) and be ready to answer. Prints OK or `ERR <reason>`. */
 const ENSURE_SCRIPT = `
 N="$BL_NAME"; D="${PROFILE_ROOT}/$BL_KEY"
-command -v docker >/dev/null 2>&1 || { echo "ERR docker is not installed on this runner"; exit 3; }
-docker info >/dev/null 2>&1 || { echo "ERR cannot reach the docker daemon (is the runner user in the docker group?)"; exit 3; }
+command -v docker >/dev/null 2>&1 || { echo "ERR docker is not installed on this runner (or not on its PATH: $PATH)"; exit 3; }
+docker info >/dev/null 2>&1 || { echo "ERR cannot reach the docker daemon as $(id -un): is dockerd running and is this user in the docker group? ($(docker info 2>&1 | tail -n 1 | cut -c1-160))"; exit 3; }
 st=$(docker inspect -f '{{.State.Status}}|{{index .Config.Labels "twodb.cfg"}}' "$N" 2>/dev/null || echo "missing|")
 state=\${st%%|*}; cfg=\${st#*|}
 if [ "$state" != missing ] && [ "$cfg" != "$BL_CFG" ]; then docker rm -f "$N" >/dev/null 2>&1; state=missing; fi
