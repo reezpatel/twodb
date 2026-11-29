@@ -184,6 +184,12 @@ export async function applySchema(db: Kysely<ToolkitDb>): Promise<void> {
     .addColumn("lease_token", "text")
     .addColumn("lease_expires_at", "timestamptz")
     .execute();
+  // Leased queue consumption (2026-11): additive backfill for DBs whose table
+  // predates these columns — createTable above is a no-op there, so this has to
+  // run before the indexes below reference the new columns.
+  await sql`alter table event_queue_item add column if not exists attempts integer not null default 0`.execute(db);
+  await sql`alter table event_queue_item add column if not exists lease_token text`.execute(db);
+  await sql`alter table event_queue_item add column if not exists lease_expires_at timestamptz`.execute(db);
   await db.schema.createIndex("event_queue_item_queue_idx").ifNotExists().on("event_queue_item").columns(["queue_id", "created_at"]).execute();
   await db.schema.createIndex("event_queue_item_lease_idx").ifNotExists().on("event_queue_item").columns(["queue_id", "status", "lease_expires_at", "created_at"]).execute();
   await db.schema.createIndex("event_queue_item_lease_token_idx").ifNotExists().on("event_queue_item").column("lease_token").unique().execute();
@@ -220,13 +226,6 @@ export async function applySchema(db: Kysely<ToolkitDb>): Promise<void> {
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
   await db.schema.createIndex("twodb_tool_access_scope_idx").ifNotExists().on("twodb_tool_access").columns(["workspace_id", "scope_type", "scope_id"]).unique().execute();
-
-  // Leased queue consumption (2026-11): additive backfill for existing DBs.
-  await sql`alter table event_queue_item add column if not exists attempts integer not null default 0`.execute(db);
-  await sql`alter table event_queue_item add column if not exists lease_token text`.execute(db);
-  await sql`alter table event_queue_item add column if not exists lease_expires_at timestamptz`.execute(db);
-  await db.schema.createIndex("event_queue_item_lease_idx").ifNotExists().on("event_queue_item").columns(["queue_id", "status", "lease_expires_at", "created_at"]).execute();
-  await db.schema.createIndex("event_queue_item_lease_token_idx").ifNotExists().on("event_queue_item").column("lease_token").unique().execute();
 
   // agent access (2026-11): backfill for dev DBs created before the column existed.
   await sql`alter table mcp_server add column if not exists agent_ids_json text not null default '[]'`.execute(db);
