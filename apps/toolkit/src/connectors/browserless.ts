@@ -320,9 +320,10 @@ export const browserlessTemplate: ConnectorTemplate = {
     if (key !== "runner") return [];
     const res = await host.callApp("dispatch", "/api/runners");
     if (res.status !== 200 || !Array.isArray(res.body)) throw new Error(`dispatch /runners answered ${res.status}`);
-    return (res.body as Array<{ name: string; status: string; kind: string; meta?: Record<string, unknown> }>)
-      .filter((r) => r.status === "online" && r.kind === "host")
-      .map((r) => ({ value: r.name, label: r.name }));
+    // Any online runner works: `kind` only says whether it can also boot microvms, and plain /exec doesn't care.
+    return (res.body as Array<{ name: string; status: string; kind: string }>)
+      .filter((r) => r.status === "online")
+      .map((r) => ({ value: r.name, label: r.kind === "microvm-host" ? `${r.name} · microvm host` : r.name }));
   },
 
   /** Saving (or re-checking) makes sure the container is up, then reports `running`. */

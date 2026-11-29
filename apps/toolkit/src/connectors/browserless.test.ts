@@ -36,9 +36,9 @@ test("prepareConfig generates token, key and defaults once and keeps existing va
   assert.equal(again.port, "3400");
 });
 
-test("fieldOptions lists only online host runners", async () => {
+test("fieldOptions lists every online runner, microvm hosts included, and skips offline ones", async () => {
   const { host } = fakeRuntime(base, () => ({}));
-  assert.deepEqual(await browserlessTemplate.fieldOptions!("runner", host), [{ value: "home", label: "home" }]);
+  assert.deepEqual(await browserlessTemplate.fieldOptions!("runner", host), [{ value: "home", label: "home" }, { value: "vmh", label: "vmh · microvm host" }]);
 });
 
 test("healthCheck starts the container through the runner and reports running; secrets only travel in env", async () => {
