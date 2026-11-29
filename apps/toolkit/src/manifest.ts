@@ -56,6 +56,14 @@ const queueOut = z.object({
 const queueItemOut = z.object({
   id: z.string(), queueId: z.string(), event: z.string(), payload: z.unknown(), status: z.string(), createdAt: z.string(), deliveredAt: z.string().nullable(),
 });
+const leasedQueueItemOut = queueItemOut.extend({
+  attempts: z.number(), leaseToken: z.string().nullable(), leaseExpiresAt: z.string().nullable(),
+});
+
+const leaseMs = z.number().int().min(1_000).max(3_600_000).optional();
+const leaseActionRequest = z.object({
+  instanceId: z.string(), name: z.string(), itemId: z.string(), leaseToken: z.string(),
+});
 
 export const toolkitManifest = defineAppManifest({
   name: "Toolkit",
@@ -364,6 +372,42 @@ export const toolkitManifest = defineAppManifest({
       description: "Claims the oldest pending item (marks it delivered). 204-style empty result when the queue is drained — { item: null }.",
       request: z.object({ instanceId: z.string(), name: z.string() }),
       response: z.object({ item: queueItemOut.nullable() }),
+    }),
+    defineEndpoint({
+      name: "claimQueueItem",
+      method: "POST",
+      path: "/queues/:instanceId/:name/claim",
+      auth: "session-or-apiKey",
+      description: "Atomically leases the oldest pending or expired processing item. Returns a lease token and increments attempts; concurrent consumers cannot claim the same item. leaseMs defaults to 30000 (1000–3600000).",
+      request: z.object({ instanceId: z.string(), name: z.string(), leaseMs }),
+      response: z.object({ item: leasedQueueItemOut.nullable() }),
+    }),
+    defineEndpoint({
+      name: "ackQueueItem",
+      method: "POST",
+      path: "/queues/:instanceId/:name/ack",
+      auth: "session-or-apiKey",
+      description: "Acknowledges and consumes a processing item using its live lease token. Returns 409 for a missing, stale, or expired lease.",
+      request: leaseActionRequest,
+      response: z.object({ ok: z.literal(true) }),
+    }),
+    defineEndpoint({
+      name: "nackQueueItem",
+      method: "POST",
+      path: "/queues/:instanceId/:name/nack",
+      auth: "session-or-apiKey",
+      description: "Releases a processing item back to pending using its live lease token, making it immediately claimable. Returns 409 for a missing, stale, or expired lease.",
+      request: leaseActionRequest,
+      response: z.object({ item: leasedQueueItemOut }),
+    }),
+    defineEndpoint({
+      name: "heartbeatQueueItem",
+      method: "POST",
+      path: "/queues/:instanceId/:name/heartbeat",
+      auth: "session-or-apiKey",
+      description: "Extends a live processing lease using its token. leaseMs defaults to 30000 (1000–3600000). Returns 409 for a missing, stale, or expired lease.",
+      request: leaseActionRequest.extend({ leaseMs }),
+      response: z.object({ item: leasedQueueItemOut }),
     }),
     defineEndpoint({
       name: "peekQueue",

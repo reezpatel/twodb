@@ -9,9 +9,175 @@ Coding agent harness — sessions on runner directories, threads, subagents, ski
 - **Capabilities**: ws
 - **Core deps**: core-data, core-platform, core-async
 
-_Generated: 2026-11-17T04:57:02.942Z_
+_Generated: 2026-11-29T10:31:31.971Z_
 
 ## Endpoints
+
+### `POST /headless-runs` — createHeadlessRun
+
+Start a durable non-interactive custom-agent code session for workflow automation and return its run id.
+
+- **Auth**: `session-or-apiKey`
+
+**Request**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "agentId": {
+      "type": "string"
+    },
+    "spaceId": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    },
+    "prompt": {
+      "type": "string"
+    },
+    "input": {},
+    "outputSchema": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "metadata": {}
+  },
+  "required": [
+    "agentId",
+    "spaceId",
+    "prompt",
+    "input"
+  ],
+  "additionalProperties": false
+}
+```
+
+**Response**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "sessionId": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "status",
+    "sessionId"
+  ],
+  "additionalProperties": {}
+}
+```
+
+### `GET /headless-runs/:id` — getHeadlessRun
+
+Get headless run status, structured output, session and usage.
+
+- **Auth**: `session-or-apiKey`
+
+**Request**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false
+}
+```
+
+**Response**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "sessionId": {
+      "type": "string"
+    },
+    "output": {},
+    "error": {},
+    "usage": {}
+  },
+  "required": [
+    "id",
+    "status",
+    "sessionId"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `POST /headless-runs/:id/cancel` — cancelHeadlessRun
+
+Cancel a headless agent run and its active model/tool execution.
+
+- **Auth**: `session-or-apiKey`
+
+**Request**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false
+}
+```
+
+**Response**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "ok": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "ok"
+  ],
+  "additionalProperties": false
+}
+```
 
 ### `POST /_svc/inbox` — serviceInbox
 
@@ -1672,7 +1838,7 @@ Creates a skill. `scope` = one availability mode: global | agents | spaces | typ
 
 ### `GET /skills` — listSkills
 
-All skills in the workspace with their availability scope (?content=1 includes the content).
+All skills in the workspace with their availability scope (?content=1 includes the content; ?sessionId= keeps only skills that session's agent can use).
 
 - **Auth**: `session-or-apiKey`
 
@@ -1683,6 +1849,9 @@ All skills in the workspace with their availability scope (?content=1 includes t
   "type": "object",
   "properties": {
     "content": {
+      "type": "string"
+    },
+    "sessionId": {
       "type": "string"
     }
   },

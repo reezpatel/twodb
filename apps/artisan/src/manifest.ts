@@ -47,6 +47,9 @@ export const artisanManifest = defineAppManifest({
   coreDeps: ["core-data", "core-platform", "core-async"],
   basePath: "/apps/artisan/api",
   endpoints: [
+    defineEndpoint({ name: "createHeadlessRun", method: "POST", path: "/headless-runs", auth: "session-or-apiKey", description: "Start a durable non-interactive custom-agent code session for workflow automation and return its run id.", request: z.object({ agentId: z.string(), spaceId: z.string(), type: z.string().optional(), prompt: z.string(), input: z.unknown(), outputSchema: z.record(z.string(), z.unknown()).optional(), tools: z.array(z.string()).optional(), metadata: z.unknown().optional() }), response: z.object({ id: z.string(), status: z.string(), sessionId: z.string() }).passthrough() }),
+    defineEndpoint({ name: "getHeadlessRun", method: "GET", path: "/headless-runs/:id", auth: "session-or-apiKey", description: "Get headless run status, structured output, session and usage.", request: z.object({ id: z.string() }), response: z.object({ id: z.string(), status: z.string(), sessionId: z.string(), output: z.unknown().optional(), error: z.unknown().optional(), usage: z.unknown().optional() }) }),
+    defineEndpoint({ name: "cancelHeadlessRun", method: "POST", path: "/headless-runs/:id/cancel", auth: "session-or-apiKey", description: "Cancel a headless agent run and its active model/tool execution.", request: z.object({ id: z.string() }), response: z.object({ ok: z.boolean() }) }),
     defineEndpoint({
       name: "serviceInbox",
       method: "POST",

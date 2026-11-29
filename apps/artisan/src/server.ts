@@ -28,6 +28,7 @@ import type { McpServerRow, MemoryRow, SkillRow } from "./db/schema.js";
 import { canvasTools, createCanvasClient, listCanvasContent } from "./canvas.js";
 import { toolkitTools } from "./ws/tools/toolkit.js";
 import { isSessionRunning, fileTools, type RunDeps } from "./ws/agent-loop.js";
+import { createHeadlessRuns } from "./headless-runs.js";
 import { SessionRunner, type RunCredentials } from "./ws/session-runner.js";
 import { subagentTools } from "./ws/tools/subagents.js";
 import { askUserTool } from "./ws/tools/ask-user.js";
@@ -210,6 +211,24 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
   // Pull-registration manifest.
 
   // --- sessions --------------------------------------------------------------
+  const headlessRuns = createHeadlessRuns(db as never, (workspaceId) => ({
+    repo, hub,
+    tworoute: new TworouteClient(config, opts.twodb?.actAs("tworoute", workspaceId) ?? ""),
+    dispatch: new DispatchClient(config, opts.twodb?.actAs("dispatch", workspaceId) ?? ""),
+    canvas,
+    ...(opts.twodb?.serviceFetch ? { toolkit: createToolkitClient(opts.twodb.serviceFetch) } : {}),
+  }));
+  void headlessRuns.recover().catch(err => app.log.warn({ err }, "headless run recovery failed"));
+  app.post("/headless-runs", async (req, reply) => {
+    const ctx = requireCtx(req, reply); if (!ctx) return;
+    const b = req.body as any;
+    if (!b.agentId || !b.spaceId || typeof b.prompt !== "string") return reply.code(400).send({ error: "agentId, spaceId and prompt are required" });
+    try { return reply.code(202).send(await headlessRuns.create({ workspaceId: ctx.workspaceId, spaceId: b.spaceId, agentId: b.agentId, prompt: b.prompt, input: b.input, outputSchema: b.outputSchema, tools: Array.isArray(b.tools) ? b.tools : undefined, metadata: b.metadata })); }
+    catch (e) { return reply.code((e as any).status ?? 500).send({ error: (e as Error).message }); }
+  });
+  app.get("/headless-runs/:id", async (req, reply) => { const ctx = requireCtx(req, reply); if (!ctx) return; const run = await headlessRuns.get(ctx.workspaceId, (req.params as any).id); return run ?? reply.code(404).send({ error: "not found" }); });
+  app.post("/headless-runs/:id/cancel", async (req, reply) => { const ctx = requireCtx(req, reply); if (!ctx) return; return await headlessRuns.cancel(ctx.workspaceId, (req.params as any).id) ? { ok: true } : reply.code(404).send({ error: "not found" }); });
+
   app.post("/sessions", async (req, reply) => {
     const ctx = requireCtx(req, reply);
     if (!ctx) return reply;

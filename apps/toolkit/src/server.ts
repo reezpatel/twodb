@@ -119,7 +119,7 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   /** Apps whose act-token (kind "service") calls toolkit trusts. Artisan's
    *  agent tool bridge (list_tools/call_tool) is the consumer; the gateway
    *  already verified the token + act grant before forwarding. */
-  const TRUSTED_SERVICE_CALLERS = new Set(["artisan"]);
+  const TRUSTED_SERVICE_CALLERS = new Set(["artisan", "twoloop"]);
 
   const auth = (req: FastifyRequest, reply: FastifyReply): ForwardedContext | null => {
     const ctx = readForwardedContext(req);
@@ -820,6 +820,10 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     id: i.id, queueId: i.queue_id, event: i.event, payload: JSON.parse(i.payload_json), status: i.status,
     createdAt: new Date(i.created_at).toISOString(), deliveredAt: i.delivered_at ? new Date(i.delivered_at).toISOString() : null,
   });
+  const leasedQueueItemOut = (i: Parameters<typeof queueItemOut>[0] & { attempts: number; lease_token: string | null; lease_expires_at: string | Date | null }) => ({
+    ...queueItemOut(i), attempts: Number(i.attempts), leaseToken: i.lease_token,
+    leaseExpiresAt: i.lease_expires_at ? new Date(i.lease_expires_at).toISOString() : null,
+  });
 
   app.delete("/queues/:instanceId/:name", async (req, reply) => {
     const ctx = auth(req, reply); if (!ctx) return reply;
@@ -836,6 +840,64 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     if (!q) return reply.code(404).send({ error: "not found" });
     const item = await repo.queues.next(q.id);
     return { item: item ? queueItemOut(item) : null };
+  });
+
+  const leaseMsOf = (value: unknown): number | null => {
+    if (value === undefined) return 30_000;
+    return typeof value === "number" && Number.isInteger(value) && value >= 1_000 && value <= 3_600_000 ? value : null;
+  };
+  const leaseAction = (req: FastifyRequest): { itemId: string; leaseToken: string } | null => {
+    const b = req.body as { itemId?: unknown; leaseToken?: unknown };
+    return typeof b.itemId === "string" && b.itemId.length > 0 && typeof b.leaseToken === "string" && b.leaseToken.length > 0
+      ? { itemId: b.itemId, leaseToken: b.leaseToken } : null;
+  };
+
+  app.post("/queues/:instanceId/:name/claim", async (req, reply) => {
+    const ctx = auth(req, reply); if (!ctx) return reply;
+    const { instanceId, name } = req.params as { instanceId: string; name: string };
+    const q = await repo.queues.get(ctx.workspaceId, instanceId, name);
+    if (!q) return reply.code(404).send({ error: "not found" });
+    const leaseMs = leaseMsOf((req.body as { leaseMs?: unknown } | undefined)?.leaseMs);
+    if (leaseMs === null) return reply.code(400).send({ error: "leaseMs must be an integer between 1000 and 3600000" });
+    const item = await repo.queues.claim(q.id, leaseMs);
+    return { item: item ? leasedQueueItemOut(item) : null };
+  });
+
+  app.post("/queues/:instanceId/:name/ack", async (req, reply) => {
+    const ctx = auth(req, reply); if (!ctx) return reply;
+    const { instanceId, name } = req.params as { instanceId: string; name: string };
+    const q = await repo.queues.get(ctx.workspaceId, instanceId, name);
+    if (!q) return reply.code(404).send({ error: "not found" });
+    const action = leaseAction(req);
+    if (!action) return reply.code(400).send({ error: "itemId and leaseToken are required" });
+    if (!(await repo.queues.ack(q.id, action.itemId, action.leaseToken))) return reply.code(409).send({ error: "lease is missing, stale, or expired" });
+    return { ok: true };
+  });
+
+  app.post("/queues/:instanceId/:name/nack", async (req, reply) => {
+    const ctx = auth(req, reply); if (!ctx) return reply;
+    const { instanceId, name } = req.params as { instanceId: string; name: string };
+    const q = await repo.queues.get(ctx.workspaceId, instanceId, name);
+    if (!q) return reply.code(404).send({ error: "not found" });
+    const action = leaseAction(req);
+    if (!action) return reply.code(400).send({ error: "itemId and leaseToken are required" });
+    const item = await repo.queues.nack(q.id, action.itemId, action.leaseToken);
+    if (!item) return reply.code(409).send({ error: "lease is missing, stale, or expired" });
+    return { item: leasedQueueItemOut(item) };
+  });
+
+  app.post("/queues/:instanceId/:name/heartbeat", async (req, reply) => {
+    const ctx = auth(req, reply); if (!ctx) return reply;
+    const { instanceId, name } = req.params as { instanceId: string; name: string };
+    const q = await repo.queues.get(ctx.workspaceId, instanceId, name);
+    if (!q) return reply.code(404).send({ error: "not found" });
+    const action = leaseAction(req);
+    if (!action) return reply.code(400).send({ error: "itemId and leaseToken are required" });
+    const leaseMs = leaseMsOf((req.body as { leaseMs?: unknown }).leaseMs);
+    if (leaseMs === null) return reply.code(400).send({ error: "leaseMs must be an integer between 1000 and 3600000" });
+    const item = await repo.queues.heartbeat(q.id, action.itemId, action.leaseToken, leaseMs);
+    if (!item) return reply.code(409).send({ error: "lease is missing, stale, or expired" });
+    return { item: leasedQueueItemOut(item) };
   });
 
   app.get("/queues/:instanceId/:name/peek", async (req, reply) => {

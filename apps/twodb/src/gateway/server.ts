@@ -1150,10 +1150,12 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
           throw err;
         }
       }
-      // Anonymous surface, GET/HEAD only: the app's bundled SPA (everything outside /api and /_svc — HTML, JS, CSS,
-      // images; the SPA itself signs the user in) and explicitly public API routes (/api/public/<token>, share links).
+      // Anonymous surface: the app's bundled SPA (everything outside /api and /_svc — HTML, JS, CSS,
+      // images; the SPA itself signs the user in) and explicitly public API routes (/api/public/<token>, share links
+      // and authenticated automation webhooks). Public POST is limited to that prefix; the app owns token/secret checks.
       const readOnly = req.method === "GET" || req.method === "HEAD";
-      if (readOnly && /^\/api\/public\/[A-Za-z0-9_-]+(\?.*)?$/.test(subPath)) return proxyToApp(req, reply, app_, subPath, null);
+      const publicApi = /^\/api\/public\/[A-Za-z0-9_-]+(\?.*)?$/.test(subPath);
+      if ((readOnly || req.method === "POST") && publicApi) return proxyToApp(req, reply, app_, subPath, null);
       if (readOnly && !/^\/(api|_svc)(\/|\?|$)/.test(subPath)) return proxyToApp(req, reply, app_, subPath, null);
       return reply.code(401).send({ error: "unauthorized" });
     }

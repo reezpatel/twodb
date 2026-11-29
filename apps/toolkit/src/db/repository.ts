@@ -155,18 +155,82 @@ export function createToolkitRepo(db: Kysely<ToolkitDb>, encryptionKey: string) 
       const r = await db.selectFrom("event_queue_item").select((eb) => eb.fn.countAll<number>().as("n")).where("queue_id", "=", queueId).where("status", "=", "pending").executeTakeFirst();
       return Number(r?.n ?? 0);
     },
-    /** Atomically claim the oldest pending item (marks delivered). */
+    /** Atomically claim the oldest pending item (legacy immediate delivery). */
     async next(queueId: string): Promise<EventQueueItemRow | undefined> {
       const item = await db.selectFrom("event_queue_item").selectAll().where("queue_id", "=", queueId).where("status", "=", "pending").orderBy("created_at").limit(1).executeTakeFirst();
       if (!item) return undefined;
       const claimed = await db.updateTable("event_queue_item").set({ status: "delivered", delivered_at: now() }).where("id", "=", item.id).where("status", "=", "pending").returningAll().executeTakeFirst();
       return claimed ?? undefined;
     },
+    /** Lease the oldest available item. Row locks prevent duplicate claims. */
+    async claim(queueId: string, leaseMs: number): Promise<EventQueueItemRow | undefined> {
+      return db.transaction().execute(async (trx) => {
+        const item = await trx.selectFrom("event_queue_item")
+          .select("id")
+          .where("queue_id", "=", queueId)
+          .where((eb) => eb.or([
+            eb("status", "=", "pending"),
+            eb.and([eb("status", "=", "processing"), eb("lease_expires_at", "<=", now())]),
+          ]))
+          .orderBy("created_at")
+          .orderBy("id")
+          .limit(1)
+          .forUpdate()
+          .skipLocked()
+          .executeTakeFirst();
+        if (!item) return undefined;
+        const leaseToken = ulid();
+        return trx.updateTable("event_queue_item")
+          .set({
+            status: "processing",
+            lease_token: leaseToken,
+            lease_expires_at: new Date(Date.now() + leaseMs).toISOString(),
+            attempts: sql`attempts + 1`,
+          })
+          .where("id", "=", item.id)
+          .returningAll()
+          .executeTakeFirst();
+      });
+    },
+    /** Ack consumes the item. A stale token or expired lease cannot ack it. */
+    async ack(queueId: string, itemId: string, leaseToken: string): Promise<boolean> {
+      const result = await db.deleteFrom("event_queue_item")
+        .where("id", "=", itemId)
+        .where("queue_id", "=", queueId)
+        .where("status", "=", "processing")
+        .where("lease_token", "=", leaseToken)
+        .where("lease_expires_at", ">", now())
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) === 1;
+    },
+    /** Nack makes the item immediately available for another claim. */
+    async nack(queueId: string, itemId: string, leaseToken: string): Promise<EventQueueItemRow | undefined> {
+      return db.updateTable("event_queue_item")
+        .set({ status: "pending", lease_token: null, lease_expires_at: null })
+        .where("id", "=", itemId)
+        .where("queue_id", "=", queueId)
+        .where("status", "=", "processing")
+        .where("lease_token", "=", leaseToken)
+        .where("lease_expires_at", ">", now())
+        .returningAll()
+        .executeTakeFirst();
+    },
+    async heartbeat(queueId: string, itemId: string, leaseToken: string, leaseMs: number): Promise<EventQueueItemRow | undefined> {
+      return db.updateTable("event_queue_item")
+        .set({ lease_expires_at: new Date(Date.now() + leaseMs).toISOString() })
+        .where("id", "=", itemId)
+        .where("queue_id", "=", queueId)
+        .where("status", "=", "processing")
+        .where("lease_token", "=", leaseToken)
+        .where("lease_expires_at", ">", now())
+        .returningAll()
+        .executeTakeFirst();
+    },
     async peek(queueId: string, limit: number): Promise<EventQueueItemRow[]> {
       return db.selectFrom("event_queue_item").selectAll().where("queue_id", "=", queueId).orderBy("created_at").limit(limit).execute();
     },
     async insert(queueId: string, workspaceId: string, event: string, payload: unknown): Promise<void> {
-      await db.insertInto("event_queue_item").values({ id: ulid(), queue_id: queueId, workspace_id: workspaceId, event, payload_json: JSON.stringify(payload ?? null), status: "pending", created_at: now(), delivered_at: null } as any).execute();
+      await db.insertInto("event_queue_item").values({ id: ulid(), queue_id: queueId, workspace_id: workspaceId, event, payload_json: JSON.stringify(payload ?? null), status: "pending", created_at: now(), delivered_at: null, attempts: 0, lease_token: null, lease_expires_at: null } as any).execute();
     },
     async recentItems(workspaceId: string, queueId: string, limit: number): Promise<EventQueueItemRow[]> {
       return db.selectFrom("event_queue_item").selectAll().where("workspace_id", "=", workspaceId).where("queue_id", "=", queueId).orderBy(sql`created_at desc`).limit(limit).execute();

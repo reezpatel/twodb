@@ -256,6 +256,7 @@ export interface CanvasRow {
   updated_at: string;
 }
 
+export interface HeadlessRunRow { id: string; workspace_id: string; session_id: string; status: string; output_json: string | null; error_json: string | null; metadata_json: string; created_at: string; updated_at: string }
 export interface ArtisanDb {
   canvas: CanvasRow;
   collab_task: CollabTaskRow;
@@ -273,6 +274,7 @@ export interface ArtisanDb {
   skill: SkillRow;
   session_pr: SessionPrRow;
   session_usage: SessionUsageRow;
+  headless_run: HeadlessRunRow;
   checkpoint: CheckpointRow;
 }
 
@@ -564,6 +566,9 @@ export async function applySchema(db: Kysely<ArtisanDb>): Promise<void> {
     .addColumn("cached_tokens", "integer", (c) => c.notNull().defaultTo(0))
     .addColumn("calls", "integer", (c) => c.notNull().defaultTo(0))
     .addColumn("cost_usd", "double precision")
-    .addColumn("updated_at", "text", (c) => c.notNull())
-    .execute();
+  await db.schema.createTable("headless_run").ifNotExists()
+    .addColumn("id", "text", c => c.primaryKey()).addColumn("workspace_id", "text", c => c.notNull()).addColumn("session_id", "text", c => c.notNull())
+    .addColumn("status", "text", c => c.notNull()).addColumn("output_json", "text").addColumn("error_json", "text").addColumn("metadata_json", "text", c => c.notNull())
+    .addColumn("created_at", "text", c => c.notNull()).addColumn("updated_at", "text", c => c.notNull()).execute();
+  await db.schema.createIndex("headless_run_workspace_idx").ifNotExists().on("headless_run").columns(["workspace_id", "created_at"]).execute();
 }

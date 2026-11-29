@@ -11,7 +11,7 @@
     "core-async"
   ],
   "basePath": "/apps/toolkit/api",
-  "generatedAt": "2026-11-17T06:27:28.304Z",
+  "generatedAt": "2026-11-29T07:32:59.179Z",
   "endpoints": [
     {
       "name": "listMcpServers",
@@ -2750,6 +2750,352 @@
                 "type": "null"
               }
             ]
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "claimQueueItem",
+      "method": "POST",
+      "path": "/queues/:instanceId/:name/claim",
+      "auth": "session-or-apiKey",
+      "description": "Atomically leases the oldest pending or expired processing item. Returns a lease token and increments attempts; concurrent consumers cannot claim the same item. leaseMs defaults to 30000 (1000–3600000).",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "instanceId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "leaseMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 3600000
+          }
+        },
+        "required": [
+          "instanceId",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "item": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "queueId": {
+                    "type": "string"
+                  },
+                  "event": {
+                    "type": "string"
+                  },
+                  "payload": {},
+                  "status": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "deliveredAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "attempts": {
+                    "type": "number"
+                  },
+                  "leaseToken": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "leaseExpiresAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "queueId",
+                  "event",
+                  "payload",
+                  "status",
+                  "createdAt",
+                  "deliveredAt",
+                  "attempts",
+                  "leaseToken",
+                  "leaseExpiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ackQueueItem",
+      "method": "POST",
+      "path": "/queues/:instanceId/:name/ack",
+      "auth": "session-or-apiKey",
+      "description": "Acknowledges and consumes a processing item using its live lease token. Returns 409 for a missing, stale, or expired lease.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "instanceId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "leaseToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "instanceId",
+          "name",
+          "itemId",
+          "leaseToken"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "nackQueueItem",
+      "method": "POST",
+      "path": "/queues/:instanceId/:name/nack",
+      "auth": "session-or-apiKey",
+      "description": "Releases a processing item back to pending using its live lease token, making it immediately claimable. Returns 409 for a missing, stale, or expired lease.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "instanceId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "leaseToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "instanceId",
+          "name",
+          "itemId",
+          "leaseToken"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "queueId": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string"
+              },
+              "payload": {},
+              "status": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "deliveredAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "attempts": {
+                "type": "number"
+              },
+              "leaseToken": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "leaseExpiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "queueId",
+              "event",
+              "payload",
+              "status",
+              "createdAt",
+              "deliveredAt",
+              "attempts",
+              "leaseToken",
+              "leaseExpiresAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "heartbeatQueueItem",
+      "method": "POST",
+      "path": "/queues/:instanceId/:name/heartbeat",
+      "auth": "session-or-apiKey",
+      "description": "Extends a live processing lease using its token. leaseMs defaults to 30000 (1000–3600000). Returns 409 for a missing, stale, or expired lease.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "instanceId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "leaseToken": {
+            "type": "string"
+          },
+          "leaseMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 3600000
+          }
+        },
+        "required": [
+          "instanceId",
+          "name",
+          "itemId",
+          "leaseToken"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "queueId": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string"
+              },
+              "payload": {},
+              "status": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "deliveredAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "attempts": {
+                "type": "number"
+              },
+              "leaseToken": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "leaseExpiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "queueId",
+              "event",
+              "payload",
+              "status",
+              "createdAt",
+              "deliveredAt",
+              "attempts",
+              "leaseToken",
+              "leaseExpiresAt"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

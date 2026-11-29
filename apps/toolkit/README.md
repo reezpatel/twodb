@@ -15,7 +15,10 @@ progress.** Two surfaces:
      listen to (`GET /events`, SSE at `/events/stream`, pg_notify on the
      core-async channel) or consume durably by **requesting a queue**
      (`POST /queues`, `POST /queues/:instanceId/:name/next`) — broadcasts can
-     be dropped, queues can't.
+     be dropped, queues can't. For reliable worker consumption, use `claim`
+     with `ack`, `nack`, and `heartbeat`: claims lease the oldest pending or
+     expired item, return a token, and increment `attempts`. `next` remains
+     the legacy immediate-delivery API.
 
 Shape: `backend+webapp`. Before writing routes read `AGENTS.md`; endpoints are
 declared in `src/manifest.ts` first (run `pnpm gen:docs`).

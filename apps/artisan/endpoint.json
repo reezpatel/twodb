@@ -13,7 +13,7 @@
     "core-async"
   ],
   "basePath": "/apps/artisan/api",
-  "generatedAt": "2026-11-17T04:57:02.936Z",
+  "generatedAt": "2026-11-29T10:31:31.966Z",
   "websocketPaths": [
     "/ws",
     "/sessions/:id/term",
@@ -21,6 +21,151 @@
     "/sessions/:id/editor-ws/:path"
   ],
   "endpoints": [
+    {
+      "name": "createHeadlessRun",
+      "method": "POST",
+      "path": "/headless-runs",
+      "auth": "session-or-apiKey",
+      "description": "Start a durable non-interactive custom-agent code session for workflow automation and return its run id.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "input": {},
+          "outputSchema": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "metadata": {}
+        },
+        "required": [
+          "agentId",
+          "spaceId",
+          "prompt",
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "sessionId"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    {
+      "name": "getHeadlessRun",
+      "method": "GET",
+      "path": "/headless-runs/:id",
+      "auth": "session-or-apiKey",
+      "description": "Get headless run status, structured output, session and usage.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "output": {},
+          "error": {},
+          "usage": {}
+        },
+        "required": [
+          "id",
+          "status",
+          "sessionId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cancelHeadlessRun",
+      "method": "POST",
+      "path": "/headless-runs/:id/cancel",
+      "auth": "session-or-apiKey",
+      "description": "Cancel a headless agent run and its active model/tool execution.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      }
+    },
     {
       "name": "serviceInbox",
       "method": "POST",
@@ -1523,12 +1668,15 @@
       "method": "GET",
       "path": "/skills",
       "auth": "session-or-apiKey",
-      "description": "All skills in the workspace with their availability scope (?content=1 includes the content).",
+      "description": "All skills in the workspace with their availability scope (?content=1 includes the content; ?sessionId= keeps only skills that session's agent can use).",
       "request": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "content": {
+            "type": "string"
+          },
+          "sessionId": {
             "type": "string"
           }
         },
