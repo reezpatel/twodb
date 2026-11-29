@@ -16,6 +16,8 @@ export interface SpawnResult {
   session?: SessionRow;
   agent?: AgentRow;
   model?: string;
+  /** The task the parent handed over; becomes the child's first user message. */
+  prompt?: string;
   error?: string;
 }
 
@@ -99,12 +101,12 @@ async function spawnChild(args: Record<string, unknown>, ctx: ToolContext): Prom
     childAgent.tools_json = toolsAllow ? JSON.stringify(toolsAllow) : targetAgent.tools_json;
   }
 
-  return { session: childSession, agent: childAgent, model };
+  return { session: childSession, agent: childAgent, model, prompt };
 }
 
 /** Runs a spawned child's loop, streaming frames to its own room, and returns
  * the final assistant message (the summary). */
-async function runChild(ctx: ToolContext, session: SessionRow, agent: AgentRow, model: string): Promise<string> {
+async function runChild(ctx: ToolContext, session: SessionRow, agent: AgentRow, model: string, prompt: string): Promise<string> {
   const deps = ctx.deps;
   // Buffer the summary AND stream every frame to the child's own room, so a
   // viewer of the subagent thread sees thinking/deltas/tool activity live
@@ -120,6 +122,10 @@ async function runChild(ctx: ToolContext, session: SessionRow, agent: AgentRow, 
     agent,
     model,
     apiKey: ctx.apiKey ?? "",
+    // The task is the child's first USER message. Without it the request holds only a system prompt, which providers
+    // reject (HTTP 400), and a configured agent (agent_id) never saw its task at all — only ad-hoc children had it in
+    // the system prompt.
+    userMessage: prompt,
     emitOverride: emitChild,
   });
 
@@ -137,17 +143,17 @@ async function runChild(ctx: ToolContext, session: SessionRow, agent: AgentRow, 
  */
 export async function executeSubagentTool(args: Record<string, unknown>, ctx: ToolContext): Promise<string> {
   const spawned = await spawnChild(args, ctx);
-  if (spawned.error || !spawned.session || !spawned.agent || !spawned.model) return spawned.error ?? "failed to spawn subagent";
-  return runChild(ctx, spawned.session, spawned.agent, spawned.model);
+  if (spawned.error || !spawned.session || !spawned.agent || !spawned.model || !spawned.prompt) return spawned.error ?? "failed to spawn subagent";
+  return runChild(ctx, spawned.session, spawned.agent, spawned.model, spawned.prompt);
 }
 
 /** spawn_subagent execution (non-blocking): creates the child session, starts
  * the loop in the background, and returns immediately with the session id. */
 export async function executeSpawnSubagent(args: Record<string, unknown>, ctx: ToolContext): Promise<string> {
   const spawned = await spawnChild(args, ctx);
-  if (spawned.error || !spawned.session || !spawned.agent || !spawned.model) return spawned.error ?? "failed to spawn subagent";
+  if (spawned.error || !spawned.session || !spawned.agent || !spawned.model || !spawned.prompt) return spawned.error ?? "failed to spawn subagent";
   const session = spawned.session;
-  const promise = runChild(ctx, session, spawned.agent, spawned.model);
+  const promise = runChild(ctx, session, spawned.agent, spawned.model, spawned.prompt);
   registerChildRun(session.id, ctx.session.id, session.title, promise);
   return JSON.stringify({ sessionId: session.id, title: session.title, status: "started" });
 }

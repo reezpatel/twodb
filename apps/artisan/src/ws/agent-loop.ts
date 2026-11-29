@@ -352,7 +352,7 @@ export async function runAgentLoop(opts: {
     // Reassigned when auto-compaction opens a fresh thread mid-run.
     let thread = firstThread;
 
-    // Persist the user message (subagent runs replay their prompt as the system).
+    // Persist the user message (a subagent run's task is its first user message).
     if (opts.userMessage) {
       await deps.repo.addMessage({ threadId: thread.id, sessionId: session.id, role: "user", content: opts.userMessage });
     }
@@ -716,7 +716,6 @@ async function buildContext(deps: RunDeps, session: SessionRow, agent: AgentRow,
   const globalInstruction = (await deps.repo.getSetting(session.workspace_id, "global_instruction"))?.value.trim();
   if (globalInstruction) systemParts.push(`\n## Global instructions\nThese apply to every agent in this workspace:\n${globalInstruction}`);
   if (agent.instruction) systemParts.push(`\n## Instructions\n${agent.instruction}`);
-  if (session.adhoc_prompt) systemParts.push(`\n## Task\n${session.adhoc_prompt}`);
   if (session.parent_session_id) {
     systemParts.push("\nYou are a headless subagent — you cannot ask the user questions; proceed autonomously and return a final summary as your last message.");
   }

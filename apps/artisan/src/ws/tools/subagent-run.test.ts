@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { executeSubagentTool } from "./execute.js";
+import type { ToolContext } from "../agent-loop.js";
+
+/** In-memory stand-in for the repo bits a subagent run touches; records what the model would receive. */
+function harness(opts: { agent?: Record<string, unknown> } = {}) {
+  const sent: Array<Array<{ role: string; content: string | null }>> = [];
+  const msgs: Array<{ role: string; content: string; meta_json?: string }> = [];
+  const sessions = new Map<string, any>();
+  const repo: any = new Proxy({}, {
+    get: (_t, k: string) => {
+      const impl: Record<string, any> = {
+        getAgent: async () => opts.agent, getAgentByName: async () => opts.agent,
+        createSession: async (i: any) => { const s = { id: "child", workspace_id: "w", space_id: "sp", type: "subagent", title: i.title, runner: i.runner, directory: i.directory, directory_id: null, model: i.model, parent_session_id: i.parentSessionId, adhoc_prompt: i.adhocPrompt, depth: i.depth, plan_json: null, thinking_level: null }; sessions.set(s.id, s); return s; },
+        currentThread: async () => ({ id: "t1", summary: null }),
+        listThreads: async () => [{ id: "t1", summary: null }],
+        listThreadMessages: async () => msgs,
+        listSessionMessages: async () => msgs,
+        addMessage: async (m: any) => { msgs.push({ role: m.role, content: m.content, meta_json: m.meta ? JSON.stringify(m.meta) : undefined }); return { id: `m${msgs.length}` }; },
+        listSkills: async () => [], getSetting: async () => null, getDirectory: async () => null,
+        saveInspectRound: async () => null, touchSession: async () => {}, getUsage: async () => null, incrementUsage: async () => {}, updateMessageContent: async () => {},
+      };
+      return impl[k] ?? (async () => null);
+    },
+  });
+  const tworoute: any = {
+    getModel: async () => ({ contextWindow: 8192 }),
+    async *streamChat(input: any) {
+      sent.push(input.messages.map((m: any) => ({ role: m.role, content: m.content })));
+      yield { delta: { content: "all done" }, finish_reason: "stop", usage: null };
+    },
+  };
+  const deps: any = { repo, tworoute, hub: { broadcast() {}, roomSize: () => 0 }, dispatch: {}, toolkit: null };
+  const ctx = {
+    deps, repo, dispatch: {}, toolkit: null,
+    session: { id: "parent", workspace_id: "w", space_id: "sp", runner: "divine", directory: "/x", depth: 0 },
+    agent: { id: "main", name: "main", type: "persona", tools_json: "[]", tags_json: '["default"]' },
+    model: "GLM/glm-4.5", apiKey: "", tools: [], emit() {}, askUser: async () => ({ cancelled: true }),
+  } as unknown as ToolContext;
+  return { ctx, sent };
+}
+
+test("an ad-hoc subagent's task reaches the model as a user message (system-only requests are rejected by providers)", async () => {
+  const { ctx, sent } = harness();
+  const out = await executeSubagentTool({ prompt: "Install docker on muse." }, ctx);
+  assert.equal(out, "all done");
+  const roles = sent[0]!.map((m) => m.role);
+  assert.deepEqual(roles, ["system", "user"]);
+  assert.equal(sent[0]![1]!.content, "Install docker on muse.");
+});
+
+test("a configured agent (agent_id) also receives the task", async () => {
+  const agent = { id: "a1", name: "infra-manager", type: "persona", instruction: "Manage the stack.", model: "GLM/glm-4.5", runner: null, directory: null, tools_json: "[]", tags_json: '["default"]', space_id: "sp", space_ids_json: '["sp"]' };
+  const { ctx, sent } = harness({ agent });
+  await executeSubagentTool({ agent_id: "infra-manager", prompt: "Check divine." }, ctx);
+  assert.deepEqual(sent[0]!.map((m) => m.role), ["system", "user"]);
+  assert.equal(sent[0]![1]!.content, "Check divine.");
+  assert.match(sent[0]![0]!.content ?? "", /Manage the stack\./);
+});
+
+test("the task is not duplicated in the system prompt", async () => {
+  const { ctx, sent } = harness();
+  await executeSubagentTool({ prompt: "UNIQUE-TASK-TEXT" }, ctx);
+  assert.equal(sent[0]!.filter((m) => (m.content ?? "").includes("UNIQUE-TASK-TEXT")).length, 1);
+});
