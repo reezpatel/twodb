@@ -1,25 +1,20 @@
 /**
- * Reddit connector. One instance = one Reddit account authorized with a
- * permanent OAuth refresh token. Access tokens are obtained on demand, so the
- * instance does not stop working when Reddit's one-hour access tokens expire.
+ * Reddit connector. One instance = one Reddit account that is logged in inside a persistent profile of a Browserless
+ * connector instance (see browserless.ts). Reddit's OAuth API is no longer available to us, so reads and writes are
+ * made as the logged-in user from inside a real browser page (same-origin fetch of reddit.com's JSON endpoints).
  *
- * Required OAuth scopes: identity (account lookup), history + read (saved
- * listing), and save (unsave). Reddit's saved listing also contains comments;
- * get_saved_posts deliberately returns link posts (t3) only.
+ * Login is manual (captcha / 2FA): the instance is `action_required` until someone logs in through the Browserless
+ * debugger — see the Browserless `login_info` command. If the session is lost or Reddit challenges the browser, the
+ * instance flips back to `action_required` and commands fail with HTTP 409 until it is logged in again. No retries,
+ * no automatic login.
+ *
+ * get_saved_posts deliberately returns link posts (t3) only; Reddit's saved listing also contains comments.
  */
-import type { ConnectorRuntime, ConnectorTemplate } from "./types.js";
+import { ActionRequiredError, type ConnectorTemplate, type ConnectorRuntime, type ConnectorHost, type HealthResult } from "./types.js";
 
-const OAUTH_ROOT = "https://oauth.reddit.com";
-const TOKEN_URL = "https://www.reddit.com/api/v1/access_token";
-const USER_AGENT = "twodb-toolkit/0.1";
-
-interface RedditListing {
-  data?: {
-    after?: string | null;
-    before?: string | null;
-    children?: Array<{ kind?: string; data?: RedditPost }>;
-  };
-}
+const DEFAULT_PROFILE = "reddit";
+/** After a logout/challenge, look again hourly so the instance clears itself once someone has logged in. */
+const RECHECK_INTERVAL_MS = 60 * 60_000;
 
 interface RedditPost {
   id?: string;
@@ -44,72 +39,6 @@ class RedditError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
   }
-}
-
-async function responseError(res: Response): Promise<RedditError> {
-  const text = await res.text().catch(() => "");
-  try {
-    const body = JSON.parse(text) as { error?: string; message?: string; explanation?: string };
-    const detail = body.explanation ?? body.message ?? body.error;
-    if (detail) return new RedditError(`Reddit: ${detail}`, res.status);
-  } catch {
-    // Reddit sometimes returns an HTML error page; keep only a short excerpt.
-  }
-  return new RedditError(`Reddit: ${text.slice(0, 300) || `HTTP ${res.status}`}`, res.status);
-}
-
-function required(config: Record<string, string>, key: string): string {
-  const value = config[key]?.trim();
-  if (!value) throw new RedditError(`${key} is required`, 400);
-  return value;
-}
-
-async function accessToken(config: Record<string, string>): Promise<string> {
-  const clientId = required(config, "clientId");
-  const refreshToken = required(config, "refreshToken");
-  const res = await fetch(TOKEN_URL, {
-    method: "POST",
-    headers: {
-      authorization: `Basic ${Buffer.from(`${clientId}:${config.clientSecret ?? ""}`).toString("base64")}`,
-      "content-type": "application/x-www-form-urlencoded",
-      "user-agent": USER_AGENT,
-      accept: "application/json",
-    },
-    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken }),
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw await responseError(res);
-  const body = (await res.json()) as { access_token?: string; error?: string };
-  if (!body.access_token) throw new RedditError(`Reddit did not return an access token${body.error ? `: ${body.error}` : ""}`, 502);
-  return body.access_token;
-}
-
-async function redditFetch<T>(config: Record<string, string>, path: string, init?: { method?: string; body?: URLSearchParams }): Promise<T> {
-  const token = await accessToken(config);
-  const res = await fetch(`${OAUTH_ROOT}${path}`, {
-    method: init?.method ?? "GET",
-    headers: {
-      authorization: `Bearer ${token}`,
-      "user-agent": USER_AGENT,
-      accept: "application/json",
-      ...(init?.body ? { "content-type": "application/x-www-form-urlencoded" } : {}),
-    },
-    body: init?.body,
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw await responseError(res);
-  // /api/unsave normally responds with an empty body.
-  if (res.status === 204) return undefined as T;
-  const text = await res.text();
-  return (text ? JSON.parse(text) : undefined) as T;
-}
-
-async function accountName(config: Record<string, string>): Promise<string> {
-  const configured = config.username?.trim().replace(/^\/?u\//i, "");
-  if (configured) return configured;
-  const me = await redditFetch<{ name?: string }>(config, "/api/v1/me");
-  if (!me?.name) throw new RedditError("Reddit did not return the authorized account name", 502);
-  return me.name;
 }
 
 function postOut(post: RedditPost): Record<string, unknown> {
@@ -157,21 +86,140 @@ function pageLimit(value: unknown): number {
   return limit;
 }
 
+// ------------------------------------------------------------ browser script ---
+
+/**
+ * Runs inside Browserless (Puppeteer). Never throws for expected Reddit conditions; returns { state } instead:
+ *   ok         → { me, ...op result }
+ *   logged_out → no session in this profile
+ *   blocked    → Reddit's bot check / "blocked by network security" is in the way
+ */
+export const REDDIT_SCRIPT = `
+export default async ({ page, context }) => {
+  const { op, limit, after, fullname } = context;
+  const out = (data) => ({ data, type: "application/json" });
+  let nav;
+  try { nav = await page.goto("https://www.reddit.com/", { waitUntil: "domcontentloaded", timeout: 30000 }); }
+  catch (e) { return out({ state: "error", detail: "could not load reddit.com: " + String(e).slice(0, 160) }); }
+  await new Promise((r) => setTimeout(r, 1500));
+  const title = await page.title();
+  if (/prove your humanity|blocked/i.test(title) || (nav && nav.status() === 403)) return out({ state: "blocked", detail: title || "HTTP 403" });
+
+  const result = await page.evaluate(async (op, limit, after, fullname) => {
+    const strip = (t) => t.replace(/<style[\\s\\S]*?<\\/style>/g, " ").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 160);
+    const call = async (url, init) => {
+      const res = await fetch(url, { credentials: "include", ...init });
+      const text = await res.text();
+      try { return { status: res.status, json: JSON.parse(text) }; } catch { return { status: res.status, text: strip(text) }; }
+    };
+    const me = await call("/api/me.json");
+    if (!me.json) return { state: "blocked", detail: "me.json: HTTP " + me.status + " " + (me.text || "") };
+    const name = me.json.name || (me.json.data && me.json.data.name);
+    const modhash = me.json.data && me.json.data.modhash;
+    if (!name) return { state: "logged_out" };
+    if (op === "whoami") return { state: "ok", me: name };
+
+    if (op === "saved") {
+      const q = new URLSearchParams({ limit: String(limit), raw_json: "1" });
+      if (after) q.set("after", after);
+      const r = await call("/user/" + encodeURIComponent(name) + "/saved.json?" + q);
+      if (!r.json) return { state: "blocked", detail: "saved.json: HTTP " + r.status + " " + (r.text || "") };
+      const d = r.json.data || {};
+      return { state: "ok", me: name, after: d.after || null, before: d.before || null, children: (d.children || []).map((c) => ({ kind: c.kind, data: c.data })) };
+    }
+
+    if (op === "unsave") {
+      if (!modhash) return { state: "logged_out" };
+      const r = await call("/api/unsave", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "x-modhash": modhash }, body: new URLSearchParams({ id: fullname, uh: modhash }) });
+      if (r.status === 403 || (!r.json && r.status !== 200)) return { state: "blocked", detail: "unsave: HTTP " + r.status + " " + (r.text || "") };
+      if (r.status !== 200) return { state: "error", detail: "unsave: HTTP " + r.status };
+      return { state: "ok", me: name };
+    }
+    return { state: "error", detail: "unknown op " + op };
+  }, op, limit, after, fullname);
+  return out(result);
+};
+`;
+
+/**
+ * Login session, run detached inside Browserless: opens the login page and waits (up to the session limit) until a human has
+ * signed in, then lets cookies flush and exits. Nothing is typed for the user; they drive the page from the debugger.
+ */
+export const REDDIT_LOGIN_SCRIPT = `
+export default async ({ page, context }) => {
+  await page.setViewport({ width: 1280, height: 900 });
+  await page.goto("https://www.reddit.com/login", { waitUntil: "domcontentloaded" });
+  const deadline = Date.now() + context.maxMs;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 4000));
+    let name = null;
+    try {
+      name = await page.evaluate(async () => {
+        const r = await fetch("/api/me.json", { credentials: "include" });
+        if (!r.ok) return null;
+        const j = await r.json();
+        return j.name || (j.data && j.data.name) || null;
+      });
+    } catch (e) { /* page navigating */ }
+    if (name) { await new Promise((r) => setTimeout(r, 4000)); return { data: { loggedInAs: name }, type: "application/json" }; }
+  }
+  return { data: { loggedInAs: null, timedOut: true }, type: "application/json" };
+};
+`;
+
+interface ScriptOutput {
+  state: "ok" | "logged_out" | "blocked" | "error";
+  detail?: string;
+  me?: string;
+  after?: string | null;
+  before?: string | null;
+  children?: Array<{ kind?: string; data?: RedditPost }>;
+}
+
+function browserOf(config: Record<string, string>): { browser: string; profile: string } {
+  const browser = config.browser?.trim();
+  if (!browser) throw new RedditError("select a Browserless connector", 400);
+  const profile = config.profile?.trim() || DEFAULT_PROFILE;
+  return { browser, profile };
+}
+
+const LOGIN_HELP = (browserName: string, profile: string) =>
+  `Run this connector's start_login command and sign in to Reddit through the debugger it describes (profile "${profile}" of the Browserless connector "${browserName}"), then run check_login or Check health.`;
+
+/** Run the page script in the chosen Browserless instance and translate Reddit conditions into typed errors. */
+async function inBrowser(host: ConnectorHost | undefined, config: Record<string, string>, context: Record<string, unknown>): Promise<ScriptOutput> {
+  if (!host) throw new RedditError("platform not connected", 503);
+  const { browser, profile } = browserOf(config);
+  const all = await host.listInstances("browserless");
+  const inst = all.find((i) => i.id === browser);
+  if (!inst) throw new RedditError("the selected Browserless connector no longer exists — pick another one", 409);
+  if (!inst.enabled) throw new RedditError(`Browserless connector "${inst.name}" is disabled`, 409);
+
+  const res = (await host.invokeInstance(browser, "run_script", { code: REDDIT_SCRIPT, profile, context: JSON.stringify(context), timeoutMs: 90_000 })) as { result?: { data?: ScriptOutput } | ScriptOutput };
+  const out = ((res?.result as { data?: ScriptOutput } | undefined)?.data ?? res?.result) as ScriptOutput | undefined;
+  if (!out || typeof out !== "object" || !("state" in out)) throw new RedditError("unexpected answer from the browser script", 502);
+
+  if (out.state === "logged_out") throw new ActionRequiredError(`Not logged in to Reddit. ${LOGIN_HELP(inst.name, profile)}`);
+  if (out.state === "blocked") throw new ActionRequiredError(`Reddit is challenging this browser (${out.detail ?? "blocked"}). ${LOGIN_HELP(inst.name, profile)}`);
+  if (out.state === "error") throw new RedditError(`Reddit: ${out.detail ?? "unknown error"}`, 502);
+  return out;
+}
+
+// ----------------------------------------------------------------- template ---
+
 export const redditTemplate: ConnectorTemplate = {
   id: "reddit",
   name: "Reddit",
-  description: "Read an account's saved posts with cursor pagination and remove posts from saved. Uses a permanent Reddit OAuth refresh token.",
+  description: "Read an account's saved posts with cursor pagination and remove posts from saved. Works through a logged-in browser profile in a Browserless connector — you log in once by hand; if the session is lost the connector shows \"action required\" until you log in again.",
   icon: "reddit",
   fields: [
-    { key: "clientId", label: "OAuth client ID", required: true, placeholder: "14-character app client ID", help: "Create an app at reddit.com/prefs/apps. A script app is recommended." },
-    { key: "clientSecret", label: "OAuth client secret", secret: true, optional: true, placeholder: "Leave empty for an installed app", help: "Required for script and web apps; installed apps have no secret." },
-    { key: "refreshToken", label: "OAuth refresh token", secret: true, required: true, help: "Request a permanent token with scopes: identity, history, read, save." },
-    { key: "username", label: "Reddit username", optional: true, placeholder: "Auto-detect from OAuth", help: "Optional. Without it, Toolkit looks up the authorized account automatically." },
+    { key: "browser", label: "Browserless connector", type: "select", required: true, help: "The browser that holds the Reddit login. Create a Browserless connector first.", emptyHelp: "No Browserless connector yet — create one first." },
+    { key: "profile", label: "Browser profile", optional: true, placeholder: DEFAULT_PROFILE, help: "Chrome profile inside that browser. Use a different profile per Reddit account." },
   ],
   commands: [
     {
       name: "get_saved_posts",
-      description: "Get the authorized Reddit account's saved posts (not comments), newest first. Pass the returned after cursor to fetch the next page.",
+      description: "Get the logged-in Reddit account's saved posts (not comments), newest first. Pass the returned after cursor to fetch the next page.",
       params: {
         limit: { type: "number", description: "Number of saved items to request per page, 1–100 (default 25). Pages can contain fewer posts because saved comments are omitted." },
         after: { type: "string", description: "Cursor returned by the previous page; omit for the first page." },
@@ -179,42 +227,79 @@ export const redditTemplate: ConnectorTemplate = {
     },
     {
       name: "unsave_post",
-      description: "Remove a post from the authorized Reddit account's saved items.",
+      description: "Remove a post from the logged-in Reddit account's saved items.",
       params: {
         postId: { type: "string", description: "Post id, t3 fullname, or Reddit post URL (from get_saved_posts).", required: true },
       },
     },
+    {
+      name: "start_login",
+      description: "Start a login session for this account: opens Reddit's login page in the browser profile and waits until you have signed in (by hand, through the Browserless debugger — captchas and 2FA need a human). Returns the tunnel command and debugger URL. When the login is seen, call check_login (or Check health) to finish.",
+      params: {},
+    },
+    { name: "check_login", description: "Is the login session finished? On success the instance leaves action required immediately.", params: { sessionId: { type: "string", description: "From start_login.", required: true } } },
+    { name: "cancel_login", description: "Abort the login session and release the browser profile.", params: {} },
   ],
   broadcasts: [],
+  recheckIntervalMs: RECHECK_INTERVAL_MS,
 
-  async healthCheck(config) {
-    required(config, "clientId");
-    required(config, "refreshToken");
-    await accountName(config);
+  async fieldOptions(key, host) {
+    if (key !== "browser") return [];
+    return (await host.listInstances("browserless")).map((i) => ({ value: i.id, label: `${i.name}${i.enabled ? "" : " (disabled)"}` }));
+  },
+
+  async healthCheck(config, host): Promise<HealthResult> {
+    browserOf(config);
+    if (!host) return { status: "ok" };
+    await inBrowser(host, config, { op: "whoami" });
+    return { status: "ok" };
   },
 
   async execute(command, params, rt: ConnectorRuntime) {
     if (command === "get_saved_posts") {
       const limit = pageLimit(params.limit);
       const after = params.after === undefined || params.after === null ? "" : String(params.after).trim();
-      const username = await accountName(rt.config);
-      const query = new URLSearchParams({ limit: String(limit), raw_json: "1" });
-      if (after) query.set("after", after);
-      const listing = await redditFetch<RedditListing>(rt.config, `/user/${encodeURIComponent(username)}/saved?${query}`);
-      const data = listing?.data;
+      const out = await inBrowser(rt.host, rt.config, { op: "saved", limit, after });
       return {
-        username,
-        posts: (data?.children ?? []).filter((child) => child.kind === "t3" && child.data).map((child) => postOut(child.data!)),
-        after: data?.after ?? null,
-        before: data?.before ?? null,
+        username: out.me,
+        posts: (out.children ?? []).filter((child) => child.kind === "t3" && child.data).map((child) => postOut(child.data!)),
+        after: out.after ?? null,
+        before: out.before ?? null,
         limit,
       };
     }
 
     if (command === "unsave_post") {
       const fullname = postFullname(params.postId);
-      await redditFetch<void>(rt.config, "/api/unsave", { method: "POST", body: new URLSearchParams({ id: fullname }) });
+      await inBrowser(rt.host, rt.config, { op: "unsave", fullname });
       return { success: true, postId: fullname.replace(/^t3_/, ""), fullname, saved: false };
+    }
+
+    if (command === "start_login" || command === "check_login" || command === "cancel_login") {
+      if (!rt.host) throw new RedditError("platform not connected", 503);
+      const { browser, profile } = browserOf(rt.config);
+      const host = rt.host;
+      if (command === "start_login") {
+        const started = (await host.invokeInstance(browser, "start_session", {
+          code: REDDIT_LOGIN_SCRIPT, profile, context: JSON.stringify({ maxMs: 14 * 60_000 }), ttlMinutes: 15,
+        })) as Record<string, unknown>;
+        return {
+          ...started,
+          next: [
+            "Open the SSH tunnel (tunnel), then open debuggerUrl in your browser and pick the Reddit page of the running session (or use chrome://inspect).",
+            "Sign in to Reddit there, including any captcha/2FA. Don't browse other Reddit pages first.",
+            "Then run check_login with the sessionId (or Check health). You do not need to close anything: the session ends by itself once it sees you logged in.",
+          ],
+        };
+      }
+      if (command === "cancel_login") return host.invokeInstance(browser, "cancel_session", { profile });
+      const sessionId = String(params.sessionId ?? "").trim();
+      const info = (await host.invokeInstance(browser, "session_status", { sessionId })) as { running: boolean; result: unknown };
+      if (info.running) return { done: false, message: "Still waiting for you to log in." };
+      const data = ((info.result as { data?: { loggedInAs?: string | null; timedOut?: boolean } } | null)?.data) ?? {};
+      if (!data.loggedInAs) return { done: true, loggedIn: false, message: data.timedOut ? "The login session timed out before a login was seen. Run start_login again." : "The login session ended without a login." };
+      await rt.setStatus("ok", null);
+      return { done: true, loggedIn: true, username: data.loggedInAs };
     }
 
     throw new RedditError(`unknown Reddit command "${command}"`, 404);
