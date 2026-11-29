@@ -1,22 +1,20 @@
-// Scaffolded stub server — the app is not implemented yet (see AGENTS.md).
-// It still serves its bundled webapp (outside /api), registers + heartbeats with the control
-// plane so `pnpm local` can boot the whole ecosystem; it has no database yet,
-// so only the lightweight session is started (no Postgres is provisioned).
-import Fastify from "fastify";
-import { startTwoDbSession } from "@twodb/twodb-core";
-import { webappRewriteUrl, registerWebapp, webappDist } from "@twodb/twodb-core/webapp";
+import { connectTwoDb } from "@twodb/twodb-core";
 import { manifest } from "./manifest.js";
+import { buildServer } from "./server.js";
+import type { Integrations } from "./types.js";
 
-const port = Number(process.env.PORT ?? 6412);
-const httpUrl = process.env.HTTP_URL ?? `http://localhost:${port}`;
-
-const app = Fastify({ logger: true, rewriteUrl: webappRewriteUrl });
-app.get("/healthz", async () => ({ ok: true, app: manifest.slug, scaffolded: true }));
-await registerWebapp(app, { distDir: webappDist(import.meta.dirname) });
-await app.listen({ port, host: "0.0.0.0" });
-
-startTwoDbSession({ manifest: { ...manifest, version: "0.1.0" }, httpUrl })
-  .then((session) => {
-    for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => void session.close());
-  })
-  .catch((err) => console.warn(`[${manifest.slug}] registration with TwoDB failed:`, err.message));
+async function main() {
+  const port = Number(process.env.PORT ?? 6412), httpUrl = process.env.HTTP_URL ?? `http://localhost:${port}`;
+  const twodb = await connectTwoDb({ manifest, httpUrl, skipConnections: true });
+  const integrations: Integrations = {
+    async call(app, path, ctx, init = {}) {
+      const res = await twodb.serviceFetch(app, ctx.workspaceId, path, { method: init.method ?? (init.body === undefined ? "GET" : "POST"), scopes: ["gateway.act"], headers: { "content-type": "application/json", "x-twodb-space-ids": ctx.spaceId }, body: init.body === undefined ? undefined : JSON.stringify(init.body), signal: AbortSignal.timeout(init.timeoutMs ?? 60_000) });
+      const text = await res.text(); let body: any = text; try { body = text ? JSON.parse(text) : null; } catch {}
+      return { status: res.status, body };
+    },
+  };
+  const app = await buildServer({ databaseUrl: twodb.config.postgres.connectionString }, integrations);
+  await app.listen({ host: "0.0.0.0", port });
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { void app.close(); void twodb.close(); });
+}
+main().catch(e => { console.error(e); process.exitCode = 1; });

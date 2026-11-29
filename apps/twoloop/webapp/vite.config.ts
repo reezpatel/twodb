@@ -22,6 +22,7 @@ const devHttps = rootEnv("DEV_HTTPS") === "true";
 const certPath = path.resolve(__dirname, "../../../.dev-certs/dev.pem");
 const keyPath = path.resolve(__dirname, "../../../.dev-certs/dev-key.pem");
 const hasCerts = existsSync(certPath) && existsSync(keyPath);
+const gateway = rootEnv("TWODB_GATEWAY_URL") ?? "http://localhost:6400";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -30,6 +31,10 @@ export default defineConfig({
     strictPort: true,
     host: true,
     ...(devHttps && hasCerts ? { https: { cert: readFileSync(certPath), key: readFileSync(keyPath) } } : {}),
+    proxy: {
+      "/api": { target: gateway, changeOrigin: true, rewrite: (p) => `/apps/twoloop${p}` },
+      "/registry": { target: gateway, changeOrigin: true },
+    },
   },
 });
 

@@ -1,7 +1,46 @@
 {
   "name": "TwoLoop",
   "slug": "twoloop",
-  "generatedAt": "2026-11-15T19:04:19.165Z",
-  "jobs": [],
+  "generatedAt": "2026-11-29T10:31:32.404Z",
+  "jobs": [
+    {
+      "type": "twoloop.execution.start",
+      "description": "Initialize a durable workflow execution and schedule its ready nodes.",
+      "direction": "produces+consumes",
+      "relatedApps": [],
+      "payload": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "executionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "executionId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "twoloop.node.execute",
+      "description": "Resolve a node's input, execute it, persist output and schedule successors.",
+      "direction": "produces+consumes",
+      "relatedApps": [],
+      "payload": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "nodeExecutionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nodeExecutionId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
   "events": []
 }
