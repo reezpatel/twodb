@@ -10,7 +10,8 @@ import { executeSubagentTool, executeSpawnSubagent, executeWaitSubagent, execute
  *  - invoke_subagent: blocking — runs one subagent and returns its summary.
  *  - spawn_subagent + wait_subagent: spawn returns immediately (children run in
  *    the background), so several spawn calls in one turn run subagents in
- *    parallel; wait_subagent polls each for its summary.
+ *    parallel; wait_subagent blocks until they finish and returns the summaries
+ *    (all at once when called with no sessionId).
  */
 
 const SUBAGENT_TARGET_PARAMS = {
@@ -59,10 +60,10 @@ export function subagentTools(): ToolSpec[] {
     {
       name: "wait_subagent",
       description:
-        "Returns the final summary of a subagent started with spawn_subagent once it has finished. " +
-        "Pass the sessionId returned by spawn_subagent. If it is still running this returns a 'still running' note — " +
-        "finish your other work, then call wait_subagent again. Call it once per spawned subagent to collect every result.",
-      parameters: { type: "object", properties: { sessionId: { type: "string", description: "sessionId returned by spawn_subagent" } }, required: ["sessionId"] },
+        "Blocks until spawned subagents finish and returns their final summaries. " +
+        "Call it with NO arguments to wait for every subagent you spawned this turn and get all summaries at once (the usual way to collect parallel results), " +
+        "or pass a sessionId to wait for just one. After this returns, the subagent summaries are in your context.",
+      parameters: { type: "object", properties: { sessionId: { type: "string", description: "sessionId returned by spawn_subagent; omit to wait for all spawned subagents" } } },
       async execute(args, ctx) {
         return executeWaitSubagent(args, ctx);
       },

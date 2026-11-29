@@ -148,12 +148,14 @@ export async function executeSpawnSubagent(args: Record<string, unknown>, ctx: T
   if (spawned.error || !spawned.session || !spawned.agent || !spawned.model) return spawned.error ?? "failed to spawn subagent";
   const session = spawned.session;
   const promise = runChild(ctx, session, spawned.agent, spawned.model);
-  registerChildRun(session.id, promise);
+  registerChildRun(session.id, ctx.session.id, session.title, promise);
   return JSON.stringify({ sessionId: session.id, title: session.title, status: "started" });
 }
 
 // --- Child run registry: spawn resolves here; wait_subagent / check_subagent_status read it.
 interface ChildRun {
+  parentId: string;
+  title: string;
   promise: Promise<string>;
   settled: boolean;
   result?: string;
@@ -161,8 +163,8 @@ interface ChildRun {
 }
 const childRuns = new Map<string, ChildRun>();
 
-function registerChildRun(sessionId: string, promise: Promise<string>): void {
-  const entry: ChildRun = { promise, settled: false };
+function registerChildRun(sessionId: string, parentId: string, title: string, promise: Promise<string>): void {
+  const entry: ChildRun = { parentId, title, promise, settled: false };
   childRuns.set(sessionId, entry);
   promise
     .then((result) => {
@@ -175,31 +177,46 @@ function registerChildRun(sessionId: string, promise: Promise<string>): void {
     });
 }
 
+/** Settle one entry (await if still running) and return its display string. */
+async function settleEntry(sessionId: string, entry: ChildRun): Promise<string> {
+  if (!entry.settled) {
+    try {
+      entry.result = await entry.promise;
+    } catch (e) {
+      entry.error = (e as Error).message;
+    }
+    entry.settled = true;
+  }
+  childRuns.delete(sessionId);
+  return entry.error ? `${entry.title}: subagent failed: ${entry.error}` : `${entry.title}: ${entry.result ?? "(no output)"}`;
+}
+
 /**
- * wait_subagent execution: returns the subagent's summary once it has finished.
- * Non-blocking — if the child is still running it returns a "still running"
- * note and the model calls it again (this keeps several wait_subagent calls in
- * one turn from serializing, since the loop runs tool calls sequentially).
+ * wait_subagent execution — a blocking barrier.
+ * With a sessionId: block until that spawned child finishes, return its summary.
+ * Without: block until EVERY subagent this session spawned has finished and
+ * return all summaries together (one tool result). This is the reliable way for
+ * the loop to collect parallel results without depending on the model polling.
  */
 export async function executeWaitSubagent(args: Record<string, unknown>, ctx: ToolContext): Promise<string> {
-  const sessionId = String(args.sessionId ?? "");
-  if (!sessionId) return "sessionId required";
-  const child = await ctx.repo.getSession(ctx.session.workspace_id, sessionId);
-  if (!child) return "unknown session";
-  const entry = childRuns.get(sessionId);
-  if (entry) {
-    if (!entry.settled) {
-      return `subagent ${sessionId} is still running — call wait_subagent again (do other work first if you can).`;
-    }
-    childRuns.delete(sessionId);
-    return entry.error ? `subagent failed: ${entry.error}` : entry.result ?? "(no output)";
+  const sessionId = String(args.sessionId ?? "").trim();
+  if (sessionId) {
+    const child = await ctx.repo.getSession(ctx.session.workspace_id, sessionId);
+    if (!child) return "unknown session";
+    const entry = childRuns.get(sessionId);
+    if (entry) return settleEntry(sessionId, entry);
+    // Not spawned in this process (blocking invoke, another viewer, or a restart):
+    // report the latest assistant message from the transcript.
+    const msgs = await ctx.repo.listSessionMessages(sessionId);
+    const last = [...msgs].reverse().find((m) => m.role === "assistant" && m.content.trim());
+    if (last) return last.content.slice(0, 30_000);
+    return "subagent produced no output yet";
   }
-  // Not spawned in this process (blocking invoke, another viewer, or a restart):
-  // report the latest assistant message from the transcript.
-  const msgs = await ctx.repo.listSessionMessages(sessionId);
-  const last = [...msgs].reverse().find((m) => m.role === "assistant" && m.content.trim());
-  if (last) return last.content.slice(0, 30_000);
-  return "subagent produced no output yet";
+  // Barrier: wait for every child spawned by this parent session.
+  const mine = [...childRuns.entries()].filter(([, e]) => e.parentId === ctx.session.id);
+  if (mine.length === 0) return "no spawned subagents to wait for";
+  const summaries = await Promise.all(mine.map(([id, e]) => settleEntry(id, e)));
+  return summaries.join("\n\n---\n\n");
 }
 
 /** check_subagent_status: non-blocking snapshot of a subagent session. */
