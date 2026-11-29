@@ -86,7 +86,7 @@ export function InstanceDialog({ data, template, initial, onClose }: {
                   {options[f.key]?.items.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
                 {options[f.key]?.error ? <p className="mt-1 text-[11px] text-destructive">{options[f.key]!.error}</p> : null}
-                {options[f.key] && !options[f.key]!.error && options[f.key]!.items.length === 0 ? <p className="mt-1 text-[11px] text-ink-muted">No runner with the ai-pipelines capability is online. Start one with <code>two-runner --pipelines</code>.</p> : null}
+                {options[f.key] && !options[f.key]!.error && options[f.key]!.items.length === 0 ? <p className="mt-1 text-[11px] text-ink-muted">{f.emptyHelp ?? "No options available."}</p> : null}
               </>
             ) : (
               <input

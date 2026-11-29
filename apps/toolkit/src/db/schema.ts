@@ -37,7 +37,7 @@ export interface ConnectorInstanceRow {
   scope_ids_json: string;
   /** Empty = visible to every agent; else only these Artisan agent ids. */
   agent_ids_json: string;
-  /** Last health-check outcome: ok | error | null (never run). */
+  /** Last status: ok | running | stopped | action_required | error | null (never run). */
   health_status: string | null;
   health_error: string | null;
   health_checked_at: string | null;

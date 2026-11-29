@@ -13,6 +13,26 @@
  *    queues can't.
  */
 
+/**
+ * Instance status, stored in connector_instance.health_status:
+ *  - ok:              reachable / working (generic "connected")
+ *  - running:         the connector manages a process/container and it is up
+ *  - stopped:         managed process is deliberately not running
+ *  - action_required: a human has to do something (log in, approve, ...) — not an error, commands fail until it is done
+ *  - error:           unexpected failure
+ */
+export type InstanceStatus = "ok" | "running" | "stopped" | "action_required" | "error";
+
+/** Throw from healthCheck/execute when a human must act (e.g. log in). Maps to HTTP 409 and the action_required status. */
+export class ActionRequiredError extends Error {
+  readonly status = 409;
+  readonly code = "action_required";
+  constructor(message: string) { super(message); this.name = "ActionRequiredError"; }
+}
+
+/** Optional return value of healthCheck: a status other than the default "ok". */
+export interface HealthResult { status?: InstanceStatus; message?: string }
+
 export interface ConnectorField {
   key: string;
   label: string;
@@ -25,6 +45,8 @@ export interface ConnectorField {
   help?: string;
   /** "select" fields are filled from a server-side option source (see GET /connector-templates/:id/fields/:key/options). */
   type?: "text" | "select";
+  /** Shown under a select that has no options (e.g. "No Browserless connector yet — create one first."). */
+  emptyHelp?: string;
 }
 
 export interface ConnectorCommand {
@@ -50,6 +72,8 @@ export interface ConnectorRuntime {
   /** Emit a broadcast event: fans out to listeners AND all requested queues. */
   emit(event: string, payload: unknown): Promise<void>;
   log(message: string): void;
+  /** Record this instance's status (e.g. running, or action_required with what the user must do). */
+  setStatus(status: InstanceStatus, message?: string | null): Promise<void>;
   /** Platform services (absent in unit tests / dev-direct without a control plane). */
   host?: ConnectorHost;
 }
@@ -64,6 +88,10 @@ export interface ConnectorHost {
   presign(ops: Array<{ method: "GET" | "PUT"; key: string; expiresIn?: number; contentType?: string }>): Promise<Array<{ key: string; url: string }>>;
   /** Run registry: output prefixes + upload bookkeeping for pipeline runs. */
   runs: import("../runs.js").RunRegistry;
+  /** Enabled-or-not instances of a template in this workspace (for `select` fields that reference another connector). */
+  listInstances(templateId: string): Promise<Array<{ id: string; name: string; enabled: boolean; status: string | null }>>;
+  /** Run a command on another instance of this workspace (e.g. Reddit → Browserless run_script). Throws what the command throws. */
+  invokeInstance(instanceId: string, command: string, params?: Record<string, unknown>): Promise<unknown>;
 }
 
 export interface ConnectorTemplate {
@@ -76,8 +104,19 @@ export interface ConnectorTemplate {
   broadcasts: BroadcastEventSpec[];
   /** Poll period while enabled (0/null = no background activity). */
   pollIntervalMs?: number;
-  /** Health-check the config (called on save + from the UI). Throw on failure. */
-  healthCheck(config: Record<string, string>): Promise<void>;
+  /**
+   * While an instance is `action_required`, re-run healthCheck this often so it recovers by itself once the human has
+   * acted (e.g. logged in). Healthy instances are not re-checked. 0/undefined = never.
+   */
+  recheckIntervalMs?: number;
+  /**
+   * Health-check the config (called on save + from the UI). Throw on failure; throw ActionRequiredError when a human
+   * has to act (the instance is still saved); return { status } to report running/stopped instead of plain "ok".
+   * `host` is absent in unit tests / without a control plane.
+   */
+  healthCheck(config: Record<string, string>, host?: ConnectorHost): Promise<void | HealthResult>;
+  /** Fill in generated values (e.g. a random token) on create/update, before the config is stored. */
+  prepareConfig?(config: Record<string, string>): Record<string, string>;
   /** Options for a `select` field, given the other config values entered so far. */
   fieldOptions?(fieldKey: string, host: ConnectorHost): Promise<Array<{ value: string; label: string }>>;
   /** Per-instance commands (e.g. the pipelines a chosen runner advertises). Replaces `commands` when it resolves. */

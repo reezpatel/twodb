@@ -10,7 +10,7 @@ import { createToolkitRepo, type ToolkitRepo } from "./db/repository.js";
 import { readForwardedContext, type ForwardedContext } from "./gateway-context.js";
 import { MCP_TRANSPORTS, NAME_RE, validUrl, parseHeaders, parseMcpServersJson, validateScope, type McpTransport } from "./mcp.js";
 import { listTemplates, getTemplate } from "./connectors/registry.js";
-import type { ConnectorTemplate, ConnectorRuntime, ConnectorCommand, ConnectorHost } from "./connectors/types.js";
+import { ActionRequiredError, type ConnectorTemplate, type ConnectorRuntime, type ConnectorCommand, type ConnectorHost, type InstanceStatus } from "./connectors/types.js";
 import { RunRegistry, outputKey } from "./runs.js";
 import { startPoller } from "./poller.js";
 import { decryptSecret } from "./crypto.js";
@@ -197,6 +197,16 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
         try { body = text ? JSON.parse(text) : null; } catch { /* plain text */ }
         return { status: res.status, body };
       },
+      async listInstances(templateId) {
+        const rows = await repo.instances.list(workspaceId);
+        return rows.filter((r) => r.template_id === templateId).map((r) => ({ id: r.id, name: r.name, enabled: Number(r.enabled) === 1, status: r.health_status }));
+      },
+      async invokeInstance(targetId, command, params = {}) {
+        const live = await repo.instances.getLive(workspaceId, targetId);
+        if (!live) throw Object.assign(new Error(`connector instance ${targetId} no longer exists`), { status: 409 });
+        if (Number(live.row.enabled) !== 1) throw Object.assign(new Error(`connector "${live.row.name}" is disabled`), { status: 409 });
+        return runCommand(live.row, live.config, command, params);
+      },
       async presign(ops) {
         const res = await platform.gatewayFetch("/registry/s3/presign", {
           method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ops }),
@@ -238,7 +248,33 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     async setState(state) { await repo.state.set(row.workspace_id, row.id, JSON.stringify(state)); },
     async emit(event, payload) { await publishBroadcast(row.workspace_id, row.id, event, payload); },
     log: (m) => app.log.info({ instance: row.name }, m),
+    async setStatus(status, message = null) { await repo.instances.setHealth(row.workspace_id, row.id, status, message); },
   });
+
+  /** Execute a template command, mapping ActionRequiredError → status action_required (+ 409). Used by the invoke route and invokeInstance. */
+  const runCommand = async (row: Selectable<ConnectorInstanceRow>, config: Record<string, string>, command: string, params: Record<string, unknown>): Promise<unknown> => {
+    const template = getTemplate(row.template_id)!;
+    const rt = makeRuntime(row, config);
+    try {
+      const output = await template.execute(command, params, rt);
+      if (row.health_status === "action_required") await repo.instances.setHealth(row.workspace_id, row.id, "ok", null);
+      return output;
+    } catch (err) {
+      if (err instanceof ActionRequiredError) await repo.instances.setHealth(row.workspace_id, row.id, "action_required", err.message);
+      throw err;
+    }
+  };
+
+  /** Run a template health check and translate the outcome to a stored status. Never throws. */
+  const evaluateHealth = async (template: ConnectorTemplate, workspaceId: string, instanceId: string, config: Record<string, string>): Promise<{ status: InstanceStatus; message: string | null }> => {
+    try {
+      const res = await template.healthCheck(config, hostFor(workspaceId, instanceId));
+      return { status: res?.status ?? "ok", message: res?.message ?? null };
+    } catch (err) {
+      if (err instanceof ActionRequiredError) return { status: "action_required", message: err.message };
+      return { status: "error", message: (err as Error).message ?? String(err) };
+    }
+  };
 
   /** Decrypt stored config for an instance row (server-side only). */
   const decryptConfig = (template: ConnectorTemplate, row: Selectable<ConnectorInstanceRow>): Record<string, string> => {
@@ -453,16 +489,15 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
       const v = incoming[field.key];
       if (field.required !== false && !field.optional && !String(v ?? "").trim()) return reply.code(400).send({ error: `field "${field.label}" is required` });
     }
-    const config: Record<string, string> = {};
+    let config: Record<string, string> = {};
     for (const field of template.fields) config[field.key] = incoming[field.key] ?? "";
+    if (template.prepareConfig) config = template.prepareConfig(config);
 
-    // health-check unless forced
+    // health-check unless forced. action_required is not a failure: the instance is saved and shows what the user must do.
+    let initial: { status: InstanceStatus; message: string | null } = { status: "ok", message: null };
     if (!b.force) {
-      try {
-        await template.healthCheck(config);
-      } catch (err) {
-        return reply.code(502).send({ error: `health check failed: ${(err as Error).message}` });
-      }
+      initial = await evaluateHealth(template, ctx.workspaceId, "", config);
+      if (initial.status === "error") return reply.code(502).send({ error: `health check failed: ${initial.message}` });
     }
     const scope = parseScope(b.scope);
     if ("error" in scope) return reply.code(400).send({ error: scope.error });
@@ -470,8 +505,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     if ("error" in agentIds) return reply.code(400).send({ error: agentIds.error });
 
     const row = await repo.instances.create({ workspaceId: ctx.workspaceId, template, name, config, enabled: b.enabled !== false, scopeAll: scope.all, scopeIds: scope.ids, agentIds });
-    await repo.instances.setHealth(ctx.workspaceId, row.id, "ok", null);
-    return reply.code(201).send(instanceOut(repo, row));
+    await repo.instances.setHealth(ctx.workspaceId, row.id, initial.status, initial.message);
+    return reply.code(201).send(instanceOut(repo, (await repo.instances.get(ctx.workspaceId, row.id)) ?? row));
   });
 
   app.get("/instances/:id", async (req, reply) => {
@@ -507,16 +542,14 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
       for (const [k, v] of Object.entries(b.config)) incoming[k] = String(v ?? "");
       const resolved = resolveConfig(template, row, incoming);
       if ("error" in resolved) return reply.code(400).send({ error: resolved.error });
-      const recheck = b.force !== true;
-      if (recheck) {
-        try {
-          await template.healthCheck(resolved.config);
-        } catch (err) {
-          return reply.code(502).send({ error: `health check failed: ${(err as Error).message}` });
-        }
+      const nextConfig = template.prepareConfig ? template.prepareConfig(resolved.config) : resolved.config;
+      let next: { status: InstanceStatus; message: string | null } = { status: "ok", message: null };
+      if (b.force !== true) {
+        next = await evaluateHealth(template, ctx.workspaceId, id, nextConfig);
+        if (next.status === "error") return reply.code(502).send({ error: `health check failed: ${next.message}` });
       }
-      await repo.instances.updateConfig(ctx.workspaceId, id, template, resolved.config);
-      await repo.instances.setHealth(ctx.workspaceId, id, "ok", null);
+      await repo.instances.updateConfig(ctx.workspaceId, id, template, nextConfig);
+      await repo.instances.setHealth(ctx.workspaceId, id, next.status, next.message);
     }
 
     if (b.enabled !== undefined) await repo.instances.update(ctx.workspaceId, id, { enabled: b.enabled ? 1 : 0 });
@@ -549,12 +582,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     const live = await repo.instances.getLive(ctx.workspaceId, id);
     if (!live) return reply.code(404).send({ error: "not found" });
     const template = getTemplate(live.row.template_id)!;
-    try {
-      await template.healthCheck(live.config);
-      await repo.instances.setHealth(ctx.workspaceId, id, "ok", null);
-    } catch (err) {
-      await repo.instances.setHealth(ctx.workspaceId, id, "error", (err as Error).message);
-    }
+    const outcome = await evaluateHealth(template, ctx.workspaceId, id, live.config);
+    await repo.instances.setHealth(ctx.workspaceId, id, outcome.status, outcome.message);
     const updated = await repo.instances.get(ctx.workspaceId, id);
     return instanceOut(repo, updated!);
   });
@@ -727,9 +756,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
 
     const live = await repo.instances.getLive(ctx.workspaceId, instanceRow.id);
     if (!live) return reply.code(404).send({ error: "instance not found" });
-    const rt = makeRuntime(live.row, live.config);
     try {
-      const output = await template.execute(command, params, rt);
+      const output = await runCommand(live.row, live.config, command, params);
       return { output };
     } catch (err: any) {
       const status = typeof err?.status === "number" && err.status >= 400 && err.status < 600 ? err.status : 502;
@@ -911,7 +939,7 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   // ============================================================ boot ========
-  const poller = startPoller({ db, repo, publish: publishBroadcast, log: (m, d) => app.log.info(d ?? {}, m) });
+  const poller = startPoller({ db, repo, publish: publishBroadcast, log: (m, d) => app.log.info(d ?? {}, m), hostFor, evaluateHealth });
 
   const close = async () => {
     poller.stop();

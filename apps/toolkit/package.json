@@ -9,7 +9,7 @@
     "start": "tsx src/index.ts",
     "gen:docs": "tsx scripts/gen-docs.ts",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/**/*.test.ts"
+    "test": "tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@twodb/core-async": "workspace:*",

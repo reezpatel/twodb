@@ -4,6 +4,7 @@ import { Badge } from "../lib/badge.js";
 import { DataTable, TableCard, TableEmpty, Td, Tr } from "../lib/data-table.js";
 import { formatRelative } from "../lib/format.js";
 import type { ConnectorInstance, ConnectorTemplate } from "../lib/toolkit-client.js";
+import { instanceStatus } from "../lib/instance-status.js";
 
 export interface InstancesTableProps {
   instances: ConnectorInstance[];
@@ -13,8 +14,6 @@ export interface InstancesTableProps {
   onDelete: (i: ConnectorInstance) => void;
 }
 
-const healthTone = (i: ConnectorInstance) => (!i.enabled ? "neutral" : i.healthStatus === "error" ? "danger" : i.healthStatus === "ok" ? "success" : "warning");
-const healthLabel = (i: ConnectorInstance) => (!i.enabled ? "disabled" : i.healthStatus === "error" ? "error" : i.healthStatus === "ok" ? "connected" : "unchecked");
 
 /** Dumb table of configured (active) connector instances. */
 export function InstancesTable(props: InstancesTableProps) {
@@ -28,13 +27,13 @@ export function InstancesTable(props: InstancesTableProps) {
             <Tr key={i.id} onClick={() => props.onOpen(i)}>
               <Td className="font-medium text-ink">
                 <span className="flex items-center gap-2.5">
-                  <span className={`inline-block size-2 rounded-full ${!i.enabled ? "bg-stone-400" : i.healthStatus === "error" ? "bg-destructive" : i.healthStatus === "ok" ? "bg-emerald-500" : "bg-warning"}`} />
+                  <span className={`inline-block size-2 rounded-full ${instanceStatus(i).dot}`} />
                   {i.name}
                 </span>
               </Td>
               <Td>
                 <span title={i.healthError ?? undefined}>
-                  <Badge tone={healthTone(i)}>{healthLabel(i)}</Badge>
+                  <Badge tone={instanceStatus(i).tone}>{instanceStatus(i).label}</Badge>
                 </span>
               </Td>
               <Td hideOnMobile><Badge>{props.templates.find((t) => t.id === i.templateId)?.name ?? i.templateId}</Badge></Td>

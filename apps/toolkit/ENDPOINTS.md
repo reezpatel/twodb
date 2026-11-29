@@ -9,7 +9,7 @@ Central host for external MCP servers and API connectors — connector instances
 - **Capabilities**: none
 - **Core deps**: core-data, core-platform, core-async
 
-_Generated: 2026-11-29T07:32:59.184Z_
+_Generated: 2026-11-29T17:16:05.925Z_
 
 ## Endpoints
 
@@ -865,6 +865,9 @@ Connector instances of the workspace (all templates).
             "type": "string",
             "enum": [
               "ok",
+              "running",
+              "stopped",
+              "action_required",
               "error"
             ]
           },
@@ -922,7 +925,7 @@ Connector instances of the workspace (all templates).
 
 ### `POST /instances` — createConnectorInstance
 
-Configures a new instance of a connector template. Config values for secret fields are encrypted at rest. Runs healthCheck before saving; a failing check is a 502 unless force=true.
+Configures a new instance of a connector template. Config values for secret fields are encrypted at rest. Runs healthCheck before saving; a failing check is a 502 unless force=true; an action_required outcome (a human must act, e.g. log in) is not a failure and the instance is still saved.
 
 - **Auth**: `session-or-apiKey`
 
@@ -1037,6 +1040,9 @@ Configures a new instance of a connector template. Config values for secret fiel
           "type": "string",
           "enum": [
             "ok",
+            "running",
+            "stopped",
+            "action_required",
             "error"
           ]
         },
@@ -1163,6 +1169,9 @@ One instance with its tools (commands) — the instance page's payload.
           "type": "string",
           "enum": [
             "ok",
+            "running",
+            "stopped",
+            "action_required",
             "error"
           ]
         },
@@ -1549,6 +1558,9 @@ Updates name/config/enabled/scope. Secret fields left masked in the request keep
           "type": "string",
           "enum": [
             "ok",
+            "running",
+            "stopped",
+            "action_required",
             "error"
           ]
         },
@@ -1716,6 +1728,9 @@ Runs the template's healthCheck against the stored config and records the outcom
           "type": "string",
           "enum": [
             "ok",
+            "running",
+            "stopped",
+            "action_required",
             "error"
           ]
         },

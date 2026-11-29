@@ -64,6 +64,8 @@ export interface ConnectorField {
   help?: string;
   /** "select": options come from GET /connector-templates/:id/fields/:key/options. */
   type?: "text" | "select";
+  /** Shown under a select with no options. */
+  emptyHelp?: string;
 }
 
 export interface FieldOption { value: string; label: string }
@@ -104,7 +106,7 @@ export interface ConnectorInstance {
   enabled: boolean;
   scope: Scope;
   agentIds: string[];
-  healthStatus: "ok" | "error" | null;
+  healthStatus: "ok" | "running" | "stopped" | "action_required" | "error" | null;
   healthError: string | null;
   healthCheckedAt: string | null;
   config: Record<string, string>;

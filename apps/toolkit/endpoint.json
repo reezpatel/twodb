@@ -11,7 +11,7 @@
     "core-async"
   ],
   "basePath": "/apps/toolkit/api",
-  "generatedAt": "2026-11-29T07:32:59.179Z",
+  "generatedAt": "2026-11-29T17:16:05.920Z",
   "endpoints": [
     {
       "name": "listMcpServers",
@@ -817,6 +817,9 @@
                   "type": "string",
                   "enum": [
                     "ok",
+                    "running",
+                    "stopped",
+                    "action_required",
                     "error"
                   ]
                 },
@@ -876,7 +879,7 @@
       "method": "POST",
       "path": "/instances",
       "auth": "session-or-apiKey",
-      "description": "Configures a new instance of a connector template. Config values for secret fields are encrypted at rest. Runs healthCheck before saving; a failing check is a 502 unless force=true.",
+      "description": "Configures a new instance of a connector template. Config values for secret fields are encrypted at rest. Runs healthCheck before saving; a failing check is a 502 unless force=true; an action_required outcome (a human must act, e.g. log in) is not a failure and the instance is still saved.",
       "request": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -982,6 +985,9 @@
                 "type": "string",
                 "enum": [
                   "ok",
+                  "running",
+                  "stopped",
+                  "action_required",
                   "error"
                 ]
               },
@@ -1101,6 +1107,9 @@
                 "type": "string",
                 "enum": [
                   "ok",
+                  "running",
+                  "stopped",
+                  "action_required",
                   "error"
                 ]
               },
@@ -1480,6 +1489,9 @@
                 "type": "string",
                 "enum": [
                   "ok",
+                  "running",
+                  "stopped",
+                  "action_required",
                   "error"
                 ]
               },
@@ -1633,6 +1645,9 @@
                 "type": "string",
                 "enum": [
                   "ok",
+                  "running",
+                  "stopped",
+                  "action_required",
                   "error"
                 ]
               },

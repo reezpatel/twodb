@@ -3,7 +3,7 @@ import { ulid } from "ulid";
 import { sql } from "kysely";
 import type { ToolkitDb, McpServerRow, ConnectorInstanceRow, EventQueueRow, EventQueueItemRow, BroadcastRow, ConnectorStateRow } from "./schema.js";
 import { encryptSecret, decryptSecret } from "../crypto.js";
-import type { ConnectorTemplate } from "../connectors/types.js";
+import type { ConnectorTemplate, InstanceStatus } from "../connectors/types.js";
 
 const now = () => new Date().toISOString();
 
@@ -105,7 +105,7 @@ export function createToolkitRepo(db: Kysely<ToolkitDb>, encryptionKey: string) 
       await db.deleteFrom("connector_state").where("workspace_id", "=", workspaceId).where("instance_id", "=", id).execute();
       await db.deleteFrom("connector_instance").where("workspace_id", "=", workspaceId).where("id", "=", id).execute();
     },
-    async setHealth(workspaceId: string, id: string, status: "ok" | "error", error: string | null): Promise<void> {
+    async setHealth(workspaceId: string, id: string, status: InstanceStatus, error: string | null): Promise<void> {
       await db.updateTable("connector_instance").set({ health_status: status, health_error: error, health_checked_at: now(), updated_at: now() }).where("workspace_id", "=", workspaceId).where("id", "=", id).execute();
     },
   };

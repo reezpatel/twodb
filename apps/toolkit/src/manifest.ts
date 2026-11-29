@@ -26,7 +26,7 @@ const templateOut = z.object({
 
 const instanceOut = z.object({
   id: z.string(), templateId: z.string(), name: z.string(), enabled: z.boolean(), scope, agentIds: z.array(z.string()),
-  healthStatus: z.enum(["ok", "error"]).nullable(), healthError: z.string().nullable(), healthCheckedAt: z.string().nullable(),
+  healthStatus: z.enum(["ok", "running", "stopped", "action_required", "error"]).nullable(), healthError: z.string().nullable(), healthCheckedAt: z.string().nullable(),
   /** Secret fields are masked (******); plain fields echo their value. */
   config: z.record(z.string(), z.string()),
   createdAt: z.string(), updatedAt: z.string(),
@@ -157,7 +157,7 @@ export const toolkitManifest = defineAppManifest({
       method: "POST",
       path: "/instances",
       auth: "session-or-apiKey",
-      description: "Configures a new instance of a connector template. Config values for secret fields are encrypted at rest. Runs healthCheck before saving; a failing check is a 502 unless force=true.",
+      description: "Configures a new instance of a connector template. Config values for secret fields are encrypted at rest. Runs healthCheck before saving; a failing check is a 502 unless force=true; an action_required outcome (a human must act, e.g. log in) is not a failure and the instance is still saved.",
       request: z.object({
         templateId: z.string(), name: z.string(), config: z.record(z.string(), z.string()),
         enabled: z.boolean().optional(), scope: scope.optional(), agentIds: z.array(z.string()).optional(), force: z.boolean().optional(),

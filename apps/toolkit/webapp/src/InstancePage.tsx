@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Activity, HeartPulse, Loader2, Play, Plus, Radio, Settings2, Trash2, Wrench } from "lucide-react";
 import { toolkitClient, type BroadcastEvent, type ConnectorInstance, type QueueInfo, type Tool } from "./lib/toolkit-client.js";
 import { cn } from "./lib/cn.js";
+import { instanceStatus } from "./lib/instance-status.js";
 import type { ToolkitData } from "./hooks/useToolkitData.js";
 import { ScopePicker } from "./partials/ScopePicker.js";
 import { AgentAccessPicker } from "./partials/AgentAccessPicker.js";
@@ -37,9 +38,10 @@ export function InstancePage({ data, instance, onEdit, onDelete }: { data: Toolk
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] uppercase text-ink-muted">{full?.template.name ?? instance.templateId}</span>
-              <div className={cn("size-2 rounded-full", !instance.enabled ? "bg-outline-strong" : instance.healthStatus === "error" ? "bg-destructive" : instance.healthStatus === "ok" ? "bg-emerald-500" : "bg-warning")} />
+              <div className={cn("size-2 rounded-full", instanceStatus(instance).dot)} />
+              {instance.enabled ? <span className="text-[11px] text-ink-muted">{instanceStatus(instance).label}</span> : null}
               {!instance.enabled ? <span className="text-[11px] text-warning">disabled</span> : null}
-              {instance.healthError ? <span className="truncate text-[11px] text-destructive" title={instance.healthError}>{instance.healthError}</span> : null}
+              {instance.healthError ? <span className={cn("truncate text-[11px]", instance.healthStatus === "action_required" ? "text-warning" : "text-destructive")} title={instance.healthError}>{instance.healthError}</span> : null}
             </div>
             {full?.template.pollIntervalMs ? (
               <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-muted">
