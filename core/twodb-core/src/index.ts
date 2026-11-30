@@ -57,6 +57,8 @@ export interface ConnectOptions {
   pingIntervalMs?: number;
   /** Skip creating the Postgres / S3 handles (config is still returned). */
   skipConnections?: boolean;
+  /** With skipConnections: still create the S3 storage handle (apps that own their DB but want blob storage). */
+  withStorage?: boolean;
   /** Max pool size for Postgres. */
   pgPoolMax?: number;
   onHeartbeatError?: (err: unknown) => void;
@@ -300,7 +302,7 @@ export async function connectTwoDb(options: ConnectOptions = {}): Promise<TwoDbR
 
   let dbHandle: Kysely<any> | null = null;
   let storage: StorageAdapter | null = null;
-  if (!options.skipConnections && config.s3) {
+  if ((!options.skipConnections || options.withStorage) && config.s3) {
     const s3 = config.s3;
     const raw = await createS3Storage({
       bucket: s3.bucket,
