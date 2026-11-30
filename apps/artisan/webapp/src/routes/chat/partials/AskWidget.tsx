@@ -98,13 +98,13 @@ export function AskWidget(props: {
 
   return (
     <div
-      className="my-2 rounded-lg border border-info/40 bg-info/5"
+      className="my-2 flex max-h-[70vh] flex-col rounded-lg border border-info/40 bg-info/5"
       onKeyDown={(e) => {
         if (e.key === "Escape") props.onCancel();
       }}
     >
       {/* header: progress */}
-      <div className="flex items-center gap-2 border-b border-info/20 px-3 py-2">
+      <div className="flex shrink-0 items-center gap-2 border-b border-info/20 px-3 py-2">
         <span className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">{reviewing ? "Review answers" : total > 1 ? `Question ${step + 1} of ${total}` : "Question"}</span>
         {hasReview ? (
           <div className="ml-auto flex items-center gap-1.5">
@@ -129,7 +129,7 @@ export function AskWidget(props: {
       </div>
 
       {reviewing ? (
-        <div className="space-y-1 p-3">
+        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
           {questions.map((qq, i) => {
             const parts = partsOf(drafts[i]);
             const skipped = parts.length === 0;
@@ -161,7 +161,7 @@ export function AskWidget(props: {
           </p>
         </div>
       ) : !q ? null : (
-        <div className="space-y-2.5 p-3">
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
           <p className="text-[13px] font-medium text-ink">{q.question}</p>
           {q.options?.length ? (
             <div className="flex flex-col gap-1">
@@ -211,7 +211,7 @@ export function AskWidget(props: {
       )}
 
       {/* footer: navigation */}
-      <div className="flex items-center gap-2 border-t border-info/20 px-3 py-2">
+      <div className="flex shrink-0 items-center gap-2 border-t border-info/20 px-3 py-2">
         <Button size="sm" variant="ghost" onClick={props.onCancel}>
           Cancel
         </Button>
