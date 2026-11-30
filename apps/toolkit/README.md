@@ -39,6 +39,19 @@ A template signals the last two from `healthCheck`/`execute` by throwing `Action
 (→ `action_required` + 409); `healthCheck` can return `{ status: "running" }`; commands can call
 `rt.setStatus(...)`. Saving an instance whose check says `action_required` still saves it.
 
+## Document converter setup (Office → PDF on a runner)
+
+**Connectors → Available → Document converter → Connect.** Pick the Dispatch **runner** (Docker
+required, same as Browserless). Saving pulls `gotenberg/gotenberg:8` (~1 GB, LibreOffice inside),
+starts it on `127.0.0.1:<port>` of the runner (default 3310) and marks the instance `running`.
+
+`convert({ key, outputKey })` turns docx/doc/xlsx/xls/pptx/ppt/odt/ods/odp/rtf into a PDF. Both
+arguments are **storage keys** of the install's bucket: Toolkit presigns a GET for the input and a
+PUT for the output (gateway `/registry/s3/presign`), and the runner downloads, converts and uploads
+with those URLs. No file bytes pass through Toolkit or the calling app, and the signed URLs travel in
+the exec environment, not the command line. Artisan calls this when a chat upload is an Office file;
+with no enabled converter instance the upload is refused with a clear message.
+
 ## Browserless setup (headless Chromium on a runner)
 
 **Connectors → Available → Browserless → Connect.** Pick the Dispatch **runner** (it needs
