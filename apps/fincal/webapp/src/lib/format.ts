@@ -17,6 +17,7 @@ export type Formatters = ReturnType<typeof makeFormatters>;
 export const pct = (n: number | null | undefined, digits = 1) => (n === null || n === undefined ? "—" : `${n.toFixed(digits)}%`);
 export const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export const thisMonth = () => todayIso().slice(0, 7);
+export const todayYear = () => new Date().getFullYear();
 export const addMonths = (m: string, delta: number) => { const [y, mo] = m.split("-").map(Number); const t = y * 12 + (mo - 1) + delta; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`; };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const monthLabel = (m: string, withYear = false) => { const [y, mo] = m.split("-").map(Number); return `${MONTHS[mo - 1]}${withYear ? ` ${y}` : ""}`; };

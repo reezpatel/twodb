@@ -32,6 +32,9 @@ function NavItem({ item, activeId, onSelect, level = 0, defaultOpen = false }: N
   const isActive = activeId === item.id;
   const hasChildren = !!item.children?.length;
   const [open, setOpen] = React.useState(defaultOpen);
+  // A parent whose descendant is the active route stays expanded (direct navigation / reload).
+  const childActive = hasChildren && item.children!.some((c) => c.id === activeId);
+  React.useEffect(() => { if (childActive) setOpen(true); }, [childActive]);
   const Icon = item.icon;
 
   return (

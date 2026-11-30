@@ -9,7 +9,7 @@ Personal finance per space: accounts (bank/cash/UPI/credit card), expenses, budg
 - **Capabilities**: finance, budgets, investments
 - **Core deps**: core-data, core-platform, core-async
 
-_Generated: 2026-11-15T19:04:19.207Z_
+_Generated: 2026-11-30T06:57:02.946Z_
 
 ## Endpoints
 
@@ -3266,6 +3266,165 @@ Spending analytics over a range (default last 12 months): monthly income/expense
     "to": {
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    }
+  },
+  "required": [
+    "spaceId"
+  ],
+  "additionalProperties": false
+}
+```
+
+**Response**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "propertyNames": {
+    "type": "string"
+  },
+  "additionalProperties": {}
+}
+```
+
+### `GET /finance-plan` — getFinancePlan
+
+Saved finance-planning inputs for this space (or defaults): ages, post-retirement spend, current savings, inflation, saving step-up, legacy amount, growth rates and planned big expenses.
+
+- **Auth**: `session-or-apiKey`
+
+**Request**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "spaceId": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "spaceId"
+  ],
+  "additionalProperties": false
+}
+```
+
+**Response**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "propertyNames": {
+    "type": "string"
+  },
+  "additionalProperties": {}
+}
+```
+
+### `PUT /finance-plan` — saveFinancePlan
+
+Saves the finance-planning inputs (partial update; bigExpenses replaces the list). The projection is computed client-side.
+
+- **Auth**: `session-or-apiKey`
+
+**Request**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "spaceId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "currentAge": {
+      "type": "integer",
+      "minimum": 14,
+      "maximum": 100
+    },
+    "retirementAge": {
+      "type": "integer",
+      "minimum": 15,
+      "maximum": 100
+    },
+    "lifeExpectancy": {
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 120
+    },
+    "postMonthlySpend": {
+      "type": "number",
+      "minimum": 0
+    },
+    "currentSavings": {
+      "type": "number",
+      "minimum": 0
+    },
+    "inflation": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 30
+    },
+    "stepRate": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 50
+    },
+    "stepYears": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "legacyAmount": {
+      "type": "number",
+      "minimum": 0
+    },
+    "preReturn": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 40
+    },
+    "postReturn": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 30
+    },
+    "bigExpenses": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "yearsFromNow": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 150
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "amount",
+          "yearsFromNow"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [

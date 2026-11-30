@@ -21,5 +21,15 @@ registry (`/registry/spaces`), like TwoPlan.
 - **Retirement planner** (server-side projection, what-if, required saving).
 - **Analytics**: monthly trend, category breakdown/trend, method/account split, payees, recurring, 3-month forecast.
 - **Calculators** (client-side): EMI (+prepayment), SIP (+step-up), lumpsum, FD, RD, goal, SWP, FIRE, CAGR, inflation, card payoff, PPF.
+- **Finance planning** (Calculators → first item): how much to save every month from today so the corpus funds retirement and still leaves
+  a chosen amount. Inputs: current/retirement age, life expectancy, post-retirement monthly spend (today's money), already saved, inflation
+  (default 6%), saving step-up % every N years, amount to leave behind, growth before/after retirement, and planned big expenses
+  (name + today's-money amount + years from now, before or after retirement). Monthly model with inflation-linked withdrawals; the
+  engine (`webapp/src/lib/plan.ts`) solves the starting monthly saving exactly (the plan is linear in it), so the end balance lands on
+  the legacy target. Shows headline stats, corpus chart, saving schedule, year-by-year sheet (CSV), today's-money columns; inputs persist
+  per space (`GET/PUT /finance-plan`). **Print** (toolbar) opens a 9-page A4 planner in the browser's print dialog → “Save as PDF”:
+  summary page (KPIs, plain-English summary, corpus chart, assumptions), goals & money-flow page (corpus split donut, lifetime totals,
+  goals table with inflated cost, yearly in/out bars), saving schedule with milestones, monthly tick-off trackers (4 step cards/page),
+  year-by-year table and exact saving-year amounts. Print-only CSS; no PDF dependency.
 
 Not included: live market data, bank/UPI import, recurring-transaction automation, multi-currency conversion, per-user permissions.

@@ -23,7 +23,7 @@ function CalcView({ calc }: { calc: Calculator }) {
   return (
     <div className="grid gap-4 lg:grid-cols-5">
       <Section className="lg:col-span-2">
-        <h2 className="text-base font-semibold">{calc.title}</h2><p className="mb-4 text-sm text-ink-muted">{calc.blurb}</p>
+        <p className="mb-4 text-sm text-ink-muted">{calc.blurb}</p>
         <div className="flex flex-col gap-3">
           {calc.fields.map((f) => (
             <Field key={f.key} label={f.label + (f.suffix ? ` (${f.suffix})` : "")}>
@@ -53,13 +53,14 @@ function CalcView({ calc }: { calc: Calculator }) {
 }
 
 export function CalculatorsPage() {
-  const { calcId = CALCULATORS[0].id, } = useParams();
+  // /calculators redirects to finance-planning; a missing/unknown id falls back to the first quick calculator.
+  const { calcId } = useParams();
   const { spaceId } = useSpace();
   const nav = useNavigate();
   const calc = CALCULATORS.find((c) => c.id === calcId) ?? CALCULATORS[0];
   return (
     <Page wide>
-      <PageHeader title="Calculators" subtitle="Quick what-ifs — nothing here is saved or touches your data" />
+      <PageHeader title={calc.title} subtitle="Quick what-if — nothing here is saved or touches your data" />
       <div className="mb-5 flex flex-wrap gap-1.5">
         {CALCULATORS.map((c) => <button key={c.id} onClick={() => nav(`/s/${spaceId}/calculators/${c.id}`)} className={`rounded-full border px-3 py-1 text-sm ${c.id === calc.id ? "border-outline bg-stone font-medium" : "border-transparent text-ink-muted hover:bg-paper-grid"}`}>{c.title}</button>)}
         <Link to={`/s/${spaceId}/retirement`} className="inline-flex items-center gap-1 rounded-full border border-transparent px-3 py-1 text-sm text-ink-muted hover:bg-paper-grid"><Hourglass className="size-3.5" />Retirement planner →</Link>

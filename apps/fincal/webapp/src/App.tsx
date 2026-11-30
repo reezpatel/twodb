@@ -14,6 +14,7 @@ import { NetWorthPage } from "./routes/networth/NetWorthPage";
 import { RetirementPage } from "./routes/retirement/RetirementPage";
 import { AnalyticsPage } from "./routes/analytics/AnalyticsPage";
 import { CalculatorsPage } from "./routes/calculators/CalculatorsPage";
+import { FinancePlanPage } from "./routes/financeplan/FinancePlanPage";
 import { SettingsPage } from "./routes/settings/SettingsPage";
 
 /** SSO gate: no session -> bounce to the control plane's login at the gateway origin. */
@@ -44,7 +45,8 @@ export function App() {
               <Route path="networth" element={<NetWorthPage />} />
               <Route path="retirement" element={<RetirementPage />} />
               <Route path="analytics" element={<AnalyticsPage />} />
-              <Route path="calculators" element={<CalculatorsPage />} />
+              <Route path="calculators" element={<Navigate to="finance-planning" replace />} />
+              <Route path="calculators/finance-planning" element={<FinancePlanPage />} />
               <Route path="calculators/:calcId" element={<CalculatorsPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>

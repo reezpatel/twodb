@@ -30,6 +30,7 @@ export const useHoldingTrades = (id: string | null) => useQuery({ queryKey: ["fc
 export const useLiabilities = (s: string) => useQuery({ queryKey: k(s, "liabilities"), queryFn: () => get<T.Liability[]>(`/liabilities${qs({ spaceId: s })}`) });
 export const useNetWorth = (s: string) => useQuery({ queryKey: k(s, "networth"), queryFn: () => get<T.NetWorth>(`/networth${qs({ spaceId: s })}`) });
 export const useRetirement = (s: string) => useQuery({ queryKey: k(s, "retirement"), queryFn: () => get<T.RetirementResp>(`/retirement${qs({ spaceId: s })}`) });
+export const useFinancePlan = (s: string) => useQuery({ queryKey: k(s, "finance-plan"), queryFn: () => get<{ plan: T.FinancePlan }>(`/finance-plan${qs({ spaceId: s })}`) });
 export const useAnalytics = (s: string, from?: string, to?: string) => useQuery({ queryKey: k(s, "analytics", { from, to }), queryFn: () => get<T.Analytics>(`/analytics${qs({ spaceId: s, from, to })}`), placeholderData: keepPreviousData });
 
 /** Mutation that refreshes every Fincal query on success. */

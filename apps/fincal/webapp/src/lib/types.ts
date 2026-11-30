@@ -36,6 +36,11 @@ export interface RetirementResp {
   plan: RetirementPlan; corpus: { holdings: { id: string; name: string; assetClass: string; value: number }[]; invested: number; other: number; total: number };
   projection: { yearsToRetire: number; yearsInRetirement: number; monthlyExpenseAtRetirement: number; requiredCorpus: number; projectedCorpus: number; shortfall: number; coveragePct: number; requiredMonthlySaving: number; depletesAtAge: number | null; onTrack: boolean; series: { age: number; balance: number; phase: "saving" | "retired" }[] };
 }
+export interface FinancePlan {
+  currentAge: number; retirementAge: number; lifeExpectancy: number; postMonthlySpend: number; currentSavings: number; inflation: number;
+  stepRate: number; stepYears: number; legacyAmount: number; preReturn: number; postReturn: number;
+  bigExpenses: { id: string; name: string; amount: number; yearsFromNow: number }[];
+}
 export interface Overview {
   month: string; income: number; expense: number; net: number; savingsRate: number | null; previous: { income: number; expense: number };
   projectedExpense: number; dayOfMonth: number; daysInMonth: number; budget: { amount: number; spent: number; count: number; pct: number | null };

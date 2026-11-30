@@ -232,6 +232,25 @@ create table if not exists retirement_plan (
   other_corpus numeric(16,2) not null default 0,
   updated_at timestamptz not null default now()
 );
+
+-- Finance-planning calculator inputs (Calculators → Finance planning). The projection itself is client-side.
+create table if not exists finance_plan (
+  space_id text primary key,
+  workspace_id text not null,
+  current_age integer not null default 30,
+  retirement_age integer not null default 60,
+  life_expectancy integer not null default 85,
+  post_monthly_spend numeric(16,2) not null default 50000,
+  current_savings numeric(16,2) not null default 0,
+  inflation numeric(6,3) not null default 6,
+  step_rate numeric(6,3) not null default 10,
+  step_years integer not null default 2,
+  legacy_amount numeric(16,2) not null default 10000000,
+  pre_return numeric(6,3) not null default 11,
+  post_return numeric(6,3) not null default 8,
+  big_expenses jsonb not null default '[]',
+  updated_at timestamptz not null default now()
+);
 `;
 
 export async function applySchema(db: Db): Promise<void> {

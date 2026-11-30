@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { cloneElement, isValidElement, useId, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from "react";
+import { Input } from "@twodb/blocks";
 import { Label } from "@twodb/blocks";
 
 export const selectCls = "h-9 w-full rounded-md border border-outline bg-paper px-2.5 text-sm text-ink outline-none focus:border-ion-deep";
@@ -57,8 +58,16 @@ export function EmptyState({ title, hint, action }: { title: string; hint?: stri
 
 export const Spinner = ({ label = "Loading…" }: { label?: string }) => <div className="p-6 text-sm text-ink-muted">{label}</div>;
 
+/** Label + control + optional hint. A single form-control child is linked to the label (id/htmlFor) for a11y. */
 export function Field({ label, children, hint, className = "" }: { label: string; children: ReactNode; hint?: string; className?: string }) {
-  return <div className={className}><Label>{label}</Label>{children}{hint ? <p className="mt-1 text-xs text-ink-muted">{hint}</p> : null}</div>;
+  const id = useId();
+  let control = children, htmlFor: string | undefined;
+  const isControl = isValidElement(children) && (children.type === Input || (typeof children.type === "string" && ["input", "select", "textarea"].includes(children.type)));
+  if (isControl) {
+    control = cloneElement(children as ReactElement<ComponentPropsWithoutRef<"input">>, { id });
+    htmlFor = id;
+  }
+  return <div className={className}><Label htmlFor={htmlFor}>{label}</Label>{control}{hint ? <p className="mt-1 text-xs text-ink-muted">{hint}</p> : null}</div>;
 }
 
 export function Swatch({ color, size = 10 }: { color: string; size?: number }) {
