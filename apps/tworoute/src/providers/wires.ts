@@ -44,24 +44,80 @@ function flatTool(t: import("./types.js").ChatTool): { name: string; description
 // turn. Map faithfully; repair pairing so a tool_use never dangles and a
 // tool_result never orphans (crash between call and result, history read out
 // of order). Provider hard-400s otherwise.
-type RawMessage = { role?: string; content?: string | null; tool_calls?: Array<{ id?: string; type?: string; function?: { name?: string; arguments?: unknown } }>; tool_call_id?: string };
+type FilePart = { type: "file"; file: { filename?: string; file_data: string } };
+type ImagePart = { type: "image_url"; image_url: { url: string } | string };
+type TextDocPart = { type: "document_text"; document_text: { name: string; text: string } };
+type AudioPart = { type: "input_audio"; input_audio: { data: string; format: string } };
+type VideoPart = { type: "video_url"; video_url: { url: string } };
+type RawPart = { type: string; text?: string } | FilePart | ImagePart | TextDocPart | AudioPart | VideoPart;
+/** A text file inlined as plain text, for wires with no native text-document block. */
+const inlineDoc = (p: TextDocPart) => `<file name="${p.document_text.name.replace(/"/g, "'")}">\n${p.document_text.text}\n</file>`;
+/** Parts a wire cannot carry become a visible note instead of a 400 from the provider. */
+const unsupportedNote = (what: string) => ({ type: "text", text: `[${what} omitted: this provider cannot accept it]` });
+const imageUrl = (p: ImagePart) => (typeof p.image_url === "string" ? p.image_url : p.image_url.url);
+type RawContent = string | RawPart[] | null;
+type RawMessage = { role?: string; content?: RawContent; tool_calls?: Array<{ id?: string; type?: string; function?: { name?: string; arguments?: unknown } }>; tool_call_id?: string };
 
-function anthropicMessages(messages: RawMessage[]) {
-  const system = messages.filter((m) => m.role === "system").map((m) => m.content ?? "").filter(Boolean).join("\n\n");
+/** Flatten content parts to text (for system/assistant/tool turns, which never carry files). */
+function textOf(c: RawContent | undefined): string {
+  if (!c) return "";
+  if (typeof c === "string") return c;
+  return c.map((p) => (p.type === "text" ? (p as { text?: string }).text ?? "" : "")).join("");
+}
+
+/** OpenAI `file` part ({file_data: "data:application/pdf;base64,…"}) → Anthropic `document` block. */
+function anthropicUserContent(c: RawContent | undefined): string | unknown[] {
+  if (!Array.isArray(c)) return c ?? "";
+  const out: unknown[] = [];
+  for (const p of c) {
+    if (p.type === "file") {
+      const m = /^data:([^;]+);base64,(.*)$/s.exec((p as FilePart).file.file_data);
+      if (m) out.push({ type: "document", source: { type: "base64", media_type: m[1], data: m[2] }, title: (p as FilePart).file.filename });
+    } else if (p.type === "document_text") {
+      const d = (p as TextDocPart).document_text;
+      out.push({ type: "document", source: { type: "text", media_type: "text/plain", data: d.text }, title: d.name });
+    } else if (p.type === "input_audio") {
+      out.push(unsupportedNote("audio"));
+    } else if (p.type === "video_url") {
+      out.push(unsupportedNote("video"));
+    } else if (p.type === "image_url") {
+      const m = /^data:([^;]+);base64,(.*)$/s.exec(imageUrl(p as ImagePart));
+      if (m) out.push({ type: "image", source: { type: "base64", media_type: m[1], data: m[2] } });
+    } else if (p.type === "text" && (p as { text?: string }).text) {
+      out.push({ type: "text", text: (p as { text: string }).text });
+    }
+  }
+  return out;
+}
+
+/** OpenAI `file` part → Responses `input_file`; text parts → `input_text`. */
+export function responsesUserContent(c: RawContent | undefined): string | unknown[] {
+  if (!Array.isArray(c)) return c ?? "";
+  return c.map((p) =>
+    p.type === "file" ? { type: "input_file", filename: (p as FilePart).file.filename, file_data: (p as FilePart).file.file_data }
+    : p.type === "image_url" ? { type: "input_image", image_url: imageUrl(p as ImagePart) }
+    : p.type === "document_text" ? { type: "input_text", text: inlineDoc(p as TextDocPart) }
+    : p.type === "input_audio" ? { type: "input_text", text: "[audio omitted: this provider cannot accept it]" }
+    : p.type === "video_url" ? { type: "input_text", text: "[video omitted: this provider cannot accept it]" }
+    : { type: "input_text", text: (p as { text?: string }).text ?? "" });
+}
+
+export function anthropicMessages(messages: RawMessage[]) {
+  const system = messages.filter((m) => m.role === "system").map((m) => textOf(m.content)).filter(Boolean).join("\n\n");
   const out: unknown[] = [];
   // Index results by call id for pairing; results with no call are dropped.
   const resultById = new Map<string, string>();
-  for (const m of messages) if (m.role === "tool" && m.tool_call_id) resultById.set(m.tool_call_id, m.content ?? "");
+  for (const m of messages) if (m.role === "tool" && m.tool_call_id) resultById.set(m.tool_call_id, textOf(m.content));
   for (const m of messages) {
     if (m.role === "system" || m.role === "tool") continue;
     if (m.role === "assistant") {
       const blocks: unknown[] = [];
-      if (m.content) blocks.push({ type: "text", text: m.content });
+      if (textOf(m.content)) blocks.push({ type: "text", text: textOf(m.content) });
       for (const tc of m.tool_calls ?? []) {
         if (!tc.function?.name) continue;
         blocks.push({ type: "tool_use", id: tc.id ?? "", name: tc.function.name, input: typeof tc.function.arguments === "string" ? safeJson(tc.function.arguments) ?? {} : (tc.function.arguments ?? {}) });
       }
-      out.push(blocks.length ? { role: "assistant", content: blocks } : { role: "assistant", content: m.content ?? "" });
+      out.push(blocks.length ? { role: "assistant", content: blocks } : { role: "assistant", content: textOf(m.content) });
       // Immediately following user turn carries the results for these calls.
       const results: unknown[] = [];
       for (const tc of m.tool_calls ?? []) {
@@ -71,8 +127,8 @@ function anthropicMessages(messages: RawMessage[]) {
       }
       if (results.length) out.push({ role: "user", content: results });
     } else {
-      const c = m.content ?? "";
-      if (c === "" ) continue; // drop empty plain text turns — Anthropic rejects empty content
+      const c = anthropicUserContent(m.content);
+      if (c === "" || (Array.isArray(c) && c.length === 0)) continue; // drop empty turns — Anthropic rejects empty content
       out.push({ role: "user", content: c });
     }
   }
@@ -127,7 +183,11 @@ export const openAiCompatibleProvider: LlmProvider = {
     const headers = authHeaders(spec, connection);
     if (spec?.id === "openai" && connection.configParsed.org) headers["openai-organization"] = connection.configParsed.org;
     // Some OpenAI-compatible providers reject null/empty content; normalize.
-    const messages = (req.messages as RawMessage[]).map((m) => ({ ...m, content: m.content ?? "" }));
+    // Text documents have no native block on this wire → inline them. (file / image_url / input_audio pass through as-is.)
+    const messages = (req.messages as RawMessage[]).map((m) => ({
+      ...m,
+      content: Array.isArray(m.content) ? m.content.map((p) => (p.type === "document_text" ? { type: "text", text: inlineDoc(p as TextDocPart) } : p)) : (m.content ?? ""),
+    }));
     return fetch(joinUrl(connection.base_url, "/chat/completions"), {
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
@@ -218,7 +278,7 @@ export const responsesProvider: LlmProvider = {
     if (accountId) headers["chatgpt-account-id"] = accountId;
     // Responses wire: messages become input items; system becomes instructions.
     // Assistant tool_calls become function_call items; tool results become function_call_output.
-    const instructions = req.messages.filter((m) => m.role === "system").map((m) => m.content ?? "").filter(Boolean).join("\n\n");
+    const instructions = req.messages.filter((m) => m.role === "system").map((m) => textOf(m.content)).filter(Boolean).join("\n\n");
     const input: unknown[] = [];
     for (const m of req.messages as RawMessage[]) {
       if (m.role === "system") continue;
@@ -229,9 +289,9 @@ export const responsesProvider: LlmProvider = {
           input.push({ type: "function_call", call_id: tc.id ?? "", name: tc.function.name, arguments: typeof tc.function.arguments === "string" ? tc.function.arguments : JSON.stringify(tc.function.arguments ?? {}) });
         }
       } else if (m.role === "tool") {
-        input.push({ type: "function_call_output", call_id: m.tool_call_id ?? "", output: m.content ?? "" });
+        input.push({ type: "function_call_output", call_id: m.tool_call_id ?? "", output: textOf(m.content) });
       } else {
-        input.push({ role: m.role === "assistant" ? "assistant" : "user", content: m.content ?? "" });
+        input.push({ role: m.role === "assistant" ? "assistant" : "user", content: m.role === "assistant" ? textOf(m.content) : responsesUserContent(m.content) });
       }
     }
     return fetch(joinUrl(connection.base_url, "/responses"), {

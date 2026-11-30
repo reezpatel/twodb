@@ -514,7 +514,7 @@ export async function buildServer(config: TwoRouteConfig) {
       /** Convenience for CLI/tests: name is unique per workspace, so it resolves unambiguously. */
       connectionName?: string;
       model: string;
-      messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
+      messages: import("./providers/types.js").ChatMessage[];
       stream?: boolean;
       temperature?: number;
       max_tokens?: number;
