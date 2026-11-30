@@ -10,7 +10,7 @@ import { ChatHeader, ChatHeaderTitle, ChatHeaderStatus, ChatHeaderActions, ChatH
 import { ChatFooter, ChatFooterNotice, ChatReconnecting, ChatStatusBar } from "./partials/ChatFooter.js";
 import { AttachmentChips, MentionPopup, QueuePills } from "./partials/ChatAttachments.js";
 import { fuzzyFilter } from "../../lib/fuzzy.js";
-import { useDirectoryFiles, useSkills, uploadAttachment } from "./hooks/useDirectoryFiles.js";
+import { useDirectoryFiles, useSkills } from "./hooks/useDirectoryFiles.js";
 import { BUILTIN_COMMANDS, filterCommands, SlashPopup, useSlashCommands } from "./partials/SlashCommands.js";
 import { useWorkspaceWs } from "../../lib/workspace-ws.js";
 import { SquareDashed } from "lucide-react";
@@ -21,7 +21,7 @@ import { ChatProgress } from "./partials/ChatProgress.js";
 import { AskWidget } from "./partials/AskWidget.js";
 import { ErrorBoundary } from "../../components/ErrorBoundary.js";
 import { ModelPicker, type ModelProvider, type ModelEntry, type TraceNode } from "@twodb/blocks";
-import { apiFetch } from "../../lib/artisan-client.js";
+import { apiFetch, artisanClient, AttachmentRejectedError, type UploadedAttachment } from "../../lib/artisan-client.js";
 
 /** Legacy token formatting: 1.2k / 3.4M (never raw thousands). */
 function fmtTokens(n: number): string {
@@ -123,10 +123,11 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
   const [mentionIndex, setMentionIndex] = useState(0);
   const files = useDirectoryFiles(props.plain ? null : props.sessionId);
   const detail = chat.detail;
-  const [attachments, setAttachments] = useState<Array<{ path: string; uploaded?: boolean; name?: string }>>([]);
+  const [attachments, setAttachments] = useState<Array<{ path: string; uploaded?: boolean; name?: string; pdf?: UploadedAttachment }>>([]);
   const [skillContent, setSkillContent] = useState<Record<string, string>>({});
   const [slashIndex, setSlashIndex] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const skills = useSkills(props.sessionId);
   const slashCommands = useSlashCommands(skills);
@@ -187,8 +188,23 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
     setUploading(true);
     try {
       for (const file of Array.from(list)) {
-        const path = await uploadAttachment(props.sessionId, file);
-        setAttachments((prev) => [...prev, { path, uploaded: true, name: file.name }]);
+        // Everything goes through the server, which sniffs the real type: PDFs, images, audio and video reach the model
+        // natively, Office files are converted to PDF, text files become document blocks, binaries are rejected.
+        const guess = /^image\//.test(file.type) || /\.(png|jpe?g|gif|webp)$/i.test(file.name) ? "image"
+          : /^audio\//.test(file.type) || /\.(mp3|wav|ogg|flac|m4a)$/i.test(file.name) ? "audio"
+          : /^video\//.test(file.type) || /\.(mp4|mov|webm|mkv)$/i.test(file.name) ? "video" : null;
+        if (guess && !modelCan(guess)) {
+          // Skip the upload entirely and tell the user why.
+          setUploadNotice(`${modelInfo?.name ?? "The selected model"} doesn't support ${guess === "image" ? "images" : guess} — "${file.name}" was not attached. Switch to a model that does to send it.`);
+          continue;
+        }
+        try {
+          const up = await artisanClient.uploadAttachmentToS3(props.sessionId, file);
+          setAttachments((prev) => [...prev, { path: `s3:${up.key}`, uploaded: true, name: up.name, pdf: up }]);
+        } catch (e) {
+          if (e instanceof AttachmentRejectedError) setUploadNotice(`"${file.name}" was not attached. ${e.message}`);
+          else throw e;
+        }
       }
     } finally {
       setUploading(false);
@@ -223,8 +239,9 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
     if (!text && attachments.length === 0) return;
     // Resolve attachment bodies: uploaded files read from disk, skills from cached content.
     void (async () => {
+      const pdfs = attachments.flatMap((a) => (a.pdf ? [a.pdf] : []));
       const blocks = await Promise.all(
-        attachments.map(async (a) => {
+        attachments.filter((a) => !a.pdf).map(async (a) => {
           if (a.path.startsWith("skill:")) {
             return `--- ${a.path.slice(6)} (skill) ---\n${(skillContent[a.path] ?? "").slice(0, 20_000)}`;
           }
@@ -243,8 +260,9 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
       const body = blocks.length ? `${text}\n\n${blocks.join("\n\n")}` : text;
       setDraft("");
       setAttachments([]);
+      setUploadNotice(null);
       setSkillContent({});
-      void chat.send(body);
+      void chat.send(body, pdfs);
     })();
   };
 
@@ -279,6 +297,11 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
   }, [catalog.models]);
 
   const modelInfo = catalog.models.find((m) => m.id === detail?.model);
+  // Unknown modalities (uncatalogued model) count as supported — the server re-checks.
+  const modelCan = (kind: "image" | "audio" | "video") => {
+    const mods = modelInfo?.inputModalities ?? [];
+    return kind === "image" ? mods.length === 0 || mods.includes("image") : mods.includes(kind);
+  };
   const ctxPct = contextPercent(chat.usage, modelInfo?.contextWindow ?? null);
   const cacheHit = chat.usage && chat.usage.inputTokens > 0 ? `${Math.round((chat.usage.cachedTokens / chat.usage.inputTokens) * 100)}%` : "—";
 
@@ -411,6 +434,12 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
       </ChatThread>
 
       <ChatFooter>
+        {uploadNotice ? (
+          <ChatFooterNotice>
+            {uploadNotice}{" "}
+            <button type="button" className="underline" onClick={() => setUploadNotice(null)}>Dismiss</button>
+          </ChatFooterNotice>
+        ) : null}
         {chat.error ? <ChatFooterNotice>{chat.error}</ChatFooterNotice> : null}
         {!connected ? <ChatReconnecting /> : null}
         <QueuePills items={chat.queue} onRemove={chat.removeQueued} onSendNow={chat.sendQueueNow} />

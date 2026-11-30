@@ -59,6 +59,19 @@ export async function apiWsUrl(path: string): Promise<string> {
 }
 
 
+/** The server refused an upload. `code`: unsupported_type | too_large | model_unsupported | no_converter | conversion_failed. */
+export class AttachmentRejectedError extends Error {
+  constructor(message: string, readonly code: string) { super(message); }
+}
+
+/** A file already stored in S3 (see uploadAttachmentToS3), referenced by a message. */
+export interface UploadedAttachment {
+  key: string;
+  name: string;
+  mediaType: string;
+  size?: number;
+}
+
 export interface DirectoryInfo {
   id: string;
   spaceId: string;
@@ -254,6 +267,7 @@ export interface ModelInfo {
   contextWindow: number | null;
   thinking?: boolean;
   thinkingLevel?: string[];
+  inputModalities?: string[];
 }
 
 export interface ToolInfo {
@@ -324,8 +338,19 @@ export const artisanClient = {
     return patch(`/sessions/${id}`, patchBody);
   },
 
-  sendMessage(id: string, message: string): Promise<{ ok: boolean }> {
-    return post(`/sessions/${id}/messages`, { message });
+  sendMessage(id: string, message: string, attachments?: UploadedAttachment[]): Promise<{ ok: boolean }> {
+    return post(`/sessions/${id}/messages`, { message, ...(attachments?.length ? { attachments } : {}) });
+  },
+
+  /** Upload any attachment (PDF, image, Office, audio, video, text) to the session's S3 prefix; the result goes in `sendMessage`'s attachments. Office files come back as their PDF. */
+  async uploadAttachmentToS3(id: string, file: File): Promise<UploadedAttachment> {
+    const headers = { ...(await gatewayAuthHeader()), "content-type": "application/octet-stream" };
+    const res = await fetch(`${BASE}/sessions/${id}/attachments?name=${encodeURIComponent(file.name)}`, { method: "POST", headers, body: file });
+    if (!res.ok && [413, 415, 422, 502].includes(res.status)) {
+      const b = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+      throw new AttachmentRejectedError(b.message ?? `Upload failed (${res.status})`, b.error ?? "upload_failed");
+    }
+    return json<UploadedAttachment>(res);
   },
 
   newThread(id: string): Promise<{ ok: boolean }> {

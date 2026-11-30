@@ -94,6 +94,20 @@ export function createToolkitClient(serviceFetch: ServiceCaller["serviceFetch"])
       }).then((r) => r.output);
     },
 
+    /** Enabled, healthy instances of a connector template (e.g. "doc-converter") in the workspace. */
+    async findInstances(workspaceId: string, templateId: string): Promise<Array<{ id: string; name: string; enabled: boolean; healthStatus: string | null }>> {
+      return call<Array<{ id: string; name: string; enabled: boolean; healthStatus: string | null }>>(serviceFetch, workspaceId, `/instances?templateId=${encodeURIComponent(templateId)}`);
+    },
+
+    /** Run one command on a connector instance by id (system call — no agent scoping). */
+    async invokeInstanceCommand(workspaceId: string, instanceId: string, command: string, params: Record<string, unknown>): Promise<unknown> {
+      return call<{ output: unknown }>(serviceFetch, workspaceId, `/tools/${encodeURIComponent(`${instanceId}.${command}`)}/invoke`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ params }),
+      }).then((r) => r.output);
+    },
+
     /** Agent catalog (toolkit proxies artisan's own /agents back to us). */
     async listAgents(workspaceId: string): Promise<ToolkitAgent[]> {
       return call<{ agents: ToolkitAgent[] }>(serviceFetch, workspaceId, "/agents").then((r) => r.agents);

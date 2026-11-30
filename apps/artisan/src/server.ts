@@ -23,17 +23,19 @@ import { WorkspaceHub } from "./ws/hub.js";
 import { registerWorkspaceWs } from "./ws/workspace-ws.js";
 import { scopeOf, skillApplies, validateScope, type SkillMode, type SkillScope } from "./skills.js";
 import { MCP_TRANSPORTS, NAME_RE, mcpScopeOf, parseHeaders, parseMcpServersJson, validateMcpScope, validUrl, type McpMode, type McpScope } from "./mcp.js";
+import { MAX_BYTES, UNSUPPORTED_MESSAGE, modelCaps, sniffAttachment } from "./attachments.js";
 import { createToolkitClient } from "./toolkit-client.js";
 import type { McpServerRow, MemoryRow, SkillRow } from "./db/schema.js";
 import { canvasTools, createCanvasClient, listCanvasContent } from "./canvas.js";
 import { toolkitTools } from "./ws/tools/toolkit.js";
 import { isSessionRunning, fileTools, type RunDeps } from "./ws/agent-loop.js";
 import { createHeadlessRuns } from "./headless-runs.js";
-import { SessionRunner, type RunCredentials } from "./ws/session-runner.js";
+import { SessionRunner, type MessageAttachment, type RunCredentials } from "./ws/session-runner.js";
 import { subagentTools } from "./ws/tools/subagents.js";
 import { askUserTool } from "./ws/tools/ask-user.js";
 import { runCompaction } from "./ws/compaction.js";
 import { QuotaClient } from "./quota-client.js";
+import type { StorageAdapter } from "@twodb/core-data/storage";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 /** How long inspector request snapshots are kept. */
@@ -45,7 +47,7 @@ const MESSAGE_PAGE_ROUNDS = 2;
 /** What the server needs from the control-plane session to talk to other apps. */
 export type ServiceCaller = Pick<TwoDbRuntime, "serviceFetch" | "verifyServiceToken" | "serviceToken" | "actAs">;
 
-export async function buildServer(config: ArtisanConfig, opts: { twodb?: ServiceCaller } = {}) {
+export async function buildServer(config: ArtisanConfig, opts: { twodb?: ServiceCaller; storage?: StorageAdapter | null; /** Real bucket prefix behind `storage` — presigned keys are absolute. */ storagePrefix?: string } = {}) {
   const app = Fastify({ rewriteUrl: webappRewriteUrl, logger: true, bodyLimit: BODY_LIMIT });
   app.addContentTypeParser("*", { parseAs: "buffer" }, (_req, body, done) => done(null, body));
   await app.register(websocket);
@@ -193,6 +195,7 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
         tworoute: new TworouteClient(config, creds.tworoute),
         dispatch: new DispatchClient(config, creds.dispatch),
         canvas,
+        storage: opts.storage ?? null,
         ...(opts.twodb?.serviceFetch ? { toolkit: createToolkitClient(opts.twodb.serviceFetch) } : {}),
       };
     },
@@ -462,12 +465,75 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
     const ctx = requireCtx(req, reply);
     if (!ctx) return reply;
     const { id } = req.params as { id: string };
-    const body = (req.body ?? {}) as { message: string };
-    if (typeof body.message !== "string" || !body.message.trim()) return reply.code(400).send({ error: "message is required" });
+    const body = (req.body ?? {}) as { message: string; attachments?: MessageAttachment[] };
+    const atts = Array.isArray(body.attachments) ? body.attachments : [];
+    if (typeof body.message !== "string" || (!body.message.trim() && atts.length === 0)) return reply.code(400).send({ error: "message is required" });
     const session = await repo.getSession(ctx.workspaceId, id);
     if (!session) return reply.code(404).send({ error: "not found" });
-    const { queued } = await sessionRunner.enqueue(ctx.workspaceId, id, body.message);
+    // Only keys under this session's own upload prefix are accepted — a client can't reference another workspace's blobs.
+    const prefix = `uploads/${ctx.workspaceId}/${id}/`;
+    const clean: MessageAttachment[] = [];
+    for (const a of atts) {
+      if (typeof a?.key !== "string" || !a.key.startsWith(prefix) || a.key.includes("..")) return reply.code(400).send({ error: "invalid attachment key" });
+      clean.push({ key: a.key, name: String(a.name ?? "file").slice(0, 200), mediaType: String(a.mediaType ?? "application/octet-stream"), size: typeof a.size === "number" ? a.size : undefined });
+    }
+    const { queued } = await sessionRunner.enqueue(ctx.workspaceId, id, body.message, clean);
     return { ok: true, queued };
+  });
+
+  // Attachment upload — raw bytes in the body, stored in S3 under the session's prefix. The returned `key` goes in the
+  // `attachments` of the next message. The type is sniffed from the bytes; binaries are rejected (415). Images / audio /
+  // video are refused (422 model_unsupported) when the session's model can't take them, and Office documents are
+  // converted to PDF by the toolkit "doc-converter" connector (422 no_converter when none is set up), entirely through
+  // S3 keys — the bytes never leave the bucket for the conversion.
+  app.post("/sessions/:id/attachments", async (req, reply) => {
+    const ctx = requireCtx(req, reply);
+    if (!ctx) return reply;
+    if (!opts.storage) return reply.code(501).send({ error: "object storage is not configured" });
+    const { id } = req.params as { id: string };
+    const q = req.query as { name?: string };
+    const session = await repo.getSession(ctx.workspaceId, id);
+    if (!session) return reply.code(404).send({ error: "not found" });
+    const data = req.body as Buffer;
+    if (!Buffer.isBuffer(data) || data.length === 0) return reply.code(400).send({ error: "empty body" });
+    const name = (q.name ?? "attachment").replace(/[^A-Za-z0-9._ -]/g, "_").slice(0, 120) || "attachment";
+    const sniffed = sniffAttachment(data, name);
+    if (!sniffed) return reply.code(415).send({ error: "unsupported_type", message: UNSUPPORTED_MESSAGE });
+    if (data.length > MAX_BYTES[sniffed.kind]) return reply.code(413).send({ error: "too_large", message: `${sniffed.kind} files are limited to ${Math.round(MAX_BYTES[sniffed.kind] / 1024 / 1024 * 10) / 10} MB` });
+
+    if (sniffed.kind === "image" || sniffed.kind === "audio" || sniffed.kind === "video") {
+      const caps = modelCaps(await depsFor(req).tworoute.getModel(session.model).catch(() => undefined));
+      const ok = sniffed.kind === "image" ? caps.vision : sniffed.kind === "audio" ? caps.audio : caps.video;
+      if (!ok) return reply.code(422).send({ error: "model_unsupported", kind: sniffed.kind, message: `${session.model} does not support ${sniffed.kind === "image" ? "images" : sniffed.kind}` });
+    }
+
+    const base = `uploads/${ctx.workspaceId}/${id}/${newId()}`;
+    const key = `${base}-${name}`;
+    await opts.storage.put(key, data, { contentType: sniffed.mediaType });
+
+    if (sniffed.kind === "office") {
+      const toolkit = depsFor(req).toolkit;
+      const instances = toolkit ? await toolkit.findInstances(ctx.workspaceId, "doc-converter").catch(() => []) : [];
+      const converter = instances.find((i) => i.enabled && i.healthStatus !== "error");
+      if (!converter || !toolkit) {
+        await opts.storage.delete(key).catch(() => {});
+        return reply.code(422).send({ error: "no_converter", message: "Office documents need a Document converter connector. Add one in Toolkit → Connectors, or attach a PDF instead." });
+      }
+      const pdfKey = `${base}-${name.replace(/\.[^.]*$/, "")}.pdf`;
+      const pre = opts.storagePrefix ?? "";
+      try {
+        await toolkit.invokeInstanceCommand(ctx.workspaceId, converter.id, "convert", { key: `${pre}${key}`, outputKey: `${pre}${pdfKey}` });
+      } catch (err) {
+        await opts.storage.delete(key).catch(() => {});
+        return reply.code(502).send({ error: "conversion_failed", message: `Could not convert ${name} to PDF: ${(err as Error).message}`.slice(0, 400) });
+      }
+      const size = (await opts.storage.get(pdfKey).then((b) => b.length).catch(() => 0));
+      if (!size) return reply.code(502).send({ error: "conversion_failed", message: `The converter produced no output for ${name}` });
+      // The model gets the PDF; the original stays in the bucket next to it.
+      return { key: pdfKey, name: `${name} (as PDF)`, mediaType: "application/pdf", size };
+    }
+
+    return { key, name, mediaType: sniffed.mediaType, size: data.length };
   });
 
   // Queued (steering) messages — visible to every viewer, removable while

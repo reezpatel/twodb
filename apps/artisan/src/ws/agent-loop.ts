@@ -1,7 +1,10 @@
 import type { AgentRow, SessionRow } from "../db/schema.js";
 import { parseJson, type ArtisanRepo } from "../db/repository.js";
 import type { DispatchClient } from "../dispatch-client.js";
-import type { ChatMessage, TworouteClient, ToolDef } from "../tworoute-client.js";
+import type { ChatMessage, ContentPart, TworouteClient, ToolDef } from "../tworoute-client.js";
+import type { StorageAdapter } from "@twodb/core-data/storage";
+import type { MessageAttachment } from "./session-runner.js";
+import { kindOfMedia, modelCaps, type ModelCaps } from "../attachments.js";
 import type { WorkspaceHub, ServerFrameBody } from "./hub.js";
 import { skillApplies } from "../skills.js";
 import { runCompaction } from "./compaction.js";
@@ -279,6 +282,8 @@ export interface RunDeps {
   canvas?: CanvasClient;
   /** Toolkit app client — absent when the toolkit app isn't registered. */
   toolkit?: ToolkitClient;
+  /** Prefix-scoped blob storage (S3) holding uploaded attachments — absent when the control plane has no S3. */
+  storage?: StorageAdapter | null;
 }
 
 /** Max chars of a single tool result sent to the model (~3k tokens). The full text is not kept. */
@@ -330,6 +335,8 @@ export async function runAgentLoop(opts: {
   model: string;
   apiKey: string;
   userMessage?: string;
+  /** Files (PDFs) uploaded to storage for this turn; sent to the model as document parts. */
+  attachments?: MessageAttachment[];
   /** Used by subagent runs: emit frames to the parent instead of the room. */
   emitOverride?: AgentFrameEmitter;
   /** Non-interactive chat-collaborator runs (see collab/): extra tools, no ask_user, run ends when shouldStop() says so. */
@@ -354,7 +361,7 @@ export async function runAgentLoop(opts: {
 
     // Persist the user message (a subagent run's task is its first user message).
     if (opts.userMessage) {
-      await deps.repo.addMessage({ threadId: thread.id, sessionId: session.id, role: "user", content: opts.userMessage });
+      await deps.repo.addMessage({ threadId: thread.id, sessionId: session.id, role: "user", content: opts.userMessage, ...(opts.attachments?.length ? { meta: { attachments: opts.attachments } } : {}) });
     }
 
     // Build visible tool list from the agent allowlist.
@@ -408,7 +415,8 @@ export async function runAgentLoop(opts: {
       const inspectId = await deps.repo.saveInspectRound({
         sessionId: session.id, round,
         messages: messages.map((m) => ({
-          role: m.role, content: m.content,
+          role: m.role,
+          content: Array.isArray(m.content) ? m.content.map(describePart).join("\n") : m.content,
           toolCallId: m.tool_call_id,
           toolCalls: m.tool_calls,
         })),
@@ -654,7 +662,7 @@ export async function runAgentLoop(opts: {
       // Auto-compaction check. Count what is really sent: message text, tool-call arguments and
       // the tool schemas. Prefer the provider's own prompt_tokens for the request just made, plus
       // an estimate for what was appended since (tool results).
-      const charsOf = (ms: ChatMessage[]) => ms.reduce((n, m) => n + (m.content?.length ?? 0) + (m.tool_calls ?? []).reduce((k, c) => k + c.function.name.length + c.function.arguments.length, 0), 0);
+      const charsOf = (ms: ChatMessage[]) => ms.reduce((n, m) => n + contentChars(m.content) + (m.tool_calls ?? []).reduce((k, c) => k + c.function.name.length + c.function.arguments.length, 0), 0);
       const schemaChars = JSON.stringify(toolDefs).length;
       const estimated = Math.ceil((charsOf(messages) + schemaChars) / 4);
       const measured = usage?.prompt_tokens ? usage.prompt_tokens + Math.ceil(charsOf(messages.slice(sentCount)) / 4) : 0;
@@ -696,6 +704,59 @@ export async function runAgentLoop(opts: {
   } finally {
     running.delete(session.id);
   }
+}
+
+/** Size estimate for token budgeting; a PDF part counts ~ its base64 size / 8 (text+image tokens are far below raw bytes). */
+function contentChars(c: ChatMessage["content"]): number {
+  if (!c) return 0;
+  if (typeof c === "string") return c.length;
+  return c.reduce((n, p) => {
+    switch (p.type) {
+      case "text": return n + p.text.length;
+      case "document_text": return n + p.document_text.text.length;
+      case "file": return n + Math.ceil(p.file.file_data.length / 8);
+      case "image_url": return n + Math.ceil(p.image_url.url.length / 8);
+      case "input_audio": return n + Math.ceil(p.input_audio.data.length / 8);
+      case "video_url": return n + Math.ceil(p.video_url.url.length / 8);
+    }
+  }, 0);
+}
+
+/** Inspector view of a part — never the bytes. */
+function describePart(p: ContentPart): string {
+  switch (p.type) {
+    case "text": return p.text;
+    case "document_text": return `[text file: ${p.document_text.name}, ${p.document_text.text.length} chars]`;
+    case "file": return `[PDF: ${p.file.filename}]`;
+    case "image_url": return "[image]";
+    case "input_audio": return `[audio: ${p.input_audio.format}]`;
+    case "video_url": return "[video]";
+  }
+}
+
+/** Builds a user turn's content: plain text, or text + typed parts read back from storage. Parts the model can't take become a short note. */
+async function userContent(deps: RunDeps, text: string, atts: MessageAttachment[], caps: ModelCaps): Promise<string | ContentPart[]> {
+  if (atts.length === 0) return text;
+  if (!deps.storage) return `${text}\n\n[${atts.length} attachment(s) unavailable: object storage is not configured]`;
+  const parts: ContentPart[] = [];
+  const omit = (a: MessageAttachment, what: string) => parts.push({ type: "text", text: `[${what} ${a.name} omitted: the current model does not support it]` });
+  for (const a of atts) {
+    const kind = kindOfMedia(a.mediaType);
+    if ((kind === "image" && !caps.vision) || (kind === "audio" && !caps.audio) || (kind === "video" && !caps.video)) { omit(a, kind); continue; }
+    try {
+      const buf = await deps.storage.get(a.key);
+      const b64 = buf.toString("base64");
+      if (kind === "image") parts.push({ type: "image_url", image_url: { url: `data:${a.mediaType};base64,${b64}` } });
+      else if (kind === "pdf") parts.push({ type: "file", file: { filename: a.name, file_data: `data:application/pdf;base64,${b64}` } });
+      else if (kind === "audio") parts.push({ type: "input_audio", input_audio: { data: b64, format: a.mediaType.split("/")[1]?.replace("mpeg", "mp3").replace("x-wav", "wav") ?? "wav" } });
+      else if (kind === "video") parts.push({ type: "video_url", video_url: { url: `data:${a.mediaType};base64,${b64}` } });
+      else parts.push({ type: "document_text", document_text: { name: a.name, text: buf.toString("utf8") } });
+    } catch {
+      parts.push({ type: "text", text: `[attachment ${a.name} could not be loaded]` });
+    }
+  }
+  parts.push({ type: "text", text: text || "(see attachments)" });
+  return parts;
 }
 
 /** Context builder: system prompt (agent instruction + skills) + prior summaries + thread messages. */
@@ -767,10 +828,13 @@ async function buildContext(deps: RunDeps, session: SessionRow, agent: AgentRow,
   if (thread.summary) out.push({ role: "system", content: `Context summary:\n${thread.summary}` });
 
   // Current thread messages.
+  const caps = modelCaps(await deps.tworoute.getModel(session.model).catch(() => undefined));
   const rows = await deps.repo.listThreadMessages(thread.id);
   for (const row of rows) {
-    if (row.role === "user") out.push({ role: "user", content: row.content });
-    else if (row.role === "assistant") {
+    if (row.role === "user") {
+      const atts = parseJson<{ attachments?: MessageAttachment[] }>(row.meta_json, {}).attachments ?? [];
+      out.push({ role: "user", content: await userContent(deps, row.content, atts, caps) });
+    } else if (row.role === "assistant") {
       const meta = parseJson<{ toolCalls?: Array<{ id: string; name: string; args: string; output?: string | null }> }>(row.meta_json, {});
       const calls = meta.toolCalls ?? [];
       out.push({

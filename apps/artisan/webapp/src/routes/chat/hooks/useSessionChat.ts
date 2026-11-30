@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type UIEvent } from "react";
-import { artisanClient, type AskInfo, type MessageInfo, type QueueItemInfo, type SessionDetail, type UsageInfo } from "../../../lib/artisan-client.js";
+import { artisanClient, type AskInfo, type MessageInfo, type QueueItemInfo, type SessionDetail, type UploadedAttachment, type UsageInfo } from "../../../lib/artisan-client.js";
 import { useWorkspaceWs } from "../../../lib/workspace-ws.js";
 
 /**
@@ -75,10 +75,10 @@ export function useSessionChat(sessionId: string) {
   }, [sessionId, refresh, socket]);
 
   /** Sends text — queued server-side while a run is in flight. */
-  const send = useCallback(async (text: string) => {
+  const send = useCallback(async (text: string, attachments?: UploadedAttachment[]) => {
     if (!running) setStreamText("");
     try {
-      await artisanClient.sendMessage(sessionId, text);
+      await artisanClient.sendMessage(sessionId, text, attachments);
       // run_start / queue come back via WS frames; also poke for the user row
       void refresh();
     } catch (e) {

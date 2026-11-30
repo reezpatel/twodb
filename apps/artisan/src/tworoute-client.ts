@@ -16,11 +16,23 @@ export interface ModelInfo {
   thinking?: boolean;
   /** Thinking levels the model supports (low|medium|high|max). */
   thinkingLevel?: string[];
+  /** Input modalities from the catalog ("text", "image", "pdf"…). Empty = unknown. */
+  inputModalities?: string[];
 }
+
+/** OpenAI-style content parts. `file` carries a base64 data URL (PDFs); TwoRoute maps it to the provider's native document block. */
+export type ContentPart =
+  | { type: "text"; text: string }
+  | { type: "file"; file: { filename: string; file_data: string } }
+  | { type: "image_url"; image_url: { url: string } }
+  /** A UTF-8 text file. TwoRoute sends it as a native document block where the provider has one, else inlines it as text. */
+  | { type: "document_text"; document_text: { name: string; text: string } }
+  | { type: "input_audio"; input_audio: { data: string; format: string } }
+  | { type: "video_url"; video_url: { url: string } };
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
-  content: string | null;
+  content: string | ContentPart[] | null;
   tool_calls?: ToolCall[];
   tool_call_id?: string;
 }
@@ -126,6 +138,7 @@ export class TworouteClient {
         context_window?: number;
         thinking?: boolean;
         thinking_level?: string[];
+        input_modalities?: string[];
       }>;
     };
     return (body.data ?? []).map((m) => {
@@ -138,6 +151,7 @@ export class TworouteClient {
         contextWindow: m.context_window ?? null,
         thinking: Boolean(m.thinking),
         thinkingLevel: m.thinking_level ?? [],
+        inputModalities: m.input_modalities ?? [],
       };
     });
   }

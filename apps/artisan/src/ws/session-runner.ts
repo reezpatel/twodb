@@ -12,9 +12,18 @@ import type { ServerFrameBody } from "./hub.js";
  * and lets every viewer of a session see the same queue.
  */
 
+export interface MessageAttachment {
+  /** Storage key (S3) of the uploaded file. */
+  key: string;
+  name: string;
+  mediaType: string;
+  size?: number;
+}
+
 export interface QueueItem {
   id: string;
   content: string;
+  attachments?: MessageAttachment[];
 }
 
 interface AskInfo {
@@ -111,9 +120,9 @@ export class SessionRunner {
   }
 
   /** Enqueue a user message; dispatches immediately when nothing is running. */
-  async enqueue(workspaceId: string, sessionId: string, content: string): Promise<{ queued: boolean }> {
+  async enqueue(workspaceId: string, sessionId: string, content: string, attachments?: MessageAttachment[]): Promise<{ queued: boolean }> {
     const r = this.runtime(sessionId);
-    r.queue.push({ id: crypto.randomUUID(), content });
+    r.queue.push({ id: crypto.randomUUID(), content, ...(attachments?.length ? { attachments } : {}) });
     if (!r.running && !r.draining) void this.drain(workspaceId, sessionId);
     return { queued: r.running || r.draining };
   }
@@ -158,6 +167,7 @@ export class SessionRunner {
             // providers (same as collaborator runs).
             apiKey: "",
             userMessage: content,
+            attachments: items.flatMap((i) => i.attachments ?? []),
             emitOverride: this.wrapEmit(workspaceId, sessionId, deps),
           });
         } catch (err) {
