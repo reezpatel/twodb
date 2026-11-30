@@ -21,7 +21,7 @@ import { ChatProgress } from "./partials/ChatProgress.js";
 import { AskWidget } from "./partials/AskWidget.js";
 import { ErrorBoundary } from "../../components/ErrorBoundary.js";
 import { ModelPicker, type ModelProvider, type ModelEntry, type TraceNode } from "@twodb/blocks";
-import { apiFetch, artisanClient, AttachmentRejectedError, type UploadedAttachment } from "../../lib/artisan-client.js";
+import { apiFetch, artisanClient, type UploadedAttachment } from "../../lib/artisan-client.js";
 
 /** Legacy token formatting: 1.2k / 3.4M (never raw thousands). */
 function fmtTokens(n: number): string {
@@ -202,8 +202,8 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
           const up = await artisanClient.uploadAttachmentToS3(props.sessionId, file);
           setAttachments((prev) => [...prev, { path: `s3:${up.key}`, uploaded: true, name: up.name, pdf: up }]);
         } catch (e) {
-          if (e instanceof AttachmentRejectedError) setUploadNotice(`"${file.name}" was not attached. ${e.message}`);
-          else throw e;
+          // Any failure (rejected type, storage down, network) is shown — never swallowed.
+          setUploadNotice(`"${file.name}" was not attached. ${(e as Error).message}`);
         }
       }
     } finally {

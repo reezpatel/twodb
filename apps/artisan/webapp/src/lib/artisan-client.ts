@@ -346,9 +346,9 @@ export const artisanClient = {
   async uploadAttachmentToS3(id: string, file: File): Promise<UploadedAttachment> {
     const headers = { ...(await gatewayAuthHeader()), "content-type": "application/octet-stream" };
     const res = await fetch(`${BASE}/sessions/${id}/attachments?name=${encodeURIComponent(file.name)}`, { method: "POST", headers, body: file });
-    if (!res.ok && [413, 415, 422, 502].includes(res.status)) {
+    if (!res.ok && [413, 415, 422, 501, 502].includes(res.status)) {
       const b = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-      throw new AttachmentRejectedError(b.message ?? `Upload failed (${res.status})`, b.error ?? "upload_failed");
+      throw new AttachmentRejectedError(b.message ?? b.error ?? `Upload failed (${res.status})`, b.error ?? "upload_failed");
     }
     return json<UploadedAttachment>(res);
   },
