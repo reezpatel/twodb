@@ -15,7 +15,7 @@
     "core-async"
   ],
   "basePath": "/apps/twopager/api",
-  "generatedAt": "2026-11-16T02:40:02.044Z",
+  "generatedAt": "2026-11-30T19:19:27.051Z",
   "endpoints": [
     {
       "name": "listSites",
@@ -698,11 +698,40 @@
       }
     },
     {
+      "name": "createZipUploadUrl",
+      "method": "POST",
+      "path": "/sites/:siteId/versions/zip-upload-url",
+      "auth": "session-or-apiKey",
+      "description": "Step 1 of publishing a big zip without sending it through the API: returns a presigned `uploadUrl` (HTTP PUT, `Content-Type: application/zip`, valid 15 minutes) and the `zipKey` to pass to `uploadZip`. Build the zip locally, `curl -X PUT -H 'content-type: application/zip' --data-binary @site.zip \"$uploadUrl\"`, then call `uploadZip` with `{zipKey}`.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "siteId"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      }
+    },
+    {
       "name": "uploadZip",
       "method": "POST",
       "path": "/sites/:siteId/versions/zip",
       "auth": "session-or-apiKey",
-      "description": "Publish a whole site from a zip in one call. Send the zip as the RAW request body (`Content-Type: application/zip`, query: message, activate) or as JSON `{zipBase64, message, activate}`. The zip is a full snapshot: it becomes a new finalized version (a single wrapping folder is stripped, `twopager.json` at the root is the config) and, unless `activate: false`, goes live.",
+      "description": "Publish a whole site from a zip in one call. Send the zip as the RAW request body (`Content-Type: application/zip`, query: message, activate) as JSON `{zipBase64, message, activate}`, or — for big sites — stage it in S3 first (`createZipUploadUrl`) and send `{zipKey, message, activate}`; the staged zip is deleted afterwards. The zip is a full snapshot: it becomes a new finalized version (a single wrapping folder is stripped, `twopager.json` at the root is the config) and, unless `activate: false`, goes live.",
       "request": {
         "note": "could not convert schema to JSON Schema",
         "error": "Error: Transforms cannot be represented in JSON Schema"

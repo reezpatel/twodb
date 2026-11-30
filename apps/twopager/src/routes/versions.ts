@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ulid } from "ulid";
 import { route, type Ctx, type RouteDef } from "../lib/route.js";
 import { activate, createDraft, finalize, ingest, loadDraft, loadSite, loadVersion, removeFile, setConfig, versionView } from "../lib/model.js";
 import { badRequest, conflict, notFound, tooLarge } from "../lib/http.js";
@@ -7,6 +8,10 @@ import { guessContentType, isTextType, normalizeFilePath, safeHeaderValue } from
 import { siteConfigSchema } from "../engine/siteconfig.js";
 import { anyList, anyObject, boolish, ok, siteId, versionId } from "./schemas.js";
 import { limits } from "../lib/model.js";
+
+const ZIP_URL_TTL_S = 900;
+/** Staging area for zips uploaded straight to the bucket; scoped per workspace + site. */
+const zipStagingPrefix = (workspaceId: string, siteId: string) => `zip-uploads/${workspaceId}/${siteId}/`;
 
 const fileInput = z
   .object({
@@ -160,19 +165,42 @@ export const versionRoutes: RouteDef[] = [
     },
   }),
   route({
+    name: "createZipUploadUrl", method: "POST", path: "/sites/:siteId/versions/zip-upload-url",
+    description:
+      "Step 1 of publishing a big zip without sending it through the API: returns a presigned `uploadUrl` (HTTP PUT, `Content-Type: application/zip`, valid 15 minutes) and the `zipKey` to pass to `uploadZip`. " +
+      "Build the zip locally, `curl -X PUT -H 'content-type: application/zip' --data-binary @site.zip \"$uploadUrl\"`, then call `uploadZip` with `{zipKey}`.",
+    request: z.object({ siteId }), response: anyObject,
+    handler: async (ctx, { siteId: id }) => {
+      await loadSite(ctx, id);
+      const zipKey = `${zipStagingPrefix(ctx.workspaceId, id)}${ulid()}.zip`;
+      let uploadUrl: string;
+      try { uploadUrl = await ctx.blobs.zipUploadUrl(zipKey, ZIP_URL_TTL_S); } catch (e) { throw badRequest((e as Error).message); }
+      return { uploadUrl, zipKey, method: "PUT", headers: { "content-type": "application/zip" }, expiresInSeconds: ZIP_URL_TTL_S, maxZipMb: ctx.config.MAX_ZIP_MB };
+    },
+  }),
+  route({
     name: "uploadZip", method: "POST", path: "/sites/:siteId/versions/zip",
     description:
       "Publish a whole site from a zip in one call. Send the zip as the RAW request body (`Content-Type: application/zip`, query: message, activate) " +
-      "or as JSON `{zipBase64, message, activate}`. The zip is a full snapshot: it becomes a new finalized version (a single wrapping folder is stripped, " +
+      "as JSON `{zipBase64, message, activate}`, or — for big sites — stage it in S3 first (`createZipUploadUrl`) and send `{zipKey, message, activate}`; the staged zip is deleted afterwards. The zip is a full snapshot: it becomes a new finalized version (a single wrapping folder is stripped, " +
       "`twopager.json` at the root is the config) and, unless `activate: false`, goes live.",
-    request: z.object({ siteId, zipBase64: z.string().optional(), message: z.string().max(300).optional(), activate: boolish.optional() }), response: anyObject,
-    handler: async (ctx, { siteId: id, zipBase64, message, activate: go }, raw) => {
+    request: z.object({ siteId, zipBase64: z.string().optional(), zipKey: z.string().max(300).optional().describe("Key from createZipUploadUrl, after the zip was PUT there"), message: z.string().max(300).optional(), activate: boolish.optional() }), response: anyObject,
+    handler: async (ctx, { siteId: id, zipBase64, zipKey, message, activate: go }, raw) => {
       await loadSite(ctx, id);
-      const buf = raw ?? (zipBase64 ? Buffer.from(zipBase64, "base64") : null);
-      if (!buf?.length) throw badRequest("send the zip as the raw request body (application/zip) or as JSON {zipBase64}");
       const max = ctx.config.MAX_ZIP_MB * 1048576;
+      let buf: Buffer | null = raw ?? (zipBase64 ? Buffer.from(zipBase64, "base64") : null);
+      if (zipKey) {
+        // Only keys minted for THIS workspace + site are accepted — never an arbitrary bucket path.
+        if (!zipKey.startsWith(zipStagingPrefix(ctx.workspaceId, id)) || zipKey.includes("..") || !zipKey.endsWith(".zip")) throw badRequest("invalid zipKey — use the key returned by createZipUploadUrl for this site");
+        const size = await ctx.blobs.sizeOf(zipKey);
+        if (size === null) throw badRequest("nothing was uploaded to zipKey yet — PUT the zip to the uploadUrl first");
+        if (size > max) { await ctx.blobs.deleteKey(zipKey); throw tooLarge(`zip exceeds the ${ctx.config.MAX_ZIP_MB} MB upload limit`); }
+        buf = await ctx.blobs.readKey(zipKey);
+      }
+      if (!buf?.length) throw badRequest("send the zip as the raw request body (application/zip), as JSON {zipBase64}, or stage it in S3 and send {zipKey}");
       if (buf.length > max) throw tooLarge(`zip exceeds the ${ctx.config.MAX_ZIP_MB} MB upload limit`);
-      const entries = extractZip(buf, limits(ctx));
+      let entries: Entry[];
+      try { entries = extractZip(buf, limits(ctx)); } finally { if (zipKey) await ctx.blobs.deleteKey(zipKey); }
       const draft = await createDraft(ctx, id, { message: message ?? "zip upload" });
       try {
         await ingest(ctx, id, draft.id, entries, { replace: true });

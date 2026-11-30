@@ -22,6 +22,11 @@ twopager.<ROOT_DOMAIN> ─► admin UI (webapp)           /api/*  ─► admin A
 curl -X POST "$GW/apps/twopager/api/sites/$SITE/versions/zip?message=launch" -H "x-api-key: $KEY" \
      -H "content-type: application/zip" --data-binary @site.zip
 #    (or JSON: {"zipBase64": "...", "activate": true})
+#    Big site? Stage the zip in S3 instead of sending it through the API:
+#      R=$(curl -s -X POST "$GW/apps/twopager/api/sites/$SITE/versions/zip-upload-url" -H "x-api-key: $KEY")
+#      curl -X PUT -H "content-type: application/zip" --data-binary @site.zip "$(echo $R | jq -r .uploadUrl)"
+#      curl -X POST "$GW/apps/twopager/api/sites/$SITE/versions/zip" -H "x-api-key: $KEY" \
+#           -H "content-type: application/json" -d "{\"zipKey\": \"$(echo $R | jq -r .zipKey)\"}"
 
 # 2. add/replace pages on top of the live site, in one call (clone active → write → finalize → activate)
 POST /sites/:id/pages   {"pages":[{"path":"pricing/index.html","content":"<h1>…</h1>"}], "message":"add pricing"}

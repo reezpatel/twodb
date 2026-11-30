@@ -35,6 +35,26 @@ export class Blobs {
     );
   }
 
+  /** Presigned PUT for a zip staged in the bucket (see uploadZip's zipKey). Throws when the backend can't presign. */
+  zipUploadUrl(key: string, expiresInSeconds: number): Promise<string> {
+    if (!this.storage.getSignedPutUrl) throw new Error("storage backend cannot issue presigned uploads");
+    return this.storage.getSignedPutUrl(key, { expiresInSeconds, contentType: "application/zip" });
+  }
+
+  /** Size of an object (null when missing) — used to fail fast before downloading a staged zip. */
+  async sizeOf(key: string): Promise<number | null> {
+    const hit = (await this.storage.list(key)).find((o) => o.key === key);
+    return hit ? hit.size : null;
+  }
+
+  readKey(key: string): Promise<Buffer> {
+    return this.storage.get(key);
+  }
+
+  deleteKey(key: string): Promise<void> {
+    return this.storage.delete(key).catch(() => {});
+  }
+
   /** Path of the cached blob on local disk (filled from S3 on a miss). */
   localPath(siteId: string, sha: string): Promise<string> {
     return this.cache.path(sha, () => this.storage.get(blobKey(siteId, sha)));

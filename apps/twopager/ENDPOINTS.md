@@ -9,7 +9,7 @@ Static site hosting and the gateway's catch-all: landing pages on custom domains
 - **Capabilities**: sites, hosting, static-sites
 - **Core deps**: core-data, core-platform, core-async
 
-_Generated: 2026-11-16T02:40:02.048Z_
+_Generated: 2026-11-30T19:19:27.054Z_
 
 ## Endpoints
 
@@ -812,9 +812,45 @@ Delete a version that is not active. Blobs no other version uses are removed fro
 }
 ```
 
+### `POST /sites/:siteId/versions/zip-upload-url` — createZipUploadUrl
+
+Step 1 of publishing a big zip without sending it through the API: returns a presigned `uploadUrl` (HTTP PUT, `Content-Type: application/zip`, valid 15 minutes) and the `zipKey` to pass to `uploadZip`. Build the zip locally, `curl -X PUT -H 'content-type: application/zip' --data-binary @site.zip "$uploadUrl"`, then call `uploadZip` with `{zipKey}`.
+
+- **Auth**: `session-or-apiKey`
+
+**Request**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "siteId": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "siteId"
+  ],
+  "additionalProperties": false
+}
+```
+
+**Response**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "propertyNames": {
+    "type": "string"
+  },
+  "additionalProperties": {}
+}
+```
+
 ### `POST /sites/:siteId/versions/zip` — uploadZip
 
-Publish a whole site from a zip in one call. Send the zip as the RAW request body (`Content-Type: application/zip`, query: message, activate) or as JSON `{zipBase64, message, activate}`. The zip is a full snapshot: it becomes a new finalized version (a single wrapping folder is stripped, `twopager.json` at the root is the config) and, unless `activate: false`, goes live.
+Publish a whole site from a zip in one call. Send the zip as the RAW request body (`Content-Type: application/zip`, query: message, activate) as JSON `{zipBase64, message, activate}`, or — for big sites — stage it in S3 first (`createZipUploadUrl`) and send `{zipKey, message, activate}`; the staged zip is deleted afterwards. The zip is a full snapshot: it becomes a new finalized version (a single wrapping folder is stripped, `twopager.json` at the root is the config) and, unless `activate: false`, goes live.
 
 - **Auth**: `session-or-apiKey`
 
