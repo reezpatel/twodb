@@ -27,6 +27,8 @@ export interface StorageAdapter {
   list(prefix: string): Promise<StorageObject[]>;
   /** Not every backend can issue a signed URL (local fs cannot without a serving route). */
   getSignedUrl?(key: string, expiresInSeconds?: number): Promise<string>;
+  /** Presigned PUT so a client can upload straight to the bucket (S3 only). */
+  getSignedPutUrl?(key: string, opts?: { expiresInSeconds?: number; contentType?: string }): Promise<string>;
 }
 
 export interface LocalStorageOptions {
@@ -147,6 +149,12 @@ export async function createS3Storage(options: S3StorageOptions): Promise<Storag
     async getSignedUrl(key, expiresInSeconds = 3600) {
       return getSignedUrl(client, new GetObjectCommand({ Bucket: options.bucket, Key: key }), {
         expiresIn: expiresInSeconds,
+      });
+    },
+    async getSignedPutUrl(key, o = {}) {
+      return getSignedUrl(client, new PutObjectCommand({ Bucket: options.bucket, Key: key, ...(o.contentType ? { ContentType: o.contentType } : {}) }), {
+        expiresIn: o.expiresInSeconds ?? 900,
+        ...(o.contentType ? { signableHeaders: new Set(["content-type"]) } : {}),
       });
     },
   };

@@ -110,6 +110,7 @@ export function withKeyPrefix(inner: StorageAdapter, prefix: string): StorageAda
     delete: (key) => inner.delete(k(key)),
     list: async (pre) => (await inner.list(k(pre))).map((o) => ({ ...o, key: unk(o.key) })),
     getSignedUrl: inner.getSignedUrl ? (key, exp) => inner.getSignedUrl!(k(key), exp) : undefined,
+    getSignedPutUrl: inner.getSignedPutUrl ? (key, o) => inner.getSignedPutUrl!(k(key), o) : undefined,
   };
 }
 
