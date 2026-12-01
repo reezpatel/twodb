@@ -536,6 +536,27 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
     return { key, name, mediaType: sniffed.mediaType, size: data.length };
   });
 
+  // Read back an attachment (thumbnail / open from the chat). Only keys under this session's own upload prefix.
+  app.get("/sessions/:id/attachment", async (req, reply) => {
+    const ctx = requireCtx(req, reply);
+    if (!ctx) return reply;
+    if (!opts.storage) return reply.code(501).send({ error: "object storage is not configured" });
+    const { id } = req.params as { id: string };
+    const { key } = req.query as { key?: string };
+    const session = await repo.getSession(ctx.workspaceId, id);
+    if (!session) return reply.code(404).send({ error: "not found" });
+    if (!key || !key.startsWith(`uploads/${ctx.workspaceId}/${id}/`) || key.includes("..")) return reply.code(400).send({ error: "invalid key" });
+    const buf = await opts.storage.get(key).catch(() => null);
+    if (!buf) return reply.code(404).send({ error: "not found" });
+    const name = key.split("/").pop() ?? "file";
+    const sniffed = sniffAttachment(buf, name);
+    // Never let the browser guess: only sniffed document/media types are shown inline, text as plain text.
+    const type = sniffed ? (sniffed.kind === "text" ? "text/plain; charset=utf-8" : sniffed.kind === "office" ? "application/octet-stream" : sniffed.mediaType) : "application/octet-stream";
+    reply.header("x-content-type-options", "nosniff").header("cache-control", "private, max-age=300");
+    reply.header("content-disposition", `${type.startsWith("application/octet") ? "attachment" : "inline"}; filename="${name.replace(/[^A-Za-z0-9._ -]/g, "_")}"`);
+    return reply.type(type).send(buf);
+  });
+
   // Queued (steering) messages — visible to every viewer, removable while
   // they haven't been dispatched yet.
   app.get("/sessions/:id/queue", async (req, reply) => {

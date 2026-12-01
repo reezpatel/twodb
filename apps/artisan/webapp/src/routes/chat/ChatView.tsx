@@ -8,7 +8,7 @@ import { useCatalog } from "../shell/hooks/useCatalog.js";
 import { ChatShell, ChatThread, ChatThreadRow, ChatThreadHeader } from "./partials/ChatShell.js";
 import { ChatHeader, ChatHeaderTitle, ChatHeaderStatus, ChatHeaderActions, ChatHeaderAction } from "./partials/ChatHeader.js";
 import { ChatFooter, ChatFooterNotice, ChatReconnecting, ChatStatusBar } from "./partials/ChatFooter.js";
-import { AttachmentChips, MentionPopup, QueuePills } from "./partials/ChatAttachments.js";
+import { AttachmentChips, MentionPopup, MessageAttachments, QueuePills, type SentAttachment } from "./partials/ChatAttachments.js";
 import { fuzzyFilter } from "../../lib/fuzzy.js";
 import { useDirectoryFiles, useSkills } from "./hooks/useDirectoryFiles.js";
 import { BUILTIN_COMMANDS, filterCommands, SlashPopup, useSlashCommands } from "./partials/SlashCommands.js";
@@ -371,6 +371,7 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
                 <ChatMessage variant="user">
                   <Markdown text={it.m.content} />
                 </ChatMessage>
+                <MessageAttachments sessionId={props.sessionId} items={(it.m.meta?.attachments as SentAttachment[] | undefined) ?? []} />
                 {!chat.running ? (
                   <button
                     type="button"
