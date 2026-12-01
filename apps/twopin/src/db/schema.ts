@@ -56,6 +56,13 @@ export interface BookmarkFolderRow {
   parent_id: string | null;
   /** Sort order within its siblings (fractional indexing). */
   position: Generated<number>;
+  /** 'deleted' = the per-workspace "Deleted" system folder (never synced to browsers). */
+  system_kind: string | null;
+  /** Where the folder lived before it was moved into Deleted (for restore). */
+  prev_parent_id: string | null;
+  /** Sync revision — bumped by a DB trigger on every insert/update. */
+  rev: Generated<number>;
+  updated_at: Generated<Date>;
   created_by: string | null;
   created_at: Generated<Date>;
 }
@@ -71,6 +78,12 @@ export interface BookmarkRow {
   /** Downloaded favicon — served via GET /bookmarks/:id/favicon. */
   favicon: Buffer | null;
   favicon_content_type: string | null;
+  /** Sort order within its folder (fractional). */
+  position: Generated<number>;
+  /** Folder the bookmark lived in before it was moved into Deleted (for restore). */
+  prev_folder_id: string | null;
+  rev: Generated<number>;
+  updated_at: Generated<Date>;
   created_by: string | null;
   created_at: Generated<Date>;
 }
@@ -212,6 +225,24 @@ export async function applySchema(db: Kysely<TwoPinDb>): Promise<void> {
   // Bookmark folder nesting + per-workspace settings.
   await db.schema.alterTable("bookmark_folder").addColumn("parent_id", "text").execute().catch(swallowDuplicateColumn);
   await db.schema.alterTable("bookmark_folder").addColumn("position", "double precision", (c) => c.notNull().defaultTo(0)).execute().catch(swallowDuplicateColumn);
+
+  // Sync support: Deleted system folder, restore pointers, ordering, revision feed.
+  await db.schema.alterTable("bookmark_folder").addColumn("system_kind", "text").execute().catch(swallowDuplicateColumn);
+  await db.schema.alterTable("bookmark_folder").addColumn("prev_parent_id", "text").execute().catch(swallowDuplicateColumn);
+  await db.schema.alterTable("bookmark").addColumn("prev_folder_id", "text").execute().catch(swallowDuplicateColumn);
+  await db.schema.alterTable("bookmark").addColumn("position", "double precision", (c) => c.notNull().defaultTo(0)).execute().catch(swallowDuplicateColumn);
+  await sql`create sequence if not exists sync_rev_seq`.execute(db);
+  for (const t of ["bookmark_folder", "bookmark"]) {
+    await sql
+      .raw(`alter table ${t} add column if not exists rev bigint not null default nextval('sync_rev_seq'), add column if not exists updated_at timestamptz not null default now()`)
+      .execute(db);
+  }
+  await sql`create or replace function sync_touch() returns trigger as $$ begin new.rev := nextval('sync_rev_seq'); new.updated_at := now(); return new; end $$ language plpgsql`.execute(db);
+  for (const t of ["bookmark_folder", "bookmark"]) {
+    await sql.raw(`drop trigger if exists ${t}_sync_touch on ${t}`).execute(db);
+    await sql.raw(`create trigger ${t}_sync_touch before insert or update on ${t} for each row execute function sync_touch()`).execute(db);
+    await sql.raw(`create index if not exists ${t}_rev_idx on ${t} (workspace_id, rev)`).execute(db);
+  }
 
   await db.schema
     .createTable("workspace_settings")

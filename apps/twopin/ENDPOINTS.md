@@ -9,7 +9,7 @@ Pinterest-style link boards: save URLs to boards; metadata (title, description, 
 - **Capabilities**: boards, pins, bookmarks, link-metadata
 - **Core deps**: core-data, core-platform, core-async
 
-_Generated: 2026-11-28T19:06:56.857Z_
+_Generated: 2026-11-30T20:00:21.581Z_
 
 ## Endpoints
 
@@ -1614,6 +1614,291 @@ Fetches a URL's metadata WITHOUT saving anything — powers the add-pin dialog's
 }
 ```
 
+### `GET /sync/changes` — syncChanges
+
+Browser-sync change feed: every folder/bookmark with rev > `since` (0 = full snapshot). Items inside the Deleted system folder are flagged `deleted: true` and must be removed (never created) in browsers. The Deleted folder itself is hidden.
+
+- **Auth**: `session-or-apiKey`
+
+**Request**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "since": {
+      "type": "number"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+**Response**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "deletedFolderId": {
+      "type": "string"
+    },
+    "rev": {
+      "type": "number"
+    },
+    "full": {
+      "type": "boolean"
+    },
+    "folders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "number"
+          },
+          "rev": {
+            "type": "number"
+          },
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "parentId",
+          "name",
+          "position",
+          "rev",
+          "deleted"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "bookmarks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "folderId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": "number"
+          },
+          "rev": {
+            "type": "number"
+          },
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "folderId",
+          "url",
+          "title",
+          "position",
+          "rev",
+          "deleted"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "deletedFolderId",
+    "rev",
+    "full",
+    "folders",
+    "bookmarks"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `POST /sync/push` — syncPush
+
+Applies a batch of browser-originated ops (createFolder/createBookmark with a client-generated `id`, update*, delete*) in order. Creates are idempotent by id; deletes move items into Deleted (soft delete). Returns per-op errors.
+
+- **Auth**: `session-or-apiKey`
+
+**Request**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "ops": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      }
+    }
+  },
+  "required": [
+    "ops"
+  ],
+  "additionalProperties": false
+}
+```
+
+**Response**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "number"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "error"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "errors"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `POST /sync/deleted/restore` — syncRestore
+
+Moves items from the Deleted folder back to where they were (or top level if that parent is gone/deleted).
+
+- **Auth**: `session-or-apiKey`
+
+**Request**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "bookmarkIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "folderIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+**Response**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "restored": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "restored"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `POST /sync/deleted/purge` — syncPurge
+
+Permanently deletes the given items from Deleted; with an empty body empties the whole Deleted folder.
+
+- **Auth**: `session-or-apiKey`
+
+**Request**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "bookmarkIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "folderIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+**Response**
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "purged": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "purged"
+  ],
+  "additionalProperties": false
+}
+```
+
 ### `GET /bookmark-folders` — listBookmarkFolders
 
 Lists the caller's workspace bookmark folders with bookmark counts, oldest first.
@@ -1646,6 +1931,12 @@ Lists the caller's workspace bookmark folders with bookmark counts, oldest first
       "bookmarkCount": {
         "type": "number"
       },
+      "systemKind": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
       "createdBy": {
         "type": [
           "string",
@@ -1662,6 +1953,7 @@ Lists the caller's workspace bookmark folders with bookmark counts, oldest first
       "parentId",
       "position",
       "bookmarkCount",
+      "systemKind",
       "createdBy",
       "createdAt"
     ],
@@ -1723,6 +2015,12 @@ Creates a bookmark folder; pass `parentId` to nest it under another folder.
     "bookmarkCount": {
       "type": "number"
     },
+    "systemKind": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "createdBy": {
       "type": [
         "string",
@@ -1739,6 +2037,7 @@ Creates a bookmark folder; pass `parentId` to nest it under another folder.
     "parentId",
     "position",
     "bookmarkCount",
+    "systemKind",
     "createdBy",
     "createdAt"
   ],
@@ -1802,6 +2101,12 @@ Renames a bookmark folder or moves it under another folder (`parentId`, null = t
     "bookmarkCount": {
       "type": "number"
     },
+    "systemKind": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "createdBy": {
       "type": [
         "string",
@@ -1818,6 +2123,7 @@ Renames a bookmark folder or moves it under another folder (`parentId`, null = t
     "parentId",
     "position",
     "bookmarkCount",
+    "systemKind",
     "createdBy",
     "createdAt"
   ],
@@ -1882,6 +2188,12 @@ Moves a bookmark folder under a new parent (`parentId`, null = top level) and/or
     "bookmarkCount": {
       "type": "number"
     },
+    "systemKind": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "createdBy": {
       "type": [
         "string",
@@ -1898,6 +2210,7 @@ Moves a bookmark folder under a new parent (`parentId`, null = top level) and/or
     "parentId",
     "position",
     "bookmarkCount",
+    "systemKind",
     "createdBy",
     "createdAt"
   ],

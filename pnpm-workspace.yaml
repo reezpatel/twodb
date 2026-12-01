@@ -1,6 +1,7 @@
 packages:
   - "apps/*"
   - "apps/*/webapp"
+  - "apps/*/extension"
   - "core/*"
   - "blocks"
   - "editor"

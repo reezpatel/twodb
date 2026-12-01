@@ -31,6 +31,9 @@ export function isLoopbackRedirect(uri: string): boolean {
   } catch {
     return false;
   }
+  // Browser extensions (chrome.identity.launchWebAuthFlow) get https://<32-char-id>.chromiumapp.org/ — the id is
+  // only reachable by that extension, and PKCE binds the code to the instance that started the flow.
+  if (u.protocol === "https:" && /^[a-p]{32}\.chromiumapp\.org$/.test(u.hostname) && !u.username && !u.password && !u.hash) return true;
   if (u.protocol !== "http:") return false;
   if (u.username || u.password || u.hash) return false;
   return u.hostname === "127.0.0.1" || u.hostname === "localhost" || u.hostname === "[::1]";
@@ -40,7 +43,7 @@ export function createCliAuthFlow(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
   return {
     /** Mints a one-time CLI login code for an authenticated user. Returns the redirect to send the browser to. */
     async authorize(input: { userId: string; redirectUri: string; codeChallenge: string; keyName: string }) {
-      if (!isLoopbackRedirect(input.redirectUri)) throw new OAuthError(400, "redirect_uri must be a loopback http address");
+      if (!isLoopbackRedirect(input.redirectUri)) throw new OAuthError(400, "redirect_uri must be a loopback http address or a browser-extension redirect");
       if (!/^[A-Za-z0-9_-]{43}$/.test(input.codeChallenge)) throw new OAuthError(400, "code_challenge must be a base64url SHA-256 (S256)");
       const keyName = input.keyName.trim().slice(0, 100) || "twodb-cli";
       const code = b64url(randomBytes(32));

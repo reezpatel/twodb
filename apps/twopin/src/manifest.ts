@@ -244,6 +244,7 @@ const bookmarkFolder = z.object({
   parentId: z.string().nullable(),
   position: z.number(),
   bookmarkCount: z.number(),
+  systemKind: z.string().nullable(),
   createdBy: z.string().nullable(),
   createdAt: z.string(),
 });
@@ -407,6 +408,53 @@ const shareSave = defineEndpoint({
   response: pin,
 });
 
+const syncFolder = z.object({ id: z.string(), parentId: z.string().nullable(), name: z.string(), position: z.number(), rev: z.number(), deleted: z.boolean() });
+const syncBookmark = z.object({ id: z.string(), folderId: z.string().nullable(), url: z.string(), title: z.string().nullable(), position: z.number(), rev: z.number(), deleted: z.boolean() });
+
+const syncChanges = defineEndpoint({
+  name: "syncChanges",
+  method: "GET",
+  path: "/sync/changes",
+  auth: "session-or-apiKey",
+  description:
+    "Browser-sync change feed: every folder/bookmark with rev > `since` (0 = full snapshot). Items inside the Deleted " +
+    "system folder are flagged `deleted: true` and must be removed (never created) in browsers. The Deleted folder itself is hidden.",
+  request: z.object({ since: z.number().optional() }),
+  response: z.object({ deletedFolderId: z.string(), rev: z.number(), full: z.boolean(), folders: z.array(syncFolder), bookmarks: z.array(syncBookmark) }),
+});
+
+const syncPush = defineEndpoint({
+  name: "syncPush",
+  method: "POST",
+  path: "/sync/push",
+  auth: "session-or-apiKey",
+  description:
+    "Applies a batch of browser-originated ops (createFolder/createBookmark with a client-generated `id`, update*, delete*) in order. " +
+    "Creates are idempotent by id; deletes move items into Deleted (soft delete). Returns per-op errors.",
+  request: z.object({ ops: z.array(z.record(z.string(), z.unknown())) }),
+  response: z.object({ errors: z.array(z.object({ index: z.number(), error: z.string() })) }),
+});
+
+const syncRestore = defineEndpoint({
+  name: "syncRestore",
+  method: "POST",
+  path: "/sync/deleted/restore",
+  auth: "session-or-apiKey",
+  description: "Moves items from the Deleted folder back to where they were (or top level if that parent is gone/deleted).",
+  request: z.object({ bookmarkIds: z.array(z.string()).optional(), folderIds: z.array(z.string()).optional() }),
+  response: z.object({ restored: z.number() }),
+});
+
+const syncPurge = defineEndpoint({
+  name: "syncPurge",
+  method: "POST",
+  path: "/sync/deleted/purge",
+  auth: "session-or-apiKey",
+  description: "Permanently deletes the given items from Deleted; with an empty body empties the whole Deleted folder.",
+  request: z.object({ bookmarkIds: z.array(z.string()).optional(), folderIds: z.array(z.string()).optional() }),
+  response: z.object({ purged: z.number() }),
+});
+
 export const manifest = defineAppManifest({
   name: "TwoPin",
   slug: "twopin",
@@ -435,6 +483,10 @@ export const manifest = defineAppManifest({
     pinMedia,
     uploadPinMedia,
     previewMetadata,
+    syncChanges,
+    syncPush,
+    syncRestore,
+    syncPurge,
     listBookmarkFolders,
     createBookmarkFolder,
     updateBookmarkFolder,

@@ -8,6 +8,7 @@ import type { TwoPinConfig } from "./config.js";
 import { applySchema, type TwoPinDb, type PinRow, type BoardRow, type BookmarkFolderRow, type BookmarkRow } from "./db/schema.js";
 import { createBoardsRepo, createPinsRepo, createBookmarkFoldersRepo, createBookmarksRepo, createSettingsRepo } from "./db/repository.js";
 import { readForwardedContext, type ForwardedContext } from "./gateway-context.js";
+import { registerSyncRoutes, ensureDeletedFolder, purgeDeleted, touchSubtree } from "./sync.js";
 import { fetchLinkMetadata, FetchError } from "./lib/link-metadata.js";
 
 /** Strips binary columns and exposes booleans the UI builds <img> tags from. */
@@ -60,6 +61,7 @@ function bookmarkFolderDto(folder: Selectable<BookmarkFolderRow> & { bookmark_co
     parentId: folder.parent_id,
     position: Number(folder.position),
     bookmarkCount: folder.bookmark_count ?? 0,
+    systemKind: folder.system_kind,
     createdBy: folder.created_by,
     createdAt: new Date(folder.created_at).toISOString(),
   };
@@ -121,6 +123,8 @@ export async function buildServer(config: TwoPinConfig) {
       return await pins.applyFetch(pinId, { ok: false, error: message });
     }
   }
+
+  registerSyncRoutes(app, db, auth);
 
   app.get("/healthz", async () => ({ ok: true, app: manifest.slug }));
 
@@ -448,6 +452,7 @@ export async function buildServer(config: TwoPinConfig) {
   app.get("/bookmark-folders", async (req, reply) => {
     const ctx = auth(req, reply);
     if (!ctx) return;
+    await ensureDeletedFolder(db, ctx.workspaceId, ctx.userId);
     return (await bookmarkFolders.list(ctx.workspaceId)).map(bookmarkFolderDto);
   });
 
@@ -466,6 +471,7 @@ export async function buildServer(config: TwoPinConfig) {
     if (!ctx) return;
     const { id } = req.params as { id: string };
     const body = req.body as { name?: string; parentId?: string | null };
+    if ((await bookmarkFolders.get(ctx.workspaceId, id))?.system_kind) return reply.code(400).send({ error: "system folder can't be edited" });
     if (body?.name !== undefined && !body.name.trim()) return reply.code(400).send({ error: "name cannot be empty" });
     if (body.parentId) {
       if (body.parentId === id) return reply.code(400).send({ error: "a folder cannot be its own parent" });
@@ -486,6 +492,7 @@ export async function buildServer(config: TwoPinConfig) {
     const { id } = req.params as { id: string };
     const body = req.body as { parentId?: string | null; position?: number };
     if (typeof body?.position !== "number") return reply.code(400).send({ error: "position is required" });
+    if ((await bookmarkFolders.get(ctx.workspaceId, id))?.system_kind) return reply.code(400).send({ error: "system folder can't be moved" });
     const parentId = body.parentId ?? null;
     if (parentId) {
       if (parentId === id) return reply.code(400).send({ error: "a folder cannot be its own parent" });
@@ -503,7 +510,16 @@ export async function buildServer(config: TwoPinConfig) {
     const ctx = auth(req, reply);
     if (!ctx) return;
     const { id } = req.params as { id: string };
-    if (!(await bookmarkFolders.remove(ctx.workspaceId, id))) return reply.code(404).send({ error: "folder not found" });
+    const folder = await bookmarkFolders.get(ctx.workspaceId, id);
+    if (!folder) return reply.code(404).send({ error: "folder not found" });
+    if (folder.system_kind) return reply.code(400).send({ error: "the Deleted folder can't be removed — use Empty instead" });
+    // Soft delete first (moves into Deleted so other machines learn about it); deleting from inside Deleted purges.
+    const deletedId = await ensureDeletedFolder(db, ctx.workspaceId, ctx.userId);
+    if ((await bookmarkFolders.descendantIds(ctx.workspaceId, deletedId)).includes(id)) await purgeDeleted(db, ctx, { folderIds: [id] });
+    else {
+      await bookmarkFolders.update(ctx.workspaceId, id, { parentId: deletedId, prevParentId: folder.parent_id });
+      await touchSubtree(db, ctx.workspaceId, id); // descendants changed state too → bump their rev
+    }
     return { ok: true };
   });
 
@@ -593,7 +609,12 @@ export async function buildServer(config: TwoPinConfig) {
     const ctx = auth(req, reply);
     if (!ctx) return;
     const { id } = req.params as { id: string };
-    if (!(await bookmarks.remove(ctx.workspaceId, id))) return reply.code(404).send({ error: "bookmark not found" });
+    const bm = await bookmarks.get(ctx.workspaceId, id);
+    if (!bm) return reply.code(404).send({ error: "bookmark not found" });
+    const deletedId = await ensureDeletedFolder(db, ctx.workspaceId, ctx.userId);
+    const dead = await bookmarkFolders.descendantIds(ctx.workspaceId, deletedId);
+    if (bm.folder_id && dead.includes(bm.folder_id)) await purgeDeleted(db, ctx, { bookmarkIds: [id] });
+    else await bookmarks.update(ctx.workspaceId, id, { folderId: deletedId, prevFolderId: bm.folder_id });
     return { ok: true };
   });
 

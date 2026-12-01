@@ -317,13 +317,14 @@ export function createBookmarkFoldersRepo(db: Kysely<TwoPinDb>) {
         .executeTakeFirstOrThrow();
     },
 
-    async update(workspaceId: string, id: string, patch: { name?: string; parentId?: string | null; position?: number }): Promise<Selectable<BookmarkFolderRow> | undefined> {
+    async update(workspaceId: string, id: string, patch: { name?: string; parentId?: string | null; position?: number; prevParentId?: string | null }): Promise<Selectable<BookmarkFolderRow> | undefined> {
       return db
         .updateTable("bookmark_folder")
         .set({
           ...(patch.name !== undefined ? { name: patch.name } : {}),
           ...(patch.parentId !== undefined ? { parent_id: patch.parentId } : {}),
           ...(patch.position !== undefined ? { position: patch.position } : {}),
+          ...(patch.prevParentId !== undefined ? { prev_parent_id: patch.prevParentId } : {}),
         })
         .where("workspace_id", "=", workspaceId)
         .where("id", "=", id)
@@ -412,6 +413,7 @@ export function createBookmarksRepo(db: Kysely<TwoPinDb>) {
       id: string,
       patch: {
         folderId?: string | null;
+        prevFolderId?: string | null;
         url?: string;
         title?: string | null;
         description?: string | null;
@@ -423,6 +425,7 @@ export function createBookmarksRepo(db: Kysely<TwoPinDb>) {
         .updateTable("bookmark")
         .set({
           ...(patch.folderId !== undefined ? { folder_id: patch.folderId } : {}),
+          ...(patch.prevFolderId !== undefined ? { prev_folder_id: patch.prevFolderId } : {}),
           ...(patch.url !== undefined ? { url: patch.url } : {}),
           ...(patch.title !== undefined ? { title: patch.title } : {}),
           ...(patch.description !== undefined ? { description: patch.description } : {}),

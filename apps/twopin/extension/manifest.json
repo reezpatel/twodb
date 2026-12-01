@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "TwoPin Bookmark Sync",
+  "version": "0.1.0",
+  "description": "Two-way sync between your browser bookmarks and TwoPin, across all your machines.",
+  "permissions": [
+    "bookmarks",
+    "storage",
+    "identity",
+    "alarms",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "TwoPin",
+    "default_icon": "icon.png"
+  },
+  "options_page": "full.html",
+  "minimum_chrome_version": "110",
+  "icons": {
+    "128": "icon.png"
+  }
+}

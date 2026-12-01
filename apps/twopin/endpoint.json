@@ -16,7 +16,7 @@
     "core-async"
   ],
   "basePath": "/apps/twopin/api",
-  "generatedAt": "2026-11-28T19:06:56.852Z",
+  "generatedAt": "2026-11-30T20:00:21.576Z",
   "endpoints": [
     {
       "name": "listBoards",
@@ -1516,6 +1516,263 @@
       }
     },
     {
+      "name": "syncChanges",
+      "method": "GET",
+      "path": "/sync/changes",
+      "auth": "session-or-apiKey",
+      "description": "Browser-sync change feed: every folder/bookmark with rev > `since` (0 = full snapshot). Items inside the Deleted system folder are flagged `deleted: true` and must be removed (never created) in browsers. The Deleted folder itself is hidden.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "deletedFolderId": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "number"
+          },
+          "full": {
+            "type": "boolean"
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "parentId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "rev": {
+                  "type": "number"
+                },
+                "deleted": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "parentId",
+                "name",
+                "position",
+                "rev",
+                "deleted"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "bookmarks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "folderId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "position": {
+                  "type": "number"
+                },
+                "rev": {
+                  "type": "number"
+                },
+                "deleted": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "folderId",
+                "url",
+                "title",
+                "position",
+                "rev",
+                "deleted"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "deletedFolderId",
+          "rev",
+          "full",
+          "folders",
+          "bookmarks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "syncPush",
+      "method": "POST",
+      "path": "/sync/push",
+      "auth": "session-or-apiKey",
+      "description": "Applies a batch of browser-originated ops (createFolder/createBookmark with a client-generated `id`, update*, delete*) in order. Creates are idempotent by id; deletes move items into Deleted (soft delete). Returns per-op errors.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "ops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "ops"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "number"
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "index",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "errors"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "syncRestore",
+      "method": "POST",
+      "path": "/sync/deleted/restore",
+      "auth": "session-or-apiKey",
+      "description": "Moves items from the Deleted folder back to where they were (or top level if that parent is gone/deleted).",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "bookmarkIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "folderIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "restored": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "restored"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "syncPurge",
+      "method": "POST",
+      "path": "/sync/deleted/purge",
+      "auth": "session-or-apiKey",
+      "description": "Permanently deletes the given items from Deleted; with an empty body empties the whole Deleted folder.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "bookmarkIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "folderIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "purged": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "purged"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "listBookmarkFolders",
       "method": "GET",
       "path": "/bookmark-folders",
@@ -1545,6 +1802,12 @@
             "bookmarkCount": {
               "type": "number"
             },
+            "systemKind": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "createdBy": {
               "type": [
                 "string",
@@ -1561,6 +1824,7 @@
             "parentId",
             "position",
             "bookmarkCount",
+            "systemKind",
             "createdBy",
             "createdAt"
           ],
@@ -1615,6 +1879,12 @@
           "bookmarkCount": {
             "type": "number"
           },
+          "systemKind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdBy": {
             "type": [
               "string",
@@ -1631,6 +1901,7 @@
           "parentId",
           "position",
           "bookmarkCount",
+          "systemKind",
           "createdBy",
           "createdAt"
         ],
@@ -1687,6 +1958,12 @@
           "bookmarkCount": {
             "type": "number"
           },
+          "systemKind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdBy": {
             "type": [
               "string",
@@ -1703,6 +1980,7 @@
           "parentId",
           "position",
           "bookmarkCount",
+          "systemKind",
           "createdBy",
           "createdAt"
         ],
@@ -1760,6 +2038,12 @@
           "bookmarkCount": {
             "type": "number"
           },
+          "systemKind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdBy": {
             "type": [
               "string",
@@ -1776,6 +2060,7 @@
           "parentId",
           "position",
           "bookmarkCount",
+          "systemKind",
           "createdBy",
           "createdAt"
         ],
