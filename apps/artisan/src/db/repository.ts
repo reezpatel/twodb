@@ -57,6 +57,8 @@ export interface ArtisanRepo {
   findCanvas(workspaceId: string, owner: { sessionId?: string; agentId?: string }, title: string): Promise<CanvasRow | undefined>;
   createCanvas(input: { workspaceId: string; sessionId?: string | null; agentId?: string | null; type: string; title: string; resourceId: string }): Promise<CanvasRow>;
   touchCanvas(id: string, title?: string): Promise<void>;
+  /** Delete the Artisan-side reference (callers also delete the Paintress board). */
+  deleteCanvas(workspaceId: string, id: string): Promise<boolean>;
 
   // threads
   openThread(sessionId: string, summary?: string | null): Promise<ThreadRow>;
@@ -341,6 +343,11 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
 
     async touchCanvas(id, title) {
       await db.updateTable("canvas").set({ ...(title ? { title } : {}), updated_at: now() }).where("id", "=", id).execute();
+    },
+
+    async deleteCanvas(workspaceId, id) {
+      const r = await db.deleteFrom("canvas").where("id", "=", id).where("workspace_id", "=", workspaceId).executeTakeFirst();
+      return Number(r.numDeletedRows ?? 0) > 0;
     },
 
     async openThread(sessionId, summary) {

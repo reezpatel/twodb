@@ -788,7 +788,7 @@ async function buildContext(deps: RunDeps, session: SessionRow, agent: AgentRow,
     systemParts.push(memoryPrompt(await sessionMemories(deps.repo, session.workspace_id, session.id)));
   }
   if (tools.some((t) => t.name === "update_canvas")) {
-    systemParts.push("\n## Canvas\nUse update_canvas for substantial documents the user should see beside the chat. The Canvas tab can contain multiple Markdown documents; send the full document on every update.");
+    systemParts.push("\n## Canvas\nUse update_canvas for substantial documents the user should see beside the chat. The Canvas tab can contain multiple Markdown documents; send the full document on every update. list_canvases shows the documents, read_canvas reads one, delete_canvas removes one.");
   }
   const plan = parseJson<unknown>(session.plan_json, null);
   if (plan) systemParts.push(`\n## Current plan\n${JSON.stringify(plan)}`);
