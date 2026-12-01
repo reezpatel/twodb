@@ -18,7 +18,8 @@ the gateway does not have to be public. Use `https://` when it is.
 
 Every option also has an environment variable: `TWO_RUNNER_GATEWAY`, `_NAME`, `_ENROLL`, `_ENROLL_FILE`, `_KEY`, `_KEY_FILE`,
 `_STATE`, `_MICROVM=true`. Prefer the `*_FILE` forms so secrets stay out of process listings and the Nix store.
-Other flags: `--name` (default hostname), `--microvm` (needs `/dev/kvm` + `firecracker`), `--state` (default `~/.two-runner`), `--version`.
+Other flags: `--name` (default hostname), `--microvm` (needs `/dev/kvm` + `firecracker`), `--vm-net` (guest internet via NAT'd tap — Linux,
+needs `CAP_NET_ADMIN` + `/dev/net/tun` + `ip`/`iptables`), `--state` (default `~/.two-runner`), `--version`.
 
 ## Nix / NixOS
 ```nix
@@ -47,6 +48,14 @@ build by hand: `packages.two-vm-kernel` (Firecracker's CI kernel 6.1), `packages
 `packages.two-vm-agent` (static). The module adds the runner user to `kvm`, and sets `TWO_RUNNER_FC_BIN/KERNEL/ROOTFS`. Override
 `microvm.kernel`, `microvm.rootfs` or `microvm.firecracker` to use your own. The machine needs `/dev/kvm` (bare metal, or nested virtualization).
 macOS runners have no such option: they run commands, jobs and terminals only.
+
+**Guest internet** is on by default (`microvm.network = true;`, or `--vm-net` / `TWO_RUNNER_VM_NET=true` outside Nix): the runner gives each VM a
+tap (`fc-vm<n>`) and masquerades onto the host's default route, so the guest gets **outbound-only** internet. Each VM is a point-to-point /30
+(`172.16.<n+1>.1/30`, host `.1`, guest `.2` via udhcpc) capped at 100 Mbps by a Firecracker rate limiter; the guest rootfs ships a static `curl`
+and a CA bundle, so HTTPS works out of the box. Nothing is reachable inbound, and the guest can't reach the host's own services (no bridge) — but
+it CAN reach anything the host routes to, including your LAN. Set `microvm.network = false;` to keep VMs vsock-only (no network device at all).
+Host requirements: `CAP_NET_ADMIN` (the module grants it), `/dev/net/tun` (the module creates it when missing), `ip` + `iptables` on PATH (added
+by the module), and `net.ipv4.ip_forward` (the module enables it).
 
 Outside Nix: `TWO_RUNNER_FC_BIN` (or `firecracker` on `$PATH`, or `<state>/firecracker`), `TWO_RUNNER_KERNEL`, `TWO_RUNNER_ROOTFS`
 (see `apps/dispatch/scripts/build-rootfs.sh`).

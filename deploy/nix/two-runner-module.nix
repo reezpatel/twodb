@@ -159,6 +159,18 @@ in
           lib.types.submodule {
             options = {
               enable = lib.mkEnableOption "hosting Firecracker microvms (needs /dev/kvm)";
+              network = lib.mkOption {
+                type = lib.types.bool;
+                default = true;
+                description = ''
+                  Give microvms outbound internet: the runner creates one tap per VM (fc-vm<n>, host 172.16.<n+1>.1/30,
+                  guest .2 via udhcpc) and masquerades onto the host's default route (sets TWO_RUNNER_VM_NET=true). The
+                  service is granted CAP_NET_ADMIN and gets iproute2/iptables on PATH; the module also enables
+                  boot.kernel.sysctl net.ipv4.ip_forward and creates /dev/net/tun when missing. Nothing is exposed
+                  inbound and guests cannot reach the host's own services (point-to-point link, no bridge) — but they
+                  CAN reach anything the host routes to, including the LAN; set to false to keep VMs vsock-only.
+                '';
+              };
               kernel = lib.mkOption {
                 type = lib.types.path;
                 default = "${self.packages.${pkgs.stdenv.hostPlatform.system}.two-vm-kernel}/vmlinux";
@@ -236,7 +248,8 @@ in
           after = [ "network-online.target" ] ++ cfg.after;
           wants = [ "network-online.target" ];
           path = basePackages pkgs ++ cfg.extraPackages
-            ++ lib.optionals cfg.pipelines.enable (pipelinePackages pkgs ++ cfg.pipelines.extraPackages);
+            ++ lib.optionals cfg.pipelines.enable (pipelinePackages pkgs ++ cfg.pipelines.extraPackages)
+            ++ lib.optionals (cfg.microvm.enable && cfg.microvm.network) [ pkgs.iproute2 pkgs.iptables ];
           environment = {
             HOME = if cfg.homeDir != null then cfg.homeDir else cfg.stateDir;
           } // lib.optionalAttrs cfg.pipelines.enable (pipelineEnv { inherit cfg pkgs; })
@@ -244,6 +257,8 @@ in
             TWO_RUNNER_FC_BIN = "${cfg.microvm.firecracker}/bin/firecracker";
             TWO_RUNNER_KERNEL = toString cfg.microvm.kernel;
             TWO_RUNNER_ROOTFS = toString cfg.microvm.rootfs;
+          } // lib.optionalAttrs (cfg.microvm.enable && cfg.microvm.network) {
+            TWO_RUNNER_VM_NET = "true";
           };
 
           serviceConfig = {
@@ -264,6 +279,30 @@ in
             Restart = "always";
             RestartSec = "5s";
             # Commands Dispatch runs are arbitrary by design, so the unit is deliberately not sandboxed further.
+          } // lib.optionalAttrs (cfg.microvm.enable && cfg.microvm.network) {
+            # Per-VM tap + NAT: create/configure interfaces and iptables rules as the unprivileged user.
+            AmbientCapabilities = [ "CAP_NET_ADMIN" ];
+            CapabilityBoundingSet = [ "CAP_NET_ADMIN" ];
+          };
+        };
+
+        # Guest internet (microvm.network): VMs masquerade onto the host's default route.
+        boot.kernel.sysctl = lib.mkIf (cfg.microvm.enable && cfg.microvm.network) {
+          "net.ipv4.ip_forward" = true;
+        };
+        # Minimal NixOS containers lack tun/tap; the runner opens /dev/net/tun to create taps.
+        systemd.services.two-runner-net-tun = lib.mkIf (cfg.microvm.enable && cfg.microvm.network) {
+          description = "Ensure /dev/net/tun for two-runner microvms";
+          before = [ "two-runner.service" ];
+          wantedBy = [ "two-runner.service" ];
+          unitConfig.ConditionPathExists = "!/dev/net/tun";
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = [
+              "${pkgs.kmod}/bin/modprobe tun"
+              "${pkgs.busybox}/bin/busybox mknod -m 0666 /dev/net/tun c 10 200"
+            ];
           };
         };
       };

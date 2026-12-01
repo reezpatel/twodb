@@ -41,6 +41,7 @@ type runner struct {
 	key      string
 	name     string
 	microvm  bool
+	vmNet    bool // --vm-net: NAT'd tap per microvm (see net_linux.go)
 	stateDir string
 	// Enrollment (first boot with --enroll): set until helloAck returns the
 	// minted runner key, which is persisted to keyPath and used from then on.

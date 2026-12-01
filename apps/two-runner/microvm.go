@@ -32,6 +32,7 @@ type microvm struct {
 	mu        sync.Mutex
 	dead      bool
 	relay     map[string]chan []byte // callId -> guest pty/vscode stream
+	tap       *tapDevice              // nil when guest networking is off/failed
 	gateway    string
 	workspaceID string
 	runnerKey   string
@@ -56,6 +57,12 @@ func (r *runner) initMicrovmHost() error {
 	}
 	if err := r.ensureGuestAssets(); err != nil {
 		return err
+	}
+	if r.vmNet {
+		if _, err := os.Stat("/dev/net/tun"); err != nil {
+			logf("microvm net: /dev/net/tun missing (%v) — VMs boot without networking", err)
+			r.vmNet = false
+		}
 	}
 	r.nextSeq = map[string]int{}
 	return nil
@@ -203,6 +210,21 @@ func (r *runner) newVM(id string, memMB, vcpu, idleSec int, cidHint bool) (*micr
 		return nil, err
 	}
 
+	// Outbound-only networking (TWO_RUNNER_VM_NET): a tap device per VM,
+	// NAT'd through the host's default route. The guest gets 172.16.(n+1).2/30
+	// via udhcpc; the host tap is .1. Without a tap the VM is vsock-only, as
+	// before.
+	if r.vmNet {
+		idx := cid - 3
+		tap, err := setupTap(idx)
+		if err != nil {
+			// Networking is best-effort: boot the VM offline rather than failing it.
+			logf("vm %s: net disabled: %v", id, err)
+		} else {
+			vm.tap = tap
+		}
+	}
+
 	cfg := map[string]any{
 		"boot-source": map[string]any{
 			"kernel_image_path": r.kernelPath,
@@ -228,6 +250,17 @@ func (r *runner) newVM(id string, memMB, vcpu, idleSec int, cidHint bool) (*micr
 			"uds_path":  filepath.Join(dir, "vsock.sock"),
 		},
 	}
+	if vm.tap != nil {
+		cfg["network-interfaces"] = []map[string]any{
+			{
+				"iface_id":       "eth0",
+				"host_dev_name":  vm.tap.name,
+				"guest_mac":      vm.tap.guestMAC,
+				"rx_rate_limiter": netRateLimiter(),
+				"tx_rate_limiter": netRateLimiter(),
+			},
+		}
+	}
 	cfgBytes, _ := jsonMarshal(cfg)
 	cfgPath := filepath.Join(dir, "vmconfig.json")
 	if err := os.WriteFile(cfgPath, cfgBytes, 0o644); err != nil {
@@ -238,6 +271,10 @@ func (r *runner) newVM(id string, memMB, vcpu, idleSec int, cidHint bool) (*micr
 	fc.Stdout = os.Stderr
 	fc.Stderr = os.Stderr
 	if err := fc.Start(); err != nil {
+		if vm.tap != nil {
+			vm.tap.teardown()
+			vm.tap = nil
+		}
 		return nil, err
 	}
 	vm.fcCmd = fc
@@ -325,10 +362,15 @@ func (vm *microvm) shutdown(archive bool) error {
 		}
 	}
 	vm.dead = true
+	tap := vm.tap
+	vm.tap = nil
 	vm.mu.Unlock()
 
 	if vm.fcCmd != nil && vm.fcCmd.Process != nil {
 		_ = vm.fcCmd.Process.Kill()
+	}
+	if tap != nil {
+		tap.teardown()
 	}
 	_ = syscall.Unlink(vm.apiSocket)
 	_ = syscall.Unlink(filepath.Join(vm.dir, "vsock.sock"))

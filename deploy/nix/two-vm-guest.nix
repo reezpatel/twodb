@@ -44,7 +44,18 @@ let
 
   busybox = pkgs.pkgsStatic.busybox;
 
-  # PID 1: mount the pseudo filesystems, make /app, run the agent forever. vsock needs no network setup.
+  # Static curl + CA store: with --vm-net the guest is NAT'd to the internet,
+  # and this makes it usable (HTTPS fetches) without a package manager inside.
+  curl = pkgs.pkgsStatic.curl;
+  cacert = pkgs.cacert;
+
+  # PID 1: mount the pseudo filesystems, make /app, run the agent forever.
+  #
+  # Networking: the runner attaches a virtio-net tap only when started with
+  # TWO_RUNNER_VM_NET (--vm-net), and the Firecracker CI kernel still probes
+  # virtio-mmio when told pci=off — so a NIC appears iff the runner gave us
+  # one. Detect it in /sys and DHCP it (host tap 172.16.n.1, we get .2/30);
+  # without a NIC the guest stays vsock-only, exactly as before.
   init = pkgs.writeScript "two-vm-init" ''
     #!/bin/sh
     export PATH=/bin:/sbin
@@ -57,6 +68,15 @@ let
     mount -t tmpfs tmpfs /run
     hostname twodb-vm
     export HOME=/root TERM=xterm-256color
+
+    if [ -e /sys/class/net/eth0 ]; then
+      echo "nameserver 1.1.1.1" > /etc/resolv.conf
+      echo "nameserver 8.8.8.8" >> /etc/resolv.conf
+      ip link set lo up
+      ip link set eth0 up
+      udhcpc -i eth0 -n -q -t 6 -T 2 || true
+    fi
+
     while true; do
       ${agent}/bin/two-vm-agent || true
       sleep 1
@@ -66,13 +86,17 @@ let
   fs = pkgs.callPackage "${nixpkgs}/nixos/lib/make-ext4-fs.nix" {
     inherit pkgs;
     inherit lib;
-    storePaths = [ busybox agent init ];
+    storePaths = [ busybox agent init curl ];
     volumeLabel = "root";
     populateImageCommands = ''
       mkdir -p files/sbin files/bin files/usr/bin files/proc files/sys files/dev files/tmp files/run files/app files/root files/etc
       ln -s ${init} files/sbin/init
       # busybox applets (sh, ls, cat, grep, tar, ...) on PATH
       for a in $(${busybox}/bin/busybox --list); do ln -sf ${busybox}/bin/busybox files/bin/$a; done
+      # curl (static) + the CA bundle it verifies against
+      ln -sf ${curl}/bin/curl files/bin/curl
+      mkdir -p files/etc/ssl/certs
+      ln -sf ${cacert}/etc/ssl/certs/ca-bundle.crt files/etc/ssl/certs/ca-certificates.crt
       echo "root:x:0:0:root:/root:/bin/sh" > files/etc/passwd
       echo "root:x:0:" > files/etc/group
     '';

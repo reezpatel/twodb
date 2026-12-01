@@ -8,7 +8,8 @@
 //	jobCreate   detached long-running job (logs streamed line-by-line)
 //	jobSignal   terminate
 //	vmBoot      boot/resume a Firecracker microvm (this build: requires
-//	            /dev/kvm + firecracker binary; VMs talk vsock only)
+//	            /dev/kvm + firecracker binary; VMs talk vsock only unless
+//	            --vm-net adds a NAT'd tap for outbound internet)
 //	vmExec      command inside a VM over vsock
 //	vmStream    terminal (pty) or vscode relay into a VM over vsock
 //
@@ -65,6 +66,7 @@ func main() {
 	enrollFile := flag.String("enroll-file", envOr("", "TWO_RUNNER_ENROLL_FILE"), "file holding the enrollment token (env TWO_RUNNER_ENROLL_FILE)")
 	name := flag.String("name", envOr("", "TWO_RUNNER_NAME"), "friendly runner name, defaults to the hostname (env TWO_RUNNER_NAME)")
 	vmHost := flag.Bool("microvm", envOr("", "TWO_RUNNER_MICROVM") == "true", "also host Firecracker microvms (needs /dev/kvm) (env TWO_RUNNER_MICROVM=true)")
+	vmNet := flag.Bool("vm-net", envOr("", "TWO_RUNNER_VM_NET") == "true", "give microvms outbound internet: tap per VM NAT'd through the host (Linux; needs CAP_NET_ADMIN, /dev/net/tun, ip + iptables) (env TWO_RUNNER_VM_NET=true)")
 	pipelinesOn := flag.Bool("pipelines", envOr("", "TWO_RUNNER_PIPELINES") == "true", "enable the ai-pipelines capability: run the bundled AI pipelines (ffmpeg, whisper, OCR...) for Dispatch/Toolkit (env TWO_RUNNER_PIPELINES=true)")
 	pipelinesDir := flag.String("pipelines-dir", envOr("", "TWO_RUNNER_PIPELINES_DIR"), "directory of pipelines to serve; default: the bundled ones extracted to <state>/pipelines (env TWO_RUNNER_PIPELINES_DIR)")
 	stateDir := flag.String("state", envOr("", "TWO_RUNNER_STATE"), "state dir: runner key + microvms (default ~/.two-runner) (env TWO_RUNNER_STATE)")
@@ -130,6 +132,7 @@ func main() {
 		keyPath:        persisted,
 		name:           *name,
 		microvm:        *vmHost,
+		vmNet:          *vmNet && *vmHost,
 		stateDir:       dir,
 		jobs:           map[string]*jobHandle{},
 		calls:          map[string]*callState{},

@@ -2,6 +2,13 @@
 # Builds the dispatch microvm rootfs: Ubuntu 24.04 squashfs -> ext4 image
 # with the two-vm-agent baked in (starts via /etc/init/two-vm-agent.conf).
 #
+# Guest networking: when the runner is started with --vm-net / TWO_RUNNER_VM_NET
+# (NixOS module: microvm.network = true, the default), firecracker attaches a
+# tap (host 172.16.<n+1>.1/30, guest .2 via DHCP) NAT'd to the host's internet.
+# This Ubuntu rootfs needs no changes for that — systemd-networkd DHCPs eth0 on
+# boot when a NIC is present; without --vm-net there is no NIC and the VM is
+# vsock-only.
+#
 # Usage: build-rootfs.sh [out.ext4]
 # Requires: docker (privileged only for mount, run from repo root)
 set -euo pipefail
