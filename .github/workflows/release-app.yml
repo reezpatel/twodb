@@ -2,7 +2,7 @@ name: Release control plane and plugins
 
 # Push vX.Y.Z to publish:
 #   ghcr.io/<owner>/twodb-control:X.Y.Z and :latest
-#   @<owner>/plugin-{demo,dispatch,two-router}:X.Y.Z on GitHub Packages
+#   @<owner>/plugin-<name>:X.Y.Z for every plugin in tools/release-plugins.txt on GitHub Packages
 # Legacy per-app Docker images are intentionally no longer published.
 
 on:
@@ -50,30 +50,31 @@ jobs:
       - name: Build control plane and plugins
         run: |
           pnpm --filter '@twodb/plugin-sdk...' build
-          pnpm --filter @twodb/plugin-demo build
-          pnpm --filter @twodb/plugin-dispatch build
-          pnpm --filter @twodb/plugin-two-router build
+          while read -r plugin; do
+            pnpm --filter "@twodb/plugin-$plugin" build
+          done < tools/release-plugins.txt
 
       - name: Test plugins
         run: |
           pnpm --filter @twodb/plugin-protocol test
           pnpm --filter @twodb/plugin-sdk test
-          pnpm --filter @twodb/plugin-dispatch test
-          pnpm --filter @twodb/plugin-two-router test
+          while read -r plugin; do
+            pnpm --filter "@twodb/plugin-$plugin" test
+          done < tools/release-plugins.txt
 
       - name: Prepare plugin packages
         run: |
-          for plugin in demo dispatch two-router; do
+          while read -r plugin; do
             node tools/prepare-plugin-package.mjs "plugins/$plugin" "$RELEASE_VERSION" "$GITHUB_REPOSITORY"
-          done
+          done < tools/release-plugins.txt
 
       - name: Publish plugins to GitHub Packages
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for plugin in demo dispatch two-router; do
+          while read -r plugin; do
             pnpm --dir "plugins/$plugin/.release" publish --access public --no-git-checks
-          done
+          done < tools/release-plugins.txt
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3 # zizmor: ignore[unpinned-uses]

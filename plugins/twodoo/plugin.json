@@ -1,0 +1,86 @@
+{
+  "manifestVersion": 1,
+  "id": "twodoo",
+  "name": "TwoDoo",
+  "version": "1.0.0",
+  "description": "Tasks & habits — TickTick-style Spaces, lists, smart lists, quick-add, recurrence and habit tracking",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/twodoo",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": false,
+    "filesystem": "private",
+    "databaseSchemaVersion": 2,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["bridge.receive"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [],
+  "rpc": [
+    { "method": "lists.list", "description": "All task lists across the caller's Spaces, each with rollup open/due-today counts.", "example": {} },
+    { "method": "lists.create", "description": "Create a task list in a Space.", "example": { "spaceId": "spc_main", "name": "Inbox" } },
+    { "method": "lists.update", "description": "Rename / recolor / reorder a list.", "example": { "id": "list-id", "name": "Inbox" } },
+    { "method": "lists.delete", "description": "Delete a list and all its tasks (hard delete).", "example": { "id": "list-id" } },
+    {
+      "method": "tasks.list",
+      "description": "Query tasks. One of listId / spaceId / smart selects the set; filters compose. smart ∈ today|tomorrow|week|month|all|completed.",
+      "example": { "smart": "today" }
+    },
+    {
+      "method": "tasks.create",
+      "description": "Create a task in a list. tagNames auto-creates missing tags in the task's Space; tagIds links existing ones. Recurring tasks compute recurrence_next_at from startAt.",
+      "example": { "listId": "list-id", "title": "Ship it" }
+    },
+    { "method": "tasks.get", "description": "One task with tags + checklist.", "example": { "id": "task-id" } },
+    { "method": "tasks.update", "description": "Patch any task field; tagIds replaces the tag set.", "example": { "id": "task-id", "priority": "high" } },
+    { "method": "tasks.delete", "description": "Hard-delete a task with subtasks, checklist items and tag links.", "example": { "id": "task-id" } },
+    {
+      "method": "tasks.complete",
+      "description": "Toggle completion, TickTick-style: completing a recurring task spawns the next occurrence and returns it as `spawned`.",
+      "example": { "id": "task-id", "done": true }
+    },
+    {
+      "method": "tasks.reorder",
+      "description": "Manual ordering: place a task between two neighbours (fractional position computed server-side); optionally move it to another list.",
+      "example": { "taskId": "task-id", "afterId": "neighbour-id" }
+    },
+    { "method": "checklist.add", "description": "Append a checklist (subtask) item to a task.", "example": { "id": "task-id", "content": "Call designer" } },
+    { "method": "checklist.update", "description": "Edit / toggle / reorder a checklist item.", "example": { "id": "checklist-item-id", "checked": true } },
+    { "method": "checklist.delete", "description": "Remove a checklist item.", "example": { "id": "checklist-item-id" } },
+    { "method": "tags.list", "description": "All tags across the caller's Spaces.", "example": {} },
+    { "method": "tags.ensure", "description": "Create a tag in a Space (idempotent per name).", "example": { "spaceId": "spc_main", "name": "deep-work" } },
+    { "method": "tags.update", "description": "Rename / recolor a tag.", "example": { "id": "tag-id", "name": "shallow-work" } },
+    { "method": "tags.delete", "description": "Delete a tag and its task links.", "example": { "id": "tag-id" } },
+    {
+      "method": "overview.get",
+      "description": "Home-page bootstrap: lists + smart-list counts in one call. Seeds a default Inbox list when the Space is empty.",
+      "example": {}
+    },
+    {
+      "method": "habits.list",
+      "description": "Habits with logs (optionally bounded by date range) and computed streaks.",
+      "example": { "from": "2026-01-01" }
+    },
+    { "method": "habits.create", "description": "Create a habit tracker.", "example": { "spaceId": "spc_main", "name": "Read 20 pages" } },
+    { "method": "habits.update", "description": "Edit a habit (name, schedule, goal, archive…).", "example": { "id": "habit-id", "goalStreak": 30 } },
+    { "method": "habits.delete", "description": "Delete a habit and its logs.", "example": { "id": "habit-id" } },
+    {
+      "method": "habits.log",
+      "description": "Check in a habit for a day (delta +1/-1; the day's row is upserted, removed at zero).",
+      "example": { "id": "habit-id", "date": "2026-01-01", "delta": 1 }
+    }
+  ]
+}

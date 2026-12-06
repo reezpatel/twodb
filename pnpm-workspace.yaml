@@ -12,13 +12,17 @@ packages:
   - "plugins/keypad"
   - "plugins/toolkit"
   - "plugins/twodoo"
+  - "plugins/repack"
   - "plugins/fincal"
   - "plugins/decode"
   - "plugins/layer"
   - "plugins/inkeep"
   - "plugins/toodle"
   - "plugins/twomail"
+  - "plugins/twodrive"
+  - "plugins/tactick"
   - "plugins/twoday"
+  - "plugins/kinetic"
 
 autoInstallPeers: false
 onlyBuiltDependencies:

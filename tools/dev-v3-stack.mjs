@@ -10,7 +10,25 @@ const webappPort = process.env.TWODB_CONSOLE_WEBAPP_PORT ?? (publicOrigin.port |
 const storybookPort = process.env.TWODB_STORYBOOK_PORT ?? "6520";
 const workDir = path.resolve(root, process.env.TWODB_CONSOLE_WORK_DIR ?? ".twodb-console-v3");
 const preinstall =
-  process.env.PRE_INSTALL_PLUGIN ?? [path.join(root, "plugins/dispatch"), path.join(root, "plugins/two-router"), path.join(root, "plugins/two-draw")].join(",");
+  process.env.PRE_INSTALL_PLUGIN ??
+  [
+    path.join(root, "plugins/dispatch"),
+    path.join(root, "plugins/two-router"),
+    path.join(root, "plugins/keypad"),
+    path.join(root, "plugins/toolkit"),
+    path.join(root, "plugins/twodoo"),
+    path.join(root, "plugins/twoday"),
+    path.join(root, "plugins/toodle"),
+    path.join(root, "plugins/repack"),
+    path.join(root, "plugins/decode"),
+    path.join(root, "plugins/layer"),
+    path.join(root, "plugins/twomail"),
+    path.join(root, "plugins/fincal"),
+    path.join(root, "plugins/tactick"),
+    path.join(root, "plugins/kinetic"),
+    path.join(root, "plugins/inkeep"),
+    path.join(root, "plugins/twodrive"),
+  ].join(",");
 
 // Pass variables, rather than mutable process.env, to avoid the app-generic
 // PORT=6401 in the repository .env leaking into either side of the stack.
