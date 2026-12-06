@@ -1,5 +1,7 @@
 # Garden
 
+> **Moved.** Garden now lives in the TwoDB Console as the **Two Draw** plugin (`plugins/two-draw`, route `/two-draw`): same notes + databases, Effect-based backend, images in object storage. This app is kept for reference only and is no longer developed or deployed; there is no data migration — Two Draw starts from a clean `plugin_two_draw` schema.
+
 Knowledge base: AFFiNE-style notes (sidebar, doc page, properties, backlinks,
 peek view) with Notion-style databases. No whiteboard, no AI.
 

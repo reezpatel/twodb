@@ -1,5 +1,7 @@
 # AGENTS.md — Garden
 
+> **Moved** to the Two Draw plugin (`plugins/two-draw`, see its README/AGENTS). Do not add features here; this app is reference only.
+
 Knowledge base (notes + Notion-style databases). Read `README.md` for the data model first.
 
 ## Rules

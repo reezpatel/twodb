@@ -2795,6 +2795,79 @@ importers:
         specifier: ^5.8.0
         version: 5.9.3
 
+  plugins/two-draw:
+    dependencies:
+      '@effect/platform':
+        specifier: 0.97.1
+        version: 0.97.1(effect@3.22.6)
+      '@effect/rpc':
+        specifier: 0.76.2
+        version: 0.76.2(@effect/platform@0.97.1(effect@3.22.6))(effect@3.22.6)
+      '@effect/sql':
+        specifier: 0.52.1
+        version: 0.52.1(@effect/experimental@0.61.1(@effect/platform@0.97.1(effect@3.22.6))(effect@3.22.6))(@effect/platform@0.97.1(effect@3.22.6))(effect@3.22.6)
+      '@effect/sql-pg':
+        specifier: 0.52.1
+        version: 0.52.1(@effect/experimental@0.61.1(@effect/platform@0.97.1(effect@3.22.6))(effect@3.22.6))(@effect/platform@0.97.1(effect@3.22.6))(@effect/sql@0.52.1(@effect/experimental@0.61.1(@effect/platform@0.97.1(effect@3.22.6))(effect@3.22.6))(@effect/platform@0.97.1(effect@3.22.6))(effect@3.22.6))(effect@3.22.6)
+      '@tanstack/react-query':
+        specifier: ^5.107.1
+        version: 5.107.1(@types/react@19.2.18)(react@19.2.8)
+      '@twodb/blocks':
+        specifier: workspace:*
+        version: link:../../blocks
+      '@twodb/editor':
+        specifier: workspace:*
+        version: link:../../editor
+      '@twodb/plugin-protocol':
+        specifier: workspace:*
+        version: link:../../core/plugin-protocol
+      '@twodb/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../core/plugin-sdk
+      clsx:
+        specifier: ^2.1.1
+        version: 2.1.1
+      effect:
+        specifier: 3.22.6
+        version: 3.22.6
+      lucide-react:
+        specifier: ^1.29.0
+        version: 1.29.0(react@19.2.8)
+      radix-ui:
+        specifier: ^1.6.7
+        version: 1.6.7(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
+    devDependencies:
+      '@tailwindcss/vite':
+        specifier: ^4.3.3
+        version: 4.3.3(vite@6.4.3(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.12))
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.4(@types/react@19.2.18)
+      esbuild:
+        specifier: ^0.25.12
+        version: 0.25.12
+      tsx:
+        specifier: ^4.20.0
+        version: 4.23.12
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+      vite:
+        specifier: ^6.3.0
+        version: 6.4.3(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.12)
+
   plugins/two-router:
     dependencies:
       '@effect/experimental':

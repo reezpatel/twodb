@@ -9,6 +9,7 @@ packages:
   - "plugins/demo"
   - "plugins/dispatch"
   - "plugins/two-router"
+  - "plugins/two-draw"
 
 autoInstallPeers: false
 onlyBuiltDependencies:

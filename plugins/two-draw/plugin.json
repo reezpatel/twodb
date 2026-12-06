@@ -1,0 +1,107 @@
+{
+  "manifestVersion": 1,
+  "id": "two-draw",
+  "name": "Two Draw",
+  "version": "1.0.0",
+  "description": "Knowledge base: AFFiNE-style notes (TipTap docs, backlinks, peek view) with Notion-style databases (real Postgres tables per database, views, filters, rollups and formulas)",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/two-draw",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": true,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["storage.read", "storage.write", "storage.delete", "storage.share"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [],
+  "rpc": [
+    {
+      "method": "tree.get",
+      "description": "Sidebar tree of the active Space: top-level pages, databases and favorites, plus the default Notes database id.",
+      "example": {}
+    },
+    {
+      "method": "records.children",
+      "description": "Direct children (pages/databases, or a database's rows) of a record for lazy sidebar expansion.",
+      "example": { "id": "<record-id>" }
+    },
+    {
+      "method": "records.get",
+      "description": "A page (content, fields, property values, relations) or a database (metadata). Trashed records stay readable.",
+      "example": { "id": "<record-id>" }
+    },
+    {
+      "method": "records.createPage",
+      "description": "Create a page (note). Under a database it becomes a row of it; otherwise it lives in the Space's default Notes database.",
+      "example": { "parentId": null, "title": "New page" }
+    },
+    {
+      "method": "records.createDatabase",
+      "description": "Create a database (a real Postgres table) with a Tags field and a Table view.",
+      "example": { "parentId": null, "title": "Tracker" }
+    },
+    {
+      "method": "records.patch",
+      "description": "Update title/icon/cover/content/config/favorite, or move a record (parentId/position).",
+      "example": { "id": "<record-id>", "title": "Renamed" }
+    },
+    { "method": "records.trash", "description": "Move a page/database and everything under it to trash.", "example": { "id": "<record-id>" } },
+    { "method": "records.restore", "description": "Restore a trashed batch.", "example": { "id": "<record-id>" } },
+    { "method": "records.deleteForever", "description": "Permanently delete a trashed record and its subtree.", "example": { "id": "<record-id>" } },
+    { "method": "records.backlinks", "description": "Pages mentioning this page.", "example": { "id": "<record-id>" } },
+    {
+      "method": "records.values.set",
+      "description": "Set property values of a page (fieldId → value; null clears). Two-way relations stay in sync.",
+      "example": { "id": "<record-id>", "values": { "<field-id>": "Done" } }
+    },
+    { "method": "databases.get", "description": "Database metadata, fields and saved views.", "example": { "id": "<database-id>" } },
+    {
+      "method": "databases.query",
+      "description": "Query rows of a database with view/filter/sort/search/paging.",
+      "example": { "id": "<database-id>", "limit": 50 }
+    },
+    {
+      "method": "fields.create",
+      "description": "Add a field (column) to a database.",
+      "example": { "databaseId": "<database-id>", "name": "Status", "type": "status" }
+    },
+    {
+      "method": "fields.patch",
+      "description": "Rename, retype (values converted) or reconfigure a field.",
+      "example": { "id": "<field-id>", "name": "State" }
+    },
+    { "method": "fields.delete", "description": "Delete a field and its column.", "example": { "id": "<field-id>" } },
+    {
+      "method": "views.create",
+      "description": "Add a saved view (table/kanban/list/gallery/calendar).",
+      "example": { "databaseId": "<database-id>", "name": "Board", "type": "kanban" }
+    },
+    { "method": "views.patch", "description": "Update a view's name/type/config/position.", "example": { "id": "<view-id>", "config": { "sorts": [] } } },
+    { "method": "views.duplicate", "description": "Duplicate a view.", "example": { "id": "<view-id>" } },
+    { "method": "views.delete", "description": "Delete a view.", "example": { "id": "<view-id>" } },
+    { "method": "search.query", "description": "Full-text search across the Space (or one database).", "example": { "q": "roadmap" } },
+    { "method": "trash.list", "description": "List trashed records of the Space.", "example": {} },
+    { "method": "trash.empty", "description": "Permanently delete everything in trash.", "example": {} },
+    {
+      "method": "assets.create",
+      "description": "Register an uploaded image and return a presigned PUT URL (browser uploads straight to object storage).",
+      "example": { "name": "cover.png", "contentType": "image/png", "size": 12000 }
+    },
+    { "method": "assets.url", "description": "Presigned download URL for an uploaded image.", "example": { "id": "<asset-id>" } }
+  ]
+}
