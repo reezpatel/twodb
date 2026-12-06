@@ -19,6 +19,33 @@ import { registerPluginGateway } from "../gateway/http.js";
 import { registerStorageBrowser } from "../gateway/storage-browser.js";
 import { createSpace, deleteSpace, listSpaces, renameSpace } from "../identity/spaces.js";
 
+/** HTTP status for a typed plugin failure. Explicit codes win; otherwise a non-retryable plugin error is a client error. */
+const STATUS_404 = new Set([
+  "not_found",
+  "record_not_found",
+  "database_not_found",
+  "asset_not_found",
+  "view_not_found",
+  "field_not_found",
+  "method_not_found",
+  "no_connection",
+]);
+const STATUS_400 = new Set(["invalid_input", "unsupported_media_type", "too_large", "invalid_topic", "payload_too_large", "invalid_json"]);
+const STATUS_403 = new Set(["workspace_forbidden", "space_forbidden", "permission_denied", "capability_denied", "plugin_not_allowed"]);
+const STATUS_409 = new Set(["name_taken", "view_mismatch"]);
+const STATUS_504 = new Set(["deadline_exceeded", "upstream_timeout"]);
+function hostHttpStatus(code: string, retryable: boolean): number {
+  if (STATUS_404.has(code)) return 404;
+  if (STATUS_400.has(code)) return 400;
+  if (STATUS_403.has(code)) return 403;
+  if (STATUS_409.has(code)) return 409;
+  if (STATUS_504.has(code)) return 504;
+  if (code === "plugin_unavailable") return 503;
+  // Plugin-domain rejections (validation, state checks) are non-retryable: the caller must change the request.
+  if (code && !retryable) return 400;
+  return code ? 502 : 503;
+}
+
 export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatabase) {
   const app = Fastify({ logger: true, bodyLimit: 16 * 1024 * 1024 });
   const auth = createConsoleAuth(db, config);
@@ -518,9 +545,13 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
         ),
       };
     } catch (error) {
-      return reply.code(503).send({
-        error: error instanceof Error ? error.message : typeof error === "object" && error && "message" in error ? String(error.message) : String(error),
-      });
+      // Plugin RPCs fail with typed HostErrors (`{ code, message }`): keep the code as the error and map it to an HTTP
+      // status like the API-key gateway does, so a plugin's validation/not-found failures are not reported as outages.
+      const host = error as { code?: unknown; message?: unknown; retryable?: unknown };
+      const code = typeof host.code === "string" ? host.code : "";
+      const message = typeof host.message === "string" ? host.message : error instanceof Error ? error.message : String(error);
+      const status = hostHttpStatus(code, host.retryable === true);
+      return reply.code(status).send({ error: code || message, message, ...(code ? { code } : {}) });
     }
   });
 

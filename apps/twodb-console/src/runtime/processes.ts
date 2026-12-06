@@ -1,10 +1,10 @@
-import { Effect } from "effect";
+import { Cause, Effect, Exit } from "effect";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { once } from "node:events";
 import type { ChildProcess } from "node:child_process";
 import { randomId } from "../crypto.js";
-import { PluginManifest } from "@twodb/plugin-protocol";
+import { HostError, PluginManifest } from "@twodb/plugin-protocol";
 import type { ConsoleDatabase } from "../db/schema.js";
 import { RuntimeRegistry } from "./registry.js";
 import { activateStagedPlugin, stagePluginInstallation, writePluginBootstrap, type StagedInstallation } from "../installer/service.js";
@@ -362,8 +362,14 @@ export class PluginProcesses {
 
   async invoke(pluginId: string, actor: { userId: string; workspaceId: string; spaceIds?: string[] }, method: string, payload: unknown) {
     const invocation = this.signer.issue(requestContext({ ...actor, targetPluginId: pluginId }));
-    await validateMembership(this.db, invocation);
-    return Effect.runPromise(this.registry.invoke(pluginId, invocation, method, payload));
+    // A Space selection outside the workspace (or a revoked membership) is an authorization failure, not an outage.
+    await validateMembership(this.db, invocation).catch(
+      () => new HostError({ code: "space_forbidden", message: "Workspace or Space access denied", retryable: false }),
+    );
+    // Reject with the typed HostError itself; `runPromise` would wrap it in Effect's FiberFailure and lose the code.
+    const exit = await Effect.runPromiseExit(this.registry.invoke(pluginId, invocation, method, payload));
+    if (Exit.isSuccess(exit)) return exit.value;
+    throw Cause.squash(exit.cause);
   }
 
   /** Active-generation transport metadata; never exposes bootstrap tokens. */

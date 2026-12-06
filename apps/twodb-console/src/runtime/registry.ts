@@ -1,4 +1,4 @@
-import { Effect, Layer, Scope } from "effect";
+import { Cause, Effect, Exit, Layer, Scope } from "effect";
 import { RpcSerialization } from "@effect/rpc";
 import { createSocketRpcClient, serveSocketRpc } from "@twodb/plugin-sdk/server";
 import {
@@ -370,7 +370,9 @@ export class RuntimeRegistry {
       createSocketRpcClient(PluginRpcs, runtime.socketPath, runtime.token).pipe(Effect.provideService(Scope.Scope, scope)),
     );
     try {
-      const result = await Effect.runPromise(
+      // `runPromiseExit` + squash: a typed plugin failure (HostError keeps its code) reaches the caller as-is;
+      // `runPromise` would reject with Effect's FiberFailure wrapper and lose the code.
+      const exit = await Effect.runPromiseExit(
         client.plugin.invoke({ invocation, method, payload }).pipe(
           Effect.timeoutFail({
             duration: Math.min(this.invocationTimeoutMs, Math.max(1, Date.parse(invocation.deadline) - Date.now())),

@@ -160,7 +160,8 @@ describe("Two Router Effect plugin", { skip: !enabled }, () => {
         openApi.body.paths[`/apps/${pluginId}/v1/audio/transcriptions`].post.requestBody.content["multipart/form-data"].schema.properties.file.format,
         "binary",
       );
-      assert.equal((await request(`/api/openapi.json`)).status, 401);
+      const anonOpenApi = await request(`/api/openapi.json`);
+      assert.equal(anonOpenApi.status, 401, JSON.stringify(anonOpenApi.body).slice(0, 300));
       assert.ok(openApi.body["x-twodb-plugins"].some((plugin: any) => plugin.id === pluginId));
       const raw = (method: string, payload: unknown = {}, spaces: string[] = [spaceId]) =>
         request(`/api/plugins/${pluginId}/${method}`, { token, body: { workspaceId, spaceIds: spaces, allSpaces: spaces.length === 0, payload } });
@@ -175,10 +176,10 @@ describe("Two Router Effect plugin", { skip: !enabled }, () => {
       assert.deepEqual(await invoke("connections.list"), []);
 
       // validation: unknown provider, no Space, foreign Space, bad input
-      assert.match((await raw("connections.create", { name: "x", provider: "nope", spaceIds: [spaceId] })).body.error, /Unknown provider/);
-      assert.match((await raw("connections.create", { name: "x", provider: "openai-compatible", spaceIds: [] })).body.error, /Space is required/);
-      assert.match((await raw("connections.create", { name: "x", provider: "openai-compatible", spaceIds: ["not-a-space"] })).body.error, /Space/);
-      assert.match((await raw("connections.create", { provider: "openai-compatible" })).body.error, /Invalid/);
+      assert.match((await raw("connections.create", { name: "x", provider: "nope", spaceIds: [spaceId] })).body.message, /Unknown provider/);
+      assert.match((await raw("connections.create", { name: "x", provider: "openai-compatible", spaceIds: [] })).body.message, /Space is required/);
+      assert.match((await raw("connections.create", { name: "x", provider: "openai-compatible", spaceIds: ["not-a-space"] })).body.message, /Space/);
+      assert.match((await raw("connections.create", { provider: "openai-compatible" })).body.message, /Invalid/);
 
       // create seeds the model cache from the (stub) provider; the key is never returned
       const created = await invoke("connections.create", {
@@ -192,10 +193,10 @@ describe("Two Router Effect plugin", { skip: !enabled }, () => {
       assert.equal(listed.id, created.id);
       assert.deepEqual(listed.spaceIds, [spaceId]);
       assert.equal(JSON.stringify(listed).includes("sk-secret"), false);
-      assert.match(
-        (await raw("connections.create", { name: "stub", provider: "openai-compatible", baseUrl: upstream.url, spaceIds: [spaceId] })).body.error,
-        /already exists/,
-      );
+      const duplicate = await raw("connections.create", { name: "stub", provider: "openai-compatible", baseUrl: upstream.url, spaceIds: [spaceId] });
+      assert.equal(duplicate.status, 409);
+      assert.equal(duplicate.body.error, "name_taken");
+      assert.match(duplicate.body.message, /already exists/);
       assert.deepEqual(
         (await invoke("models.list", { id: created.id })).models.map((m: any) => m.modelId),
         ["stub-model"],
@@ -353,7 +354,7 @@ describe("Two Router Effect plugin", { skip: !enabled }, () => {
       // update merges + renames; quota refresh is unsupported for this provider
       await invoke("connections.update", { id: created.id, name: "renamed", defaultModel: "stub-model" });
       assert.equal((await invoke("connections.list"))[0].name, "renamed");
-      assert.match((await raw("quotas.refresh", { id: created.id })).body.error, /not supported/);
+      assert.match((await raw("quotas.refresh", { id: created.id })).body.message, /not supported/);
       assert.equal((await invoke("quotas.refreshAll")).results[0].status, "skipped");
 
       // ---- Another plugin calls two-router through the bridge -----------------------------------------------------------------
@@ -388,7 +389,7 @@ describe("Two Router Effect plugin", { skip: !enabled }, () => {
 
       // declared in the caller's manifest but not yet approved by a workspace admin -> refused
       const unapproved = await viaBridge("completions.create", { model: "renamed/stub-model", messages: [{ role: "user", content: "hi" }] });
-      assert.match(String(unapproved.body.error), /has not approved this delegation/);
+      assert.match(String(unapproved.body.message ?? unapproved.body.error), /has not approved this delegation/);
       for (const method of ["completions.create", "models.openai"]) {
         const grant = await request("/api/admin/delegations", { token, body: { workspaceId, source: "router-caller", target: pluginId, method } });
         assert.equal(grant.status, 200, JSON.stringify(grant.body));
@@ -401,9 +402,11 @@ describe("Two Router Effect plugin", { skip: !enabled }, () => {
       const bridgedModels = (await viaBridge("models.openai", {})).body.value.target;
       assert.equal(bridgedModels.data[0].id, "renamed/stub-model");
       // declared in the manifest, but no grant -> a method is only reachable once an admin approves that exact method
-      assert.match(String((await viaBridge("connections.delete", { id: created.id })).body.error), /has not approved this delegation/);
+      const bridgeDelete = await viaBridge("connections.delete", { id: created.id });
+      assert.match(String(bridgeDelete.body.message ?? bridgeDelete.body.error), /has not approved this delegation/);
       // a method the caller never declared is refused before the grant is even consulted
-      assert.match(String((await viaBridge("connections.list", {})).body.error), /does not declare this target and method/);
+      const bridgeList = await viaBridge("connections.list", {});
+      assert.match(String(bridgeList.body.message ?? bridgeList.body.error), /does not declare this target and method/);
 
       // The host refuses a Space outside the workspace before the plugin runs; a foreign workspace is a 403
       const foreign = await raw("connections.list", {}, ["some-other-space"]);
@@ -418,7 +421,7 @@ describe("Two Router Effect plugin", { skip: !enabled }, () => {
       // delete cascades models/quotas but keeps usage history
       await invoke("connections.delete", { id: created.id });
       assert.deepEqual(await invoke("connections.list"), []);
-      assert.match((await raw("models.list", { id: created.id })).body.error, /not found/i);
+      assert.match((await raw("models.list", { id: created.id })).body.message, /not found/i);
 
       // secure store: credentials were sealed by the console keyring; rotating keys keeps the plugin working
       const before = await request("/api/admin/keyring", { token });

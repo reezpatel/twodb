@@ -1,3 +1,4 @@
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
 import * as http from "node:http";
@@ -25,7 +26,10 @@ import {
   PresignedOperation,
   RPC_PATH,
   HTTP_GATEWAY_PREFIX,
+  signInvocationBody,
+  SpaceFilter,
   verifyPluginInvocation,
+  WorkspaceActor,
   NotificationInput,
   DEFAULT_STORAGE_MAX_OBJECT_BYTES,
 } from "@twodb/plugin-protocol";
@@ -62,6 +66,35 @@ export interface PluginBootstrap {
   dataDir: string;
   tempDir: string;
   database?: { connectionString: string; schema: string };
+}
+
+/**
+ * Mint a plugin-signed invocation for background work (pollers, timers). The console verifies the
+ * proof with the same derived key it issued in the bootstrap, then re-signs the invocation with the
+ * plugin bound as caller before any capability runs — the plugin can only ever impersonate itself.
+ */
+export function issuePluginInvocation(
+  bootstrap: PluginBootstrap,
+  input: { workspaceId: string; userId?: string | null; spaceIds?: string[]; deadlineMs?: number },
+): PluginInvocation {
+  if (!bootstrap.invocationKey) throw new Error("Plugin requires the host invocation verification key");
+  const body = {
+    invocationId: crypto.randomUUID(),
+    caller: { kind: "plugin" as const, pluginId: bootstrap.pluginId },
+    targetPluginId: bootstrap.pluginId,
+    actor: new WorkspaceActor({
+      kind: "automation" as const,
+      userId: input.userId ?? null,
+      workspaceId: input.workspaceId,
+      spaceFilter: input.spaceIds?.length ? SpaceFilter.selected(input.spaceIds) : SpaceFilter.all,
+      authzVersion: "v1",
+    }),
+    delegationId: null,
+    capabilities: [],
+    deadline: new Date(Date.now() + (input.deadlineMs ?? 60_000)).toISOString(),
+    traceId: crypto.randomUUID(),
+  };
+  return new PluginInvocation({ ...body, proof: signInvocationBody(body, Buffer.from(bootstrap.invocationKey, "base64url")) });
 }
 
 /** Bootstrap is read from an owner-only file named by env. Never use argv or logs for secrets. */
@@ -444,9 +477,11 @@ export async function runPlugin<Handlers extends Record<string, PluginHandler>>(
       if (method === "host.health") return { value: { pluginId: bootstrap.pluginId, version: bootstrap.version, status: "ready", message: null } };
       const handler = options.definition.handlers[method];
       if (!handler) return yield* new HostError({ code: "method_not_found", message: `Unknown plugin method: ${method}`, retryable: false });
+      // Run through `runPromiseExit` + `Cause.squash` so the typed failure itself (a HostError keeps its code)
+      // reaches the host; `runPromise` would reject with Effect's FiberFailure wrapper and lose the code.
       return yield* Effect.tryPromise({
-        try: () =>
-          runtime.runPromise(
+        try: async () => {
+          const exit = await runtime.runPromiseExit(
             (handler(payload, invocation) as Effect.Effect<unknown, HostError, never>).pipe(
               Effect.provideService(CurrentInvocation, invocation),
               Effect.mapError((error: any) =>
@@ -459,7 +494,10 @@ export async function runPlugin<Handlers extends Record<string, PluginHandler>>(
                   new HostError({ code: "plugin_defect", message: defect instanceof Error ? defect.message : String(defect), retryable: true }),
               ),
             ),
-          ),
+          );
+          if (Exit.isSuccess(exit)) return exit.value;
+          throw Cause.squash(exit.cause);
+        },
         catch: (error: any) =>
           error instanceof HostError
             ? error
