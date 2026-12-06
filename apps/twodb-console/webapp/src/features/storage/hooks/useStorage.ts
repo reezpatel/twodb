@@ -10,7 +10,8 @@ export function readStorageLocation(): { prefix: string; root: StorageRoot } {
   return { prefix: prefix ? `${prefix}/` : "", root: params.get("root") === "bucket" ? "bucket" : "workspace" };
 }
 
-/** Writes `prefix` and `root` back to the URL without touching the rest of the query string. */
+/** Writes `prefix` and `root` back to the URL without touching the rest of the query string.
+ *  pushState alone does not notify React, so a `popstate` is dispatched for the shell's location listener. */
 export function writeStorageLocation(prefix: string, root: StorageRoot) {
   const url = new URL(window.location.href);
   const params = url.searchParams;
@@ -20,7 +21,10 @@ export function writeStorageLocation(prefix: string, root: StorageRoot) {
   if (root === "bucket") params.set("root", "bucket");
   else params.delete("root");
   const next = `${url.pathname}${url.search}${url.hash}`;
-  if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.pushState({}, "", next);
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (next === current) return;
+  window.history.pushState({}, "", next);
+  window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
 }
 
 export interface UseStorageOptions {

@@ -7,7 +7,8 @@ if (!directory || !/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version ?? "") || 
 }
 const root = path.resolve(directory);
 const manifest = JSON.parse(await readFile(path.join(root, "plugin.json"), "utf8"));
-if (manifest.version !== "1.0.0") throw new Error(`${manifest.id}: plugin.json must have version 1.0.0 (CI stamps the release version)`);
+// Source manifests may have independent development versions; release artifacts
+// always use the tag version stamped below.
 const source = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 const owner = repository.split("/")[0]?.toLowerCase();
 if (!owner || !/^[a-z0-9-]+$/.test(owner)) throw new Error("Invalid GitHub repository owner");
