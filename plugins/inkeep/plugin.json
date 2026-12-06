@@ -1,0 +1,155 @@
+{
+  "manifestVersion": 1,
+  "id": "inkeep",
+  "name": "Inkeep",
+  "version": "1.0.0",
+  "description": "Pinterest-style pin boards + bookmark manager: save links (metadata fetched and stored server-side), tag, and two-way browser bookmark sync",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/inkeep",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": true,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["storage.read", "storage.write", "storage.delete", "spaces.validate", "bridge.receive"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [],
+  "rpc": [
+    { "method": "boards.list", "description": "Boards of the caller's workspace with pin counts, oldest first.", "example": {} },
+    {
+      "method": "boards.create",
+      "description": "Create a board. `spaceId` is optional (boards can be workspace-wide); validated against the actor's Spaces.",
+      "example": { "name": "Design inspiration", "description": "Prettier things" }
+    },
+    {
+      "method": "boards.update",
+      "description": "Rename a board, edit its description, or move it to a Space. Only fields present are changed.",
+      "example": { "id": "board-id", "name": "Renamed" }
+    },
+    { "method": "boards.delete", "description": "Delete a board and all its pins (cascade).", "example": { "id": "board-id" } },
+    {
+      "method": "pins.list",
+      "description": "Pins, newest first. `boardId` scopes to one board; `tag` filters by one tag. Assets are never inlined — use the /pins/:id/{image,favicon,media} HTTP routes.",
+      "example": { "boardId": "board-id", "tag": "design" }
+    },
+    {
+      "method": "pins.create",
+      "description": "Pin a link to a board (metadata is fetched server-side; the preview image and favicon are stored in plugin object storage so clients never hotlink) OR attach `mediaBase64` for a direct image/video pin. A missing scheme is assumed https.",
+      "example": { "boardId": "board-id", "url": "example.com/article", "tags": ["design"] }
+    },
+    { "method": "pins.get", "description": "One pin.", "example": { "id": "pin-id" } },
+    {
+      "method": "pins.update",
+      "description": "Edit a pin: move boards, override title/description, edit the note, change tags or the URL. Changing the URL re-fetches metadata (overwriting title/description with fresh values).",
+      "example": { "id": "pin-id", "note": "Why this matters" }
+    },
+    { "method": "pins.refresh", "description": "Re-fetch a pin's metadata from its URL, overwriting title/description/image/favicon.", "example": { "id": "pin-id" } },
+    { "method": "pins.delete", "description": "Remove a pin and its stored assets.", "example": { "id": "pin-id" } },
+    { "method": "tags.list", "description": "Distinct pin tags in the workspace with counts, most-used first.", "example": {} },
+    {
+      "method": "settings.get",
+      "description": "The workspace's Inkeep settings (currently the default board for the share target).",
+      "example": {}
+    },
+    { "method": "settings.update", "description": "Set the workspace's default board (where shared links land).", "example": { "defaultBoardId": "board-id" } },
+    {
+      "method": "share.save",
+      "description": "Save a shared URL straight into the workspace's configured default board (falls back to the first board, or a lazily-created 'Shared' board). Metadata is fetched server-side.",
+      "example": { "url": "https://example.com" }
+    },
+    {
+      "method": "metadata.preview",
+      "description": "Fetch a URL's metadata WITHOUT saving anything — powers the add-pin dialog's live preview. Images come back as base64 data URIs (byte-capped). Fails with `fetch_failed` (422) when the URL can't be fetched.",
+      "example": { "url": "https://example.com" }
+    },
+    {
+      "method": "folders.list",
+      "description": "Bookmark folders with bookmark counts, oldest first (includes the per-workspace 'Deleted' system folder).",
+      "example": {}
+    },
+    {
+      "method": "folders.create",
+      "description": "Create a bookmark folder; pass `parentId` to nest it under another folder.",
+      "example": { "name": "Reading", "parentId": null }
+    },
+    { "method": "folders.update", "description": "Rename a bookmark folder or move it under another folder (`parentId`, null = top level).", "example": { "id": "folder-id", "name": "Renamed" } },
+    {
+      "method": "folders.move",
+      "description": "Move a folder under a new parent and/or to a fractional `position` between its new siblings (drag-and-drop). Rejects cycles.",
+      "example": { "id": "folder-id", "parentId": null, "position": 2.5 }
+    },
+    { "method": "folders.delete", "description": "Soft-delete a folder into Deleted; deleting from inside Deleted purges it.", "example": { "id": "folder-id" } },
+    {
+      "method": "bookmarks.list",
+      "description": "Bookmarks, newest first. `folderId` scopes to one folder's subtree; \"unfiled\" lists folderless ones.",
+      "example": { "folderId": "folder-id" }
+    },
+    {
+      "method": "bookmarks.create",
+      "description": "Save a bookmark. Metadata (title, description, favicon) is fetched server-side best-effort; a missing scheme is assumed https. `folderId` is optional (null = unfiled).",
+      "example": { "url": "example.com", "folderId": null }
+    },
+    {
+      "method": "bookmarks.update",
+      "description": "Edit a bookmark: move folders, override title/description, or change the URL (re-fetches the favicon).",
+      "example": { "id": "bookmark-id", "title": "New title" }
+    },
+    { "method": "bookmarks.delete", "description": "Soft-delete a bookmark into the Deleted folder; deleting from inside Deleted purges it.", "example": { "id": "bookmark-id" } },
+    {
+      "method": "sync.changes",
+      "description": "Incremental change feed for browser bookmark sync: everything with `rev > since`, ordered by rev. `deletedFolderId` marks the hidden system folder; items under it are reported `deleted: true`.",
+      "example": { "since": 0 }
+    },
+    {
+      "method": "sync.push",
+      "description": "Idempotent batch of client-generated bookmark/folder ops (create/update/delete). A retried push can never duplicate; per-op failures are reported as `{index, error}` without failing the batch.",
+      "example": { "ops": [{ "op": "createBookmark", "id": "client-id-16-64-chars", "url": "https://example.com", "folderId": null }] }
+    },
+    {
+      "method": "sync.restore",
+      "description": "Restore items from the Deleted folder back to where they came from (folder gone → top level).",
+      "example": { "bookmarkIds": ["bookmark-id"], "folderIds": ["folder-id"] }
+    },
+    { "method": "sync.purge", "description": "Permanently delete items inside Deleted. No ids → empties the whole Deleted folder.", "example": {} }
+  ],
+  "http": {
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/pins/*/image",
+        "description": "A pin's stored preview image bytes (content-type preserved, 24h private cache). 404 when none was fetched."
+      },
+      {
+        "method": "GET",
+        "path": "/pins/*/favicon",
+        "description": "A pin's stored favicon bytes."
+      },
+      {
+        "method": "GET",
+        "path": "/pins/*/media",
+        "description": "A pin's directly-uploaded media bytes (image or video)."
+      },
+      {
+        "method": "GET",
+        "path": "/bookmarks/*/favicon",
+        "description": "A bookmark's stored favicon bytes."
+      }
+    ]
+  }
+}
+

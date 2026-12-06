@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { WorkspaceHub } from "./hub.js";
+import { SessionRunner } from "./session-runner.js";
+import { backoffMs, connectionForModel, isTransientStatus, parseSseChunk, createTworouteClient } from "../clients/tworoute.js";
+
+const fakeSocket = () => {
+  const sent: string[] = [];
+  return { sent, readyState: 1, OPEN: 1, send: (s: string) => sent.push(s) } as any;
+};
+
+test("hub rooms: broadcast reaches only joined sockets, leave/drop remove them", () => {
+  const hub = new WorkspaceHub();
+  const a = fakeSocket();
+  const b = fakeSocket();
+  hub.join("w", "s1", a);
+  hub.join("w", "s2", b);
+  hub.broadcast("w", "s1", { type: "status", text: "x" });
+  assert.equal(a.sent.length, 1);
+  assert.equal(b.sent.length, 0);
+  assert.deepEqual(JSON.parse(a.sent[0]), { sessionId: "s1", type: "status", text: "x" });
+  assert.equal(hub.roomSize("w", "s1"), 1);
+  hub.leave("w", "s1", a);
+  assert.equal(hub.roomSize("w", "s1"), 0);
+  hub.dropSocket("w", b);
+  assert.equal(hub.roomSize("w", "s2"), 0);
+});
+
+test("runner tracks run_start/ask_user/done through the wrapped emitter and snapshots it", () => {
+  const hub = new WorkspaceHub();
+  const runner = new SessionRunner({ repo: {} as any, depsFor: () => ({ hub }) as any });
+  const emit = runner.wrapEmit("w", "s1", { hub });
+  assert.equal(runner.snapshot("s1").running, false);
+  emit({ type: "run_start" });
+  assert.equal(runner.snapshot("s1").running, true);
+  emit({ type: "ask_user", askId: "a1", questions: [{ question: "?" }] });
+  assert.equal(runner.snapshot("s1").ask?.askId, "a1");
+  emit({ type: "ask_resolved" });
+  assert.equal(runner.snapshot("s1").ask, null);
+  emit({ type: "done", ok: true, message: "" });
+  assert.equal(runner.snapshot("s1").running, false);
+});
+
+test("queue: list/remove/clear; abort with nothing running broadcasts done{stopped}", () => {
+  const hub = new WorkspaceHub();
+  const sock = fakeSocket();
+  hub.join("w", "s1", sock);
+  const runner = new SessionRunner({ repo: {} as any, depsFor: () => ({ hub }) as any });
+  (runner as any).runtime("s1").queue.push({ id: "q1", content: "hi" }, { id: "q2", content: "yo" });
+  assert.equal(runner.listQueue("s1").length, 2);
+  assert.equal(runner.removeQueued("s1", "q1"), true);
+  assert.equal(runner.removeQueued("s1", "nope"), false);
+  assert.equal(runner.abort("w", "s1"), false);
+  assert.equal(runner.listQueue("s1").length, 0);
+  assert.deepEqual(JSON.parse(sock.sent.at(-1)), { sessionId: "s1", type: "done", ok: false, message: "stopped" });
+});
+
+test("tworoute: SSE parsing, backoff and connection matching", () => {
+  const out = parseSseChunk(
+    'data: {"choices":[{"delta":{"content":"hi"}}],"usage":{"prompt_tokens":3,"prompt_tokens_details":{"cached_tokens":1}}}\n\ndata: [DONE]\n\n',
+  );
+  assert.equal(out.length, 2);
+  assert.equal((out[0] as any).delta.content, "hi");
+  assert.equal((out[0] as any).usage.cached_tokens, 1);
+  assert.equal(out[1], "done");
+  assert.equal(backoffMs(0, 5), 5000);
+  assert.equal(backoffMs(10, 100), 30_000);
+  assert.ok(isTransientStatus(429) && isTransientStatus(503) && !isTransientStatus(501) && !isTransientStatus(400));
+  assert.equal(connectionForModel("openai/gpt-5", [{ id: "c1", name: "openai", provider: "openai" }]), "c1");
+});
+
+test("tworoute streamChat: polls start/poll into chunks, retries a transient upstream error, abort cancels", async () => {
+  let starts = 0;
+  const calls: string[] = [];
+  const bridge = async (_t: string, method: string, payload: any) => {
+    calls.push(method);
+    if (method === "completions.start") {
+      starts++;
+      return { streamId: `s${starts}` };
+    }
+    if (method === "completions.poll") {
+      if (payload.streamId === "s1") return { chunks: [], nextAfter: 0, done: true, error: { status: 503, message: "busy" } };
+      return {
+        chunks: [
+          { seq: 1, data: 'data: {"choices":[{"delta":{"content":"ok"}}]}\n\n' },
+          { seq: 2, data: "data: [DONE]\n\n" },
+        ],
+        nextAfter: 2,
+        done: true,
+      };
+    }
+    return { ok: true };
+  };
+  const client = createTworouteClient(bridge, "t");
+  const retries: number[] = [];
+  const got: string[] = [];
+  for await (const c of client.streamChat({ model: "a/b", messages: [], onRetry: (i) => retries.push(i.attempt), sleepFn: async () => {} }))
+    got.push(c.delta?.content ?? "");
+  assert.deepEqual(got, ["ok"]);
+  assert.deepEqual(retries, [1]);
+  assert.equal(starts, 2);
+
+  const ctrl = new AbortController();
+  const slow = createTworouteClient(async (_t, method) => {
+    if (method === "completions.start") return { streamId: "x" };
+    if (method === "completions.poll") {
+      ctrl.abort(new Error("stop"));
+      return { chunks: [], nextAfter: 0, done: false };
+    }
+    return {};
+  });
+  await assert.rejects(async () => {
+    for await (const _ of slow.streamChat({ model: "a/b", messages: [], signal: ctrl.signal })) void _;
+  }, /stop/);
+});

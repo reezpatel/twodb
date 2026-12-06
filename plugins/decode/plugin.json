@@ -1,0 +1,678 @@
+{
+  "manifestVersion": 1,
+  "id": "decode",
+  "name": "Decode",
+  "version": "1.0.0",
+  "description": "AI coding agent workspace: sessions on dispatch runners, models via Two Router, tools via Toolkit, canvas, memory, subagents, checkpoints and headless workflow runs",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js",
+    "websocketPaths": ["/ws"],
+    "browserHttpPaths": ["/sessions/*/editor/*"]
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/decode",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": true,
+    "filesystem": "private",
+    "databaseSchemaVersion": 3,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["storage.read", "storage.write", "storage.delete", "storage.share", "bridge.invoke", "bridge.receive"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [
+    {
+      "target": "dispatch",
+      "capabilities": ["*"],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    },
+    {
+      "target": "layer",
+      "capabilities": ["*"],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    },
+    {
+      "target": "two-router",
+      "capabilities": ["*"],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    },
+    {
+      "target": "toolkit",
+      "capabilities": ["*"],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    },
+    {
+      "target": "toodle",
+      "capabilities": ["runtime.bots.sync", "runtime.messages.post", "runtime.messages.edit", "runtime.messages.hide", "runtime.messages.format"],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    }
+  ],
+  "rpc": [
+    {
+      "method": "collab.receive",
+      "description": "Bridge-only (caller must be toodle): durable collaborator event — a person messaged/@mentioned/DMed a collaborator bot or pressed a button on its message. Idempotent on `eventId` (a run starts at most once). Also handles the Stop / Roll back buttons of a run's status message.",
+      "example": {
+        "eventId": "<id>",
+        "kind": "message",
+        "botId": "<toodle-bot-id>",
+        "agentId": "<agent-id>",
+        "channelId": "<channel-id>",
+        "mode": "direct",
+        "trigger": { "type": "message", "messageId": "<message-id>" },
+        "snapshot": [],
+        "participants": []
+      }
+    },
+    {
+      "method": "collab.cancel",
+      "description": "Stop a collaborator run (queued → cancelled; running → aborted, status line shows Stopped).",
+      "example": { "runId": "<run-id>" }
+    },
+    {
+      "method": "collab.rollback",
+      "description": "Roll a collaborator conversation back to just before the run's trigger: later chat messages are hidden in Toodle, the session is rewound and (restoreFiles) the git checkpoint restored.",
+      "example": { "runId": "<run-id>", "restoreFiles": false }
+    },
+    {
+      "method": "collab.runs.list",
+      "description": "Collaborator runs (newest first), optionally for one channel.",
+      "example": { "channelId": "<channel-id>" }
+    },
+    {
+      "method": "collab.bots.sync",
+      "description": "Re-register every collaborator agent of the workspace as a Toodle bot (idempotent; also runs at boot and every 5 minutes).",
+      "example": {}
+    },
+    {
+      "method": "headlessRuns.create",
+      "description": "Start a headless (workflow) agent run; returns the run (status queued\u2192running\u2192succeeded|failed). The agent must have runner, directory and model.",
+      "example": {
+        "agentId": "<agent-id>",
+        "spaceId": "<space-id>",
+        "prompt": "Summarise the repo",
+        "input": {},
+        "outputSchema": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "method": "headlessRuns.get",
+      "description": "Get a headless run: status, output, error and usage.",
+      "example": {
+        "id": "<run-id>"
+      }
+    },
+    {
+      "method": "headlessRuns.cancel",
+      "description": "Cancel a headless run and abort its session.",
+      "example": {
+        "id": "<run-id>"
+      }
+    },
+    {
+      "method": "sessions.create",
+      "description": "Create a session in a directory on an online runner (auto-registers the directory); optional opening `message` is queued.",
+      "example": {
+        "runner": "my-runner",
+        "directory": "/home/me/project",
+        "model": "my-openai/gpt-5.2",
+        "title": "Fix bug",
+        "message": "Hello"
+      }
+    },
+    {
+      "method": "sessions.list",
+      "description": "List sessions (default: type directory) with filters runner/directory/spaceId/agentId/archived.",
+      "example": {}
+    },
+    {
+      "method": "sessions.get",
+      "description": "Session with windowed transcript, plan, usage, PRs and live run/queue/ask state.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.messages.list",
+      "description": "Older transcript rounds before a message id (chat scroll-up).",
+      "example": {
+        "id": "<session-id>",
+        "before": "<message-id>"
+      }
+    },
+    {
+      "method": "sessions.canvases.list",
+      "description": "Canvas documents of the session's agent scope (markdown stored in Decode).",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.inspect.get",
+      "description": "The exact model request of one round (kept 3 days).",
+      "example": {
+        "id": "<session-id>",
+        "inspectId": "<inspect-id>"
+      }
+    },
+    {
+      "method": "sessions.update",
+      "description": "Patch a session: title, archived, marker, prUrl, notes, model, thinkingLevel, plan.",
+      "example": {
+        "id": "<session-id>",
+        "title": "New title"
+      }
+    },
+    {
+      "method": "sessions.delete",
+      "description": "Delete an idle session (409 while running).",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.messages.create",
+      "description": "Queue a user message (runs now if idle, else drains after the current run). Attachment keys must come from attachments.finalize.",
+      "example": {
+        "id": "<session-id>",
+        "message": "Please continue"
+      }
+    },
+    {
+      "method": "sessions.attachments.create",
+      "description": "Upload a small attachment inline as base64 (`dataBase64`,`name`); larger files use attachments.uploadUrl + attachments.finalize.",
+      "example": {
+        "id": "<session-id>",
+        "name": "notes.txt",
+        "dataBase64": "aGVsbG8="
+      }
+    },
+    {
+      "method": "attachments.uploadUrl",
+      "description": "Presigned PUT URL in Decode's object storage for an attachment (uploads/<workspace>/<session>/<id>-<name>).",
+      "example": {
+        "sessionId": "<session-id>",
+        "name": "report.pdf",
+        "size": 12345
+      }
+    },
+    {
+      "method": "attachments.finalize",
+      "description": "After the PUT: sniff type, enforce size/model support, convert Office\u2192PDF via Toolkit's doc-converter; returns the UploadedAttachment.",
+      "example": {
+        "sessionId": "<session-id>",
+        "key": "<key>",
+        "name": "report.pdf"
+      }
+    },
+    {
+      "method": "sessions.attachment.get",
+      "description": "Read back an attachment of the session (metadata, presigned GET url, small files inline as base64).",
+      "example": {
+        "id": "<session-id>",
+        "key": "<key>"
+      }
+    },
+    {
+      "method": "sessions.queue.list",
+      "description": "Queued (steering) messages of a session.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.queue.delete",
+      "description": "Remove a queued message before it is dispatched.",
+      "example": {
+        "id": "<session-id>",
+        "itemId": "<queue-item-id>"
+      }
+    },
+    {
+      "method": "sessions.queue.send.create",
+      "description": "Send the queued messages now: aborts the current run so the queue drains immediately.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.abort",
+      "description": "Stop the session's run (model stream + tools) and clear its queue. Also available as the WS `abort` frame.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.messages.delete",
+      "description": "Unsend: delete a message and everything after it (idle sessions only).",
+      "example": {
+        "id": "<session-id>",
+        "messageId": "<message-id>"
+      }
+    },
+    {
+      "method": "sessions.new.create",
+      "description": "Start a fresh thread (/new); earlier messages stay visible but leave the model context.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.compact.create",
+      "description": "Summarize the conversation into the next thread (/compact).",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "quotas.list",
+      "description": "Provider quota windows, optionally for the session model's connection (`model`).",
+      "example": {}
+    },
+    {
+      "method": "agents.create",
+      "description": "Create an agent (directory/persona/sub_agent\u2026).",
+      "example": {
+        "name": "reviewer",
+        "type": "persona"
+      }
+    },
+    {
+      "method": "agents.list",
+      "description": "List agents of a space. Also the bridge target of Toolkit.",
+      "example": {}
+    },
+    {
+      "method": "agents.get",
+      "description": "Get one agent.",
+      "example": {
+        "id": "<agent-id>"
+      }
+    },
+    {
+      "method": "tools.list",
+      "description": "Catalogue of built-in agent tools (name + description).",
+      "example": {}
+    },
+    {
+      "method": "agents.update",
+      "description": "Patch an agent.",
+      "example": {
+        "id": "<agent-id>",
+        "description": "Reviews PRs"
+      }
+    },
+    {
+      "method": "agents.delete",
+      "description": "Delete an agent.",
+      "example": {
+        "id": "<agent-id>"
+      }
+    },
+    {
+      "method": "settings.awayMode.get",
+      "description": "Away mode: auto-answer ask_user questions.",
+      "example": {}
+    },
+    {
+      "method": "settings.awayMode.set",
+      "description": "Enable/disable away mode.",
+      "example": {
+        "away": true
+      }
+    },
+    {
+      "method": "settings.globalInstruction.get",
+      "description": "Workspace-wide instruction added to every agent.",
+      "example": {}
+    },
+    {
+      "method": "settings.globalInstruction.set",
+      "description": "Set the global instruction.",
+      "example": {
+        "instruction": "Be concise."
+      }
+    },
+    {
+      "method": "mcp.list",
+      "description": "List MCP server definitions.",
+      "example": {}
+    },
+    {
+      "method": "mcp.get",
+      "description": "Get one MCP server.",
+      "example": {
+        "id": "<mcp-id>"
+      }
+    },
+    {
+      "method": "mcp.create",
+      "description": "Register an MCP server.",
+      "example": {
+        "name": "docs",
+        "url": "https://example.com/mcp"
+      }
+    },
+    {
+      "method": "mcp.update",
+      "description": "Patch an MCP server.",
+      "example": {
+        "id": "<mcp-id>",
+        "enabled": false
+      }
+    },
+    {
+      "method": "mcp.delete",
+      "description": "Delete an MCP server.",
+      "example": {
+        "id": "<mcp-id>"
+      }
+    },
+    {
+      "method": "mcp.import.preview.create",
+      "description": "Preview an import of an `mcpServers` JSON blob.",
+      "example": {
+        "json": {
+          "mcpServers": {}
+        }
+      }
+    },
+    {
+      "method": "mcp.import.create",
+      "description": "Import MCP servers from an `mcpServers` JSON blob.",
+      "example": {
+        "json": {
+          "mcpServers": {}
+        }
+      }
+    },
+    {
+      "method": "skills.create",
+      "description": "Create a skill.",
+      "example": {
+        "name": "deploy",
+        "description": "How to deploy",
+        "content": "# Steps"
+      }
+    },
+    {
+      "method": "skills.list",
+      "description": "List skills.",
+      "example": {}
+    },
+    {
+      "method": "skills.get",
+      "description": "Get a skill with content.",
+      "example": {
+        "id": "<skill-id>"
+      }
+    },
+    {
+      "method": "skills.update",
+      "description": "Patch a skill.",
+      "example": {
+        "id": "<skill-id>",
+        "content": "# Steps"
+      }
+    },
+    {
+      "method": "skills.delete",
+      "description": "Delete a skill.",
+      "example": {
+        "id": "<skill-id>"
+      }
+    },
+    {
+      "method": "memories.list",
+      "description": "List agent memories (all levels).",
+      "example": {}
+    },
+    {
+      "method": "memories.create",
+      "description": "Create a memory at a level.",
+      "example": {
+        "level": "organization",
+        "title": "Style",
+        "content": "Use tabs"
+      }
+    },
+    {
+      "method": "memories.update",
+      "description": "Patch a memory.",
+      "example": {
+        "id": "<memory-id>",
+        "content": "Use spaces"
+      }
+    },
+    {
+      "method": "memories.delete",
+      "description": "Delete a memory.",
+      "example": {
+        "id": "<memory-id>"
+      }
+    },
+    {
+      "method": "directories.registered.list",
+      "description": "Registered project directories.",
+      "example": {}
+    },
+    {
+      "method": "directories.create",
+      "description": "Register a directory (runner + path).",
+      "example": {
+        "runner": "my-runner",
+        "path": "/home/me/project"
+      }
+    },
+    {
+      "method": "directories.update",
+      "description": "Patch a registered directory.",
+      "example": {
+        "id": "<directory-id>",
+        "title": "Project"
+      }
+    },
+    {
+      "method": "directories.delete",
+      "description": "Unregister a directory.",
+      "example": {
+        "id": "<directory-id>"
+      }
+    },
+    {
+      "method": "directories.list",
+      "description": "Directories derived from sessions merged with registered ones.",
+      "example": {}
+    },
+    {
+      "method": "sessions.checkpoints.list",
+      "description": "Git-ref checkpoints of a session directory.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.checkpoints.create",
+      "description": "Snapshot the session directory as a hidden git ref.",
+      "example": {
+        "id": "<session-id>",
+        "label": "before refactor"
+      }
+    },
+    {
+      "method": "checkpoints.restore.create",
+      "description": "Restore a checkpoint's tree into the directory.",
+      "example": {
+        "id": "<checkpoint-id>"
+      }
+    },
+    {
+      "method": "checkpoints.delete",
+      "description": "Delete a checkpoint (and its git ref).",
+      "example": {
+        "id": "<checkpoint-id>"
+      }
+    },
+    {
+      "method": "sessions.prs.list",
+      "description": "Pull requests linked to the session.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.prs.delete",
+      "description": "Unlink a pull request.",
+      "example": {
+        "id": "<session-id>",
+        "prId": "<pr-id>"
+      }
+    },
+    {
+      "method": "sessions.pr.get",
+      "description": "Live PR info (checks, reviews, comments) via `gh` on the session runner.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.git.get",
+      "description": "Branch, ahead/behind and changed files of the session directory.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.diff.list",
+      "description": "Unified diff of one file vs HEAD (`path`).",
+      "example": {
+        "id": "<session-id>",
+        "path": "src/index.ts"
+      }
+    },
+    {
+      "method": "sessions.git.commit.create",
+      "description": "Stage everything and commit.",
+      "example": {
+        "id": "<session-id>",
+        "message": "Fix bug"
+      }
+    },
+    {
+      "method": "sessions.jobs.list",
+      "description": "Background jobs started by this session (dispatch jobs).",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.children.list",
+      "description": "Subagent child sessions with live running state.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.files.list",
+      "description": "Files of the session directory (git-aware, capped).",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "files.read",
+      "description": "Read an absolute path on an online runner.",
+      "example": {
+        "path": "/tmp/upload.txt"
+      }
+    },
+    {
+      "method": "sessions.files.get",
+      "description": "Read a file relative to the session directory (`path`).",
+      "example": {
+        "id": "<session-id>",
+        "path": "README.md"
+      }
+    },
+    {
+      "method": "sessions.files.set",
+      "description": "Write a file relative to the session directory (`path`, `content`).",
+      "example": {
+        "id": "<session-id>",
+        "path": "notes.md",
+        "content": "hi"
+      }
+    },
+    {
+      "method": "sessions.console.create",
+      "description": "Run a shell command in the session directory (\u2264120s, buffered).",
+      "example": {
+        "id": "<session-id>",
+        "command": "ls"
+      }
+    },
+    {
+      "method": "sessions.editor.status.list",
+      "description": "code-server state on the runner (not_installed|idle|ready|error) plus runner/directory for the UI's dispatch proxy.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.editor.install.create",
+      "description": "Install code-server on the runner in the background.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "sessions.editor.start.create",
+      "description": "Start code-server as a dispatch job and wait for its port.",
+      "example": {
+        "id": "<session-id>"
+      }
+    },
+    {
+      "method": "models.list",
+      "description": "Model catalogue from Two Router (`<connection>/<model>` ids).",
+      "example": {}
+    },
+    {
+      "method": "runners.list",
+      "description": "Online dispatch runners.",
+      "example": {}
+    },
+    {
+      "method": "runners.fs.list",
+      "description": "List a directory on a runner (`runner`, `path`, ~ allowed).",
+      "example": {
+        "runner": "my-runner",
+        "path": "~"
+      }
+    },
+    {
+      "method": "runners.fs.mkdir.create",
+      "description": "Create a directory on a runner.",
+      "example": {
+        "runner": "my-runner",
+        "path": "/home/me/new"
+      }
+    }
+  ]
+}

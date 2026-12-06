@@ -1,0 +1,102 @@
+import { Effect } from "effect";
+import { invalid, notFound } from "../errors.js";
+import { agentOut } from "../domain/serializers.js";
+import { resolveSpace } from "../scope.js";
+import { handler, idOf, optString, type Body, type Handler } from "./util.js";
+
+const strings = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.map(String) : undefined);
+const MAX_INSTRUCTION = 20_000;
+
+const spaceIdsOf = (b: Body): string[] | undefined => strings(b.spaceIds) ?? (typeof b.spaceId === "string" ? [b.spaceId] : undefined);
+
+export const agentHandlers: Record<string, Handler> = {
+  "agents.create": handler(({ repo, workspaceId, scope, body }) =>
+    Effect.gen(function* () {
+      const name = typeof body.name === "string" ? body.name : "";
+      if (!name.trim() || typeof body.type !== "string" || !body.type) return yield* Effect.fail(invalid("name and type required"));
+      const spaceIds = strings(body.spaceIds);
+      const agent = yield* repo.createAgent({
+        workspaceId,
+        spaceId: spaceIds?.[0] ?? resolveSpace(scope, body.spaceId),
+        spaceIds: spaceIds?.length ? spaceIds : undefined,
+        type: body.type,
+        name,
+        description: typeof body.description === "string" ? body.description : "",
+        instruction: typeof body.instruction === "string" ? body.instruction : "",
+        model: (body.model as string | null | undefined) ?? null,
+        tools: strings(body.tools) ?? [],
+        skillTags: strings(body.skillTags) ?? ["default"],
+        tags: strings(body.tags) ?? ["default"],
+        runner: (body.runner as string | null | undefined) ?? null,
+        directory: (body.directory as string | null | undefined) ?? null,
+      });
+      return agentOut(agent);
+    }),
+  ),
+
+  /** Also the bridge target for toolkit (`agents.list`). */
+  "agents.list": handler(({ repo, workspaceId, scope, body }) =>
+    Effect.gen(function* () {
+      const rows = yield* repo.listAgents(workspaceId, optString(body.spaceId) ?? scope.spaceIds[0]);
+      return rows.map(agentOut);
+    }),
+  ),
+
+  "agents.get": handler(({ repo, workspaceId, body }) =>
+    Effect.gen(function* () {
+      const agent = yield* repo.getAgent(workspaceId, yield* idOf(body));
+      return agent ? agentOut(agent) : yield* Effect.fail(notFound());
+    }),
+  ),
+
+  "agents.update": handler(({ repo, workspaceId, body }) =>
+    Effect.gen(function* () {
+      const id = yield* idOf(body);
+      const current = yield* repo.getAgent(workspaceId, id);
+      if (!current) return yield* Effect.fail(notFound());
+      // Directory agents are fixed to their runner + directory + space.
+      const fixed = current.type === "directory";
+      const agent = yield* repo.updateAgent(workspaceId, id, {
+        name: body.name as string | undefined,
+        spaceIds: fixed ? undefined : spaceIdsOf(body),
+        description: body.description as string | undefined,
+        instruction: body.instruction as string | undefined,
+        model: body.model as string | null | undefined,
+        tools: body.tools as string[] | undefined,
+        skillTags: body.skillTags as string[] | undefined,
+        tags: body.tags as string[] | undefined,
+        runner: fixed ? undefined : (body.runner as string | null | undefined),
+        directory: fixed ? undefined : (body.directory as string | null | undefined),
+      });
+      return agent ? agentOut(agent) : yield* Effect.fail(notFound());
+    }),
+  ),
+
+  "agents.delete": handler(({ repo, workspaceId, body }) =>
+    Effect.gen(function* () {
+      return { ok: yield* repo.deleteAgent(workspaceId, yield* idOf(body)) };
+    }),
+  ),
+
+  // ----- settings -------------------------------------------------------------------------------------
+  "settings.awayMode.get": handler(({ repo, workspaceId }) => Effect.map(repo.getSetting(workspaceId, "away_mode"), (s) => ({ away: s?.value === "1" }))),
+  "settings.awayMode.set": handler(({ repo, workspaceId, body }) =>
+    Effect.gen(function* () {
+      if (typeof body.away !== "boolean") return yield* Effect.fail(invalid("away must be boolean"));
+      yield* repo.setSetting(workspaceId, "away_mode", body.away ? "1" : "0");
+      return { away: body.away };
+    }),
+  ),
+
+  "settings.globalInstruction.get": handler(({ repo, workspaceId }) =>
+    Effect.map(repo.getSetting(workspaceId, "global_instruction"), (s) => ({ content: s?.value ?? "", updatedAt: s?.updatedAt ?? null })),
+  ),
+  "settings.globalInstruction.set": handler(({ repo, workspaceId, body }) =>
+    Effect.gen(function* () {
+      if (typeof body.content !== "string") return yield* Effect.fail(invalid("content must be a string"));
+      if (body.content.length > MAX_INSTRUCTION) return yield* Effect.fail(invalid(`too long (max ${MAX_INSTRUCTION} characters)`));
+      const s = yield* repo.setSetting(workspaceId, "global_instruction", body.content);
+      return { content: s.value, updatedAt: s.updatedAt };
+    }),
+  ),
+};

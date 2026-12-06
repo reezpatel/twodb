@@ -1,0 +1,19 @@
+@import "@twodb/blocks/styles.css";
+@import "@xterm/xterm/css/xterm.css";
+@source "./";
+
+.decode-plugin {
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  height: calc(100dvh - 4rem);
+  min-height: 560px;
+  font-family: var(--font-sans, inherit);
+}
+
+.decode-plugin *,
+.decode-plugin *::before,
+.decode-plugin *::after {
+  box-sizing: border-box;
+}

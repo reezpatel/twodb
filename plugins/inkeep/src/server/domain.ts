@@ -1,0 +1,278 @@
+import { Schema } from "effect";
+
+// Wire types (mirror the legacy apps/twopin manifest payload shapes). Output DTOs are plain
+// objects (the RPC boundary serializes JSON); input schemas below validate/decode RPC payloads.
+
+export type PinStatus = "pending" | "ok" | "error";
+
+export interface Board {
+  id: string;
+  spaceId: string | null;
+  name: string;
+  description: string | null;
+  pinCount: number;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface Pin {
+  id: string;
+  boardId: string;
+  url: string | null;
+  finalUrl: string | null;
+  title: string | null;
+  description: string | null;
+  note: string | null;
+  siteName: string | null;
+  status: PinStatus;
+  fetchError: string | null;
+  fetchedAt: string | null;
+  hasImage: boolean;
+  hasFavicon: boolean;
+  hasMedia: boolean;
+  mediaContentType: string | null;
+  heroKind: "image" | "video" | null;
+  heroContentType: string | null;
+  tags: string[];
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface BookmarkFolder {
+  id: string;
+  name: string;
+  parentId: string | null;
+  position: number;
+  bookmarkCount: number;
+  systemKind: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface Bookmark {
+  id: string;
+  folderId: string | null;
+  url: string;
+  title: string | null;
+  description: string | null;
+  hasFavicon: boolean;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface MetadataPreviewOk {
+  ok: true;
+  finalUrl: string;
+  title: string | null;
+  description: string | null;
+  siteName: string | null;
+  imageDataUri: string | null;
+  faviconDataUri: string | null;
+}
+
+export interface Settings {
+  defaultBoardId: string | null;
+}
+
+export interface FolderChange {
+  id: string;
+  parentId: string | null;
+  name: string;
+  position: number;
+  rev: number;
+  deleted: boolean;
+}
+
+export interface BookmarkChange {
+  id: string;
+  folderId: string | null;
+  url: string;
+  title: string | null;
+  position: number;
+  rev: number;
+  deleted: boolean;
+}
+
+export interface SyncChanges {
+  deletedFolderId: string;
+  rev: number;
+  full: boolean;
+  folders: FolderChange[];
+  bookmarks: BookmarkChange[];
+}
+
+export type PushOp =
+  | { op: "createFolder"; id: string; name: string; parentId: string | null; position?: number }
+  | { op: "createBookmark"; id: string; url: string; title?: string | null; folderId: string | null; position?: number }
+  | { op: "updateFolder"; id: string; name?: string; parentId?: string | null; position?: number }
+  | { op: "updateBookmark"; id: string; url?: string; title?: string | null; folderId?: string | null; position?: number }
+  | { op: "deleteFolder"; id: string }
+  | { op: "deleteBookmark"; id: string };
+
+// ---------------------------------------------------------------------------
+// Input schemas.
+// ---------------------------------------------------------------------------
+
+const NullableString = Schema.NullOr(Schema.String);
+const StringArray = Schema.Array(Schema.String);
+const Id = Schema.String.pipe(Schema.minLength(1));
+
+export class CreateBoardInput extends Schema.Class<CreateBoardInput>("CreateBoardInput")({
+  name: Schema.String.pipe(Schema.minLength(1)),
+  description: Schema.optional(Schema.String),
+  spaceId: Schema.optional(Id),
+}) {}
+
+export class UpdateBoardInput extends Schema.Class<UpdateBoardInput>("UpdateBoardInput")({
+  id: Id,
+  name: Schema.optional(Schema.String),
+  description: Schema.optional(NullableString),
+  spaceId: Schema.optional(NullableString),
+}) {}
+
+export class DeleteBoardInput extends Schema.Class<DeleteBoardInput>("DeleteBoardInput")({ id: Id }) {}
+
+export class ListPinsInput extends Schema.Class<ListPinsInput>("ListPinsInput")({
+  boardId: Schema.optional(Id),
+  tag: Schema.optional(Schema.String.pipe(Schema.minLength(1))),
+}) {}
+
+export class CreatePinInput extends Schema.Class<CreatePinInput>("CreatePinInput")({
+  boardId: Id,
+  url: Schema.optional(NullableString),
+  note: Schema.optional(Schema.String),
+  title: Schema.optional(Schema.String),
+  mediaBase64: Schema.optional(Schema.String),
+  mediaContentType: Schema.optional(Schema.String),
+  tags: Schema.optional(StringArray),
+}) {}
+
+export class GetPinInput extends Schema.Class<GetPinInput>("GetPinInput")({ id: Id }) {}
+
+export class UpdatePinInput extends Schema.Class<UpdatePinInput>("UpdatePinInput")({
+  id: Id,
+  boardId: Schema.optional(Id),
+  title: Schema.optional(NullableString),
+  description: Schema.optional(NullableString),
+  note: Schema.optional(NullableString),
+  url: Schema.optional(Schema.String),
+  tags: Schema.optional(StringArray),
+}) {}
+
+export class RefreshPinInput extends Schema.Class<RefreshPinInput>("RefreshPinInput")({ id: Id }) {}
+
+export class DeletePinInput extends Schema.Class<DeletePinInput>("DeletePinInput")({ id: Id }) {}
+
+export class ListTagsInput extends Schema.Class<ListTagsInput>("ListTagsInput")({}) {}
+
+export class PreviewInput extends Schema.Class<PreviewInput>("PreviewInput")({ url: Schema.String.pipe(Schema.minLength(1)) }) {}
+
+export class GetSettingsInput extends Schema.Class<GetSettingsInput>("GetSettingsInput")({}) {}
+
+export class UpdateSettingsInput extends Schema.Class<UpdateSettingsInput>("UpdateSettingsInput")({
+  defaultBoardId: Schema.optional(NullableString),
+}) {}
+
+export class ShareSaveInput extends Schema.Class<ShareSaveInput>("ShareSaveInput")({
+  url: Schema.String.pipe(Schema.minLength(1)),
+  note: Schema.optional(Schema.String),
+}) {}
+
+export class CreateFolderInput extends Schema.Class<CreateFolderInput>("CreateFolderInput")({
+  name: Schema.String.pipe(Schema.minLength(1)),
+  parentId: Schema.optional(NullableString),
+}) {}
+
+export class UpdateFolderInput extends Schema.Class<UpdateFolderInput>("UpdateFolderInput")({
+  id: Id,
+  name: Schema.optional(Schema.String),
+  parentId: Schema.optional(NullableString),
+}) {}
+
+export class MoveFolderInput extends Schema.Class<MoveFolderInput>("MoveFolderInput")({
+  id: Id,
+  parentId: Schema.optional(NullableString),
+  position: Schema.Number,
+}) {}
+
+export class DeleteFolderInput extends Schema.Class<DeleteFolderInput>("DeleteFolderInput")({ id: Id }) {}
+
+export class ListBookmarksInput extends Schema.Class<ListBookmarksInput>("ListBookmarksInput")({
+  folderId: Schema.optional(Schema.String.pipe(Schema.minLength(1))),
+}) {}
+
+export class CreateBookmarkInput extends Schema.Class<CreateBookmarkInput>("CreateBookmarkInput")({
+  folderId: Schema.optional(NullableString),
+  url: Schema.String.pipe(Schema.minLength(1)),
+  title: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
+}) {}
+
+export class UpdateBookmarkInput extends Schema.Class<UpdateBookmarkInput>("UpdateBookmarkInput")({
+  id: Id,
+  folderId: Schema.optional(NullableString),
+  url: Schema.optional(Schema.String),
+  title: Schema.optional(NullableString),
+  description: Schema.optional(NullableString),
+}) {}
+
+export class DeleteBookmarkInput extends Schema.Class<DeleteBookmarkInput>("DeleteBookmarkInput")({ id: Id }) {}
+
+export class SyncChangesInput extends Schema.Class<SyncChangesInput>("SyncChangesInput")({
+  since: Schema.optional(Schema.Number.pipe(Schema.nonNegative())),
+}) {}
+
+// Push ops are decoded per-op inside `applyPush` (a malformed op must surface as
+// `{index, error}` in the batch result, not reject the whole request), so the wire schema is
+// deliberately loose: an array of op objects whose `id` shape is checked at apply time.
+const PushOpSchema = Schema.Array(
+  Schema.Union(
+    Schema.Struct({
+      op: Schema.Literal("createFolder"),
+      id: Schema.String,
+      name: Schema.String,
+      parentId: Schema.optional(NullableString),
+      position: Schema.optional(Schema.Number),
+    }),
+    Schema.Struct({
+      op: Schema.Literal("createBookmark"),
+      id: Schema.String,
+      url: Schema.String,
+      title: Schema.optional(NullableString),
+      folderId: Schema.optional(NullableString),
+      position: Schema.optional(Schema.Number),
+    }),
+    Schema.Struct({
+      op: Schema.Literal("updateFolder"),
+      id: Schema.String,
+      name: Schema.optional(Schema.String),
+      parentId: Schema.optional(NullableString),
+      position: Schema.optional(Schema.Number),
+    }),
+    Schema.Struct({
+      op: Schema.Literal("updateBookmark"),
+      id: Schema.String,
+      url: Schema.optional(Schema.String),
+      title: Schema.optional(NullableString),
+      folderId: Schema.optional(NullableString),
+      position: Schema.optional(Schema.Number),
+    }),
+    Schema.Struct({ op: Schema.Literal("deleteFolder"), id: Schema.String }),
+    Schema.Struct({ op: Schema.Literal("deleteBookmark"), id: Schema.String }),
+  ),
+);
+
+export class SyncPushInput extends Schema.Class<SyncPushInput>("SyncPushInput")({ ops: PushOpSchema }) {}
+
+const IdList = Schema.Array(Id);
+
+export class SyncRestoreInput extends Schema.Class<SyncRestoreInput>("SyncRestoreInput")({
+  bookmarkIds: Schema.optional(IdList),
+  folderIds: Schema.optional(IdList),
+}) {}
+
+export class SyncPurgeInput extends Schema.Class<SyncPurgeInput>("SyncPurgeInput")({
+  bookmarkIds: Schema.optional(IdList),
+  folderIds: Schema.optional(IdList),
+}) {}
+

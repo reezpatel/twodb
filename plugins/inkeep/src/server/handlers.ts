@@ -1,0 +1,528 @@
+import { Effect } from "effect";
+import { PluginClient, PluginDatabase } from "@twodb/plugin-sdk/server";
+import { allowsSpace, validSpace, scope } from "./scope.js";
+import { badRequest, decode, fail, notFound, safe } from "./errors.js";
+import * as D from "./domain.js";
+import * as repo from "./repository.js";
+import { fetchMetadata, fetchMetadataOption } from "./lib/fetch.js";
+import * as sync from "./sync.js";
+import { ulid } from "ulid";
+
+const ok = { ok: true as const };
+
+/** Adds a scheme when missing so bare domains work. */
+const normalizeUrl = (raw: string): string => {
+  const trimmed = raw.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+};
+
+const toDataUri = (bytes: Buffer | null, contentType: string | null): string | null =>
+  bytes && contentType ? `data:${contentType};base64,${bytes.toString("base64")}` : null;
+
+/** Guard a caller-supplied Space on writes: it must be within the actor's allowed set and real. */
+const requireSpace = (spaceId: string) =>
+  Effect.gen(function* () {
+    const sc = yield* scope;
+    if (!allowsSpace(sc, spaceId)) return yield* fail("space_forbidden", "space_forbidden");
+    if (!(yield* validSpace(spaceId))) return yield* fail("space_forbidden", "space_forbidden");
+    return spaceId;
+  });
+
+/** Fetches a pin's URL and stores the outcome (bytes go to plugin object storage). */
+const fetchAndApply = (sql: repo.Db, workspaceId: string, pinId: string, url: string, overwriteText: boolean) =>
+  Effect.gen(function* () {
+    const meta = yield* fetchMetadata(url);
+    const client = yield* PluginClient;
+    const stored = meta.image || meta.favicon
+      ? yield* Effect.forEach(
+          [
+            { bytes: meta.image, key: repo.pinAssetKey(workspaceId, "image", pinId), type: meta.imageContentType },
+            { bytes: meta.favicon, key: repo.pinAssetKey(workspaceId, "favicon", pinId), type: meta.faviconContentType },
+          ].filter((a) => a.bytes && a.type),
+          (a) => client.storage.put(a.key, a.bytes!, a.type!),
+          { concurrency: 2 },
+        )
+      : [];
+    void stored;
+    return yield* repo.applyFetch(sql, workspaceId, pinId, { ok: true, overwriteText, ...meta });
+  }).pipe(
+    Effect.catchAll((error) =>
+      Effect.map(
+        repo.applyFetch(sql, workspaceId, pinId, { ok: false, error: error.message }),
+        (row) => row,
+      ) as Effect.Effect<repo.PinRow | null, never, never>,
+    ),
+  );
+
+export const handlers = {
+  // --- boards -----------------------------------------------------------------
+
+  "boards.list": () =>
+    safe(
+      Effect.gen(function* () {
+        return yield* repo.listBoards(yield* PluginDatabase, yield* scope);
+      }),
+    ),
+
+  "boards.create": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.CreateBoardInput, input);
+        const sc = yield* scope;
+        const spaceId = body.spaceId ? yield* requireSpace(body.spaceId) : null;
+        return yield* repo.createBoard(yield* PluginDatabase, sc, {
+          name: body.name.trim(),
+          description: body.description?.trim() || null,
+          spaceId,
+        });
+      }),
+    ),
+
+  "boards.update": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.UpdateBoardInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        const spaceId = body.spaceId !== undefined && body.spaceId !== null ? yield* requireSpace(body.spaceId) : body.spaceId;
+        if (body.name !== undefined && !body.name.trim()) return yield* badRequest("invalid_input", "name cannot be empty");
+        const updated = yield* repo.updateBoard(sql, sc, body.id, {
+          ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+          ...(body.description !== undefined ? { description: body.description?.trim() || null } : {}),
+          ...(spaceId !== undefined ? { spaceId } : {}),
+        });
+        if (!updated) return yield* notFound();
+        return repo.toBoardDto(updated);
+      }),
+    ),
+
+  "boards.delete": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.DeleteBoardInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        if (!(yield* repo.deleteBoard(sql, sc, body.id))) return yield* notFound();
+        return ok;
+      }),
+    ),
+
+  // --- pins ---------------------------------------------------------------------
+
+  "pins.list": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.ListPinsInput, input ?? {});
+        return yield* repo.listPins(yield* PluginDatabase, yield* scope, body.boardId, body.tag);
+      }),
+    ),
+
+  "pins.create": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.CreatePinInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        if (!body.url && !body.mediaBase64) return yield* badRequest("invalid_input", "url or mediaBase64 is required");
+        if (!(yield* repo.getBoard(sql, sc, body.boardId))) return yield* notFound();
+
+        let mediaKey: string | null = null;
+        if (body.mediaBase64) {
+          const contentType = (body.mediaContentType ?? "application/octet-stream").split(";")[0]!.trim();
+          if (!/^(image|video)\//.test(contentType)) return yield* badRequest("invalid_input", "media must be image/* or video/*");
+          const bytes = Buffer.from(body.mediaBase64, "base64");
+          if (bytes.length === 0) return yield* badRequest("invalid_input", "empty media");
+          mediaKey = repo.assetKey(sc.workspaceId, "media", `pin-${ulid()}`);
+          yield* (yield* PluginClient).storage.put(mediaKey, bytes, contentType);
+          if (!body.url) {
+            // media-only pin: no fetch lifecycle
+            const pin = yield* repo.createPin(sql, sc, {
+              boardId: body.boardId,
+              url: null,
+              note: body.note?.trim() || null,
+              mediaKey,
+              mediaContentType: contentType,
+              title: body.title?.trim() || null,
+            });
+            const fetched = yield* repo.markPinFetched(sql, pin.id).pipe(Effect.flatMap(() => repo.getPin(sql, sc, pin.id)));
+            return repo.toPinDto(fetched ?? pin);
+          }
+        }
+
+        const url = body.url ? normalizeUrl(body.url) : null;
+        const pin = yield* repo.createPin(sql, sc, {
+          boardId: body.boardId,
+          url,
+          note: body.note?.trim() || null,
+          mediaKey,
+          mediaContentType: body.mediaBase64 ? (body.mediaContentType ?? "application/octet-stream").split(";")[0]!.trim() : null,
+          title: body.title?.trim() || null,
+          tags: body.tags ? [...body.tags] : undefined,
+        });
+        if (!url) return repo.toPinDto(pin);
+        const fetched = yield* fetchAndApply(sql, sc.workspaceId, pin.id, url, false);
+        return repo.toPinDto(fetched ?? pin);
+      }),
+    ),
+
+  "pins.get": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.GetPinInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        const pin = yield* repo.getPin(sql, sc, body.id);
+        if (!pin) return yield* notFound();
+        return repo.toPinDto(pin);
+      }),
+    ),
+
+  "pins.update": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.UpdatePinInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        const existing = yield* repo.getPin(sql, sc, body.id);
+        if (!existing) return yield* notFound();
+        if (body.boardId && !(yield* repo.getBoard(sql, sc, body.boardId))) return yield* notFound();
+        const url = body.url !== undefined ? normalizeUrl(body.url) : undefined;
+        const urlChanged = url !== undefined && url !== existing.url;
+        const updated = yield* repo.updatePinRow(sql, sc, body.id, {
+          ...(body.boardId !== undefined ? { boardId: body.boardId } : {}),
+          ...(body.title !== undefined ? { title: body.title } : {}),
+          ...(body.description !== undefined ? { description: body.description } : {}),
+          ...(body.note !== undefined ? { note: body.note } : {}),
+          ...(url !== undefined ? { url } : {}),
+          ...(body.tags !== undefined ? { tags: [...body.tags] } : {}),
+        });
+        if (!updated) return yield* notFound();
+        if (urlChanged && url) {
+          const fetched = yield* fetchAndApply(sql, sc.workspaceId, body.id, url, true);
+          return repo.toPinDto(fetched ?? updated);
+        }
+        return repo.toPinDto(updated);
+      }),
+    ),
+
+  "pins.refresh": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.RefreshPinInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        const pin = yield* repo.getPin(sql, sc, body.id);
+        if (!pin) return yield* notFound();
+        if (!pin.url) return yield* badRequest("invalid_input", "pin has no url to refresh");
+        const fetched = yield* fetchAndApply(sql, sc.workspaceId, pin.id, pin.url, true);
+        return repo.toPinDto(fetched ?? pin);
+      }),
+    ),
+
+  "pins.delete": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.DeletePinInput, input);
+        const [sql, sc, client] = yield* Effect.all([PluginDatabase, scope, PluginClient]);
+        const pin = yield* repo.getPin(sql, sc, body.id);
+        if (!pin) return yield* notFound();
+        // assets live in plugin object storage; best-effort cleanup, rows cascade regardless
+        const keys = [pin.image_key, pin.favicon_key, pin.media_key].filter((k): k is string => k != null);
+        yield* Effect.forEach(keys, (key) => Effect.ignore(client.storage.delete(key)), { concurrency: 3 });
+        yield* repo.deletePin(sql, sc, body.id);
+        return ok;
+      }),
+    ),
+
+  "tags.list": () =>
+    safe(
+      Effect.gen(function* () {
+        return yield* repo.listTags(yield* PluginDatabase, yield* scope);
+      }),
+    ),
+
+  // --- settings + share target ---------------------------------------------------
+
+  "settings.get": () =>
+    safe(
+      Effect.gen(function* () {
+        return yield* repo.getSettings(yield* PluginDatabase, yield* scope);
+      }),
+    ),
+
+  "settings.update": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.UpdateSettingsInput, input ?? {});
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        if (body.defaultBoardId) {
+          if (!(yield* repo.getBoard(sql, sc, body.defaultBoardId))) return yield* notFound();
+        }
+        if (body.defaultBoardId !== undefined) yield* repo.setDefaultBoard(sql, sc, body.defaultBoardId);
+        return yield* repo.getSettings(sql, sc);
+      }),
+    ),
+
+  "share.save": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.ShareSaveInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        const url = normalizeUrl(body.url);
+        // Resolve the target board: the workspace's configured default, else first, else create one.
+        let boardId = (yield* repo.getSettings(sql, sc)).defaultBoardId;
+        if (!boardId || !(yield* repo.getBoard(sql, sc, boardId))) {
+          const list = yield* repo.listBoards(sql, sc);
+          boardId =
+            list[0]?.id ??
+            (yield* repo.createBoard(sql, sc, { name: "Shared", description: "Links shared to Inkeep." })).id;
+        }
+        const pin = yield* repo.createPin(sql, sc, { boardId, url, note: body.note?.trim() || null, title: undefined });
+        const fetched = yield* fetchAndApply(sql, sc.workspaceId, pin.id, url, false);
+        return repo.toPinDto(fetched ?? pin);
+      }),
+    ),
+
+  "metadata.preview": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.PreviewInput, input);
+        const meta = yield* fetchMetadata(normalizeUrl(body.url));
+        return {
+          ok: true as const,
+          finalUrl: meta.finalUrl,
+          title: meta.title,
+          description: meta.description,
+          siteName: meta.siteName,
+          imageDataUri: toDataUri(meta.image, meta.imageContentType),
+          faviconDataUri: toDataUri(meta.favicon, meta.faviconContentType),
+        };
+      }),
+    ),
+
+  // --- bookmark folders ------------------------------------------------------------
+
+  "folders.list": () =>
+    safe(
+      Effect.gen(function* () {
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        yield* sync.ensureDeletedFolder(sql, sc);
+        const folders = yield* repo.listFolders(sql, sc);
+        return folders.map(repo.toFolderDto);
+      }),
+    ),
+
+  "folders.create": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.CreateFolderInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        if (body.parentId && !(yield* repo.getFolder(sql, sc, body.parentId))) return yield* notFound();
+        const folder = yield* repo.createFolder(sql, sc, { name: body.name.trim(), parentId: body.parentId ?? null });
+        return repo.toFolderDto(folder);
+      }),
+    ),
+
+  "folders.update": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.UpdateFolderInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        const existing = yield* repo.getFolder(sql, sc, body.id);
+        if (!existing || existing.system_kind) return yield* notFound();
+        let parentId = body.parentId;
+        if (parentId) {
+          const parent = yield* repo.getFolder(sql, sc, parentId);
+          if (!parent || parent.system_kind) return yield* notFound();
+          if (parentId === body.id) return yield* badRequest("invalid_input", "cycle");
+          const subtree = yield* repo.descendantFolderIds(sql, sc, body.id);
+          if (subtree.includes(parentId)) return yield* badRequest("invalid_input", "cycle");
+        }
+        const updated = yield* repo.updateFolder(sql, sc, body.id, {
+          ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+          ...(parentId !== undefined ? { parentId } : {}),
+        });
+        if (!updated) return yield* notFound();
+        return repo.toFolderDto(updated);
+      }),
+    ),
+
+  "folders.move": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.MoveFolderInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        const existing = yield* repo.getFolder(sql, sc, body.id);
+        if (!existing || existing.system_kind) return yield* notFound();
+        const parentId = body.parentId ?? null;
+        if (parentId) {
+          const parent = yield* repo.getFolder(sql, sc, parentId);
+          if (!parent || parent.system_kind) return yield* notFound();
+          if (parentId === body.id) return yield* badRequest("invalid_input", "cycle");
+          const subtree = yield* repo.descendantFolderIds(sql, sc, body.id);
+          if (subtree.includes(parentId)) return yield* badRequest("invalid_input", "cycle");
+        }
+        const updated = yield* repo.updateFolder(sql, sc, body.id, { parentId, position: body.position });
+        if (!updated) return yield* notFound();
+        return repo.toFolderDto(updated);
+      }),
+    ),
+
+  "folders.delete": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.DeleteFolderInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        const existing = yield* repo.getFolder(sql, sc, body.id);
+        if (!existing) return yield* notFound();
+        const deletedId = yield* sync.ensureDeletedFolder(sql, sc);
+        if (existing.system_kind === "deleted") {
+          // deleting the system folder itself is not a thing; purge semantics live in sync.purge
+          return yield* badRequest("invalid_input", "cannot delete the Deleted folder");
+        }
+        const dead = yield* repo.descendantFolderIds(sql, sc, deletedId);
+        if (dead.includes(existing.id)) {
+          // already inside Deleted → purge permanently
+          yield* repo.deleteFolderRow(sql, sc, body.id);
+          return ok;
+        }
+        // soft delete: move under Deleted, remember where it came from, bump subtree revs
+        yield* repo.updateFolder(sql, sc, body.id, { parentId: deletedId, prevParentId: existing.parent_id });
+        yield* sync.touchSubtree(sql, sc.workspaceId, body.id);
+        return ok;
+      }),
+    ),
+
+  // --- bookmarks ---------------------------------------------------------------------
+
+  "bookmarks.list": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.ListBookmarksInput, input ?? {});
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        // A specific folder includes its subfolders (the whole subtree); "unfiled" and no-filter are unchanged.
+        if (body.folderId && body.folderId !== "unfiled") {
+          const subtree = yield* repo.descendantFolderIds(sql, sc, body.folderId);
+          return yield* repo.listBookmarks(sql, sc, undefined, subtree);
+        }
+        return yield* repo.listBookmarks(sql, sc, body.folderId);
+      }),
+    ),
+
+  "bookmarks.create": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.CreateBookmarkInput, input);
+        const [sql, sc, client] = yield* Effect.all([PluginDatabase, scope, PluginClient]);
+        if (body.folderId && !(yield* repo.getFolder(sql, sc, body.folderId))) return yield* notFound();
+        const url = normalizeUrl(body.url);
+        // Fetch metadata server-side so the list shows real titles + favicons (best-effort).
+        const meta = yield* fetchMetadataOption(url);
+        let faviconKey: string | null = null;
+        if (meta?.favicon && meta.faviconContentType) {
+          faviconKey = repo.assetKey(sc.workspaceId, "bookmark-favicon", `bmk-${ulid()}`);
+          yield* client.storage.put(faviconKey, meta.favicon, meta.faviconContentType);
+        }
+        const bookmark = yield* repo.createBookmarkRow(sql, sc, {
+          folderId: body.folderId ?? null,
+          url: meta?.finalUrl ?? url,
+          title: body.title?.trim() || meta?.title || null,
+          description: body.description?.trim() || meta?.description || null,
+          faviconKey,
+          faviconContentType: faviconKey ? meta!.faviconContentType : null,
+        });
+        return repo.toBookmarkDto(bookmark);
+      }),
+    ),
+
+  "bookmarks.update": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.UpdateBookmarkInput, input);
+        const [sql, sc, client] = yield* Effect.all([PluginDatabase, scope, PluginClient]);
+        const existing = yield* repo.getBookmark(sql, sc, body.id);
+        if (!existing) return yield* notFound();
+        if (body.folderId && !(yield* repo.getFolder(sql, sc, body.folderId))) return yield* notFound();
+        let faviconPatch: { faviconKey?: string | null; faviconContentType?: string | null } = {};
+        let urlPatch: { url?: string } = {};
+        if (body.url !== undefined) {
+          const url = normalizeUrl(body.url);
+          if (!url) return yield* badRequest("invalid_input", "url cannot be empty");
+          if (url !== existing.url) {
+            const meta = yield* fetchMetadataOption(url);
+            urlPatch = { url: meta?.finalUrl ?? url };
+            if (meta?.favicon && meta.faviconContentType) {
+              const key = repo.assetKey(sc.workspaceId, "bookmark-favicon", `bmk-${ulid()}`);
+              yield* client.storage.put(key, meta.favicon, meta.faviconContentType);
+              faviconPatch = { faviconKey: key, faviconContentType: meta.faviconContentType };
+            } else {
+              faviconPatch = { faviconKey: null, faviconContentType: null };
+            }
+          }
+        }
+        const updated = yield* repo.updateBookmarkRow(sql, sc, body.id, {
+          ...(body.folderId !== undefined ? { folderId: body.folderId } : {}),
+          ...urlPatch,
+          ...(body.title !== undefined ? { title: body.title } : {}),
+          ...(body.description !== undefined ? { description: body.description } : {}),
+          ...faviconPatch,
+        });
+        if (!updated) return yield* notFound();
+        return repo.toBookmarkDto(updated);
+      }),
+    ),
+
+  "bookmarks.delete": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.DeleteBookmarkInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        const bm = yield* repo.getBookmark(sql, sc, body.id);
+        if (!bm) return yield* notFound();
+        const deletedId = yield* sync.ensureDeletedFolder(sql, sc);
+        const dead = yield* repo.descendantFolderIds(sql, sc, deletedId);
+        if (bm.folder_id && dead.includes(bm.folder_id)) {
+          // already inside Deleted → purge permanently
+          yield* sql`delete from bookmark where workspace_id = ${sc.workspaceId} and id = ${body.id}`;
+          return ok;
+        }
+        yield* repo.updateBookmarkRow(sql, sc, body.id, { folderId: deletedId, prevFolderId: bm.folder_id });
+        return ok;
+      }),
+    ),
+
+  // --- browser sync ----------------------------------------------------------------------
+
+  "sync.changes": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.SyncChangesInput, input ?? {});
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        return yield* sync.listChanges(sql, sc, Math.max(0, Number(body.since ?? 0)));
+      }),
+    ),
+
+  "sync.push": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.SyncPushInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        return yield* sync.applyPush(sql, sc, [...body.ops] as unknown as D.PushOp[]);
+      }),
+    ),
+
+  "sync.restore": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.SyncRestoreInput, input ?? {});
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        return yield* sync.restoreItems(sql, sc, { bookmarkIds: body.bookmarkIds ? [...body.bookmarkIds] : undefined, folderIds: body.folderIds ? [...body.folderIds] : undefined });
+      }),
+    ),
+
+  "sync.purge": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.SyncPurgeInput, input ?? {});
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        return yield* sync.purgeDeleted(sql, sc, { bookmarkIds: body.bookmarkIds ? [...body.bookmarkIds] : undefined, folderIds: body.folderIds ? [...body.folderIds] : undefined });
+      }),
+    ),
+};
+
+export type InkeepHandlers = typeof handlers;
+

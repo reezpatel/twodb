@@ -1,0 +1,298 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import * as fs from "node:fs/promises";
+import * as net from "node:net";
+import * as path from "node:path";
+import { cleanupTestWorkDir } from "./test-utils.js";
+import { stagePluginForTest } from "./stage-plugin.js";
+
+const enabled = process.env.TWODB_INTEGRATION === "true";
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function freePort() {
+  return new Promise<number>((resolve, reject) => {
+    const server = net.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address() as net.AddressInfo;
+      server.close(() => resolve(address.port));
+    });
+  });
+}
+
+describe("Inkeep Effect plugin", { skip: !enabled }, () => {
+  it("runs the boards/pins/bookmarks/sync lifecycle, metadata errors and scoping against the real runtime", { timeout: 240_000 }, async () => {
+    const root = path.resolve(import.meta.dirname, "../../..");
+    const workDir = await fs.mkdtemp("/tmp/twodb-inkeep-test-");
+    // Stage under a unique id: installing the real `inkeep` id would rotate the live plugin's PostgreSQL password.
+    const staged = await stagePluginForTest(root, workDir, "plugins/inkeep", "Inkeep (integration)");
+    const pluginId = staged.pluginId;
+    const port = await freePort();
+    let child: ChildProcess | undefined;
+    let logs = "";
+    try {
+      child = spawn(path.join(root, "apps/twodb-console/node_modules/.bin/tsx"), [path.join(root, "apps/twodb-console/src/index.ts")], {
+        cwd: path.join(root, "apps/twodb-console"),
+        env: {
+          ...process.env,
+          WORK_DIR: workDir,
+          AUTH_SECRET: `inkeep-test-${crypto.randomUUID()}`,
+          DOMAIN: "localhost",
+          CONSOLE_URL: `http://localhost:${port}`,
+          HOST: "127.0.0.1",
+          PORT: String(port),
+          PUBLIC_SCHEME: "http",
+          TWODB_DEV_AUTH: "true",
+          PRE_INSTALL_PLUGIN: staged.source,
+          PLUGIN_WATCH_LOCAL: "false",
+          POSTGRES_ADMIN_URL: process.env.POSTGRES_ADMIN_URL ?? "postgres://twodb:twodb@localhost:5432/twodb",
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+        detached: true,
+      });
+      child.stdout?.on("data", (chunk) => {
+        logs += chunk;
+      });
+      child.stderr?.on("data", (chunk) => {
+        logs += chunk;
+      });
+      const request = async (pathname: string, options: { method?: string; token?: string; body?: unknown } = {}) => {
+        const response = await fetch(`http://localhost:${port}${pathname}`, {
+          method: options.method ?? (options.body === undefined ? "GET" : "POST"),
+          headers: {
+            ...(options.body === undefined ? {} : { "content-type": "application/json" }),
+            ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+          },
+          body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        });
+        const text = await response.text();
+        let body: any = text;
+        try {
+          body = JSON.parse(text);
+        } catch {
+          /* text */
+        }
+        return { status: response.status, body };
+      };
+      let identity: any;
+      for (let attempt = 0; attempt < 300; attempt++) {
+        const response = await request("/api/dev/bootstrap", { method: "POST", body: {} }).catch(() => null);
+        if (response?.status === 200) {
+          identity = response.body;
+          break;
+        }
+        if (child.exitCode !== null) break;
+        await delay(100);
+      }
+      assert.ok(identity?.accessToken, logs.slice(-12_000));
+      const token = identity.accessToken as string;
+      const workspaceId = identity.workspaceId as string;
+      const spaceId = identity.spaceId as string;
+      const raw = (method: string, payload: unknown = {}, spaces: string[] = [spaceId]) =>
+        request(`/api/plugins/${pluginId}/${method}`, { token, body: { workspaceId, spaceIds: spaces, allSpaces: spaces.length === 0, payload } });
+      const invoke = async (method: string, payload: unknown = {}, spaces?: string[]) => {
+        const response = await raw(method, payload, spaces);
+        assert.equal(response.status, 200, `${method}: ${JSON.stringify(response.body)}\n${logs.slice(-6000)}`);
+        assert.ok(
+          response.body && typeof response.body === "object" && "value" in response.body,
+          `${method}: unexpected envelope ${JSON.stringify(response.body)}`,
+        );
+        return response.body.value;
+      };
+
+      // --- boards CRUD ----------------------------------------------------------------------
+      const board = await invoke("boards.create", { name: "Design", description: "Prettier things" });
+      assert.equal(board.name, "Design");
+      assert.equal(board.pinCount, 0);
+      const boards = await invoke("boards.list");
+      assert.equal(boards.length, 1);
+      assert.equal(boards[0].id, board.id);
+
+      const renamed = await invoke("boards.update", { id: board.id, name: "Design inspiration" });
+      assert.equal(renamed.name, "Design inspiration");
+
+      const badBoard = await raw("boards.update", { id: "brd_missing", name: "x" });
+      assert.equal(badBoard.status, 404, `missing board must 404: ${JSON.stringify(badBoard.body)}`);
+
+      // space guard: a foreign-but-selected Space outside the actor's set is refused
+      const foreignBoard = await raw("boards.create", { name: "Nope", spaceId: "space_foreign" });
+      assert.equal(foreignBoard.status, 403, `space_forbidden expected: ${JSON.stringify(foreignBoard.body)}`);
+
+      // --- pins: bad URL lands as status=error, never a hard failure ------------------------
+      const pin = await invoke("pins.create", { boardId: board.id, url: "nonexistent.invalid" });
+      assert.equal(pin.boardId, board.id);
+      assert.equal(pin.status, "error", `unresolvable URL must record status=error: ${JSON.stringify(pin)}`);
+      assert.ok(pin.fetchError);
+
+      const pins = await invoke("pins.list", { boardId: board.id });
+      assert.equal(pins.length, 1);
+
+      const got = await invoke("pins.get", { id: pin.id });
+      assert.equal(got.id, pin.id);
+      assert.deepEqual(got.tags, []);
+
+      // --- pin edit + tags -------------------------------------------------------------------
+      const edited = await invoke("pins.update", { id: pin.id, title: "Overridden", note: "kept", tags: ["Design", "design", ""] });
+      assert.equal(edited.title, "Overridden");
+      assert.equal(edited.note, "kept");
+      assert.deepEqual(edited.tags, ["design"], "tags are normalized (lowercased, deduped, empty dropped)");
+
+      const tags = await invoke("tags.list");
+      assert.ok(tags.some((t: any) => t.tag === "design" && t.count === 1));
+
+      const refreshed = await invoke("pins.refresh", { id: pin.id });
+      assert.equal(refreshed.status, "error");
+
+      // --- settings + share.save (default board resolution) -----------------------------------
+      const set = await invoke("settings.update", { defaultBoardId: board.id });
+      assert.equal(set.defaultBoardId, board.id);
+      const shared = await invoke("share.save", { url: "shared.invalid" });
+      assert.equal(shared.boardId, board.id);
+      assert.equal(shared.status, "error", "metadata fetch fails (unresolvable host) but the pin is kept");
+      const afterShare = await invoke("pins.list", { boardId: board.id });
+      assert.equal(afterShare.length, 2);
+
+      // --- pins.delete ------------------------------------------------------------------------
+      const deleted = await invoke("pins.delete", { id: shared.id });
+      assert.deepEqual(deleted, { ok: true });
+      const afterDelete = await invoke("pins.list", { boardId: board.id });
+      assert.equal(afterDelete.length, 1);
+
+      // --- metadata.preview fails cleanly for a bad URL ----------------------------------------
+      // (the console maps the non-retryable fetch_failed code to HTTP 400 — its convention for
+      // plugin-domain rejections; the code in the body carries the detail)
+      const preview = await raw("metadata.preview", { url: "nonexistent.invalid" });
+      assert.equal(preview.status, 400, `fetch_failed must surface: ${JSON.stringify(preview.body)}`);
+      assert.equal(preview.body.error, "fetch_failed");
+
+      // --- bookmark folders ------------------------------------------------------------------
+      const folder = await invoke("folders.create", { name: "Reading" });
+      assert.equal(folder.name, "Reading");
+      assert.equal(folder.parentId, null);
+      const childFolder = await invoke("folders.create", { name: "Articles", parentId: folder.id });
+      assert.equal(childFolder.parentId, folder.id);
+
+      const folders = await invoke("folders.list");
+      assert.ok(folders.length >= 3, "Reading + Articles + the Deleted system folder");
+      assert.ok(folders.some((f: any) => f.systemKind === "deleted"), "folders.list lazily creates the Deleted system folder");
+
+      const cycle = await raw("folders.update", { id: folder.id, parentId: childFolder.id });
+      assert.equal(cycle.status, 400, `cycle must be rejected: ${JSON.stringify(cycle.body)}`);
+
+      const moved = await invoke("folders.move", { id: childFolder.id, parentId: null, position: 5 });
+      assert.equal(moved.parentId, null);
+
+      // --- bookmarks (metadata best-effort: kept even though the fetch fails) -----------------
+      const bookmark = await invoke("bookmarks.create", { url: "example.invalid/page", folderId: folder.id, title: "Manual title" });
+      assert.equal(bookmark.title, "Manual title");
+      assert.equal(bookmark.hasFavicon, false);
+      const bookmark2 = await invoke("bookmarks.create", { url: "example.invalid/2" });
+      assert.equal(bookmark2.folderId, null);
+
+      const inFolder = await invoke("bookmarks.list", { folderId: folder.id });
+      assert.equal(inFolder.length, 1);
+      const unfiled = await invoke("bookmarks.list", { folderId: "unfiled" });
+      assert.equal(unfiled.length, 1);
+      const allBookmarks = await invoke("bookmarks.list");
+      assert.equal(allBookmarks.length, 2);
+
+      const editedBookmark = await invoke("bookmarks.update", { id: bookmark.id, title: "Renamed" });
+      assert.equal(editedBookmark.title, "Renamed");
+
+      // --- sync: change feed + idempotent push + soft delete + restore -------------------------
+      const initial = await invoke("sync.changes", { since: 0 });
+      assert.equal(initial.full, true);
+      assert.ok(initial.rev > 0);
+      assert.ok(initial.deletedFolderId);
+      assert.ok(initial.folders.some((f: any) => f.id === folder.id && !f.deleted));
+
+      const clientId = "sync-client-000000000000001";
+      const push1 = await invoke("sync.push", {
+        ops: [
+          { op: "createFolder", id: clientId, name: "From browser", parentId: null, position: 1 },
+          { op: "createBookmark", id: clientId + "b", url: "https://example.com/", folderId: null, title: "Browser bookmark" },
+        ],
+      });
+      assert.deepEqual(push1.errors, []);
+
+      // retried push is a no-op (idempotent)
+      const push2 = await invoke("sync.push", {
+        ops: [
+          { op: "createFolder", id: clientId, name: "From browser", parentId: null, position: 1 },
+          { op: "createBookmark", id: clientId + "b", url: "https://example.com/", folderId: null, title: "Browser bookmark" },
+        ],
+      });
+      assert.deepEqual(push2.errors, []);
+      const afterRetry = await invoke("bookmarks.list");
+      assert.equal(afterRetry.filter((b: any) => b.id === clientId + "b").length, 1, "retried push must not duplicate");
+
+      // invalid op reports {index, error} without failing the batch
+      const badPush = await invoke("sync.push", {
+        ops: [
+          { op: "createBookmark", id: "short", url: "https://example.com/", folderId: null },
+          { op: "createBookmark", id: "sync-client-000000000000002", url: "https://example.org/", folderId: null },
+        ],
+      });
+      assert.equal(badPush.errors.length, 1);
+      assert.equal(badPush.errors[0].index, 0);
+
+      // browser delete = soft delete into Deleted; feed reports deleted:true
+      await invoke("sync.push", { ops: [{ op: "deleteBookmark", id: clientId + "b" }] });
+      const feed = await invoke("sync.changes", { since: initial.rev });
+      const gone = feed.bookmarks.find((b: any) => b.id === clientId + "b");
+      assert.ok(gone, "deleted bookmark must appear in the incremental feed");
+      assert.equal(gone.deleted, true);
+
+      // restore brings it back
+      const restore = await invoke("sync.restore", { bookmarkIds: [clientId + "b"] });
+      assert.equal(restore.restored, 1);
+      const restored = await invoke("bookmarks.list");
+      const back = restored.find((b: any) => b.id === clientId + "b");
+      assert.ok(back, "restored bookmark is live again");
+
+      // purge of a live (restored) id is a no-op; soft-delete first, then purge it
+      await invoke("sync.push", { ops: [{ op: "deleteBookmark", id: clientId + "b" }] });
+      const purged = await invoke("sync.purge", { bookmarkIds: [clientId + "b"] });
+      assert.equal(purged.purged, 1);
+      const afterPurge = await invoke("bookmarks.list");
+      assert.ok(!afterPurge.some((b: any) => b.id === clientId + "b"), "purged bookmark is gone for good");
+      // --- workspace scoping: data is per-workspace (the plugin never sees another workspace's
+      // rows — the console guarantees it by signing invocations with the caller's workspace) ----
+      const stillMine = await invoke("boards.list", [], ["foreign-space"]);
+      assert.equal(stillMine.length, 1, "boards are workspace-scoped, not Space-scoped (legacy semantics kept)");
+
+      // --- binary assets: media pin + the gateway envelope route -------------------------------
+      const mediaPin = await invoke("pins.create", {
+        boardId: board.id,
+        title: "Tiny media pin",
+        mediaBase64: Buffer.from("inkeep-media-bytes").toString("base64"),
+        mediaContentType: "image/png",
+      });
+      assert.equal(mediaPin.hasMedia, true);
+      assert.equal(mediaPin.mediaContentType, "image/png");
+
+      const apiKey = await request(`/api/workspaces/${workspaceId}/api-keys`, {
+        token,
+        body: { name: "Inkeep REST integration", spaceIds: [spaceId], pluginIds: [pluginId] },
+      });
+      assert.equal(apiKey.status, 200, JSON.stringify(apiKey.body));
+
+      const asset = await fetch(`http://localhost:${port}/apps/${pluginId}/pins/${mediaPin.id}/media`, {
+        headers: { "x-api-key": apiKey.body.key },
+      });
+      assert.equal(asset.status, 200, `asset route must stream: ${asset.status}`);
+      assert.equal(asset.headers.get("content-type"), "image/png");
+      assert.equal((await asset.arrayBuffer()).byteLength, Buffer.from("inkeep-media-bytes").length);
+
+      const missing = await fetch(`http://localhost:${port}/apps/${pluginId}/pins/${pin.id}/image`, {
+        headers: { "x-api-key": apiKey.body.key },
+      });
+      assert.equal(missing.status, 404, "a pin with no image must 404 (fetch failed for the bad URL)");
+    } finally {
+      if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+      await cleanupTestWorkDir(workDir);
+    }
+  });
+});
+
