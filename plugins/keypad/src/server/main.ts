@@ -9,6 +9,6 @@ const database = pluginDatabaseLayer(bootstrap);
 await Effect.runPromise(Effect.scoped(runMigrations().pipe(Effect.provide(database)) as Effect.Effect<unknown, never, never>));
 
 await runPlugin({
-  definition: { id: "two-draw", version: "1.0.0", handlers },
+  definition: { id: "keypad", version: "1.0.0", handlers },
   layer: database,
 });

@@ -1,7 +1,8 @@
 import { ChevronRight, Copy, Maximize, MoreHorizontal, PanelLeftOpen, Star, Trash2 } from "lucide-react";
 import type { RecordDetail } from "../../../shared/model.js";
 import { useGarden } from "../../lib/queries.js";
-import { useNavigate } from "../../lib/two-draw-context.js";
+import { useNavigate } from "../../lib/keypad-context.js";
+import { spacePath } from "../../lib/host-router.js";
 import { Popover } from "../../ui/Popover.js";
 import { IconButton } from "../../ui/IconButton.js";
 import { MenuButton, MenuSeparator } from "../../ui/MenuButton.js";
@@ -75,7 +76,7 @@ export function HeaderBar({ record, title }: { record?: RecordDetail; title?: st
               <MenuButton
                 danger
                 icon={<Trash2 size={14} />}
-                onClick={() => void garden.trash(record.id).then(() => navigate(record.parentId ? `/${record.parentId}` : "/all"))}
+                onClick={() => void garden.trash(record.id).then(() => navigate(record.parentId ? `/${record.parentId}` : spacePath(record.spaceId)))}
               >
                 Move to trash
               </MenuButton>

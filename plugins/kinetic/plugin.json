@@ -1,0 +1,246 @@
+{
+  "manifestVersion": 1,
+  "id": "kinetic",
+  "name": "Kinetic",
+  "version": "1.0.0",
+  "description": "Visual workflow automation: React Flow editor, immutable published versions, durable Postgres execution, per-node inspection, webhook/cron/connector triggers",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/kinetic",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": false,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["bridge.invoke", "bridge.receive", "spaces.validate"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [
+    {
+      "target": "toolkit",
+      "capabilities": ["*"],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    },
+    {
+      "target": "decode",
+      "capabilities": ["*"],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    },
+    {
+      "target": "dispatch",
+      "capabilities": ["*"],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    }
+  ],
+  "rpc": [
+    {
+      "method": "workflows.list",
+      "description": "List workflows of the workspace (newest first) with their draft definitions.",
+      "example": {}
+    },
+    {
+      "method": "workflows.get",
+      "description": "Get one workflow with its current draft definition.",
+      "example": {
+        "id": "<workflow-id>"
+      }
+    },
+    {
+      "method": "workflows.create",
+      "description": "Create a workflow (name, spaceId, definition, optional schemas). A draft version 1 is stored.",
+      "example": {
+        "name": "Untitled workflow",
+        "spaceId": "<space-id>",
+        "definition": {
+          "nodes": [],
+          "edges": []
+        }
+      }
+    },
+    {
+      "method": "workflows.update",
+      "description": "Update a workflow; a definition change bumps the draft version. Returns the updated workflow.",
+      "example": {
+        "id": "<workflow-id>",
+        "name": "Renamed"
+      }
+    },
+    {
+      "method": "workflows.delete",
+      "description": "Delete a workflow and all its executions.",
+      "example": {
+        "id": "<workflow-id>"
+      }
+    },
+    {
+      "method": "workflows.validate",
+      "description": "Validate the current draft definition; returns { valid, errors }.",
+      "example": {
+        "id": "<workflow-id>"
+      }
+    },
+    {
+      "method": "workflows.publish",
+      "description": "Validate the draft and mark it published (subworkflows must be published first).",
+      "example": {
+        "id": "<workflow-id>"
+      }
+    },
+    {
+      "method": "workflows.run",
+      "description": "Start a manual execution of a workflow version; returns the queued execution.",
+      "example": {
+        "id": "<workflow-id>",
+        "input": null
+      }
+    },
+    {
+      "method": "executions.list",
+      "description": "List executions, optionally filtered by workflowId and status.",
+      "example": {
+        "workflowId": "<workflow-id>",
+        "limit": 100
+      }
+    },
+    {
+      "method": "executions.get",
+      "description": "Get an execution with its definition and node executions.",
+      "example": {
+        "id": "<execution-id>"
+      }
+    },
+    {
+      "method": "executions.cancel",
+      "description": "Cancel a running execution; pending nodes become cancelled.",
+      "example": {
+        "id": "<execution-id>"
+      }
+    },
+    {
+      "method": "executions.retry",
+      "description": "Create a new execution retrying an existing one with the same trigger and input.",
+      "example": {
+        "id": "<execution-id>"
+      }
+    },
+    {
+      "method": "editor.metadata",
+      "description": "Editor metadata: toolkit connector instances (with commands) and decode agents/tools.",
+      "example": {}
+    },
+    {
+      "method": "triggers.invoke",
+      "description": "Run the trigger poller once (cron + connector queues) instead of waiting for its interval.",
+      "example": {}
+    }
+  ],
+  "http": {
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/hooks/*",
+        "description": "Trigger a published webhook workflow. Optional x-webhook-secret header and Idempotency-Key header.",
+        "openapi": {
+          "summary": "Trigger a webhook workflow",
+          "operationId": "kineticWebhookTrigger",
+          "tags": ["Kinetic"],
+          "description": "POST /apps/kinetic/hooks/<publicId> triggers the published workflow whose webhook trigger has that public id. Optional x-webhook-secret: <secret> (or Authorization: Bearer <secret> when calling the plugin socket directly) and Idempotency-Key headers.",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              },
+              "description": "Webhook public id"
+            },
+            {
+              "name": "x-webhook-secret",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "type": "string"
+              },
+              "description": "Per-trigger secret, when the trigger has one configured"
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "type": "string"
+              },
+              "description": "Deduplicates executions of this webhook"
+            }
+          ],
+          "responses": {
+            "202": {
+              "description": "Accepted",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "executionId": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Invalid webhook secret"
+            },
+            "404": {
+              "description": "Webhook not found"
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/executions/*/stream",
+        "description": "SSE stream of execution changes (legacy app's /executions/:id/events).",
+        "openapi": {
+          "summary": "Stream execution events",
+          "operationId": "kineticExecutionStream",
+          "tags": ["Kinetic"],
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              },
+              "description": "Execution id"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Event stream"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

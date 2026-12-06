@@ -60,6 +60,7 @@ export function FieldMenu({ field, fields, actions, locked }: { field: Field; fi
   if (pane === "relation-target")
     return (
       <DatabasePicker
+        databaseId={field.databaseId}
         onPick={(databaseId) => {
           if (pendingType) save({ type: pendingType, config: { relation: { databaseId } } });
           setPane("main");

@@ -2,26 +2,21 @@ import { useState, type ReactNode } from "react";
 import { ChevronRight, Copy, Database, FilePlus, MoreHorizontal, Plus, Star, StarOff, Trash2 } from "lucide-react";
 import type { TreeNode } from "../../../shared/model.js";
 import { cn } from "@twodb/blocks";
-import { useChildren, type Garden } from "../../lib/queries.js";
-import { useNavigate, useTwoDraw } from "../../lib/two-draw-context.js";
+import { useChildren } from "../../lib/queries.js";
+import { useNavigate, useKeypad } from "../../lib/keypad-context.js";
 import { Popover } from "../../ui/Popover.js";
 import { MenuButton, MenuSeparator } from "../../ui/MenuButton.js";
 import { RecordIcon } from "../../ui/RecordIcon.js";
-import type { DropZone } from "../hooks/useTreeDnd.js";
+import type { SidebarCtx } from "../hooks/useSidebar.js";
 
-export interface TreeCtx {
-  childrenOf: (id: string) => TreeNode[];
-  garden: Garden;
-  dnd: { target: { id: string; zone: DropZone } | null; bind: (n: TreeNode) => Record<string, unknown> };
-  expanded: Set<string>;
-  toggle: (id: string, open?: boolean) => void;
-}
+/** One sidebar row's dependencies: its Space section's tree, dnd and expansion state. */
+export type TreeCtx = SidebarCtx;
 
 /** One sidebar row (page or database) + its children; database rows load lazily. */
 export function TreeItem({ node, depth, ctx, showChildren = true }: { node: TreeNode; depth: number; ctx: TreeCtx; showChildren?: boolean }) {
   const navigate = useNavigate();
-  const { router } = useTwoDraw();
-  const href = useTwoDraw().href;
+  const { router } = useKeypad();
+  const href = useKeypad().href;
   const [menu, setMenu] = useState(false);
   const active = router.path.split("/").filter(Boolean)[0];
   const open = ctx.expanded.has(node.id);
@@ -32,7 +27,7 @@ export function TreeItem({ node, depth, ctx, showChildren = true }: { node: Tree
   const drop = ctx.dnd.target?.id === node.id ? ctx.dnd.target.zone : null;
 
   const addChild = async () => {
-    const p = await ctx.garden.createPage({ parentId: node.id });
+    const p = await ctx.garden.createPage({ parentId: node.id, spaceId: ctx.spaceId });
     ctx.toggle(node.id, true);
     navigate(`/${p.id}`);
   };
@@ -40,7 +35,7 @@ export function TreeItem({ node, depth, ctx, showChildren = true }: { node: Tree
   return (
     <div>
       <div
-        {...(ctx.dnd.bind(node) as object)}
+        {...(ctx.dnd.bind(node, ctx.spaceId) as object)}
         className={cn(
           "group/ti relative flex h-[30px] items-center rounded-md pr-1 text-[13.5px]",
           drop === "inside" && "bg-ion/30",
@@ -99,7 +94,9 @@ export function TreeItem({ node, depth, ctx, showChildren = true }: { node: Tree
                   <MenuButton
                     icon={<Database size={14} />}
                     onClick={() =>
-                      void ctx.garden.createDatabase({ parentId: node.id }).then((d) => (ctx.toggle(node.id, true), navigate(`/${d.database.id}`)))
+                      void ctx.garden
+                        .createDatabase({ parentId: node.id, spaceId: ctx.spaceId })
+                        .then((d) => (ctx.toggle(node.id, true), navigate(`/${d.database.id}`)))
                     }
                   >
                     Add database
@@ -143,7 +140,7 @@ export function TreeItem({ node, depth, ctx, showChildren = true }: { node: Tree
 
 /** A plain anchor that navigates through the console host (no react-router inside plugins). */
 function TreeLink({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
-  const { href, router } = useTwoDraw();
+  const { href, router } = useKeypad();
   const navigate = router.navigate;
   return (
     <a

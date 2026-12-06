@@ -1,7 +1,7 @@
 import { Maximize2, Trash2 } from "lucide-react";
 import type { DatabaseBlockProps } from "@twodb/editor";
 import { useDatabase, useGarden } from "../lib/queries.js";
-import { useNavigate } from "../lib/two-draw-context.js";
+import { useNavigate } from "../lib/keypad-context.js";
 import { RecordIcon } from "../ui/RecordIcon.js";
 import { IconButton } from "../ui/IconButton.js";
 import { DatabaseView } from "./DatabaseView.js";

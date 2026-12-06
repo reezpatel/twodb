@@ -1,4 +1,7 @@
-# TwoDrive
+# TwoDrive (reference-only)
+
+> **Ported to `plugins/twodrive`** — see `plugins/twodrive/README.md`. This app is kept for reference
+> only; do not add features here.
 
 Drive/file explorer over multiple storage backends. **Status: implemented (v1).**
 

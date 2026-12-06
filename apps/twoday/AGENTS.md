@@ -1,5 +1,8 @@
 # AGENTS.md — TwoDay
 
+> **Moved.** TwoDay now lives in the TwoDB Console as the **TwoDay plugin** (`plugins/twoday`). This app is
+> reference-only: do not add features here — port them to the plugin instead.
+
 Local calendars and events with a standalone agenda webapp. Read `README.md`
 for implemented features, verification commands, and remaining legacy integrations.
 

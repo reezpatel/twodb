@@ -1,0 +1,64 @@
+{
+  "manifestVersion": 1,
+  "id": "twoday",
+  "name": "TwoDay",
+  "version": "1.0.0",
+  "description": "Local calendars and events per Space: agenda by month, timed and all-day events",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/twoday",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": false,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": [],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [],
+  "rpc": [
+    {
+      "method": "calendars.list",
+      "description": "Calendars in the caller's accessible Spaces.",
+      "example": {}
+    },
+    {
+      "method": "calendars.create",
+      "description": "Create a calendar in a Space the caller may act in.",
+      "example": { "spaceId": "spc_main", "name": "Work", "color": "#235d42" }
+    },
+    {
+      "method": "events.list",
+      "description": "Events overlapping a date range. `from`/`to` are YYYY-MM-DD UTC boundaries (to exclusive, at most 366 days); optional `calendarId`, `limit` (max 500), `offset`. All-day events overlap by their date span, timed events by [from T00:00Z, to T00:00Z).",
+      "example": { "from": "2026-03-01", "to": "2026-04-01" }
+    },
+    {
+      "method": "events.create",
+      "description": "Create a local event. Timed events use startAt/endAt instants (end exclusive); all-day events use startDate/endDate dates (end exclusive). No invitations are sent.",
+      "example": { "calendarId": "cal-id", "title": "Meeting", "startAt": "2026-03-02T10:00:00.000Z", "endAt": "2026-03-02T11:00:00.000Z" }
+    },
+    {
+      "method": "events.replace",
+      "description": "Replace all event fields (calendarId cannot change).",
+      "example": { "id": "evt-id", "calendarId": "cal-id", "title": "Updated", "startAt": "2026-03-02T10:00:00.000Z", "endAt": "2026-03-02T11:00:00.000Z" }
+    },
+    {
+      "method": "events.delete",
+      "description": "Permanently delete a local event.",
+      "example": { "id": "evt-id" }
+    }
+  ]
+}

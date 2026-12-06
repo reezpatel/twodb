@@ -4,9 +4,14 @@ import type { Garden } from "../../lib/queries.js";
 
 export type DropZone = "before" | "inside" | "after";
 
-/** Sidebar drag-and-drop: drop on an item's middle → nest inside, edges → reorder as sibling. */
+/**
+ * Sidebar drag-and-drop: drop on an item's middle → nest inside, edges → reorder as sibling.
+ * Dragging is bound to one Space section (records never move across Spaces): a drag started in a
+ * section is ignored by every other section's rows.
+ */
 export function useTreeDnd(garden: Garden, siblingsOf: (parentId: string | null) => TreeNode[]) {
   const [dragging, setDragging] = useState<TreeNode | null>(null);
+  const [draggingSpace, setDraggingSpace] = useState<string | null>(null);
   const [target, setTarget] = useState<{ id: string; zone: DropZone } | null>(null);
 
   const zoneFor = (e: React.DragEvent, node: TreeNode): DropZone => {
@@ -20,6 +25,7 @@ export function useTreeDnd(garden: Garden, siblingsOf: (parentId: string | null)
   const drop = async (node: TreeNode, zone: DropZone) => {
     const src = dragging;
     setDragging(null);
+    setDraggingSpace(null);
     setTarget(null);
     if (!src || src.id === node.id) return;
     if (zone === "inside") return garden.patchRecord(src.id, { parentId: node.id });
@@ -33,16 +39,18 @@ export function useTreeDnd(garden: Garden, siblingsOf: (parentId: string | null)
   return {
     dragging,
     target,
-    bind: (node: TreeNode) => ({
+    /** `spaceId` = the section the row belongs to; rows of other sections never react to this drag. */
+    bind: (node: TreeNode, spaceId: string) => ({
       draggable: true,
       onDragStart: (e: React.DragEvent) => {
         e.stopPropagation();
         e.dataTransfer.effectAllowed = "move";
         setDragging(node);
+        setDraggingSpace(spaceId);
       },
-      onDragEnd: () => (setDragging(null), setTarget(null)),
+      onDragEnd: () => (setDragging(null), setDraggingSpace(null), setTarget(null)),
       onDragOver: (e: React.DragEvent) => {
-        if (!dragging || dragging.id === node.id) return;
+        if (!dragging || dragging.id === node.id || draggingSpace !== spaceId) return;
         e.preventDefault();
         e.stopPropagation();
         const zone = zoneFor(e, node);
@@ -51,6 +59,7 @@ export function useTreeDnd(garden: Garden, siblingsOf: (parentId: string | null)
       onDrop: (e: React.DragEvent) => {
         e.preventDefault();
         e.stopPropagation();
+        if (draggingSpace !== spaceId) return;
         void drop(node, zoneFor(e, node));
       },
     }),

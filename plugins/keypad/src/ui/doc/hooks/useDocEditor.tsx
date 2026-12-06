@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Database, FileText, Link2, Table2 } from "lucide-react";
 import type { BlockEditorHost, Editor, JSONContent, SlashItem } from "@twodb/editor";
 import type { RecordDetail } from "../../../shared/model.js";
-import { useApi, useNavigate } from "../../lib/two-draw-context.js";
+import { useApi, useNavigate } from "../../lib/keypad-context.js";
 import { keys, useGarden } from "../../lib/queries.js";
 import { DatabaseBlock } from "../../database/DatabaseBlock.js";
 import { PageMentionChip } from "../partials/PageMentionChip.js";

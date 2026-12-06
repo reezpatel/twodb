@@ -3,7 +3,7 @@ import * as Migrator from "@effect/sql/Migrator";
 import { PluginDatabase } from "@twodb/plugin-sdk/server";
 
 // ---------------------------------------------------------------------------
-// Two Draw schema. The plugin role owns `plugin_two_draw` (search_path is set
+// Keypad schema. The plugin role owns `plugin_keypad` (search_path is set
 // by the console), so DDL — including the per-database dynamic tables
 // `db_<uuid>` created at runtime — is allowed.
 //
@@ -21,8 +21,8 @@ import { PluginDatabase } from "@twodb/plugin-sdk/server";
 //  asset           — uploaded images / covers (metadata only; bytes live in S3)
 // ---------------------------------------------------------------------------
 
-export const TwoDrawMigrations = Migrator.fromRecord({
-  "0001_two_draw": Effect.gen(function* () {
+export const KeypadMigrations = Migrator.fromRecord({
+  "0001_keypad": Effect.gen(function* () {
     const sql = yield* PluginDatabase;
     yield* sql`create table if not exists database_record (
       id uuid primary key,
@@ -97,5 +97,5 @@ export const TwoDrawMigrations = Migrator.fromRecord({
 });
 
 export function runMigrations() {
-  return Migrator.make({})({ loader: TwoDrawMigrations, table: "two_draw_migrations" });
+  return Migrator.make({})({ loader: KeypadMigrations, table: "keypad_migrations" });
 }

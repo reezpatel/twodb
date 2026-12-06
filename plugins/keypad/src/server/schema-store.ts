@@ -53,9 +53,10 @@ export interface CreateFieldSpec {
 
 export const createField = (sql: Db, scope: Scope, databaseId: string, spec: CreateFieldSpec): Effect.Effect<Field, any, any> =>
   Effect.gen(function* () {
-    yield* assertDatabase(sql, scope, databaseId);
+    const db = yield* assertDatabase(sql, scope, databaseId);
     if (SYSTEM_TYPES.has(spec.type)) return yield* badRequest("system_field_type");
     const config = normalizeConfig(spec.type, spec.config);
+    const spaceId = db.space_id;
 
     const id = yield* sql.withTransaction(
       Effect.gen(function* () {
@@ -63,23 +64,31 @@ export const createField = (sql: Db, scope: Scope, databaseId: string, spec: Cre
           const target = config.relation?.databaseId;
           if (!target) return yield* badRequest("relation_target_required");
           const targetDb = yield* assertDatabase(sql, scope, target);
+          // Relations never cross Spaces: the target's rows would be invisible from this Space.
+          if (targetDb.space_id !== spaceId) return yield* badRequest("relation_across_spaces");
           const fieldId = crypto.randomUUID();
           let reverseFieldId: string | null = null;
           if (spec.twoWay) {
             reverseFieldId = crypto.randomUUID();
             const source = yield* assertDatabase(sql, scope, databaseId);
-            yield* insertField(sql, scope, targetDb.id, {
-              id: reverseFieldId,
-              name: spec.reverseName?.trim() || `Related ${source.title || "Untitled"}`,
-              type: "relation",
-              config: { relation: { databaseId, reverseFieldId: fieldId } },
-            });
+            yield* insertField(
+              sql,
+              scope,
+              targetDb.id,
+              {
+                id: reverseFieldId,
+                name: spec.reverseName?.trim() || `Related ${source.title || "Untitled"}`,
+                type: "relation",
+                config: { relation: { databaseId, reverseFieldId: fieldId } },
+              },
+              targetDb.space_id,
+            );
           }
           config.relation = { ...config.relation!, databaseId: target, reverseFieldId };
-          yield* insertField(sql, scope, databaseId, { id: fieldId, name: spec.name, type: spec.type, config, position: spec.position });
+          yield* insertField(sql, scope, databaseId, { id: fieldId, name: spec.name, type: spec.type, config, position: spec.position }, spaceId);
           return fieldId;
         }
-        const f = yield* insertField(sql, scope, databaseId, { name: spec.name, type: spec.type, config, position: spec.position });
+        const f = yield* insertField(sql, scope, databaseId, { name: spec.name, type: spec.type, config, position: spec.position }, spaceId);
         return f.id;
       }),
     );
@@ -98,6 +107,8 @@ export const updateField = (sql: Db, scope: Scope, fieldId: string, patch: Field
   Effect.gen(function* () {
     const field = yield* requireField(sql, scope, fieldId);
     const databaseId = field.databaseId;
+    const db = yield* assertDatabase(sql, scope, databaseId);
+    const spaceId = db.space_id;
 
     yield* sql.withTransaction(
       Effect.gen(function* () {
@@ -108,7 +119,10 @@ export const updateField = (sql: Db, scope: Scope, fieldId: string, patch: Field
           if (SYSTEM_TYPES.has(patch.type)) return yield* badRequest("system_field_type");
           type = patch.type;
           const target = normalizeConfig(type, patch.config ?? (type === "relation" ? field.config : {}));
-          if (type === "relation" && !target.relation?.databaseId) return yield* badRequest("relation_target_required");
+          if (type === "relation") {
+            if (!target.relation?.databaseId) return yield* badRequest("relation_target_required");
+            if ((yield* assertDatabase(sql, scope, target.relation.databaseId)).space_id !== spaceId) return yield* badRequest("relation_across_spaces");
+          }
           if (field.type === "relation" && field.config.relation?.reverseFieldId) yield* deleteReverse(sql, scope, field);
 
           const fromPhysical = PHYSICAL_FIELD_TYPES.has(field.type);
@@ -126,6 +140,9 @@ export const updateField = (sql: Db, scope: Scope, fieldId: string, patch: Field
             if (toPhysical) yield* addColumn(sql, databaseId, fieldId, type);
           }
           if (type === "relation") config.relation = { ...config.relation!, reverseFieldId: null };
+        } else if (patch.config?.relation?.databaseId && patch.config.relation.databaseId !== field.config.relation?.databaseId) {
+          // Re-pointing an existing relation: same rule, the target stays inside the Space.
+          if ((yield* assertDatabase(sql, scope, patch.config.relation.databaseId)).space_id !== spaceId) return yield* badRequest("relation_across_spaces");
         }
 
         // Removing select options clears them from stored values.

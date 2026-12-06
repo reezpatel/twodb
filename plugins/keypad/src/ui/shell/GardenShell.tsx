@@ -41,7 +41,7 @@ export function GardenShell({ children }: { children: ReactNode }) {
 
   return (
     <ShellContext.Provider value={{ collapsed, expand: () => setCol(false), openSearch: () => setSearch(true) }}>
-      <div className="two-draw-plugin flex h-full min-h-0 overflow-hidden bg-paper text-ink">
+      <div className="keypad-plugin flex h-full min-h-0 overflow-hidden bg-paper text-ink">
         {!collapsed ? (
           <div className="relative shrink-0 border-r border-outline" style={{ width }}>
             <Sidebar onSearch={() => setSearch(true)} onCollapse={() => setCol(true)} />

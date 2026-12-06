@@ -1,3 +1,5 @@
+> **Moved.** Paintress is now the **Layer** plugin (`plugins/layer`, route `/layer`): same boards UI, Effect-based backend. Kept for reference only; no data migration.
+
 # AGENTS.md — Paintress
 
 Miro-like boards (diagram canvas + markdown/mermaid docs) edited by a human

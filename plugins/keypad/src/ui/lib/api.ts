@@ -9,6 +9,7 @@ import type {
   RecordRef,
   SearchHit,
   SortSpec,
+  SpaceTree,
   TrashItem,
   TreeNode,
   UserFieldType,
@@ -52,12 +53,35 @@ export interface UploadResult {
   url: string;
 }
 
+export interface SpaceInfo {
+  id: string;
+  name: string;
+}
+
+/** `GET /api/spaces` — the console's own endpoint (the plugin UI runs on the console origin). */
+async function listSpaces(workspaceId: string): Promise<SpaceInfo[]> {
+  const response = await fetch(`/api/spaces?workspaceId=${encodeURIComponent(workspaceId)}`, { credentials: "include" });
+  if (!response.ok) throw new ApiError(response.status, "spaces_unavailable", "Unable to load Spaces");
+  const body = (await response.json()) as { spaces?: Array<{ id: string; name: string }> };
+  return (body.spaces ?? []).map((s) => ({ id: s.id, name: s.name }));
+}
+
 export interface ApiClient {
-  tree(): Promise<{ nodes: TreeNode[]; favorites: TreeNode[]; defaultDatabaseId: string }>;
+  /** Sidebar trees, one per Space (a Space is a top-level entity; pages never cross Spaces). */
+  tree(input?: TreeInput): Promise<{ spaces: SpaceTree[] }>;
+  /** Spaces of the workspace with their names, from the console (same origin; cookie session). */
+  spaces(): Promise<SpaceInfo[]>;
   children(id: string): Promise<{ nodes: TreeNode[] }>;
   record(id: string): Promise<RecordDetail>;
-  createPage(b: { parentId?: string | null; title?: string; values?: Record<string, unknown>; content?: Record<string, unknown> }): Promise<RecordDetail>;
-  createDatabase(b: { parentId?: string | null; title?: string; inline?: boolean }): Promise<DatabaseDetail>;
+  /** Root pages/databases need a `spaceId`; with a parent the parent's Space wins. */
+  createPage(b: {
+    parentId?: string | null;
+    spaceId?: string | null;
+    title?: string;
+    values?: Record<string, unknown>;
+    content?: Record<string, unknown>;
+  }): Promise<RecordDetail>;
+  createDatabase(b: { parentId?: string | null; spaceId?: string | null; title?: string; inline?: boolean }): Promise<DatabaseDetail>;
   patchRecord(id: string, b: RecordPatch): Promise<{ ok: true }>;
   setValues(id: string, values: Record<string, unknown>): Promise<RecordDetail>;
   trash(id: string): Promise<{ ok: true }>;
@@ -76,13 +100,20 @@ export interface ApiClient {
   patchView(id: string, b: { name?: string; type?: ViewType; config?: ViewConfig; position?: number }): Promise<View>;
   duplicateView(id: string): Promise<View>;
   deleteView(id: string): Promise<{ ok: true }>;
-  search(q: string, opts?: { databaseId?: string; kind?: "page" | "database"; limit?: number }): Promise<{ hits: SearchHit[] }>;
-  trashList(): Promise<{ items: TrashItem[] }>;
-  emptyTrash(): Promise<{ ok: true }>;
+  /** One Space (`spaceId`) or every Space the actor may read; hits carry `spaceId`. */
+  search(q: string, opts?: { databaseId?: string; kind?: "page" | "database"; limit?: number; spaceId?: string }): Promise<{ hits: SearchHit[] }>;
+  /** Trash of the given Spaces (default: every Space in scope); items carry `spaceId`. */
+  trashList(spaceIds?: readonly string[]): Promise<{ items: TrashItem[] }>;
+  emptyTrash(spaceIds?: readonly string[]): Promise<{ ok: true }>;
   upload(file: File, recordId?: string): Promise<UploadResult>;
 }
 
-/** Payload shapes of the `two-draw` RPCs (see plugin.json) — kept identical to the legacy REST request bodies. */
+/** Payload shapes of the `keypad` RPCs (see plugin.json) — kept identical to the legacy REST request bodies. */
+export interface TreeInput {
+  /** Spaces to load (subset of what the actor may read); omitted → the server decides (data-backed Spaces). */
+  spaceIds?: string[];
+}
+
 export const RPC_PAYLOAD = {
   children: (id: string) => ({ id }),
   record: (id: string) => ({ id }),
@@ -104,11 +135,12 @@ export const RPC_PAYLOAD = {
   patchView: (id: string, b: { name?: string; type?: ViewType; config?: ViewConfig; position?: number }) => ({ id, ...b }),
   duplicateView: (id: string) => ({ id }),
   deleteView: (id: string) => ({ id }),
-  search: (q: string, opts: { databaseId?: string; kind?: "page" | "database"; limit?: number } = {}) => ({
+  search: (q: string, opts: { databaseId?: string; kind?: "page" | "database"; limit?: number; spaceId?: string } = {}) => ({
     q,
     ...(opts.databaseId ? { databaseId: opts.databaseId } : {}),
     ...(opts.kind ? { kind: opts.kind } : {}),
     ...(opts.limit ? { limit: opts.limit } : {}),
+    ...(opts.spaceId ? { spaceId: opts.spaceId } : {}),
   }),
   assetsCreate: (file: Pick<File, "name" | "type" | "size">, recordId?: string) => ({
     name: file.name,
@@ -117,6 +149,8 @@ export const RPC_PAYLOAD = {
     ...(recordId ? { recordId } : {}),
   }),
 } as const;
+
+const trashPayload = (spaceIds?: readonly string[]) => (spaceIds?.length ? { spaceIds: [...spaceIds] } : {});
 
 /** Typed client over the plugin's own RPCs, executed by the console host (`context.call`). */
 export function createApiClient(context: ConsolePluginContext): ApiClient {
@@ -132,7 +166,8 @@ export function createApiClient(context: ConsolePluginContext): ApiClient {
   const byId = (method: string, id: string) => ({ id });
 
   return {
-    tree: () => call("tree.get"),
+    tree: (input: TreeInput = {}) => call("tree.get", input.spaceIds?.length ? { spaceIds: input.spaceIds } : {}),
+    spaces: () => listSpaces(context.workspaceId),
     children: (id) => call("records.children", RPC_PAYLOAD.children(id)),
     record: (id) => call("records.get", RPC_PAYLOAD.record(id)),
     createPage: (b) => call("records.createPage", b),
@@ -153,8 +188,8 @@ export function createApiClient(context: ConsolePluginContext): ApiClient {
     duplicateView: (id) => call("views.duplicate", RPC_PAYLOAD.duplicateView(id)),
     deleteView: (id) => call("views.delete", RPC_PAYLOAD.deleteView(id)),
     search: (q, opts = {}) => call("search.query", RPC_PAYLOAD.search(q, opts)),
-    trashList: () => call("trash.list"),
-    emptyTrash: () => call("trash.empty"),
+    trashList: (spaceIds) => call("trash.list", trashPayload(spaceIds)),
+    emptyTrash: (spaceIds) => call("trash.empty", trashPayload(spaceIds)),
     upload: async (file, recordId) => uploadAsset(call, file, recordId),
   };
 }

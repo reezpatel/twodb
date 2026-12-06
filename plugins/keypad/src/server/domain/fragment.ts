@@ -15,7 +15,7 @@ import * as Statement from "@effect/sql/Statement";
 // so an accidentally-executed fragment fails loudly instead of doing nothing.
 // ---------------------------------------------------------------------------
 
-const acquirer: SqlConnection.Connection.Acquirer = Effect.dieMessage("two-draw: a pure SQL fragment was executed without a database client");
+const acquirer: SqlConnection.Connection.Acquirer = Effect.dieMessage("keypad: a pure SQL fragment was executed without a database client");
 
 /** Template tag: `frag\`select ${x}\`` → Fragment. Never executes. */
 export const frag: Statement.Constructor = Statement.make(acquirer, PgClient.makeCompiler(undefined), [], undefined);

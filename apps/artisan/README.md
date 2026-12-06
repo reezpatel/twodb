@@ -15,3 +15,5 @@ Artisan exposes an `update_canvas` tool and a Canvas session tab. Artisan stores
 Shape: `backend+webapp`
 
 Endpoint and message references are generated from `src/manifest.ts` and `src/messages.ts` with `pnpm gen:docs`.
+
+> **Migrated:** this app is superseded by `plugins/decode` (reference only; do not add features here).

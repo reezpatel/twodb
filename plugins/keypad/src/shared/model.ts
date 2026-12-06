@@ -1,4 +1,4 @@
-// Shared Two Draw contract — imported by the server (Effect) and the UI bundle. Pure types + tiny pure helpers only.
+// Shared Keypad contract — imported by the server (Effect) and the UI bundle. Pure types + tiny pure helpers only.
 
 // ---------------------------------------------------------------------------
 // Fields
@@ -222,6 +222,8 @@ export interface TreeNode extends RecordRef {
 }
 
 export interface RecordDetail extends RecordRef {
+  /** The record's Space — intrinsic; a record never moves across Spaces. */
+  spaceId: string;
   parentId: string | null;
   databaseId: string | null;
   cover: string | null;
@@ -271,11 +273,27 @@ export interface SearchHit extends RecordRef {
   databaseId: string | null;
   parentTitle: string | null;
   snippet: string;
+  /** The hit's Space (records never move across Spaces, so a hit always opens in it). */
+  spaceId?: string;
 }
 
 export interface TrashItem extends RecordRef {
   deletedAt: string;
   parentTitle: string | null;
+  /** The item's Space (trash may list several). */
+  spaceId: string;
+}
+
+// ---------------------------------------------------------------------------
+// Spaces
+// ---------------------------------------------------------------------------
+
+/** Sidebar tree of one Space. Space is a top-level entity: every page and database belongs to exactly one. */
+export interface SpaceTree {
+  spaceId: string;
+  nodes: TreeNode[];
+  favorites: TreeNode[];
+  defaultDatabaseId: string;
 }
 
 // ---------------------------------------------------------------------------

@@ -3,7 +3,7 @@ import { ChevronRight, Plus } from "lucide-react";
 import type { Field, RecordDetail } from "../../../shared/model.js";
 import { cn } from "@twodb/blocks";
 import { useGarden } from "../../lib/queries.js";
-import { useNavigate } from "../../lib/two-draw-context.js";
+import { useNavigate } from "../../lib/keypad-context.js";
 import { usePeek } from "../../lib/usePeek.js";
 import { Popover } from "../../ui/Popover.js";
 import { RecordIcon } from "../../ui/RecordIcon.js";

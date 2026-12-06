@@ -1,4 +1,7 @@
-# Fincal
+# Fincal (legacy app — reference only)
+
+> **Ported to `plugins/fincal`.** This app is kept for reference only and is no longer wired into the dev stack or
+> workspace build; there is no data migration. Use `plugins/fincal` (Effect backend + console microfrontend).
 
 Personal finance, **per space**. Every space is an isolated book (own accounts, budgets, investments, goals); every
 member of the workspace sees every space and has full access (no per-space roles). Spaces come from the control-plane

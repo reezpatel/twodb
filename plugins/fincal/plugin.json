@@ -1,0 +1,282 @@
+{
+  "manifestVersion": 1,
+  "id": "fincal",
+  "name": "Fincal",
+  "version": "1.0.0",
+  "description": "Personal finance per Space: accounts (bank/cash/UPI/credit card), transactions, budgets, envelopes, goals, investments (stocks, funds, metals, FDs, RDs…), net-worth tracker, retirement planner, analytics and a printable finance plan",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/fincal",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": false,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["spaces.validate"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [],
+  "rpc": [
+    {
+      "method": "overview.get",
+      "description": "Dashboard for a month (default current): income/expense/net, spending projection, budget status, net worth, accounts, card dues, top categories, recent transactions.",
+      "example": { "spaceId": "<space-id>", "month": "2026-01" }
+    },
+    {
+      "method": "analytics.get",
+      "description": "Spending analytics over a date range (default last 12 months): monthly series, category breakdown/trend, method/account split, payees, weekday pattern, recurring, 3-month forecast.",
+      "example": { "spaceId": "<space-id>", "from": "2025-01-01", "to": "2025-12-31" }
+    },
+    {
+      "method": "accounts.list",
+      "description": "Accounts of a Space with live balance (credit cards add due/available/utilisation).",
+      "example": { "spaceId": "<space-id>" }
+    },
+    {
+      "method": "accounts.create",
+      "description": "Create an account (bank, cash, upi, credit_card, wallet, other).",
+      "example": { "spaceId": "<space-id>", "name": "HDFC", "type": "bank", "openingBalance": 1000 }
+    },
+    {
+      "method": "accounts.update",
+      "description": "Update an account (partial). `archived` hides it from lists.",
+      "example": { "id": "<id>", "name": "HDFC Salary" }
+    },
+    { "method": "accounts.delete", "description": "Delete an account. Fails with 409 while it still has transactions.", "example": { "id": "<id>" } },
+    {
+      "method": "categories.list",
+      "description": "Income/expense categories of a Space (default set seeded on first use).",
+      "example": { "spaceId": "<space-id>", "kind": "expense" }
+    },
+    {
+      "method": "categories.create",
+      "description": "Create a category.",
+      "example": { "spaceId": "<space-id>", "name": "Pets", "kind": "expense", "color": "#22c55e" }
+    },
+    { "method": "categories.update", "description": "Rename/recolor a category.", "example": { "id": "<id>", "name": "Pets & vet" } },
+    { "method": "categories.delete", "description": "Delete a category.", "example": { "id": "<id>" } },
+    {
+      "method": "transactions.list",
+      "description": "Transactions of a Space with filters (date range, account, category, envelope, kind, method, tag, text) and paging.",
+      "example": { "spaceId": "<space-id>", "from": "2026-01-01", "limit": 200 }
+    },
+    {
+      "method": "transactions.create",
+      "description": "Record an expense, income or transfer (a card payment is a transfer from a bank account to the card).",
+      "example": { "spaceId": "<space-id>", "accountId": "<id>", "kind": "expense", "amount": 420, "date": "2026-01-05", "categoryId": "<id>", "payee": "Cafe" }
+    },
+    { "method": "transactions.update", "description": "Edit a transaction (any field).", "example": { "id": "<id>", "amount": 450 } },
+    { "method": "transactions.delete", "description": "Delete a transaction.", "example": { "id": "<id>" } },
+    { "method": "payees.list", "description": "Distinct payees and tags used in a Space (autocomplete).", "example": { "spaceId": "<space-id>" } },
+    {
+      "method": "budgets.list",
+      "description": "Monthly budgets with spending for a month, plus spending in unbudgeted categories.",
+      "example": { "spaceId": "<space-id>", "month": "2026-01" }
+    },
+    {
+      "method": "budgets.set",
+      "description": "Create or update the monthly budget of an expense category.",
+      "example": { "spaceId": "<space-id>", "categoryId": "<id>", "amount": 5000 }
+    },
+    { "method": "budgets.delete", "description": "Remove a category budget.", "example": { "id": "<id>" } },
+    {
+      "method": "envelopes.list",
+      "description": "Envelopes with funded/spent/balance and the unallocated spendable money.",
+      "example": { "spaceId": "<space-id>" }
+    },
+    {
+      "method": "envelopes.create",
+      "description": "Create an envelope.",
+      "example": { "spaceId": "<space-id>", "name": "Groceries", "target": 8000, "monthlyFill": 8000 }
+    },
+    { "method": "envelopes.update", "description": "Update an envelope (partial).", "example": { "id": "<id>", "target": 9000 } },
+    { "method": "envelopes.delete", "description": "Delete an envelope.", "example": { "id": "<id>" } },
+    {
+      "method": "envelopes.allocate",
+      "description": "Fund an envelope (positive) or release money from it (negative).",
+      "example": { "id": "<id>", "amount": 5000 }
+    },
+    {
+      "method": "envelopes.transfer",
+      "description": "Move allocated money from one envelope to another.",
+      "example": { "spaceId": "<space-id>", "fromId": "<id>", "toId": "<id>", "amount": 500 }
+    },
+    {
+      "method": "envelopes.fill",
+      "description": "Add every envelope's monthly fill amount (the monthly top-up ritual).",
+      "example": { "spaceId": "<space-id>" }
+    },
+    { "method": "envelopes.history", "description": "Allocations and tagged expenses of one envelope.", "example": { "id": "<id>" } },
+    { "method": "envelopeAllocations.delete", "description": "Remove one allocation entry.", "example": { "id": "<id>" } },
+    {
+      "method": "goals.list",
+      "description": "Savings goals with saved amount, progress and the monthly saving needed for the target date.",
+      "example": { "spaceId": "<space-id>" }
+    },
+    {
+      "method": "goals.create",
+      "description": "Create a savings goal.",
+      "example": { "spaceId": "<space-id>", "name": "Trip", "targetAmount": 100000, "targetDate": "2027-03-01" }
+    },
+    { "method": "goals.update", "description": "Update a goal (partial).", "example": { "id": "<id>", "targetAmount": 120000 } },
+    { "method": "goals.delete", "description": "Delete a goal.", "example": { "id": "<id>" } },
+    { "method": "goals.contribute", "description": "Add money to a goal (negative withdraws).", "example": { "id": "<id>", "amount": 5000 } },
+    { "method": "goals.contributions", "description": "Contribution history of a goal.", "example": { "id": "<id>" } },
+    { "method": "goalContributions.delete", "description": "Remove one contribution.", "example": { "id": "<id>" } },
+    {
+      "method": "holdings.list",
+      "description": "Investments with computed invested/value/gain and a summary by asset class.",
+      "example": { "spaceId": "<space-id>" }
+    },
+    {
+      "method": "holdings.create",
+      "description": "Add an investment (stock, mutual_fund, etf, gold, fd, rd, ppf, epf, nps, bond, crypto, real_estate, other).",
+      "example": {
+        "spaceId": "<space-id>",
+        "assetClass": "fd",
+        "name": "SBI FD",
+        "principal": 100000,
+        "interestRate": 6.5,
+        "startDate": "2025-01-10",
+        "maturityDate": "2027-01-10"
+      }
+    },
+    { "method": "holdings.update", "description": "Update an investment (partial).", "example": { "id": "<id>", "currentPrice": 152.3 } },
+    { "method": "holdings.delete", "description": "Delete an investment.", "example": { "id": "<id>" } },
+    {
+      "method": "holdings.updatePrices",
+      "description": "Bulk-update current prices/NAVs: [{id, price}].",
+      "example": { "spaceId": "<space-id>", "prices": [{ "id": "<id>", "price": 152.3 }] }
+    },
+    {
+      "method": "holdings.trade",
+      "description": "Record a buy (weighted-average cost) or sell on a quantity-based holding.",
+      "example": { "id": "<id>", "side": "buy", "quantity": 10, "price": 152.3 }
+    },
+    { "method": "holdings.trades", "description": "Buy/sell history of a holding.", "example": { "id": "<id>" } },
+    { "method": "liabilities.list", "description": "Loans and other liabilities of a Space.", "example": { "spaceId": "<space-id>" } },
+    {
+      "method": "liabilities.create",
+      "description": "Add a liability (home_loan, car_loan, personal_loan, education_loan, credit_card, other).",
+      "example": {
+        "spaceId": "<space-id>",
+        "name": "Home loan",
+        "kind": "home_loan",
+        "principal": 4000000,
+        "outstanding": 3200000,
+        "interestRate": 8.5,
+        "emi": 32000
+      }
+    },
+    { "method": "liabilities.update", "description": "Update a liability (partial).", "example": { "id": "<id>", "outstanding": 3100000 } },
+    { "method": "liabilities.delete", "description": "Delete a liability.", "example": { "id": "<id>" } },
+    { "method": "settings.get", "description": "Space settings: currency and net-worth target.", "example": { "spaceId": "<space-id>" } },
+    {
+      "method": "settings.update",
+      "description": "Update the Space's currency (ISO code) and/or net-worth target (null clears).",
+      "example": { "spaceId": "<space-id>", "currency": "INR", "networthTarget": 10000000 }
+    },
+    {
+      "method": "networth.get",
+      "description": "Net worth now with breakdown, daily snapshot history, 12-month cash trend and target progress.",
+      "example": { "spaceId": "<space-id>" }
+    },
+    { "method": "networth.snapshot", "description": "Store today's net-worth snapshot (idempotent; one per day).", "example": { "spaceId": "<space-id>" } },
+    {
+      "method": "retirement.get",
+      "description": "Saved retirement plan (or defaults), retirement corpus from flagged holdings (+PPF/EPF/NPS) and the projection.",
+      "example": { "spaceId": "<space-id>" }
+    },
+    {
+      "method": "retirement.save",
+      "description": "Save the retirement plan assumptions (partial update).",
+      "example": { "spaceId": "<space-id>", "retirementAge": 55 }
+    },
+    {
+      "method": "retirement.project",
+      "description": "What-if projection with overridden assumptions; nothing is saved.",
+      "example": { "spaceId": "<space-id>", "monthlySaving": 30000 }
+    },
+    {
+      "method": "financePlan.get",
+      "description": "Saved finance-planning inputs for this Space (or defaults). The projection itself runs client-side.",
+      "example": { "spaceId": "<space-id>" }
+    },
+    {
+      "method": "financePlan.save",
+      "description": "Save the finance-planning inputs (partial update; bigExpenses replaces the list).",
+      "example": { "spaceId": "<space-id>", "currentSavings": 500000 }
+    }
+  ],
+  "http": {
+    "routes": [
+      { "method": "GET", "path": "/overview", "rpc": "overview.get", "description": "Monthly dashboard" },
+      { "method": "GET", "path": "/analytics", "rpc": "analytics.get", "description": "Spending analytics over a date range" },
+      { "method": "GET", "path": "/accounts", "rpc": "accounts.list", "description": "Accounts with live balance" },
+      { "method": "POST", "path": "/accounts", "rpc": "accounts.create", "description": "Create an account" },
+      { "method": "PATCH", "path": "/accounts/*", "rpc": "accounts.update", "description": "Update an account" },
+      { "method": "DELETE", "path": "/accounts/*", "rpc": "accounts.delete", "description": "Delete an account" },
+      { "method": "GET", "path": "/categories", "rpc": "categories.list", "description": "Categories" },
+      { "method": "POST", "path": "/categories", "rpc": "categories.create", "description": "Create a category" },
+      { "method": "PATCH", "path": "/categories/*", "rpc": "categories.update", "description": "Update a category" },
+      { "method": "DELETE", "path": "/categories/*", "rpc": "categories.delete", "description": "Delete a category" },
+      { "method": "GET", "path": "/transactions", "rpc": "transactions.list", "description": "Transactions with filters" },
+      { "method": "POST", "path": "/transactions", "rpc": "transactions.create", "description": "Record a transaction" },
+      { "method": "PATCH", "path": "/transactions/*", "rpc": "transactions.update", "description": "Edit a transaction" },
+      { "method": "DELETE", "path": "/transactions/*", "rpc": "transactions.delete", "description": "Delete a transaction" },
+      { "method": "GET", "path": "/payees", "rpc": "payees.list", "description": "Distinct payees and tags" },
+      { "method": "GET", "path": "/budgets", "rpc": "budgets.list", "description": "Monthly budgets with spending" },
+      { "method": "PUT", "path": "/budgets", "rpc": "budgets.set", "description": "Set a category budget" },
+      { "method": "DELETE", "path": "/budgets/*", "rpc": "budgets.delete", "description": "Remove a budget" },
+      { "method": "GET", "path": "/envelopes", "rpc": "envelopes.list", "description": "Envelopes with balances" },
+      { "method": "POST", "path": "/envelopes", "rpc": "envelopes.create", "description": "Create an envelope" },
+      { "method": "PATCH", "path": "/envelopes/*", "rpc": "envelopes.update", "description": "Update an envelope" },
+      { "method": "DELETE", "path": "/envelopes/*", "rpc": "envelopes.delete", "description": "Delete an envelope" },
+      { "method": "POST", "path": "/envelopes/transfer", "rpc": "envelopes.transfer", "description": "Move money between envelopes" },
+      { "method": "POST", "path": "/envelopes/fill", "rpc": "envelopes.fill", "description": "Monthly fill" },
+      { "method": "POST", "path": "/envelopes/*/allocate", "rpc": "envelopes.allocate", "description": "Fund or release an envelope" },
+      { "method": "GET", "path": "/envelopes/*/history", "rpc": "envelopes.history", "description": "Envelope history" },
+      { "method": "DELETE", "path": "/envelope-allocations/*", "rpc": "envelopeAllocations.delete", "description": "Remove an allocation" },
+      { "method": "GET", "path": "/goals", "rpc": "goals.list", "description": "Goals with progress" },
+      { "method": "POST", "path": "/goals", "rpc": "goals.create", "description": "Create a goal" },
+      { "method": "PATCH", "path": "/goals/*", "rpc": "goals.update", "description": "Update a goal" },
+      { "method": "DELETE", "path": "/goals/*", "rpc": "goals.delete", "description": "Delete a goal" },
+      { "method": "POST", "path": "/goals/*/contributions", "rpc": "goals.contribute", "description": "Add money to a goal" },
+      { "method": "GET", "path": "/goals/*/contributions", "rpc": "goals.contributions", "description": "Goal contributions" },
+      { "method": "DELETE", "path": "/goal-contributions/*", "rpc": "goalContributions.delete", "description": "Remove a contribution" },
+      { "method": "GET", "path": "/holdings", "rpc": "holdings.list", "description": "Investments with valuation" },
+      { "method": "POST", "path": "/holdings", "rpc": "holdings.create", "description": "Add an investment" },
+      { "method": "PATCH", "path": "/holdings/*", "rpc": "holdings.update", "description": "Update an investment" },
+      { "method": "DELETE", "path": "/holdings/*", "rpc": "holdings.delete", "description": "Delete an investment" },
+      { "method": "POST", "path": "/holdings/prices", "rpc": "holdings.updatePrices", "description": "Bulk-update prices" },
+      { "method": "POST", "path": "/holdings/*/trade", "rpc": "holdings.trade", "description": "Buy or sell" },
+      { "method": "GET", "path": "/holdings/*/trades", "rpc": "holdings.trades", "description": "Trade history" },
+      { "method": "GET", "path": "/liabilities", "rpc": "liabilities.list", "description": "Liabilities" },
+      { "method": "POST", "path": "/liabilities", "rpc": "liabilities.create", "description": "Add a liability" },
+      { "method": "PATCH", "path": "/liabilities/*", "rpc": "liabilities.update", "description": "Update a liability" },
+      { "method": "DELETE", "path": "/liabilities/*", "rpc": "liabilities.delete", "description": "Delete a liability" },
+      { "method": "GET", "path": "/settings", "rpc": "settings.get", "description": "Space settings" },
+      { "method": "PUT", "path": "/settings", "rpc": "settings.update", "description": "Update settings" },
+      { "method": "GET", "path": "/networth", "rpc": "networth.get", "description": "Net worth, history and cash trend" },
+      { "method": "POST", "path": "/networth/snapshot", "rpc": "networth.snapshot", "description": "Store today's snapshot" },
+      { "method": "GET", "path": "/retirement", "rpc": "retirement.get", "description": "Retirement plan and projection" },
+      { "method": "PUT", "path": "/retirement", "rpc": "retirement.save", "description": "Save the retirement plan" },
+      { "method": "POST", "path": "/retirement/project", "rpc": "retirement.project", "description": "What-if projection" },
+      { "method": "GET", "path": "/finance-plan", "rpc": "financePlan.get", "description": "Finance-planning inputs" },
+      { "method": "PUT", "path": "/finance-plan", "rpc": "financePlan.save", "description": "Save finance-planning inputs" }
+    ]
+  }
+}

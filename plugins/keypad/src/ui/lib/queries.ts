@@ -1,25 +1,34 @@
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { FieldConfig, UserFieldType, ViewConfig, ViewType } from "../../shared/model.js";
-import { useTwoDraw } from "./two-draw-context.js";
+import { useKeypad } from "./keypad-context.js";
 import { type RecordPatch, type RowQueryInput } from "./api.js";
 
-/** Query keys are Space-free: the console remounts the plugin view (new QueryClient) when the Space changes. */
-export const keys = {
-  tree: () => ["tree"] as const,
-  children: (id: string) => ["children", id] as const,
-  record: (id: string) => ["record", id] as const,
-  database: (id: string) => ["database", id] as const,
-  rows: (id: string, q?: unknown) => (q === undefined ? (["rows", id] as const) : (["rows", id, q] as const)),
-  backlinks: (id: string) => ["backlinks", id] as const,
-  trash: () => ["trash"] as const,
+import { keys } from "./query-keys.js";
+export { keys };
+
+const useApi = () => useKeypad().api;
+
+/** Spaces of the workspace (names from the console). */
+export const useSpaces = () => {
+  const api = useApi();
+  return useQuery({ queryKey: keys.spaces(), queryFn: () => api.spaces(), staleTime: 60_000 });
 };
 
-const useApi = () => useTwoDraw().api;
-
-export const useTree = () => {
+/**
+ * Sidebar trees for the given Spaces (`undefined` → every Space the actor may read; the server picks).
+ * Keyed by the Space list so switching the console's Space scope refetches.
+ */
+export const useTree = (spaceIds?: readonly string[], options: { enabled?: boolean } = {}) => {
   const api = useApi();
-  return useQuery({ queryKey: keys.tree(), queryFn: () => api.tree() });
+  const scopeKey = spaceIds ? [...spaceIds].sort().join(",") : "*";
+  return useQuery({
+    queryKey: keys.tree(scopeKey),
+    queryFn: () => api.tree(spaceIds?.length ? { spaceIds: [...spaceIds] } : {}),
+    enabled: options.enabled ?? true,
+    // the previous Space's tree stays on screen while the next one loads (no empty flash)
+    placeholderData: keepPreviousData,
+  });
 };
 export const useChildren = (id: string, enabled: boolean) => {
   const api = useApi();
@@ -41,26 +50,29 @@ export const useBacklinks = (id: string) => {
   const api = useApi();
   return useQuery({ queryKey: keys.backlinks(id), queryFn: () => api.backlinks(id) });
 };
-export const useTrash = () => {
+/** Trash of the given Spaces (default: every Space in scope). */
+export const useTrash = (spaceIds?: readonly string[]) => {
   const api = useApi();
-  return useQuery({ queryKey: keys.trash(), queryFn: () => api.trashList() });
+  const scopeKey = spaceIds ? [...spaceIds].sort().join(",") : "*";
+  return useQuery({ queryKey: keys.trash(scopeKey), queryFn: () => api.trashList(spaceIds) });
 };
 
 /** All writes + the cache invalidation each one implies. */
 export function useGarden() {
   const qc = useQueryClient();
-  const { api } = useTwoDraw();
+  const { api, activeSpaceId } = useKeypad();
   return useMemo(() => {
     const inv = (...k: readonly unknown[][]) => Promise.all(k.map((queryKey) => qc.invalidateQueries({ queryKey })));
     const structure = () => inv(["tree"], ["children"]);
     return {
-      async createPage(b: { parentId?: string | null; title?: string; values?: Record<string, unknown> }) {
-        const page = await api.createPage(b);
+      /** Root pages/databases land in the active Space unless the caller names one; a parent's Space always wins. */
+      async createPage(b: { parentId?: string | null; spaceId?: string | null; title?: string; values?: Record<string, unknown> }) {
+        const page = await api.createPage({ spaceId: activeSpaceId, ...b });
         await Promise.all([structure(), inv(["rows", page.databaseId!])]);
         return page;
       },
-      async createDatabase(b: { parentId?: string | null; title?: string; inline?: boolean }) {
-        const d = await api.createDatabase(b);
+      async createDatabase(b: { parentId?: string | null; spaceId?: string | null; title?: string; inline?: boolean }) {
+        const d = await api.createDatabase({ spaceId: activeSpaceId, ...b });
         await structure();
         return d;
       },
@@ -89,8 +101,8 @@ export function useGarden() {
         await api.deleteForever(id);
         await inv(["trash"]);
       },
-      async emptyTrash() {
-        await api.emptyTrash();
+      async emptyTrash(spaceIds?: readonly string[]) {
+        await api.emptyTrash(spaceIds);
         await inv(["trash"]);
       },
       async createField(
@@ -134,7 +146,7 @@ export function useGarden() {
         await inv(["database", dbId]);
       },
     };
-  }, [qc, api]);
+  }, [qc, api, activeSpaceId]);
 }
 
 export type Garden = ReturnType<typeof useGarden>;

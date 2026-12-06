@@ -1,0 +1,278 @@
+{
+  "manifestVersion": 1,
+  "id": "tactick",
+  "name": "Tactick",
+  "version": "1.0.0",
+  "description": "Project management: Space → Project (KEY) → epics, milestones and tickets. Kanban/table/timeline views, sub-tasks, checklists, links, custom fields, saved views, docs, dashboards, inbox and CSV/Linear import.",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/tactick",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": true,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["storage.read", "storage.write", "storage.delete", "spaces.validate"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [],
+  "rpc": [
+    {
+      "method": "projects.list",
+      "description": "Projects of the workspace (optionally one Space), with ticket/open-ticket counts.",
+      "example": { "spaceId": "<space-id>" }
+    },
+    {
+      "method": "projects.create",
+      "description": "Create a project with a unique KEY; seeds the default workflow or copies a project template.",
+      "example": { "spaceId": "<space-id>", "key": "PLAN", "name": "Planning" }
+    },
+    { "method": "projects.get", "description": "One project by id or key.", "example": { "projectId": "PLAN" } },
+    {
+      "method": "projects.update",
+      "description": "Rename/reconfigure a project (the key is immutable).",
+      "example": { "projectId": "PLAN", "name": "Planning v2" }
+    },
+    { "method": "projects.archive", "description": "Archive or restore a project.", "example": { "projectId": "PLAN", "restore": false } },
+    { "method": "projects.delete", "description": "Permanently delete a project and everything in it.", "example": { "projectId": "PLAN" } },
+    {
+      "method": "projects.stats",
+      "description": "Dashboard aggregates: tickets by status/priority/assignee/type/epic/milestone plus recent created/completed and overdue.",
+      "example": { "projectId": "PLAN" }
+    },
+    { "method": "projectTemplates.list", "description": "Project templates of the workspace.", "example": {} },
+    {
+      "method": "projectTemplates.save",
+      "description": "Snapshot a project's configuration into a reusable template.",
+      "example": { "projectId": "PLAN", "name": "Default workflow" }
+    },
+    { "method": "projectTemplates.delete", "description": "Delete a project template.", "example": { "id": "<template-id>" } },
+
+    {
+      "method": "config.get",
+      "description": "Everything the UI needs for a project in one call: statuses, types, label groups, labels, custom fields (with options).",
+      "example": { "projectId": "PLAN" }
+    },
+    {
+      "method": "statuses.create",
+      "description": "Add a workflow status to a project.",
+      "example": { "projectId": "PLAN", "name": "Blocked", "category": "todo" }
+    },
+    {
+      "method": "statuses.update",
+      "description": "Update a status (name/color/category/position).",
+      "example": { "projectId": "PLAN", "id": "<id>", "color": "#ef4444" }
+    },
+    { "method": "statuses.delete", "description": "Delete a status (fails while tickets still use it).", "example": { "projectId": "PLAN", "id": "<id>" } },
+    { "method": "ticketTypes.create", "description": "Add a ticket type.", "example": { "projectId": "PLAN", "name": "Epic" } },
+    { "method": "ticketTypes.update", "description": "Update a ticket type.", "example": { "projectId": "PLAN", "id": "<id>", "icon": "bug" } },
+    { "method": "ticketTypes.delete", "description": "Delete a ticket type.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    { "method": "labelGroups.create", "description": "Add a label group.", "example": { "projectId": "PLAN", "name": "Priority" } },
+    { "method": "labelGroups.update", "description": "Rename/reorder a label group.", "example": { "projectId": "PLAN", "id": "<id>", "name": "Urgency" } },
+    { "method": "labelGroups.delete", "description": "Delete a label group.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    { "method": "labels.create", "description": "Add a label.", "example": { "projectId": "PLAN", "name": "frontend", "color": "#3b82f6" } },
+    { "method": "labels.update", "description": "Update a label.", "example": { "projectId": "PLAN", "id": "<id>", "groupId": null } },
+    { "method": "labels.delete", "description": "Delete a label.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    { "method": "customFields.create", "description": "Add a custom field.", "example": { "projectId": "PLAN", "name": "Effort", "type": "select" } },
+    {
+      "method": "customFields.update",
+      "description": "Rename/reorder a custom field.",
+      "example": { "projectId": "PLAN", "id": "<id>", "name": "Effort (t-shirt)" }
+    },
+    { "method": "customFields.delete", "description": "Delete a custom field.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    { "method": "customFieldOptions.list", "description": "Options of a select custom field.", "example": { "projectId": "PLAN", "fieldId": "<id>" } },
+    {
+      "method": "customFieldOptions.create",
+      "description": "Add an option to a select custom field.",
+      "example": { "projectId": "PLAN", "fieldId": "<id>", "label": "XS" }
+    },
+    {
+      "method": "customFieldOptions.update",
+      "description": "Rename/recolor/reorder a custom-field option.",
+      "example": { "projectId": "PLAN", "fieldId": "<id>", "id": "<id>", "label": "S" }
+    },
+    {
+      "method": "customFieldOptions.delete",
+      "description": "Delete a custom-field option.",
+      "example": { "projectId": "PLAN", "fieldId": "<id>", "id": "<id>" }
+    },
+
+    {
+      "method": "tickets.list",
+      "description": "Tickets of a project with filters, sorting and pagination.",
+      "example": { "projectId": "PLAN", "statusCategory": "todo" }
+    },
+    { "method": "tickets.create", "description": "Create a ticket (KEY-n).", "example": { "projectId": "PLAN", "title": "Ship it" } },
+    { "method": "tickets.get", "description": "Full ticket detail by id or identifier (PLAN-12).", "example": { "ticketId": "PLAN-12" } },
+    {
+      "method": "tickets.update",
+      "description": "Patch any ticket field; writes the activity feed and notifies watchers.",
+      "example": { "ticketId": "PLAN-12", "statusId": "<id>" }
+    },
+    { "method": "tickets.archive", "description": "Archive or restore a ticket.", "example": { "ticketId": "PLAN-12", "restore": false } },
+    { "method": "tickets.delete", "description": "Permanently delete a ticket (sub-tasks are detached).", "example": { "ticketId": "PLAN-12" } },
+    {
+      "method": "tickets.bulkUpdate",
+      "description": "Apply a patch (and add/remove labels) to many tickets at once.",
+      "example": { "projectId": "PLAN", "ticketIds": ["<id>"], "patch": { "assigneeUserId": "<id>" } }
+    },
+
+    {
+      "method": "comments.create",
+      "description": "Add a comment; the author auto-watches the ticket.",
+      "example": { "ticketId": "PLAN-12", "body": "<html>" }
+    },
+    { "method": "comments.update", "description": "Edit your own comment.", "example": { "ticketId": "PLAN-12", "id": "<id>", "body": "<html>" } },
+    { "method": "comments.delete", "description": "Delete your own comment.", "example": { "ticketId": "PLAN-12", "id": "<id>" } },
+    { "method": "activity.list", "description": "Chronological activity feed of a ticket.", "example": { "ticketId": "PLAN-12" } },
+    {
+      "method": "watchers.set",
+      "description": "Subscribe or unsubscribe the caller to a ticket's notifications.",
+      "example": { "ticketId": "PLAN-12", "watching": true }
+    },
+    { "method": "checklists.create", "description": "Add a checklist to a ticket.", "example": { "ticketId": "PLAN-12", "title": "QA" } },
+    { "method": "checklists.update", "description": "Rename/reorder a checklist.", "example": { "ticketId": "PLAN-12", "id": "<id>", "title": "QA pass" } },
+    { "method": "checklists.delete", "description": "Delete a checklist and its items.", "example": { "ticketId": "PLAN-12", "id": "<id>" } },
+    {
+      "method": "checklistItems.create",
+      "description": "Add an item to a checklist.",
+      "example": { "ticketId": "PLAN-12", "checklistId": "<id>", "text": "Run tests" }
+    },
+    {
+      "method": "checklistItems.update",
+      "description": "Edit/toggle/reorder a checklist item.",
+      "example": { "ticketId": "PLAN-12", "id": "<id>", "done": true }
+    },
+    { "method": "checklistItems.delete", "description": "Delete a checklist item.", "example": { "ticketId": "PLAN-12", "id": "<id>" } },
+    {
+      "method": "links.create",
+      "description": "Link a ticket to another (blocks/relates_to/duplicates).",
+      "example": { "ticketId": "PLAN-12", "targetTicketId": "PLAN-13", "relation": "blocks" }
+    },
+    { "method": "links.delete", "description": "Remove a ticket link.", "example": { "ticketId": "PLAN-12", "id": "<id>" } },
+    {
+      "method": "fieldValues.set",
+      "description": "Set or clear a custom-field value.",
+      "example": { "ticketId": "PLAN-12", "fieldId": "<id>", "value": "XS" }
+    },
+    {
+      "method": "devLinks.create",
+      "description": "Attach a PR/branch/commit URL.",
+      "example": { "ticketId": "PLAN-12", "url": "https://github.com/x/y/pull/1" }
+    },
+    {
+      "method": "devLinks.update",
+      "description": "Update a dev link's title/state/CI status.",
+      "example": { "ticketId": "PLAN-12", "id": "<id>", "state": "merged" }
+    },
+    { "method": "devLinks.delete", "description": "Remove a dev link.", "example": { "ticketId": "PLAN-12", "id": "<id>" } },
+    {
+      "method": "attachments.upload",
+      "description": "Store a file as a ticket attachment (base64 body, max 8 MB).",
+      "example": { "ticketId": "PLAN-12", "fileName": "shot.png", "contentType": "image/png", "dataBase64": "…" }
+    },
+    {
+      "method": "attachments.download",
+      "description": "Fetch a stored attachment's bytes (base64) + content type for blob download.",
+      "example": { "ticketId": "PLAN-12", "id": "<id>" }
+    },
+    { "method": "attachments.delete", "description": "Delete an attachment and its blob.", "example": { "ticketId": "PLAN-12", "id": "<id>" } },
+
+    { "method": "epics.list", "description": "Epics of a project with progress rollups and labels.", "example": { "projectId": "PLAN" } },
+    { "method": "epics.get", "description": "One epic with progress and labels.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    { "method": "epics.create", "description": "Create an epic.", "example": { "projectId": "PLAN", "title": "Mobile app" } },
+    { "method": "epics.update", "description": "Update an epic.", "example": { "projectId": "PLAN", "id": "<id>", "status": "active" } },
+    { "method": "epics.delete", "description": "Delete an epic.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    { "method": "epics.setLabels", "description": "Replace an epic's labels.", "example": { "projectId": "PLAN", "id": "<id>", "labelIds": ["<id>"] } },
+    { "method": "milestones.list", "description": "Milestones with progress and derived state.", "example": { "projectId": "PLAN" } },
+    { "method": "milestones.get", "description": "One milestone with progress and state.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    {
+      "method": "milestones.create",
+      "description": "Create a time-boxed milestone.",
+      "example": { "projectId": "PLAN", "name": "Sprint 3", "startDate": "2026-01-05", "endDate": "2026-01-19" }
+    },
+    { "method": "milestones.update", "description": "Update a milestone.", "example": { "projectId": "PLAN", "id": "<id>", "goal": "Ship onboarding" } },
+    { "method": "milestones.delete", "description": "Delete a milestone.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    {
+      "method": "milestones.complete",
+      "description": "Finish a milestone early (optionally roll open tickets to another).",
+      "example": { "projectId": "PLAN", "id": "<id>", "moveOpenTo": null }
+    },
+    { "method": "timeline.get", "description": "Data for the timeline (gantt) view.", "example": { "projectId": "PLAN" } },
+
+    { "method": "views.list", "description": "Saved views of a project.", "example": { "projectId": "PLAN" } },
+    {
+      "method": "views.create",
+      "description": "Add a saved view (layout + filters + sort/group).",
+      "example": { "projectId": "PLAN", "name": "Board", "layout": "board" }
+    },
+    { "method": "views.update", "description": "Update a saved view.", "example": { "projectId": "PLAN", "id": "<id>", "layout": "table" } },
+    { "method": "views.delete", "description": "Delete a saved view.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    { "method": "documents.list", "description": "Docs and notes of a project.", "example": { "projectId": "PLAN" } },
+    { "method": "documents.create", "description": "Create a doc or note.", "example": { "projectId": "PLAN", "title": "Architecture", "kind": "doc" } },
+    { "method": "documents.update", "description": "Update a document.", "example": { "projectId": "PLAN", "id": "<id>", "content": "<html>" } },
+    { "method": "documents.delete", "description": "Delete a document.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    {
+      "method": "documentTickets.set",
+      "description": "Replace the tickets a document is linked to.",
+      "example": { "projectId": "PLAN", "id": "<id>", "ticketIds": ["<id>"] }
+    },
+    { "method": "documentTickets.list", "description": "Documents linked to a ticket.", "example": { "ticketId": "PLAN-12" } },
+    { "method": "documentTickets.get", "description": "Ticket ids a document is linked to.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    { "method": "dashboards.list", "description": "Dashboards of a project.", "example": { "projectId": "PLAN" } },
+    { "method": "dashboards.create", "description": "Create a dashboard.", "example": { "projectId": "PLAN", "name": "Overview", "widgets": [] } },
+    { "method": "dashboards.update", "description": "Update a dashboard's widgets.", "example": { "projectId": "PLAN", "id": "<id>", "widgets": [] } },
+    { "method": "dashboards.delete", "description": "Delete a dashboard.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    { "method": "ticketTemplates.list", "description": "Ticket templates of a project.", "example": { "projectId": "PLAN" } },
+    { "method": "ticketTemplates.create", "description": "Create a ticket template.", "example": { "projectId": "PLAN", "name": "Bug report" } },
+    { "method": "ticketTemplates.update", "description": "Update a ticket template.", "example": { "projectId": "PLAN", "id": "<id>", "title": "Bug" } },
+    { "method": "ticketTemplates.delete", "description": "Delete a ticket template.", "example": { "projectId": "PLAN", "id": "<id>" } },
+
+    { "method": "notifications.list", "description": "The caller's inbox, newest first.", "example": { "unread": true } },
+    { "method": "notifications.markRead", "description": "Mark notifications (or all) read.", "example": { "all": true } },
+    {
+      "method": "my.tickets",
+      "description": "Open tickets assigned to / watched by / created by the caller across the workspace.",
+      "example": { "scope": "assigned" }
+    },
+    { "method": "search.query", "description": "Command-palette search: projects, tickets and epics across the workspace.", "example": { "q": "roadmap" } },
+    { "method": "preferences.get", "description": "Read a per-user UI preference (opaque JSON).", "example": { "key": "lastView" } },
+    { "method": "preferences.set", "description": "Write a per-user UI preference.", "example": { "key": "lastView", "value": {} } },
+    {
+      "method": "shares.create",
+      "description": "Create a read-only share token for a project board or a single ticket.",
+      "example": { "projectId": "PLAN", "ticketId": "<id>" }
+    },
+    { "method": "shares.list", "description": "Active share links of a project.", "example": { "projectId": "PLAN" } },
+    { "method": "shares.revoke", "description": "Revoke a share link immediately.", "example": { "projectId": "PLAN", "id": "<id>" } },
+    { "method": "shares.get", "description": "Read-only view for a share token (project board or single ticket).", "example": { "token": "<token>" } },
+    {
+      "method": "import.csv",
+      "description": "Import tickets from CSV text (names, not ids; unknown labels/epics are created).",
+      "example": { "projectId": "PLAN", "csv": "title,status\nShip it,Done\n", "createMissing": true }
+    },
+    {
+      "method": "import.linear",
+      "description": "Import issues from Linear (cycles→milestones, projects→epics).",
+      "example": { "projectId": "PLAN", "apiKey": "lin_api_…", "teamKey": "ENG" }
+    },
+    {
+      "method": "export.tickets",
+      "description": "Export a project's tickets as CSV or JSON text (names, not ids).",
+      "example": { "projectId": "PLAN", "format": "csv" }
+    }
+  ]
+}

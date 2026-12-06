@@ -1,6 +1,6 @@
-# AGENTS.md — Two Draw plugin
+# AGENTS.md — Keypad plugin
 
-Read `README.md` first. Two Draw is the plugin port of `apps/garden` (kept for reference; do not add
+Read `README.md` first. Keypad is the plugin port of `apps/garden` (kept for reference; do not add
 features there). The UI is the Garden webapp running as a `ConsolePluginView`; the backend is Effect.
 
 ## Rules
@@ -8,7 +8,15 @@ features there). The UI is the Garden webapp running as a `ConsolePluginView`; t
 - RPC methods: add/change the entry in `plugin.json` (`rpc`) and the Effect `Schema` in
   `src/server/handlers.ts` first, then the handler. Every handler takes `input: unknown`, decodes it and
   derives workspace/Space/actor from `CurrentInvocation` (`src/server/scope.ts`) — never from the payload.
-- Every query filters by `workspace_id` + `space_id` (`repository.ts` / `schema-store.ts` / `trash.ts`).
+- Every query filters by `workspace_id` + the allowed Spaces (`spaceScope` / `spaceScopeAs` in
+  `repository.ts`; `Scope.allSpaces` skips the Space predicate). A record's Space is intrinsic: take it
+  from the record (`rec.space_id`), never from "the first selected Space"; root creates take it from the
+  request (`spaceId`, validated with `allowsSpace` + `validateSpaces`). Never write the legacy `"default"`
+  sentinel (`DEFAULT_SPACE`) for a new record.
+- Space is a top-level entity in the UI: the sidebar renders one section per Space (`useSidebar` →
+  `sections`, `Sidebar.tsx`) whose title is the Space name and the link to everything in it; one Trash
+  (`/trash`, footer) spans every Space in scope. Space-scoped pages use `spacePath(spaceId, "all" | "trash")`,
+  and drag-and-drop / pickers never offer another Space's records.
 - Dynamic SQL identifiers (`db_<uuid>` tables, `"<field uuid>"` columns) are only ever built through
   `src/server/domain/dynamic-table.ts` (`tableRef`, `columnRef`), which validate uuids. Formula literals
   become bind parameters. Never interpolate user strings into SQL.
@@ -31,11 +39,11 @@ Use`frag.join(lit, false)`for lists that must not be parenthesised, and`inList(i
 ## Verification
 
 ```sh
-pnpm --filter @twodb/plugin-two-draw lint && pnpm --filter @twodb/plugin-two-draw build && pnpm --filter @twodb/plugin-two-draw test
-TWODB_INTEGRATION=true pnpm --filter @twodb/twodb-console exec tsx --test test/two-draw-plugin.test.ts   # real PostgreSQL + S3
-TWODB_BROWSER_TEST=true CHROMIUM_PATH=… pnpm --filter @twodb/twodb-console exec tsx --test test/two-draw-browser.test.ts
+pnpm --filter @twodb/plugin-keypad lint && pnpm --filter @twodb/plugin-keypad build && pnpm --filter @twodb/plugin-keypad test
+TWODB_INTEGRATION=true pnpm --filter @twodb/twodb-console exec tsx --test test/keypad-plugin.test.ts   # real PostgreSQL + S3
+TWODB_BROWSER_TEST=true CHROMIUM_PATH=… pnpm --filter @twodb/twodb-console exec tsx --test test/keypad-browser.test.ts
 ```
 
 The integration/browser tests must stage the plugin under a unique `it-<hex>` id (distinct PostgreSQL role
-and schema). Never install the real `two-draw` id from a test: provisioning rotates that role's password and
+and schema). Never install the real `keypad` id from a test: provisioning rotates that role's password and
 takes the live plugin down.

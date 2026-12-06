@@ -4,7 +4,7 @@ import type { DatabaseViewModel } from "../hooks/useDatabaseView.js";
 import { RowCard } from "../partials/RowCard.js";
 import { isImageCover } from "../../doc/partials/PageCover.js";
 import { AssetImage } from "../../lib/assets.js";
-import { useAssetUrlFetcher } from "../../lib/two-draw-context.js";
+import { useAssetUrlFetcher } from "../../lib/keypad-context.js";
 
 const COLS = { small: "minmax(180px,1fr)", medium: "minmax(240px,1fr)", large: "minmax(320px,1fr)" };
 const COVER_H = { small: 100, medium: 140, large: 190 };

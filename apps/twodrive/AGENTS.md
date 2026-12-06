@@ -1,4 +1,7 @@
-# AGENTS.md — TwoDrive
+# AGENTS.md — TwoDrive (reference-only)
+
+> **Ported to `plugins/twodrive`** (Effect backend + console microfrontend UI). This app is kept for
+> reference only — do not add features here; work in the plugin instead.
 
 Drive/file explorer over storage backends (S3-compatible or local) with
 virtual storages, an internal app-file API, and an S3-compatible surface.

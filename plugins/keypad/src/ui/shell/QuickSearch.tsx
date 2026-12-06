@@ -3,7 +3,7 @@ import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { CornerDownLeft, Plus, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, cn } from "@twodb/blocks";
 import { useGarden } from "../lib/queries.js";
-import { useApi, useNavigate } from "../lib/two-draw-context.js";
+import { useApi, useKeypad, useNavigate } from "../lib/keypad-context.js";
 import { RecordIcon } from "../ui/RecordIcon.js";
 
 /** ⌘K: full-text search across notes + databases, or create a page from the query. */
@@ -14,6 +14,7 @@ export function QuickSearch({ open, onOpenChange }: { open: boolean; onOpenChang
   const navigate = useNavigate();
   const api = useApi();
   const garden = useGarden();
+  const { spaces, activeSpaceId, spaceName } = useKeypad();
   useEffect(() => {
     const t = setTimeout(() => setDebounced(q), 150);
     return () => clearTimeout(t);
@@ -37,7 +38,8 @@ export function QuickSearch({ open, onOpenChange }: { open: boolean; onOpenChang
     onOpenChange(false);
     if (it.kind === "hit") navigate(`/${it.h.id}`);
     else {
-      const p = await garden.createPage({ title: q.trim() });
+      // a page created from the search box lands in the Space on screen
+      const p = await garden.createPage({ title: q.trim(), spaceId: activeSpaceId });
       navigate(`/${p.id}`);
     }
   };
@@ -77,6 +79,9 @@ export function QuickSearch({ open, onOpenChange }: { open: boolean; onOpenChang
                   <span className="flex items-center gap-2">
                     <span className="truncate text-[14px] font-medium">{it.h.title || "Untitled"}</span>
                     {it.h.parentTitle ? <span className="truncate text-[12px] text-ink-muted">in {it.h.parentTitle}</span> : null}
+                    {spaces.length > 1 && it.h.spaceId ? (
+                      <span className="shrink-0 rounded bg-ink/[0.06] px-1 text-[11px] text-ink-muted">{spaceName(it.h.spaceId)}</span>
+                    ) : null}
                   </span>
                   {it.h.snippet ? <span className="block truncate text-[12.5px] text-ink-muted">{it.h.snippet}</span> : null}
                 </span>
@@ -91,6 +96,7 @@ export function QuickSearch({ open, onOpenChange }: { open: boolean; onOpenChang
                 className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[14px]", i === active && "bg-ink/[0.06]")}
               >
                 <Plus size={16} className="text-ink-muted" /> New page “{q.trim()}”
+                {spaces.length > 1 ? <span className="text-[12px] text-ink-muted">in {spaceName(activeSpaceId)}</span> : null}
               </button>
             ),
           )}

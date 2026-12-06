@@ -13,7 +13,7 @@ export const notFound = (what = "record") =>
 export const genericNotFound = () => fail("not_found", "not_found");
 
 /**
- * Wraps a handler: typed failures pass through, anything else becomes `two_draw_failed`
+ * Wraps a handler: typed failures pass through, anything else becomes `keypad_failed`
  * (retryable) so defects never leak raw causes/SQL to the gateway.
  */
 export const safe = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -22,7 +22,7 @@ export const safe = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       error instanceof HostError
         ? error
         : fail(
-            "two_draw_failed",
+            "keypad_failed",
             // Keep the Postgres/SQL reason (code + message) for the caller; never the statement or parameters.
             [error instanceof Error ? error.message : String(error), (error as { cause?: { message?: string; code?: string } }).cause?.code]
               .filter(Boolean)

@@ -1,4 +1,4 @@
-/* Two Draw surface (ported from the Garden webapp). Tailwind utilities (scanned from Blocks, the editor and this
+/* Keypad surface (ported from the Garden webapp). Tailwind utilities (scanned from Blocks, the editor and this
    plugin) and the Blocks theme variables are compiled into dist/ui.css by build.mjs. The console loads Blocks
    styles itself, but not the editor chrome — hence the block.css import here. */
 @import "@twodb/blocks/styles.css";
@@ -6,7 +6,7 @@
 @source "./";
 @source "../../node_modules/@twodb/editor/src";
 
-.two-draw-plugin {
+.keypad-plugin {
   box-sizing: border-box;
   position: relative;
   width: 100%;
@@ -38,13 +38,13 @@
   }
 }
 
-.two-draw-plugin select {
+.keypad-plugin select {
   appearance: auto;
 }
-.two-draw-plugin ::selection {
+.keypad-plugin ::selection {
   background: color-mix(in oklab, var(--ion) 55%, transparent);
 }
-.two-draw-plugin .garden-float {
+.keypad-plugin .garden-float {
   font-family: var(--font-sans, inherit);
   letter-spacing: 0;
 }

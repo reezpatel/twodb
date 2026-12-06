@@ -16,8 +16,8 @@ import type {
   ViewType,
 } from "../shared/model.js";
 import { PHYSICAL_FIELD_TYPES } from "../shared/model.js";
-import { badRequest, notFound } from "./errors.js";
-import type { Scope } from "./scope.js";
+import { badRequest, fail, notFound } from "./errors.js";
+import { allowsSpace, type Scope } from "./scope.js";
 import { frag, type Fragment, inList } from "./domain/fragment.js";
 import {
   addColumn,
@@ -101,15 +101,21 @@ const raw = frag.literal;
 const json = (value: unknown) => JSON.stringify(value);
 
 // ---------------------------------------------------------------------------
-// Scope helpers. Every query filters by workspace_id + space_id.
+// Scope helpers. Every query filters by workspace_id + the allowed Spaces.
 // ---------------------------------------------------------------------------
+
+/** `space_id = any(…)` for a selected scope; always true with all-Space access. */
+const spaceScope = (scope: Scope): Fragment => (scope.allSpaces ? raw("true") : frag`space_id = any(${scope.spaceIds}::text[])`);
+/** `space_id = any(…)` with an alias prefix (e.g. `r.space_id`). */
+const spaceScopeAs = (scope: Scope, alias: string): Fragment =>
+  scope.allSpaces ? raw("true") : frag`${raw(`${alias}.space_id`)} = any(${scope.spaceIds}::text[])`;
 
 export const getRecord = (sql: Db, scope: Scope, id: string, opts: RecordOpts = {}) =>
   Effect.gen(function* () {
     if (!isUuid(id)) return null;
     const rows = yield* sql<DatabaseRecordRow>`
       select * from database_record
-      where id = ${id}::uuid and workspace_id = ${scope.workspaceId} and space_id = ${scope.spaceId}
+      where id = ${id}::uuid and workspace_id = ${scope.workspaceId} and ${spaceScope(scope)}
         and (${opts.includeDeleted ? raw("true") : frag`deleted_at is null`})
         and (${opts.kind ? frag`kind = ${opts.kind}` : raw("true")})
       limit 1`;
@@ -128,11 +134,11 @@ export const toRef = (r: Pick<DatabaseRecordRow, "id" | "kind" | "title" | "icon
   icon: r.icon,
 });
 
-export const nextPosition = (sql: Db, scope: Scope, parentId: string | null, kind: DatabaseRecordRow["kind"] = "page") =>
+export const nextPosition = (sql: Db, scope: Scope, spaceId: string, parentId: string | null, kind: DatabaseRecordRow["kind"] = "page") =>
   Effect.map(
     sql<{ p: number }>`
       select coalesce(max(position), 0) + 1 as p from database_record
-      where workspace_id = ${scope.workspaceId} and space_id = ${scope.spaceId} and deleted_at is null
+      where workspace_id = ${scope.workspaceId} and space_id = ${spaceId} and deleted_at is null
         and kind ${kind === "field" ? raw("= 'field'") : raw("in ('page','database')")}
         and parent_id ${parentId === null ? raw("is null") : frag`= ${parentId}::uuid`}`,
     (rows) => Number(rows[0]?.p ?? 1),
@@ -224,14 +230,14 @@ export interface FieldSpec {
   position?: number;
 }
 
-export const insertField = (sql: Db, scope: Scope, databaseId: string, spec: FieldSpec) =>
+export const insertField = (sql: Db, scope: Scope, databaseId: string, spec: FieldSpec, spaceId: string) =>
   Effect.gen(function* () {
     const id = spec.id ?? crypto.randomUUID();
-    const position = spec.position ?? (yield* nextPosition(sql, scope, databaseId, "field"));
+    const position = spec.position ?? (yield* nextPosition(sql, scope, spaceId, databaseId, "field"));
     const t = now();
     yield* sql`insert into database_record
       (id, workspace_id, space_id, kind, parent_id, database_id, title, config, position, created_by, updated_by, created_at, updated_at)
-      values (${id}::uuid, ${scope.workspaceId}, ${scope.spaceId}, 'field', ${databaseId}::uuid, ${databaseId}::uuid, ${spec.name},
+      values (${id}::uuid, ${scope.workspaceId}, ${spaceId}, 'field', ${databaseId}::uuid, ${databaseId}::uuid, ${spec.name},
         ${json({ ...(spec.config ?? {}), type: spec.type })}::jsonb, ${position}, ${scope.actor}, ${scope.actor}, ${t}, ${t})`;
     yield* addColumn(sql, databaseId, id, spec.type);
     return { id, databaseId, name: spec.name, type: spec.type, config: spec.config ?? {}, position, system: false } satisfies FieldDef;
@@ -259,19 +265,19 @@ export const insertView = (
 export const createDatabaseRecord = (
   sql: Db,
   scope: Scope,
-  spec: { parentId: string | null; title: string; inline?: boolean; isDefault?: boolean; icon?: string | null },
+  spec: { parentId: string | null; title: string; inline?: boolean; isDefault?: boolean; icon?: string | null; spaceId: string },
 ) =>
   Effect.gen(function* () {
     const id = crypto.randomUUID();
     const t = now();
-    const position = yield* nextPosition(sql, scope, spec.parentId);
+    const position = yield* nextPosition(sql, scope, spec.spaceId, spec.parentId);
     yield* sql`insert into database_record
       (id, workspace_id, space_id, kind, parent_id, database_id, title, icon, config, position, created_by, updated_by, created_at, updated_at)
-      values (${id}::uuid, ${scope.workspaceId}, ${scope.spaceId}, 'database', ${spec.parentId}, null, ${spec.title}, ${spec.icon ?? null},
+      values (${id}::uuid, ${scope.workspaceId}, ${spec.spaceId}, 'database', ${spec.parentId}, null, ${spec.title}, ${spec.icon ?? null},
         ${json({ ...(spec.inline ? { inline: true } : {}), ...(spec.isDefault ? { isDefault: true } : {}) })}::jsonb,
         ${position}, ${scope.actor}, ${scope.actor}, ${t}, ${t})`;
     yield* createDynamicTable(sql, id);
-    const tags = yield* insertField(sql, scope, id, { name: "Tags", type: "multi_select", config: { options: [] }, position: 1 });
+    const tags = yield* insertField(sql, scope, id, { name: "Tags", type: "multi_select", config: { options: [] }, position: 1 }, spec.spaceId);
     if (spec.isDefault) {
       yield* insertView(sql, scope, id, {
         name: "All docs",
@@ -286,26 +292,26 @@ export const createDatabaseRecord = (
     return id;
   });
 
-const findDefaultDatabase = (sql: Db, scope: Scope) =>
+const findDefaultDatabase = (sql: Db, scope: Scope, spaceId: string) =>
   Effect.map(
     sql<{ id: string }>`
       select id from database_record
-      where workspace_id = ${scope.workspaceId} and space_id = ${scope.spaceId} and kind = 'database' and (config->>'isDefault') = 'true'
+      where workspace_id = ${scope.workspaceId} and space_id = ${spaceId} and kind = 'database' and (config->>'isDefault') = 'true'
       limit 1`,
     (rows) => rows[0]?.id ?? null,
   );
 
-/** The space's default "Notes" database (every page's home), created lazily and race-safe (partial unique index). */
-export const defaultDatabaseId = (sql: Db, scope: Scope) =>
+/** The Space's default "Notes" database (every page's home), created lazily and race-safe (partial unique index). */
+export const defaultDatabaseId = (sql: Db, scope: Scope, spaceId: string) =>
   Effect.gen(function* () {
-    const existing = yield* findDefaultDatabase(sql, scope);
+    const existing = yield* findDefaultDatabase(sql, scope, spaceId);
     if (existing) return existing;
-    yield* sql.withTransaction(createDatabaseRecord(sql, scope, { parentId: null, title: "Notes", isDefault: true })).pipe(
+    yield* sql.withTransaction(createDatabaseRecord(sql, scope, { parentId: null, title: "Notes", isDefault: true, spaceId })).pipe(
       // Lost a creation race to a concurrent request? The unique index guarantees exactly one; re-read.
       Effect.catchAll(() => Effect.void),
     );
-    const again = yield* findDefaultDatabase(sql, scope);
-    if (!again) return yield* Effect.dieMessage("two-draw: default database missing after create");
+    const again = yield* findDefaultDatabase(sql, scope, spaceId);
+    if (!again) return yield* Effect.dieMessage("keypad: default database missing after create");
     return again;
   });
 
@@ -335,45 +341,66 @@ export const ancestors = (sql: Db, scope: Scope, rec: Pick<DatabaseRecordRow, "p
     (rows) => rows.map((x) => toRef(x)),
   );
 
-/** Sidebar tree: one query returns both top-level nodes and favorites (split in JS). */
-export const tree = (sql: Db, scope: Scope) =>
+/**
+ * Sidebar tree of ONE Space: one query returns both top-level nodes and favorites (split in JS).
+ * Root-level pages of the Space's default database are its "All docs"; everything else hangs under pages.
+ */
+export const spaceTree = (sql: Db, scope: Scope, spaceId: string) =>
   Effect.gen(function* () {
-    const defaultId = yield* defaultDatabaseId(sql, scope);
+    const defaultId = yield* defaultDatabaseId(sql, scope, spaceId);
     const rows = yield* sql<DatabaseRecordRow & { parent_kind: string | null; child_count: string }>`
       select n.id, n.kind, n.parent_id, n.database_id, n.title, n.icon, n.position, n.is_favorite, n.config, p.kind as parent_kind,
         (select count(*) from database_record c where c.parent_id = n.id and c.kind in ('page','database') and c.deleted_at is null) as child_count
       from database_record n left join database_record p on p.id = n.parent_id
-      where n.workspace_id = ${scope.workspaceId} and n.space_id = ${scope.spaceId} and n.deleted_at is null
+      where n.workspace_id = ${scope.workspaceId} and n.space_id = ${spaceId} and n.deleted_at is null
         and n.kind in ('page','database') and n.id <> ${defaultId}::uuid
         and (n.is_favorite or n.parent_id is null or p.kind = 'page')
       order by n.position asc, n.created_at asc`;
     return {
+      spaceId,
       nodes: rows.filter((r) => r.parent_id === null || r.parent_kind === "page").map(toNode),
       favorites: rows.filter((r) => r.is_favorite).map(toNode),
       defaultDatabaseId: defaultId,
     };
   });
+export type SpaceTree = ReturnType<typeof spaceTree> extends Effect.Effect<infer A, any, any> ? A : never;
+
+/** Spaces that already hold Keypad data (what an all-Space actor sees when nobody narrowed the list). */
+export const spacesWithData = (sql: Db, scope: Scope) =>
+  Effect.map(
+    sql<{ space_id: string }>`select distinct space_id from database_record where workspace_id = ${scope.workspaceId} and ${spaceScope(scope)}`,
+    (rows) => rows.map((r) => r.space_id),
+  );
+
+/** Sidebar trees for several Spaces. Independent reads → concurrent; empty Spaces are included (so a new Space shows up). */
+export const trees = (sql: Db, scope: Scope, spaceIds: string[]) =>
+  Effect.all(
+    spaceIds.map((spaceId) => spaceTree(sql, scope, spaceId)),
+    { concurrency: 4 },
+  );
 
 /** Rows of a database for the sidebar (titles only). */
 export const children = (sql: Db, scope: Scope, parentId: string, limit = 100) =>
   Effect.map(
     sql<DatabaseRecordRow & { child_count: string }>`
       select n.*, (select count(*) from database_record c where c.parent_id = n.id and c.kind in ('page','database') and c.deleted_at is null) as child_count
-      from database_record n where n.parent_id = ${parentId}::uuid and n.workspace_id = ${scope.workspaceId} and n.space_id = ${scope.spaceId}
+      from database_record n where n.parent_id = ${parentId}::uuid and n.workspace_id = ${scope.workspaceId} and ${spaceScopeAs(scope, "n")}
         and n.deleted_at is null and n.kind in ('page','database')
       order by n.position asc, n.created_at asc limit ${limit}`,
     (rows) => rows.map(toNode),
   );
 
 /** The database a page under `parent` must belong to (invariant: db rows are children of their db). */
-const homeDatabase = (sql: Db, scope: Scope, parent: Pick<DatabaseRecordRow, "id" | "kind"> | null) =>
-  parent?.kind === "database" ? Effect.succeed(parent.id) : defaultDatabaseId(sql, scope);
+const homeDatabase = (sql: Db, scope: Scope, parent: Pick<DatabaseRecordRow, "id" | "kind" | "space_id"> | null, spaceId: string) =>
+  parent?.kind === "database" ? Effect.succeed(parent.id) : defaultDatabaseId(sql, scope, spaceId);
 
 export const createPage = (
   sql: Db,
   scope: Scope,
   spec: {
     parentId?: string | null;
+    /** Space of a root-level page (required unless a parent names it). Must be allowed for the actor. */
+    spaceId?: string | null;
     title?: string;
     icon?: string | null;
     content?: Record<string, unknown>;
@@ -384,18 +411,24 @@ export const createPage = (
   Effect.gen(function* () {
     const parent = spec.parentId ? yield* requireRecord(sql, scope, spec.parentId) : null;
     if (parent && parent.kind === "field") return yield* badRequest("invalid_parent");
+    // The Space is the parent's, or the one the caller chose for a root page.
+    // No explicit choice → the actor's first Space ("default" only with all-Space access).
+    // The Space is the parent's, or the one the caller chose for a root record (default: the actor's first selected Space).
+    const spaceId = parent ? parent.space_id : (spec.spaceId ?? scope.spaceIds[0]);
+    if (!spaceId) return yield* badRequest("space_required", "space_required: root records need a Space");
+    if (!parent && !allowsSpace(scope, spaceId)) return yield* fail("space_forbidden", "space_forbidden");
     // Resolve the home database first (may lazily create the default one in its own transaction), then write atomically.
-    const databaseId = yield* homeDatabase(sql, scope, parent);
+    const databaseId = yield* homeDatabase(sql, scope, parent, spaceId);
     const parentId = parent && !(parent.kind === "database" && (parent.config as { isDefault?: boolean }).isDefault) ? parent.id : null;
     const id = crypto.randomUUID();
     const t = now();
     const content = spec.content ?? emptyDoc();
     yield* sql.withTransaction(
       Effect.gen(function* () {
-        const position = spec.position ?? (yield* nextPosition(sql, scope, parentId));
+        const position = spec.position ?? (yield* nextPosition(sql, scope, spaceId, parentId));
         yield* sql`insert into database_record
           (id, workspace_id, space_id, kind, parent_id, database_id, title, icon, content, text_content, config, position, created_by, updated_by, created_at, updated_at)
-          values (${id}::uuid, ${scope.workspaceId}, ${scope.spaceId}, 'page', ${parentId}, ${databaseId}::uuid, ${(spec.title ?? "").slice(0, 500)},
+          values (${id}::uuid, ${scope.workspaceId}, ${spaceId}, 'page', ${parentId}, ${databaseId}::uuid, ${(spec.title ?? "").slice(0, 500)},
             ${spec.icon ?? null}, ${json(content)}::jsonb, ${extractText(content)}, '{}'::jsonb, ${position}, ${scope.actor}, ${scope.actor}, ${t}, ${t})`;
         yield* ensureRow(sql, databaseId, id);
       }),
@@ -404,12 +437,27 @@ export const createPage = (
     return id;
   });
 
-export const createDatabase = (sql: Db, scope: Scope, spec: { parentId?: string | null; title?: string; inline?: boolean; icon?: string | null }) =>
+export const createDatabase = (
+  sql: Db,
+  scope: Scope,
+  spec: { parentId?: string | null; spaceId?: string | null; title?: string; inline?: boolean; icon?: string | null },
+) =>
   Effect.gen(function* () {
     const parent = spec.parentId ? yield* requireRecord(sql, scope, spec.parentId) : null;
     if (parent && parent.kind !== "page") return yield* badRequest("databases_live_under_pages");
+    // No explicit choice → the actor's first Space ("default" only with all-Space access).
+    // The Space is the parent's, or the one the caller chose for a root record (default: the actor's first selected Space).
+    const spaceId = parent ? parent.space_id : (spec.spaceId ?? scope.spaceIds[0]);
+    if (!spaceId) return yield* badRequest("space_required", "space_required: root records need a Space");
+    if (!parent && !allowsSpace(scope, spaceId)) return yield* fail("space_forbidden", "space_forbidden");
     return yield* sql.withTransaction(
-      createDatabaseRecord(sql, scope, { parentId: parent?.id ?? null, title: spec.title ?? "", inline: spec.inline && !!parent, icon: spec.icon }),
+      createDatabaseRecord(sql, scope, {
+        parentId: parent?.id ?? null,
+        title: spec.title ?? "",
+        inline: spec.inline && !!parent,
+        icon: spec.icon,
+        spaceId,
+      }),
     );
   });
 
@@ -420,6 +468,7 @@ export const recordDetail = (sql: Db, scope: Scope, id: string): Effect.Effect<R
     if (rec.kind === "field") return yield* notFound("record");
     const base: RecordDetail = {
       ...toRef(rec),
+      spaceId: rec.space_id,
       parentId: rec.parent_id,
       databaseId: rec.database_id,
       cover: rec.cover,
@@ -498,12 +547,14 @@ export const patchRecord = (sql: Db, scope: Scope, id: string, patch: RecordPatc
           if (parent?.kind === "field") return yield* badRequest("invalid_parent");
           if (rec.kind === "database" && parent && parent.kind !== "page") return yield* badRequest("databases_live_under_pages");
           if (parent && (parent.id === rec.id || (yield* isDescendant(sql, rec.id, parent.id)))) return yield* badRequest("cannot_move_into_descendant");
+          // A record's Space is intrinsic: pages and databases never move across Spaces.
+          if (parent && parent.space_id !== rec.space_id) return yield* badRequest("cannot_move_across_spaces");
           const parentIsDefault = parent?.kind === "database" && (parent.config as { isDefault?: boolean }).isDefault;
           set.parent_id = parentIsDefault ? null : (parent?.id ?? null);
-          if (patch.position === undefined) set.position = yield* nextPosition(sql, scope, (set.parent_id as string | null) ?? null);
+          if (patch.position === undefined) set.position = yield* nextPosition(sql, scope, rec.space_id, (set.parent_id as string | null) ?? null);
           if (rec.kind === "database") jsonb.config = { ...((jsonb.config as object | undefined) ?? rec.config), inline: false };
           if (rec.kind === "page") {
-            const home = yield* homeDatabase(sql, scope, parent);
+            const home = yield* homeDatabase(sql, scope, parent, rec.space_id);
             if (home !== rec.database_id) {
               yield* deleteRow(sql, rec.database_id!, rec.id); // properties don't carry across databases
               yield* ensureRow(sql, home, rec.id);
@@ -532,14 +583,17 @@ const syncLinks = (sql: Db, scope: Scope, sourceId: string, targets: string[]) =
     yield* sql`delete from record_link where source_id = ${sourceId}::uuid`;
     const valid = [...new Set(targets)].filter((t) => isUuid(t) && t !== sourceId);
     if (!valid.length) return;
-    const live = yield* sql<{ id: string }>`select id from database_record where id in ${inList(valid, "uuid")} and workspace_id = ${scope.workspaceId}`;
+    // Mentions stay inside the Space (a link to another Space would be unreadable there anyway).
+    const live = yield* sql<{
+      id: string;
+    }>`select id from database_record where id in ${inList(valid, "uuid")} and workspace_id = ${scope.workspaceId} and ${spaceScope(scope)}`;
     if (live.length) yield* sql`insert into record_link ${sql.insert(live.map((l) => ({ source_id: sourceId, target_id: l.id })))} on conflict do nothing`;
   });
 
 /** Child databases embedded in the page are "inline"; removing the block turns them into regular sub-databases (reversible). */
 const syncInlineDatabases = (sql: Db, scope: Scope, pageId: string, embedded: string[]) =>
   Effect.flatMap(
-    sql<DatabaseRecordRow>`select id, config from database_record where parent_id = ${pageId}::uuid and kind = 'database' and workspace_id = ${scope.workspaceId}`,
+    sql<DatabaseRecordRow>`select id, config from database_record where parent_id = ${pageId}::uuid and kind = 'database' and workspace_id = ${scope.workspaceId} and ${spaceScope(scope)}`,
     (rows) =>
       Effect.forEach(
         rows,
@@ -559,7 +613,7 @@ export const backlinks = (sql: Db, scope: Scope, id: string) =>
     const rows = yield* sql<DatabaseRecordRow & { snippet: string }>`
       select r.id, r.kind, r.title, r.icon, left(r.text_content, 140) as snippet from record_link l
       join database_record r on r.id = l.source_id
-      where l.target_id = ${id}::uuid and r.deleted_at is null and r.workspace_id = ${scope.workspaceId}
+      where l.target_id = ${id}::uuid and r.deleted_at is null and r.workspace_id = ${scope.workspaceId} and ${spaceScopeAs(scope, "r")}
       order by r.updated_at desc`;
     return rows.map((r) => ({ ...toRef(r), snippet: r.snippet ?? "" }));
   });
@@ -590,7 +644,7 @@ export const queryRows = (sql: Db, scope: Scope, databaseId: string, q: RowQuery
       frag`r.kind = 'page'`,
       frag`r.database_id = ${databaseId}::uuid`,
       frag`r.workspace_id = ${scope.workspaceId}`,
-      frag`r.space_id = ${scope.spaceId}`,
+      spaceScopeAs(scope, "r"),
       frag`r.deleted_at is null`,
     ];
     const f = compileFilter(q.filter ?? null, fields, ctx);
@@ -646,7 +700,7 @@ export const relationRefs = (sql: Db, scope: Scope, fields: FieldDef[], rows: { 
     }
     if (!ids.size) return {};
     const refs = yield* sql<Pick<DatabaseRecordRow, "id" | "kind" | "title" | "icon">>`
-      select id, kind, title, icon from database_record where id in ${inList([...ids], "uuid")} and workspace_id = ${scope.workspaceId}`;
+      select id, kind, title, icon from database_record where id in ${inList([...ids], "uuid")} and workspace_id = ${scope.workspaceId} and ${spaceScope(scope)}`;
     return Object.fromEntries(refs.map((r) => [r.id, toRef(r)]));
   });
 

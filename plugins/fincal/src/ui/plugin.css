@@ -1,0 +1,20 @@
+/* Fincal plugin surface (ported from the standalone webapp). Tailwind utilities (scanned from Blocks and this
+   plugin) and the Blocks theme variables are compiled into dist/ui.css by build.mjs. The console loads Blocks
+   styles itself too; importing them here keeps the plugin bundle self-contained and the print rules scoped. */
+@import "@twodb/blocks/styles.css";
+@source "./";
+
+.fincal-plugin {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: calc(100dvh - 4rem);
+  min-height: 560px;
+  font-family: var(--font-sans, inherit);
+}
+
+.fincal-plugin *,
+.fincal-plugin *::before,
+.fincal-plugin *::after {
+  box-sizing: border-box;
+}

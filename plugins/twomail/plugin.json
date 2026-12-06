@@ -1,0 +1,90 @@
+{
+  "manifestVersion": 1,
+  "id": "twomail",
+  "name": "TwoMail",
+  "version": "1.0.0",
+  "description": "IMAP inbox and SMTP mail with console-encrypted account credentials",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/twomail",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": false,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["spaces.validate", "secrets.plugin"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [],
+  "rpc": [
+    {
+      "method": "settings.get",
+      "description": "Read the installation-wide IMAP/SMTP host allowlist. Console superadmin only.",
+      "admin": "superadmin",
+      "example": {}
+    },
+    {
+      "method": "settings.update",
+      "description": "Replace and immediately apply the installation-wide IMAP/SMTP host allowlist. Console superadmin only; empty disables connections.",
+      "admin": "superadmin",
+      "example": { "allowedHosts": ["imap.example.com", "smtp.example.com"] }
+    },
+    {
+      "method": "accounts.list",
+      "description": "List mail accounts visible in the caller's workspace and active Spaces. Credentials are never returned.",
+      "example": {}
+    },
+    {
+      "method": "accounts.create",
+      "description": "Verify IMAP and SMTP credentials, then save the connection with console-managed envelope encryption. TLS and the operator host policy are mandatory.",
+      "example": {
+        "spaceId": "spc_main",
+        "name": "Personal",
+        "address": "me@example.com",
+        "connection": {
+          "username": "me@example.com",
+          "password": "app-password",
+          "imapHost": "imap.example.com",
+          "imapPort": 993,
+          "smtpHost": "smtp.example.com",
+          "smtpPort": 465,
+          "smtpSecure": true
+        }
+      }
+    },
+    {
+      "method": "accounts.sync",
+      "description": "Import the latest 100 eligible INBOX messages (maximum 2 MB each), deduplicated by IMAP UIDVALIDITY and UID.",
+      "example": { "accountId": "account-id" }
+    },
+    {
+      "method": "messages.list",
+      "description": "List stored plain-text messages for an account and folder, newest first. Supports limit/offset pagination.",
+      "example": { "accountId": "account-id", "folder": "inbox", "limit": 100, "offset": 0 }
+    },
+    {
+      "method": "messages.send",
+      "description": "Send one plain-text SMTP message. requestId reserves the submission and prevents automatic retries after pending or uncertain delivery.",
+      "example": {
+        "accountId": "account-id",
+        "requestId": "00000000-0000-4000-8000-000000000000",
+        "to": "recipient@example.com",
+        "subject": "Hello",
+        "text": "Plain-text body"
+      }
+    }
+  ]
+}

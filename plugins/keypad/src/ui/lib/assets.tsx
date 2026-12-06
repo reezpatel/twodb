@@ -29,7 +29,7 @@ export function assetIdOf(src: unknown): string | null {
   if (!trimmed) return null;
   if (trimmed.startsWith(ASSET_SCHEME)) return trimmed.slice(ASSET_SCHEME.length) || null;
   // legacy / newer content may carry a plugin-relative path
-  const m = /^\/?(?:api|two-draw)\/assets\/([A-Za-z0-9_-]+)(?:[?#].*)?$/.exec(trimmed);
+  const m = /^\/?(?:api|keypad)\/assets\/([A-Za-z0-9_-]+)(?:[?#].*)?$/.exec(trimmed);
   return m ? m[1] : null;
 }
 

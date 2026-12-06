@@ -1,16 +1,25 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useApi } from "../../../lib/two-draw-context.js";
-import { useTree } from "../../../lib/queries.js";
+import { useApi, useKeypad } from "../../../lib/keypad-context.js";
+import { useDatabase, useTree } from "../../../lib/queries.js";
 import { RecordIcon } from "../../../ui/RecordIcon.js";
 
-/** Pick a database (relation target). Includes the space's Notes database ("All docs"). */
-export function DatabasePicker({ onPick }: { onPick: (id: string, title: string) => void }) {
+/**
+ * Pick a database (relation target, linked view) inside the Space of `databaseId`: relations and linked
+ * views never cross Spaces, so only that Space's databases are offered. Includes its Notes database ("All docs").
+ */
+export function DatabasePicker({ databaseId, onPick }: { databaseId: string; onPick: (id: string, title: string) => void }) {
   const [q, setQ] = useState("");
   const api = useApi();
-  const tree = useTree();
-  const { data } = useQuery({ queryKey: ["db-search", q], queryFn: () => api.search(q, { kind: "database", limit: 30 }) });
-  const notes = tree.data?.defaultDatabaseId;
+  const { spaces } = useKeypad();
+  const tree = useTree(spaces.map((s) => s.id));
+  const spaceId = useDatabase(databaseId).data?.database.spaceId;
+  const { data } = useQuery({
+    queryKey: ["db-search", spaceId, q],
+    queryFn: () => api.search(q, { kind: "database", limit: 30, spaceId: spaceId! }),
+    enabled: !!spaceId,
+  });
+  const notes = tree.data?.spaces.find((t) => t.spaceId === spaceId)?.defaultDatabaseId;
   return (
     <div className="w-[260px]">
       <div className="border-b border-outline p-2">

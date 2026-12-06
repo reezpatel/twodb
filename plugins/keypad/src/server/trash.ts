@@ -46,7 +46,7 @@ export const restoreRecord = (sql: Db, scope: Scope, id: string) =>
         if (rec.parent_id && !parent) {
           const set: Record<string, unknown> = { parent_id: null };
           if (rec.kind === "page") {
-            const home = yield* defaultDatabaseId(sql, scope);
+            const home = yield* defaultDatabaseId(sql, scope, rec.space_id);
             if (home !== rec.database_id) {
               set.database_id = home;
               yield* ensureRow(sql, home, rec.id);
@@ -85,17 +85,18 @@ export const deletePermanently = (sql: Db, scope: Scope, id: string) =>
     );
   });
 
-export const listTrash = (sql: Db, scope: Scope) =>
+/** Trash roots of the given Spaces, newest first; each item carries its `spaceId`. */
+export const listTrash = (sql: Db, scope: Scope, spaceIds: readonly string[]) =>
   Effect.map(
     sql<DatabaseRecordRow & { parent_title: string | null }>`
       select r.*, p.title as parent_title from database_record r left join database_record p on p.id = r.parent_id
-      where r.workspace_id = ${scope.workspaceId} and r.space_id = ${scope.spaceId} and r.deleted_at is not null and r.trash_root_id = r.id
+      where r.workspace_id = ${scope.workspaceId} and r.space_id in ${inList(spaceIds)} and r.deleted_at is not null and r.trash_root_id = r.id
       order by r.deleted_at desc limit 500`,
-    (rows) => rows.map((r) => ({ ...toRef(r), deletedAt: new Date(r.deleted_at!).toISOString(), parentTitle: r.parent_title })),
+    (rows) => rows.map((r) => ({ ...toRef(r), spaceId: r.space_id, deletedAt: new Date(r.deleted_at!).toISOString(), parentTitle: r.parent_title })),
   );
 
-export const emptyTrash = (sql: Db, scope: Scope) =>
-  Effect.flatMap(listTrash(sql, scope), (items) => Effect.forEach(items, (t) => deletePermanently(sql, scope, t.id), { discard: true }));
+export const emptyTrash = (sql: Db, scope: Scope, spaceIds: readonly string[]) =>
+  Effect.flatMap(listTrash(sql, scope, spaceIds), (items) => Effect.forEach(items, (t) => deletePermanently(sql, scope, t.id), { discard: true }));
 
 export interface SearchOpts {
   databaseId?: string;
@@ -105,7 +106,7 @@ export interface SearchOpts {
 
 const likeEscape = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
 
-export const search = (sql: Db, scope: Scope, q: string, opts: SearchOpts = {}): Effect.Effect<SearchHit[], any, never> => {
+export const search = (sql: Db, scope: Scope, spaceId: string, q: string, opts: SearchOpts = {}): Effect.Effect<SearchHit[], any, never> => {
   const term = q.trim();
   const limit = Math.min(opts.limit ?? 20, 100);
   const like = `%${likeEscape(term)}%`;
@@ -114,7 +115,7 @@ export const search = (sql: Db, scope: Scope, q: string, opts: SearchOpts = {}):
       select r.id, r.kind, r.title, r.icon, r.database_id, r.text_content, p.title as parent_title,
         ${term ? frag`ts_rank(r.search, websearch_to_tsquery('simple', ${term})) + (case when r.title ilike ${like} then 1 else 0 end)` : frag`0`} as rank
       from database_record r left join database_record p on p.id = r.parent_id
-      where r.workspace_id = ${scope.workspaceId} and r.space_id = ${scope.spaceId} and r.deleted_at is null
+      where r.workspace_id = ${scope.workspaceId} and r.space_id = ${spaceId} and r.deleted_at is null
         and r.kind ${opts.kind ? frag`= ${opts.kind}` : raw("in ('page','database')")}
         and not (r.kind = 'database' and (r.config->>'isDefault') = 'true')
         ${opts.databaseId ? frag`and r.database_id = ${opts.databaseId}::uuid and r.kind = 'page'` : frag``}

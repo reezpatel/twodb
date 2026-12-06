@@ -27,6 +27,7 @@ export function AddFieldMenu({ databaseId, onCreated }: { databaseId: string; on
           </MenuButton>
         </div>
         <DatabasePicker
+          databaseId={databaseId}
           onPick={(id, title) => {
             setTarget({ id, title });
             setStep("relation");

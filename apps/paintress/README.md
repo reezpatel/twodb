@@ -1,3 +1,5 @@
+> **Moved.** Paintress is now the **Layer** plugin (`plugins/layer`, route `/layer`): same boards UI, Effect-based backend. Kept for reference only; no data migration.
+
 # Paintress
 
 Miro-like boards where **a human edits in the browser while LLM agents edit through the REST API**, on the same board, live.

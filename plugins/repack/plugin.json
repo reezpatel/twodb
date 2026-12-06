@@ -1,0 +1,203 @@
+{
+  "manifestVersion": 1,
+  "id": "repack",
+  "name": "Repack",
+  "version": "1.0.0",
+  "description": "Personal inventory for makers — nested places, items with specs and photos, printable QR labels, camera/barcode scanning, stock tracking, CSV import/export",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/repack",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": false,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["bridge.receive"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [],
+  "rpc": [
+    {
+      "method": "stats.get",
+      "description": "Dashboard: totals, categories, low stock, recent, favorites, recent activity.",
+      "example": {}
+    },
+    {
+      "method": "items.list",
+      "description": "Search/filter items. q matches name/specs/tags/labels/barcodes (every term); filters: category, locationId (+recursive), tag, low, unplaced, favorite; sort name|updated|created|quantity.",
+      "example": {
+        "q": "resistor",
+        "low": true
+      }
+    },
+    {
+      "method": "items.get",
+      "description": "One item with its activity.",
+      "example": {
+        "id": "item-id"
+      }
+    },
+    {
+      "method": "items.create",
+      "description": "Create an item. code = label code; autoCode:true pulls a fresh code from the pool. Codes are never reissued within 7 days or while on an item/place.",
+      "example": {
+        "name": "10k resistor",
+        "category": "electronics",
+        "quantity": 100,
+        "autoCode": true
+      }
+    },
+    {
+      "method": "items.update",
+      "description": "Patch an item (tags/barcodes/specs/imageIds replace). Logs updated/quantity/moved/labeled activity.",
+      "example": {
+        "id": "item-id",
+        "locationId": "place-id"
+      }
+    },
+    {
+      "method": "items.delete",
+      "description": "Delete an item and its photos.",
+      "example": {
+        "id": "item-id"
+      }
+    },
+    {
+      "method": "items.adjust",
+      "description": "Change stock: delta (+/-) or set absolute quantity.",
+      "example": {
+        "id": "item-id",
+        "delta": -1
+      }
+    },
+    {
+      "method": "items.move",
+      "description": "Bulk move items to a place (null = unplaced).",
+      "example": {
+        "itemIds": ["item-id"],
+        "locationId": "place-id"
+      }
+    },
+    {
+      "method": "tags.list",
+      "description": "All item tags with usage counts.",
+      "example": {}
+    },
+    {
+      "method": "places.list",
+      "description": "The place tree (depth-first, with item counts) and the number of unplaced items.",
+      "example": {}
+    },
+    {
+      "method": "places.get",
+      "description": "One place with children, items and activity.",
+      "example": {
+        "id": "place-id"
+      }
+    },
+    {
+      "method": "places.create",
+      "description": "Create a place (room/cabinet/shelf/rack/drawer/bin/box/organizer/bag/other) under an optional parent.",
+      "example": {
+        "name": "Garage",
+        "kind": "room"
+      }
+    },
+    {
+      "method": "places.update",
+      "description": "Patch a place; re-parenting is cycle-checked.",
+      "example": {
+        "id": "place-id",
+        "parentId": "other-place-id"
+      }
+    },
+    {
+      "method": "places.delete",
+      "description": "Delete a place. Non-empty places need contents:'parent' to re-home contents one level up.",
+      "example": {
+        "id": "place-id",
+        "contents": "parent"
+      }
+    },
+    {
+      "method": "codes.generate",
+      "description": "Bulk-generate unique label codes as a print batch (max 1000).",
+      "example": {
+        "count": 65,
+        "note": "Garage drawers"
+      }
+    },
+    {
+      "method": "codes.next",
+      "description": "One fresh code, not attached to a batch.",
+      "example": {}
+    },
+    {
+      "method": "codes.batches",
+      "description": "Print batches with used/unused counts, plus pool stats.",
+      "example": {}
+    },
+    {
+      "method": "codes.batch",
+      "description": "One batch with each code and what it is on.",
+      "example": {
+        "id": "batch-id"
+      }
+    },
+    {
+      "method": "resolve.code",
+      "description": "What does a scanned/typed code refer to? Our label → item/place (or free label); manufacturer barcode → matching items.",
+      "example": {
+        "code": "K7Q-M2X"
+      }
+    },
+    {
+      "method": "activity.list",
+      "description": "Activity log (newest first). Filter by target id; page with before.",
+      "example": {
+        "limit": 50
+      }
+    },
+    {
+      "method": "images.upload",
+      "description": "Store a photo (base64 body, ≤8 MB). Returns its id for item/place imageIds.",
+      "example": {
+        "mime": "image/webp",
+        "data": "<base64>"
+      }
+    },
+    {
+      "method": "images.get",
+      "description": "Fetch a stored photo as {mime, data(base64)}.",
+      "example": {
+        "id": "image-id"
+      }
+    },
+    {
+      "method": "csv.export",
+      "description": "All items as CSV text {filename, csv}.",
+      "example": {}
+    },
+    {
+      "method": "csv.import",
+      "description": "Import items from CSV text (header row; places created from 'A > B > C'). dryRun previews.",
+      "example": {
+        "csv": "Name,Quantity\nScrewdriver,1",
+        "dryRun": true
+      }
+    }
+  ]
+}

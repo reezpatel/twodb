@@ -1,0 +1,37 @@
+{
+  "name": "@twodb/plugin-twomail",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs && tsc --noEmit",
+    "dev": "node build.mjs --watch",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test src/server/*.test.ts src/ui/**/*.test.ts"
+  },
+  "dependencies": {
+    "@effect/platform": "0.97.1",
+    "@effect/rpc": "0.76.2",
+    "@effect/sql": "0.52.1",
+    "@effect/sql-pg": "0.52.1",
+    "@twodb/plugin-protocol": "workspace:*",
+    "@twodb/plugin-sdk": "workspace:*",
+    "effect": "3.22.6",
+    "imapflow": "^2.11.0",
+    "mailparser": "^3.14.3",
+    "nodemailer": "^10.5.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "ulid": "^3.0.2"
+  },
+  "devDependencies": {
+    "@types/mailparser": "^3.9.0",
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "esbuild": "^0.25.12",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.0"
+  }
+}

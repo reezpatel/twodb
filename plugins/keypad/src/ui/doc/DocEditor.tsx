@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from "@twodb/blocks";
 import type { RecordDetail } from "../../shared/model.js";
 import { cn } from "@twodb/blocks";
 import { useGarden } from "../lib/queries.js";
-import { useApi, useAssetUrlFetcher, useNavigate } from "../lib/two-draw-context.js";
+import { useApi, useAssetUrlFetcher, useNavigate } from "../lib/keypad-context.js";
 import { Popover } from "../ui/Popover.js";
 import { EmojiPicker, randomEmoji } from "../ui/EmojiPicker.js";
 import { useDocEditor } from "./hooks/useDocEditor.js";
@@ -147,7 +147,7 @@ export function DocEditor({ record, mode = "page" }: { record: RecordDetail; mod
       <Dialog open={!!doc.linkPicker} onOpenChange={(o) => !o && doc.closeLinkPicker()}>
         <DialogContent className="w-auto max-w-none p-0">
           <DialogTitle className="px-3 pt-3 text-[14px]">Linked view of database</DialogTitle>
-          <DatabasePicker onPick={(id) => void doc.insertLinkedView(id)} />
+          <DatabasePicker databaseId={record.databaseId!} onPick={(id) => void doc.insertLinkedView(id)} />
         </DialogContent>
       </Dialog>
     </div>

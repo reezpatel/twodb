@@ -53,10 +53,10 @@ if (watch) {
   const contexts = await Promise.all([esbuild.context(server), esbuild.context(ui)]);
   await Promise.all(contexts.map((context) => context.watch()));
   await buildCss();
-  console.log("Two Draw plugin watching server + UI (re-run to refresh CSS)");
+  console.log("Keypad plugin watching server + UI (re-run to refresh CSS)");
 } else {
   const [, result] = await Promise.all([esbuild.build(server), esbuild.build(ui)]);
   await buildCss();
   await fs.writeFile(path.join(root, "dist/ui.meta.json"), JSON.stringify(result.metafile, null, 2));
-  console.log("Two Draw plugin built: dist/server.js + dist/ui.js + dist/ui.css");
+  console.log("Keypad plugin built: dist/server.js + dist/ui.js + dist/ui.css");
 }

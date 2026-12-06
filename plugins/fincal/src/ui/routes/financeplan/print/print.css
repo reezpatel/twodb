@@ -1,0 +1,52 @@
+/* Finance-plan print document. Everything on screen is hidden; only #fp-print-root prints. */
+#fp-print-root {
+  display: none !important;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  html,
+  body,
+  #root {
+    height: auto !important;
+    background: #fff !important;
+  }
+  /* Print colours exactly (browsers otherwise strip backgrounds). */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  /* Hide the app; show only the plan. */
+  body > #root > * {
+    display: none !important;
+  }
+  body > #fp-print-root,
+  #fp-print-root {
+    display: block !important;
+  }
+  #fp-print-root[aria-hidden] {
+    display: block !important;
+  }
+  .fp-page {
+    page-break-after: always;
+    break-after: page;
+  }
+  .fp-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  tr,
+  .fp-keep {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+  svg text {
+    font-family: inherit;
+  }
+}

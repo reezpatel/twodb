@@ -1,5 +1,7 @@
 # TwoDay
 
+> **Moved.** TwoDay now lives in the TwoDB Console as the **TwoDay plugin** (`plugins/twoday`, route `/twoday`): same local calendars, agenda and event editor, Effect-based backend. This app is kept for reference only and is no longer developed or deployed; there is no data migration — the plugin starts from a clean `plugin_twoday` schema.
+
 Initial local-calendar implementation, based on the legacy calendar's distinction
 between timed events and date-only all-day events. Not full legacy parity.
 

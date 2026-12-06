@@ -1,7 +1,7 @@
 import type { ConsolePluginContext, ConsolePluginView } from "@twodb/plugin-sdk/browser";
 import { createRoot } from "react-dom/client";
 import { useSyncExternalStore } from "react";
-import { TwoDrawApp } from "./TwoDrawApp.js";
+import { KeypadApp } from "./KeypadApp.js";
 import "./plugin.css";
 
 interface MountState {
@@ -11,7 +11,7 @@ interface MountState {
 }
 
 /** React microfrontend lifecycle owned by the console's PluginOutlet. */
-export const TwoDrawConsoleView: ConsolePluginView = {
+export const KeypadConsoleView: ConsolePluginView = {
   mount(element: HTMLElement, initial: ConsolePluginContext) {
     let state: MountState = { context: initial, search: window.location.search };
     const listeners = new Set<() => void>();
@@ -22,7 +22,7 @@ export const TwoDrawConsoleView: ConsolePluginView = {
     const getSnapshot = () => state;
     function MountedApp() {
       const current = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-      return <TwoDrawApp context={current.context} search={current.search} />;
+      return <KeypadApp context={current.context} search={current.search} />;
     }
     const root = createRoot(element);
     root.render(<MountedApp />);
@@ -38,4 +38,4 @@ export const TwoDrawConsoleView: ConsolePluginView = {
   },
 };
 
-export default TwoDrawConsoleView;
+export default KeypadConsoleView;

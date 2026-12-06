@@ -1,0 +1,365 @@
+{
+  "manifestVersion": 1,
+  "id": "twodrive",
+  "name": "TwoDrive",
+  "version": "1.0.0",
+  "description": "File explorer over storage backends (S3-compatible or local): virtual storages, folders, trash, share links, app file folders and an S3-compatible surface",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/twodrive",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": false,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["secrets.plugin"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [],
+  "rpc": [
+    {
+      "method": "backends.list",
+      "description": "Backends and virtual storages of the workspace (the sidebar tree) plus the default virtual storage for app files.",
+      "example": {}
+    },
+    {
+      "method": "backends.create",
+      "description": "Register a storage backend. type s3 → config {endpoint, region, bucket, accessKeyId, secretAccessKey, forcePathStyle}; type local → config {rootPath}. Tested before saving; the secret is encrypted by the host.",
+      "example": {
+        "name": "minio-main",
+        "type": "s3",
+        "config": {
+          "endpoint": "http://localhost:9000",
+          "bucket": "twodb",
+          "accessKeyId": "twodb",
+          "secretAccessKey": "twodb-secret"
+        }
+      }
+    },
+    {
+      "method": "backends.update",
+      "description": "Rename / enable / reconfigure a backend (an empty secretAccessKey keeps the stored one).",
+      "example": {
+        "id": "backend-id",
+        "enabled": false
+      }
+    },
+    {
+      "method": "backends.delete",
+      "description": "Remove a backend registration. Fails with in_use while virtual storages live on it.",
+      "example": {
+        "id": "backend-id"
+      }
+    },
+    {
+      "method": "backends.test",
+      "description": "Check that a backend is reachable. Returns {ok, error?}.",
+      "example": {
+        "id": "backend-id"
+      }
+    },
+    {
+      "method": "storages.create",
+      "description": "Create a virtual storage (a prefix on a backend). setAsDefault makes it the target for app files.",
+      "example": {
+        "name": "Drive",
+        "backendId": "backend-id",
+        "setAsDefault": true
+      }
+    },
+    {
+      "method": "storages.update",
+      "description": "Rename a virtual storage and/or make it the default for app files.",
+      "example": {
+        "id": "storage-id",
+        "setAsDefault": true
+      }
+    },
+    {
+      "method": "storages.delete",
+      "description": "Remove a virtual storage and its tracking rows; hardDelete also removes the bytes from the backend.",
+      "example": {
+        "id": "storage-id",
+        "hardDelete": false
+      }
+    },
+    {
+      "method": "storages.setDefault",
+      "description": "Choose the virtual storage that receives other apps' files (null clears it).",
+      "example": {
+        "id": "storage-id"
+      }
+    },
+    {
+      "method": "entries.list",
+      "description": "Direct children of a folder, or the whole trash when trash=true.",
+      "example": {
+        "storageId": "storage-id",
+        "path": "docs"
+      }
+    },
+    {
+      "method": "folders.create",
+      "description": "Create a folder (any missing ancestors are created too).",
+      "example": {
+        "storageId": "storage-id",
+        "path": "docs/2026"
+      }
+    },
+    {
+      "method": "entries.upload",
+      "description": "Create or overwrite a file from base64 content.",
+      "example": {
+        "storageId": "storage-id",
+        "path": "notes.txt",
+        "contentBase64": "aGVsbG8=",
+        "contentType": "text/plain"
+      }
+    },
+    {
+      "method": "entries.download",
+      "description": "File content as base64 with its content type (for previews and downloads in the UI).",
+      "example": {
+        "storageId": "storage-id",
+        "path": "notes.txt"
+      }
+    },
+    {
+      "method": "entries.rename",
+      "description": "Rename a file or folder in place.",
+      "example": {
+        "storageId": "storage-id",
+        "path": "notes.txt",
+        "newName": "todo.txt"
+      }
+    },
+    {
+      "method": "entries.move",
+      "description": "Move a file or folder to a new path (works across folders; a folder takes its contents with it).",
+      "example": {
+        "storageId": "storage-id",
+        "from": "a.txt",
+        "to": "archive/a.txt"
+      }
+    },
+    {
+      "method": "entries.copy",
+      "description": "Copy a file or folder to a new path.",
+      "example": {
+        "storageId": "storage-id",
+        "from": "a.txt",
+        "to": "a copy.txt"
+      }
+    },
+    {
+      "method": "entries.trash",
+      "description": "Soft-delete entries (a folder takes its descendants with it).",
+      "example": {
+        "storageId": "storage-id",
+        "paths": ["a.txt"]
+      }
+    },
+    {
+      "method": "entries.restore",
+      "description": "Restore trashed entries by id.",
+      "example": {
+        "storageId": "storage-id",
+        "ids": ["entry-id"]
+      }
+    },
+    {
+      "method": "entries.purge",
+      "description": "Permanently delete entries by path (the trash UI passes trashed paths).",
+      "example": {
+        "storageId": "storage-id",
+        "paths": ["a.txt"]
+      }
+    },
+    {
+      "method": "entries.emptyTrash",
+      "description": "Permanently delete everything in the trash.",
+      "example": {
+        "storageId": "storage-id"
+      }
+    },
+    {
+      "method": "entries.search",
+      "description": "Live entries whose path contains the query (case-insensitive).",
+      "example": {
+        "storageId": "storage-id",
+        "query": "invoice"
+      }
+    },
+    {
+      "method": "entries.recent",
+      "description": "Most recently updated live files.",
+      "example": {
+        "storageId": "storage-id",
+        "limit": 8
+      }
+    },
+    {
+      "method": "shares.create",
+      "description": "Create a public link for a file (optionally expiring). Returns the token and URL.",
+      "example": {
+        "storageId": "storage-id",
+        "path": "a.txt",
+        "expiresAt": "2027-01-01T00:00:00.000Z"
+      }
+    },
+    {
+      "method": "shares.list",
+      "description": "Share links of a virtual storage.",
+      "example": {
+        "storageId": "storage-id"
+      }
+    },
+    {
+      "method": "shares.revoke",
+      "description": "Revoke a share link by token.",
+      "example": {
+        "storageId": "storage-id",
+        "token": "…"
+      }
+    },
+    {
+      "method": "overrides.list",
+      "description": "Per-app virtual storage overrides (apps whose file folder points somewhere other than the default).",
+      "example": {}
+    },
+    {
+      "method": "overrides.set",
+      "description": "Point an app's file folder at a virtual storage (null removes the override).",
+      "example": {
+        "appId": "twomail",
+        "storageId": "storage-id"
+      }
+    },
+    {
+      "method": "accessKeys.list",
+      "description": "Access keys of a virtual storage (ids only — secrets are never stored in plaintext).",
+      "example": {
+        "storageId": "storage-id"
+      }
+    },
+    {
+      "method": "accessKeys.create",
+      "description": "Create an access key for the S3-compatible surface. The secret is returned exactly once.",
+      "example": {
+        "storageId": "storage-id",
+        "label": "rclone"
+      }
+    },
+    {
+      "method": "accessKeys.delete",
+      "description": "Revoke an access key.",
+      "example": {
+        "storageId": "storage-id",
+        "id": "key-id"
+      }
+    },
+    {
+      "method": "appFiles.resolve",
+      "description": "Where a caller app's files live: {storageId, storageName, folder}. Fails with no_default_storage when nothing is configured.",
+      "example": {
+        "appId": "twomail"
+      }
+    },
+    {
+      "method": "appFiles.put",
+      "description": "Create or overwrite a file in the caller app's folder.",
+      "example": {
+        "appId": "twomail",
+        "path": "attachments/a.png",
+        "contentBase64": "…",
+        "contentType": "image/png"
+      }
+    },
+    {
+      "method": "appFiles.get",
+      "description": "Read a file from the caller app's folder.",
+      "example": {
+        "appId": "twomail",
+        "path": "attachments/a.png"
+      }
+    },
+    {
+      "method": "appFiles.list",
+      "description": "List the caller app's folder (one level, or recursively).",
+      "example": {
+        "appId": "twomail",
+        "path": "attachments",
+        "recursive": true
+      }
+    },
+    {
+      "method": "appFiles.move",
+      "description": "Rename or move a file in the caller app's folder.",
+      "example": {
+        "appId": "twomail",
+        "path": "a.png",
+        "to": "archive/a.png"
+      }
+    },
+    {
+      "method": "appFiles.delete",
+      "description": "Move a file in the caller app's folder to the trash.",
+      "example": {
+        "appId": "twomail",
+        "path": "a.png"
+      }
+    }
+  ],
+  "http": {
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/s3/*",
+        "maxBodyBytes": 104857600,
+        "description": "S3-compatible surface per virtual storage (simplified auth: x-amz-access-key-id + x-amz-secret, or Authorization: AWS id:secret). Path: /s3/<storageId>/<key>. GET lists the bucket (key empty, ?prefix=) or streams an object."
+      },
+      {
+        "method": "PUT",
+        "path": "/s3/*",
+        "maxBodyBytes": 104857600,
+        "description": "S3-compatible surface: put an object (raw body streamed, binary-safe)."
+      },
+      {
+        "method": "DELETE",
+        "path": "/s3/*",
+        "maxBodyBytes": 104857600,
+        "description": "S3-compatible surface: delete an object (moved to trash)."
+      },
+      {
+        "method": "GET",
+        "path": "/app/objects/*",
+        "maxBodyBytes": 104857600,
+        "description": "App-file API: download an object from the calling app’s folder (x-twodb-app header names the app). Streams bytes."
+      },
+      {
+        "method": "PUT",
+        "path": "/app/objects/*",
+        "maxBodyBytes": 104857600,
+        "description": "App-file API: upload (raw body streamed) into the calling app’s folder."
+      },
+      {
+        "method": "GET",
+        "path": "/shares/*",
+        "description": "Share-link download by token. Served through the API-key gateway like every plugin route (share links are machine links)."
+      }
+    ]
+  }
+}

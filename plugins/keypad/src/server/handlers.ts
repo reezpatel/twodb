@@ -1,8 +1,9 @@
 import { Effect, Schema } from "effect";
 import { CurrentInvocation, HostError, PluginClient, PluginDatabase } from "@twodb/plugin-sdk/server";
+import type { PluginInvocation } from "@twodb/plugin-protocol";
 import { FILTER_OPERATORS, OPTION_COLORS, ROLLUP_FNS, USER_FIELD_TYPES, VIEW_TYPES } from "../shared/model.js";
-import { badRequest, decode, notFound, safe } from "./errors.js";
-import { actorOf, scope, spacesOf } from "./scope.js";
+import { badRequest, decode, fail, notFound, safe } from "./errors.js";
+import { allowsSpace, actorOf, scope, scopeOf, spacesOf, validateSpaces, type Scope } from "./scope.js";
 import * as repo from "./repository.js";
 import * as store from "./schema-store.js";
 import * as trash from "./trash.js";
@@ -79,6 +80,8 @@ const ViewConfigSchema = Schema.Struct({
 
 const CreatePageInput = Schema.Struct({
   parentId: Schema.optional(Schema.NullOr(uuid)),
+  /** Space of a root page (the parent's Space wins when both are given). Defaults to the actor's first Space. */
+  spaceId: Schema.optional(Schema.NullOr(Schema.String.pipe(Schema.minLength(1), Schema.maxLength(128)))),
   title: Schema.optional(Schema.String.pipe(Schema.maxLength(500))),
   icon: Schema.optional(Schema.NullOr(Schema.String.pipe(Schema.maxLength(500)))),
   content: Schema.optional(json),
@@ -87,6 +90,8 @@ const CreatePageInput = Schema.Struct({
 });
 const CreateDatabaseInput = Schema.Struct({
   parentId: Schema.optional(Schema.NullOr(uuid)),
+  /** Space of a root database (the parent's Space wins when both are given). Defaults to the actor's first Space. */
+  spaceId: Schema.optional(Schema.NullOr(Schema.String.pipe(Schema.minLength(1), Schema.maxLength(128)))),
   title: Schema.optional(Schema.String.pipe(Schema.maxLength(500))),
   icon: Schema.optional(Schema.NullOr(Schema.String.pipe(Schema.maxLength(500)))),
   inline: Schema.optional(Schema.Boolean),
@@ -141,8 +146,22 @@ const PatchViewInput = Schema.Struct({
   config: Schema.optional(ViewConfigSchema),
   position: Schema.optional(Schema.Number),
 });
+const SpaceIdInput = Schema.Struct({ spaceId: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(128)) });
+/** Trash spans Spaces: `spaceIds` (subset of what the actor may read), else every in-scope Space. */
+const TrashInput = Schema.Struct({
+  spaceIds: Schema.optional(Schema.Array(Schema.String.pipe(Schema.minLength(1), Schema.maxLength(128))).pipe(Schema.maxItems(500))),
+});
+
+/**
+ * The Spaces a multi-Space call covers: the requested list (validated, intersected with the actor's scope),
+ * else the actor's selected Spaces, else — with all-Space access — every Space that holds data.
+ */
+const resolveSpaces = (sql: repo.Db, sc: Scope, inv: PluginInvocation, requested?: readonly string[]) =>
+  requested?.length ? validateSpaces(spacesOf(inv, requested)) : sc.allSpaces ? repo.spacesWithData(sql, sc) : Effect.succeed(sc.spaceIds);
 const SearchInput = Schema.Struct({
   q: Schema.String.pipe(Schema.maxLength(200)),
+  /** One Space, or every Space the actor may read when omitted. */
+  spaceId: Schema.optional(Schema.String.pipe(Schema.minLength(1), Schema.maxLength(128))),
   databaseId: Schema.optional(uuid),
   kind: Schema.optional(Schema.Literal("page", "database")),
   limit: Schema.optional(Schema.Number.pipe(Schema.int(), Schema.between(1, 100))),
@@ -152,10 +171,12 @@ const CreateAssetInput = Schema.Struct({
   contentType: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(100)),
   size: Schema.Number.pipe(Schema.int(), Schema.greaterThanOrEqualTo(1)),
   recordId: Schema.optional(uuid),
+  /** Space of an unattached asset (defaults to the record's, else the actor's first Space). */
+  spaceId: Schema.optional(Schema.String.pipe(Schema.minLength(1), Schema.maxLength(128))),
 });
 
 // ---------------------------------------------------------------------------
-// Handlers. `safe` maps unknown failures to `two_draw_failed`; typed HostErrors pass through.
+// Handlers. `safe` maps unknown failures to `keypad_failed`; typed HostErrors pass through.
 // ---------------------------------------------------------------------------
 
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml", "image/avif"]);
@@ -163,11 +184,20 @@ const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 const ok = { ok: true as const };
 
 export const handlers = {
+  /**
+   * Sidebar trees, one per Space. `spaceIds` narrows to a subset of what the actor may read; with all-Space
+   * access and no list, every Space that holds data is returned.
+   */
   "tree.get": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
-        return yield* repo.tree(sql, sc);
+        const body = yield* decode(
+          Schema.Struct({ spaceIds: Schema.optional(Schema.Array(Schema.String.pipe(Schema.minLength(1), Schema.maxLength(128))).pipe(Schema.maxItems(500))) }),
+          input ?? {},
+        );
+        const [sql, sc, inv] = yield* Effect.all([PluginDatabase, scope, CurrentInvocation]);
+        const wanted = yield* resolveSpaces(sql, sc, inv, body.spaceIds);
+        return { spaces: yield* repo.trees(sql, sc, [...new Set(wanted)]) };
       }),
     ),
 
@@ -358,11 +388,21 @@ export const handlers = {
       }),
     ),
 
+  /** Full-text search in one Space (hits carry `spaceId`), or across every Space the actor may read. */
   "search.query": (input: unknown) =>
     safe(
       Effect.gen(function* () {
         const q = yield* decode(SearchInput, { q: "", ...(input ?? {}) });
-        return { hits: yield* trash.search(yield* PluginDatabase, yield* scope, q.q, q) };
+        const [sql, sc, inv] = yield* Effect.all([PluginDatabase, scope, CurrentInvocation]);
+        if (q.spaceId) {
+          if (!allowsSpace(sc, q.spaceId)) return yield* fail("space_forbidden", "space_forbidden");
+          if (!(yield* validateSpaces([q.spaceId])).length) return yield* fail("space_forbidden", "space_forbidden");
+        }
+        const spaceIds = q.spaceId ? [q.spaceId] : yield* resolveSpaces(sql, sc, inv);
+        const perSpace = yield* Effect.all(spaceIds.map((spaceId) => trash.search(sql, sc, spaceId, q.q, q)));
+        return {
+          hits: perSpace.flatMap((hits, i) => hits.map((h) => ({ ...h, spaceId: spaceIds[i]! }))),
+        };
       }),
     ),
 
@@ -375,32 +415,39 @@ export const handlers = {
         const sql = yield* PluginDatabase;
         const results: { id: string; kind: "page" | "database"; title: string; snippet: string; spaceId: string; url: string }[] = [];
         // Spaces are independent → one query per space, issued concurrently.
-        const spaceIds = spacesOf(inv);
-        const perSpace = yield* Effect.all(
-          spaceIds.map((spaceId) =>
-            trash.search(sql, { workspaceId: inv.actor.workspaceId, spaceId, actor: actorOf(inv), userId: inv.actor.userId }, query, { limit: 10 }),
-          ),
-        );
+        const sc = scopeOf(inv);
+        const spaceIds = spacesOf(inv, sc.allSpaces ? yield* repo.spacesWithData(sql, sc) : undefined);
+        const perSpace = yield* Effect.all(spaceIds.map((spaceId) => trash.search(sql, sc, spaceId, query, { limit: 10 })));
         for (let i = 0; i < perSpace.length; i++) {
           const spaceId = spaceIds[i];
           for (const h of perSpace[i])
-            results.push({ id: h.id, kind: h.kind, title: h.title || "Untitled", snippet: h.snippet, spaceId, url: `/two-draw/${h.id}` });
+            results.push({ id: h.id, kind: h.kind, title: h.title || "Untitled", snippet: h.snippet, spaceId, url: `/keypad/${h.id}` });
         }
         return { results };
       }),
     ),
 
+  /**
+   * Trash of one or several Spaces (default: every Space in scope). Records never move across Spaces, so
+   * each item carries its `spaceId` and the UI groups by it.
+   */
   "trash.list": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        return { items: yield* trash.listTrash(yield* PluginDatabase, yield* scope) };
+        const body = yield* decode(TrashInput, input ?? {});
+        const [sql, sc, inv] = yield* Effect.all([PluginDatabase, scope, CurrentInvocation]);
+        const spaceIds = yield* resolveSpaces(sql, sc, inv, body.spaceIds);
+        return { items: yield* trash.listTrash(sql, sc, spaceIds) };
       }),
     ),
 
   "trash.empty": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        yield* trash.emptyTrash(yield* PluginDatabase, yield* scope);
+        const body = yield* decode(TrashInput, input ?? {});
+        const [sql, sc, inv] = yield* Effect.all([PluginDatabase, scope, CurrentInvocation]);
+        const spaceIds = yield* resolveSpaces(sql, sc, inv, body.spaceIds);
+        yield* trash.emptyTrash(sql, sc, spaceIds);
         return ok;
       }),
     ),
@@ -416,11 +463,15 @@ export const handlers = {
           return yield* new HostError({ code: "too_large", message: `Image exceeds ${MAX_ASSET_BYTES} bytes`, retryable: false });
         const sql = yield* PluginDatabase;
         const sc = yield* scope;
-        if (body.recordId && !(yield* repo.getRecord(sql, sc, body.recordId))) return yield* notFound();
+        const rec = body.recordId ? yield* repo.getRecord(sql, sc, body.recordId) : null;
+        if (body.recordId && !rec) return yield* notFound();
+        const spaceId = rec?.space_id ?? body.spaceId ?? sc.spaceIds[0];
+        if (!spaceId) return yield* badRequest("space_required", "space_required: unattached assets need a Space");
+        if (!rec && (!allowsSpace(sc, spaceId) || !(yield* validateSpaces([spaceId])).length)) return yield* fail("space_forbidden", "space_forbidden");
         const id = crypto.randomUUID();
         const key = `assets/${sc.workspaceId}/${id}`;
         yield* sql`insert into asset (id, workspace_id, space_id, record_id, name, content_type, size, key, created_by, created_at)
-          values (${id}::uuid, ${sc.workspaceId}, ${sc.spaceId}, ${body.recordId ?? null}, ${(body.name ?? "").slice(0, 200)}, ${type}, ${body.size}, ${key}, ${sc.actor}, ${new Date()})`;
+          values (${id}::uuid, ${sc.workspaceId}, ${spaceId}, ${body.recordId ?? null}, ${(body.name ?? "").slice(0, 200)}, ${type}, ${body.size}, ${key}, ${sc.actor}, ${new Date()})`;
         const client = yield* PluginClient;
         const presigned = yield* client.storage.presignPut(key, body.size, type);
         return { id, url: presigned.url, headers: presigned.headers, expiresAt: presigned.expiresAt };
@@ -446,4 +497,4 @@ export const handlers = {
     ),
 };
 
-export type TwoDrawHandlers = typeof handlers;
+export type KeypadHandlers = typeof handlers;

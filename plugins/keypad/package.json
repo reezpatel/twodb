@@ -1,5 +1,5 @@
 {
-  "name": "@twodb/plugin-two-draw",
+  "name": "@twodb/plugin-keypad",
   "version": "1.0.0",
   "private": true,
   "type": "module",

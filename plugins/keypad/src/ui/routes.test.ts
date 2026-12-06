@@ -1,17 +1,18 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
-import { buildHref, buildSearch, joinBasePath, normalizeBasePath, parseDrawRoute, parseRoute, type HostSearch } from "./lib/host-router.js";
+import { buildHref, buildSearch, joinBasePath, normalizeBasePath, parseDrawRoute, parseRoute, spacePath, type HostSearch } from "./lib/host-router.js";
+import { spacesInScope } from "./lib/keypad-context.js";
 import { ApiError, createApiClient, RPC_PAYLOAD } from "./lib/api.js";
 import { ASSET_URL_TTL_MS, assetIdOf, assetRef, clearAssetUrls, resolveAssetUrl } from "./lib/assets.js";
 import { personSuggestions } from "./database/fields/editors/person-suggestions.js";
 
 const context = (call: (method: string, payload?: unknown) => Promise<unknown>, routePath = "/"): ConsolePluginContext => ({
-  pluginId: "two-draw",
+  pluginId: "keypad",
   workspaceId: "workspace",
   spaceIds: ["space"],
   userId: "user",
-  basePath: "/two-draw",
+  basePath: "/keypad",
   routePath,
   call: call as ConsolePluginContext["call"],
   navigate: () => undefined,
@@ -26,19 +27,49 @@ describe("host router", () => {
     assert.deepEqual(parseDrawRoute("/rec%201"), { name: "record", id: "rec 1" });
     assert.deepEqual(parseDrawRoute("/a/b"), { name: "index" });
   });
+  it("routes Space-scoped pages by naming the Space in the path", () => {
+    assert.deepEqual(parseDrawRoute("/space/abc123/all"), { name: "space", spaceId: "abc123", section: "all" });
+    assert.deepEqual(parseDrawRoute("/space/abc123/trash"), { name: "space", spaceId: "abc123", section: "trash" });
+    assert.deepEqual(parseDrawRoute("/space/a_b-1/all"), { name: "space", spaceId: "a_b-1", section: "all" });
+    assert.deepEqual(parseDrawRoute("/space/a%2Db/all"), { name: "space", spaceId: "a-b", section: "all" });
+    assert.deepEqual(parseDrawRoute("/space/has%20space/all"), { name: "index" }, "Space ids are [A-Za-z0-9_-]: anything else is not a Space route");
+    // a record id is never mistaken for a Space route and vice versa
+    assert.deepEqual(parseDrawRoute("/space/abc123/nope"), { name: "index" });
+    assert.deepEqual(parseDrawRoute("/space/abc123"), { name: "index" });
+    assert.deepEqual(parseDrawRoute("/space/abc123/all/x"), { name: "index" });
+    assert.equal(spacePath("abc123"), "/space/abc123/all");
+    assert.equal(spacePath("a_b-1", "trash"), "/space/a_b-1/trash");
+  });
+  it("scopes the sidebar to the console's Space selection and names unknown ones by id", () => {
+    const all = [
+      { id: "a", name: "Alpha" },
+      { id: "b", name: "Beta" },
+    ];
+    assert.deepEqual(spacesInScope(all, []), all, "no selection → every Space");
+    assert.deepEqual(spacesInScope(all, ["b"]), [{ id: "b", name: "Beta" }]);
+    assert.deepEqual(
+      spacesInScope(all, ["b", "zzz"]),
+      [
+        { id: "b", name: "Beta" },
+        { id: "zzz", name: "zzz" },
+      ],
+      "a selected id the console no longer lists stays visible",
+    );
+    assert.deepEqual(spacesInScope([], ["a"]), [{ id: "a", name: "a" }], "before /api/spaces answers, selected ids are shown by id");
+  });
   it("derives path + search from the host context and window.location", () => {
-    assert.deepEqual(parseRoute({ basePath: "/two-draw", routePath: "/" }, ""), { path: "/", search: "" });
-    assert.deepEqual(parseRoute({ basePath: "/two-draw", routePath: "/rec?peek=x" }, "?view=table"), { path: "/rec", search: "?view=table" });
-    assert.deepEqual(parseRoute({ basePath: "/two-draw", routePath: "trash/" }, "peek=1"), { path: "/trash", search: "?peek=1" });
-    assert.deepEqual(parseRoute({ basePath: undefined, routePath: "/two-draw/all" }, ""), { path: "/all", search: "" });
+    assert.deepEqual(parseRoute({ basePath: "/keypad", routePath: "/" }, ""), { path: "/", search: "" });
+    assert.deepEqual(parseRoute({ basePath: "/keypad", routePath: "/rec?peek=x" }, "?view=table"), { path: "/rec", search: "?view=table" });
+    assert.deepEqual(parseRoute({ basePath: "/keypad", routePath: "trash/" }, "peek=1"), { path: "/trash", search: "?peek=1" });
+    assert.deepEqual(parseRoute({ basePath: undefined, routePath: "/keypad/all" }, ""), { path: "/all", search: "" });
   });
   it("keeps navigation inside the plugin base", () => {
-    assert.equal(normalizeBasePath(undefined), "/two-draw");
-    assert.equal(joinBasePath("/two-draw", "/abc"), "/two-draw/abc");
-    assert.equal(joinBasePath("/two-draw", "/two-draw/abc"), "/two-draw/abc");
-    assert.equal(buildHref("/two-draw", "/abc?x=1#h"), "/two-draw/abc?x=1#h");
-    assert.equal(buildHref("/two-draw", "/abc?x=1#h", "?peek=p"), "/two-draw/abc?peek=p#h");
-    assert.equal(buildHref("/two-draw", "/", ""), "/two-draw");
+    assert.equal(normalizeBasePath(undefined), "/keypad");
+    assert.equal(joinBasePath("/keypad", "/abc"), "/keypad/abc");
+    assert.equal(joinBasePath("/keypad", "/keypad/abc"), "/keypad/abc");
+    assert.equal(buildHref("/keypad", "/abc?x=1#h"), "/keypad/abc?x=1#h");
+    assert.equal(buildHref("/keypad", "/abc?x=1#h", "?peek=p"), "/keypad/abc?peek=p#h");
+    assert.equal(buildHref("/keypad", "/", ""), "/keypad");
   });
   it("merges search updates (null deletes, undefined is ignored)", () => {
     assert.equal(buildSearch("?peek=a&view=table", { view: null }), "?peek=a");
@@ -49,16 +80,16 @@ describe("host router", () => {
   it("navigate maps 1:1 onto host.navigate with the base path and merged search", async () => {
     const { createNavigate } = await import("./lib/host-router.js");
     const visited: string[] = [];
-    const navigate = createNavigate({ basePath: "/two-draw", navigate: (p) => visited.push(p) }, "?peek=r1");
+    const navigate = createNavigate({ basePath: "/keypad", navigate: (p) => visited.push(p) }, "?peek=r1");
     navigate("/r2");
     navigate("/all", { search: { peek: null } });
     navigate("/r3", { search: { view: "board" } });
     navigate("/db?view=table");
-    assert.deepEqual(visited, ["/two-draw/r2", "/two-draw/all", "/two-draw/r3?peek=r1&view=board", "/two-draw/db?view=table"]);
+    assert.deepEqual(visited, ["/keypad/r2", "/keypad/all", "/keypad/r3?peek=r1&view=board", "/keypad/db?view=table"]);
   });
 });
 
-describe("Two Draw API client", () => {
+describe("Keypad API client", () => {
   const calls: { method: string; payload: unknown }[] = [];
   const record = {
     id: "rec",
@@ -89,7 +120,7 @@ describe("Two Draw API client", () => {
       if (method === "search.query") return { hits: [] };
       if (method === "trash.list") return { items: [] };
       if (method === "records.values.set") return record;
-      if (method === "tree.get") return { nodes: [], favorites: [], defaultDatabaseId: "notes" };
+      if (method === "tree.get") return { spaces: [{ spaceId: "space", nodes: [], favorites: [], defaultDatabaseId: "notes" }] };
       if (method === "databases.query") return { rows: [], total: 0, relations: {} };
       if (method === "records.children") return { nodes: [] };
       if (method === "records.get") {
@@ -105,7 +136,18 @@ describe("Two Draw API client", () => {
   );
 
   it("uses the plugin RPCs with the legacy payload shapes", async () => {
-    assert.deepEqual(await client.tree(), { nodes: [], favorites: [], defaultDatabaseId: "notes" });
+    assert.deepEqual(await client.tree(), { spaces: [{ spaceId: "space", nodes: [], favorites: [], defaultDatabaseId: "notes" }] });
+    assert.deepEqual(calls.at(-1), { method: "tree.get", payload: {} }, "no Space list → the server picks");
+    await client.tree({ spaceIds: ["a", "b"] });
+    assert.deepEqual(calls.at(-1), { method: "tree.get", payload: { spaceIds: ["a", "b"] } });
+    await client.trashList();
+    assert.deepEqual(calls.at(-1), { method: "trash.list", payload: {} }, "no Space list → every Space in scope");
+    await client.trashList(["a", "b"]);
+    assert.deepEqual(calls.at(-1), { method: "trash.list", payload: { spaceIds: ["a", "b"] } });
+    await client.emptyTrash(["a"]);
+    assert.deepEqual(calls.at(-1), { method: "trash.empty", payload: { spaceIds: ["a"] } });
+    await client.search("q", { spaceId: "a" });
+    assert.deepEqual(calls.at(-1), { method: "search.query", payload: { q: "q", spaceId: "a" } });
     await client.record("rec");
     assert.deepEqual(calls.at(-1), { method: "records.get", payload: { id: "rec" } });
     await client.children("rec");

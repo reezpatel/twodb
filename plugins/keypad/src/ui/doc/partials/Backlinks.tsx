@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@twodb/blocks";
 import { useBacklinks } from "../../lib/queries.js";
-import { useNavigate } from "../../lib/two-draw-context.js";
+import { useNavigate } from "../../lib/keypad-context.js";
 import { RecordIcon } from "../../ui/RecordIcon.js";
 
 /** "Backlinks · n" — pages that mention this one. */

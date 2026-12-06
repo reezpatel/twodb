@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { AssetImage, isAssetRef } from "../../lib/assets.js";
-import { useAssetUrlFetcher } from "../../lib/two-draw-context.js";
+import { useAssetUrlFetcher } from "../../lib/keypad-context.js";
 import { ImageUp, Shuffle, Trash2 } from "lucide-react";
 
 export const COVER_PRESETS = [

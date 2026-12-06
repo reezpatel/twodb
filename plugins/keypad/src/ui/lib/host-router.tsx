@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
 
-export const DEFAULT_BASE_PATH = "/two-draw";
+export const DEFAULT_BASE_PATH = "/keypad";
 
 export function normalizeBasePath(path: string | undefined): string {
   const value = path?.trim() || DEFAULT_BASE_PATH;
@@ -96,12 +96,24 @@ export interface HostRouter extends HostRoute {
 }
 
 export interface RouteInfo {
-  /** "all" | "trash" | "record" | "index" */
-  name: "index" | "all" | "trash" | "record";
+  /** "all" | "trash" (→ the active Space) · "space" (`/space/:spaceId/all|trash`) · "record" (`/<id>`) · "index" */
+  name: "index" | "all" | "trash" | "space" | "record";
   id?: string;
+  /** `space` routes: the Space named in the path */
+  spaceId?: string;
+  /** `space` routes: "all" | "trash" */
+  section?: "all" | "trash";
 }
 
-/** Route table: `/all` → all docs, `/trash` → trash, `/<id>` → a record, anything else (incl. unknown) → the index (→ `/all`). */
+const SPACE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * Route table (Space is a top-level entity, so Space-scoped pages name it in the path):
+ *   /space/:spaceId/all · /space/:spaceId/trash   → a Space's "All docs" / trash
+ *   /all · /trash                                 → the active Space's (kept for old links)
+ *   /<id>                                         → a record (its Space is intrinsic)
+ * anything else (incl. unknown) → the index (→ the active Space's "All docs").
+ */
 export function parseDrawRoute(path: string): RouteInfo {
   const segments = path
     .split("/")
@@ -113,7 +125,14 @@ export function parseDrawRoute(path: string): RouteInfo {
     if (segments[0] === "trash") return { name: "trash" };
     return { name: "record", id: segments[0] };
   }
+  if (segments.length === 3 && segments[0] === "space" && SPACE_ID_RE.test(segments[1]!) && (segments[2] === "all" || segments[2] === "trash"))
+    return { name: "space", spaceId: segments[1]!, section: segments[2] as "all" | "trash" };
   return { name: "index" };
+}
+
+/** Path of a Space-scoped page: `/space/<id>/all` · `/space/<id>/trash`. */
+export function spacePath(spaceId: string, section: "all" | "trash" = "all"): string {
+  return `/space/${encodeURIComponent(spaceId)}/${section}`;
 }
 
 /**
