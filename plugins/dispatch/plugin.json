@@ -8,8 +8,13 @@
   "protocol": {
     "major": 1,
     "entry": "./dist/server.js",
-    "websocketPaths": ["/runners/*/term", "/runners/*/proxy-ws"],
-    "publicWebsocketPaths": ["/runner-ws"]
+    "websocketPaths": [
+      "/runners/*/term",
+      "/runners/*/proxy-ws"
+    ],
+    "publicWebsocketPaths": [
+      "/runner-ws"
+    ]
   },
   "ui": {
     "entry": "./dist/ui.js",
@@ -26,7 +31,9 @@
   },
   "permissions": {
     "mode": "declared",
-    "requests": [],
+    "requests": [
+      "bridge.receive"
+    ],
     "publishes": [],
     "subscribes": []
   },
@@ -187,7 +194,9 @@
           "operationId": "listDispatchRunners",
           "summary": "List runners",
           "description": "List runners\n\nThe gateway forwards query parameters to `runners.list` and returns its result as JSON.",
-          "tags": ["Runners"],
+          "tags": [
+            "Runners"
+          ],
           "parameters": [],
           "responses": {
             "200": {
@@ -198,7 +207,14 @@
                     "type": "array",
                     "items": {
                       "type": "object",
-                      "required": ["id", "name", "status", "meta", "lastSeenAt", "createdAt"],
+                      "required": [
+                        "id",
+                        "name",
+                        "status",
+                        "meta",
+                        "lastSeenAt",
+                        "createdAt"
+                      ],
                       "properties": {
                         "id": {
                           "type": "string"
@@ -208,14 +224,20 @@
                         },
                         "status": {
                           "type": "string",
-                          "enum": ["online", "offline"]
+                          "enum": [
+                            "online",
+                            "offline"
+                          ]
                         },
                         "meta": {
                           "type": "object",
                           "additionalProperties": true
                         },
                         "lastSeenAt": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "createdAt": {
                           "type": "string",
@@ -239,7 +261,9 @@
           "operationId": "createDispatchRunner",
           "summary": "Create a runner",
           "description": "Create a runner and return its one-time authentication key.\n\nThe gateway forwards the JSON request body to `runners.create` and returns its result as JSON.",
-          "tags": ["Runners"],
+          "tags": [
+            "Runners"
+          ],
           "requestBody": {
             "required": true,
             "content": {
@@ -266,11 +290,21 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["runner", "key"],
+                    "required": [
+                      "runner",
+                      "key"
+                    ],
                     "properties": {
                       "runner": {
                         "type": "object",
-                        "required": ["id", "name", "status", "meta", "lastSeenAt", "createdAt"],
+                        "required": [
+                          "id",
+                          "name",
+                          "status",
+                          "meta",
+                          "lastSeenAt",
+                          "createdAt"
+                        ],
                         "properties": {
                           "id": {
                             "type": "string"
@@ -280,14 +314,20 @@
                           },
                           "status": {
                             "type": "string",
-                            "enum": ["online", "offline"]
+                            "enum": [
+                              "online",
+                              "offline"
+                            ]
                           },
                           "meta": {
                             "type": "object",
                             "additionalProperties": true
                           },
                           "lastSeenAt": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "createdAt": {
                             "type": "string",
@@ -316,7 +356,9 @@
           "operationId": "deleteDispatchRunner",
           "summary": "Delete a runner",
           "description": "Delete a runner\n\nThe gateway forwards query parameters to `runners.delete` and returns its result as JSON.",
-          "tags": ["Runners"],
+          "tags": [
+            "Runners"
+          ],
           "parameters": [
             {
               "name": "name",
@@ -335,7 +377,9 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["ok"],
+                    "required": [
+                      "ok"
+                    ],
                     "properties": {
                       "ok": {
                         "type": "boolean"
@@ -357,7 +401,9 @@
           "operationId": "listDispatchEnrollments",
           "summary": "List enrollment tokens",
           "description": "List enrollment tokens\n\nThe gateway forwards query parameters to `enrollment.list` and returns its result as JSON.",
-          "tags": ["Enrollment"],
+          "tags": [
+            "Enrollment"
+          ],
           "parameters": [],
           "responses": {
             "200": {
@@ -368,7 +414,14 @@
                     "type": "array",
                     "items": {
                       "type": "object",
-                      "required": ["id", "name", "enrollCount", "lastUsedAt", "expiresAt", "createdAt"],
+                      "required": [
+                        "id",
+                        "name",
+                        "enrollCount",
+                        "lastUsedAt",
+                        "expiresAt",
+                        "createdAt"
+                      ],
                       "properties": {
                         "id": {
                           "type": "string"
@@ -380,10 +433,16 @@
                           "type": "integer"
                         },
                         "lastUsedAt": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "expiresAt": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "createdAt": {
                           "type": "string",
@@ -407,7 +466,9 @@
           "operationId": "createDispatchEnrollment",
           "summary": "Create an enrollment token",
           "description": "Create an enrollment token\n\nThe gateway forwards the JSON request body to `enrollment.create` and returns its result as JSON.",
-          "tags": ["Enrollment"],
+          "tags": [
+            "Enrollment"
+          ],
           "requestBody": {
             "required": true,
             "content": {
@@ -440,11 +501,21 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["token", "key"],
+                    "required": [
+                      "token",
+                      "key"
+                    ],
                     "properties": {
                       "token": {
                         "type": "object",
-                        "required": ["id", "name", "enrollCount", "lastUsedAt", "expiresAt", "createdAt"],
+                        "required": [
+                          "id",
+                          "name",
+                          "enrollCount",
+                          "lastUsedAt",
+                          "expiresAt",
+                          "createdAt"
+                        ],
                         "properties": {
                           "id": {
                             "type": "string"
@@ -456,10 +527,16 @@
                             "type": "integer"
                           },
                           "lastUsedAt": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "expiresAt": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "createdAt": {
                             "type": "string",
@@ -488,7 +565,9 @@
           "operationId": "deleteDispatchEnrollment",
           "summary": "Revoke an enrollment token",
           "description": "Revoke an enrollment token\n\nThe gateway forwards query parameters to `enrollment.delete` and returns its result as JSON.",
-          "tags": ["Enrollment"],
+          "tags": [
+            "Enrollment"
+          ],
           "parameters": [
             {
               "name": "id",
@@ -508,7 +587,9 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["ok"],
+                    "required": [
+                      "ok"
+                    ],
                     "properties": {
                       "ok": {
                         "type": "boolean"
@@ -530,14 +611,19 @@
           "operationId": "runDispatchCommand",
           "summary": "Execute a command",
           "description": "Run a command on an online runner and wait for its output.\n\nThe gateway forwards the JSON request body to `exec.run` and returns its result as JSON.",
-          "tags": ["Execution"],
+          "tags": [
+            "Execution"
+          ],
           "requestBody": {
             "required": true,
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["runnerId", "command"],
+                  "required": [
+                    "runnerId",
+                    "command"
+                  ],
                   "properties": {
                     "runnerId": {
                       "type": "string",
@@ -612,14 +698,19 @@
           "operationId": "startDispatchCall",
           "summary": "Start a streamed call",
           "description": "Start a streamed call\n\nThe gateway forwards the JSON request body to `calls.start` and returns its result as JSON.",
-          "tags": ["Execution"],
+          "tags": [
+            "Execution"
+          ],
           "requestBody": {
             "required": true,
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["runnerId", "command"],
+                  "required": [
+                    "runnerId",
+                    "command"
+                  ],
                   "properties": {
                     "runnerId": {
                       "type": "string",
@@ -687,7 +778,9 @@
           "operationId": "getDispatchCallEvents",
           "summary": "Read streamed call events",
           "description": "Read streamed call events\n\nThe gateway forwards query parameters to `calls.events` and returns its result as JSON.",
-          "tags": ["Execution"],
+          "tags": [
+            "Execution"
+          ],
           "parameters": [
             {
               "name": "callId",
@@ -717,7 +810,9 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["events"],
+                    "required": [
+                      "events"
+                    ],
                     "properties": {
                       "events": {
                         "type": "array",
@@ -743,7 +838,9 @@
           "operationId": "listDispatchJobs",
           "summary": "List durable jobs",
           "description": "List durable jobs\n\nThe gateway forwards query parameters to `jobs.list` and returns its result as JSON.",
-          "tags": ["Jobs"],
+          "tags": [
+            "Jobs"
+          ],
           "parameters": [
             {
               "name": "runnerId",
@@ -768,7 +865,12 @@
               "required": false,
               "schema": {
                 "type": "string",
-                "enum": ["running", "completed", "failed", "terminated"]
+                "enum": [
+                  "running",
+                  "completed",
+                  "failed",
+                  "terminated"
+                ]
               }
             },
             {
@@ -792,7 +894,17 @@
                     "type": "array",
                     "items": {
                       "type": "object",
-                      "required": ["id", "runnerId", "runnerName", "resourceId", "command", "status", "exitCode", "startedAt", "endedAt"],
+                      "required": [
+                        "id",
+                        "runnerId",
+                        "runnerName",
+                        "resourceId",
+                        "command",
+                        "status",
+                        "exitCode",
+                        "startedAt",
+                        "endedAt"
+                      ],
                       "properties": {
                         "id": {
                           "type": "string"
@@ -801,27 +913,44 @@
                           "type": "string"
                         },
                         "runnerName": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "resourceId": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "command": {
                           "type": "string"
                         },
                         "status": {
                           "type": "string",
-                          "enum": ["running", "completed", "failed", "terminated"]
+                          "enum": [
+                            "running",
+                            "completed",
+                            "failed",
+                            "terminated"
+                          ]
                         },
                         "exitCode": {
-                          "type": ["integer", "null"]
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
                         },
                         "startedAt": {
                           "type": "string",
                           "format": "date-time"
                         },
                         "endedAt": {
-                          "type": ["string", "null"]
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       }
                     }
@@ -841,14 +970,19 @@
           "operationId": "createDispatchJob",
           "summary": "Create a durable job",
           "description": "Create a durable job\n\nThe gateway forwards the JSON request body to `jobs.create` and returns its result as JSON.",
-          "tags": ["Jobs"],
+          "tags": [
+            "Jobs"
+          ],
           "requestBody": {
             "required": true,
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["runnerId", "command"],
+                  "required": [
+                    "runnerId",
+                    "command"
+                  ],
                   "properties": {
                     "runnerId": {
                       "type": "string",
@@ -887,7 +1021,17 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["id", "runnerId", "runnerName", "resourceId", "command", "status", "exitCode", "startedAt", "endedAt"],
+                    "required": [
+                      "id",
+                      "runnerId",
+                      "runnerName",
+                      "resourceId",
+                      "command",
+                      "status",
+                      "exitCode",
+                      "startedAt",
+                      "endedAt"
+                    ],
                     "properties": {
                       "id": {
                         "type": "string"
@@ -896,27 +1040,44 @@
                         "type": "string"
                       },
                       "runnerName": {
-                        "type": ["string", "null"]
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "resourceId": {
-                        "type": ["string", "null"]
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "command": {
                         "type": "string"
                       },
                       "status": {
                         "type": "string",
-                        "enum": ["running", "completed", "failed", "terminated"]
+                        "enum": [
+                          "running",
+                          "completed",
+                          "failed",
+                          "terminated"
+                        ]
                       },
                       "exitCode": {
-                        "type": ["integer", "null"]
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
                       },
                       "startedAt": {
                         "type": "string",
                         "format": "date-time"
                       },
                       "endedAt": {
-                        "type": ["string", "null"]
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       }
                     }
                   }
@@ -935,7 +1096,9 @@
           "operationId": "getDispatchJob",
           "summary": "Get a durable job",
           "description": "Get a durable job\n\nThe gateway forwards query parameters to `jobs.get` and returns its result as JSON.",
-          "tags": ["Jobs"],
+          "tags": [
+            "Jobs"
+          ],
           "parameters": [
             {
               "name": "id",
@@ -955,7 +1118,17 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["id", "runnerId", "runnerName", "resourceId", "command", "status", "exitCode", "startedAt", "endedAt"],
+                    "required": [
+                      "id",
+                      "runnerId",
+                      "runnerName",
+                      "resourceId",
+                      "command",
+                      "status",
+                      "exitCode",
+                      "startedAt",
+                      "endedAt"
+                    ],
                     "properties": {
                       "id": {
                         "type": "string"
@@ -964,27 +1137,44 @@
                         "type": "string"
                       },
                       "runnerName": {
-                        "type": ["string", "null"]
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "resourceId": {
-                        "type": ["string", "null"]
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "command": {
                         "type": "string"
                       },
                       "status": {
                         "type": "string",
-                        "enum": ["running", "completed", "failed", "terminated"]
+                        "enum": [
+                          "running",
+                          "completed",
+                          "failed",
+                          "terminated"
+                        ]
                       },
                       "exitCode": {
-                        "type": ["integer", "null"]
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
                       },
                       "startedAt": {
                         "type": "string",
                         "format": "date-time"
                       },
                       "endedAt": {
-                        "type": ["string", "null"]
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       }
                     }
                   }
@@ -1003,7 +1193,9 @@
           "operationId": "getDispatchJobLogs",
           "summary": "Read durable job logs",
           "description": "Read durable job logs\n\nThe gateway forwards query parameters to `jobs.logs` and returns its result as JSON.",
-          "tags": ["Jobs"],
+          "tags": [
+            "Jobs"
+          ],
           "parameters": [
             {
               "name": "id",
@@ -1044,7 +1236,9 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["lines"],
+                    "required": [
+                      "lines"
+                    ],
                     "properties": {
                       "lines": {
                         "type": "array",
@@ -1080,14 +1274,18 @@
           "operationId": "terminateDispatchJob",
           "summary": "Terminate a durable job",
           "description": "Terminate a durable job\n\nThe gateway forwards the JSON request body to `jobs.terminate` and returns its result as JSON.",
-          "tags": ["Jobs"],
+          "tags": [
+            "Jobs"
+          ],
           "requestBody": {
             "required": true,
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["id"],
+                  "required": [
+                    "id"
+                  ],
                   "properties": {
                     "id": {
                       "type": "string",
@@ -1109,7 +1307,17 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["id", "runnerId", "runnerName", "resourceId", "command", "status", "exitCode", "startedAt", "endedAt"],
+                    "required": [
+                      "id",
+                      "runnerId",
+                      "runnerName",
+                      "resourceId",
+                      "command",
+                      "status",
+                      "exitCode",
+                      "startedAt",
+                      "endedAt"
+                    ],
                     "properties": {
                       "id": {
                         "type": "string"
@@ -1118,27 +1326,44 @@
                         "type": "string"
                       },
                       "runnerName": {
-                        "type": ["string", "null"]
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "resourceId": {
-                        "type": ["string", "null"]
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "command": {
                         "type": "string"
                       },
                       "status": {
                         "type": "string",
-                        "enum": ["running", "completed", "failed", "terminated"]
+                        "enum": [
+                          "running",
+                          "completed",
+                          "failed",
+                          "terminated"
+                        ]
                       },
                       "exitCode": {
-                        "type": ["integer", "null"]
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
                       },
                       "startedAt": {
                         "type": "string",
                         "format": "date-time"
                       },
                       "endedAt": {
-                        "type": ["string", "null"]
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       }
                     }
                   }
@@ -1157,14 +1382,18 @@
           "operationId": "sendDispatchJobInput",
           "summary": "Send input to a durable job",
           "description": "Send input to a durable job\n\nThe gateway forwards the JSON request body to `jobs.input` and returns its result as JSON.",
-          "tags": ["Jobs"],
+          "tags": [
+            "Jobs"
+          ],
           "requestBody": {
             "required": true,
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["id"],
+                  "required": [
+                    "id"
+                  ],
                   "properties": {
                     "id": {
                       "type": "string",
@@ -1194,7 +1423,9 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["ok"],
+                    "required": [
+                      "ok"
+                    ],
                     "properties": {
                       "ok": {
                         "type": "boolean"
@@ -1216,7 +1447,9 @@
           "operationId": "listDispatchPipelines",
           "summary": "List AI pipelines",
           "description": "List AI pipelines\n\nThe gateway forwards query parameters to `pipelines.list` and returns its result as JSON.",
-          "tags": ["Pipelines"],
+          "tags": [
+            "Pipelines"
+          ],
           "parameters": [],
           "responses": {
             "200": {
@@ -1257,14 +1490,20 @@
           "operationId": "runDispatchPipeline",
           "summary": "Run an AI pipeline",
           "description": "Run an AI pipeline\n\nThe gateway forwards the JSON request body to `pipelines.run` and returns its result as JSON.",
-          "tags": ["Pipelines"],
+          "tags": [
+            "Pipelines"
+          ],
           "requestBody": {
             "required": true,
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["runnerId", "pipeline", "runId"],
+                  "required": [
+                    "runnerId",
+                    "pipeline",
+                    "runId"
+                  ],
                   "properties": {
                     "runnerId": {
                       "type": "string"

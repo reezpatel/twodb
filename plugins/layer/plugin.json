@@ -1,0 +1,134 @@
+{
+  "manifestVersion": 1,
+  "id": "layer",
+  "name": "Layer",
+  "version": "1.0.0",
+  "description": "Miro-like boards where humans edit in the browser and LLM agents edit through the API, live: architecture/AWS/GCP/C4/ERD/flowchart/swimlane diagrams plus Markdown docs with Mermaid",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js",
+    "websocketPaths": ["/boards/*/ws"]
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/layer",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": true,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["bridge.receive", "storage.read", "storage.write"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [],
+  "rpc": [
+    { "method": "boards.list", "description": "List boards and board groups in the caller's workspace (optionally one space). Every workspace member can read and write every board.", "example": {} },
+    { "method": "groups.list", "description": "List board groups. A group is a named collection of boards labelled with a space; boards are created into a group.", "example": {} },
+    { "method": "boards.create", "description": "Create a board. kind 'diagram' is a canvas for architecture/AWS/GCP/ERD/flowchart/process diagrams; kind 'doc' is a Markdown document whose mermaid blocks render as diagrams. The board goes into a group: pass an existing groupId, or a groupName to find-or-create (default 'General'); a new group takes a spaceId (default: the caller's first space).", "example": { "name": "Checkout architecture", "kind": "diagram", "groupName": "System" } },
+    { "method": "boards.get", "description": "Get a board with its current content: all items (diagram) or the markdown + version (doc), plus seq for resuming live events.", "example": { "id": "board-id" } },
+    { "method": "boards.update", "description": "Rename a board or change its description.", "example": { "id": "board-id", "name": "New name" } },
+    { "method": "boards.delete", "description": "Soft-delete a board.", "example": { "id": "board-id" } },
+    { "method": "items.list", "description": "List items of a diagram board. Positions are relative to the parent item (children of groups/lanes move with them). Filter with type (shape|group|pool|lane|entity|edge|sticky|text|image) or parentId.", "example": { "id": "board-id" } },
+    { "method": "ops.apply", "description": "Apply a batch of create/update/delete ops in ONE transaction = ONE undo step for the human (label is shown to them). Deleting an item also deletes its children and attached edges. Returns the new state of touched items and inverse ops that revert the batch. Ops that cannot apply (missing id, version conflict, duplicate key) are reported in skipped and the rest still apply.", "example": { "id": "board-id", "ops": [{ "op": "create", "item": { "type": "sticky", "x": 100, "y": 100, "data": { "text": "hello" } } }], "label": "AI: note" } },
+    { "method": "items.create", "description": "Convenience wrapper over ops.apply: creates items. Item data depends on type — shape {pack,shape,text,icon,…}, group {kind,title,…}, entity {name,columns[]}, edge {from:{itemId,handle?},to:{…},label,kind,cardinality}, sticky {text,color}, text {text}. See catalog.get for shapes, group kinds and icons.", "example": { "id": "board-id", "items": [{ "type": "sticky", "x": 100, "y": 100, "data": { "text": "hello" } }] } },
+    { "method": "items.patch", "description": "Update one item. data is shallow-merged (a null value removes a key). Pass ifVersion to guard against concurrent edits.", "example": { "id": "board-id", "itemId": "item-id", "x": 200 } },
+    { "method": "items.delete", "description": "Delete one item together with its children and attached edges.", "example": { "id": "board-id", "itemId": "item-id" } },
+    { "method": "events.list", "description": "Change log of a board (who changed what, with inverse ops). since returns events with seq greater than it. The same events stream live over the WebSocket.", "example": { "id": "board-id", "since": 0 } },
+    { "method": "events.undo", "description": "Revert one past batch by applying its stored inverse ops (itself a new, undoable batch). Items edited since may make parts of the undo skipped.", "example": { "id": "board-id", "seq": 3 } },
+    { "method": "doc.get", "description": "Get a doc board's markdown and version.", "example": { "id": "board-id" } },
+    { "method": "doc.put", "description": "Replace a doc board's markdown. Pass ifVersion to fail with version_conflict if someone edited since you read it.", "example": { "id": "board-id", "markdown": "# Title\n\nBody" } },
+    { "method": "doc.patch", "description": "Edit a doc board in place without resending it: append/prepend, replace_section (by heading text; replaces everything up to the next heading of the same or higher level) or replace (find → with). Ops apply in order, atomically.", "example": { "id": "board-id", "ops": [{ "op": "append", "markdown": "## New section\ncontent" }] } },
+    { "method": "build.diagram", "description": "PRIMARY AGENT ENDPOINT for architecture, cloud (AWS/GCP), C4 and flowchart diagrams. Describe the graph — nested groups (style ids like aws-cloud, aws-vpc, aws-subnet-private, gcp-project, boundary), nodes (label, icon id or phrase, shape) and edges (label, step, kind sync|async|data) — and the server computes positions (ELK layered layout, orthogonal edges, nested containers). Items are matched by key, so calling again with mode=merge updates/extends the diagram without disturbing parts the human moved by hand. mode=replace wipes the board first.", "example": { "id": "board-id", "label": "AI: checkout architecture", "groups": [{ "key": "vpc", "title": "VPC", "style": "aws-vpc" }], "nodes": [{ "key": "web", "label": "Web", "icon": "logos:react" }, { "key": "api", "label": "API", "icon": "logos:aws-lambda", "parent": "vpc" }], "edges": [{ "from": "web", "to": "api", "label": "HTTPS", "step": 1 }] } },
+    { "method": "build.erd", "description": "Build an entity-relationship diagram: entities with typed columns (pk, fk 'entity.column', nullable, unique). Relations are derived from column fks (crow's-foot cardinality inferred from nullable/unique) and can be added explicitly. Each column is its own connection point, so relation lines attach to the exact row.", "example": { "id": "board-id", "entities": [{ "key": "users", "name": "users", "columns": [{ "name": "id", "type": "uuid", "pk": true }, { "name": "org_id", "type": "uuid", "fk": "orgs.id" }] }] } },
+    { "method": "build.process", "description": "Build a swimlane process map: lanes, steps (each in a lane, with a flowchart/BPMN shape such as process, decision, terminator, task, start-event, gateway-exclusive) and flows between steps. Steps are layered left→right in flow order, inside their lane.", "example": { "id": "board-id", "lanes": [{ "key": "dev", "title": "Dev" }], "steps": [{ "key": "build", "lane": "dev", "label": "Build" }], "flows": [] } },
+    { "method": "build.mermaid", "description": "Import Mermaid source as native, editable items. Supported: flowchart/graph (shapes, subgraphs, edge labels, dashed/bidirectional links) and erDiagram. Other Mermaid types are rejected — use build.diagram, or write them into a doc board where mermaid blocks render as-is.", "example": { "id": "board-id", "source": "flowchart LR\nA[Square] --> B(Round)" } },
+    { "method": "build.relayout", "description": "Tidy up: re-runs auto-layout over the whole board, or over the children of groupId. Hand-placed (pinned) items are kept unless includePinned. Swimlane pools are left alone.", "example": { "id": "board-id", "direction": "LR" } },
+    { "method": "board.describe", "description": "Compact text outline of a board — groups as a tree, nodes with icons, ERD tables, lanes and connections written as 'a --label--> b' — so an agent can read back what is there. Doc boards return their markdown.", "example": { "id": "board-id" } },
+    { "method": "icons.search", "description": "Search the bundled icon sets: logos (tech brands + AWS services, e.g. logos:aws-lambda), gcp (Google Cloud products, e.g. gcp:bigquery), carbon (generic infrastructure) and mdi. Use the returned id as a node's icon.", "example": { "q": "kafka", "limit": 20 } },
+    { "method": "catalog.get", "description": "Everything a client needs to build diagrams: shape packs and shape ids, group styles (AWS/GCP/C4), edge kinds, cardinalities and icon sets.", "example": {} }
+  ],
+  "http": {
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/boards",
+        "rpc": "boards.list",
+        "description": "List boards",
+        "openapi": {
+          "operationId": "listLayerBoards",
+          "summary": "List boards",
+          "description": "The gateway forwards query parameters to boards.list and returns its result as JSON.",
+          "tags": ["Boards"],
+          "parameters": [
+            { "name": "spaceId", "in": "query", "schema": { "type": "string" }, "description": "Only boards in this space's groups" }
+          ],
+          "responses": {
+            "200": { "description": "Boards and groups", "content": { "application/json": { "schema": { "type": "object" } } } }
+          }
+        }
+      },
+      { "method": "GET", "path": "/groups", "rpc": "groups.list", "description": "List board groups" },
+      { "method": "POST", "path": "/boards", "rpc": "boards.create", "description": "Create a board" },
+      { "method": "GET", "path": "/boards/*", "rpc": "boards.get", "description": "Get a board with items or doc" },
+      { "method": "PATCH", "path": "/boards/*", "rpc": "boards.update", "description": "Rename / edit board meta" },
+      { "method": "DELETE", "path": "/boards/*", "rpc": "boards.delete", "description": "Soft-delete a board" },
+      { "method": "GET", "path": "/boards/*/items", "rpc": "items.list", "description": "List items" },
+      { "method": "POST", "path": "/boards/*/ops", "rpc": "ops.apply", "description": "Apply a batch of ops" },
+      { "method": "POST", "path": "/boards/*/items", "rpc": "items.create", "description": "Create items" },
+      { "method": "PATCH", "path": "/boards/*/items/*", "rpc": "items.patch", "description": "Update one item" },
+      { "method": "DELETE", "path": "/boards/*/items/*", "rpc": "items.delete", "description": "Delete one item" },
+      { "method": "GET", "path": "/boards/*/events", "rpc": "events.list", "description": "Board event log" },
+      { "method": "POST", "path": "/boards/*/events/*/undo", "rpc": "events.undo", "description": "Undo one batch" },
+      { "method": "GET", "path": "/boards/*/doc", "rpc": "doc.get", "description": "Get doc markdown" },
+      { "method": "PUT", "path": "/boards/*/doc", "rpc": "doc.put", "description": "Replace doc markdown" },
+      { "method": "PATCH", "path": "/boards/*/doc", "rpc": "doc.patch", "description": "Edit doc in place" },
+      { "method": "POST", "path": "/boards/*/diagram", "rpc": "build.diagram", "description": "Build a diagram (agent endpoint)" },
+      { "method": "POST", "path": "/boards/*/erd", "rpc": "build.erd", "description": "Build an ER diagram" },
+      { "method": "POST", "path": "/boards/*/process", "rpc": "build.process", "description": "Build a swimlane process map" },
+      { "method": "POST", "path": "/boards/*/mermaid", "rpc": "build.mermaid", "description": "Import Mermaid as editable items" },
+      { "method": "POST", "path": "/boards/*/layout", "rpc": "build.relayout", "description": "Re-run auto-layout" },
+      { "method": "GET", "path": "/boards/*/describe", "rpc": "board.describe", "description": "Compact board outline for agents" },
+      { "method": "GET", "path": "/icons/search", "rpc": "icons.search", "description": "Search bundled icons" },
+      { "method": "GET", "path": "/catalog", "rpc": "catalog.get", "description": "Shapes, group styles, icon sets" },
+      {
+        "method": "GET",
+        "path": "/icons/*/*",
+        "description": "Serve one icon as an SVG image (optional color recolours monochrome sets)",
+        "response": "envelope",
+        "openapi": {
+          "operationId": "getLayerIcon",
+          "summary": "One icon SVG",
+          "tags": ["Icons"],
+          "parameters": [
+            { "name": "set", "in": "path", "required": true, "schema": { "type": "string" } },
+            { "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }
+          ],
+          "responses": { "200": { "description": "SVG image", "content": { "image/svg+xml": { "schema": { "type": "string" } } } } }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/assets/*",
+        "description": "Stream an uploaded image (SVG served sandboxed)",
+        "response": "envelope"
+      },
+      {
+        "method": "POST",
+        "path": "/boards/*/assets",
+        "description": "Upload an image (multipart/form-data, field 'file'; max 10 MB)",
+        "response": "json",
+        "maxBodyBytes": 11534336
+      }
+    ]
+  }
+}
+

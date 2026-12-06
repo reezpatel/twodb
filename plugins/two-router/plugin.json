@@ -8,7 +8,9 @@
   "protocol": {
     "major": 1,
     "entry": "./dist/server.js",
-    "websocketPaths": ["/completions/stream"]
+    "websocketPaths": [
+      "/completions/stream"
+    ]
   },
   "ui": {
     "entry": "./dist/ui.js",
@@ -25,8 +27,15 @@
   },
   "permissions": {
     "mode": "declared",
-    "requests": ["spaces.validate", "bridge.receive", "secrets.plugin", "events.publish"],
-    "publishes": ["two-router.completion.recorded"],
+    "requests": [
+      "spaces.validate",
+      "bridge.receive",
+      "secrets.plugin",
+      "events.publish"
+    ],
+    "publishes": [
+      "two-router.completion.recorded"
+    ],
     "subscribes": []
   },
   "delegations": [],
@@ -40,14 +49,19 @@
         "openapi": {
           "summary": "Create a chat completion",
           "description": "OpenAI-compatible chat completion. Set `stream: true` for Server-Sent Events. Select a connection with `connectionId`, `connectionName`, or a `<connection>/<model>` model ID.",
-          "tags": ["Completions"],
+          "tags": [
+            "Completions"
+          ],
           "requestBody": {
             "required": true,
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["model", "messages"],
+                  "required": [
+                    "model",
+                    "messages"
+                  ],
                   "properties": {
                     "model": {
                       "type": "string",
@@ -65,11 +79,18 @@
                       "minItems": 1,
                       "items": {
                         "type": "object",
-                        "required": ["role", "content"],
+                        "required": [
+                          "role",
+                          "content"
+                        ],
                         "properties": {
                           "role": {
                             "type": "string",
-                            "enum": ["system", "user", "assistant"]
+                            "enum": [
+                              "system",
+                              "user",
+                              "assistant"
+                            ]
                           },
                           "content": {
                             "description": "Text or an OpenAI-compatible multimodal content array."
@@ -172,14 +193,19 @@
         "openapi": {
           "summary": "Create a chat completion",
           "description": "OpenAI-compatible chat completion. Set `stream: true` for Server-Sent Events. Select a connection with `connectionId`, `connectionName`, or a `<connection>/<model>` model ID.",
-          "tags": ["Completions"],
+          "tags": [
+            "Completions"
+          ],
           "requestBody": {
             "required": true,
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["model", "messages"],
+                  "required": [
+                    "model",
+                    "messages"
+                  ],
                   "properties": {
                     "model": {
                       "type": "string",
@@ -197,11 +223,18 @@
                       "minItems": 1,
                       "items": {
                         "type": "object",
-                        "required": ["role", "content"],
+                        "required": [
+                          "role",
+                          "content"
+                        ],
                         "properties": {
                           "role": {
                             "type": "string",
-                            "enum": ["system", "user", "assistant"]
+                            "enum": [
+                              "system",
+                              "user",
+                              "assistant"
+                            ]
                           },
                           "content": {
                             "description": "Text or an OpenAI-compatible multimodal content array."
@@ -304,7 +337,9 @@
         "openapi": {
           "summary": "List available models",
           "description": "Invokes `models.openai`. The result is an OpenAI-compatible model list aggregated across connections visible to the API key's workspace and Space scope.",
-          "tags": ["Models"],
+          "tags": [
+            "Models"
+          ],
           "operationId": "listModels",
           "parameters": [],
           "responses": {
@@ -314,7 +349,10 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["object", "data"],
+                    "required": [
+                      "object",
+                      "data"
+                    ],
                     "properties": {
                       "object": {
                         "type": "string",
@@ -324,7 +362,12 @@
                         "type": "array",
                         "items": {
                           "type": "object",
-                          "required": ["id", "object", "created", "owned_by"],
+                          "required": [
+                            "id",
+                            "object",
+                            "created",
+                            "owned_by"
+                          ],
                           "properties": {
                             "id": {
                               "type": "string",
@@ -348,13 +391,22 @@
                               "type": "string"
                             },
                             "display_name": {
-                              "type": ["string", "null"]
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "context_window": {
-                              "type": ["integer", "null"]
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             },
                             "thinking": {
-                              "type": ["boolean", "null"]
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
                             },
                             "thinking_level": {
                               "type": "array",
@@ -375,22 +427,40 @@
                               }
                             },
                             "temperature": {
-                              "type": ["number", "null"]
+                              "type": [
+                                "number",
+                                "null"
+                              ]
                             },
                             "max_input_tokens": {
-                              "type": ["integer", "null"]
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             },
                             "max_output_tokens": {
-                              "type": ["integer", "null"]
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             },
                             "cost_per_million_input": {
-                              "type": ["number", "null"]
+                              "type": [
+                                "number",
+                                "null"
+                              ]
                             },
                             "cost_per_million_output": {
-                              "type": ["number", "null"]
+                              "type": [
+                                "number",
+                                "null"
+                              ]
                             },
                             "cost_per_million_cache_read": {
-                              "type": ["number", "null"]
+                              "type": [
+                                "number",
+                                "null"
+                              ]
                             }
                           }
                         }
@@ -424,7 +494,9 @@
         "openapi": {
           "summary": "List available models",
           "description": "Invokes `models.openai`. The result is an OpenAI-compatible model list aggregated across connections visible to the API key's workspace and Space scope.",
-          "tags": ["Models"],
+          "tags": [
+            "Models"
+          ],
           "operationId": "listModelsAlias",
           "parameters": [],
           "responses": {
@@ -434,7 +506,10 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["object", "data"],
+                    "required": [
+                      "object",
+                      "data"
+                    ],
                     "properties": {
                       "object": {
                         "type": "string",
@@ -444,7 +519,12 @@
                         "type": "array",
                         "items": {
                           "type": "object",
-                          "required": ["id", "object", "created", "owned_by"],
+                          "required": [
+                            "id",
+                            "object",
+                            "created",
+                            "owned_by"
+                          ],
                           "properties": {
                             "id": {
                               "type": "string",
@@ -468,13 +548,22 @@
                               "type": "string"
                             },
                             "display_name": {
-                              "type": ["string", "null"]
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "context_window": {
-                              "type": ["integer", "null"]
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             },
                             "thinking": {
-                              "type": ["boolean", "null"]
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
                             },
                             "thinking_level": {
                               "type": "array",
@@ -495,22 +584,40 @@
                               }
                             },
                             "temperature": {
-                              "type": ["number", "null"]
+                              "type": [
+                                "number",
+                                "null"
+                              ]
                             },
                             "max_input_tokens": {
-                              "type": ["integer", "null"]
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             },
                             "max_output_tokens": {
-                              "type": ["integer", "null"]
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             },
                             "cost_per_million_input": {
-                              "type": ["number", "null"]
+                              "type": [
+                                "number",
+                                "null"
+                              ]
                             },
                             "cost_per_million_output": {
-                              "type": ["number", "null"]
+                              "type": [
+                                "number",
+                                "null"
+                              ]
                             },
                             "cost_per_million_cache_read": {
-                              "type": ["number", "null"]
+                              "type": [
+                                "number",
+                                "null"
+                              ]
                             }
                           }
                         }
@@ -544,7 +651,9 @@
         "openapi": {
           "summary": "Transcribe audio",
           "description": "Multipart data is streamed byte-for-byte to the provider; no buffering or base64 encoding.",
-          "tags": ["Audio"],
+          "tags": [
+            "Audio"
+          ],
           "parameters": [
             {
               "name": "connectionId",
@@ -569,7 +678,10 @@
               "multipart/form-data": {
                 "schema": {
                   "type": "object",
-                  "required": ["file", "model"],
+                  "required": [
+                    "file",
+                    "model"
+                  ],
                   "properties": {
                     "file": {
                       "type": "string",
@@ -587,7 +699,13 @@
                     },
                     "response_format": {
                       "type": "string",
-                      "enum": ["json", "text", "srt", "verbose_json", "vtt"]
+                      "enum": [
+                        "json",
+                        "text",
+                        "srt",
+                        "verbose_json",
+                        "vtt"
+                      ]
                     }
                   }
                 }
@@ -633,7 +751,9 @@
         "openapi": {
           "summary": "Transcribe audio",
           "description": "Multipart data is streamed byte-for-byte to the provider; no buffering or base64 encoding.",
-          "tags": ["Audio"],
+          "tags": [
+            "Audio"
+          ],
           "parameters": [
             {
               "name": "connectionId",
@@ -658,7 +778,10 @@
               "multipart/form-data": {
                 "schema": {
                   "type": "object",
-                  "required": ["file", "model"],
+                  "required": [
+                    "file",
+                    "model"
+                  ],
                   "properties": {
                     "file": {
                       "type": "string",
@@ -676,7 +799,13 @@
                     },
                     "response_format": {
                       "type": "string",
-                      "enum": ["json", "text", "srt", "verbose_json", "vtt"]
+                      "enum": [
+                        "json",
+                        "text",
+                        "srt",
+                        "verbose_json",
+                        "vtt"
+                      ]
                     }
                   }
                 }
@@ -722,7 +851,9 @@
         "openapi": {
           "summary": "Record a tool invocation",
           "description": "Invokes `tools.log` to record tool usage for a visible connection. The connection can be selected by ID or name.",
-          "tags": ["Usage"],
+          "tags": [
+            "Usage"
+          ],
           "operationId": "recordToolInvocation",
           "requestBody": {
             "required": true,
@@ -730,7 +861,9 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["tool"],
+                  "required": [
+                    "tool"
+                  ],
                   "properties": {
                     "tool": {
                       "type": "string",
@@ -745,7 +878,10 @@
                     },
                     "status": {
                       "type": "string",
-                      "enum": ["ok", "error"],
+                      "enum": [
+                        "ok",
+                        "error"
+                      ],
                       "default": "ok"
                     },
                     "latencyMs": {
@@ -770,7 +906,9 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["ok"],
+                    "required": [
+                      "ok"
+                    ],
                     "properties": {
                       "ok": {
                         "type": "boolean",
@@ -798,7 +936,9 @@
         "openapi": {
           "summary": "Summarize token usage",
           "description": "Invokes `usage.summary`. Results group successful usage by connection and model within the requested lookback window.",
-          "tags": ["Usage"],
+          "tags": [
+            "Usage"
+          ],
           "operationId": "getUsageSummary",
           "parameters": [
             {
@@ -822,7 +962,11 @@
                 "application/json": {
                   "schema": {
                     "type": "object",
-                    "required": ["since", "days", "rows"],
+                    "required": [
+                      "since",
+                      "days",
+                      "rows"
+                    ],
                     "properties": {
                       "since": {
                         "type": "string",
@@ -835,7 +979,13 @@
                         "type": "array",
                         "items": {
                           "type": "object",
-                          "required": ["connection_id", "model", "calls", "input_tokens", "output_tokens"],
+                          "required": [
+                            "connection_id",
+                            "model",
+                            "calls",
+                            "input_tokens",
+                            "output_tokens"
+                          ],
                           "properties": {
                             "connection_id": {
                               "type": "string"
@@ -899,7 +1049,9 @@
         "name": "my-openai",
         "provider": "openai",
         "apiKey": "sk-\u2026",
-        "spaceIds": ["<space-id>"]
+        "spaceIds": [
+          "<space-id>"
+        ]
       }
     },
     {
@@ -1038,6 +1190,34 @@
             "content": "Hello"
           }
         ]
+      }
+    },
+    {
+      "method": "completions.start",
+      "description": "Server-side streaming (bridge.invoke is unary): same payload as completions.create (stream forced true). Returns {streamId} immediately; the upstream runs in the background, buffered ~5 min after done. Workspace-scoped.",
+      "example": {
+        "model": "my-openai/gpt-5.2",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ]
+      }
+    },
+    {
+      "method": "completions.poll",
+      "description": "Long-poll (up to ~15s) for OpenAI SSE chunk strings after seq `after`. Returns {chunks:[{seq,data}], nextAfter, done, error?:{status,message}, status?}. Pass nextAfter as the next `after`.",
+      "example": {
+        "streamId": "<id>",
+        "after": 0
+      }
+    },
+    {
+      "method": "completions.cancel",
+      "description": "Abort a stream's upstream request. Returns {ok:true}; remaining buffered chunks can still be polled.",
+      "example": {
+        "streamId": "<id>"
       }
     },
     {

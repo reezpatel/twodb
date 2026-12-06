@@ -1,0 +1,662 @@
+{
+  "manifestVersion": 1,
+  "id": "toolkit",
+  "name": "Toolkit",
+  "version": "1.0.0",
+  "description": "External MCP servers, API connectors, and the TwoDB app surface as agent tools",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/toolkit",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": true,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "allow-all-internal",
+    "requests": [
+      "storage.presign",
+      "events.publish",
+      "bridge.invoke",
+      "bridge.receive",
+      "secrets.plugin",
+      "crypto",
+      "notifications.send",
+      "preferences",
+      "spaces.validate"
+    ],
+    "publishes": [
+      "toolkit.connector.event"
+    ],
+    "subscribes": []
+  },
+  "delegations": [
+    {
+      "target": "dispatch",
+      "capabilities": [
+        "*"
+      ],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    },
+    {
+      "target": "console",
+      "capabilities": [
+        "registry.installed"
+      ],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    },
+    {
+      "target": "decode",
+      "capabilities": [
+        "agents.list"
+      ],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    },
+    {
+      "target": "two-router",
+      "capabilities": [
+        "*"
+      ],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    },
+    {
+      "target": "keypad",
+      "capabilities": [
+        "*"
+      ],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    }
+  ],
+  "rpc": [
+    {
+      "method": "mcp.list",
+      "description": "List the workspace's external MCP servers.",
+      "example": {}
+    },
+    {
+      "method": "mcp.create",
+      "description": "Register an external MCP server (name, http/sse url, transport, headers, scope).",
+      "example": {
+        "name": "linear",
+        "url": "https://mcp.linear.app/sse"
+      }
+    },
+    {
+      "method": "mcp.update",
+      "description": "Update an MCP server's name/url/transport/headers/enabled/scope/agentIds.",
+      "example": {
+        "id": "01J\u2026",
+        "enabled": false
+      }
+    },
+    {
+      "method": "mcp.delete",
+      "description": "Remove an MCP server.",
+      "example": {
+        "id": "01J\u2026"
+      }
+    },
+    {
+      "method": "mcp.import",
+      "description": "Import a standard mcpServers JSON document (VS Code / Claude Desktop / Cursor format).",
+      "example": {
+        "json": "{\"mcpServers\":{}}"
+      }
+    },
+    {
+      "method": "templates.list",
+      "description": "List code-owned connector templates.",
+      "example": {}
+    },
+    {
+      "method": "templates.fieldOptions",
+      "description": "Options for a template select field (e.g. runners for ai-runner).",
+      "example": {
+        "templateId": "ai-runner",
+        "key": "runner"
+      }
+    },
+    {
+      "method": "instances.list",
+      "description": "List connector instances, optionally filtered by templateId.",
+      "example": {}
+    },
+    {
+      "method": "instances.create",
+      "description": "Create a connector instance from a template (config secrets encrypted by the host).",
+      "example": {
+        "templateId": "planes",
+        "name": "engineering",
+        "config": {
+          "baseUrl": "https://plane.example",
+          "apiKey": "\u2026",
+          "workspaceSlug": "acme"
+        }
+      }
+    },
+    {
+      "method": "instances.get",
+      "description": "One instance with its resolved template commands and tools.",
+      "example": {
+        "id": "01J\u2026"
+      }
+    },
+    {
+      "method": "instances.update",
+      "description": "Update an instance's name/config/enabled/scope/agentIds (masked secrets keep stored values).",
+      "example": {
+        "id": "01J\u2026",
+        "enabled": false
+      }
+    },
+    {
+      "method": "instances.delete",
+      "description": "Delete an instance together with its queues, broadcasts, and poller state.",
+      "example": {
+        "id": "01J\u2026"
+      }
+    },
+    {
+      "method": "instances.health",
+      "description": "Re-run an instance's health check and store the outcome.",
+      "example": {
+        "id": "01J\u2026"
+      }
+    },
+    {
+      "method": "instances.poll",
+      "description": "Run one poll tick of an instance manually.",
+      "example": {
+        "id": "01J\u2026"
+      }
+    },
+    {
+      "method": "tools.list",
+      "description": "All connector + MCP tools of the workspace; pass agentId (+spaceIds) for the agent-filtered list.",
+      "example": {}
+    },
+    {
+      "method": "tools.invoke",
+      "description": "Invoke a tool by id (<instanceId>.<command>) or agent-facing name (mcp__<server>__<tool> or <instance>_<command>).",
+      "example": {
+        "toolId": "engineering_list_projects",
+        "params": {}
+      }
+    },
+    {
+      "method": "agents.list",
+      "description": "Agents available in this workspace (bridged from Artisan).",
+      "example": {}
+    },
+    {
+      "method": "events.list",
+      "description": "Connector broadcast backlog (instanceId/event/since/limit filters).",
+      "example": {
+        "limit": 50
+      }
+    },
+    {
+      "method": "queues.list",
+      "description": "Durable broadcast queues of the workspace, with pending counts.",
+      "example": {}
+    },
+    {
+      "method": "queues.create",
+      "description": "Request a durable named queue for an instance's broadcasts (idempotent).",
+      "example": {
+        "instanceId": "01J\u2026",
+        "name": "my-consumer"
+      }
+    },
+    {
+      "method": "queues.delete",
+      "description": "Delete a queue and its items.",
+      "example": {
+        "instanceId": "01J\u2026",
+        "name": "my-consumer"
+      }
+    },
+    {
+      "method": "queues.next",
+      "description": "Take the oldest pending queue item (legacy immediate delivery).",
+      "example": {
+        "instanceId": "01J\u2026",
+        "name": "my-consumer"
+      }
+    },
+    {
+      "method": "queues.claim",
+      "description": "Lease the oldest available queue item.",
+      "example": {
+        "instanceId": "01J\u2026",
+        "name": "my-consumer",
+        "leaseMs": 30000
+      }
+    },
+    {
+      "method": "queues.ack",
+      "description": "Acknowledge a leased item (consumes it).",
+      "example": {
+        "instanceId": "01J\u2026",
+        "name": "my-consumer",
+        "itemId": "01J\u2026",
+        "leaseToken": "01J\u2026"
+      }
+    },
+    {
+      "method": "queues.nack",
+      "description": "Return a leased item to pending.",
+      "example": {
+        "instanceId": "01J\u2026",
+        "name": "my-consumer",
+        "itemId": "01J\u2026",
+        "leaseToken": "01J\u2026"
+      }
+    },
+    {
+      "method": "queues.heartbeat",
+      "description": "Extend a lease on a processing item.",
+      "example": {
+        "instanceId": "01J\u2026",
+        "name": "my-consumer",
+        "itemId": "01J\u2026",
+        "leaseToken": "01J\u2026"
+      }
+    },
+    {
+      "method": "queues.peek",
+      "description": "Peek at queue items without consuming.",
+      "example": {
+        "instanceId": "01J\u2026",
+        "name": "my-consumer",
+        "limit": 20
+      }
+    },
+    {
+      "method": "twodb.tools",
+      "description": "The fixed TwoDB app catalog as agent tools (derived live from every plugin's HTTP surface).",
+      "example": {}
+    },
+    {
+      "method": "twodb.access.list",
+      "description": "Scopes (spaces/agents) that have TwoDB tools enabled, with counts.",
+      "example": {}
+    },
+    {
+      "method": "twodb.access.get",
+      "description": "The allow-list of one space or agent.",
+      "example": {
+        "scopeType": "space",
+        "scopeId": "\u2026"
+      }
+    },
+    {
+      "method": "twodb.access.set",
+      "description": "Replace the allow-list of one space or agent (validated against the catalog).",
+      "example": {
+        "scopeType": "agent",
+        "scopeId": "\u2026",
+        "tools": [
+          "dispatch/runners.list"
+        ]
+      }
+    },
+    {
+      "method": "twodb.apps",
+      "description": "Apps the calling agent has tools in (agent context required).",
+      "example": {
+        "agentId": "\u2026"
+      }
+    },
+    {
+      "method": "twodb.appTools",
+      "description": "Tools of one app the calling agent may use.",
+      "example": {
+        "app": "dispatch",
+        "agentId": "\u2026"
+      }
+    },
+    {
+      "method": "twodb.appTool",
+      "description": "One tool's full spec (params), agent-filtered.",
+      "example": {
+        "app": "dispatch",
+        "tool": "runners.list",
+        "agentId": "\u2026"
+      }
+    },
+    {
+      "method": "twodb.invoke",
+      "description": "Invoke a TwoDB app tool as the workspace (agent allow-list enforced).",
+      "example": {
+        "app": "dispatch",
+        "tool": "runners.list",
+        "agentId": "\u2026",
+        "params": {}
+      }
+    },
+    {
+      "method": "runs.uploadUrl",
+      "description": "Dispatch runner callback: presigned PUT urls for pipeline run outputs (scoped to the run's output prefix).",
+      "example": {
+        "id": "run-id",
+        "files": [
+          {
+            "path": "out.md"
+          }
+        ]
+      }
+    }
+  ],
+  "http": {
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/mcp",
+        "rpc": "mcp.list",
+        "description": "List MCP servers"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "rpc": "mcp.create",
+        "description": "Register an MCP server"
+      },
+      {
+        "method": "PATCH",
+        "path": "/mcp/*",
+        "rpc": "mcp.update",
+        "description": "Update an MCP server"
+      },
+      {
+        "method": "DELETE",
+        "path": "/mcp/*",
+        "rpc": "mcp.delete",
+        "description": "Remove an MCP server"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp/import",
+        "rpc": "mcp.import",
+        "description": "Import an mcpServers JSON document"
+      },
+      {
+        "method": "GET",
+        "path": "/connector-templates",
+        "rpc": "templates.list",
+        "description": "List connector templates"
+      },
+      {
+        "method": "GET",
+        "path": "/connector-templates/*/fields/*/options",
+        "rpc": "templates.fieldOptions",
+        "description": "Select-field options for a template"
+      },
+      {
+        "method": "GET",
+        "path": "/instances",
+        "rpc": "instances.list",
+        "description": "List connector instances"
+      },
+      {
+        "method": "POST",
+        "path": "/instances",
+        "rpc": "instances.create",
+        "description": "Create a connector instance"
+      },
+      {
+        "method": "GET",
+        "path": "/instances/*",
+        "rpc": "instances.get",
+        "description": "Get one instance with tools"
+      },
+      {
+        "method": "PATCH",
+        "path": "/instances/*",
+        "rpc": "instances.update",
+        "description": "Update an instance"
+      },
+      {
+        "method": "DELETE",
+        "path": "/instances/*",
+        "rpc": "instances.delete",
+        "description": "Delete an instance"
+      },
+      {
+        "method": "POST",
+        "path": "/instances/*/health",
+        "rpc": "instances.health",
+        "description": "Re-run an instance health check"
+      },
+      {
+        "method": "POST",
+        "path": "/instances/*/poll",
+        "rpc": "instances.poll",
+        "description": "Run one poll tick manually"
+      },
+      {
+        "method": "GET",
+        "path": "/tools",
+        "rpc": "tools.list",
+        "description": "List connector + MCP tools"
+      },
+      {
+        "method": "POST",
+        "path": "/tools/*/invoke",
+        "rpc": "tools.invoke",
+        "description": "Invoke a tool",
+        "maxBodyBytes": 10485760
+      },
+      {
+        "method": "GET",
+        "path": "/agents",
+        "rpc": "agents.list",
+        "description": "List workspace agents"
+      },
+      {
+        "method": "GET",
+        "path": "/events",
+        "rpc": "events.list",
+        "description": "Connector broadcast backlog"
+      },
+      {
+        "method": "GET",
+        "path": "/events/stream",
+        "description": "Live connector broadcasts (SSE, unbuffered raw route)",
+        "openapi": {
+          "operationId": "toolkitEventsStream",
+          "summary": "Live connector broadcasts",
+          "description": "Server-sent events stream of connector broadcasts as they happen. Filter with the `instanceId` and `event` query parameters. Each `data:` frame is `{event, instanceId, templateId, payload, at}`.",
+          "tags": [
+            "Events"
+          ],
+          "parameters": [
+            {
+              "name": "instanceId",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string"
+              },
+              "description": "Only events of this connector instance."
+            },
+            {
+              "name": "event",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string"
+              },
+              "description": "Only this event name."
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "text/event-stream; one JSON event per `data:` frame, `: ping` keep-alives every 20s.",
+              "content": {
+                "text/event-stream": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/queues",
+        "rpc": "queues.list",
+        "description": "List durable broadcast queues"
+      },
+      {
+        "method": "POST",
+        "path": "/queues",
+        "rpc": "queues.create",
+        "description": "Request a durable queue"
+      },
+      {
+        "method": "DELETE",
+        "path": "/queues/*/*",
+        "rpc": "queues.delete",
+        "description": "Delete a queue"
+      },
+      {
+        "method": "POST",
+        "path": "/queues/*/*/next",
+        "rpc": "queues.next",
+        "description": "Take the next queue item"
+      },
+      {
+        "method": "POST",
+        "path": "/queues/*/*/claim",
+        "rpc": "queues.claim",
+        "description": "Lease the next queue item"
+      },
+      {
+        "method": "POST",
+        "path": "/queues/*/*/ack",
+        "rpc": "queues.ack",
+        "description": "Acknowledge a leased item"
+      },
+      {
+        "method": "POST",
+        "path": "/queues/*/*/nack",
+        "rpc": "queues.nack",
+        "description": "Return a leased item to pending"
+      },
+      {
+        "method": "POST",
+        "path": "/queues/*/*/heartbeat",
+        "rpc": "queues.heartbeat",
+        "description": "Extend an item lease"
+      },
+      {
+        "method": "GET",
+        "path": "/queues/*/*/peek",
+        "rpc": "queues.peek",
+        "description": "Peek at queue items"
+      },
+      {
+        "method": "GET",
+        "path": "/twodb/apps",
+        "rpc": "twodb.apps",
+        "description": "Apps with tools for the calling agent"
+      },
+      {
+        "method": "GET",
+        "path": "/twodb/apps/*/tools",
+        "rpc": "twodb.appTools",
+        "description": "Tools of one app for the calling agent"
+      },
+      {
+        "method": "GET",
+        "path": "/twodb/apps/*/tools/*",
+        "rpc": "twodb.appTool",
+        "description": "One tool spec for the calling agent"
+      },
+      {
+        "method": "POST",
+        "path": "/twodb/apps/*/tools/*/invoke",
+        "rpc": "twodb.invoke",
+        "description": "Invoke a TwoDB app tool",
+        "maxBodyBytes": 10485760
+      },
+      {
+        "method": "GET",
+        "path": "/twodb/tools",
+        "rpc": "twodb.tools",
+        "description": "Full TwoDB tool catalog"
+      },
+      {
+        "method": "GET",
+        "path": "/twodb/access",
+        "rpc": "twodb.access.list",
+        "description": "Scopes with tools enabled"
+      },
+      {
+        "method": "GET",
+        "path": "/twodb/access/*/*",
+        "rpc": "twodb.access.get",
+        "description": "One scope's allow-list"
+      },
+      {
+        "method": "PUT",
+        "path": "/twodb/access/*/*",
+        "rpc": "twodb.access.set",
+        "description": "Replace one scope's allow-list"
+      },
+      {
+        "method": "POST",
+        "path": "/runs/*/upload-url",
+        "rpc": "runs.uploadUrl",
+        "description": "Presigned output upload urls for a pipeline run"
+      },
+      {
+        "method": "GET",
+        "path": "/healthz",
+        "description": "Liveness probe",
+        "openapi": {
+          "operationId": "toolkitHealth",
+          "summary": "Toolkit liveness",
+          "responses": {
+            "200": {
+              "description": "The plugin process is up.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "ok"
+                    ],
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

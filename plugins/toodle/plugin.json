@@ -1,0 +1,388 @@
+{
+  "manifestVersion": 1,
+  "id": "toodle",
+  "name": "Toodle",
+  "version": "1.0.0",
+  "description": "Toodle — Slack-style workspace chat: channels, DMs, threads, reactions, pins, saved messages, drafts, read-state, realtime presence/typing, attachments, and first-class bot/agent participants",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js",
+    "websocketPaths": ["/ws"]
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/toodle",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": true,
+    "filesystem": "private",
+    "databaseSchemaVersion": 2,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["bridge.invoke", "bridge.receive", "storage.read", "storage.write", "storage.delete", "notifications.send"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [
+    {
+      "target": "decode",
+      "capabilities": ["collab.receive"],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    }
+  ],
+  "rpc": [
+    {
+      "method": "overview.get",
+      "description": "Chat bootstrap: conversation lists + channels of the default list (seeds #general on first use).",
+      "example": {}
+    },
+    {
+      "method": "channels.list",
+      "description": "Channels (and my DMs) of a conversation list.",
+      "example": {
+        "listId": "list-id"
+      }
+    },
+    {
+      "method": "channels.create",
+      "description": "Create a channel in a list; optional bot members join from day one.",
+      "example": {
+        "name": "engineering",
+        "topic": "Builds & releases"
+      }
+    },
+    {
+      "method": "channels.get",
+      "description": "One channel with members + unread count.",
+      "example": {
+        "id": "channel-id"
+      }
+    },
+    {
+      "method": "channels.update",
+      "description": "Patch name/topic/archive/position/list/read-only/source-url (admin required).",
+      "example": {
+        "id": "channel-id",
+        "topic": "New topic"
+      }
+    },
+    {
+      "method": "channels.delete",
+      "description": "Delete a channel with messages, reactions, pins, saved links and read state (admin required).",
+      "example": {
+        "id": "channel-id"
+      }
+    },
+    {
+      "method": "channels.join",
+      "description": "Join a group channel (idempotent).",
+      "example": {
+        "id": "channel-id"
+      }
+    },
+    {
+      "method": "channels.leave",
+      "description": "Leave a channel or DM.",
+      "example": {
+        "id": "channel-id"
+      }
+    },
+    {
+      "method": "dms.create",
+      "description": "Find-or-create a DM with other users and/or bots.",
+      "example": {
+        "userIds": ["user-id"]
+      }
+    },
+    {
+      "method": "messages.list",
+      "description": "Channel history (cursor paginated: pass `before` = previous `next` cursor).",
+      "example": {
+        "channelId": "channel-id",
+        "limit": 50
+      }
+    },
+    {
+      "method": "messages.post",
+      "description": "Post a message (text and/or composed blocks). @mentions (blocks + @name text) notify users; DMs notify all members.",
+      "example": {
+        "channelId": "channel-id",
+        "text": "Shipped 🚀"
+      }
+    },
+    {
+      "method": "messages.edit",
+      "description": "Edit your own message (author only).",
+      "example": {
+        "id": "message-id",
+        "text": "Edited"
+      }
+    },
+    {
+      "method": "messages.delete",
+      "description": "Delete your own message (author only).",
+      "example": {
+        "id": "message-id"
+      }
+    },
+    {
+      "method": "messages.react",
+      "description": "Toggle an emoji reaction on a message.",
+      "example": {
+        "id": "message-id",
+        "emoji": "🎉"
+      }
+    },
+    {
+      "method": "messages.action",
+      "description": "Click an interactive button on a bot message; the click lands in the bot's durable action inbox.",
+      "example": {
+        "id": "message-id",
+        "actionId": "inspect_release"
+      }
+    },
+    {
+      "method": "messages.pin",
+      "description": "Toggle a pin on a message in its channel.",
+      "example": {
+        "id": "message-id"
+      }
+    },
+    {
+      "method": "messages.save",
+      "description": "Save/unsave a message for yourself.",
+      "example": {
+        "id": "message-id"
+      }
+    },
+    {
+      "method": "messages.read",
+      "description": "Mark a channel read up to a message (null = all).",
+      "example": {
+        "id": "channel-id",
+        "messageId": "message-id"
+      }
+    },
+    {
+      "method": "pins.list",
+      "description": "Pinned messages of a channel.",
+      "example": {
+        "id": "channel-id"
+      }
+    },
+    {
+      "method": "saved.list",
+      "description": "Your saved messages.",
+      "example": {}
+    },
+    {
+      "method": "drafts.get",
+      "description": "Your draft for a channel.",
+      "example": {
+        "channelId": "channel-id"
+      }
+    },
+    {
+      "method": "drafts.save",
+      "description": "Save your draft for a channel.",
+      "example": {
+        "channelId": "channel-id",
+        "text": "wip…"
+      }
+    },
+    {
+      "method": "assets.upload",
+      "description": "Upload an attachment to a channel (base64 body); returns the asset record.",
+      "example": {
+        "channelId": "channel-id",
+        "filename": "screenshot.png",
+        "dataBase64": "…"
+      }
+    },
+    {
+      "method": "assets.get",
+      "description": "Download an attachment (base64 body) if you are a member of its channel.",
+      "example": {
+        "id": "asset-id"
+      }
+    },
+    {
+      "method": "assets.list",
+      "description": "Attachments of a channel.",
+      "example": {
+        "channelId": "channel-id"
+      }
+    },
+    {
+      "method": "bots.list",
+      "description": "Workspace bots (agent participants).",
+      "example": {}
+    },
+    {
+      "method": "bots.create",
+      "description": "Register a bot (name, avatar, kind). API-key invocations self-provision a generic bot on first use.",
+      "example": {
+        "name": "deploy-bot",
+        "kind": "agent"
+      }
+    },
+    {
+      "method": "bots.post",
+      "description": "Agent posting endpoint (API key only): post text or composed blocks to a channel by id or name; auto-joins the bot.",
+      "example": {
+        "channelName": "engineering",
+        "blocks": [
+          {
+            "type": "callout",
+            "tone": "success",
+            "title": "Deploy complete",
+            "text": "Release 42 is healthy."
+          }
+        ]
+      }
+    },
+    {
+      "method": "bots.postAs",
+      "description": "Console operator posts as a registered bot (composing agent cards manually or testing); auto-joins the bot to the channel.",
+      "example": {
+        "botId": "bot-id",
+        "channelId": "channel-id",
+        "blocks": [
+          {
+            "type": "markdown",
+            "text": "hello"
+          }
+        ]
+      }
+    },
+    {
+      "method": "bots.actions",
+      "description": "Agent action inbox (API key only): unacknowledged button clicks for the calling bot.",
+      "example": {}
+    },
+    {
+      "method": "bots.ack",
+      "description": "Acknowledge a bot action after processing (API key only).",
+      "example": {
+        "id": "action-id"
+      }
+    },
+    {
+      "method": "lists.list",
+      "description": "Conversation lists (dynamic top-level tabs) with conversation + unread rollups.",
+      "example": {}
+    },
+    {
+      "method": "lists.create",
+      "description": "Create a conversation list, workspace-wide or scoped to one Space.",
+      "example": {
+        "name": "Agents",
+        "spaceId": "space-id"
+      }
+    },
+    {
+      "method": "lists.update",
+      "description": "Rename / re-scope / reorder a conversation list.",
+      "example": {
+        "id": "list-id",
+        "name": "Agents"
+      }
+    },
+    {
+      "method": "lists.delete",
+      "description": "Delete a non-default, empty conversation list.",
+      "example": {
+        "id": "list-id"
+      }
+    },
+    {
+      "method": "lists.conversations",
+      "description": "Channels (and my DMs) of one conversation list.",
+      "example": {
+        "id": "list-id"
+      }
+    },
+    {
+      "method": "lists.createConversation",
+      "description": "Create a channel/DM inside a list — read-only imports supported via isReadOnly + source metadata.",
+      "example": {
+        "listId": "list-id",
+        "name": "slack-import",
+        "isReadOnly": true,
+        "sourceProvider": "slack"
+      }
+    },
+    {
+      "method": "conversations.import",
+      "description": "Idempotently import immutable source messages into a read-only conversation (dedupe by externalId).",
+      "example": {
+        "conversationId": "channel-id",
+        "messages": [
+          {
+            "externalId": "ext-1",
+            "senderName": "Jane",
+            "text": "hello",
+            "sentAt": "2026-01-01T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "method": "search.messages",
+      "description": "Search messages across visible conversations (federated-search friendly result shape).",
+      "example": {
+        "q": "deploy"
+      }
+    },
+    {
+      "method": "runtime.bots.sync",
+      "description": "Bridge-only (plugin caller): register/update/disable the Toodle bot representing an agent of the calling plugin (e.g. a decode collaborator). Idempotent per agentId; the calling plugin owns the bot.",
+      "example": {
+        "agentId": "agent-id",
+        "name": "coder",
+        "description": "Coding collaborator",
+        "enabled": true
+      }
+    },
+    {
+      "method": "runtime.messages.post",
+      "description": "Bridge-only: post (text or blocks) as a bot owned by the calling plugin; idempotent when `id` is given. Used for collaborator replies/status lines.",
+      "example": {
+        "botId": "bot-id",
+        "channelId": "channel-id",
+        "id": "message-id",
+        "text": "Done"
+      }
+    },
+    {
+      "method": "runtime.messages.edit",
+      "description": "Bridge-only: edit a message authored by a bot owned by the calling plugin (status updates, removing answered buttons).",
+      "example": {
+        "botId": "bot-id",
+        "id": "message-id",
+        "text": "Working…"
+      }
+    },
+    {
+      "method": "runtime.messages.hide",
+      "description": "Bridge-only: roll back — hide every live message from `fromMessageId` onward in a channel the owned bot is in; clients drop them.",
+      "example": {
+        "botId": "bot-id",
+        "channelId": "channel-id",
+        "fromMessageId": "message-id"
+      }
+    },
+    {
+      "method": "runtime.messages.format",
+      "description": "Bridge-only: the live message block JSON schema + composing guide (collaborators fetch it on demand).",
+      "example": {}
+    }
+  ]
+}

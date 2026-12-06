@@ -256,14 +256,27 @@ async function browserConnection(ws: WebSocket, url: URL, path: string, request:
     dataType = "proxyWsData";
     closedType = "proxyWsClose";
   } else return ws.close(4404, "not found");
+  // Frames the browser sends right after `open` (the workbench handshake, terminal input) arrive while we wait for the
+  // runner's ack: queue them in order instead of dropping them.
+  const pending: string[] = [];
+  let forward: ((text: string) => void) | undefined;
+  let closedEarly = false;
+  ws.on("message", (raw) => {
+    const text = String(raw);
+    if (forward) forward(text);
+    else pending.push(text);
+  });
+  ws.once("close", () => {
+    closedEarly = true;
+  });
   const ack = await hub.send(runner, { ...open, callId } as any, { timeoutMs: 15_000 }).catch(() => null);
   if (!ack || ack.error) return ws.close(1011, String(ack?.error ?? "stream failed"));
+  if (closedEarly) return void hub.send(runner, { type: closeType, callId }, { reply: false });
   const unsubscribe = hub.subscribe(callId, (frame) => {
     if (frame.type === dataType && ws.readyState === ws.OPEN) ws.send(String(frame.data ?? frame.dataBase64 ?? ""));
     else if (frame.type === closedType) ws.close();
   });
-  ws.on("message", (raw) => {
-    const text = String(raw);
+  forward = (text) => {
     if (terminal && text.startsWith("{")) {
       const message = parse(text);
       if (message?.type === "termResize") {
@@ -272,7 +285,8 @@ async function browserConnection(ws: WebSocket, url: URL, path: string, request:
       }
     }
     void hub.send(runner!, { type: writeType, callId, ...(writeType === "proxyWsWrite" ? { dataBase64: text } : { data: text }) }, { reply: false });
-  });
+  };
+  for (const text of pending.splice(0)) forward(text);
   ws.once("close", () => {
     unsubscribe();
     void hub.send(runner!, { type: closeType, callId }, { reply: false });

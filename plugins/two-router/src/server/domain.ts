@@ -82,6 +82,15 @@ export class CompletionInput extends Schema.Class<CompletionInput>("CompletionIn
   tools: Schema.optional(Schema.Array(Schema.Unknown)),
 }) {}
 
+export class StreamPollInput extends Schema.Class<StreamPollInput>("StreamPollInput")({
+  streamId: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(100)),
+  after: Schema.optional(Schema.Number.pipe(Schema.int(), Schema.greaterThanOrEqualTo(0))),
+}) {}
+
+export class StreamCancelInput extends Schema.Class<StreamCancelInput>("StreamCancelInput")({
+  streamId: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(100)),
+}) {}
+
 export class TranscribeInput extends Schema.Class<TranscribeInput>("TranscribeInput")({
   connectionId: Schema.optional(Id),
   connectionName: Schema.optional(Name),

@@ -7,7 +7,8 @@ import { PROVIDERS, getProvider, getProviderSpec } from "./providers/index.js";
 import type { ChatMessage, ChatTool, CompletionRequest } from "./providers/types.js";
 import { collectConnectionModels, collectConnectionQuotas, hasQuotaCollector } from "./lib/model-quota.js";
 import { OAUTH_PROVIDERS, ensureFreshTokens } from "./lib/token-refresh.js";
-import { completeOnce, transcribe } from "./completions.js";
+import { completeOnce, completeStream, transcribe } from "./completions.js";
+import { streamStore } from "./streams.js";
 import { completeOAuth, pollOAuth, startOAuth } from "./oauth.js";
 import type { LiveConnection, ModelRow, QuotaRow } from "./types.js";
 
@@ -470,6 +471,57 @@ export const handlers = {
         const result = yield* upstream("Completion", () => completeOnce(live, toCompletionRequest(body, model ?? body.model)));
         yield* recordCompletion(live, model ?? body.model, result.ok ? "ok" : "error", Date.now() - started, result.usage);
         return { status: result.status, contentType: result.contentType, body: result.body };
+      }),
+    ),
+  /**
+   * Streaming for server-side callers (bridge.invoke is unary): `completions.start` returns `{streamId}` at once and
+   * runs the upstream in the background; `completions.poll` long-polls buffered OpenAI SSE chunk strings; `completions.cancel` aborts.
+   */
+  "completions.start": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.CompletionInput, input);
+        const s = yield* scope;
+        const { live, model } = yield* resolveConnection(s, body);
+        const name = model ?? body.model;
+        const ctx = yield* Effect.context<RouterRepository | PluginClient | CurrentInvocation>();
+        const request = toCompletionRequest(body, name);
+        request.stream = true;
+        const started = Date.now();
+        const stream = streamStore.start(s.workspaceId, async (write, signal) => {
+          let result: Awaited<ReturnType<typeof completeStream>> | undefined;
+          try {
+            result = await completeStream(live, request, write, signal);
+            return result;
+          } finally {
+            await Effect.runPromise(
+              recordCompletion(live, name, result?.ok ? "ok" : "error", Date.now() - started, result?.usage ?? { inputTokens: null, outputTokens: null, toolNames: [] }).pipe(
+                Effect.provide(ctx),
+              ),
+            ).catch(() => undefined);
+          }
+        });
+        if (!stream) return yield* routerError("too_many_streams", "Too many concurrent completion streams", true);
+        return stream;
+      }),
+    ),
+  "completions.poll": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.StreamPollInput, input);
+        const s = yield* scope;
+        const result = yield* Effect.promise(() => streamStore.poll(s.workspaceId, body.streamId, body.after ?? 0));
+        if (!result) return yield* routerError("not_found", "Stream not found or expired");
+        return result;
+      }),
+    ),
+  "completions.cancel": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.StreamCancelInput, input);
+        const s = yield* scope;
+        if (!streamStore.cancel(s.workspaceId, body.streamId)) return yield* routerError("not_found", "Stream not found or expired");
+        return { ok: true as const };
       }),
     ),
   "audio.transcribe": (input: unknown) =>
