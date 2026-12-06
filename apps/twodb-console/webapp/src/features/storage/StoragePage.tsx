@@ -51,7 +51,12 @@ export function StoragePage({ workspaceId, isSuperadmin, locationKey }: StorageP
           <StorageUnavailable message="Object storage info could not be loaded. Check that the console has S3 access and try again." />
         )
       ) : s.listing === null ? (
-        <FeatureLoading label="Loading objects…" />
+        // A listing that fails outright (missing bucket, S3 down) is shown as a clear state, never as an empty folder.
+        s.loading ? (
+          <FeatureLoading label="Loading objects…" />
+        ) : (
+          <StorageUnavailable message={s.error ?? "This folder could not be listed."} />
+        )
       ) : (
         <>
           <div className="overflow-hidden rounded-[10px] border border-outline bg-card">

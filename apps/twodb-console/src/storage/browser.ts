@@ -92,16 +92,19 @@ export function createStorageBrowser(config: ConsoleConfig): StorageBrowser {
     return full;
   };
 
-  const wrap = async <T>(operation: string, run: () => Promise<T>): Promise<T> => {
+  /** S3 signals a missing object as NoSuchKey; a 404 on list is a missing bucket (a configuration problem, not "not found"). */
+  const wrap = async <T>(operation: "list" | "get" | "put" | "head" | "delete", run: () => Promise<T>): Promise<T> => {
     try {
       return await run();
     } catch (error) {
       if (error instanceof StorageBrowserError) throw error;
       const status = (error as any)?.$metadata?.httpStatusCode;
       const name = (error as any)?.name;
-      if (status === 404 || name === "NoSuchKey" || name === "NotFound") throw new StorageBrowserError("not_found", `${operation}: object not found`);
+      const missingObject = name === "NoSuchKey" || (status === 404 && name !== "NoSuchBucket");
+      if (missingObject && operation !== "list") throw new StorageBrowserError("not_found", `${operation}: object not found`);
       const message = error instanceof Error ? error.message : String(error);
-      throw new StorageBrowserError("storage_failed", `${operation} failed: ${message.slice(0, 200)}`);
+      const detail = name === "NoSuchBucket" ? `bucket "${bucket}" does not exist` : message.slice(0, 200);
+      throw new StorageBrowserError("storage_failed", `${operation} failed: ${detail}`);
     }
   };
 
