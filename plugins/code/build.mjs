@@ -121,7 +121,7 @@ const service = await context({
   format: "esm",
   target: "node20",
   banner: {
-    js: "import { createRequire as __cr } from \"node:module\";const require=__cr(import.meta.url);",
+    js: 'import { createRequire as __cr } from "node:module";const require=__cr(import.meta.url);',
   },
   sourcemap: "inline",
   external: ["pg-native"],

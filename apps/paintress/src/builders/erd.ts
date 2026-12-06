@@ -5,7 +5,11 @@ import { layoutGraph, type LEdge, type LNode } from "../layout.js";
 import { reconcile, type Desired, type Plan } from "./reconcile.js";
 import type { Cardinality } from "../shared/model.js";
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "col";
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "") || "col";
 
 function splitRef(ref: string): { entity: string; column: string } | null {
   const i = ref.lastIndexOf(".");
@@ -64,8 +68,7 @@ export async function buildErd(req: ErdRequest, existing: Item[]): Promise<Plan>
   // Relations: explicit ones, plus one per column fk.
   type Rel = { from: string; to: string; label?: string; card?: { from?: Cardinality; to?: Cardinality } };
   const rels: Rel[] = [...req.relations.map((r) => ({ from: r.from, to: r.to, label: r.label, card: r.cardinality }))];
-  for (const e of req.entities)
-    for (const c of e.columns) if (c.fk) rels.push({ from: `${e.key}.${c.name}`, to: c.fk });
+  for (const e of req.entities) for (const c of e.columns) if (c.fk) rels.push({ from: `${e.key}.${c.name}`, to: c.fk });
 
   const seen = new Set<string>();
   for (const r of rels) {

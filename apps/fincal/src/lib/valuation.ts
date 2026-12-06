@@ -38,9 +38,15 @@ export function rdValue(inst: number, ratePct: number, n: number, installments: 
 
 export function valueHolding(h: Record<string, any>, today = new Date()): Valuation {
   const cls: string = h.asset_class;
-  let invested = 0, value = 0, maturityValue: number | null = null, daysToMaturity: number | null = null, progress: number | null = null;
-  const start = toDate(h.start_date), maturity = toDate(h.maturity_date);
-  const rate = num(h.interest_rate), n = h.compounding || 4;
+  let invested = 0,
+    value = 0,
+    maturityValue: number | null = null,
+    daysToMaturity: number | null = null,
+    progress: number | null = null;
+  const start = toDate(h.start_date),
+    maturity = toDate(h.maturity_date);
+  const rate = num(h.interest_rate),
+    n = h.compounding || 4;
 
   if (cls === "fd") {
     const P = num(h.principal);
@@ -74,7 +80,12 @@ export function valueHolding(h: Record<string, any>, today = new Date()): Valuat
   }
   const gain = value - invested;
   return {
-    invested: round2(invested), value: round2(value), gain: round2(gain), gainPct: invested > 0 ? round2((gain / invested) * 100) : 0,
-    maturityValue: maturityValue === null ? null : round2(maturityValue), daysToMaturity, progress,
+    invested: round2(invested),
+    value: round2(value),
+    gain: round2(gain),
+    gainPct: invested > 0 ? round2((gain / invested) * 100) : 0,
+    maturityValue: maturityValue === null ? null : round2(maturityValue),
+    daysToMaturity,
+    progress,
   };
 }

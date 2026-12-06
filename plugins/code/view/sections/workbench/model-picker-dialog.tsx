@@ -62,9 +62,7 @@ export function ModelPickerDialog({
           </button>
         ))}
         {connections.length === 0 ? (
-          <p style={{ color: "var(--ink-3)", fontSize: "var(--text-sm)", margin: 0 }}>
-            No connections yet — add one under Settings → LLM Providers.
-          </p>
+          <p style={{ color: "var(--ink-3)", fontSize: "var(--text-sm)", margin: 0 }}>No connections yet — add one under Settings → LLM Providers.</p>
         ) : null}
 
         {models.length > 0 ? (

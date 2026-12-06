@@ -2,14 +2,7 @@ import { cn } from "@twodb/blocks";
 import type { ReactNode } from "react";
 
 /** One searchable group/DM result in the chat sidebar. */
-export function SidebarChatRow(props: {
-  active: boolean;
-  avatar: ReactNode;
-  label: string;
-  preview: string;
-  unread: number;
-  onClick: () => void;
-}) {
+export function SidebarChatRow(props: { active: boolean; avatar: ReactNode; label: string; preview: string; unread: number; onClick: () => void }) {
   return (
     <li>
       <button
@@ -27,9 +20,7 @@ export function SidebarChatRow(props: {
           <span className={cn("truncate text-sm", props.active || props.unread > 0 ? "font-semibold text-foreground" : "font-medium text-foreground/90")}>
             {props.label}
           </span>
-          <span className={cn("truncate text-xs", props.unread > 0 ? "font-medium text-foreground/70" : "text-muted-foreground")}>
-            {props.preview}
-          </span>
+          <span className={cn("truncate text-xs", props.unread > 0 ? "font-medium text-foreground/70" : "text-muted-foreground")}>{props.preview}</span>
         </span>
         {props.unread > 0 ? (
           <span

@@ -12,7 +12,9 @@ function rootEnv(key: string): string | undefined {
   if (process.env[key]) return process.env[key];
   const f = path.resolve(__dirname, "../../../.env");
   if (!existsSync(f)) return undefined;
-  return readFileSync(f, "utf8").match(new RegExp(`^${key}=(.*)$`, "m"))?.[1].trim();
+  return readFileSync(f, "utf8")
+    .match(new RegExp(`^${key}=(.*)$`, "m"))?.[1]
+    .trim();
 }
 const devHttps = rootEnv("DEV_HTTPS") === "true";
 const certPath = path.resolve(__dirname, "../../../.dev-certs/dev.pem");

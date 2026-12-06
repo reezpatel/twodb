@@ -22,4 +22,3 @@ export function usePageHeader(config: HeaderConfig) {
     setConfig({ title, subtitle, actionLabel, onAction: stableAction });
   }, [title, subtitle, actionLabel, stableAction, setConfig]);
 }
-

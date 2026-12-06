@@ -4,8 +4,12 @@ import { TwoDbAuthProvider, RequireTwoDbAuth } from "@twodb/twodb-shared-fronten
 import "@twodb/blocks/styles.css";
 import "./styles.css";
 import { App } from "./App";
-createRoot(document.getElementById("root")!).render(<StrictMode><TwoDbAuthProvider>
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <TwoDbAuthProvider>
       <RequireTwoDbAuth>
         <App />
       </RequireTwoDbAuth>
-    </TwoDbAuthProvider></StrictMode>);
+    </TwoDbAuthProvider>
+  </StrictMode>,
+);

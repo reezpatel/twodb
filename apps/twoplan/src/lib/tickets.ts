@@ -31,13 +31,35 @@ export async function hydrateTickets(ctx: Ctx, projectKey: string, rows: Record<
 }
 
 export const TICKET_PATCH_FIELDS = [
-  "title", "description", "priority", "statusId", "typeId", "epicId", "milestoneId", "parentId", "assigneeUserId",
-  "estimatePoints", "estimateMinutes", "startDate", "dueDate", "position",
+  "title",
+  "description",
+  "priority",
+  "statusId",
+  "typeId",
+  "epicId",
+  "milestoneId",
+  "parentId",
+  "assigneeUserId",
+  "estimatePoints",
+  "estimateMinutes",
+  "startDate",
+  "dueDate",
+  "position",
 ] as const;
 
 /** Tracked fields -> activity labels. */
 export const FIELD_LABEL: Record<string, string> = {
-  title: "title", description: "description", priority: "priority", statusId: "status", typeId: "type", epicId: "epic",
-  milestoneId: "milestone", parentId: "parent", assigneeUserId: "assignee", estimatePoints: "points",
-  estimateMinutes: "time estimate", startDate: "start date", dueDate: "due date",
+  title: "title",
+  description: "description",
+  priority: "priority",
+  statusId: "status",
+  typeId: "type",
+  epicId: "epic",
+  milestoneId: "milestone",
+  parentId: "parent",
+  assigneeUserId: "assignee",
+  estimatePoints: "points",
+  estimateMinutes: "time estimate",
+  startDate: "start date",
+  dueDate: "due date",
 };

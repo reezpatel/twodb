@@ -78,7 +78,15 @@ export function applyInsecure(config: { gateway: string; insecure?: boolean }): 
 function isLocalHost(gateway: string): boolean {
   try {
     const host = new URL(gateway).hostname;
-    return host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".local") || /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+    return (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "::1" ||
+      host.endsWith(".local") ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    );
   } catch {
     return false;
   }

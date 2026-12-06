@@ -55,7 +55,10 @@ export function createDatabaseView(getHost: () => BlockEditorHost) {
       return [{ tag: "div[data-type='database-view']" }];
     },
     renderHTML({ HTMLAttributes, node }) {
-      return ["div", mergeAttributes(HTMLAttributes, { "data-type": "database-view", "data-database-id": node.attrs.databaseId, "data-view-id": node.attrs.viewId })];
+      return [
+        "div",
+        mergeAttributes(HTMLAttributes, { "data-type": "database-view", "data-database-id": node.attrs.databaseId, "data-view-id": node.attrs.viewId }),
+      ];
     },
     addCommands() {
       return {

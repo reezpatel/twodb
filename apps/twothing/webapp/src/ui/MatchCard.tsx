@@ -19,7 +19,8 @@ export interface MatchHandlers {
 }
 
 const card = "flex items-center gap-3 rounded-lg border border-outline bg-paper p-3";
-const pill = "inline-flex items-center gap-1.5 rounded-[6px] border border-outline px-3 py-1.5 text-[13px] font-semibold hover:bg-stone active:scale-95 transition";
+const pill =
+  "inline-flex items-center gap-1.5 rounded-[6px] border border-outline px-3 py-1.5 text-[13px] font-semibold hover:bg-stone active:scale-95 transition";
 
 /** One resolved scan result with the actions that make sense for it. */
 export function MatchCard({ match, h, choosing }: { match: ResolveMatch; h: MatchHandlers; choosing?: boolean }) {

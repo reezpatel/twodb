@@ -35,8 +35,7 @@ const pingApp = defineEndpoint({
   method: "POST",
   path: "/registry/ping",
   auth: "public",
-  description:
-    "Heartbeat (auth: x-twodb-app + x-twodb-token). Apps ping every 10s; after 30s of silence the control plane marks the app inactive.",
+  description: "Heartbeat (auth: x-twodb-app + x-twodb-token). Apps ping every 10s; after 30s of silence the control plane marks the app inactive.",
   response: z.object({ ok: z.literal(true), pong: z.literal(true), intervalMs: z.number(), timeoutMs: z.number() }),
 });
 
@@ -72,7 +71,7 @@ const oauthAuthorize = defineEndpoint({
   path: "/registry/oauth/authorize",
   auth: "session",
   description:
-    "\"Login with TwoDB\" step 1 (called by the TwoDB webapp /authorize page with the user's own session): issues a " +
+    '"Login with TwoDB" step 1 (called by the TwoDB webapp /authorize page with the user\'s own session): issues a ' +
     "one-time 60s authorization code bound to the PKCE challenge and an allowed redirect URI, and returns where to send the browser.",
   request: z.object({ redirectUri: z.string(), codeChallenge: z.string(), state: z.string().optional() }),
   response: z.object({ redirectTo: z.string() }),
@@ -84,7 +83,7 @@ const oauthToken = defineEndpoint({
   path: "/registry/oauth/token",
   auth: "public",
   description:
-    "\"Login with TwoDB\" step 2 (called by the app webapp): exchanges the code + PKCE verifier for a session token, " +
+    '"Login with TwoDB" step 2 (called by the app webapp): exchanges the code + PKCE verifier for a session token, ' +
     "usable as `Authorization: Bearer <accessToken>` on every gateway route and /api/auth/*.",
   request: z.object({ code: z.string(), codeVerifier: z.string(), redirectUri: z.string() }),
   response: z.object({ tokenType: z.literal("Bearer"), accessToken: z.string(), expiresAt: z.string() }),
@@ -106,7 +105,19 @@ const listAppTokens = defineEndpoint({
   path: "/registry/apps/:slug/tokens",
   auth: "session",
   description: "Token metadata for an app (never the token itself).",
-  response: z.object({ tokens: z.array(z.object({ id: z.string(), slug: z.string(), kind: z.string(), created_at: z.string(), expires_at: z.string().nullable(), revoked_at: z.string().nullable(), last_used_at: z.string().nullable() })) }),
+  response: z.object({
+    tokens: z.array(
+      z.object({
+        id: z.string(),
+        slug: z.string(),
+        kind: z.string(),
+        created_at: z.string(),
+        expires_at: z.string().nullable(),
+        revoked_at: z.string().nullable(),
+        last_used_at: z.string().nullable(),
+      }),
+    ),
+  }),
 });
 
 const rotateAppTokenEp = defineEndpoint({
@@ -118,7 +129,13 @@ const rotateAppTokenEp = defineEndpoint({
     "Rotates the app's token (user session only). Unmanaged: revokes old tokens and returns a new 30-day token once. " +
     "Managed: mints a new non-expiring token and recreates the container (async — poll getAppStatus), then revokes the old one.",
   request: z.object({ slug: z.string() }),
-  response: z.object({ ok: z.literal(true), managed: z.boolean(), token: z.string().optional(), expiresAt: z.string().nullable().optional(), status: z.string().optional() }),
+  response: z.object({
+    ok: z.literal(true),
+    managed: z.boolean(),
+    token: z.string().optional(),
+    expiresAt: z.string().nullable().optional(),
+    status: z.string().optional(),
+  }),
 });
 
 const revokeAppToken = defineEndpoint({
@@ -226,8 +243,7 @@ const revokeApiKey = defineEndpoint({
   method: "DELETE",
   path: "/registry/api-keys/:id",
   auth: "session",
-  description:
-    "Revokes one of the caller's workspace API keys. Scoped to the workspace: ids from another workspace 404.",
+  description: "Revokes one of the caller's workspace API keys. Scoped to the workspace: ids from another workspace 404.",
   request: z.object({ id: z.string() }),
   response: z.object({ ok: z.literal(true) }),
 });
@@ -237,8 +253,7 @@ const listSpaces = defineEndpoint({
   method: "GET",
   path: "/registry/spaces",
   auth: "session",
-  description:
-    "Lists the caller's workspace spaces — the sub-scopes that apps (e.g. TwoRoute connections) link themselves to.",
+  description: "Lists the caller's workspace spaces — the sub-scopes that apps (e.g. TwoRoute connections) link themselves to.",
   response: z.array(z.object({ id: z.string(), name: z.string(), createdAt: z.string().nullable() })),
 });
 
@@ -252,8 +267,6 @@ const createSpace = defineEndpoint({
   response: z.object({ space: z.object({ id: z.string(), name: z.string() }) }),
 });
 
-
-
 const installApp = defineEndpoint({
   name: "installApp",
   method: "POST",
@@ -263,8 +276,8 @@ const installApp = defineEndpoint({
     "Full one-click install: provisions the app's Postgres schema, resolves its Docker image (pulls " +
     "`$TWODB_APP_IMAGE_REGISTRY/app-<slug>:<version ?? latest>` when a registry is configured, otherwise " +
     "builds locally from the workspace at its package.json version), mints a non-expiring app token (TWODB_APP_TOKEN), " +
-    "and starts the container. Async — poll getAppStatus until installStatus is \"running\" and " +
-    "registrationStatus is \"active\".",
+    'and starts the container. Async — poll getAppStatus until installStatus is "running" and ' +
+    'registrationStatus is "active".',
   request: z.object({ slug: z.string(), version: z.string().optional() }),
   response: z.object({ ok: z.literal(true), status: z.literal("installing") }),
 });
@@ -281,7 +294,12 @@ const serviceTokenEp = defineEndpoint({
     "caller act inside that workspace as itself (no user) toward the audience app — what headless runs use to call TwoRoute/Dispatch " +
     "without a stored API key; the caller may name the space via `x-twodb-space-ids`. Issued only for pairs listed in TWODB_SERVICE_ACT_GRANTS " +
     "(`caller>app`, or `caller>*` for a trusted platform app such as toolkit; default `artisan>tworoute,artisan>dispatch,artisan>toolkit,toolkit>*,twoloop>toolkit,twoloop>artisan,twoloop>dispatch`); otherwise 403.",
-  request: z.object({ workspaceId: z.string(), audience: z.string(), scopes: z.array(z.string()).optional(), act: z.object({ type: z.string(), id: z.string() }).optional() }),
+  request: z.object({
+    workspaceId: z.string(),
+    audience: z.string(),
+    scopes: z.array(z.string()).optional(),
+    act: z.object({ type: z.string(), id: z.string() }).optional(),
+  }),
   response: z.object({ token: z.string(), expiresAt: z.string() }),
 });
 
@@ -394,8 +412,7 @@ const getAppStatus = defineEndpoint({
   method: "GET",
   path: "/orchestrator/apps/:slug/status",
   auth: "session-or-apiKey",
-  description:
-    "Combined install/registration/container status for one app — poll this after install/upgrade/restart.",
+  description: "Combined install/registration/container status for one app — poll this after install/upgrade/restart.",
   request: z.object({ slug: z.string() }),
   response: z.object({
     slug: z.string(),

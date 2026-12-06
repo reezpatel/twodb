@@ -67,14 +67,26 @@ function FolderTreeNode({
         )}
         style={{ paddingLeft: `${depth * 14 + 8}px` }}
       >
-        {isFolder ? <ChevronRight className={cn("size-3 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} strokeWidth={2} /> : <span className="size-3 shrink-0" />}
+        {isFolder ? (
+          <ChevronRight className={cn("size-3 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} strokeWidth={2} />
+        ) : (
+          <span className="size-3 shrink-0" />
+        )}
         <Icon className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.5} />
         <span className="truncate">{node.name}</span>
       </button>
       {isFolder && open && node.children ? (
         <div>
           {node.children.map((child) => (
-            <FolderTreeNode key={child.name} node={child} path={`${path}/${child.name}`} selected={selected} onSelect={onSelect} defaultOpen={defaultOpen} depth={depth + 1} />
+            <FolderTreeNode
+              key={child.name}
+              node={child}
+              path={`${path}/${child.name}`}
+              selected={selected}
+              onSelect={onSelect}
+              defaultOpen={defaultOpen}
+              depth={depth + 1}
+            />
           ))}
         </div>
       ) : null}

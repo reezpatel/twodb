@@ -27,10 +27,31 @@ export function App() {
     <BrowserRouter>
       <Routes>
         {/* "Login with TwoDB" — outside the hub chrome */}
-        <Route path="/authorize" element={<RequireAuth><Authorize /></RequireAuth>} />
+        <Route
+          path="/authorize"
+          element={
+            <RequireAuth>
+              <Authorize />
+            </RequireAuth>
+          }
+        />
         {/* `twodb auth` CLI consent — outside the hub chrome */}
-        <Route path="/cli-auth" element={<RequireAuth><CliAuth /></RequireAuth>} />
-        <Route path="*" element={<RequireAuth><ShellRoutes /></RequireAuth>} />
+        <Route
+          path="/cli-auth"
+          element={
+            <RequireAuth>
+              <CliAuth />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <RequireAuth>
+              <ShellRoutes />
+            </RequireAuth>
+          }
+        />
       </Routes>
       <Toaster />
     </BrowserRouter>
@@ -43,7 +64,15 @@ function ShellRoutes() {
   const crumbs = useBreadcrumbs();
 
   return (
-    <HubChrome activeId={activeId} navOpen={navOpen} onToggleNav={toggleNav} onNavSelect={onNavSelect} userEmail={userEmail} userName={userName} crumbs={crumbs}>
+    <HubChrome
+      activeId={activeId}
+      navOpen={navOpen}
+      onToggleNav={toggleNav}
+      onNavSelect={onNavSelect}
+      userEmail={userEmail}
+      userName={userName}
+      crumbs={crumbs}
+    >
       <Routes>
         <Route path="/apps" element={<AppsRegistry />} />
         {/* Not /apps/:slug — that prefix is the gateway's app proxy (dev proxy + production). */}

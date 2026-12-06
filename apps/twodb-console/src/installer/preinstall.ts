@@ -1,0 +1,43 @@
+import * as path from "node:path";
+import type { ConsoleDatabase } from "../db/schema.js";
+import { AlreadyInstalledError } from "./service.js";
+
+const remote = (source: string) => source.startsWith("npm:") || source.startsWith("github:") || source.startsWith("https://");
+export const canonicalSource = (source: string) => (remote(source) ? source : path.resolve(source));
+
+type Install = (source: string) => Promise<{ plugin: { id: string; version: string } }>;
+
+/**
+ * Boot-time plugin sync for `PRE_INSTALL_PLUGIN`.
+ *  - not installed yet → install (awaited by the caller, so a fresh console has its plugins before it serves traffic);
+ *  - already installed → try an upgrade. `install` is the single decision point: an identical build throws
+ *    `AlreadyInstalledError` (no-op), a changed build becomes a new generation that is health-checked and, if it fails,
+ *    rolled back to the release that was running. Upgrade failures are logged, never fatal.
+ * Returns the sources that need the (slow, content-hashing) upgrade check so the caller can run it after listening.
+ */
+export async function preinstallMissing(db: ConsoleDatabase, sources: readonly string[], install: Install, log: (line: string) => void = console.log) {
+  const existing: string[] = [];
+  for (const source of sources) {
+    const installed = await db.selectFrom("installed_plugin").select(["id", "desired_state"]).where("source", "=", canonicalSource(source)).executeTakeFirst();
+    if (installed) {
+      if (installed.desired_state === "stopped") continue;
+      existing.push(source);
+      continue;
+    }
+    const result = await install(source);
+    log(`[console] preinstalled ${result.plugin.id}@${result.plugin.version}`);
+  }
+  return existing;
+}
+
+export async function upgradeInstalled(sources: readonly string[], install: Install, log: (line: string) => void = console.log) {
+  for (const source of sources) {
+    try {
+      const result = await install(source);
+      log(`[console] upgraded ${result.plugin.id} to ${result.plugin.version}`);
+    } catch (error) {
+      if (error instanceof AlreadyInstalledError) continue;
+      log(`[console] upgrade of ${source} failed; the running release was kept: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}

@@ -128,7 +128,14 @@ export interface Member {
 }
 
 export const gateway = {
-  session: () => fetch("/api/auth/get-session", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)) as Promise<{ user?: { id: string; name?: string } } | null>,
+  session: () =>
+    fetch("/api/auth/get-session", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)) as Promise<{
+      user?: { id: string; name?: string };
+    } | null>,
   spaces: () => fetch("/registry/spaces", { credentials: "include" }).then((r) => (r.ok ? r.json() : { spaces: [] })) as Promise<{ spaces: Space[] }>,
-  members: () => fetch("/registry/members", { credentials: "include" }).then((r) => (r.ok ? r.json() : { members: [], me: null })) as Promise<{ members: Member[]; me: string | null }>,
+  members: () =>
+    fetch("/registry/members", { credentials: "include" }).then((r) => (r.ok ? r.json() : { members: [], me: null })) as Promise<{
+      members: Member[];
+      me: string | null;
+    }>,
 };

@@ -56,4 +56,3 @@ test("kindOfMedia", () => {
   assert.equal(kindOfMedia("text/markdown"), "text");
   assert.equal(kindOfMedia("application/json"), "text");
 });
-

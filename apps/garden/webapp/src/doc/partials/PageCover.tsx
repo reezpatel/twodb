@@ -14,7 +14,17 @@ export const COVER_PRESETS = [
 
 export const isImageCover = (c: string) => c.startsWith("/") || c.startsWith("http");
 
-export function PageCover({ cover, editable, onChange, onUpload }: { cover: string; editable: boolean; onChange: (c: string | null) => void; onUpload: (f: File) => void }) {
+export function PageCover({
+  cover,
+  editable,
+  onChange,
+  onUpload,
+}: {
+  cover: string;
+  editable: boolean;
+  onChange: (c: string | null) => void;
+  onUpload: (f: File) => void;
+}) {
   const file = useRef<HTMLInputElement>(null);
   return (
     <div className="group/cover relative h-[200px] w-full overflow-hidden" style={isImageCover(cover) ? undefined : { background: cover }}>
@@ -26,7 +36,12 @@ export function PageCover({ cover, editable, onChange, onUpload }: { cover: stri
             { icon: <ImageUp size={13} />, label: "Upload", run: () => file.current?.click() },
             { icon: <Trash2 size={13} />, label: "Remove", run: () => onChange(null) },
           ].map((b) => (
-            <button key={b.label} type="button" onClick={b.run} className="flex h-7 items-center gap-1 rounded-md bg-paper/90 px-2 text-[12px] font-medium text-ink backdrop-blur hover:bg-paper">
+            <button
+              key={b.label}
+              type="button"
+              onClick={b.run}
+              className="flex h-7 items-center gap-1 rounded-md bg-paper/90 px-2 text-[12px] font-medium text-ink backdrop-blur hover:bg-paper"
+            >
               {b.icon} {b.label}
             </button>
           ))}

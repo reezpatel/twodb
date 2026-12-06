@@ -21,9 +21,7 @@ export function EnrollTokensView() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 text-[13px] text-ink-muted">
-          Keys that let new machines join as runners.
-        </p>
+        <p className="min-w-0 text-[13px] text-ink-muted">Keys that let new machines join as runners.</p>
         <Button size="sm" variant="primary" onClick={() => setNewOpen(true)}>
           <Plus className="size-3.5" />
           New key
@@ -31,9 +29,7 @@ export function EnrollTokensView() {
       </div>
       {tokens.error ? <p className="text-[13px] text-destructive">{tokens.error}</p> : null}
       <EnrollTokensTable tokens={tokens.tokens} busy={tokens.busy} onDelete={(t) => void tokens.remove(t.id)} />
-      {newOpen ? (
-        <NewTokenDialog busy={tokens.busy} onClose={() => setNewOpen(false)} onCreate={(input) => tokens.create(input)} />
-      ) : null}
+      {newOpen ? <NewTokenDialog busy={tokens.busy} onClose={() => setNewOpen(false)} onCreate={(input) => tokens.create(input)} /> : null}
     </div>
   );
 }

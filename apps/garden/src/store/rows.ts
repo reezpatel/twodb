@@ -97,7 +97,9 @@ export async function relationRefs(db: Db, scope: Scope, fields: FieldDef[], row
     .where("id", "in", [...ids])
     .where("workspace_id", "=", scope.workspaceId)
     .execute();
-  return Object.fromEntries(refs.map((r) => [r.id, { id: r.id, kind: r.kind === "database" ? "database" : "page", title: r.title, icon: r.icon } as RecordRef]));
+  return Object.fromEntries(
+    refs.map((r) => [r.id, { id: r.id, kind: r.kind === "database" ? "database" : "page", title: r.title, icon: r.icon } as RecordRef]),
+  );
 }
 
 /** Property values of a single page (any page — every page lives in a database). */

@@ -136,7 +136,15 @@ export function createStore(db: Kysely<PaintressDb>) {
   }
 
   function rowToGroup(r: BoardGroupRow): BoardGroup {
-    return { id: r.id, workspaceId: r.workspace_id, spaceId: r.space_id, name: r.name, createdBy: r.created_by, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at) };
+    return {
+      id: r.id,
+      workspaceId: r.workspace_id,
+      spaceId: r.space_id,
+      name: r.name,
+      createdBy: r.created_by,
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    };
   }
 
   async function listGroups(workspaceId: string, spaceIds?: string[]): Promise<BoardGroup[]> {
@@ -217,7 +225,11 @@ export function createStore(db: Kysely<PaintressDb>) {
 
   async function deleteBoard(id: string, workspaceId: string): Promise<void> {
     await getBoardRow(id, workspaceId);
-    await db.updateTable("boards").set({ deleted_at: sql`now()` } as never).where("id", "=", id).execute();
+    await db
+      .updateTable("boards")
+      .set({ deleted_at: sql`now()` } as never)
+      .where("id", "=", id)
+      .execute();
   }
 
   async function listItems(boardId: string, filter: { type?: string; parentId?: string } = {}): Promise<Item[]> {
@@ -231,12 +243,7 @@ export function createStore(db: Kysely<PaintressDb>) {
   // -------------------------------------------------------------------------
   // The write path
   // -------------------------------------------------------------------------
-  async function applyBatch(
-    boardId: string,
-    workspaceId: string,
-    actor: string,
-    req: Pick<BatchRequest, "ops" | "label" | "clientId">,
-  ): Promise<BatchResult> {
+  async function applyBatch(boardId: string, workspaceId: string, actor: string, req: Pick<BatchRequest, "ops" | "label" | "clientId">): Promise<BatchResult> {
     return db.transaction().execute(async (trx) => {
       const board = await trx.selectFrom("boards").selectAll().where("id", "=", boardId).where("deleted_at", "is", null).forUpdate().executeTakeFirst();
       if (!board || board.workspace_id !== workspaceId) throw new HttpError(404, "board_not_found");
@@ -386,7 +393,12 @@ export function createStore(db: Kysely<PaintressDb>) {
             }
             undo.data = undoData;
           }
-          const updated = await trx.updateTable("items").set(set as never).where("id", "=", op.id).returningAll().executeTakeFirstOrThrow();
+          const updated = await trx
+            .updateTable("items")
+            .set(set as never)
+            .where("id", "=", op.id)
+            .returningAll()
+            .executeTakeFirstOrThrow();
           touched.set(op.id, rowToItem(updated));
           inverse.push({ op: "update", id: op.id, patch: undo });
         } else {
@@ -451,7 +463,11 @@ export function createStore(db: Kysely<PaintressDb>) {
           .returning("seq")
           .executeTakeFirstOrThrow();
         seq = Number(ev.seq);
-        await trx.updateTable("boards").set({ last_seq: seq, updated_at: sql`now()` } as never).where("id", "=", boardId).execute();
+        await trx
+          .updateTable("boards")
+          .set({ last_seq: seq, updated_at: sql`now()` } as never)
+          .where("id", "=", boardId)
+          .execute();
         await sql`select pg_notify(${NOTIFY_CHANNEL}, ${`${boardId}:${seq}`})`.execute(trx);
       }
       return { seq, batchId, upserts, deletes, inverse, skipped };
@@ -526,7 +542,11 @@ export function createStore(db: Kysely<PaintressDb>) {
   }
 
   async function oldestSeq(boardId: string): Promise<number> {
-    const r = await db.selectFrom("board_events").select(sql<string>`coalesce(min(seq), 0)`.as("m")).where("board_id", "=", boardId).executeTakeFirst();
+    const r = await db
+      .selectFrom("board_events")
+      .select(sql<string>`coalesce(min(seq), 0)`.as("m"))
+      .where("board_id", "=", boardId)
+      .executeTakeFirst();
     return Number(r?.m ?? 0);
   }
 

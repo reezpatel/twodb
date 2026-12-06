@@ -20,13 +20,17 @@ export function JobsTable(props: JobsTableProps) {
             <Tr key={j.id} onClick={() => props.onOpen(j.id)}>
               <Td className="max-w-40 truncate sm:max-w-64 font-mono font-medium text-ink">{j.command}</Td>
               <Td>{j.runnerName ?? j.runnerId}</Td>
-              <Td hideOnMobile className="text-ink-muted">{j.resourceId ?? "—"}</Td>
+              <Td hideOnMobile className="text-ink-muted">
+                {j.resourceId ?? "—"}
+              </Td>
               <Td>
                 <Badge tone={j.status === "running" ? "info" : j.status === "completed" ? "success" : j.status === "failed" ? "danger" : "neutral"}>
                   {j.status}
                 </Badge>
               </Td>
-              <Td hideOnMobile className="font-mono">{j.exitCode ?? "—"}</Td>
+              <Td hideOnMobile className="font-mono">
+                {j.exitCode ?? "—"}
+              </Td>
               <Td className="text-ink-muted">{formatRelative(j.startedAt)}</Td>
             </Tr>
           ))}

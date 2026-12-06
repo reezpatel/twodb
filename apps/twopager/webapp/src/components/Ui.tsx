@@ -34,7 +34,12 @@ export function Page({ children, wide }: { children: ReactNode; wide?: boolean }
 export function Section({ title, actions, children, className = "" }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`${cardCls} p-3 sm:p-4 ${className}`}>
-      {title || actions ? <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">{title}</h2>{actions}</div> : null}
+      {title || actions ? (
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{title}</h2>
+          {actions}
+        </div>
+      ) : null}
       {children}
     </section>
   );
@@ -51,7 +56,17 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
   );
 }
 
-export function Progress({ pct, color = "var(--color-ion-deep, #6366f1)", over = false, className = "" }: { pct: number; color?: string; over?: boolean; className?: string }) {
+export function Progress({
+  pct,
+  color = "var(--color-ion-deep, #6366f1)",
+  over = false,
+  className = "",
+}: {
+  pct: number;
+  color?: string;
+  over?: boolean;
+  className?: string;
+}) {
   return (
     <div className={`h-2 w-full overflow-hidden rounded-full bg-paper-grid ${className}`}>
       <div className="h-full rounded-full transition-all" style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: over ? "#ef4444" : color }} />
@@ -72,7 +87,13 @@ export function EmptyState({ title, hint, action }: { title: string; hint?: stri
 export const Spinner = ({ label = "Loading…" }: { label?: string }) => <div className="p-6 text-sm text-ink-muted">{label}</div>;
 
 export function Field({ label, children, hint, className = "" }: { label: string; children: ReactNode; hint?: string; className?: string }) {
-  return <div className={className}><Label>{label}</Label>{children}{hint ? <p className="mt-1 text-xs text-ink-muted">{hint}</p> : null}</div>;
+  return (
+    <div className={className}>
+      <Label>{label}</Label>
+      {children}
+      {hint ? <p className="mt-1 text-xs text-ink-muted">{hint}</p> : null}
+    </div>
+  );
 }
 
 export function Swatch({ color, size = 10 }: { color: string; size?: number }) {

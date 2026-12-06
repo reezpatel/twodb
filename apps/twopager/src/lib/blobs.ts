@@ -20,7 +20,13 @@ export class Blobs {
     if (!shas.length) return;
     const existing = new Set<string>();
     for (let i = 0; i < shas.length; i += 500) {
-      const rows = await this.db.selectFrom("site_file").select("sha256").distinct().where("site_id", "=", siteId).where("sha256", "in", shas.slice(i, i + 500)).execute();
+      const rows = await this.db
+        .selectFrom("site_file")
+        .select("sha256")
+        .distinct()
+        .where("site_id", "=", siteId)
+        .where("sha256", "in", shas.slice(i, i + 500))
+        .execute();
       for (const r of rows as any[]) existing.add(r.sha256);
     }
     const todo = shas.filter((s) => !existing.has(s));
@@ -69,7 +75,11 @@ export class Blobs {
     const shas = [...new Set(candidates)];
     for (let i = 0; i < shas.length; i += 500) {
       const chunk = shas.slice(i, i + 500);
-      const still = new Set(((await this.db.selectFrom("site_file").select("sha256").distinct().where("site_id", "=", siteId).where("sha256", "in", chunk).execute()) as any[]).map((r) => r.sha256));
+      const still = new Set(
+        ((await this.db.selectFrom("site_file").select("sha256").distinct().where("site_id", "=", siteId).where("sha256", "in", chunk).execute()) as any[]).map(
+          (r) => r.sha256,
+        ),
+      );
       for (const sha of chunk) {
         if (still.has(sha)) continue;
         await this.storage.delete(blobKey(siteId, sha)).catch(() => {});

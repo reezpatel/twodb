@@ -2,12 +2,7 @@ import { Box, Globe2 } from "lucide-react";
 import type { Space } from "../../../lib/chat-client";
 
 /** Control-plane-backed list scope picker; never accepts arbitrary IDs. */
-export function SpacePicker(props: {
-  id: string;
-  spaces: Space[];
-  value: string;
-  onChange: (spaceId: string) => void;
-}) {
+export function SpacePicker(props: { id: string; spaces: Space[]; value: string; onChange: (spaceId: string) => void }) {
   const selected = props.spaces.find((space) => space.id === props.value);
   return (
     <div className="relative">
@@ -22,10 +17,14 @@ export function SpacePicker(props: {
       >
         <option value="">Entire workspace</option>
         {props.spaces.map((space) => (
-          <option key={space.id} value={space.id}>{space.name}</option>
+          <option key={space.id} value={space.id}>
+            {space.name}
+          </option>
         ))}
       </select>
-      <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">⌄</span>
+      <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+        ⌄
+      </span>
     </div>
   );
 }

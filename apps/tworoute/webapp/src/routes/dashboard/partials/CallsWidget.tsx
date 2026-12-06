@@ -20,13 +20,7 @@ function dayTone(calls: number, peak: number): string {
   return "bg-info/20";
 }
 
-export function CallsWidget({
-  buckets,
-  connections,
-}: {
-  buckets: CallBucket[];
-  connections: Connection[];
-}) {
+export function CallsWidget({ buckets, connections }: { buckets: CallBucket[]; connections: Connection[] }) {
   const byDay = new Map<string, { calls: number; completed: number; failed: number }>();
   for (const b of buckets) {
     const e = byDay.get(b.day) ?? { calls: 0, completed: 0, failed: 0 };
@@ -70,12 +64,13 @@ export function CallsWidget({
     >
       <div>
         <Big>{total.toLocaleString()}</Big>
-        <p className="mt-2 text-[12px] text-ink-muted">
-          {failed > 0 ? `${failed} failed calls in the window` : "no failed calls"} · past year
-        </p>
+        <p className="mt-2 text-[12px] text-ink-muted">{failed > 0 ? `${failed} failed calls in the window` : "no failed calls"} · past year</p>
       </div>
       <div className="mt-auto">
-        <div className="mb-1 hidden gap-[3px] px-[13px] text-[10px] text-ink-muted sm:grid" style={{ gridTemplateColumns: `repeat(${Math.ceil(days.length / 7)}, minmax(0,1fr))` }}>
+        <div
+          className="mb-1 hidden gap-[3px] px-[13px] text-[10px] text-ink-muted sm:grid"
+          style={{ gridTemplateColumns: `repeat(${Math.ceil(days.length / 7)}, minmax(0,1fr))` }}
+        >
           {Array.from({ length: Math.ceil(days.length / 7) }, (_, col) => {
             const mark = monthMarks.find((m) => m.col === col && m.firstOfMonth);
             return <span key={col}>{mark ? mark.label : ""}</span>;
@@ -85,7 +80,12 @@ export function CallsWidget({
           role="img"
           aria-label={`Daily calls over the past year: ${total} total, ${failed} failed. Busiest day had ${peak} calls.`}
           className="grid"
-          style={{ gridTemplateRows: "repeat(7, minmax(0,1fr))", gridAutoFlow: "column", gridTemplateColumns: `repeat(${Math.ceil(days.length / 7)}, minmax(0,1fr))`, gap: 3 }}
+          style={{
+            gridTemplateRows: "repeat(7, minmax(0,1fr))",
+            gridAutoFlow: "column",
+            gridTemplateColumns: `repeat(${Math.ceil(days.length / 7)}, minmax(0,1fr))`,
+            gap: 3,
+          }}
         >
           {days.map((d) => (
             <span

@@ -43,19 +43,9 @@ export function JobsView() {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-muted" />
-            <Input
-              value={runnerFilter}
-              placeholder="runner"
-              className="h-8 w-28 pl-8 text-[12px]"
-              onChange={(e) => setRunnerFilter(e.target.value)}
-            />
+            <Input value={runnerFilter} placeholder="runner" className="h-8 w-28 pl-8 text-[12px]" onChange={(e) => setRunnerFilter(e.target.value)} />
           </div>
-          <Input
-            value={resourceFilter}
-            placeholder="resourceId"
-            className="h-8 w-32 text-[12px]"
-            onChange={(e) => setResourceFilter(e.target.value)}
-          />
+          <Input value={resourceFilter} placeholder="resourceId" className="h-8 w-32 text-[12px]" onChange={(e) => setResourceFilter(e.target.value)} />
           <select
             value={statusFilter}
             className="h-8 rounded-md border border-outline bg-transparent px-2 text-[12px]"

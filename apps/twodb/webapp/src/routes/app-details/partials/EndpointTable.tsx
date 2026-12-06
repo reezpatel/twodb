@@ -33,10 +33,7 @@ function SortableHead({
   onToggleSort: (key: "method" | "path" | "auth") => void;
 }) {
   return (
-    <TableHead
-      className="cursor-pointer select-none transition-colors hover:text-ink"
-      onClick={() => onToggleSort(columnKey)}
-    >
+    <TableHead className="cursor-pointer select-none transition-colors hover:text-ink" onClick={() => onToggleSort(columnKey)}>
       <span className="inline-flex items-center gap-1">
         {label}
         <SortIcon active={sortKey === columnKey} dir={sortDir} />
@@ -72,9 +69,7 @@ export function EndpointTable({ endpoints, selectedName, sortKey, sortDir, onTog
             <TableCell>
               <AuthBadge auth={ep.auth} />
             </TableCell>
-            <TableCell className="max-w-md truncate whitespace-normal text-[13px] text-ink-muted">
-              {ep.description || "—"}
-            </TableCell>
+            <TableCell className="max-w-md truncate whitespace-normal text-[13px] text-ink-muted">{ep.description || "—"}</TableCell>
           </TableRow>
         ))}
       </TableBody>

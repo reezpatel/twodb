@@ -22,4 +22,3 @@ export function useSharedConnections(): ReturnType<typeof useConnections> {
   if (!ctx) throw new Error("useSharedConnections must be used inside <ConnectionsProvider>");
   return ctx;
 }
-

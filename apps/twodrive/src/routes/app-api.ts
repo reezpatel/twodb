@@ -23,12 +23,7 @@ const NO_DEFAULT = "no_default_storage";
 
 export async function resolveAppStorage(ctx: Ctx, workspaceId: string, appId: string) {
   const { db } = ctx;
-  const override = await db
-    .selectFrom("drive_app_override")
-    .selectAll()
-    .where("workspace_id", "=", workspaceId)
-    .where("app_id", "=", appId)
-    .executeTakeFirst();
+  const override = await db.selectFrom("drive_app_override").selectAll().where("workspace_id", "=", workspaceId).where("app_id", "=", appId).executeTakeFirst();
 
   const vsId = override?.virtual_storage_id ?? (await ctx.getDefaultVsId(workspaceId));
   if (!vsId) {

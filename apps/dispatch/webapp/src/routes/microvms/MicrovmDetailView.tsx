@@ -10,11 +10,5 @@ export function MicrovmDetailView() {
   const detail = useVmDetail(id);
   const { microvms } = useSharedDispatch();
   if (!identifier) return null;
-  return (
-    <VmDetailPanel
-      {...detail}
-      onBoot={() => microvms.boot({ identifier: id }).then(() => detail.reload())}
-      bootBusy={microvms.busy}
-    />
-  );
+  return <VmDetailPanel {...detail} onBoot={() => microvms.boot({ identifier: id }).then(() => detail.reload())} bootBusy={microvms.busy} />;
 }

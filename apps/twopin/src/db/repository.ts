@@ -18,12 +18,7 @@ export function createBoardsRepo(db: Kysely<TwoPinDb>) {
     },
 
     async get(workspaceId: string, id: string): Promise<Selectable<BoardRow> | undefined> {
-      return db
-        .selectFrom("board")
-        .selectAll()
-        .where("workspace_id", "=", workspaceId)
-        .where("id", "=", id)
-        .executeTakeFirst();
+      return db.selectFrom("board").selectAll().where("workspace_id", "=", workspaceId).where("id", "=", id).executeTakeFirst();
     },
 
     async create(input: {
@@ -66,11 +61,7 @@ export function createBoardsRepo(db: Kysely<TwoPinDb>) {
     },
 
     async remove(workspaceId: string, id: string): Promise<boolean> {
-      const res = await db
-        .deleteFrom("board")
-        .where("workspace_id", "=", workspaceId)
-        .where("id", "=", id)
-        .executeTakeFirst();
+      const res = await db.deleteFrom("board").where("workspace_id", "=", workspaceId).where("id", "=", id).executeTakeFirst();
       return Number(res.numDeletedRows) > 0;
     },
   };
@@ -79,23 +70,14 @@ export function createBoardsRepo(db: Kysely<TwoPinDb>) {
 export function createPinsRepo(db: Kysely<TwoPinDb>) {
   return {
     async list(workspaceId: string, boardId?: string, tag?: string): Promise<Selectable<PinRow>[]> {
-      let q = db
-        .selectFrom("pin")
-        .selectAll()
-        .where("workspace_id", "=", workspaceId)
-        .orderBy("created_at", "desc");
+      let q = db.selectFrom("pin").selectAll().where("workspace_id", "=", workspaceId).orderBy("created_at", "desc");
       if (boardId) q = q.where("board_id", "=", boardId);
       if (tag) q = q.where(sql<boolean>`tags @> ${JSON.stringify([tag])}::jsonb`);
       return q.execute();
     },
 
     async get(workspaceId: string, id: string): Promise<Selectable<PinRow> | undefined> {
-      return db
-        .selectFrom("pin")
-        .selectAll()
-        .where("workspace_id", "=", workspaceId)
-        .where("id", "=", id)
-        .executeTakeFirst();
+      return db.selectFrom("pin").selectAll().where("workspace_id", "=", workspaceId).where("id", "=", id).executeTakeFirst();
     },
 
     async create(input: {
@@ -134,7 +116,6 @@ export function createPinsRepo(db: Kysely<TwoPinDb>) {
         .returningAll()
         .executeTakeFirstOrThrow();
     },
-
 
     /** Applies the result of a metadata fetch. Title/description only fill in
      * when the pin doesn't already have (user-edited) values unless
@@ -221,11 +202,7 @@ export function createPinsRepo(db: Kysely<TwoPinDb>) {
     },
 
     async remove(workspaceId: string, id: string): Promise<boolean> {
-      const res = await db
-        .deleteFrom("pin")
-        .where("workspace_id", "=", workspaceId)
-        .where("id", "=", id)
-        .executeTakeFirst();
+      const res = await db.deleteFrom("pin").where("workspace_id", "=", workspaceId).where("id", "=", id).executeTakeFirst();
       return Number(res.numDeletedRows) > 0;
     },
 
@@ -283,12 +260,7 @@ export function createBookmarkFoldersRepo(db: Kysely<TwoPinDb>) {
     },
 
     async get(workspaceId: string, id: string): Promise<Selectable<BookmarkFolderRow> | undefined> {
-      return db
-        .selectFrom("bookmark_folder")
-        .selectAll()
-        .where("workspace_id", "=", workspaceId)
-        .where("id", "=", id)
-        .executeTakeFirst();
+      return db.selectFrom("bookmark_folder").selectAll().where("workspace_id", "=", workspaceId).where("id", "=", id).executeTakeFirst();
     },
 
     /** Ids of a folder plus all its descendant folders (for "show this folder's subtree"). */
@@ -317,7 +289,11 @@ export function createBookmarkFoldersRepo(db: Kysely<TwoPinDb>) {
         .executeTakeFirstOrThrow();
     },
 
-    async update(workspaceId: string, id: string, patch: { name?: string; parentId?: string | null; position?: number; prevParentId?: string | null }): Promise<Selectable<BookmarkFolderRow> | undefined> {
+    async update(
+      workspaceId: string,
+      id: string,
+      patch: { name?: string; parentId?: string | null; position?: number; prevParentId?: string | null },
+    ): Promise<Selectable<BookmarkFolderRow> | undefined> {
       return db
         .updateTable("bookmark_folder")
         .set({
@@ -344,11 +320,7 @@ export function createBookmarkFoldersRepo(db: Kysely<TwoPinDb>) {
     },
 
     async remove(workspaceId: string, id: string): Promise<boolean> {
-      const res = await db
-        .deleteFrom("bookmark_folder")
-        .where("workspace_id", "=", workspaceId)
-        .where("id", "=", id)
-        .executeTakeFirst();
+      const res = await db.deleteFrom("bookmark_folder").where("workspace_id", "=", workspaceId).where("id", "=", id).executeTakeFirst();
       return Number(res.numDeletedRows) > 0;
     },
   };
@@ -361,11 +333,7 @@ export function createBookmarksRepo(db: Kysely<TwoPinDb>) {
      * a folder id = that folder PLUS its subfolders (the subtree).
      */
     async list(workspaceId: string, folderId?: string | "unfiled", folderIds?: string[]): Promise<Selectable<BookmarkRow>[]> {
-      let q = db
-        .selectFrom("bookmark")
-        .selectAll()
-        .where("workspace_id", "=", workspaceId)
-        .orderBy("created_at", "desc");
+      let q = db.selectFrom("bookmark").selectAll().where("workspace_id", "=", workspaceId).orderBy("created_at", "desc");
       if (folderIds) q = q.where("folder_id", "in", folderIds);
       else if (folderId === "unfiled") q = q.where("folder_id", "is", null);
       else if (folderId) q = q.where("folder_id", "=", folderId);
@@ -373,12 +341,7 @@ export function createBookmarksRepo(db: Kysely<TwoPinDb>) {
     },
 
     async get(workspaceId: string, id: string): Promise<Selectable<BookmarkRow> | undefined> {
-      return db
-        .selectFrom("bookmark")
-        .selectAll()
-        .where("workspace_id", "=", workspaceId)
-        .where("id", "=", id)
-        .executeTakeFirst();
+      return db.selectFrom("bookmark").selectAll().where("workspace_id", "=", workspaceId).where("id", "=", id).executeTakeFirst();
     },
 
     async create(input: {
@@ -439,11 +402,7 @@ export function createBookmarksRepo(db: Kysely<TwoPinDb>) {
     },
 
     async remove(workspaceId: string, id: string): Promise<boolean> {
-      const res = await db
-        .deleteFrom("bookmark")
-        .where("workspace_id", "=", workspaceId)
-        .where("id", "=", id)
-        .executeTakeFirst();
+      const res = await db.deleteFrom("bookmark").where("workspace_id", "=", workspaceId).where("id", "=", id).executeTakeFirst();
       return Number(res.numDeletedRows) > 0;
     },
   };

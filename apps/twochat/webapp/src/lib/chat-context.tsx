@@ -1,14 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-  chatApi,
-  notificationsApi,
-  dmTitle,
-  type Channel,
-  type Member,
-  type Message,
-  type Notification,
-} from "./chat-client";
-import { useChatSocketRef, type ServerFrame } from "./chat-socket";
+import { chatApi, notificationsApi, dmTitle, type Channel, type Member, type Message, type Notification } from "./chat-client";
+import { useChatSocketRef, type CallFrame, type ServerFrame } from "./chat-socket";
 import { usePushSubscription } from "@twodb/twodb-shared-frontend";
 
 /**
@@ -60,7 +52,7 @@ export function useChat(): ChatState {
   return ctx;
 }
 
-export function ChatProvider(props: { myUserId: string | null; myUserName: string; children: ReactNode }) {
+export function ChatProvider(props: { myUserId: string | null; myUserName: string; children: ReactNode; onCallFrame?: (frame: CallFrame) => void }) {
   const { myUserId, myUserName } = props;
 
   const [status, setStatus] = useState<"connecting" | "open" | "closed">("connecting");
@@ -87,17 +79,14 @@ export function ChatProvider(props: { myUserId: string | null; myUserName: strin
   if (myUserId && myUserName) nameOverlay.current.set(myUserId, myUserName);
 
   const displayMessage = useCallback(
-    (message: Message): Message =>
-      message.userId === myUserId && myUserName ? { ...message, authorName: myUserName } : message,
+    (message: Message): Message => (message.userId === myUserId && myUserName ? { ...message, authorName: myUserName } : message),
     [myUserId, myUserName],
   );
 
   const displayChannel = useCallback(
     (channel: Channel): Channel => ({
       ...channel,
-      members: channel.members.map((member) =>
-        member.type === "user" && member.userId === myUserId && myUserName ? { ...member, name: myUserName } : member,
-      ),
+      members: channel.members.map((member) => (member.type === "user" && member.userId === myUserId && myUserName ? { ...member, name: myUserName } : member)),
     }),
     [myUserId, myUserName],
   );
@@ -105,6 +94,11 @@ export function ChatProvider(props: { myUserId: string | null; myUserName: strin
   const applyFrame = useCallback(
     (frame: ServerFrame) => {
       switch (frame.type) {
+        case "call_invite":
+        case "call_accepted":
+        case "call_ended":
+          props.onCallFrame?.(frame);
+          return;
         case "presence":
           setOnline(new Set(frame.online.map((o) => o.id)));
           return;
@@ -136,9 +130,7 @@ export function ChatProvider(props: { myUserId: string | null; myUserName: strin
             if (!list) return prev;
             return {
               ...prev,
-              [frame.channelId]: list.map((m) =>
-                m.id === incoming.id ? { ...incoming, saved: m.saved, reactions: m.reactions } : m,
-              ),
+              [frame.channelId]: list.map((m) => (m.id === incoming.id ? { ...incoming, saved: m.saved, reactions: m.reactions } : m)),
             };
           });
           return;
@@ -178,7 +170,9 @@ export function ChatProvider(props: { myUserId: string | null; myUserName: strin
             setCollabWorking((prev) => ({ ...prev, [frame.channelId]: frame.botId }));
           } else if (frame.state === "rollback") {
             // Messages past the rollback point are now hidden server-side: reload instead of guessing which.
-            void chatApi.listMessages(frame.channelId, null).then((res) => setMessagesByChannel((prev) => ({ ...prev, [frame.channelId]: res.messages.map(displayMessage) })));
+            void chatApi
+              .listMessages(frame.channelId, null)
+              .then((res) => setMessagesByChannel((prev) => ({ ...prev, [frame.channelId]: res.messages.map(displayMessage) })));
           } else {
             setCollabWorking((prev) => {
               if (!(frame.channelId in prev)) return prev;
@@ -262,11 +256,14 @@ export function ChatProvider(props: { myUserId: string | null; myUserName: strin
       .catch(() => {});
   }, [myUserId, refreshChannels]);
 
-  const loadMessages = useCallback(async (channelId: string) => {
-    const res = await chatApi.listMessages(channelId, null);
-    setMessagesByChannel((prev) => ({ ...prev, [channelId]: res.messages.map(displayMessage) }));
-    setCursors((prev) => ({ ...prev, [channelId]: res.next }));
-  }, [displayMessage]);
+  const loadMessages = useCallback(
+    async (channelId: string) => {
+      const res = await chatApi.listMessages(channelId, null);
+      setMessagesByChannel((prev) => ({ ...prev, [channelId]: res.messages.map(displayMessage) }));
+      setCursors((prev) => ({ ...prev, [channelId]: res.next }));
+    },
+    [displayMessage],
+  );
 
   const loadMore = useCallback(
     async (channelId: string) => {
@@ -386,28 +383,23 @@ export function ChatProvider(props: { myUserId: string | null; myUserName: strin
 
   const members = useMemo(() => {
     const byId = new Map<string, Member>();
-    for (const ch of channels) for (const m of ch.members) {
-      const key = m.type === "user" ? m.userId : m.botId;
-      if (key) byId.set(`${m.type}:${key}`, m);
-    }
+    for (const ch of channels)
+      for (const m of ch.members) {
+        const key = m.type === "user" ? m.userId : m.botId;
+        if (key) byId.set(`${m.type}:${key}`, m);
+      }
     return [...byId.values()];
   }, [channels]);
 
-  const channelTitle = useCallback(
-    (channel: Channel) => dmTitle(channel, myUserId),
-    [myUserId],
-  );
+  const channelTitle = useCallback((channel: Channel) => dmTitle(channel, myUserId), [myUserId]);
 
-  const memberName = useCallback(
-    (member: Pick<Member, "type" | "userId" | "botId" | "name">) => {
-      if (member.type === "user" && member.userId) {
-        const overlay = nameOverlay.current.get(member.userId);
-        if (overlay) return overlay;
-      }
-      return member.name;
-    },
-    [],
-  );
+  const memberName = useCallback((member: Pick<Member, "type" | "userId" | "botId" | "name">) => {
+    if (member.type === "user" && member.userId) {
+      const overlay = nameOverlay.current.get(member.userId);
+      if (overlay) return overlay;
+    }
+    return member.name;
+  }, []);
 
   const value: ChatState = {
     status,

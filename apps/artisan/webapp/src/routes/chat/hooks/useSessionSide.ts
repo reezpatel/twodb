@@ -103,38 +103,44 @@ export function useSessionSide(sessionId: string) {
     return off;
   }, [onFrame, sessionId, refresh]);
 
-  const commit = useCallback(async (message: string): Promise<string | null> => {
-    setBusy(true);
-    try {
-      const res = await apiFetch(`/sessions/${sessionId}/git/commit`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message }),
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        return body.error === "nothing_to_commit" ? "nothing to commit" : body.error === "not_a_git_repo" ? "not a git repo" : "commit failed";
+  const commit = useCallback(
+    async (message: string): Promise<string | null> => {
+      setBusy(true);
+      try {
+        const res = await apiFetch(`/sessions/${sessionId}/git/commit`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ message }),
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          return body.error === "nothing_to_commit" ? "nothing to commit" : body.error === "not_a_git_repo" ? "not a git repo" : "commit failed";
+        }
+        await refresh();
+        return null;
+      } finally {
+        setBusy(false);
       }
-      await refresh();
-      return null;
-    } finally {
-      setBusy(false);
-    }
-  }, [sessionId, refresh]);
+    },
+    [sessionId, refresh],
+  );
 
-  const createCheckpoint = useCallback(async (label: string) => {
-    setBusy(true);
-    try {
-      await apiFetch(`/sessions/${sessionId}/checkpoints`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(label ? { label } : {}),
-      });
-      await refresh();
-    } finally {
-      setBusy(false);
-    }
-  }, [sessionId, refresh]);
+  const createCheckpoint = useCallback(
+    async (label: string) => {
+      setBusy(true);
+      try {
+        await apiFetch(`/sessions/${sessionId}/checkpoints`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(label ? { label } : {}),
+        });
+        await refresh();
+      } finally {
+        setBusy(false);
+      }
+    },
+    [sessionId, refresh],
+  );
 
   const restoreCheckpoint = useCallback(async (id: string) => {
     setBusy(true);
@@ -145,10 +151,13 @@ export function useSessionSide(sessionId: string) {
     }
   }, []);
 
-  const deleteCheckpoint = useCallback(async (id: string) => {
-    await apiFetch(`/checkpoints/${id}`, { method: "DELETE" });
-    await refresh();
-  }, [refresh]);
+  const deleteCheckpoint = useCallback(
+    async (id: string) => {
+      await apiFetch(`/checkpoints/${id}`, { method: "DELETE" });
+      await refresh();
+    },
+    [refresh],
+  );
 
   return { git, children, checkpoints, plan, model, jobs, busy, refresh, commit, createCheckpoint, restoreCheckpoint, deleteCheckpoint };
 }
@@ -175,14 +184,17 @@ export function useSessionFiles(sessionId: string) {
     void list();
   }, [list]);
 
-  const open = useCallback(async (path: string) => {
-    const res = await apiFetch(`/sessions/${sessionId}/files/${encodeURI(path)}`);
-    if (!res.ok) return;
-    const body = (await res.json()) as { content: string };
-    setOpenPath(path);
-    setContent(body.content);
-    setDirty(false);
-  }, [sessionId]);
+  const open = useCallback(
+    async (path: string) => {
+      const res = await apiFetch(`/sessions/${sessionId}/files/${encodeURI(path)}`);
+      if (!res.ok) return;
+      const body = (await res.json()) as { content: string };
+      setOpenPath(path);
+      setContent(body.content);
+      setDirty(false);
+    },
+    [sessionId],
+  );
 
   const save = useCallback(async () => {
     if (!openPath) return;
@@ -194,7 +206,19 @@ export function useSessionFiles(sessionId: string) {
     setDirty(false);
   }, [sessionId, openPath, content]);
 
-  return { files, openPath, content, dirty, setContent: (c: string) => { setContent(c); setDirty(true); }, open, save, reload: list };
+  return {
+    files,
+    openPath,
+    content,
+    dirty,
+    setContent: (c: string) => {
+      setContent(c);
+      setDirty(true);
+    },
+    open,
+    save,
+    reload: list,
+  };
 }
 
 /** One-shot console (terminal tab): history of command/output pairs. */
@@ -202,20 +226,23 @@ export function useSessionConsole(sessionId: string) {
   const [history, setHistory] = useState<Array<{ command: string; stdout: string; stderr: string; exitCode: number | null }>>([]);
   const [busy, setBusy] = useState(false);
 
-  const run = useCallback(async (command: string) => {
-    setBusy(true);
-    try {
-      const res = await apiFetch(`/sessions/${sessionId}/console`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ command }),
-      });
-      const body = (await res.json()) as { stdout?: string; stderr?: string; exitCode?: number | null };
-      setHistory((prev) => [...prev, { command, stdout: body.stdout ?? "", stderr: body.stderr ?? "", exitCode: body.exitCode ?? null }]);
-    } finally {
-      setBusy(false);
-    }
-  }, [sessionId]);
+  const run = useCallback(
+    async (command: string) => {
+      setBusy(true);
+      try {
+        const res = await apiFetch(`/sessions/${sessionId}/console`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ command }),
+        });
+        const body = (await res.json()) as { stdout?: string; stderr?: string; exitCode?: number | null };
+        setHistory((prev) => [...prev, { command, stdout: body.stdout ?? "", stderr: body.stderr ?? "", exitCode: body.exitCode ?? null }]);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [sessionId],
+  );
 
   return { history, busy, run };
 }

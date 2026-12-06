@@ -2,7 +2,11 @@
 const BASE = "/api";
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -10,7 +14,11 @@ export class ApiError extends Error {
 async function parse(res: Response) {
   const text = await res.text();
   let json: any = text;
-  try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON body */ }
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    /* non-JSON body */
+  }
   if (!res.ok) {
     const msg = json?.message ?? json?.issues?.map((i: any) => `${i.path}: ${i.message}`).join(", ") ?? res.statusText;
     throw new ApiError(res.status, json?.error ?? "error", msg);
@@ -43,7 +51,10 @@ export function qs(params: Record<string, unknown>): string {
 
 export async function uploadAttachment(ticketId: string, file: File) {
   const res = await fetch(`${BASE}/tickets/${ticketId}/attachments${qs({ fileName: file.name })}`, {
-    method: "POST", credentials: "include", headers: { "content-type": file.type || "application/octet-stream" }, body: file,
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": file.type || "application/octet-stream" },
+    body: file,
   });
   return parse(res);
 }

@@ -73,7 +73,9 @@ export function createAnthropicTranslator(model: string) {
       if (block.type === "tool_use") {
         const idx = state.nextToolIndex++;
         state.toolIndexByBlock.set(Number(evt.index), idx);
-        out += chunk({ tool_calls: [{ index: idx, id: String(block.id ?? ""), type: "function", function: { name: String(block.name ?? ""), arguments: "" } }] });
+        out += chunk({
+          tool_calls: [{ index: idx, id: String(block.id ?? ""), type: "function", function: { name: String(block.name ?? ""), arguments: "" } }],
+        });
       }
     } else if (type === "content_block_delta") {
       const delta = evt.delta ?? {};

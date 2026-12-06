@@ -16,8 +16,20 @@ const API = process.env.API ?? "http://127.0.0.1:6414";
 const OUT = "/tmp/paintress-ui";
 mkdirSync(OUT, { recursive: true });
 
-const human = { "x-twodb-auth-kind": "session", "x-twodb-user-id": "dev-user", "x-twodb-workspace-id": "dev-ws", "x-twodb-space-ids": "dev-space", "content-type": "application/json" };
-const agent = { "x-twodb-auth-kind": "apiKey", "x-twodb-api-key-id": "ui-agent", "x-twodb-workspace-id": "dev-ws", "x-twodb-space-ids": "dev-space", "content-type": "application/json" };
+const human = {
+  "x-twodb-auth-kind": "session",
+  "x-twodb-user-id": "dev-user",
+  "x-twodb-workspace-id": "dev-ws",
+  "x-twodb-space-ids": "dev-space",
+  "content-type": "application/json",
+};
+const agent = {
+  "x-twodb-auth-kind": "apiKey",
+  "x-twodb-api-key-id": "ui-agent",
+  "x-twodb-workspace-id": "dev-ws",
+  "x-twodb-space-ids": "dev-space",
+  "content-type": "application/json",
+};
 const call = async (who, method, path, body) => {
   const r = await fetch(API + path, { method, headers: who, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json();
@@ -35,7 +47,8 @@ const AUDIT = () => {
   for (const a of leaves) {
     // every leaf that sits inside a container's rect must be fully inside it (no half-in nodes)
     for (const c of containers) {
-      const cx = a.r.x + a.r.width / 2, cy = a.r.y + a.r.height / 2;
+      const cx = a.r.x + a.r.width / 2,
+        cy = a.r.y + a.r.height / 2;
       const centreIn = cx > c.r.x && cx < c.r.right && cy > c.r.y && cy < c.r.bottom;
       const fullyIn = a.r.x >= c.r.x - 1 && a.r.right <= c.r.right + 1 && a.r.y >= c.r.y - 1 && a.r.bottom <= c.r.bottom + 1;
       if (centreIn && !fullyIn) issues.push(`node ${a.id} sticks out of ${c.type} ${c.id}`);
@@ -43,14 +56,31 @@ const AUDIT = () => {
   }
   for (let i = 0; i < leaves.length; i++)
     for (let j = i + 1; j < leaves.length; j++) {
-      const a = leaves[i].r, b = leaves[j].r;
-      const ox = Math.min(a.right, b.right) - Math.max(a.x, b.x), oy = Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y);
+      const a = leaves[i].r,
+        b = leaves[j].r;
+      const ox = Math.min(a.right, b.right) - Math.max(a.x, b.x),
+        oy = Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y);
       if (ox > 4 && oy > 4) issues.push(`nodes ${leaves[i].id} and ${leaves[j].id} overlap by ${Math.round(ox)}x${Math.round(oy)}`);
     }
   // text must not be clipped by its shape
-  for (const n of leaves) for (const t of n.el.querySelectorAll("foreignObject div")) if (t.children.length === 0 && t.textContent.trim() && t.scrollWidth > t.clientWidth + 2 && getComputedStyle(t).overflow !== "visible") issues.push(`text clipped in ${n.id}: "${t.textContent.slice(0, 30)}"`);
+  for (const n of leaves)
+    for (const t of n.el.querySelectorAll("foreignObject div"))
+      if (t.children.length === 0 && t.textContent.trim() && t.scrollWidth > t.clientWidth + 2 && getComputedStyle(t).overflow !== "visible")
+        issues.push(`text clipped in ${n.id}: "${t.textContent.slice(0, 30)}"`);
   // nested containers must be strictly inside their parents
-  for (const a of containers) for (const b of containers) if (a !== b && rect(a.el).width < rect(b.el).width && a.r.x >= b.r.x && a.r.right <= b.r.right && a.r.y >= b.r.y && a.r.bottom <= b.r.bottom === false && a.el.closest("g[data-item]") && false) issues.push("x");
+  for (const a of containers)
+    for (const b of containers)
+      if (
+        a !== b &&
+        rect(a.el).width < rect(b.el).width &&
+        a.r.x >= b.r.x &&
+        a.r.right <= b.r.right &&
+        a.r.y >= b.r.y &&
+        a.r.bottom <= b.r.bottom === false &&
+        a.el.closest("g[data-item]") &&
+        false
+      )
+        issues.push("x");
   return { nodes: nodes.length, issues };
 };
 
@@ -80,7 +110,9 @@ const page = await browser.newPage({ viewport: { width: 1500, height: 900 }, ign
 await page.addInitScript(() => {
   try {
     localStorage.setItem("twodb.auth", JSON.stringify({ token: "dev-token", expiresAt: new Date(Date.now() + 864e5).toISOString() }));
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
@@ -91,7 +123,10 @@ try {
   const diagram = await call(human, "POST", "/boards", { name: "UI check — architecture", kind: "diagram" });
   const shellDoc = await call(human, "POST", "/boards", { name: "UI check — shell doc", kind: "doc" });
   await page.goto(UI + "/");
-  const sidebar = page.locator("div").filter({ has: page.locator('[role="tablist"]') }).first();
+  const sidebar = page
+    .locator("div")
+    .filter({ has: page.locator('[role="tablist"]') })
+    .first();
   await page.getByRole("tab", { name: "Diagrams" }).waitFor({ timeout: 15000 });
   await page.getByText("UI check — architecture").first().waitFor();
   check("sidebar shows the diagram board under Diagrams", true);
@@ -109,12 +144,15 @@ try {
   await page.getByLabel("Board name").fill("UI check — renamed doc");
   await page.keyboard.press("Enter");
   await page.getByText("UI check — renamed doc").first().waitFor();
-  check("sidebar rename works", (await call(human, "GET", "/boards")).boards.some((b) => b.name === "UI check — renamed doc"));
+  check(
+    "sidebar rename works",
+    (await call(human, "GET", "/boards")).boards.some((b) => b.name === "UI check — renamed doc"),
+  );
 
   // open from the sidebar, then delete it
   await page.getByText("UI check — renamed doc").first().click();
   await page.waitForURL(`**/b/${shellDoc.id}`);
-  check("clicking a sidebar row opens the board", await page.getByRole("tab", { name: "Docs" }).getAttribute("aria-selected") === "true");
+  check("clicking a sidebar row opens the board", (await page.getByRole("tab", { name: "Docs" }).getAttribute("aria-selected")) === "true");
   const openRow = page.locator("div.group", { hasText: "UI check — renamed doc" }).first();
   await openRow.hover();
   await openRow.getByRole("button", { name: "Board options" }).click();
@@ -130,7 +168,10 @@ try {
   const GROUP = `Infra ${RUN}`;
   await call(human, "POST", "/boards", { name: `UI check — grouped ${RUN}`, kind: "diagram", groupName: GROUP, spaceId: "dev-space" });
   await page.getByText(`UI check — grouped ${RUN}`).first().waitFor({ timeout: 15000 });
-  check("group headers render (General + the new group)", (await page.getByText("General", { exact: true }).count()) >= 1 && (await page.getByText(GROUP, { exact: true }).count()) === 1);
+  check(
+    "group headers render (General + the new group)",
+    (await page.getByText("General", { exact: true }).count()) >= 1 && (await page.getByText(GROUP, { exact: true }).count()) === 1,
+  );
   await page.getByRole("button", { name: GROUP }).click(); // collapse
   await page.waitForTimeout(300);
   check("collapsing a group hides its boards", (await page.getByText(`UI check — grouped ${RUN}`).count()) === 0);
@@ -174,7 +215,11 @@ try {
       { key: "api", label: "API", sublabel: "Lambda", icon: "logos:aws-lambda", parent: "priv" },
       { key: "db", label: "Aurora", icon: "logos:aws-aurora", shape: "cylinder", parent: "priv" },
     ],
-    edges: [{ from: "user", to: "cf", label: "HTTPS", step: 1 }, { from: "cf", to: "api", step: 2 }, { from: "api", to: "db", label: "SQL", step: 3 }],
+    edges: [
+      { from: "user", to: "cf", label: "HTTPS", step: 1 },
+      { from: "cf", to: "api", step: 2 },
+      { from: "api", to: "db", label: "SQL", step: 3 },
+    ],
   });
   await page.waitForFunction(() => document.querySelectorAll("g[data-item]").length >= 7, null, { timeout: 8000 });
   check("agent diagram appears live (3 groups + 4 nodes)", true);
@@ -193,7 +238,10 @@ try {
   await page.keyboard.press("Control+z");
   await page.waitForFunction(() => document.querySelectorAll("g[data-item]").length === 0, null, { timeout: 8000 });
   check("Ctrl+Z undoes the agent's whole batch", true);
-  check("undo reached the server (board empty for agents too)", !!(await until(async () => (await call(agent, "GET", `/boards/${diagram.id}/items`)).items.length === 0)));
+  check(
+    "undo reached the server (board empty for agents too)",
+    !!(await until(async () => (await call(agent, "GET", `/boards/${diagram.id}/items`)).items.length === 0)),
+  );
   // Wait until the undo's server round-trip has pushed the redo entry (button enables).
   await page.waitForSelector('button[title^="Redo"]:not([disabled])', { timeout: 10000 });
   await page.keyboard.press("Control+Shift+z");
@@ -250,7 +298,10 @@ try {
   await page.waitForSelector('.pa-flyout img[alt^="kafka"]', { timeout: 8000 });
   await page.locator('.pa-flyout img[alt^="kafka"]').first().click();
   await page.getByText("Drag on the canvas to size it").first().waitFor();
-  check("clicking a palette icon arms it (hint shows, nothing created yet)", !(await call(agent, "GET", `/boards/${diagram.id}/items`)).items.some((i) => i.data?.icon?.includes("kafka")));
+  check(
+    "clicking a palette icon arms it (hint shows, nothing created yet)",
+    !(await call(agent, "GET", `/boards/${diagram.id}/items`)).items.some((i) => i.data?.icon?.includes("kafka")),
+  );
   const pane = page.locator("svg[aria-label='Diagram canvas']");
   const paneBox0 = await pane.boundingBox();
   await page.mouse.move(paneBox0.x + paneBox0.width / 2 - 200, paneBox0.y + paneBox0.height / 2 - 120);
@@ -267,14 +318,19 @@ try {
   await page.mouse.move(cx - 100, cy - 70);
   await page.mouse.down();
   await page.mouse.move(cx - 30, cy - 20, { steps: 3 });
-  const ghostVisible = await page.locator("rect.pa-svg-create").isVisible().catch(() => false);
+  const ghostVisible = await page
+    .locator("rect.pa-svg-create")
+    .isVisible()
+    .catch(() => false);
   await page.mouse.move(cx + 120, cy + 80, { steps: 5 });
   await page.mouse.up();
   await page.waitForTimeout(600);
   const kafka = (await call(agent, "GET", `/boards/${diagram.id}/items`)).items.find((i) => i.data?.icon?.includes("kafka"));
   check("ghost rubber band shows while dragging", ghostVisible);
   check("dragging creates the icon card", !!kafka, kafka?.data);
-  const zoom = await page.evaluate(() => Number(/scale\(([\d.]+)\)/.exec(document.querySelector("svg[aria-label='Diagram canvas'] > g").getAttribute("transform"))?.[1] ?? 1));
+  const zoom = await page.evaluate(() =>
+    Number(/scale\(([\d.]+)\)/.exec(document.querySelector("svg[aria-label='Diagram canvas'] > g").getAttribute("transform"))?.[1] ?? 1),
+  );
   check(
     "it takes the dragged size (screen drag ÷ zoom)",
     !!kafka && Math.abs(kafka.width - 220 / zoom) < 24 && Math.abs(kafka.height - 150 / zoom) < 24,
@@ -306,9 +362,15 @@ try {
 
   await page.getByRole("button", { name: "Shapes", exact: true }).click();
   const shapesFlyout = page.locator('.pa-flyout [role="button"], .pa-flyout button');
-  check("shapes flyout hides the quick square/circle", !(await page.locator(".pa-flyout button", { hasText: "Rectangle" }).count()) && !(await page.locator(".pa-flyout button", { hasText: "Ellipse" }).count()));
+  check(
+    "shapes flyout hides the quick square/circle",
+    !(await page.locator(".pa-flyout button", { hasText: "Rectangle" }).count()) && !(await page.locator(".pa-flyout button", { hasText: "Ellipse" }).count()),
+  );
   await page.keyboard.press("Escape");
-  await page.locator("body").click({ position: { x: 5, y: 5 }, force: true }).catch(() => {});
+  await page
+    .locator("body")
+    .click({ position: { x: 5, y: 5 }, force: true })
+    .catch(() => {});
 
   // pen draws a stroke; eraser removes it
   await page.getByRole("button", { name: /Draw —/ }).click();
@@ -349,14 +411,36 @@ try {
   await page.waitForSelector("svg[aria-label='Diagram canvas']");
   await call(agent, "POST", `/boards/${erd.id}/erd`, {
     entities: [
-      { key: "users", columns: [{ name: "id", type: "uuid", pk: true }, { name: "email", type: "text", unique: true }] },
-      { key: "orders", columns: [{ name: "id", type: "uuid", pk: true }, { name: "user_id", type: "uuid", fk: "users.id" }, { name: "total", type: "numeric" }] },
-      { key: "items", columns: [{ name: "order_id", type: "uuid", fk: "orders.id" }, { name: "sku", type: "text" }] },
+      {
+        key: "users",
+        columns: [
+          { name: "id", type: "uuid", pk: true },
+          { name: "email", type: "text", unique: true },
+        ],
+      },
+      {
+        key: "orders",
+        columns: [
+          { name: "id", type: "uuid", pk: true },
+          { name: "user_id", type: "uuid", fk: "users.id" },
+          { name: "total", type: "numeric" },
+        ],
+      },
+      {
+        key: "items",
+        columns: [
+          { name: "order_id", type: "uuid", fk: "orders.id" },
+          { name: "sku", type: "text" },
+        ],
+      },
     ],
   });
   await page.waitForSelector("g[data-edge]", { timeout: 8000 });
   check("ERD tables + relations render", (await page.locator("g[data-item]").count()) === 3 && (await page.locator("g[data-edge]").count()) === 2);
-  check("crow's-foot glyphs are drawn", await page.evaluate(() => [...document.querySelectorAll("g[data-edge] circle")].length + [...document.querySelectorAll("g[data-edge] line")].length >= 4));
+  check(
+    "crow's-foot glyphs are drawn",
+    await page.evaluate(() => [...document.querySelectorAll("g[data-edge] circle")].length + [...document.querySelectorAll("g[data-edge] line")].length >= 4),
+  );
   await page.waitForTimeout(500);
   const a2 = await page.evaluate(AUDIT);
   check("ERD layout: tables do not overlap", a2.issues.length === 0, a2.issues);
@@ -368,7 +452,10 @@ try {
   await page.waitForSelector("svg[aria-label='Diagram canvas']");
   await call(agent, "POST", `/boards/${proc.id}/process`, {
     title: "Order fulfilment",
-    lanes: [{ key: "cust", title: "Customer" }, { key: "ops", title: "Operations" }],
+    lanes: [
+      { key: "cust", title: "Customer" },
+      { key: "ops", title: "Operations" },
+    ],
     steps: [
       { key: "s", lane: "cust", label: "Place order", shape: "terminator" },
       { key: "r", lane: "ops", label: "Review order", shape: "task" },
@@ -376,7 +463,12 @@ try {
       { key: "ship", lane: "ops", label: "Ship", shape: "task" },
       { key: "e", lane: "cust", label: "Receive", shape: "end-event" },
     ],
-    flows: [{ from: "s", to: "r" }, { from: "r", to: "d" }, { from: "d", to: "ship", label: "yes" }, { from: "ship", to: "e" }],
+    flows: [
+      { from: "s", to: "r" },
+      { from: "r", to: "d" },
+      { from: "d", to: "ship", label: "yes" },
+      { from: "ship", to: "e" },
+    ],
   });
   await page.waitForFunction(() => document.querySelectorAll("g[data-item]").length >= 8, null, { timeout: 8000 });
   await page.waitForTimeout(600);
@@ -386,7 +478,11 @@ try {
   check("swimlane process renders (pool + 2 lanes + 5 steps)", a3.nodes === 8, a3.nodes);
 
   // ----------------------------------------------------------- doc board
-  const doc = await call(human, "POST", "/boards", { name: "UI check — doc", kind: "doc", markdown: "# Design\n\nIntro text.\n\n```mermaid\nflowchart LR\n  A[Client] --> B[API] --> C[(DB)]\n```\n" });
+  const doc = await call(human, "POST", "/boards", {
+    name: "UI check — doc",
+    kind: "doc",
+    markdown: "# Design\n\nIntro text.\n\n```mermaid\nflowchart LR\n  A[Client] --> B[API] --> C[(DB)]\n```\n",
+  });
   await page.goto(`${UI}/b/${doc.id}`);
   await page.waitForSelector(".pa-mermaid svg", { timeout: 20000 });
   check("doc board renders the Mermaid diagram", true);
@@ -402,7 +498,9 @@ try {
   await page.waitForTimeout(400);
   const darkAudit = await page.evaluate(() => {
     const rgb = (el) => {
-      const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [255, 255, 255];
+      const m = getComputedStyle(el)
+        .backgroundColor.match(/[\d.]+/g)
+        ?.map(Number) ?? [255, 255, 255];
       return { r: m[0], g: m[1], b: m[2] };
     };
     const canvasBg = rgb(document.querySelector("svg[aria-label='Diagram canvas']").parentElement);

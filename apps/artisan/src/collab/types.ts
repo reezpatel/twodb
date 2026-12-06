@@ -50,7 +50,11 @@ export interface RunPayload {
   schemaVersion?: string;
 }
 
-export interface CancelPayload { workspaceId: string; runId: string; epoch: number }
+export interface CancelPayload {
+  workspaceId: string;
+  runId: string;
+  epoch: number;
+}
 
 export interface RollbackPayload {
   workspaceId: string;

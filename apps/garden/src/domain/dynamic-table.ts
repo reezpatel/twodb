@@ -23,8 +23,7 @@ export const tableName = (databaseId: string) => `db_${assertUuid(databaseId).re
 export const tableRef = (databaseId: string) => sql.raw(`"${tableName(databaseId)}"`);
 
 /** Quoted column reference for a field, optionally qualified by a table alias. */
-export const columnRef = (fieldId: string, alias?: string) =>
-  sql.raw(`${alias ? `${alias}.` : ""}"${assertUuid(fieldId)}"`);
+export const columnRef = (fieldId: string, alias?: string) => sql.raw(`${alias ? `${alias}.` : ""}"${assertUuid(fieldId)}"`);
 
 export const SQL_TYPES: Partial<Record<FieldType, string>> = {
   text: "text",
@@ -80,12 +79,7 @@ export function typedParam(type: FieldType, value: unknown): RawBuilder<unknown>
 }
 
 /** Upserts a set of column values for one record. */
-export async function writeValues(
-  db: Kysely<any>,
-  databaseId: string,
-  recordId: string,
-  values: { fieldId: string; type: FieldType; value: unknown }[],
-) {
+export async function writeValues(db: Kysely<any>, databaseId: string, recordId: string, values: { fieldId: string; type: FieldType; value: unknown }[]) {
   if (values.length === 0) return ensureRow(db, databaseId, recordId);
   const cols = sql.join(values.map((v) => columnRef(v.fieldId)));
   const params = sql.join(values.map((v) => typedParam(v.type, v.value)));
@@ -108,13 +102,7 @@ export async function readColumn(db: Kysely<any>, databaseId: string, fieldId: s
  * Done as add-temp → bulk fill from jsonb → drop old → rename, so every type
  * combination goes through the same (JS-side) conversion path.
  */
-export async function replaceColumn(
-  db: Kysely<any>,
-  databaseId: string,
-  fieldId: string,
-  newType: FieldType,
-  rows: { record_id: string; value: unknown }[],
-) {
+export async function replaceColumn(db: Kysely<any>, databaseId: string, fieldId: string, newType: FieldType, rows: { record_id: string; value: unknown }[]) {
   const t = sqlTypeOf(newType);
   await dropColumnTemp(db, databaseId, fieldId);
   if (!t) {

@@ -52,23 +52,22 @@ async function main() {
     const prev = await registry.getApp(slug);
     let existingPassword: string | undefined;
     try {
-      if (prev?.pg_connection_string_encrypted) existingPassword = decodeURIComponent(new URL(decryptSecret(prev.pg_connection_string_encrypted, authSecret)).password);
+      if (prev?.pg_connection_string_encrypted)
+        existingPassword = decodeURIComponent(new URL(decryptSecret(prev.pg_connection_string_encrypted, authSecret)).password);
     } catch {}
     const r = await provisionAppDatabase(adminUrl, slug, containerHost, { existingPassword });
     // Always issue a fresh token and print it (installs rotate too; the
     // plaintext can't be recovered from the stored hash anyway).
     const appToken = generateAppToken();
-    await registry.beginInstall(
-      {
-        slug,
-        name: slug,
-        version: "dev",
-        shape: "backend",
-        basePath: `/apps/${slug}/api`,
-        hostId: "dev",
-        capabilities: [],
-      },
-    );
+    await registry.beginInstall({
+      slug,
+      name: slug,
+      version: "dev",
+      shape: "backend",
+      basePath: `/apps/${slug}/api`,
+      hostId: "dev",
+      capabilities: [],
+    });
     await registry.revokeTokens(slug, "api");
     await registry.issueToken(slug, "api", appToken, 30 * 24 * 60 * 60 * 1000);
     // provisionAppDatabase ROTATED the role password — persist the new

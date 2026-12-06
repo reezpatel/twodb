@@ -25,13 +25,20 @@ export type ServerFrame =
   | { type: "channel_updated"; channel: unknown }
   | { type: "channel_deleted"; id: string }
   | { type: "notification"; notification: unknown }
+  | { type: "call_invite"; callId: string; channelId: string; callerId: string; callerName: string; video: boolean; expiresAt: string }
+  | { type: "call_accepted"; callId: string; channelId: string; userId: string }
+  | { type: "call_ended"; callId: string; channelId: string; userId: string }
   /** A collaborator run changed state — drives the typing/stop UI. `rollback` tells clients to refetch the channel. */
-  | { type: "collab_status"; channelId: string; botId: string; taskId: string | null; runId: string | null; state: "queued" | "running" | "idle" | "stopped" | "failed" | "rollback" };
+  | {
+      type: "collab_status";
+      channelId: string;
+      botId: string;
+      taskId: string | null;
+      runId: string | null;
+      state: "queued" | "running" | "idle" | "stopped" | "failed" | "rollback";
+    };
 
-export type ClientFrame =
-  | { type: "typing"; channelId: string }
-  | { type: "read"; channelId: string; messageId: string | null }
-  | { type: "ping" };
+export type ClientFrame = { type: "typing"; channelId: string } | { type: "read"; channelId: string; messageId: string | null } | { type: "ping" };
 
 interface SocketEntry {
   ws: WebSocket;

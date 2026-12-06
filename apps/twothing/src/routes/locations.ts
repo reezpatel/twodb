@@ -58,7 +58,13 @@ export function registerLocationRoutes(app: FastifyInstance, { db }: Ctx) {
         updated_at: now,
       };
       await db.insertInto("tt_location").values(row).execute();
-      await logActivity(db, ws, userId, { targetKind: "location", targetId: row.id, targetName: row.name, action: "created", detail: { kind: row.kind, parent: tree.pathText(row.parent_id) || null } });
+      await logActivity(db, ws, userId, {
+        targetKind: "location",
+        targetId: row.id,
+        targetName: row.name,
+        action: "created",
+        detail: { kind: row.kind, parent: tree.pathText(row.parent_id) || null },
+      });
       const fresh = await LocationTree.load(db, ws, true);
       return reply.code(201).send(fresh.toDto(row));
     }),
@@ -70,13 +76,7 @@ export function registerLocationRoutes(app: FastifyInstance, { db }: Ctx) {
       const tree = await LocationTree.load(db, ws, true);
       const row = tree.byId.get(req.params.id);
       if (!row) throw new HttpError(404, "location_not_found");
-      const items = await db
-        .selectFrom("tt_item")
-        .selectAll()
-        .where("workspace_id", "=", ws)
-        .where("location_id", "=", row.id)
-        .orderBy("name")
-        .execute();
+      const items = await db.selectFrom("tt_item").selectAll().where("workspace_id", "=", ws).where("location_id", "=", row.id).orderBy("name").execute();
       return {
         location: tree.toDto(row),
         children: (tree.children.get(row.id) ?? []).map((c) => tree.toDto(c)),
@@ -113,7 +113,12 @@ export function registerLocationRoutes(app: FastifyInstance, { db }: Ctx) {
       }
       if (Object.keys(set).length) {
         set.updated_at = new Date();
-        await db.updateTable("tt_location").set(set as never).where("id", "=", prev.id).where("workspace_id", "=", ws).execute();
+        await db
+          .updateTable("tt_location")
+          .set(set as never)
+          .where("id", "=", prev.id)
+          .where("workspace_id", "=", ws)
+          .execute();
         const action = "parent_id" in set ? "moved" : "code" in set && Object.keys(set).length === 2 ? "labeled" : "updated";
         await logActivity(db, ws, userId, {
           targetKind: "location",

@@ -17,15 +17,36 @@ export function TicketsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <TicketsToolbar state={p.state} views={p.views} total={p.tickets.data?.total} update={p.update} clear={p.clearFilters} applyView={p.applyView}
-        onSaveView={(n) => p.saveView.mutate(n)} onUpdateView={() => p.updateView.mutate()} onNew={() => setCreate({ open: true, defaults: {} })} getParam={(k) => sp.get(k)} />
-      {p.tickets.isLoading ? <Spinner /> : p.state.layout === "board" ? (
-        <BoardView tickets={items} onMove={(id, statusId, position) => patchTicket(id, { statusId, position })} onCreateIn={(statusId) => setCreate({ open: true, defaults: { statusId } })} />
+      <TicketsToolbar
+        state={p.state}
+        views={p.views}
+        total={p.tickets.data?.total}
+        update={p.update}
+        clear={p.clearFilters}
+        applyView={p.applyView}
+        onSaveView={(n) => p.saveView.mutate(n)}
+        onUpdateView={() => p.updateView.mutate()}
+        onNew={() => setCreate({ open: true, defaults: {} })}
+        getParam={(k) => sp.get(k)}
+      />
+      {p.tickets.isLoading ? (
+        <Spinner />
+      ) : p.state.layout === "board" ? (
+        <BoardView
+          tickets={items}
+          onMove={(id, statusId, position) => patchTicket(id, { statusId, position })}
+          onCreateIn={(statusId) => setCreate({ open: true, defaults: { statusId } })}
+        />
       ) : p.state.layout === "timeline" ? (
         <TimelineView tickets={items} />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <TableView tickets={items} group={p.state.group} onPatch={patchTicket} onCreateIn={(statusId, by) => setCreate({ open: true, defaults: by === "status" ? { statusId } : {} })} />
+          <TableView
+            tickets={items}
+            group={p.state.group}
+            onPatch={patchTicket}
+            onCreateIn={(statusId, by) => setCreate({ open: true, defaults: by === "status" ? { statusId } : {} })}
+          />
         </div>
       )}
       <CreateTicketDialog open={create.open} onOpenChange={(o) => setCreate((c) => ({ ...c, open: o }))} defaults={create.defaults} />

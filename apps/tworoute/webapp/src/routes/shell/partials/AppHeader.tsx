@@ -53,10 +53,7 @@ export function AppHeader(props: AppHeaderProps) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setEditOpen(true)}>Edit connection</DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={props.busy}
-              onSelect={() => props.onRefreshModels(props.activeConnection!.id)}
-            >
+            <DropdownMenuItem disabled={props.busy} onSelect={() => props.onRefreshModels(props.activeConnection!.id)}>
               <RefreshCw />
               Refresh models
             </DropdownMenuItem>
@@ -95,7 +92,7 @@ export function AppHeader(props: AppHeaderProps) {
           onOpenChange={setEditOpen}
           onSubmit={(values) => props.onEdit(props.activeConnection!.id, values)}
           onRunOauth={props.onRunOauth}
-        onCompleteOauth={props.onCompleteOauth}
+          onCompleteOauth={props.onCompleteOauth}
         />
       ) : null}
     </>

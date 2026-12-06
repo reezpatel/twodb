@@ -16,7 +16,16 @@ function Frame(props: { item: Item; w?: number; h?: number; selected?: boolean }
     <WithDiagram>
       <svg width={w + 90} height={h + 40} style={{ overflow: "visible" }}>
         <g transform="translate(40, 10)">
-          <NodeView item={props.item} rect={{ x: 0, y: 0, width: w, height: h }} selected={!!props.selected} hovered={false} dropTarget={false} flash={false} onPointerDown={noop} onClick={noop} />
+          <NodeView
+            item={props.item}
+            rect={{ x: 0, y: 0, width: w, height: h }}
+            selected={!!props.selected}
+            hovered={false}
+            dropTarget={false}
+            flash={false}
+            onPointerDown={noop}
+            onClick={noop}
+          />
         </g>
       </svg>
     </WithDiagram>
@@ -32,7 +41,9 @@ export const ShapeSelected: StoryObj = {
 };
 
 export const IconCard: StoryObj = {
-  render: () => <Frame item={item({ type: "shape", width: 120, height: 100, data: { pack: "basic", shape: "icon-card", text: "lambda", icon: "logos:aws-lambda" } })} />,
+  render: () => (
+    <Frame item={item({ type: "shape", width: 120, height: 100, data: { pack: "basic", shape: "icon-card", text: "lambda", icon: "logos:aws-lambda" } })} />
+  ),
 };
 
 export const C4Person: StoryObj = {

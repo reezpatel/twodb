@@ -98,7 +98,13 @@ export function FolderList(props: FolderListProps) {
     <aside className="flex w-60 shrink-0 flex-col overflow-y-auto border-r border-outline/50 bg-card/50 p-3">
       <div className="mb-2 flex items-center justify-between pr-1">
         <span className="px-2.5 font-sans text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/50">Folders</span>
-        <Button variant="ghost" size="sm" className="h-6 px-2" onClick={() => (adding && !addingParentId ? setAdding(false) : startAdding(null))} aria-label="New folder">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-6 px-2"
+          onClick={() => (adding && !addingParentId ? setAdding(false) : startAdding(null))}
+          aria-label="New folder"
+        >
           <Plus className="size-3.5" />
         </Button>
       </div>
@@ -197,7 +203,12 @@ function FolderNodeRow({
         style={{ paddingLeft: 10 + depth * 16 }}
         {...dnd.bind(folder)}
       >
-        <button type="button" className="flex min-w-0 flex-1 items-center gap-2.5 text-left" onClick={() => onSelect(folder.id)} onDoubleClick={() => setEditing(true)}>
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+          onClick={() => onSelect(folder.id)}
+          onDoubleClick={() => setEditing(true)}
+        >
           {hasChildren ? (
             <ChevronRight
               className={`size-3.5 shrink-0 text-muted-foreground transition-transform ${collapsed ? "" : "rotate-90"}`}
@@ -285,4 +296,3 @@ function IconBtn({ label, onClick, danger, children }: { label: string; onClick:
     </span>
   );
 }
-

@@ -7,7 +7,7 @@ export function askUserTool(): ToolSpec {
     description:
       "Asks the user one or more questions and waits for answers. Use when a decision, choice, or " +
       "clarification is needed instead of guessing. Each question may offer options; the user can " +
-      "always answer freely, and may skip any question — skipped questions come back as \"(skipped…)\".",
+      'always answer freely, and may skip any question — skipped questions come back as "(skipped…)".',
     parameters: {
       type: "object",
       properties: {
@@ -43,4 +43,3 @@ export function askUserTool(): ToolSpec {
     },
   };
 }
-

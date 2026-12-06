@@ -12,9 +12,7 @@ const graph = createGraphClient({
   namespace: "twocontacts",
 });
 
-const people = await graph.run(
-  `MATCH (p:${graph.ns("Person")}) RETURN p LIMIT 10`,
-);
+const people = await graph.run(`MATCH (p:${graph.ns("Person")}) RETURN p LIMIT 10`);
 ```
 
 Each app namespaces its own labels/relationship types via `graph.ns()` so

@@ -11,5 +11,18 @@ export function TicketList({ tickets, empty }: { tickets: Ticket[]; empty?: stri
   const { data: epics = [] } = useEpics(project.key);
   const upd = useApiMutation((v: { id: string } & Record<string, unknown>) => patch(`/tickets/${v.id}`, v));
   if (!tickets.length) return <EmptyState title={empty ?? "No tickets"} />;
-  return <div className="rounded-md border border-outline">{tickets.map((t) => <TicketRow key={t.id} ticket={t} selected={false} onSelect={() => {}} onPatch={(id, b) => upd.mutate({ id, ...b })} epic={epics.find((e) => e.id === t.epicId)} />)}</div>;
+  return (
+    <div className="rounded-md border border-outline">
+      {tickets.map((t) => (
+        <TicketRow
+          key={t.id}
+          ticket={t}
+          selected={false}
+          onSelect={() => {}}
+          onPatch={(id, b) => upd.mutate({ id, ...b })}
+          epic={epics.find((e) => e.id === t.epicId)}
+        />
+      ))}
+    </div>
+  );
 }

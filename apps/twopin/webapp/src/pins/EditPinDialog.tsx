@@ -9,7 +9,10 @@ interface EditPinDialogProps {
   pin: PinDto | null;
   boards: BoardDto[];
   onOpenChange: (open: boolean) => void;
-  onSave: (id: string, patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; tags?: string[] }) => Promise<unknown>;
+  onSave: (
+    id: string,
+    patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; tags?: string[] },
+  ) => Promise<unknown>;
 }
 
 /** Edit-pin dialog: override title/description, edit note, tags, or move boards. */
@@ -19,7 +22,10 @@ export function EditPinDialog(props: EditPinDialogProps) {
 
   useEffect(() => {
     if (props.pin) {
-      void twopinClient.listTags().then((ts) => setSuggestions(ts.map((t) => t.tag))).catch(() => {});
+      void twopinClient
+        .listTags()
+        .then((ts) => setSuggestions(ts.map((t) => t.tag)))
+        .catch(() => {});
     }
   }, [props.pin]);
 

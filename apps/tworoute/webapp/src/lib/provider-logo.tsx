@@ -1,15 +1,4 @@
-import {
-  siAnthropic,
-  siClaude,
-  siCline,
-  siDeepseek,
-  siGooglegemini,
-  siKimi,
-  siMinimax,
-  siMistralai,
-  siMoonshotai,
-  siOpenrouter,
-} from "simple-icons";
+import { siAnthropic, siClaude, siCline, siDeepseek, siGooglegemini, siKimi, siMinimax, siMistralai, siMoonshotai, siOpenrouter } from "simple-icons";
 import { cn } from "@twodb/blocks";
 
 /**

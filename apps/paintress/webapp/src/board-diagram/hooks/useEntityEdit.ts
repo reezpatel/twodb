@@ -25,14 +25,25 @@ export function useEntityEdit(itemId: string, columns: Column[], name: string) {
     cancelName: () => setEditingName(false),
     updateRow: (id: string, patch: Partial<Column>) => {
       setEditingRow(null);
-      write(columns.map((c) => (c.id === id ? { ...c, ...patch } : c)), "Edit column");
+      write(
+        columns.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+        "Edit column",
+      );
     },
     addRow: () => {
       const id = `col_${newId().slice(0, 6)}`;
       write([...columns, { id, name: "new_column", type: "text" }], "Add column");
       setEditingRow(id);
     },
-    removeRow: (id: string) => write(columns.filter((c) => c.id !== id), "Remove column"),
-    togglePk: (id: string) => write(columns.map((c) => (c.id === id ? { ...c, pk: !c.pk } : c)), "Toggle primary key"),
+    removeRow: (id: string) =>
+      write(
+        columns.filter((c) => c.id !== id),
+        "Remove column",
+      ),
+    togglePk: (id: string) =>
+      write(
+        columns.map((c) => (c.id === id ? { ...c, pk: !c.pk } : c)),
+        "Toggle primary key",
+      ),
   };
 }

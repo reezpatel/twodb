@@ -56,13 +56,18 @@ const inlineDoc = (p: TextDocPart) => `<file name="${p.document_text.name.replac
 const unsupportedNote = (what: string) => ({ type: "text", text: `[${what} omitted: this provider cannot accept it]` });
 const imageUrl = (p: ImagePart) => (typeof p.image_url === "string" ? p.image_url : p.image_url.url);
 type RawContent = string | RawPart[] | null;
-type RawMessage = { role?: string; content?: RawContent; tool_calls?: Array<{ id?: string; type?: string; function?: { name?: string; arguments?: unknown } }>; tool_call_id?: string };
+type RawMessage = {
+  role?: string;
+  content?: RawContent;
+  tool_calls?: Array<{ id?: string; type?: string; function?: { name?: string; arguments?: unknown } }>;
+  tool_call_id?: string;
+};
 
 /** Flatten content parts to text (for system/assistant/tool turns, which never carry files). */
 function textOf(c: RawContent | undefined): string {
   if (!c) return "";
   if (typeof c === "string") return c;
-  return c.map((p) => (p.type === "text" ? (p as { text?: string }).text ?? "" : "")).join("");
+  return c.map((p) => (p.type === "text" ? ((p as { text?: string }).text ?? "") : "")).join("");
 }
 
 /** OpenAI `file` part ({file_data: "data:application/pdf;base64,…"}) → Anthropic `document` block. */
@@ -94,16 +99,26 @@ function anthropicUserContent(c: RawContent | undefined): string | unknown[] {
 export function responsesUserContent(c: RawContent | undefined): string | unknown[] {
   if (!Array.isArray(c)) return c ?? "";
   return c.map((p) =>
-    p.type === "file" ? { type: "input_file", filename: (p as FilePart).file.filename, file_data: (p as FilePart).file.file_data }
-    : p.type === "image_url" ? { type: "input_image", image_url: imageUrl(p as ImagePart) }
-    : p.type === "document_text" ? { type: "input_text", text: inlineDoc(p as TextDocPart) }
-    : p.type === "input_audio" ? { type: "input_text", text: "[audio omitted: this provider cannot accept it]" }
-    : p.type === "video_url" ? { type: "input_text", text: "[video omitted: this provider cannot accept it]" }
-    : { type: "input_text", text: (p as { text?: string }).text ?? "" });
+    p.type === "file"
+      ? { type: "input_file", filename: (p as FilePart).file.filename, file_data: (p as FilePart).file.file_data }
+      : p.type === "image_url"
+        ? { type: "input_image", image_url: imageUrl(p as ImagePart) }
+        : p.type === "document_text"
+          ? { type: "input_text", text: inlineDoc(p as TextDocPart) }
+          : p.type === "input_audio"
+            ? { type: "input_text", text: "[audio omitted: this provider cannot accept it]" }
+            : p.type === "video_url"
+              ? { type: "input_text", text: "[video omitted: this provider cannot accept it]" }
+              : { type: "input_text", text: (p as { text?: string }).text ?? "" },
+  );
 }
 
 export function anthropicMessages(messages: RawMessage[]) {
-  const system = messages.filter((m) => m.role === "system").map((m) => textOf(m.content)).filter(Boolean).join("\n\n");
+  const system = messages
+    .filter((m) => m.role === "system")
+    .map((m) => textOf(m.content))
+    .filter(Boolean)
+    .join("\n\n");
   const out: unknown[] = [];
   // Index results by call id for pairing; results with no call are dropped.
   const resultById = new Map<string, string>();
@@ -115,7 +130,12 @@ export function anthropicMessages(messages: RawMessage[]) {
       if (textOf(m.content)) blocks.push({ type: "text", text: textOf(m.content) });
       for (const tc of m.tool_calls ?? []) {
         if (!tc.function?.name) continue;
-        blocks.push({ type: "tool_use", id: tc.id ?? "", name: tc.function.name, input: typeof tc.function.arguments === "string" ? safeJson(tc.function.arguments) ?? {} : (tc.function.arguments ?? {}) });
+        blocks.push({
+          type: "tool_use",
+          id: tc.id ?? "",
+          name: tc.function.name,
+          input: typeof tc.function.arguments === "string" ? (safeJson(tc.function.arguments) ?? {}) : (tc.function.arguments ?? {}),
+        });
       }
       out.push(blocks.length ? { role: "assistant", content: blocks } : { role: "assistant", content: textOf(m.content) });
       // Immediately following user turn carries the results for these calls.
@@ -142,7 +162,10 @@ export function anthropicMessages(messages: RawMessage[]) {
   for (const m of cleaned) {
     const last = merged[merged.length - 1];
     if (last && last.role === m.role) {
-      last.content = [...(Array.isArray(last.content) ? last.content : [{ type: "text", text: last.content }]), ...(Array.isArray(m.content) ? m.content : [{ type: "text", text: m.content }])];
+      last.content = [
+        ...(Array.isArray(last.content) ? last.content : [{ type: "text", text: last.content }]),
+        ...(Array.isArray(m.content) ? m.content : [{ type: "text", text: m.content }]),
+      ];
     } else {
       merged.push({ role: m.role, content: m.content });
     }
@@ -152,7 +175,11 @@ export function anthropicMessages(messages: RawMessage[]) {
 
 function safeJson(data: unknown): Record<string, unknown> | null {
   if (typeof data !== "string") return typeof data === "object" && data !== null ? (data as Record<string, unknown>) : null;
-  try { return JSON.parse(data) as Record<string, unknown>; } catch { return null; }
+  try {
+    return JSON.parse(data) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
 }
 
 function authHeaders(
@@ -186,7 +213,9 @@ export const openAiCompatibleProvider: LlmProvider = {
     // Text documents have no native block on this wire → inline them. (file / image_url / input_audio pass through as-is.)
     const messages = (req.messages as RawMessage[]).map((m) => ({
       ...m,
-      content: Array.isArray(m.content) ? m.content.map((p) => (p.type === "document_text" ? { type: "text", text: inlineDoc(p as TextDocPart) } : p)) : (m.content ?? ""),
+      content: Array.isArray(m.content)
+        ? m.content.map((p) => (p.type === "document_text" ? { type: "text", text: inlineDoc(p as TextDocPart) } : p))
+        : (m.content ?? ""),
     }));
     return fetch(joinUrl(connection.base_url, "/chat/completions"), {
       method: "POST",
@@ -219,9 +248,10 @@ export const anthropicProvider: LlmProvider = {
     const headers = authHeaders(spec, connection);
     const baseUrl = connection.base_url || "https://api.anthropic.com";
     const firstParty = /api\.anthropic\.com/.test(baseUrl);
-    const supportsThinking =
-      /claude-(?:3-7|[4-9])/.test(req.model) || /claude-(?:sonnet|opus|haiku|fable)-(?:[4-9]|latest)/.test(req.model);
-    const budgetTokens: number = supportsThinking ? ({ off: 0, low: 1024, medium: 4096, high: 16384 } as Record<string, number>)[req.effort ?? "medium"] ?? 4096 : 0;
+    const supportsThinking = /claude-(?:3-7|[4-9])/.test(req.model) || /claude-(?:sonnet|opus|haiku|fable)-(?:[4-9]|latest)/.test(req.model);
+    const budgetTokens: number = supportsThinking
+      ? (({ off: 0, low: 1024, medium: 4096, high: 16384 } as Record<string, number>)[req.effort ?? "medium"] ?? 4096)
+      : 0;
     const adaptiveModel = /claude-(?:opus-(?:4\.(?:[7-9]|1[0-9])|[5-9])|fable|mythos|sonnet-[5-9]|haiku-[5-9]|latest)/.test(req.model);
     let thinkingParam: Record<string, unknown> | undefined;
     let outputConfig: Record<string, unknown> | undefined;
@@ -231,9 +261,7 @@ export const anthropicProvider: LlmProvider = {
       thinkingParam = { type: "adaptive", display: "summarized" };
       outputConfig = { effort: req.effort ?? "medium" };
     } else if (supportsThinking && budgetTokens > 0) {
-      thinkingParam = firstParty
-        ? { type: "enabled", budget_tokens: budgetTokens, display: "summarized" }
-        : { type: "enabled", budget_tokens: budgetTokens };
+      thinkingParam = firstParty ? { type: "enabled", budget_tokens: budgetTokens, display: "summarized" } : { type: "enabled", budget_tokens: budgetTokens };
     }
     // OAuth (Claude Code subscription) requests must lead with the Claude Code
     // identity block or Anthropic bills them against API balance.
@@ -258,7 +286,12 @@ export const anthropicProvider: LlmProvider = {
         ...(thinkingParam ? { thinking: thinkingParam } : {}),
         ...(outputConfig ? { output_config: outputConfig } : {}),
         ...(req.tools?.length
-          ? { tools: req.tools.map((t) => { const f = flatTool(t); return { name: f.name, description: f.description, input_schema: f.parameters }; }) }
+          ? {
+              tools: req.tools.map((t) => {
+                const f = flatTool(t);
+                return { name: f.name, description: f.description, input_schema: f.parameters };
+              }),
+            }
           : {}),
       }),
     });
@@ -278,7 +311,11 @@ export const responsesProvider: LlmProvider = {
     if (accountId) headers["chatgpt-account-id"] = accountId;
     // Responses wire: messages become input items; system becomes instructions.
     // Assistant tool_calls become function_call items; tool results become function_call_output.
-    const instructions = req.messages.filter((m) => m.role === "system").map((m) => textOf(m.content)).filter(Boolean).join("\n\n");
+    const instructions = req.messages
+      .filter((m) => m.role === "system")
+      .map((m) => textOf(m.content))
+      .filter(Boolean)
+      .join("\n\n");
     const input: unknown[] = [];
     for (const m of req.messages as RawMessage[]) {
       if (m.role === "system") continue;
@@ -286,12 +323,20 @@ export const responsesProvider: LlmProvider = {
         if (m.content) input.push({ role: "assistant", content: m.content });
         for (const tc of m.tool_calls) {
           if (!tc.function?.name) continue;
-          input.push({ type: "function_call", call_id: tc.id ?? "", name: tc.function.name, arguments: typeof tc.function.arguments === "string" ? tc.function.arguments : JSON.stringify(tc.function.arguments ?? {}) });
+          input.push({
+            type: "function_call",
+            call_id: tc.id ?? "",
+            name: tc.function.name,
+            arguments: typeof tc.function.arguments === "string" ? tc.function.arguments : JSON.stringify(tc.function.arguments ?? {}),
+          });
         }
       } else if (m.role === "tool") {
         input.push({ type: "function_call_output", call_id: m.tool_call_id ?? "", output: textOf(m.content) });
       } else {
-        input.push({ role: m.role === "assistant" ? "assistant" : "user", content: m.role === "assistant" ? textOf(m.content) : responsesUserContent(m.content) });
+        input.push({
+          role: m.role === "assistant" ? "assistant" : "user",
+          content: m.role === "assistant" ? textOf(m.content) : responsesUserContent(m.content),
+        });
       }
     }
     return fetch(joinUrl(connection.base_url, "/responses"), {
@@ -316,7 +361,10 @@ export const responsesProvider: LlmProvider = {
         max_output_tokens: req.max_tokens,
         ...(req.tools?.length
           ? {
-              tools: req.tools.map((t) => { const f = flatTool(t); return { type: "function", name: f.name, description: f.description, parameters: f.parameters, strict: false }; }),
+              tools: req.tools.map((t) => {
+                const f = flatTool(t);
+                return { type: "function", name: f.name, description: f.description, parameters: f.parameters, strict: false };
+              }),
               tool_choice: "auto",
             }
           : {}),

@@ -81,7 +81,12 @@ export function normalizeContent(v: unknown): { ok: true; content: string } | { 
 }
 
 /** True when another memory at the same place already uses this title (case-insensitive). */
-export function titleTaken(all: MemoryRow[], place: Pick<MemoryRow, "level" | "directory_id" | "agent_id" | "session_id">, title: string, exceptId?: string): boolean {
+export function titleTaken(
+  all: MemoryRow[],
+  place: Pick<MemoryRow, "level" | "directory_id" | "agent_id" | "session_id">,
+  title: string,
+  exceptId?: string,
+): boolean {
   const t = title.toLowerCase();
   return all.some(
     (m) =>

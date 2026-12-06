@@ -35,7 +35,12 @@ export function PropertiesPopover({ m }: { m: DatabaseViewModel }) {
             <FieldIcon type={field.type} />
             <span className={`min-w-0 flex-1 truncate ${hidden ? "text-ink-muted" : ""}`}>{field.name}</span>
             {field.id !== "title" ? (
-              <button type="button" onClick={() => void m.setFieldSetting(field.id, { hidden: !hidden })} className="text-ink-muted hover:text-ink" aria-label={hidden ? "Show" : "Hide"}>
+              <button
+                type="button"
+                onClick={() => void m.setFieldSetting(field.id, { hidden: !hidden })}
+                className="text-ink-muted hover:text-ink"
+                aria-label={hidden ? "Show" : "Hide"}
+              >
                 {hidden ? <EyeOff size={14} /> : <Eye size={14} />}
               </button>
             ) : null}
@@ -48,7 +53,10 @@ export function PropertiesPopover({ m }: { m: DatabaseViewModel }) {
           onOpenChange={setAdding}
           side="right"
           trigger={
-            <button type="button" className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] text-ink-muted hover:bg-ink/[0.06] hover:text-ink">
+            <button
+              type="button"
+              className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
+            >
               <Plus size={14} /> New property
             </button>
           }

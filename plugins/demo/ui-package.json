@@ -1,0 +1,7 @@
+{
+  "name": "twodb-demo-ui",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@twodb/blocks": "workspace:*", "@twodb/plugin-sdk": "workspace:*" },
+  "devDependencies": { "typescript": "^5.8.0" }
+}

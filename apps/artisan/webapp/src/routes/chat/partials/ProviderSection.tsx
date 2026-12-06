@@ -135,7 +135,9 @@ export function ProviderSection(props: { model: string | null }) {
         {!props.model ? (
           <p className="py-1 text-[11px] text-ink-muted">No model selected for this session.</p>
         ) : entries.length === 0 ? (
-          <p className="py-1 text-[11px] text-ink-muted">{error ? `quota unavailable: ${error}` : `No quota snapshots for this provider — refresh quotas in TwoRoute.`}</p>
+          <p className="py-1 text-[11px] text-ink-muted">
+            {error ? `quota unavailable: ${error}` : `No quota snapshots for this provider — refresh quotas in TwoRoute.`}
+          </p>
         ) : (
           <div className="flex flex-col gap-3">
             {entries.map((e) => (

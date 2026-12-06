@@ -19,8 +19,7 @@ export const messagePostedEvent = defineBroadcastEvent({
 
 export const messageActionEvent = defineBroadcastEvent({
   event: "twochat.message.action",
-  description:
-    "Published when a user clicks a button in a bot-authored composed message. The click is also durable in the bot's GET /bots/actions inbox.",
+  description: "Published when a user clicks a button in a bot-authored composed message. The click is also durable in the bot's GET /bots/actions inbox.",
   direction: "produces",
   relatedApps: [],
   payload: z.object({
@@ -63,12 +62,27 @@ export const sweepReadStateJob = defineJob({
 });
 
 const collabIn = (type: string, description: string, payload: z.ZodType) =>
-  defineJob({ type, description, direction: "consumes", payload, retryNotes: "Delivered by the core-async relay (at-least-once); every handler is idempotent on its dedupe key." });
+  defineJob({
+    type,
+    description,
+    direction: "consumes",
+    payload,
+    retryNotes: "Delivered by the core-async relay (at-least-once); every handler is idempotent on its dedupe key.",
+  });
 
 export const collabReplyJob = collabIn(
   "twochat.collab.reply",
   "From Artisan: a collaborator's reply for a run. Posted as the bot; `isCompleted` is authoritative for closing the task. Dropped when its epoch is older than the task's (rolled back).",
-  z.object({ runId: z.string(), taskId: z.string(), epoch: z.number(), messageId: z.string(), isCompleted: z.boolean(), outcome: z.enum(["ok", "failed", "stopped"]) }).passthrough(),
+  z
+    .object({
+      runId: z.string(),
+      taskId: z.string(),
+      epoch: z.number(),
+      messageId: z.string(),
+      isCompleted: z.boolean(),
+      outcome: z.enum(["ok", "failed", "stopped"]),
+    })
+    .passthrough(),
 );
 export const collabEditJob = collabIn(
   "twochat.collab.edit",

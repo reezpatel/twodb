@@ -30,11 +30,7 @@ export interface Placed {
 const DIRS = { LR: "RIGHT", RL: "LEFT", TB: "DOWN", BT: "UP" } as const;
 const elk = new ELK();
 
-export async function layoutGraph(
-  nodes: LNode[],
-  edges: LEdge[],
-  direction: keyof typeof DIRS = "LR",
-): Promise<Map<string, Placed>> {
+export async function layoutGraph(nodes: LNode[], edges: LEdge[], direction: keyof typeof DIRS = "LR"): Promise<Map<string, Placed>> {
   const ids = new Set(nodes.map((n) => n.id));
   const pad = LAYOUT.groupPadding;
   const children = new Map<string | null, LNode[]>();

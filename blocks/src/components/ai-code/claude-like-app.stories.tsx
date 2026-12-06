@@ -44,11 +44,25 @@ const FILE_TREE: FolderNode[] = [
             type: "folder",
             children: [
               { name: "shell", type: "folder", children: [{ name: "shell.tsx", type: "file" }] },
-              { name: "tabs", type: "folder", children: [{ name: "tabs.tsx", type: "file" }, { name: "tabs.stories.tsx", type: "file" }] },
+              {
+                name: "tabs",
+                type: "folder",
+                children: [
+                  { name: "tabs.tsx", type: "file" },
+                  { name: "tabs.stories.tsx", type: "file" },
+                ],
+              },
               { name: "status-bar", type: "folder", children: [{ name: "status-bar.tsx", type: "file" }] },
             ],
           },
-          { name: "ui", type: "folder", children: [{ name: "button.tsx", type: "file" }, { name: "chip.tsx", type: "file" }] },
+          {
+            name: "ui",
+            type: "folder",
+            children: [
+              { name: "button.tsx", type: "file" },
+              { name: "chip.tsx", type: "file" },
+            ],
+          },
         ],
       },
       { name: "styles", type: "folder", children: [{ name: "index.css", type: "file" }] },
@@ -59,19 +73,34 @@ const FILE_TREE: FolderNode[] = [
 ];
 
 const MODEL_PROVIDERS = [
-  { id: "anthropic", title: "Anthropic", icon: Sparkles, models: [
-    { id: "opus-4.5", label: "Claude Opus 4.5", context: "200k", thinking: true },
-    { id: "sonnet-4.5", label: "Claude Sonnet 4.5", context: "200k", thinking: true },
-    { id: "haiku-4.5", label: "Claude Haiku 4.5", context: "200k" },
-  ]},
-  { id: "openai", title: "OpenAI", icon: Bot, models: [
-    { id: "gpt-5.2", label: "GPT-5.2", context: "256k", thinking: true },
-    { id: "gpt-5-mini", label: "GPT-5 mini", context: "128k" },
-  ]},
-  { id: "google", title: "Google", icon: Zap, models: [
-    { id: "gemini-3-pro", label: "Gemini 3 Pro", context: "1M", thinking: true },
-    { id: "gemini-3-flash", label: "Gemini 3 Flash", context: "1M" },
-  ]},
+  {
+    id: "anthropic",
+    title: "Anthropic",
+    icon: Sparkles,
+    models: [
+      { id: "opus-4.5", label: "Claude Opus 4.5", context: "200k", thinking: true },
+      { id: "sonnet-4.5", label: "Claude Sonnet 4.5", context: "200k", thinking: true },
+      { id: "haiku-4.5", label: "Claude Haiku 4.5", context: "200k" },
+    ],
+  },
+  {
+    id: "openai",
+    title: "OpenAI",
+    icon: Bot,
+    models: [
+      { id: "gpt-5.2", label: "GPT-5.2", context: "256k", thinking: true },
+      { id: "gpt-5-mini", label: "GPT-5 mini", context: "128k" },
+    ],
+  },
+  {
+    id: "google",
+    title: "Google",
+    icon: Zap,
+    models: [
+      { id: "gemini-3-pro", label: "Gemini 3 Pro", context: "1M", thinking: true },
+      { id: "gemini-3-flash", label: "Gemini 3 Flash", context: "1M" },
+    ],
+  },
 ];
 const PROMPT_MODELS: PromptInputModel[] = MODEL_PROVIDERS.flatMap((p) => p.models.map((m) => ({ id: m.id, label: m.label ?? m.id })));
 
@@ -86,7 +115,14 @@ const PHASES: AgentPhase[] = [
         ],
         durationSeconds: 2.1,
       },
-      { type: "tool", toolName: "read_file", args: { path: "packages/blocks/src/components/appshell/tabs/tabs.tsx" }, lineStart: 1, lineEnd: 6, code: `import * as React from "react";\nimport { Tabs as TabsPrimitive } from "radix-ui";\nimport { X } from "lucide-react";` },
+      {
+        type: "tool",
+        toolName: "read_file",
+        args: { path: "packages/blocks/src/components/appshell/tabs/tabs.tsx" },
+        lineStart: 1,
+        lineEnd: 6,
+        code: `import * as React from "react";\nimport { Tabs as TabsPrimitive } from "radix-ui";\nimport { X } from "lucide-react";`,
+      },
       { type: "tool", toolName: "read_file", args: { path: "packages/blocks/THEME.MD" } },
     ],
     message: "First I'll read the existing tabs implementation and the theme spec.",

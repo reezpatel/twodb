@@ -38,8 +38,7 @@ export function useShell(options: UseShellOptions) {
     (id: string) => {
       setState((prev) => {
         const panes = prev.panes.filter((p) => p.id !== id);
-        const activePaneId =
-          prev.activePaneId === id ? (panes[panes.length - 1]?.id ?? null) : prev.activePaneId;
+        const activePaneId = prev.activePaneId === id ? (panes[panes.length - 1]?.id ?? null) : prev.activePaneId;
         return { panes, activePaneId };
       });
     },

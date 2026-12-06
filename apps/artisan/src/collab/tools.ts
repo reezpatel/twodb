@@ -22,7 +22,9 @@ export interface ServiceFetch {
 export interface CollabToolDeps {
   repo: CollabRepo;
   serviceFetch: ServiceFetch;
-  relay: { send(msg: { app: string; type: string; workspaceId: string; payload: unknown; dedupeKey: string; act?: { type: string; id: string } }): Promise<unknown> };
+  relay: {
+    send(msg: { app: string; type: string; workspaceId: string; payload: unknown; dedupeKey: string; act?: { type: string; id: string } }): Promise<unknown>;
+  };
 }
 
 /** A message that still waits for the user (buttons, inputs…): the task cannot be complete. */
@@ -33,7 +35,11 @@ export function hasInteractive(components: unknown[] | undefined): boolean {
 }
 
 /** Ask TwoChat (the owner of the message shape) whether this message is valid. Network trouble ≠ invalid. */
-async function validateMessage(deps: CollabToolDeps, workspaceId: string, message: { text: string; blocks?: unknown[] }): Promise<{ ok: true } | { ok: false; error: string }> {
+async function validateMessage(
+  deps: CollabToolDeps,
+  workspaceId: string,
+  message: { text: string; blocks?: unknown[] },
+): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const res = await deps.serviceFetch(COLLAB_APP, workspaceId, "/_svc/messages/validate", {
       method: "POST",
@@ -63,7 +69,10 @@ async function fetchFormat(deps: CollabToolDeps, workspaceId: string) {
 /** Pick one component's schema out of a oneOf/anyOf union by its `type` literal. */
 function pickComponent(schema: unknown, component: string): unknown {
   const s = schema as { oneOf?: unknown[]; anyOf?: unknown[]; items?: unknown };
-  const variants = (s.oneOf ?? s.anyOf ?? (s.items as { oneOf?: unknown[]; anyOf?: unknown[] } | undefined)?.oneOf ?? (s.items as { anyOf?: unknown[] } | undefined)?.anyOf) as Array<{ properties?: { type?: { const?: string; enum?: string[] } } }> | undefined;
+  const variants = (s.oneOf ??
+    s.anyOf ??
+    (s.items as { oneOf?: unknown[]; anyOf?: unknown[] } | undefined)?.oneOf ??
+    (s.items as { anyOf?: unknown[] } | undefined)?.anyOf) as Array<{ properties?: { type?: { const?: string; enum?: string[] } } }> | undefined;
   if (!variants) return null;
   return variants.find((v) => v.properties?.type?.const === component || v.properties?.type?.enum?.includes(component)) ?? null;
 }
@@ -111,15 +120,34 @@ export function collabTools(state: RunState, deps: CollabToolDeps): ToolSpec[] {
         }
         const message = { text: markdown, ...(components?.length ? { blocks: components } : {}) };
         const verdict = await validateMessage(deps, p.workspaceId, message);
-        if (!verdict.ok) return `error: TwoChat rejected the message: ${verdict.error}. Fix it (describe_message_format shows the shape) and call send_reply again.`;
+        if (!verdict.ok)
+          return `error: TwoChat rejected the message: ${verdict.error}. Fix it (describe_message_format shows the shape) and call send_reply again.`;
 
         const messageId = ulid();
         const workNote = typeof args.work_note === "string" && args.work_note.trim() ? args.work_note.trim().slice(0, 4000) : markdown.slice(0, 800);
         const reply: ReplyPayload = {
-          runId: p.runId, taskId: p.taskId, epoch: p.epoch, channelId: p.channelId, agentId: p.agentId, botId: p.botId,
-          messageId, message, isCompleted, workNote, sessionId: state.sessionId, answeredTriggers: state.answeredTriggers, outcome: "ok",
+          runId: p.runId,
+          taskId: p.taskId,
+          epoch: p.epoch,
+          channelId: p.channelId,
+          agentId: p.agentId,
+          botId: p.botId,
+          messageId,
+          message,
+          isCompleted,
+          workNote,
+          sessionId: state.sessionId,
+          answeredTriggers: state.answeredTriggers,
+          outcome: "ok",
         };
-        await deps.relay.send({ app: COLLAB_APP, type: REPLY_MSG, workspaceId: p.workspaceId, payload: reply, dedupeKey: `${p.runId}:reply`, act: { type: "bot", id: p.botId } });
+        await deps.relay.send({
+          app: COLLAB_APP,
+          type: REPLY_MSG,
+          workspaceId: p.workspaceId,
+          payload: reply,
+          dedupeKey: `${p.runId}:reply`,
+          act: { type: "bot", id: p.botId },
+        });
         state.replied = true;
         state.replyMessageId = messageId;
         state.isCompleted = isCompleted;
@@ -153,9 +181,12 @@ export function collabTools(state: RunState, deps: CollabToolDeps): ToolSpec[] {
         if (!verdict.ok) return `error: TwoChat rejected the message: ${verdict.error}.`;
         state.edits += 1;
         await deps.relay.send({
-          app: COLLAB_APP, type: EDIT_MSG, workspaceId: p.workspaceId,
+          app: COLLAB_APP,
+          type: EDIT_MSG,
+          workspaceId: p.workspaceId,
           payload: { runId: p.runId, taskId: p.taskId, epoch: p.epoch, channelId: p.channelId, botId: p.botId, messageId: ref, message },
-          dedupeKey: `${p.runId}:edit:${state.edits}`, act: { type: "bot", id: p.botId },
+          dedupeKey: `${p.runId}:edit:${state.edits}`,
+          act: { type: "bot", id: p.botId },
         });
         return "Edit queued.";
       },
@@ -165,7 +196,7 @@ export function collabTools(state: RunState, deps: CollabToolDeps): ToolSpec[] {
       description:
         "How to compose chat messages: the guide and exact schema of the rich components available (buttons, images, fields…). " +
         "Without `component` you get the guide and the list of component names; with one you get that component's exact schema.",
-      parameters: { type: "object", properties: { component: { type: "string", description: "e.g. \"actions\" or \"image\"" } } },
+      parameters: { type: "object", properties: { component: { type: "string", description: 'e.g. "actions" or "image"' } } },
       async execute(args) {
         let fmt;
         try {

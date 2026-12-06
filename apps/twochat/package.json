@@ -18,6 +18,7 @@
     "@twodb/core-data": "workspace:*",
     "@twodb/core-notify": "workspace:*",
     "@twodb/core-platform": "workspace:*",
+    "livekit-server-sdk": "^2.20.1",
     "@twodb/twodb-core": "workspace:*",
     "fastify": "^5.11.2",
     "hono": "^4.13.17",

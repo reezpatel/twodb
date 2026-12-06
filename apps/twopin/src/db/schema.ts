@@ -115,12 +115,7 @@ export async function applySchema(db: Kysely<TwoPinDb>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema
-    .createIndex("board_workspace_idx")
-    .ifNotExists()
-    .on("board")
-    .columns(["workspace_id"])
-    .execute();
+  await db.schema.createIndex("board_workspace_idx").ifNotExists().on("board").columns(["workspace_id"]).execute();
 
   await db.schema
     .createTable("pin")
@@ -146,19 +141,9 @@ export async function applySchema(db: Kysely<TwoPinDb>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema
-    .createIndex("pin_board_idx")
-    .ifNotExists()
-    .on("pin")
-    .columns(["board_id"])
-    .execute();
+  await db.schema.createIndex("pin_board_idx").ifNotExists().on("pin").columns(["board_id"]).execute();
 
-  await db.schema
-    .createIndex("pin_workspace_idx")
-    .ifNotExists()
-    .on("pin")
-    .columns(["workspace_id"])
-    .execute();
+  await db.schema.createIndex("pin_workspace_idx").ifNotExists().on("pin").columns(["workspace_id"]).execute();
 
   await db.schema
     .createTable("bookmark_folder")
@@ -172,12 +157,7 @@ export async function applySchema(db: Kysely<TwoPinDb>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema
-    .createIndex("bookmark_folder_workspace_idx")
-    .ifNotExists()
-    .on("bookmark_folder")
-    .columns(["workspace_id"])
-    .execute();
+  await db.schema.createIndex("bookmark_folder_workspace_idx").ifNotExists().on("bookmark_folder").columns(["workspace_id"]).execute();
 
   await db.schema
     .createTable("bookmark")
@@ -194,19 +174,9 @@ export async function applySchema(db: Kysely<TwoPinDb>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema
-    .createIndex("bookmark_folder_idx")
-    .ifNotExists()
-    .on("bookmark")
-    .columns(["folder_id"])
-    .execute();
+  await db.schema.createIndex("bookmark_folder_idx").ifNotExists().on("bookmark").columns(["folder_id"]).execute();
 
-  await db.schema
-    .createIndex("bookmark_workspace_idx")
-    .ifNotExists()
-    .on("bookmark")
-    .columns(["workspace_id"])
-    .execute();
+  await db.schema.createIndex("bookmark_workspace_idx").ifNotExists().on("bookmark").columns(["workspace_id"]).execute();
 
   // Newer pin columns — separate ALTERs so existing databases upgrade in place
   // (createTable.ifNotExists won't touch a table that's already there).
@@ -214,30 +184,58 @@ export async function applySchema(db: Kysely<TwoPinDb>): Promise<void> {
   await db.schema.alterTable("pin").addColumn("hero_content_type", "text").execute().catch(swallowDuplicateColumn);
   await db.schema.alterTable("pin").addColumn("media", "bytea").execute().catch(swallowDuplicateColumn);
   await db.schema.alterTable("pin").addColumn("media_content_type", "text").execute().catch(swallowDuplicateColumn);
-  await db.schema.alterTable("pin").addColumn("tags", "jsonb", (c) => c.notNull().defaultTo(sql`'[]'::jsonb`)).execute().catch(swallowDuplicateColumn);
+  await db.schema
+    .alterTable("pin")
+    .addColumn("tags", "jsonb", (c) => c.notNull().defaultTo(sql`'[]'::jsonb`))
+    .execute()
+    .catch(swallowDuplicateColumn);
   // url became optional (pins can be bare media uploads). Postgres no-op on new DBs.
-  await db.schema.alterTable("pin").alterColumn("url", (c) => c.dropNotNull()).execute().catch(() => {});
+  await db.schema
+    .alterTable("pin")
+    .alterColumn("url", (c) => c.dropNotNull())
+    .execute()
+    .catch(() => {});
   // Removed features (intake queue, per-pin markdown editor / multi-extractors).
   await db.schema.dropTable("intake_item").ifExists().execute();
-  await db.schema.alterTable("pin").dropColumn("content_md").execute().catch(() => {});
-  await db.schema.alterTable("pin").dropColumn("extractor").execute().catch(() => {});
+  await db.schema
+    .alterTable("pin")
+    .dropColumn("content_md")
+    .execute()
+    .catch(() => {});
+  await db.schema
+    .alterTable("pin")
+    .dropColumn("extractor")
+    .execute()
+    .catch(() => {});
 
   // Bookmark folder nesting + per-workspace settings.
   await db.schema.alterTable("bookmark_folder").addColumn("parent_id", "text").execute().catch(swallowDuplicateColumn);
-  await db.schema.alterTable("bookmark_folder").addColumn("position", "double precision", (c) => c.notNull().defaultTo(0)).execute().catch(swallowDuplicateColumn);
+  await db.schema
+    .alterTable("bookmark_folder")
+    .addColumn("position", "double precision", (c) => c.notNull().defaultTo(0))
+    .execute()
+    .catch(swallowDuplicateColumn);
 
   // Sync support: Deleted system folder, restore pointers, ordering, revision feed.
   await db.schema.alterTable("bookmark_folder").addColumn("system_kind", "text").execute().catch(swallowDuplicateColumn);
   await db.schema.alterTable("bookmark_folder").addColumn("prev_parent_id", "text").execute().catch(swallowDuplicateColumn);
   await db.schema.alterTable("bookmark").addColumn("prev_folder_id", "text").execute().catch(swallowDuplicateColumn);
-  await db.schema.alterTable("bookmark").addColumn("position", "double precision", (c) => c.notNull().defaultTo(0)).execute().catch(swallowDuplicateColumn);
+  await db.schema
+    .alterTable("bookmark")
+    .addColumn("position", "double precision", (c) => c.notNull().defaultTo(0))
+    .execute()
+    .catch(swallowDuplicateColumn);
   await sql`create sequence if not exists sync_rev_seq`.execute(db);
   for (const t of ["bookmark_folder", "bookmark"]) {
     await sql
-      .raw(`alter table ${t} add column if not exists rev bigint not null default nextval('sync_rev_seq'), add column if not exists updated_at timestamptz not null default now()`)
+      .raw(
+        `alter table ${t} add column if not exists rev bigint not null default nextval('sync_rev_seq'), add column if not exists updated_at timestamptz not null default now()`,
+      )
       .execute(db);
   }
-  await sql`create or replace function sync_touch() returns trigger as $$ begin new.rev := nextval('sync_rev_seq'); new.updated_at := now(); return new; end $$ language plpgsql`.execute(db);
+  await sql`create or replace function sync_touch() returns trigger as $$ begin new.rev := nextval('sync_rev_seq'); new.updated_at := now(); return new; end $$ language plpgsql`.execute(
+    db,
+  );
   for (const t of ["bookmark_folder", "bookmark"]) {
     await sql.raw(`drop trigger if exists ${t}_sync_touch on ${t}`).execute(db);
     await sql.raw(`create trigger ${t}_sync_touch before insert or update on ${t} for each row execute function sync_touch()`).execute(db);

@@ -8,9 +8,7 @@ export interface ComposerMention {
   label: string;
 }
 
-export type RichTextElement =
-  | { type: "text"; text: string }
-  | { type: "mention"; kind: "user" | "bot"; id: string; label: string };
+export type RichTextElement = { type: "text"; text: string } | { type: "mention"; kind: "user" | "bot"; id: string; label: string };
 
 const MENTION_SOURCE = "<@([^|>]+)\\|(user|bot)\\|([^>]+)>";
 
@@ -24,7 +22,11 @@ export function useRichMentionComposer(members: Member[], onValueChange: (serial
   // Identity-stable across websocket refreshes that recreate the members array: the editor memoizes on `configs`,
   // and a new object would make react-rich-mentions re-render and rewrite the editor DOM mid-keystroke.
   const membersKey = useMemo(
-    () => members.map((m) => `${m.type}:${m.userId ?? m.botId}`).sort().join(","),
+    () =>
+      members
+        .map((m) => `${m.type}:${m.userId ?? m.botId}`)
+        .sort()
+        .join(","),
     [members],
   );
 
@@ -42,29 +44,30 @@ export function useRichMentionComposer(members: Member[], onValueChange: (serial
     return result;
   }, [membersKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const configs = useMemo<TMentionConfig<ComposerMention>[]>(() => [
-    {
-      match: new RegExp(MENTION_SOURCE, "g"),
-      matchDisplay: "@$1",
-      query: /@([a-zA-Z0-9_.-]*)$/,
-      onMention(text: string): TMentionItem<ComposerMention>[] {
-        const query = text.slice(1).toLowerCase();
-        return mentions
-          .filter((mention) => !query || mention.label.toLowerCase().includes(query))
-          .slice(0, 12)
-          .map((mention) => ({
-            ...mention,
-            name: mention.label,
-            ref: `<@${sanitizeLabel(mention.label)}|${mention.kind}|${mention.id}>`,
-          }));
+  const configs = useMemo<TMentionConfig<ComposerMention>[]>(
+    () => [
+      {
+        match: new RegExp(MENTION_SOURCE, "g"),
+        matchDisplay: "@$1",
+        query: /@([a-zA-Z0-9_.-]*)$/,
+        onMention(text: string): TMentionItem<ComposerMention>[] {
+          const query = text.slice(1).toLowerCase();
+          return mentions
+            .filter((mention) => !query || mention.label.toLowerCase().includes(query))
+            .slice(0, 12)
+            .map((mention) => ({
+              ...mention,
+              name: mention.label,
+              ref: `<@${sanitizeLabel(mention.label)}|${mention.kind}|${mention.id}>`,
+            }));
+        },
+        customizeFragment(fragment: HTMLSpanElement, final: boolean) {
+          fragment.className = final ? "twochat-rich-mention" : "twochat-rich-mention twochat-rich-mention-pending";
+        },
       },
-      customizeFragment(fragment: HTMLSpanElement, final: boolean) {
-        fragment.className = final
-          ? "twochat-rich-mention"
-          : "twochat-rich-mention twochat-rich-mention-pending";
-      },
-    },
-  ], [mentions]);
+    ],
+    [mentions],
+  );
 
   const readValue = useCallback(() => contextRef.current?.getTransformedValue() ?? "", []);
   const setValue = useCallback((value: string) => contextRef.current?.setValue(value), []);

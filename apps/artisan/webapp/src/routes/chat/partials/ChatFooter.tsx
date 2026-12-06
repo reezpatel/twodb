@@ -29,7 +29,12 @@ export function ChatFooterNotice({ tone = "error", className, children, ...props
 }
 
 /** Socket dropped — spinner + status. */
-export function ChatReconnecting({ className, label = "Reconnecting", children = "retrying connection", ...props }: ComponentProps<"div"> & { label?: string }) {
+export function ChatReconnecting({
+  className,
+  label = "Reconnecting",
+  children = "retrying connection",
+  ...props
+}: ComponentProps<"div"> & { label?: string }) {
   return (
     <div data-slot="chat-reconnecting" role="status" className={cn("flex items-center gap-2 px-1 pt-2 text-sm", className)} {...props}>
       <Loader2 className="size-3.5 animate-spin text-warning" aria-hidden="true" />

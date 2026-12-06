@@ -28,12 +28,12 @@ declared in `src/manifest.ts` first (run `pnpm gen:docs`).
 Every connector instance has a status (`healthStatus`), shown in the UI and set by
 health checks, commands and the poller:
 
-| status | meaning |
-|---|---|
-| `ok` | reachable / working |
-| `running` / `stopped` | the connector manages a process (e.g. the Browserless container) and it is up / deliberately down |
-| `action_required` | a human has to do something (e.g. log in). Not an error: commands answer HTTP 409 until it is done, and recover on their own once it is |
-| `error` | unexpected failure |
+| status                | meaning                                                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `ok`                  | reachable / working                                                                                                                     |
+| `running` / `stopped` | the connector manages a process (e.g. the Browserless container) and it is up / deliberately down                                       |
+| `action_required`     | a human has to do something (e.g. log in). Not an error: commands answer HTTP 409 until it is done, and recover on their own once it is |
+| `error`               | unexpected failure                                                                                                                      |
 
 A template signals the last two from `healthCheck`/`execute` by throwing `ActionRequiredError`
 (→ `action_required` + 409); `healthCheck` can return `{ status: "running" }`; commands can call
@@ -106,7 +106,7 @@ clears by itself after you log in even if you forget `check_login`.
 The instance exposes two tools (unchanged from the OAuth version):
 
 - `get_saved_posts({ limit?, after? })` returns `{ posts, after, before, limit,
-  username }`. `limit` defaults to 25 and can be 1–100. Pass the returned `after`
+username }`. `limit` defaults to 25 and can be 1–100. Pass the returned `after`
   value as the next call's `after` parameter. Reddit's saved listing mixes posts
   and comments, so this tool filters out comments and a page may contain fewer
   than `limit` posts.

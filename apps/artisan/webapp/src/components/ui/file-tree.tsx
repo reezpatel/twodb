@@ -193,7 +193,10 @@ export function FileTree({ className, items, onSelect, selectedId, title = "File
               else rows.current.delete(n.id);
             }}
             title={n.title ?? n.name}
-            className={cn("relative z-10 flex w-full cursor-default items-center gap-1.5 rounded-md py-1.5 pr-2 text-left text-[13px] transition-colors hover:text-ink", isSelected && "text-ink")}
+            className={cn(
+              "relative z-10 flex w-full cursor-default items-center gap-1.5 rounded-md py-1.5 pr-2 text-left text-[13px] transition-colors hover:text-ink",
+              isSelected && "text-ink",
+            )}
             style={{ paddingLeft: `${depth * 14 + 8}px` }}
             onMouseEnter={() => setHoveredId(n.id)}
             onClick={() => {
@@ -204,7 +207,11 @@ export function FileTree({ className, items, onSelect, selectedId, title = "File
             {isFolder ? (
               <>
                 <ChevronRight aria-hidden="true" className={cn("size-3.5 shrink-0 text-ink-muted transition-transform duration-200", isOpen && "rotate-90")} />
-                {isOpen ? <FolderOpen aria-hidden="true" className="size-4 shrink-0 text-ink-muted" /> : <Folder aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />}
+                {isOpen ? (
+                  <FolderOpen aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
+                ) : (
+                  <Folder aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
+                )}
               </>
             ) : (
               <>
@@ -215,7 +222,14 @@ export function FileTree({ className, items, onSelect, selectedId, title = "File
             <span className={cn("min-w-0 flex-1 truncate", isFolder ? "font-mono text-[12px]" : "font-mono text-[12px]")}>{n.name}</span>
             {!isFolder ? <Counts additions={n.additions} deletions={n.deletions} /> : null}
             {n.status ? (
-              <span className={cn("w-3 shrink-0 text-center text-[10px] font-medium", n.status === "added" && "text-success", n.status === "deleted" && "text-destructive", n.status === "modified" && "text-warning")}>
+              <span
+                className={cn(
+                  "w-3 shrink-0 text-center text-[10px] font-medium",
+                  n.status === "added" && "text-success",
+                  n.status === "deleted" && "text-destructive",
+                  n.status === "modified" && "text-warning",
+                )}
+              >
                 <span aria-hidden="true">{STATUS_COPY[n.status]}</span>
                 <span className="sr-only">{STATUS_LABEL[n.status]}</span>
               </span>
@@ -238,7 +252,10 @@ export function FileTree({ className, items, onSelect, selectedId, title = "File
   return (
     <section
       data-slot="file-tree"
-      className={cn(bare ? "flex min-h-0 flex-col text-ink-muted" : "rounded-2xl border border-outline bg-surface p-2 text-sm text-ink-muted shadow-sm", className)}
+      className={cn(
+        bare ? "flex min-h-0 flex-col text-ink-muted" : "rounded-2xl border border-outline bg-surface p-2 text-sm text-ink-muted shadow-sm",
+        className,
+      )}
       {...props}
     >
       {bare ? null : (

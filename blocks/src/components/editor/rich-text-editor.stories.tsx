@@ -38,16 +38,8 @@ function ControlledEditor(props: { initialValue?: string; minimal?: boolean; edi
   const [value, setValue] = useState(props.initialValue ?? SAMPLE_HTML);
   return (
     <div className="space-y-3">
-      <RichTextEditor
-        value={value}
-        onChange={setValue}
-        minimal={props.minimal}
-        editable={props.editable}
-        placeholder="Write something…"
-      />
-      {props.editable !== false ? (
-        <p className="text-xs text-ink-muted">Controlled HTML value · {value.length} characters</p>
-      ) : null}
+      <RichTextEditor value={value} onChange={setValue} minimal={props.minimal} editable={props.editable} placeholder="Write something…" />
+      {props.editable !== false ? <p className="text-xs text-ink-muted">Controlled HTML value · {value.length} characters</p> : null}
     </div>
   );
 }

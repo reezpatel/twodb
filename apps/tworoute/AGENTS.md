@@ -3,6 +3,7 @@
 Read `README.md` first, then `ENDPOINTS.md` (generated — `pnpm gen:docs`).
 
 ## Boundaries
+
 - Never talk to better-auth or the org/workspace/space tables directly —
   identity arrives pre-resolved via `x-twodb-*` headers (`gateway-context.ts`).
   If you need a new piece of identity info, add it to the header contract in
@@ -15,6 +16,7 @@ Read `README.md` first, then `ENDPOINTS.md` (generated — `pnpm gen:docs`).
   via `@twodb/core-data/db`'s runtime client.
 
 ## Before adding usage tracking / billing
+
 This is explicitly deferred (see README). When you do add it: model it as
 `core-async` jobs/events (e.g. a `usage.recorded` broadcast event + a
 `core-data` table), not inline synchronous DB writes on the hot streaming

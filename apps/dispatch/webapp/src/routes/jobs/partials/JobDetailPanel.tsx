@@ -39,9 +39,7 @@ export function JobDetailPanel(props: JobDetailPanelProps) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={running ? "info" : j.status === "completed" ? "success" : j.status === "failed" ? "danger" : "neutral"}>
-          {j.status}
-        </Badge>
+        <Badge tone={running ? "info" : j.status === "completed" ? "success" : j.status === "failed" ? "danger" : "neutral"}>{j.status}</Badge>
         <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{j.command}</code>
         <span className="text-[12px] text-ink-muted">
           {j.runnerName ?? j.runnerId}
@@ -59,10 +57,7 @@ export function JobDetailPanel(props: JobDetailPanelProps) {
         ) : null}
       </div>
 
-      <div
-        ref={logRef}
-        className="h-[55vh] overflow-auto rounded-md border border-outline bg-surface-muted p-3 font-mono text-[12px] leading-relaxed"
-      >
+      <div ref={logRef} className="h-[55vh] overflow-auto rounded-md border border-outline bg-surface-muted p-3 font-mono text-[12px] leading-relaxed">
         {props.lines.length === 0 ? (
           <p className="text-ink-muted">no output yet</p>
         ) : (

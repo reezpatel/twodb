@@ -33,9 +33,7 @@ export async function buildProcess(req: ProcessRequest, existing: Item[]): Promi
     req.flows,
   );
 
-  const desired: Desired[] = [
-    { key: POOL_KEY, type: "pool", data: { title: req.title }, box: { x: 0, y: 0, ...lay.pool } },
-  ];
+  const desired: Desired[] = [{ key: POOL_KEY, type: "pool", data: { title: req.title }, box: { x: 0, y: 0, ...lay.pool } }];
   for (const l of req.lanes) {
     const g = lay.lanes.get(l.key)!;
     desired.push({ key: laneKey(l.key), type: "lane", parentKey: POOL_KEY, data: { title: l.title }, box: g });

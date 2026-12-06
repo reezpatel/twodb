@@ -39,7 +39,12 @@ export async function applyTicketPatch(ctx: Ctx, ticket: Record<string, any>, pa
     for (const l of patch.labelIds ?? []) await assertInProject(t, "label", l, pid);
     if (patch.parentId) {
       if (patch.parentId === ticket.id) throw badRequest("a ticket cannot be its own parent");
-      const parent = await trx.selectFrom("ticket").select(["id", "parent_id"]).where("id", "=", patch.parentId).where("project_id", "=", pid).executeTakeFirst();
+      const parent = await trx
+        .selectFrom("ticket")
+        .select(["id", "parent_id"])
+        .where("id", "=", patch.parentId)
+        .where("project_id", "=", pid)
+        .executeTakeFirst();
       if (!parent) throw badRequest("parent ticket not found in this project");
       if (parent.parent_id) throw badRequest("sub-tasks can only be one level deep");
       const kids = await trx.selectFrom("ticket").select("id").where("parent_id", "=", ticket.id).limit(1).executeTakeFirst();
@@ -55,11 +60,19 @@ export async function applyTicketPatch(ctx: Ctx, ticket: Record<string, any>, pa
       if (String(before ?? "") !== String(cols[snakeKey] ?? "") && FIELD_LABEL[k]) changed.push({ field: k, from: before, to: cols[snakeKey] });
     }
     if (Object.keys(cols).length) {
-      await trx.updateTable("ticket").set({ ...cols, updated_at: new Date() }).where("id", "=", ticket.id).execute();
+      await trx
+        .updateTable("ticket")
+        .set({ ...cols, updated_at: new Date() })
+        .where("id", "=", ticket.id)
+        .execute();
     }
     if (patch.labelIds) {
       await trx.deleteFrom("ticket_label").where("ticket_id", "=", ticket.id).execute();
-      if (patch.labelIds.length) await trx.insertInto("ticket_label").values(patch.labelIds.map((label_id) => ({ ticket_id: ticket.id, label_id }))).execute();
+      if (patch.labelIds.length)
+        await trx
+          .insertInto("ticket_label")
+          .values(patch.labelIds.map((label_id) => ({ ticket_id: ticket.id, label_id })))
+          .execute();
       changed.push({ field: "labels", from: null, to: patch.labelIds.length });
     }
     // Resolve human-readable names for the activity feed (ids are useless to read).
@@ -68,12 +81,22 @@ export async function applyTicketPatch(ctx: Ctx, ticket: Record<string, any>, pa
       const table = ({ statusId: "status", epicId: "epic", milestoneId: "milestone", typeId: "ticket_type" } as Record<string, string>)[field];
       if (!table) return id;
       const col = table === "epic" ? "title" : "name";
-      const r = await trx.selectFrom(table as any).select(col as any).where("id", "=", id as string).executeTakeFirst();
+      const r = await trx
+        .selectFrom(table as any)
+        .select(col as any)
+        .where("id", "=", id as string)
+        .executeTakeFirst();
       return (r as any)?.[col] ?? id;
     };
     for (const c of changed) {
-      if (c.field === "labels") { await logActivity(t, ticket.id, "updated", "labels", null, `${c.to} label(s)`); continue; }
-      if (c.field === "description") { await logActivity(t, ticket.id, "updated", "description"); continue; }
+      if (c.field === "labels") {
+        await logActivity(t, ticket.id, "updated", "labels", null, `${c.to} label(s)`);
+        continue;
+      }
+      if (c.field === "description") {
+        await logActivity(t, ticket.id, "updated", "description");
+        continue;
+      }
       await logActivity(t, ticket.id, "updated", FIELD_LABEL[c.field], await nameOf(c.field, c.from), await nameOf(c.field, c.to));
     }
     const ident = identifier(ticket as any);
@@ -113,23 +136,51 @@ export const ticketDetailRoutes: RouteDef[] = [
         db.selectFrom("ticket_dev_link").selectAll().where("ticket_id", "=", t.id).orderBy("created_at").execute(),
         db.selectFrom("ticket_checklist").selectAll().where("ticket_id", "=", t.id).orderBy("position").execute(),
         db.selectFrom("ticket_watcher").select("user_id").where("ticket_id", "=", t.id).execute(),
-        db.selectFrom("ticket_attachment").select(["id", "ticket_id", "file_name", "content_type", "size", "uploaded_by", "created_at"]).where("ticket_id", "=", t.id).orderBy("created_at").execute(),
+        db
+          .selectFrom("ticket_attachment")
+          .select(["id", "ticket_id", "file_name", "content_type", "size", "uploaded_by", "created_at"])
+          .where("ticket_id", "=", t.id)
+          .orderBy("created_at")
+          .execute(),
         db.selectFrom("ticket_field_value").selectAll().where("ticket_id", "=", t.id).execute(),
         db.selectFrom("ticket_comment").selectAll().where("ticket_id", "=", t.id).orderBy("created_at").execute(),
       ]);
       const items = checklists.length
-        ? await db.selectFrom("ticket_checklist_item").selectAll().where("checklist_id", "in", checklists.map((c: any) => c.id)).orderBy("position").execute()
+        ? await db
+            .selectFrom("ticket_checklist_item")
+            .selectAll()
+            .where(
+              "checklist_id",
+              "in",
+              checklists.map((c: any) => c.id),
+            )
+            .orderBy("position")
+            .execute()
         : [];
       // Resolve the other side of each link into a compact reference.
       const otherIds = [...new Set(links.map((l: any) => (l.source_ticket_id === t.id ? l.target_ticket_id : l.source_ticket_id)))];
       const others = otherIds.length
         ? await db
-            .selectFrom("ticket").innerJoin("project", "project.id", "ticket.project_id").innerJoin("status", "status.id", "ticket.status_id")
-            .select(["ticket.id", "ticket.title", "ticket.sequence_number", "project.key as key", "status.category as status_category", "status.name as status_name"])
+            .selectFrom("ticket")
+            .innerJoin("project", "project.id", "ticket.project_id")
+            .innerJoin("status", "status.id", "ticket.status_id")
+            .select([
+              "ticket.id",
+              "ticket.title",
+              "ticket.sequence_number",
+              "project.key as key",
+              "status.category as status_category",
+              "status.name as status_name",
+            ])
             .where("ticket.id", "in", otherIds as string[])
             .execute()
         : [];
-      const ref = new Map(others.map((o: any) => [o.id, { id: o.id, identifier: `${o.key}-${o.sequence_number}`, title: o.title, statusCategory: o.status_category, statusName: o.status_name }]));
+      const ref = new Map(
+        others.map((o: any) => [
+          o.id,
+          { id: o.id, identifier: `${o.key}-${o.sequence_number}`, title: o.title, statusCategory: o.status_category, statusName: o.status_name },
+        ]),
+      );
       const parent = t.parent_id
         ? await db.selectFrom("ticket").select(["id", "title", "sequence_number"]).where("id", "=", t.parent_id).executeTakeFirst()
         : null;
@@ -141,7 +192,12 @@ export const ticketDetailRoutes: RouteDef[] = [
         subtasks: subs,
         links: links.map((l: any) => {
           const outgoing = l.source_ticket_id === t.id;
-          return { id: l.id, relation: l.relation, direction: outgoing ? "outgoing" : "incoming", ticket: ref.get(outgoing ? l.target_ticket_id : l.source_ticket_id) };
+          return {
+            id: l.id,
+            relation: l.relation,
+            direction: outgoing ? "outgoing" : "incoming",
+            ticket: ref.get(outgoing ? l.target_ticket_id : l.source_ticket_id),
+          };
         }),
         devLinks: toApiList(devLinks),
         checklists: checklists.map((c: any) => ({ ...toApi(c), items: toApiList(items.filter((i: any) => i.checklist_id === c.id)) })),
@@ -156,7 +212,8 @@ export const ticketDetailRoutes: RouteDef[] = [
     name: "updateTicket",
     method: "PATCH",
     path: "/tickets/:ticketId",
-    description: "Updates any ticket field (including labels, status, epic, milestone, parent). Every change is written to the activity feed and notifies watchers.",
+    description:
+      "Updates any ticket field (including labels, status, epic, milestone, parent). Every change is written to the activity feed and notifies watchers.",
     request: patchSchema.extend({ ticketId: z.string() }),
     response: ticketSchema,
     handler: async (ctx, { ticketId, ...patch }) => {
@@ -175,7 +232,11 @@ export const ticketDetailRoutes: RouteDef[] = [
     response: ok,
     handler: async (ctx, { ticketId, restore }) => {
       const t = await resolveTicket(ctx, ticketId);
-      await ctx.db.updateTable("ticket").set({ archived_at: restore ? null : new Date(), updated_at: new Date() }).where("id", "=", t.id).execute();
+      await ctx.db
+        .updateTable("ticket")
+        .set({ archived_at: restore ? null : new Date(), updated_at: new Date() })
+        .where("id", "=", t.id)
+        .execute();
       await logActivity(ctx, t.id, restore ? "restored" : "archived");
       return { ok: true };
     },
@@ -202,7 +263,16 @@ export const ticketDetailRoutes: RouteDef[] = [
       projectId: z.string(),
       ticketIds: z.array(z.string()).min(1).max(500),
       action: z.enum(["update", "archive", "delete"]).default("update"),
-      patch: z.object({ statusId: z.string().optional(), assigneeUserId: z.string().nullable().optional(), priority: priority.nullable().optional(), epicId: z.string().nullable().optional(), milestoneId: z.string().nullable().optional(), typeId: z.string().nullable().optional() }).optional(),
+      patch: z
+        .object({
+          statusId: z.string().optional(),
+          assigneeUserId: z.string().nullable().optional(),
+          priority: priority.nullable().optional(),
+          epicId: z.string().nullable().optional(),
+          milestoneId: z.string().nullable().optional(),
+          typeId: z.string().nullable().optional(),
+        })
+        .optional(),
       addLabelIds: z.array(z.string()).optional(),
       removeLabelIds: z.array(z.string()).optional(),
     }),
@@ -213,7 +283,14 @@ export const ticketDetailRoutes: RouteDef[] = [
       const rows = await ctx.db.selectFrom("ticket").selectAll().where("project_id", "=", p.id).where("id", "in", input.ticketIds).execute();
       if (!rows.length) throw notFound("no matching tickets");
       if (input.action === "delete") {
-        await ctx.db.deleteFrom("ticket").where("id", "in", rows.map((r: any) => r.id)).execute();
+        await ctx.db
+          .deleteFrom("ticket")
+          .where(
+            "id",
+            "in",
+            rows.map((r: any) => r.id),
+          )
+          .execute();
         return { ok: true as const, count: rows.length };
       }
       for (const r of rows) {
@@ -225,7 +302,9 @@ export const ticketDetailRoutes: RouteDef[] = [
         }
         const patch: Patch = { ...(input.patch ?? {}) };
         if (input.addLabelIds?.length || input.removeLabelIds?.length) {
-          const cur = (await ctx.db.selectFrom("ticket_label").select("label_id").where("ticket_id", "=", r.id).execute()).map((x: any) => x.label_id as string);
+          const cur = (await ctx.db.selectFrom("ticket_label").select("label_id").where("ticket_id", "=", r.id).execute()).map(
+            (x: any) => x.label_id as string,
+          );
           patch.labelIds = [...new Set([...cur, ...(input.addLabelIds ?? [])])].filter((id) => !(input.removeLabelIds ?? []).includes(id));
         }
         await applyTicketPatch(ctx, full, patch);

@@ -56,12 +56,7 @@ export function TwoDoo() {
 
   let body: React.ReactNode;
   if (searchQuery) {
-    body = (
-      <TaskListView
-        title={`Search: ${searchQuery}`}
-        subtitle={`${app.tasks.length} results`}
-      />
-    );
+    body = <TaskListView title={`Search: ${searchQuery}`} subtitle={`${app.tasks.length} results`} />;
   } else
     switch (app.view.kind) {
       case "home":
@@ -135,4 +130,3 @@ export function TwoDoo() {
 }
 
 export type { ViewKind };
-

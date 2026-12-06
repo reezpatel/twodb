@@ -42,10 +42,7 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 overflow-y-auto px-2 pb-4">
-        <button
-          className={rowCls(app.view.kind === "home")}
-          onClick={() => app.setView({ kind: "home" })}
-        >
+        <button className={rowCls(app.view.kind === "home")} onClick={() => app.setView({ kind: "home" })}>
           <House size={14} className="shrink-0 text-muted-ink" />
           <span className="truncate">Home</span>
         </button>
@@ -90,13 +87,7 @@ export function Sidebar() {
           <div key={spaceId} className="mb-1">
             <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-ink/70">{spaceId}</div>
             {boards.map((board) => (
-              <BoardNode
-                key={board.id}
-                board={board}
-                depth={0}
-                collapsed={collapsedBoards}
-                onToggle={toggleCollapse}
-              />
+              <BoardNode key={board.id} board={board} depth={0} collapsed={collapsedBoards} onToggle={toggleCollapse} />
             ))}
             <AddBoardRow spaceId={spaceId} />
           </div>
@@ -117,10 +108,7 @@ function groupRootsBySpace(boards: Board[]): { spaceId: string; boards: Board[] 
 }
 
 function rowCls(active: boolean): string {
-  return cn(
-    "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink/90 hover:bg-ink/5",
-    active && "bg-ion/10 font-medium text-ion-deep",
-  );
+  return cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink/90 hover:bg-ink/5", active && "bg-ion/10 font-medium text-ion-deep");
 }
 
 function SectionLabel(props: { children: React.ReactNode }) {
@@ -142,11 +130,7 @@ function BoardNode(props: { board: Board; depth: number; collapsed: Set<string>;
   return (
     <div>
       <div className={cn("group relative flex items-center", rowCls(active))} style={{ paddingLeft: depth * 12 + 4 }}>
-        <button
-          className="shrink-0 text-muted-ink/60 hover:text-ink"
-          onClick={() => onToggle(board.id)}
-          title={isOpen ? "Collapse" : "Expand"}
-        >
+        <button className="shrink-0 text-muted-ink/60 hover:text-ink" onClick={() => onToggle(board.id)} title={isOpen ? "Collapse" : "Expand"}>
           <ChevronRight size={13} className={cn("transition-transform", isOpen && hasChildren && "rotate-90")} />
         </button>
         <button className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => app.setView({ kind: "board", boardId: board.id })}>
@@ -158,15 +142,43 @@ function BoardNode(props: { board: Board; depth: number; collapsed: Set<string>;
         </button>
         {menu && (
           <div className="absolute right-2 top-8 z-20 w-40 rounded-md border border-outline bg-paper p-1 text-xs shadow-lg">
-            <MenuItem icon={<Pencil size={12} />} onClick={() => { setRenaming(true); setMenu(false); }}>Rename</MenuItem>
-            <MenuItem icon={<Plus size={12} />} onClick={() => { setAddingList(true); setMenu(false); }}>Add list</MenuItem>
+            <MenuItem
+              icon={<Pencil size={12} />}
+              onClick={() => {
+                setRenaming(true);
+                setMenu(false);
+              }}
+            >
+              Rename
+            </MenuItem>
             <MenuItem
               icon={<Plus size={12} />}
-              onClick={() => { void app.createBoard("New board", board.spaceId, board.id); setMenu(false); }}
+              onClick={() => {
+                setAddingList(true);
+                setMenu(false);
+              }}
+            >
+              Add list
+            </MenuItem>
+            <MenuItem
+              icon={<Plus size={12} />}
+              onClick={() => {
+                void app.createBoard("New board", board.spaceId, board.id);
+                setMenu(false);
+              }}
             >
               Add sub-board
             </MenuItem>
-            <MenuItem icon={<Trash2 size={12} />} danger onClick={() => { void app.deleteBoard(board.id); setMenu(false); }}>Delete board</MenuItem>
+            <MenuItem
+              icon={<Trash2 size={12} />}
+              danger
+              onClick={() => {
+                void app.deleteBoard(board.id);
+                setMenu(false);
+              }}
+            >
+              Delete board
+            </MenuItem>
           </div>
         )}
       </div>
@@ -176,8 +188,17 @@ function BoardNode(props: { board: Board; depth: number; collapsed: Set<string>;
           autoFocus
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => { setRenaming(false); if (draft.trim() && draft !== board.name) void app.renameBoard(board.id, draft.trim()); }}
-          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setDraft(board.name); setRenaming(false); } }}
+          onBlur={() => {
+            setRenaming(false);
+            if (draft.trim() && draft !== board.name) void app.renameBoard(board.id, draft.trim());
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              setDraft(board.name);
+              setRenaming(false);
+            }
+          }}
           className="mx-2 mb-1 w-[calc(100%-1rem)] rounded-sm border border-ion/40 bg-paper px-1.5 py-0.5 text-xs outline-none"
           style={{ marginLeft: depth * 12 + 20 }}
         />
@@ -197,10 +218,20 @@ function BoardNode(props: { board: Board; depth: number; collapsed: Set<string>;
               value={newList}
               placeholder="List name…"
               onChange={(e) => setNewList(e.target.value)}
-              onBlur={() => { setAddingList(false); setNewList(""); }}
+              onBlur={() => {
+                setAddingList(false);
+                setNewList("");
+              }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && newList.trim()) { void app.createList(board.id, newList.trim()); setNewList(""); setAddingList(false); }
-                if (e.key === "Escape") { setAddingList(false); setNewList(""); }
+                if (e.key === "Enter" && newList.trim()) {
+                  void app.createList(board.id, newList.trim());
+                  setNewList("");
+                  setAddingList(false);
+                }
+                if (e.key === "Escape") {
+                  setAddingList(false);
+                  setNewList("");
+                }
               }}
               className="mx-2 mb-1 w-[calc(100%-1rem)] rounded-sm border border-ion/40 bg-paper px-1.5 py-0.5 text-xs outline-none"
               style={{ marginLeft: (depth + 1) * 12 + 20 }}
@@ -220,10 +251,7 @@ function ListRow(props: { listId: string; name: string; openCount: number; depth
   const active = app.view.kind === "list" && app.view.listId === props.listId;
   return (
     <div className={cn("group relative flex items-center", rowCls(active))} style={{ paddingLeft: props.depth * 12 + 20 }}>
-      <button
-        className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-        onClick={() => app.setView({ kind: "list", listId: props.listId } as ViewKind)}
-      >
+      <button className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => app.setView({ kind: "list", listId: props.listId } as ViewKind)}>
         <span className="size-1.5 shrink-0 rounded-full bg-muted-ink/40" />
         <span className="truncate text-[13px]">{props.name}</span>
         {props.openCount > 0 && <span className="ml-auto font-mono text-[10px] text-muted-ink">{props.openCount}</span>}
@@ -233,8 +261,25 @@ function ListRow(props: { listId: string; name: string; openCount: number; depth
       </button>
       {menu && (
         <div className="absolute right-2 top-8 z-20 w-36 rounded-md border border-outline bg-paper p-1 text-xs shadow-lg">
-          <MenuItem icon={<Pencil size={12} />} onClick={() => { setRenaming(true); setMenu(false); }}>Rename</MenuItem>
-          <MenuItem icon={<Trash2 size={12} />} danger onClick={() => { void app.deleteList(props.listId); setMenu(false); }}>Delete list</MenuItem>
+          <MenuItem
+            icon={<Pencil size={12} />}
+            onClick={() => {
+              setRenaming(true);
+              setMenu(false);
+            }}
+          >
+            Rename
+          </MenuItem>
+          <MenuItem
+            icon={<Trash2 size={12} />}
+            danger
+            onClick={() => {
+              void app.deleteList(props.listId);
+              setMenu(false);
+            }}
+          >
+            Delete list
+          </MenuItem>
         </div>
       )}
       {renaming && (
@@ -242,8 +287,17 @@ function ListRow(props: { listId: string; name: string; openCount: number; depth
           autoFocus
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => { setRenaming(false); if (draft.trim() && draft !== props.name) void app.renameList(props.listId, draft.trim()); }}
-          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setDraft(props.name); setRenaming(false); } }}
+          onBlur={() => {
+            setRenaming(false);
+            if (draft.trim() && draft !== props.name) void app.renameList(props.listId, draft.trim());
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              setDraft(props.name);
+              setRenaming(false);
+            }
+          }}
           className="absolute left-6 top-0 z-10 w-[calc(100%-3rem)] rounded-sm border border-ion/40 bg-paper px-1.5 py-0.5 text-xs outline-none"
         />
       )}
@@ -267,10 +321,20 @@ function AddBoardRow(props: { spaceId: string }) {
       value={name}
       placeholder="Board name…"
       onChange={(e) => setName(e.target.value)}
-      onBlur={() => { setOpen(false); setName(""); }}
+      onBlur={() => {
+        setOpen(false);
+        setName("");
+      }}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && name.trim()) { void app.createBoard(name.trim(), props.spaceId, null); setName(""); setOpen(false); }
-        if (e.key === "Escape") { setOpen(false); setName(""); }
+        if (e.key === "Enter" && name.trim()) {
+          void app.createBoard(name.trim(), props.spaceId, null);
+          setName("");
+          setOpen(false);
+        }
+        if (e.key === "Escape") {
+          setOpen(false);
+          setName("");
+        }
       }}
       className="mx-2 mt-1 w-[calc(100%-1rem)] rounded-sm border border-ion/40 bg-paper px-1.5 py-0.5 text-xs outline-none"
     />

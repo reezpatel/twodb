@@ -95,6 +95,7 @@ export interface ControlPlaneDb extends AuthPlatformDb {
   cli_code: CliCodeRow;
   notification: NotificationRow;
   push_subscription: PushSubscriptionRow;
+  native_push_registration: NativePushRegistrationRow;
 }
 
 /** A cross-app notification (see migrations/0008). Owned by the control plane, addressed to one user, attributed to one app. */
@@ -120,6 +121,17 @@ export interface PushSubscriptionRow {
   app: string;
   device_label: string | null;
   created_at: string;
+}
+
+export interface NativePushRegistrationRow {
+  id: string;
+  user_id: string;
+  app: string;
+  platform: "android";
+  token: string;
+  device_label: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export function openControlPlaneDb(file: string): Kysely<ControlPlaneDb> {

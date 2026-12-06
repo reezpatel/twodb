@@ -4,7 +4,12 @@
 import { ServiceTokenError, type ServiceTokenClaims } from "@twodb/core-platform/service-token";
 
 export interface ServiceCaller {
-  serviceFetch(audience: string, workspaceId: string, path: string, init?: RequestInit & { scopes?: string[]; act?: { type: string; id: string } }): Promise<Response>;
+  serviceFetch(
+    audience: string,
+    workspaceId: string,
+    path: string,
+    init?: RequestInit & { scopes?: string[]; act?: { type: string; id: string } },
+  ): Promise<Response>;
   verifyServiceToken(token: string, opts?: { scope?: string }): Promise<ServiceTokenClaims>;
 }
 
@@ -45,7 +50,13 @@ export function serviceDeliver(caller: ServiceCaller): (msg: OutboundLike) => Pr
 export interface InboxHandlerOptions {
   caller: ServiceCaller;
   /** relay.receive from core-async. */
-  receive(input: { type: string; workspaceId: string; payload: unknown; dedupeKey: string; opts?: { maxAttempts?: number; leaseMs?: number } }): Promise<unknown>;
+  receive(input: {
+    type: string;
+    workspaceId: string;
+    payload: unknown;
+    dedupeKey: string;
+    opts?: { maxAttempts?: number; leaseMs?: number };
+  }): Promise<unknown>;
   /** Message types this app accepts, with the queue options to enqueue them with. Anything else is refused. */
   accepts: Record<string, { maxAttempts?: number; leaseMs?: number }>;
 }
@@ -60,7 +71,8 @@ export function createInboxHandler(options: InboxHandlerOptions) {
     const bearer = auth?.replace(/^Bearer\s+/i, "");
     if (!bearer) return { status: 401, body: { error: "missing service token" } };
     const b = (body ?? {}) as { type?: unknown; payload?: unknown; dedupeKey?: unknown };
-    if (typeof b.type !== "string" || typeof b.dedupeKey !== "string" || !b.dedupeKey) return { status: 400, body: { error: "type and dedupeKey are required" } };
+    if (typeof b.type !== "string" || typeof b.dedupeKey !== "string" || !b.dedupeKey)
+      return { status: 400, body: { error: "type and dedupeKey are required" } };
     const accepted = options.accepts[b.type];
     if (!accepted) return { status: 404, body: { error: `unknown message type ${b.type}` } };
     let claims: ServiceTokenClaims;

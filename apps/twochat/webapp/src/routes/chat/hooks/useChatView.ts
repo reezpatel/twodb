@@ -23,15 +23,16 @@ export function useChatView() {
   const refreshLists = useCallback(async () => {
     const result = await chatApi.listLists();
     setLists(result);
-    setActiveListId((current) => current && result.some((list) => list.id === current) ? current : result.find((list) => list.isDefault)?.id ?? result[0]?.id ?? null);
+    setActiveListId((current) =>
+      current && result.some((list) => list.id === current) ? current : (result.find((list) => list.isDefault)?.id ?? result[0]?.id ?? null),
+    );
     return result;
   }, []);
 
   useEffect(() => {
-    void Promise.all([
-      refreshLists().catch(() => [] as ConversationList[]),
-      controlPlaneClient.listSpaces().catch(() => ({ spaces: [] as Space[] })),
-    ]).then(([, result]) => setSpaces(result.spaces));
+    void Promise.all([refreshLists().catch(() => [] as ConversationList[]), controlPlaneClient.listSpaces().catch(() => ({ spaces: [] as Space[] }))]).then(
+      ([, result]) => setSpaces(result.spaces),
+    );
   }, [refreshLists]);
 
   const activeList = lists.find((list) => list.id === activeListId) ?? null;
@@ -39,11 +40,14 @@ export function useChatView() {
 
   useEffect(() => {
     if (!activeListId) return;
-    void chatApi.listListConversations(activeListId).then((items) => {
-      setConversationsByList((current) => ({ ...current, [activeListId]: items }));
-      const selectedStillExists = chat.activeChannelId && items.some((conversation) => conversation.id === chat.activeChannelId);
-      if (!selectedStillExists) chat.setActiveChannel(items.find((conversation) => conversation.name === "general")?.id ?? items[0]?.id ?? null);
-    }).catch(() => setConversationsByList((current) => ({ ...current, [activeListId]: [] })));
+    void chatApi
+      .listListConversations(activeListId)
+      .then((items) => {
+        setConversationsByList((current) => ({ ...current, [activeListId]: items }));
+        const selectedStillExists = chat.activeChannelId && items.some((conversation) => conversation.id === chat.activeChannelId);
+        if (!selectedStillExists) chat.setActiveChannel(items.find((conversation) => conversation.name === "general")?.id ?? items[0]?.id ?? null);
+      })
+      .catch(() => setConversationsByList((current) => ({ ...current, [activeListId]: [] })));
   }, [activeListId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeChannel = useMemo(
@@ -60,7 +64,10 @@ export function useChatView() {
       void chat.markChannelRead(activeChannel.id, last?.id ?? null);
     });
     if (!activeChannel.isReadOnly) {
-      chatApi.getDraft(activeChannel.id).then((draft) => setDrafts((current) => ({ ...current, [activeChannel.id]: draft.text }))).catch(() => {});
+      chatApi
+        .getDraft(activeChannel.id)
+        .then((draft) => setDrafts((current) => ({ ...current, [activeChannel.id]: draft.text })))
+        .catch(() => {});
     }
   }, [activeChannel?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -81,22 +88,31 @@ export function useChatView() {
     return previews;
   }, [activeConversations, chat.messagesByChannel, chat.myUserId]);
 
-  const onSend = useCallback(async (input: { text?: string; blocks?: unknown[]; replyToId?: string }) => {
-    if (!activeChannel || activeChannel.isReadOnly) return;
-    await chat.send(activeChannel.id, input);
-    setReplyTo(null);
-  }, [activeChannel, chat]);
+  const onSend = useCallback(
+    async (input: { text?: string; blocks?: unknown[]; replyToId?: string }) => {
+      if (!activeChannel || activeChannel.isReadOnly) return;
+      await chat.send(activeChannel.id, input);
+      setReplyTo(null);
+    },
+    [activeChannel, chat],
+  );
 
-  const onUpload = useCallback(async (files: File[]): Promise<Asset[]> => {
-    if (!activeChannel || activeChannel.isReadOnly) return [];
-    return chatApi.uploadAssets(activeChannel.id, files);
-  }, [activeChannel]);
+  const onUpload = useCallback(
+    async (files: File[]): Promise<Asset[]> => {
+      if (!activeChannel || activeChannel.isReadOnly) return [];
+      return chatApi.uploadAssets(activeChannel.id, files);
+    },
+    [activeChannel],
+  );
 
-  const onDraftChange = useCallback((text: string) => {
-    if (!activeChannel || activeChannel.isReadOnly) return;
-    setDrafts((current) => ({ ...current, [activeChannel.id]: text }));
-    void chatApi.saveDraft(activeChannel.id, text).catch(() => {});
-  }, [activeChannel]);
+  const onDraftChange = useCallback(
+    (text: string) => {
+      if (!activeChannel || activeChannel.isReadOnly) return;
+      setDrafts((current) => ({ ...current, [activeChannel.id]: text }));
+      void chatApi.saveDraft(activeChannel.id, text).catch(() => {});
+    },
+    [activeChannel],
+  );
 
   const refreshActiveList = useCallback(async () => {
     if (!activeListId) return;
@@ -105,30 +121,40 @@ export function useChatView() {
     await refreshLists();
   }, [activeListId, refreshLists]);
 
-  const onCreateChannel = useCallback(async (name: string, topic: string) => {
-    if (!activeListId) return;
-    setNewChannelError(null);
-    try {
-      await chatApi.createListConversation(activeListId, { name, topic: topic || undefined });
-      await refreshActiveList();
-      setNewChannelOpen(false);
-    } catch (err) {
-      setNewChannelError((err as Error).message);
-    }
-  }, [activeListId, refreshActiveList]);
+  const onCreateChannel = useCallback(
+    async (name: string, topic: string) => {
+      if (!activeListId) return;
+      setNewChannelError(null);
+      try {
+        await chatApi.createListConversation(activeListId, { name, topic: topic || undefined });
+        await refreshActiveList();
+        setNewChannelOpen(false);
+      } catch (err) {
+        setNewChannelError((err as Error).message);
+      }
+    },
+    [activeListId, refreshActiveList],
+  );
 
-  const onStartDm = useCallback(async (participantId: string, kind: "user" | "bot") => {
-    if (!activeListId) return;
-    setStartDmError(null);
-    try {
-      const channel = await chatApi.openDm({ listId: activeListId, userIds: kind === "user" ? [participantId] : [], botIds: kind === "bot" ? [participantId] : [] });
-      await refreshActiveList();
-      setStartDmOpen(false);
-      chat.setActiveChannel(channel.id);
-    } catch (err) {
-      setStartDmError((err as Error).message);
-    }
-  }, [activeListId, chat, refreshActiveList]);
+  const onStartDm = useCallback(
+    async (participantId: string, kind: "user" | "bot") => {
+      if (!activeListId) return;
+      setStartDmError(null);
+      try {
+        const channel = await chatApi.openDm({
+          listId: activeListId,
+          userIds: kind === "user" ? [participantId] : [],
+          botIds: kind === "bot" ? [participantId] : [],
+        });
+        await refreshActiveList();
+        setStartDmOpen(false);
+        chat.setActiveChannel(channel.id);
+      } catch (err) {
+        setStartDmError((err as Error).message);
+      }
+    },
+    [activeListId, chat, refreshActiveList],
+  );
 
   const onCreateList = useCallback(async (name: string, spaceId?: string | null) => {
     setAddListError(null);
@@ -144,7 +170,9 @@ export function useChatView() {
 
   const typingNames = useMemo(() => {
     if (!chat.activeChannelId) return [];
-    return (chat.typingByChannel[chat.activeChannelId] ?? []).map((item) => item.actorId === chat.myUserId ? null : item.name).filter((name): name is string => !!name);
+    return (chat.typingByChannel[chat.activeChannelId] ?? [])
+      .map((item) => (item.actorId === chat.myUserId ? null : item.name))
+      .filter((name): name is string => !!name);
   }, [chat.typingByChannel, chat.activeChannelId, chat.myUserId]);
 
   // A collaborator working in the active channel (bot id → its name from the member list).
@@ -157,19 +185,25 @@ export function useChatView() {
 
   /** Rolling back only makes sense in a conversation a collaborator has replied in. */
   const hasCollaborator = messages.some((message) => !!message.collab);
-  const onRollback = useCallback(async (message: Message, restoreFiles: boolean) => {
-    if (!activeChannel) return;
-    await chatApi.rollbackTo(message.id, restoreFiles);
-    await chat.loadMessages(activeChannel.id);
-    // Edit and resend: the rolled-back text comes back as the draft.
-    if (message.text) onDraftChange(message.text);
-  }, [activeChannel, chat, onDraftChange]);
+  const onRollback = useCallback(
+    async (message: Message, restoreFiles: boolean) => {
+      if (!activeChannel) return;
+      await chatApi.rollbackTo(message.id, restoreFiles);
+      await chat.loadMessages(activeChannel.id);
+      // Edit and resend: the rolled-back text comes back as the draft.
+      if (message.text) onDraftChange(message.text);
+    },
+    [activeChannel, chat, onDraftChange],
+  );
 
   const isMember = !!(activeChannel && chat.myUserId && activeChannel.members.some((member) => member.userId === chat.myUserId));
-  const resolveMention = useCallback((kind: string, id: string) => {
-    const hit = chat.members.find((member) => kind === "user" ? member.userId === id : member.botId === id);
-    return hit ? chat.memberName(hit) : null;
-  }, [chat.members, chat]);
+  const resolveMention = useCallback(
+    (kind: string, id: string) => {
+      const hit = chat.members.find((member) => (kind === "user" ? member.userId === id : member.botId === id));
+      return hit ? chat.memberName(hit) : null;
+    },
+    [chat.members, chat],
+  );
 
   return {
     chat,
@@ -177,7 +211,10 @@ export function useChatView() {
     spaces,
     activeList,
     activeListId,
-    setActiveListId: (id: string) => { setActiveListId(id); setSidebarSearch(""); },
+    setActiveListId: (id: string) => {
+      setActiveListId(id);
+      setSidebarSearch("");
+    },
     activeConversations,
     activeChannel,
     messages,

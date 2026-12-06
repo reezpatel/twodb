@@ -29,13 +29,43 @@ for (const app of process.argv.slice(2)) {
     const args = [SRC, "-resize", `${size}x${size}`, "-alpha", "off"];
     if (round) {
       const r = Math.round(size * 0.17);
-      args.push("(", "-size", `${size}x${size}`, "xc:none", "-fill", "white", "-draw", `roundrectangle 0,0 ${size - 1},${size - 1} ${r},${r}`, ")", "-alpha", "off", "-compose", "CopyOpacity", "-composite");
+      args.push(
+        "(",
+        "-size",
+        `${size}x${size}`,
+        "xc:none",
+        "-fill",
+        "white",
+        "-draw",
+        `roundrectangle 0,0 ${size - 1},${size - 1} ${r},${r}`,
+        ")",
+        "-alpha",
+        "off",
+        "-compose",
+        "CopyOpacity",
+        "-composite",
+      );
     }
     magick([...args, join(OUT, name)]);
   };
   const maskable = (name, size) => {
     const inner = Math.round(size * 0.8);
-    magick(["-size", `${size}x${size}`, `xc:${BG}`, "(", SRC, "-resize", `${inner}x${inner}`, ")", "-gravity", "center", "-composite", "-alpha", "off", join(OUT, name)]);
+    magick([
+      "-size",
+      `${size}x${size}`,
+      `xc:${BG}`,
+      "(",
+      SRC,
+      "-resize",
+      `${inner}x${inner}`,
+      ")",
+      "-gravity",
+      "center",
+      "-composite",
+      "-alpha",
+      "off",
+      join(OUT, name),
+    ]);
   };
 
   full("icon-192.png", 192);

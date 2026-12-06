@@ -58,8 +58,7 @@ function relativeTime(iso: string) {
 }
 
 function FileGlyph({ entry, size = 15 }: { entry: EntryDto; size?: number }) {
-  if (entry.type === "folder")
-    return <FolderOpen size={size} className="shrink-0 text-lavender-400" aria-hidden="true" />;
+  if (entry.type === "folder") return <FolderOpen size={size} className="shrink-0 text-lavender-400" aria-hidden="true" />;
   const meta = TYPE_META[typeFromEntry(entry)];
   return <meta.icon size={size} className={cn(meta.cls, "shrink-0")} aria-hidden="true" />;
 }
@@ -115,9 +114,7 @@ export function FilesScene() {
       <div className="flex h-full flex-col items-center justify-center gap-2">
         <FolderOpen size={28} className="text-muted-foreground/50" aria-hidden="true" />
         <p className="text-sm font-medium text-muted-foreground">No virtual storage selected</p>
-        <p className="max-w-xs text-center text-xs text-muted-foreground/70">
-          Create a backend + virtual storage in Settings, then pick it in the sidebar.
-        </p>
+        <p className="max-w-xs text-center text-xs text-muted-foreground/70">Create a backend + virtual storage in Settings, then pick it in the sidebar.</p>
       </div>
     );
   }
@@ -132,10 +129,7 @@ export function FilesScene() {
               {crumbs.map((crumb, i) => (
                 <span key={i} className="flex items-center gap-1">
                   <span className="text-muted-foreground/50">/</span>
-                  <button
-                    className="text-primary hover:underline"
-                    onClick={() => (i === 0 ? openFolder("") : navigateTo(i))}
-                  >
+                  <button className="text-primary hover:underline" onClick={() => (i === 0 ? openFolder("") : navigateTo(i))}>
                     {crumb}
                   </button>
                 </span>
@@ -154,13 +148,7 @@ export function FilesScene() {
             >
               <Folder size={13} /> New folder
             </Button>
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={(e) => void onUpload(e.target.files)}
-            />
+            <input ref={fileInput} type="file" multiple className="hidden" onChange={(e) => void onUpload(e.target.files)} />
             <Button size="sm" onClick={() => fileInput.current?.click()}>
               <Upload size={13} /> Upload
             </Button>
@@ -203,9 +191,7 @@ export function FilesScene() {
                 key={tab.id}
                 className={cn(
                   "rounded-md px-2.5 py-1 text-xs transition-colors",
-                  typeTab === tab.id
-                    ? "bg-background font-medium text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
+                  typeTab === tab.id ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                 )}
                 onClick={() => setTypeTab(tab.id)}
               >
@@ -246,18 +232,11 @@ export function FilesScene() {
                 {rows.map((entry) => (
                   <tr
                     key={entry.id}
-                    className={cn(
-                      "cursor-pointer border-b last:border-b-0 hover:bg-accent/50",
-                      selected.has(entry.id) && "bg-accent",
-                    )}
+                    className={cn("cursor-pointer border-b last:border-b-0 hover:bg-accent/50", selected.has(entry.id) && "bg-accent")}
                     onClick={() => (entry.type === "folder" ? openFolder(entry.path) : toggle(entry.id))}
                   >
                     <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                      <Checkbox
-                        checked={selected.has(entry.id)}
-                        onCheckedChange={() => toggle(entry.id)}
-                        aria-label={`Select ${entry.name}`}
-                      />
+                      <Checkbox checked={selected.has(entry.id)} onCheckedChange={() => toggle(entry.id)} aria-label={`Select ${entry.name}`} />
                     </td>
                     <td className="px-2 py-2">
                       <span className="flex items-center gap-2">
@@ -265,9 +244,7 @@ export function FilesScene() {
                         <span className="truncate">{entry.name}</span>
                       </span>
                     </td>
-                    <td className="px-2 py-2 text-xs text-muted-foreground">
-                      {entry.type === "folder" ? "—" : formatFileSize(entry.size)}
-                    </td>
+                    <td className="px-2 py-2 text-xs text-muted-foreground">{entry.type === "folder" ? "—" : formatFileSize(entry.size)}</td>
                     <td className="px-2 py-2 text-xs text-muted-foreground">{relativeTime(entry.updatedAt)}</td>
                     <td className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
                       <span className="flex items-center justify-end gap-1">
@@ -330,9 +307,7 @@ export function FilesScene() {
                 {rows.length === 0 && !entriesLoading && (
                   <tr>
                     <td colSpan={5} className="p-8 text-center text-sm text-muted-foreground">
-                      {entries.length === 0
-                        ? "Empty folder — upload a file or create one with an app."
-                        : "No files match these filters."}
+                      {entries.length === 0 ? "Empty folder — upload a file or create one with an app." : "No files match these filters."}
                     </td>
                   </tr>
                 )}
@@ -359,24 +334,15 @@ export function FilesScene() {
                 {entry.type === "folder" ? (
                   <Folder size={32} className="text-lavender-400" aria-hidden="true" />
                 ) : entry.previewType === "image" ? (
-                  <img
-                    src={driveClient.fileUrl(activeStorageId, entry.path)}
-                    alt={entry.name}
-                    className="h-12 w-12 rounded object-cover"
-                    loading="lazy"
-                  />
+                  <img src={driveClient.fileUrl(activeStorageId, entry.path)} alt={entry.name} className="h-12 w-12 rounded object-cover" loading="lazy" />
                 ) : (
                   <FileGlyph entry={entry} size={32} />
                 )}
                 <span className="w-full truncate text-xs font-medium">{entry.name}</span>
-                <span className="text-[10px] text-muted-foreground">
-                  {entry.type === "file" ? formatFileSize(entry.size) : "folder"}
-                </span>
+                <span className="text-[10px] text-muted-foreground">{entry.type === "file" ? formatFileSize(entry.size) : "folder"}</span>
               </button>
             ))}
-            {rows.length === 0 && !entriesLoading && (
-              <p className="col-span-full p-8 text-center text-sm text-muted-foreground">Nothing here yet.</p>
-            )}
+            {rows.length === 0 && !entriesLoading && <p className="col-span-full p-8 text-center text-sm text-muted-foreground">Nothing here yet.</p>}
           </div>
         )}
         {selectedEntries.length > 0 && (
@@ -401,8 +367,7 @@ export function FilesScene() {
       </main>
       <div className="flex items-center justify-between border-t border-outline px-4 py-1.5 text-xs text-muted-foreground">
         <span>
-          {activeStorage.usage.files} files · {activeStorage.usage.folders} folders ·{" "}
-          {formatFileSize(activeStorage.usage.used)} used
+          {activeStorage.usage.files} files · {activeStorage.usage.folders} folders · {formatFileSize(activeStorage.usage.used)} used
         </span>
         <button className="hover:text-foreground hover:underline" onClick={() => void refreshEntries()}>
           Refresh

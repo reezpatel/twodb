@@ -28,7 +28,11 @@ export function SortPopover({ fields, sorts, onSave }: { fields: Field[]; sorts:
         </div>
       ))}
       {unused.length ? (
-        <button type="button" onClick={() => onSave([...sorts, { fieldId: unused[0].id, direction: "asc" }])} className="mt-1 flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-muted hover:bg-ink/[0.06] hover:text-ink">
+        <button
+          type="button"
+          onClick={() => onSave([...sorts, { fieldId: unused[0].id, direction: "asc" }])}
+          className="mt-1 flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
+        >
           <Plus size={14} /> Add sort
         </button>
       ) : null}

@@ -2,7 +2,10 @@ import type { LlmProvider, ChatMessage } from "./types.js";
 import { joinUrl } from "./url.js";
 
 function toAnthropicMessages(messages: ChatMessage[]) {
-  const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
+  const system = messages
+    .filter((m) => m.role === "system")
+    .map((m) => m.content)
+    .join("\n\n");
   const rest = messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content }));
   return { system: system || undefined, messages: rest };
 }

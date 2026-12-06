@@ -27,7 +27,10 @@ async function progress(ctx: Ctx, projectId: string, col: "epic_id" | "milestone
     const pts = Number(r.points ?? 0);
     e.total += c;
     e.points += pts;
-    if (r.category === "done") { e.done += c; e.donePoints += pts; }
+    if (r.category === "done") {
+      e.done += c;
+      e.donePoints += pts;
+    }
     if (r.category === "canceled") e.canceled += c;
     if (r.category === "in_progress") e.inProgress += c;
     out.set(r.gid, e);
@@ -36,7 +39,14 @@ async function progress(ctx: Ctx, projectId: string, col: "epic_id" | "milestone
 }
 
 const blank = { total: 0, done: 0, canceled: 0, inProgress: 0, points: 0, donePoints: 0 };
-const progressSchema = z.object({ total: z.number(), done: z.number(), canceled: z.number(), inProgress: z.number(), points: z.number(), donePoints: z.number() });
+const progressSchema = z.object({
+  total: z.number(),
+  done: z.number(),
+  canceled: z.number(),
+  inProgress: z.number(),
+  points: z.number(),
+  donePoints: z.number(),
+});
 
 const epicCrud = projectCrud({
   entity: "Epic",
@@ -46,12 +56,24 @@ const epicCrud = projectCrud({
   touch: true,
   columns: ["title", "description", "status", "ownerUserId", "priority", "startDate", "targetDate", "position"],
   create: z.object({
-    title: z.string().min(1), description: z.string().optional(), status: epicStatus.optional(), ownerUserId: z.string().nullable().optional(),
-    priority: priority.nullable().optional(), startDate: date.nullable().optional(), targetDate: date.nullable().optional(), position: z.number().optional(),
+    title: z.string().min(1),
+    description: z.string().optional(),
+    status: epicStatus.optional(),
+    ownerUserId: z.string().nullable().optional(),
+    priority: priority.nullable().optional(),
+    startDate: date.nullable().optional(),
+    targetDate: date.nullable().optional(),
+    position: z.number().optional(),
   }),
   update: z.object({
-    title: z.string().min(1).optional(), description: z.string().optional(), status: epicStatus.optional(), ownerUserId: z.string().nullable().optional(),
-    priority: priority.nullable().optional(), startDate: date.nullable().optional(), targetDate: date.nullable().optional(), position: z.number().optional(),
+    title: z.string().min(1).optional(),
+    description: z.string().optional(),
+    status: epicStatus.optional(),
+    ownerUserId: z.string().nullable().optional(),
+    priority: priority.nullable().optional(),
+    startDate: date.nullable().optional(),
+    targetDate: date.nullable().optional(),
+    position: z.number().optional(),
   }),
   response: epicSchema,
 });
@@ -69,9 +91,18 @@ const epicList = route({
     const [rows, prog, labels] = await Promise.all([
       ctx.db.selectFrom("epic").selectAll().where("project_id", "=", p.id).orderBy("position").execute(),
       progress(ctx, p.id, "epic_id"),
-      ctx.db.selectFrom("epic_label").innerJoin("epic", "epic.id", "epic_label.epic_id").select(["epic_label.epic_id", "epic_label.label_id"]).where("epic.project_id", "=", p.id).execute(),
+      ctx.db
+        .selectFrom("epic_label")
+        .innerJoin("epic", "epic.id", "epic_label.epic_id")
+        .select(["epic_label.epic_id", "epic_label.label_id"])
+        .where("epic.project_id", "=", p.id)
+        .execute(),
     ]);
-    return rows.map((r: any) => ({ ...toApi(r), progress: prog.get(r.id) ?? blank, labelIds: labels.filter((l: any) => l.epic_id === r.id).map((l: any) => l.label_id) }));
+    return rows.map((r: any) => ({
+      ...toApi(r),
+      progress: prog.get(r.id) ?? blank,
+      labelIds: labels.filter((l: any) => l.epic_id === r.id).map((l: any) => l.label_id),
+    }));
   },
 });
 
@@ -129,7 +160,10 @@ export const epicMilestoneRoutes: RouteDef[] = [
       const p = await resolveProject(ctx, projectId);
       const r = await ctx.db.selectFrom("epic").selectAll().where("id", "=", id).where("project_id", "=", p.id).executeTakeFirst();
       if (!r) throw notFound("epic_not_found");
-      const [prog, labels] = await Promise.all([progress(ctx, p.id, "epic_id"), ctx.db.selectFrom("epic_label").select("label_id").where("epic_id", "=", id).execute()]);
+      const [prog, labels] = await Promise.all([
+        progress(ctx, p.id, "epic_id"),
+        ctx.db.selectFrom("epic_label").select("label_id").where("epic_id", "=", id).execute(),
+      ]);
       return { ...toApi(r), progress: prog.get(id) ?? blank, labelIds: labels.map((l: any) => l.label_id) };
     },
   }),
@@ -146,7 +180,11 @@ export const epicMilestoneRoutes: RouteDef[] = [
       for (const l of labelIds) await assertInProject(ctx, "label", l, p.id, "label");
       await ctx.db.transaction().execute(async (trx) => {
         await trx.deleteFrom("epic_label").where("epic_id", "=", id).execute();
-        if (labelIds.length) await trx.insertInto("epic_label").values(labelIds.map((label_id) => ({ epic_id: id, label_id }))).execute();
+        if (labelIds.length)
+          await trx
+            .insertInto("epic_label")
+            .values(labelIds.map((label_id) => ({ epic_id: id, label_id })))
+            .execute();
       });
       return { ok: true };
     },
@@ -169,10 +207,17 @@ export const epicMilestoneRoutes: RouteDef[] = [
           .updateTable("ticket")
           .set({ milestone_id: moveOpenTo, updated_at: new Date() })
           .where("milestone_id", "=", id)
-          .where("status_id", "in", (eb: any) => eb.selectFrom("status").select("id").where("project_id", "=", p.id).where("category", "in", ["backlog", "todo", "in_progress"]))
+          .where("status_id", "in", (eb: any) =>
+            eb.selectFrom("status").select("id").where("project_id", "=", p.id).where("category", "in", ["backlog", "todo", "in_progress"]),
+          )
           .execute();
       }
-      const row = await ctx.db.updateTable("milestone").set({ completed_at: reopen ? null : new Date(), updated_at: new Date() }).where("id", "=", id).returningAll().executeTakeFirstOrThrow();
+      const row = await ctx.db
+        .updateTable("milestone")
+        .set({ completed_at: reopen ? null : new Date(), updated_at: new Date() })
+        .where("id", "=", id)
+        .returningAll()
+        .executeTakeFirstOrThrow();
       return toApi(row);
     },
   }),
@@ -190,11 +235,26 @@ export const epicMilestoneRoutes: RouteDef[] = [
         ctx.db.selectFrom("epic").selectAll().where("project_id", "=", p.id).orderBy("position").execute(),
         ctx.db.selectFrom("milestone").selectAll().where("project_id", "=", p.id).orderBy("start_date").execute(),
         ctx.db
-          .selectFrom("ticket").innerJoin("status", "status.id", "ticket.status_id")
-          .select(["ticket.id", "ticket.sequence_number", "ticket.title", "ticket.epic_id", "ticket.milestone_id", "ticket.start_date", "ticket.due_date", "ticket.assignee_user_id", "ticket.priority", "status.category as status_category", "status.color as status_color"])
-          .where("ticket.project_id", "=", p.id).where("ticket.archived_at", "is", null)
+          .selectFrom("ticket")
+          .innerJoin("status", "status.id", "ticket.status_id")
+          .select([
+            "ticket.id",
+            "ticket.sequence_number",
+            "ticket.title",
+            "ticket.epic_id",
+            "ticket.milestone_id",
+            "ticket.start_date",
+            "ticket.due_date",
+            "ticket.assignee_user_id",
+            "ticket.priority",
+            "status.category as status_category",
+            "status.color as status_color",
+          ])
+          .where("ticket.project_id", "=", p.id)
+          .where("ticket.archived_at", "is", null)
           .where((eb: any) => eb.or([eb("ticket.start_date", "is not", null), eb("ticket.due_date", "is not", null)]))
-          .orderBy("ticket.start_date").execute(),
+          .orderBy("ticket.start_date")
+          .execute(),
         progress(ctx, p.id, "epic_id"),
       ]);
       return {

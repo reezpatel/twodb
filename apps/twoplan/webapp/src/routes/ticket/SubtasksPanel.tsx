@@ -18,13 +18,24 @@ export function SubtasksPanel({ t }: { t: TicketDetail; api: TicketPageApi }) {
   if (!project.subtasksEnabled || t.parentId) return null;
   const done = t.subtasks.filter((s) => ["done", "canceled"].includes(status(s.statusId)?.category ?? "")).length;
   return (
-    <Section title="Sub-tasks" count={t.subtasks.length} action={<button className={addBtn} onClick={() => setAdding(true)}><Plus className="size-3" />Add</button>}>
+    <Section
+      title="Sub-tasks"
+      count={t.subtasks.length}
+      action={
+        <button className={addBtn} onClick={() => setAdding(true)}>
+          <Plus className="size-3" />
+          Add
+        </button>
+      }
+    >
       {t.subtasks.length ? <ProgressBar done={done} total={t.subtasks.length} /> : null}
       {t.subtasks.map((s) => (
         <div key={s.id} className="flex items-center gap-1 rounded-sm px-1 text-sm hover:bg-stone">
           <StatusPicker compact value={s.statusId} onChange={(v) => upd.mutate({ id: s.id, statusId: v })} />
           <span className="font-mono text-xs text-ink-muted">{s.identifier}</span>
-          <Link to={`/p/${project.key}/t/${s.identifier}`} className="min-w-0 flex-1 truncate px-1 hover:underline">{s.title}</Link>
+          <Link to={`/p/${project.key}/t/${s.identifier}`} className="min-w-0 flex-1 truncate px-1 hover:underline">
+            {s.title}
+          </Link>
           <AssigneePicker compact value={s.assigneeUserId} onChange={(v) => upd.mutate({ id: s.id, assigneeUserId: v })} />
         </div>
       ))}

@@ -43,7 +43,9 @@ export class RunRegistry {
 
 /** Rejects absolute paths, dot segments, NULs and empty segments. Returns the normalised relative path or null. */
 export function cleanRelPath(raw: string): string | null {
-  const p = String(raw ?? "").replace(/\\/g, "/").replace(/^\/+/, "");
+  const p = String(raw ?? "")
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "");
   if (!p || p.includes("\0") || p.length > 512) return null;
   const segs = p.split("/");
   if (segs.some((s) => s === "" || s === "." || s === "..")) return null;
@@ -73,4 +75,3 @@ export function cleanPrefix(raw: string): string | null {
   const rel = cleanRelPath(String(raw).replace(/\/+$/, ""));
   return rel ? `${rel}/` : null;
 }
-

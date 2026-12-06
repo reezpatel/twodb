@@ -7,7 +7,17 @@ export type LiveConnection = LlmConnectionRow & { configParsed: ConnectionConfig
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   /** Plain text, or OpenAI-style parts — `{type:"file", file:{filename, file_data:"data:…;base64,…"}}` carries a PDF. */
-  content: string | Array<{ type: string; text?: string; file?: { filename?: string; file_data: string }; image_url?: { url: string } | string; document_text?: { name: string; text: string }; input_audio?: { data: string; format: string }; video_url?: { url: string } }>;
+  content:
+    | string
+    | Array<{
+        type: string;
+        text?: string;
+        file?: { filename?: string; file_data: string };
+        image_url?: { url: string } | string;
+        document_text?: { name: string; text: string };
+        input_audio?: { data: string; format: string };
+        video_url?: { url: string };
+      }>;
 }
 
 /** Callers send either the OpenAI shape ({type:"function", function:{…}}) or a flat {name, description, parameters}. */

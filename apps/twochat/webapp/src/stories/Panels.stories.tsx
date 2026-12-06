@@ -21,14 +21,7 @@ const noop = () => {};
 export const Notifications: StoryObj = {
   render: () => (
     <div className="flex h-screen justify-end bg-background text-foreground">
-      <NotificationsPanel
-        notifications={notifications}
-        unread={2}
-        onRead={noop}
-        onReadAll={noop}
-        onOpen={noop}
-        onClose={noop}
-      />
+      <NotificationsPanel notifications={notifications} unread={2} onRead={noop} onReadAll={noop} onOpen={noop} onClose={noop} />
     </div>
   ),
 };
@@ -77,9 +70,7 @@ export const StartDm: StoryObj = {
   render: () => {
     // Patch fetch before mount: the dialog calls chatApi.listBots() on open.
     window.fetch = ((input: RequestInfo | URL) =>
-      Promise.resolve(
-        new Response(JSON.stringify(bots), { status: 200, headers: { "content-type": "application/json" } }),
-      )) as typeof fetch;
+      Promise.resolve(new Response(JSON.stringify(bots), { status: 200, headers: { "content-type": "application/json" } }))) as typeof fetch;
     return <StartDmDialog open onStart={noop} onClose={noop} />;
   },
 };
@@ -117,7 +108,9 @@ export const MessagePrimitives: StoryObj = {
       {(["start", "end"] as const).map((align) => (
         <MessageGroup key={align}>
           <Message align={align}>
-            <MessageAvatar><span className="grid size-8 place-items-center rounded-full bg-muted text-xs">🙂</span></MessageAvatar>
+            <MessageAvatar>
+              <span className="grid size-8 place-items-center rounded-full bg-muted text-xs">🙂</span>
+            </MessageAvatar>
             <MessageContent>
               <MessageHeader>
                 <span className="text-sm font-semibold">Ada Lovelace</span>

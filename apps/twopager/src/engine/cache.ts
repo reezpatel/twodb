@@ -31,9 +31,15 @@ export class BlobCache {
     for (const d of await readdir(this.dir).catch(() => [] as string[])) {
       const sub = path.join(this.dir, d);
       for (const f of await readdir(sub).catch(() => [] as string[])) {
-        if (f.includes(".tmp-")) { await rm(path.join(sub, f), { force: true }); continue; }
+        if (f.includes(".tmp-")) {
+          await rm(path.join(sub, f), { force: true });
+          continue;
+        }
         const st = await stat(path.join(sub, f)).catch(() => null);
-        if (st?.isFile()) { this.entries.set(f, { size: st.size, used: st.mtimeMs }); this.total += st.size; }
+        if (st?.isFile()) {
+          this.entries.set(f, { size: st.size, used: st.mtimeMs });
+          this.total += st.size;
+        }
       }
     }
   }
@@ -44,7 +50,10 @@ export class BlobCache {
     const p = this.file(sha);
     const hit = this.entries.get(sha);
     if (hit && existsSync(p)) {
-      if (Date.now() - hit.used > 60_000) { hit.used = Date.now(); void utimes(p, new Date(), new Date()).catch(() => {}); }
+      if (Date.now() - hit.used > 60_000) {
+        hit.used = Date.now();
+        void utimes(p, new Date(), new Date()).catch(() => {});
+      }
       return p;
     }
     let pending = this.inflight.get(sha);

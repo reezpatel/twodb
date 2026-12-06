@@ -23,27 +23,62 @@ export function createCollabRepo(db: Kysely<ArtisanDb>) {
         return existing;
       }
       const row: CollabTaskRow = {
-        id: input.id, workspace_id: input.workspaceId, channel_id: input.channelId, agent_id: input.agentId,
-        session_id: null, epoch: input.epoch, work_note: null, created_at: now(), updated_at: now(),
+        id: input.id,
+        workspace_id: input.workspaceId,
+        channel_id: input.channelId,
+        agent_id: input.agentId,
+        session_id: null,
+        epoch: input.epoch,
+        work_note: null,
+        created_at: now(),
+        updated_at: now(),
       };
-      await db.insertInto("collab_task").values(row).onConflict((oc) => oc.column("id").doNothing()).execute();
+      await db
+        .insertInto("collab_task")
+        .values(row)
+        .onConflict((oc) => oc.column("id").doNothing())
+        .execute();
       return (await this.getTask(input.id)) ?? row;
     },
 
     async patchTask(id: string, patch: Partial<Pick<CollabTaskRow, "session_id" | "work_note" | "epoch">>): Promise<void> {
-      await db.updateTable("collab_task").set({ ...patch, updated_at: now() }).where("id", "=", id).execute();
+      await db
+        .updateTable("collab_task")
+        .set({ ...patch, updated_at: now() })
+        .where("id", "=", id)
+        .execute();
     },
 
     // -- runs ----------------------------------------------------------------
     /** Idempotent on run_id: a redelivered run changes nothing. */
     async insertRun(p: RunPayload): Promise<void> {
       const row: CollabRunRow = {
-        run_id: p.runId, task_id: p.taskId, workspace_id: p.workspaceId, agent_id: p.agentId, channel_id: p.channelId,
-        epoch: p.epoch, state: "queued", session_id: null, thread_id: null, start_idx: null,
-        checkpoint_ref: null, checkpoint_sha: null, payload_json: JSON.stringify(p), trigger_message_id: p.trigger.messageId,
-        replied: 0, reply_message_id: null, note: null, created_at: now(), started_at: null, finished_at: null,
+        run_id: p.runId,
+        task_id: p.taskId,
+        workspace_id: p.workspaceId,
+        agent_id: p.agentId,
+        channel_id: p.channelId,
+        epoch: p.epoch,
+        state: "queued",
+        session_id: null,
+        thread_id: null,
+        start_idx: null,
+        checkpoint_ref: null,
+        checkpoint_sha: null,
+        payload_json: JSON.stringify(p),
+        trigger_message_id: p.trigger.messageId,
+        replied: 0,
+        reply_message_id: null,
+        note: null,
+        created_at: now(),
+        started_at: null,
+        finished_at: null,
       };
-      await db.insertInto("collab_run").values(row).onConflict((oc) => oc.column("run_id").doNothing()).execute();
+      await db
+        .insertInto("collab_run")
+        .values(row)
+        .onConflict((oc) => oc.column("run_id").doNothing())
+        .execute();
     },
 
     getRun(runId: string): Promise<CollabRunRow | undefined> {
@@ -51,12 +86,21 @@ export function createCollabRepo(db: Kysely<ArtisanDb>) {
     },
 
     async patchRun(runId: string, patch: Partial<Omit<CollabRunRow, "run_id">>): Promise<void> {
-      await db.updateTable("collab_run").set(patch as never).where("run_id", "=", runId).execute();
+      await db
+        .updateTable("collab_run")
+        .set(patch as never)
+        .where("run_id", "=", runId)
+        .execute();
     },
 
     /** Move a run to `to` only if it is currently in one of `from` — makes cancel/start races safe. Returns whether it moved. */
     async transitionRun(runId: string, from: CollabRunState[], to: CollabRunState, extra: Partial<CollabRunRow> = {}): Promise<boolean> {
-      const res = await db.updateTable("collab_run").set({ state: to, ...extra } as never).where("run_id", "=", runId).where("state", "in", from).executeTakeFirst();
+      const res = await db
+        .updateTable("collab_run")
+        .set({ state: to, ...extra } as never)
+        .where("run_id", "=", runId)
+        .where("state", "in", from)
+        .executeTakeFirst();
       return Number(res.numUpdatedRows ?? 0) > 0;
     },
 
@@ -67,7 +111,15 @@ export function createCollabRepo(db: Kysely<ArtisanDb>) {
 
     /** Runs folded into the next one: superseded after the task's last finished run. */
     async supersededSince(taskId: string, runId: string): Promise<CollabRunRow[]> {
-      const lastDone = await db.selectFrom("collab_run").select("run_id").where("task_id", "=", taskId).where("state", "=", "done").where("run_id", "<", runId).orderBy("run_id", "desc").limit(1).executeTakeFirst();
+      const lastDone = await db
+        .selectFrom("collab_run")
+        .select("run_id")
+        .where("task_id", "=", taskId)
+        .where("state", "=", "done")
+        .where("run_id", "<", runId)
+        .orderBy("run_id", "desc")
+        .limit(1)
+        .executeTakeFirst();
       let q = db.selectFrom("collab_run").selectAll().where("task_id", "=", taskId).where("state", "=", "superseded").where("run_id", "<", runId);
       if (lastDone) q = q.where("run_id", ">", lastDone.run_id);
       return q.orderBy("run_id", "asc").execute();
@@ -86,13 +138,22 @@ export function createCollabRepo(db: Kysely<ArtisanDb>) {
 
     /** Runs left `running` by a process that died (state is in-memory only while running). */
     staleRunning(olderThanMs: number): Promise<CollabRunRow[]> {
-      return db.selectFrom("collab_run").selectAll().where("state", "=", "running").where("started_at", "<", new Date(Date.now() - olderThanMs).toISOString()).execute();
+      return db
+        .selectFrom("collab_run")
+        .selectAll()
+        .where("state", "=", "running")
+        .where("started_at", "<", new Date(Date.now() - olderThanMs).toISOString())
+        .execute();
     },
 
     // -- session rewinding -----------------------------------------------------
     /** Highest message idx in a thread, or -1 when empty. */
     async nextMessageIdx(threadId: string): Promise<number> {
-      const r = await db.selectFrom("message").select((eb) => eb.fn.max("idx").as("m")).where("thread_id", "=", threadId).executeTakeFirst();
+      const r = await db
+        .selectFrom("message")
+        .select((eb) => eb.fn.max("idx").as("m"))
+        .where("thread_id", "=", threadId)
+        .executeTakeFirst();
       return r?.m === null || r?.m === undefined ? 0 : Number(r.m) + 1;
     },
 

@@ -33,7 +33,11 @@ export function Toolbar(props: {
       <Btn title={props.undoLabel ? `Undo: ${props.undoLabel} (Ctrl+Z)` : "Undo (Ctrl+Z)"} disabled={!props.canUndo || props.disabled} onClick={props.onUndo}>
         <Undo2 className="size-4" />
       </Btn>
-      <Btn title={props.redoLabel ? `Redo: ${props.redoLabel} (Ctrl+Shift+Z)` : "Redo (Ctrl+Shift+Z)"} disabled={!props.canRedo || props.disabled} onClick={props.onRedo}>
+      <Btn
+        title={props.redoLabel ? `Redo: ${props.redoLabel} (Ctrl+Shift+Z)` : "Redo (Ctrl+Shift+Z)"}
+        disabled={!props.canRedo || props.disabled}
+        onClick={props.onRedo}
+      >
         <Redo2 className="size-4" />
       </Btn>
       <span className="mx-1 h-5 w-px bg-outline" />

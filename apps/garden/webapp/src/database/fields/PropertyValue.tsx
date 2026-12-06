@@ -26,7 +26,18 @@ export interface PropertyValueProps {
 const INLINE = new Set(["text", "number", "url", "email", "phone", "title"]);
 
 /** Displays a value and edits it in place (inline input or popover, by type). */
-export function PropertyValue({ field, value, relations, onChange, variant, wrap, onOpenRecord, readOnly, autoEdit, placeholder: emptyText }: PropertyValueProps) {
+export function PropertyValue({
+  field,
+  value,
+  relations,
+  onChange,
+  variant,
+  wrap,
+  onOpenRecord,
+  readOnly,
+  autoEdit,
+  placeholder: emptyText,
+}: PropertyValueProps) {
   const [editing, setEditing] = useState(!!autoEdit);
   // the row may mount before it is marked as "just created" — react to the flag later too
   useEffect(() => {
@@ -41,7 +52,9 @@ export function PropertyValue({ field, value, relations, onChange, variant, wrap
   const display = <CellDisplay field={field} value={value} relations={relations} wrap={wrap || variant === "panel"} onOpenRecord={onOpenRecord} />;
   const isEmpty = value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
   const placeholder =
-    (variant === "panel" || emptyText) && isEmpty && field.type !== "checkbox" ? <span className="truncate text-[13.5px] text-ink-muted/70">{emptyText ?? (editable ? "Empty" : "—")}</span> : null;
+    (variant === "panel" || emptyText) && isEmpty && field.type !== "checkbox" ? (
+      <span className="truncate text-[13.5px] text-ink-muted/70">{emptyText ?? (editable ? "Empty" : "—")}</span>
+    ) : null;
 
   if (!editable) return <div className={box}>{placeholder ?? display}</div>;
 
@@ -80,15 +93,7 @@ export function PropertyValue({ field, value, relations, onChange, variant, wrap
   })();
 
   return (
-    <Popover
-      open={editing}
-      onOpenChange={setEditing}
-      trigger={
-        <Clickable className={box}>
-          {placeholder ?? display}
-        </Clickable>
-      }
-    >
+    <Popover open={editing} onOpenChange={setEditing} trigger={<Clickable className={box}>{placeholder ?? display}</Clickable>}>
       {editor}
     </Popover>
   );
@@ -142,7 +147,9 @@ function InlineInput({ field, value, variant, onDone }: { field: Field; value: u
       }}
       className={cn(
         "w-full min-w-0 bg-paper text-[13.5px] text-ink outline-none",
-        variant === "cell" ? "min-h-[34px] px-2 py-1 shadow-[inset_0_0_0_2px_var(--ion-deep)]" : "min-h-[30px] rounded-md px-2 py-1 shadow-[inset_0_0_0_1.5px_var(--ion-deep)]",
+        variant === "cell"
+          ? "min-h-[34px] px-2 py-1 shadow-[inset_0_0_0_2px_var(--ion-deep)]"
+          : "min-h-[30px] rounded-md px-2 py-1 shadow-[inset_0_0_0_1.5px_var(--ion-deep)]",
       )}
     />
   );

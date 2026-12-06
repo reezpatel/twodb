@@ -49,10 +49,7 @@ export function useMicrovms() {
     [refresh],
   );
 
-  const exec = useCallback(
-    (input: { runnerId: string; identifier: string; command: string }) => dispatchClient.vmExec(input) as Promise<ExecResult>,
-    [],
-  );
+  const exec = useCallback((input: { runnerId: string; identifier: string; command: string }) => dispatchClient.vmExec(input) as Promise<ExecResult>, []);
 
   return { microvms, busy, error, refresh, boot, shutdown, exec };
 }

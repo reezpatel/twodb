@@ -31,7 +31,10 @@ export async function generateCodes(
 
     const batchId = opts.batch === false ? null : ulid();
     if (batchId) {
-      await trx.insertInto("tt_code_batch").values({ id: batchId, workspace_id: workspaceId, count, note: opts.note ?? "", created_at: new Date() }).execute();
+      await trx
+        .insertInto("tt_code_batch")
+        .values({ id: batchId, workspace_id: workspaceId, count, note: opts.note ?? "", created_at: new Date() })
+        .execute();
     }
 
     const accepted = new Set<string>();

@@ -23,17 +23,20 @@ export function usePins(boardId: string | undefined, tag?: string) {
     void reload();
   }, [reload]);
 
-  const upsert = useCallback((pin: PinDto) => {
-    setPins((prev) => {
-      const idx = prev.findIndex((p) => p.id === pin.id);
-      // A pin moved to another board drops out of a filtered view.
-      if (boardId && pin.boardId !== boardId) return prev.filter((p) => p.id !== pin.id);
-      if (idx === -1) return [pin, ...prev];
-      const next = [...prev];
-      next[idx] = pin;
-      return next;
-    });
-  }, [boardId]);
+  const upsert = useCallback(
+    (pin: PinDto) => {
+      setPins((prev) => {
+        const idx = prev.findIndex((p) => p.id === pin.id);
+        // A pin moved to another board drops out of a filtered view.
+        if (boardId && pin.boardId !== boardId) return prev.filter((p) => p.id !== pin.id);
+        if (idx === -1) return [pin, ...prev];
+        const next = [...prev];
+        next[idx] = pin;
+        return next;
+      });
+    },
+    [boardId],
+  );
 
   const createPin = useCallback(
     async (input: { boardId: string; url?: string | null; note?: string; title?: string; mediaBase64?: string; mediaContentType?: string }) => {

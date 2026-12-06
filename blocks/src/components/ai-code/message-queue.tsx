@@ -20,7 +20,17 @@ export interface MessageQueueProps extends React.ComponentProps<"section"> {
   onReorder?: (items: QueuedMessage[]) => void;
 }
 
-function QueueRow({ item, enabled, onMove, children }: { item: QueuedMessage; enabled: boolean; onMove: (direction: number) => void; children: React.ReactNode }) {
+function QueueRow({
+  item,
+  enabled,
+  onMove,
+  children,
+}: {
+  item: QueuedMessage;
+  enabled: boolean;
+  onMove: (direction: number) => void;
+  children: React.ReactNode;
+}) {
   const controls = useDragControls();
   const reducedMotion = useReducedMotion();
   return (
@@ -33,7 +43,10 @@ function QueueRow({ item, enabled, onMove, children }: { item: QueuedMessage; en
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ default: reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 }, opacity: { duration: 0.15, ease: [0.23, 1, 0.32, 1] } }}
+      transition={{
+        default: reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 },
+        opacity: { duration: 0.15, ease: [0.23, 1, 0.32, 1] },
+      }}
     >
       <button
         type="button"
@@ -84,16 +97,36 @@ function MessageQueue({ className, items, onRemove, onSendNow, onMoveToTop, onRe
               <p className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-5 text-ink/85">{item.content}</p>
               {item.attachments ? <span className="shrink-0 text-[11px] leading-5 text-muted-foreground">{item.attachments} files</span> : null}
               <div className="flex shrink-0 items-center gap-0.5">
-                <Button type="button" disabled={item.status === "sending"} onClick={() => onSendNow?.(item.id)} size="sm" variant="ghost" className="gap-1 px-2 text-[12px] text-muted-foreground hover:text-ink">
+                <Button
+                  type="button"
+                  disabled={item.status === "sending"}
+                  onClick={() => onSendNow?.(item.id)}
+                  size="sm"
+                  variant="ghost"
+                  className="gap-1 px-2 text-[12px] text-muted-foreground hover:text-ink"
+                >
                   <CornerUpRight className="size-3.5" strokeWidth={1.5} />
                   {item.status === "sending" ? "Steering…" : "Steer"}
                 </Button>
-                <Button type="button" aria-label={`Remove queued message: ${item.content}`} onClick={() => onRemove?.(item.id)} size="sm" variant="ghost" className="px-1.5 text-muted-foreground hover:text-ink">
+                <Button
+                  type="button"
+                  aria-label={`Remove queued message: ${item.content}`}
+                  onClick={() => onRemove?.(item.id)}
+                  size="sm"
+                  variant="ghost"
+                  className="px-1.5 text-muted-foreground hover:text-ink"
+                >
                   <Trash2 className="size-3.5" strokeWidth={1.5} />
                 </Button>
                 <DropdownMenuPrimitive.Root>
                   <DropdownMenuPrimitive.Trigger asChild>
-                    <Button type="button" aria-label={`More actions for: ${item.content}`} size="sm" variant="ghost" className="px-1.5 text-muted-foreground hover:text-ink">
+                    <Button
+                      type="button"
+                      aria-label={`More actions for: ${item.content}`}
+                      size="sm"
+                      variant="ghost"
+                      className="px-1.5 text-muted-foreground hover:text-ink"
+                    >
                       <MoreHorizontal className="size-3.5" strokeWidth={1.5} />
                     </Button>
                   </DropdownMenuPrimitive.Trigger>

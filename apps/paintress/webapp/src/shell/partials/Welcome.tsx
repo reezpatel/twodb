@@ -24,7 +24,11 @@ export function Welcome(props: { onNew(): void; sidebar?: { open: boolean; onTog
           Diagrams and markdown docs that you and your agents edit together, live. Pick a board from the sidebar, or create a new one.
         </p>
       </div>
-      <button type="button" className="inline-flex items-center gap-1.5 rounded-md border border-outline px-3 py-1.5 text-[13px] hover:bg-surface-muted" onClick={props.onNew}>
+      <button
+        type="button"
+        className="inline-flex items-center gap-1.5 rounded-md border border-outline px-3 py-1.5 text-[13px] hover:bg-surface-muted"
+        onClick={props.onNew}
+      >
         <Plus className="size-4" /> New board
       </button>
     </div>

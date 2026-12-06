@@ -9,8 +9,17 @@ import { composeAgentMessage } from "./guide.js";
 import { renderMessage, type ActionClick, type RenderedMessage } from "./render.js";
 import { createCollabStore } from "./service-state.js";
 import {
-  CANCEL_JOB, DEBOUNCE_MS, ROLLBACK_JOB, RUN_JOB, RUN_DEADLINE_MS, TASK_IDLE_MS, WINDOW_SIZE,
-  type BotPayloadIn, type EditPayload, type ReplyPayload, type StatusPayload,
+  CANCEL_JOB,
+  DEBOUNCE_MS,
+  ROLLBACK_JOB,
+  RUN_JOB,
+  RUN_DEADLINE_MS,
+  TASK_IDLE_MS,
+  WINDOW_SIZE,
+  type BotPayloadIn,
+  type EditPayload,
+  type ReplyPayload,
+  type StatusPayload,
 } from "./types.js";
 
 interface Log {
@@ -25,7 +34,12 @@ export interface CollabDeps {
   hub: ChatHub;
   log: Log;
   /** Fan a posted message out (websocket frame, broadcast event, notifications). */
-  publishPosted(workspaceId: string, message: MessagePayload, notifyUserIds: string[], notification: { kind: "mention" | "dm" | "channel"; title: string; body: string }): void;
+  publishPosted(
+    workspaceId: string,
+    message: MessagePayload,
+    notifyUserIds: string[],
+    notification: { kind: "mention" | "dm" | "channel"; title: string; body: string },
+  ): void;
   publishToChannel(workspaceId: string, channelId: string, frame: ServerFrame): Promise<void>;
 }
 
@@ -40,22 +54,45 @@ export function createCollabService(d: CollabDeps) {
   const sendToArtisan = (type: string, workspaceId: string, payload: unknown, dedupeKey: string) =>
     d.relay.send({ app: "artisan", type, workspaceId, payload, dedupeKey });
 
-  const frame = (workspaceId: string, channelId: string, botId: string, taskId: string | null, runId: string | null, state: Extract<ServerFrame, { type: "collab_status" }>["state"]) =>
-    d.publishToChannel(workspaceId, channelId, { type: "collab_status", channelId, botId, taskId, runId, state }).catch(() => undefined);
+  const frame = (
+    workspaceId: string,
+    channelId: string,
+    botId: string,
+    taskId: string | null,
+    runId: string | null,
+    state: Extract<ServerFrame, { type: "collab_status" }>["state"],
+  ) => d.publishToChannel(workspaceId, channelId, { type: "collab_status", channelId, botId, taskId, runId, state }).catch(() => undefined);
 
   /** The last WINDOW_SIZE live messages up to and including `upToCreatedAt`, rendered for an agent. */
-  async function snapshot(workspaceId: string, channelId: string, upToCreatedAt: string): Promise<{ messages: RenderedMessage[]; participants: Array<{ id: string; type: "user" | "bot"; name: string }> }> {
-    const rows = await d.db.selectFrom("message").selectAll().where("channel_id", "=", channelId).where("rolled_back_at", "is", null).where("deleted_at", "is", null)
-      .where("created_at", "<=", upToCreatedAt).orderBy("created_at", "desc").limit(WINDOW_SIZE).execute();
+  async function snapshot(
+    workspaceId: string,
+    channelId: string,
+    upToCreatedAt: string,
+  ): Promise<{ messages: RenderedMessage[]; participants: Array<{ id: string; type: "user" | "bot"; name: string }> }> {
+    const rows = await d.db
+      .selectFrom("message")
+      .selectAll()
+      .where("channel_id", "=", channelId)
+      .where("rolled_back_at", "is", null)
+      .where("deleted_at", "is", null)
+      .where("created_at", "<=", upToCreatedAt)
+      .orderBy("created_at", "desc")
+      .limit(WINDOW_SIZE)
+      .execute();
     rows.reverse();
     const hydrated = await d.repo.hydrateMessages(workspaceId, userActor("collab-snapshot"), rows);
     const members = await d.repo.memberPayloads(workspaceId, channelId);
     const names = new Map(members.flatMap((m) => (m.userId ? [[m.userId, m.name] as const] : [])));
     const ids = rows.map((r) => r.id);
-    const actionRows = ids.length ? await d.db.selectFrom("message_action").selectAll().where("message_id", "in", ids).orderBy("created_at", "asc").execute() : [];
+    const actionRows = ids.length
+      ? await d.db.selectFrom("message_action").selectAll().where("message_id", "in", ids).orderBy("created_at", "asc").execute()
+      : [];
     const clicks: ActionClick[] = actionRows.map((a) => ({
-      messageId: a.message_id, actionId: a.action_id, value: a.value,
-      userName: names.get(a.user_id.replace(/^user:/, "")) ?? a.user_id, createdAt: asIso(a.created_at),
+      messageId: a.message_id,
+      actionId: a.action_id,
+      value: a.value,
+      userName: names.get(a.user_id.replace(/^user:/, "")) ?? a.user_id,
+      createdAt: asIso(a.created_at),
     }));
     return {
       messages: hydrated.map((m) => renderMessage(m, clicks)),
@@ -64,7 +101,12 @@ export function createCollabService(d: CollabDeps) {
   }
 
   /** Start (or continue) the collaborator's work on this conversation. */
-  async function startRun(input: { workspaceId: string; channelId: string; bot: { id: string; runtime_ref: string | null }; trigger: { type: "message" | "action"; messageId: string; actionId?: string; value?: string | null } }): Promise<void> {
+  async function startRun(input: {
+    workspaceId: string;
+    channelId: string;
+    bot: { id: string; runtime_ref: string | null };
+    trigger: { type: "message" | "action"; messageId: string; actionId?: string; value?: string | null };
+  }): Promise<void> {
     const { workspaceId, channelId, bot, trigger } = input;
     if (!bot.runtime_ref) return;
     const triggerRow = await d.repo.getMessage(workspaceId, trigger.messageId);
@@ -82,15 +124,39 @@ export function createCollabService(d: CollabDeps) {
     const runId = ulid();
     const deadlineAt = new Date(Date.now() + RUN_DEADLINE_MS).toISOString();
     await store.insertRun({
-      id: runId, task_id: task.id, workspace_id: workspaceId, channel_id: channelId, bot_id: bot.id, epoch: task.epoch,
-      state: "queued", trigger_message_id: trigger.messageId, since_message_id: sinceMessageId, deadline_at: deadlineAt,
+      id: runId,
+      task_id: task.id,
+      workspace_id: workspaceId,
+      channel_id: channelId,
+      bot_id: bot.id,
+      epoch: task.epoch,
+      state: "queued",
+      trigger_message_id: trigger.messageId,
+      since_message_id: sinceMessageId,
+      deadline_at: deadlineAt,
     });
     await store.patchTask(task.id, { touch: true });
 
-    await sendToArtisan(RUN_JOB, workspaceId, {
-      runId, taskId: task.id, epoch: task.epoch, channelId, agentId: bot.runtime_ref, botId: bot.id, mode: "direct",
-      trigger, sinceMessageId, snapshot: snap.messages, participants: snap.participants, priorWorkNote, deadlineAt,
-    }, runId);
+    await sendToArtisan(
+      RUN_JOB,
+      workspaceId,
+      {
+        runId,
+        taskId: task.id,
+        epoch: task.epoch,
+        channelId,
+        agentId: bot.runtime_ref,
+        botId: bot.id,
+        mode: "direct",
+        trigger,
+        sinceMessageId,
+        snapshot: snap.messages,
+        participants: snap.participants,
+        priorWorkNote,
+        deadlineAt,
+      },
+      runId,
+    );
     void frame(workspaceId, channelId, bot.id, task.id, runId, "queued");
   }
 
@@ -114,16 +180,25 @@ export function createCollabService(d: CollabDeps) {
       const key = `${message.channelId}:${bot.id}`;
       const pending = debounce.get(key);
       if (pending) clearTimeout(pending);
-      debounce.set(key, setTimeout(() => {
-        debounce.delete(key);
-        void startRun({ workspaceId, channelId: message.channelId, bot, trigger: { type: "message", messageId: message.id } })
-          .catch((err) => d.log.warn({ err, botId: bot.id }, "collab: could not start run"));
-      }, DEBOUNCE_MS));
+      debounce.set(
+        key,
+        setTimeout(() => {
+          debounce.delete(key);
+          void startRun({ workspaceId, channelId: message.channelId, bot, trigger: { type: "message", messageId: message.id } }).catch((err) =>
+            d.log.warn({ err, botId: bot.id }, "collab: could not start run"),
+          );
+        }, DEBOUNCE_MS),
+      );
     }
   }
 
   /** A button was clicked. Rollback buttons are ours; anything on a collaborator's message starts its next run. */
-  async function onAction(workspaceId: string, message: { id: string; channel_id: string; bot_id: string | null }, actionId: string, value: string | null): Promise<void> {
+  async function onAction(
+    workspaceId: string,
+    message: { id: string; channel_id: string; bot_id: string | null },
+    actionId: string,
+    value: string | null,
+  ): Promise<void> {
     if (actionId.startsWith(ROLLBACK_PREFIX)) {
       const [runId, withFiles] = actionId.slice(ROLLBACK_PREFIX.length).split(":");
       const run = await store.getRun(runId);
@@ -140,7 +215,11 @@ export function createCollabService(d: CollabDeps) {
 
   // -- inbound from Artisan ---------------------------------------------------------
   async function handleBot(p: BotPayloadIn): Promise<void> {
-    const id = await store.upsertRuntimeBot(p.workspaceId, p.agentId, { name: p.name || "collaborator", description: p.description, enabled: p.enabled && !p.deleted });
+    const id = await store.upsertRuntimeBot(p.workspaceId, p.agentId, {
+      name: p.name || "collaborator",
+      description: p.description,
+      enabled: p.enabled && !p.deleted,
+    });
     d.log.info({ botId: id, agentId: p.agentId, enabled: p.enabled && !p.deleted }, "collab: bot synced");
   }
 
@@ -184,7 +263,12 @@ export function createCollabService(d: CollabDeps) {
     }
 
     const result = await d.repo.postMessage({
-      workspaceId: run.workspace_id, channelId: run.channel_id, author: botActor(run.bot_id), text, blocks, id: p.messageId,
+      workspaceId: run.workspace_id,
+      channelId: run.channel_id,
+      author: botActor(run.bot_id),
+      text,
+      blocks,
+      id: p.messageId,
       collab: { taskId: p.taskId, runId: p.runId, sessionId: p.sessionId, outcome: p.outcome },
     });
     if ("error" in result) {
@@ -193,7 +277,11 @@ export function createCollabService(d: CollabDeps) {
     }
     d.publishPosted(run.workspace_id, result.message, result.notifyUserIds, result.notification);
 
-    await store.patchRun(p.runId, { state: p.outcome === "ok" ? "done" : p.outcome === "stopped" ? "stopped" : "failed", reply_message_id: p.messageId, finished_at: new Date().toISOString() });
+    await store.patchRun(p.runId, {
+      state: p.outcome === "ok" ? "done" : p.outcome === "stopped" ? "stopped" : "failed",
+      reply_message_id: p.messageId,
+      finished_at: new Date().toISOString(),
+    });
     await store.patchTask(p.taskId, {
       status: p.outcome === "ok" && p.isCompleted ? "completed" : "open",
       session_id: p.sessionId ?? task.session_id,
@@ -207,7 +295,7 @@ export function createCollabService(d: CollabDeps) {
     const task = await store.getTask(p.taskId);
     if (!task || p.epoch < task.epoch) return;
     const msg = await d.repo.getMessage(p.workspaceId, p.messageId);
-    const collabMeta = msg?.collab ? (typeof msg.collab === "string" ? JSON.parse(msg.collab) : msg.collab) as { taskId?: string } : null;
+    const collabMeta = msg?.collab ? ((typeof msg.collab === "string" ? JSON.parse(msg.collab) : msg.collab) as { taskId?: string }) : null;
     // Only a collaborator's own message in this task.
     if (!msg || msg.bot_id !== p.botId || collabMeta?.taskId !== p.taskId || msg.rolled_back_at) return;
     const composed = composeAgentMessage({ text: p.message.text, blocks: p.message.blocks });
@@ -230,7 +318,12 @@ export function createCollabService(d: CollabDeps) {
    * Roll the conversation back to just before `messageId`: later messages are hidden (kept, flagged), runs triggered
    * from there on are undone, and each affected task's collaborator rewinds its session (and optionally its files).
    */
-  async function rollbackToBefore(workspaceId: string, channelId: string, messageId: string, restoreFiles: boolean): Promise<{ hidden: number; tasks: number }> {
+  async function rollbackToBefore(
+    workspaceId: string,
+    channelId: string,
+    messageId: string,
+    restoreFiles: boolean,
+  ): Promise<{ hidden: number; tasks: number }> {
     const target = await d.repo.getMessage(workspaceId, messageId);
     if (!target || target.channel_id !== channelId) return { hidden: 0, tasks: 0 };
     const fromIso = asIso(target.created_at);
@@ -267,7 +360,9 @@ export function createCollabService(d: CollabDeps) {
       await store.patchRun(run.id, { state: "failed", finished_at: new Date().toISOString() });
       await sendToArtisan(CANCEL_JOB, run.workspace_id, { runId: run.id, epoch: run.epoch }, `${run.id}:cancel`).catch(() => undefined);
       const result = await d.repo.postMessage({
-        workspaceId: run.workspace_id, channelId: run.channel_id, author: botActor(run.bot_id),
+        workspaceId: run.workspace_id,
+        channelId: run.channel_id,
+        author: botActor(run.bot_id),
         text: "I didn't get back to you in time. The task is still open — message me again and I'll pick it up.",
         collab: { taskId: run.task_id, runId: run.id, sessionId: null, outcome: "failed" },
       });

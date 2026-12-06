@@ -58,9 +58,7 @@ export class QuotaClient {
       this.call<{ connections?: QuotaConnection[] } | QuotaConnection[]>("/connections"),
       this.call<{ quotas?: QuotaSnapshot[] } | QuotaSnapshot[]>("/quotas"),
     ]);
-    const connections = (Array.isArray(conns) ? conns : (conns.connections ?? []))
-      .map((c) => ({ id: c.id, name: c.name, provider: c.provider }));
+    const connections = (Array.isArray(conns) ? conns : (conns.connections ?? [])).map((c) => ({ id: c.id, name: c.name, provider: c.provider }));
     return { connections, quotas: Array.isArray(quotas) ? quotas : (quotas.quotas ?? []) };
   }
 }
-

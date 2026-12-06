@@ -23,7 +23,6 @@ import { FileDiff, type DiffHunk } from "../../components/ui/file-diff.js";
 import { FileTree } from "../../components/ui/file-tree.js";
 import { buildItems, type GitFile, type Kind } from "./gitTree.js";
 
-
 const KIND: Record<Kind, { icon: LucideIcon; tone: string; label: string }> = {
   modified: { icon: FilePen, tone: "text-warning", label: "Modified" },
   added: { icon: FilePlus, tone: "text-success", label: "Added" },
@@ -53,7 +52,8 @@ function parseHunks(diff: string): DiffHunk[] {
       continue; // file headers (diff --git, index, ---, +++)
     } else if (raw.startsWith("+")) cur.lines.push({ type: "addition", content: raw.slice(1), newNumber: b++ });
     else if (raw.startsWith("-")) cur.lines.push({ type: "deletion", content: raw.slice(1), oldNumber: a++ });
-    else if (raw.startsWith("\\")) continue; // "\ No newline at end of file"
+    else if (raw.startsWith("\\"))
+      continue; // "\ No newline at end of file"
     else {
       cur.lines.push({ type: "context", content: raw.slice(1), oldNumber: a++, newNumber: b++ });
     }
@@ -113,7 +113,7 @@ export function ChangesScreen(props: { sessionId: string }) {
   const [filter, setFilter] = useState("");
   const [mode, setMode] = useState<"unified" | "split">(() => (localStorage.getItem("artisan.diff.mode") === "split" ? "split" : "unified"));
   const [wrap, setWrap] = useState(false);
-  
+
   const visible = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return q ? files.filter((f) => f.path.toLowerCase().includes(q)) : files;
@@ -264,7 +264,13 @@ export function ChangesScreen(props: { sessionId: string }) {
               deletions={current.deletions ?? undefined}
               split={mode === "split"}
               wrap={wrap}
-              emptyMessage={loading ? "Loading diff…" : kindOf(current) === "untracked" ? "New untracked file — no diff available." : "No textual diff (binary, empty or unchanged content)."}
+              emptyMessage={
+                loading
+                  ? "Loading diff…"
+                  : kindOf(current) === "untracked"
+                    ? "New untracked file — no diff available."
+                    : "No textual diff (binary, empty or unchanged content)."
+              }
             />
           )}
         </div>

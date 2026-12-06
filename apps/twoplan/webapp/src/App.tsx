@@ -23,7 +23,11 @@ function RequireAuth() {
   if (isPending) return <div className="p-6 text-ink-muted">Loading…</div>;
   // No redirect here: RequireTwoDbAuth (main.tsx) already guarantees a signed-in user, and bouncing to this app's own
   // origin reloads the page into the same gate forever. `session` can be briefly null while the console cookie loads.
-  return <MembersProvider><Outlet /></MembersProvider>;
+  return (
+    <MembersProvider>
+      <Outlet />
+    </MembersProvider>
+  );
 }
 
 /** /t/PLAN-12 -> /p/PLAN/t/PLAN-12 (so the project context loads). */

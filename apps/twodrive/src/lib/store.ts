@@ -14,8 +14,30 @@ import { pathSegments, joinPath } from "../storage/driver.js";
 // ---------------------------------------------------------------------------
 
 const TEXT_EXT = new Set([
-  ".txt", ".md", ".json", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".css", ".html", ".htm",
-  ".py", ".rs", ".go", ".java", ".sh", ".yml", ".yaml", ".toml", ".sql", ".csv", ".xml", ".svg", ".log",
+  ".txt",
+  ".md",
+  ".json",
+  ".ts",
+  ".tsx",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".css",
+  ".html",
+  ".htm",
+  ".py",
+  ".rs",
+  ".go",
+  ".java",
+  ".sh",
+  ".yml",
+  ".yaml",
+  ".toml",
+  ".sql",
+  ".csv",
+  ".xml",
+  ".svg",
+  ".log",
 ]);
 const ARCHIVE_EXT = new Set([".zip", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".7z", ".rar"]);
 
@@ -47,12 +69,7 @@ export interface ResolvedVirtualStorage {
   backendType: string;
 }
 
-export async function resolveVirtualStorage(
-  db: Kysely<TwoDriveDb>,
-  workspaceId: string,
-  vsRef: string,
-  dataKey: string,
-): Promise<ResolvedVirtualStorage> {
+export async function resolveVirtualStorage(db: Kysely<TwoDriveDb>, workspaceId: string, vsRef: string, dataKey: string): Promise<ResolvedVirtualStorage> {
   const vs = await db
     .selectFrom("drive_virtual_storage")
     .selectAll()
@@ -82,12 +99,7 @@ async function upsertEntry(
   etag: string | null,
 ): Promise<string> {
   const now = new Date().toISOString();
-  const existing = await db
-    .selectFrom("drive_entry")
-    .select("id")
-    .where("virtual_storage_id", "=", vsId)
-    .where("path", "=", path)
-    .executeTakeFirst();
+  const existing = await db.selectFrom("drive_entry").select("id").where("virtual_storage_id", "=", vsId).where("path", "=", path).executeTakeFirst();
 
   if (existing) {
     // If the entry is trashed, re-creating a live entry at that path revives it.
@@ -154,12 +166,7 @@ async function trackFile(
 }
 
 async function getEntry(db: Kysely<TwoDriveDb>, vsId: string, path: string): Promise<EntryRow | undefined> {
-  return db
-    .selectFrom("drive_entry")
-    .selectAll()
-    .where("virtual_storage_id", "=", vsId)
-    .where("path", "=", path)
-    .executeTakeFirst();
+  return db.selectFrom("drive_entry").selectAll().where("virtual_storage_id", "=", vsId).where("path", "=", path).executeTakeFirst();
 }
 
 // --- public operations ------------------------------------------------------
@@ -203,12 +210,7 @@ export async function getFile(
   return { entry, body: res.body, contentType: res.contentType ?? entry.mime_type ?? "application/octet-stream" };
 }
 
-export async function mkdir(
-  db: Kysely<TwoDriveDb>,
-  workspaceId: string,
-  resolved: ResolvedVirtualStorage,
-  path: string,
-): Promise<EntryRow> {
+export async function mkdir(db: Kysely<TwoDriveDb>, workspaceId: string, resolved: ResolvedVirtualStorage, path: string): Promise<EntryRow> {
   const clean = normalizePath(path);
   if (!clean) throw new Error("folder path required");
   const segments = pathSegments(clean);
@@ -225,19 +227,11 @@ export interface ListOptions {
 }
 
 /** Lists direct children of a folder (one level, like the legacy listing). */
-export async function listFolder(
-  db: Kysely<TwoDriveDb>,
-  resolved: ResolvedVirtualStorage,
-  opts: ListOptions = {},
-): Promise<EntryRow[]> {
+export async function listFolder(db: Kysely<TwoDriveDb>, resolved: ResolvedVirtualStorage, opts: ListOptions = {}): Promise<EntryRow[]> {
   const folder = normalizePath(opts.path ?? "");
   const like = folder ? `${folder}/%` : "%";
 
-  let qb = db
-    .selectFrom("drive_entry")
-    .selectAll()
-    .where("virtual_storage_id", "=", resolved.vs.id)
-    .where("path", "like", like);
+  let qb = db.selectFrom("drive_entry").selectAll().where("virtual_storage_id", "=", resolved.vs.id).where("path", "like", like);
   qb = opts.includeTrashed ? qb.where("deleted_at", "is not", null) : qb.where("deleted_at", "is", null);
   const rows = await qb.execute();
 
@@ -265,26 +259,14 @@ export async function trashEntry(db: Kysely<TwoDriveDb>, resolved: ResolvedVirtu
       .where("virtual_storage_id", "=", resolved.vs.id)
       .where("path", "like", `${clean}/%`)
       .execute();
-    await db
-      .updateTable("drive_entry")
-      .set({ deleted_at: now, original_path: entry.path })
-      .where("id", "=", entry.id)
-      .execute();
+    await db.updateTable("drive_entry").set({ deleted_at: now, original_path: entry.path }).where("id", "=", entry.id).execute();
   } else {
-    await db
-      .updateTable("drive_entry")
-      .set({ deleted_at: now, original_path: entry.path })
-      .where("id", "=", entry.id)
-      .execute();
+    await db.updateTable("drive_entry").set({ deleted_at: now, original_path: entry.path }).where("id", "=", entry.id).execute();
   }
 }
 
 export async function restoreEntry(db: Kysely<TwoDriveDb>, resolved: ResolvedVirtualStorage, entryId: string): Promise<void> {
-  const entry = await db
-    .selectFrom("drive_entry")
-    .selectAll()
-    .where("id", "=", entryId)
-    .executeTakeFirst();
+  const entry = await db.selectFrom("drive_entry").selectAll().where("id", "=", entryId).executeTakeFirst();
   if (!entry || !entry.deleted_at) throw new Error("trashed entry not found");
 
   // Folder restore: only restore descendants that were trashed together with
@@ -298,11 +280,7 @@ export async function restoreEntry(db: Kysely<TwoDriveDb>, resolved: ResolvedVir
       .where("deleted_at", "=", entry.deleted_at)
       .execute();
   }
-  await db
-    .updateTable("drive_entry")
-    .set({ deleted_at: null, original_path: null, updated_at: new Date().toISOString() })
-    .where("id", "=", entry.id)
-    .execute();
+  await db.updateTable("drive_entry").set({ deleted_at: null, original_path: null, updated_at: new Date().toISOString() }).where("id", "=", entry.id).execute();
 }
 
 /** Hard-deletes an entry (trashed or not) from table + backend. */
@@ -353,13 +331,7 @@ export async function emptyTrash(db: Kysely<TwoDriveDb>, resolved: ResolvedVirtu
   return count;
 }
 
-export async function moveEntry(
-  db: Kysely<TwoDriveDb>,
-  workspaceId: string,
-  resolved: ResolvedVirtualStorage,
-  from: string,
-  to: string,
-): Promise<void> {
+export async function moveEntry(db: Kysely<TwoDriveDb>, workspaceId: string, resolved: ResolvedVirtualStorage, from: string, to: string): Promise<void> {
   const fromClean = normalizePath(from);
   const toClean = normalizePath(to);
   if (!fromClean || !toClean) throw new Error("source and destination required");
@@ -397,34 +369,20 @@ export async function moveEntry(
     for (const desc of descendants) {
       if (desc.type !== "file") continue;
       const res = await resolved.driver.get(backendKey(resolved.vs, desc.path));
-      await resolved.driver.put(
-        backendKey(resolved.vs, `${toClean}/${desc.path.slice(fromClean.length + 1)}`),
-        res.body,
-        desc.mime_type ?? undefined,
-      );
+      await resolved.driver.put(backendKey(resolved.vs, `${toClean}/${desc.path.slice(fromClean.length + 1)}`), res.body, desc.mime_type ?? undefined);
     }
     await resolved.driver.delPrefix(backendKey(resolved.vs, fromClean));
     // Update table rows: the folder itself + descendants get the new prefix.
     const rows = [entry, ...descendants];
     for (const row of rows) {
       const newPath = row.path === fromClean ? toClean : `${toClean}/${row.path.slice(fromClean.length + 1)}`;
-      await db
-        .updateTable("drive_entry")
-        .set({ path: newPath, updated_at: new Date().toISOString() })
-        .where("id", "=", row.id)
-        .execute();
+      await db.updateTable("drive_entry").set({ path: newPath, updated_at: new Date().toISOString() }).where("id", "=", row.id).execute();
     }
     await trackFolderChain(db, workspaceId, resolved.vs.id, toClean.split("/").slice(0, -1));
   }
 }
 
-export async function copyEntry(
-  db: Kysely<TwoDriveDb>,
-  workspaceId: string,
-  resolved: ResolvedVirtualStorage,
-  from: string,
-  to: string,
-): Promise<void> {
+export async function copyEntry(db: Kysely<TwoDriveDb>, workspaceId: string, resolved: ResolvedVirtualStorage, from: string, to: string): Promise<void> {
   const fromClean = normalizePath(from);
   const toClean = normalizePath(to);
   if (!fromClean || !toClean) throw new Error("source and destination required");
@@ -457,13 +415,7 @@ export async function copyEntry(
   }
 }
 
-export async function renameEntry(
-  db: Kysely<TwoDriveDb>,
-  workspaceId: string,
-  resolved: ResolvedVirtualStorage,
-  path: string,
-  newName: string,
-): Promise<void> {
+export async function renameEntry(db: Kysely<TwoDriveDb>, workspaceId: string, resolved: ResolvedVirtualStorage, path: string, newName: string): Promise<void> {
   const clean = normalizePath(path);
   const segments = clean.split("/");
   const parent = segments.slice(0, -1).join("/");
@@ -477,18 +429,9 @@ export interface SearchOptions {
 }
 
 /** Full-tree search under a virtual storage (path substring, case-insensitive). */
-export async function searchEntries(
-  db: Kysely<TwoDriveDb>,
-  resolved: ResolvedVirtualStorage,
-  opts: SearchOptions,
-): Promise<EntryRow[]> {
+export async function searchEntries(db: Kysely<TwoDriveDb>, resolved: ResolvedVirtualStorage, opts: SearchOptions): Promise<EntryRow[]> {
   const q = opts.query.toLowerCase();
-  const rows = await db
-    .selectFrom("drive_entry")
-    .selectAll()
-    .where("virtual_storage_id", "=", resolved.vs.id)
-    .where("deleted_at", "is", null)
-    .execute();
+  const rows = await db.selectFrom("drive_entry").selectAll().where("virtual_storage_id", "=", resolved.vs.id).where("deleted_at", "is", null).execute();
   return rows
     .filter((r) => r.path.toLowerCase().includes(q))
     .sort((a, b) => a.path.localeCompare(b.path))
@@ -497,12 +440,7 @@ export async function searchEntries(
 
 /** Byte usage of a virtual storage (live files only). */
 export async function usageOf(db: Kysely<TwoDriveDb>, vsId: string): Promise<{ used: number; files: number; folders: number }> {
-  const rows = await db
-    .selectFrom("drive_entry")
-    .select(["type", "size"])
-    .where("virtual_storage_id", "=", vsId)
-    .where("deleted_at", "is", null)
-    .execute();
+  const rows = await db.selectFrom("drive_entry").select(["type", "size"]).where("virtual_storage_id", "=", vsId).where("deleted_at", "is", null).execute();
   let used = 0;
   let files = 0;
   let folders = 0;
@@ -519,11 +457,28 @@ export async function usageOf(db: Kysely<TwoDriveDb>, vsId: string): Promise<{ u
 function guessMime(path: string): string {
   const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
   const map: Record<string, string> = {
-    txt: "text/plain", md: "text/markdown", json: "application/json", csv: "text/csv",
-    html: "text/html", css: "text/css", js: "text/javascript", mjs: "text/javascript",
-    png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml",
-    pdf: "application/pdf", zip: "application/zip", gz: "application/gzip", tar: "application/x-tar",
-    mp3: "audio/mpeg", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime",
+    txt: "text/plain",
+    md: "text/markdown",
+    json: "application/json",
+    csv: "text/csv",
+    html: "text/html",
+    css: "text/css",
+    js: "text/javascript",
+    mjs: "text/javascript",
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    gif: "image/gif",
+    webp: "image/webp",
+    svg: "image/svg+xml",
+    pdf: "application/pdf",
+    zip: "application/zip",
+    gz: "application/gzip",
+    tar: "application/x-tar",
+    mp3: "audio/mpeg",
+    mp4: "video/mp4",
+    webm: "video/webm",
+    mov: "video/quicktime",
   };
   return map[ext] ?? "application/octet-stream";
 }

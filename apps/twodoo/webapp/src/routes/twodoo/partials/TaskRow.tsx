@@ -13,13 +13,7 @@ export function TaskRow(props: { task: Task; active: boolean; onOpen: () => void
   const overdue = isOverdue(task.startAt, task.status);
 
   return (
-    <div
-      className={cn(
-        "group flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 hover:bg-ink/[0.04]",
-        active && "bg-ion/10",
-      )}
-      onClick={onOpen}
-    >
+    <div className={cn("group flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 hover:bg-ink/[0.04]", active && "bg-ion/10")} onClick={onOpen}>
       <button
         className={cn(
           "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors",

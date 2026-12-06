@@ -141,7 +141,8 @@ export const CATEGORIES: Category[] = [
 ];
 
 const BY_ID = new Map(CATEGORIES.map((c) => [c.id, c]));
-export const categoryOf = (id: string | null | undefined): Category => BY_ID.get(id ?? "") ?? { ...CATEGORIES[CATEGORIES.length - 1], id: id ?? "other", label: id ?? "Other", short: id ?? "Other" };
+export const categoryOf = (id: string | null | undefined): Category =>
+  BY_ID.get(id ?? "") ?? { ...CATEGORIES[CATEGORIES.length - 1], id: id ?? "other", label: id ?? "Other", short: id ?? "Other" };
 
 export const ALL_UNITS = [...new Set(CATEGORIES.flatMap((c) => c.units))];
 

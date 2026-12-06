@@ -45,7 +45,11 @@ const SHAPES: [RegExp, string][] = [
   [/^\[(.*)\]$/s, "flowchart:process"],
 ];
 
-const unquote = (s: string) => s.trim().replace(/^"(.*)"$/s, "$1").replace(/<br\s*\/?>/gi, "\n");
+const unquote = (s: string) =>
+  s
+    .trim()
+    .replace(/^"(.*)"$/s, "$1")
+    .replace(/<br\s*\/?>/gi, "\n");
 
 const ID = "[A-Za-z0-9_][A-Za-z0-9_.-]*";
 const NODE_RE = new RegExp(`^(${ID})\\s*((?:\\(\\[|\\[\\(|\\(\\(|\\{\\{|\\[\\/|\\[\\\\|\\[\\[|\\[|\\(|\\{|>).*)?$`, "s");
@@ -126,13 +130,24 @@ function parseFlowchart(lines: string[]): Pick<DiagramRequest, "groups" | "nodes
       const dashed = /\./.test(a.kind);
       for (const from of groupsOfIds[i] ?? [])
         for (const to of groupsOfIds[i + 1] ?? [])
-          edges.push({ from, to, ...(a.label ? { label: a.label } : {}), ...(dashed ? { dashed: true } : {}), ...(/^</.test(a.kind) ? { bidirectional: true } : {}) });
+          edges.push({
+            from,
+            to,
+            ...(a.label ? { label: a.label } : {}),
+            ...(dashed ? { dashed: true } : {}),
+            ...(/^</.test(a.kind) ? { bidirectional: true } : {}),
+          });
     }
   }
   return {
     direction,
     groups,
-    nodes: [...nodes].map(([key, n]) => ({ key, label: n.label, ...(n.shape ? { shape: n.shape, pack: n.pack } : { shape: "process", pack: "flowchart" }), ...(n.parent ? { parent: n.parent } : {}) })),
+    nodes: [...nodes].map(([key, n]) => ({
+      key,
+      label: n.label,
+      ...(n.shape ? { shape: n.shape, pack: n.pack } : { shape: "process", pack: "flowchart" }),
+      ...(n.parent ? { parent: n.parent } : {}),
+    })),
     edges,
   };
 }

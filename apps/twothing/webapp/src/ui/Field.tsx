@@ -1,7 +1,19 @@
 import type { ReactNode } from "react";
 import { cn } from "@twodb/blocks";
 
-export function Field({ label, hint, children, className, htmlFor }: { label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string; htmlFor?: string }) {
+export function Field({
+  label,
+  hint,
+  children,
+  className,
+  htmlFor,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  htmlFor?: string;
+}) {
   return (
     <div className={cn("space-y-1.5", className)}>
       <label htmlFor={htmlFor} className="block text-[13px] font-semibold text-ink">

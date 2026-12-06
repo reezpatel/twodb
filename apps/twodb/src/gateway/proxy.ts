@@ -12,13 +12,7 @@ export const GATEWAY_HOST_ID = process.env.TWODB_HOST_ID ?? "local";
  * trusts it without talking to better-auth/workspace tables itself — this
  * is the only identity contract downstream apps need to honor.
  */
-export async function proxyToApp(
-  req: FastifyRequest,
-  reply: FastifyReply,
-  app: RegisteredAppRow,
-  subPath: string,
-  ctx: AuthContext | null,
-): Promise<void> {
+export async function proxyToApp(req: FastifyRequest, reply: FastifyReply, app: RegisteredAppRow, subPath: string, ctx: AuthContext | null): Promise<void> {
   const target = pickTransport({
     gatewayHostId: GATEWAY_HOST_ID,
     appHostId: app.host_id,

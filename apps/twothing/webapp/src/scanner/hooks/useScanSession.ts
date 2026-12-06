@@ -73,7 +73,10 @@ export function useScanSession(initial: { mode?: ScanMode; target?: Target | nul
       feedback(next.low ? "warn" : "ok");
       patch(entryId, {
         matches: [{ type: "item", via: "label", item: next }],
-        outcome: { tone: next.low ? "warn" : "ok", text: `${delta > 0 ? "+1" : "−1"} → ${formatQty(next.quantity)} ${next.unit}${next.low ? " · low stock" : ""}` },
+        outcome: {
+          tone: next.low ? "warn" : "ok",
+          text: `${delta > 0 ? "+1" : "−1"} → ${formatQty(next.quantity)} ${next.unit}${next.low ? " · low stock" : ""}`,
+        },
         undo: async () => {
           await api.adjust(item.id, { delta: -delta, reason: "scan undo" });
           refreshAll();

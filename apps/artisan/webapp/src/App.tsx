@@ -278,13 +278,24 @@ function Shell() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {nav.overlay ? (
           <div className="flex h-11 shrink-0 items-center gap-2 border-b border-outline bg-surface px-2">
-            <button type="button" aria-label="Open navigation" title="Open navigation" className="flex size-8 items-center justify-center rounded-md text-ink-muted hover:bg-surface-muted hover:text-ink" onClick={() => nav.setOpen(true)}>
+            <button
+              type="button"
+              aria-label="Open navigation"
+              title="Open navigation"
+              className="flex size-8 items-center justify-center rounded-md text-ink-muted hover:bg-surface-muted hover:text-ink"
+              onClick={() => nav.setOpen(true)}
+            >
               <Menu className="size-5" />
             </button>
             {showTabs ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" data-slot="open-tabs-menu" aria-label="Open sessions" className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left text-[13px] font-medium hover:bg-surface-muted">
+                  <button
+                    type="button"
+                    data-slot="open-tabs-menu"
+                    aria-label="Open sessions"
+                    className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left text-[13px] font-medium hover:bg-surface-muted"
+                  >
                     <span className="min-w-0 flex-1 truncate">{tabs.tabs.find((t) => t.sessionId === tabs.active)?.label ?? "Artisan"}</span>
                     <span className="shrink-0 rounded-full bg-surface-muted px-1.5 text-[11px] text-ink-muted">{tabs.tabs.length}</span>
                     <ChevronDown className="size-3.5 shrink-0 text-ink-muted" />
@@ -301,7 +312,16 @@ function Shell() {
                       }}
                     >
                       <span className="min-w-0 flex-1 truncate">{t.label}</span>
-                      <button type="button" aria-label={`Close ${t.label}`} className="shrink-0 rounded p-0.5 text-ink-muted hover:bg-surface-muted hover:text-ink" onClick={(e) => { e.stopPropagation(); e.preventDefault(); tabs.close(t.sessionId); }}>
+                      <button
+                        type="button"
+                        aria-label={`Close ${t.label}`}
+                        className="shrink-0 rounded p-0.5 text-ink-muted hover:bg-surface-muted hover:text-ink"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          tabs.close(t.sessionId);
+                        }}
+                      >
                         <X className="size-3.5" />
                       </button>
                     </DropdownMenuItem>
@@ -498,7 +518,8 @@ function ChatViewRoute(props: { tabs: ReturnType<typeof useTabs>; connected: boo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, found]);
   if (!sessionId) return null;
-  if (props.chatIds.has(sessionId)) return <ChatScreen connected={props.connected} sessionId={sessionId} title={props.tabs.tabs.find((t) => t.sessionId === sessionId)?.label} />;
+  if (props.chatIds.has(sessionId))
+    return <ChatScreen connected={props.connected} sessionId={sessionId} title={props.tabs.tabs.find((t) => t.sessionId === sessionId)?.label} />;
   return (
     <SessionScreen
       key={sessionId}

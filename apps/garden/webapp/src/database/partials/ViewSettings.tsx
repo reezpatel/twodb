@@ -32,7 +32,10 @@ export function ViewSettings({ m, onClose }: { m: DatabaseViewModel; onClose: ()
               type="button"
               title={label}
               onClick={() => patch({ type: t })}
-              className={cn("flex flex-col items-center gap-0.5 rounded-md border py-1.5 text-[10.5px]", t === view.type ? "border-ink text-ink" : "border-outline text-ink-muted hover:bg-ink/[0.04]")}
+              className={cn(
+                "flex flex-col items-center gap-0.5 rounded-md border py-1.5 text-[10.5px]",
+                t === view.type ? "border-ink text-ink" : "border-outline text-ink-muted hover:bg-ink/[0.04]",
+              )}
             >
               <Icon size={15} /> {label}
             </button>
@@ -42,7 +45,11 @@ export function ViewSettings({ m, onClose }: { m: DatabaseViewModel; onClose: ()
       {view.type === "calendar" ? (
         <div className="px-1 pt-2">
           <MenuLabel>Show calendar by</MenuLabel>
-          <select className={sel} value={view.config.calendar?.dateFieldId ?? ""} onChange={(e) => void m.updateConfig({ calendar: { dateFieldId: e.target.value || null } })}>
+          <select
+            className={sel}
+            value={view.config.calendar?.dateFieldId ?? ""}
+            onChange={(e) => void m.updateConfig({ calendar: { dateFieldId: e.target.value || null } })}
+          >
             <option value="">Select a date property…</option>
             {dateFields.map((f) => (
               <option key={f.id} value={f.id}>
@@ -55,11 +62,19 @@ export function ViewSettings({ m, onClose }: { m: DatabaseViewModel; onClose: ()
       {view.type === "gallery" ? (
         <div className="space-y-1 px-1 pt-2">
           <MenuLabel>Card preview</MenuLabel>
-          <select className={sel} value={view.config.gallery?.cover ?? "page"} onChange={(e) => void m.updateConfig({ gallery: { ...view.config.gallery, cover: e.target.value as "page" | "none" } })}>
+          <select
+            className={sel}
+            value={view.config.gallery?.cover ?? "page"}
+            onChange={(e) => void m.updateConfig({ gallery: { ...view.config.gallery, cover: e.target.value as "page" | "none" } })}
+          >
             <option value="page">Page cover / content</option>
             <option value="none">None</option>
           </select>
-          <select className={sel} value={view.config.gallery?.size ?? "medium"} onChange={(e) => void m.updateConfig({ gallery: { ...view.config.gallery, size: e.target.value as "medium" } })}>
+          <select
+            className={sel}
+            value={view.config.gallery?.size ?? "medium"}
+            onChange={(e) => void m.updateConfig({ gallery: { ...view.config.gallery, size: e.target.value as "medium" } })}
+          >
             <option value="small">Small cards</option>
             <option value="medium">Medium cards</option>
             <option value="large">Large cards</option>
@@ -69,7 +84,12 @@ export function ViewSettings({ m, onClose }: { m: DatabaseViewModel; onClose: ()
       {view.type === "table" ? (
         <label className="flex items-center justify-between px-2 py-1.5 text-[13px]">
           Wrap cell content
-          <input type="checkbox" checked={!!view.config.wrap} onChange={(e) => void m.updateConfig({ wrap: e.target.checked })} className="accent-[var(--ion-deep)]" />
+          <input
+            type="checkbox"
+            checked={!!view.config.wrap}
+            onChange={(e) => void m.updateConfig({ wrap: e.target.checked })}
+            className="accent-[var(--ion-deep)]"
+          />
         </label>
       ) : null}
       <MenuSeparator />

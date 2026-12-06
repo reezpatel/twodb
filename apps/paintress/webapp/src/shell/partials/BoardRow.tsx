@@ -38,7 +38,12 @@ export function BoardRow(props: BoardRowProps) {
         props.active ? "bg-stone text-ink" : "text-muted-foreground hover:bg-paper-grid hover:text-ink"
       }`}
     >
-      <button type="button" onClick={() => props.onOpen(props.board)} className="min-w-0 flex-1 truncate py-[7px] text-left leading-none" title={props.board.name}>
+      <button
+        type="button"
+        onClick={() => props.onOpen(props.board)}
+        className="min-w-0 flex-1 truncate py-[7px] text-left leading-none"
+        title={props.board.name}
+      >
         {props.board.name}
       </button>
       <div className="relative shrink-0">

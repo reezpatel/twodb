@@ -49,14 +49,12 @@ export function useAppContract(slug: string | null) {
     setError(null);
     setEndpoints(null);
     setMessages(null);
-    Promise.allSettled([gatewayClient.getEndpointJson(slug), gatewayClient.getMessagesJson(slug)]).then(
-      ([ep, msg]) => {
-        if (ep.status === "fulfilled") setEndpoints(ep.value);
-        else setError("app hasn't registered its endpoint contract yet (not installed/running?)");
-        if (msg.status === "fulfilled") setMessages(msg.value);
-        setLoading(false);
-      },
-    );
+    Promise.allSettled([gatewayClient.getEndpointJson(slug), gatewayClient.getMessagesJson(slug)]).then(([ep, msg]) => {
+      if (ep.status === "fulfilled") setEndpoints(ep.value);
+      else setError("app hasn't registered its endpoint contract yet (not installed/running?)");
+      if (msg.status === "fulfilled") setMessages(msg.value);
+      setLoading(false);
+    });
   }, [slug]);
 
   return { endpoints, messages, loading, error };

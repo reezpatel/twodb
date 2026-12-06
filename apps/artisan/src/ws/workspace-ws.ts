@@ -87,4 +87,3 @@ export function registerWorkspaceWs(app: FastifyInstance, hub: WorkspaceHub, rep
     return { ok };
   });
 }
-

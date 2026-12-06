@@ -38,9 +38,7 @@ export function registerWs(app: FastifyInstance, hub: ChatHub, repo: ChatRepo): 
             const ch = await repo.getChannel(workspaceId, frame.channelId);
             if (!ch || !(await repo.isMember(workspaceId, frame.channelId, actor))) return;
             const members = await repo.memberPayloads(workspaceId, frame.channelId);
-            const recipients = members.flatMap((member) =>
-              member.type === "user" && member.userId && member.userId !== userId ? [member.userId] : [],
-            );
+            const recipients = members.flatMap((member) => (member.type === "user" && member.userId && member.userId !== userId ? [member.userId] : []));
             hub.publishToUsers(workspaceId, recipients, {
               type: "typing",
               channelId: frame.channelId,

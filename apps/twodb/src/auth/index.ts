@@ -1,10 +1,4 @@
-import {
-  createAuthEngine,
-  createWorkspacePlatform,
-  resolveAuthContext,
-  migrateAuthEngine,
-  type AuthEngineOptions,
-} from "@twodb/core-platform/auth";
+import { createAuthEngine, createWorkspacePlatform, resolveAuthContext, migrateAuthEngine, type AuthEngineOptions } from "@twodb/core-platform/auth";
 import type { Kysely } from "kysely";
 import { ulid } from "ulid";
 import type { ControlPlaneDb } from "../db/sqlite.js";
@@ -39,28 +33,16 @@ function buildEngineOptions(db: Kysely<ControlPlaneDb>, config: TwoDbConfig): Au
         // Idempotent: a cancelled ceremony leaves an orphan user (no passkey
         // bound) that the boot sweep hasn't cleared yet — reuse it so a
         // retry doesn't hit the email unique constraint.
-        const existing = await (db as any)
-          .selectFrom("user")
-          .select(["id", "name"])
-          .where("email", "=", email)
-          .executeTakeFirst();
+        const existing = await (db as any).selectFrom("user").select(["id", "name"]).where("email", "=", email).executeTakeFirst();
         if (existing) {
           // An email that already owns a passkey can never be (re)registered
           // sessionlessly — that would let anyone add a credential to someone
           // else's account. Only orphans (no passkey bound) are reused.
-          const bound = await (db as any)
-            .selectFrom("passkey")
-            .select("id")
-            .where("userId", "=", existing.id)
-            .executeTakeFirst();
+          const bound = await (db as any).selectFrom("passkey").select("id").where("userId", "=", existing.id).executeTakeFirst();
           if (bound) throw new Error("An account with this email already exists — sign in instead.");
           // A prior run may have created the user but crashed before seeding
           // a workspace (pre-transaction) — repair that so session auth works.
-          const membership = await (db as any)
-            .selectFrom("workspace_member")
-            .select("workspace_id")
-            .where("user_id", "=", existing.id)
-            .executeTakeFirst();
+          const membership = await (db as any).selectFrom("workspace_member").select("workspace_id").where("user_id", "=", existing.id).executeTakeFirst();
           if (!membership) {
             const platform = createWorkspacePlatform(db as any);
             const org = await platform.createOrg(`org-${existing.id}`);
@@ -111,9 +93,7 @@ function buildEngineOptions(db: Kysely<ControlPlaneDb>, config: TwoDbConfig): Au
       },
     },
     google:
-      config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET
-        ? { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET }
-        : undefined,
+      config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET ? { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET } : undefined,
     pocketId:
       config.POCKETID_ISSUER && config.POCKETID_CLIENT_ID && config.POCKETID_CLIENT_SECRET
         ? {
@@ -158,9 +138,7 @@ export function setupAuth(db: Kysely<ControlPlaneDb>, config: TwoDbConfig) {
 export async function sweepOrphanUsers(db: Kysely<ControlPlaneDb>): Promise<void> {
   await (db as any)
     .deleteFrom("user")
-    .where(({ not, exists, selectFrom, lit }: any) =>
-      not(exists(selectFrom("passkey").select(lit(1)).whereRef("passkey.userId", "=", "user.id"))),
-    )
+    .where(({ not, exists, selectFrom, lit }: any) => not(exists(selectFrom("passkey").select(lit(1)).whereRef("passkey.userId", "=", "user.id"))))
     .execute();
 }
 

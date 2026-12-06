@@ -26,11 +26,25 @@ const NODES: FolderNode[] = [
             type: "folder",
             children: [
               { name: "shell", type: "folder", children: [{ name: "shell.tsx", type: "file" }] },
-              { name: "tabs", type: "folder", children: [{ name: "tabs.tsx", type: "file" }, { name: "tabs.stories.tsx", type: "file" }] },
+              {
+                name: "tabs",
+                type: "folder",
+                children: [
+                  { name: "tabs.tsx", type: "file" },
+                  { name: "tabs.stories.tsx", type: "file" },
+                ],
+              },
               { name: "status-bar", type: "folder", children: [{ name: "status-bar.tsx", type: "file" }] },
             ],
           },
-          { name: "ui", type: "folder", children: [{ name: "button.tsx", type: "file" }, { name: "chip.tsx", type: "file" }] },
+          {
+            name: "ui",
+            type: "folder",
+            children: [
+              { name: "button.tsx", type: "file" },
+              { name: "chip.tsx", type: "file" },
+            ],
+          },
         ],
       },
       { name: "styles", type: "folder", children: [{ name: "index.css", type: "file" }] },

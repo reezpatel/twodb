@@ -41,7 +41,10 @@ export function applyDocOps(markdown: string, ops: DocOp[]): string {
     } else {
       const lines = md.split("\n");
       const hs = headings(lines);
-      const want = op.heading.replace(/^#+\s*/, "").trim().toLowerCase();
+      const want = op.heading
+        .replace(/^#+\s*/, "")
+        .trim()
+        .toLowerCase();
       const i = hs.findIndex((h) => h.text.toLowerCase() === want);
       if (i < 0) throw new DocOpError(`replace_section: heading not found: ${op.heading}`);
       const h = hs[i]!;

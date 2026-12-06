@@ -65,7 +65,9 @@ export function RunnerExecDialog(props: RunnerExecDialogProps) {
                 <pre className="max-h-72 overflow-auto rounded-md border border-outline bg-surface-muted p-3 text-[11px] leading-relaxed">{result.stdout}</pre>
               ) : null}
               {result.stderr ? (
-                <pre className="max-h-40 overflow-auto rounded-md border border-outline border-destructive/40 bg-surface-muted p-3 text-[11px] leading-relaxed text-destructive">{result.stderr}</pre>
+                <pre className="max-h-40 overflow-auto rounded-md border border-outline border-destructive/40 bg-surface-muted p-3 text-[11px] leading-relaxed text-destructive">
+                  {result.stderr}
+                </pre>
               ) : null}
             </div>
           ) : null}

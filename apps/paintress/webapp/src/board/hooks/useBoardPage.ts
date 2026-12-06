@@ -9,7 +9,10 @@ export function useBoardPage(id: string) {
   useEffect(() => {
     setBoard(null);
     setError(null);
-    paintressClient.getBoard(id).then((r) => setBoard(r.board)).catch((e: Error) => setError(e.message));
+    paintressClient
+      .getBoard(id)
+      .then((r) => setBoard(r.board))
+      .catch((e: Error) => setError(e.message));
   }, [id]);
   const rename = useCallback(
     async (name: string) => {

@@ -32,7 +32,11 @@ export function MarkdownEditor({ minimal, bare, className, ...options }: Markdow
             const file = event.target.files?.[0];
             event.target.value = "";
             if (!file || !options.onUploadImage) return;
-            editor.chain().focus().setImage({ src: await options.onUploadImage(file), alt: file.name }).run();
+            editor
+              .chain()
+              .focus()
+              .setImage({ src: await options.onUploadImage(file), alt: file.name })
+              .run();
           }}
         />
       ) : null}

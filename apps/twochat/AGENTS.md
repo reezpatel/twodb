@@ -4,6 +4,7 @@ Slack-style workspace chat with channels, DMs, realtime events, notifications,
 attachments, and bot/agent block messages. Read `README.md` first.
 
 ## Before writing any route
+
 - Add a `defineEndpoint(...)` to `src/manifest.ts` first (request/response
   Zod schemas + description) — this is the single source of truth
   `ENDPOINTS.md`/`endpoint.json` are generated from. Write the Fastify
@@ -25,12 +26,14 @@ attachments, and bot/agent block messages. Read `README.md` first.
   apps; requests arriving via the gateway carry `x-gateway-verified`.
 
 ## Frontend (if this app has a webapp)
+
 Follow `blocks/CONVENTIONS.md` exactly: one component per file,
 `partials/` = dumb UI only, `hooks/` = all business logic with one holding
 hook per component. Don't add anything to `blocks/` speculatively — only
 once a second app needs the same component.
 
 ## Messaging
+
 If this app needs background jobs or cross-app notifications, declare them
 in `src/messages.ts` via `@twodb/core-async/registry`'s `defineJob`/
 `defineBroadcastEvent` — don't reach for Redis/NATS (v1 is Postgres-backed

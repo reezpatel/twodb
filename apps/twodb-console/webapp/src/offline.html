@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#202a23" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="/assets/icon-192.png" type="image/png" />
+    <title>Offline · TwoDB Console</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #f7f8f5;
+        color: #202a23;
+        font:
+          16px/1.55 Inter,
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      .offline {
+        width: min(100%, 480px);
+        padding: 40px;
+        background: #fff;
+        border: 1px solid #dfe3dc;
+        border-radius: 24px;
+        box-shadow: 0 18px 50px #202a2310;
+      }
+      .mark {
+        display: grid;
+        place-items: center;
+        width: 56px;
+        height: 56px;
+        margin-bottom: 24px;
+        background: #202a23;
+        color: #c7e6b7;
+        border-radius: 16px;
+        font-size: 25px;
+        font-weight: 700;
+      }
+      .eyebrow {
+        margin: 0 0 6px;
+        color: #798074;
+        font-size: 11px;
+        letter-spacing: 0.15em;
+      }
+      h1 {
+        margin: 0 0 14px;
+        font-size: 28px;
+        line-height: 1.2;
+      }
+      p {
+        color: #60685d;
+      }
+      button {
+        width: 100%;
+        margin-top: 16px;
+        padding: 12px 18px;
+        border: 0;
+        border-radius: 10px;
+        background: #263d2b;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #3d5142;
+      }
+      .note {
+        margin: 20px 0 0;
+        padding-top: 18px;
+        border-top: 1px solid #e5e8e1;
+        font-size: 13px;
+      }
+      #status {
+        min-height: 24px;
+        margin: 12px 0 0;
+        font-size: 13px;
+        color: #725616;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="offline">
+      <div class="mark" aria-hidden="true">2</div>
+      <p class="eyebrow">TWODB CONSOLE</p>
+      <h1>You’re offline</h1>
+      <p>The console needs a connection to authenticate and reach your live apps, workspaces, and plugin data.</p>
+      <p>No private console data has been saved for offline use.</p>
+      <button id="retry" type="button">Try again</button>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p class="note">You can keep the installed console open. Reconnect, then retry to continue where you left off.</p>
+    </main>
+    <script>
+      const button = document.getElementById("retry");
+      const status = document.getElementById("status");
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        status.textContent = "Checking your connection…";
+        try {
+          // A lightweight public endpoint avoids API/auth/plugin requests and
+          // ensures we do not mistake a browser connectivity hint for service.
+          const response = await fetch("/assets/manifest.webmanifest", { cache: "no-store", credentials: "omit" });
+          if (!response.ok) throw new Error("Console is unavailable");
+          window.location.reload();
+        } catch {
+          status.textContent = "Still offline. Check your connection and try again.";
+          button.disabled = false;
+        }
+      });
+      window.addEventListener("online", () => {
+        status.textContent = "Connection restored. Select Try again.";
+      });
+    </script>
+  </body>
+</html>

@@ -25,17 +25,14 @@ export function useJobs(filter: { runnerId?: string; resourceId?: string; status
     return () => clearInterval(t);
   }, [refresh]);
 
-  const create = useCallback(
-    async (input: { runnerId: string; resourceId?: string; cwd?: string; command: string }) => {
-      setBusy(true);
-      try {
-        return await dispatchClient.createJob(input);
-      } finally {
-        setBusy(false);
-      }
-    },
-    [],
-  );
+  const create = useCallback(async (input: { runnerId: string; resourceId?: string; cwd?: string; command: string }) => {
+    setBusy(true);
+    try {
+      return await dispatchClient.createJob(input);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
 
   const terminate = useCallback(async (id: string) => {
     setBusy(true);

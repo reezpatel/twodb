@@ -13,11 +13,13 @@ it exactly:
   and renders partials — never fetches data or holds state itself.
 
 ## Promotion rule
+
 Nothing here has been promoted to `blocks` yet. The moment a second app
 needs e.g. `ConnectionStringBanner`-style "show a secret once" UI, move it
 to `blocks` instead of copy-pasting.
 
 ## Auth
+
 `src/lib/auth-client.ts` mirrors the archived desktop app's pattern
 (`better-auth/react` + `@better-auth/passkey/client` + `@better-auth/api-key/client`),
 minus the admin/organization plugins we don't use (TwoDB has its own

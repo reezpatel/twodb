@@ -54,7 +54,14 @@ export function Toolbar({ m, compact }: { m: DatabaseViewModel; compact?: boolea
         onOpenChange={open("filter")}
         align="end"
         trigger={
-          <button type="button" className={cn("flex h-7 items-center gap-1 rounded-md px-1.5 text-[13px] hover:bg-ink/[0.06]", nFilters ? "text-ion-deep" : "text-ink-muted hover:text-ink")} title="Filter">
+          <button
+            type="button"
+            className={cn(
+              "flex h-7 items-center gap-1 rounded-md px-1.5 text-[13px] hover:bg-ink/[0.06]",
+              nFilters ? "text-ion-deep" : "text-ink-muted hover:text-ink",
+            )}
+            title="Filter"
+          >
             {nFilters ? <ListFilter size={15} /> : <Filter size={15} />}
             {nFilters && !compact ? <span>{nFilters}</span> : null}
           </button>
@@ -68,7 +75,14 @@ export function Toolbar({ m, compact }: { m: DatabaseViewModel; compact?: boolea
         onOpenChange={open("sort")}
         align="end"
         trigger={
-          <button type="button" className={cn("flex h-7 items-center gap-1 rounded-md px-1.5 text-[13px] hover:bg-ink/[0.06]", nSorts ? "text-ion-deep" : "text-ink-muted hover:text-ink")} title="Sort">
+          <button
+            type="button"
+            className={cn(
+              "flex h-7 items-center gap-1 rounded-md px-1.5 text-[13px] hover:bg-ink/[0.06]",
+              nSorts ? "text-ion-deep" : "text-ink-muted hover:text-ink",
+            )}
+            title="Sort"
+          >
             <ArrowUpDown size={15} />
             {nSorts && !compact ? <span>{nSorts}</span> : null}
           </button>
@@ -88,7 +102,12 @@ export function Toolbar({ m, compact }: { m: DatabaseViewModel; compact?: boolea
             </IconButton>
           }
         >
-          <GroupPopover fields={m.fields} groupBy={view.config.groupBy} required={view.type === "kanban"} onSave={(groupBy) => void m.updateConfig({ groupBy })} />
+          <GroupPopover
+            fields={m.fields}
+            groupBy={view.config.groupBy}
+            required={view.type === "kanban"}
+            onSave={(groupBy) => void m.updateConfig({ groupBy })}
+          />
         </Popover>
       ) : null}
 

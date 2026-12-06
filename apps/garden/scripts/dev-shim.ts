@@ -25,9 +25,15 @@ const json = (res: http.ServerResponse, body: unknown) => res.writeHead(200, { "
 
 const server = http.createServer((req, res) => {
   const url = req.url ?? "/";
-  if (url.startsWith("/api/auth/get-session")) return json(res, { session: { id: "dev" }, user: { id: "dev-user", name: "Dev User", email: "dev@example.com" } });
+  if (url.startsWith("/api/auth/get-session"))
+    return json(res, { session: { id: "dev" }, user: { id: "dev-user", name: "Dev User", email: "dev@example.com" } });
   if (url.startsWith("/registry/spaces"))
-    return json(res, { spaces: [{ id: "dev-space", name: "Personal" }, { id: "dev-space-2", name: "Team" }] });
+    return json(res, {
+      spaces: [
+        { id: "dev-space", name: "Personal" },
+        { id: "dev-space-2", name: "Team" },
+      ],
+    });
   if (url.startsWith("/registry/members"))
     return json(res, {
       me: "dev-user",
@@ -40,13 +46,10 @@ const server = http.createServer((req, res) => {
   if (!m) return void res.writeHead(404).end();
   const headers: http.OutgoingHttpHeaders = { ...req.headers, host: `127.0.0.1:${TARGET}` };
   for (const k of Object.keys(headers)) if (k.startsWith("x-twodb-")) delete headers[k];
-  const upstream = http.request(
-    { host: "127.0.0.1", port: TARGET, path: m[1] || "/", method: req.method, headers: { ...headers, ...IDENTITY } },
-    (up) => {
-      res.writeHead(up.statusCode ?? 502, up.headers);
-      up.pipe(res);
-    },
-  );
+  const upstream = http.request({ host: "127.0.0.1", port: TARGET, path: m[1] || "/", method: req.method, headers: { ...headers, ...IDENTITY } }, (up) => {
+    res.writeHead(up.statusCode ?? 502, up.headers);
+    up.pipe(res);
+  });
   upstream.on("error", () => res.writeHead(502).end());
   req.pipe(upstream);
 });

@@ -37,16 +37,7 @@ export interface BuildImageOptions {
 }
 
 export async function buildImage(opts: BuildImageOptions): Promise<void> {
-  await docker([
-    "build",
-    "-f",
-    opts.dockerfile,
-    "--build-arg",
-    `APP_PKG=${opts.pkgName}`,
-    "-t",
-    opts.tag,
-    opts.repoRoot,
-  ]);
+  await docker(["build", "-f", opts.dockerfile, "--build-arg", `APP_PKG=${opts.pkgName}`, "-t", opts.tag, opts.repoRoot]);
 }
 
 export async function pullImage(ref: string): Promise<void> {

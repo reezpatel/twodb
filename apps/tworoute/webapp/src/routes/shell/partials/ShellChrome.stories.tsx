@@ -7,8 +7,26 @@ import { useDetailPanel } from "../hooks/useDetailPanel.js";
 import type { Connection } from "../../../lib/tworoute-client.js";
 
 const connections: Connection[] = [
-  { id: "1", spaceId: "s1", spaceIds: ["s1"], name: "openai-prod", provider: "openai", baseUrl: "https://api.openai.com", defaultModel: "gpt-5", createdAt: "" },
-  { id: "2", spaceId: "s1", spaceIds: ["s1"], name: "claude-main", provider: "anthropic", baseUrl: "https://api.anthropic.com", defaultModel: null, createdAt: "" },
+  {
+    id: "1",
+    spaceId: "s1",
+    spaceIds: ["s1"],
+    name: "openai-prod",
+    provider: "openai",
+    baseUrl: "https://api.openai.com",
+    defaultModel: "gpt-5",
+    createdAt: "",
+  },
+  {
+    id: "2",
+    spaceId: "s1",
+    spaceIds: ["s1"],
+    name: "claude-main",
+    provider: "anthropic",
+    baseUrl: "https://api.anthropic.com",
+    defaultModel: null,
+    createdAt: "",
+  },
   { id: "3", spaceId: "s2", spaceIds: ["s2"], name: "local-ollama", provider: "ollama", baseUrl: "http://localhost:11434", defaultModel: null, createdAt: "" },
 ];
 
@@ -53,9 +71,7 @@ function ShellHarness() {
         header={
           <>
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-[15px] font-semibold leading-none text-ink">
-                {activeId === "dashboard" ? "Dashboard" : activeId}
-              </h1>
+              <h1 className="truncate text-[15px] font-semibold leading-none text-ink">{activeId === "dashboard" ? "Dashboard" : activeId}</h1>
             </div>
             {onConnection && isMobile ? (
               <Button size="sm" variant="ghost" aria-expanded={detail.open} onClick={detail.toggle}>
@@ -77,17 +93,16 @@ function ShellHarness() {
               style={isMobile ? { width: "85vw" } : undefined}
             >
               <div className="p-4 text-[13px] text-ink-muted">
-                Detail panel for <span className="font-semibold text-ink">{activeId}</span>. Docked on lg+; below lg it
-                floats at 85vw and starts closed — the header "Details" button toggles it.
+                Detail panel for <span className="font-semibold text-ink">{activeId}</span>. Docked on lg+; below lg it floats at 85vw and starts closed — the
+                header "Details" button toggles it.
               </div>
             </Sidebar>
           ) : undefined
         }
       >
         <div className="p-4 text-[13px] text-ink-muted sm:p-6">
-          Main content for <span className="font-semibold text-ink">{activeId}</span>. Resize the browser across
-          1024px: above it the nav pushes this pane; below it floats as a sheet with a backdrop (Escape or backdrop
-          click closes it). Pick a connection to see the right detail panel.
+          Main content for <span className="font-semibold text-ink">{activeId}</span>. Resize the browser across 1024px: above it the nav pushes this pane;
+          below it floats as a sheet with a backdrop (Escape or backdrop click closes it). Pick a connection to see the right detail panel.
         </div>
       </ShellChrome>
     </div>

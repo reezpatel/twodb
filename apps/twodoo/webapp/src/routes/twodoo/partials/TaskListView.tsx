@@ -27,9 +27,7 @@ export function TaskListView(props: { title: string; subtitle?: string; quickAdd
 
       {app.tasks.length === 0 && app.loading && <div className="px-2 py-8 text-center text-xs text-muted-ink/70">Loading…</div>}
       {app.tasks.length === 0 && !app.loading && (
-        <div className="rounded-xl border border-dashed border-outline px-4 py-10 text-center text-xs text-muted-ink/70">
-          Nothing here yet
-        </div>
+        <div className="rounded-xl border border-dashed border-outline px-4 py-10 text-center text-xs text-muted-ink/70">Nothing here yet</div>
       )}
 
       <div className="flex flex-col">
@@ -84,10 +82,18 @@ export function TrashView() {
           <div key={task.id} className="group flex items-center gap-2.5 rounded-md px-2.5 py-2 hover:bg-ink/[0.04]">
             <Trash2 size={13} className="shrink-0 text-muted-ink/50" />
             <span className="min-w-0 flex-1 truncate text-sm text-muted-ink">{task.title}</span>
-            <button className="rounded-md p-1 text-[11px] text-muted-ink opacity-0 group-hover:opacity-100 hover:bg-ink/5 hover:text-ink" onClick={() => void app.restoreTask(task.id)} title="Restore">
+            <button
+              className="rounded-md p-1 text-[11px] text-muted-ink opacity-0 group-hover:opacity-100 hover:bg-ink/5 hover:text-ink"
+              onClick={() => void app.restoreTask(task.id)}
+              title="Restore"
+            >
               <RotateCcw size={12} />
             </button>
-            <button className={cn("rounded-md p-1 text-[11px] text-rose-400 opacity-0 group-hover:opacity-100 hover:bg-rose-500/10")} onClick={() => void app.deleteTaskForever(task.id)} title="Delete forever">
+            <button
+              className={cn("rounded-md p-1 text-[11px] text-rose-400 opacity-0 group-hover:opacity-100 hover:bg-rose-500/10")}
+              onClick={() => void app.deleteTaskForever(task.id)}
+              title="Delete forever"
+            >
               <MoreHorizontal size={12} className="rotate-45" />
             </button>
           </div>

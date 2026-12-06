@@ -1,0 +1,16 @@
+{
+  "manifestVersion": 1,
+  "id": "bridge-worker-a",
+  "name": "Bridge worker A (integration fixture)",
+  "version": "1.0.0",
+  "trust": "internal",
+  "protocol": { "major": 1, "entry": "./server.mjs" },
+  "resources": { "database": false, "objectStorage": false, "filesystem": "private" },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["bridge.invoke"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [{ "target": "bridge-worker-b", "capabilities": ["bridge.inspect"], "workspaces": "selected", "onBehalfOfUser": true }]
+}

@@ -9,7 +9,21 @@ import type { McpScope } from "../mcp.js";
 const CHAT_AGENT_SPACE = "*";
 const CHAT_AGENT_NAME = "Chats";
 const CHAT_AGENT_DESCRIPTION = "All llm_chat conversations — each runs in its own microVM (booted on the first tool call)";
-import type { AgentRow, ArtisanDb, CanvasRow, CheckpointRow, DirectoryRow, McpServerRow, MemoryRow, MessageRow, SessionPrRow, SessionRow, SessionUsageRow, SkillRow, ThreadRow } from "./schema.js";
+import type {
+  AgentRow,
+  ArtisanDb,
+  CanvasRow,
+  CheckpointRow,
+  DirectoryRow,
+  McpServerRow,
+  MemoryRow,
+  MessageRow,
+  SessionPrRow,
+  SessionRow,
+  SessionUsageRow,
+  SkillRow,
+  ThreadRow,
+} from "./schema.js";
 
 export function newId(): string {
   return ulid().toLowerCase();
@@ -22,13 +36,33 @@ export function now(): string {
 export interface ArtisanRepo {
   // sessions
   createSession(input: {
-    workspaceId: string; spaceId: string; type?: string; title: string;
-    runner: string; directory: string; model: string; interactive?: boolean;
-    agentId?: string | null; parentSessionId?: string | null; adhocPrompt?: string | null; depth?: number;
+    workspaceId: string;
+    spaceId: string;
+    type?: string;
+    title: string;
+    runner: string;
+    directory: string;
+    model: string;
+    interactive?: boolean;
+    agentId?: string | null;
+    parentSessionId?: string | null;
+    adhocPrompt?: string | null;
+    depth?: number;
     directoryId?: string | null;
   }): Promise<SessionRow>;
   getSession(workspaceId: string, id: string): Promise<SessionRow | undefined>;
-  listSessions(workspaceId: string, filter?: { type?: string; runner?: string; directory?: string; spaceId?: string; parentSessionId?: string; agentId?: string; archived?: "include" | "only" }): Promise<SessionRow[]>;
+  listSessions(
+    workspaceId: string,
+    filter?: {
+      type?: string;
+      runner?: string;
+      directory?: string;
+      spaceId?: string;
+      parentSessionId?: string;
+      agentId?: string;
+      archived?: "include" | "only";
+    },
+  ): Promise<SessionRow[]>;
   /** Unfiltered (every type) — admin/parent views. */
   listSessionsAll(workspaceId: string, parentSessionId?: string): Promise<SessionRow[]>;
   touchSession(id: string): Promise<void>;
@@ -55,7 +89,14 @@ export interface ArtisanRepo {
   // canvases (metadata only; content is owned by Paintress)
   listCanvases(workspaceId: string, owner: { sessionId?: string; agentId?: string }): Promise<CanvasRow[]>;
   findCanvas(workspaceId: string, owner: { sessionId?: string; agentId?: string }, title: string): Promise<CanvasRow | undefined>;
-  createCanvas(input: { workspaceId: string; sessionId?: string | null; agentId?: string | null; type: string; title: string; resourceId: string }): Promise<CanvasRow>;
+  createCanvas(input: {
+    workspaceId: string;
+    sessionId?: string | null;
+    agentId?: string | null;
+    type: string;
+    title: string;
+    resourceId: string;
+  }): Promise<CanvasRow>;
   touchCanvas(id: string, title?: string): Promise<void>;
   /** Delete the Artisan-side reference (callers also delete the Paintress board). */
   deleteCanvas(workspaceId: string, id: string): Promise<boolean>;
@@ -67,9 +108,7 @@ export interface ArtisanRepo {
   listThreads(sessionId: string): Promise<ThreadRow[]>;
 
   // messages
-  addMessage(input: {
-    threadId: string; sessionId: string; role: string; content: string; meta?: unknown;
-  }): Promise<MessageRow>;
+  addMessage(input: { threadId: string; sessionId: string; role: string; content: string; meta?: unknown }): Promise<MessageRow>;
   listThreadMessages(threadId: string): Promise<MessageRow[]>;
   listSessionMessages(sessionId: string): Promise<MessageRow[]>;
   /**
@@ -89,9 +128,19 @@ export interface ArtisanRepo {
 
   // agents
   createAgent(input: {
-    workspaceId: string; spaceId: string; spaceIds?: string[]; type: string; name: string; description?: string;
-    instruction: string; model?: string | null; tools?: string[]; skillTags?: string[];
-    tags?: string[]; runner?: string | null; directory?: string | null;
+    workspaceId: string;
+    spaceId: string;
+    spaceIds?: string[];
+    type: string;
+    name: string;
+    description?: string;
+    instruction: string;
+    model?: string | null;
+    tools?: string[];
+    skillTags?: string[];
+    tags?: string[];
+    runner?: string | null;
+    directory?: string | null;
   }): Promise<AgentRow>;
   getAgent(workspaceId: string, id: string): Promise<AgentRow | undefined>;
   /** Resolve by name too — models pass the name they saw in list_subagents. */
@@ -104,50 +153,101 @@ export interface ArtisanRepo {
   getOrCreateChatAgent(workspaceId: string): Promise<AgentRow>;
   /** The agent that runs a session: its own agent, the chat agent (llm_chat), or the directory agent. */
   agentForSession(session: SessionRow): Promise<AgentRow | undefined>;
-  updateAgent(workspaceId: string, id: string, patch: Partial<{
-    name: string; spaceIds: string[]; description: string; instruction: string; model: string | null;
-    tools: string[]; skillTags: string[]; tags: string[]; runner: string | null; directory: string | null;
-  }>): Promise<AgentRow | undefined>;
+  updateAgent(
+    workspaceId: string,
+    id: string,
+    patch: Partial<{
+      name: string;
+      spaceIds: string[];
+      description: string;
+      instruction: string;
+      model: string | null;
+      tools: string[];
+      skillTags: string[];
+      tags: string[];
+      runner: string | null;
+      directory: string | null;
+    }>,
+  ): Promise<AgentRow | undefined>;
   deleteAgent(workspaceId: string, id: string): Promise<boolean>;
 
   // skills
-  createSkill(input: {
-    workspaceId: string; name: string;
-    description: string; content: string; scope: SkillScope;
-  }): Promise<SkillRow>;
+  createSkill(input: { workspaceId: string; name: string; description: string; content: string; scope: SkillScope }): Promise<SkillRow>;
   /** Every skill in the workspace — availability is applied by the caller (skills.ts). */
   listSkills(workspaceId: string): Promise<SkillRow[]>;
   getSkill(workspaceId: string, id: string): Promise<SkillRow | undefined>;
-  updateSkill(workspaceId: string, id: string, patch: Partial<{
-    name: string; description: string; content: string; scope: SkillScope;
-  }>): Promise<SkillRow | undefined>;
+  updateSkill(
+    workspaceId: string,
+    id: string,
+    patch: Partial<{
+      name: string;
+      description: string;
+      content: string;
+      scope: SkillScope;
+    }>,
+  ): Promise<SkillRow | undefined>;
   deleteSkill(workspaceId: string, id: string): Promise<boolean>;
 
   // directories
-  createDirectory(input: { workspaceId: string; spaceId: string; runner: string; path: string; title?: string; defaultModel?: string | null; projectSettings?: { loadAgents?: boolean; loadClaude?: boolean; loadAgentsMd?: boolean } }): Promise<DirectoryRow>;
+  createDirectory(input: {
+    workspaceId: string;
+    spaceId: string;
+    runner: string;
+    path: string;
+    title?: string;
+    defaultModel?: string | null;
+    projectSettings?: { loadAgents?: boolean; loadClaude?: boolean; loadAgentsMd?: boolean };
+  }): Promise<DirectoryRow>;
   getDirectory(workspaceId: string, id: string): Promise<DirectoryRow | undefined>;
   getDirectoryByPath(workspaceId: string, runner: string, path: string): Promise<DirectoryRow | undefined>;
   listDirectories(workspaceId: string): Promise<DirectoryRow[]>;
-  updateDirectory(workspaceId: string, id: string, patch: { title?: string; defaultModel?: string | null; spaceId?: string; projectSettings?: { loadAgents?: boolean; loadClaude?: boolean; loadAgentsMd?: boolean } }): Promise<void>;
+  updateDirectory(
+    workspaceId: string,
+    id: string,
+    patch: {
+      title?: string;
+      defaultModel?: string | null;
+      spaceId?: string;
+      projectSettings?: { loadAgents?: boolean; loadClaude?: boolean; loadAgentsMd?: boolean };
+    },
+  ): Promise<void>;
   deleteDirectory(workspaceId: string, id: string): Promise<boolean>;
 
   // checkpoints
-  addCheckpoint(input: { workspaceId: string; sessionId: string; runner: string; directory: string; label: string | null; ref: string; commitSha: string; trigger?: string }): Promise<CheckpointRow>;
+  addCheckpoint(input: {
+    workspaceId: string;
+    sessionId: string;
+    runner: string;
+    directory: string;
+    label: string | null;
+    ref: string;
+    commitSha: string;
+    trigger?: string;
+  }): Promise<CheckpointRow>;
   listCheckpoints(workspaceId: string, sessionId: string): Promise<CheckpointRow[]>;
   getCheckpoint(workspaceId: string, id: string): Promise<CheckpointRow | undefined>;
   deleteCheckpoint(workspaceId: string, id: string): Promise<boolean>;
 
   // inspector (short-lived request snapshots)
   saveInspectRound(input: {
-    sessionId: string; round: number;
+    sessionId: string;
+    round: number;
     messages: Array<{ role: string; content: string | null; toolCallId?: string; toolCalls?: unknown }>;
     toolsJson: string;
   }): Promise<string>;
-  getInspectRound(sessionId: string, id: string): Promise<{
-    id: string; round: number; createdAt: string;
-    messages: Array<{ role: string; content: string | null; toolCallId?: string; toolCalls?: unknown }>;
-    tools: unknown;
-  } | undefined>;
+  getInspectRound(
+    sessionId: string,
+    id: string,
+  ): Promise<
+    | {
+        id: string;
+        round: number;
+        createdAt: string;
+        messages: Array<{ role: string; content: string | null; toolCallId?: string; toolCalls?: unknown }>;
+        tools: unknown;
+      }
+    | undefined
+  >;
   /** Deletes snapshot rows and blobs not touched since `before` (ISO). Returns rows removed. */
   // workspace settings
   getSetting(workspaceId: string, key: string): Promise<{ value: string; updatedAt: string } | undefined>;
@@ -157,12 +257,26 @@ export interface ArtisanRepo {
   listMcpServers(workspaceId: string): Promise<McpServerRow[]>;
   getMcpServer(workspaceId: string, id: string): Promise<McpServerRow | undefined>;
   createMcpServer(input: {
-    workspaceId: string; name: string; url: string; transport: string; headers: Record<string, string>;
-    enabled: boolean; scope: McpScope;
+    workspaceId: string;
+    name: string;
+    url: string;
+    transport: string;
+    headers: Record<string, string>;
+    enabled: boolean;
+    scope: McpScope;
   }): Promise<McpServerRow>;
-  updateMcpServer(workspaceId: string, id: string, patch: Partial<{
-    name: string; url: string; transport: string; headers: Record<string, string>; enabled: boolean; scope: McpScope;
-  }>): Promise<McpServerRow | undefined>;
+  updateMcpServer(
+    workspaceId: string,
+    id: string,
+    patch: Partial<{
+      name: string;
+      url: string;
+      transport: string;
+      headers: Record<string, string>;
+      enabled: boolean;
+      scope: McpScope;
+    }>,
+  ): Promise<McpServerRow | undefined>;
   deleteMcpServer(workspaceId: string, id: string): Promise<boolean>;
 
   // memories
@@ -171,7 +285,15 @@ export interface ArtisanRepo {
   /** Every memory in the workspace (management UI). */
   listAllMemories(workspaceId: string): Promise<MemoryRow[]>;
   getMemory(workspaceId: string, id: string): Promise<MemoryRow | undefined>;
-  createMemory(input: { workspaceId: string; level: string; directoryId?: string | null; agentId?: string | null; sessionId?: string | null; title: string; content: string }): Promise<MemoryRow>;
+  createMemory(input: {
+    workspaceId: string;
+    level: string;
+    directoryId?: string | null;
+    agentId?: string | null;
+    sessionId?: string | null;
+    title: string;
+    content: string;
+  }): Promise<MemoryRow>;
   updateMemory(workspaceId: string, id: string, patch: { title?: string; content?: string }): Promise<MemoryRow | undefined>;
   deleteMemory(workspaceId: string, id: string): Promise<boolean>;
   purgeInspection(before: string): Promise<{ rounds: number; blobs: number }>;
@@ -209,7 +331,8 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
         adhoc_prompt: input.adhocPrompt ?? null,
         depth: input.depth ?? 0,
         plan_json: null,
-        thinking_level: null, archived_at: null,
+        thinking_level: null,
+        archived_at: null,
         marker: null,
         pr_url: null,
         notes: null,
@@ -258,7 +381,12 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
     },
 
     async setSessionArchived(workspaceId, id, archived) {
-      await db.updateTable("session").set({ archived_at: archived ? now() : null }).where("workspace_id", "=", workspaceId).where("id", "=", id).execute();
+      await db
+        .updateTable("session")
+        .set({ archived_at: archived ? now() : null })
+        .where("workspace_id", "=", workspaceId)
+        .where("id", "=", id)
+        .execute();
     },
 
     async setSessionMarker(workspaceId, id, marker) {
@@ -274,11 +402,23 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
     },
 
     async listSessionPrs(workspaceId, sessionId) {
-      return db.selectFrom("session_pr").selectAll().where("workspace_id", "=", workspaceId).where("session_id", "=", sessionId).orderBy("created_at", "asc").execute();
+      return db
+        .selectFrom("session_pr")
+        .selectAll()
+        .where("workspace_id", "=", workspaceId)
+        .where("session_id", "=", sessionId)
+        .orderBy("created_at", "asc")
+        .execute();
     },
 
     async addSessionPr(workspaceId, sessionId, url) {
-      const existing = await db.selectFrom("session_pr").selectAll().where("workspace_id", "=", workspaceId).where("session_id", "=", sessionId).where("url", "=", url).executeTakeFirst();
+      const existing = await db
+        .selectFrom("session_pr")
+        .selectAll()
+        .where("workspace_id", "=", workspaceId)
+        .where("session_id", "=", sessionId)
+        .where("url", "=", url)
+        .executeTakeFirst();
       if (existing) return existing;
       const row: SessionPrRow = { id: newId(), workspace_id: workspaceId, session_id: sessionId, url, created_at: now() };
       await db.insertInto("session_pr").values(row).execute();
@@ -286,7 +426,12 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
     },
 
     async removeSessionPr(workspaceId, sessionId, prId) {
-      const res = await db.deleteFrom("session_pr").where("workspace_id", "=", workspaceId).where("session_id", "=", sessionId).where("id", "=", prId).executeTakeFirst();
+      const res = await db
+        .deleteFrom("session_pr")
+        .where("workspace_id", "=", workspaceId)
+        .where("session_id", "=", sessionId)
+        .where("id", "=", prId)
+        .executeTakeFirst();
       return Number(res.numDeletedRows ?? 0) > 0;
     },
 
@@ -311,7 +456,11 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
     },
 
     async setSessionPlan(id, plan) {
-      await db.updateTable("session").set({ plan_json: plan ? JSON.stringify(plan) : null, updated_at: now() }).where("id", "=", id).execute();
+      await db
+        .updateTable("session")
+        .set({ plan_json: plan ? JSON.stringify(plan) : null, updated_at: now() })
+        .where("id", "=", id)
+        .execute();
     },
 
     async listCanvases(workspaceId, owner) {
@@ -332,17 +481,26 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
 
     async createCanvas(input) {
       const row: CanvasRow = {
-        id: newId(), workspace_id: input.workspaceId,
-        session_id: input.sessionId ?? null, agent_id: input.agentId ?? null,
-        type: input.type, title: input.title, resource_id: input.resourceId,
-        created_at: now(), updated_at: now(),
+        id: newId(),
+        workspace_id: input.workspaceId,
+        session_id: input.sessionId ?? null,
+        agent_id: input.agentId ?? null,
+        type: input.type,
+        title: input.title,
+        resource_id: input.resourceId,
+        created_at: now(),
+        updated_at: now(),
       };
       await db.insertInto("canvas").values(row).execute();
       return row;
     },
 
     async touchCanvas(id, title) {
-      await db.updateTable("canvas").set({ ...(title ? { title } : {}), updated_at: now() }).where("id", "=", id).execute();
+      await db
+        .updateTable("canvas")
+        .set({ ...(title ? { title } : {}), updated_at: now() })
+        .where("id", "=", id)
+        .execute();
     },
 
     async deleteCanvas(workspaceId, id) {
@@ -366,8 +524,7 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
     },
 
     async currentThread(sessionId) {
-      return db.selectFrom("thread").selectAll().where("session_id", "=", sessionId)
-        .orderBy("created_at", "desc").limit(1).executeTakeFirst();
+      return db.selectFrom("thread").selectAll().where("session_id", "=", sessionId).orderBy("created_at", "desc").limit(1).executeTakeFirst();
     },
 
     async closeThread(threadId) {
@@ -379,8 +536,11 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
     },
 
     async addMessage(input) {
-      const last = await db.selectFrom("message").select((eb) => eb.fn.max("idx").as("m"))
-        .where("thread_id", "=", input.threadId).executeTakeFirst();
+      const last = await db
+        .selectFrom("message")
+        .select((eb) => eb.fn.max("idx").as("m"))
+        .where("thread_id", "=", input.threadId)
+        .executeTakeFirst();
       const row: MessageRow = {
         id: newId(),
         thread_id: input.threadId,
@@ -408,7 +568,10 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
       // the rounds we return.
       let anchors = db.selectFrom("message").selectAll().where("session_id", "=", sessionId).where("role", "=", "user");
       if (before) anchors = anchors.where("created_at", "<", before);
-      const anchorRows = await anchors.orderBy("created_at", "desc").limit(rounds + 1).execute();
+      const anchorRows = await anchors
+        .orderBy("created_at", "desc")
+        .limit(rounds + 1)
+        .execute();
       const hasMore = anchorRows.length > rounds;
       const window = anchorRows.slice(0, rounds);
       if (window.length === 0) {
@@ -431,9 +594,14 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
     },
 
     async lastPromptTokens(sessionId) {
-      const row = await db.selectFrom("message").select("meta_json")
-        .where("session_id", "=", sessionId).where("role", "=", "assistant")
-        .orderBy("created_at", "desc").limit(1).executeTakeFirst();
+      const row = await db
+        .selectFrom("message")
+        .select("meta_json")
+        .where("session_id", "=", sessionId)
+        .where("role", "=", "assistant")
+        .orderBy("created_at", "desc")
+        .limit(1)
+        .executeTakeFirst();
       if (!row) return 0;
       const u = (JSON.parse(row.meta_json || "{}") as { usage?: { prompt_tokens?: number } | null }).usage;
       return u?.prompt_tokens ?? 0;
@@ -444,7 +612,12 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
       if (!target) return 0;
       // created_at has millisecond resolution and ties are possible — include
       // same-timestamp rows except the target itself, then the target too.
-      const rows = await db.selectFrom("message").select(["id", "created_at"]).where("session_id", "=", sessionId).where("created_at", ">=", target.created_at).execute();
+      const rows = await db
+        .selectFrom("message")
+        .select(["id", "created_at"])
+        .where("session_id", "=", sessionId)
+        .where("created_at", ">=", target.created_at)
+        .execute();
       const ids = rows.filter((r) => r.created_at > target.created_at || r.id === messageId).map((r) => r.id);
       if (ids.length === 0) return 0;
       await db.deleteFrom("message").where("id", "in", ids).execute();
@@ -461,7 +634,7 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
       const row: AgentRow = {
         id: newId(),
         workspace_id: input.workspaceId,
-        space_id: (input.spaceIds?.[0] ?? input.spaceId),
+        space_id: input.spaceIds?.[0] ?? input.spaceId,
         space_ids_json: JSON.stringify(input.spaceIds?.length ? input.spaceIds : [input.spaceId]),
         type: input.type,
         name: input.name,
@@ -495,10 +668,7 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
     },
 
     async getOrCreateChatAgent(workspaceId) {
-      const existing = await db.selectFrom("agent").selectAll()
-        .where("workspace_id", "=", workspaceId)
-        .where("type", "=", "llm_chat")
-        .executeTakeFirst();
+      const existing = await db.selectFrom("agent").selectAll().where("workspace_id", "=", workspaceId).where("type", "=", "llm_chat").executeTakeFirst();
       if (existing) {
         if (existing.description !== CHAT_AGENT_DESCRIPTION || existing.name !== CHAT_AGENT_NAME) {
           await db.updateTable("agent").set({ description: CHAT_AGENT_DESCRIPTION, name: CHAT_AGENT_NAME }).where("id", "=", existing.id).execute();
@@ -536,14 +706,16 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
 
     async getOrCreateDirectoryAgent(workspaceId, spaceId, runner, directory) {
       // Directory agents are typed "directory" rows keyed by runner+directory.
-      const existing = await db.selectFrom("agent").selectAll()
+      const existing = await db
+        .selectFrom("agent")
+        .selectAll()
         .where("workspace_id", "=", workspaceId)
         .where("type", "=", "directory")
         .where("runner", "=", runner)
         .where("directory", "=", directory)
         .executeTakeFirst();
       if (existing) return existing;
-      const name = `${runner}:${directory === "/" ? "root" : directory.split("/").filter(Boolean).pop() ?? directory}`;
+      const name = `${runner}:${directory === "/" ? "root" : (directory.split("/").filter(Boolean).pop() ?? directory)}`;
       const row: AgentRow = {
         id: newId(),
         workspace_id: workspaceId,
@@ -605,7 +777,7 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
         name: input.name,
         description: input.description,
         content: input.content,
-        tags_json: "[\"default\"]",
+        tags_json: '["default"]',
         scope_mode: input.scope.mode,
         scope_all: input.scope.all || input.scope.mode === "global" ? 1 : 0,
         scope_ids_json: JSON.stringify(input.scope.all ? [] : input.scope.ids),
@@ -666,7 +838,13 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
     },
 
     async getDirectoryByPath(workspaceId, runner, path) {
-      return db.selectFrom("directory").selectAll().where("workspace_id", "=", workspaceId).where("runner", "=", runner).where("path", "=", path).executeTakeFirst();
+      return db
+        .selectFrom("directory")
+        .selectAll()
+        .where("workspace_id", "=", workspaceId)
+        .where("runner", "=", runner)
+        .where("path", "=", path)
+        .executeTakeFirst();
     },
 
     async listDirectories(workspaceId) {
@@ -708,7 +886,13 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
     },
 
     async listCheckpoints(workspaceId, sessionId) {
-      return db.selectFrom("checkpoint").selectAll().where("workspace_id", "=", workspaceId).where("session_id", "=", sessionId).orderBy("created_at", "desc").execute();
+      return db
+        .selectFrom("checkpoint")
+        .selectAll()
+        .where("workspace_id", "=", workspaceId)
+        .where("session_id", "=", sessionId)
+        .orderBy("created_at", "desc")
+        .execute();
     },
 
     async getCheckpoint(workspaceId, id) {
@@ -732,14 +916,23 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
       const toolsHash = put(input.toolsJson);
       const rows = [...blobs].map(([hash, content]) => ({ session_id: input.sessionId, hash, content, last_used_at: ts }));
       for (let i = 0; i < rows.length; i += 200) {
-        await db.insertInto("inspect_blob").values(rows.slice(i, i + 200))
-          .onConflict((oc) => oc.columns(["session_id", "hash"]).doUpdateSet({ last_used_at: ts })).execute();
+        await db
+          .insertInto("inspect_blob")
+          .values(rows.slice(i, i + 200))
+          .onConflict((oc) => oc.columns(["session_id", "hash"]).doUpdateSet({ last_used_at: ts }))
+          .execute();
       }
       const id = newId();
-      await db.insertInto("inspect_round").values({
-        id, session_id: input.sessionId, round: input.round,
-        request_json: JSON.stringify({ messages: refs, toolsHash }), created_at: ts,
-      }).execute();
+      await db
+        .insertInto("inspect_round")
+        .values({
+          id,
+          session_id: input.sessionId,
+          round: input.round,
+          request_json: JSON.stringify({ messages: refs, toolsHash }),
+          created_at: ts,
+        })
+        .execute();
       return id;
     },
 
@@ -753,14 +946,25 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
       const hashes = [...new Set([...req.messages.map((m) => m.hash).filter((h): h is string => !!h), req.toolsHash])];
       const content = new Map<string, string>();
       for (let i = 0; i < hashes.length; i += 500) {
-        const blobs = await db.selectFrom("inspect_blob").select(["hash", "content"])
-          .where("session_id", "=", sessionId).where("hash", "in", hashes.slice(i, i + 500)).execute();
+        const blobs = await db
+          .selectFrom("inspect_blob")
+          .select(["hash", "content"])
+          .where("session_id", "=", sessionId)
+          .where("hash", "in", hashes.slice(i, i + 500))
+          .execute();
         for (const b of blobs) content.set(b.hash, b.content);
       }
       let tools: unknown = [];
-      try { tools = JSON.parse(content.get(req.toolsHash) ?? "[]"); } catch { /* keep [] */ }
+      try {
+        tools = JSON.parse(content.get(req.toolsHash) ?? "[]");
+      } catch {
+        /* keep [] */
+      }
       return {
-        id: row.id, round: row.round, createdAt: row.created_at, tools,
+        id: row.id,
+        round: row.round,
+        createdAt: row.created_at,
+        tools,
         messages: req.messages.map((m) => ({
           role: m.role,
           content: m.hash == null ? null : (content.get(m.hash) ?? "(expired)"),
@@ -877,7 +1081,12 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
     },
 
     async updateMemory(workspaceId, id, patchBody) {
-      await db.updateTable("memory").set({ ...patchBody, updated_at: now() }).where("workspace_id", "=", workspaceId).where("id", "=", id).execute();
+      await db
+        .updateTable("memory")
+        .set({ ...patchBody, updated_at: now() })
+        .where("workspace_id", "=", workspaceId)
+        .where("id", "=", id)
+        .execute();
       return db.selectFrom("memory").selectAll().where("workspace_id", "=", workspaceId).where("id", "=", id).executeTakeFirst();
     },
 
@@ -901,24 +1110,30 @@ export function createArtisanRepo(db: Kysely<ArtisanDb>): ArtisanRepo {
 
     async incrementUsage(sessionId, add) {
       const ts = now();
-      await db.insertInto("session_usage").values({
-        session_id: sessionId,
-        input_tokens: add.inputTokens,
-        output_tokens: add.outputTokens,
-        cached_tokens: add.cachedTokens,
-        calls: 1,
-        cost_usd: add.costUsd,
-        updated_at: ts,
-      })
-        .onConflict((oc) => oc.column("session_id").doUpdateSet({
-          input_tokens: sql`${sql.ref("session_usage")}.${sql.ref("input_tokens")} + ${add.inputTokens}`,
-          output_tokens: sql`${sql.ref("session_usage")}.${sql.ref("output_tokens")} + ${add.outputTokens}`,
-          cached_tokens: sql`${sql.ref("session_usage")}.${sql.ref("cached_tokens")} + ${add.cachedTokens}`,
-          calls: sql`${sql.ref("session_usage")}.${sql.ref("calls")} + 1`,
-          cost_usd: add.costUsd === null ? sql`${sql.ref("session_usage")}.${sql.ref("cost_usd")}`
-            : sql`coalesce(${sql.ref("session_usage")}.${sql.ref("cost_usd")}, 0) + ${add.costUsd}`,
+      await db
+        .insertInto("session_usage")
+        .values({
+          session_id: sessionId,
+          input_tokens: add.inputTokens,
+          output_tokens: add.outputTokens,
+          cached_tokens: add.cachedTokens,
+          calls: 1,
+          cost_usd: add.costUsd,
           updated_at: ts,
-        }))
+        })
+        .onConflict((oc) =>
+          oc.column("session_id").doUpdateSet({
+            input_tokens: sql`${sql.ref("session_usage")}.${sql.ref("input_tokens")} + ${add.inputTokens}`,
+            output_tokens: sql`${sql.ref("session_usage")}.${sql.ref("output_tokens")} + ${add.outputTokens}`,
+            cached_tokens: sql`${sql.ref("session_usage")}.${sql.ref("cached_tokens")} + ${add.cachedTokens}`,
+            calls: sql`${sql.ref("session_usage")}.${sql.ref("calls")} + 1`,
+            cost_usd:
+              add.costUsd === null
+                ? sql`${sql.ref("session_usage")}.${sql.ref("cost_usd")}`
+                : sql`coalesce(${sql.ref("session_usage")}.${sql.ref("cost_usd")}, 0) + ${add.costUsd}`,
+            updated_at: ts,
+          }),
+        )
         .execute();
     },
 

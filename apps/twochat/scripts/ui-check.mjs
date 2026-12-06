@@ -25,19 +25,40 @@ const candidates = [
   ...(await Array.fromAsync(glob(`${homedir()}/.cache/ms-playwright/chromium-*/chrome-linux*/chrome`))),
 ].filter(Boolean);
 const exe = candidates[0];
-if (!exe) { console.error("no chrome binary found (set CHROME=...)"); process.exit(1); }
+if (!exe) {
+  console.error("no chrome binary found (set CHROME=...)");
+  process.exit(1);
+}
 
-const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+const MIME = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+};
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   let p = join(root, decodeURIComponent(url.pathname).replace(/^\/+/, ""));
-  try { if ((await stat(p)).isDirectory()) p = join(p, "index.html"); } catch { /* 404 below */ }
+  try {
+    if ((await stat(p)).isDirectory()) p = join(p, "index.html");
+  } catch {
+    /* 404 below */
+  }
   try {
     const data = await readFile(p);
     res.writeHead(200, { "content-type": MIME[extname(p)] ?? "application/octet-stream" });
     res.end(data);
   } catch {
-    try { await stat(p); res.writeHead(200); createReadStream(p).pipe(res); } catch { res.writeHead(404).end("nf"); } }
+    try {
+      await stat(p);
+      res.writeHead(200);
+      createReadStream(p).pipe(res);
+    } catch {
+      res.writeHead(404).end("nf");
+    }
+  }
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -49,13 +70,16 @@ let failed = 0;
 for (const s of stories) {
   const url = `${base}/iframe.html?viewMode=story&id=${s.id}`;
   try {
-    const { stdout, stderr } = await run(exe, [
-      "--headless", "--no-sandbox", "--disable-gpu", "--virtual-time-budget=4000", "--dump-dom", url,
-    ], { maxBuffer: 32 * 1024 * 1024 });
+    const { stdout, stderr } = await run(exe, ["--headless", "--no-sandbox", "--disable-gpu", "--virtual-time-budget=4000", "--dump-dom", url], {
+      maxBuffer: 32 * 1024 * 1024,
+    });
     const dom = stdout;
     const content = /<div id="storybook-root">/.test(dom) || /id="root"/.test(dom);
     const empty = !content || dom.length < 2000;
-    const consoleErrors = stderr.split("\n").filter((l) => /error/i.test(l) && !/GCM|registration|GPU|dbus|fallback/i.test(l)).slice(0, 2);
+    const consoleErrors = stderr
+      .split("\n")
+      .filter((l) => /error/i.test(l) && !/GCM|registration|GPU|dbus|fallback/i.test(l))
+      .slice(0, 2);
     if (empty || consoleErrors.length) {
       failed++;
       console.log(`✗ ${s.title} / ${s.name}`);

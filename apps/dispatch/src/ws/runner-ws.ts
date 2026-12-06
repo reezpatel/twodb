@@ -44,7 +44,9 @@ let archiveStorage: import("@twodb/core-data/storage").StorageAdapter;
 let pipelineSvcFetch: (workspaceId: string, path: string, body: unknown) => Promise<{ ok: boolean; status: number; body: any }> = async () => {
   throw new Error("service calls are not wired");
 };
-export function setPipelineSvcFetch(fn: typeof pipelineSvcFetch): void { pipelineSvcFetch = fn; }
+export function setPipelineSvcFetch(fn: typeof pipelineSvcFetch): void {
+  pipelineSvcFetch = fn;
+}
 
 export function registerRunnerWs(
   app: FastifyInstance,
@@ -77,14 +79,15 @@ export function registerRunnerWs(
         if (!token) return socket.close(4401, "unknown or expired enrollment token");
         // The hello can arrive AFTER the token lookup resolves (it is the runner's first frame, sent right after the
         // handshake), so wait for it briefly instead of failing the first connect.
-        const findHello = () => early.find((raw) => {
-          try {
-            const f = JSON.parse(String(raw)) as { type?: string };
-            return f.type === "hello";
-          } catch {
-            return false;
-          }
-        });
+        const findHello = () =>
+          early.find((raw) => {
+            try {
+              const f = JSON.parse(String(raw)) as { type?: string };
+              return f.type === "hello";
+            } catch {
+              return false;
+            }
+          });
         let helloFrame = findHello();
         for (let waited = 0; !helloFrame && waited < 5000 && socket.readyState === socket.OPEN; waited += 50) {
           await new Promise((r) => setTimeout(r, 50));
@@ -92,7 +95,9 @@ export function registerRunnerWs(
         }
         if (!helloFrame) return socket.close(4400, "expected hello frame");
         const hello = JSON.parse(String(helloFrame)) as {
-          name?: string; kind?: "host" | "microvm-host"; meta?: Record<string, unknown>;
+          name?: string;
+          kind?: "host" | "microvm-host";
+          meta?: Record<string, unknown>;
         };
         let name = hello.name?.trim() ?? "";
         if (name) {
@@ -238,7 +243,10 @@ function handleFrame(socket: WebSocket, runner: RunnerRow, raw: unknown, enrolle
       // minting (and the output-prefix check) belongs to Toolkit, which owns the run.
       const reply = (body: Record<string, unknown>) => socket.send(JSON.stringify({ type: "result", callId: frame.callId, ...body }));
       const runId = String(frame.runId ?? "");
-      if (!runId || hub_.pipelineRunOwner(runId) !== runner.id) { reply({ error: "unknown run" }); return; }
+      if (!runId || hub_.pipelineRunOwner(runId) !== runner.id) {
+        reply({ error: "unknown run" });
+        return;
+      }
       void (async () => {
         try {
           const res = await pipelineSvcFetch(runner.workspace_id, `/_svc/runs/${encodeURIComponent(runId)}/upload-url`, { files: frame.files });
@@ -270,9 +278,13 @@ function handleFrame(socket: WebSocket, runner: RunnerRow, raw: unknown, enrolle
         const chunk = 48 * 1024;
         for (let off = 0; off < zip.length; off += chunk) {
           const end = Math.min(off + chunk, zip.length);
-          socket.send(JSON.stringify({
-            type: "vmArchiveData", callId: frame.callId, data: zip.subarray(off, end).toString("base64"),
-          }));
+          socket.send(
+            JSON.stringify({
+              type: "vmArchiveData",
+              callId: frame.callId,
+              data: zip.subarray(off, end).toString("base64"),
+            }),
+          );
         }
         socket.send(JSON.stringify({ type: "result", callId: frame.callId, done: true, size: zip.length }));
       })();

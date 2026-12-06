@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Hash, ArrowDown } from "lucide-react";
+import { Hash, ArrowDown, Phone, Video } from "lucide-react";
 import type { Channel, Message } from "../../../lib/chat-client";
 import { MessageRow } from "./MessageRow";
 import { MessageGroup } from "./message";
@@ -28,6 +28,7 @@ export interface ChatSceneProps {
   /** A collaborator is queued/working here: its name and the stop handler. */
   working?: { name: string; onStop: () => void } | null;
   onRollback?: (message: Message, restoreFiles: boolean) => void;
+  onStartCall?: (video: boolean) => void;
   children?: React.ReactNode;
 }
 
@@ -54,13 +55,35 @@ export function ChatScene(props: ChatSceneProps) {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <header className="flex items-center gap-2 border-b border-border bg-card px-4 py-2.5">
-        {props.channel.kind === "dm" ? <span className="text-sm font-semibold">🔒 {props.channelTitle}</span> : (
+        {props.channel.kind === "dm" ? (
+          <span className="text-sm font-semibold">🔒 {props.channelTitle}</span>
+        ) : (
           <span className="flex items-center gap-1 text-sm font-semibold">
             <Hash size={14} className="opacity-60" />
             {props.channel.name}
           </span>
         )}
         {props.channel.topic ? <span className="truncate border-l border-border pl-2 text-xs text-muted-foreground">{props.channel.topic}</span> : null}
+        {props.onStartCall ? (
+          <div className="ml-auto flex gap-1">
+            <button
+              aria-label="Start audio call"
+              title="Audio call"
+              onClick={() => props.onStartCall?.(false)}
+              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Phone size={16} />
+            </button>
+            <button
+              aria-label="Start video call"
+              title="Video call"
+              onClick={() => props.onStartCall?.(true)}
+              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Video size={16} />
+            </button>
+          </div>
+        ) : null}
       </header>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -99,21 +122,39 @@ export function ChatScene(props: ChatSceneProps) {
       {props.working ? (
         <div className="flex items-center gap-2 px-4 pb-1 text-xs text-muted-foreground" role="status">
           <span className="flex gap-0.5" aria-hidden="true">
-            <span className="animate-bounce" style={{ animationDelay: "0ms" }}>·</span>
-            <span className="animate-bounce" style={{ animationDelay: "150ms" }}>·</span>
-            <span className="animate-bounce" style={{ animationDelay: "300ms" }}>·</span>
+            <span className="animate-bounce" style={{ animationDelay: "0ms" }}>
+              ·
+            </span>
+            <span className="animate-bounce" style={{ animationDelay: "150ms" }}>
+              ·
+            </span>
+            <span className="animate-bounce" style={{ animationDelay: "300ms" }}>
+              ·
+            </span>
           </span>
           {props.working.name} is working…
-          <button type="button" onClick={props.working.onStop} className="rounded border border-border px-1.5 py-0.5 text-[11px] hover:bg-muted hover:text-foreground">Stop</button>
+          <button
+            type="button"
+            onClick={props.working.onStop}
+            className="rounded border border-border px-1.5 py-0.5 text-[11px] hover:bg-muted hover:text-foreground"
+          >
+            Stop
+          </button>
         </div>
       ) : null}
 
       {props.typingNames.length ? (
         <div className="flex items-center gap-1.5 px-4 pb-1 text-xs text-muted-foreground">
           <span className="flex gap-0.5">
-            <span className="animate-bounce" style={{ animationDelay: "0ms" }}>·</span>
-            <span className="animate-bounce" style={{ animationDelay: "150ms" }}>·</span>
-            <span className="animate-bounce" style={{ animationDelay: "300ms" }}>·</span>
+            <span className="animate-bounce" style={{ animationDelay: "0ms" }}>
+              ·
+            </span>
+            <span className="animate-bounce" style={{ animationDelay: "150ms" }}>
+              ·
+            </span>
+            <span className="animate-bounce" style={{ animationDelay: "300ms" }}>
+              ·
+            </span>
           </span>
           {props.typingNames.join(", ")} {props.typingNames.length === 1 ? "is" : "are"} typing
         </div>

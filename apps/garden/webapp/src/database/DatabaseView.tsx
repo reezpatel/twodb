@@ -10,10 +10,30 @@ import { GalleryView } from "./views/GalleryView";
 import { CalendarView } from "./views/CalendarView";
 
 /** Views tab bar + toolbar + the active view. Shared by full-page databases and inline database blocks. */
-export function DatabaseView({ databaseId, viewId, onViewChange, header, compact }: { databaseId: string; viewId: string | null; onViewChange?: (id: string) => void; header?: ReactNode; compact?: boolean }) {
+export function DatabaseView({
+  databaseId,
+  viewId,
+  onViewChange,
+  header,
+  compact,
+}: {
+  databaseId: string;
+  viewId: string | null;
+  onViewChange?: (id: string) => void;
+  header?: ReactNode;
+  compact?: boolean;
+}) {
   const m = useDatabaseView(databaseId, viewId, onViewChange);
-  if (m.loading) return <div className="flex h-24 items-center justify-center text-ink-muted"><Loader2 size={16} className="animate-spin" /></div>;
-  if (m.error || !m.view) return <div className="rounded-md border border-dashed border-outline p-4 text-[13px] text-ink-muted">This database is unavailable (deleted or no access).</div>;
+  if (m.loading)
+    return (
+      <div className="flex h-24 items-center justify-center text-ink-muted">
+        <Loader2 size={16} className="animate-spin" />
+      </div>
+    );
+  if (m.error || !m.view)
+    return (
+      <div className="rounded-md border border-dashed border-outline p-4 text-[13px] text-ink-muted">This database is unavailable (deleted or no access).</div>
+    );
   const body = (() => {
     switch (m.view.type) {
       case "table":

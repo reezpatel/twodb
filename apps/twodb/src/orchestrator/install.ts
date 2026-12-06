@@ -101,18 +101,11 @@ export async function provisionDatabase(slug: string, opts: InstallOptions, { ro
       existingPassword = undefined; // unrecoverable -> heal by resetting once
     }
   }
-  const provisioned = await provisionAppDatabase(
-    opts.config.TWODB_PG_ADMIN_URL,
-    slug,
-    opts.config.TWODB_PG_CONTAINER_HOST,
-    { existingPassword, rotate },
-  );
+  const provisioned = await provisionAppDatabase(opts.config.TWODB_PG_ADMIN_URL, slug, opts.config.TWODB_PG_CONTAINER_HOST, { existingPassword, rotate });
   const encrypted = encryptSecret(provisioned.containerConnectionString, opts.config.AUTH_SECRET);
   await opts.registry.setProvisioning(slug, provisioned.schema, provisioned.role, encrypted);
 
-  const dataKey = current?.data_key_encrypted
-    ? decryptSecret(current.data_key_encrypted, opts.config.AUTH_SECRET)
-    : randomBytes(32).toString("hex");
+  const dataKey = current?.data_key_encrypted ? decryptSecret(current.data_key_encrypted, opts.config.AUTH_SECRET) : randomBytes(32).toString("hex");
   if (!current?.data_key_encrypted) {
     await opts.registry.setDataKey(slug, encryptSecret(dataKey, opts.config.AUTH_SECRET));
   }
@@ -175,7 +168,7 @@ async function waitForRegistration(
     }
     await new Promise((r) => setTimeout(r, intervalMs));
   }
-  throw new Error(`app "${entry.slug}" never registered with the gateway after ${attempts * intervalMs / 1000}s`);
+  throw new Error(`app "${entry.slug}" never registered with the gateway after ${(attempts * intervalMs) / 1000}s`);
 }
 
 /**
@@ -189,11 +182,7 @@ async function waitForRegistration(
  *   from the git tag).
  * Returns the ref actually used and the version it was stamped with.
  */
-async function resolveImage(
-  entry: CatalogEntry,
-  opts: InstallOptions,
-  requestedVersion?: string,
-): Promise<{ ref: string; version: string }> {
+async function resolveImage(entry: CatalogEntry, opts: InstallOptions, requestedVersion?: string): Promise<{ ref: string; version: string }> {
   if (opts.config.TWODB_APP_IMAGE_REGISTRY) {
     const version = requestedVersion ?? "latest";
     const ref = registryImageRef(opts.config, entry, version);

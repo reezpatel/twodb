@@ -49,11 +49,7 @@ function ModelListWithFilter({
   onSetDefault: (modelId: string) => void;
 }) {
   const [query, setQuery] = useState("");
-  const filtered = query.trim()
-    ? models.filter((m) =>
-        (m.modelId + " " + (m.displayName ?? "")).toLowerCase().includes(query.trim().toLowerCase()),
-      )
-    : models;
+  const filtered = query.trim() ? models.filter((m) => (m.modelId + " " + (m.displayName ?? "")).toLowerCase().includes(query.trim().toLowerCase())) : models;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col px-2">
@@ -66,24 +62,16 @@ function ModelListWithFilter({
           className="w-full bg-transparent py-1 font-sans text-[13px] text-ink outline-none placeholder:text-ink-muted/60"
         />
         {query ? (
-          <button
-            aria-label="Clear search"
-            className="shrink-0 text-ink-muted hover:text-ink"
-            onClick={() => setQuery("")}
-          >
+          <button aria-label="Clear search" className="shrink-0 text-ink-muted hover:text-ink" onClick={() => setQuery("")}>
             <X className="size-3.5" strokeWidth={2} />
           </button>
         ) : null}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
         {filtered.length === 0 ? (
-          <p className="px-2 py-2 text-center text-[12px] text-ink-muted">
-            Nothing matches "{query}" — try a different search.
-          </p>
+          <p className="px-2 py-2 text-center text-[12px] text-ink-muted">Nothing matches "{query}" — try a different search.</p>
         ) : (
-          filtered.map((m) => (
-            <ModelRow key={m.modelId} m={m} isDefault={m.modelId === defaultModel} onSetDefault={onSetDefault} />
-          ))
+          filtered.map((m) => <ModelRow key={m.modelId} m={m} isDefault={m.modelId === defaultModel} onSetDefault={onSetDefault} />)
         )}
       </div>
     </div>
@@ -93,15 +81,7 @@ function ModelListWithFilter({
 /** One model row: display name + mono id on the left, metric chips right.
  * Clicking makes it the connection's default (PATCH default_model) — also
  * gives no-listing providers a testable default. */
-function ModelRow({
-  m,
-  isDefault,
-  onSetDefault,
-}: {
-  m: CachedModel;
-  isDefault: boolean;
-  onSetDefault: (modelId: string) => void;
-}) {
+function ModelRow({ m, isDefault, onSetDefault }: { m: CachedModel; isDefault: boolean; onSetDefault: (modelId: string) => void }) {
   const fmtCost = (v: number | null) => (v === null ? null : `$${v < 10 ? v.toFixed(2) : v.toFixed(0)}/M`);
   const inPrice = fmtCost(m.costInput);
   const outPrice = fmtCost(m.costOutput);
@@ -136,11 +116,7 @@ function ModelRow({
         </span>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
-        {ctx ? (
-          <span className="rounded-[4px] bg-stone px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-muted">
-            {ctx} ctx
-          </span>
-        ) : null}
+        {ctx ? <span className="rounded-[4px] bg-stone px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-muted">{ctx} ctx</span> : null}
         {inPrice || outPrice ? (
           <span className="rounded-[4px] bg-stone px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-muted">
             {inPrice ?? "?"} / {outPrice ?? "?"}

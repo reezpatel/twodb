@@ -15,7 +15,12 @@ export const chromeStore: LocalStore = {
     return out;
   },
   async create(parentId, index, node) {
-    const r = await chrome.bookmarks.create({ parentId, ...(index !== undefined ? { index } : {}), title: node.title, ...(node.url !== undefined ? { url: node.url } : {}) });
+    const r = await chrome.bookmarks.create({
+      parentId,
+      ...(index !== undefined ? { index } : {}),
+      title: node.title,
+      ...(node.url !== undefined ? { url: node.url } : {}),
+    });
     return r.id;
   },
   async update(id, patch) {

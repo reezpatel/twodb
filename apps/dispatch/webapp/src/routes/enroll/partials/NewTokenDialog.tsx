@@ -30,7 +30,12 @@ export function NewTokenDialog(props: NewTokenDialogProps) {
   };
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) props.onClose(); }}>
+    <Dialog
+      open
+      onOpenChange={(o) => {
+        if (!o) props.onClose();
+      }}
+    >
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{created ? "Key created" : "New enrollment key"}</DialogTitle>
@@ -41,14 +46,13 @@ export function NewTokenDialog(props: NewTokenDialogProps) {
               Run this on any machine to join — shown <strong>only once</strong>:
             </p>
             <pre className="overflow-x-auto rounded-md border border-outline bg-surface-muted p-3 text-[11px] leading-relaxed">
-two-runner --gateway {consoleUrl()} \
-  --enroll {created.key} [--name my-machine] [--microvm]
+              two-runner --gateway {consoleUrl()} \ --enroll {created.key} [--name my-machine] [--microvm]
             </pre>
-            <p className="text-[12px] text-ink-muted">
-              Works for any number of machines until it expires or is revoked.
-            </p>
+            <p className="text-[12px] text-ink-muted">Works for any number of machines until it expires or is revoked.</p>
             <div className="flex justify-end">
-              <Button size="sm" variant="secondary" onClick={props.onClose}>Done</Button>
+              <Button size="sm" variant="secondary" onClick={props.onClose}>
+                Done
+              </Button>
             </div>
           </div>
         ) : (
@@ -63,7 +67,9 @@ two-runner --gateway {consoleUrl()} \
             </div>
             {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
             <div className="flex justify-end gap-2">
-              <Button size="sm" variant="ghost" onClick={props.onClose}>Cancel</Button>
+              <Button size="sm" variant="ghost" onClick={props.onClose}>
+                Cancel
+              </Button>
               <Button size="sm" variant="primary" disabled={props.busy} onClick={() => void submit()}>
                 {props.busy ? "Creating…" : "Create token"}
               </Button>

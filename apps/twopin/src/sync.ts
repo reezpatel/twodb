@@ -44,15 +44,37 @@ export type PushOp =
 const validId = (id: unknown): id is string => typeof id === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(id);
 
 export async function ensureDeletedFolder(db: Kysely<TwoPinDb>, workspaceId: string, userId: string | null): Promise<string> {
-  const found = await db.selectFrom("bookmark_folder").select("id").where("workspace_id", "=", workspaceId).where("system_kind", "=", "deleted").executeTakeFirst();
+  const found = await db
+    .selectFrom("bookmark_folder")
+    .select("id")
+    .where("workspace_id", "=", workspaceId)
+    .where("system_kind", "=", "deleted")
+    .executeTakeFirst();
   if (found) return found.id;
   const id = ulid();
-  await db.insertInto("bookmark_folder").values({ id, workspace_id: workspaceId, name: "Deleted", parent_id: null, position: 1e12, system_kind: "deleted", prev_parent_id: null, created_by: userId }).execute();
+  await db
+    .insertInto("bookmark_folder")
+    .values({
+      id,
+      workspace_id: workspaceId,
+      name: "Deleted",
+      parent_id: null,
+      position: 1e12,
+      system_kind: "deleted",
+      prev_parent_id: null,
+      created_by: userId,
+    })
+    .execute();
   return id;
 }
 
 /** Ids of the Deleted folder and every folder under it. */
-async function deletedSubtree(db: Kysely<TwoPinDb>, workspaceId: string, deletedId: string, folders?: { id: string; parent_id: string | null }[]): Promise<Set<string>> {
+async function deletedSubtree(
+  db: Kysely<TwoPinDb>,
+  workspaceId: string,
+  deletedId: string,
+  folders?: { id: string; parent_id: string | null }[],
+): Promise<Set<string>> {
   const rows = folders ?? (await db.selectFrom("bookmark_folder").select(["id", "parent_id"]).where("workspace_id", "=", workspaceId).execute());
   const kids = new Map<string, string[]>();
   for (const r of rows) if (r.parent_id) kids.set(r.parent_id, [...(kids.get(r.parent_id) ?? []), r.id]);
@@ -66,28 +88,57 @@ async function deletedSubtree(db: Kysely<TwoPinDb>, workspaceId: string, deleted
 export async function touchSubtree(db: Kysely<TwoPinDb>, workspaceId: string, folderId: string): Promise<void> {
   const rows = await db.selectFrom("bookmark_folder").select(["id", "parent_id"]).where("workspace_id", "=", workspaceId).execute();
   const sub = [...(await deletedSubtree(db, workspaceId, folderId, rows))];
-  await db.updateTable("bookmark_folder").set({ updated_at: sql`now()` as never }).where("workspace_id", "=", workspaceId).where("id", "in", sub).execute();
-  await db.updateTable("bookmark").set({ updated_at: sql`now()` as never }).where("workspace_id", "=", workspaceId).where("folder_id", "in", sub).execute();
+  await db
+    .updateTable("bookmark_folder")
+    .set({ updated_at: sql`now()` as never })
+    .where("workspace_id", "=", workspaceId)
+    .where("id", "in", sub)
+    .execute();
+  await db
+    .updateTable("bookmark")
+    .set({ updated_at: sql`now()` as never })
+    .where("workspace_id", "=", workspaceId)
+    .where("folder_id", "in", sub)
+    .execute();
 }
 
 export async function listChanges(db: Kysely<TwoPinDb>, workspaceId: string, userId: string | null, since: number) {
   const deletedId = await ensureDeletedFolder(db, workspaceId, userId);
   // Read the head first and cap by it: a write landing mid-read gets a higher rev and is picked up next time.
-  const head = await sql<{ rev: string }>`select coalesce(greatest((select max(rev) from bookmark where workspace_id = ${workspaceId}), (select max(rev) from bookmark_folder where workspace_id = ${workspaceId})), 0) as rev`.execute(db);
+  const head = await sql<{
+    rev: string;
+  }>`select coalesce(greatest((select max(rev) from bookmark where workspace_id = ${workspaceId}), (select max(rev) from bookmark_folder where workspace_id = ${workspaceId})), 0) as rev`.execute(
+    db,
+  );
   const headRev = String(head.rows[0]?.rev ?? 0);
   const all = await db.selectFrom("bookmark_folder").select(["id", "parent_id"]).where("workspace_id", "=", workspaceId).execute();
   const dead = await deletedSubtree(db, workspaceId, deletedId, all);
-  const fRows = await db.selectFrom("bookmark_folder").selectAll().where("workspace_id", "=", workspaceId).where("rev", ">", String(since) as never).where("rev", "<=", headRev as never).orderBy("rev").execute();
+  const fRows = await db
+    .selectFrom("bookmark_folder")
+    .selectAll()
+    .where("workspace_id", "=", workspaceId)
+    .where("rev", ">", String(since) as never)
+    .where("rev", "<=", headRev as never)
+    .orderBy("rev")
+    .execute();
   const bRows = await db
     .selectFrom("bookmark")
     .select(["id", "folder_id", "url", "title", "position", "rev"])
     .where("workspace_id", "=", workspaceId)
-    .where("rev", ">", String(since) as never).where("rev", "<=", headRev as never)
+    .where("rev", ">", String(since) as never)
+    .where("rev", "<=", headRev as never)
     .orderBy("rev")
     .execute();
   const folders: FolderOut[] = fRows
     .filter((f) => f.id !== deletedId)
-    .map((f) => ({ id: f.id, parentId: f.parent_id === deletedId ? null : f.parent_id, name: f.name, position: Number(f.position), rev: Number(f.rev), deleted: dead.has(f.id) }));
+    .map((f) => ({
+      id: f.id,
+      parentId: f.parent_id === deletedId ? null : f.parent_id,
+      name: f.name,
+      position: Number(f.position),
+      rev: Number(f.rev),
+      deleted: dead.has(f.id),
+    }));
   const bookmarks: BookmarkOut[] = bRows.map((b) => ({
     id: b.id,
     folderId: b.folder_id,
@@ -107,7 +158,8 @@ export async function applyPush(db: Kysely<TwoPinDb>, ctx: Pick<ForwardedContext
   const resolve = (id: string | null | undefined) => id ?? null;
 
   await db.transaction().execute(async (trx) => {
-    const folderOk = async (id: string | null) => id == null || !!(await trx.selectFrom("bookmark_folder").select("id").where("workspace_id", "=", ws).where("id", "=", id).executeTakeFirst());
+    const folderOk = async (id: string | null) =>
+      id == null || !!(await trx.selectFrom("bookmark_folder").select("id").where("workspace_id", "=", ws).where("id", "=", id).executeTakeFirst());
     /** True when `target` is `id` or inside it (cycle guard). */
     const isInside = async (id: string, target: string | null) => {
       const rows = await trx.selectFrom("bookmark_folder").select(["id", "parent_id"]).where("workspace_id", "=", ws).execute();
@@ -127,14 +179,43 @@ export async function applyPush(db: Kysely<TwoPinDb>, ctx: Pick<ForwardedContext
           if (!validId(op.id)) throw new Error("invalid id");
           const have = await trx.selectFrom("bookmark_folder").select("workspace_id").where("id", "=", op.id).executeTakeFirst();
           if (have && have.workspace_id !== ws) throw new Error("id in use");
-          if (!have) await trx.insertInto("bookmark_folder").values({ id: op.id, workspace_id: ws, name: op.name, parent_id: parentId, position: op.position ?? 0, system_kind: null, prev_parent_id: null, created_by: ctx.userId }).execute();
+          if (!have)
+            await trx
+              .insertInto("bookmark_folder")
+              .values({
+                id: op.id,
+                workspace_id: ws,
+                name: op.name,
+                parent_id: parentId,
+                position: op.position ?? 0,
+                system_kind: null,
+                prev_parent_id: null,
+                created_by: ctx.userId,
+              })
+              .execute();
         } else if (op.op === "createBookmark") {
           const folderId = resolve(op.folderId);
           if (!(await folderOk(folderId))) throw new Error("folder not found");
           if (!validId(op.id)) throw new Error("invalid id");
           const have = await trx.selectFrom("bookmark").select("workspace_id").where("id", "=", op.id).executeTakeFirst();
           if (have && have.workspace_id !== ws) throw new Error("id in use");
-          if (!have) await trx.insertInto("bookmark").values({ id: op.id, workspace_id: ws, folder_id: folderId, url: op.url, title: op.title ?? null, description: null, favicon: null, favicon_content_type: null, position: op.position ?? 0, prev_folder_id: null, created_by: ctx.userId }).execute();
+          if (!have)
+            await trx
+              .insertInto("bookmark")
+              .values({
+                id: op.id,
+                workspace_id: ws,
+                folder_id: folderId,
+                url: op.url,
+                title: op.title ?? null,
+                description: null,
+                favicon: null,
+                favicon_content_type: null,
+                position: op.position ?? 0,
+                prev_folder_id: null,
+                created_by: ctx.userId,
+              })
+              .execute();
         } else if (op.op === "updateFolder") {
           const id = resolve(op.id)!;
           const cur = await trx.selectFrom("bookmark_folder").selectAll().where("workspace_id", "=", ws).where("id", "=", id).executeTakeFirst();
@@ -172,7 +253,8 @@ export async function applyPush(db: Kysely<TwoPinDb>, ctx: Pick<ForwardedContext
           const cur = await trx.selectFrom("bookmark_folder").selectAll().where("workspace_id", "=", ws).where("id", "=", id).executeTakeFirst();
           if (cur && !cur.system_kind) {
             const dead = await deletedSubtree(trx as never, ws, deletedId);
-            if (!dead.has(id)) await trx.updateTable("bookmark_folder").set({ prev_parent_id: cur.parent_id, parent_id: deletedId }).where("id", "=", id).execute();
+            if (!dead.has(id))
+              await trx.updateTable("bookmark_folder").set({ prev_parent_id: cur.parent_id, parent_id: deletedId }).where("id", "=", id).execute();
             if (!dead.has(id)) await touchSubtree(trx as never, ws, id);
           }
         } else if (op.op === "deleteBookmark") {
@@ -180,7 +262,8 @@ export async function applyPush(db: Kysely<TwoPinDb>, ctx: Pick<ForwardedContext
           const cur = await trx.selectFrom("bookmark").selectAll().where("workspace_id", "=", ws).where("id", "=", id).executeTakeFirst();
           if (cur) {
             const dead = await deletedSubtree(trx as never, ws, deletedId);
-            if (!(cur.folder_id && dead.has(cur.folder_id))) await trx.updateTable("bookmark").set({ prev_folder_id: cur.folder_id, folder_id: deletedId }).where("id", "=", id).execute();
+            if (!(cur.folder_id && dead.has(cur.folder_id)))
+              await trx.updateTable("bookmark").set({ prev_folder_id: cur.folder_id, folder_id: deletedId }).where("id", "=", id).execute();
           }
         }
         await sql`release savepoint s`.execute(trx);
@@ -194,7 +277,11 @@ export async function applyPush(db: Kysely<TwoPinDb>, ctx: Pick<ForwardedContext
 }
 
 /** Restore from Deleted: back to the remembered parent if it still lives outside Deleted, else top level. */
-export async function restoreItems(db: Kysely<TwoPinDb>, ctx: Pick<ForwardedContext, "workspaceId" | "userId">, input: { bookmarkIds?: string[]; folderIds?: string[] }) {
+export async function restoreItems(
+  db: Kysely<TwoPinDb>,
+  ctx: Pick<ForwardedContext, "workspaceId" | "userId">,
+  input: { bookmarkIds?: string[]; folderIds?: string[] },
+) {
   const ws = ctx.workspaceId;
   const deletedId = await ensureDeletedFolder(db, ws, ctx.userId);
   let restored = 0;
@@ -205,16 +292,36 @@ export async function restoreItems(db: Kysely<TwoPinDb>, ctx: Pick<ForwardedCont
       return (await trx.selectFrom("bookmark_folder").select("id").where("workspace_id", "=", ws).where("id", "=", id).executeTakeFirst())?.id ?? null;
     };
     for (const id of input.folderIds ?? []) {
-      const f = await trx.selectFrom("bookmark_folder").selectAll().where("workspace_id", "=", ws).where("id", "=", id).where("parent_id", "=", deletedId).executeTakeFirst();
+      const f = await trx
+        .selectFrom("bookmark_folder")
+        .selectAll()
+        .where("workspace_id", "=", ws)
+        .where("id", "=", id)
+        .where("parent_id", "=", deletedId)
+        .executeTakeFirst();
       if (!f) continue;
-      await trx.updateTable("bookmark_folder").set({ parent_id: await liveTarget(f.prev_parent_id), prev_parent_id: null }).where("id", "=", id).execute();
+      await trx
+        .updateTable("bookmark_folder")
+        .set({ parent_id: await liveTarget(f.prev_parent_id), prev_parent_id: null })
+        .where("id", "=", id)
+        .execute();
       await touchSubtree(trx as never, ws, id);
       restored++;
     }
     for (const id of input.bookmarkIds ?? []) {
-      const b = await trx.selectFrom("bookmark").selectAll().where("workspace_id", "=", ws).where("id", "=", id).where("folder_id", "in", [...dead]).executeTakeFirst();
+      const b = await trx
+        .selectFrom("bookmark")
+        .selectAll()
+        .where("workspace_id", "=", ws)
+        .where("id", "=", id)
+        .where("folder_id", "in", [...dead])
+        .executeTakeFirst();
       if (!b) continue;
-      await trx.updateTable("bookmark").set({ folder_id: await liveTarget(b.prev_folder_id), prev_folder_id: null }).where("id", "=", id).execute();
+      await trx
+        .updateTable("bookmark")
+        .set({ folder_id: await liveTarget(b.prev_folder_id), prev_folder_id: null })
+        .where("id", "=", id)
+        .execute();
       restored++;
     }
   });
@@ -222,18 +329,31 @@ export async function restoreItems(db: Kysely<TwoPinDb>, ctx: Pick<ForwardedCont
 }
 
 /** Permanently removes items that are inside Deleted. No ids → empties the whole Deleted folder. */
-export async function purgeDeleted(db: Kysely<TwoPinDb>, ctx: Pick<ForwardedContext, "workspaceId" | "userId">, input: { bookmarkIds?: string[]; folderIds?: string[] }) {
+export async function purgeDeleted(
+  db: Kysely<TwoPinDb>,
+  ctx: Pick<ForwardedContext, "workspaceId" | "userId">,
+  input: { bookmarkIds?: string[]; folderIds?: string[] },
+) {
   const ws = ctx.workspaceId;
   const deletedId = await ensureDeletedFolder(db, ws, ctx.userId);
   const dead = await deletedSubtree(db, ws, deletedId);
   const all = !input.bookmarkIds && !input.folderIds;
   let purged = 0;
   await db.transaction().execute(async (trx) => {
-    const fids = (all ? [...dead].filter((x) => x !== deletedId) : (input.folderIds ?? []).filter((x) => dead.has(x) && x !== deletedId));
+    const fids = all ? [...dead].filter((x) => x !== deletedId) : (input.folderIds ?? []).filter((x) => dead.has(x) && x !== deletedId);
     const bq = trx.deleteFrom("bookmark").where("workspace_id", "=", ws);
     if (all) purged += Number((await bq.where("folder_id", "in", [...dead]).executeTakeFirst()).numDeletedRows);
-    else if (input.bookmarkIds?.length) purged += Number((await bq.where("id", "in", input.bookmarkIds).where("folder_id", "in", [...dead]).executeTakeFirst()).numDeletedRows);
-    if (fids.length) purged += Number((await trx.deleteFrom("bookmark_folder").where("workspace_id", "=", ws).where("id", "in", fids).executeTakeFirst()).numDeletedRows);
+    else if (input.bookmarkIds?.length)
+      purged += Number(
+        (
+          await bq
+            .where("id", "in", input.bookmarkIds)
+            .where("folder_id", "in", [...dead])
+            .executeTakeFirst()
+        ).numDeletedRows,
+      );
+    if (fids.length)
+      purged += Number((await trx.deleteFrom("bookmark_folder").where("workspace_id", "=", ws).where("id", "in", fids).executeTakeFirst()).numDeletedRows);
   });
   return { purged };
 }

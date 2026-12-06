@@ -9,7 +9,11 @@ export const configSchema = z.object({
   TWODB_DATA_KEY: z.string().optional(),
   HTTP_URL: z.string().url().default("http://localhost:6410"),
   /** Max upload size for images/covers, bytes. */
-  MAX_ASSET_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
+  MAX_ASSET_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(10 * 1024 * 1024),
 });
 
 export type GardenConfig = z.infer<typeof configSchema>;

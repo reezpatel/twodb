@@ -21,8 +21,8 @@ export function CreateKeyDialog({ busy, onCreate }: { busy: boolean; onCreate: (
           <Label htmlFor="key-name">Key name</Label>
           <Input id="key-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. twodb-cli on my laptop" />
           <p className="text-[13px] text-ink-muted">
-            The raw key (<code className="font-mono">twodb_…</code>) is shown exactly once, right after creation. Only its SHA-256
-            hash is stored. Use it as the <code className="font-mono">x-api-key</code> header on gateway calls.
+            The raw key (<code className="font-mono">twodb_…</code>) is shown exactly once, right after creation. Only its SHA-256 hash is stored. Use it as the{" "}
+            <code className="font-mono">x-api-key</code> header on gateway calls.
           </p>
         </div>
         <DialogFooter>

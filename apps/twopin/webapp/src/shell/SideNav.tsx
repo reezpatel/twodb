@@ -36,8 +36,7 @@ export function SideNav({ open, onOpenChange, section }: { open: boolean; onOpen
   ];
 
   // Active id derives from the route: /bookmarks, /settings, /boards (all), /boards/:id.
-  const activeId =
-    section === "bookmarks" || section === "settings" ? section : tp.selectedBoardId ? BOARD + tp.selectedBoardId : "boards";
+  const activeId = section === "bookmarks" || section === "settings" ? section : tp.selectedBoardId ? BOARD + tp.selectedBoardId : "boards";
 
   const footerItems = [
     ...(install.visible ? [{ id: "install", title: "Install app", icon: Download }] : []),
@@ -69,4 +68,3 @@ export function SideNav({ open, onOpenChange, section }: { open: boolean; onOpen
     />
   );
 }
-

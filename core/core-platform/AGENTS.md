@@ -3,6 +3,7 @@
 Read `README.md` first.
 
 ## Boundaries
+
 - `manifest` is the only place that converts Zod schemas to JSON Schema /
   markdown. If an app needs custom doc formatting, extend the generator
   here (so every app benefits), don't hand-roll a second generator.
@@ -19,6 +20,7 @@ Read `README.md` first.
   for everyone.
 
 ## When changing `auth`
+
 - Keep `emailAndPassword: { enabled: false }` — passwordless is a product
   decision, not an oversight.
 - API keys are workspace-scoped only, never space-scoped — don't add

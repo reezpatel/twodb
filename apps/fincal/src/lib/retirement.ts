@@ -38,7 +38,8 @@ function accumulate(opening: number, saving: number, stepUpPct: number, preRetur
 export function projectRetirement(p: RetirementInput, openingCorpus: number): RetirementProjection {
   const yearsToRetire = Math.max(0, p.retirementAge - p.currentAge);
   const yearsInRetirement = Math.max(0, p.lifeExpectancy - p.retirementAge);
-  const infl = p.inflation / 100, post = p.postReturn / 100;
+  const infl = p.inflation / 100,
+    post = p.postReturn / 100;
   const annualAtRet = p.monthlyExpense * 12 * Math.pow(1 + infl, yearsToRetire);
 
   // Corpus needed at retirement: PV of inflation-growing withdrawals taken at the start of each year.
@@ -65,16 +66,23 @@ export function projectRetirement(p: RetirementInput, openingCorpus: number): Re
   for (let i = 0; i < yearsInRetirement; i++) {
     rb = (rb - annualAtRet * Math.pow(1 + infl, i)) * (1 + post);
     const age = p.retirementAge + i + 1;
-    if (rb < 0 && depletes === null) { depletes = age - 1; rb = 0; }
+    if (rb < 0 && depletes === null) {
+      depletes = age - 1;
+      rb = 0;
+    }
     series.push({ age, balance: Math.round(Math.max(0, rb)), phase: "retired" });
   }
   return {
-    yearsToRetire, yearsInRetirement,
+    yearsToRetire,
+    yearsInRetirement,
     monthlyExpenseAtRetirement: Math.round(annualAtRet / 12),
-    requiredCorpus: Math.round(required), projectedCorpus: Math.round(projected),
+    requiredCorpus: Math.round(required),
+    projectedCorpus: Math.round(projected),
     shortfall: Math.round(Math.max(0, required - projected)),
     coveragePct: required > 0 ? Math.round((projected / required) * 1000) / 10 : 100,
     requiredMonthlySaving: Math.round(requiredMonthlySaving),
-    depletesAtAge: depletes, onTrack: projected >= required, series,
+    depletesAtAge: depletes,
+    onTrack: projected >= required,
+    series,
   };
 }

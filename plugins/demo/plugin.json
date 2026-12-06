@@ -1,0 +1,71 @@
+{
+  "manifestVersion": 1,
+  "id": "demo",
+  "name": "Demo Notes",
+  "version": "1.0.0",
+  "description": "Reference TwoDB Effect plugin: notes, attachments, preferences, notifications and isolation tests.",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "route": "/demo",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": true,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "allow-all-internal",
+    "requests": [
+      "storage.read",
+      "storage.write",
+      "storage.delete",
+      "storage.share",
+      "preferences.read",
+      "preferences.write",
+      "notifications.send",
+      "spaces.validate"
+    ],
+    "publishes": ["demo.note.created"],
+    "subscribes": []
+  },
+  "delegations": [],
+  "rpc": [
+    {
+      "method": "notes.list",
+      "description": "List notes in the active workspace, limited to the selected Spaces.",
+      "example": {}
+    },
+    {
+      "method": "notes.create",
+      "description": "Create a note with an optional text attachment, saved preference, and creation notification.",
+      "example": {
+        "title": "Example note",
+        "body": "Created from the plugin RPC inspector.",
+        "spaceId": "space-id",
+        "attachmentText": "Optional attachment contents"
+      }
+    },
+    {
+      "method": "notes.attachmentLink",
+      "description": "Create a temporary download URL for an accessible note attachment.",
+      "example": {
+        "key": "notes/note-id/content.txt"
+      }
+    },
+    {
+      "method": "preferences.get",
+      "description": "Read a user-scoped Demo preference by key.",
+      "example": {
+        "key": "demo.lastspace"
+      }
+    }
+  ]
+}

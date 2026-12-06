@@ -13,4 +13,7 @@ export const addMonths = (month: string, delta: number) => {
   const t = y * 12 + (m - 1) + delta;
   return `${Math.floor(t / 12)}-${pad((t % 12) + 1)}`;
 };
-export const daysInMonth = (month: string) => { const [y, m] = month.split("-").map(Number); return new Date(y, m, 0).getDate(); };
+export const daysInMonth = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(y, m, 0).getDate();
+};

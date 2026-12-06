@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  gatewayClient,
-  type RegisteredAppSummary,
-  type AppStatus,
-  type CatalogEntry,
-} from "../../../lib/gateway-client.js";
+import { gatewayClient, type RegisteredAppSummary, type AppStatus, type CatalogEntry } from "../../../lib/gateway-client.js";
 
 /** Business hook: loads + refreshes the app list, merged with the static
  * install catalog (catalog entries not yet registered appear as
@@ -16,10 +11,7 @@ export function useAppsRegistryData() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const [registered, catalogEntries] = await Promise.all([
-      gatewayClient.listApps(),
-      gatewayClient.listCatalog().catch(() => [] as CatalogEntry[]),
-    ]);
+    const [registered, catalogEntries] = await Promise.all([gatewayClient.listApps(), gatewayClient.listCatalog().catch(() => [] as CatalogEntry[])]);
     setApps(registered);
     setCatalog(catalogEntries);
     setLoading(false);

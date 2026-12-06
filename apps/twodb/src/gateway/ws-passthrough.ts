@@ -1,11 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import type { FastifyRequest } from "fastify";
 import * as net from "node:net";
+import * as tls from "node:tls";
 import type { RegisteredAppRow } from "../db/sqlite.js";
 import { pickTransport, createDialer } from "@twodb/core-platform/transport";
 import { GATEWAY_HOST_ID } from "./proxy.js";
 import { isDeclaredWebsocketPath, isInternalPath } from "./ws-paths.js";
-
 
 /**
  * WebSocket passthrough: bridges `GET /apps/:slug/*` upgrade requests to
@@ -41,9 +41,33 @@ export function registerWsPassthrough(
   getApp: (slug: string) => Promise<RegisteredAppRow | undefined>,
   verifyToken: (slug: string, token: string) => Promise<unknown>,
   routeHost: (req: Pick<import("node:http").IncomingMessage, "url" | "headers">) => string = (req) => req.url ?? "/",
+  consoleUrl?: string,
 ): void {
   app.server.on("upgrade", async (req, socket, head) => {
     const url = new URL(routeHost(req), "http://internal");
+    if (url.pathname === "/apps/dispatch/api/runner-ws" && consoleUrl) {
+      const target = new URL(consoleUrl);
+      const out =
+        target.protocol === "https:"
+          ? tls.connect({ host: target.hostname, port: Number(target.port || 443), servername: target.hostname })
+          : net.connect({ host: target.hostname, port: Number(target.port || 80) });
+      out.once(target.protocol === "https:" ? "secureConnect" : "connect", () => {
+        const path = `/api/plugin-ws/dispatch/runner-ws${url.search}`;
+        const headers = Object.entries(req.headers)
+          .filter(([key]) => key.toLowerCase() !== "host")
+          .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(",") : value}\r\n`)
+          .join("");
+        out.write(`GET ${path} HTTP/1.1\r\nHost: ${target.host}\r\n${headers}\r\n`);
+        if (head.length) out.write(head);
+        socket.pipe(out);
+        out.pipe(socket);
+      });
+      out.on("error", () => socket.destroy());
+      socket.on("error", () => out.destroy());
+      return;
+    }
+    const originalUrl = req.url;
+    void originalUrl;
     // Browsers can't set headers on WebSocket: the webapp lib passes its session token as
     // ?access_token=. Promote it to Authorization (unless a real header is present) and never
     // forward it to the app.

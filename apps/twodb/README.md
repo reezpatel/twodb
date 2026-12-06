@@ -6,10 +6,12 @@ schema/role provisioning, and the Gateway every other app's traffic is
 proxied through.
 
 ## Run locally
+
 ```bash
 cp .env.example .env   # fill in TWODB_PG_ADMIN_URL, AUTH_SECRET at minimum
 pnpm --filter @twodb/app-twodb dev
 ```
+
 On first run it bootstraps its own control-plane SQLite file
 (`TWODB_SQLITE_FILE`, default `./.data/twodb-control-plane.sqlite`) —
 including better-auth's own tables via `migrateAuthEngine()` — no separate
@@ -21,7 +23,7 @@ including better-auth's own tables via `migrateAuthEngine()` — no separate
 no `/internal/manifest` anymore. An app (TwoDB-managed container or one you
 run yourself) uses `@twodb/twodb-core`'s `connectTwoDb()` on boot:
 
-1. **Authenticate.** Either with an *app token* (`TWODB_APP_TOKEN`) or with
+1. **Authenticate.** Either with an _app token_ (`TWODB_APP_TOKEN`) or with
    the shared `TWODB_REGISTRATION_SECRET`, which mints a token on the fly.
    - **Managed** (TwoDB runs the container): the orchestrator mints a
      **non-expiring** token (only its sha256 is stored in `app_token`) and
@@ -43,6 +45,7 @@ run yourself) uses `@twodb/twodb-core`'s `connectTwoDb()` on boot:
    re-fetching never changes them (only `provision-db {rotate:true}` does).
 
 ### What the gateway does with callers
+
 Every request may carry `x-twodb-app: <slug>` + `x-twodb-token: <token>`.
 The gateway validates them against `app_token`, **always strips
 `x-twodb-token`**, and sets `x-gateway-verified: true|false` (an inbound
@@ -50,28 +53,33 @@ value of that header is never trusted); a verified call also forwards
 `x-twodb-app`. `twodb-core`'s `callerApp(headers)` reads this on the app side.
 
 ### User vs machine requests
+
 Any path with an `internal` segment (`/internal/…`, `/apps/<slug>/internal/…`,
 incl. WebSocket upgrades) is **user-session only**: workspace API keys and app
 tokens get `403`, anonymous `401`. Token rotation, token minting and
 storage admin endpoints are session-only too.
 
 ### Login with TwoDB
+
 Webapps use `@twodb/twodb-shared-frontend` (`<TwoDbAuthProvider>` +
 `<RequireTwoDbAuth>` → "Login using TwoDB" button). Flow: authorization code
-+ PKCE (S256) — app webapp → TwoDB webapp `/authorize` → one-time code
-(`POST /registry/oauth/authorize`, 60s, hashed, single use) →
-`POST /registry/oauth/token` → a session token the gateway accepts as
-`Authorization: Bearer` (WebSocket/EventSource use `?access_token=`, which the
-gateway promotes to the header and strips). Allowed redirect origins:
-`AUTH_TRUSTED_ORIGINS`, any port 6500–6599 on the same host, plus
-`TWODB_LOGIN_REDIRECT_ORIGINS`.
+
+- PKCE (S256) — app webapp → TwoDB webapp `/authorize` → one-time code
+  (`POST /registry/oauth/authorize`, 60s, hashed, single use) →
+  `POST /registry/oauth/token` → a session token the gateway accepts as
+  `Authorization: Bearer` (WebSocket/EventSource use `?access_token=`, which the
+  gateway promotes to the header and strips). Allowed redirect origins:
+  `AUTH_TRUSTED_ORIGINS`, any port 6500–6599 on the same host, plus
+  `TWODB_LOGIN_REDIRECT_ORIGINS`.
 
 ### Storage (S3)
+
 One global bucket configured on the control plane via `TWODB_S3_*` (like
 `TWODB_PG_ADMIN_URL`); each app gets its own key prefix and the shared
 credentials from `GET /registry/config`. There is no UI for it.
 
 ### Managed lifecycle
+
 `POST /orchestrator/apps/:slug/install` (async): provision the app's Postgres
 schema+role, mint the managed token, build/pull the image, start the container
 on `twodb-net` with only `TWODB_APP_TOKEN`, `TWODB_APP_SLUG`,
@@ -82,24 +90,17 @@ container + registry row + tokens; does NOT drop the Postgres schema).
 ## Versions & image sources
 
 Releases are driven by a **single git tag for the whole repo** — push
-`vX.Y.Z` and CI (`.github/workflows/release-app.yml`) publishes the Docker
-image of every app whose code changed since the previous tag as
-`ghcr.io/<owner>/app-<slug>:X.Y.Z` (+ `:latest`). Apps that didn't change
-aren't released, so per-app versions can lag behind — that's fine. Changes
-to shared code (`core/`, `blocks/`, the Dockerfile, the lockfile) release
-every app. Nothing builds or publishes on `main` pushes.
+`vX.Y.Z` and CI (`.github/workflows/release-app.yml`) publishes:
 
-Where an install gets its image depends on `TWODB_APP_IMAGE_REGISTRY`:
-- **Unset** (monorepo dev default) → built locally from the workspace
-  checkout via `deploy/docker/app.Dockerfile`, tagged
-  `twodb/<slug>:<package.json version>` (package.json only labels local
-  builds — the release version comes from the git tag).
-- **Set** (e.g. `ghcr.io/youruser`) → pulled from
-  `<registry>/app-<slug>:<version ?? latest>` — the images CI released.
+- `ghcr.io/<owner>/twodb-control:X.Y.Z` (+ `:latest`), the console, plugin
+  runtime, and gateway compatibility layer;
+- `@<owner>/plugin-demo`, `plugin-dispatch`, and `plugin-two-router` at
+  `X.Y.Z` on GitHub Packages (`https://npm.pkg.github.com`).
 
-Both `install` and `upgrade` accept an optional `{ "version": "X.Y.Z" }`
-body. The installed version + image ref are recorded and visible via
-`GET /orchestrator/apps/:slug/status`.
+Legacy per-app Docker images are no longer published. The Compose example runs
+only `twodb-control`, Postgres, and RustFS. Plugins are installed from exact
+GitHub Packages versions through the console's immutable artifact installer;
+no app containers or Docker socket are needed. Nothing publishes on `main` pushes.
 
 ## Local dev without Docker
 
@@ -114,11 +115,13 @@ curl -X POST -H "x-api-key: $KEY" $GW/orchestrator/apps/tworoute/issue-token    
 DATABASE_URL=... TWODB_PROVISION_TOKEN=... TWODB_GATEWAY_URL=http://localhost:6400 \
   pnpm --filter @twodb/app-tworoute dev
 ```
+
 The dev-mode app push-registers itself on boot (host → localhost works
 fine). `scripts/seed-test-identity.ts` mints a throwaway workspace API key
 for exactly this kind of headless testing.
 
 ## What lives where
+
 ```
 src/
 ├── config.ts                env schema (core-data/config)
@@ -173,6 +176,7 @@ and 6501+ (scaffolded apps); storybooks 6520+. `pnpm local` at the repo
 root boots all of it via turbo.
 
 ## How other apps plug in (once installed)
+
 1. Everything an app's frontend or other apps need from it flows through
    `GET/POST/... /apps/:slug/*` on the Gateway — never a direct connection.
 2. The Gateway resolves the caller's identity once (session or workspace
@@ -198,11 +202,11 @@ the custom domain itself.
 Every app image bundles its React webapp (`apps/<slug>/webapp` → `dist`, built by
 `deploy/docker/app.Dockerfile`) and its backend serves both on one port:
 
-| Path | What |
-|------|------|
-| `/api/*` | the app's API (REST, WebSocket, SSE). Handlers stay registered at short paths (`/boards`); `webappRewriteUrl` strips `/api` |
-| `/healthz`, `/_svc/*` | liveness probe / service-token app-to-app inbox (never prefixed) |
-| everything else | the SPA (`registerWebapp` — static assets + `index.html` fallback) |
+| Path                  | What                                                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `/api/*`              | the app's API (REST, WebSocket, SSE). Handlers stay registered at short paths (`/boards`); `webappRewriteUrl` strips `/api` |
+| `/healthz`, `/_svc/*` | liveness probe / service-token app-to-app inbox (never prefixed)                                                            |
+| everything else       | the SPA (`registerWebapp` — static assets + `index.html` fallback)                                                          |
 
 Shared code: `core/twodb-core/src/webapp.ts` (`webappRewriteUrl`, `registerWebapp`, `webappDist`, `appUiUrl`).
 The manifest `basePath` is `/apps/<slug>/api`, so the CLI, docs and federated search all resolve correctly.
@@ -223,7 +227,7 @@ The image built for `@twodb/app-twodb` also builds the shared Blocks Storybook a
 
 ### Full stack in one compose file
 
-`deploy/docker-compose.full.yaml` (+ `deploy/.env.full.example`) runs the control plane, all apps, Postgres and RustFS (S3-compatible object storage)
+`deploy/docker-compose.full.yaml` (+ `deploy/.env.full.example`) runs `twodb-control`, Postgres and RustFS (S3-compatible object storage). Demo, Dispatch, and Two Router are installed from GitHub Packages as exact plugin versions. Legacy per-app Docker images are no longer published.
 with persistent local data under one `DATA_DIR`. Only the gateway port is published. The mandatory
 environment variables are listed (and enforced with `${VAR:?}`) at the top of that file.
 
@@ -236,6 +240,7 @@ See `ENDPOINTS.md` / `MESSAGES.md` (generated — run `pnpm gen:docs`) for
 the exact header/payload contracts.
 
 ## Known stubs / not hardened yet
+
 - Registry pulls assume the images are public or the host's docker daemon is
   already logged in — there's no `TWODB_REGISTRY_TOKEN` handling yet.
 - Container status is only refreshed on demand (`GET .../status` or the

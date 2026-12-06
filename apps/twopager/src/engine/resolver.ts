@@ -87,7 +87,11 @@ export class SiteResolver {
     const files = new Map<string, FileEntry>();
     for (const r of rows as any[]) files.set(r.path, { path: r.path, sha256: r.sha256, size: Number(r.size), contentType: r.content_type });
     let config: SiteConfig;
-    try { config = parseSiteConfig((ver as any).config); } catch { config = {}; }
+    try {
+      config = parseSiteConfig((ver as any).config);
+    } catch {
+      config = {};
+    }
     const entry = { config, files };
     this.versions.set(versionId, entry);
     if (this.versions.size > MAX_VERSIONS) this.versions.delete(this.versions.keys().next().value!);

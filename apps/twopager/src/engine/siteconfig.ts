@@ -21,7 +21,23 @@ export const siteConfigSchema = z.object({
   rewrites: z.array(rewriteRule).max(100).optional(),
   redirects: z.array(redirectRule).max(100).optional(),
   headers: z
-    .array(z.object({ source, headers: z.array(z.object({ key: z.string().min(1).max(100).regex(/^[A-Za-z0-9-]+$/), value: z.string().max(2048) })).max(30) }))
+    .array(
+      z.object({
+        source,
+        headers: z
+          .array(
+            z.object({
+              key: z
+                .string()
+                .min(1)
+                .max(100)
+                .regex(/^[A-Za-z0-9-]+$/),
+              value: z.string().max(2048),
+            }),
+          )
+          .max(30),
+      }),
+    )
     .max(100)
     .optional(),
   /** File served (with status 404) when nothing matches. Default `404.html`. */

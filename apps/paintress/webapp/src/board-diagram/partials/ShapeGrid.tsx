@@ -11,7 +11,10 @@ function Preview({ pack, id }: { pack: string; id: string }) {
   const h = s.h * scale;
   return (
     <svg width={w + 4} height={h + 4} viewBox={`-2 -2 ${w + 4} ${h + 4}`}>
-      <path d={s.d(w, h)} style={{ fill: s.fill ?? theme.shapeFill, stroke: visibleStroke(s.stroke ?? theme.shapeStroke, theme), strokeWidth: s.heavy ? 2.5 : 1.2 }} />
+      <path
+        d={s.d(w, h)}
+        style={{ fill: s.fill ?? theme.shapeFill, stroke: visibleStroke(s.stroke ?? theme.shapeStroke, theme), strokeWidth: s.heavy ? 2.5 : 1.2 }}
+      />
       {s.marks && <path d={s.marks(w, h)} fill="none" style={{ stroke: visibleStroke(s.stroke ?? theme.shapeStroke, theme), strokeWidth: 1 }} />}
     </svg>
   );
@@ -48,7 +51,14 @@ export function ShapeGrid(props: {
       </div>
       <div className="grid grid-cols-3 gap-1">
         {shapes.map((s) => (
-          <PaletteItem key={s.id} title={s.label} label={s.label} payload={{ kind: "shape", pack: s.pack, shape: s.id }} active={sameSpec(props.armed as ArmedSpec | null, { kind: "shape", pack: s.pack, shape: s.id })} onClick={() => props.onArm(s.pack, s.id)}>
+          <PaletteItem
+            key={s.id}
+            title={s.label}
+            label={s.label}
+            payload={{ kind: "shape", pack: s.pack, shape: s.id }}
+            active={sameSpec(props.armed as ArmedSpec | null, { kind: "shape", pack: s.pack, shape: s.id })}
+            onClick={() => props.onArm(s.pack, s.id)}
+          >
             <Preview pack={s.pack} id={s.id} />
           </PaletteItem>
         ))}

@@ -7,7 +7,14 @@ import { normalizeFilePath } from "./paths.js";
 import { createAdminHostCheck as createAdminHostCheckForTest } from "./serve.js";
 
 const f = (p: string, ct = "text/html"): [string, FileEntry] => [p, { path: p, sha256: p.replace(/\W/g, "").padEnd(64, "0"), size: 1, contentType: ct }];
-const files = new Map<string, FileEntry>([f("index.html"), f("about.html"), f("docs/index.html"), f("app.js", "text/javascript"), f("404.html"), f("img/logo.png", "image/png")]);
+const files = new Map<string, FileEntry>([
+  f("index.html"),
+  f("about.html"),
+  f("docs/index.html"),
+  f("app.js", "text/javascript"),
+  f("404.html"),
+  f("img/logo.png", "image/png"),
+]);
 
 test("globs", () => {
   assert.deepEqual(matchGlob("/blog/:slug", "/blog/hello"), { slug: "hello" });
@@ -50,8 +57,16 @@ test("SPA rewrite: files win, everything else -> index.html", () => {
 
 test("explicit rewrites, redirects with params, order", () => {
   const c = {
-    redirects: [{ source: "/old/:slug", destination: "/new/:slug", type: 302 as const }, { source: "/ext", destination: "https://example.com/x" }, { source: "/bad", destination: "//evil.com" }, { source: "/js", destination: "javascript:alert(1)" }],
-    rewrites: [{ source: "/app/**", destination: "/index.html" }, { source: "/missing/**", destination: "/does-not-exist.html" }],
+    redirects: [
+      { source: "/old/:slug", destination: "/new/:slug", type: 302 as const },
+      { source: "/ext", destination: "https://example.com/x" },
+      { source: "/bad", destination: "//evil.com" },
+      { source: "/js", destination: "javascript:alert(1)" },
+    ],
+    rewrites: [
+      { source: "/app/**", destination: "/index.html" },
+      { source: "/missing/**", destination: "/does-not-exist.html" },
+    ],
   };
   assert.deepEqual(resolveRequest("/old/x", files, c), { kind: "redirect", location: "/new/x", status: 302 });
   assert.deepEqual(resolveRequest("/ext", files, c), { kind: "redirect", location: "https://example.com/x", status: 301 });
@@ -64,7 +79,18 @@ test("explicit rewrites, redirects with params, order", () => {
 });
 
 test("header rules", () => {
-  const c = { headers: [{ source: "**", headers: [{ key: "X-A", value: "1" }] }, { source: "/**/*.js", headers: [{ key: "Cache-Control", value: "immutable" }, { key: "X-A", value: "2" }] }] };
+  const c = {
+    headers: [
+      { source: "**", headers: [{ key: "X-A", value: "1" }] },
+      {
+        source: "/**/*.js",
+        headers: [
+          { key: "Cache-Control", value: "immutable" },
+          { key: "X-A", value: "2" },
+        ],
+      },
+    ],
+  };
   assert.deepEqual(headersFor("/a/b.js", c), { "x-a": "2", "cache-control": "immutable" });
   assert.deepEqual(headersFor("/a.html", c), { "x-a": "1" });
 });
@@ -76,7 +102,12 @@ test("path normalization", () => {
 
 test("zip: strips wrapper folder, skips junk, enforces limits", () => {
   const lim = { maxFiles: 10, maxFileBytes: 1000, maxTotalBytes: 5000 };
-  const zip = zipSync({ "site/index.html": strToU8("<h1>hi</h1>"), "site/css/a.css": strToU8("a{}"), "__MACOSX/site/._index.html": strToU8("x"), "site/.DS_Store": strToU8("x") });
+  const zip = zipSync({
+    "site/index.html": strToU8("<h1>hi</h1>"),
+    "site/css/a.css": strToU8("a{}"),
+    "__MACOSX/site/._index.html": strToU8("x"),
+    "site/.DS_Store": strToU8("x"),
+  });
   const e = extractZip(Buffer.from(zip), lim);
   assert.deepEqual(e.map((x) => x.path).sort(), ["css/a.css", "index.html"]);
   const flat = extractZip(Buffer.from(zipSync({ "index.html": strToU8("x"), "a/b.txt": strToU8("y") })), lim);

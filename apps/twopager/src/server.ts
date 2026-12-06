@@ -35,7 +35,9 @@ export async function buildServer(config: TwoPagerConfig, deps: { storage: Stora
   });
 
   // Raw zip uploads; JSON stays tolerant of bodiless requests that still carry a JSON content-type.
-  app.addContentTypeParser(["application/zip", "application/x-zip-compressed", "application/octet-stream"], { parseAs: "buffer" }, (_req, body, done) => done(null, body));
+  app.addContentTypeParser(["application/zip", "application/x-zip-compressed", "application/octet-stream"], { parseAs: "buffer" }, (_req, body, done) =>
+    done(null, body),
+  );
   app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body, done) => {
     try {
       done(null, body ? JSON.parse(body as string) : {});

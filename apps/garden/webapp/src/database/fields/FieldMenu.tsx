@@ -83,7 +83,15 @@ export function FieldMenu({ field, fields, actions, locked }: { field: Field; fi
         />
       </div>
       {!system && !locked ? (
-        <MenuButton icon={<FieldIcon type={field.type} />} trailing={<span className="inline-flex items-center gap-0.5">{typeLabel(field.type)} <ChevronRight size={12} /></span>} onClick={() => setPane("type")}>
+        <MenuButton
+          icon={<FieldIcon type={field.type} />}
+          trailing={
+            <span className="inline-flex items-center gap-0.5">
+              {typeLabel(field.type)} <ChevronRight size={12} />
+            </span>
+          }
+          onClick={() => setPane("type")}
+        >
           Type
         </MenuButton>
       ) : (
@@ -110,7 +118,12 @@ export function FieldMenu({ field, fields, actions, locked }: { field: Field; fi
       {!locked && field.type === "date" ? (
         <label className="flex items-center justify-between px-2 py-1.5 text-[13px]">
           Include time
-          <input type="checkbox" checked={!!field.config.date?.includeTime} onChange={(e) => save({ config: { ...field.config, date: { includeTime: e.target.checked } } })} className="accent-[var(--ion-deep)]" />
+          <input
+            type="checkbox"
+            checked={!!field.config.date?.includeTime}
+            onChange={(e) => save({ config: { ...field.config, date: { includeTime: e.target.checked } } })}
+            className="accent-[var(--ion-deep)]"
+          />
         </label>
       ) : null}
       {!locked && field.type === "relation" ? (

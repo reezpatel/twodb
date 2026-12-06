@@ -22,7 +22,9 @@ export function ViewTabs({ m }: { m: DatabaseViewModel }) {
             onClick={() => m.selectView(v.id)}
             className={cn(
               "relative flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13.5px] transition-colors",
-              active ? "text-ink after:absolute after:inset-x-2 after:-bottom-[5px] after:h-[2px] after:rounded-full after:bg-ink" : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink",
+              active
+                ? "text-ink after:absolute after:inset-x-2 after:-bottom-[5px] after:h-[2px] after:rounded-full after:bg-ink"
+                : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink",
             )}
           >
             <Icon size={15} strokeWidth={1.7} />

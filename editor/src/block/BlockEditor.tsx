@@ -26,4 +26,3 @@ export function BlockEditor(props: BlockEditorProps) {
     </div>
   );
 }
-

@@ -21,7 +21,11 @@ export function suggestionPopup<P extends { editor: Editor }>(component: Compone
       const rect = props.clientRect?.();
       if (!el || !rect) return;
       const virtual = { getBoundingClientRect: () => rect };
-      void computePosition(virtual, el, { placement: "bottom-start", strategy: "fixed", middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })] }).then(({ x, y }) => {
+      void computePosition(virtual, el, {
+        placement: "bottom-start",
+        strategy: "fixed",
+        middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
+      }).then(({ x, y }) => {
         if (el) Object.assign(el.style, { left: `${x}px`, top: `${y}px` });
       });
     };

@@ -217,7 +217,11 @@ function MessageBlock({ m, defaultOpen }: { m: InspectSnapshot["messages"][numbe
   const body = [m.content ?? "", ...calls.map((c) => `→ ${c.function.name}(${c.function.arguments})`)].filter(Boolean).join("\n\n");
   return (
     <div className="rounded-md bg-surface-muted/40">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-surface-muted/60">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-surface-muted/60"
+      >
         <ChevronRight className={cn("size-3.5 shrink-0 text-ink-muted transition-transform", open && "rotate-90")} />
         <span className={cn("rounded px-1.5 py-0.5 font-mono text-[10px] uppercase", ROLE_STYLE[m.role] ?? ROLE_STYLE.tool)}>{m.role}</span>
         <span className="min-w-0 flex-1 truncate text-[12px] text-ink-muted">{oneLine(body || "(empty)", 100)}</span>
@@ -226,7 +230,11 @@ function MessageBlock({ m, defaultOpen }: { m: InspectSnapshot["messages"][numbe
       {open ? (
         <div className="relative px-2.5 pb-2.5">
           <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-ink">{body || "(empty)"}</pre>
-          {body ? <span className="absolute right-3 top-0"><CopyBtn text={body} /></span> : null}
+          {body ? (
+            <span className="absolute right-3 top-0">
+              <CopyBtn text={body} />
+            </span>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -276,13 +284,19 @@ function RequestSnapshot({ sessionId, inspectId }: { sessionId: string; inspectI
             <MessageBlock key={i} m={m} defaultOpen={false} />
           ))}
           <div className="rounded-md bg-surface-muted/40">
-            <button type="button" onClick={() => setShowTools((v) => !v)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-surface-muted/60">
+            <button
+              type="button"
+              onClick={() => setShowTools((v) => !v)}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-surface-muted/60"
+            >
               <ChevronRight className={cn("size-3.5 shrink-0 text-ink-muted transition-transform", showTools && "rotate-90")} />
               <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-muted">tools</span>
               <span className="min-w-0 flex-1 truncate text-[12px] text-ink-muted">{snap.tools.length} tool schemas</span>
             </button>
             {showTools ? (
-              <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words px-2.5 pb-2.5 font-mono text-[12px] leading-relaxed text-ink">{JSON.stringify(snap.tools, null, 2)}</pre>
+              <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words px-2.5 pb-2.5 font-mono text-[12px] leading-relaxed text-ink">
+                {JSON.stringify(snap.tools, null, 2)}
+              </pre>
             ) : null}
           </div>
         </div>
@@ -311,7 +325,10 @@ function ModelDetail({ round, sessionId }: { round: Round; sessionId: string }) 
               ["reasoning effort", req.effort ?? "default"],
               ["max tokens", req.maxTokens ?? "–"],
               ["messages in context", req.messageCount ?? "–"],
-              ["context size", req.contextChars != null ? `${req.contextChars.toLocaleString()} chars (~${Math.ceil(req.contextChars / 4).toLocaleString()} tk)` : "–"],
+              [
+                "context size",
+                req.contextChars != null ? `${req.contextChars.toLocaleString()} chars (~${Math.ceil(req.contextChars / 4).toLocaleString()} tk)` : "–",
+              ],
               ["tools offered", req.toolNames?.length ? req.toolNames.join(", ") : "none"],
             ]}
           />
@@ -338,7 +355,12 @@ function ModelDetail({ round, sessionId }: { round: Round; sessionId: string }) 
       </section>
 
       {thinking ? <Section title="Reasoning" text={thinking} mono={false} /> : null}
-      <Section title="Assistant message" text={message.content} mono={false} empty={round.tools.length ? "No text — the model went straight to tool calls." : "Empty response"} />
+      <Section
+        title="Assistant message"
+        text={message.content}
+        mono={false}
+        empty={round.tools.length ? "No text — the model went straight to tool calls." : "Empty response"}
+      />
     </div>
   );
 }
@@ -357,7 +379,13 @@ function ToolDetail({ tool, round }: { tool: ToolMeta; round: Round }) {
             ["call id", tool.id],
             [
               "status",
-              tool.ok === false ? <span className="text-destructive">failed</span> : tool.ok === true ? <span className="text-success">succeeded</span> : "no result stored",
+              tool.ok === false ? (
+                <span className="text-destructive">failed</span>
+              ) : tool.ok === true ? (
+                <span className="text-success">succeeded</span>
+              ) : (
+                "no result stored"
+              ),
             ],
             ["duration", dur != null ? formatMs(dur) : "–"],
             ["offset in round", tool.startedAt != null ? `+${formatMs(Math.max(0, tool.startedAt - round.t0))}` : "–"],
@@ -377,7 +405,12 @@ const COLUMNS = "grid-cols-[2.25rem_minmax(0,1fr)_5rem_5rem_6.5rem_5.5rem]";
 function RoundTable({ rounds, onOpen }: { rounds: Round[]; onOpen: (index: number) => void }) {
   return (
     <div className="min-w-[560px] px-4 pb-6">
-      <div className={cn("sticky top-0 z-10 grid items-center gap-3 border-b border-outline bg-paper px-3 py-2 text-[11px] uppercase tracking-wide text-ink-muted", COLUMNS)}>
+      <div
+        className={cn(
+          "sticky top-0 z-10 grid items-center gap-3 border-b border-outline bg-paper px-3 py-2 text-[11px] uppercase tracking-wide text-ink-muted",
+          COLUMNS,
+        )}
+      >
         <span>#</span>
         <span>Activity</span>
         <span className="text-right">Tools</span>
@@ -418,7 +451,19 @@ function RoundTable({ rounds, onOpen }: { rounds: Round[]; onOpen: (index: numbe
   );
 }
 
-function RoundView({ rounds, index, onIndex, onBack, sessionId }: { rounds: Round[]; index: number; onIndex: (i: number) => void; onBack: () => void; sessionId: string }) {
+function RoundView({
+  rounds,
+  index,
+  onIndex,
+  onBack,
+  sessionId,
+}: {
+  rounds: Round[];
+  index: number;
+  onIndex: (i: number) => void;
+  onBack: () => void;
+  sessionId: string;
+}) {
   const round = rounds[index];
   const [selected, setSelected] = useState<string>("model");
   useEffect(() => setSelected("model"), [round.message.id]);
@@ -427,16 +472,32 @@ function RoundView({ rounds, index, onIndex, onBack, sessionId }: { rounds: Roun
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 px-4 py-2">
-        <button type="button" onClick={onBack} className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink">
+        <button
+          type="button"
+          onClick={onBack}
+          className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+        >
           <ArrowLeft className="size-3.5" /> Rounds
         </button>
         <span className="text-[13px] font-medium text-ink">Round {index + 1}</span>
         <span className="text-[12px] text-ink-muted">of {rounds.length}</span>
         <span className="ml-auto flex items-center gap-0.5">
-          <button type="button" disabled={index === 0} onClick={() => onIndex(index - 1)} aria-label="Previous round" className="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink disabled:opacity-30">
+          <button
+            type="button"
+            disabled={index === 0}
+            onClick={() => onIndex(index - 1)}
+            aria-label="Previous round"
+            className="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink disabled:opacity-30"
+          >
             <ChevronLeft className="size-4" />
           </button>
-          <button type="button" disabled={index >= rounds.length - 1} onClick={() => onIndex(index + 1)} aria-label="Next round" className="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink disabled:opacity-30">
+          <button
+            type="button"
+            disabled={index >= rounds.length - 1}
+            onClick={() => onIndex(index + 1)}
+            aria-label="Next round"
+            className="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink disabled:opacity-30"
+          >
             <ChevronRight className="size-4" />
           </button>
         </span>
@@ -444,7 +505,13 @@ function RoundView({ rounds, index, onIndex, onBack, sessionId }: { rounds: Roun
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="px-2 pb-3">
-          <AgentTrace spans={round.spans} runId={`round ${index + 1}`} model={round.model ?? undefined} selectedId={selected} onSpanSelect={(s) => setSelected(s.id)} />
+          <AgentTrace
+            spans={round.spans}
+            runId={`round ${index + 1}`}
+            model={round.model ?? undefined}
+            selectedId={selected}
+            onSpanSelect={(s) => setSelected(s.id)}
+          />
         </div>
         <div className="mx-4 mb-8 rounded-lg bg-surface/60 p-4">
           <h3 className="mb-4 text-[13px] font-medium text-ink">{selected === "model" ? "Model call" : `Tool call · ${tool?.name ?? ""}`}</h3>
@@ -508,7 +575,13 @@ export function InspectorScreen({ sessionId }: { sessionId: string }) {
               {rounds.length} round{rounds.length === 1 ? "" : "s"}
               {running ? " · running" : ""}
             </span>
-            <button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="ml-auto rounded p-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink">
+            <button
+              type="button"
+              onClick={() => void load()}
+              title="Refresh"
+              aria-label="Refresh"
+              className="ml-auto rounded p-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+            >
               <RefreshCw className="size-3.5" />
             </button>
           </div>

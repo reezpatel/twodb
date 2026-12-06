@@ -17,12 +17,16 @@ export function QuickAddBar(props: { defaultListId?: string | null }) {
   const [showHelp, setShowHelp] = useState(false);
 
   const lists = useMemo(() => collectLists(app.boards), [app.boards]);
-  const parsed = useMemo(() => parseQuickAdd(raw, lists.map((l) => l.name)), [raw, lists]);
+  const parsed = useMemo(
+    () =>
+      parseQuickAdd(
+        raw,
+        lists.map((l) => l.name),
+      ),
+    [raw, lists],
+  );
 
-  const targetListId =
-    props.defaultListId && lists.some((l) => l.id === props.defaultListId)
-      ? props.defaultListId
-      : lists[0]?.id;
+  const targetListId = props.defaultListId && lists.some((l) => l.id === props.defaultListId) ? props.defaultListId : lists[0]?.id;
   const targetList = lists.find((l) => l.id === targetListId);
 
   const submit = async () => {
@@ -38,12 +42,7 @@ export function QuickAddBar(props: { defaultListId?: string | null }) {
 
   return (
     <div className="px-4 pb-2">
-      <div
-        className={cn(
-          "flex items-center gap-2 rounded-lg border border-outline bg-paper px-3 py-2 shadow-sm transition-colors",
-          raw && "border-ion/50",
-        )}
-      >
+      <div className={cn("flex items-center gap-2 rounded-lg border border-outline bg-paper px-3 py-2 shadow-sm transition-colors", raw && "border-ion/50")}>
         <Plus size={15} className="shrink-0 text-muted-ink" />
         <input
           value={raw}
@@ -77,12 +76,16 @@ export function QuickAddBar(props: { defaultListId?: string | null }) {
           {parsed.tags
             .filter((t) => !t.startsWith("@list:"))
             .map((t) => (
-              <Chip key={t} tone="emerald">#{t}</Chip>
+              <Chip key={t} tone="emerald">
+                #{t}
+              </Chip>
             ))}
           {parsed.tags
             .filter((t) => t.startsWith("@list:"))
             .map((t) => (
-              <Chip key={t} tone="emerald">→ {t.slice(6)}</Chip>
+              <Chip key={t} tone="emerald">
+                → {t.slice(6)}
+              </Chip>
             ))}
           {parsed.assignee && <Chip tone="rose">@{parsed.assignee}</Chip>}
         </div>
@@ -90,9 +93,9 @@ export function QuickAddBar(props: { defaultListId?: string | null }) {
 
       {showHelp && !raw && (
         <div className="mt-1.5 px-1 text-[11px] leading-relaxed text-muted-ink/80">
-          <code>#tag</code> · <code>#list-name</code> routes · <code>@person</code> · <code>!</code>–<code>!!!!</code> priority ·{" "}
-          <code>today</code> <code>tomorrow</code> <code>fri</code> <code>next mon</code> <code>in 3 days</code> <code>5pm</code> <code>9-11</code> ·{" "}
-          <code>every mon</code> <code>daily</code> <code>every 2 weeks</code>
+          <code>#tag</code> · <code>#list-name</code> routes · <code>@person</code> · <code>!</code>–<code>!!!!</code> priority · <code>today</code>{" "}
+          <code>tomorrow</code> <code>fri</code> <code>next mon</code> <code>in 3 days</code> <code>5pm</code> <code>9-11</code> · <code>every mon</code>{" "}
+          <code>daily</code> <code>every 2 weeks</code>
         </div>
       )}
     </div>

@@ -26,15 +26,33 @@ export function DatabasePage({ record }: { record: RecordDetail }) {
         ) : (
           <>
             {record.icon ? (
-              <Popover trigger={<button type="button" className="mb-1 flex size-14 items-center justify-center rounded-lg text-[44px] hover:bg-ink/[0.05]">{record.icon}</button>}>
-                <EmojiPicker onPick={(icon) => void garden.patchRecord(record.id, { icon })} onRemove={() => void garden.patchRecord(record.id, { icon: null })} />
+              <Popover
+                trigger={
+                  <button type="button" className="mb-1 flex size-14 items-center justify-center rounded-lg text-[44px] hover:bg-ink/[0.05]">
+                    {record.icon}
+                  </button>
+                }
+              >
+                <EmojiPicker
+                  onPick={(icon) => void garden.patchRecord(record.id, { icon })}
+                  onRemove={() => void garden.patchRecord(record.id, { icon: null })}
+                />
               </Popover>
             ) : (
-              <button type="button" onClick={() => void garden.patchRecord(record.id, { icon: randomEmoji() })} className="mb-1 flex h-7 items-center gap-1 rounded-md px-1.5 text-[13px] text-ink-muted opacity-0 hover:bg-ink/[0.05] group-hover/head:opacity-100">
+              <button
+                type="button"
+                onClick={() => void garden.patchRecord(record.id, { icon: randomEmoji() })}
+                className="mb-1 flex h-7 items-center gap-1 rounded-md px-1.5 text-[13px] text-ink-muted opacity-0 hover:bg-ink/[0.05] group-hover/head:opacity-100"
+              >
                 <Smile size={14} /> Add icon
               </button>
             )}
-            <PageTitle value={record.title} placeholder="Untitled database" onChange={(title) => void garden.patchRecord(record.id, { title })} onEnter={() => undefined} />
+            <PageTitle
+              value={record.title}
+              placeholder="Untitled database"
+              onChange={(title) => void garden.patchRecord(record.id, { title })}
+              onEnter={() => undefined}
+            />
           </>
         )}
         <div className="mt-5">

@@ -10,7 +10,12 @@ export function OptionPill({ option, className, onRemove }: { option: Pick<Selec
     >
       <span className="truncate">{option.name}</span>
       {onRemove ? (
-        <button type="button" className="-mr-0.5 text-ink-muted hover:text-ink" onClick={(e) => (e.stopPropagation(), onRemove())} aria-label={`Remove ${option.name}`}>
+        <button
+          type="button"
+          className="-mr-0.5 text-ink-muted hover:text-ink"
+          onClick={(e) => (e.stopPropagation(), onRemove())}
+          aria-label={`Remove ${option.name}`}
+        >
           ×
         </button>
       ) : null}

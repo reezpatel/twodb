@@ -61,13 +61,7 @@ export const Editor: StoryObj = {
     const [value, setValue] = useState(DOC);
     return (
       <div className="h-[520px] overflow-auto bg-paper">
-        <MarkdownEditor
-          value={value}
-          onChange={setValue}
-          placeholder="Start writing…"
-          bare
-          className="pa-doc-editor mx-auto min-h-full max-w-3xl px-8 py-6"
-        />
+        <MarkdownEditor value={value} onChange={setValue} placeholder="Start writing…" bare className="pa-doc-editor mx-auto min-h-full max-w-3xl px-8 py-6" />
       </div>
     );
   },
@@ -131,7 +125,10 @@ export const FullSidebar: StoryObj = {
         onTabChange={noop}
         boards={boards}
         groups={groups}
-        spaces={[{ id: "sp1", name: "Product" }, { id: "sp2", name: "Platform" }]}
+        spaces={[
+          { id: "sp1", name: "Product" },
+          { id: "sp2", name: "Platform" },
+        ]}
         counts={{ diagram: 3, doc: 1 }}
         activeBoardId="b1"
         onOpen={noop}
@@ -149,7 +146,10 @@ export const NewBoard: StoryObj = {
       open
       initialKind="diagram"
       groups={groups}
-      spaces={[{ id: "sp1", name: "Product" }, { id: "sp2", name: "Platform" }]}
+      spaces={[
+        { id: "sp1", name: "Product" },
+        { id: "sp2", name: "Platform" },
+      ]}
       onClose={noop}
       onCreate={async () => {}}
     />

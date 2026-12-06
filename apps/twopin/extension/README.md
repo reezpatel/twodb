@@ -6,15 +6,18 @@ Two-way sync between browser bookmarks and TwoPin's Bookmarks (folders + links),
     pnpm --filter @twodb/app-twopin-extension test    # engine scenarios (fake browser + fake server)
 
 ## UI
+
 - **Popup** (toolbar click): status, Sync now, auto-sync toggle, "save this page", open full view.
 - **Full page** (`full.html`, also the options page): sign-in, status, **Deleted** manager (restore / delete selected / empty), safety backups.
 
 ## Auth (SSO)
+
 `chrome.identity.launchWebAuthFlow` → TwoDB `/cli-auth` consent page (your normal TwoDB login) → PKCE `/cli/exchange` →
 workspace API key, stored in `chrome.storage.local`. Backend change: `isLoopbackRedirect` also accepts
 `https://<32 a-p chars>.chromiumapp.org` (apps/twodb/src/auth/cli-auth.ts). Revoke per machine under TwoDB → API keys.
 
 ## Sync model (src/engine.ts)
+
 1. **First run (per browser)**: JSON backup of the whole tree → if both TwoPin and the browser have data, everything is moved
    into one `Imported from <machine> (date)` folder and the bar/other are emptied → TwoPin's tree is pulled in → bookmarks in the
    import folder that already exist in TwoPin (same URL) are dropped, unique ones are uploaded (and the folder structure kept).

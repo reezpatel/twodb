@@ -1,12 +1,6 @@
 import { memo, useContext, useEffect, useRef } from "react";
 import type { KeyboardEvent } from "react";
-import {
-  RichMentionsAutocomplete,
-  RichMentionsProvider,
-  RichMentionsContext,
-  type TMentionConfig,
-  type TMentionContext,
-} from "react-rich-mentions";
+import { RichMentionsAutocomplete, RichMentionsProvider, RichMentionsContext, type TMentionConfig, type TMentionContext } from "react-rich-mentions";
 import type { ComposerMention } from "../hooks/useRichMentionComposer";
 
 const RICH_MENTION_STYLES = `
@@ -137,25 +131,28 @@ function EditableDiv(props: {
  * DOM, destroying the pending "@" fragment and the caret mid-keystroke. Here the editable content lives only in
  * the DOM; React never manages this div's children, so no render can wipe it.
  */
-export const RichMentionEditor = memo(function RichMentionEditor(props: {
-  configs: TMentionConfig<ComposerMention>[];
-  contextRef: { current: TMentionContext | null };
-  defaultValue?: string;
-  disabled?: boolean;
-  onInput: () => void;
-  onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
-}) {
-  return (
-    <RichMentionsProvider configs={props.configs} getContext={props.contextRef}>
-      <style dangerouslySetInnerHTML={{ __html: RICH_MENTION_STYLES }} />
-      <EditableDiv
-        contextRef={props.contextRef}
-        defaultValue={props.defaultValue}
-        disabled={props.disabled}
-        onInput={props.onInput}
-        onKeyDown={props.onKeyDown}
-      />
-      <RichMentionsAutocomplete fixed />
-    </RichMentionsProvider>
-  );
-}, (prev, next) => prev.configs === next.configs && prev.disabled === next.disabled);
+export const RichMentionEditor = memo(
+  function RichMentionEditor(props: {
+    configs: TMentionConfig<ComposerMention>[];
+    contextRef: { current: TMentionContext | null };
+    defaultValue?: string;
+    disabled?: boolean;
+    onInput: () => void;
+    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
+  }) {
+    return (
+      <RichMentionsProvider configs={props.configs} getContext={props.contextRef}>
+        <style dangerouslySetInnerHTML={{ __html: RICH_MENTION_STYLES }} />
+        <EditableDiv
+          contextRef={props.contextRef}
+          defaultValue={props.defaultValue}
+          disabled={props.disabled}
+          onInput={props.onInput}
+          onKeyDown={props.onKeyDown}
+        />
+        <RichMentionsAutocomplete fixed />
+      </RichMentionsProvider>
+    );
+  },
+  (prev, next) => prev.configs === next.configs && prev.disabled === next.disabled,
+);

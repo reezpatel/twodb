@@ -25,24 +25,54 @@ export function useSitePage(siteId: string, spaceId: string) {
 
   // editor buffer follows the opened file
   const [text, setText] = useState("");
-  useEffect(() => { if (file.data) setText(file.data.encoding === "utf8" ? file.data.content : ""); }, [file.data]);
-  useEffect(() => { setPath(null); }, [versionId]);
+  useEffect(() => {
+    if (file.data) setText(file.data.encoding === "utf8" ? file.data.content : "");
+  }, [file.data]);
+  useEffect(() => {
+    setPath(null);
+  }, [versionId]);
 
-  const run = <V,>(fn: (v: V) => Promise<unknown>, after?: (r: any) => void) =>
-    useApiMutation(fn, (r) => { setError(""); after?.(r); });
+  const run = <V>(fn: (v: V) => Promise<unknown>, after?: (r: any) => void) =>
+    useApiMutation(fn, (r) => {
+      setError("");
+      after?.(r);
+    });
   const fail = { onError: (e: unknown) => setError(errMsg(e)) };
 
   const activate = run((id: string) => post(`/sites/${siteId}/activate`, { versionId: id }));
   const finalize = run((v: { id: string; activate: boolean }) => post(`/sites/${siteId}/versions/${v.id}/finalize`, { activate: v.activate }));
-  const draftFrom = run((from: string | null) => post<Version>(`/sites/${siteId}/versions`, { ...(from ? { fromVersionId: from } : {}), message: from ? "edit" : "new draft" }), (v: Version) => { setPicked(v.id); setTab("files"); });
-  const removeVersion = run((id: string) => del(`/sites/${siteId}/versions/${id}`), () => setPicked(null));
-  const upload = run((f: File) => uploadZip(siteId, f, { message: `zip: ${f.name}` }), (v: Version) => { setPicked(v.id); });
-  const saveFile = run((v: { path: string; content: string }) => put(`/sites/${siteId}/versions/${versionId}/files`, { files: [{ path: v.path, content: v.content }] }), (_r) => undefined);
-  const removeFile = run((p: string) => del(`/sites/${siteId}/versions/${versionId}/files${qs({ path: p })}`), () => setPath(null));
+  const draftFrom = run(
+    (from: string | null) => post<Version>(`/sites/${siteId}/versions`, { ...(from ? { fromVersionId: from } : {}), message: from ? "edit" : "new draft" }),
+    (v: Version) => {
+      setPicked(v.id);
+      setTab("files");
+    },
+  );
+  const removeVersion = run(
+    (id: string) => del(`/sites/${siteId}/versions/${id}`),
+    () => setPicked(null),
+  );
+  const upload = run(
+    (f: File) => uploadZip(siteId, f, { message: `zip: ${f.name}` }),
+    (v: Version) => {
+      setPicked(v.id);
+    },
+  );
+  const saveFile = run(
+    (v: { path: string; content: string }) => put(`/sites/${siteId}/versions/${versionId}/files`, { files: [{ path: v.path, content: v.content }] }),
+    (_r) => undefined,
+  );
+  const removeFile = run(
+    (p: string) => del(`/sites/${siteId}/versions/${versionId}/files${qs({ path: p })}`),
+    () => setPath(null),
+  );
   const saveConfig = run((config: unknown) => put(`/sites/${siteId}/versions/${versionId}/config`, { config }));
   const addDomain = run((host: string) => post(`/sites/${siteId}/domains`, { host }));
   const removeDomain = run((host: string) => del(`/sites/${siteId}/domains/${encodeURIComponent(host)}`));
-  const removeSite = run(() => del(`/sites/${siteId}`), () => nav(`/s/${spaceId}`));
+  const removeSite = run(
+    () => del(`/sites/${siteId}`),
+    () => nav(`/s/${spaceId}`),
+  );
 
   return {
     site: site.data,
@@ -50,9 +80,14 @@ export function useSitePage(siteId: string, spaceId: string) {
     versions: list,
     version: version.data,
     isDraft,
-    tab, setTab,
+    tab,
+    setTab,
     selectVersion: setPicked,
-    path, setPath, file: file.data, text, setText,
+    path,
+    setPath,
+    file: file.data,
+    text,
+    setText,
     error: error || (site.error ? errMsg(site.error) : ""),
     clearError: () => setError(""),
     actions: {

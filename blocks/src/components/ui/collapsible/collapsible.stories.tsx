@@ -20,7 +20,7 @@ function Demo() {
         Body
         <CollapsibleChevron open={open} />
       </CollapsibleTrigger>
-      <CollapsibleContent className="border-t border-outline px-3 py-2 font-mono text-[12px]">{"{ \"name\": \"Ada\" }"}</CollapsibleContent>
+      <CollapsibleContent className="border-t border-outline px-3 py-2 font-mono text-[12px]">{'{ "name": "Ada" }'}</CollapsibleContent>
     </Collapsible>
   );
 }

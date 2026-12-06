@@ -35,9 +35,7 @@ function SchemaFields({ schema, depth }: { schema: JsonSchemaNode; depth: number
             <span style={{ opacity: 0.6 }}>: {typeLabel(value)}</span>
             {value.description ? <span style={{ opacity: 0.5 }}> — {value.description}</span> : null}
             {value.properties ? <SchemaFields schema={value} depth={depth + 1} /> : null}
-            {value.type === "array" && value.items?.properties ? (
-              <SchemaFields schema={value.items} depth={depth + 1} />
-            ) : null}
+            {value.type === "array" && value.items?.properties ? <SchemaFields schema={value.items} depth={depth + 1} /> : null}
           </div>
         );
       })}

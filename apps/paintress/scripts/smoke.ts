@@ -10,13 +10,22 @@ import WebSocket from "ws";
 const BASE = process.env.BASE ?? "http://localhost:6414/api";
 const API_KEY = process.env.API_KEY;
 const WS = BASE.replace(/^http/, "ws");
-const human: Record<string, string> = { "x-twodb-auth-kind": "session", "x-twodb-user-id": "smoke-human", "x-twodb-workspace-id": "smoke-ws", "x-twodb-space-ids": "smoke-space" };
+const human: Record<string, string> = {
+  "x-twodb-auth-kind": "session",
+  "x-twodb-user-id": "smoke-human",
+  "x-twodb-workspace-id": "smoke-ws",
+  "x-twodb-space-ids": "smoke-space",
+};
 const agent: Record<string, string> = API_KEY
   ? { authorization: `Bearer ${API_KEY}` }
   : { "x-twodb-auth-kind": "apiKey", "x-twodb-api-key-id": "smoke-agent", "x-twodb-workspace-id": "smoke-ws", "x-twodb-space-ids": "smoke-space" };
 
 async function api<T = any>(who: Record<string, string>, method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(BASE + path, { method, headers: { ...who, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetch(BASE + path, {
+    method,
+    headers: { ...who, "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`${method} ${path} -> ${res.status} ${JSON.stringify(json)}`);
   return json as T;
@@ -39,7 +48,10 @@ async function main() {
   await new Promise((r) => ws.once("open", r));
   ws.send(JSON.stringify({ t: "hello", clientId: "c-human" }));
   await wait(300);
-  check("snapshot on hello", inbox.some((m) => m.t === "snapshot" && m.items.length === 0));
+  check(
+    "snapshot on hello",
+    inbox.some((m) => m.t === "snapshot" && m.items.length === 0),
+  );
 
   // Agent builds a diagram over REST -> the human's socket gets it live.
   const built = await api(agent, "POST", `/boards/${id}/diagram`, {
@@ -50,14 +62,24 @@ async function main() {
       { key: "api", label: "API", icon: "logos:aws-lambda", parent: "vpc" },
       { key: "db", label: "DB", icon: "logos:aws-aurora", shape: "cylinder", parent: "vpc" },
     ],
-    edges: [{ from: "web", to: "api", label: "HTTPS", step: 1 }, { from: "api", to: "db", label: "SQL", step: 2 }],
+    edges: [
+      { from: "web", to: "api", label: "HTTPS", step: 1 },
+      { from: "api", to: "db", label: "SQL", step: 2 },
+    ],
   });
   await wait(400);
   const ev = inbox.find((m) => m.t === "events" && m.events.some((e: any) => e.batchId === built.batchId));
   check("agent change arrives live over WebSocket", !!ev);
   const evt = ev?.events.find((e: any) => e.batchId === built.batchId);
-  check("event carries actor, label and inverse", evt?.actor === "agent:smoke-agent" && evt?.label === "AI: smoke architecture" && evt?.inverse.length > 0, evt && { actor: evt.actor, label: evt.label });
-  check("presence reports human + agent kinds", inbox.some((m) => m.t === "presence"));
+  check(
+    "event carries actor, label and inverse",
+    evt?.actor === "agent:smoke-agent" && evt?.label === "AI: smoke architecture" && evt?.inverse.length > 0,
+    evt && { actor: evt.actor, label: evt.label },
+  );
+  check(
+    "presence reports human + agent kinds",
+    inbox.some((m) => m.t === "presence"),
+  );
 
   // Human edits over the socket: move a node; agent sees it via REST.
   const api1 = built.items.find((i: any) => i.key === "api");
@@ -101,7 +123,10 @@ async function main() {
   ws2.send(JSON.stringify({ t: "hello", clientId: "c-human", since: lastSeq }));
   await wait(400);
   const replay = inbox2.find((m) => m.t === "events");
-  check("reconnect replays missed events", replay?.events.some((e: any) => e.upserts.some((i: any) => i.type === "sticky")));
+  check(
+    "reconnect replays missed events",
+    replay?.events.some((e: any) => e.upserts.some((i: any) => i.type === "sticky")),
+  );
   ws2.close();
 
   // Other workspaces can't see the board.
@@ -111,13 +136,26 @@ async function main() {
 
   // Doc board + section patch.
   const doc = await api(human, "POST", "/boards", { name: "smoke doc", kind: "doc", markdown: "# Title\n\n## Design\nold\n\n## Next\nkeep\n" });
-  const patched = await api(agent, "PATCH", `/boards/${doc.id}/doc`, { ops: [{ op: "replace_section", heading: "Design", markdown: "```mermaid\nflowchart LR\n A-->B\n```" }] });
-  check("doc replace_section keeps neighbours", patched.markdown.includes("flowchart LR") && patched.markdown.includes("## Next\nkeep") && !patched.markdown.includes("old"), patched.markdown);
-  const conflict = await fetch(`${BASE}/boards/${doc.id}/doc`, { method: "PUT", headers: { ...human, "content-type": "application/json" }, body: JSON.stringify({ markdown: "x", ifVersion: 0 }) });
+  const patched = await api(agent, "PATCH", `/boards/${doc.id}/doc`, {
+    ops: [{ op: "replace_section", heading: "Design", markdown: "```mermaid\nflowchart LR\n A-->B\n```" }],
+  });
+  check(
+    "doc replace_section keeps neighbours",
+    patched.markdown.includes("flowchart LR") && patched.markdown.includes("## Next\nkeep") && !patched.markdown.includes("old"),
+    patched.markdown,
+  );
+  const conflict = await fetch(`${BASE}/boards/${doc.id}/doc`, {
+    method: "PUT",
+    headers: { ...human, "content-type": "application/json" },
+    body: JSON.stringify({ markdown: "x", ifVersion: 0 }),
+  });
   check("stale doc write is a 409", conflict.status === 409, conflict.status);
 
   // Mermaid import.
-  const mer = await api(agent, "POST", `/boards/${id}/mermaid`, { source: "flowchart TD\n A([Start]) --> B{OK?}\n B -->|yes| C[Ship]\n B -->|no| A", mode: "merge" });
+  const mer = await api(agent, "POST", `/boards/${id}/mermaid`, {
+    source: "flowchart TD\n A([Start]) --> B{OK?}\n B -->|yes| C[Ship]\n B -->|no| A",
+    mode: "merge",
+  });
   check("mermaid flowchart imports as native items", mer.created === 6, mer.created);
 
   console.log(failed ? `\n${failed} FAILED` : "\nall passed");

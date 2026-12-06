@@ -65,9 +65,14 @@ export function TaskDetailPanel(props: { task: Task; onClose: () => void }) {
 
         {/* Description — TipTap */}
         <div className="mt-3">
-          <RichTextEditor bare value={task.descriptionHtml ?? ""} placeholder="Add notes…" onBlur={(html) => {
-            if (html !== (task.descriptionHtml ?? "")) void app.updateTask(task.id, { descriptionHtml: html });
-          }} />
+          <RichTextEditor
+            bare
+            value={task.descriptionHtml ?? ""}
+            placeholder="Add notes…"
+            onBlur={(html) => {
+              if (html !== (task.descriptionHtml ?? "")) void app.updateTask(task.id, { descriptionHtml: html });
+            }}
+          />
         </div>
 
         {/* Checklist */}
@@ -129,7 +134,9 @@ function MetaRows(props: { task: Task }) {
   const [priorityOpen, setPriorityOpen] = useState(false);
   const priorities: Priority[] = ["none", "low", "medium", "high", "urgent"];
 
-  const dateValue = task.startAt ? new Date(new Date(task.startAt).getTime() - new Date(task.startAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
+  const dateValue = task.startAt
+    ? new Date(new Date(task.startAt).getTime() - new Date(task.startAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+    : "";
   const endDateValue =
     task.endAt && task.endAt !== task.startAt
       ? new Date(new Date(task.endAt).getTime() - new Date(task.endAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16)

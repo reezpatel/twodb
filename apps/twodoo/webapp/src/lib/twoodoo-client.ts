@@ -150,8 +150,7 @@ export const twodooApi = {
   updateBoard: (id: string, patch: { name?: string; color?: string | null; parentId?: string | null; collapsed?: boolean }) =>
     call<Board>(`/boards/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
   deleteBoard: (id: string) => call<{ ok: boolean }>(`/boards/${id}`, { method: "DELETE" }),
-  createList: (input: { boardId: string; name: string; color?: string | null }) =>
-    call<TaskList>("/lists", { method: "POST", body: JSON.stringify(input) }),
+  createList: (input: { boardId: string; name: string; color?: string | null }) => call<TaskList>("/lists", { method: "POST", body: JSON.stringify(input) }),
   updateList: (id: string, patch: { name?: string; color?: string | null; boardId?: string }) =>
     call<TaskList>(`/lists/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
   deleteList: (id: string) => call<{ ok: boolean }>(`/lists/${id}`, { method: "DELETE" }),
@@ -187,8 +186,7 @@ export const twodooApi = {
 
   // tags
   listTags: () => call<Tag[]>("/tags"),
-  updateTag: (id: string, patch: { name?: string; color?: string | null }) =>
-    call<Tag>(`/tags/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  updateTag: (id: string, patch: { name?: string; color?: string | null }) => call<Tag>(`/tags/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
 
   // overview + habits
   getOverview: () => call<Overview>("/overview"),
@@ -199,10 +197,16 @@ export const twodooApi = {
     const qs = params.toString();
     return call<Habit[]>(`/habits${qs ? `?${qs}` : ""}`);
   },
-  createHabit: (input: { spaceId: string; name: string; schedule?: HabitSchedule; byWeekday?: number[] | null; targetCount?: number; goalStreak?: number | null; color?: string | null }) =>
-    call<Habit>("/habits", { method: "POST", body: JSON.stringify(input) }),
+  createHabit: (input: {
+    spaceId: string;
+    name: string;
+    schedule?: HabitSchedule;
+    byWeekday?: number[] | null;
+    targetCount?: number;
+    goalStreak?: number | null;
+    color?: string | null;
+  }) => call<Habit>("/habits", { method: "POST", body: JSON.stringify(input) }),
   updateHabit: (id: string, patch: Record<string, unknown>) => call<Habit>(`/habits/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
   deleteHabit: (id: string) => call<{ ok: boolean }>(`/habits/${id}`, { method: "DELETE" }),
-  logHabit: (id: string, date: string, delta: number) =>
-    call<HabitLog | null>(`/habits/${id}/logs`, { method: "POST", body: JSON.stringify({ date, delta }) }),
+  logHabit: (id: string, date: string, delta: number) => call<HabitLog | null>(`/habits/${id}/logs`, { method: "POST", body: JSON.stringify({ date, delta }) }),
 };

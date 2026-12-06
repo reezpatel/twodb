@@ -5,12 +5,14 @@ regenerate with `pnpm gen:docs` after touching `src/manifest.ts` or
 `src/messages.ts`; never hand-edit the generated files directly).
 
 ## This app is special
+
 TwoDB is the only app allowed to:
+
 - import `@twodb/core-platform/auth`'s `engine.ts`/`schema.ts` directly
   (every other app only ever sees a resolved `AuthContext` forwarded via
   `x-twodb-*` headers);
 - import `@twodb/core-platform/transport` (every other app talks HTTP only,
-  dialed *by* the Gateway, never dialing anything itself);
+  dialed _by_ the Gateway, never dialing anything itself);
 - do Postgres provisioning DDL (`src/db/provisioning.ts`) — `core-data/db`
   stays a pure runtime client everywhere else;
 - shell out to `docker` (`src/orchestrator/docker.ts`) — apps never manage
@@ -21,8 +23,9 @@ stop — add an endpoint to TwoDB instead and have the new app call it
 through the Gateway like everyone else.
 
 ## The registration trust model (read before touching orchestrator/)
+
 - Registration is ALWAYS app-initiated (`@twodb/twodb-core` → `POST
-  /registry/register`, then `POST /registry/ping` every 10s). There is no
+/registry/register`, then `POST /registry/ping` every 10s). There is no
   pull-registration and no `/internal/manifest`; the orchestrator only waits
   for the app to show up (`waitForRegistration`).
 - Auth is the `app_token` table (sha256 only; `kind` managed|api;
@@ -39,7 +42,8 @@ through the Gateway like everyone else.
   keys / app tokens) — keep that hook ahead of routing-dependent logic.
 
 ## Before changing `gateway/server.ts`
-- Every route must resolve an `AuthContext` via `resolveContext()` *unless*
+
+- Every route must resolve an `AuthContext` via `resolveContext()` _unless_
   it's explicitly public (currently only `/registry/register`, which is
   guarded by the app token / registration secret instead).
 - Lifecycle routes that run docker builds (`install`, `upgrade`) must stay
@@ -53,6 +57,7 @@ through the Gateway like everyone else.
   directly from a Fastify handler, it won't stream.
 
 ## Testing locally without real PocketID/Google
+
 - Passkeys work without any external provider — register one via the
   better-auth passkey flow in the webapp and that's enough to exercise the
   whole auth path end-to-end.

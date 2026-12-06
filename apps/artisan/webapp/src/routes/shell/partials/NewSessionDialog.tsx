@@ -44,7 +44,12 @@ export function NewSessionDialog(props: NewSessionDialogProps) {
   };
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) props.onClose(); }}>
+    <Dialog
+      open
+      onOpenChange={(o) => {
+        if (!o) props.onClose();
+      }}
+    >
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>New session</DialogTitle>
@@ -59,7 +64,9 @@ export function NewSessionDialog(props: NewSessionDialogProps) {
                 className="h-9 w-full rounded-md border border-outline bg-paper px-2.5 text-[13px]"
               >
                 {props.runners.map((r) => (
-                  <option key={r.name} value={r.name}>{r.name} · {r.kind}</option>
+                  <option key={r.name} value={r.name}>
+                    {r.name} · {r.kind}
+                  </option>
                 ))}
               </select>
             </div>
@@ -76,7 +83,9 @@ export function NewSessionDialog(props: NewSessionDialogProps) {
               className="h-9 w-full rounded-md border border-outline bg-paper px-2.5 font-mono text-[12px]"
             >
               {props.models.slice(0, 400).map((m) => (
-                <option key={m.id} value={m.id}>{m.id}</option>
+                <option key={m.id} value={m.id}>
+                  {m.id}
+                </option>
               ))}
             </select>
           </div>
@@ -96,7 +105,9 @@ export function NewSessionDialog(props: NewSessionDialogProps) {
           </div>
           {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
           <div className="flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={props.onClose}>Cancel</Button>
+            <Button size="sm" variant="ghost" onClick={props.onClose}>
+              Cancel
+            </Button>
             <Button size="sm" variant="primary" disabled={props.busy} onClick={() => void submit()}>
               {props.busy ? "Creating…" : "Create session"}
             </Button>

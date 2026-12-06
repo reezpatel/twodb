@@ -14,11 +14,14 @@ export function useShellNav() {
 
   const groups = useMemo<NavGroupData[]>(() => {
     const out: NavGroupData[] = [
-      { heading: "Workspace", items: [
-        { id: "/", title: "Projects", icon: FolderKanban },
-        { id: "/my", title: "My work", icon: UserCheck },
-        { id: "/inbox", title: "Inbox", icon: Inbox, badge: notes?.unreadCount || undefined },
-      ] },
+      {
+        heading: "Workspace",
+        items: [
+          { id: "/", title: "Projects", icon: FolderKanban },
+          { id: "/my", title: "My work", icon: UserCheck },
+          { id: "/inbox", title: "Inbox", icon: Inbox, badge: notes?.unreadCount || undefined },
+        ],
+      },
     ];
     for (const space of spaces) {
       const inSpace = projects.filter((p) => p.spaceId === space.id);
@@ -26,7 +29,9 @@ export function useShellNav() {
       out.push({
         heading: space.name,
         items: inSpace.map((p) => ({
-          id: `/p/${p.key}`, title: p.name, icon: FolderKanban,
+          id: `/p/${p.key}`,
+          title: p.name,
+          icon: FolderKanban,
           children: [
             { id: `/p/${p.key}/tickets`, title: "Tickets", icon: ListChecks },
             { id: `/p/${p.key}/epics`, title: "Epics", icon: Layers },
@@ -43,6 +48,8 @@ export function useShellNav() {
 
   // Longest nav id that prefixes the current path wins.
   const ids = groups.flatMap((g) => g.items.flatMap((i) => [i.id, ...(i.children?.map((c) => c.id) ?? [])]));
-  const activeId = ids.filter((id) => (id === "/" ? pathname === "/" : pathname === id || pathname.startsWith(id + "/"))).sort((a, b) => b.length - a.length)[0];
+  const activeId = ids
+    .filter((id) => (id === "/" ? pathname === "/" : pathname === id || pathname.startsWith(id + "/")))
+    .sort((a, b) => b.length - a.length)[0];
   return { groups, activeId, onSelect: (id: string) => nav(id) };
 }

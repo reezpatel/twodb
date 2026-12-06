@@ -55,4 +55,3 @@ export function useInstallPrompt() {
 
   return { visible: !installed, canPrompt: deferred !== null, install };
 }
-

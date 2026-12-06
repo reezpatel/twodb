@@ -31,10 +31,16 @@ export function RollupConfig({ field, fields, onSave }: { field: Field; fields: 
   const relation = relations.find((r) => r.id === cfg?.relationFieldId);
   const target = useDatabase(relation?.config.relation?.databaseId);
   const save = (patch: Partial<NonNullable<FieldConfig["rollup"]>>) => {
-    const next = { relationFieldId: cfg?.relationFieldId ?? "", targetFieldId: cfg?.targetFieldId ?? "title", fn: cfg?.fn ?? ("show_original" as RollupFn), ...patch };
+    const next = {
+      relationFieldId: cfg?.relationFieldId ?? "",
+      targetFieldId: cfg?.targetFieldId ?? "title",
+      fn: cfg?.fn ?? ("show_original" as RollupFn),
+      ...patch,
+    };
     if (next.relationFieldId) onSave({ ...field.config, rollup: next });
   };
-  if (!relations.length) return <p className="px-2 py-2 text-[12.5px] text-ink-muted">Add a relation property first — rollups aggregate values from related pages.</p>;
+  if (!relations.length)
+    return <p className="px-2 py-2 text-[12.5px] text-ink-muted">Add a relation property first — rollups aggregate values from related pages.</p>;
   return (
     <div className="space-y-2 px-2 py-2">
       <label className="block text-[11.5px] font-semibold text-ink-muted">

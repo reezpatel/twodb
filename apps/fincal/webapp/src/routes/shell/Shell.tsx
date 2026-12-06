@@ -18,7 +18,11 @@ export function Shell() {
   const { data: session } = authClient.useSession();
   const { open: navOpen, toggle: toggleNav } = useSidebarToggle("fincal.nav-open");
   const [dark, setDark] = useState(() => (getTheme() === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : getTheme() === "dark"));
-  const toggleTheme = () => { const next = dark ? "light" : "dark"; setTheme(next); setDark(!dark); };
+  const toggleTheme = () => {
+    const next = dark ? "light" : "dark";
+    setTheme(next);
+    setDark(!dark);
+  };
   const section = pathname.split("/")[3] ?? "overview";
 
   return (
@@ -27,7 +31,10 @@ export function Shell() {
         <NavSidebar
           open={navOpen}
           groups={groups}
-          footerItems={[{ id: "__theme", title: dark ? "Light mode" : "Dark mode", icon: dark ? Sun : Moon }, { id: "__signout", title: "Sign out" }]}
+          footerItems={[
+            { id: "__theme", title: dark ? "Light mode" : "Dark mode", icon: dark ? Sun : Moon },
+            { id: "__signout", title: "Sign out" },
+          ]}
           activeId={activeId}
           activeWorkspace={session?.user?.name ?? "Fincal"}
           workspaces={[]}
@@ -37,12 +44,26 @@ export function Shell() {
           <AppShellHeader className="h-12 gap-3 border-b border-outline px-6 text-sm">
             <NavSidebarToggle open={navOpen} onToggle={toggleNav} aria-label={navOpen ? "Hide navigation" : "Show navigation"} />
             {spaceId ? (
-              <select className={`${selectCls} !w-auto`} value={spaceId} onChange={(e) => { localStorage.setItem("fincal.space", e.target.value); nav(`/s/${e.target.value}/${section}`); }} aria-label="Space">
-                {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              <select
+                className={`${selectCls} !w-auto`}
+                value={spaceId}
+                onChange={(e) => {
+                  localStorage.setItem("fincal.space", e.target.value);
+                  nav(`/s/${e.target.value}/${section}`);
+                }}
+                aria-label="Space"
+              >
+                {spaces.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
               </select>
             ) : null}
           </AppShellHeader>
-          <AppShellContent><Outlet /></AppShellContent>
+          <AppShellContent>
+            <Outlet />
+          </AppShellContent>
         </AppShellMain>
       </AppShellBody>
     </AppShell>

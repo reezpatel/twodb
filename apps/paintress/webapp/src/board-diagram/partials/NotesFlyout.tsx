@@ -16,7 +16,14 @@ export function NotesFlyout(props: { armed: ArmedSpec | null; onArm(color: strin
   return (
     <div className="grid grid-cols-3 gap-1">
       {STICKY_COLORS.map(([color, label]) => (
-        <PaletteItem key={color} title={`${label} note`} label={label} payload={{ kind: "sticky", color }} active={sameSpec(props.armed, { kind: "sticky", color })} onClick={() => props.onArm(color)}>
+        <PaletteItem
+          key={color}
+          title={`${label} note`}
+          label={label}
+          payload={{ kind: "sticky", color }}
+          active={sameSpec(props.armed, { kind: "sticky", color })}
+          onClick={() => props.onArm(color)}
+        >
           <div className="h-9 w-10 rounded-sm shadow-sm" style={{ background: color, transform: "rotate(-2deg)" }} />
         </PaletteItem>
       ))}

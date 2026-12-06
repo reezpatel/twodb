@@ -73,6 +73,14 @@ export const pushSubscriptionBody = z.object({
 });
 export type PushSubscriptionBody = z.infer<typeof pushSubscriptionBody>;
 
+/** Native push registration contains an opaque provider token, not Web Push keys. */
+export const nativeDeviceBody = z.object({
+  token: z.string().min(16).max(4096),
+  platform: z.literal("android"),
+  deviceLabel: z.string().max(200).optional(),
+});
+export type NativeDeviceBody = z.infer<typeof nativeDeviceBody>;
+
 /** Job type the control plane enqueues internally to retry failed web-push sends. */
 export const WEB_PUSH_JOB = "twodb.notify.web_push";
 export const webPushJobPayload = z.object({
@@ -80,4 +88,3 @@ export const webPushJobPayload = z.object({
   endpoint: z.string(),
 });
 export type WebPushJobPayload = z.infer<typeof webPushJobPayload>;
-

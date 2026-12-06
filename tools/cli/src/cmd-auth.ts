@@ -72,7 +72,13 @@ export async function cmdAuth(argv: string[]): Promise<number> {
     gateway,
     apiKey,
     insecure: flags.insecure || undefined,
-    auth: { user: info.user, workspace: info.workspace, workspaceId: info.workspaceId, apiKeyName: flags.name ?? `twodb-cli-${process.env.USER ?? "local"}`, authenticatedAt: new Date().toISOString() },
+    auth: {
+      user: info.user,
+      workspace: info.workspace,
+      workspaceId: info.workspaceId,
+      apiKeyName: flags.name ?? `twodb-cli-${process.env.USER ?? "local"}`,
+      authenticatedAt: new Date().toISOString(),
+    },
   };
   await writeConfig(next);
   process.stdout.write(`authenticated as ${bold(info.user)} in workspace ${bold(info.workspace)}\n`);

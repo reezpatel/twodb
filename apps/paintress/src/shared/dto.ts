@@ -4,10 +4,7 @@ import { Cardinality, EDGE_KINDS, Item, Op } from "./model.js";
 
 const key = z.string().min(1).max(100);
 const direction = z.enum(["LR", "TB", "RL", "BT"]).default("LR");
-const mode = z
-  .enum(["merge", "replace"])
-  .default("merge")
-  .describe("merge: create or update items by key. replace: wipe the board first.");
+const mode = z.enum(["merge", "replace"]).default("merge").describe("merge: create or update items by key. replace: wipe the board first.");
 
 export const DiagramGroup = z.object({
   key,
@@ -88,7 +85,10 @@ export const ProcessStep = z.object({
   key,
   lane: key,
   label: z.string(),
-  shape: z.string().default("process").describe("Flowchart or BPMN shape id: process, decision, terminator, task, start-event, end-event, gateway-exclusive, …"),
+  shape: z
+    .string()
+    .default("process")
+    .describe("Flowchart or BPMN shape id: process, decision, terminator, task, start-event, end-event, gateway-exclusive, …"),
   pack: z.string().optional(),
 });
 export const ProcessFlow = z.object({ from: key, to: key, label: z.string().optional() });

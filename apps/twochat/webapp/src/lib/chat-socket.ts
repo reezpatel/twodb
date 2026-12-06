@@ -5,7 +5,7 @@ import type { Message, Notification, ReactionSummary } from "./chat-client";
  * Live chat socket through the gateway (/api/ws — bridged by the
  * gateway's ws-passthrough). Auto-reconnects with backoff; frames mirror the
  * server's ServerFrame union (src/ws/hub.ts on the backend).
- */export type ServerFrame =
+ */ export type BaseServerFrame =
   | { type: "hello"; userId: string | null }
   | { type: "message"; channelId: string; message: Message }
   | { type: "message_edited"; channelId: string; message: Message }
@@ -19,9 +19,22 @@ import type { Message, Notification, ReactionSummary } from "./chat-client";
   | { type: "channel_updated"; channel: unknown }
   | { type: "channel_deleted"; id: string }
   | { type: "notification"; notification: Notification }
-  | { type: "collab_status"; channelId: string; botId: string; taskId: string | null; runId: string | null; state: "queued" | "running" | "idle" | "stopped" | "failed" | "rollback" };
+  | {
+      type: "collab_status";
+      channelId: string;
+      botId: string;
+      taskId: string | null;
+      runId: string | null;
+      state: "queued" | "running" | "idle" | "stopped" | "failed" | "rollback";
+    };
+export type CallFrame =
+  | ({ type: "call_invite" } & import("./call-contract").CallInvite)
+  | { type: "call_accepted"; callId: string; channelId: string; userId: string }
+  | { type: "call_ended"; callId: string; channelId: string; userId: string };
 
 export type ConnectionStatus = "connecting" | "open" | "closed";
+
+export type ServerFrame = BaseServerFrame | CallFrame;
 
 export interface ChatSocketHandlers {
   onFrame?: (frame: ServerFrame) => void;

@@ -33,4 +33,3 @@ export function readForwardedContext(req: Pick<FastifyRequest, "headers">): Forw
   const actor = k === "apiKey" ? `agent:${apiKeyId ?? userId ?? "unknown"}` : `user:${userId ?? "unknown"}`;
   return { kind: k, userId, apiKeyId, workspaceId, spaceIds, actor };
 }
-

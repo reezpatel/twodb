@@ -55,8 +55,7 @@ export async function buildServer(config: TwoDooConfig) {
   const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
   const bool = (v: unknown): boolean | undefined => (typeof v === "boolean" ? v : undefined);
   const strArr = (v: unknown): string[] | undefined => (Array.isArray(v) && v.every((x) => typeof x === "string") ? v : undefined);
-  const numArr = (v: unknown): number[] | null | undefined =>
-    v === null ? null : Array.isArray(v) && v.every((x) => typeof x === "number") ? v : undefined;
+  const numArr = (v: unknown): number[] | null | undefined => (v === null ? null : Array.isArray(v) && v.every((x) => typeof x === "number") ? v : undefined);
 
   // --- boards / lists -----------------------------------------------------------
 
@@ -404,7 +403,6 @@ export async function buildServer(config: TwoDooConfig) {
   // --- infra -------------------------------------------------------------------------------
 
   app.get("/healthz", async () => ({ ok: true, app: "twodoo" }));
-
 
   await registerWebapp(app, { distDir: webappDist(import.meta.dirname) });
   return app;

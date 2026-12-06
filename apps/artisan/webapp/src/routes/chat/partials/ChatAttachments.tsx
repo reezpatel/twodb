@@ -73,16 +73,17 @@ export function MentionPopup(props: {
  * MessageQueue. The queue lives on the server, so every viewer sees the same
  * items and a reload loses nothing. "Steer" sends the whole queue now (stops
  * the current run); reordering isn't supported server-side. */
-export function QueuePills(props: {
-  items: Array<{ id: string; content: string }>;
-  onRemove: (id: string) => void;
-  onSendNow: () => void;
-}) {
+export function QueuePills(props: { items: Array<{ id: string; content: string }>; onRemove: (id: string) => void; onSendNow: () => void }) {
   if (props.items.length === 0) return null;
   return <MessageQueue items={props.items} onRemove={props.onRemove} onSendNow={() => props.onSendNow()} />;
 }
 
-export interface SentAttachment { key: string; name: string; mediaType: string; size?: number }
+export interface SentAttachment {
+  key: string;
+  name: string;
+  mediaType: string;
+  size?: number;
+}
 
 const fmtSize = (n?: number) => (n == null ? "" : n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
@@ -114,16 +115,27 @@ function AttachmentChip({ sessionId, a }: { sessionId: string; a: SentAttachment
     let url: string | null = null;
     let live = true;
     fetchBlobUrl(sessionId, a.key)
-      .then((u) => { url = u; if (live) setThumb(u); else URL.revokeObjectURL(u); })
-      .catch(() => { if (live) setFailed(true); });
-    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+      .then((u) => {
+        url = u;
+        if (live) setThumb(u);
+        else URL.revokeObjectURL(u);
+      })
+      .catch(() => {
+        if (live) setFailed(true);
+      });
+    return () => {
+      live = false;
+      if (url) URL.revokeObjectURL(url);
+    };
   }, [sessionId, a.key, isImage]);
 
   const open = async () => {
     try {
       const url = thumb ?? (await fetchBlobUrl(sessionId, a.key));
       window.open(url, "_blank", "noopener");
-    } catch { setFailed(true); }
+    } catch {
+      setFailed(true);
+    }
   };
   const Icon = a.mediaType.startsWith("audio/") ? FileAudio : a.mediaType.startsWith("video/") ? FileVideo : FileText;
   const title = `${a.name}${a.size != null ? ` · ${fmtSize(a.size)}` : ""}\n${a.key}${failed ? "\n(could not load)" : ""}`;

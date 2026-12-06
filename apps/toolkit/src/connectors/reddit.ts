@@ -36,7 +36,10 @@ interface RedditPost {
 }
 
 class RedditError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
     super(message);
   }
 }
@@ -195,12 +198,15 @@ async function inBrowser(host: ConnectorHost | undefined, config: Record<string,
   if (!inst) throw new RedditError("the selected Browserless connector no longer exists — pick another one", 409);
   if (!inst.enabled) throw new RedditError(`Browserless connector "${inst.name}" is disabled`, 409);
 
-  const res = (await host.invokeInstance(browser, "run_script", { code: REDDIT_SCRIPT, profile, context: JSON.stringify(context), timeoutMs: 90_000 })) as { result?: { data?: ScriptOutput } | ScriptOutput };
+  const res = (await host.invokeInstance(browser, "run_script", { code: REDDIT_SCRIPT, profile, context: JSON.stringify(context), timeoutMs: 90_000 })) as {
+    result?: { data?: ScriptOutput } | ScriptOutput;
+  };
   const out = ((res?.result as { data?: ScriptOutput } | undefined)?.data ?? res?.result) as ScriptOutput | undefined;
   if (!out || typeof out !== "object" || !("state" in out)) throw new RedditError("unexpected answer from the browser script", 502);
 
   if (out.state === "logged_out") throw new ActionRequiredError(`Not logged in to Reddit. ${LOGIN_HELP(inst.name, profile)}`);
-  if (out.state === "blocked") throw new ActionRequiredError(`Reddit is challenging this browser (${out.detail ?? "blocked"}). ${LOGIN_HELP(inst.name, profile)}`);
+  if (out.state === "blocked")
+    throw new ActionRequiredError(`Reddit is challenging this browser (${out.detail ?? "blocked"}). ${LOGIN_HELP(inst.name, profile)}`);
   if (out.state === "error") throw new RedditError(`Reddit: ${out.detail ?? "unknown error"}`, 502);
   return out;
 }
@@ -210,18 +216,35 @@ async function inBrowser(host: ConnectorHost | undefined, config: Record<string,
 export const redditTemplate: ConnectorTemplate = {
   id: "reddit",
   name: "Reddit",
-  description: "Read an account's saved posts with cursor pagination and remove posts from saved. Works through a logged-in browser profile in a Browserless connector — you log in once by hand; if the session is lost the connector shows \"action required\" until you log in again.",
+  description:
+    'Read an account\'s saved posts with cursor pagination and remove posts from saved. Works through a logged-in browser profile in a Browserless connector — you log in once by hand; if the session is lost the connector shows "action required" until you log in again.',
   icon: "reddit",
   fields: [
-    { key: "browser", label: "Browserless connector", type: "select", required: true, help: "The browser that holds the Reddit login. Create a Browserless connector first.", emptyHelp: "No Browserless connector yet — create one first." },
-    { key: "profile", label: "Browser profile", optional: true, placeholder: DEFAULT_PROFILE, help: "Chrome profile inside that browser. Use a different profile per Reddit account." },
+    {
+      key: "browser",
+      label: "Browserless connector",
+      type: "select",
+      required: true,
+      help: "The browser that holds the Reddit login. Create a Browserless connector first.",
+      emptyHelp: "No Browserless connector yet — create one first.",
+    },
+    {
+      key: "profile",
+      label: "Browser profile",
+      optional: true,
+      placeholder: DEFAULT_PROFILE,
+      help: "Chrome profile inside that browser. Use a different profile per Reddit account.",
+    },
   ],
   commands: [
     {
       name: "get_saved_posts",
       description: "Get the logged-in Reddit account's saved posts (not comments), newest first. Pass the returned after cursor to fetch the next page.",
       params: {
-        limit: { type: "number", description: "Number of saved items to request per page, 1–100 (default 25). Pages can contain fewer posts because saved comments are omitted." },
+        limit: {
+          type: "number",
+          description: "Number of saved items to request per page, 1–100 (default 25). Pages can contain fewer posts because saved comments are omitted.",
+        },
         after: { type: "string", description: "Cursor returned by the previous page; omit for the first page." },
       },
     },
@@ -234,10 +257,15 @@ export const redditTemplate: ConnectorTemplate = {
     },
     {
       name: "start_login",
-      description: "Start a login session for this account: opens Reddit's login page in the browser profile and waits until you have signed in (by hand, through the Browserless debugger — captchas and 2FA need a human). Returns the tunnel command and debugger URL. When the login is seen, call check_login (or Check health) to finish.",
+      description:
+        "Start a login session for this account: opens Reddit's login page in the browser profile and waits until you have signed in (by hand, through the Browserless debugger — captchas and 2FA need a human). Returns the tunnel command and debugger URL. When the login is seen, call check_login (or Check health) to finish.",
       params: {},
     },
-    { name: "check_login", description: "Is the login session finished? On success the instance leaves action required immediately.", params: { sessionId: { type: "string", description: "From start_login.", required: true } } },
+    {
+      name: "check_login",
+      description: "Is the login session finished? On success the instance leaves action required immediately.",
+      params: { sessionId: { type: "string", description: "From start_login.", required: true } },
+    },
     { name: "cancel_login", description: "Abort the login session and release the browser profile.", params: {} },
   ],
   broadcasts: [],
@@ -281,7 +309,10 @@ export const redditTemplate: ConnectorTemplate = {
       const host = rt.host;
       if (command === "start_login") {
         const started = (await host.invokeInstance(browser, "start_session", {
-          code: REDDIT_LOGIN_SCRIPT, profile, context: JSON.stringify({ maxMs: 14 * 60_000 }), ttlMinutes: 15,
+          code: REDDIT_LOGIN_SCRIPT,
+          profile,
+          context: JSON.stringify({ maxMs: 14 * 60_000 }),
+          ttlMinutes: 15,
         })) as Record<string, unknown>;
         return {
           ...started,
@@ -296,8 +327,13 @@ export const redditTemplate: ConnectorTemplate = {
       const sessionId = String(params.sessionId ?? "").trim();
       const info = (await host.invokeInstance(browser, "session_status", { sessionId })) as { running: boolean; result: unknown };
       if (info.running) return { done: false, message: "Still waiting for you to log in." };
-      const data = ((info.result as { data?: { loggedInAs?: string | null; timedOut?: boolean } } | null)?.data) ?? {};
-      if (!data.loggedInAs) return { done: true, loggedIn: false, message: data.timedOut ? "The login session timed out before a login was seen. Run start_login again." : "The login session ended without a login." };
+      const data = (info.result as { data?: { loggedInAs?: string | null; timedOut?: boolean } } | null)?.data ?? {};
+      if (!data.loggedInAs)
+        return {
+          done: true,
+          loggedIn: false,
+          message: data.timedOut ? "The login session timed out before a login was seen. Run start_login again." : "The login session ended without a login.",
+        };
       await rt.setStatus("ok", null);
       return { done: true, loggedIn: true, username: data.loggedInAs };
     }
@@ -305,4 +341,3 @@ export const redditTemplate: ConnectorTemplate = {
     throw new RedditError(`unknown Reddit command "${command}"`, 404);
   },
 };
-

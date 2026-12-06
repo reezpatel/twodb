@@ -19,8 +19,16 @@ import { createCliAuthFlow } from "../auth/cli-auth.js";
 import { registerWsPassthrough } from "./ws-passthrough.js";
 import { federatedSearch } from "./federated-search.js";
 import { createHostRouter, isRootDomainOrigin } from "./host-routing.js";
-import { ACT_SCOPE, deriveSigningKey, signServiceToken, looksLikeServiceToken, verifyServiceToken, ServiceTokenError } from "@twodb/core-platform/service-token";
-import { pushSubscriptionBody } from "@twodb/core-notify";
+import {
+  ACT_SCOPE,
+  deriveSigningKey,
+  signServiceToken,
+  looksLikeServiceToken,
+  verifyServiceToken,
+  ServiceTokenError,
+} from "@twodb/core-platform/service-token";
+import { pushSubscriptionBody, nativeDeviceBody } from "@twodb/core-notify";
+import { registerNativeDevice, unregisterNativeDevice } from "../notify/native-push.js";
 import { createNotifyService } from "../notify/service.js";
 import { ulid } from "ulid";
 import { APP_CATALOG, getCatalogEntry } from "../orchestrator/catalog.js";
@@ -56,7 +64,8 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
   const app = Fastify({ logger: true, rewriteUrl: routeHost, bodyLimit });
   await app.register(cors, {
     // Trusted origins + app webapps allowed to run "Login with TwoDB" (same rule as the redirect check).
-    origin: (origin, cb) => cb(null, !origin || config.AUTH_TRUSTED_ORIGINS.includes(origin) || isRootDomainOrigin(origin, config.ROOT_DOMAIN) || isAllowedRedirect(origin, config)),
+    origin: (origin, cb) =>
+      cb(null, !origin || config.AUTH_TRUSTED_ORIGINS.includes(origin) || isRootDomainOrigin(origin, config.ROOT_DOMAIN) || isAllowedRedirect(origin, config)),
     credentials: true,
   });
 
@@ -114,8 +123,14 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
       .executeTakeFirst();
     return {
       notifications: rows.map((r) => ({
-        id: r.id, app: r.app, kind: r.kind, title: r.title, body: r.body,
-        deepLink: r.deep_link, readAt: r.read_at, createdAt: r.created_at,
+        id: r.id,
+        app: r.app,
+        kind: r.kind,
+        title: r.title,
+        body: r.body,
+        deepLink: r.deep_link,
+        readAt: r.read_at,
+        createdAt: r.created_at,
       })),
       unread: Number((unread as { n?: unknown } | undefined)?.n ?? 0),
     };
@@ -140,12 +155,7 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
   app.post("/apps/twodb/api/notify/read-all", async (req, reply) => {
     const ctx = await resolveContext(new Headers(req.headers as any));
     if (!ctx || !ctx.userId) return reply.code(401).send({ error: "unauthorized" });
-    await db
-      .updateTable("notification")
-      .set({ read_at: new Date().toISOString() })
-      .where("user_id", "=", ctx.userId)
-      .where("read_at", "is", null)
-      .execute();
+    await db.updateTable("notification").set({ read_at: new Date().toISOString() }).where("user_id", "=", ctx.userId).where("read_at", "is", null).execute();
     return { ok: true };
   });
 
@@ -201,6 +211,28 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
     return { ok: true };
   });
 
+  /** Native FCM registration for Tauri Android; Web Push remains independent. */
+  app.put("/apps/twodb/api/notify/native-devices", async (req, reply) => {
+    const ctx = await resolveContext(new Headers(req.headers as any));
+    if (!ctx || ctx.kind !== "session" || !ctx.userId) return reply.code(401).send({ error: "unauthorized" });
+    const { app: appSlug } = req.query as { app?: string };
+    if (appSlug !== "twochat") return reply.code(400).send({ error: "unsupported app" });
+    const parsed = nativeDeviceBody.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid native device" });
+    try {
+      return await registerNativeDevice(db, ctx.userId, appSlug, parsed.data);
+    } catch {
+      return reply.code(409).send({ error: "device_registered_to_another_user" });
+    }
+  });
+  app.delete("/apps/twodb/api/notify/native-devices", async (req, reply) => {
+    const ctx = await resolveContext(new Headers(req.headers as any));
+    if (!ctx || ctx.kind !== "session" || !ctx.userId) return reply.code(401).send({ error: "unauthorized" });
+    const parsed = nativeDeviceBody.pick({ token: true }).safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid native device" });
+    await unregisterNativeDevice(db, ctx.userId, parsed.data.token);
+    return { ok: true };
+  });
 
   // --- Identity: better-auth owns everything under /api/auth/* -----------
   app.all("/api/auth/*", async (req, reply) => {
@@ -432,7 +464,11 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
   const serviceKey = deriveSigningKey(config.AUTH_SECRET);
   const SVC_SCOPE_RE = /^[a-z0-9][a-z0-9._-]*$/;
   /** `caller>target` pairs allowed to act in a workspace (scope gateway.act). Checked at issue time AND at use time. */
-  const actGrants = new Set(config.TWODB_SERVICE_ACT_GRANTS.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
+  const actGrants = new Set(
+    config.TWODB_SERVICE_ACT_GRANTS.split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  );
   /** A grant is `caller>target`, or `caller>*` for a trusted platform app (e.g. toolkit) that may act toward every app. */
   const actAllowed = (caller: string, target: string) => actGrants.has(`${caller}>${target}`) || actGrants.has(`${caller}>*`);
 
@@ -589,9 +625,7 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
 
   // Liveness sweep: apps ping every 10s; silence for >30s => inactive.
   const sweeper = setInterval(() => {
-    registry
-      .markStale(new Date(Date.now() - config.TWODB_HEARTBEAT_TIMEOUT_MS).toISOString())
-      .catch((err) => app.log.warn({ err }, "heartbeat sweep failed"));
+    registry.markStale(new Date(Date.now() - config.TWODB_HEARTBEAT_TIMEOUT_MS).toISOString()).catch((err) => app.log.warn({ err }, "heartbeat sweep failed"));
   }, 10_000);
   sweeper.unref();
   app.addHook("onClose", async () => clearInterval(sweeper));
@@ -658,9 +692,7 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
     if (raw.includes("\0") || raw.split("/").some((s) => s === "." || s === "..")) return reply.code(400).send({ error: "invalid prefix" });
     const prefix = raw && !raw.endsWith("/") ? `${raw}/` : raw;
     const { ListObjectsV2Command } = await import("@aws-sdk/client-s3");
-    const out = await (await s3Client()).send(
-      new ListObjectsV2Command({ Bucket: config.TWODB_S3_BUCKET, Prefix: prefix, Delimiter: "/", MaxKeys: 1000 }),
-    );
+    const out = await (await s3Client()).send(new ListObjectsV2Command({ Bucket: config.TWODB_S3_BUCKET, Prefix: prefix, Delimiter: "/", MaxKeys: 1000 }));
     return {
       bucket: config.TWODB_S3_BUCKET,
       prefix,
@@ -702,8 +734,15 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
     if (!body || !body.length) return reply.code(400).send({ error: "body required" });
     if (body.length > EXPLORER_MAX_UPLOAD) return reply.code(413).send({ error: `object too large (max ${EXPLORER_MAX_UPLOAD / 1048576}MB)` });
     const { PutObjectCommand } = await import("@aws-sdk/client-s3");
-    await (await s3Client()).send(
-      new PutObjectCommand({ Bucket: config.TWODB_S3_BUCKET, Key: key, Body: body, ContentType: (req.headers["content-type"] as string) || "application/octet-stream" }),
+    await (
+      await s3Client()
+    ).send(
+      new PutObjectCommand({
+        Bucket: config.TWODB_S3_BUCKET,
+        Key: key,
+        Body: body,
+        ContentType: (req.headers["content-type"] as string) || "application/octet-stream",
+      }),
     );
     return { ok: true, key, size: body.length };
   });
@@ -749,9 +788,10 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
       const key = cleanS3Key(String(op.key ?? ""));
       if (!key || (method !== "GET" && method !== "PUT")) return reply.code(400).send({ error: "each op needs method GET|PUT and a valid key" });
       const expiresIn = Math.min(Math.max(Math.floor(Number(op.expiresIn) || 3600), 60), 6 * 3600);
-      const cmd = method === "GET"
-        ? new GetObjectCommand({ Bucket: config.TWODB_S3_BUCKET, Key: key })
-        : new PutObjectCommand({ Bucket: config.TWODB_S3_BUCKET, Key: key, ...(op.contentType ? { ContentType: op.contentType } : {}) });
+      const cmd =
+        method === "GET"
+          ? new GetObjectCommand({ Bucket: config.TWODB_S3_BUCKET, Key: key })
+          : new PutObjectCommand({ Bucket: config.TWODB_S3_BUCKET, Key: key, ...(op.contentType ? { ContentType: op.contentType } : {}) });
       const url = await getSignedUrl(client, cmd, { expiresIn, ...(method === "PUT" && op.contentType ? { signableHeaders: new Set(["content-type"]) } : {}) });
       urls.push({ method, key, url, expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString() });
     }
@@ -1141,7 +1181,10 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
           if (claims.scp.includes(ACT_SCOPE) && actAllowed(claims.sub, slug)) {
             // The granted caller names the space the call is for (e.g. toolkit relaying an agent's tool call); the
             // workspace stays the one we signed into the token.
-            const spaceIds = String(req.headers["x-twodb-space-ids"] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+            const spaceIds = String(req.headers["x-twodb-space-ids"] ?? "")
+              .split(",")
+              .map((x) => x.trim())
+              .filter(Boolean);
             return proxyToApp(req, reply, app_, subPath, { kind: "service", userId: null, workspaceId: claims.wid, spaceIds, serviceApp: claims.sub });
           }
           return reply.code(403).send({ error: "service token is not allowed to call this route" });
@@ -1172,7 +1215,13 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
     __resolveContext: (h: Headers, a?: string | null, b?: string | null) => Promise<unknown>;
   };
   serverAny.__resolveContext = resolveContext as unknown as typeof serverAny.__resolveContext;
-  registerWsPassthrough(app, (slug) => registry.getApp(slug), (slug, token) => registry.verifyToken(slug, token), routeHost);
+  registerWsPassthrough(
+    app,
+    (slug) => registry.getApp(slug),
+    (slug, token) => registry.verifyToken(slug, token),
+    routeHost,
+    config.TWODB_CONSOLE_URL,
+  );
 
   // --- Storybook (hidden): the shared Blocks design-system Storybook, built into the image at
   // blocks/storybook-static. Served at /storybook/ on the console host; deliberately not linked from any UI.
@@ -1190,9 +1239,7 @@ export async function buildServer(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
     app.setNotFoundHandler((req, reply) => {
       const pathname = new URL(req.url, "http://internal").pathname;
       const isApi = /^\/(api|registry|orchestrator|apps|search|healthz|storybook)(\/|$)/.test(pathname);
-      const wantsHtml =
-        !isApi &&
-        ((req.headers.accept ?? "").includes("text/html") || (req.method === "GET" && !path.extname(pathname)));
+      const wantsHtml = !isApi && ((req.headers.accept ?? "").includes("text/html") || (req.method === "GET" && !path.extname(pathname)));
       if (req.method === "GET" && wantsHtml) return reply.sendFile("index.html");
       return reply.code(404).send({ error: "not found" });
     });

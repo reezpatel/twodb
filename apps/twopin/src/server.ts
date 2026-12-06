@@ -333,10 +333,7 @@ export async function buildServer(config: TwoPinConfig) {
     const { id } = req.params as { id: string };
     const pin = await pins.get(ctx.workspaceId, id);
     if (!pin?.image || !pin.image_content_type) return reply.code(404).send({ error: "no image" });
-    return reply
-      .header("content-type", pin.image_content_type)
-      .header("cache-control", "private, max-age=86400")
-      .send(pin.image);
+    return reply.header("content-type", pin.image_content_type).header("cache-control", "private, max-age=86400").send(pin.image);
   });
 
   /** Serves a pin's directly-uploaded media (image or video). */
@@ -346,10 +343,7 @@ export async function buildServer(config: TwoPinConfig) {
     const { id } = req.params as { id: string };
     const pin = await pins.get(ctx.workspaceId, id);
     if (!pin?.media || !pin.media_content_type) return reply.code(404).send({ error: "no media" });
-    return reply
-      .header("content-type", pin.media_content_type)
-      .header("cache-control", "private, max-age=86400")
-      .send(pin.media);
+    return reply.header("content-type", pin.media_content_type).header("cache-control", "private, max-age=86400").send(pin.media);
   });
 
   /** Upload/replace a pin's media (image/* or video/*), base64 JSON body. */
@@ -380,10 +374,7 @@ export async function buildServer(config: TwoPinConfig) {
     const { id } = req.params as { id: string };
     const pin = await pins.get(ctx.workspaceId, id);
     if (!pin?.favicon || !pin.favicon_content_type) return reply.code(404).send({ error: "no favicon" });
-    return reply
-      .header("content-type", pin.favicon_content_type)
-      .header("cache-control", "private, max-age=86400")
-      .send(pin.favicon);
+    return reply.header("content-type", pin.favicon_content_type).header("cache-control", "private, max-age=86400").send(pin.favicon);
   });
 
   // --- Settings (share target board, etc) ------------------------------------
@@ -416,7 +407,9 @@ export async function buildServer(config: TwoPinConfig) {
     let boardId = (await settings.get(ctx.workspaceId)).defaultBoardId;
     if (!boardId || !(await boards.get(ctx.workspaceId, boardId))) {
       const list = await boards.list(ctx.workspaceId);
-      boardId = list[0]?.id ?? (await boards.create({ workspaceId: ctx.workspaceId, name: "Shared", description: "Links shared to TwoPin.", createdBy: ctx.userId })).id;
+      boardId =
+        list[0]?.id ??
+        (await boards.create({ workspaceId: ctx.workspaceId, name: "Shared", description: "Links shared to TwoPin.", createdBy: ctx.userId })).id;
     }
     const pin = await pins.create({ workspaceId: ctx.workspaceId, boardId, url, note: body.note?.trim() || null, createdBy: ctx.userId });
     const fetched = await fetchAndApply(pin.id, url, /* overwriteText */ false);
@@ -462,7 +455,12 @@ export async function buildServer(config: TwoPinConfig) {
     const body = req.body as { name?: string; parentId?: string | null };
     if (!body?.name?.trim()) return reply.code(400).send({ error: "name is required" });
     if (body.parentId && !(await bookmarkFolders.get(ctx.workspaceId, body.parentId))) return reply.code(404).send({ error: "parent folder not found" });
-    const folder = await bookmarkFolders.create({ workspaceId: ctx.workspaceId, name: body.name.trim(), parentId: body.parentId ?? null, createdBy: ctx.userId });
+    const folder = await bookmarkFolders.create({
+      workspaceId: ctx.workspaceId,
+      name: body.name.trim(),
+      parentId: body.parentId ?? null,
+      createdBy: ctx.userId,
+    });
     return reply.code(201).send(bookmarkFolderDto(folder));
   });
 
@@ -624,10 +622,7 @@ export async function buildServer(config: TwoPinConfig) {
     const { id } = req.params as { id: string };
     const bookmark = await bookmarks.get(ctx.workspaceId, id);
     if (!bookmark?.favicon || !bookmark.favicon_content_type) return reply.code(404).send({ error: "no favicon" });
-    return reply
-      .header("content-type", bookmark.favicon_content_type)
-      .header("cache-control", "private, max-age=86400")
-      .send(bookmark.favicon);
+    return reply.header("content-type", bookmark.favicon_content_type).header("cache-control", "private, max-age=86400").send(bookmark.favicon);
   });
 
   await registerWebapp(app, { distDir: webappDist(import.meta.dirname) });

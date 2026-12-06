@@ -25,12 +25,7 @@ export class FormulaError extends Error {}
 
 // --- tokenizer -------------------------------------------------------------
 
-type Tok =
-  | { t: "num"; v: number }
-  | { t: "str"; v: string }
-  | { t: "id"; v: string }
-  | { t: "op"; v: string }
-  | { t: "eof" };
+type Tok = { t: "num"; v: number } | { t: "str"; v: string } | { t: "id"; v: string } | { t: "op"; v: string } | { t: "eof" };
 
 function tokenize(src: string): Tok[] {
   const out: Tok[] = [];
@@ -398,7 +393,8 @@ function compileCall(name: string, args: Node[], resolve: PropResolver): Compile
     case "empty": {
       arity(1);
       const a = c(args[0]);
-      const e = a.type === "array" ? sql`coalesce(cardinality(${a.sql}), 0) = 0` : a.type === "text" ? sql`coalesce(${a.sql}, '') = ''` : sql`(${a.sql}) is null`;
+      const e =
+        a.type === "array" ? sql`coalesce(cardinality(${a.sql}), 0) = 0` : a.type === "text" ? sql`coalesce(${a.sql}, '') = ''` : sql`(${a.sql}) is null`;
       return { sql: sql`(${e})`, type: "boolean" };
     }
     case "concat":
@@ -431,7 +427,10 @@ function compileCall(name: string, args: Node[], resolve: PropResolver): Compile
     case "substring":
       arity(2, 3);
       return args.length === 3
-        ? { sql: sql`substr(${asText(c(args[0]))}, (${asNumber(c(args[1]))})::int + 1, (${asNumber(c(args[2]))})::int - (${asNumber(c(args[1]))})::int)`, type: "text" }
+        ? {
+            sql: sql`substr(${asText(c(args[0]))}, (${asNumber(c(args[1]))})::int + 1, (${asNumber(c(args[2]))})::int - (${asNumber(c(args[1]))})::int)`,
+            type: "text",
+          }
         : { sql: sql`substr(${asText(c(args[0]))}, (${asNumber(c(args[1]))})::int + 1)`, type: "text" };
     case "format":
       arity(1);
@@ -492,7 +491,8 @@ function compileCall(name: string, args: Node[], resolve: PropResolver): Compile
       const a = asDate(c(args[0]));
       const b = asDate(c(args[1]));
       if (unit === "years") return { sql: sql`extract(year from age(${a}, ${b}))::double precision`, type: "number" };
-      if (unit === "months") return { sql: sql`(extract(year from age(${a}, ${b})) * 12 + extract(month from age(${a}, ${b})))::double precision`, type: "number" };
+      if (unit === "months")
+        return { sql: sql`(extract(year from age(${a}, ${b})) * 12 + extract(month from age(${a}, ${b})))::double precision`, type: "number" };
       return { sql: sql`trunc(extract(epoch from (${a} - ${b})) / ${SECONDS_PER[unit]})::double precision`, type: "number" };
     }
     case "formatDate": {

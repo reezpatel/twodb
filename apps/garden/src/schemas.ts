@@ -39,7 +39,10 @@ export const sortSpec = z.object({ fieldId: z.string(), direction: z.enum(["asc"
 export const viewConfig = z.object({
   filter: filterGroup.nullable().optional(),
   sorts: z.array(sortSpec).max(20).optional(),
-  groupBy: z.object({ fieldId: z.string(), hideEmpty: z.boolean().optional(), collapsed: z.array(z.string()).optional() }).nullable().optional(),
+  groupBy: z
+    .object({ fieldId: z.string(), hideEmpty: z.boolean().optional(), collapsed: z.array(z.string()).optional() })
+    .nullable()
+    .optional(),
   fields: z.array(z.object({ fieldId: z.string(), hidden: z.boolean().optional(), width: z.number().min(40).max(2000).optional() })).optional(),
   calendar: z.object({ dateFieldId: z.string().nullable().optional() }).optional(),
   gallery: z.object({ cover: z.enum(["page", "none"]).optional(), size: z.enum(["small", "medium", "large"]).optional() }).optional(),

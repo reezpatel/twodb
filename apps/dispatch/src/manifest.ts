@@ -89,7 +89,6 @@ const vmBootRequest = z.object({
   idleShutdownSec: z.number().int().positive().max(86_400).optional(),
 });
 
-
 export const dispatchManifest = defineAppManifest({
   name: "Dispatch",
   slug: "dispatch",
@@ -229,9 +228,7 @@ export const dispatchManifest = defineAppManifest({
       method: "POST",
       path: "/jobs",
       auth: "session-or-apiKey",
-      description:
-        "Starts a long-running job (detached) on a runner. Returns immediately with the job id; " +
-        "logs stream to GET /jobs/:id/tail.",
+      description: "Starts a long-running job (detached) on a runner. Returns immediately with the job id; " + "logs stream to GET /jobs/:id/tail.",
       request: jobCreateRequest,
       response: jobSummary,
     }),
@@ -285,8 +282,7 @@ export const dispatchManifest = defineAppManifest({
       path: "/jobs/:id/tail",
       auth: "session-or-apiKey",
       description:
-        "Job log tail. Without follow: current buffer, up to `lines`. With follow=1: SSE that " +
-        "replays then keeps streaming new lines until the job ends.",
+        "Job log tail. Without follow: current buffer, up to `lines`. With follow=1: SSE that " + "replays then keeps streaming new lines until the job ends.",
       request: z.object({
         id: z.string(),
         lines: z.coerce.number().int().positive().max(10_000).optional(),
@@ -304,18 +300,25 @@ export const dispatchManifest = defineAppManifest({
       description:
         "Runners that advertise the ai-pipelines capability (started with --pipelines) and the pipelines each offers " +
         "(id, description, params schema). Online runners only.",
-      response: z.array(z.object({
-        runnerId: z.string(),
-        runnerName: z.string(),
-        gpu: z.string().nullable(),
-        pipelines: z.array(z.object({
-          id: z.string(),
-          version: z.string().optional(),
-          description: z.string(),
-          gpu: z.boolean().optional(),
-          params: z.record(z.string(), z.object({ type: z.string(), description: z.string(), required: z.boolean().optional(), options: z.array(z.string()).optional() })),
-        })),
-      })),
+      response: z.array(
+        z.object({
+          runnerId: z.string(),
+          runnerName: z.string(),
+          gpu: z.string().nullable(),
+          pipelines: z.array(
+            z.object({
+              id: z.string(),
+              version: z.string().optional(),
+              description: z.string(),
+              gpu: z.boolean().optional(),
+              params: z.record(
+                z.string(),
+                z.object({ type: z.string(), description: z.string(), required: z.boolean().optional(), options: z.array(z.string()).optional() }),
+              ),
+            }),
+          ),
+        }),
+      ),
     }),
     defineEndpoint({
       name: "runPipeline",

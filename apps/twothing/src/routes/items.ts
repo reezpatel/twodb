@@ -1,19 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { readActivity } from "../lib/activity.js";
-import {
-  adjustQuantity,
-  createItem,
-  deleteItem,
-  getItemRow,
-  itemDto,
-  itemInput,
-  itemPatch,
-  listItems,
-  listTags,
-  moveItems,
-  updateItem,
-} from "../lib/items.js";
+import { adjustQuantity, createItem, deleteItem, getItemRow, itemDto, itemInput, itemPatch, listItems, listTags, moveItems, updateItem } from "../lib/items.js";
 import { LocationTree } from "../lib/locations.js";
 import { authed, flag, type Ctx } from "./context.js";
 

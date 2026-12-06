@@ -14,9 +14,7 @@ async function main() {
     : await connectTwoDb({ manifest, httpUrl: config.HTTP_URL, gatewayUrl: config.TWODB_GATEWAY_URL, skipConnections: true });
 
   const { app } = await buildServer(
-    twodb
-      ? { ...config, DATABASE_URL: twodb.config.postgres.connectionString, TWODB_DATA_KEY: twodb.dataKey ?? config.TWODB_DATA_KEY }
-      : config,
+    twodb ? { ...config, DATABASE_URL: twodb.config.postgres.connectionString, TWODB_DATA_KEY: twodb.dataKey ?? config.TWODB_DATA_KEY } : config,
   );
   await app.listen({ port: config.PORT, host: "0.0.0.0" });
   app.log.info(`Garden listening on :${config.PORT}`);

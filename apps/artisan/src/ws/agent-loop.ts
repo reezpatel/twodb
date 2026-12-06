@@ -41,7 +41,9 @@ export interface ToolContext {
   apiKey: string;
   tools: ToolSpec[];
   emit: (frame: ServerFrameBody) => void;
-  askUser: (questions: Array<{ question: string; options?: string[]; allowMultiple?: boolean }>) => Promise<{ cancelled: boolean; answers?: Array<string | string[]> }>;
+  askUser: (
+    questions: Array<{ question: string; options?: string[]; allowMultiple?: boolean }>,
+  ) => Promise<{ cancelled: boolean; answers?: Array<string | string[]> }>;
 }
 
 export interface ToolSpec {
@@ -86,7 +88,8 @@ export function fileTools(dispatch: DispatchClient): ToolSpec[] {
         const shown = lines.length - (res.stdout.endsWith("\n") ? 1 : 0);
         // Whole lines only, so the model can continue from an exact offset.
         if (res.stdout.length > MAX_TOOL_RESULT_CHARS) {
-          let n = 0, used = 0;
+          let n = 0,
+            used = 0;
           while (n < lines.length && used + lines[n].length + 1 <= MAX_TOOL_RESULT_CHARS - 400) used += lines[n++].length + 1;
           n = Math.max(n, 1);
           return `${lines.slice(0, n).join("\n")}\n\n[truncated: showed lines ${offset}-${offset + n - 1} of ${shown} read; call read_file again with offset=${offset + n} to continue, or use a smaller limit]`;
@@ -100,14 +103,21 @@ export function fileTools(dispatch: DispatchClient): ToolSpec[] {
       parameters: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } }, required: ["path", "content"] },
       async execute(args, ctx) {
         const content = String(args.content ?? "");
-        const res = await run(ctx.session, `mkdir -p $(dirname ${shellQuote(String(args.path))}) && cat > ${shellQuote(String(args.path))} <<'__ARTISAN_EOF__'\n${content}\n__ARTISAN_EOF__\nwc -c < ${shellQuote(String(args.path))}`);
+        const res = await run(
+          ctx.session,
+          `mkdir -p $(dirname ${shellQuote(String(args.path))}) && cat > ${shellQuote(String(args.path))} <<'__ARTISAN_EOF__'\n${content}\n__ARTISAN_EOF__\nwc -c < ${shellQuote(String(args.path))}`,
+        );
         return res.stdout.trim() ? `wrote ${res.stdout.trim()} bytes` : "written";
       },
     },
     {
       name: "update_file",
       description: "Replaces an exact string in a file (must match exactly once unless allowMultiple).",
-      parameters: { type: "object", properties: { path: { type: "string" }, old: { type: "string" }, new: { type: "string" }, allowMultiple: { type: "boolean" } }, required: ["path", "old", "new"] },
+      parameters: {
+        type: "object",
+        properties: { path: { type: "string" }, old: { type: "string" }, new: { type: "string" }, allowMultiple: { type: "boolean" } },
+        required: ["path", "old", "new"],
+      },
       async execute(args, ctx) {
         const script = `python3 - <<'PYEOF'\nimport sys\np=${JSON.stringify(String(args.path))}\ns=open(p).read()\nold=${JSON.stringify(String(args.old))}\nnew=${JSON.stringify(String(args.new))}\nn=s.count(old)\nif n==0:\n print("NOT_FOUND"); sys.exit(1)\nif n>1 and not ${args.allowMultiple ? "True" : "False"}:\n print(f"AMBIGUOUS:{n}"); sys.exit(1)\nopen(p,"w").write(s.replace(old,new))\nprint(f"replaced {n}")\nPYEOF`;
         const res = await run(ctx.session, script);
@@ -126,7 +136,8 @@ export function fileTools(dispatch: DispatchClient): ToolSpec[] {
     },
     {
       name: "exec",
-      description: "Runs a shell command in the session directory (one-shot, buffered). Output is truncated to 20k chars. Use job_start for long-running commands.",
+      description:
+        "Runs a shell command in the session directory (one-shot, buffered). Output is truncated to 20k chars. Use job_start for long-running commands.",
       parameters: { type: "object", properties: { command: { type: "string" }, timeoutMs: { type: "number", default: 60000 } }, required: ["command"] },
       async execute(args, ctx) {
         const command = String(args.command);
@@ -140,7 +151,8 @@ export function fileTools(dispatch: DispatchClient): ToolSpec[] {
     },
     {
       name: "job_start",
-      description: "Starts a long-running job (dev server, watcher, test suite) in the session directory. Returns the job id — poll with job_logs / job_status; feed stdin with job_input; stop with job_terminate.",
+      description:
+        "Starts a long-running job (dev server, watcher, test suite) in the session directory. Returns the job id — poll with job_logs / job_status; feed stdin with job_input; stop with job_terminate.",
       parameters: { type: "object", properties: { command: { type: "string" } }, required: ["command"] },
       async execute(args, ctx) {
         const job = await ctx.dispatch.createJob(ctx.session.runner, String(args.command), ctx.session.directory, ctx.session.id);
@@ -204,7 +216,16 @@ export function fileTools(dispatch: DispatchClient): ToolSpec[] {
       description: "Replaces the session plan. Pass the FULL step list: [{description, status: pending|in_progress|done}].",
       parameters: {
         type: "object",
-        properties: { steps: { type: "array", items: { type: "object", properties: { description: { type: "string" }, status: { type: "string", enum: ["pending", "in_progress", "done"] } }, required: ["description"] } } },
+        properties: {
+          steps: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { description: { type: "string" }, status: { type: "string", enum: ["pending", "in_progress", "done"] } },
+              required: ["description"],
+            },
+          },
+        },
         required: ["steps"],
       },
       async execute(args, ctx) {
@@ -230,8 +251,13 @@ export function fileTools(dispatch: DispatchClient): ToolSpec[] {
     },
     {
       name: "set_pr",
-      description: "Links a pull request to this session — the sidebar shows live Pull request cards (checks, approval, merge state, comments). A session can track several PRs; calling set_pr ADDS one (calling it again with the same URL is a no-op). Use clear_pr to unlink.",
-      parameters: { type: "object", properties: { url: { type: "string", description: "PR URL like https://github.com/owner/repo/pull/123" } }, required: ["url"] },
+      description:
+        "Links a pull request to this session — the sidebar shows live Pull request cards (checks, approval, merge state, comments). A session can track several PRs; calling set_pr ADDS one (calling it again with the same URL is a no-op). Use clear_pr to unlink.",
+      parameters: {
+        type: "object",
+        properties: { url: { type: "string", description: "PR URL like https://github.com/owner/repo/pull/123" } },
+        required: ["url"],
+      },
       async execute(args, ctx) {
         const url = String(args.url ?? "").trim();
         if (!/^https?:\/\/[\w.-]+\/[^/]+\/[^/]+\/pull\/\d+/.test(url)) return `not a pull request URL: ${url}`;
@@ -361,7 +387,13 @@ export async function runAgentLoop(opts: {
 
     // Persist the user message (a subagent run's task is its first user message).
     if (opts.userMessage) {
-      await deps.repo.addMessage({ threadId: thread.id, sessionId: session.id, role: "user", content: opts.userMessage, ...(opts.attachments?.length ? { meta: { attachments: opts.attachments } } : {}) });
+      await deps.repo.addMessage({
+        threadId: thread.id,
+        sessionId: session.id,
+        role: "user",
+        content: opts.userMessage,
+        ...(opts.attachments?.length ? { meta: { attachments: opts.attachments } } : {}),
+      });
     }
 
     // Build visible tool list from the agent allowlist.
@@ -381,7 +413,6 @@ export async function runAgentLoop(opts: {
     // History: prior threads' summaries + current thread messages.
     const messages = await buildContext(deps, session, agent, visible, thread, systemExtra);
 
-
     // max_tokens = the model's own context capacity so reasoning models (e.g. glm)
     // never starve the answer out of the budget. Capped to keep a single turn sane.
     const modelInfo = await deps.tworoute.getModel(model).catch(() => undefined);
@@ -395,8 +426,7 @@ export async function runAgentLoop(opts: {
     const toolResults = new Map<string, { output: string; ok: boolean; durationMs: number }>();
     const toolStartedAt = new Map<string, number>();
 
-    loop:
-    while (round < MAX_ROUNDS) {
+    loop: while (round < MAX_ROUNDS) {
       round += 1;
       emit({ type: "round_start", round });
 
@@ -412,16 +442,19 @@ export async function runAgentLoop(opts: {
       let usage: { prompt_tokens?: number; completion_tokens?: number; cached_tokens?: number } | undefined;
       // Inspector: snapshot exactly what is sent (system prompt, history, tool schemas).
       // Short-lived and separate from the transcript; failure never blocks the run.
-      const inspectId = await deps.repo.saveInspectRound({
-        sessionId: session.id, round,
-        messages: messages.map((m) => ({
-          role: m.role,
-          content: Array.isArray(m.content) ? m.content.map(describePart).join("\n") : m.content,
-          toolCallId: m.tool_call_id,
-          toolCalls: m.tool_calls,
-        })),
-        toolsJson: JSON.stringify(toolDefs),
-      }).catch(() => null);
+      const inspectId = await deps.repo
+        .saveInspectRound({
+          sessionId: session.id,
+          round,
+          messages: messages.map((m) => ({
+            role: m.role,
+            content: Array.isArray(m.content) ? m.content.map(describePart).join("\n") : m.content,
+            toolCallId: m.tool_call_id,
+            toolCalls: m.tool_calls,
+          })),
+          toolsJson: JSON.stringify(toolDefs),
+        })
+        .catch(() => null);
       // Inspector timing: when the model call began, first token, and end.
       const modelStartedAt = Date.now();
       let firstTokenAt: number | null = null;
@@ -444,7 +477,8 @@ export async function runAgentLoop(opts: {
           // Reasoning models (e.g. glm) spend budget on reasoning_content and can return
           // empty content when it runs out — size to the model's context capacity.
           maxTokens,
-          onRetry: (info) => emit({ type: "status", text: `provider unreachable — retry ${info.attempt}/${info.maxRetries} in ${Math.round(info.delayMs / 1000)}s` }),
+          onRetry: (info) =>
+            emit({ type: "status", text: `provider unreachable — retry ${info.attempt}/${info.maxRetries} in ${Math.round(info.delayMs / 1000)}s` }),
         })) {
           const think = chunk.delta?.reasoning ?? chunk.delta?.reasoning_content;
           if (firstTokenAt === null && (think || chunk.delta?.content || chunk.delta?.tool_calls?.length)) firstTokenAt = Date.now();
@@ -502,8 +536,12 @@ export async function runAgentLoop(opts: {
         emit({
           type: "usage",
           usage: {
-            inputTokens: usageRow.input_tokens, outputTokens: usageRow.output_tokens,
-            cachedTokens: usageRow.cached_tokens, contextTokens: usage?.prompt_tokens ?? 0, calls: usageRow.calls, costUsd: usageRow.cost_usd,
+            inputTokens: usageRow.input_tokens,
+            outputTokens: usageRow.output_tokens,
+            cachedTokens: usageRow.cached_tokens,
+            contextTokens: usage?.prompt_tokens ?? 0,
+            calls: usageRow.calls,
+            costUsd: usageRow.cost_usd,
           },
         });
       }
@@ -513,7 +551,9 @@ export async function runAgentLoop(opts: {
 
       // Persist the assistant message (with tool calls).
       const assistantRow = await deps.repo.addMessage({
-        threadId: thread.id, sessionId: session.id, role: "assistant",
+        threadId: thread.id,
+        sessionId: session.id,
+        role: "assistant",
         content,
         meta: {
           toolCalls: toolCalls.map((tc) => ({ id: tc.id, name: tc.name, args: tc.args })),
@@ -530,9 +570,13 @@ export async function runAgentLoop(opts: {
       messages.push({
         role: "assistant",
         content: content || null,
-        tool_calls: toolCalls.length ? toolCalls.map((tc) => ({
-          id: tc.id, type: "function" as const, function: { name: tc.name, arguments: tc.args || "{}" },
-        })) : undefined,
+        tool_calls: toolCalls.length
+          ? toolCalls.map((tc) => ({
+              id: tc.id,
+              type: "function" as const,
+              function: { name: tc.name, arguments: tc.args || "{}" },
+            }))
+          : undefined,
       });
 
       if (toolCalls.length === 0) {
@@ -573,8 +617,14 @@ export async function runAgentLoop(opts: {
         const args = safeParse(tc.args);
         try {
           const toolCtx: ToolContext = {
-            session, agent, model, deps, emit, apiKey: opts.apiKey,
-            dispatch: deps.dispatch, repo: deps.repo,
+            session,
+            agent,
+            model,
+            deps,
+            emit,
+            apiKey: opts.apiKey,
+            dispatch: deps.dispatch,
+            repo: deps.repo,
             toolkit: deps.toolkit!,
             canvas: deps.canvas,
             tools: visible,
@@ -632,18 +682,24 @@ export async function runAgentLoop(opts: {
           const r = toolResults.get(tc.id);
           const started = toolStartedAt.get(tc.id);
           return {
-            id: tc.id, name: tc.name, args: tc.args,
-            output: r?.output ?? null, ok: r?.ok ?? null,
-            startedAt: started ?? null, completedAt: r ? started! + r.durationMs : null,
+            id: tc.id,
+            name: tc.name,
+            args: tc.args,
+            output: r?.output ?? null,
+            ok: r?.ok ?? null,
+            startedAt: started ?? null,
+            completedAt: r ? started! + r.durationMs : null,
           };
         });
-        await deps.repo.updateMessageContent(assistantRow.id, content, {
-          toolCalls: patched,
-          thinking: (parseJson<{ thinking?: unknown[] }>(assistantRow.meta_json, {})).thinking ?? [],
-          usage: usage ?? null,
-          round,
-          ...timing,
-        }).catch(() => {});
+        await deps.repo
+          .updateMessageContent(assistantRow.id, content, {
+            toolCalls: patched,
+            thinking: parseJson<{ thinking?: unknown[] }>(assistantRow.meta_json, {}).thinking ?? [],
+            usage: usage ?? null,
+            round,
+            ...timing,
+          })
+          .catch(() => {});
         toolResults.clear();
         toolStartedAt.clear();
       }
@@ -662,7 +718,11 @@ export async function runAgentLoop(opts: {
       // Auto-compaction check. Count what is really sent: message text, tool-call arguments and
       // the tool schemas. Prefer the provider's own prompt_tokens for the request just made, plus
       // an estimate for what was appended since (tool results).
-      const charsOf = (ms: ChatMessage[]) => ms.reduce((n, m) => n + contentChars(m.content) + (m.tool_calls ?? []).reduce((k, c) => k + c.function.name.length + c.function.arguments.length, 0), 0);
+      const charsOf = (ms: ChatMessage[]) =>
+        ms.reduce(
+          (n, m) => n + contentChars(m.content) + (m.tool_calls ?? []).reduce((k, c) => k + c.function.name.length + c.function.arguments.length, 0),
+          0,
+        );
       const schemaChars = JSON.stringify(toolDefs).length;
       const estimated = Math.ceil((charsOf(messages) + schemaChars) / 4);
       const measured = usage?.prompt_tokens ? usage.prompt_tokens + Math.ceil(charsOf(messages.slice(sentCount)) / 4) : 0;
@@ -712,12 +772,18 @@ function contentChars(c: ChatMessage["content"]): number {
   if (typeof c === "string") return c.length;
   return c.reduce((n, p) => {
     switch (p.type) {
-      case "text": return n + p.text.length;
-      case "document_text": return n + p.document_text.text.length;
-      case "file": return n + Math.ceil(p.file.file_data.length / 8);
-      case "image_url": return n + Math.ceil(p.image_url.url.length / 8);
-      case "input_audio": return n + Math.ceil(p.input_audio.data.length / 8);
-      case "video_url": return n + Math.ceil(p.video_url.url.length / 8);
+      case "text":
+        return n + p.text.length;
+      case "document_text":
+        return n + p.document_text.text.length;
+      case "file":
+        return n + Math.ceil(p.file.file_data.length / 8);
+      case "image_url":
+        return n + Math.ceil(p.image_url.url.length / 8);
+      case "input_audio":
+        return n + Math.ceil(p.input_audio.data.length / 8);
+      case "video_url":
+        return n + Math.ceil(p.video_url.url.length / 8);
     }
   }, 0);
 }
@@ -725,12 +791,18 @@ function contentChars(c: ChatMessage["content"]): number {
 /** Inspector view of a part — never the bytes. */
 function describePart(p: ContentPart): string {
   switch (p.type) {
-    case "text": return p.text;
-    case "document_text": return `[text file: ${p.document_text.name}, ${p.document_text.text.length} chars]`;
-    case "file": return `[PDF: ${p.file.filename}]`;
-    case "image_url": return "[image]";
-    case "input_audio": return `[audio: ${p.input_audio.format}]`;
-    case "video_url": return "[video]";
+    case "text":
+      return p.text;
+    case "document_text":
+      return `[text file: ${p.document_text.name}, ${p.document_text.text.length} chars]`;
+    case "file":
+      return `[PDF: ${p.file.filename}]`;
+    case "image_url":
+      return "[image]";
+    case "input_audio":
+      return `[audio: ${p.input_audio.format}]`;
+    case "video_url":
+      return "[video]";
   }
 }
 
@@ -742,13 +814,20 @@ async function userContent(deps: RunDeps, text: string, atts: MessageAttachment[
   const omit = (a: MessageAttachment, what: string) => parts.push({ type: "text", text: `[${what} ${a.name} omitted: the current model does not support it]` });
   for (const a of atts) {
     const kind = kindOfMedia(a.mediaType);
-    if ((kind === "image" && !caps.vision) || (kind === "audio" && !caps.audio) || (kind === "video" && !caps.video)) { omit(a, kind); continue; }
+    if ((kind === "image" && !caps.vision) || (kind === "audio" && !caps.audio) || (kind === "video" && !caps.video)) {
+      omit(a, kind);
+      continue;
+    }
     try {
       const buf = await deps.storage.get(a.key);
       const b64 = buf.toString("base64");
       if (kind === "image") parts.push({ type: "image_url", image_url: { url: `data:${a.mediaType};base64,${b64}` } });
       else if (kind === "pdf") parts.push({ type: "file", file: { filename: a.name, file_data: `data:application/pdf;base64,${b64}` } });
-      else if (kind === "audio") parts.push({ type: "input_audio", input_audio: { data: b64, format: a.mediaType.split("/")[1]?.replace("mpeg", "mp3").replace("x-wav", "wav") ?? "wav" } });
+      else if (kind === "audio")
+        parts.push({
+          type: "input_audio",
+          input_audio: { data: b64, format: a.mediaType.split("/")[1]?.replace("mpeg", "mp3").replace("x-wav", "wav") ?? "wav" },
+        });
       else if (kind === "video") parts.push({ type: "video_url", video_url: { url: `data:${a.mediaType};base64,${b64}` } });
       else parts.push({ type: "document_text", document_text: { name: a.name, text: buf.toString("utf8") } });
     } catch {
@@ -760,7 +839,14 @@ async function userContent(deps: RunDeps, text: string, atts: MessageAttachment[
 }
 
 /** Context builder: system prompt (agent instruction + skills) + prior summaries + thread messages. */
-async function buildContext(deps: RunDeps, session: SessionRow, agent: AgentRow, tools: ToolSpec[], thread: { id: string; summary: string | null }, systemExtra?: string): Promise<ChatMessage[]> {
+async function buildContext(
+  deps: RunDeps,
+  session: SessionRow,
+  agent: AgentRow,
+  tools: ToolSpec[],
+  thread: { id: string; summary: string | null },
+  systemExtra?: string,
+): Promise<ChatMessage[]> {
   const out: ChatMessage[] = [];
 
   const isChat = session.type === "llm_chat";
@@ -769,7 +855,9 @@ async function buildContext(deps: RunDeps, session: SessionRow, agent: AgentRow,
   const systemParts: string[] = [];
   if (isChat) {
     systemParts.push("You are a helpful, concise assistant in a chat. Answer directly from your own knowledge whenever you can — use Markdown for formatting.");
-    systemParts.push("You also have a private Linux sandbox (a microVM, working directory /app) reachable through your tools. It only starts the first time you call a tool, so reach for tools only when the task needs a machine: running code, reading or writing files, installing packages, fetching data. Paths are relative to /app.");
+    systemParts.push(
+      "You also have a private Linux sandbox (a microVM, working directory /app) reachable through your tools. It only starts the first time you call a tool, so reach for tools only when the task needs a machine: running code, reading or writing files, installing packages, fetching data. Paths are relative to /app.",
+    );
   } else {
     systemParts.push("You are an expert coding agent operating on a remote machine via tools.");
     systemParts.push(`Working directory: ${session.directory} on runner ${session.runner}. Use relative paths from there.`);
@@ -778,17 +866,23 @@ async function buildContext(deps: RunDeps, session: SessionRow, agent: AgentRow,
   if (globalInstruction) systemParts.push(`\n## Global instructions\nThese apply to every agent in this workspace:\n${globalInstruction}`);
   if (agent.instruction) systemParts.push(`\n## Instructions\n${agent.instruction}`);
   if (session.parent_session_id) {
-    systemParts.push("\nYou are a headless subagent — you cannot ask the user questions; proceed autonomously and return a final summary as your last message.");
+    systemParts.push(
+      "\nYou are a headless subagent — you cannot ask the user questions; proceed autonomously and return a final summary as your last message.",
+    );
   }
   if (systemExtra) systemParts.push(`\n${systemExtra}`);
   if (visibleSkills.length) {
-    systemParts.push(`\n## Skills\n${visibleSkills.map((s) => `- ${s.name}: ${s.description}`).join("\n")}\n(read_skill <name> for the full content; follow it when relevant)`);
+    systemParts.push(
+      `\n## Skills\n${visibleSkills.map((s) => `- ${s.name}: ${s.description}`).join("\n")}\n(read_skill <name> for the full content; follow it when relevant)`,
+    );
   }
   if (tools.some((t) => t.name === "get_memories")) {
     systemParts.push(memoryPrompt(await sessionMemories(deps.repo, session.workspace_id, session.id)));
   }
   if (tools.some((t) => t.name === "update_canvas")) {
-    systemParts.push("\n## Canvas\nUse update_canvas for substantial documents the user should see beside the chat. The Canvas tab can contain multiple Markdown documents; send the full document on every update. list_canvases shows the documents, read_canvas reads one, delete_canvas removes one.");
+    systemParts.push(
+      "\n## Canvas\nUse update_canvas for substantial documents the user should see beside the chat. The Canvas tab can contain multiple Markdown documents; send the full document on every update. list_canvases shows the documents, read_canvas reads one, delete_canvas removes one.",
+    );
   }
   const plan = parseJson<unknown>(session.plan_json, null);
   if (plan) systemParts.push(`\n## Current plan\n${JSON.stringify(plan)}`);
@@ -840,7 +934,9 @@ async function buildContext(deps: RunDeps, session: SessionRow, agent: AgentRow,
       out.push({
         role: "assistant",
         content: row.content || null,
-        tool_calls: calls.length ? calls.map((c) => ({ id: c.id, type: "function" as const, function: { name: c.name, arguments: c.args || "{}" } })) : undefined,
+        tool_calls: calls.length
+          ? calls.map((c) => ({ id: c.id, type: "function" as const, function: { name: c.name, arguments: c.args || "{}" } }))
+          : undefined,
       });
       // Every tool call needs a tool reply or providers reject / misread the history.
       // Results live on the assistant row's meta (patched in once the tools finish).
@@ -885,4 +981,3 @@ export function cancelAsk(sessionId: string, askId: string): boolean {
   entry.resolve({ cancelled: true });
   return true;
 }
-

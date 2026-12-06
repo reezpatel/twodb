@@ -1,0 +1,6 @@
+include ':app'
+include ':twochat-native'
+project(':twochat-native').projectDir = new File(rootDir, '../../plugin/android')
+
+apply from: 'tauri.settings.gradle'
+

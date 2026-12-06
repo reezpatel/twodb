@@ -14,13 +14,30 @@ import { cleanPrefix, defaultOutputPrefix } from "../runs.js";
 const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
 const RESULT_URL_TTL_S = 6 * 3600;
 
-interface PipelineParam { type: string; description: string; required?: boolean; options?: string[] }
-interface Pipeline { id: string; version?: string; description: string; gpu?: boolean; params: Record<string, PipelineParam> }
-interface RunnerPipelines { runnerId: string; runnerName: string; gpu: string | null; pipelines: Pipeline[] }
+interface PipelineParam {
+  type: string;
+  description: string;
+  required?: boolean;
+  options?: string[];
+}
+interface Pipeline {
+  id: string;
+  version?: string;
+  description: string;
+  gpu?: boolean;
+  params: Record<string, PipelineParam>;
+}
+interface RunnerPipelines {
+  runnerId: string;
+  runnerName: string;
+  gpu: string | null;
+  pipelines: Pipeline[];
+}
 
 async function listRunnerPipelines(host: ConnectorHost): Promise<RunnerPipelines[]> {
   const res = await host.callApp("dispatch", "/api/pipelines");
-  if (res.status !== 200 || !Array.isArray(res.body)) throw new Error(`dispatch /pipelines answered ${res.status}${res.body?.error ? `: ${res.body.error}` : ""}`);
+  if (res.status !== 200 || !Array.isArray(res.body))
+    throw new Error(`dispatch /pipelines answered ${res.status}${res.body?.error ? `: ${res.body.error}` : ""}`);
   return res.body as RunnerPipelines[];
 }
 
@@ -33,10 +50,22 @@ function assetKeys(value: unknown, param: string): string[] {
   let v = value;
   if (typeof v === "string") {
     const t = v.trim();
-    if (t.startsWith("[")) { try { v = JSON.parse(t); } catch { /* single key that happens to start with [ */ } }
+    if (t.startsWith("[")) {
+      try {
+        v = JSON.parse(t);
+      } catch {
+        /* single key that happens to start with [ */
+      }
+    }
   }
   const list = Array.isArray(v) ? v : [v];
-  const keys = list.map((x) => String(x ?? "").trim().replace(/^\/+/, "")).filter(Boolean);
+  const keys = list
+    .map((x) =>
+      String(x ?? "")
+        .trim()
+        .replace(/^\/+/, ""),
+    )
+    .filter(Boolean);
   if (keys.length === 0) throw Object.assign(new Error(`parameter "${param}" needs at least one storage key`), { status: 400 });
   return keys;
 }
@@ -44,10 +73,17 @@ function assetKeys(value: unknown, param: string): string[] {
 export const aiRunnerTemplate: ConnectorTemplate = {
   id: "ai-runner",
   name: "AI Runner",
-  description: "Runs AI pipelines (video → frames, OCR, transcription, document → markdown …) on a GPU/CPU runner. Assets are storage keys; results are written next to the input.",
+  description:
+    "Runs AI pipelines (video → frames, OCR, transcription, document → markdown …) on a GPU/CPU runner. Assets are storage keys; results are written next to the input.",
   icon: "cpu",
   fields: [
-    { key: "runner", label: "Runner", type: "select", required: true, help: "A Dispatch runner started with --pipelines. Its pipelines become this connector's tools." },
+    {
+      key: "runner",
+      label: "Runner",
+      type: "select",
+      required: true,
+      help: "A Dispatch runner started with --pipelines. Its pipelines become this connector's tools.",
+    },
   ],
   commands: [],
   broadcasts: [],
@@ -72,14 +108,21 @@ export const aiRunnerTemplate: ConnectorTemplate = {
       const params: ConnectorCommand["params"] = {};
       for (const [k, spec] of Object.entries(p.params ?? {})) {
         params[k] = {
-          type: spec.type === "asset" || spec.type === "assets" || spec.type === "number" || spec.type === "boolean" || spec.type === "enum" || spec.type === "date" ? (spec.type as any) : "string",
+          type:
+            spec.type === "asset" || spec.type === "assets" || spec.type === "number" || spec.type === "boolean" || spec.type === "enum" || spec.type === "date"
+              ? (spec.type as any)
+              : "string",
           description: isAsset(spec) ? `${spec.description} (storage key${spec.type === "assets" ? "s — an array" : ""})` : spec.description,
           ...(spec.required ? { required: true } : {}),
           ...(spec.options ? { options: spec.options } : {}),
         };
       }
       params.outputPrefix = { type: "string", description: "Optional storage folder for the results. Default: a new folder next to the first input asset." };
-      return { name: p.id, description: `${p.description}${p.gpu ? " (GPU)" : ""} Runs on "${runner.runnerName}"; returns {output, files:[{path,key,url}], outputPrefix}.`, params };
+      return {
+        name: p.id,
+        description: `${p.description}${p.gpu ? " (GPU)" : ""} Runs on "${runner.runnerName}"; returns {output, files:[{path,key,url}], outputPrefix}.`,
+        params,
+      };
     });
   },
 
@@ -104,7 +147,8 @@ export const aiRunnerTemplate: ConnectorTemplate = {
 
     const reference = assetSpecs.flatMap((a) => a.keys).find((k) => !isUrl(k));
     const requestedPrefix = params.outputPrefix ? cleanPrefix(String(params.outputPrefix)) : null;
-    if (params.outputPrefix && !requestedPrefix) throw Object.assign(new Error("outputPrefix must be a relative storage folder without dot segments"), { status: 400 });
+    if (params.outputPrefix && !requestedPrefix)
+      throw Object.assign(new Error("outputPrefix must be a relative storage folder without dot segments"), { status: 400 });
     if (!requestedPrefix && !reference) throw Object.assign(new Error("no input asset to place results next to — pass outputPrefix"), { status: 400 });
 
     // presign inputs in one call
@@ -113,7 +157,10 @@ export const aiRunnerTemplate: ConnectorTemplate = {
     const urlOf = new Map(signed.map((s) => [s.key, s.url]));
     const assets: Record<string, unknown> = {};
     for (const a of assetSpecs) {
-      const refs = a.keys.map((k) => ({ url: isUrl(k) ? k : urlOf.get(k)!, name: decodeURIComponent((isUrl(k) ? new URL(k).pathname : k).split("/").pop() || "asset") }));
+      const refs = a.keys.map((k) => ({
+        url: isUrl(k) ? k : urlOf.get(k)!,
+        name: decodeURIComponent((isUrl(k) ? new URL(k).pathname : k).split("/").pop() || "asset"),
+      }));
       assets[a.param] = pipeline.params[a.param]!.type === "assets" || refs.length > 1 ? refs : refs[0];
     }
 
@@ -143,4 +190,3 @@ export const aiRunnerTemplate: ConnectorTemplate = {
     }
   },
 };
-

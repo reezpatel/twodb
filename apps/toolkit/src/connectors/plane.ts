@@ -31,12 +31,36 @@ interface PlaneIssue {
   [k: string]: unknown;
 }
 
-interface PlaneProject { id: string; name: string; identifier: string; description_text: string | null; state: string | null; [k: string]: unknown }
-interface PlaneState { id: string; name: string; group: string; color: string | null; [k: string]: unknown }
-interface PlaneCycle { id: string; name: string; start_date: string | null; end_date: string | null; [k: string]: unknown }
+interface PlaneProject {
+  id: string;
+  name: string;
+  identifier: string;
+  description_text: string | null;
+  state: string | null;
+  [k: string]: unknown;
+}
+interface PlaneState {
+  id: string;
+  name: string;
+  group: string;
+  color: string | null;
+  [k: string]: unknown;
+}
+interface PlaneCycle {
+  id: string;
+  name: string;
+  start_date: string | null;
+  end_date: string | null;
+  [k: string]: unknown;
+}
 
 class PlaneError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
 }
 
 function client(baseUrl: string, apiKey: string) {
@@ -53,12 +77,22 @@ function client(baseUrl: string, apiKey: string) {
       return (await res.json()) as T;
     },
     async post<T>(path: string, body: unknown): Promise<T> {
-      const res = await fetch(url(path), { method: "POST", headers: { "X-API-Key": apiKey, "content-type": "application/json" }, body: JSON.stringify(body ?? {}), signal: AbortSignal.timeout(15_000) });
+      const res = await fetch(url(path), {
+        method: "POST",
+        headers: { "X-API-Key": apiKey, "content-type": "application/json" },
+        body: JSON.stringify(body ?? {}),
+        signal: AbortSignal.timeout(15_000),
+      });
       if (!res.ok) throw new PlaneError(await errText(res), res.status);
       return (await res.json()) as T;
     },
     async patch<T>(path: string, body: unknown): Promise<T> {
-      const res = await fetch(url(path), { method: "PATCH", headers: { "X-API-Key": apiKey, "content-type": "application/json" }, body: JSON.stringify(body ?? {}), signal: AbortSignal.timeout(15_000) });
+      const res = await fetch(url(path), {
+        method: "PATCH",
+        headers: { "X-API-Key": apiKey, "content-type": "application/json" },
+        body: JSON.stringify(body ?? {}),
+        signal: AbortSignal.timeout(15_000),
+      });
       if (!res.ok) throw new PlaneError(await errText(res), res.status);
       return (await res.json()) as T;
     },
@@ -71,12 +105,18 @@ async function errText(res: Response): Promise<string> {
     const j = JSON.parse(text);
     const detail = j.detail ?? j.error ?? j.message;
     if (typeof detail === "string") return detail;
-  } catch { /* raw below */ }
+  } catch {
+    /* raw below */
+  }
   return text.slice(0, 300) || `HTTP ${res.status}`;
 }
 
 /** Cursor-paginated v1 list envelope. */
-interface PlaneList<T> { results: T[]; next_cursor: string | null; next_page_results: boolean }
+interface PlaneList<T> {
+  results: T[];
+  next_cursor: string | null;
+  next_page_results: boolean;
+}
 
 /** 403/404 on a sub-resource = this token can't see that project — skip it, not an error. */
 class PlaneQuietError extends PlaneError {}
@@ -136,23 +176,32 @@ async function locateIssue(c: ReturnType<typeof client>, slug: string, issueId: 
   try {
     const issue = await c.get<PlaneIssue>(`/workspaces/${slug}/work-items/${issueId}/`);
     if (issue.project) return { issue, projectId: String(issue.project) };
-  } catch { /* fall through to scan */ }
+  } catch {
+    /* fall through to scan */
+  }
   const projects = await listAll<PlaneProject>(c, `/workspaces/${slug}/projects/`);
   for (const p of projects) {
     try {
       const issue = await c.get<PlaneIssue>(`/workspaces/${slug}/projects/${p.id}/issues/${issueId}/`);
       return { issue, projectId: p.id };
-    } catch { /* next */ }
+    } catch {
+      /* next */
+    }
   }
   throw new PlaneError(`issue ${issueId} not found`, 404);
 }
 
 // --- fingerprinting for the poller -------------------------------------------
 
-interface FingerprintMap { [issueId: string]: string }
+interface FingerprintMap {
+  [issueId: string]: string;
+}
 
 function fingerprint(i: PlaneIssue): string {
-  return createHash("sha256").update(JSON.stringify([i.name, i.state, i.priority, i.assignees ?? [], i.labels ?? [], i.start_date, i.target_date, i.updated_at])).digest("hex").slice(0, 16);
+  return createHash("sha256")
+    .update(JSON.stringify([i.name, i.state, i.priority, i.assignees ?? [], i.labels ?? [], i.start_date, i.target_date, i.updated_at]))
+    .digest("hex")
+    .slice(0, 16);
 }
 
 // --- template ----------------------------------------------------------------
@@ -160,12 +209,26 @@ function fingerprint(i: PlaneIssue): string {
 export const planeTemplate: ConnectorTemplate = {
   id: "plane",
   name: "Planes",
-  description: "Work items, projects, cycles and states from a Plane workspace (self-hosted or cloud). Commands execute immediately; a background poller broadcasts issue changes.",
+  description:
+    "Work items, projects, cycles and states from a Plane workspace (self-hosted or cloud). Commands execute immediately; a background poller broadcasts issue changes.",
   icon: "plane",
   fields: [
     { key: "baseUrl", label: "Base URL", required: true, placeholder: "https://planes.example.com", help: "Your Plane instance root (no /api suffix)." },
-    { key: "apiKey", label: "API key", secret: true, required: true, placeholder: "plane_api_…", help: "Profile Settings → Personal access tokens. Needs workspace Member role or higher." },
-    { key: "workspaceSlug", label: "Workspace slug", required: true, placeholder: "my-team", help: "The slug in your Plane URLs: planes.example.com/<slug>/projects/…" },
+    {
+      key: "apiKey",
+      label: "API key",
+      secret: true,
+      required: true,
+      placeholder: "plane_api_…",
+      help: "Profile Settings → Personal access tokens. Needs workspace Member role or higher.",
+    },
+    {
+      key: "workspaceSlug",
+      label: "Workspace slug",
+      required: true,
+      placeholder: "my-team",
+      help: "The slug in your Plane URLs: planes.example.com/<slug>/projects/…",
+    },
   ],
   commands: [
     {
@@ -232,7 +295,10 @@ export const planeTemplate: ConnectorTemplate = {
     {
       name: "add_issue_comment",
       description: "Comment on a work item (comments are broadcast-relevant activity).",
-      params: { issueId: { type: "string", description: "Issue id", required: true }, comment: { type: "string", description: "Comment text (HTML allowed)", required: true } },
+      params: {
+        issueId: { type: "string", description: "Issue id", required: true },
+        comment: { type: "string", description: "Comment text (HTML allowed)", required: true },
+      },
     },
   ],
   broadcasts: [
@@ -338,7 +404,9 @@ export const planeTemplate: ConnectorTemplate = {
       case "add_issue_comment": {
         const issueId = req(params.issueId);
         const located = await locateIssue(c, slug, issueId);
-        const comment = await c.post<{ id: string }>(`/workspaces/${slug}/projects/${located.projectId}/issues/${issueId}/comments/`, { comment_html: String(params.comment) });
+        const comment = await c.post<{ id: string }>(`/workspaces/${slug}/projects/${located.projectId}/issues/${issueId}/comments/`, {
+          comment_html: String(params.comment),
+        });
         return { comment: { id: comment.id } };
       }
       default:
@@ -353,19 +421,26 @@ export const planeTemplate: ConnectorTemplate = {
     const prev = (await rt.getState<FingerprintMap>()) ?? {};
 
     const current: FingerprintMap = {};
-    let created = 0, changed = 0, deleted = 0, skipped = 0;
+    let created = 0,
+      changed = 0,
+      deleted = 0,
+      skipped = 0;
     const seen = new Set<string>();
 
     for (const project of projects) {
       // a token without access to one project returns 403 there — poll the rest
       const issues = await listAllQuiet<PlaneIssue>(c, `/workspaces/${slug}/projects/${project.id}/issues/`, { per_page: "100", order_by: "-updated_at" });
-      if (issues.length === 0) { skipped++; continue; }
+      if (issues.length === 0) {
+        skipped++;
+        continue;
+      }
       for (const issue of issues) {
         seen.add(issue.id);
         const fp = fingerprint(issue);
         current[issue.id] = fp;
         if (!(issue.id in prev)) {
-          if (Object.keys(prev).length > 0) { // first-ever run just baselines
+          if (Object.keys(prev).length > 0) {
+            // first-ever run just baselines
             created++;
             await rt.emit("plane.issue.created", { issue: issueOut(issue, project) });
           }
@@ -397,5 +472,8 @@ function numberOr(v: unknown, dflt: number): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : dflt;
 }
 function csv(v: unknown): string[] {
-  return String(v).split(",").map((s) => s.trim()).filter(Boolean);
+  return String(v)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 }

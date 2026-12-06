@@ -121,9 +121,7 @@ export const gatewayClient = {
   },
 
   lifecycle(slug: string, action: "install" | "start" | "stop" | "restart" | "upgrade"): Promise<{ ok: true }> {
-    return fetch(`/orchestrator/apps/${slug}/${action}`, { method: "POST", credentials: "include" }).then((r) =>
-      json(r),
-    );
+    return fetch(`/orchestrator/apps/${slug}/${action}`, { method: "POST", credentials: "include" }).then((r) => json(r));
   },
 
   /** Rotate the app's token. Unmanaged → new token (shown once); managed → container is recreated async. */
@@ -205,12 +203,7 @@ export const gatewayClient = {
    * "Try it" — calls an app's endpoint through the gateway proxy. Body is
    * sent as JSON; the raw response text is returned for display.
    */
-  async tryEndpoint(
-    slug: string,
-    method: string,
-    path: string,
-    body?: string,
-  ): Promise<{ status: number; body: string }> {
+  async tryEndpoint(slug: string, method: string, path: string, body?: string): Promise<{ status: number; body: string }> {
     const res = await fetch(`/apps/${slug}${path}`, {
       method,
       credentials: "include",

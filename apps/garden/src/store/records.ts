@@ -73,7 +73,14 @@ async function homeDatabase(db: Db, scope: Scope, parent: DatabaseRecordRow | nu
 export async function createPage(
   db: Db,
   scope: Scope,
-  spec: { parentId?: string | null; title?: string; icon?: string | null; content?: Record<string, unknown>; values?: Record<string, unknown>; position?: number },
+  spec: {
+    parentId?: string | null;
+    title?: string;
+    icon?: string | null;
+    content?: Record<string, unknown>;
+    values?: Record<string, unknown>;
+    position?: number;
+  },
 ) {
   const parent = spec.parentId ? await requireRecord(db, scope, spec.parentId) : null;
   if (parent && parent.kind === "field") throw new HttpError(400, "invalid_parent");
@@ -113,9 +120,11 @@ export async function createPage(
 export async function createDatabase(db: Db, scope: Scope, spec: { parentId?: string | null; title?: string; inline?: boolean; icon?: string | null }) {
   const parent = spec.parentId ? await requireRecord(db, scope, spec.parentId) : null;
   if (parent && parent.kind !== "page") throw new HttpError(400, "databases_live_under_pages");
-  return db.transaction().execute((trx) =>
-    createDatabaseRecord(trx, scope, { parentId: parent?.id ?? null, title: spec.title ?? "", inline: spec.inline && !!parent, icon: spec.icon }),
-  );
+  return db
+    .transaction()
+    .execute((trx) =>
+      createDatabaseRecord(trx, scope, { parentId: parent?.id ?? null, title: spec.title ?? "", inline: spec.inline && !!parent, icon: spec.icon }),
+    );
 }
 
 export async function recordDetail(db: Db, scope: Scope, id: string): Promise<RecordDetail> {
@@ -219,7 +228,12 @@ async function syncLinks(db: Db, scope: Scope, sourceId: string, targets: string
   const valid = targets.filter((t) => /^[0-9a-f-]{36}$/i.test(t) && t !== sourceId);
   if (!valid.length) return;
   const live = await db.selectFrom("database_record").select("id").where("id", "in", valid).where("workspace_id", "=", scope.workspaceId).execute();
-  if (live.length) await db.insertInto("record_link").values(live.map((l) => ({ source_id: sourceId, target_id: l.id }))).onConflict((oc) => oc.doNothing()).execute();
+  if (live.length)
+    await db
+      .insertInto("record_link")
+      .values(live.map((l) => ({ source_id: sourceId, target_id: l.id })))
+      .onConflict((oc) => oc.doNothing())
+      .execute();
 }
 
 /** Child databases embedded in the page are "inline"; removing the block turns them into regular sub-databases (reversible). */
@@ -234,7 +248,11 @@ async function syncInlineDatabases(db: Db, scope: Scope, pageId: string, embedde
   for (const c of childDbs) {
     const inline = embedded.includes(c.id);
     if (Boolean((c.config as { inline?: boolean }).inline) === inline) continue;
-    await db.updateTable("database_record").set({ config: { ...c.config, inline } }).where("id", "=", c.id).execute();
+    await db
+      .updateTable("database_record")
+      .set({ config: { ...c.config, inline } })
+      .where("id", "=", c.id)
+      .execute();
   }
 }
 

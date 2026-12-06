@@ -385,10 +385,7 @@ function ModelPickerAdapter({
   disabled: boolean;
   label: string;
 }) {
-  const providers = React.useMemo(
-    () => [{ id: "models", title: "Models", models: models.map((m) => ({ id: m.id, label: m.label })) }],
-    [models],
-  );
+  const providers = React.useMemo(() => [{ id: "models", title: "Models", models: models.map((m) => ({ id: m.id, label: m.label })) }], [models]);
   return (
     <span aria-label={`Model: ${label}`} aria-disabled={disabled || undefined}>
       <ModelPicker providers={providers} value={value} onChange={onChange} />
@@ -448,7 +445,9 @@ function PromptInputHint({ className, children, ...props }: PromptInputHintProps
       {children ?? (
         <>
           <span>Enter to send</span>
-          <span aria-hidden="true" className="text-muted-foreground/50">·</span>
+          <span aria-hidden="true" className="text-muted-foreground/50">
+            ·
+          </span>
           <span>Shift+Enter for a new line</span>
         </>
       )}

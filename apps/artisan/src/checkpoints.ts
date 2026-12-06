@@ -41,7 +41,13 @@ export async function snapshotDirectory(
  * `removeNew` also deletes files created since the snapshot (untracked and not ignored — the snapshot's `git add -A`
  * saw every such file, so anything untracked after the restore is newer). Used by collaborator rollback.
  */
-export async function restoreSnapshot(dispatch: DispatchClient, runner: string, directory: string, ref: string, opts: { removeNew?: boolean } = {}): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function restoreSnapshot(
+  dispatch: DispatchClient,
+  runner: string,
+  directory: string,
+  ref: string,
+  opts: { removeNew?: boolean } = {},
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const script = `git restore --source=${ref} --staged --worktree .${opts.removeNew ? " && git clean -fdq ." : ""}`;
   const res = await dispatch.exec(runner, script, directory, 30_000);
   if (res.error) return { ok: false, error: "runner_offline" };

@@ -24,7 +24,11 @@ const sha256Hex = (v: string) => createHash("sha256").update(v).digest("hex");
 const b64url = (b: Buffer) => b.toString("base64url");
 
 /** Allowed redirect targets: explicit list, trusted origins, and the 6500-6599 webapp band on a trusted host. */
-export function isAllowedRedirect(uri: string, config: Pick<TwoDbConfig, "AUTH_TRUSTED_ORIGINS" | "TWODB_LOGIN_REDIRECT_ORIGINS"> & { ROOT_DOMAIN?: string }): boolean {
+export function isAllowedRedirect(
+  uri: string,
+  config: Pick<TwoDbConfig, "AUTH_TRUSTED_ORIGINS" | "TWODB_LOGIN_REDIRECT_ORIGINS"> & { ROOT_DOMAIN?: string },
+): boolean {
+  if (uri === "twochat://oauth/callback") return true;
   let u: URL;
   try {
     u = new URL(uri);
@@ -67,7 +71,11 @@ export function createOAuthFlow(db: Kysely<ControlPlaneDb>, config: TwoDbConfig)
         })
         .execute();
       // Opportunistic cleanup of dead codes.
-      void db.deleteFrom("oauth_code").where("expires_at", "<", new Date(Date.now() - 3600_000).toISOString()).execute().catch(() => {});
+      void db
+        .deleteFrom("oauth_code")
+        .where("expires_at", "<", new Date(Date.now() - 3600_000).toISOString())
+        .execute()
+        .catch(() => {});
       const target = new URL(input.redirectUri);
       target.searchParams.set("code", code);
       if (input.state) target.searchParams.set("state", input.state);

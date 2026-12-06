@@ -27,10 +27,7 @@ export interface GraphClient {
 }
 
 export function createGraphClient(options: GraphClientOptions): GraphClient {
-  const driver: Driver = neo4j.driver(
-    options.uri,
-    options.user ? neo4j.auth.basic(options.user, options.password ?? "") : undefined,
-  );
+  const driver: Driver = neo4j.driver(options.uri, options.user ? neo4j.auth.basic(options.user, options.password ?? "") : undefined);
 
   function ns(label: string): string {
     return `${options.namespace}_${label}`;

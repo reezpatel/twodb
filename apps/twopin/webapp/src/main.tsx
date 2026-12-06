@@ -20,4 +20,3 @@ createRoot(document.getElementById("root")!).render(
     </TwoDbAuthProvider>
   </StrictMode>,
 );
-

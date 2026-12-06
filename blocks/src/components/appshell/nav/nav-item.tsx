@@ -34,7 +34,9 @@ function NavItem({ item, activeId, onSelect, level = 0, defaultOpen = false }: N
   const [open, setOpen] = React.useState(defaultOpen);
   // A parent whose descendant is the active route stays expanded (direct navigation / reload).
   const childActive = hasChildren && item.children!.some((c) => c.id === activeId);
-  React.useEffect(() => { if (childActive) setOpen(true); }, [childActive]);
+  React.useEffect(() => {
+    if (childActive) setOpen(true);
+  }, [childActive]);
   const Icon = item.icon;
 
   return (
@@ -72,7 +74,12 @@ function NavItem({ item, activeId, onSelect, level = 0, defaultOpen = false }: N
       </button>
 
       {hasChildren ? (
-        <div className={cn("grid overflow-hidden transition-[grid-template-rows,opacity] duration-200 ease-out", open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
+        <div
+          className={cn(
+            "grid overflow-hidden transition-[grid-template-rows,opacity] duration-200 ease-out",
+            open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+          )}
+        >
           <div className="relative flex min-h-0 flex-col gap-0.5 overflow-hidden pt-0.5">
             {/* Rail connecting nested items to their parent. */}
             <span aria-hidden className="absolute bottom-0 top-0 border-l border-ink/5" style={{ left: `${level * 12 + 17.5}px` }} />

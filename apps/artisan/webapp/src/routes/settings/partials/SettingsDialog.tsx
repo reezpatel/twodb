@@ -15,7 +15,12 @@ const PAGES: Array<{ id: SettingsTabId; label: string; icon: typeof ScrollText }
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const { tab, setTab } = useSettingsNav();
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog
+      open
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+    >
       <DialogContent className="flex h-[min(680px,88vh)] w-[min(960px,96vw)] max-w-none gap-0 overflow-hidden p-0 sm:max-w-none">
         <DialogTitle className="sr-only">Settings</DialogTitle>
         <DialogDescription className="sr-only">Workspace and app settings</DialogDescription>

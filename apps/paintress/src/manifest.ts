@@ -9,7 +9,11 @@ const auth = "session-or-apiKey" as const;
 const DocOp = z.discriminatedUnion("op", [
   z.object({ op: z.literal("append"), markdown: z.string() }),
   z.object({ op: z.literal("prepend"), markdown: z.string() }),
-  z.object({ op: z.literal("replace_section"), heading: z.string().describe("Heading text (without #)"), markdown: z.string().describe("New section body; the heading line is kept") }),
+  z.object({
+    op: z.literal("replace_section"),
+    heading: z.string().describe("Heading text (without #)"),
+    markdown: z.string().describe("New section body; the heading line is kept"),
+  }),
   z.object({ op: z.literal("replace"), find: z.string(), with: z.string(), all: z.boolean().optional() }),
 ]);
 
@@ -40,7 +44,7 @@ const createBoard = defineEndpoint({
   description:
     'Creates a board. `kind: "diagram"` is a canvas for architecture/AWS/GCP/ERD/flowchart/process diagrams; ' +
     '`kind: "doc"` is a Markdown document whose ```mermaid blocks render as diagrams. The board goes into a group: pass an existing ' +
-    "`groupId`, or a `groupName` to find-or-create (default \"General\"); a new group takes `spaceId` (default: the caller's first space).",
+    '`groupId`, or a `groupName` to find-or-create (default "General"); a new group takes `spaceId` (default: the caller\'s first space).',
   request: CreateBoard,
   response: Board,
 });
@@ -97,7 +101,7 @@ const applyOps = defineEndpoint({
   path: "/boards/:id/ops",
   auth,
   description:
-    "Applies a batch of create/update/delete ops in ONE transaction = ONE undo step for the human (`label` is shown to them, e.g. \"AI: added API gateway\"). " +
+    'Applies a batch of create/update/delete ops in ONE transaction = ONE undo step for the human (`label` is shown to them, e.g. "AI: added API gateway"). ' +
     "Deleting an item also deletes its children and attached edges. Returns the new state of touched items and `inverse` ops that revert the batch. " +
     "Ops that cannot apply (missing id, version conflict, duplicate key) are reported in `skipped` and the rest still apply.",
   request: id.extend(BatchRequest.shape),
@@ -141,7 +145,8 @@ const getEvents = defineEndpoint({
   method: "GET",
   path: "/boards/:id/events",
   auth,
-  description: "Change log of a board (who changed what, with inverse ops). `since` returns events with seq greater than it. The same events stream live over the WebSocket.",
+  description:
+    "Change log of a board (who changed what, with inverse ops). `since` returns events with seq greater than it. The same events stream live over the WebSocket.",
   request: id.extend({ since: z.coerce.number().int().default(0) }),
   response: z.object({ events: z.array(BoardEvent) }),
 });
@@ -151,7 +156,8 @@ const undoBatch = defineEndpoint({
   method: "POST",
   path: "/boards/:id/events/:seq/undo",
   auth,
-  description: "Reverts one past batch by applying its stored inverse ops (itself a new, undoable batch). Items edited since may make parts of the undo `skipped`.",
+  description:
+    "Reverts one past batch by applying its stored inverse ops (itself a new, undoable batch). Items edited since may make parts of the undo `skipped`.",
   request: id.extend({ seq: z.coerce.number().int() }),
   response: BatchResult,
 });
@@ -175,7 +181,7 @@ const buildErd = defineEndpoint({
   path: "/boards/:id/erd",
   auth,
   description:
-    "Builds an entity-relationship diagram: `entities` with typed `columns` (pk, fk:\"entity.column\", nullable, unique). Relations are derived from column `fk`s (crow's-foot cardinality inferred from nullable/unique) and can be added explicitly. " +
+    'Builds an entity-relationship diagram: `entities` with typed `columns` (pk, fk:"entity.column", nullable, unique). Relations are derived from column `fk`s (crow\'s-foot cardinality inferred from nullable/unique) and can be added explicitly. ' +
     "Each column is its own connection point, so relation lines attach to the exact row.",
   request: id.extend(ErdRequest.shape),
   response: BuildResult,
@@ -209,7 +215,8 @@ const relayout = defineEndpoint({
   method: "POST",
   path: "/boards/:id/layout",
   auth,
-  description: "Tidy up: re-runs auto-layout over the whole board, or over the children of `groupId`. Hand-placed (pinned) items are kept unless `includePinned`. Swimlane pools are left alone.",
+  description:
+    "Tidy up: re-runs auto-layout over the whole board, or over the children of `groupId`. Hand-placed (pinned) items are kept unless `includePinned`. Swimlane pools are left alone.",
   request: id.extend(LayoutRequest.shape),
   response: BuildResult,
 });
@@ -219,7 +226,8 @@ const describeBoard = defineEndpoint({
   method: "GET",
   path: "/boards/:id/describe",
   auth,
-  description: "Compact text outline of a board — groups as a tree, nodes with icons, ERD tables, lanes and connections written as `a --label--> b` — so an agent can read back what is there. Doc boards return their markdown.",
+  description:
+    "Compact text outline of a board — groups as a tree, nodes with icons, ERD tables, lanes and connections written as `a --label--> b` — so an agent can read back what is there. Doc boards return their markdown.",
   request: id,
   response: z.object({ text: z.string(), counts: z.record(z.string(), z.number()), seq: z.number().int() }),
 });
@@ -283,7 +291,17 @@ const getCatalog = defineEndpoint({
   description: "Everything a client needs to build diagrams: shape packs and shape ids, group styles (AWS/GCP/C4), edge kinds, cardinalities and icon sets.",
   response: z.object({
     shapes: z.array(z.object({ pack: z.string(), id: z.string(), label: z.string(), width: z.number(), height: z.number() })),
-    groupStyles: z.array(z.object({ id: z.string(), pack: z.string(), label: z.string(), stroke: z.string(), fill: z.string(), dashed: z.boolean().optional(), icon: z.string().optional() })),
+    groupStyles: z.array(
+      z.object({
+        id: z.string(),
+        pack: z.string(),
+        label: z.string(),
+        stroke: z.string(),
+        fill: z.string(),
+        dashed: z.boolean().optional(),
+        icon: z.string().optional(),
+      }),
+    ),
     edgeKinds: z.array(z.string()),
     cardinalities: z.array(z.string()),
     iconSets: z.array(z.object({ prefix: z.string(), name: z.string(), license: z.string() })),
@@ -295,7 +313,8 @@ const uploadAsset = defineEndpoint({
   method: "POST",
   path: "/boards/:id/assets",
   auth,
-  description: "Uploads an image (multipart/form-data, field `file`, png/jpeg/gif/webp/svg, ≤10 MB) to the board's S3 folder (paintress/{workspaceId}/{boardId}/{assetId}). Place it with an `image` item {assetId}.",
+  description:
+    "Uploads an image (multipart/form-data, field `file`, png/jpeg/gif/webp/svg, ≤10 MB) to the board's S3 folder (paintress/{workspaceId}/{boardId}/{assetId}). Place it with an `image` item {assetId}.",
   request: id,
   response: z.object({ id: z.string(), contentType: z.string(), size: z.number(), name: z.string() }),
 });

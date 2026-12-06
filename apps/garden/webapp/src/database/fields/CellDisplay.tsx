@@ -23,7 +23,12 @@ export function CellDisplay({ field, value, relations, wrap, onOpenRecord }: Cel
   const type = field.type === "rollup" || field.type === "formula" ? field.valueType : field.type;
   if (field.type === "checkbox" || type === "boolean") {
     return (
-      <span className={cn("inline-flex size-4 items-center justify-center rounded-[4px] border", value ? "border-ion-deep bg-ion-deep text-paper" : "border-ink-muted/50")}>
+      <span
+        className={cn(
+          "inline-flex size-4 items-center justify-center rounded-[4px] border",
+          value ? "border-ion-deep bg-ion-deep text-paper" : "border-ink-muted/50",
+        )}
+      >
         {value ? <Check size={12} strokeWidth={3} /> : null}
       </span>
     );
@@ -54,7 +59,13 @@ export function CellDisplay({ field, value, relations, wrap, onOpenRecord }: Cel
       return <span className={text}>{formatDate(value, field.type !== "date" || field.config.date?.includeTime)}</span>;
     case "url":
       return (
-        <a href={String(value)} target="_blank" rel="noreferrer" className={cn(text, "underline decoration-outline underline-offset-2 hover:text-ion-deep")} onClick={(e) => e.stopPropagation()}>
+        <a
+          href={String(value)}
+          target="_blank"
+          rel="noreferrer"
+          className={cn(text, "underline decoration-outline underline-offset-2 hover:text-ion-deep")}
+          onClick={(e) => e.stopPropagation()}
+        >
           {String(value).replace(/^https?:\/\//, "")}
         </a>
       );
@@ -74,7 +85,9 @@ export function CellDisplay({ field, value, relations, wrap, onOpenRecord }: Cel
             const name = m?.name || m?.email || id;
             return (
               <span key={id} className="inline-flex shrink-0 items-center gap-1 text-[13px]">
-                <span className="flex size-[18px] items-center justify-center rounded-full bg-ion/50 text-[10px] font-semibold uppercase">{name.slice(0, 1)}</span>
+                <span className="flex size-[18px] items-center justify-center rounded-full bg-ion/50 text-[10px] font-semibold uppercase">
+                  {name.slice(0, 1)}
+                </span>
                 <span className="truncate">{name}</span>
               </span>
             );

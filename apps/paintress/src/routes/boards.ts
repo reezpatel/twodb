@@ -141,7 +141,10 @@ export function registerBoardRoutes(app: FastifyInstance, store: Store): void {
 
   app.put("/boards/:id/doc", async (req) => {
     const ctx = requireCtx(req);
-    const b = parseRequest(id.extend({ markdown: z.string().max(2_000_000), ifVersion: z.number().int().optional(), label: z.string().max(200).optional() }), req);
+    const b = parseRequest(
+      id.extend({ markdown: z.string().max(2_000_000), ifVersion: z.number().int().optional(), label: z.string().max(200).optional() }),
+      req,
+    );
     return store.applyDoc(b.id, ctx.workspaceId, ctx.actor, null, b.markdown, b.ifVersion, b.label);
   });
 

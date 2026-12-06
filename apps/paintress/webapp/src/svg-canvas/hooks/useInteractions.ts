@@ -238,7 +238,10 @@ export function useInteractions(opts: {
           if (cur.pts.length === 1) oo.drawEnded([cur.pts[0]!, { x: cur.pts[0]!.x + 0.5, y: cur.pts[0]!.y + 0.5 }], t);
           else oo.drawEnded(cur.pts, t);
         } else if (cur.kind === "maybe-create") {
-          oo.createEnded(null, toWorld({ x: cur.sx - o.current.svgRef.current!.getBoundingClientRect().left, y: cur.sy - o.current.svgRef.current!.getBoundingClientRect().top }));
+          oo.createEnded(
+            null,
+            toWorld({ x: cur.sx - o.current.svgRef.current!.getBoundingClientRect().left, y: cur.sy - o.current.svgRef.current!.getBoundingClientRect().top }),
+          );
         }
       };
       window.addEventListener("pointermove", move);
@@ -279,22 +282,19 @@ export function useInteractions(opts: {
     [begin, local, toWorld],
   );
 
-  const nodePointerDown = useCallback(
-    (e: React.PointerEvent, item: Item) => {
-      if (e.button !== 0 || !o.current.canEdit) return;
-      const t = o.current.tool;
-      if (t === "pen" || t === "highlighter" || t === "eraser") return; // let it bubble to the pane handler
-      e.stopPropagation();
-      // An armed palette item wins over dragging a node: press anywhere starts the create.
-      if (o.current.armed) {
-        e.preventDefault();
-        begin({ kind: "maybe-create", sx: e.clientX, sy: e.clientY });
-        return;
-      }
-      begin({ kind: "maybe-move", id: item.id, sx: e.clientX, sy: e.clientY, additive: e.shiftKey });
-    },
-    [],
-  );
+  const nodePointerDown = useCallback((e: React.PointerEvent, item: Item) => {
+    if (e.button !== 0 || !o.current.canEdit) return;
+    const t = o.current.tool;
+    if (t === "pen" || t === "highlighter" || t === "eraser") return; // let it bubble to the pane handler
+    e.stopPropagation();
+    // An armed palette item wins over dragging a node: press anywhere starts the create.
+    if (o.current.armed) {
+      e.preventDefault();
+      begin({ kind: "maybe-create", sx: e.clientX, sy: e.clientY });
+      return;
+    }
+    begin({ kind: "maybe-move", id: item.id, sx: e.clientX, sy: e.clientY, additive: e.shiftKey });
+  }, []);
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent, item: Item, handle: string) => {

@@ -18,9 +18,7 @@ const gateway = process.env.TWODB_GATEWAY_URL ?? "http://localhost:6400";
 // gateway; this is a dev-server-only convenience.
 const directApi = process.env.TWODOO_API_TARGET;
 const apiTarget = directApi ?? gateway;
-const apiRewrite = directApi
-  ? undefined
-  : (p: string) => `/apps/twodoo${p}`;
+const apiRewrite = directApi ? undefined : (p: string) => `/apps/twodoo${p}`;
 const apiHeaders = directApi
   ? {
       "x-twodb-auth-kind": "session",

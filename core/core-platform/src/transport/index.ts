@@ -9,9 +9,7 @@
 
 import { Agent, fetch as undiciFetch } from "undici";
 
-export type DialTarget =
-  | { kind: "http"; baseUrl: string }
-  | { kind: "unix"; socketPath: string; baseUrl?: string };
+export type DialTarget = { kind: "http"; baseUrl: string } | { kind: "unix"; socketPath: string; baseUrl?: string };
 
 export interface Dialer {
   target: DialTarget;
@@ -40,9 +38,7 @@ export function createDialer(target: DialTarget): Dialer {
   return {
     target,
     fetch(path, init) {
-      return undiciFetch(new URL(path, base), { ...(init as any), dispatcher: agent }) as unknown as Promise<
-        Response
-      >;
+      return undiciFetch(new URL(path, base), { ...(init as any), dispatcher: agent }) as unknown as Promise<Response>;
     },
   };
 }
@@ -52,12 +48,7 @@ export function createDialer(target: DialTarget): Dialer {
  * on the same host (same `hostId`), else falls back to TCP/HTTP. Deployment
  * topology (which apps share a host) comes from TwoDB's app registry.
  */
-export function pickTransport(args: {
-  gatewayHostId: string;
-  appHostId: string;
-  appHttpUrl: string;
-  appSocketPath?: string;
-}): DialTarget {
+export function pickTransport(args: { gatewayHostId: string; appHostId: string; appHttpUrl: string; appSocketPath?: string }): DialTarget {
   if (args.appSocketPath && args.gatewayHostId === args.appHostId) {
     return { kind: "unix", socketPath: args.appSocketPath, baseUrl: args.appHttpUrl };
   }

@@ -27,7 +27,9 @@ export function App() {
   const installPrompt = useInstallPrompt();
   const { open: navOpen, toggle: toggleNav, setOpen: setNavOpen, overlay: navOverlay } = useSidebarToggle("toolkit.nav-open");
 
-  const [instanceDialog, setInstanceDialog] = useState<null | { mode: "add"; template: ConnectorTemplate } | { mode: "edit"; instance: ConnectorInstance }>(null);
+  const [instanceDialog, setInstanceDialog] = useState<null | { mode: "add"; template: ConnectorTemplate } | { mode: "edit"; instance: ConnectorInstance }>(
+    null,
+  );
   const [mcpDialog, setMcpDialog] = useState<null | { mode: "add" } | { mode: "edit"; server: McpServer }>(null);
   const [importOpen, setImportOpen] = useState(false);
 
@@ -69,18 +71,25 @@ export function App() {
   const subtitle = activeMcp?.url;
   const status = data.error ?? (data.loading ? "loading…" : undefined);
 
-  const mcpActions = view.page === "mcp" ? (
-    <>
-      <button type="button" onClick={() => setImportOpen(true)} className={`${btnGhost} flex items-center gap-1.5`} aria-label="Import JSON" title="Import JSON">
-        <FileJson className="size-3.5" />
-        <span className="hidden sm:inline">Import JSON</span>
-      </button>
-      <button type="button" onClick={() => setMcpDialog({ mode: "add" })} className={btnPrimary} aria-label="Add server" title="Add server">
-        <Plus className="size-3.5" />
-        <span className="hidden sm:inline">Add server</span>
-      </button>
-    </>
-  ) : null;
+  const mcpActions =
+    view.page === "mcp" ? (
+      <>
+        <button
+          type="button"
+          onClick={() => setImportOpen(true)}
+          className={`${btnGhost} flex items-center gap-1.5`}
+          aria-label="Import JSON"
+          title="Import JSON"
+        >
+          <FileJson className="size-3.5" />
+          <span className="hidden sm:inline">Import JSON</span>
+        </button>
+        <button type="button" onClick={() => setMcpDialog({ mode: "add" })} className={btnPrimary} aria-label="Add server" title="Add server">
+          <Plus className="size-3.5" />
+          <span className="hidden sm:inline">Add server</span>
+        </button>
+      </>
+    ) : null;
 
   return (
     <>

@@ -99,11 +99,7 @@ export function StorageView() {
                 {(s.listing?.folders ?? []).map((f) => (
                   <tr key={f} className="group text-[12px] hover:bg-stone/50">
                     <td colSpan={3} className="h-10 px-4 py-0 align-middle font-medium whitespace-nowrap text-ink">
-                      <button
-                        type="button"
-                        onClick={() => s.openPrefix(s.prefix ? `${s.prefix}/${f}` : f)}
-                        className="flex items-center gap-2.5"
-                      >
+                      <button type="button" onClick={() => s.openPrefix(s.prefix ? `${s.prefix}/${f}` : f)} className="flex items-center gap-2.5">
                         <Folder className="size-4 text-ink-muted" />
                         {f}
                       </button>
@@ -161,4 +157,3 @@ export function StorageView() {
     </div>
   );
 }
-

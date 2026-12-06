@@ -44,7 +44,10 @@ export function HeaderBar({ record, title }: { record?: RecordDetail; title?: st
       </nav>
       {record && !record.deletedAt && !record.isDefaultDatabase ? (
         <>
-          <IconButton title={record.isFavorite ? "Remove from favorites" : "Add to favorites"} onClick={() => void garden.patchRecord(record.id, { isFavorite: !record.isFavorite })}>
+          <IconButton
+            title={record.isFavorite ? "Remove from favorites" : "Add to favorites"}
+            onClick={() => void garden.patchRecord(record.id, { isFavorite: !record.isFavorite })}
+          >
             <Star size={16} className={record.isFavorite ? "fill-glow text-warning" : undefined} />
           </IconButton>
           <Popover
@@ -57,7 +60,11 @@ export function HeaderBar({ record, title }: { record?: RecordDetail; title?: st
           >
             <div className="w-[220px] p-1">
               {record.kind === "page" ? (
-                <MenuButton icon={<Maximize size={14} />} trailing={record.config.fullWidth ? "On" : "Off"} onClick={() => void garden.patchRecord(record.id, { config: { fullWidth: !record.config.fullWidth } })}>
+                <MenuButton
+                  icon={<Maximize size={14} />}
+                  trailing={record.config.fullWidth ? "On" : "Off"}
+                  onClick={() => void garden.patchRecord(record.id, { config: { fullWidth: !record.config.fullWidth } })}
+                >
                   Full width
                 </MenuButton>
               ) : null}
@@ -65,7 +72,11 @@ export function HeaderBar({ record, title }: { record?: RecordDetail; title?: st
                 Copy link
               </MenuButton>
               <MenuSeparator />
-              <MenuButton danger icon={<Trash2 size={14} />} onClick={() => void garden.trash(record.id).then(() => navigate(record.parentId ? `/${record.parentId}` : "/all"))}>
+              <MenuButton
+                danger
+                icon={<Trash2 size={14} />}
+                onClick={() => void garden.trash(record.id).then(() => navigate(record.parentId ? `/${record.parentId}` : "/all"))}
+              >
                 Move to trash
               </MenuButton>
               <div className="px-2 pb-1 pt-2 text-[11px] text-ink-muted">Edited {new Date(record.updatedAt).toLocaleString()}</div>

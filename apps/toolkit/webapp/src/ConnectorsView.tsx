@@ -11,7 +11,13 @@ type ConnectorsTab = "active" | "available";
 /** Selected tab, remembered across reloads; defaults to Active. */
 function useConnectorsTab(): [ConnectorsTab, (t: ConnectorsTab) => void] {
   const [tab, setTab] = useState<ConnectorsTab>(() => (localStorage.getItem("toolkit.connectors.tab") === "available" ? "available" : "active"));
-  return [tab, (t) => { setTab(t); localStorage.setItem("toolkit.connectors.tab", t); }];
+  return [
+    tab,
+    (t) => {
+      setTab(t);
+      localStorage.setItem("toolkit.connectors.tab", t);
+    },
+  ];
 }
 
 /**
@@ -19,7 +25,14 @@ function useConnectorsTab(): [ConnectorsTab, (t: ConnectorsTab) => void] {
  * (tools / broadcasts / queues / settings); otherwise two tabs of
  * Dispatch-style tables: Active (connected instances) and Available (every template to configure).
  */
-export function ConnectorsView({ data, active, onSelect, onNewInstance, onEditInstance, onDeleteInstance }: {
+export function ConnectorsView({
+  data,
+  active,
+  onSelect,
+  onNewInstance,
+  onEditInstance,
+  onDeleteInstance,
+}: {
   data: ToolkitData;
   active: ConnectorInstance | null;
   onSelect: (instance: ConnectorInstance) => void;

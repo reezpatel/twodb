@@ -172,7 +172,17 @@ const SpanRow = React.memo(function SpanRow(props: {
  * An agent run on a scrubbable time axis. Every visual derives from one playhead
  * time; the replay loop writes one CSS variable per row per frame, no React state.
  */
-export function AgentTrace({ spans, duration, runId = "run", model, autoPlay = false, showTransport = true, selectedId, onSpanSelect, className }: AgentTraceProps) {
+export function AgentTrace({
+  spans,
+  duration,
+  runId = "run",
+  model,
+  autoPlay = false,
+  showTransport = true,
+  selectedId,
+  onSpanSelect,
+  className,
+}: AgentTraceProps) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   const railRef = React.useRef<HTMLDivElement>(null);
   const clockRef = React.useRef<HTMLSpanElement>(null);
@@ -355,7 +365,11 @@ export function AgentTrace({ spans, duration, runId = "run", model, autoPlay = f
         <div className="relative h-6 cursor-ew-resize touch-none select-none" {...scrub}>
           <div className={cn(trackBox, "inset-y-0")}>
             {ticks.map((t) => (
-              <span key={t} className="absolute top-1.5 -translate-x-1/2 font-mono text-[10px] leading-none tabular-nums text-ink-muted" style={{ left: `${(t / total) * 100}%` }}>
+              <span
+                key={t}
+                className="absolute top-1.5 -translate-x-1/2 font-mono text-[10px] leading-none tabular-nums text-ink-muted"
+                style={{ left: `${(t / total) * 100}%` }}
+              >
                 {t < 1000 ? `${t}ms` : `${t / 1000}s`}
               </span>
             ))}
@@ -381,7 +395,6 @@ export function AgentTrace({ spans, duration, runId = "run", model, autoPlay = f
               <span className="absolute top-0 size-1.5 -translate-x-[2.5px] rotate-45 bg-ion-deep" />
             </div>
           </div>
-
         </div>
       </div>
 

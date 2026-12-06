@@ -3,7 +3,13 @@ import { cn } from "../../../lib/cn.js";
 
 /** Usage stat row under the composer (legacy code-chat-usage). */
 export function ChatUsage({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="chat-usage" className={cn("flex items-center gap-x-2 gap-y-1 px-0.5 text-sm text-ink-muted md:flex-wrap md:gap-x-4 md:px-1", className)} {...props} />;
+  return (
+    <div
+      data-slot="chat-usage"
+      className={cn("flex items-center gap-x-2 gap-y-1 px-0.5 text-sm text-ink-muted md:flex-wrap md:gap-x-4 md:px-1", className)}
+      {...props}
+    />
+  );
 }
 
 export function ChatUsageStat({ className, ...props }: React.ComponentProps<"span">) {
@@ -17,7 +23,15 @@ const RING_STROKE = 3;
 
 /** Context-window ring: 0–100% used; hue shifts past warn/danger. Hover/focus
  *  opens a breakdown popup (what fills the window). */
-export function ChatUsageContext({ percent, label, breakdown, warnAt = 80, dangerAt = 95, className, ...props }: React.ComponentProps<"span"> & {
+export function ChatUsageContext({
+  percent,
+  label,
+  breakdown,
+  warnAt = 80,
+  dangerAt = 95,
+  className,
+  ...props
+}: React.ComponentProps<"span"> & {
   percent: number | null;
   label: string;
   breakdown?: Array<{ label: string; value: string }>;

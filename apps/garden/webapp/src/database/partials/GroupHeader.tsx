@@ -12,7 +12,12 @@ export function GroupHeader({ group, collapsed, onToggle, onAdd }: { group: RowG
       {group.option ? <OptionPill option={group.option} /> : <span className="text-[13.5px] font-medium">{group.label}</span>}
       <span className="text-[12.5px] text-ink-muted">{group.rows.length}</span>
       {onAdd ? (
-        <button type="button" onClick={onAdd} className="ml-1 flex size-5 items-center justify-center rounded text-ink-muted opacity-0 hover:bg-ink/[0.06] group-hover/gh:opacity-100" aria-label="Add to group">
+        <button
+          type="button"
+          onClick={onAdd}
+          className="ml-1 flex size-5 items-center justify-center rounded text-ink-muted opacity-0 hover:bg-ink/[0.06] group-hover/gh:opacity-100"
+          aria-label="Add to group"
+        >
           <Plus size={14} />
         </button>
       ) : null}

@@ -21,7 +21,9 @@ function rootEnv(key: string): string | undefined {
   if (process.env[key]) return process.env[key];
   const f = path.resolve(__dirname, "../../../.env");
   if (!existsSync(f)) return undefined;
-  return readFileSync(f, "utf8").match(new RegExp(`^${key}=(.*)$`, "m"))?.[1].trim();
+  return readFileSync(f, "utf8")
+    .match(new RegExp(`^${key}=(.*)$`, "m"))?.[1]
+    .trim();
 }
 
 const devHttps = rootEnv("DEV_HTTPS") === "true" && process.env.TWOTHING_HTTP !== "1";
@@ -40,9 +42,7 @@ export default defineConfig({
     ...(devHttps && hasCerts ? { https: { cert: readFileSync(certPath), key: readFileSync(keyPath) } } : {}),
     proxy: {
       // TwoThing's own API: through the gateway (/api/* -> /apps/twothing/api/*), or straight to the backend (TWOTHING_DIRECT=1).
-      "/api": direct
-        ? { target: backend, changeOrigin: true }
-        : { target: gateway, changeOrigin: true, rewrite: (p: string) => `/apps/twothing${p}` },
+      "/api": direct ? { target: backend, changeOrigin: true } : { target: gateway, changeOrigin: true, rewrite: (p: string) => `/apps/twothing${p}` },
     },
   },
 });

@@ -1,4 +1,5 @@
 # AGENTS.md — TwoPlan
+
 - Declare every endpoint with `route()` (src/lib/route.ts) in src/routes/*; the manifest derives from `allRoutes`. Run `pnpm gen:docs` after changes.
 - Access: always resolve via `resolveProject`/`resolveTicket` (workspace-scoped). Never query by bare id.
 - Webapp follows blocks/CONVENTIONS.md: holding hook per page (`use*Page.ts`), dumb partials.

@@ -19,6 +19,8 @@ import { readForwardedContext, type ForwardedContext } from "./gateway-context.j
 import { wrapS3Storage, type ChatStorage } from "./storage.js";
 import { ChatHub } from "./ws/hub.js";
 import { registerWs } from "./ws/chat-ws.js";
+import { registerCallRoutes } from "./calls/routes.js";
+import { CallCoordinator, createLiveKitCallGateway, type LiveKitCallGateway } from "./calls/service.js";
 import { ulid } from "ulid";
 import { collectAssetIds, collectMentions, blocksToText, messageBlocks, type MessageBlock } from "./blocks.js";
 
@@ -41,7 +43,7 @@ export type ServiceCaller = Pick<TwoDbRuntime, "serviceFetch" | "verifyServiceTo
 
 export async function buildServer(
   config: TwoChatConfig,
-  opts: { twodb?: ServiceCaller; storage?: import("@twodb/core-data/storage").StorageAdapter } = {},
+  opts: { twodb?: ServiceCaller; storage?: import("@twodb/core-data/storage").StorageAdapter; callGateway?: LiveKitCallGateway } = {},
 ) {
   const app = Fastify({ rewriteUrl: webappRewriteUrl, logger: true, bodyLimit: BODY_LIMIT });
   app.addContentTypeParser("*", { parseAs: "buffer" }, (_req, body, done) => done(null, body));
@@ -98,12 +100,14 @@ export async function buildServer(
     }
     // API key: resolve to its bot. If the key isn't bound to a bot yet, we
     // auto-provision a generic bot named "bot-<key8>" so agents can bootstrap.
-    const bot = (await repo.findBotByApiKey(ctx.workspaceId, ctx.apiKeyId ?? "")) ??
+    const bot =
+      (await repo.findBotByApiKey(ctx.workspaceId, ctx.apiKeyId ?? "")) ??
       (await repo.createBot(ctx.workspaceId, {
         name: `bot-${(ctx.apiKeyId ?? "anon").slice(0, 8)}`,
         apiKeyId: ctx.apiKeyId,
         kind: "agent",
-      }), await repo.findBotByApiKey(ctx.workspaceId, ctx.apiKeyId ?? ""));
+      }),
+      await repo.findBotByApiKey(ctx.workspaceId, ctx.apiKeyId ?? ""));
     if (!bot) {
       void reply.code(403).send({ error: "no_bot_for_api_key" });
       return null;
@@ -221,7 +225,10 @@ export async function buildServer(
     const twodb = opts.twodb;
     const relay = createRelay({ engine: asyncEngine, deliver: serviceDeliver(twodb), concurrency: 4 });
     collab = createCollabService({
-      db, repo, relay, hub,
+      db,
+      repo,
+      relay,
+      hub,
       log: { info: (o, m) => app.log.info(o as object, m), warn: (o, m) => app.log.warn(o as object, m) },
       publishPosted: (workspaceId, message, notifyUserIds, notification) =>
         publishMessage({ workspaceId } as ForwardedContext, { message, notifyUserIds, notification }),
@@ -241,7 +248,10 @@ export async function buildServer(
     /** Synchronous service calls (reads/validation): authenticated by a scoped service token, nothing else. */
     const verifySvc = async (req: FastifyRequest, reply: FastifyReply, scope: string): Promise<string | null> => {
       const bearer = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
-      if (!bearer) { void reply.code(401).send({ error: "missing service token" }); return null; }
+      if (!bearer) {
+        void reply.code(401).send({ error: "missing service token" });
+        return null;
+      }
       try {
         return (await twodb.verifyServiceToken(bearer, { scope })).wid;
       } catch (err) {
@@ -267,17 +277,24 @@ export async function buildServer(
       [STATUS_MSG, (p: StatusPayload) => svc.handleStatus(p)],
       [BOT_MSG, (p: BotPayloadIn) => svc.handleBot(p)],
     ];
-    const worker = asyncEngine.queue.worker(handlers.map(([t]) => t), async (job) => {
-      const h = handlers.find(([t]) => t === job.type);
-      if (h) await h[1](job.payload as never);
-    }, { concurrency: 4, pollIntervalMs: 300 });
+    const worker = asyncEngine.queue.worker(
+      handlers.map(([t]) => t),
+      async (job) => {
+        const h = handlers.find(([t]) => t === job.type);
+        if (h) await h[1](job.payload as never);
+      },
+      { concurrency: 4, pollIntervalMs: 300 },
+    );
     const sweep = setInterval(() => void svc.sweep().catch((err) => app.log.warn({ err }, "collab sweep failed")), 60_000);
     sweep.unref();
-    app.addHook("onClose", async () => { clearInterval(sweep); await relay.stop(); await worker.stop(); });
+    app.addHook("onClose", async () => {
+      clearInterval(sweep);
+      await relay.stop();
+      await worker.stop();
+    });
   }
 
   // --- pull-registration ------------------------------------------------------
-
 
   app.get("/healthz", async () => ({ ok: true, app: "twochat", storage: storage.backend, version: twochatManifest.version }));
 
@@ -353,7 +370,15 @@ export async function buildServer(
     const members = await repo.memberPayloads(auth.ctx.workspaceId, id);
     if (!members.some((m) => m.userId === auth.actor.id && m.role === "admin")) return reply.code(403).send({ error: "admin_required" });
     const body = json(req.body);
-    const patch: { name?: string; topic?: string | null; archived?: boolean; position?: number; listId?: string; isReadOnly?: boolean; sourceUrl?: string | null } = {};
+    const patch: {
+      name?: string;
+      topic?: string | null;
+      archived?: boolean;
+      position?: number;
+      listId?: string;
+      isReadOnly?: boolean;
+      sourceUrl?: string | null;
+    } = {};
     if (typeof body.name === "string" && body.name.trim()) patch.name = body.name.trim();
     if (body.topic !== undefined) patch.topic = typeof body.topic === "string" ? body.topic : null;
     if (body.archived !== undefined) patch.archived = !!body.archived;
@@ -453,7 +478,7 @@ export async function buildServer(
     const parsed = parseBlocksOrText(json(req.body));
     if ("error" in parsed) return reply.code(400).send({ error: parsed.error });
 
-    const replyToId = typeof (json(req.body).replyToId) === "string" ? (json(req.body).replyToId as string) : null;
+    const replyToId = typeof json(req.body).replyToId === "string" ? (json(req.body).replyToId as string) : null;
 
     // Validate attachment references exist and belong to this channel's workspace.
     if (parsed.blocks) {
@@ -480,7 +505,8 @@ export async function buildServer(
       { workspaceId: auth.ctx.workspaceId, channelId: id, author: auth.actor, text: parsed.text, blocks: parsed.blocks, replyToId },
       [...mentionUserIds],
     );
-    if ("error" in result) return reply.code(result.error === "channel_not_found" ? 404 : result.error === "channel_archived" ? 409 : 400).send({ error: result.error });
+    if ("error" in result)
+      return reply.code(result.error === "channel_not_found" ? 404 : result.error === "channel_archived" ? 409 : 400).send({ error: result.error });
     publishMessage(auth.ctx, result);
     // author read their own message
     if (auth.actor.type === "user") await repo.markRead(auth.ctx.workspaceId, id, auth.actor.id, result.message.id);
@@ -584,7 +610,7 @@ export async function buildServer(
       channelId: message.channel_id,
       botId: message.bot_id,
       actionId,
-      value: typeof body.value === "string" ? body.value : button.value ?? null,
+      value: typeof body.value === "string" ? body.value : (button.value ?? null),
       userId: auth.actor.id,
     });
     await asyncEngine.broadcast.publish("twochat.message.action", action);
@@ -939,21 +965,26 @@ export async function buildServer(
     if (list && !canAccessSpace(auth.ctx, list.space_id)) return reply.code(403).send({ error: "space_not_accessible" });
     const body = json(req.body);
     if (!Array.isArray(body.messages)) return reply.code(400).send({ error: "messages_required" });
-    const messages = (body.messages as unknown[]).map((value) => {
-      const message = value as Record<string, unknown>;
-      return {
-        externalId: String(message.externalId ?? ""),
-        senderName: String(message.senderName ?? "Unknown"),
-        senderAvatarUrl: typeof message.senderAvatarUrl === "string" ? message.senderAvatarUrl : null,
-        text: String(message.text ?? ""),
-        sourceUrl: typeof message.sourceUrl === "string" ? message.sourceUrl : null,
-        sentAt: typeof message.sentAt === "string" ? message.sentAt : new Date().toISOString(),
-      };
-    }).filter((message) => message.externalId);
+    const messages = (body.messages as unknown[])
+      .map((value) => {
+        const message = value as Record<string, unknown>;
+        return {
+          externalId: String(message.externalId ?? ""),
+          senderName: String(message.senderName ?? "Unknown"),
+          senderAvatarUrl: typeof message.senderAvatarUrl === "string" ? message.senderAvatarUrl : null,
+          text: String(message.text ?? ""),
+          sourceUrl: typeof message.sourceUrl === "string" ? message.sourceUrl : null,
+          sentAt: typeof message.sentAt === "string" ? message.sentAt : new Date().toISOString(),
+        };
+      })
+      .filter((message) => message.externalId);
     const result = await repo.importConversationMessages({ workspaceId: auth.ctx.workspaceId, channelId: id, messages });
     const importedAt = new Date().toISOString();
     await asyncEngine.broadcast.publish("twochat.conversation.imported", { conversationId: id, ...result, importedAt });
-    void publishToChannel(auth.ctx.workspaceId, id, { type: "channel_updated", channel: await repo.hydrateChannel(auth.ctx.workspaceId, (await repo.getChannel(auth.ctx.workspaceId, id))!, auth.ctx.userId ?? "") });
+    void publishToChannel(auth.ctx.workspaceId, id, {
+      type: "channel_updated",
+      channel: await repo.hydrateChannel(auth.ctx.workspaceId, (await repo.getChannel(auth.ctx.workspaceId, id))!, auth.ctx.userId ?? ""),
+    });
     return reply.code(202).send(result);
   });
 
@@ -1006,6 +1037,11 @@ export async function buildServer(
   });
 
   await registerWebapp(app, { distDir: webappDist(import.meta.dirname) });
+
+  if (opts.callGateway) {
+    const coordinator = new CallCoordinator(opts.callGateway);
+    registerCallRoutes(app, repo, coordinator, hub, notifier ?? undefined, config.TWOCHAT_LIVEKIT_URL);
+  }
   return app;
 }
 

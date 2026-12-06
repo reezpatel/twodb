@@ -76,7 +76,13 @@ export function NewBoardDialog(props: {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="board-name">Name</Label>
-            <Input id="board-name" value={name} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && void submit()} />
+            <Input
+              id="board-name"
+              value={name}
+              autoFocus
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && name.trim() && void submit()}
+            />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="board-group">Group</Label>
@@ -93,7 +99,13 @@ export function NewBoardDialog(props: {
             <div className="flex gap-3 rounded-md border border-dashed border-outline p-3">
               <div className="flex flex-1 flex-col gap-1.5">
                 <Label htmlFor="group-name">New group name</Label>
-                <Input id="group-name" value={groupName} placeholder="General" onChange={(e) => setGroupName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && void submit()} />
+                <Input
+                  id="group-name"
+                  value={groupName}
+                  placeholder="General"
+                  onChange={(e) => setGroupName(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && name.trim() && void submit()}
+                />
               </div>
               {props.spaces.length > 0 && (
                 <div className="flex flex-1 flex-col gap-1.5">

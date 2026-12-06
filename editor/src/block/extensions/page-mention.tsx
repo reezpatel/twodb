@@ -64,9 +64,7 @@ function suggestion(char: string, key: string, getHost: HostGetter): Omit<Sugges
           .run();
       const item = props as unknown as MentionItem;
       if (item.create) {
-        void getHost()
-          .createPage?.(item.title)
-          .then(insert);
+        void getHost().createPage?.(item.title).then(insert);
       } else insert(item);
     },
     render: suggestionPopup(SuggestionList as never, (p) => ({

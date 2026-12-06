@@ -3,17 +3,35 @@ import { adoptVersions, applyEvent, applyOpsLocal, cascade, sortForFlow } from "
 import type { Item } from "@shared/model";
 
 const mk = (over: Partial<Item> & { id: string }): Item => ({
-  boardId: "b", key: null, type: "shape", parentId: null, x: 0, y: 0, width: 10, height: 10, zIndex: 0, locked: false, pinned: false, version: 1,
-  data: {}, createdBy: "u", updatedBy: "u", createdAt: "", updatedAt: "", ...over,
+  boardId: "b",
+  key: null,
+  type: "shape",
+  parentId: null,
+  x: 0,
+  y: 0,
+  width: 10,
+  height: 10,
+  zIndex: 0,
+  locked: false,
+  pinned: false,
+  version: 1,
+  data: {},
+  createdBy: "u",
+  updatedBy: "u",
+  createdAt: "",
+  updatedAt: "",
+  ...over,
 });
 
 describe("item store", () => {
-  const base = new Map([
-    mk({ id: "g", type: "group" }),
-    mk({ id: "a", parentId: "g" }),
-    mk({ id: "b" }),
-    mk({ id: "e", type: "edge", data: { from: { itemId: "a" }, to: { itemId: "b" } } }),
-  ].map((i) => [i.id, i]));
+  const base = new Map(
+    [
+      mk({ id: "g", type: "group" }),
+      mk({ id: "a", parentId: "g" }),
+      mk({ id: "b" }),
+      mk({ id: "e", type: "edge", data: { from: { itemId: "a" }, to: { itemId: "b" } } }),
+    ].map((i) => [i.id, i]),
+  );
 
   it("cascades deletes to children and attached edges", () => {
     expect([...cascade(base, "g")].sort()).toEqual(["a", "e", "g"]);

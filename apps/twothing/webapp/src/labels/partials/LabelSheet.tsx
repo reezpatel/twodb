@@ -91,7 +91,17 @@ function Label({ spec, w, h, opts }: { spec: LabelSpec; w: number; h: number; op
           </div>
         )}
         {spec.subtitle && h > 22 && (
-          <div style={{ fontFamily: '"Outfit Variable", system-ui, sans-serif', fontSize: `${Math.max(1.6, codeMm * 0.42)}mm`, lineHeight: 1.1, opacity: 0.7, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <div
+            style={{
+              fontFamily: '"Outfit Variable", system-ui, sans-serif',
+              fontSize: `${Math.max(1.6, codeMm * 0.42)}mm`,
+              lineHeight: 1.1,
+              opacity: 0.7,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+          >
             {spec.subtitle}
           </div>
         )}

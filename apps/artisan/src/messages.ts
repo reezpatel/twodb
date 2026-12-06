@@ -22,7 +22,12 @@ export const collabRunJob = defineJob({
     "Artisan runs a non-interactive session that must end with send_reply, which is relayed back as twochat.collab.reply.",
   direction: "consumes",
   payload: z.object({
-    runId: z.string(), taskId: z.string(), epoch: z.number(), channelId: z.string(), agentId: z.string(), botId: z.string(),
+    runId: z.string(),
+    taskId: z.string(),
+    epoch: z.number(),
+    channelId: z.string(),
+    agentId: z.string(),
+    botId: z.string(),
     mode: z.enum(["direct", "group"]),
     trigger: z.object({ type: z.enum(["message", "action"]), messageId: z.string(), actionId: z.string().optional(), value: z.string().nullable().optional() }),
     sinceMessageId: z.string().nullable(),
@@ -57,7 +62,16 @@ export const collabReplyMessage = defineJob({
   type: "twochat.collab.reply",
   description: "To TwoChat (via relay): the collaborator's reply for a run. `isCompleted` is authoritative for whether the task is finished.",
   direction: "produces",
-  payload: z.object({ runId: z.string(), taskId: z.string(), epoch: z.number(), messageId: z.string(), isCompleted: z.boolean(), outcome: z.enum(["ok", "failed", "stopped"]) }).passthrough(),
+  payload: z
+    .object({
+      runId: z.string(),
+      taskId: z.string(),
+      epoch: z.number(),
+      messageId: z.string(),
+      isCompleted: z.boolean(),
+      outcome: z.enum(["ok", "failed", "stopped"]),
+    })
+    .passthrough(),
 });
 
 export const collabEditMessage = defineJob({
@@ -76,7 +90,8 @@ export const collabStatusMessage = defineJob({
 
 export const collabBotMessage = defineJob({
   type: "twochat.collab.bot",
-  description: "To TwoChat (via relay): a collaborator agent was created, changed (enabled = has a runner and directory) or deleted — TwoChat mirrors it as a bot.",
+  description:
+    "To TwoChat (via relay): a collaborator agent was created, changed (enabled = has a runner and directory) or deleted — TwoChat mirrors it as a bot.",
   direction: "produces",
   payload: z.object({ agentId: z.string(), name: z.string(), description: z.string(), enabled: z.boolean(), deleted: z.boolean() }),
 });

@@ -1,14 +1,7 @@
 import { ulid } from "ulid";
 import type { Ctx } from "./route.js";
 
-export async function logActivity(
-  ctx: Ctx,
-  ticketId: string,
-  action: string,
-  field?: string,
-  oldValue?: unknown,
-  newValue?: unknown,
-) {
+export async function logActivity(ctx: Ctx, ticketId: string, action: string, field?: string, oldValue?: unknown, newValue?: unknown) {
   await ctx.db
     .insertInto("ticket_activity")
     .values({
@@ -25,7 +18,11 @@ export async function logActivity(
 
 export async function addWatcher(ctx: Ctx, ticketId: string, userId: string | null) {
   if (!userId) return;
-  await ctx.db.insertInto("ticket_watcher").values({ ticket_id: ticketId, user_id: userId }).onConflict((oc) => oc.doNothing()).execute();
+  await ctx.db
+    .insertInto("ticket_watcher")
+    .values({ ticket_id: ticketId, user_id: userId })
+    .onConflict((oc) => oc.doNothing())
+    .execute();
 }
 
 /** In-app inbox only: one notification per watcher except the actor. */

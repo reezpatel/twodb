@@ -2,7 +2,7 @@
 
 > **Generated file — do not hand-edit.** Source of truth is `src/messages.ts` (Zod schemas via `@twodb/core-async/registry`). Regenerate with `pnpm gen:docs`.
 
-_Generated: 2026-11-28T16:15:06.300Z_
+_Generated: 2026-12-04T22:44:24.555Z_
 
 ## Queue jobs
 

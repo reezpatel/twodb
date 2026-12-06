@@ -57,4 +57,3 @@ export function buildItems(files: GitFile[]): FileTreeItem[] {
   emit(root, "", 0);
   return out;
 }
-

@@ -24,10 +24,16 @@ export function SkillView({ skillId, agents, onChanged }: { skillId: string; age
     setSkill(null);
     setError(null);
     setTab("content");
-    artisanClient.getSkill(skillId).then(setSkill).catch((e: Error) => setError(e.message));
+    artisanClient
+      .getSkill(skillId)
+      .then(setSkill)
+      .catch((e: Error) => setError(e.message));
   }, [skillId]);
   useEffect(() => {
-    artisanClient.listSpaces().then(setSpaces).catch(() => setSpaces([]));
+    artisanClient
+      .listSpaces()
+      .then(setSpaces)
+      .catch(() => setSpaces([]));
   }, []);
 
   const save = useCallback(
@@ -40,7 +46,12 @@ export function SkillView({ skillId, agents, onChanged }: { skillId: string; age
   );
 
   if (error) return <p className="p-6 text-[13px] text-destructive">{error}</p>;
-  if (!skill) return <div className="flex flex-1 items-center justify-center text-ink-muted"><Loader2 className="size-5 animate-spin" /></div>;
+  if (!skill)
+    return (
+      <div className="flex flex-1 items-center justify-center text-ink-muted">
+        <Loader2 className="size-5 animate-spin" />
+      </div>
+    );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -51,14 +62,22 @@ export function SkillView({ skillId, agents, onChanged }: { skillId: string; age
             {modeLabel(skill.scope.mode)} · {scopeSummary(skill.scope, { agents, spaces })}
           </span>
         </div>
-        <InlineEdit value={skill.description} placeholder="Add a description — listed in the agent's prompt, say when to use it" onSave={(description) => save({ description })} className="mt-0.5 text-[13px] text-ink-muted" />
+        <InlineEdit
+          value={skill.description}
+          placeholder="Add a description — listed in the agent's prompt, say when to use it"
+          onSave={(description) => save({ description })}
+          className="mt-0.5 text-[13px] text-ink-muted"
+        />
         <div className="mt-4 flex gap-1">
           {TABS.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={cn("-mb-px border-b-2 px-3 py-2 text-[13px] transition-colors", tab === t.id ? "border-ink text-ink" : "border-transparent text-ink-muted hover:text-ink")}
+              className={cn(
+                "-mb-px border-b-2 px-3 py-2 text-[13px] transition-colors",
+                tab === t.id ? "border-ink text-ink" : "border-transparent text-ink-muted hover:text-ink",
+              )}
             >
               {t.label}
             </button>
@@ -88,7 +107,14 @@ function ContentTab({ skill, onSave }: { skill: SkillInfo; onSave: (v: string) =
     if (!dirty || busy) return;
     setBusy(true);
     setErr(null);
-    try { await onSave(text); setSaved(text); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    try {
+      await onSave(text);
+      setSaved(text);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
   saveRef.current = save;
 
@@ -116,7 +142,17 @@ function ContentTab({ skill, onSave }: { skill: SkillInfo; onSave: (v: string) =
   );
 }
 
-function AvailabilityTab({ skill, agents, spaces, onSave }: { skill: SkillInfo; agents: AgentInfo[]; spaces: SpaceInfo[]; onSave: (s: SkillScope) => Promise<void> }) {
+function AvailabilityTab({
+  skill,
+  agents,
+  spaces,
+  onSave,
+}: {
+  skill: SkillInfo;
+  agents: AgentInfo[];
+  spaces: SpaceInfo[];
+  onSave: (s: SkillScope) => Promise<void>;
+}) {
   const [scope, setScope] = useState<SkillScope>(skill.scope);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

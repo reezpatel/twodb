@@ -20,5 +20,10 @@ export function sanitizeHtml(html: string): string {
 export function isEmptyHtml(html: string): boolean {
   if (!html) return true;
   if (/<(img|hr|ul|ol|pre|table|blockquote)\b/i.test(html)) return false;
-  return html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim() === "";
+  return (
+    html
+      .replace(/<[^>]*>/g, "")
+      .replace(/&nbsp;/g, " ")
+      .trim() === ""
+  );
 }

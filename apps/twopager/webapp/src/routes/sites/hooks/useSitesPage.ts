@@ -15,7 +15,12 @@ export function useSitesPage(spaceId: string) {
 
   const create = useApiMutation(
     () => post<Site>("/sites", { spaceId, name: name.trim(), ...(domain.trim() ? { domains: [domain.trim()] } : {}) }),
-    (site) => { setName(""); setDomain(""); setError(""); nav(`/s/${spaceId}/sites/${site.id}`); },
+    (site) => {
+      setName("");
+      setDomain("");
+      setError("");
+      nav(`/s/${spaceId}/sites/${site.id}`);
+    },
   );
 
   return {

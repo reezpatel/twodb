@@ -8,7 +8,11 @@ export function ChatComposer({ busy = false, className, ...props }: ComponentPro
     <div
       data-slot="chat-composer"
       data-busy={busy || undefined}
-      className={cn("relative flex flex-col gap-1.5 rounded-md border bg-surface-muted/60 p-1.5 shadow-sm md:p-2 transition-colors", busy && "border-primary/50", className)}
+      className={cn(
+        "relative flex flex-col gap-1.5 rounded-md border bg-surface-muted/60 p-1.5 shadow-sm md:p-2 transition-colors",
+        busy && "border-primary/50",
+        className,
+      )}
       {...props}
     />
   );
@@ -61,14 +65,25 @@ export function ChatComposerRichInput({ className, tokens, value, ...props }: Co
   return (
     <div className={cn("relative grid max-h-48 min-h-6 overflow-y-auto", className)}>
       <div aria-hidden="true" className={cn("pointer-events-none col-start-1 row-start-1 whitespace-pre-wrap break-words text-transparent", INPUT_BOX)}>
-        {parts.map((p, i) => (p.className ? <span key={i} className={cn("rounded-[5px]", p.className)}>{p.text}</span> : <span key={i}>{p.text}</span>))}
+        {parts.map((p, i) =>
+          p.className ? (
+            <span key={i} className={cn("rounded-[5px]", p.className)}>
+              {p.text}
+            </span>
+          ) : (
+            <span key={i}>{p.text}</span>
+          ),
+        )}
         {"\n"}
       </div>
       <textarea
         data-slot="chat-composer-input"
         rows={1}
         value={value}
-        className={cn("col-start-1 row-start-1 min-h-6 w-full resize-none overflow-hidden whitespace-pre-wrap break-words bg-transparent outline-none placeholder:text-ink-muted", INPUT_BOX)}
+        className={cn(
+          "col-start-1 row-start-1 min-h-6 w-full resize-none overflow-hidden whitespace-pre-wrap break-words bg-transparent outline-none placeholder:text-ink-muted",
+          INPUT_BOX,
+        )}
         {...props}
       />
     </div>

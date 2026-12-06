@@ -58,10 +58,14 @@ export async function apiWsUrl(path: string): Promise<string> {
   return `${proto}://${window.location.host}/api${path}${sep}access_token=${encodeURIComponent(token)}`;
 }
 
-
 /** The server refused an upload. `code`: unsupported_type | too_large | model_unsupported | no_converter | conversion_failed. */
 export class AttachmentRejectedError extends Error {
-  constructor(message: string, readonly code: string) { super(message); }
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
+    super(message);
+  }
 }
 
 /** A file already stored in S3 (see uploadAttachmentToS3), referenced by a message. */
@@ -328,13 +332,23 @@ export const artisanClient = {
   },
 
   createSession(input: {
-    spaceId?: string; type?: string; title?: string; runner?: string; directory?: string;
-    model?: string; interactive?: boolean; agentId?: string | null; message?: string;
+    spaceId?: string;
+    type?: string;
+    title?: string;
+    runner?: string;
+    directory?: string;
+    model?: string;
+    interactive?: boolean;
+    agentId?: string | null;
+    message?: string;
   }): Promise<SessionInfo> {
     return post("/sessions", input);
   },
 
-  updateSession(id: string, patchBody: { title?: string; model?: string; archived?: boolean; marker?: string | null; prUrl?: string | null; notes?: string | null }): Promise<SessionInfo> {
+  updateSession(
+    id: string,
+    patchBody: { title?: string; model?: string; archived?: boolean; marker?: string | null; prUrl?: string | null; notes?: string | null },
+  ): Promise<SessionInfo> {
     return patch(`/sessions/${id}`, patchBody);
   },
 
@@ -396,16 +410,33 @@ export const artisanClient = {
   listRegisteredDirectories(): Promise<DirectoryInfo[]> {
     return get("/directories/registered");
   },
-  createDirectory(input: { spaceId?: string; runner: string; path: string; title?: string; defaultModel?: string | null; projectSettings?: { loadAgents?: boolean; loadClaude?: boolean; loadAgentsMd?: boolean } }): Promise<DirectoryInfo> {
+  createDirectory(input: {
+    spaceId?: string;
+    runner: string;
+    path: string;
+    title?: string;
+    defaultModel?: string | null;
+    projectSettings?: { loadAgents?: boolean; loadClaude?: boolean; loadAgentsMd?: boolean };
+  }): Promise<DirectoryInfo> {
     return post("/directories", input);
   },
-  updateDirectory(id: string, body: Partial<{ title: string; defaultModel: string | null; spaceId: string; projectSettings: { loadAgents?: boolean; loadClaude?: boolean; loadAgentsMd?: boolean } }>): Promise<DirectoryInfo> {
+  updateDirectory(
+    id: string,
+    body: Partial<{
+      title: string;
+      defaultModel: string | null;
+      spaceId: string;
+      projectSettings: { loadAgents?: boolean; loadClaude?: boolean; loadAgentsMd?: boolean };
+    }>,
+  ): Promise<DirectoryInfo> {
     return patch(`/directories/${id}`, body);
   },
   deleteDirectory(id: string): Promise<{ ok: boolean }> {
     return del(`/directories/${id}`);
   },
-  listDirectories(): Promise<Array<{ runner: string; directory: string; spaceId: string; sessions: number; id?: string; title?: string; defaultModel?: string | null }>> {
+  listDirectories(): Promise<
+    Array<{ runner: string; directory: string; spaceId: string; sessions: number; id?: string; title?: string; defaultModel?: string | null }>
+  > {
     return get("/directories");
   },
 
@@ -416,13 +447,37 @@ export const artisanClient = {
   },
 
   createAgent(input: {
-    spaceId?: string; spaceIds?: string[]; type: string; name: string; description?: string; instruction?: string;
-    model?: string | null; tools?: string[]; skillTags?: string[]; tags?: string[]; runner?: string | null; directory?: string | null;
+    spaceId?: string;
+    spaceIds?: string[];
+    type: string;
+    name: string;
+    description?: string;
+    instruction?: string;
+    model?: string | null;
+    tools?: string[];
+    skillTags?: string[];
+    tags?: string[];
+    runner?: string | null;
+    directory?: string | null;
   }): Promise<AgentInfo> {
     return post("/agents", input);
   },
 
-  updateAgent(id: string, body: Partial<{ name: string; spaceIds: string[]; description: string; instruction: string; model: string | null; tools: string[]; skillTags: string[]; tags: string[]; runner: string | null; directory: string | null }>): Promise<AgentInfo> {
+  updateAgent(
+    id: string,
+    body: Partial<{
+      name: string;
+      spaceIds: string[];
+      description: string;
+      instruction: string;
+      model: string | null;
+      tools: string[];
+      skillTags: string[];
+      tags: string[];
+      runner: string | null;
+      directory: string | null;
+    }>,
+  ): Promise<AgentInfo> {
     return patch(`/agents/${id}`, body);
   },
 
@@ -450,10 +505,20 @@ export const artisanClient = {
   getMcpServer(id: string): Promise<McpServerInfo> {
     return get(`/mcp/${id}`);
   },
-  createMcpServer(input: { name: string; url: string; transport?: McpTransport; headers?: Record<string, string>; enabled?: boolean; scope: McpScope }): Promise<McpServerInfo> {
+  createMcpServer(input: {
+    name: string;
+    url: string;
+    transport?: McpTransport;
+    headers?: Record<string, string>;
+    enabled?: boolean;
+    scope: McpScope;
+  }): Promise<McpServerInfo> {
     return post("/mcp", input);
   },
-  updateMcpServer(id: string, body: Partial<{ name: string; url: string; transport: McpTransport; headers: Record<string, string>; enabled: boolean; scope: McpScope }>): Promise<McpServerInfo> {
+  updateMcpServer(
+    id: string,
+    body: Partial<{ name: string; url: string; transport: McpTransport; headers: Record<string, string>; enabled: boolean; scope: McpScope }>,
+  ): Promise<McpServerInfo> {
     return patch(`/mcp/${id}`, body);
   },
   deleteMcpServer(id: string): Promise<{ ok: boolean }> {
@@ -474,13 +539,25 @@ export const artisanClient = {
     return get("/settings/chat-agent");
   },
   async setChatAgent(body: { instruction?: string; model?: string | null }): Promise<{ id: string; instruction: string; model: string | null }> {
-    return json(await fetch(`${BASE}/settings/chat-agent`, { method: "PUT", headers: { "content-type": "application/json", ...(await gatewayAuthHeader()) }, body: JSON.stringify(body) }));
+    return json(
+      await fetch(`${BASE}/settings/chat-agent`, {
+        method: "PUT",
+        headers: { "content-type": "application/json", ...(await gatewayAuthHeader()) },
+        body: JSON.stringify(body),
+      }),
+    );
   },
   getGlobalInstruction(): Promise<{ content: string; updatedAt: string | null }> {
     return get("/settings/global-instruction");
   },
   async setGlobalInstruction(content: string): Promise<{ content: string; updatedAt: string | null }> {
-    return json(await fetch(`${BASE}/settings/global-instruction`, { method: "PUT", headers: { "content-type": "application/json", ...(await gatewayAuthHeader()) }, body: JSON.stringify({ content }) }));
+    return json(
+      await fetch(`${BASE}/settings/global-instruction`, {
+        method: "PUT",
+        headers: { "content-type": "application/json", ...(await gatewayAuthHeader()) },
+        body: JSON.stringify({ content }),
+      }),
+    );
   },
 
   getSkill(id: string): Promise<SkillInfo> {

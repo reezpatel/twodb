@@ -40,7 +40,12 @@ export function KanbanView({ m }: { m: DatabaseViewModel }) {
           <div className="flex h-8 items-center gap-1.5 px-1">
             {g.option ? <OptionPill option={g.option} /> : <span className="text-[13px] font-medium">{g.label}</span>}
             <span className="text-[12px] text-ink-muted">{g.rows.length}</span>
-            <button type="button" onClick={() => void m.addRow({ [m.groupField!.id]: g.value }, { open: true })} className="ml-auto flex size-6 items-center justify-center rounded text-ink-muted hover:bg-ink/[0.06]" aria-label="Add card">
+            <button
+              type="button"
+              onClick={() => void m.addRow({ [m.groupField!.id]: g.value }, { open: true })}
+              className="ml-auto flex size-6 items-center justify-center rounded text-ink-muted hover:bg-ink/[0.06]"
+              aria-label="Add card"
+            >
               <Plus size={14} />
             </button>
           </div>
@@ -60,7 +65,11 @@ export function KanbanView({ m }: { m: DatabaseViewModel }) {
                 className={drag?.rowId === r.id ? "opacity-50" : undefined}
               />
             ))}
-            <button type="button" onClick={() => void m.addRow({ [m.groupField!.id]: g.value }, { open: true })} className="flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] text-ink-muted hover:bg-ink/[0.05] hover:text-ink">
+            <button
+              type="button"
+              onClick={() => void m.addRow({ [m.groupField!.id]: g.value }, { open: true })}
+              className="flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
+            >
               <Plus size={14} /> New
             </button>
           </div>

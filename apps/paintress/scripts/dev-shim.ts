@@ -45,7 +45,11 @@ server.on("upgrade", (req, socket, head) => {
   if (!m) return void socket.destroy();
   const out = net.connect(TARGET, "127.0.0.1", () => {
     const headers = { ...req.headers, ...IDENTITY, host: `127.0.0.1:${TARGET}` };
-    out.write(`GET ${m[1]} HTTP/1.1\r\n${Object.entries(headers).map(([k, v]) => `${k}: ${v}\r\n`).join("")}\r\n`);
+    out.write(
+      `GET ${m[1]} HTTP/1.1\r\n${Object.entries(headers)
+        .map(([k, v]) => `${k}: ${v}\r\n`)
+        .join("")}\r\n`,
+    );
     if (head.length) out.write(head);
     socket.pipe(out);
     out.pipe(socket);

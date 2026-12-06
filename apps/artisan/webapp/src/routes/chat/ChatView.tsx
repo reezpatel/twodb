@@ -14,7 +14,15 @@ import { useDirectoryFiles, useSkills } from "./hooks/useDirectoryFiles.js";
 import { BUILTIN_COMMANDS, filterCommands, SlashPopup, useSlashCommands } from "./partials/SlashCommands.js";
 import { useWorkspaceWs } from "../../lib/workspace-ws.js";
 import { SquareDashed } from "lucide-react";
-import { ChatComposer, ChatComposerRichInput, type InlineToken, ChatComposerActions, ChatComposerSpacer, ChatComposerSend, ChatComposerStop } from "./partials/ChatComposer.js";
+import {
+  ChatComposer,
+  ChatComposerRichInput,
+  type InlineToken,
+  ChatComposerActions,
+  ChatComposerSpacer,
+  ChatComposerSend,
+  ChatComposerStop,
+} from "./partials/ChatComposer.js";
 import { ChatUsage, ChatUsageStat, ChatUsageContext, ChatUsageSpacer } from "./partials/ChatUsage.js";
 import { ChatMessage } from "./partials/ChatMessage.js";
 import { ChatProgress } from "./partials/ChatProgress.js";
@@ -110,7 +118,11 @@ function contextPercent(usage: { contextTokens?: number } | null, contextWindow:
  * bubble, assistant = open text), bordered composer with Stop/Send, and a
  * usage status bar (↑ ↓ ⚡ + context ring + model picker).
  */
-export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm_chat: no runner — hides @files and the terminal shortcut. */ plain?: boolean }) {
+export function ChatView(props: {
+  sessionId: string;
+  noHeader?: boolean;
+  /** llm_chat: no runner — hides @files and the terminal shortcut. */ plain?: boolean;
+}) {
   const chat = useSessionChat(props.sessionId);
   const { connected } = useWorkspaceWs();
   const catalog = useCatalog();
@@ -151,10 +163,7 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
     const m = /(?:^|\s)\/(\S*)$/.exec(draft);
     return m ? m[1] : null;
   })();
-  const slashMatches =
-    slashQuery === null
-      ? []
-      : filterCommands(slashCommands, slashQuery);
+  const slashMatches = slashQuery === null ? [] : filterCommands(slashCommands, slashQuery);
 
   // A picked mention stays in the text as `@path ` (highlighted) — the agent reads it from there.
   const pickMention = (index: number) => {
@@ -190,12 +199,19 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
       for (const file of Array.from(list)) {
         // Everything goes through the server, which sniffs the real type: PDFs, images, audio and video reach the model
         // natively, Office files are converted to PDF, text files become document blocks, binaries are rejected.
-        const guess = /^image\//.test(file.type) || /\.(png|jpe?g|gif|webp)$/i.test(file.name) ? "image"
-          : /^audio\//.test(file.type) || /\.(mp3|wav|ogg|flac|m4a)$/i.test(file.name) ? "audio"
-          : /^video\//.test(file.type) || /\.(mp4|mov|webm|mkv)$/i.test(file.name) ? "video" : null;
+        const guess =
+          /^image\//.test(file.type) || /\.(png|jpe?g|gif|webp)$/i.test(file.name)
+            ? "image"
+            : /^audio\//.test(file.type) || /\.(mp3|wav|ogg|flac|m4a)$/i.test(file.name)
+              ? "audio"
+              : /^video\//.test(file.type) || /\.(mp4|mov|webm|mkv)$/i.test(file.name)
+                ? "video"
+                : null;
         if (guess && !modelCan(guess)) {
           // Skip the upload entirely and tell the user why.
-          setUploadNotice(`${modelInfo?.name ?? "The selected model"} doesn't support ${guess === "image" ? "images" : guess} — "${file.name}" was not attached. Switch to a model that does to send it.`);
+          setUploadNotice(
+            `${modelInfo?.name ?? "The selected model"} doesn't support ${guess === "image" ? "images" : guess} — "${file.name}" was not attached. Switch to a model that does to send it.`,
+          );
           continue;
         }
         try {
@@ -241,21 +257,23 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
     void (async () => {
       const pdfs = attachments.flatMap((a) => (a.pdf ? [a.pdf] : []));
       const blocks = await Promise.all(
-        attachments.filter((a) => !a.pdf).map(async (a) => {
-          if (a.path.startsWith("skill:")) {
-            return `--- ${a.path.slice(6)} (skill) ---\n${(skillContent[a.path] ?? "").slice(0, 20_000)}`;
-          }
-          const content = a.uploaded
-            ? await apiFetch(`/files/read?path=${encodeURIComponent(a.path)}`)
-                .then((r) => (r.ok ? r.json() : { content: "" }))
-                .then((d: { content?: string }) => d.content ?? "")
-                .catch(() => "")
-            : await apiFetch(`/sessions/${props.sessionId}/files/${encodeURI(a.path)}`)
-                .then((r) => (r.ok ? r.json() : { content: "" }))
-                .then((d: { content?: string }) => d.content ?? "")
-                .catch(() => "");
-          return `--- ${a.uploaded ? a.name : a.path} ---\n${content.slice(0, 20_000)}`;
-        }),
+        attachments
+          .filter((a) => !a.pdf)
+          .map(async (a) => {
+            if (a.path.startsWith("skill:")) {
+              return `--- ${a.path.slice(6)} (skill) ---\n${(skillContent[a.path] ?? "").slice(0, 20_000)}`;
+            }
+            const content = a.uploaded
+              ? await apiFetch(`/files/read?path=${encodeURIComponent(a.path)}`)
+                  .then((r) => (r.ok ? r.json() : { content: "" }))
+                  .then((d: { content?: string }) => d.content ?? "")
+                  .catch(() => "")
+              : await apiFetch(`/sessions/${props.sessionId}/files/${encodeURI(a.path)}`)
+                  .then((r) => (r.ok ? r.json() : { content: "" }))
+                  .then((d: { content?: string }) => d.content ?? "")
+                  .catch(() => "");
+            return `--- ${a.uploaded ? a.name : a.path} ---\n${content.slice(0, 20_000)}`;
+          }),
       );
       const body = blocks.length ? `${text}\n\n${blocks.join("\n\n")}` : text;
       setDraft("");
@@ -376,7 +394,9 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
                   <button
                     type="button"
                     title="Unsend — delete this message and everything after it"
-                    onClick={() => { if (window.confirm("Unsend this message? It and everything after it will be deleted.")) void chat.unsend(it.m.id); }}
+                    onClick={() => {
+                      if (window.confirm("Unsend this message? It and everything after it will be deleted.")) void chat.unsend(it.m.id);
+                    }}
                     className="absolute right-2 top-1 rounded p-1 text-ink-muted opacity-0 transition-opacity hover:bg-surface-muted hover:text-destructive group-hover/msg:opacity-100"
                   >
                     <Undo2 className="size-3.5" />
@@ -438,7 +458,9 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
         {uploadNotice ? (
           <ChatFooterNotice>
             {uploadNotice}{" "}
-            <button type="button" className="underline" onClick={() => setUploadNotice(null)}>Dismiss</button>
+            <button type="button" className="underline" onClick={() => setUploadNotice(null)}>
+              Dismiss
+            </button>
           </ChatFooterNotice>
         ) : null}
         {chat.error ? <ChatFooterNotice>{chat.error}</ChatFooterNotice> : null}
@@ -540,13 +562,21 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
 
         <ChatStatusBar>
           <ChatUsage>
-            <ChatUsageStat className="hidden md:inline" title="Input tokens (incl. cached)">↑ {fmtTokens(chat.usage?.inputTokens ?? 0)}</ChatUsageStat>
-            <ChatUsageStat className="hidden md:inline" title="Output tokens">↓ {fmtTokens(chat.usage?.outputTokens ?? 0)}</ChatUsageStat>
-            <ChatUsageStat className="hidden md:inline" title="Cache hit — cached input / total input">⚡ {cacheHit}</ChatUsageStat>
+            <ChatUsageStat className="hidden md:inline" title="Input tokens (incl. cached)">
+              ↑ {fmtTokens(chat.usage?.inputTokens ?? 0)}
+            </ChatUsageStat>
+            <ChatUsageStat className="hidden md:inline" title="Output tokens">
+              ↓ {fmtTokens(chat.usage?.outputTokens ?? 0)}
+            </ChatUsageStat>
+            <ChatUsageStat className="hidden md:inline" title="Cache hit — cached input / total input">
+              ⚡ {cacheHit}
+            </ChatUsageStat>
             <ChatUsageContext
               percent={ctxPct}
               label={
-                chat.usage?.contextTokens ? `${fmtTokens(chat.usage.contextTokens)}${modelInfo?.contextWindow ? ` / ${fmtTokens(modelInfo.contextWindow)}` : ""}` : "context —"
+                chat.usage?.contextTokens
+                  ? `${fmtTokens(chat.usage.contextTokens)}${modelInfo?.contextWindow ? ` / ${fmtTokens(modelInfo.contextWindow)}` : ""}`
+                  : "context —"
               }
               title="Size of the latest request vs the model's context window"
               breakdown={[
@@ -561,15 +591,17 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean; /** llm
               ]}
             />
             <ChatUsageSpacer />
-            {props.plain ? null : <button
-              type="button"
-              data-slot="terminal-toggle"
-              title="Open terminal"
-              className="hidden size-6 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink md:flex"
-              onClick={() => window.dispatchEvent(new CustomEvent("artisan:open-tab", { detail: "terminal" }))}
-            >
-              <SquareDashed className="size-3.5" />
-            </button>}
+            {props.plain ? null : (
+              <button
+                type="button"
+                data-slot="terminal-toggle"
+                title="Open terminal"
+                className="hidden size-6 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink md:flex"
+                onClick={() => window.dispatchEvent(new CustomEvent("artisan:open-tab", { detail: "terminal" }))}
+              >
+                <SquareDashed className="size-3.5" />
+              </button>
+            )}
             {providers.length > 0 && detail ? (
               <ModelPicker
                 providers={providers}

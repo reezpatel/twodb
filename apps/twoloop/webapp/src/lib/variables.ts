@@ -1,11 +1,22 @@
 import type { WorkflowDefinition, WorkflowNode } from "./api.js";
 
-export interface VariableItem { path: string; label: string; type: string; description?: string }
+export interface VariableItem {
+  path: string;
+  label: string;
+  type: string;
+  description?: string;
+}
 export function upstreamNodes(definition: WorkflowDefinition, nodeId: string): WorkflowNode[] {
   const reachable = new Set<string>();
-  const visit = (id: string) => { for (const edge of definition.edges.filter(e => e.target === id)) if (!reachable.has(edge.source)) { reachable.add(edge.source); visit(edge.source); } };
+  const visit = (id: string) => {
+    for (const edge of definition.edges.filter((e) => e.target === id))
+      if (!reachable.has(edge.source)) {
+        reachable.add(edge.source);
+        visit(edge.source);
+      }
+  };
   visit(nodeId);
-  return definition.nodes.filter(n => reachable.has(n.id));
+  return definition.nodes.filter((n) => reachable.has(n.id));
 }
 export function variablesFor(definition: WorkflowDefinition, node: WorkflowNode): VariableItem[] {
   const out: VariableItem[] = [];
@@ -32,4 +43,3 @@ export function promptSyntax(mapping: string): string {
   const exact = mapping.match(/^\{\{\s*\$nodes\.([\w-]+)\.output((?:\.[\w$-]+)*)\s*\}\}$/);
   return exact ? `\${${exact[1]}${exact[2]}}` : mapping;
 }
-

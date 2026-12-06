@@ -26,14 +26,56 @@ export function newId(): string {
 
 /** Friendly runner names: adjective-noun, workspace-unique (legacy vibe). */
 const ADJECTIVES = [
-  "amber", "brisk", "cobalt", "dapper", "eager", "fuzzy", "gentle", "hasty",
-  "ionic", "jolly", "keen", "lively", "mellow", "nimble", "opel", "plucky",
-  "quirky", "rapid", "swift", "tidy", "urban", "vivid", "wily", "zesty",
+  "amber",
+  "brisk",
+  "cobalt",
+  "dapper",
+  "eager",
+  "fuzzy",
+  "gentle",
+  "hasty",
+  "ionic",
+  "jolly",
+  "keen",
+  "lively",
+  "mellow",
+  "nimble",
+  "opel",
+  "plucky",
+  "quirky",
+  "rapid",
+  "swift",
+  "tidy",
+  "urban",
+  "vivid",
+  "wily",
+  "zesty",
 ];
 const NOUNS = [
-  "otter", "falcon", "cedar", "harbor", "meadow", "quartz", "ripple", "summit",
-  "timber", "willow", "anchor", "beacon", "canyon", "delta", "ember", "forest",
-  "glacier", "hillock", "island", "juniper", "kettle", "lagoon", "marsh", "peak",
+  "otter",
+  "falcon",
+  "cedar",
+  "harbor",
+  "meadow",
+  "quartz",
+  "ripple",
+  "summit",
+  "timber",
+  "willow",
+  "anchor",
+  "beacon",
+  "canyon",
+  "delta",
+  "ember",
+  "forest",
+  "glacier",
+  "hillock",
+  "island",
+  "juniper",
+  "kettle",
+  "lagoon",
+  "marsh",
+  "peak",
 ];
 
 export function friendlyName(): string {
@@ -82,29 +124,15 @@ export function createDispatchRepo(db: Kysely<DispatchDb>) {
     },
 
     async listRunners(workspaceId: string): Promise<RunnerRow[]> {
-      return db
-        .selectFrom("runner")
-        .where("workspace_id", "=", workspaceId)
-        .orderBy("created_at")
-        .selectAll()
-        .execute();
+      return db.selectFrom("runner").where("workspace_id", "=", workspaceId).orderBy("created_at").selectAll().execute();
     },
 
     async getRunnerByName(workspaceId: string, name: string): Promise<RunnerRow | undefined> {
-      return db
-        .selectFrom("runner")
-        .where("workspace_id", "=", workspaceId)
-        .where("name", "=", name)
-        .selectAll()
-        .executeTakeFirst();
+      return db.selectFrom("runner").where("workspace_id", "=", workspaceId).where("name", "=", name).selectAll().executeTakeFirst();
     },
 
     async getRunnerByKey(key: string): Promise<RunnerRow | undefined> {
-      return db
-        .selectFrom("runner")
-        .where("token_hash", "=", sha256(key))
-        .selectAll()
-        .executeTakeFirst();
+      return db.selectFrom("runner").where("token_hash", "=", sha256(key)).selectAll().executeTakeFirst();
     },
 
     async runnerSeen(id: string, meta: Record<string, unknown>): Promise<void> {
@@ -116,19 +144,11 @@ export function createDispatchRepo(db: Kysely<DispatchDb>) {
     },
 
     async runnerOffline(id: string): Promise<void> {
-      await db
-        .updateTable("runner")
-        .set({ status: "offline", last_seen_at: new Date().toISOString() })
-        .where("id", "=", id)
-        .execute();
+      await db.updateTable("runner").set({ status: "offline", last_seen_at: new Date().toISOString() }).where("id", "=", id).execute();
     },
 
     async deleteRunner(workspaceId: string, name: string): Promise<boolean> {
-      const res = await db
-        .deleteFrom("runner")
-        .where("workspace_id", "=", workspaceId)
-        .where("name", "=", name)
-        .execute();
+      const res = await db.deleteFrom("runner").where("workspace_id", "=", workspaceId).where("name", "=", name).execute();
       return Number(res[0]?.numDeletedRows ?? 0) > 0;
     },
 
@@ -145,12 +165,7 @@ export function createDispatchRepo(db: Kysely<DispatchDb>) {
     // runner row + its own per-runner key (see ws/runner-ws.ts). Only the
     // hash is stored; the plaintext shows once at creation.
 
-    async createEnrollmentToken(input: {
-      workspaceId: string;
-      name: string;
-      key: string;
-      expiresInDays?: number;
-    }): Promise<EnrollmentTokenRow> {
+    async createEnrollmentToken(input: { workspaceId: string; name: string; key: string; expiresInDays?: number }): Promise<EnrollmentTokenRow> {
       const row: EnrollmentTokenRow = {
         id: newId(),
         workspace_id: input.workspaceId,
@@ -158,9 +173,7 @@ export function createDispatchRepo(db: Kysely<DispatchDb>) {
         token_hash: sha256(input.key),
         enroll_count: 0,
         last_used_at: null,
-        expires_at: input.expiresInDays
-          ? new Date(Date.now() + input.expiresInDays * 86_400_000).toISOString()
-          : null,
+        expires_at: input.expiresInDays ? new Date(Date.now() + input.expiresInDays * 86_400_000).toISOString() : null,
         created_at: new Date().toISOString(),
       };
       await db.insertInto("enrollment_token").values(row).execute();
@@ -168,20 +181,11 @@ export function createDispatchRepo(db: Kysely<DispatchDb>) {
     },
 
     async listEnrollmentTokens(workspaceId: string): Promise<EnrollmentTokenRow[]> {
-      return db
-        .selectFrom("enrollment_token")
-        .where("workspace_id", "=", workspaceId)
-        .orderBy("created_at")
-        .selectAll()
-        .execute();
+      return db.selectFrom("enrollment_token").where("workspace_id", "=", workspaceId).orderBy("created_at").selectAll().execute();
     },
 
     async getEnrollmentTokenByKey(key: string): Promise<EnrollmentTokenRow | undefined> {
-      const row = await db
-        .selectFrom("enrollment_token")
-        .where("token_hash", "=", sha256(key))
-        .selectAll()
-        .executeTakeFirst();
+      const row = await db.selectFrom("enrollment_token").where("token_hash", "=", sha256(key)).selectAll().executeTakeFirst();
       if (!row) return undefined;
       if (row.expires_at && Date.parse(row.expires_at) < Date.now()) return undefined;
       return row;
@@ -192,11 +196,7 @@ export function createDispatchRepo(db: Kysely<DispatchDb>) {
     },
 
     async deleteEnrollmentToken(workspaceId: string, id: string): Promise<boolean> {
-      const res = await db
-        .deleteFrom("enrollment_token")
-        .where("workspace_id", "=", workspaceId)
-        .where("id", "=", id)
-        .execute();
+      const res = await db.deleteFrom("enrollment_token").where("workspace_id", "=", workspaceId).where("id", "=", id).execute();
       return Number(res[0]?.numDeletedRows ?? 0) > 0;
     },
 
@@ -218,18 +218,10 @@ export function createDispatchRepo(db: Kysely<DispatchDb>) {
     },
 
     async getJob(workspaceId: string, id: string): Promise<JobRow | undefined> {
-      return db
-        .selectFrom("job")
-        .where("workspace_id", "=", workspaceId)
-        .where("id", "=", id)
-        .selectAll()
-        .executeTakeFirst();
+      return db.selectFrom("job").where("workspace_id", "=", workspaceId).where("id", "=", id).selectAll().executeTakeFirst();
     },
 
-    async listJobs(
-      workspaceId: string,
-      opts: { runnerId?: string; resourceId?: string; status?: string; limit?: number },
-    ): Promise<JobRow[]> {
+    async listJobs(workspaceId: string, opts: { runnerId?: string; resourceId?: string; status?: string; limit?: number }): Promise<JobRow[]> {
       let q = db.selectFrom("job").where("workspace_id", "=", workspaceId);
       if (opts.runnerId) q = q.where("runner_id", "=", opts.runnerId);
       if (opts.resourceId) q = q.where("resource_id", "=", opts.resourceId);
@@ -242,11 +234,7 @@ export function createDispatchRepo(db: Kysely<DispatchDb>) {
     },
 
     async finishJob(id: string, status: JobRow["status"], exitCode: number | null): Promise<void> {
-      await db
-        .updateTable("job")
-        .set({ status, exit_code: exitCode, ended_at: new Date().toISOString() })
-        .where("id", "=", id)
-        .execute();
+      await db.updateTable("job").set({ status, exit_code: exitCode, ended_at: new Date().toISOString() }).where("id", "=", id).execute();
     },
 
     /** Delete finished jobs (anything not running) that ended before `cutoffIso`,
@@ -317,21 +305,11 @@ export function createDispatchRepo(db: Kysely<DispatchDb>) {
 
     // ---- microvms ---------------------------------------------------------------
     async getMicrovm(workspaceId: string, identifier: string): Promise<MicrovmRow | undefined> {
-      return db
-        .selectFrom("microvm")
-        .where("workspace_id", "=", workspaceId)
-        .where("identifier", "=", identifier)
-        .selectAll()
-        .executeTakeFirst();
+      return db.selectFrom("microvm").where("workspace_id", "=", workspaceId).where("identifier", "=", identifier).selectAll().executeTakeFirst();
     },
 
     async listMicrovms(workspaceId: string): Promise<MicrovmRow[]> {
-      return db
-        .selectFrom("microvm")
-        .where("workspace_id", "=", workspaceId)
-        .orderBy("created_at")
-        .selectAll()
-        .execute();
+      return db.selectFrom("microvm").where("workspace_id", "=", workspaceId).orderBy("created_at").selectAll().execute();
     },
 
     async createMicrovm(input: {
@@ -359,16 +337,15 @@ export function createDispatchRepo(db: Kysely<DispatchDb>) {
       return row;
     },
 
-    async touchMicrovm(id: string, patch: Partial<Pick<MicrovmRow, "status" | "cid" | "boot_count" | "last_active_at" | "archived_at" | "meta_json">>): Promise<void> {
+    async touchMicrovm(
+      id: string,
+      patch: Partial<Pick<MicrovmRow, "status" | "cid" | "boot_count" | "last_active_at" | "archived_at" | "meta_json">>,
+    ): Promise<void> {
       await db.updateTable("microvm").set(patch).where("id", "=", id).execute();
     },
 
     async deleteMicrovm(workspaceId: string, identifier: string): Promise<boolean> {
-      const res = await db
-        .deleteFrom("microvm")
-        .where("workspace_id", "=", workspaceId)
-        .where("identifier", "=", identifier)
-        .execute();
+      const res = await db.deleteFrom("microvm").where("workspace_id", "=", workspaceId).where("identifier", "=", identifier).execute();
       return Number(res[0]?.numDeletedRows ?? 0) > 0;
     },
   };

@@ -30,9 +30,13 @@ function EdgeScene(props: { data: Record<string, unknown>; label: string }) {
 }
 
 export const OrthogonalArrow: StoryObj = { render: () => <EdgeScene label="orthogonal + arrow" data={{}} /> };
-export const StraightDashed: StoryObj = { render: () => <EdgeScene label="straight, dashed, label" data={{ routing: "straight", dashed: true, label: "calls" }} /> };
+export const StraightDashed: StoryObj = {
+  render: () => <EdgeScene label="straight, dashed, label" data={{ routing: "straight", dashed: true, label: "calls" }} />,
+};
 export const BezierAsync: StoryObj = { render: () => <EdgeScene label="bezier async" data={{ routing: "bezier", kind: "async", label: "events" }} /> };
-export const CrowsFootEdge: StoryObj = { render: () => <EdgeScene label="erd relation (crow's foot)" data={{ cardinality: { from: "one", to: "zero_or_many" } }} /> };
+export const CrowsFootEdge: StoryObj = {
+  render: () => <EdgeScene label="erd relation (crow's foot)" data={{ cardinality: { from: "one", to: "zero_or_many" } }} />,
+};
 
 export const SelectionHandles: StoryObj = {
   render: () => (

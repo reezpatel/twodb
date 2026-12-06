@@ -5,26 +5,14 @@ import { SchemaView } from "./SchemaView.js";
 import { TryItBar, TryItFooter, TryItBody, TryItResult, hasRequestBody } from "./TryItBar.js";
 
 /** One disclosure row: title + count badge + chevron, content below. */
-function Section({
-  title,
-  count,
-  defaultOpen = false,
-  children,
-}: {
-  title: string;
-  count?: number;
-  defaultOpen?: boolean;
-  children: React.ReactNode;
-}) {
+function Section({ title, count, defaultOpen = false, children }: { title: string; count?: number; defaultOpen?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="border-t border-outline">
       <CollapsibleTrigger>
         <span className="flex-1">{title}</span>
         {count !== undefined && count > 0 ? (
-          <span className="rounded-full border border-outline bg-stone px-2 py-0.5 font-sans text-[10px] font-medium normal-case">
-            {count}
-          </span>
+          <span className="rounded-full border border-outline bg-stone px-2 py-0.5 font-sans text-[10px] font-medium normal-case">{count}</span>
         ) : null}
         <CollapsibleChevron open={open} />
       </CollapsibleTrigger>
@@ -91,11 +79,7 @@ export function EndpointDialogBody(props: EndpointDialogBodyProps) {
           </Section>
         ) : null}
         <Section title="Response">
-          {props.result ? (
-            <TryItResult result={props.result} />
-          ) : (
-            <p className={cn("text-[13px] text-ink-muted")}>Send a request to see the response here.</p>
-          )}
+          {props.result ? <TryItResult result={props.result} /> : <p className={cn("text-[13px] text-ink-muted")}>Send a request to see the response here.</p>}
         </Section>
       </div>
 

@@ -125,35 +125,60 @@ function nodeToCall(node: TraceNode): any {
   const a = (typeof node.args === "object" && node.args ? node.args : {}) as any;
   const path = a.path ?? a.file ?? (typeof node.secondary === "string" ? node.secondary : undefined);
   const kindMap: Record<string, string> = {
-    exec: "exec", execute_command: "exec", run: "exec",
-    read: "read", read_file: "read",
-    write: "write", write_file: "write",
-    edit: "edit", edit_file: "edit",
-    patch: "patch", apply_patch: "patch",
-    search: "search", search_web: "search",
-    glob: "glob", fetch: "fetch", webfetch: "fetch",
-    web: "web", websearch: "web",
-    todo: "todo", mcp: "mcp", agent: "agent", task: "agent",
+    exec: "exec",
+    execute_command: "exec",
+    run: "exec",
+    read: "read",
+    read_file: "read",
+    write: "write",
+    write_file: "write",
+    edit: "edit",
+    edit_file: "edit",
+    patch: "patch",
+    apply_patch: "patch",
+    search: "search",
+    search_web: "search",
+    glob: "glob",
+    fetch: "fetch",
+    webfetch: "fetch",
+    web: "web",
+    websearch: "web",
+    todo: "todo",
+    mcp: "mcp",
+    agent: "agent",
+    task: "agent",
   };
-  const kind = node.toolName ? kindMap[node.toolName] ?? "tool" : "tool";
+  const kind = node.toolName ? (kindMap[node.toolName] ?? "tool") : "tool";
   return { kind, name: node.toolName ?? node.primary ?? node.type, path, ...a };
 }
 
 function toolChipContent(call: any): [string, string] {
   if (!call) return ["Tool", ""];
   switch (call.kind) {
-    case "exec": return ["Run", singleLine(call.command ?? "")];
-    case "read": return ["Read", singleLine(call.path ?? "")];
-    case "write": return ["Write", singleLine(call.path ?? "")];
-    case "edit": return ["Edit", singleLine(call.path ?? "")];
-    case "patch": return ["Patch", singleLine(call.path ?? "workspace")];
-    case "search": return ["Search", singleLine(call.path ? `${call.pattern ?? ""} in ${call.path}` : call.pattern ?? "")];
-    case "glob": return ["Glob", singleLine(call.pattern ?? call.path ?? "")];
-    case "fetch": return ["Fetch", singleLine(call.url ?? call.path ?? "")];
-    case "web": return ["Web", singleLine(call.query ?? "")];
-    case "mcp": return ["MCP", singleLine(call.label ?? call.name ?? "")];
-    case "agent": return ["Agent", singleLine(call.detail ?? call.description ?? "")];
-    case "thought": return ["Thought process", ""];
+    case "exec":
+      return ["Run", singleLine(call.command ?? "")];
+    case "read":
+      return ["Read", singleLine(call.path ?? "")];
+    case "write":
+      return ["Write", singleLine(call.path ?? "")];
+    case "edit":
+      return ["Edit", singleLine(call.path ?? "")];
+    case "patch":
+      return ["Patch", singleLine(call.path ?? "workspace")];
+    case "search":
+      return ["Search", singleLine(call.path ? `${call.pattern ?? ""} in ${call.path}` : (call.pattern ?? ""))];
+    case "glob":
+      return ["Glob", singleLine(call.pattern ?? call.path ?? "")];
+    case "fetch":
+      return ["Fetch", singleLine(call.url ?? call.path ?? "")];
+    case "web":
+      return ["Web", singleLine(call.query ?? "")];
+    case "mcp":
+      return ["MCP", singleLine(call.label ?? call.name ?? "")];
+    case "agent":
+      return ["Agent", singleLine(call.detail ?? call.description ?? "")];
+    case "thought":
+      return ["Thought process", ""];
     default: {
       const name = call.name ?? "Tool";
       if (name === "Thought process") return ["Thought process", ""];
@@ -163,18 +188,38 @@ function toolChipContent(call: any): [string, string] {
 }
 
 function toolGroupSummary(tools: { call: any; is_error: boolean }[]): string {
-  let commands = 0, reads = 0, searches = 0, fetches = 0, failed = 0;
+  let commands = 0,
+    reads = 0,
+    searches = 0,
+    fetches = 0,
+    failed = 0;
   const edited: string[] = [];
   for (const { call, is_error } of tools) {
     if (is_error) failed++;
     switch (call?.kind) {
-      case "exec": commands++; break;
+      case "exec":
+        commands++;
+        break;
       case "write":
-      case "edit": if (call.path && !edited.includes(call.path)) edited.push(call.path); break;
-      case "patch": { const p = call.path ?? "patch"; if (!edited.includes(p)) edited.push(p); break; }
-      case "read": reads++; break;
-      case "search": case "glob": case "web": searches++; break;
-      case "fetch": fetches++; break;
+      case "edit":
+        if (call.path && !edited.includes(call.path)) edited.push(call.path);
+        break;
+      case "patch": {
+        const p = call.path ?? "patch";
+        if (!edited.includes(p)) edited.push(p);
+        break;
+      }
+      case "read":
+        reads++;
+        break;
+      case "search":
+      case "glob":
+      case "web":
+        searches++;
+        break;
+      case "fetch":
+        fetches++;
+        break;
     }
   }
   const segments: string[] = [];
@@ -191,18 +236,31 @@ function railIcon(call: any, label: string) {
   const cls = "size-4 shrink-0 text-muted-foreground";
   if (label === "Thought process") return <Brain className={cls} aria-hidden="true" />;
   switch (call?.kind) {
-    case "exec": return <Terminal className={cls} aria-hidden="true" />;
-    case "read": return <FileText className={cls} aria-hidden="true" />;
-    case "patch": return <FileDiffIcon className={cls} aria-hidden="true" />;
-    case "write": return <FilePlus2 className={cls} aria-hidden="true" />;
-    case "edit": return <FilePen className={cls} aria-hidden="true" />;
-    case "search": return <Search className={cls} aria-hidden="true" />;
-    case "glob": return <FolderSearch className={cls} aria-hidden="true" />;
-    case "fetch": case "web": return <Globe className={cls} aria-hidden="true" />;
-    case "todo": return <ListChecks className={cls} aria-hidden="true" />;
-    case "mcp": return <Plug className={cls} aria-hidden="true" />;
-    case "agent": return <Bot className={cls} aria-hidden="true" />;
-    default: return <Wrench className={cls} aria-hidden="true" />;
+    case "exec":
+      return <Terminal className={cls} aria-hidden="true" />;
+    case "read":
+      return <FileText className={cls} aria-hidden="true" />;
+    case "patch":
+      return <FileDiffIcon className={cls} aria-hidden="true" />;
+    case "write":
+      return <FilePlus2 className={cls} aria-hidden="true" />;
+    case "edit":
+      return <FilePen className={cls} aria-hidden="true" />;
+    case "search":
+      return <Search className={cls} aria-hidden="true" />;
+    case "glob":
+      return <FolderSearch className={cls} aria-hidden="true" />;
+    case "fetch":
+    case "web":
+      return <Globe className={cls} aria-hidden="true" />;
+    case "todo":
+      return <ListChecks className={cls} aria-hidden="true" />;
+    case "mcp":
+      return <Plug className={cls} aria-hidden="true" />;
+    case "agent":
+      return <Bot className={cls} aria-hidden="true" />;
+    default:
+      return <Wrench className={cls} aria-hidden="true" />;
   }
 }
 
@@ -214,9 +272,19 @@ function ActivityRail({ hasPredecessor, continues, failed }: { hasPredecessor: b
   const branchY = TOOL_TREE_ROW_HEIGHT / 2; // 16
   const bendY = branchY - ACTIVITY_BEND_RADIUS; // 10
   return (
-    <svg aria-hidden="true" width={ACTIVITY_BRANCH_END_X} height={TOOL_TREE_ROW_HEIGHT} className="pointer-events-none absolute inset-y-0 left-0 h-full flex-none overflow-visible">
+    <svg
+      aria-hidden="true"
+      width={ACTIVITY_BRANCH_END_X}
+      height={TOOL_TREE_ROW_HEIGHT}
+      className="pointer-events-none absolute inset-y-0 left-0 h-full flex-none overflow-visible"
+    >
       <line x1={ACTIVITY_TRUNK_X} y1={hasPredecessor ? 0 : -10} x2={ACTIVITY_TRUNK_X} y2={bendY} stroke={stroke} strokeWidth={1} />
-      <path d={`M${ACTIVITY_TRUNK_X} ${bendY} Q${ACTIVITY_TRUNK_X} ${branchY} ${ACTIVITY_TRUNK_X + ACTIVITY_BEND_RADIUS} ${branchY} H${ACTIVITY_BRANCH_END_X}`} fill="none" stroke={stroke} strokeWidth={1} />
+      <path
+        d={`M${ACTIVITY_TRUNK_X} ${bendY} Q${ACTIVITY_TRUNK_X} ${branchY} ${ACTIVITY_TRUNK_X + ACTIVITY_BEND_RADIUS} ${branchY} H${ACTIVITY_BRANCH_END_X}`}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={1}
+      />
       {continues && <line x1={ACTIVITY_TRUNK_X} y1={bendY} x2={ACTIVITY_TRUNK_X} y2="100%" stroke={stroke} strokeWidth={1} />}
     </svg>
   );
@@ -228,7 +296,11 @@ function thoughtInline(text: string): React.ReactNode {
 
 /* ─── Detail bodies ─── */
 function MoreLinesRow({ count }: { count: number }) {
-  return <div className="flex items-center text-[12px] text-muted-foreground" style={{ height: OUTPUT_LINE_HEIGHT }}>… {count} more lines</div>;
+  return (
+    <div className="flex items-center text-[12px] text-muted-foreground" style={{ height: OUTPUT_LINE_HEIGHT }}>
+      … {count} more lines
+    </div>
+  );
 }
 
 function OutputDetail({ lines: raw }: { lines: string[] }) {
@@ -240,7 +312,9 @@ function OutputDetail({ lines: raw }: { lines: string[] }) {
   return (
     <div className="flex flex-col overflow-x-auto py-[6px] font-mono text-[12px] text-muted-foreground select-text">
       {shown.map((line, i) => (
-        <div key={i} className="whitespace-pre" style={{ height: OUTPUT_LINE_HEIGHT, lineHeight: `${OUTPUT_LINE_HEIGHT}px` }}>{line || " "}</div>
+        <div key={i} className="whitespace-pre" style={{ height: OUTPUT_LINE_HEIGHT, lineHeight: `${OUTPUT_LINE_HEIGHT}px` }}>
+          {line || " "}
+        </div>
       ))}
       {truncatedBy > 0 && <MoreLinesRow count={truncatedBy} />}
     </div>
@@ -251,30 +325,57 @@ function callBlockLines(node: TraceNode, call: any): string[] {
   const args = (typeof node.args === "object" && node.args ? node.args : {}) as any;
   let text: string;
   switch (call?.kind) {
-    case "exec": text = call.command ?? ""; break;
-    case "read": text = call.path ?? ""; break;
-    case "write": text = args.content ? `${call.path}\n${args.content}` : call.path ?? ""; break;
-    case "edit": text = call.path ?? ""; break;
-    case "patch": text = call.path ?? "workspace"; break;
-    case "search": text = call.path ? `${call.pattern ?? ""} in ${call.path}` : call.pattern ?? ""; break;
-    case "glob": text = call.pattern ?? ""; break;
-    case "fetch": text = args.prompt ? `${call.url ?? ""}\n${args.prompt}` : call.url ?? ""; break;
-    case "web": text = call.query ?? ""; break;
-    case "mcp": case "tool": text = node.toolName ? `${JSON.stringify(args, null, 2)}` : ""; break;
-    default: text = node.secondary ?? "";
+    case "exec":
+      text = call.command ?? "";
+      break;
+    case "read":
+      text = call.path ?? "";
+      break;
+    case "write":
+      text = args.content ? `${call.path}\n${args.content}` : (call.path ?? "");
+      break;
+    case "edit":
+      text = call.path ?? "";
+      break;
+    case "patch":
+      text = call.path ?? "workspace";
+      break;
+    case "search":
+      text = call.path ? `${call.pattern ?? ""} in ${call.path}` : (call.pattern ?? "");
+      break;
+    case "glob":
+      text = call.pattern ?? "";
+      break;
+    case "fetch":
+      text = args.prompt ? `${call.url ?? ""}\n${args.prompt}` : (call.url ?? "");
+      break;
+    case "web":
+      text = call.query ?? "";
+      break;
+    case "mcp":
+    case "tool":
+      text = node.toolName ? `${JSON.stringify(args, null, 2)}` : "";
+      break;
+    default:
+      text = node.secondary ?? "";
   }
   return text.split("\n").filter((l) => l.length);
 }
 
 export function PixelDotsLoader({ className }: { className?: string }) {
   const delays = Array.from({ length: 9 }, (_, i) => {
-    const r = Math.floor(i / 3), c = i % 3;
+    const r = Math.floor(i / 3),
+      c = i % 3;
     return (c + Math.abs(r - 1)) * 90;
   });
   return (
     <span aria-hidden="true" className={cn("grid shrink-0 grid-cols-[repeat(3,3px)] items-center gap-[1.5px]", className)}>
       {delays.map((delay, i) => (
-        <span key={i} className="size-[3px] rounded-full bg-ink/80 motion-reduce:animate-none" style={{ opacity: 0.2, animation: `agent-pixel-on 650ms cubic-bezier(0.23,1,0.32,1) ${delay}ms infinite` }} />
+        <span
+          key={i}
+          className="size-[3px] rounded-full bg-ink/80 motion-reduce:animate-none"
+          style={{ opacity: 0.2, animation: `agent-pixel-on 650ms cubic-bezier(0.23,1,0.32,1) ${delay}ms infinite` }}
+        />
       ))}
     </span>
   );
@@ -302,7 +403,11 @@ export function highlightCode(code: string): React.ReactNode {
   while ((m = TOKEN_RE.exec(code)) !== null) {
     if (m.index > last) out.push(code.slice(last, m.index));
     const group = m.slice(1).findIndex((g) => g !== undefined) + 1;
-    out.push(<span key={key++} className={TOKEN_CLS[group]}>{m[0]}</span>);
+    out.push(
+      <span key={key++} className={TOKEN_CLS[group]}>
+        {m[0]}
+      </span>,
+    );
     last = m.index + m[0].length;
     if (m[0].length === 0) TOKEN_RE.lastIndex++;
   }
@@ -327,8 +432,20 @@ export function CodeBlock({ code, lineStart = 1, lang, className }: { code: stri
   );
 }
 
-export function TerminalCommand({ command, output, exitCode = 0, durationMs, isRunning = false, className }: {
-  command: string; output?: string; exitCode?: number; durationMs?: number; isRunning?: boolean; className?: string;
+export function TerminalCommand({
+  command,
+  output,
+  exitCode = 0,
+  durationMs,
+  isRunning = false,
+  className,
+}: {
+  command: string;
+  output?: string;
+  exitCode?: number;
+  durationMs?: number;
+  isRunning?: boolean;
+  className?: string;
 }) {
   const [copied, setCopied] = React.useState(false);
   const lines = (output ?? "").split("\n");
@@ -371,7 +488,9 @@ export function TerminalCommand({ command, output, exitCode = 0, durationMs, isR
         <div className="overflow-x-auto px-2.5 py-[6px] text-[12px] text-muted-foreground">
           <pre className="font-mono whitespace-pre">
             {lines.slice(0, OUTPUT_DETAIL_MAX_LINES).map((l, i) => (
-              <div key={i} style={{ height: OUTPUT_LINE_HEIGHT, lineHeight: `${OUTPUT_LINE_HEIGHT}px` }}>{l || " "}</div>
+              <div key={i} style={{ height: OUTPUT_LINE_HEIGHT, lineHeight: `${OUTPUT_LINE_HEIGHT}px` }}>
+                {l || " "}
+              </div>
             ))}
             {truncatedBy > 0 && <MoreLinesRow count={truncatedBy} />}
           </pre>
@@ -412,14 +531,39 @@ export function FileDiff({ file, rows = [], className }: { file: string; rows: D
         <span aria-hidden="true" className="pointer-events-none absolute top-0 bottom-0 left-[70px] z-[1] w-px bg-outline/60" />
         {rows.slice(0, DIFF_DETAIL_MAX_LINES).map((r, i) =>
           r.type === "hunk" ? (
-            <div key={i} className="px-3 text-[11px] text-muted-foreground/70">{r.text}</div>
+            <div key={i} className="px-3 text-[11px] text-muted-foreground/70">
+              {r.text}
+            </div>
           ) : (
-            <div key={i} className={cn("relative grid grid-cols-[34px_34px_20px_1fr] items-stretch", r.type === "add" && "bg-success/10", r.type === "del" && "bg-destructive/10")}>
+            <div
+              key={i}
+              className={cn(
+                "relative grid grid-cols-[34px_34px_20px_1fr] items-stretch",
+                r.type === "add" && "bg-success/10",
+                r.type === "del" && "bg-destructive/10",
+              )}
+            >
               {r.type === "add" && <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-[3px] bg-success" />}
               {r.type === "del" && <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-[3px] bg-destructive" />}
-              <span className={cn("pr-2 text-right text-[10.5px] tabular-nums select-none", r.type === "del" ? "font-semibold text-destructive" : "text-muted-foreground/60")}>{r.old ?? ""}</span>
-              <span className={cn("pr-2 text-right text-[10.5px] tabular-nums select-none", r.type === "add" ? "font-semibold text-success" : "text-muted-foreground/60")}>{r.cur ?? ""}</span>
-              <span className={cn("text-center text-[11px] font-bold select-none", r.type === "add" && "text-success", r.type === "del" && "text-destructive")}>{r.type === "add" ? "+" : r.type === "del" ? "−" : ""}</span>
+              <span
+                className={cn(
+                  "pr-2 text-right text-[10.5px] tabular-nums select-none",
+                  r.type === "del" ? "font-semibold text-destructive" : "text-muted-foreground/60",
+                )}
+              >
+                {r.old ?? ""}
+              </span>
+              <span
+                className={cn(
+                  "pr-2 text-right text-[10.5px] tabular-nums select-none",
+                  r.type === "add" ? "font-semibold text-success" : "text-muted-foreground/60",
+                )}
+              >
+                {r.cur ?? ""}
+              </span>
+              <span className={cn("text-center text-[11px] font-bold select-none", r.type === "add" && "text-success", r.type === "del" && "text-destructive")}>
+                {r.type === "add" ? "+" : r.type === "del" ? "−" : ""}
+              </span>
               <code className={cn("pr-3 pl-1 whitespace-pre", r.type === "ctx" ? "text-muted-foreground" : "text-ink/90")}>{r.text}</code>
             </div>
           ),
@@ -430,8 +574,18 @@ export function FileDiff({ file, rows = [], className }: { file: string; rows: D
   );
 }
 
-export function StreamingText({ text, speed = 18, chunkSize = 2, className, onComplete, ...props }: React.HTMLAttributes<HTMLDivElement> & {
-  text: string; speed?: number; chunkSize?: number; onComplete?: () => void;
+export function StreamingText({
+  text,
+  speed = 18,
+  chunkSize = 2,
+  className,
+  onComplete,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & {
+  text: string;
+  speed?: number;
+  chunkSize?: number;
+  onComplete?: () => void;
 }) {
   const [shown, setShown] = React.useState("");
   const onCompleteRef = React.useRef(onComplete);
@@ -442,7 +596,10 @@ export function StreamingText({ text, speed = 18, chunkSize = 2, className, onCo
     const id = setInterval(() => {
       i += chunkSize;
       setShown(text.slice(0, i));
-      if (i >= text.length) { clearInterval(id); onCompleteRef.current?.(); }
+      if (i >= text.length) {
+        clearInterval(id);
+        onCompleteRef.current?.();
+      }
     }, speed);
     return () => clearInterval(id);
   }, [text, speed, chunkSize]);
@@ -467,19 +624,41 @@ function renderInline(text: string, small = false): React.ReactNode[] {
     const [, code, bold, italic, strike, link] = m;
     if (code)
       out.push(
-        <code key={key++} className={cn("rounded-[4px] font-mono", small ? "bg-transparent text-[11px]" : "bg-stone px-1 py-px text-[12.5px]", small ? "text-muted-foreground" : "text-ink/90")}>
+        <code
+          key={key++}
+          className={cn(
+            "rounded-[4px] font-mono",
+            small ? "bg-transparent text-[11px]" : "bg-stone px-1 py-px text-[12.5px]",
+            small ? "text-muted-foreground" : "text-ink/90",
+          )}
+        >
           {code.slice(1, -1)}
         </code>,
       );
     else if (bold)
-      out.push(<strong key={key++} className={cn("font-semibold", small ? "text-ink/80" : "text-ink")}>{bold.slice(2, -2)}</strong>);
+      out.push(
+        <strong key={key++} className={cn("font-semibold", small ? "text-ink/80" : "text-ink")}>
+          {bold.slice(2, -2)}
+        </strong>,
+      );
     else if (italic) out.push(<em key={key++}>{italic.slice(1, -1)}</em>);
-    else if (strike) out.push(<s key={key++} className="opacity-70">{strike.slice(2, -2)}</s>);
+    else if (strike)
+      out.push(
+        <s key={key++} className="opacity-70">
+          {strike.slice(2, -2)}
+        </s>,
+      );
     else if (link) {
       const lm = link.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
       if (lm)
         out.push(
-          <a key={key++} href={lm[2]} target="_blank" rel="noopener noreferrer" className="underline decoration-ink/30 underline-offset-2 transition-colors hover:decoration-ink/70">
+          <a
+            key={key++}
+            href={lm[2]}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-ink/30 underline-offset-2 transition-colors hover:decoration-ink/70"
+          >
             {lm[1]}
           </a>,
         );
@@ -503,7 +682,10 @@ type MdBlock =
 
 /** Split a GFM table row on unescaped pipes, dropping the optional outer pipes. */
 function splitRow(line: string): string[] {
-  const t = line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "");
+  const t = line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/(?<!\\)\|$/, "");
   return t.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
 }
 const TABLE_SEP = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)+\|?\s*$|^\s*\|\s*:?-{1,}:?\s*\|?\s*$/;
@@ -513,7 +695,10 @@ function parseBlocks(src: string): MdBlock[] {
   const blocks: MdBlock[] = [];
   let para: string[] = [];
   const flush = () => {
-    if (para.length) { blocks.push({ kind: "p", text: para.join("\n") }); para = []; }
+    if (para.length) {
+      blocks.push({ kind: "p", text: para.join("\n") });
+      para = [];
+    }
   };
   let i = 0;
   while (i < lines.length) {
@@ -523,21 +708,37 @@ function parseBlocks(src: string): MdBlock[] {
       flush();
       const buf: string[] = [];
       i++;
-      while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
+      while (i < lines.length && !/^```/.test(lines[i])) {
+        buf.push(lines[i]);
+        i++;
+      }
       i++;
       blocks.push({ kind: "code", text: buf.join("\n") });
       continue;
     }
     const h = line.match(/^(#{1,6})\s+(.*)$/);
-    if (h) { flush(); blocks.push({ kind: "h", level: h[1].length, text: h[2] }); i++; continue; }
+    if (h) {
+      flush();
+      blocks.push({ kind: "h", level: h[1].length, text: h[2] });
+      i++;
+      continue;
+    }
     if (/^>\s?/.test(line)) {
       flush();
       const buf: string[] = [];
-      while (i < lines.length && /^>\s?/.test(lines[i])) { buf.push(lines[i].replace(/^>\s?/, "")); i++; }
+      while (i < lines.length && /^>\s?/.test(lines[i])) {
+        buf.push(lines[i].replace(/^>\s?/, ""));
+        i++;
+      }
       blocks.push({ kind: "quote", text: buf.join("\n") });
       continue;
     }
-    if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); blocks.push({ kind: "hr" }); i++; continue; }
+    if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      flush();
+      blocks.push({ kind: "hr" });
+      i++;
+      continue;
+    }
     if (line.includes("|") && i + 1 < lines.length && TABLE_SEP.test(lines[i + 1])) {
       const head = splitRow(line);
       const sep = splitRow(lines[i + 1]);
@@ -571,7 +772,11 @@ function parseBlocks(src: string): MdBlock[] {
       blocks.push({ kind: ordered ? "ol" : "ul", items });
       continue;
     }
-    if (line.trim() === "") { flush(); i++; continue; }
+    if (line.trim() === "") {
+      flush();
+      i++;
+      continue;
+    }
     para.push(line);
     i++;
   }
@@ -586,10 +791,20 @@ export function Markdown({ text, className }: { text: string; className?: string
       {blocks.map((b, i) => {
         switch (b.kind) {
           case "h": {
-            const cls = b.level <= 1 ? "text-[18px] leading-[26px] font-semibold text-ink" : b.level === 2 ? "text-[16px] leading-[24px] font-semibold text-ink" : "text-[14.5px] leading-[22px] font-semibold text-ink";
-            return <p key={i} className={cls}>{renderInline(b.text)}</p>;
+            const cls =
+              b.level <= 1
+                ? "text-[18px] leading-[26px] font-semibold text-ink"
+                : b.level === 2
+                  ? "text-[16px] leading-[24px] font-semibold text-ink"
+                  : "text-[14.5px] leading-[22px] font-semibold text-ink";
+            return (
+              <p key={i} className={cls}>
+                {renderInline(b.text)}
+              </p>
+            );
           }
-          case "hr": return <hr key={i} className="border-outline" />;
+          case "hr":
+            return <hr key={i} className="border-outline" />;
           case "table":
             return (
               <div key={i} className="max-w-full overflow-x-auto rounded-[8px] border border-outline">
@@ -597,7 +812,9 @@ export function Markdown({ text, className }: { text: string; className?: string
                   <thead className="bg-stone/60">
                     <tr>
                       {b.head.map((h, j) => (
-                        <th key={j} style={{ textAlign: b.align[j] }} className="border-b border-outline px-3 py-1.5 font-semibold text-ink">{renderInline(h)}</th>
+                        <th key={j} style={{ textAlign: b.align[j] }} className="border-b border-outline px-3 py-1.5 font-semibold text-ink">
+                          {renderInline(h)}
+                        </th>
                       ))}
                     </tr>
                   </thead>
@@ -605,7 +822,9 @@ export function Markdown({ text, className }: { text: string; className?: string
                     {b.rows.map((r, ri) => (
                       <tr key={ri}>
                         {r.map((c, ci) => (
-                          <td key={ci} style={{ textAlign: b.align[ci] }} className="px-3 py-1.5 align-top">{renderInline(c)}</td>
+                          <td key={ci} style={{ textAlign: b.align[ci] }} className="px-3 py-1.5 align-top">
+                            {renderInline(c)}
+                          </td>
                         ))}
                       </tr>
                     ))}
@@ -613,14 +832,22 @@ export function Markdown({ text, className }: { text: string; className?: string
                 </table>
               </div>
             );
-          case "code": return <CodeBlock key={i} code={b.text} className="bg-stone/40" />;
-          case "quote": return <blockquote key={i} className="border-l-2 border-outline pl-3 text-muted-foreground">{renderInline(b.text)}</blockquote>;
+          case "code":
+            return <CodeBlock key={i} code={b.text} className="bg-stone/40" />;
+          case "quote":
+            return (
+              <blockquote key={i} className="border-l-2 border-outline pl-3 text-muted-foreground">
+                {renderInline(b.text)}
+              </blockquote>
+            );
           case "ul":
             return (
               <ul key={i} className="flex flex-col gap-1">
                 {b.items.map((it, j) => (
                   <li key={j} className="flex gap-2">
-                    <span aria-hidden="true" className="text-muted-foreground select-none">•</span>
+                    <span aria-hidden="true" className="text-muted-foreground select-none">
+                      •
+                    </span>
                     <span className="min-w-0">{renderInline(it)}</span>
                   </li>
                 ))}
@@ -637,7 +864,12 @@ export function Markdown({ text, className }: { text: string; className?: string
                 ))}
               </ol>
             );
-          default: return <p key={i} className="whitespace-pre-line text-pretty">{renderInline(b.text)}</p>;
+          default:
+            return (
+              <p key={i} className="whitespace-pre-line text-pretty">
+                {renderInline(b.text)}
+              </p>
+            );
         }
       })}
     </div>
@@ -755,9 +987,17 @@ export function NestedReasoningBlock({
             className={cn("overflow-hidden pr-1", scrollable && "overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}
             style={{ height: capped ? THOUGHT_MAX_H : undefined, WebkitMaskImage: mask, maskImage: mask }}
           >
-            <div ref={contentRef} className="flex flex-col gap-1 transition-transform duration-300 will-change-transform" style={{ transform: `translateY(${translate}px)` }}>
+            <div
+              ref={contentRef}
+              className="flex flex-col gap-1 transition-transform duration-300 will-change-transform"
+              style={{ transform: `translateY(${translate}px)` }}
+            >
               {sentences.slice(0, count).map((line, i) => (
-                <p key={i} className="m-0 tracking-normal text-muted-foreground text-pretty" style={{ fontSize: 14, lineHeight: "22px", animation: "agent-fade 250ms cubic-bezier(0.23,1,0.32,1) both" }}>
+                <p
+                  key={i}
+                  className="m-0 tracking-normal text-muted-foreground text-pretty"
+                  style={{ fontSize: 14, lineHeight: "22px", animation: "agent-fade 250ms cubic-bezier(0.23,1,0.32,1) both" }}
+                >
                   {thoughtInline(line)}
                 </p>
               ))}
@@ -820,11 +1060,7 @@ function ToolChipRow({
         className={cn("absolute z-[1] flex items-center justify-center", failed && "text-destructive")}
         style={{ left: ACTIVITY_ICON_LEFT, top: TOOL_TREE_ROW_HEIGHT / 2 - ACTIVITY_ICON_SIZE / 2, width: ACTIVITY_ICON_SIZE, height: ACTIVITY_ICON_SIZE }}
       >
-        {isActive ? (
-          <span aria-hidden="true" className="size-3.5 animate-spin rounded-full border-[1.5px] border-muted-foreground/30 border-t-ink/70" />
-        ) : (
-          icon
-        )}
+        {isActive ? <span aria-hidden="true" className="size-3.5 animate-spin rounded-full border-[1.5px] border-muted-foreground/30 border-t-ink/70" /> : icon}
       </span>
       <div className="flex min-w-0 flex-1 flex-col" style={{ marginLeft: ACTIVITY_GUTTER_WIDTH + ACTIVITY_TEXT_GAP }}>
         <button
@@ -839,7 +1075,13 @@ function ToolChipRow({
           )}
           style={{ height: TOOL_TREE_ROW_HEIGHT }}
         >
-          <span className={cn("flex h-[18px] shrink-0 items-center text-[12px] font-medium leading-[18px] tracking-tight transition-colors", failedCls, (expandable || onToggle) && !failed && "group-hover/chip:text-ink")}>
+          <span
+            className={cn(
+              "flex h-[18px] shrink-0 items-center text-[12px] font-medium leading-[18px] tracking-tight transition-colors",
+              failedCls,
+              (expandable || onToggle) && !failed && "group-hover/chip:text-ink",
+            )}
+          >
             {label}
             {labelSuffix && <span className="ml-1.5">{labelSuffix}</span>}
           </span>
@@ -866,7 +1108,13 @@ function ToolChipRow({
         </button>
       </div>
       {expandable && (
-        <div className={cn("grid transition-[grid-template-rows,opacity]", FOLD_CLS, open ? "grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0")}>
+        <div
+          className={cn(
+            "grid transition-[grid-template-rows,opacity]",
+            FOLD_CLS,
+            open ? "grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0",
+          )}
+        >
           <div className="min-h-0 overflow-hidden">
             <div style={{ paddingLeft: bodyPadLeft }}>
               <div className="h-px" />
@@ -907,22 +1155,34 @@ function TracePillRow({
   const [label, chipDetail] = toolChipContent(call);
   const isCmd = Boolean(node.command || node.type === "terminal" || node.type === "command");
   const failed = node.status === "failed" || (node.exitCode !== undefined && node.exitCode > 0);
-  const filePath: string | undefined =
-    call.kind === "read" || call.kind === "write" || call.kind === "edit" || call.kind === "patch" ? call.path : undefined;
+  const filePath: string | undefined = call.kind === "read" || call.kind === "write" || call.kind === "edit" || call.kind === "patch" ? call.path : undefined;
   const detailText = node.secondary ?? (isCmd ? undefined : chipDetail || (typeof node.args === "string" ? node.args : undefined));
   const commandPill = isCmd && node.command ? singleLine(node.command.split("\n")[0] ?? "") : undefined;
   const invocationLines = callBlockLines(node, call);
-  const custom = node.renderContent ? node.renderContent() : def?.renderCustomContent ? def.renderCustomContent({ args: node.args, result: node.result, node }) : null;
-  const hasBody = Boolean(custom || (isCmd && (node.command || node.output)) || node.diffRows || node.code || node.codeSnippet || node.details?.length || node.sources?.length || invocationLines.length);
+  const custom = node.renderContent
+    ? node.renderContent()
+    : def?.renderCustomContent
+      ? def.renderCustomContent({ args: node.args, result: node.result, node })
+      : null;
+  const hasBody = Boolean(
+    custom ||
+    (isCmd && (node.command || node.output)) ||
+    node.diffRows ||
+    node.code ||
+    node.codeSnippet ||
+    node.details?.length ||
+    node.sources?.length ||
+    invocationLines.length,
+  );
 
   const icon =
-    node.icon && (React.isValidElement(node.icon) || typeof node.icon === "function") ? (
-      React.isValidElement(node.icon) ? node.icon : React.createElement(node.icon, { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": true })
-    ) : def?.icon && typeof def.icon === "function" ? (
-      React.createElement(def.icon, { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": true })
-    ) : (
-      railIcon(call, label)
-    );
+    node.icon && (React.isValidElement(node.icon) || typeof node.icon === "function")
+      ? React.isValidElement(node.icon)
+        ? node.icon
+        : React.createElement(node.icon, { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": true })
+      : def?.icon && typeof def.icon === "function"
+        ? React.createElement(def.icon, { className: "size-4 shrink-0 text-muted-foreground", "aria-hidden": true })
+        : railIcon(call, label);
 
   return (
     <ToolChipRow
@@ -1023,7 +1283,10 @@ export interface ThinkingStateProps extends React.HTMLAttributes<HTMLDivElement>
 }
 
 export const ThinkingState = React.forwardRef<HTMLDivElement, ThinkingStateProps>(
-  ({ nodes = [], tools = DEFAULT_TOOL_REGISTRY, autoPlay = true, defaultExpanded, workingLabel, onSettled, forceExpanded, className, style, ...props }, ref) => {
+  (
+    { nodes = [], tools = DEFAULT_TOOL_REGISTRY, autoPlay = true, defaultExpanded, workingLabel, onSettled, forceExpanded, className, style, ...props },
+    ref,
+  ) => {
     const total = nodes.length;
     const [activeIndex, setActiveIndex] = React.useState(autoPlay ? 0 : total);
     const [isWorking, setIsWorking] = React.useState(autoPlay);
@@ -1060,7 +1323,8 @@ export const ThinkingState = React.forwardRef<HTMLDivElement, ThinkingStateProps
     );
     const activeType = nodes[Math.min(activeIndex, total - 1)]?.type;
     const hasThought = nodes.some((n) => n.type === "reasoning");
-    const title = workingLabel ?? (summary || (isWorking ? (activeType === "reasoning" ? "Thinking…" : "Working…") : hasThought ? "Thought it through" : "Worked"));
+    const title =
+      workingLabel ?? (summary || (isWorking ? (activeType === "reasoning" ? "Thinking…" : "Working…") : hasThought ? "Thought it through" : "Worked"));
     const expanded = forceExpanded !== undefined ? forceExpanded : manualExpanded !== null ? manualExpanded : isWorking;
 
     return (
@@ -1083,7 +1347,11 @@ export const ThinkingState = React.forwardRef<HTMLDivElement, ThinkingStateProps
           style={{ height: 26 }}
         >
           <span className="flex h-[18px] w-[22px] shrink-0 items-center justify-start">
-            <ChevronDown aria-hidden="true" className={cn("size-3.5 text-muted-foreground transition-transform ease-out", FOLD_CLS)} style={{ marginLeft: ACTIVITY_TRUNK_X - 7, transform: `rotate(${expanded ? 0 : -90}deg)` }} />
+            <ChevronDown
+              aria-hidden="true"
+              className={cn("size-3.5 text-muted-foreground transition-transform ease-out", FOLD_CLS)}
+              style={{ marginLeft: ACTIVITY_TRUNK_X - 7, transform: `rotate(${expanded ? 0 : -90}deg)` }}
+            />
           </span>
           <span className="min-w-0 truncate">
             {isWorking ? (
@@ -1107,7 +1375,13 @@ export const ThinkingState = React.forwardRef<HTMLDivElement, ThinkingStateProps
           </span>
         </button>
 
-        <div className={cn("grid transition-[grid-template-rows,opacity] ease-out", FOLD_CLS, expanded ? "grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0")}>
+        <div
+          className={cn(
+            "grid transition-[grid-template-rows,opacity] ease-out",
+            FOLD_CLS,
+            expanded ? "grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0",
+          )}
+        >
           <div className="min-h-0 overflow-hidden">
             <div className="flex flex-col" style={{ paddingTop: CHIPS_TOP_PAD }}>
               {nodes.slice(0, Math.min(activeIndex + 1, total)).map((node, idx) => {
@@ -1128,7 +1402,19 @@ export const ThinkingState = React.forwardRef<HTMLDivElement, ThinkingStateProps
                     />
                   );
                 }
-                return <TracePillRow key={node.id ?? idx} node={node} isActive={isNodeActive} isFinished={isNodeFinished} toolRegistry={tools} first={idx === 0} last={idx === total - 1} index={idx} forceOpen={forceExpanded === true ? true : forceExpanded === false ? false : undefined} />;
+                return (
+                  <TracePillRow
+                    key={node.id ?? idx}
+                    node={node}
+                    isActive={isNodeActive}
+                    isFinished={isNodeFinished}
+                    toolRegistry={tools}
+                    first={idx === 0}
+                    last={idx === total - 1}
+                    index={idx}
+                    forceOpen={forceExpanded === true ? true : forceExpanded === false ? false : undefined}
+                  />
+                );
               })}
             </div>
           </div>
@@ -1140,7 +1426,14 @@ export const ThinkingState = React.forwardRef<HTMLDivElement, ThinkingStateProps
 ThinkingState.displayName = "ThinkingState";
 
 /* ─── AgentWorkflow (multi-phase) ─── */
-export function AgentWorkflow({ phases = [], tools, workingLabel, onComplete, className, ...props }: React.HTMLAttributes<HTMLDivElement> & {
+export function AgentWorkflow({
+  phases = [],
+  tools,
+  workingLabel,
+  onComplete,
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & {
   phases: AgentPhase[];
   tools?: Record<string, ToolDefinition>;
   workingLabel?: string;
@@ -1155,8 +1448,10 @@ export function AgentWorkflow({ phases = [], tools, workingLabel, onComplete, cl
     (idx: number) => {
       if (idx !== currentPhase) return;
       if (phases[idx]?.message) setPhaseStatus("message");
-      else if (idx < phases.length - 1) { setCurrentPhase((p) => p + 1); setPhaseStatus("trace"); }
-      else onCompleteRef.current?.();
+      else if (idx < phases.length - 1) {
+        setCurrentPhase((p) => p + 1);
+        setPhaseStatus("trace");
+      } else onCompleteRef.current?.();
     },
     [currentPhase, phases],
   );
@@ -1164,8 +1459,10 @@ export function AgentWorkflow({ phases = [], tools, workingLabel, onComplete, cl
   const messageDone = React.useCallback(
     (idx: number) => {
       if (idx !== currentPhase) return;
-      if (idx < phases.length - 1) { setCurrentPhase((p) => p + 1); setPhaseStatus("trace"); }
-      else onCompleteRef.current?.();
+      if (idx < phases.length - 1) {
+        setCurrentPhase((p) => p + 1);
+        setPhaseStatus("trace");
+      } else onCompleteRef.current?.();
     },
     [currentPhase, phases],
   );

@@ -27,7 +27,6 @@ interface Section {
 
 /** Boards of one kind grouped into collapsible sections by their group (Artisan-style directory sections). */
 export function BoardList(props: BoardListProps) {
-
   const sections = useMemo<Section[]>(() => {
     if (!props.boards) return [];
     const byGroup = new Map<string, Board[]>();
@@ -58,7 +57,9 @@ export function BoardList(props: BoardListProps) {
         <div className="flex flex-col gap-1">
           <p className="text-sm font-medium tracking-wide">{props.tab === "doc" ? "No docs yet" : "No diagrams yet"}</p>
           <p className="text-sm leading-relaxed text-ink-muted">
-            {props.tab === "doc" ? "Markdown documents with Mermaid diagrams, editable by you and your agents." : "Architecture, AWS/GCP, ERD, flowcharts and process maps — editable by you and your agents."}
+            {props.tab === "doc"
+              ? "Markdown documents with Mermaid diagrams, editable by you and your agents."
+              : "Architecture, AWS/GCP, ERD, flowcharts and process maps — editable by you and your agents."}
           </p>
         </div>
         <button type="button" className="rounded-md border border-outline px-3 py-1 text-[12px] hover:bg-surface-muted" onClick={props.onNew}>
@@ -83,12 +84,22 @@ export function BoardList(props: BoardListProps) {
             <span className="min-w-0 truncate font-sans text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/50 transition-colors group-hover/title:text-muted-foreground">
               {sec.label}
             </span>
-            <ChevronRight className={`size-3 shrink-0 text-muted-foreground/40 opacity-0 transition-all group-hover/title:opacity-100 ${props.collapsed[sec.id] ? "" : "rotate-90"}`} strokeWidth={2} />
+            <ChevronRight
+              className={`size-3 shrink-0 text-muted-foreground/40 opacity-0 transition-all group-hover/title:opacity-100 ${props.collapsed[sec.id] ? "" : "rotate-90"}`}
+              strokeWidth={2}
+            />
           </button>
           {props.collapsed[sec.id] ? null : (
             <div className="flex flex-col gap-0.5">
               {sec.boards.map((b) => (
-                <BoardRow key={b.id} board={b} active={b.id === props.activeBoardId} onOpen={props.onOpen} onRename={props.onRename} onDelete={props.onDelete} />
+                <BoardRow
+                  key={b.id}
+                  board={b}
+                  active={b.id === props.activeBoardId}
+                  onOpen={props.onOpen}
+                  onRename={props.onRename}
+                  onDelete={props.onDelete}
+                />
               ))}
             </div>
           )}

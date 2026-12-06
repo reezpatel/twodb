@@ -25,36 +25,45 @@ export function SessionSidebar(props: SessionSidebarProps) {
     id: `step-${i}`,
     title: s.description,
     activeTitle: s.description,
-    status: s.status === "in_progress" ? "in_progress" : s.status === "done" ? "done" : s.status === "blocked" ? "blocked" : s.status === "failed" ? "failed" : "pending",
+    status:
+      s.status === "in_progress"
+        ? "in_progress"
+        : s.status === "done"
+          ? "done"
+          : s.status === "blocked"
+            ? "blocked"
+            : s.status === "failed"
+              ? "failed"
+              : "pending",
   }));
   return (
     <div data-slot="session-sidebar" className="flex h-full min-h-0 w-full flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
-      {props.children.length > 0 ? (
-        <SideSection title="Subagents" count={props.children.length}>
-          {props.children.map((c) => (
-            <SubagentRow key={c.id} title={c.title} running={c.running} adhoc={c.adhoc} onClick={() => props.onOpenChild(c.id)} />
-          ))}
+        {props.children.length > 0 ? (
+          <SideSection title="Subagents" count={props.children.length}>
+            {props.children.map((c) => (
+              <SubagentRow key={c.id} title={c.title} running={c.running} adhoc={c.adhoc} onClick={() => props.onOpenChild(c.id)} />
+            ))}
+          </SideSection>
+        ) : null}
+
+        <SideSection title="Plan" count={plan.length ? `${done}/${plan.length}` : undefined}>
+          <PlanList items={planSteps} hideHeader hideProgress collapsible={false} empty="No plan yet — the agent uses update_plan." />
         </SideSection>
-      ) : null}
 
-      <SideSection title="Plan" count={plan.length ? `${done}/${plan.length}` : undefined}>
-        <PlanList items={planSteps} hideHeader hideProgress collapsible={false} empty="No plan yet — the agent uses update_plan." />
-      </SideSection>
+        <MemoriesSection sessionId={props.sessionId} />
 
-      <MemoriesSection sessionId={props.sessionId} />
+        <PrSection sessionId={props.sessionId} prs={props.prs} />
 
-      <PrSection sessionId={props.sessionId} prs={props.prs} />
+        <NotesSection sessionId={props.sessionId} />
 
-      <NotesSection sessionId={props.sessionId} />
-
-      {props.jobs.length > 0 ? (
-        <SideSection title="Background jobs" count={props.jobs.length}>
-          {props.jobs.map((j) => (
-            <JobRow key={j.id} command={j.command} status={j.status} exitCode={j.exitCode} />
-          ))}
-        </SideSection>
-      ) : null}
+        {props.jobs.length > 0 ? (
+          <SideSection title="Background jobs" count={props.jobs.length}>
+            {props.jobs.map((j) => (
+              <JobRow key={j.id} command={j.command} status={j.status} exitCode={j.exitCode} />
+            ))}
+          </SideSection>
+        ) : null}
       </div>
 
       {/* Footer: provider quotas, pinned below the scrolling sections. */}

@@ -6,5 +6,8 @@ import type { Kysely } from "kysely";
  * lifecycle: self-reported at registration, empty string until then.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
-  await db.schema.alterTable("registered_app").addColumn("cli_json", "text", (c) => c.notNull().defaultTo("")).execute();
+  await db.schema
+    .alterTable("registered_app")
+    .addColumn("cli_json", "text", (c) => c.notNull().defaultTo(""))
+    .execute();
 }

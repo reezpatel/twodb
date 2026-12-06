@@ -77,7 +77,10 @@ export const BlockGallery: StoryObj = {
     <div className="mx-auto flex max-w-2xl flex-col gap-4 bg-background p-6 text-foreground">
       {(allBlocksMessage.blocks ?? []).map((block, i) => (
         <div key={i} className="flex flex-col gap-1 border-b border-dashed border-border pb-4 last:border-0">
-          <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">{String(block.type)}{block.type === "callout" ? ` · ${String(block.tone)}` : block.type === "status" ? ` · ${String(block.state)}` : ""}</span>
+          <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+            {String(block.type)}
+            {block.type === "callout" ? ` · ${String(block.tone)}` : block.type === "status" ? ` · ${String(block.state)}` : ""}
+          </span>
           <BlockView block={block} resolveMention={(kind, id) => (kind === "user" ? "Ada Lovelace" : "Scout")} onAction={noop} />
         </div>
       ))}

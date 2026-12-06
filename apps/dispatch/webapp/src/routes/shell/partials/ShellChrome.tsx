@@ -1,14 +1,5 @@
 import { Boxes, Cpu, Download, KeyRound, LayoutDashboard, ListTree, ScrollText } from "lucide-react";
-import {
-  AppShell,
-  AppShellBody,
-  AppShellContent,
-  AppShellHeader,
-  AppShellMain,
-  NavSidebar,
-  NavSidebarToggle,
-  type NavGroupData,
-} from "@twodb/blocks";
+import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, NavSidebar, NavSidebarToggle, type NavGroupData } from "@twodb/blocks";
 import type { ReactNode } from "react";
 import type { Microvm, Runner } from "../../../lib/dispatch-client.js";
 

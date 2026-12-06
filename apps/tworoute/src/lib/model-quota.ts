@@ -703,11 +703,7 @@ export function hasQuotaCollector(provider: string): boolean {
 }
 
 /** Fetch fresh quota snapshots for a connection and cache them. */
-export async function refreshConnectionQuotas(
-  connection: LiveConn,
-  connections: ConnectionsRepo,
-  ctx: QuotaCtx,
-): Promise<QuotaSnapshot[]> {
+export async function refreshConnectionQuotas(connection: LiveConn, connections: ConnectionsRepo, ctx: QuotaCtx): Promise<QuotaSnapshot[]> {
   const collector = QUOTA_COLLECTORS[connection.provider];
   if (!collector) throw new Error(`quota_refresh_not_supported: ${connection.provider}`);
   const snapshots = await collector(connection, ctx);

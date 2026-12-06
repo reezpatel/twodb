@@ -57,7 +57,16 @@ export function registerMiscRoutes(app: FastifyInstance, store: Store, blobs: St
     await blobs.put(assetKey(ctx.workspaceId, boardId, id), buf, { contentType });
     await store.db
       .insertInto("assets")
-      .values({ id, board_id: boardId, workspace_id: ctx.workspaceId, s3_key: assetKey(ctx.workspaceId, boardId, id), content_type: contentType, size: buf.length, name: file.filename ?? "", created_by: ctx.actor } as never)
+      .values({
+        id,
+        board_id: boardId,
+        workspace_id: ctx.workspaceId,
+        s3_key: assetKey(ctx.workspaceId, boardId, id),
+        content_type: contentType,
+        size: buf.length,
+        name: file.filename ?? "",
+        created_by: ctx.actor,
+      } as never)
       .execute();
     return reply.code(201).send({ id, contentType, size: buf.length, name: file.filename ?? "" });
   });
@@ -68,12 +77,14 @@ export function registerMiscRoutes(app: FastifyInstance, store: Store, blobs: St
     const row = await store.db.selectFrom("assets").selectAll().where("id", "=", assetId).executeTakeFirst();
     if (!row || row.workspace_id !== ctx.workspaceId) throw new HttpError(404, "asset_not_found");
     const stream = await blobs.getStream(row.s3_key);
-    return reply
-      .header("content-type", row.content_type)
-      .header("cache-control", "private, max-age=3600")
-      // SVG uploads can carry script; never let them execute when opened directly.
-      .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
-      .header("x-content-type-options", "nosniff")
-      .send(stream);
+    return (
+      reply
+        .header("content-type", row.content_type)
+        .header("cache-control", "private, max-age=3600")
+        // SVG uploads can carry script; never let them execute when opened directly.
+        .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+        .header("x-content-type-options", "nosniff")
+        .send(stream)
+    );
   });
 }

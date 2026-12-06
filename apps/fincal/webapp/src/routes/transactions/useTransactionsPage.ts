@@ -6,14 +6,21 @@ import { thisMonth } from "../../lib/format";
 import type { Txn } from "../../lib/types";
 
 export const RANGES = [
-  { id: "month", label: "This month" }, { id: "30", label: "30 days" }, { id: "90", label: "90 days" }, { id: "year", label: "This year" }, { id: "all", label: "All time" },
+  { id: "month", label: "This month" },
+  { id: "30", label: "30 days" },
+  { id: "90", label: "90 days" },
+  { id: "year", label: "This year" },
+  { id: "all", label: "All time" },
 ] as const;
 
 function rangeDates(id: string): { from?: string } {
   const d = new Date();
   if (id === "month") return { from: `${thisMonth()}-01` };
   if (id === "year") return { from: `${d.getFullYear()}-01-01` };
-  if (id === "30" || id === "90") { d.setDate(d.getDate() - Number(id)); return { from: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` }; }
+  if (id === "30" || id === "90") {
+    d.setDate(d.getDate() - Number(id));
+    return { from: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` };
+  }
   return {};
 }
 
@@ -41,9 +48,32 @@ export function useTransactionsPage() {
   }, [txns.data]);
 
   return {
-    range, setRange, accountId, setAccountId, categoryId, setCategoryId, kind, setKind, q, setQ, limit, setLimit,
-    txns, accounts: accounts.data ?? [], categories: categories.data ?? [], groups, editing, setEditing, creating, setCreating,
+    range,
+    setRange,
+    accountId,
+    setAccountId,
+    categoryId,
+    setCategoryId,
+    kind,
+    setKind,
+    q,
+    setQ,
+    limit,
+    setLimit,
+    txns,
+    accounts: accounts.data ?? [],
+    categories: categories.data ?? [],
+    groups,
+    editing,
+    setEditing,
+    creating,
+    setCreating,
     hasFilters: !!(accountId || categoryId || kind || q),
-    clear: () => { setAccountId(""); setCategoryId(""); setKind(""); setQ(""); },
+    clear: () => {
+      setAccountId("");
+      setCategoryId("");
+      setKind("");
+      setQ("");
+    },
   };
 }

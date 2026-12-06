@@ -32,7 +32,11 @@ function triggerLine(p: RunPayload): string {
  *  - Resumed session: only what happened since the previous run saw the conversation.
  */
 export function buildFrame(p: RunPayload, opts: { resumed: boolean; supersededTriggers: string[] }): string {
-  const others = p.participants.filter((x) => !(x.type === "bot" && x.id === p.botId)).map((x) => x.name).join(", ") || "the user";
+  const others =
+    p.participants
+      .filter((x) => !(x.type === "bot" && x.id === p.botId))
+      .map((x) => x.name)
+      .join(", ") || "the user";
   let messages = p.snapshot;
   if (opts.resumed && p.sinceMessageId) {
     const at = p.snapshot.findIndex((m) => m.id === p.sinceMessageId);
@@ -41,7 +45,11 @@ export function buildFrame(p: RunPayload, opts: { resumed: boolean; supersededTr
   const transcript = messages.map((m) => renderMessage(m, p.botId)).join("\n");
   const parts: string[] = [];
   if (opts.resumed) {
-    parts.push(`New messages in the chat with ${others} since your last reply:`, "", transcript || "(nothing new — they may have interacted with one of your messages)");
+    parts.push(
+      `New messages in the chat with ${others} since your last reply:`,
+      "",
+      transcript || "(nothing new — they may have interacted with one of your messages)",
+    );
   } else {
     parts.push(`You are chatting with ${others} in TwoChat. Conversation so far (oldest first):`, "", transcript);
     if (p.priorWorkNote) parts.push("", `Notes you left after your previous task with them:\n${p.priorWorkNote}`);

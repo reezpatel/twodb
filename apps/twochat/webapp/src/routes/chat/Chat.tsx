@@ -8,9 +8,11 @@ import { NotificationsPanel } from "./partials/NotificationsPanel.js";
 import { NewChannelDialog } from "./partials/NewChannelDialog.js";
 import { AddListDialog } from "./partials/AddListDialog.js";
 import { StartDmDialog } from "./partials/StartDmDialog.js";
+import { CallOverlay } from "./partials/CallOverlay.js";
+import type { useCalls } from "./hooks/useCalls.js";
 
 /** List-group sidebar + one common conversation scene for writable/read-only conversations. */
-export function Chat() {
+export function Chat({ calls }: { calls: ReturnType<typeof useCalls> }) {
   const view = useChatView();
   const { chat } = view;
   return (
@@ -45,6 +47,7 @@ export function Chat() {
         typingNames={view.activeChannel?.isReadOnly ? [] : view.typingNames}
         working={view.working}
         onRollback={view.onRollback}
+        onStartCall={view.activeChannel?.kind === "dm" && !view.activeChannel.isReadOnly ? (video) => void calls.start(view.activeChannel!, video) : undefined}
         resolveMention={view.resolveMention}
         onLoadMore={() => chat.activeChannelId && void chat.loadMore(chat.activeChannelId)}
         onReact={(message, emoji) => !view.activeChannel?.isReadOnly && void chat.react(message, emoji)}
@@ -57,7 +60,11 @@ export function Chat() {
         {view.activeChannel?.isReadOnly ? (
           <div className="flex items-center justify-center gap-1.5 border-t border-border bg-card px-4 py-3 text-xs text-muted-foreground">
             <LockKeyhole size={12} /> Read-only local copy{view.activeChannel.sourceProvider ? ` from ${view.activeChannel.sourceProvider}` : ""}.
-            {view.activeChannel.sourceUrl ? <a href={view.activeChannel.sourceUrl} target="_blank" rel="noopener" className="text-primary hover:underline">Open source</a> : null}
+            {view.activeChannel.sourceUrl ? (
+              <a href={view.activeChannel.sourceUrl} target="_blank" rel="noopener" className="text-primary hover:underline">
+                Open source
+              </a>
+            ) : null}
           </div>
         ) : view.activeChannel ? (
           <Composer
@@ -76,12 +83,56 @@ export function Chat() {
         ) : null}
       </ChatScene>
 
-      {view.notifsOpen ? <NotificationsPanel notifications={chat.notifications} unread={chat.unreadNotifications} onRead={(id) => void chat.markNotificationRead(id)} onReadAll={() => void chat.markAllNotificationsRead()} onOpen={(channelId) => channelId && chat.setActiveChannel(channelId)} onClose={() => view.setNotifsOpen(false)} /> : null}
-      <NewChannelDialog open={view.newChannelOpen} error={view.newChannelError} onCreate={(name, topic) => void view.onCreateChannel(name, topic)} onClose={() => view.setNewChannelOpen(false)} />
-      <StartDmDialog open={view.startDmOpen} error={view.startDmError} onStart={(participantId, kind) => void view.onStartDm(participantId, kind)} onClose={() => view.setStartDmOpen(false)} />
-      <AddListDialog open={view.addListOpen} spaces={view.spaces} error={view.addListError} onCreate={(name, spaceId) => void view.onCreateList(name, spaceId)} onClose={() => view.setAddListOpen(false)} />
+      <CallOverlay
+        invite={calls.invite}
+        pending={calls.pending}
+        active={calls.active}
+        status={calls.status}
+        muted={calls.muted}
+        camera={calls.camera}
+        error={calls.error}
+        videoRef={calls.videoRef}
+        onAnswer={() => void calls.answer()}
+        onEnd={() => void calls.end()}
+        onMute={() => void calls.toggleMute()}
+        onCamera={() => void calls.toggleCamera()}
+        onDismiss={() => calls.setInvite(null)}
+      />
+      {view.notifsOpen ? (
+        <NotificationsPanel
+          notifications={chat.notifications}
+          unread={chat.unreadNotifications}
+          onRead={(id) => void chat.markNotificationRead(id)}
+          onReadAll={() => void chat.markAllNotificationsRead()}
+          onOpen={(channelId) => channelId && chat.setActiveChannel(channelId)}
+          onClose={() => view.setNotifsOpen(false)}
+        />
+      ) : null}
+      <NewChannelDialog
+        open={view.newChannelOpen}
+        error={view.newChannelError}
+        onCreate={(name, topic) => void view.onCreateChannel(name, topic)}
+        onClose={() => view.setNewChannelOpen(false)}
+      />
+      <StartDmDialog
+        open={view.startDmOpen}
+        error={view.startDmError}
+        onStart={(participantId, kind) => void view.onStartDm(participantId, kind)}
+        onClose={() => view.setStartDmOpen(false)}
+      />
+      <AddListDialog
+        open={view.addListOpen}
+        spaces={view.spaces}
+        error={view.addListError}
+        onCreate={(name, spaceId) => void view.onCreateList(name, spaceId)}
+        onClose={() => view.setAddListOpen(false)}
+      />
 
-      {chat.status !== "open" ? <div className="pointer-events-none fixed left-1/2 top-2 z-50 -translate-x-1/2 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs text-amber-600">{chat.status === "connecting" ? "connecting…" : "reconnecting…"}</div> : null}
+      {chat.status !== "open" ? (
+        <div className="pointer-events-none fixed left-1/2 top-2 z-50 -translate-x-1/2 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs text-amber-600">
+          {chat.status === "connecting" ? "connecting…" : "reconnecting…"}
+        </div>
+      ) : null}
     </div>
   );
 }

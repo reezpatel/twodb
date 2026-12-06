@@ -1,19 +1,9 @@
-name: Release app images
+name: Release control plane and plugins
 
-# One release tag for the whole repo — push `vX.Y.Z` and CI releases the
-# Docker image of every app whose code changed since the previous tag:
-#
-#   git tag v0.2.0 && git push origin v0.2.0
-#
-# -> ghcr.io/<owner>/app-tworoute:0.2.0 (+ :latest), same for every other
-# affected app. Apps that didn't change are simply not released — versions
-# can lag behind per app, that's fine. Changes to shared code (core/,
-# blocks/, the Dockerfile, the lockfile) affect every app and release them
-# all.
-#
-# The app image is the same `deploy/docker/app.Dockerfile` TwoDB's
-# orchestrator builds locally at install time; these published images are
-# what installs pull when TwoDB runs with TWODB_APP_IMAGE_REGISTRY set.
+# Push vX.Y.Z to publish:
+#   ghcr.io/<owner>/twodb-control:X.Y.Z and :latest
+#   @<owner>/plugin-{demo,dispatch,two-router}:X.Y.Z on GitHub Packages
+# Legacy per-app Docker images are intentionally no longer published.
 
 on:
   push:
@@ -25,86 +15,65 @@ permissions:
   packages: write
 
 jobs:
-  affected:
+  release:
     runs-on: ubuntu-latest
-    outputs:
-      any: ${{ steps.compute.outputs.any }}
-      matrix: ${{ steps.compute.outputs.matrix }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4 # zizmor: ignore[unpinned-uses]
         with:
           persist-credentials: false
-          fetch-depth: 0 # need the full tag history to diff against the previous release
 
-      - name: Compute affected apps
-        id: compute
+      - name: Validate release tag
         shell: bash
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME}"
-          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::tag '$tag' must be 'v<major>.<minor>.<patch>'"
-            exit 1
-          fi
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "RELEASE_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          echo "PLUGIN_SCOPE=@${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
 
-          # All releasable apps — keep in sync with
-          # apps/twodb/src/orchestrator/catalog.ts.
-          apps="twodb tworoute twomail twoday twocontacts twochat twodrive artisan dispatch tworing garden twothing twoloop membrain paintress twopin twodoo twoplan toolkit fincal twopager"
-
-          prev="$(git tag --list 'v*.*.*' --sort=-v:refname | grep -vx "$tag" | head -1 || true)"
-
-          affected=""
-          if [ -z "$prev" ]; then
-            echo "no previous release tag found -> releasing every app"
-            affected="$apps"
-          else
-            changed="$(git diff --name-only "$prev" HEAD)"
-            echo "changed files since ${prev}:"
-            echo "$changed" | sed 's/^/  /'
-            # Shared code is baked into every app's image.
-            if echo "$changed" | grep -qE '^(core/|blocks/|tools/|deploy/docker/|pnpm-lock\.yaml|pnpm-workspace\.yaml)'; then
-              echo "shared code changed -> releasing every app"
-              affected="$apps"
-            else
-              for app in $apps; do
-                if echo "$changed" | grep -q "^apps/${app}/"; then
-                  affected="${affected:+$affected }$app"
-                fi
-              done
-            fi
-          fi
-
-          if [ -z "$affected" ]; then
-            echo "no app code changed -> nothing to release"
-            echo "any=false" >> "$GITHUB_OUTPUT"
-            echo 'matrix={"include":[]}' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo "releasing: $affected"
-          matrix='{"include":['
-          sep=""
-          for app in $affected; do
-            matrix="${matrix}${sep}{\"slug\":\"${app}\",\"pkg\":\"@twodb/app-${app}\"}"
-            sep=","
-          done
-          matrix="${matrix}]}"
-          echo "any=true" >> "$GITHUB_OUTPUT"
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-
-  release:
-    needs: affected
-    if: needs.affected.outputs.any == 'true'
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.affected.outputs.matrix) }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4 # zizmor: ignore[unpinned-uses]
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4 # zizmor: ignore[unpinned-uses]
         with:
-          persist-credentials: false
+          version: 11.11.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4 # zizmor: ignore[unpinned-uses]
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: ${{ env.PLUGIN_SCOPE }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build control plane and plugins
+        run: |
+          pnpm --filter '@twodb/plugin-sdk...' build
+          pnpm --filter @twodb/plugin-demo build
+          pnpm --filter @twodb/plugin-dispatch build
+          pnpm --filter @twodb/plugin-two-router build
+
+      - name: Test plugins
+        run: |
+          pnpm --filter @twodb/plugin-protocol test
+          pnpm --filter @twodb/plugin-sdk test
+          pnpm --filter @twodb/plugin-dispatch test
+          pnpm --filter @twodb/plugin-two-router test
+
+      - name: Prepare plugin packages
+        run: |
+          for plugin in demo dispatch two-router; do
+            node tools/prepare-plugin-package.mjs "plugins/$plugin" "$RELEASE_VERSION" "$GITHUB_REPOSITORY"
+          done
+
+      - name: Publish plugins to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for plugin in demo dispatch two-router; do
+            pnpm --dir "plugins/$plugin/.release" publish --access public --no-git-checks
+          done
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3 # zizmor: ignore[unpinned-uses]
@@ -116,24 +85,22 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Docker metadata
+      - name: Control image metadata
         id: meta
         uses: docker/metadata-action@v5 # zizmor: ignore[unpinned-uses]
         with:
-          images: ghcr.io/${{ github.repository_owner }}/app-${{ matrix.slug }}
+          images: ghcr.io/${{ github.repository_owner }}/twodb-control
           tags: |
             type=semver,pattern={{version}}
             type=raw,value=latest
 
-      - name: Build and push
+      - name: Build and push twodb-control
         uses: docker/build-push-action@v6 # zizmor: ignore[unpinned-uses]
         with:
           context: .
-          file: deploy/docker/app.Dockerfile
-          build-args: |
-            APP_PKG=${{ matrix.pkg }}
+          file: deploy/docker/control.Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=app-${{ matrix.slug }}
-          cache-to: type=gha,mode=max,scope=app-${{ matrix.slug }}
+          cache-from: type=gha,scope=twodb-control
+          cache-to: type=gha,mode=max,scope=twodb-control

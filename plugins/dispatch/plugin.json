@@ -1,0 +1,1330 @@
+{
+  "manifestVersion": 1,
+  "id": "dispatch",
+  "name": "Dispatch",
+  "version": "1.0.0",
+  "description": "Workspace runners, remote commands, and durable jobs",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js",
+    "websocketPaths": ["/runners/*/term", "/runners/*/proxy-ws"],
+    "publicWebsocketPaths": ["/runner-ws"]
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/dispatch",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": false,
+    "filesystem": "private",
+    "databaseSchemaVersion": 3,
+    "rollbackCompatibleWith": 3
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": [],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [],
+  "rpc": [
+    {
+      "method": "config.get",
+      "description": "Get the gateway URL configured for this Dispatch installation.",
+      "example": {}
+    },
+    {
+      "method": "runners.list",
+      "description": "List workspace runners and their current online status.",
+      "example": {}
+    },
+    {
+      "method": "runners.create",
+      "description": "Create a runner and return its one-time authentication key.",
+      "example": {
+        "name": "my-runner"
+      }
+    },
+    {
+      "method": "runners.delete",
+      "description": "Delete a workspace runner and disconnect its active socket.",
+      "example": {
+        "name": "my-runner"
+      }
+    },
+    {
+      "method": "enrollment.list",
+      "description": "List enrollment tokens without exposing their secret key hashes.",
+      "example": {}
+    },
+    {
+      "method": "enrollment.create",
+      "description": "Create an enrollment token and return its one-time secret key.",
+      "example": {
+        "name": "New runners",
+        "expiresInDays": 7
+      }
+    },
+    {
+      "method": "enrollment.delete",
+      "description": "Revoke an enrollment token by ID.",
+      "example": {
+        "id": "enrollment-id"
+      }
+    },
+    {
+      "method": "exec.run",
+      "description": "Run a command on an online runner and wait for its output.",
+      "example": {
+        "runnerId": "my-runner",
+        "command": "printf hello",
+        "timeoutMs": 15000
+      }
+    },
+    {
+      "method": "calls.start",
+      "description": "Start a command on an online runner for streamed call events.",
+      "example": {
+        "runnerId": "my-runner",
+        "command": "printf streamed"
+      }
+    },
+    {
+      "method": "calls.events",
+      "description": "Read persisted events for a streamed call, optionally after a sequence number.",
+      "example": {
+        "callId": "call-id",
+        "afterSeq": 0
+      }
+    },
+    {
+      "method": "jobs.create",
+      "description": "Create a durable job on an online runner.",
+      "example": {
+        "runnerId": "my-runner",
+        "command": "echo hello"
+      }
+    },
+    {
+      "method": "jobs.list",
+      "description": "List durable jobs with optional runner, resource, and status filters.",
+      "example": {
+        "limit": 100
+      }
+    },
+    {
+      "method": "jobs.get",
+      "description": "Get the current state and result metadata for a durable job.",
+      "example": {
+        "id": "job-id"
+      }
+    },
+    {
+      "method": "jobs.logs",
+      "description": "Read durable job log lines, optionally after a sequence number.",
+      "example": {
+        "id": "job-id",
+        "afterSeq": 0,
+        "lines": 1000
+      }
+    },
+    {
+      "method": "jobs.terminate",
+      "description": "Request termination of a durable job on its runner.",
+      "example": {
+        "id": "job-id"
+      }
+    },
+    {
+      "method": "jobs.input",
+      "description": "Send standard input or an EOF signal to a running durable job.",
+      "example": {
+        "id": "job-id",
+        "data": "input\n",
+        "eof": true
+      }
+    },
+    {
+      "method": "pipelines.list",
+      "description": "List AI pipelines advertised by online, capable runners.",
+      "example": {}
+    },
+    {
+      "method": "pipelines.run",
+      "description": "Run a named AI pipeline on an online runner and wait for its result.",
+      "example": {
+        "runnerId": "my-runner",
+        "pipeline": "pipeline-name",
+        "runId": "run-id",
+        "params": {},
+        "assets": {}
+      }
+    },
+    {
+      "method": "proxy.http",
+      "description": "Proxy an HTTP request through a runner to a port on its host.",
+      "example": {
+        "name": "my-runner",
+        "port": 8080,
+        "method": "GET",
+        "path": "/",
+        "headers": {}
+      }
+    }
+  ],
+  "http": {
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/runners",
+        "rpc": "runners.list",
+        "description": "List runners",
+        "openapi": {
+          "operationId": "listDispatchRunners",
+          "summary": "List runners",
+          "description": "List runners\n\nThe gateway forwards query parameters to `runners.list` and returns its result as JSON.",
+          "tags": ["Runners"],
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "name", "status", "meta", "lastSeenAt", "createdAt"],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["online", "offline"]
+                        },
+                        "meta": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "lastSeenAt": {
+                          "type": ["string", "null"]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/runners",
+        "rpc": "runners.create",
+        "description": "Create a runner and return its one-time authentication key.",
+        "openapi": {
+          "operationId": "createDispatchRunner",
+          "summary": "Create a runner",
+          "description": "Create a runner and return its one-time authentication key.\n\nThe gateway forwards the JSON request body to `runners.create` and returns its result as JSON.",
+          "tags": ["Runners"],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "maxLength": 80
+                    }
+                  }
+                },
+                "example": {
+                  "name": "my-runner"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["runner", "key"],
+                    "properties": {
+                      "runner": {
+                        "type": "object",
+                        "required": ["id", "name", "status", "meta", "lastSeenAt", "createdAt"],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["online", "offline"]
+                          },
+                          "meta": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "lastSeenAt": {
+                            "type": ["string", "null"]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      },
+                      "key": {
+                        "type": "string",
+                        "description": "One-time runner authentication key."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/runners",
+        "rpc": "runners.delete",
+        "description": "Delete a runner",
+        "openapi": {
+          "operationId": "deleteDispatchRunner",
+          "summary": "Delete a runner",
+          "description": "Delete a runner\n\nThe gateway forwards query parameters to `runners.delete` and returns its result as JSON.",
+          "tags": ["Runners"],
+          "parameters": [
+            {
+              "name": "name",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string"
+              },
+              "description": "Runner name to delete."
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["ok"],
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/enrollments",
+        "rpc": "enrollment.list",
+        "description": "List enrollment tokens",
+        "openapi": {
+          "operationId": "listDispatchEnrollments",
+          "summary": "List enrollment tokens",
+          "description": "List enrollment tokens\n\nThe gateway forwards query parameters to `enrollment.list` and returns its result as JSON.",
+          "tags": ["Enrollment"],
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "name", "enrollCount", "lastUsedAt", "expiresAt", "createdAt"],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "enrollCount": {
+                          "type": "integer"
+                        },
+                        "lastUsedAt": {
+                          "type": ["string", "null"]
+                        },
+                        "expiresAt": {
+                          "type": ["string", "null"]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/enrollments",
+        "rpc": "enrollment.create",
+        "description": "Create an enrollment token",
+        "openapi": {
+          "operationId": "createDispatchEnrollment",
+          "summary": "Create an enrollment token",
+          "description": "Create an enrollment token\n\nThe gateway forwards the JSON request body to `enrollment.create` and returns its result as JSON.",
+          "tags": ["Enrollment"],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "maxLength": 100
+                    },
+                    "expiresInDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 3650
+                    }
+                  }
+                },
+                "example": {
+                  "name": "New runners",
+                  "expiresInDays": 7
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["token", "key"],
+                    "properties": {
+                      "token": {
+                        "type": "object",
+                        "required": ["id", "name", "enrollCount", "lastUsedAt", "expiresAt", "createdAt"],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "enrollCount": {
+                            "type": "integer"
+                          },
+                          "lastUsedAt": {
+                            "type": ["string", "null"]
+                          },
+                          "expiresAt": {
+                            "type": ["string", "null"]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      },
+                      "key": {
+                        "type": "string",
+                        "description": "One-time enrollment secret."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/enrollments",
+        "rpc": "enrollment.delete",
+        "description": "Revoke an enrollment token",
+        "openapi": {
+          "operationId": "deleteDispatchEnrollment",
+          "summary": "Revoke an enrollment token",
+          "description": "Revoke an enrollment token\n\nThe gateway forwards query parameters to `enrollment.delete` and returns its result as JSON.",
+          "tags": ["Enrollment"],
+          "parameters": [
+            {
+              "name": "id",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["ok"],
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/exec",
+        "rpc": "exec.run",
+        "description": "Run a command on an online runner and wait for its output.",
+        "openapi": {
+          "operationId": "runDispatchCommand",
+          "summary": "Execute a command",
+          "description": "Run a command on an online runner and wait for its output.\n\nThe gateway forwards the JSON request body to `exec.run` and returns its result as JSON.",
+          "tags": ["Execution"],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["runnerId", "command"],
+                  "properties": {
+                    "runnerId": {
+                      "type": "string",
+                      "description": "Runner name or ID."
+                    },
+                    "resourceId": {
+                      "type": "string"
+                    },
+                    "command": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    },
+                    "cwd": {
+                      "type": "string"
+                    },
+                    "env": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "timeoutMs": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 25000
+                    }
+                  }
+                },
+                "example": {
+                  "runnerId": "my-runner",
+                  "command": "printf hello",
+                  "timeoutMs": 15000
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "exitCode": {
+                        "type": "integer"
+                      },
+                      "stdout": {
+                        "type": "string"
+                      },
+                      "stderr": {
+                        "type": "string"
+                      },
+                      "durationMs": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/calls",
+        "rpc": "calls.start",
+        "description": "Start a streamed call",
+        "openapi": {
+          "operationId": "startDispatchCall",
+          "summary": "Start a streamed call",
+          "description": "Start a streamed call\n\nThe gateway forwards the JSON request body to `calls.start` and returns its result as JSON.",
+          "tags": ["Execution"],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["runnerId", "command"],
+                  "properties": {
+                    "runnerId": {
+                      "type": "string",
+                      "description": "Runner name or ID."
+                    },
+                    "resourceId": {
+                      "type": "string"
+                    },
+                    "command": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    },
+                    "cwd": {
+                      "type": "string"
+                    },
+                    "env": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "timeoutMs": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 3600000
+                    }
+                  }
+                },
+                "example": {
+                  "runnerId": "my-runner",
+                  "command": "printf streamed"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "callId": {
+                        "type": "string"
+                      },
+                      "runnerName": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/calls/events",
+        "rpc": "calls.events",
+        "description": "Read streamed call events",
+        "openapi": {
+          "operationId": "getDispatchCallEvents",
+          "summary": "Read streamed call events",
+          "description": "Read streamed call events\n\nThe gateway forwards query parameters to `calls.events` and returns its result as JSON.",
+          "tags": ["Execution"],
+          "parameters": [
+            {
+              "name": "callId",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            {
+              "name": "afterSeq",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["events"],
+                    "properties": {
+                      "events": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/jobs",
+        "rpc": "jobs.list",
+        "description": "List durable jobs",
+        "openapi": {
+          "operationId": "listDispatchJobs",
+          "summary": "List durable jobs",
+          "description": "List durable jobs\n\nThe gateway forwards query parameters to `jobs.list` and returns its result as JSON.",
+          "tags": ["Jobs"],
+          "parameters": [
+            {
+              "name": "runnerId",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string"
+              },
+              "description": "Runner name or ID."
+            },
+            {
+              "name": "resourceId",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "status",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string",
+                "enum": ["running", "completed", "failed", "terminated"]
+              }
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500,
+                "default": 100
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "runnerId", "runnerName", "resourceId", "command", "status", "exitCode", "startedAt", "endedAt"],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "runnerId": {
+                          "type": "string"
+                        },
+                        "runnerName": {
+                          "type": ["string", "null"]
+                        },
+                        "resourceId": {
+                          "type": ["string", "null"]
+                        },
+                        "command": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["running", "completed", "failed", "terminated"]
+                        },
+                        "exitCode": {
+                          "type": ["integer", "null"]
+                        },
+                        "startedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "endedAt": {
+                          "type": ["string", "null"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/jobs",
+        "rpc": "jobs.create",
+        "description": "Create a durable job",
+        "openapi": {
+          "operationId": "createDispatchJob",
+          "summary": "Create a durable job",
+          "description": "Create a durable job\n\nThe gateway forwards the JSON request body to `jobs.create` and returns its result as JSON.",
+          "tags": ["Jobs"],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["runnerId", "command"],
+                  "properties": {
+                    "runnerId": {
+                      "type": "string",
+                      "description": "Runner name or ID."
+                    },
+                    "resourceId": {
+                      "type": "string"
+                    },
+                    "command": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    },
+                    "cwd": {
+                      "type": "string"
+                    },
+                    "env": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "runnerId": "my-runner",
+                  "command": "echo hello"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["id", "runnerId", "runnerName", "resourceId", "command", "status", "exitCode", "startedAt", "endedAt"],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "runnerId": {
+                        "type": "string"
+                      },
+                      "runnerName": {
+                        "type": ["string", "null"]
+                      },
+                      "resourceId": {
+                        "type": ["string", "null"]
+                      },
+                      "command": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": ["running", "completed", "failed", "terminated"]
+                      },
+                      "exitCode": {
+                        "type": ["integer", "null"]
+                      },
+                      "startedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "endedAt": {
+                        "type": ["string", "null"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/jobs/details",
+        "rpc": "jobs.get",
+        "description": "Get a durable job",
+        "openapi": {
+          "operationId": "getDispatchJob",
+          "summary": "Get a durable job",
+          "description": "Get a durable job\n\nThe gateway forwards query parameters to `jobs.get` and returns its result as JSON.",
+          "tags": ["Jobs"],
+          "parameters": [
+            {
+              "name": "id",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["id", "runnerId", "runnerName", "resourceId", "command", "status", "exitCode", "startedAt", "endedAt"],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "runnerId": {
+                        "type": "string"
+                      },
+                      "runnerName": {
+                        "type": ["string", "null"]
+                      },
+                      "resourceId": {
+                        "type": ["string", "null"]
+                      },
+                      "command": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": ["running", "completed", "failed", "terminated"]
+                      },
+                      "exitCode": {
+                        "type": ["integer", "null"]
+                      },
+                      "startedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "endedAt": {
+                        "type": ["string", "null"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/jobs/logs",
+        "rpc": "jobs.logs",
+        "description": "Read durable job logs",
+        "openapi": {
+          "operationId": "getDispatchJobLogs",
+          "summary": "Read durable job logs",
+          "description": "Read durable job logs\n\nThe gateway forwards query parameters to `jobs.logs` and returns its result as JSON.",
+          "tags": ["Jobs"],
+          "parameters": [
+            {
+              "name": "id",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            {
+              "name": "afterSeq",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0
+              }
+            },
+            {
+              "name": "lines",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5000,
+                "default": 1000
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["lines"],
+                    "properties": {
+                      "lines": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "seq": {
+                              "type": "integer"
+                            },
+                            "stream": {
+                              "type": "string"
+                            },
+                            "line": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/jobs/terminate",
+        "rpc": "jobs.terminate",
+        "description": "Terminate a durable job",
+        "openapi": {
+          "operationId": "terminateDispatchJob",
+          "summary": "Terminate a durable job",
+          "description": "Terminate a durable job\n\nThe gateway forwards the JSON request body to `jobs.terminate` and returns its result as JSON.",
+          "tags": ["Jobs"],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id"],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  }
+                },
+                "example": {
+                  "id": "job-id"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["id", "runnerId", "runnerName", "resourceId", "command", "status", "exitCode", "startedAt", "endedAt"],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "runnerId": {
+                        "type": "string"
+                      },
+                      "runnerName": {
+                        "type": ["string", "null"]
+                      },
+                      "resourceId": {
+                        "type": ["string", "null"]
+                      },
+                      "command": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": ["running", "completed", "failed", "terminated"]
+                      },
+                      "exitCode": {
+                        "type": ["integer", "null"]
+                      },
+                      "startedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "endedAt": {
+                        "type": ["string", "null"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/jobs/input",
+        "rpc": "jobs.input",
+        "description": "Send input to a durable job",
+        "openapi": {
+          "operationId": "sendDispatchJobInput",
+          "summary": "Send input to a durable job",
+          "description": "Send input to a durable job\n\nThe gateway forwards the JSON request body to `jobs.input` and returns its result as JSON.",
+          "tags": ["Jobs"],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id"],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "data": {
+                      "type": "string"
+                    },
+                    "eof": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "example": {
+                  "id": "job-id",
+                  "data": "input\n",
+                  "eof": true
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["ok"],
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/pipelines",
+        "rpc": "pipelines.list",
+        "description": "List AI pipelines",
+        "openapi": {
+          "operationId": "listDispatchPipelines",
+          "summary": "List AI pipelines",
+          "description": "List AI pipelines\n\nThe gateway forwards query parameters to `pipelines.list` and returns its result as JSON.",
+          "tags": ["Pipelines"],
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "runnerId": {
+                          "type": "string"
+                        },
+                        "runnerName": {
+                          "type": "string"
+                        },
+                        "gpu": {},
+                        "pipelines": {
+                          "type": "array",
+                          "items": {}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/pipelines/run",
+        "rpc": "pipelines.run",
+        "description": "Run an AI pipeline",
+        "openapi": {
+          "operationId": "runDispatchPipeline",
+          "summary": "Run an AI pipeline",
+          "description": "Run an AI pipeline\n\nThe gateway forwards the JSON request body to `pipelines.run` and returns its result as JSON.",
+          "tags": ["Pipelines"],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["runnerId", "pipeline", "runId"],
+                  "properties": {
+                    "runnerId": {
+                      "type": "string"
+                    },
+                    "pipeline": {
+                      "type": "string"
+                    },
+                    "runId": {
+                      "type": "string"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "assets": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "example": {
+                  "runnerId": "my-runner",
+                  "pipeline": "pipeline-name",
+                  "runId": "run-id",
+                  "params": {},
+                  "assets": {}
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "output": {},
+                      "files": {
+                        "type": "array",
+                        "items": {}
+                      },
+                      "stdout": {
+                        "type": "string"
+                      },
+                      "stderr": {
+                        "type": "string"
+                      },
+                      "durationMs": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -57,7 +57,18 @@ function AddRunnerDialog(props: {
   };
 
   return (
-    <Dialog open={props.open} onOpenChange={(o) => { props.onOpenChange(o); if (!o) { setCreated(null); setName(""); setKind("host"); setError(null); } }}>
+    <Dialog
+      open={props.open}
+      onOpenChange={(o) => {
+        props.onOpenChange(o);
+        if (!o) {
+          setCreated(null);
+          setName("");
+          setKind("host");
+          setError(null);
+        }
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{created ? "Runner created" : "Add runner"}</DialogTitle>
@@ -68,10 +79,11 @@ function AddRunnerDialog(props: {
               Start two-runner on the machine with this key — it's shown <strong>only once</strong>:
             </p>
             <pre className="overflow-x-auto rounded-md border border-outline bg-surface-muted p-3 text-[11px] leading-relaxed">
-two-runner --gateway {consoleUrl()} \
-  --key {created.key} --name {created.name}
+              two-runner --gateway {consoleUrl()} \ --key {created.key} --name {created.name}
             </pre>
-            <Button size="sm" variant="secondary" onClick={() => props.onOpenChange(false)}>Done</Button>
+            <Button size="sm" variant="secondary" onClick={() => props.onOpenChange(false)}>
+              Done
+            </Button>
           </div>
         ) : (
           <div className="space-y-4">
@@ -84,18 +96,26 @@ two-runner --gateway {consoleUrl()} \
               <RadioGroup value={kind} onValueChange={(v) => setKind(v as "host" | "microvm-host")}>
                 <div className="flex items-center gap-2">
                   <RadioGroupItem value="host" id="kind-host" />
-                  <Label htmlFor="kind-host" className="cursor-pointer font-normal">host — runs commands directly</Label>
+                  <Label htmlFor="kind-host" className="cursor-pointer font-normal">
+                    host — runs commands directly
+                  </Label>
                 </div>
                 <div className="flex items-center gap-2">
                   <RadioGroupItem value="microvm-host" id="kind-mvm" />
-                  <Label htmlFor="kind-mvm" className="cursor-pointer font-normal">microvm-host — also boots Firecracker microvms (/dev/kvm)</Label>
+                  <Label htmlFor="kind-mvm" className="cursor-pointer font-normal">
+                    microvm-host — also boots Firecracker microvms (/dev/kvm)
+                  </Label>
                 </div>
               </RadioGroup>
             </div>
             {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
             <div className="flex justify-end gap-2">
-              <Button size="sm" variant="ghost" onClick={() => props.onOpenChange(false)}>Cancel</Button>
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => void submit()}>{busy ? "Creating…" : "Create"}</Button>
+              <Button size="sm" variant="ghost" onClick={() => props.onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button size="sm" variant="primary" disabled={busy} onClick={() => void submit()}>
+                {busy ? "Creating…" : "Create"}
+              </Button>
             </div>
           </div>
         )}

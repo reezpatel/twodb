@@ -36,12 +36,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const notifyApi = {
   /** The caller's inbox, newest first. `app` filters to one app; omit for the unified inbox. */
   list: (app?: string, limit = 50) =>
-    call<{ notifications: AppNotification[]; unread: number }>(
-      `/notifications?${new URLSearchParams({ ...(app ? { app } : {}), limit: String(limit) })}`,
-    ),
+    call<{ notifications: AppNotification[]; unread: number }>(`/notifications?${new URLSearchParams({ ...(app ? { app } : {}), limit: String(limit) })}`),
 
   markRead: (id: string) => call<{ ok: boolean }>(`/notifications/${encodeURIComponent(id)}/read`, { method: "POST", body: "{}" }),
 
   markAllRead: () => call<{ ok: boolean }>(`/read-all`, { method: "POST", body: "{}" }),
 };
-

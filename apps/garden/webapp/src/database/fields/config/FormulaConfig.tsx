@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Field, FieldConfig } from "@shared/model";
 
-const FUNCS = "if, empty, concat, join, length, lower, upper, trim, contains, replace, slice, format, toNumber, abs, round, ceil, floor, sqrt, pow, min, max, now, today, year, month, day, dateAdd, dateSubtract, dateBetween, formatDate";
+const FUNCS =
+  "if, empty, concat, join, length, lower, upper, trim, contains, replace, slice, format, toNumber, abs, round, ceil, floor, sqrt, pow, min, max, now, today, year, month, day, dateAdd, dateSubtract, dateBetween, formatDate";
 
 export function FormulaConfig({ field, fields, onSave }: { field: Field; fields: Field[]; onSave: (config: FieldConfig) => void }) {
   const [expr, setExpr] = useState(field.config.formula?.expression ?? "");
@@ -22,7 +23,12 @@ export function FormulaConfig({ field, fields, onSave }: { field: Field; fields:
         {fields
           .filter((f) => f.id !== field.id)
           .map((f) => (
-            <button key={f.id} type="button" onClick={() => insert(`prop("${f.name}")`)} className="rounded bg-ink/[0.05] px-1.5 py-0.5 text-[11.5px] hover:bg-ink/[0.1]">
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => insert(`prop("${f.name}")`)}
+              className="rounded bg-ink/[0.05] px-1.5 py-0.5 text-[11.5px] hover:bg-ink/[0.1]"
+            >
               {f.name}
             </button>
           ))}

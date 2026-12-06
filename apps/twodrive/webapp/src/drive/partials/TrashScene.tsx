@@ -82,7 +82,11 @@ export function TrashScene() {
             </thead>
             <tbody>
               {entries.map((entry) => (
-                <tr key={entry.id} className={cn("cursor-pointer border-b last:border-b-0 hover:bg-accent/50", selected.has(entry.id) && "bg-accent")} onClick={() => toggle(entry.id)}>
+                <tr
+                  key={entry.id}
+                  className={cn("cursor-pointer border-b last:border-b-0 hover:bg-accent/50", selected.has(entry.id) && "bg-accent")}
+                  onClick={() => toggle(entry.id)}
+                >
                   <td className="px-3 py-2">
                     <input type="checkbox" checked={selected.has(entry.id)} onChange={() => toggle(entry.id)} onClick={(e) => e.stopPropagation()} />
                   </td>

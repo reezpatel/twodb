@@ -51,7 +51,8 @@ function deriveConsoleUrl(): string | null {
 export function resolveConfig(c: TwoDbAuthConfig = {}) {
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
   // Runtime config injected into index.html by the app backend (core/twodb-core/src/webapp.ts) — one image, any domain.
-  const runtime = (typeof window !== "undefined" ? (window as unknown as { __TWODB_CONFIG__?: { twodbUrl?: string | null } }).__TWODB_CONFIG__ : undefined) ?? {};
+  const runtime =
+    (typeof window !== "undefined" ? (window as unknown as { __TWODB_CONFIG__?: { twodbUrl?: string | null } }).__TWODB_CONFIG__ : undefined) ?? {};
   const twodbUrl = (c.twodbUrl ?? runtime.twodbUrl ?? env.VITE_TWODB_UI_URL ?? deriveConsoleUrl() ?? devConsoleUrl()).replace(/\/+$/, "");
   return {
     twodbUrl,
@@ -93,10 +94,7 @@ export async function startLogin(cfg: ResolvedConfig, returnTo: string = window.
   const redirectUri = new URL(returnTo);
   redirectUri.search = "";
   redirectUri.hash = "";
-  sessionStorage.setItem(
-    `${cfg.storageKey}.${PENDING}`,
-    JSON.stringify({ verifier, state, redirectUri: redirectUri.toString(), returnTo }),
-  );
+  sessionStorage.setItem(`${cfg.storageKey}.${PENDING}`, JSON.stringify({ verifier, state, redirectUri: redirectUri.toString(), returnTo }));
   const url = new URL(`${cfg.twodbUrl}/authorize`);
   url.searchParams.set("redirect_uri", redirectUri.toString());
   url.searchParams.set("code_challenge", await challengeFor(verifier));
@@ -155,7 +153,11 @@ export async function fetchUser(cfg: ResolvedConfig, token: string): Promise<Two
 }
 
 export async function revokeToken(cfg: ResolvedConfig, token: string): Promise<void> {
-  await fetch(`${cfg.gatewayBase}/api/auth/sign-out`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: "{}" }).catch(() => {});
+  await fetch(`${cfg.gatewayBase}/api/auth/sign-out`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: "{}",
+  }).catch(() => {});
 }
 
 // Same-origin paths that carry the session: the app's own API (/api) and, on the console, the control-plane routes.

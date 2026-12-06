@@ -24,7 +24,12 @@ export function OptionSelect({ field, value, onChange, multi }: { field: Field; 
   const create = async () => {
     const name = q.trim();
     if (!name) return;
-    const option: SelectOption = { id: newId(), name, color: OPTION_COLORS[(options.length + 1) % OPTION_COLORS.length], ...(field.type === "status" ? { group: "todo" as const } : {}) };
+    const option: SelectOption = {
+      id: newId(),
+      name,
+      color: OPTION_COLORS[(options.length + 1) % OPTION_COLORS.length],
+      ...(field.type === "status" ? { group: "todo" as const } : {}),
+    };
     await garden.patchField(field.id, { config: { ...field.config, options: [...options, option] } });
     toggle(option.id);
   };
@@ -64,7 +69,12 @@ export function OptionSelect({ field, value, onChange, multi }: { field: Field; 
             <div key={g ?? "all"}>
               {g ? <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-semibold text-ink-muted">{groupLabel[g]}</div> : null}
               {list.map((o) => (
-                <button key={o.id} type="button" onClick={() => toggle(o.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1 hover:bg-ink/[0.06]">
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => toggle(o.id)}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1 hover:bg-ink/[0.06]"
+                >
                   <OptionPill option={o} />
                   <span className="flex-1" />
                   {selected.includes(o.id) ? <Check size={14} className="text-ink-muted" /> : null}
@@ -75,7 +85,8 @@ export function OptionSelect({ field, value, onChange, multi }: { field: Field; 
         })}
         {q.trim() && !exact ? (
           <button type="button" onClick={() => void create()} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-ink/[0.06]">
-            <Plus size={14} className="text-ink-muted" /> Create <OptionPill option={{ name: q.trim(), color: OPTION_COLORS[(options.length + 1) % OPTION_COLORS.length] }} />
+            <Plus size={14} className="text-ink-muted" /> Create{" "}
+            <OptionPill option={{ name: q.trim(), color: OPTION_COLORS[(options.length + 1) % OPTION_COLORS.length] }} />
           </button>
         ) : null}
         {!filtered.length && !q.trim() ? <div className="px-2 py-1.5 text-[13px] text-ink-muted">Type to create an option</div> : null}

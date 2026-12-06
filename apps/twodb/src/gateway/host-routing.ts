@@ -17,7 +17,10 @@ const CONTROL_PLANE_HOSTS = new Set(["console", "twodb"]);
 const MACHINE_PATH = /^\/apps\/dispatch\/api\/runner-ws(?:[/?]|$)/;
 
 function normalizeRootDomain(value: string | undefined): string | null {
-  const domain = value?.trim().toLowerCase().replace(/^\.+|\.+$/g, "");
+  const domain = value
+    ?.trim()
+    .toLowerCase()
+    .replace(/^\.+|\.+$/g, "");
   return domain || null;
 }
 

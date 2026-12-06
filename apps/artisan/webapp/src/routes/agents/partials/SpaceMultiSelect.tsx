@@ -3,7 +3,12 @@ import { cn } from "../../../lib/cn.js";
 import type { SpaceInfo } from "../../../lib/artisan-client.js";
 
 /** Pick one or more spaces (at least one stays selected). Rendered as toggle chips. */
-export function SpaceMultiSelect({ spaces, value, onChange, disabled }: {
+export function SpaceMultiSelect({
+  spaces,
+  value,
+  onChange,
+  disabled,
+}: {
   spaces: SpaceInfo[];
   value: string[];
   onChange: (ids: string[]) => void;

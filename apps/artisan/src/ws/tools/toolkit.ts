@@ -40,9 +40,7 @@ export function toolkitTools(toolkit: ToolkitClient): ToolSpec[] {
           const key = t.instanceName;
           byOwner.set(key, [...(byOwner.get(key) ?? []), t]);
         }
-        return [...byOwner.entries()]
-          .map(([owner, list]) => `${owner}:\n${list.map(toolLine).join("\n")}`)
-          .join("\n\n");
+        return [...byOwner.entries()].map(([owner, list]) => `${owner}:\n${list.map(toolLine).join("\n")}`).join("\n\n");
       },
     },
     {
@@ -55,7 +53,9 @@ export function toolkitTools(toolkit: ToolkitClient): ToolSpec[] {
         required: ["query"],
       },
       async execute(args, ctx) {
-        const query = String(args.query ?? "").trim().toLowerCase();
+        const query = String(args.query ?? "")
+          .trim()
+          .toLowerCase();
         if (!query) return fail("query is required");
         const tools = await visibleTools(ctx);
         const hits = tools.filter((t) => t.name.toLowerCase().includes(query) || t.description.toLowerCase().includes(query));
@@ -149,7 +149,8 @@ function twodbAppTools(): ToolSpec[] {
       description: "Lists one app's enabled tools — name, HTTP method and one-line description. Use get_app_tool for a tool's parameters.",
       parameters: { type: "object", properties: { app: { type: "string", description: "App slug from get_apps" } }, required: ["app"] },
       async execute(args, ctx) {
-        const app = str(args.app); if (!app) return fail("app is required");
+        const app = str(args.app);
+        if (!app) return fail("app is required");
         try {
           const tools = await ctx.toolkit.twodbAppTools(ctx.session.workspace_id, ctx.agent.id, ctx.session.space_id, app);
           if (tools.length === 0) return `no tools of "${app}" are enabled for you — call get_apps`;
@@ -168,11 +169,16 @@ function twodbAppTools(): ToolSpec[] {
         required: ["app", "tool"],
       },
       async execute(args, ctx) {
-        const app = str(args.app); if (!app) return fail("app is required");
-        const tool = str(args.tool); if (!tool) return fail("tool is required");
+        const app = str(args.app);
+        if (!app) return fail("app is required");
+        const tool = str(args.tool);
+        if (!tool) return fail("tool is required");
         try {
           const t = await ctx.toolkit.twodbAppTool(ctx.session.workspace_id, ctx.agent.id, ctx.session.space_id, app, tool);
-          const lines = t.params.map((p) => `  ${p.name} (${[p.type, p.required ? "required" : "optional", ...(p.options?.length ? [`one of: ${p.options.join(", ")}`] : [])].join(", ")})${p.description ? `: ${p.description}` : ""}`);
+          const lines = t.params.map(
+            (p) =>
+              `  ${p.name} (${[p.type, p.required ? "required" : "optional", ...(p.options?.length ? [`one of: ${p.options.join(", ")}`] : [])].join(", ")})${p.description ? `: ${p.description}` : ""}`,
+          );
           return `${t.app}/${t.name} [${t.method}] — ${t.description}\nparameters:${lines.length ? `\n${lines.join("\n")}` : " none"}`;
         } catch (err) {
           return fail((err as Error).message);
@@ -194,8 +200,10 @@ function twodbAppTools(): ToolSpec[] {
         required: ["app", "tool"],
       },
       async execute(args, ctx) {
-        const app = str(args.app); if (!app) return fail("app is required");
-        const tool = str(args.tool); if (!tool) return fail("tool is required");
+        const app = str(args.app);
+        if (!app) return fail("app is required");
+        const tool = str(args.tool);
+        if (!tool) return fail("tool is required");
         const params = (args.params ?? {}) as Record<string, unknown>;
         if (params === null || typeof params !== "object" || Array.isArray(params)) return fail("params must be an object");
         try {

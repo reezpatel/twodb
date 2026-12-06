@@ -114,21 +114,22 @@ function NavSidebar({
     setWidth(clamp(width + (event.key === "ArrowRight" ? KEYBOARD_STEP : -KEYBOARD_STEP)));
   };
 
-  const resizeHandle = resizable && open && !isOverlay ? (
-    <div
-      data-slot="nav-sidebar-resize-handle"
-      role="separator"
-      aria-label="Resize sidebar"
-      aria-orientation="vertical"
-      aria-valuemin={minWidth}
-      aria-valuemax={maxWidth}
-      aria-valuenow={width}
-      tabIndex={0}
-      className="absolute inset-y-0 right-0 z-10 w-1.5 translate-x-1/2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:right-1/2 after:w-px after:bg-transparent after:transition-colors hover:after:bg-ion-deep focus-visible:after:bg-ion-deep"
-      onPointerDown={startResize}
-      onKeyDown={resizeWithKeyboard}
-    />
-  ) : null;
+  const resizeHandle =
+    resizable && open && !isOverlay ? (
+      <div
+        data-slot="nav-sidebar-resize-handle"
+        role="separator"
+        aria-label="Resize sidebar"
+        aria-orientation="vertical"
+        aria-valuemin={minWidth}
+        aria-valuemax={maxWidth}
+        aria-valuenow={width}
+        tabIndex={0}
+        className="absolute inset-y-0 right-0 z-10 w-1.5 translate-x-1/2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:right-1/2 after:w-px after:bg-transparent after:transition-colors hover:after:bg-ion-deep focus-visible:after:bg-ion-deep"
+        onPointerDown={startResize}
+        onKeyDown={resizeWithKeyboard}
+      />
+    ) : null;
 
   const body = (
     <div className="flex h-full flex-col p-3" style={isOverlay ? undefined : { width }}>
@@ -188,7 +189,10 @@ function NavSidebar({
     <div
       data-slot="nav-sidebar"
       aria-hidden={!open}
-      className={cn("relative h-full shrink-0 overflow-hidden border-r border-outline/50 bg-card/50 transition-[width,opacity] duration-300 ease-in-out", className)}
+      className={cn(
+        "relative h-full shrink-0 overflow-hidden border-r border-outline/50 bg-card/50 transition-[width,opacity] duration-300 ease-in-out",
+        className,
+      )}
       style={{ width: open ? width : 0, opacity: open ? 1 : 0 }}
     >
       {resizeHandle}

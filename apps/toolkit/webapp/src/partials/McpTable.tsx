@@ -18,7 +18,18 @@ export function McpTable(props: McpTableProps) {
       {!props.servers.length ? (
         <TableEmpty>No MCP servers yet — add one or import your editor's mcpServers JSON.</TableEmpty>
       ) : (
-        <DataTable columns={["Name", "Status", { label: "Transport", mobile: false }, { label: "URL", mobile: false }, { label: "Spaces", mobile: false }, { label: "Agents", mobile: false }, ""]} minWidth={820}>
+        <DataTable
+          columns={[
+            "Name",
+            "Status",
+            { label: "Transport", mobile: false },
+            { label: "URL", mobile: false },
+            { label: "Spaces", mobile: false },
+            { label: "Agents", mobile: false },
+            "",
+          ]}
+          minWidth={820}
+        >
           {props.servers.map((s) => (
             <Tr key={s.id} onClick={() => props.onOpen(s)}>
               <Td className="font-mono font-medium text-ink">
@@ -27,11 +38,21 @@ export function McpTable(props: McpTableProps) {
                   {s.name}
                 </span>
               </Td>
-              <Td><Badge tone={s.enabled ? "success" : "neutral"}>{s.enabled ? "enabled" : "disabled"}</Badge></Td>
-              <Td hideOnMobile><Badge>{s.transport}</Badge></Td>
-              <Td hideOnMobile className="max-w-[22rem] truncate font-mono text-ink-muted"><span title={s.url}>{s.url}</span></Td>
-              <Td hideOnMobile className="text-ink-muted">{s.scope.all ? "All spaces" : `${s.scope.ids.length} space${s.scope.ids.length === 1 ? "" : "s"}`}</Td>
-              <Td hideOnMobile className="text-ink-muted">{s.agentIds.length === 0 ? "All agents" : `${s.agentIds.length} agent${s.agentIds.length === 1 ? "" : "s"}`}</Td>
+              <Td>
+                <Badge tone={s.enabled ? "success" : "neutral"}>{s.enabled ? "enabled" : "disabled"}</Badge>
+              </Td>
+              <Td hideOnMobile>
+                <Badge>{s.transport}</Badge>
+              </Td>
+              <Td hideOnMobile className="max-w-[22rem] truncate font-mono text-ink-muted">
+                <span title={s.url}>{s.url}</span>
+              </Td>
+              <Td hideOnMobile className="text-ink-muted">
+                {s.scope.all ? "All spaces" : `${s.scope.ids.length} space${s.scope.ids.length === 1 ? "" : "s"}`}
+              </Td>
+              <Td hideOnMobile className="text-ink-muted">
+                {s.agentIds.length === 0 ? "All agents" : `${s.agentIds.length} agent${s.agentIds.length === 1 ? "" : "s"}`}
+              </Td>
               <Td className="text-right">
                 <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                   <Button size="sm" variant="secondary" onClick={() => props.onEdit(s)}>

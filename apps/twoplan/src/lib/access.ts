@@ -33,9 +33,7 @@ export async function resolveTicket(ctx: Ctx, ref: string) {
     .selectAll("ticket")
     .select(["project.key as project_key", "project.workspace_id as workspace_id", "project.name as project_name"])
     .where("project.workspace_id", "=", ctx.workspaceId);
-  q = m
-    ? q.where("project.key", "=", m[1].toUpperCase()).where("ticket.sequence_number", "=", Number(m[2]))
-    : q.where("ticket.id", "=", ref);
+  q = m ? q.where("project.key", "=", m[1].toUpperCase()).where("ticket.sequence_number", "=", Number(m[2])) : q.where("ticket.id", "=", ref);
   const row = await q.executeTakeFirst();
   if (!row) throw notFound("ticket_not_found");
   return row as unknown as Record<string, any> & { id: string; project_id: string; project_key: string; sequence_number: number; title: string };
@@ -44,7 +42,12 @@ export async function resolveTicket(ctx: Ctx, ref: string) {
 /** Asserts a child row (by table + id) belongs to the given project. */
 export async function assertInProject(ctx: Ctx, table: string, id: string | null | undefined, projectId: string, label = table) {
   if (!id) return;
-  const row = await ctx.db.selectFrom(table as any).select("id").where("id", "=", id).where("project_id", "=", projectId).executeTakeFirst();
+  const row = await ctx.db
+    .selectFrom(table as any)
+    .select("id")
+    .where("id", "=", id)
+    .where("project_id", "=", projectId)
+    .executeTakeFirst();
   if (!row) throw badRequest(`${label} does not belong to this project`);
 }
 

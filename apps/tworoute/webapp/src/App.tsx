@@ -91,14 +91,7 @@ function ShellRoutes() {
     actions: (
       <div className="flex items-center gap-2">
         {activeConnection ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="lg:hidden"
-            aria-label="Toggle connection details"
-            aria-expanded={detailOpen}
-            onClick={toggleDetail}
-          >
+          <Button size="sm" variant="ghost" className="lg:hidden" aria-label="Toggle connection details" aria-expanded={detailOpen} onClick={toggleDetail}>
             Details
           </Button>
         ) : null}
@@ -130,9 +123,7 @@ function ShellRoutes() {
         void installPrompt.install().then((result) => {
           // No native prompt available (e.g. iOS Safari) — guide the user.
           if (result === "manual") {
-            window.alert(
-              "To install TwoRoute: open the browser's share menu and choose “Add to Home Screen”.",
-            );
+            window.alert("To install TwoRoute: open the browser's share menu and choose “Add to Home Screen”.");
           }
         });
       }}

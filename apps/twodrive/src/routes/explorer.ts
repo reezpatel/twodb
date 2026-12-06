@@ -107,7 +107,7 @@ export function registerExplorerRoutes(app: FastifyInstance, ctx: Ctx) {
       const body = typeof raw === "string" ? Buffer.from(raw) : raw;
       if (!Buffer.isBuffer(body) || body.length === 0) return reply.code(400).send({ error: "empty body" });
       const entry = await putFile(db, auth.workspaceId, resolved, query.path, body, {
-        mimeType: (req.headers["content-type"] ?? undefined) ?? undefined,
+        mimeType: req.headers["content-type"] ?? undefined ?? undefined,
       });
       return entryToDto(entry);
     } catch (e) {
@@ -376,11 +376,7 @@ export function registerExplorerRoutes(app: FastifyInstance, ctx: Ctx) {
     const auth = readForwardedContext(req);
     if (!auth) return unauthorized(reply);
     const { storageId, token } = req.params as { storageId: string; token: string };
-    await db
-      .deleteFrom("drive_share_link")
-      .where("virtual_storage_id", "=", storageId)
-      .where("token", "=", token)
-      .execute();
+    await db.deleteFrom("drive_share_link").where("virtual_storage_id", "=", storageId).where("token", "=", token).execute();
     return { ok: true };
   });
 }

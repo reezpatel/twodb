@@ -30,7 +30,12 @@ function start(t, i, attempt = 0) {
   const started = Date.now();
   const child = spawn("pnpm", ["moon", "run", `${t.id}:dev`], { stdio: ["ignore", "pipe", "pipe"], detached: true });
   children.set(t.id, child);
-  const out = (buf) => buf.toString().split("\n").filter(Boolean).forEach((l) => console.log(tag + l));
+  const out = (buf) =>
+    buf
+      .toString()
+      .split("\n")
+      .filter(Boolean)
+      .forEach((l) => console.log(tag + l));
   child.stdout.on("data", out);
   child.stderr.on("data", out);
   child.on("exit", (code) => {
@@ -49,7 +54,10 @@ targets.forEach((t, i) => start(t, i));
 
 const stop = () => {
   stopping = true;
-  for (const c of children.values()) try { process.kill(-c.pid, "SIGTERM"); } catch {}
+  for (const c of children.values())
+    try {
+      process.kill(-c.pid, "SIGTERM");
+    } catch {}
   setTimeout(() => process.exit(0), 500);
 };
 process.on("SIGINT", stop);

@@ -33,22 +33,51 @@ const CSV_FIELDS = [
 ] as const;
 
 const HEADER_ALIASES: Record<string, string> = {
-  name: "name", title: "name", item: "name",
-  label: "code", code: "code", barcode: "code",
-  category: "category", type: "category",
-  quantity: "quantity", qty: "quantity", count: "quantity",
-  unit: "unit", units: "unit",
-  minstock: "minQuantity", minquantity: "minQuantity", min: "minQuantity", reorder: "minQuantity",
-  location: "location", place: "location", box: "location", bin: "location",
-  tags: "tags", groups: "tags",
-  barcodes: "barcodes", ean: "barcodes", upc: "barcodes", manufacturerbarcode: "barcodes",
-  partnumber: "mpn", mpn: "mpn", sku: "mpn",
-  manufacturer: "manufacturer", brand: "manufacturer",
-  supplier: "supplier", vendor: "supplier", store: "supplier",
-  unitcost: "unitCost", cost: "unitCost", price: "unitCost",
-  purchaseurl: "purchaseUrl", url: "purchaseUrl", link: "purchaseUrl",
-  datasheeturl: "datasheetUrl", datasheet: "datasheetUrl",
-  description: "description", notes: "notes",
+  name: "name",
+  title: "name",
+  item: "name",
+  label: "code",
+  code: "code",
+  barcode: "code",
+  category: "category",
+  type: "category",
+  quantity: "quantity",
+  qty: "quantity",
+  count: "quantity",
+  unit: "unit",
+  units: "unit",
+  minstock: "minQuantity",
+  minquantity: "minQuantity",
+  min: "minQuantity",
+  reorder: "minQuantity",
+  location: "location",
+  place: "location",
+  box: "location",
+  bin: "location",
+  tags: "tags",
+  groups: "tags",
+  barcodes: "barcodes",
+  ean: "barcodes",
+  upc: "barcodes",
+  manufacturerbarcode: "barcodes",
+  partnumber: "mpn",
+  mpn: "mpn",
+  sku: "mpn",
+  manufacturer: "manufacturer",
+  brand: "manufacturer",
+  supplier: "supplier",
+  vendor: "supplier",
+  store: "supplier",
+  unitcost: "unitCost",
+  cost: "unitCost",
+  price: "unitCost",
+  purchaseurl: "purchaseUrl",
+  url: "purchaseUrl",
+  link: "purchaseUrl",
+  datasheeturl: "datasheetUrl",
+  datasheet: "datasheetUrl",
+  description: "description",
+  notes: "notes",
 };
 
 export function registerMiscRoutes(app: FastifyInstance, { db }: Ctx) {
@@ -77,7 +106,14 @@ export function registerMiscRoutes(app: FastifyInstance, { db }: Ctx) {
         .limit(8)
         .execute();
       const recentRows = await db.selectFrom("tt_item").selectAll().where("workspace_id", "=", ws).orderBy("created_at", "desc").limit(8).execute();
-      const favRows = await db.selectFrom("tt_item").selectAll().where("workspace_id", "=", ws).where("favorite", "=", true).orderBy("name").limit(12).execute();
+      const favRows = await db
+        .selectFrom("tt_item")
+        .selectAll()
+        .where("workspace_id", "=", ws)
+        .where("favorite", "=", true)
+        .orderBy("name")
+        .limit(12)
+        .execute();
       return {
         totals: { ...totals.rows[0], locations: tree.byId.size },
         categories: categories.rows,
@@ -172,21 +208,46 @@ export function registerMiscRoutes(app: FastifyInstance, { db }: Ctx) {
 
       const tree = await LocationTree.load(db, ws);
       const pathIndex = new Map<string, string>();
-      for (const id of tree.byId.keys()) pathIndex.set(tree.pathText(id).toLowerCase().replace(/\s*[›>/]\s*/g, ">"), id);
+      for (const id of tree.byId.keys())
+        pathIndex.set(
+          tree
+            .pathText(id)
+            .toLowerCase()
+            .replace(/\s*[›>/]\s*/g, ">"),
+          id,
+        );
 
       const ensurePath = async (text: string): Promise<string | null> => {
-        const parts = text.split(/\s*[›>/]\s*/).map((p) => p.trim()).filter(Boolean);
+        const parts = text
+          .split(/\s*[›>/]\s*/)
+          .map((p) => p.trim())
+          .filter(Boolean);
         if (!parts.length) return null;
         let parent: string | null = null;
         for (let i = 0; i < parts.length; i++) {
-          const key = parts.slice(0, i + 1).join(">").toLowerCase();
+          const key = parts
+            .slice(0, i + 1)
+            .join(">")
+            .toLowerCase();
           let id = pathIndex.get(key);
           if (!id) {
             id = ulid();
             if (!body.dryRun) {
               await db
                 .insertInto("tt_location")
-                .values({ id, workspace_id: ws, code: null, name: parts[i], kind: i === parts.length - 1 ? "box" : "shelf", parent_id: parent, description: "", color: null, image_id: null, created_at: new Date(), updated_at: new Date() })
+                .values({
+                  id,
+                  workspace_id: ws,
+                  code: null,
+                  name: parts[i],
+                  kind: i === parts.length - 1 ? "box" : "shelf",
+                  parent_id: parent,
+                  description: "",
+                  color: null,
+                  image_id: null,
+                  created_at: new Date(),
+                  updated_at: new Date(),
+                })
                 .execute();
             }
             pathIndex.set(key, id);
@@ -206,7 +267,13 @@ export function registerMiscRoutes(app: FastifyInstance, { db }: Ctx) {
           continue;
         }
         const num = (v?: string) => (v ? Number(v.replace(/[^0-9.\-]/g, "")) : undefined);
-        const list = (v?: string) => (v ? v.split(/[;,|]/).map((s) => s.trim()).filter(Boolean) : undefined);
+        const list = (v?: string) =>
+          v
+            ? v
+                .split(/[;,|]/)
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : undefined;
         try {
           const input: ItemInput = {
             name: rec.name,
@@ -243,7 +310,13 @@ export function registerMiscRoutes(app: FastifyInstance, { db }: Ctx) {
         }
       }
       if (!body.dryRun && created)
-        await logActivity(db, ws, userId, { targetKind: "item", targetId: "import", targetName: `CSV import (${created} items)`, action: "imported", detail: { created, errors: errors.length } });
+        await logActivity(db, ws, userId, {
+          targetKind: "item",
+          targetId: "import",
+          targetName: `CSV import (${created} items)`,
+          action: "imported",
+          detail: { created, errors: errors.length },
+        });
       return { created, errors, dryRun: !!body.dryRun, columns: header };
     }),
   );

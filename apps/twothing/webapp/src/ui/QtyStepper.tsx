@@ -28,7 +28,9 @@ export function QtyStepper({
         <Minus className={size === "lg" ? "size-5" : "size-3.5"} />
       </button>
       <div className={cn("min-w-14 text-center leading-tight", size === "lg" && "min-w-20")}>
-        <div className={cn("font-semibold tabular-nums", size === "lg" ? "text-2xl" : size === "sm" ? "text-sm" : "text-base", low && "text-destructive")}>{formatQty(quantity)}</div>
+        <div className={cn("font-semibold tabular-nums", size === "lg" ? "text-2xl" : size === "sm" ? "text-sm" : "text-base", low && "text-destructive")}>
+          {formatQty(quantity)}
+        </div>
         <div className="text-[10px] uppercase tracking-wider text-ink-muted">{unit}</div>
       </div>
       <button type="button" aria-label="Add one" className={btn} onClick={() => onDelta(1)}>

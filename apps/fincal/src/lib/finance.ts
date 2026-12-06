@@ -44,8 +44,21 @@ export async function loadLiabilities(ctx: Ctx, spaceId: string) {
 }
 
 export const assetGroup = (cls: string) =>
-  cls === "stock" || cls === "etf" ? "Equity" : cls === "mutual_fund" ? "Mutual funds" : ["gold", "silver", "platinum"].includes(cls) ? "Metals"
-  : ["fd", "rd", "bond"].includes(cls) ? "Fixed income" : ["ppf", "epf", "nps"].includes(cls) ? "Retirement funds" : cls === "crypto" ? "Crypto" : cls === "real_estate" ? "Real estate" : "Other";
+  cls === "stock" || cls === "etf"
+    ? "Equity"
+    : cls === "mutual_fund"
+      ? "Mutual funds"
+      : ["gold", "silver", "platinum"].includes(cls)
+        ? "Metals"
+        : ["fd", "rd", "bond"].includes(cls)
+          ? "Fixed income"
+          : ["ppf", "epf", "nps"].includes(cls)
+            ? "Retirement funds"
+            : cls === "crypto"
+              ? "Crypto"
+              : cls === "real_estate"
+                ? "Real estate"
+                : "Other";
 
 export interface NetWorth {
   assets: number;
@@ -67,10 +80,16 @@ export function summarize(accounts: any[], holdings: any[], liabilities: any[]):
   for (const h of holdings) groups.set(assetGroup(h.assetClass), (groups.get(assetGroup(h.assetClass)) ?? 0) + h.value);
   const investments = holdings.reduce((s, h) => s + h.value, 0);
   const loans = liabilities.reduce((s, l) => s + l.outstanding, 0);
-  const assets = cash + investments, liab = cardDues + loans;
+  const assets = cash + investments,
+    liab = cardDues + loans;
   return {
-    assets: round2(assets), liabilities: round2(liab), netWorth: round2(assets - liab), cash: round2(cash), investments: round2(investments),
-    cardDues: round2(cardDues), loans: round2(loans),
+    assets: round2(assets),
+    liabilities: round2(liab),
+    netWorth: round2(assets - liab),
+    cash: round2(cash),
+    investments: round2(investments),
+    cardDues: round2(cardDues),
+    loans: round2(loans),
     byGroup: [...(cash > 0 ? [{ name: "Cash & bank", value: round2(cash) }] : []), ...[...groups].map(([name, value]) => ({ name, value: round2(value) }))],
   };
 }
@@ -85,21 +104,33 @@ export async function upsertSnapshot(ctx: Ctx, spaceId: string, s: NetWorth) {
   await sql`
     insert into networth_snapshot (space_id, workspace_id, date, assets, liabilities, net_worth, breakdown)
     values (${spaceId}, ${ctx.workspaceId}, current_date, ${s.assets}, ${s.liabilities}, ${s.netWorth}, ${JSON.stringify({ byGroup: s.byGroup, cash: s.cash, investments: s.investments, cardDues: s.cardDues, loans: s.loans })}::jsonb)
-    on conflict (space_id, date) do update set assets = excluded.assets, liabilities = excluded.liabilities, net_worth = excluded.net_worth, breakdown = excluded.breakdown`.execute(ctx.db);
+    on conflict (space_id, date) do update set assets = excluded.assets, liabilities = excluded.liabilities, net_worth = excluded.net_worth, breakdown = excluded.breakdown`.execute(
+    ctx.db,
+  );
 }
 
 export const DEFAULT_CATEGORIES: { name: string; kind: "expense" | "income"; color: string }[] = [
-  { name: "Groceries", kind: "expense", color: "#22c55e" }, { name: "Dining out", kind: "expense", color: "#f97316" },
-  { name: "Rent & housing", kind: "expense", color: "#6366f1" }, { name: "Utilities & bills", kind: "expense", color: "#0ea5e9" },
-  { name: "Transport & fuel", kind: "expense", color: "#eab308" }, { name: "Shopping", kind: "expense", color: "#ec4899" },
-  { name: "Health", kind: "expense", color: "#ef4444" }, { name: "Education", kind: "expense", color: "#8b5cf6" },
-  { name: "Entertainment", kind: "expense", color: "#14b8a6" }, { name: "Travel", kind: "expense", color: "#06b6d4" },
-  { name: "Insurance", kind: "expense", color: "#64748b" }, { name: "EMI & loans", kind: "expense", color: "#b45309" },
-  { name: "Subscriptions", kind: "expense", color: "#a855f7" }, { name: "Gifts & donations", kind: "expense", color: "#f43f5e" },
+  { name: "Groceries", kind: "expense", color: "#22c55e" },
+  { name: "Dining out", kind: "expense", color: "#f97316" },
+  { name: "Rent & housing", kind: "expense", color: "#6366f1" },
+  { name: "Utilities & bills", kind: "expense", color: "#0ea5e9" },
+  { name: "Transport & fuel", kind: "expense", color: "#eab308" },
+  { name: "Shopping", kind: "expense", color: "#ec4899" },
+  { name: "Health", kind: "expense", color: "#ef4444" },
+  { name: "Education", kind: "expense", color: "#8b5cf6" },
+  { name: "Entertainment", kind: "expense", color: "#14b8a6" },
+  { name: "Travel", kind: "expense", color: "#06b6d4" },
+  { name: "Insurance", kind: "expense", color: "#64748b" },
+  { name: "EMI & loans", kind: "expense", color: "#b45309" },
+  { name: "Subscriptions", kind: "expense", color: "#a855f7" },
+  { name: "Gifts & donations", kind: "expense", color: "#f43f5e" },
   { name: "Other", kind: "expense", color: "#9ca3af" },
-  { name: "Salary", kind: "income", color: "#16a34a" }, { name: "Business", kind: "income", color: "#0d9488" },
-  { name: "Interest & dividends", kind: "income", color: "#2563eb" }, { name: "Rental", kind: "income", color: "#7c3aed" },
-  { name: "Refunds", kind: "income", color: "#ca8a04" }, { name: "Other income", kind: "income", color: "#9ca3af" },
+  { name: "Salary", kind: "income", color: "#16a34a" },
+  { name: "Business", kind: "income", color: "#0d9488" },
+  { name: "Interest & dividends", kind: "income", color: "#2563eb" },
+  { name: "Rental", kind: "income", color: "#7c3aed" },
+  { name: "Refunds", kind: "income", color: "#ca8a04" },
+  { name: "Other income", kind: "income", color: "#9ca3af" },
 ];
 
 /** First touch of a space seeds the default categories (once; deleting them later never re-seeds). */
@@ -110,7 +141,19 @@ export async function ensureSeeded(ctx: Ctx, spaceId: string) {
     returning seeded`.execute(ctx.db);
   if (!res.rows.length) return;
   const { ulid } = await import("ulid");
-  await ctx.db.insertInto("category")
-    .values(DEFAULT_CATEGORIES.map((c, i) => ({ id: ulid(), workspace_id: ctx.workspaceId, space_id: spaceId, name: c.name, kind: c.kind, color: c.color, position: i })))
-    .onConflict((oc: any) => oc.doNothing()).execute();
+  await ctx.db
+    .insertInto("category")
+    .values(
+      DEFAULT_CATEGORIES.map((c, i) => ({
+        id: ulid(),
+        workspace_id: ctx.workspaceId,
+        space_id: spaceId,
+        name: c.name,
+        kind: c.kind,
+        color: c.color,
+        position: i,
+      })),
+    )
+    .onConflict((oc: any) => oc.doNothing())
+    .execute();
 }

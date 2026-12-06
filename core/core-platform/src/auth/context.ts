@@ -63,16 +63,17 @@ export async function resolveAuthContext(options: ResolveAuthContextOptions): Pr
   const session = await options.authEngine.api.getSession({ headers: options.headers });
   if (!session?.user) return null;
 
-  const workspaceId =
-    options.requestedWorkspaceId ??
-    (await options.workspacePlatform.listWorkspacesForUser(session.user.id))[0]?.id;
+  const workspaceId = options.requestedWorkspaceId ?? (await options.workspacePlatform.listWorkspacesForUser(session.user.id))[0]?.id;
   if (!workspaceId) return null;
 
   const membership = await options.workspacePlatform.isWorkspaceMember(workspaceId, session.user.id);
   if (!membership) return null;
 
   const spaceIds = options.requestedSpaceIds
-    ? options.requestedSpaceIds.split(",").map((s) => s.trim()).filter(Boolean)
+    ? options.requestedSpaceIds
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
     : [];
 
   return {

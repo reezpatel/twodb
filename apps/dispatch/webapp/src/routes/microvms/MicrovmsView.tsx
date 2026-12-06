@@ -20,9 +20,7 @@ export function MicrovmsView() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 text-[13px] text-ink-muted">
-          Lightweight virtual machines running on your runners.
-        </p>
+        <p className="min-w-0 text-[13px] text-ink-muted">Lightweight virtual machines running on your runners.</p>
         <Button size="sm" variant="primary" onClick={() => setBootOpen(true)}>
           <Plus className="size-3.5" />
           Boot microvm

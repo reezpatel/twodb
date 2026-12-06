@@ -25,7 +25,12 @@ export function AppRow({ app, running, busy, onAction, onRotateToken, onRemove }
   const state = appState(app);
   const available = isAvailable(app);
   return (
-    <div className={cn("group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 transition-colors hover:bg-stone/50 has-[a:focus-visible]:bg-stone/50 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ion-deep", APP_COLUMNS)}>
+    <div
+      className={cn(
+        "group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 transition-colors hover:bg-stone/50 has-[a:focus-visible]:bg-stone/50 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ion-deep",
+        APP_COLUMNS,
+      )}
+    >
       <div className="min-w-0">
         <Link
           to={`/app/${app.slug}/endpoints`}

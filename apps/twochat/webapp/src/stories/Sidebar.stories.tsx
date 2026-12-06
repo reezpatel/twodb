@@ -107,15 +107,21 @@ export const ListTabs: StoryObj = {
     <div className="flex flex-col gap-6 p-6">
       <div>
         <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">default list active</p>
-        <div className="w-72"><ListGroupTabs lists={lists} activeId="list_default" onSelect={noop} onAdd={noop} /></div>
+        <div className="w-72">
+          <ListGroupTabs lists={lists} activeId="list_default" onSelect={noop} onAdd={noop} />
+        </div>
       </div>
       <div>
         <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">custom list active</p>
-        <div className="w-72"><ListGroupTabs lists={lists} activeId="list_personal" onSelect={noop} onAdd={noop} /></div>
+        <div className="w-72">
+          <ListGroupTabs lists={lists} activeId="list_personal" onSelect={noop} onAdd={noop} />
+        </div>
       </div>
       <div>
         <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">single list</p>
-        <div className="w-72"><ListGroupTabs lists={[lists[0]]} activeId="list_default" onSelect={noop} onAdd={noop} /></div>
+        <div className="w-72">
+          <ListGroupTabs lists={[lists[0]]} activeId="list_default" onSelect={noop} onAdd={noop} />
+        </div>
       </div>
     </div>
   ),
@@ -128,7 +134,11 @@ export const ChatRows: StoryObj = {
     <ul className="flex w-72 flex-col gap-0.5 p-3">
       <SidebarChatRow
         active
-        avatar={<span className="grid size-9 shrink-0 place-items-center rounded-xl border border-primary/15 bg-primary/10 text-primary"><Hash size={16} /></span>}
+        avatar={
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+            <Hash size={16} />
+          </span>
+        }
         label="engineering"
         preview="Ada: fixed it — see the PR"
         unread={0}
@@ -136,7 +146,11 @@ export const ChatRows: StoryObj = {
       />
       <SidebarChatRow
         active={false}
-        avatar={<span className="grid size-9 shrink-0 place-items-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-600"><LockKeyhole size={15} /></span>}
+        avatar={
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-600">
+            <LockKeyhole size={15} />
+          </span>
+        }
         label="deploys (read-only)"
         preview="deploy #482 ok"
         unread={99}
@@ -152,7 +166,14 @@ export const ChatRows: StoryObj = {
       />
       <SidebarChatRow
         active={false}
-        avatar={<span className="relative flex items-end"><span className="grid size-9 place-items-center rounded-full bg-primary/15 text-primary">🤖</span><span className="absolute -bottom-0.5 -right-0.5"><PresenceDot status="bot" /></span></span>}
+        avatar={
+          <span className="relative flex items-end">
+            <span className="grid size-9 place-items-center rounded-full bg-primary/15 text-primary">🤖</span>
+            <span className="absolute -bottom-0.5 -right-0.5">
+              <PresenceDot status="bot" />
+            </span>
+          </span>
+        }
         label="Scout"
         preview="digest ready"
         unread={0}
@@ -160,7 +181,11 @@ export const ChatRows: StoryObj = {
       />
       <SidebarChatRow
         active={false}
-        avatar={<span className="grid size-9 shrink-0 place-items-center rounded-xl border border-primary/15 bg-primary/10 text-primary"><Plus size={16} /></span>}
+        avatar={
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+            <Plus size={16} />
+          </span>
+        }
         label="very-long-conversation-name-that-truncates"
         preview="a preview that also truncates after some length"
         unread={0}

@@ -25,14 +25,8 @@ export function buildAppCommand(manifest: EndpointJson, getCtx: () => CliContext
   return appCmd;
 }
 
-function buildEndpointCommand(
-  manifest: EndpointJson,
-  endpoint: EndpointJsonEndpoint,
-  getCtx: () => CliContext,
-): Command {
-  const cmd = new Command(endpoint.name).description(
-    `${endpoint.description} (${endpoint.method} ${endpoint.path}, auth: ${endpoint.auth})`,
-  );
+function buildEndpointCommand(manifest: EndpointJson, endpoint: EndpointJsonEndpoint, getCtx: () => CliContext): Command {
+  const cmd = new Command(endpoint.name).description(`${endpoint.description} (${endpoint.method} ${endpoint.path}, auth: ${endpoint.auth})`);
 
   for (const param of pathParamNames(endpoint.path)) {
     cmd.requiredOption(`--${param} <value>`, `path param: ${param}`);

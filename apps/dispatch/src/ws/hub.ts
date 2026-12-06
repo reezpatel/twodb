@@ -61,9 +61,15 @@ export class DispatchHub {
   /** runId -> runner running it. Upload urls are only minted for runs dispatch itself started on that runner. */
   private pipelineRuns = new Map<string, string>();
 
-  beginPipelineRun(runId: string, runnerId: string): void { this.pipelineRuns.set(runId, runnerId); }
-  endPipelineRun(runId: string): void { this.pipelineRuns.delete(runId); }
-  pipelineRunOwner(runId: string): string | undefined { return this.pipelineRuns.get(runId); }
+  beginPipelineRun(runId: string, runnerId: string): void {
+    this.pipelineRuns.set(runId, runnerId);
+  }
+  endPipelineRun(runId: string): void {
+    this.pipelineRuns.delete(runId);
+  }
+  pipelineRunOwner(runId: string): string | undefined {
+    return this.pipelineRuns.get(runId);
+  }
 
   constructor(private repo: DispatchRepo) {}
 
@@ -73,7 +79,11 @@ export class DispatchHub {
       // Mark the replaced socket so its close handler doesn't unregister
       // the fresh registration (dropRunner would wipe the new entry).
       this.replaced.add(prev.socket);
-      try { prev.socket.close(); } catch { /* replaced */ }
+      try {
+        prev.socket.close();
+      } catch {
+        /* replaced */
+      }
       this.replaced.delete(prev.socket);
     }
     this.runners.set(runner.runnerId, runner);
@@ -160,7 +170,11 @@ export class DispatchHub {
     const subs = this.subscribers.get(callId);
     if (!subs) return;
     for (const send of subs) {
-      try { send(frame); } catch { /* subscriber gone */ }
+      try {
+        send(frame);
+      } catch {
+        /* subscriber gone */
+      }
     }
   }
 
@@ -188,7 +202,11 @@ export class DispatchHub {
       const subs = this.subscribers.get(callId);
       if (subs) {
         for (const send of subs) {
-          try { send({ type: "error", callId, error: "runner disconnected" }); } catch { /* gone */ }
+          try {
+            send({ type: "error", callId, error: "runner disconnected" });
+          } catch {
+            /* gone */
+          }
         }
       }
     }

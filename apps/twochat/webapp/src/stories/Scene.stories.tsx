@@ -70,7 +70,18 @@ export const SceneCollabWorking: StoryObj = {
         onDelete={noop}
         onAction={noop}
       >
-        <Composer channelId="ch_eng" members={memberList} replyTo={null} onCancelReply={noop} onSend={async () => {}} onTyping={noop} onUpload={async () => []} initialDraft="" onDraftChange={noop} disabled />
+        <Composer
+          channelId="ch_eng"
+          members={memberList}
+          replyTo={null}
+          onCancelReply={noop}
+          onSend={async () => {}}
+          onTyping={noop}
+          onUpload={async () => []}
+          initialDraft=""
+          onDraftChange={noop}
+          disabled
+        />
       </ChatScene>
     </div>
   ),
@@ -131,9 +142,40 @@ export const ComposerStates: StoryObj = {
     const [draft, setDraft] = useState("");
     return (
       <div className="flex h-screen flex-col justify-end gap-8 bg-background p-6 text-foreground">
-        <Composer channelId="ch_eng" members={memberList} replyTo={null} onCancelReply={noop} onSend={async () => {}} onTyping={noop} onUpload={async () => []} initialDraft={draft} onDraftChange={setDraft} />
-        <Composer channelId="ch_eng" members={memberList} replyTo={message("msg_text")} onCancelReply={noop} onSend={async () => {}} onTyping={noop} onUpload={async () => []} initialDraft="" onDraftChange={noop} />
-        <Composer channelId="ch_eng" members={memberList} replyTo={null} onCancelReply={noop} onSend={async () => {}} onTyping={noop} onUpload={async () => []} initialDraft="" onDraftChange={noop} disabled />
+        <Composer
+          channelId="ch_eng"
+          members={memberList}
+          replyTo={null}
+          onCancelReply={noop}
+          onSend={async () => {}}
+          onTyping={noop}
+          onUpload={async () => []}
+          initialDraft={draft}
+          onDraftChange={setDraft}
+        />
+        <Composer
+          channelId="ch_eng"
+          members={memberList}
+          replyTo={message("msg_text")}
+          onCancelReply={noop}
+          onSend={async () => {}}
+          onTyping={noop}
+          onUpload={async () => []}
+          initialDraft=""
+          onDraftChange={noop}
+        />
+        <Composer
+          channelId="ch_eng"
+          members={memberList}
+          replyTo={null}
+          onCancelReply={noop}
+          onSend={async () => {}}
+          onTyping={noop}
+          onUpload={async () => []}
+          initialDraft=""
+          onDraftChange={noop}
+          disabled
+        />
       </div>
     );
   },

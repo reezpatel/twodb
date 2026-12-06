@@ -1,18 +1,11 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "concurrency": "100",
-  "globalPassThroughEnv": [
-    "TWODB_*",
-    "DEV_HTTPS"
-  ],
+  "globalPassThroughEnv": ["TWODB_*", "DEV_HTTPS"],
   "tasks": {
     "build": {
-      "dependsOn": [
-        "^build"
-      ],
-      "outputs": [
-        "dist/**"
-      ]
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
     },
     "dev": {
       "cache": false,
@@ -20,15 +13,8 @@
     },
     "lint": {},
     "gen:docs": {
-      "dependsOn": [
-        "^build"
-      ],
-      "outputs": [
-        "ENDPOINTS.md",
-        "MESSAGES.md",
-        "endpoint.json",
-        "messages.json"
-      ]
+      "dependsOn": ["^build"],
+      "outputs": ["ENDPOINTS.md", "MESSAGES.md", "endpoint.json", "messages.json"]
     }
   }
 }

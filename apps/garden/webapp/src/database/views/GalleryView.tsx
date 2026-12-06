@@ -26,9 +26,20 @@ export function GalleryView({ m }: { m: DatabaseViewModel }) {
   return (
     <div className="grid gap-3 pb-3" style={{ gridTemplateColumns: `repeat(auto-fill, ${COLS[size]})` }}>
       {m.rows.map((r) => (
-        <RowCard key={r.id} row={r} fields={m.visible} relations={m.relations} onOpen={() => m.openRow(r.id)} cover={showCover ? <Cover row={r} height={COVER_H[size]} /> : undefined} />
+        <RowCard
+          key={r.id}
+          row={r}
+          fields={m.visible}
+          relations={m.relations}
+          onOpen={() => m.openRow(r.id)}
+          cover={showCover ? <Cover row={r} height={COVER_H[size]} /> : undefined}
+        />
       ))}
-      <button type="button" onClick={() => void m.addRow({}, { open: true })} className="flex min-h-[90px] items-center justify-center gap-1.5 rounded-[9px] border border-dashed border-outline text-[13px] text-ink-muted hover:bg-ink/[0.03] hover:text-ink">
+      <button
+        type="button"
+        onClick={() => void m.addRow({}, { open: true })}
+        className="flex min-h-[90px] items-center justify-center gap-1.5 rounded-[9px] border border-dashed border-outline text-[13px] text-ink-muted hover:bg-ink/[0.03] hover:text-ink"
+      >
         <Plus size={15} /> New page
       </button>
     </div>

@@ -52,7 +52,11 @@ export function BubbleToolbar({ editor }: { editor: Editor }) {
   const applyLink = () => {
     const url = href.trim();
     if (!url) c().extendMarkRange("link").unsetLink().run();
-    else c().extendMarkRange("link").setLink({ href: /^[a-z]+:/i.test(url) ? url : `https://${url}` }).run();
+    else
+      c()
+        .extendMarkRange("link")
+        .setLink({ href: /^[a-z]+:/i.test(url) ? url : `https://${url}` })
+        .run();
     setMode("tools");
   };
 

@@ -1,4 +1,4 @@
-$schema: 'https://moonrepo.dev/schemas/toolchains.json'
+$schema: "https://moonrepo.dev/schemas/toolchains.json"
 
 # Toolchains come from the Nix dev shell (flake.nix), so no versions are
 # pinned here -- moon uses whatever is on PATH.

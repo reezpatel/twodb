@@ -17,20 +17,39 @@ const sessionOut = z.object({
 });
 
 const canvasOut = z.object({
-  id: z.string(), title: z.string(), type: z.string(), resourceId: z.string(),
-  markdown: z.string(), version: z.number(), updatedAt: z.string(),
+  id: z.string(),
+  title: z.string(),
+  type: z.string(),
+  resourceId: z.string(),
+  markdown: z.string(),
+  version: z.number(),
+  updatedAt: z.string(),
 });
 
 const skillScope = z.object({ mode: z.enum(["global", "agents", "spaces", "types"]), all: z.boolean(), ids: z.array(z.string()) });
 const memoryOut = z.object({
-  id: z.string(), level: z.enum(["organization", "code_directory", "self", "session"]), title: z.string(), content: z.string(),
-  directoryId: z.string().nullable(), agentId: z.string().nullable(), sessionId: z.string().nullable(), createdAt: z.string(), updatedAt: z.string(),
+  id: z.string(),
+  level: z.enum(["organization", "code_directory", "self", "session"]),
+  title: z.string(),
+  content: z.string(),
+  directoryId: z.string().nullable(),
+  agentId: z.string().nullable(),
+  sessionId: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
 });
 const mcpScope = z.object({ mode: z.enum(["global", "agents", "spaces", "directories", "types"]), all: z.boolean(), ids: z.array(z.string()) });
 const mcpTransport = z.enum(["auto", "http", "sse"]);
 const mcpOut = z.object({
-  id: z.string(), name: z.string(), url: z.string(), transport: mcpTransport, headers: z.record(z.string(), z.string()), enabled: z.boolean(),
-  scope: mcpScope, createdAt: z.string(), updatedAt: z.string(),
+  id: z.string(),
+  name: z.string(),
+  url: z.string(),
+  transport: mcpTransport,
+  headers: z.record(z.string(), z.string()),
+  enabled: z.boolean(),
+  scope: mcpScope,
+  createdAt: z.string(),
+  updatedAt: z.string(),
 });
 const mcpDraft = z.object({ name: z.string(), url: z.string(), transport: mcpTransport, headers: z.record(z.string(), z.string()) });
 const mcpSkipped = z.array(z.object({ name: z.string(), reason: z.string() }));
@@ -47,9 +66,49 @@ export const artisanManifest = defineAppManifest({
   coreDeps: ["core-data", "core-platform", "core-async"],
   basePath: "/apps/artisan/api",
   endpoints: [
-    defineEndpoint({ name: "createHeadlessRun", method: "POST", path: "/headless-runs", auth: "session-or-apiKey", description: "Start a durable non-interactive custom-agent code session for workflow automation and return its run id.", request: z.object({ agentId: z.string(), spaceId: z.string(), type: z.string().optional(), prompt: z.string(), input: z.unknown(), outputSchema: z.record(z.string(), z.unknown()).optional(), tools: z.array(z.string()).optional(), metadata: z.unknown().optional() }), response: z.object({ id: z.string(), status: z.string(), sessionId: z.string() }).passthrough() }),
-    defineEndpoint({ name: "getHeadlessRun", method: "GET", path: "/headless-runs/:id", auth: "session-or-apiKey", description: "Get headless run status, structured output, session and usage.", request: z.object({ id: z.string() }), response: z.object({ id: z.string(), status: z.string(), sessionId: z.string(), output: z.unknown().optional(), error: z.unknown().optional(), usage: z.unknown().optional() }) }),
-    defineEndpoint({ name: "cancelHeadlessRun", method: "POST", path: "/headless-runs/:id/cancel", auth: "session-or-apiKey", description: "Cancel a headless agent run and its active model/tool execution.", request: z.object({ id: z.string() }), response: z.object({ ok: z.boolean() }) }),
+    defineEndpoint({
+      name: "createHeadlessRun",
+      method: "POST",
+      path: "/headless-runs",
+      auth: "session-or-apiKey",
+      description: "Start a durable non-interactive custom-agent code session for workflow automation and return its run id.",
+      request: z.object({
+        agentId: z.string(),
+        spaceId: z.string(),
+        type: z.string().optional(),
+        prompt: z.string(),
+        input: z.unknown(),
+        outputSchema: z.record(z.string(), z.unknown()).optional(),
+        tools: z.array(z.string()).optional(),
+        metadata: z.unknown().optional(),
+      }),
+      response: z.object({ id: z.string(), status: z.string(), sessionId: z.string() }).passthrough(),
+    }),
+    defineEndpoint({
+      name: "getHeadlessRun",
+      method: "GET",
+      path: "/headless-runs/:id",
+      auth: "session-or-apiKey",
+      description: "Get headless run status, structured output, session and usage.",
+      request: z.object({ id: z.string() }),
+      response: z.object({
+        id: z.string(),
+        status: z.string(),
+        sessionId: z.string(),
+        output: z.unknown().optional(),
+        error: z.unknown().optional(),
+        usage: z.unknown().optional(),
+      }),
+    }),
+    defineEndpoint({
+      name: "cancelHeadlessRun",
+      method: "POST",
+      path: "/headless-runs/:id/cancel",
+      auth: "session-or-apiKey",
+      description: "Cancel a headless agent run and its active model/tool execution.",
+      request: z.object({ id: z.string() }),
+      response: z.object({ ok: z.boolean() }),
+    }),
     defineEndpoint({
       name: "serviceInbox",
       method: "POST",
@@ -66,7 +125,8 @@ export const artisanManifest = defineAppManifest({
       method: "POST",
       path: "/sessions",
       auth: "session-or-apiKey",
-      description: "Creates a session bound to a runner directory (any type; type=directory is the default webapp kind). type=llm_chat makes a chat: runner/directory are omitted — the chat gets its own microVM (working dir /app), booted lazily on the first tool call — and model falls back to the chat agent's default. Optional opening message runs immediately.",
+      description:
+        "Creates a session bound to a runner directory (any type; type=directory is the default webapp kind). type=llm_chat makes a chat: runner/directory are omitted — the chat gets its own microVM (working dir /app), booted lazily on the first tool call — and model falls back to the chat agent's default. Optional opening message runs immediately.",
       request: z.object({
         spaceId: z.string().optional(),
         type: z.string().optional(),
@@ -86,7 +146,14 @@ export const artisanManifest = defineAppManifest({
       path: "/sessions",
       auth: "session-or-apiKey",
       description: "Sessions, newest first. Defaults to type=directory (webapp list); ?type= picks another, ?all=1 disables the filter.",
-      request: z.object({ type: z.string().optional(), runner: z.string().optional(), directory: z.string().optional(), spaceId: z.string().optional(), all: z.string().optional(), agentId: z.string().optional() }),
+      request: z.object({
+        type: z.string().optional(),
+        runner: z.string().optional(),
+        directory: z.string().optional(),
+        spaceId: z.string().optional(),
+        all: z.string().optional(),
+        agentId: z.string().optional(),
+      }),
       response: z.array(sessionOut),
     }),
     defineEndpoint({
@@ -99,7 +166,9 @@ export const artisanManifest = defineAppManifest({
       response: sessionOut.extend({
         plan: z.unknown().nullable(),
         running: z.boolean(),
-        usage: z.object({ inputTokens: z.number(), outputTokens: z.number(), cachedTokens: z.number(), calls: z.number(), costUsd: z.number().nullable() }).nullable(),
+        usage: z
+          .object({ inputTokens: z.number(), outputTokens: z.number(), cachedTokens: z.number(), calls: z.number(), costUsd: z.number().nullable() })
+          .nullable(),
         messages: z.array(z.object({ id: z.string(), role: z.string(), content: z.string(), meta: z.unknown(), createdAt: z.string() })),
       }),
     }),
@@ -108,7 +177,8 @@ export const artisanManifest = defineAppManifest({
       method: "GET",
       path: "/sessions/:id/canvases",
       auth: "session-or-apiKey",
-      description: "Lists the session's Canvas documents with content fetched from Paintress. Directory-agent canvases are session-scoped; configured-agent canvases are shared across that agent's sessions.",
+      description:
+        "Lists the session's Canvas documents with content fetched from Paintress. Directory-agent canvases are session-scoped; configured-agent canvases are shared across that agent's sessions.",
       request: z.object({ id: z.string() }),
       response: z.array(canvasOut),
     }),
@@ -120,7 +190,10 @@ export const artisanManifest = defineAppManifest({
       description: "Inspector: the exact request (system prompt, history, tool schemas) sent for one round. Kept 3 days, then 404 { error: 'expired' }.",
       request: z.object({ id: z.string(), inspectId: z.string() }),
       response: z.object({
-        id: z.string(), round: z.number(), createdAt: z.string(), tools: z.unknown(),
+        id: z.string(),
+        round: z.number(),
+        createdAt: z.string(),
+        tools: z.unknown(),
         messages: z.array(z.object({ role: z.string(), content: z.string().nullable(), toolCallId: z.string().optional(), toolCalls: z.unknown().optional() })),
       }),
     }),
@@ -130,7 +203,17 @@ export const artisanManifest = defineAppManifest({
       path: "/microvms",
       auth: "session-or-apiKey",
       description: "Dispatch microvms usable as a session runner (address them as `microvm:<identifier>`).",
-      response: z.array(z.object({ id: z.string(), identifier: z.string(), runnerId: z.string(), runnerName: z.string().nullable(), status: z.string(), bootCount: z.number(), lastActiveAt: z.string() })),
+      response: z.array(
+        z.object({
+          id: z.string(),
+          identifier: z.string(),
+          runnerId: z.string(),
+          runnerName: z.string().nullable(),
+          status: z.string(),
+          bootCount: z.number(),
+          lastActiveAt: z.string(),
+        }),
+      ),
     }),
     defineEndpoint({
       name: "createMicrovm",
@@ -209,7 +292,8 @@ export const artisanManifest = defineAppManifest({
       method: "GET",
       path: "/ws",
       auth: "session-or-apiKey",
-      description: "One WS per workspace. Client frames: join/leave {sessionId}, send {sessionId,text}, answer/cancel {sessionId,askId}. Server frames all carry sessionId: joined, message, run_start, round_start, thinking_delta, delta, message_done, tool_start/output/result, ask_user, ask_resolved, status, plan, canvas, usage, compaction_done, session_renamed, error, done.",
+      description:
+        "One WS per workspace. Client frames: join/leave {sessionId}, send {sessionId,text}, answer/cancel {sessionId,askId}. Server frames all carry sessionId: joined, message, run_start, round_start, thinking_delta, delta, message_done, tool_start/output/result, ask_user, ask_resolved, status, plan, canvas, usage, compaction_done, session_renamed, error, done.",
       request: z.object({}),
       response: z.object({}),
     }),
@@ -229,10 +313,18 @@ export const artisanManifest = defineAppManifest({
       auth: "session-or-apiKey",
       description: "Creates a custom agent (sub_agent | persona | collaborator | any custom type).",
       request: z.object({
-        spaceId: z.string().optional(), spaceIds: z.array(z.string()).optional(), type: z.string(), name: z.string(), description: z.string().optional(),
-        instruction: z.string().optional(), model: z.string().nullable().optional(), tools: z.array(z.string()).optional(),
-        skillTags: z.array(z.string()).optional(), tags: z.array(z.string()).optional(),
-        runner: z.string().nullable().optional(), directory: z.string().nullable().optional(),
+        spaceId: z.string().optional(),
+        spaceIds: z.array(z.string()).optional(),
+        type: z.string(),
+        name: z.string(),
+        description: z.string().optional(),
+        instruction: z.string().optional(),
+        model: z.string().nullable().optional(),
+        tools: z.array(z.string()).optional(),
+        skillTags: z.array(z.string()).optional(),
+        tags: z.array(z.string()).optional(),
+        runner: z.string().nullable().optional(),
+        directory: z.string().nullable().optional(),
       }),
       response: z.object({ ok: z.boolean() }),
     }),
@@ -243,7 +335,19 @@ export const artisanManifest = defineAppManifest({
       auth: "session-or-apiKey",
       description: "One agent including its instruction (system prompt).",
       request: z.object({ id: z.string() }),
-      response: z.object({ id: z.string(), type: z.string(), name: z.string(), description: z.string(), instruction: z.string(), model: z.string().nullable(), tools: z.array(z.string()), runner: z.string().nullable(), directory: z.string().nullable(), spaceId: z.string(), spaceIds: z.array(z.string()) }),
+      response: z.object({
+        id: z.string(),
+        type: z.string(),
+        name: z.string(),
+        description: z.string(),
+        instruction: z.string(),
+        model: z.string().nullable(),
+        tools: z.array(z.string()),
+        runner: z.string().nullable(),
+        directory: z.string().nullable(),
+        spaceId: z.string(),
+        spaceIds: z.array(z.string()),
+      }),
     }),
     defineEndpoint({
       name: "listTools",
@@ -258,9 +362,24 @@ export const artisanManifest = defineAppManifest({
       method: "GET",
       path: "/agents",
       auth: "session-or-apiKey",
-      description: "Agents in a space (directory agents included — they are auto-created per runner+directory), plus the workspace-wide chat agent (type llm_chat, name \"Chats\") so agent pickers — Toolkit access, Skill / MCP availability — can target chats.",
+      description:
+        'Agents in a space (directory agents included — they are auto-created per runner+directory), plus the workspace-wide chat agent (type llm_chat, name "Chats") so agent pickers — Toolkit access, Skill / MCP availability — can target chats.',
       request: z.object({ spaceId: z.string().optional() }),
-      response: z.array(z.object({ id: z.string(), type: z.string(), name: z.string(), description: z.string(), model: z.string().nullable(), tools: z.array(z.string()), skillTags: z.array(z.string()), tags: z.array(z.string()), runner: z.string().nullable(), directory: z.string().nullable(), spaceId: z.string() })),
+      response: z.array(
+        z.object({
+          id: z.string(),
+          type: z.string(),
+          name: z.string(),
+          description: z.string(),
+          model: z.string().nullable(),
+          tools: z.array(z.string()),
+          skillTags: z.array(z.string()),
+          tags: z.array(z.string()),
+          runner: z.string().nullable(),
+          directory: z.string().nullable(),
+          spaceId: z.string(),
+        }),
+      ),
     }),
     defineEndpoint({
       name: "updateAgent",
@@ -285,7 +404,8 @@ export const artisanManifest = defineAppManifest({
       method: "POST",
       path: "/skills",
       auth: "session-or-apiKey",
-      description: "Creates a skill. `scope` = one availability mode: global | agents | spaces | types, each (except global) either `all` or a list of ids (agent ids, space ids, or agent types).",
+      description:
+        "Creates a skill. `scope` = one availability mode: global | agents | spaces | types, each (except global) either `all` or a list of ids (agent ids, space ids, or agent types).",
       request: z.object({ name: z.string(), description: z.string().optional(), content: z.string().optional(), scope: skillScope }),
       response: skillOut,
     }),
@@ -294,7 +414,8 @@ export const artisanManifest = defineAppManifest({
       method: "GET",
       path: "/skills",
       auth: "session-or-apiKey",
-      description: "All skills in the workspace with their availability scope (?content=1 includes the content; ?sessionId= keeps only skills that session's agent can use).",
+      description:
+        "All skills in the workspace with their availability scope (?content=1 includes the content; ?sessionId= keeps only skills that session's agent can use).",
       request: z.object({ content: z.string().optional(), sessionId: z.string().optional() }),
       response: z.array(skillOut),
     }),
@@ -313,7 +434,13 @@ export const artisanManifest = defineAppManifest({
       path: "/skills/:id",
       auth: "session-or-apiKey",
       description: "Updates a skill's name, description, content or availability scope.",
-      request: z.object({ id: z.string(), name: z.string().optional(), description: z.string().optional(), content: z.string().optional(), scope: skillScope.optional() }),
+      request: z.object({
+        id: z.string(),
+        name: z.string().optional(),
+        description: z.string().optional(),
+        content: z.string().optional(),
+        scope: skillScope.optional(),
+      }),
       response: skillOut,
     }),
     defineEndpoint({
@@ -348,7 +475,8 @@ export const artisanManifest = defineAppManifest({
       method: "GET",
       path: "/settings/chat-agent",
       auth: "session-or-apiKey",
-      description: "The single agent behind every llm_chat session (created on first read): its instruction and default model. Tools are configured via PATCH /agents/:id. Chats get the full tool set unless the allowlist narrows it.",
+      description:
+        "The single agent behind every llm_chat session (created on first read): its instruction and default model. Tools are configured via PATCH /agents/:id. Chats get the full tool set unless the allowlist narrows it.",
       request: z.object({}),
       response: z.object({ id: z.string(), instruction: z.string(), model: z.string().nullable() }),
     }),
@@ -357,7 +485,8 @@ export const artisanManifest = defineAppManifest({
       method: "PUT",
       path: "/settings/chat-agent",
       auth: "session-or-apiKey",
-      description: "Updates the llm_chat agent. instruction (max 20,000 chars) is added to every chat's system prompt from its next message; model is the default for new chats (null clears it).",
+      description:
+        "Updates the llm_chat agent. instruction (max 20,000 chars) is added to every chat's system prompt from its next message; model is the default for new chats (null clears it).",
       request: z.object({ instruction: z.string().optional(), model: z.string().nullable().optional() }),
       response: z.object({ id: z.string(), instruction: z.string(), model: z.string().nullable() }),
     }),
@@ -384,8 +513,16 @@ export const artisanManifest = defineAppManifest({
       method: "POST",
       path: "/mcp",
       auth: "session-or-apiKey",
-      description: "Registers an MCP server. Name is unique and prefixes tool names (mcp__<name>__<tool>); header values may use <ENV_NAME> placeholders. Availability: global, agents, spaces, directories or agent types.",
-      request: z.object({ name: z.string(), url: z.string(), transport: mcpTransport.optional(), headers: z.record(z.string(), z.string()).optional(), enabled: z.boolean().optional(), scope: mcpScope }),
+      description:
+        "Registers an MCP server. Name is unique and prefixes tool names (mcp__<name>__<tool>); header values may use <ENV_NAME> placeholders. Availability: global, agents, spaces, directories or agent types.",
+      request: z.object({
+        name: z.string(),
+        url: z.string(),
+        transport: mcpTransport.optional(),
+        headers: z.record(z.string(), z.string()).optional(),
+        enabled: z.boolean().optional(),
+        scope: mcpScope,
+      }),
       response: mcpOut,
     }),
     defineEndpoint({
@@ -394,7 +531,15 @@ export const artisanManifest = defineAppManifest({
       path: "/mcp/:id",
       auth: "session-or-apiKey",
       description: "Updates an MCP server's name, url, transport, headers, enabled flag or availability.",
-      request: z.object({ id: z.string(), name: z.string().optional(), url: z.string().optional(), transport: mcpTransport.optional(), headers: z.record(z.string(), z.string()).optional(), enabled: z.boolean().optional(), scope: mcpScope.optional() }),
+      request: z.object({
+        id: z.string(),
+        name: z.string().optional(),
+        url: z.string().optional(),
+        transport: mcpTransport.optional(),
+        headers: z.record(z.string(), z.string()).optional(),
+        enabled: z.boolean().optional(),
+        scope: mcpScope.optional(),
+      }),
       response: mcpOut,
     }),
     defineEndpoint({
@@ -429,7 +574,8 @@ export const artisanManifest = defineAppManifest({
       method: "GET",
       path: "/memories",
       auth: "session-or-apiKey",
-      description: "Memories. With sessionId: what that session's agent sees (organization + directory + own + session; sub-agents inherit their caller's). Without: every memory in the workspace.",
+      description:
+        "Memories. With sessionId: what that session's agent sees (organization + directory + own + session; sub-agents inherit their caller's). Without: every memory in the workspace.",
       request: z.object({ sessionId: z.string().optional() }),
       response: z.array(memoryOut),
     }),
@@ -438,8 +584,16 @@ export const artisanManifest = defineAppManifest({
       method: "POST",
       path: "/memories",
       auth: "session-or-apiKey",
-      description: "Creates a memory at a level. code_directory needs directoryId, self needs agentId (persona/collaborator), session needs sessionId. Titles are unique per level and owner.",
-      request: z.object({ level: z.enum(["organization", "code_directory", "self", "session"]).optional(), title: z.string(), content: z.string(), directoryId: z.string().optional(), agentId: z.string().optional(), sessionId: z.string().optional() }),
+      description:
+        "Creates a memory at a level. code_directory needs directoryId, self needs agentId (persona/collaborator), session needs sessionId. Titles are unique per level and owner.",
+      request: z.object({
+        level: z.enum(["organization", "code_directory", "self", "session"]).optional(),
+        title: z.string(),
+        content: z.string(),
+        directoryId: z.string().optional(),
+        agentId: z.string().optional(),
+        sessionId: z.string().optional(),
+      }),
       response: memoryOut,
     }),
     defineEndpoint({

@@ -7,11 +7,20 @@ export function useCatalog() {
   const [runners, setRunners] = useState<RunnerInfo[]>([]);
 
   useEffect(() => {
-    void artisanClient.listModels().then(setModels).catch(() => {});
+    void artisanClient
+      .listModels()
+      .then(setModels)
+      .catch(() => {});
     const t = setInterval(() => {
-      void artisanClient.listRunners().then(setRunners).catch(() => {});
+      void artisanClient
+        .listRunners()
+        .then(setRunners)
+        .catch(() => {});
     }, 10_000);
-    void artisanClient.listRunners().then(setRunners).catch(() => {});
+    void artisanClient
+      .listRunners()
+      .then(setRunners)
+      .catch(() => {});
     return () => clearInterval(t);
   }, []);
 

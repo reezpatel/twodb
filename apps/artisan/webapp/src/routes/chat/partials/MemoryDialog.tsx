@@ -13,13 +13,7 @@ const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(n
  * Edit one memory in a dialog: title, content, token estimate, copy, delete,
  * Discard / Save (⌘S). Layout adapted from the chatcn system-prompt editor.
  */
-export function MemoryDialog(props: {
-  memory: MemoryInfo;
-  levelLabel: string;
-  onClose: () => void;
-  onSaved: (m: MemoryInfo) => void;
-  onDelete: () => void;
-}) {
+export function MemoryDialog(props: { memory: MemoryInfo; levelLabel: string; onClose: () => void; onSaved: (m: MemoryInfo) => void; onDelete: () => void }) {
   const { memory } = props;
   const [title, setTitle] = useState(memory.title);
   const [content, setContent] = useState(memory.content);
@@ -49,14 +43,22 @@ export function MemoryDialog(props: {
   };
 
   const copy = () => {
-    void navigator.clipboard?.writeText(content).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    }).catch(() => undefined);
+    void navigator.clipboard
+      ?.writeText(content)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(() => undefined);
   };
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) props.onClose(); }}>
+    <Dialog
+      open
+      onOpenChange={(o) => {
+        if (!o) props.onClose();
+      }}
+    >
       <DialogContent
         showClose={false}
         onOpenAutoFocus={(e) => {
@@ -118,16 +120,36 @@ export function MemoryDialog(props: {
         <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-outline py-1.5 pl-4 pr-2">
           <span className="text-[12px] tabular-nums text-ink-muted">≈ {estimateTokens(content).toLocaleString()} tokens</span>
           <span className="flex-1" />
-          <p aria-live="polite" className={cn("flex min-w-0 items-center gap-1.5 text-[12px]", err ? "text-destructive" : dirty ? "text-ink" : "text-ink-muted")}>
+          <p
+            aria-live="polite"
+            className={cn("flex min-w-0 items-center gap-1.5 text-[12px]", err ? "text-destructive" : dirty ? "text-ink" : "text-ink-muted")}
+          >
             {saved && !dirty ? <Check className="size-3.5 shrink-0" /> : dirty && !err ? <span className="size-1.5 shrink-0 rounded-full bg-ink" /> : null}
             <span className="min-w-0 truncate">{err ?? (saving ? "Saving" : saved && !dirty ? "Saved" : dirty ? "Unsaved changes" : "")}</span>
           </p>
           <span className="flex shrink-0 items-center gap-1">
-            <Button size="sm" variant="ghost" title="Forget this memory" onClick={props.onDelete} className="text-destructive hover:bg-destructive/10 hover:text-destructive">
+            <Button
+              size="sm"
+              variant="ghost"
+              title="Forget this memory"
+              onClick={props.onDelete}
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
               Delete
             </Button>
             {dirty && !saving ? (
-              <Button size="sm" variant="ghost" onClick={() => { setTitle(memory.title); setContent(memory.content); setErr(null); setResetKey((n) => n + 1); }}>Discard</Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setTitle(memory.title);
+                  setContent(memory.content);
+                  setErr(null);
+                  setResetKey((n) => n + 1);
+                }}
+              >
+                Discard
+              </Button>
             ) : null}
             <Button size="sm" variant="primary" disabled={!canSave} title={`Save (${isMac() ? "⌘S" : "Ctrl+S"})`} onClick={() => void save()}>
               {saving ? <Loader2 className="size-3 animate-spin" /> : null}
@@ -139,4 +161,3 @@ export function MemoryDialog(props: {
     </Dialog>
   );
 }
-

@@ -1,0 +1,46 @@
+{
+  "name": "@twodb/plugin-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test src/**/*.test.ts"
+  },
+  "dependencies": {
+    "@effect/rpc": "0.76.2",
+    "@effect/platform-node": "0.97.1",
+    "@effect/sql-pg": "0.52.1",
+    "@twodb/plugin-protocol": "workspace:*",
+    "effect": "3.22.6",
+    "pg": "^8.23.0",
+    "@effect/platform": "0.97.1",
+    "@effect/sql": "0.52.1",
+    "@effect/experimental": "0.61.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.21.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.0"
+  }
+}

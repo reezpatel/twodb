@@ -6,9 +6,34 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 /** pg returns numeric as string; these columns are always numbers in the API. */
 const NUMERIC = new Set([
-  "opening_balance", "credit_limit", "amount", "target", "monthly_fill", "target_amount", "quantity", "avg_cost", "current_price",
-  "principal", "current_value", "interest_rate", "installment", "price", "fees", "outstanding", "emi", "assets", "liabilities",
-  "net_worth", "networth_target", "inflation", "pre_return", "post_return", "monthly_saving", "step_up", "other_corpus", "monthly_expense",
+  "opening_balance",
+  "credit_limit",
+  "amount",
+  "target",
+  "monthly_fill",
+  "target_amount",
+  "quantity",
+  "avg_cost",
+  "current_price",
+  "principal",
+  "current_value",
+  "interest_rate",
+  "installment",
+  "price",
+  "fees",
+  "outstanding",
+  "emi",
+  "assets",
+  "liabilities",
+  "net_worth",
+  "networth_target",
+  "inflation",
+  "pre_return",
+  "post_return",
+  "monthly_saving",
+  "step_up",
+  "other_corpus",
+  "monthly_expense",
 ]);
 
 function mapValue(key: string, v: unknown): unknown {

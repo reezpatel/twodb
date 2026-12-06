@@ -63,7 +63,10 @@ export function subagentTools(): ToolSpec[] {
         "Blocks until spawned subagents finish and returns their final summaries. " +
         "Call it with NO arguments to wait for every subagent you spawned this turn and get all summaries at once (the usual way to collect parallel results), " +
         "or pass a sessionId to wait for just one. After this returns, the subagent summaries are in your context.",
-      parameters: { type: "object", properties: { sessionId: { type: "string", description: "sessionId returned by spawn_subagent; omit to wait for all spawned subagents" } } },
+      parameters: {
+        type: "object",
+        properties: { sessionId: { type: "string", description: "sessionId returned by spawn_subagent; omit to wait for all spawned subagents" } },
+      },
       async execute(args, ctx) {
         return executeWaitSubagent(args, ctx);
       },

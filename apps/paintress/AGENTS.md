@@ -4,6 +4,7 @@ Miro-like boards (diagram canvas + markdown/mermaid docs) edited by a human
 and LLM agents at once. **Implemented in Phase 1** — read `README.md` first.
 
 ## Invariants (don't break these)
+
 - **Every item write goes through `store.applyBatch()`** — it is what makes
   undo (stored inverse ops), the event log and live WebSocket fan-out work.
   Never `update items` from a route.
@@ -24,6 +25,7 @@ and LLM agents at once. **Implemented in Phase 1** — read `README.md` first.
   (light + dark), never hardcoded hex in components.
 
 ## Before writing any route
+
 - Add a `defineEndpoint(...)` to `src/manifest.ts` first (request/response
   Zod schemas + description) — this is the single source of truth
   `ENDPOINTS.md`/`endpoint.json` are generated from. Write the Fastify
@@ -45,12 +47,14 @@ and LLM agents at once. **Implemented in Phase 1** — read `README.md` first.
   apps; requests arriving via the gateway carry `x-gateway-verified`.
 
 ## Frontend (if this app has a webapp)
+
 Follow `blocks/CONVENTIONS.md` exactly: one component per file,
 `partials/` = dumb UI only, `hooks/` = all business logic with one holding
 hook per component. Don't add anything to `blocks/` speculatively — only
 once a second app needs the same component.
 
 ## Messaging
+
 If this app needs background jobs or cross-app notifications, declare them
 in `src/messages.ts` via `@twodb/core-async/registry`'s `defineJob`/
 `defineBroadcastEvent` — don't reach for Redis/NATS (v1 is Postgres-backed

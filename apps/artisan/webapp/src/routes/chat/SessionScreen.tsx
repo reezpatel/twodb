@@ -34,7 +34,9 @@ export function SessionScreen(props: { sessionId: string; onOpenChild: (sessionI
   // Docked on lg+ (open by default); on mobile it is a slide-over sheet, hidden until toggled.
   const [showSidebar, setShowSidebar] = useState(isLarge ? (saved.sidebarOpen ?? true) : false);
   // Right sidebar tabs: Details (plan, git, …) and Canvas.
-  const [sidebarView, setSidebarView] = useState<"default" | "canvas" | "git">(() => (["default", "canvas", "git"].includes(saved.sidebarView) ? (saved.sidebarView as "default" | "canvas" | "git") : "default"));
+  const [sidebarView, setSidebarView] = useState<"default" | "canvas" | "git">(() =>
+    ["default", "canvas", "git"].includes(saved.sidebarView) ? (saved.sidebarView as "default" | "canvas" | "git") : "default",
+  );
   useEffect(() => {
     setShowSidebar(isLarge ? (readSessionUi(props.sessionId).sidebarOpen ?? true) : false);
   }, [isLarge, props.sessionId]);
@@ -62,11 +64,18 @@ export function SessionScreen(props: { sessionId: string; onOpenChild: (sessionI
   const [prs, setPrs] = useState<SessionPrLink[]>([]);
   useEffect(() => {
     setPrs([]);
-    void artisanClient.getSession(props.sessionId).then((d) => setPrs(d.prs ?? [])).catch(() => undefined);
+    void artisanClient
+      .getSession(props.sessionId)
+      .then((d) => setPrs(d.prs ?? []))
+      .catch(() => undefined);
   }, [props.sessionId]);
-  useEffect(() => onFrame((f) => {
-    if (f.sessionId === props.sessionId && f.type === "pr") setPrs((f.prs as SessionPrLink[]) ?? []);
-  }), [onFrame, props.sessionId]);
+  useEffect(
+    () =>
+      onFrame((f) => {
+        if (f.sessionId === props.sessionId && f.type === "pr") setPrs((f.prs as SessionPrLink[]) ?? []);
+      }),
+    [onFrame, props.sessionId],
+  );
   const rootRef = useRef<HTMLDivElement>(null);
   // The panel may grow until the main column would drop below MAIN_MIN_WIDTH.
   const maxRight = () => Math.max(200, (rootRef.current?.clientWidth ?? 1200) - MAIN_MIN_WIDTH);
@@ -82,7 +91,13 @@ export function SessionScreen(props: { sessionId: string; onOpenChild: (sessionI
   const panel = (
     <div className="flex h-full min-h-0 w-full flex-col border-l border-outline">
       <div role="tablist" className="flex shrink-0 items-stretch border-b border-outline">
-        {([["default", "Details", PanelRight], ["canvas", "Canvas", Palette], ["git", "Git", GitBranch]] as const).map(([id, label, Icon]) => (
+        {(
+          [
+            ["default", "Details", PanelRight],
+            ["canvas", "Canvas", Palette],
+            ["git", "Git", GitBranch],
+          ] as const
+        ).map(([id, label, Icon]) => (
           <button
             key={id}
             type="button"

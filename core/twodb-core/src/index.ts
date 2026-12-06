@@ -16,15 +16,7 @@ import { createPgDb } from "@twodb/core-data/db";
 import { createS3Storage, type StorageAdapter } from "@twodb/core-data/storage";
 import { toEndpointJson, type AppManifestSpec } from "@twodb/core-platform/manifest";
 import { toCliJson, type AppCliSpec } from "@twodb/core-platform/cli";
-import {
-  APP_HEADER,
-  TOKEN_HEADER,
-  REGISTRATION_SECRET_HEADER,
-  VERIFIED_HEADER,
-  TwoDbHttpError,
-  createFileTokenStore,
-  withNetworkRetry,
-} from "./client.js";
+import { APP_HEADER, TOKEN_HEADER, REGISTRATION_SECRET_HEADER, VERIFIED_HEADER, TwoDbHttpError, createFileTokenStore, withNetworkRetry } from "./client.js";
 
 import { ACT_SCOPE, verifyServiceToken, ServiceTokenError, type Jwk, type ServiceTokenClaims } from "@twodb/core-platform/service-token";
 
@@ -135,7 +127,12 @@ export interface TwoDbSession {
    */
   actAs(audience: string, workspaceId: string): () => Promise<string>;
   /** `fetch` to another app's `/_svc/*` surface through the gateway, authenticated as this app for `workspaceId`. */
-  serviceFetch(audience: string, workspaceId: string, path: string, init?: RequestInit & { scopes?: string[]; act?: { type: string; id: string } }): Promise<Response>;
+  serviceFetch(
+    audience: string,
+    workspaceId: string,
+    path: string,
+    init?: RequestInit & { scopes?: string[]; act?: { type: string; id: string } },
+  ): Promise<Response>;
   /** Verify a service token addressed to THIS app (signature via the control plane's JWKS, audience, expiry, optional scope). */
   verifyServiceToken(token: string, opts?: { scope?: string }): Promise<ServiceTokenClaims>;
   /** Stops the heartbeat. */
@@ -351,7 +348,7 @@ export function callerApp(headers: Headers | Record<string, string | string[] | 
   const get = (name: string): string | null => {
     if (headers instanceof Headers) return headers.get(name);
     const v = headers[name];
-    return Array.isArray(v) ? v[0] ?? null : v ?? null;
+    return Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
   };
   const verified = get(VERIFIED_HEADER) === "true";
   return { verified, slug: verified ? get(APP_HEADER) : null };

@@ -229,17 +229,20 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
     if (!list) {
       const now = new Date().toISOString();
       const id = ulid();
-      await db.insertInto("conversation_list").values({
-        id,
-        workspace_id: workspaceId,
-        space_id: null,
-        name: "Messages",
-        position: 0,
-        is_default: true,
-        created_by: createdBy,
-        created_at: now,
-        updated_at: now,
-      }).execute();
+      await db
+        .insertInto("conversation_list")
+        .values({
+          id,
+          workspace_id: workspaceId,
+          space_id: null,
+          name: "Messages",
+          position: 0,
+          is_default: true,
+          created_by: createdBy,
+          created_at: now,
+          updated_at: now,
+        })
+        .execute();
       list = await db.selectFrom("conversation_list").selectAll().where("id", "=", id).executeTakeFirstOrThrow();
     }
     // Adopt conversations created before list groups existed.
@@ -249,7 +252,13 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
 
   async function listConversationLists(workspaceId: string, spaceIds: string[], userId: string): Promise<ConversationListPayload[]> {
     await ensureDefaultList(workspaceId, userId);
-    const rows = await db.selectFrom("conversation_list").selectAll().where("workspace_id", "=", workspaceId).orderBy("position", "asc").orderBy("created_at", "asc").execute();
+    const rows = await db
+      .selectFrom("conversation_list")
+      .selectAll()
+      .where("workspace_id", "=", workspaceId)
+      .orderBy("position", "asc")
+      .orderBy("created_at", "asc")
+      .execute();
     const visible = rows.filter((row) => row.space_id === null || spaceIds.length === 0 || spaceIds.includes(row.space_id));
     const result: ConversationListPayload[] = [];
     for (const row of visible) {
@@ -273,22 +282,44 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
     return db.selectFrom("conversation_list").selectAll().where("workspace_id", "=", workspaceId).where("id", "=", id).executeTakeFirst();
   }
 
-  async function createConversationList(input: { workspaceId: string; spaceId?: string | null; name: string; createdBy: string }): Promise<ConversationListPayload> {
+  async function createConversationList(input: {
+    workspaceId: string;
+    spaceId?: string | null;
+    name: string;
+    createdBy: string;
+  }): Promise<ConversationListPayload> {
     const id = ulid();
     const now = new Date().toISOString();
-    const max = await db.selectFrom("conversation_list").select((eb) => eb.fn.max<number>("position").as("position")).where("workspace_id", "=", input.workspaceId).executeTakeFirst();
-    await db.insertInto("conversation_list").values({
+    const max = await db
+      .selectFrom("conversation_list")
+      .select((eb) => eb.fn.max<number>("position").as("position"))
+      .where("workspace_id", "=", input.workspaceId)
+      .executeTakeFirst();
+    await db
+      .insertInto("conversation_list")
+      .values({
+        id,
+        workspace_id: input.workspaceId,
+        space_id: input.spaceId ?? null,
+        name: input.name,
+        position: Number(max?.position ?? 0) + 1,
+        is_default: false,
+        created_by: input.createdBy,
+        created_at: now,
+        updated_at: now,
+      })
+      .execute();
+    return {
       id,
-      workspace_id: input.workspaceId,
-      space_id: input.spaceId ?? null,
+      spaceId: input.spaceId ?? null,
       name: input.name,
       position: Number(max?.position ?? 0) + 1,
-      is_default: false,
-      created_by: input.createdBy,
-      created_at: now,
-      updated_at: now,
-    }).execute();
-    return { id, spaceId: input.spaceId ?? null, name: input.name, position: Number(max?.position ?? 0) + 1, isDefault: false, conversationCount: 0, unreadCount: 0, createdAt: now, updatedAt: now };
+      isDefault: false,
+      conversationCount: 0,
+      unreadCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
   }
 
   async function updateConversationList(workspaceId: string, id: string, patch: { name?: string; spaceId?: string | null; position?: number }) {
@@ -316,11 +347,7 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
   }
 
   async function listChannels(workspaceId: string, userId: string, listId?: string | null): Promise<ChannelPayload[]> {
-    let channelQuery = db
-      .selectFrom("channel")
-      .selectAll()
-      .where("workspace_id", "=", workspaceId)
-      .where("archived_at", "is", null);
+    let channelQuery = db.selectFrom("channel").selectAll().where("workspace_id", "=", workspaceId).where("archived_at", "is", null);
     if (listId) channelQuery = channelQuery.where("list_id", "=", listId);
     const channels = await channelQuery.orderBy("position", "asc").orderBy("created_at", "asc").execute();
     // Group channels are discoverable; DMs are strictly private and only
@@ -401,12 +428,7 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
   }
 
   async function unreadCount(workspaceId: string, channelId: string, userId: string): Promise<number> {
-    const state = await db
-      .selectFrom("read_state")
-      .selectAll()
-      .where("channel_id", "=", channelId)
-      .where("user_id", "=", userId)
-      .executeTakeFirst();
+    const state = await db.selectFrom("read_state").selectAll().where("channel_id", "=", channelId).where("user_id", "=", userId).executeTakeFirst();
     let query = db
       .selectFrom("message")
       .select((eb) => eb.fn.countAll<number>().as("count"))
@@ -415,11 +437,7 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
       // don't count your own posts as unread
       .where((eb) => eb.or([eb("author_type", "<>", "user"), eb("user_id", "<>", userId)]));
     if (state?.last_read_message_id) {
-      const marker = await db
-        .selectFrom("message")
-        .select(["created_at"])
-        .where("id", "=", state.last_read_message_id)
-        .executeTakeFirst();
+      const marker = await db.selectFrom("message").select(["created_at"]).where("id", "=", state.last_read_message_id).executeTakeFirst();
       if (marker) query = query.where("created_at", ">", marker.created_at);
     }
     const row = await query.executeTakeFirst();
@@ -596,18 +614,28 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
   async function hydrateMessages(workspaceId: string, viewer: Actor, rows: TwoChatDb["message"][]): Promise<MessagePayload[]> {
     const ids = rows.map((r) => r.id);
     const bots = await botMap(workspaceId);
-    const reactions = ids.length
-      ? await db.selectFrom("reaction").select(["message_id", "actor_id", "emoji"]).where("message_id", "in", ids).execute()
-      : [];
+    const reactions = ids.length ? await db.selectFrom("reaction").select(["message_id", "actor_id", "emoji"]).where("message_id", "in", ids).execute() : [];
     const pins = ids.length ? await db.selectFrom("pin").select("message_id").where("message_id", "in", ids).execute() : [];
     const saved = ids.length
-      ? await db.selectFrom("saved").select("message_id").where("message_id", "in", ids).where("user_id", "=", viewer.type === "user" ? viewer.id : "").execute()
+      ? await db
+          .selectFrom("saved")
+          .select("message_id")
+          .where("message_id", "in", ids)
+          .where("user_id", "=", viewer.type === "user" ? viewer.id : "")
+          .execute()
       : [];
     const replyIds = rows.map((r) => r.reply_to_id).filter((v): v is string => v !== null);
     const replyRows = replyIds.length
       ? await db.selectFrom("message").select(["id", "author_type", "user_id", "bot_id", "author_name", "text"]).where("id", "in", replyIds).execute()
       : [];
-    const userIds = [...new Set([...rows, ...replyRows].filter((r) => r.author_type === "user").map((r) => r.user_id ?? "").filter(Boolean))];
+    const userIds = [
+      ...new Set(
+        [...rows, ...replyRows]
+          .filter((r) => r.author_type === "user")
+          .map((r) => r.user_id ?? "")
+          .filter(Boolean),
+      ),
+    ];
     const userNames = await userDisplayNameMap(userIds);
 
     const nameOf = (r: { author_type: string; user_id: string | null; bot_id: string | null; author_name?: string | null }) =>
@@ -615,9 +643,7 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
 
     const pinSet = new Set(pins.map((p) => p.message_id));
     const savedSet = new Set(saved.map((s) => s.message_id));
-    const replyMap = new Map(
-      replyRows.map((r) => [r.id, { id: r.id, authorName: nameOf(r), snippet: (r.text ?? "").slice(0, 80) }]),
-    );
+    const replyMap = new Map(replyRows.map((r) => [r.id, { id: r.id, authorName: nameOf(r), snippet: (r.text ?? "").slice(0, 80) }]));
 
     return rows.map((r) => {
       const mine = reactions.filter((x) => x.message_id === r.id);
@@ -698,6 +724,20 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
     return db.selectFrom("message").selectAll().where("workspace_id", "=", workspaceId).where("id", "=", id).executeTakeFirst();
   }
 
+  async function getCallParticipant(workspaceId: string, channelId: string, userId: string) {
+    const channel = await db.selectFrom("channel").selectAll().where("workspace_id", "=", workspaceId).where("id", "=", channelId).executeTakeFirst();
+    if (!channel || channel.kind !== "dm" || channel.is_read_only || channel.archived_at || !(await isMember(workspaceId, channelId, userActor(userId))))
+      return null;
+    return db
+      .selectFrom("channel_member")
+      .select("role")
+      .where("channel_id", "=", channelId)
+      .where("workspace_id", "=", workspaceId)
+      .where("member_type", "=", "user")
+      .where("user_id", "=", userId)
+      .executeTakeFirst();
+  }
+
   async function postMessage(input: PostMessageInput, mentionUserIds: string[] = []): Promise<PostMessageResult | { error: string }> {
     const channel = await getChannel(input.workspaceId, input.channelId);
     if (!channel) return { error: "channel_not_found" };
@@ -735,7 +775,11 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
         created_at: new Date().toISOString(),
       })
       .execute();
-    await db.updateTable("channel").set({ last_message_at: new Date().toISOString(), updated_at: new Date().toISOString() }).where("id", "=", input.channelId).execute();
+    await db
+      .updateTable("channel")
+      .set({ last_message_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .where("id", "=", input.channelId)
+      .execute();
 
     const row = await getMessage(input.workspaceId, id);
     const message = (await hydrateMessages(input.workspaceId, input.author, [row!]))[0];
@@ -771,7 +815,12 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
   }
 
   async function deleteMessage(workspaceId: string, id: string) {
-    await db.updateTable("message").set({ deleted_at: new Date().toISOString(), text: "", blocks: null }).where("workspace_id", "=", workspaceId).where("id", "=", id).execute();
+    await db
+      .updateTable("message")
+      .set({ deleted_at: new Date().toISOString(), text: "", blocks: null })
+      .where("workspace_id", "=", workspaceId)
+      .where("id", "=", id)
+      .execute();
   }
 
   // -- reactions ----------------------------------------------------------------
@@ -818,7 +867,14 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
     }
     await db
       .insertInto("pin")
-      .values({ id: ulid(), workspace_id: workspaceId, channel_id: channelId, message_id: messageId, pinned_by: actorKey(actor), created_at: new Date().toISOString() })
+      .values({
+        id: ulid(),
+        workspace_id: workspaceId,
+        channel_id: channelId,
+        message_id: messageId,
+        pinned_by: actorKey(actor),
+        created_at: new Date().toISOString(),
+      })
       .execute();
     return true;
   }
@@ -840,7 +896,10 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
       await db.deleteFrom("saved").where("id", "=", existing.id).execute();
       return false;
     }
-    await db.insertInto("saved").values({ id: ulid(), workspace_id: workspaceId, message_id: messageId, user_id: userId, created_at: new Date().toISOString() }).execute();
+    await db
+      .insertInto("saved")
+      .values({ id: ulid(), workspace_id: workspaceId, message_id: messageId, user_id: userId, created_at: new Date().toISOString() })
+      .execute();
     return true;
   }
 
@@ -864,23 +923,28 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
     if (existing) {
       await db.updateTable("draft").set({ text, updated_at: new Date().toISOString() }).where("id", "=", existing.id).execute();
     } else {
-      await db.insertInto("draft").values({ id: ulid(), workspace_id: workspaceId, channel_id: channelId, user_id: userId, text, updated_at: new Date().toISOString() }).execute();
+      await db
+        .insertInto("draft")
+        .values({ id: ulid(), workspace_id: workspaceId, channel_id: channelId, user_id: userId, text, updated_at: new Date().toISOString() })
+        .execute();
     }
   }
 
   async function markRead(workspaceId: string, channelId: string, userId: string, messageId: string | null) {
-    const existing = await db
-      .selectFrom("read_state")
-      .selectAll()
-      .where("channel_id", "=", channelId)
-      .where("user_id", "=", userId)
-      .executeTakeFirst();
+    const existing = await db.selectFrom("read_state").selectAll().where("channel_id", "=", channelId).where("user_id", "=", userId).executeTakeFirst();
     if (existing) {
       await db.updateTable("read_state").set({ last_read_message_id: messageId, updated_at: new Date().toISOString() }).where("id", "=", existing.id).execute();
     } else {
       await db
         .insertInto("read_state")
-        .values({ id: ulid(), workspace_id: workspaceId, channel_id: channelId, user_id: userId, last_read_message_id: messageId, updated_at: new Date().toISOString() })
+        .values({
+          id: ulid(),
+          workspace_id: workspaceId,
+          channel_id: channelId,
+          user_id: userId,
+          last_read_message_id: messageId,
+          updated_at: new Date().toISOString(),
+        })
         .execute();
     }
   }
@@ -889,7 +953,9 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
 
   async function searchMessages(workspaceId: string, q: string, viewer: Actor, spaceIds: string[], limit = 50): Promise<MessagePayload[]> {
     const lists = await db.selectFrom("conversation_list").select(["id", "space_id"]).where("workspace_id", "=", workspaceId).execute();
-    const visibleListIds = new Set(lists.filter((list) => list.space_id === null || spaceIds.length === 0 || spaceIds.includes(list.space_id)).map((list) => list.id));
+    const visibleListIds = new Set(
+      lists.filter((list) => list.space_id === null || spaceIds.length === 0 || spaceIds.includes(list.space_id)).map((list) => list.id),
+    );
     const channels = await db.selectFrom("channel").select(["id", "kind", "list_id"]).where("workspace_id", "=", workspaceId).execute();
     let membership = db.selectFrom("channel_member").select("channel_id").where("workspace_id", "=", workspaceId);
     membership = viewer.type === "user" ? membership.where("user_id", "=", viewer.id) : membership.where("bot_id", "=", viewer.id);
@@ -916,10 +982,22 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
 
   async function listBots(workspaceId: string): Promise<BotPayload[]> {
     const rows = await db.selectFrom("bot").selectAll().where("workspace_id", "=", workspaceId).orderBy("created_at", "asc").execute();
-    return rows.map((b) => ({ id: b.id, name: b.name, kind: b.kind, avatarEmoji: b.avatar_emoji, description: b.description, createdAt: isoReq(b.created_at), runtimeApp: b.runtime_app, enabled: b.enabled }));
+    return rows.map((b) => ({
+      id: b.id,
+      name: b.name,
+      kind: b.kind,
+      avatarEmoji: b.avatar_emoji,
+      description: b.description,
+      createdAt: isoReq(b.created_at),
+      runtimeApp: b.runtime_app,
+      enabled: b.enabled,
+    }));
   }
 
-  async function createBot(workspaceId: string, input: { name: string; kind?: string; apiKeyId?: string | null; avatarEmoji?: string | null; description?: string | null }): Promise<BotPayload> {
+  async function createBot(
+    workspaceId: string,
+    input: { name: string; kind?: string; apiKeyId?: string | null; avatarEmoji?: string | null; description?: string | null },
+  ): Promise<BotPayload> {
     const id = ulid();
     const ts = new Date().toISOString();
     await db
@@ -938,7 +1016,14 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
         created_at: new Date().toISOString(),
       })
       .execute();
-    return { id, name: input.name, kind: input.kind ?? "generic", avatarEmoji: input.avatarEmoji ?? null, description: input.description ?? null, createdAt: ts };
+    return {
+      id,
+      name: input.name,
+      kind: input.kind ?? "generic",
+      avatarEmoji: input.avatarEmoji ?? null,
+      description: input.description ?? null,
+      createdAt: ts,
+    };
   }
 
   async function findBotByApiKey(workspaceId: string, apiKeyId: string) {
@@ -992,11 +1077,7 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
   }
 
   async function listMessageActions(workspaceId: string, botId: string, includeAcknowledged = false): Promise<MessageActionPayload[]> {
-    let query = db
-      .selectFrom("message_action")
-      .selectAll()
-      .where("workspace_id", "=", workspaceId)
-      .where("bot_id", "=", botId);
+    let query = db.selectFrom("message_action").selectAll().where("workspace_id", "=", workspaceId).where("bot_id", "=", botId);
     if (!includeAcknowledged) query = query.where("acknowledged_at", "is", null);
     const rows = await query.orderBy("created_at", "asc").limit(100).execute();
     return rows.map((r) => ({
@@ -1042,45 +1123,72 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
     let duplicate = 0;
     let newestAt = channel.last_message_at;
     for (const incoming of input.messages) {
-      const exists = await db.selectFrom("message").select("id").where("channel_id", "=", channel.id).where("external_id", "=", incoming.externalId).executeTakeFirst();
+      const exists = await db
+        .selectFrom("message")
+        .select("id")
+        .where("channel_id", "=", channel.id)
+        .where("external_id", "=", incoming.externalId)
+        .executeTakeFirst();
       if (exists) {
         duplicate += 1;
         continue;
       }
       const sentAt = new Date(incoming.sentAt).toISOString();
-      await db.insertInto("message").values({
-        id: ulid(),
-        workspace_id: input.workspaceId,
-        channel_id: channel.id,
-        author_type: "bot",
-        user_id: null,
-        bot_id: null,
-        author_name: incoming.senderName,
-        author_avatar_url: incoming.senderAvatarUrl ?? null,
-        external_id: incoming.externalId,
-        source_url: incoming.sourceUrl ?? channel.source_url,
-        text: incoming.text,
-        blocks: null,
-        reply_to_id: null,
-        edited_at: null,
-        deleted_at: null,
-        created_at: sentAt,
-      }).execute();
+      await db
+        .insertInto("message")
+        .values({
+          id: ulid(),
+          workspace_id: input.workspaceId,
+          channel_id: channel.id,
+          author_type: "bot",
+          user_id: null,
+          bot_id: null,
+          author_name: incoming.senderName,
+          author_avatar_url: incoming.senderAvatarUrl ?? null,
+          external_id: incoming.externalId,
+          source_url: incoming.sourceUrl ?? channel.source_url,
+          text: incoming.text,
+          blocks: null,
+          reply_to_id: null,
+          edited_at: null,
+          deleted_at: null,
+          created_at: sentAt,
+        })
+        .execute();
       inserted += 1;
       if (!newestAt || sentAt > newestAt) newestAt = sentAt;
     }
-    if (newestAt) await db.updateTable("channel").set({ last_message_at: newestAt, updated_at: new Date().toISOString() }).where("id", "=", channel.id).execute();
+    if (newestAt)
+      await db.updateTable("channel").set({ last_message_at: newestAt, updated_at: new Date().toISOString() }).where("id", "=", channel.id).execute();
     return { inserted, duplicate };
   }
 
   // -- assets --------------------------------------------------------------------------
 
-  async function createAsset(input: { workspaceId: string; channelId: string | null; uploader: string; filename: string; contentType: string | null; size: number; storageKey: string }): Promise<AssetPayload> {
+  async function createAsset(input: {
+    workspaceId: string;
+    channelId: string | null;
+    uploader: string;
+    filename: string;
+    contentType: string | null;
+    size: number;
+    storageKey: string;
+  }): Promise<AssetPayload> {
     const id = ulid();
     const ts = new Date().toISOString();
     await db
       .insertInto("asset")
-      .values({ id, workspace_id: input.workspaceId, channel_id: input.channelId, uploader_actor_id: input.uploader, filename: input.filename, content_type: input.contentType, size: input.size, storage_key: input.storageKey, created_at: new Date().toISOString() })
+      .values({
+        id,
+        workspace_id: input.workspaceId,
+        channel_id: input.channelId,
+        uploader_actor_id: input.uploader,
+        filename: input.filename,
+        content_type: input.contentType,
+        size: input.size,
+        storage_key: input.storageKey,
+        created_at: new Date().toISOString(),
+      })
       .execute();
     return { id, channelId: input.channelId, filename: input.filename, contentType: input.contentType, size: input.size, createdAt: ts };
   }
@@ -1090,8 +1198,21 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
   }
 
   async function listAssets(workspaceId: string, channelId: string): Promise<AssetPayload[]> {
-    const rows = await db.selectFrom("asset").selectAll().where("workspace_id", "=", workspaceId).where("channel_id", "=", channelId).orderBy("created_at", "desc").execute();
-    return rows.map((a) => ({ id: a.id, channelId: a.channel_id, filename: a.filename, contentType: a.content_type, size: a.size, createdAt: isoReq(a.created_at) }));
+    const rows = await db
+      .selectFrom("asset")
+      .selectAll()
+      .where("workspace_id", "=", workspaceId)
+      .where("channel_id", "=", channelId)
+      .orderBy("created_at", "desc")
+      .execute();
+    return rows.map((a) => ({
+      id: a.id,
+      channelId: a.channel_id,
+      filename: a.filename,
+      contentType: a.content_type,
+      size: a.size,
+      createdAt: isoReq(a.created_at),
+    }));
   }
 
   return {
@@ -1119,6 +1240,7 @@ export function createChatRepo(db: Kysely<TwoChatDb>) {
     hydrateMessages,
     listMessages,
     getMessage,
+    getCallParticipant,
     postMessage,
     editMessage,
     deleteMessage,

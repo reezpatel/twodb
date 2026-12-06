@@ -9,9 +9,39 @@ import { ProviderQuotaWidget } from "./ProviderQuotaWidget.js";
  * one — 92% — drives the badge), anthropic has a balanced window + a
  * text-only balance. */
 const quotas: QuotaSnapshot[] = [
-  { id: "q1", connectionId: "c1", quotaType: "Requests / 5h", quotaUsed: 460, quotaTotal: 500, groupName: "", capturedAt: "", unit: "requests", resetAt: new Date(Date.now() + 2 * 3_600_000).toISOString() },
-  { id: "q2", connectionId: "c2", quotaType: "Tokens / week", quotaUsed: 1_800_000, quotaTotal: 5_000_000, groupName: "", capturedAt: "", unit: "tokens", resetAt: new Date(Date.now() + 4 * 86_400_000).toISOString() },
-  { id: "q3", connectionId: "c3", quotaType: "Weekly usage", quotaUsed: 31, quotaTotal: 100, groupName: "", capturedAt: "", unit: "percent", resetAt: new Date(Date.now() + 30 * 3_600_000).toISOString() },
+  {
+    id: "q1",
+    connectionId: "c1",
+    quotaType: "Requests / 5h",
+    quotaUsed: 460,
+    quotaTotal: 500,
+    groupName: "",
+    capturedAt: "",
+    unit: "requests",
+    resetAt: new Date(Date.now() + 2 * 3_600_000).toISOString(),
+  },
+  {
+    id: "q2",
+    connectionId: "c2",
+    quotaType: "Tokens / week",
+    quotaUsed: 1_800_000,
+    quotaTotal: 5_000_000,
+    groupName: "",
+    capturedAt: "",
+    unit: "tokens",
+    resetAt: new Date(Date.now() + 4 * 86_400_000).toISOString(),
+  },
+  {
+    id: "q3",
+    connectionId: "c3",
+    quotaType: "Weekly usage",
+    quotaUsed: 31,
+    quotaTotal: 100,
+    groupName: "",
+    capturedAt: "",
+    unit: "percent",
+    resetAt: new Date(Date.now() + 30 * 3_600_000).toISOString(),
+  },
   { id: "q4", connectionId: "c3", quotaType: "Credit balance", quotaUsed: 42.15, quotaTotal: null, groupName: "", capturedAt: "", unit: "usd", resetAt: null },
 ];
 

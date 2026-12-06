@@ -49,7 +49,9 @@ export function ImportDialog({ data, onClose }: { data: ToolkitData; onClose: ()
           </p>
         ) : null}
         <div className="flex justify-end gap-2">
-          <button type="button" className={btnGhost} onClick={onClose}>Close</button>
+          <button type="button" className={btnGhost} onClick={onClose}>
+            Close
+          </button>
           <button type="button" disabled={!text.trim() || busy} onClick={() => void run()} className={btnPrimary}>
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : null} Import
           </button>

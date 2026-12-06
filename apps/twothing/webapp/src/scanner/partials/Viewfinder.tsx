@@ -23,11 +23,16 @@ export function Viewfinder({
       {/* dim outside the reticle */}
       <div className="pointer-events-none absolute inset-0 grid place-items-center">
         <div className="relative aspect-square w-[min(68vw,320px)] rounded-md shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]">
-          {(["top-0 left-0 border-t-4 border-l-4 rounded-tl-xl", "top-0 right-0 border-t-4 border-r-4 rounded-tr-xl", "bottom-0 left-0 border-b-4 border-l-4 rounded-bl-xl", "bottom-0 right-0 border-b-4 border-r-4 rounded-br-xl"] as const).map(
-            (c) => (
-              <span key={c} className={cn("absolute size-10 border-white/90", c)} />
-            ),
-          )}
+          {(
+            [
+              "top-0 left-0 border-t-4 border-l-4 rounded-tl-xl",
+              "top-0 right-0 border-t-4 border-r-4 rounded-tr-xl",
+              "bottom-0 left-0 border-b-4 border-l-4 rounded-bl-xl",
+              "bottom-0 right-0 border-b-4 border-r-4 rounded-br-xl",
+            ] as const
+          ).map((c) => (
+            <span key={c} className={cn("absolute size-10 border-white/90", c)} />
+          ))}
           {status === "scanning" && <span className="tt-laser absolute inset-x-5 h-0.5 rounded-full bg-rose-500 shadow-[0_0_12px_2px_rgba(244,63,94,0.7)]" />}
           {hitKey > 0 && <span key={hitKey} className="tt-hit absolute inset-0 rounded-md border-4 border-emerald-400" />}
         </div>

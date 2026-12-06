@@ -54,7 +54,11 @@ export function SlashPopup(props: {
   if (matches.length === 0) return null;
   let lastGroup: string | null = null;
   return (
-    <div data-slot="slash-popup" role="listbox" className="absolute bottom-full left-0 z-40 mb-1 max-h-64 w-96 overflow-y-auto rounded-md border border-outline bg-surface shadow-lg">
+    <div
+      data-slot="slash-popup"
+      role="listbox"
+      className="absolute bottom-full left-0 z-40 mb-1 max-h-64 w-96 overflow-y-auto rounded-md border border-outline bg-surface shadow-lg"
+    >
       {matches.map((item, i) => {
         const header = item.group !== lastGroup ? item.group : null;
         lastGroup = item.group;

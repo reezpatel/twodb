@@ -3,6 +3,7 @@
 Tasks & habits (TickTick-style). **Implemented (v1)** — read `README.md` first.
 
 ## Before writing any route
+
 - Add a `defineEndpoint(...)` to `src/manifest.ts` first (request/response
   Zod schemas + description) — this is the single source of truth
   `ENDPOINTS.md`/`endpoint.json` are generated from. Write the Fastify
@@ -21,6 +22,7 @@ Tasks & habits (TickTick-style). **Implemented (v1)** — read `README.md` first
   on boot (see `src/index.ts`).
 
 ## Data model invariants
+
 - Boards nest only within one space (parent_board_id cycle-guarded in the repo).
 - Lists belong to exactly one board; tasks to one list (parent_task_id for subtrees).
 - Completing a recurring task spawns the next occurrence (see
@@ -29,6 +31,7 @@ Tasks & habits (TickTick-style). **Implemented (v1)** — read `README.md` first
   BYDAY;COUNT;UNTIL. The webapp quick-add parser produces the same format.
 
 ## Frontend
+
 Follow `blocks/CONVENTIONS.md` exactly: one component per file,
 `partials/` = dumb UI only, `hooks/` = all business logic with one holding
 hook per component (`hooks/useTwoDoo.tsx`). Rich text: `@twodb/editor`
@@ -38,5 +41,6 @@ Known quirk on this dev box: a cross-file `import type { Priority } from
 the type is intentionally duplicated there; keep both in sync.
 
 ## Messaging
+
 `src/messages.ts` is empty (no jobs/events yet). If reminders/notifications
 land, declare them via `@twodb/core-async/registry` — Postgres-backed only.

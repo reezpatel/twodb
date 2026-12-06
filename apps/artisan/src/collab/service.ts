@@ -13,10 +13,7 @@ import { createCanvasClient } from "../canvas.js";
 import { createCollabRepo, type CollabRepo } from "./repo.js";
 import { buildFrame, collabSystemPrompt } from "./frame.js";
 import { collabTools, type CollabToolDeps, type RunState } from "./tools.js";
-import {
-  BOT_MSG, COLLAB_APP, REPLY_MSG, STATUS_MSG,
-  type CancelPayload, type ReplyPayload, type RollbackPayload, type RunPayload,
-} from "./types.js";
+import { BOT_MSG, COLLAB_APP, REPLY_MSG, STATUS_MSG, type CancelPayload, type ReplyPayload, type RollbackPayload, type RunPayload } from "./types.js";
 
 interface Log {
   info(obj: unknown, msg?: string): void;
@@ -51,7 +48,9 @@ export function createCollabService(d: CollabServiceDeps) {
     const run = prev.catch(() => undefined).then(fn);
     const tail = run.catch(() => undefined);
     chains.set(taskId, tail);
-    void tail.then(() => { if (chains.get(taskId) === tail) chains.delete(taskId); });
+    void tail.then(() => {
+      if (chains.get(taskId) === tail) chains.delete(taskId);
+    });
     return run;
   }
 
@@ -59,7 +58,13 @@ export function createCollabService(d: CollabServiceDeps) {
     d.relay.send({ app: COLLAB_APP, type, workspaceId, payload, dedupeKey, act: botId ? { type: "bot", id: botId } : undefined });
 
   const status = (p: RunPayload, state: "started" | "stopped" | "failed" | "idle", text?: string) =>
-    send(STATUS_MSG, p.workspaceId, { runId: p.runId, taskId: p.taskId, epoch: p.epoch, channelId: p.channelId, botId: p.botId, state, text }, `${p.runId}:status:${state}`, p.botId).catch((err) => d.log.warn({ err }, "collab status send failed"));
+    send(
+      STATUS_MSG,
+      p.workspaceId,
+      { runId: p.runId, taskId: p.taskId, epoch: p.epoch, channelId: p.channelId, botId: p.botId, state, text },
+      `${p.runId}:status:${state}`,
+      p.botId,
+    ).catch((err) => d.log.warn({ err }, "collab status send failed"));
 
   /** Clients for a run nobody is attending: they act as Artisan in the run's workspace on control-plane-signed tokens. */
   const clientsFor = (workspaceId: string) => ({
@@ -73,8 +78,19 @@ export function createCollabService(d: CollabServiceDeps) {
     if (run?.replied) return;
     const messageId = ulid();
     const reply: ReplyPayload = {
-      runId: p.runId, taskId: p.taskId, epoch: p.epoch, channelId: p.channelId, agentId: p.agentId, botId: p.botId, messageId,
-      message: { text }, isCompleted: false, workNote: null, sessionId, answeredTriggers: answered, outcome,
+      runId: p.runId,
+      taskId: p.taskId,
+      epoch: p.epoch,
+      channelId: p.channelId,
+      agentId: p.agentId,
+      botId: p.botId,
+      messageId,
+      message: { text },
+      isCompleted: false,
+      workNote: null,
+      sessionId,
+      answeredTriggers: answered,
+      outcome,
     };
     await send(REPLY_MSG, p.workspaceId, reply, `${p.runId}:reply`, p.botId);
     await collab.patchRun(p.runId, { replied: 1, reply_message_id: messageId });
@@ -122,14 +138,29 @@ export function createCollabService(d: CollabServiceDeps) {
     void status(p, "started");
 
     let sessionId: string | null = task.session_id;
-    const state: RunState = { payload: p, sessionId: "", replied: false, replyMessageId: null, isCompleted: false, workNote: null, answeredTriggers: [], edits: 0 };
+    const state: RunState = {
+      payload: p,
+      sessionId: "",
+      replied: false,
+      replyMessageId: null,
+      isCompleted: false,
+      workNote: null,
+      answeredTriggers: [],
+      edits: 0,
+    };
     let timer: NodeJS.Timeout | undefined;
     try {
       // Superseded runs are folded in.
       const folded = await collab.supersededSince(p.taskId, p.runId);
       state.answeredTriggers = [...folded.map((r) => r.trigger_message_id ?? ""), p.trigger.messageId].filter(Boolean);
 
-      const deps: RunDeps = { repo: d.repo, hub: d.hub, canvas: d.serviceFetch ? createCanvasClient(d.serviceFetch) : undefined, ...(d.serviceFetch ? { toolkit: createToolkitClient(d.serviceFetch) } : {}), ...clientsFor(p.workspaceId) };
+      const deps: RunDeps = {
+        repo: d.repo,
+        hub: d.hub,
+        canvas: d.serviceFetch ? createCanvasClient(d.serviceFetch) : undefined,
+        ...(d.serviceFetch ? { toolkit: createToolkitClient(d.serviceFetch) } : {}),
+        ...clientsFor(p.workspaceId),
+      };
 
       // Session: resume the task's own, or start a new one.
       let session: SessionRow | undefined = sessionId ? await d.repo.getSession(p.workspaceId, sessionId) : undefined;
@@ -140,8 +171,21 @@ export function createCollabService(d: CollabServiceDeps) {
         const model = agent.model ?? dir?.default_model ?? null;
         if (!model) throw new Error("the collaborator has no model (set one on the agent, or a default model on its directory)");
         session = await d.repo.createSession({
-          workspaceId: p.workspaceId, spaceId: agent.space_id, type: "collab", title: `chat · ${p.participants.filter((x) => x.type === "user").map((x) => x.name).join(", ") || p.channelId}`,
-          runner: agent.runner, directory: agent.directory, model, interactive: false, agentId: agent.id, directoryId: dir?.id ?? null,
+          workspaceId: p.workspaceId,
+          spaceId: agent.space_id,
+          type: "collab",
+          title: `chat · ${
+            p.participants
+              .filter((x) => x.type === "user")
+              .map((x) => x.name)
+              .join(", ") || p.channelId
+          }`,
+          runner: agent.runner,
+          directory: agent.directory,
+          model,
+          interactive: false,
+          agentId: agent.id,
+          directoryId: dir?.id ?? null,
         });
         sessionId = session.id;
         await collab.patchTask(p.taskId, { session_id: session.id });
@@ -155,8 +199,11 @@ export function createCollabService(d: CollabServiceDeps) {
       const startIdx = await collab.nextMessageIdx(thread.id);
       const snap = await snapshotDirectory(deps.dispatch, session.runner, session.directory).catch(() => ({ error: "failed" as const }));
       await collab.patchRun(p.runId, {
-        session_id: session.id, thread_id: thread.id, start_idx: startIdx,
-        checkpoint_ref: "ref" in snap ? snap.ref : null, checkpoint_sha: "sha" in snap ? snap.sha : null,
+        session_id: session.id,
+        thread_id: thread.id,
+        start_idx: startIdx,
+        checkpoint_ref: "ref" in snap ? snap.ref : null,
+        checkpoint_sha: "sha" in snap ? snap.sha : null,
       });
 
       const hooks: CollabRunHooks = {
@@ -165,15 +212,25 @@ export function createCollabService(d: CollabServiceDeps) {
         shouldStop: () => state.replied,
         onIdle: (() => {
           let nudged = 0;
-          return () => (nudged++ < 2 ? "You finished without sending a reply. Nothing you wrote is visible to the user. Call send_reply now (is_completed=false if you are still waiting for something)." : null);
+          return () =>
+            nudged++ < 2
+              ? "You finished without sending a reply. Nothing you wrote is visible to the user. Call send_reply now (is_completed=false if you are still waiting for something)."
+              : null;
         })(),
       };
 
       const remaining = Date.parse(p.deadlineAt) - Date.now();
-      if (remaining > 0) timer = setTimeout(() => { timedOut.add(p.runId); abortSession(session!.id); }, remaining);
+      if (remaining > 0)
+        timer = setTimeout(() => {
+          timedOut.add(p.runId);
+          abortSession(session!.id);
+        }, remaining);
 
       await runAgentLoop({
-        deps, session, agent, model: session.model,
+        deps,
+        session,
+        agent,
+        model: session.model,
         apiKey: "", // unused for collaborator runs: the clients in `deps` carry their own token provider
         userMessage: buildFrame(p, { resumed, supersededTriggers: state.answeredTriggers }),
         collab: hooks,
@@ -199,7 +256,15 @@ export function createCollabService(d: CollabServiceDeps) {
       const was = timedOut.delete(p.runId);
       const run = await collab.getRun(p.runId);
       await collab.transitionRun(p.runId, ["running"], "failed", { finished_at: finished });
-      await systemReply(p, "failed", was ? "I ran out of time on this. The task is still open — tell me to continue and I'll pick it up." : `I couldn't finish this${run?.note ? `: ${run.note}` : "."} The task is still open; you can try again.`, sessionId, state.answeredTriggers);
+      await systemReply(
+        p,
+        "failed",
+        was
+          ? "I ran out of time on this. The task is still open — tell me to continue and I'll pick it up."
+          : `I couldn't finish this${run?.note ? `: ${run.note}` : "."} The task is still open; you can try again.`,
+        sessionId,
+        state.answeredTriggers,
+      );
       void status(p, "failed");
     }
   }
@@ -231,7 +296,8 @@ export function createCollabService(d: CollabServiceDeps) {
     await collab.patchTask(r.taskId, { epoch: Math.max(task.epoch, r.newEpoch) });
     const inFlight = await d.db.selectFrom("collab_run").selectAll().where("task_id", "=", r.taskId).where("state", "in", ["queued", "running"]).execute();
     for (const run of inFlight) {
-      if (run.state === "queued") await collab.transitionRun(run.run_id, ["queued"], "cancelled", { finished_at: new Date().toISOString(), note: "rolled back" });
+      if (run.state === "queued")
+        await collab.transitionRun(run.run_id, ["queued"], "cancelled", { finished_at: new Date().toISOString(), note: "rolled back" });
       else {
         cancelRequested.add(run.run_id);
         const a = active.get(run.run_id);
@@ -257,11 +323,16 @@ export function createCollabService(d: CollabServiceDeps) {
         }
         // 3. Files, only when asked, and only where a checkpoint exists.
         if (r.restoreFiles && first.checkpoint_ref) {
-          const res = await restoreSnapshot(clientsFor(task.workspace_id).dispatch, session.runner, session.directory, first.checkpoint_ref, { removeNew: true });
+          const res = await restoreSnapshot(clientsFor(task.workspace_id).dispatch, session.runner, session.directory, first.checkpoint_ref, {
+            removeNew: true,
+          });
           if (!res.ok) d.log.warn({ taskId: r.taskId, error: res.error }, "rollback: file restore failed");
         }
       }
-      for (const run of runs) await collab.transitionRun(run.run_id, ["queued", "running", "done", "failed", "cancelled", "superseded"], "rolled_back", { finished_at: run.finished_at ?? new Date().toISOString() });
+      for (const run of runs)
+        await collab.transitionRun(run.run_id, ["queued", "running", "done", "failed", "cancelled", "superseded"], "rolled_back", {
+          finished_at: run.finished_at ?? new Date().toISOString(),
+        });
     });
   }
 
@@ -271,7 +342,12 @@ export function createCollabService(d: CollabServiceDeps) {
   /** Tell TwoChat this collaborator exists (or changed). Idempotent per agent revision. */
   async function syncBot(a: AgentRow): Promise<void> {
     if (a.type !== "collaborator") return;
-    await send(BOT_MSG, a.workspace_id, { agentId: a.id, name: a.name, description: a.description, enabled: runnable(a), deleted: false }, `${a.id}:${a.updated_at}`);
+    await send(
+      BOT_MSG,
+      a.workspace_id,
+      { agentId: a.id, name: a.name, description: a.description, enabled: runnable(a), deleted: false },
+      `${a.id}:${a.updated_at}`,
+    );
   }
 
   async function removeBot(workspaceId: string, agentId: string): Promise<void> {

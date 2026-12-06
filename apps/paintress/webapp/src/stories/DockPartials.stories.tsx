@@ -138,7 +138,15 @@ export const FormFields: StoryObj = {
         <CommitInput value="API gateway" onCommit={noop} />
       </Field>
       <Field label="Routing">
-        <Select value="orthogonal" options={[["orthogonal", "Orthogonal"], ["straight", "Straight"], ["bezier", "Bezier"]]} onChange={noop} />
+        <Select
+          value="orthogonal"
+          options={[
+            ["orthogonal", "Orthogonal"],
+            ["straight", "Straight"],
+            ["bezier", "Bezier"],
+          ]}
+          onChange={noop}
+        />
       </Field>
     </div>
   ),

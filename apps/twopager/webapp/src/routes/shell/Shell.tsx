@@ -17,7 +17,11 @@ export function Shell() {
   const install = useInstallPrompt();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [dark, setDark] = useState(() => (getTheme() === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : getTheme() === "dark"));
-  const toggleTheme = () => { const next = dark ? "light" : "dark"; setTheme(next); setDark(!dark); };
+  const toggleTheme = () => {
+    const next = dark ? "light" : "dark";
+    setTheme(next);
+    setDark(!dark);
+  };
   const onInstall = async () => {
     if ((await install.install()) === "manual") alert("To install: use your browser's menu → “Install app” / “Add to Home Screen”.");
   };
@@ -52,7 +56,9 @@ export function Shell() {
             <div ref={setSlot} className="min-w-0 flex-1" />
           </AppShellHeader>
           <AppShellContent>
-            <HeaderSlotContext.Provider value={slot}><Outlet /></HeaderSlotContext.Provider>
+            <HeaderSlotContext.Provider value={slot}>
+              <Outlet />
+            </HeaderSlotContext.Provider>
           </AppShellContent>
         </AppShellMain>
       </AppShellBody>

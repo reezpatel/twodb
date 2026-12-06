@@ -25,12 +25,19 @@ try {
   assert.equal((await app.inject({ url: "/api/contacts?q=ALICE", headers })).json().length, 1);
   assert.equal((await app.inject({ url: "/api/contacts?q=%25", headers })).json().length, 0);
   assert.equal((await app.inject({ url: "/api/contacts/suggest?q=alice", headers })).json().length, 1);
-  for (const isolated of [{ ...headers, "x-twodb-workspace-id": "workspace-b" }, { ...headers, "x-twodb-space-ids": "space-b" }, { ...headers, "x-twodb-space-ids": "" }]) {
+  for (const isolated of [
+    { ...headers, "x-twodb-workspace-id": "workspace-b" },
+    { ...headers, "x-twodb-space-ids": "space-b" },
+    { ...headers, "x-twodb-space-ids": "" },
+  ]) {
     assert.equal((await app.inject({ url: "/api/books", headers: isolated })).json().length, 0);
     assert.equal((await app.inject({ url: "/api/contacts", headers: isolated })).json().length, 0);
     assert.equal((await app.inject({ method: "PATCH", url: `/api/contacts/${contact.id}`, headers: isolated, payload: { name: "Hacked" } })).statusCode, 404);
     assert.equal((await app.inject({ method: "DELETE", url: `/api/contacts/${contact.id}`, headers: isolated })).statusCode, 404);
-    assert.equal((await app.inject({ method: "POST", url: "/api/contacts", headers: isolated, payload: { ...payload, email: "other@example.com" } })).statusCode, 404);
+    assert.equal(
+      (await app.inject({ method: "POST", url: "/api/contacts", headers: isolated, payload: { ...payload, email: "other@example.com" } })).statusCode,
+      404,
+    );
   }
   const patched = await app.inject({ method: "PATCH", url: `/api/contacts/${contact.id}`, headers, payload: { notes: "Met at lunch" } });
   assert.equal(patched.statusCode, 200);
@@ -42,7 +49,8 @@ try {
   assert.equal((await app.inject({ url: "/api/contacts", headers })).json().length, 0);
   console.log("PASS: contacts CRUD, validation, suggestions, duplicates, registration, workspace/space isolation");
 } finally {
-  await app.close(); await db.destroy();
+  await app.close();
+  await db.destroy();
   await sql`drop schema ${sql.id(schema)} cascade`.execute(admin);
   await admin.destroy();
 }

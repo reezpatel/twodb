@@ -31,16 +31,36 @@ async function main() {
   // --- pages + nesting + links ---------------------------------------------
   const parent = await call("POST", "/pages", { title: "Smoke parent" });
   check(parent.databaseId === t.defaultDatabaseId, "free page lives in the default database");
-  check(parent.fields.some((f: any) => f.name === "Tags"), "page exposes its database fields (Tags)");
+  check(
+    parent.fields.some((f: any) => f.name === "Tags"),
+    "page exposes its database fields (Tags)",
+  );
   const child = await call("POST", "/pages", { parentId: parent.id, title: "Smoke child" });
   check(child.ancestors.at(-1).id === parent.id, "child page has ancestors");
   await call("PATCH", `/records/${child.id}`, {
-    content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "zebra-unicorn mentions " }, { type: "pageMention", attrs: { id: parent.id, title: "Smoke parent" } }] }] },
+    content: {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "zebra-unicorn mentions " },
+            { type: "pageMention", attrs: { id: parent.id, title: "Smoke parent" } },
+          ],
+        },
+      ],
+    },
   });
   const bl = await call("GET", `/records/${parent.id}/backlinks`);
-  check(bl.backlinks.some((b: any) => b.id === child.id), "backlinks from pageMention");
+  check(
+    bl.backlinks.some((b: any) => b.id === child.id),
+    "backlinks from pageMention",
+  );
   const hits = await call("GET", `/search?q=zebra-unicorn`);
-  check(hits.hits.some((h: any) => h.id === child.id), "full-text search finds content");
+  check(
+    hits.hits.some((h: any) => h.id === child.id),
+    "full-text search finds content",
+  );
 
   // --- databases ---------------------------------------------------------------
   const projects = await call("POST", "/databases", { parentId: parent.id, title: "Projects" });
@@ -54,7 +74,13 @@ async function main() {
   const est = await call("POST", `/databases/${T}/fields`, { name: "Estimate", type: "number" });
   const done = await call("POST", `/databases/${T}/fields`, { name: "Done", type: "checkbox" });
   const due = await call("POST", `/databases/${T}/fields`, { name: "Due", type: "date" });
-  const rel = await call("POST", `/databases/${T}/fields`, { name: "Project", type: "relation", config: { relation: { databaseId: P } }, twoWay: true, reverseName: "Tasks" });
+  const rel = await call("POST", `/databases/${T}/fields`, {
+    name: "Project",
+    type: "relation",
+    config: { relation: { databaseId: P } },
+    twoWay: true,
+    reverseName: "Tasks",
+  });
   check(rel.config.relation.reverseFieldId, "two-way relation creates reverse field");
 
   const p1 = await call("POST", "/pages", { parentId: P, title: "Apollo" });
@@ -101,15 +127,28 @@ async function main() {
   });
   check(q1.rows.map((r: any) => r.title).join() === "Build,Design", "number filter + sort");
   const q2 = await call("POST", `/databases/${T}/query`, {
-    filter: { id: "g", conjunction: "or", conditions: [{ id: "a", fieldId: done.id, operator: "is_checked" }, { id: "b", fieldId: "title", operator: "contains", value: "shi" }] },
+    filter: {
+      id: "g",
+      conjunction: "or",
+      conditions: [
+        { id: "a", fieldId: done.id, operator: "is_checked" },
+        { id: "b", fieldId: "title", operator: "contains", value: "shi" },
+      ],
+    },
   });
   check(q2.rows.length === 2, "OR filter with checkbox + title contains");
-  const q3 = await call("POST", `/databases/${T}/query`, { filter: { id: "g", conjunction: "and", conditions: [{ id: "d", fieldId: due.id, operator: "after", value: "2030-01-10" }] } });
+  const q3 = await call("POST", `/databases/${T}/query`, {
+    filter: { id: "g", conjunction: "and", conditions: [{ id: "d", fieldId: due.id, operator: "after", value: "2030-01-10" }] },
+  });
   check(q3.rows.length === 1 && q3.rows[0].title === "Build", "date filter");
-  const q4 = await call("POST", `/databases/${T}/query`, { filter: { id: "g", conjunction: "and", conditions: [{ id: "s", fieldId: status.id, operator: "is", value: opts[1].id }] } });
+  const q4 = await call("POST", `/databases/${T}/query`, {
+    filter: { id: "g", conjunction: "and", conditions: [{ id: "s", fieldId: status.id, operator: "is", value: opts[1].id }] },
+  });
   check(q4.rows.length === 1, "status filter");
   check(Object.keys(q1.relations).includes(p1.id), "query returns relation titles");
-  const q5 = await call("POST", `/databases/${P}/query`, { filter: { id: "g", conjunction: "and", conditions: [{ id: "r", fieldId: sum.id, operator: "gt", value: 10 }] } });
+  const q5 = await call("POST", `/databases/${P}/query`, {
+    filter: { id: "g", conjunction: "and", conditions: [{ id: "r", fieldId: sum.id, operator: "gt", value: 10 }] },
+  });
   check(q5.rows.length === 1, "filter on rollup value");
 
   // views
@@ -153,11 +192,17 @@ async function main() {
   check(moved.databaseId === t.defaultDatabaseId, "moving a row out of a database rehomes it to Notes");
   await call("DELETE", `/records/${parent.id}`);
   const trash = await call("GET", "/trash");
-  check(trash.items.some((i: any) => i.id === parent.id), "trash lists the deleted subtree root");
+  check(
+    trash.items.some((i: any) => i.id === parent.id),
+    "trash lists the deleted subtree root",
+  );
   const treeAfter = await call("GET", "/tree");
   check(!treeAfter.nodes.some((n: any) => n.id === child.id), "trashed subtree hidden from tree");
   await call("POST", `/records/${parent.id}/restore`);
-  check((await call("GET", "/tree")).nodes.some((n: any) => n.id === child.id), "restore brings back the subtree");
+  check(
+    (await call("GET", "/tree")).nodes.some((n: any) => n.id === child.id),
+    "restore brings back the subtree",
+  );
   await call("DELETE", `/records/${parent.id}`);
   await call("DELETE", `/records/${parent.id}/permanent`);
   let gone = false;

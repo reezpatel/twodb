@@ -7,11 +7,13 @@ TwoRoute's UI: manage space-scoped LLM provider connections. Read the root
   business logic; a component only calls its holding hook.
 
 ## SSO
+
 No login lives here. Identity is the shared control-plane better-auth session
 (same origin through the gateway). `RequireAuth` checks it and bounces to the
 control plane's login when absent.
 
 ## API surface
+
 - `/api/*` → gateway `/apps/tworoute/api/*` (identity forwarded as
   `x-twodb-*` headers by TwoDB — never talk to better-auth or workspace
   tables here, per the backend AGENTS.md boundary).

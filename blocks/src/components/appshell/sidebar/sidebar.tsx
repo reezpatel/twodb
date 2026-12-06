@@ -133,24 +133,25 @@ function Sidebar({
     setWidth(clamp(width + (grow ? KEYBOARD_STEP : -KEYBOARD_STEP)));
   };
 
-  const resizeHandle = resizable && !isOverlay ? (
-    <div
-      data-slot="sidebar-resize-handle"
-      role="separator"
-      aria-label="Resize sidebar"
-      aria-orientation="vertical"
-      aria-valuemin={minWidth}
-      aria-valuemax={maxWidth}
-      aria-valuenow={width}
-      tabIndex={0}
-      className={cn(
-        "absolute inset-y-0 z-10 w-1.5 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:w-px after:bg-transparent after:transition-colors hover:after:bg-ion-deep focus-visible:after:bg-ion-deep",
-        side === "right" ? "left-0 -translate-x-1/2 after:left-1/2" : "right-0 translate-x-1/2 after:right-1/2",
-      )}
-      onPointerDown={startResize}
-      onKeyDown={resizeWithKeyboard}
-    />
-  ) : null;
+  const resizeHandle =
+    resizable && !isOverlay ? (
+      <div
+        data-slot="sidebar-resize-handle"
+        role="separator"
+        aria-label="Resize sidebar"
+        aria-orientation="vertical"
+        aria-valuemin={minWidth}
+        aria-valuemax={maxWidth}
+        aria-valuenow={width}
+        tabIndex={0}
+        className={cn(
+          "absolute inset-y-0 z-10 w-1.5 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:w-px after:bg-transparent after:transition-colors hover:after:bg-ion-deep focus-visible:after:bg-ion-deep",
+          side === "right" ? "left-0 -translate-x-1/2 after:left-1/2" : "right-0 translate-x-1/2 after:right-1/2",
+        )}
+        onPointerDown={startResize}
+        onKeyDown={resizeWithKeyboard}
+      />
+    ) : null;
 
   if (isOverlay) {
     return (

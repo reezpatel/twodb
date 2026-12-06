@@ -187,9 +187,7 @@ export function parseQuickAdd(raw: string, knownListNames: string[] = []): Parse
     if (startTime) {
       out.allDay = false;
       out.startAt = atTime(date, startTime.hour, startTime.minute).toISOString();
-      out.endAt = endTime
-        ? atTime(date, endTime.hour, endTime.minute).toISOString()
-        : out.startAt;
+      out.endAt = endTime ? atTime(date, endTime.hour, endTime.minute).toISOString() : out.startAt;
     } else {
       out.allDay = true;
       out.startAt = startOfDay(date).toISOString();
@@ -266,7 +264,7 @@ function nextWeekday(from: Date, weekday: number, forceNextWeek: boolean): Date 
   if (forceNextWeek && delta === 0) delta = 7;
   if (forceNextWeek && delta < 7) {
     // "next mon" = monday of next week strictly
-    delta = delta === 0 ? 7 : ((7 - ((c.getDay() - weekday + 7) % 7)) % 7) || 7;
+    delta = delta === 0 ? 7 : (7 - ((c.getDay() - weekday + 7) % 7)) % 7 || 7;
   }
   return addDays(c, delta);
 }
@@ -352,7 +350,10 @@ export function describeRecurrence(rule: string | null | undefined): string | nu
   const parts = new Map(rule.split(";").map((p) => p.split("=") as [string, string]));
   const freq = parts.get("FREQ");
   const interval = Number(parts.get("INTERVAL") ?? 1);
-  const byDay = (parts.get("BYDAY") ?? "").split(",").filter(Boolean).map((d) => DAY_NAMES.findIndex((n) => n === d.toLowerCase()));
+  const byDay = (parts.get("BYDAY") ?? "")
+    .split(",")
+    .filter(Boolean)
+    .map((d) => DAY_NAMES.findIndex((n) => n === d.toLowerCase()));
   const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   if (freq === "DAILY") return interval === 1 ? "Daily" : `Every ${interval} days`;
   if (freq === "WEEKLY") {

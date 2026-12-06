@@ -5,6 +5,7 @@ Drive/file explorer over multiple storage backends. **Status: implemented (v1).*
 Shape: `backend+webapp` (backend :6406, webapp :6512)
 
 ## What it does
+
 - **Backends**: register any number of storage backends — S3-compatible
   (AWS/MinIO/R2) or local filesystem paths. Secrets encrypted at rest
   (AES-256-GCM via `TWODB_DATA_KEY`).
@@ -19,7 +20,7 @@ Shape: `backend+webapp` (backend :6406, webapp :6512)
   their files with a friendly `x-twodb-app` header. Each app gets a
   dedicated `<appId>/` folder inside the workspace's **default virtual
   storage** (or a per-app override). No default + no override → `409
-  no_default_storage`.
+no_default_storage`.
 - **S3-compatible surface** (`/s3/:storageId/...`): per-virtual-storage
   access keys with **simplified auth** (`x-amz-access-key-id` +
   `x-amz-secret` headers or `Authorization: AWS id:secret`) — NOT SigV4,
@@ -27,6 +28,7 @@ Shape: `backend+webapp` (backend :6406, webapp :6512)
   Ops: GET bucket (list), GET/HEAD/PUT/DELETE object.
 
 ## Layout
+
 - `src/manifest.ts` — every endpoint (source of truth for ENDPOINTS.md)
 - `src/db/schema.ts` — 6 tables: backends, virtual storages, entries
   (the central file table — source of truth), app overrides, access keys,
@@ -40,15 +42,18 @@ Shape: `backend+webapp` (backend :6406, webapp :6512)
   access keys)
 
 ## Dev
+
 ```
 pnpm --filter @twodb/app-twodb provision:dev twodrive   # once: DB + token into .env
 pnpm --filter @twodb/app-twodrive dev                   # backend :6406
 pnpm --filter @twodb/app-twodrive-webapp dev            # webapp :6512 (proxies gateway)
 ```
+
 The webapp talks to the backend through the Gateway (`/api/...` on its own origin; `/apps/twodrive/api/...` through the Gateway path mount),
 so TwoDB must be running and TwoDrive registered for the UI to have data.
 
 ## Known gaps / next
+
 - S3 surface is simplified-auth only (no SigV4, no multipart) — real S3
   clients (aws cli, rclone) can't use it yet.
 - Folder downloads don't zip; share links are file-only in v1.

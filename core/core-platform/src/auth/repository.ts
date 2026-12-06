@@ -40,10 +40,7 @@ export function createWorkspacePlatform(db: Kysely<AuthPlatformDb>) {
     },
 
     async addWorkspaceMember(workspaceId: string, userId: string, role: "owner" | "admin" | "member" = "member") {
-      await db
-        .insertInto("workspace_member")
-        .values({ workspace_id: workspaceId, user_id: userId, role, created_at: now() })
-        .execute();
+      await db.insertInto("workspace_member").values({ workspace_id: workspaceId, user_id: userId, role, created_at: now() }).execute();
     },
 
     /** A user always has access to every space in every workspace they're a member of. */
@@ -103,20 +100,11 @@ export function createWorkspacePlatform(db: Kysely<AuthPlatformDb>) {
       const prefix = parts[1];
       const hashed = createHash("sha256").update(rawKey).digest("hex");
 
-      const row = await db
-        .selectFrom("api_key")
-        .selectAll()
-        .where("prefix", "=", prefix)
-        .where("hashed_key", "=", hashed)
-        .executeTakeFirst();
+      const row = await db.selectFrom("api_key").selectAll().where("prefix", "=", prefix).where("hashed_key", "=", hashed).executeTakeFirst();
 
       if (!row || row.revoked_at) return null;
 
-      await db
-        .updateTable("api_key")
-        .set({ last_used_at: now() })
-        .where("id", "=", row.id)
-        .execute();
+      await db.updateTable("api_key").set({ last_used_at: now() }).where("id", "=", row.id).execute();
 
       return { apiKeyId: row.id, workspaceId: row.workspace_id, scopes: JSON.parse(row.scopes) as string[] };
     },

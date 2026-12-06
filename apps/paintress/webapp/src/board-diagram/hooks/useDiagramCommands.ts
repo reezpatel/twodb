@@ -93,12 +93,14 @@ export function useDiagramCommands(deps: CommandDeps) {
         // Lanes stack: growing one pushes the lanes below it down and grows the pool.
         const dh = box.height - cur.height;
         if (dh !== 0) {
-          for (const l of m.values()) if (l.type === "lane" && l.parentId === cur.parentId && l.id !== id && l.y > cur.y) ops.push({ op: "update", id: l.id, patch: { y: l.y + dh } });
+          for (const l of m.values())
+            if (l.type === "lane" && l.parentId === cur.parentId && l.id !== id && l.y > cur.y) ops.push({ op: "update", id: l.id, patch: { y: l.y + dh } });
           const pool = m.get(cur.parentId);
           if (pool) ops.push({ op: "update", id: pool.id, patch: { height: pool.height + dh } });
         }
       } else if (cur.type === "pool") {
-        for (const l of m.values()) if (l.type === "lane" && l.parentId === id) ops.push({ op: "update", id: l.id, patch: { width: box.width - LAYOUT.laneGutter } });
+        for (const l of m.values())
+          if (l.type === "lane" && l.parentId === id) ops.push({ op: "update", id: l.id, patch: { width: box.width - LAYOUT.laneGutter } });
       }
       void commit(ops, "Resize");
     },
@@ -109,14 +111,30 @@ export function useDiagramCommands(deps: CommandDeps) {
   const place = useCallback(
     (item: Placeable, opts: PlaceOpts = {}, label = "Add item") => {
       const m = d.current.itemsRef.current;
-      const point = opts.rect ? { x: opts.rect.x + opts.rect.width / 2, y: opts.rect.y + opts.rect.height / 2 } : (opts.at ?? d.current.toFlow({ x: window.innerWidth / 2, y: window.innerHeight / 2 }));
+      const point = opts.rect
+        ? { x: opts.rect.x + opts.rect.width / 2, y: opts.rect.y + opts.rect.height / 2 }
+        : (opts.at ?? d.current.toFlow({ x: window.innerWidth / 2, y: window.innerHeight / 2 }));
       const width = opts.rect ? snap8(Math.max(item.minW ?? 40, opts.rect.width)) : item.width;
       const height = opts.rect ? snap8(Math.max(item.minH ?? 30, opts.rect.height)) : item.height;
       const container = item.type === "pool" ? null : containerAt(m, point, new Set());
       const base = container ? absPosition(m, container) : { x: 0, y: 0 };
       const id = item.id ?? newId();
       void commit(
-        [{ op: "create", item: { ...item, id, width, height, x: point.x - width / 2 - base.x, y: point.y - height / 2 - base.y, parentId: container?.id ?? null, pinned: true } }],
+        [
+          {
+            op: "create",
+            item: {
+              ...item,
+              id,
+              width,
+              height,
+              x: point.x - width / 2 - base.x,
+              y: point.y - height / 2 - base.y,
+              parentId: container?.id ?? null,
+              pinned: true,
+            },
+          },
+        ],
         label,
       );
       return id;
@@ -126,7 +144,18 @@ export function useDiagramCommands(deps: CommandDeps) {
 
   const addShape = (pack: string, shape: string, opts: PlaceOpts = {}) => {
     const def = findShape(shape, pack) ?? findShape("rectangle")!;
-    return place({ type: "shape", width: def.w, height: def.h, minW: 24, minH: 24, data: { pack: def.pack, shape: def.id, text: def.label === "Rectangle" ? "" : def.label } }, opts, `Add ${def.label.toLowerCase()}`);
+    return place(
+      {
+        type: "shape",
+        width: def.w,
+        height: def.h,
+        minW: 24,
+        minH: 24,
+        data: { pack: def.pack, shape: def.id, text: def.label === "Rectangle" ? "" : def.label },
+      },
+      opts,
+      `Add ${def.label.toLowerCase()}`,
+    );
   };
   const addGroup = (styleId: string, opts: PlaceOpts = {}) => {
     const s = getGroupStyle(styleId);
@@ -134,12 +163,27 @@ export function useDiagramCommands(deps: CommandDeps) {
   };
   const addEntity = (opts: PlaceOpts = {}) =>
     place(
-      { type: "entity", width: LAYOUT.entityWidth, height: entityHeight(2), minW: 180, minH: entityHeight(2), data: { name: "table", columns: [{ id: "id", name: "id", type: "uuid", pk: true }, { id: "name", name: "name", type: "text" }] } },
+      {
+        type: "entity",
+        width: LAYOUT.entityWidth,
+        height: entityHeight(2),
+        minW: 180,
+        minH: entityHeight(2),
+        data: {
+          name: "table",
+          columns: [
+            { id: "id", name: "id", type: "uuid", pk: true },
+            { id: "name", name: "name", type: "text" },
+          ],
+        },
+      },
       opts,
       "Add table",
     );
-  const addSticky = (opts: PlaceOpts = {}, color = "#fde68a") => place({ type: "sticky", width: 180, height: 180, minW: 80, minH: 60, data: { text: "", color } }, opts, "Add note");
-  const addText = (opts: PlaceOpts = {}) => place({ type: "text", width: 220, height: 40, minW: 40, minH: 20, data: { text: "Text", fontSize: 18, align: "left" } }, opts, "Add text");
+  const addSticky = (opts: PlaceOpts = {}, color = "#fde68a") =>
+    place({ type: "sticky", width: 180, height: 180, minW: 80, minH: 60, data: { text: "", color } }, opts, "Add note");
+  const addText = (opts: PlaceOpts = {}) =>
+    place({ type: "text", width: 220, height: 40, minW: 40, minH: 20, data: { text: "Text", fontSize: 18, align: "left" } }, opts, "Add text");
   const addIcon = (icon: string, label: string, opts: PlaceOpts = {}) =>
     place({ type: "shape", width: 120, height: 100, minW: 72, minH: 64, data: { pack: "basic", shape: "icon-card", text: label, icon } }, opts, `Add ${label}`);
 
@@ -198,15 +242,26 @@ export function useDiagramCommands(deps: CommandDeps) {
   const addPool = (opts: PlaceOpts = {}) => {
     const m = d.current.itemsRef.current;
     void m;
-    const point = opts.rect ? { x: opts.rect.x + opts.rect.width / 2, y: opts.rect.y + opts.rect.height / 2 } : (opts.at ?? d.current.toFlow({ x: window.innerWidth / 2, y: window.innerHeight / 2 }));
+    const point = opts.rect
+      ? { x: opts.rect.x + opts.rect.width / 2, y: opts.rect.y + opts.rect.height / 2 }
+      : (opts.at ?? d.current.toFlow({ x: window.innerWidth / 2, y: window.innerHeight / 2 }));
     const pool = newId();
     const w = opts.rect ? snap8(Math.max(300, opts.rect.width)) : 900;
     const laneH = LAYOUT.laneMinH;
     void commit(
       [
-        { op: "create", item: { id: pool, type: "pool", x: point.x - w / 2, y: point.y - laneH, width: w, height: laneH * 2, pinned: true, data: { title: "Process" } } },
-        { op: "create", item: { type: "lane", parentId: pool, x: LAYOUT.laneGutter, y: 0, width: w - LAYOUT.laneGutter, height: laneH, data: { title: "Lane 1" } } },
-        { op: "create", item: { type: "lane", parentId: pool, x: LAYOUT.laneGutter, y: laneH, width: w - LAYOUT.laneGutter, height: laneH, data: { title: "Lane 2" } } },
+        {
+          op: "create",
+          item: { id: pool, type: "pool", x: point.x - w / 2, y: point.y - laneH, width: w, height: laneH * 2, pinned: true, data: { title: "Process" } },
+        },
+        {
+          op: "create",
+          item: { type: "lane", parentId: pool, x: LAYOUT.laneGutter, y: 0, width: w - LAYOUT.laneGutter, height: laneH, data: { title: "Lane 1" } },
+        },
+        {
+          op: "create",
+          item: { type: "lane", parentId: pool, x: LAYOUT.laneGutter, y: laneH, width: w - LAYOUT.laneGutter, height: laneH, data: { title: "Lane 2" } },
+        },
       ],
       "Add swimlanes",
     );
@@ -220,7 +275,18 @@ export function useDiagramCommands(deps: CommandDeps) {
     const y = lanes.reduce((a, l) => Math.max(a, l.y + l.height), 0);
     void commit(
       [
-        { op: "create", item: { type: "lane", parentId: poolId, x: LAYOUT.laneGutter, y, width: pool.width - LAYOUT.laneGutter, height: LAYOUT.laneMinH, data: { title: `Lane ${lanes.length + 1}` } } },
+        {
+          op: "create",
+          item: {
+            type: "lane",
+            parentId: poolId,
+            x: LAYOUT.laneGutter,
+            y,
+            width: pool.width - LAYOUT.laneGutter,
+            height: LAYOUT.laneMinH,
+            data: { title: `Lane ${lanes.length + 1}` },
+          },
+        },
         { op: "update", id: poolId, patch: { height: y + LAYOUT.laneMinH } },
       ],
       "Add lane",
@@ -237,7 +303,11 @@ export function useDiagramCommands(deps: CommandDeps) {
         img.src = paintressClient.assetUrl(asset.id);
       });
       const scale = Math.min(1, 480 / size.w);
-      place({ type: "image", width: Math.round(size.w * scale), height: Math.round(size.h * scale), data: { assetId: asset.id, alt: file.name } }, { at }, "Add image");
+      place(
+        { type: "image", width: Math.round(size.w * scale), height: Math.round(size.h * scale), data: { assetId: asset.id, alt: file.name } },
+        { at },
+        "Add image",
+      );
     } catch (e) {
       d.current.notify(`Upload failed: ${(e as Error).message}`);
     }
@@ -278,7 +348,8 @@ export function useDiagramCommands(deps: CommandDeps) {
         const abs = { x: parentAbs.x + n.position.x, y: parentAbs.y + n.position.y };
         // Pools and lanes keep their structure; everything else re-parents by where its centre landed.
         if (item.type === "pool" || item.type === "lane") {
-          if (n.position.x !== item.x || n.position.y !== item.y) ops.push({ op: "update", id: n.id, patch: { x: n.position.x, y: n.position.y, pinned: true } });
+          if (n.position.x !== item.x || n.position.y !== item.y)
+            ops.push({ op: "update", id: n.id, patch: { x: n.position.x, y: n.position.y, pinned: true } });
           continue;
         }
         const centre = { x: abs.x + item.width / 2, y: abs.y + item.height / 2 };
@@ -299,7 +370,10 @@ export function useDiagramCommands(deps: CommandDeps) {
   const deleteIds = useCallback(
     (ids: string[]) => {
       if (!ids.length) return;
-      void commit(ids.map((id) => ({ op: "delete" as const, id })), ids.length > 1 ? `Delete ${ids.length} items` : "Delete");
+      void commit(
+        ids.map((id) => ({ op: "delete" as const, id })),
+        ids.length > 1 ? `Delete ${ids.length} items` : "Delete",
+      );
     },
     [commit],
   );
@@ -364,5 +438,29 @@ export function useDiagramCommands(deps: CommandDeps) {
     }
   }, []);
 
-  return { commit, patch, resized, addShape, addGroup, addEntity, addSticky, addText, addIcon, addPool, addLane, addImage, addDraw, placeArmed, connect, dragEnded, deleteIds, duplicate, copy, paste, undo, redo, tidy };
+  return {
+    commit,
+    patch,
+    resized,
+    addShape,
+    addGroup,
+    addEntity,
+    addSticky,
+    addText,
+    addIcon,
+    addPool,
+    addLane,
+    addImage,
+    addDraw,
+    placeArmed,
+    connect,
+    dragEnded,
+    deleteIds,
+    duplicate,
+    copy,
+    paste,
+    undo,
+    redo,
+    tidy,
+  };
 }

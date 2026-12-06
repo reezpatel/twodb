@@ -18,8 +18,10 @@ export function statusLine(cfg: Config | null, st: SyncState): { text: string; c
 }
 
 export function statsLine(st: SyncState): string {
-  const s = st.lastStats; if (!s) return "";
-  const p = s.pulled, u = s.pushed;
+  const s = st.lastStats;
+  if (!s) return "";
+  const p = s.pulled,
+    u = s.pushed;
   return `↓ ${p.created} new · ${p.updated} changed · ${p.removed} removed    ↑ ${u.created} new · ${u.updated} changed · ${u.removed} deleted${s.conflicts ? `    ${s.conflicts} conflict(s) resolved` : ""}`;
 }
 

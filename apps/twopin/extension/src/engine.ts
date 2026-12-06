@@ -54,24 +54,28 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
   if (st.phase === "new") {
     await d.backup?.("before-first-sync", JSON.stringify(toTree(nodes), null, 1));
     const probe = await d.remote.changes(0);
-    const serverHasData = probe.folders.some((f) => !f.deleted && f.id !== botId(d.workspaceId) && f.id !== otherId(d.workspaceId)) || probe.bookmarks.some((b) => !b.deleted);
+    const serverHasData =
+      probe.folders.some((f) => !f.deleted && f.id !== botId(d.workspaceId) && f.id !== otherId(d.workspaceId)) || probe.bookmarks.some((b) => !b.deleted);
     const browserHasData = nodes.some((n) => !n.root && (n.parentId === bar.id || n.parentId === other.id));
     // Nothing to merge on one side → there's nothing to protect, so skip the staging folder (browser or server becomes the source).
     if (!serverHasData || !browserHasData) {
       st.phase = "imported";
       st.importFolderId = null;
     } else {
-    const when = (d.now?.() ?? new Date()).toISOString().slice(0, 10);
-    const imp = await d.local.create(bar.id, 0, { title: `Imported from ${d.machine} (${when})` });
-    for (const [root, name] of [[bar, ROOT_NAMES.bar], [other, ROOT_NAMES.other]] as const) {
-      const kids = nodes.filter((n) => n.parentId === root.id).sort((a, b) => a.index - b.index);
-      if (!kids.length) continue;
-      const holder = await d.local.create(imp, undefined, { title: name });
-      for (const k of kids) await d.local.move(k.id, holder);
-    }
-    st.importFolderId = imp;
-    st.phase = "imported";
-    nodes = await d.local.list();
+      const when = (d.now?.() ?? new Date()).toISOString().slice(0, 10);
+      const imp = await d.local.create(bar.id, 0, { title: `Imported from ${d.machine} (${when})` });
+      for (const [root, name] of [
+        [bar, ROOT_NAMES.bar],
+        [other, ROOT_NAMES.other],
+      ] as const) {
+        const kids = nodes.filter((n) => n.parentId === root.id).sort((a, b) => a.index - b.index);
+        if (!kids.length) continue;
+        const holder = await d.local.create(imp, undefined, { title: name });
+        for (const k of kids) await d.local.move(k.id, holder);
+      }
+      st.importFolderId = imp;
+      st.phase = "imported";
+      nodes = await d.local.list();
     }
     // Persist right away: if anything below fails, the next run must NOT stage a second import folder.
     await d.persist?.(st);
@@ -85,9 +89,15 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
   // ---- Phase 1: pull --------------------------------------------------------------------------------------------
   const full = st.lastRev === 0 || st.cycles % FULL_EVERY === FULL_EVERY - 1;
   const feed = await d.remote.changes(full ? 0 : st.lastRev);
-  const remoteItems = new Map<string, { sid: string; deleted: boolean; folder: boolean; parentId: string | null; title: string; url: string | null; position: number }>();
-  for (const f of feed.folders as SyncFolder[]) if (!isRootSid(f.id)) remoteItems.set(f.id, { sid: f.id, deleted: f.deleted, folder: true, parentId: f.parentId, title: f.name, url: null, position: f.position });
-  for (const b of feed.bookmarks as SyncBookmark[]) remoteItems.set(b.id, { sid: b.id, deleted: b.deleted, folder: false, parentId: b.folderId, title: b.title ?? b.url, url: b.url, position: b.position });
+  const remoteItems = new Map<
+    string,
+    { sid: string; deleted: boolean; folder: boolean; parentId: string | null; title: string; url: string | null; position: number }
+  >();
+  for (const f of feed.folders as SyncFolder[])
+    if (!isRootSid(f.id))
+      remoteItems.set(f.id, { sid: f.id, deleted: f.deleted, folder: true, parentId: f.parentId, title: f.name, url: null, position: f.position });
+  for (const b of feed.bookmarks as SyncBookmark[])
+    remoteItems.set(b.id, { sid: b.id, deleted: b.deleted, folder: false, parentId: b.folderId, title: b.title ?? b.url, url: b.url, position: b.position });
   const feedIds = new Set(remoteItems.keys());
   // A full read that no longer contains an item we know = it was permanently purged from TwoPin's Deleted folder while we
   // weren't looking. Treat as a remote delete. Guarded by the root folders being present so a bad/empty response can't wipe us.
@@ -117,7 +127,10 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
   for (const [sid, e] of Object.entries(st.snap)) {
     if (isRootSid(sid)) continue;
     const cur = byChrome.get(e.chromeId);
-    if (!cur) { localDeleted.add(sid); continue; }
+    if (!cur) {
+      localDeleted.add(sid);
+      continue;
+    }
     const ch: LocalChange = {};
     if (cur.title !== e.title) ch.title = cur.title;
     if (!e.folder && (cur.url ?? null) !== e.url) ch.url = cur.url;
@@ -133,7 +146,9 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
   const removeLocal: string[] = []; // server ids whose browser node must be removed
   const applyRemote: string[] = []; // server ids to create/update in the browser
   let forceFull = false;
-  const unmap = (sid: string) => { delete st.snap[sid]; };
+  const unmap = (sid: string) => {
+    delete st.snap[sid];
+  };
 
   const childrenOf = (id: string) => nodes.filter((n) => n.parentId === id);
   const subtreeHasDirty = (n: LocalNode): boolean => childrenOf(n.id).some((c) => dirtyLocal(c) || subtreeHasDirty(c));
@@ -143,11 +158,21 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
     if (r.deleted) {
       if (!e) continue; // deleted before we ever saw it
       const cur = byChrome.get(e.chromeId);
-      if (!cur || localDeleted.has(sid)) { unmap(sid); continue; } // both sides deleted
+      if (!cur || localDeleted.has(sid)) {
+        unmap(sid);
+        continue;
+      } // both sides deleted
       if (localChanged.has(sid) || (e.folder && subtreeHasDirty(cur))) {
         // Edit beats delete: keep the browser copy and re-upload it as a brand-new item. Server copy stays in Deleted.
         stats.conflicts++;
-        const drop = (n: LocalNode) => { const s = c2s.get(n.id); if (s && !isRootSid(s) && (remoteItems.get(s)?.deleted ?? false)) { unmap(s); localChanged.delete(s); } childrenOf(n.id).forEach(drop); };
+        const drop = (n: LocalNode) => {
+          const s = c2s.get(n.id);
+          if (s && !isRootSid(s) && (remoteItems.get(s)?.deleted ?? false)) {
+            unmap(s);
+            localChanged.delete(s);
+          }
+          childrenOf(n.id).forEach(drop);
+        };
         drop(cur);
         localChanged.delete(sid);
         continue;
@@ -155,13 +180,20 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
       removeLocal.push(sid);
       continue;
     }
-    if (!e) { applyRemote.push(sid); continue; }
+    if (!e) {
+      applyRemote.push(sid);
+      continue;
+    }
     const rch = r.title !== e.title || (r.url ?? null) !== e.url || (r.parentId ?? OTHER) !== (e.parentId ?? OTHER);
     if (localDeleted.has(sid) && rch) {
       // Remote edit beats a local delete → bring it back (and everything that was under it).
       stats.conflicts++;
       localDeleted.delete(sid);
-      for (const [s2, e2] of Object.entries(st.snap)) if (s2 !== sid && localDeleted.has(s2) && isAncestor(st.snap, sid, s2)) { localDeleted.delete(s2); unmap(s2); }
+      for (const [s2, e2] of Object.entries(st.snap))
+        if (s2 !== sid && localDeleted.has(s2) && isAncestor(st.snap, sid, s2)) {
+          localDeleted.delete(s2);
+          unmap(s2);
+        }
       unmap(sid);
       forceFull = true;
       applyRemote.push(sid);
@@ -191,7 +223,12 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
   }
 
   // ---- Phase 4: apply remote → browser ---------------------------------------------------------------------------
-  const refresh = async () => { nodes = await d.local.list(); byChrome.clear(); nodes.forEach((n) => byChrome.set(n.id, n)); c2s = sidOfChrome(); };
+  const refresh = async () => {
+    nodes = await d.local.list();
+    byChrome.clear();
+    nodes.forEach((n) => byChrome.set(n.id, n));
+    c2s = sidOfChrome();
+  };
 
   if (removeLocal.length >= 25) await d.backup?.("before-remote-deletes", JSON.stringify(toTree(nodes), null, 1));
   const removeSet = new Set(removeLocal);
@@ -202,7 +239,10 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
     try {
       if (top && byChrome.has(e.chromeId)) await d.local.remove(e.chromeId);
       stats.pulled.removed++;
-    } catch (err) { stats.errors.push(`remove ${e.title}: ${(err as Error).message}`); continue; }
+    } catch (err) {
+      stats.errors.push(`remove ${e.title}: ${(err as Error).message}`);
+      continue;
+    }
     unmap(sid);
   }
   await refresh();
@@ -214,7 +254,12 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
   const indexFor = (parentChromeId: string, position: number, selfChromeId?: string) => {
     const sibs = siblingsSorted(parentChromeId).filter((n) => n.id !== selfChromeId);
     let i = 0;
-    for (const sb of sibs) { const sp = c2s.get(sb.id); const pos = sp ? st.snap[sp]?.position : undefined; if (pos === undefined || pos <= position) i++; else break; }
+    for (const sb of sibs) {
+      const sp = c2s.get(sb.id);
+      const pos = sp ? st.snap[sp]?.position : undefined;
+      if (pos === undefined || pos <= position) i++;
+      else break;
+    }
     return i;
   };
   while (pending.length && guard-- > 0) {
@@ -223,28 +268,41 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
       const r = remoteItems.get(sid)!;
       const parentKnown = r.parentId == null || r.parentId === BAR || r.parentId === OTHER || !!st.snap[r.parentId];
       const parentWillArrive = r.parentId != null && !parentKnown && pending.includes(r.parentId) && guard > 0;
-      if (parentWillArrive) { waiting.push(sid); continue; }
+      if (parentWillArrive) {
+        waiting.push(sid);
+        continue;
+      }
       const parentChrome = chromeParentOf(r.parentId);
       try {
         const e = st.snap[sid];
         if (e) {
           const cur = byChrome.get(e.chromeId);
-          if (!cur) { unmap(sid); waiting.push(sid); continue; }
+          if (!cur) {
+            unmap(sid);
+            waiting.push(sid);
+            continue;
+          }
           if (cur.title !== r.title || (!r.folder && cur.url !== r.url)) await d.local.update(cur.id, { title: r.title, ...(r.folder ? {} : { url: r.url! }) });
           if (cur.parentId !== parentChrome) await d.local.move(cur.id, parentChrome, indexFor(parentChrome, r.position, cur.id));
           stats.pulled.updated++;
         } else {
           // Adopt an identical unmapped browser node instead of creating a duplicate (first run on a second machine,
           // or a push whose response we never saw).
-          const twin = siblingsSorted(parentChrome).find((n) => unmapped(n) && !(n.id === st.importFolderId) && (r.folder ? n.url === undefined && n.title === r.title : n.url === r.url));
-          const chromeId = twin ? twin.id : await d.local.create(parentChrome, indexFor(parentChrome, r.position), { title: r.title, ...(r.folder ? {} : { url: r.url! }) });
+          const twin = siblingsSorted(parentChrome).find(
+            (n) => unmapped(n) && !(n.id === st.importFolderId) && (r.folder ? n.url === undefined && n.title === r.title : n.url === r.url),
+          );
+          const chromeId = twin
+            ? twin.id
+            : await d.local.create(parentChrome, indexFor(parentChrome, r.position), { title: r.title, ...(r.folder ? {} : { url: r.url! }) });
           if (twin && !r.folder && twin.title !== r.title) await d.local.update(twin.id, { title: r.title });
           st.snap[sid] = { chromeId, parentId: r.parentId, title: r.title, url: r.url, folder: r.folder, position: r.position };
           if (!twin) stats.pulled.created++;
         }
         const cur = st.snap[sid];
         st.snap[sid] = { chromeId: cur?.chromeId ?? "", parentId: r.parentId, title: r.title, url: r.url, folder: r.folder, position: r.position };
-      } catch (err) { stats.errors.push(`apply ${r.title}: ${(err as Error).message}`); }
+      } catch (err) {
+        stats.errors.push(`apply ${r.title}: ${(err as Error).message}`);
+      }
       await refresh();
     }
     pending.length = 0;
@@ -265,11 +323,18 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
   const failOnly: Record<number, string> = {};
   // roots (idempotent: deterministic ids)
   if (firstRun) {
-    ops.push({ op: "createFolder", id: BAR, name: ROOT_NAMES.bar, parentId: null, position: 0 }, { op: "createFolder", id: OTHER, name: ROOT_NAMES.other, parentId: null, position: 1 });
+    ops.push(
+      { op: "createFolder", id: BAR, name: ROOT_NAMES.bar, parentId: null, position: 0 },
+      { op: "createFolder", id: OTHER, name: ROOT_NAMES.other, parentId: null, position: 1 },
+    );
   }
   const opSid: (string | null)[] = ops.map(() => null);
   const opKind: ("root" | "create" | "update" | "delete")[] = ops.map(() => "root");
-  const push = (op: PushOp, sid: string | null, kind: "create" | "update" | "delete") => { ops.push(op); opSid.push(sid); opKind.push(kind); };
+  const push = (op: PushOp, sid: string | null, kind: "create" | "update" | "delete") => {
+    ops.push(op);
+    opSid.push(sid);
+    opKind.push(kind);
+  };
 
   const reserved = new Map<string, string>(); // chromeId -> new server id
   const sidFor = (chromeId: string): string | null => c2s.get(chromeId) ?? reserved.get(chromeId) ?? null;
@@ -297,9 +362,38 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
     const cur = byChrome.get(e.chromeId);
     if (!cur) continue;
     const position = ch.parent !== undefined ? cur.index : undefined;
-    if (e.folder) push({ op: "updateFolder", id: sid, ...(ch.title !== undefined ? { name: ch.title } : {}), ...(ch.parent !== undefined ? { parentId: ch.parent } : {}), ...(position !== undefined ? { position } : {}) }, sid, "update");
-    else push({ op: "updateBookmark", id: sid, ...(ch.title !== undefined ? { title: ch.title } : {}), ...(ch.url !== undefined ? { url: ch.url } : {}), ...(ch.parent !== undefined ? { folderId: ch.parent } : {}), ...(position !== undefined ? { position } : {}) }, sid, "update");
-    snapUpdates[sid] = { ...e, title: ch.title ?? e.title, url: ch.url !== undefined ? ch.url : e.url, parentId: ch.parent !== undefined ? ch.parent : e.parentId, position: position ?? e.position };
+    if (e.folder)
+      push(
+        {
+          op: "updateFolder",
+          id: sid,
+          ...(ch.title !== undefined ? { name: ch.title } : {}),
+          ...(ch.parent !== undefined ? { parentId: ch.parent } : {}),
+          ...(position !== undefined ? { position } : {}),
+        },
+        sid,
+        "update",
+      );
+    else
+      push(
+        {
+          op: "updateBookmark",
+          id: sid,
+          ...(ch.title !== undefined ? { title: ch.title } : {}),
+          ...(ch.url !== undefined ? { url: ch.url } : {}),
+          ...(ch.parent !== undefined ? { folderId: ch.parent } : {}),
+          ...(position !== undefined ? { position } : {}),
+        },
+        sid,
+        "update",
+      );
+    snapUpdates[sid] = {
+      ...e,
+      title: ch.title ?? e.title,
+      url: ch.url !== undefined ? ch.url : e.url,
+      parentId: ch.parent !== undefined ? ch.parent : e.parentId,
+      position: position ?? e.position,
+    };
   }
   for (const op of deleteOps) push(op, op.id, "delete");
 
@@ -309,9 +403,17 @@ export async function runSync(d: Deps, input: SyncState): Promise<{ state: SyncS
     for (const e of res.errors) stats.errors.push(`push ${ops[e.index]?.op}: ${e.error}`);
     ops.forEach((op, i) => {
       const sid = opSid[i];
-      if (!sid || failed.has(i)) { if (failed.has(i) && opKind[i] === "delete") unmap(sid!); return; }
-      if (opKind[i] === "delete") { unmap(sid); stats.pushed.removed++; }
-      else { st.snap[sid] = snapUpdates[sid]!; stats[opKind[i] === "create" ? "pushed" : "pushed"][opKind[i] === "create" ? "created" : "updated"]++; }
+      if (!sid || failed.has(i)) {
+        if (failed.has(i) && opKind[i] === "delete") unmap(sid!);
+        return;
+      }
+      if (opKind[i] === "delete") {
+        unmap(sid);
+        stats.pushed.removed++;
+      } else {
+        st.snap[sid] = snapUpdates[sid]!;
+        stats[opKind[i] === "create" ? "pushed" : "pushed"][opKind[i] === "create" ? "created" : "updated"]++;
+      }
     });
     void failOnly;
   }
@@ -341,7 +443,13 @@ export async function dedupeImport(local: LocalStore, importId: string, st: Sync
   const nodes = await local.list();
   const mapped = new Set(Object.values(st.snap).map((e) => e.chromeId));
   const inImport = new Set<string>();
-  const collect = (id: string) => nodes.filter((n) => n.parentId === id).forEach((n) => { inImport.add(n.id); collect(n.id); });
+  const collect = (id: string) =>
+    nodes
+      .filter((n) => n.parentId === id)
+      .forEach((n) => {
+        inImport.add(n.id);
+        collect(n.id);
+      });
   collect(importId);
   const known = new Set(nodes.filter((n) => n.url !== undefined && mapped.has(n.id) && !inImport.has(n.id)).map((n) => n.url!));
   const hadKids = new Set<string>();
@@ -359,7 +467,10 @@ export async function dedupeImport(local: LocalStore, importId: string, st: Sync
 
 export function toTree(nodes: LocalNode[]): unknown[] {
   const build = (pid: string | null): unknown[] =>
-    nodes.filter((n) => n.parentId === pid).sort((a, b) => a.index - b.index).map((n) => (n.url !== undefined ? { title: n.title, url: n.url } : { title: n.title, children: build(n.id) }));
+    nodes
+      .filter((n) => n.parentId === pid)
+      .sort((a, b) => a.index - b.index)
+      .map((n) => (n.url !== undefined ? { title: n.title, url: n.url } : { title: n.title, children: build(n.id) }));
   const root = nodes.filter((n) => n.root);
   return root.map((r) => ({ title: r.root === "bar" ? "Bookmarks Bar" : "Other Bookmarks", children: build(r.id) }));
 }

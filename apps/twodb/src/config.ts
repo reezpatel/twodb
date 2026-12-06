@@ -20,10 +20,15 @@ export const configSchema = z.object({
    * Which apps may act in a workspace as themselves (service token scope `gateway.act`) toward which other app, as
    * comma-separated `caller>target` pairs. Default: Artisan's headless runs calling TwoRoute (LLM) and Dispatch (runners).
    */
-  TWODB_SERVICE_ACT_GRANTS: z.string().default("artisan>tworoute,artisan>dispatch,artisan>toolkit,artisan>paintress,toolkit>*,twoloop>toolkit,twoloop>artisan,twoloop>dispatch"),
+  TWODB_SERVICE_ACT_GRANTS: z
+    .string()
+    .default("artisan>tworoute,artisan>dispatch,artisan>toolkit,artisan>paintress,toolkit>*,twoloop>toolkit,twoloop>artisan,twoloop>dispatch"),
   AUTH_SECRET: z.string().min(16).default("dev-only-secret-change-me-0000"), // dev default — MUST be set in production
   AUTH_BASE_URL: z.string().url().default("http://localhost:6400"),
-  AUTH_TRUSTED_ORIGINS: z.string().default("http://localhost:6500").transform((v) => v.split(",")),
+  AUTH_TRUSTED_ORIGINS: z
+    .string()
+    .default("http://localhost:6500")
+    .transform((v) => v.split(",")),
   PASSKEY_RP_ID: z.string().default("localhost"),
   PASSKEY_ORIGIN: z.string().url().default("http://localhost:6500"),
   /** What TwoDB injects as `TWODB_GATEWAY_URL` into installed-app containers — "localhost" from TwoDB's own perspective is not reachable from inside a container when TwoDB itself runs on the host. */
@@ -59,7 +64,10 @@ export const configSchema = z.object({
   /** Public web URL of an app, with a {slug} placeholder, e.g. https://{slug}.twodb.io — used for cross-app links. */
   TWODB_APP_URL_TEMPLATE: z.string().optional(),
   /** Registered app slug that receives requests whose host is outside ROOT_DOMAIN. */
-  CATCH_ALL_SERVICE: z.string().regex(/^[a-z0-9][a-z0-9-]*$/).optional(),
+  CATCH_ALL_SERVICE: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]*$/)
+    .optional(),
   /** Optional JavaScript regex restricting which outside hosts are sent to CATCH_ALL_SERVICE. */
   CATCH_ALL_HOST_REGEX: z.string().optional(),
   /**
@@ -83,6 +91,9 @@ export const configSchema = z.object({
   VAPID_PRIVATE_KEY: z.string().optional(),
   /** VAPID "subject" — a mailto: or https: contact the push services can reach you at. */
   VAPID_SUBJECT: z.string().default("mailto:admin@localhost"),
+  /** Firebase Admin service account for native FCM. Use the file form in deployments. */
+  FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  FIREBASE_SERVICE_ACCOUNT_FILE: z.string().optional(),
   /**
    * Global S3-compatible storage, configured like the Postgres cluster: one
    * bucket + credentials for the whole install; every app gets its own key
@@ -99,8 +110,19 @@ export const configSchema = z.object({
    */
   TWODB_S3_PUBLIC_ENDPOINT: z.string().url().optional(),
   /** Apps allowed to mint presigned URLs for ANY bucket key (POST /registry/s3/presign), comma-separated slugs. */
-  TWODB_S3_PRESIGN_GRANTS: z.string().default("toolkit").transform((v) => v.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)),
-  TWODB_S3_FORCE_PATH_STYLE: z.enum(["true", "false"]).optional().transform((v) => (v === undefined ? undefined : v === "true")),
+  TWODB_S3_PRESIGN_GRANTS: z
+    .string()
+    .default("toolkit")
+    .transform((v) =>
+      v
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  TWODB_S3_FORCE_PATH_STYLE: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === "true")),
   /**
    * Passkey sign-up policy. Default (false): only the very first user can
    * register (first-run bootstrap); afterwards adding a passkey needs a
@@ -113,10 +135,21 @@ export const configSchema = z.object({
    * Implicitly allowed: AUTH_TRUSTED_ORIGINS, and any port 6500-6599 on the same host as one of
    * them (the dev webapp band — see orchestrator/catalog.ts).
    */
-  TWODB_LOGIN_REDIRECT_ORIGINS: z.string().default("").transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+  TWODB_LOGIN_REDIRECT_ORIGINS: z
+    .string()
+    .default("")
+    .transform((v) =>
+      v
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
   /** Lifetime of the session issued to an app webapp by the login flow, in days. */
   TWODB_APP_SESSION_DAYS: z.coerce.number().int().positive().default(7),
-  TWODB_OPEN_SIGNUP: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  TWODB_OPEN_SIGNUP: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   POCKETID_ISSUER: z.string().url().optional(),

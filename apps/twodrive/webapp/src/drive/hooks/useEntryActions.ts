@@ -34,21 +34,13 @@ export function useEntryActions() {
     upload: (files: FileList | File[]) =>
       activeStorageId &&
       Promise.all(
-        Array.from(files).map((file) =>
-          driveClient.uploadFile(
-            activeStorageId,
-            path ? `${path}/${file.name}` : file.name,
-            file,
-            file.type || undefined,
-          ),
-        ),
+        Array.from(files).map((file) => driveClient.uploadFile(activeStorageId, path ? `${path}/${file.name}` : file.name, file, file.type || undefined)),
       ).then(() => {
         refreshEntries();
         refreshTree();
       }),
     mkdir: (folderPath: string) => activeStorageId && run(() => driveClient.createFolder(activeStorageId, folderPath)),
-    rename: (entryPath: string, newName: string) =>
-      activeStorageId && run(() => driveClient.renameEntry(activeStorageId, entryPath, newName)),
+    rename: (entryPath: string, newName: string) => activeStorageId && run(() => driveClient.renameEntry(activeStorageId, entryPath, newName)),
     move: (from: string, to: string) => activeStorageId && run(() => driveClient.moveEntry(activeStorageId, from, to)),
     copy: (from: string, to: string) => activeStorageId && run(() => driveClient.copyEntry(activeStorageId, from, to)),
     trash: (entryPaths: string[]) => activeStorageId && run(() => driveClient.trashEntries(activeStorageId, entryPaths)),

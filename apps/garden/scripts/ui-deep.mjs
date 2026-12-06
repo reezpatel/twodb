@@ -44,14 +44,18 @@ const audit = () =>
     const bad = [];
     for (const el of document.querySelectorAll("button, input, a, [role=button]")) {
       const r = el.getBoundingClientRect();
-      if (r.width && r.right > window.innerWidth + 1 && !el.closest(".overflow-x-auto")) bad.push(`${el.tagName} "${(el.textContent || "").trim().slice(0, 30)}" right=${Math.round(r.right)}`);
+      if (r.width && r.right > window.innerWidth + 1 && !el.closest(".overflow-x-auto"))
+        bad.push(`${el.tagName} "${(el.textContent || "").trim().slice(0, 30)}" right=${Math.round(r.right)}`);
     }
     return bad.slice(0, 5);
   });
 
 const clickCell = async (rowText, column) => {
   const row = page.locator(".group\\/row").filter({ hasText: rowText }).first();
-  const header = page.locator("button").filter({ hasText: new RegExp(`^${column}$`) }).first();
+  const header = page
+    .locator("button")
+    .filter({ hasText: new RegExp(`^${column}$`) })
+    .first();
   const hb = await header.boundingBox();
   const rb = await row.boundingBox();
   await page.mouse.click(hb.x + 40, rb.y + rb.height / 2);
@@ -73,7 +77,10 @@ await step("open database full page + rename", async () => {
 });
 
 await step("table: set status via cell popover", async () => {
-  await page.getByRole("button", { name: /^Table$/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Table$/ })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   await clickCell("Design system", "Status");
   await page.locator("[data-radix-popper-content-wrapper]").getByRole("button", { name: "Done" }).click();
@@ -145,7 +152,13 @@ await step("relation (two-way) + rollup via API, shown in peek", async () => {
   const people = await api("POST", "/databases", { title: "People" });
   const P = people.database.id;
   const ada = await api("POST", "/pages", { parentId: P, title: "Ada" });
-  const rel = await api("POST", `/databases/${DB}/fields`, { name: "Owner", type: "relation", config: { relation: { databaseId: P } }, twoWay: true, reverseName: "Projects" });
+  const rel = await api("POST", `/databases/${DB}/fields`, {
+    name: "Owner",
+    type: "relation",
+    config: { relation: { databaseId: P } },
+    twoWay: true,
+    reverseName: "Projects",
+  });
   const rows = await api("POST", `/databases/${DB}/query`, {});
   await api("PATCH", `/records/${rows.rows[0].id}/values`, { values: { [rel.id]: [ada.id] } });
   await page.goto(`${UI}/${P}?peek=${ada.id}`, { waitUntil: "networkidle" });
@@ -168,7 +181,10 @@ await step("@ mention + backlinks", async () => {
   await page.keyboard.press("Enter");
   await page.waitForTimeout(1500);
   const bl = await api("GET", `/records/${target.id}/backlinks`);
-  expect(bl.backlinks.some((b) => b.id === plan.id), "no backlink");
+  expect(
+    bl.backlinks.some((b) => b.id === plan.id),
+    "no backlink",
+  );
   await page.goto(`${UI}/${target.id}`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Backlinks · 1/ }).click();
   await shot("backlinks");

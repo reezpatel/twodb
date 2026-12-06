@@ -97,20 +97,9 @@ export async function applySchema(db: Kysely<TwoRouteDb>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema
-    .createIndex("llm_connection_space_idx")
-    .ifNotExists()
-    .on("llm_connection")
-    .columns(["space_id"])
-    .execute();
+  await db.schema.createIndex("llm_connection_space_idx").ifNotExists().on("llm_connection").columns(["space_id"]).execute();
 
-  await db.schema
-    .createIndex("llm_connection_workspace_name_idx")
-    .ifNotExists()
-    .on("llm_connection")
-    .columns(["workspace_id", "name"])
-    .unique()
-    .execute();
+  await db.schema.createIndex("llm_connection_workspace_name_idx").ifNotExists().on("llm_connection").columns(["workspace_id", "name"]).unique().execute();
 
   await db.schema
     .createTable("llm_connection_space")
@@ -120,12 +109,7 @@ export async function applySchema(db: Kysely<TwoRouteDb>): Promise<void> {
     .addPrimaryKeyConstraint("llm_connection_space_pk", ["connection_id", "space_id"])
     .execute();
 
-  await db.schema
-    .createIndex("llm_connection_space_space_idx")
-    .ifNotExists()
-    .on("llm_connection_space")
-    .columns(["space_id"])
-    .execute();
+  await db.schema.createIndex("llm_connection_space_space_idx").ifNotExists().on("llm_connection_space").columns(["space_id"]).execute();
 
   // Backfill: every pre-existing connection gets its single space as a join row.
   await sql`
@@ -151,12 +135,7 @@ export async function applySchema(db: Kysely<TwoRouteDb>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema
-    .createIndex("usage_log_connection_created_idx")
-    .ifNotExists()
-    .on("usage_log")
-    .columns(["connection_id", "created_at"])
-    .execute();
+  await db.schema.createIndex("usage_log_connection_created_idx").ifNotExists().on("usage_log").columns(["connection_id", "created_at"]).execute();
 
   await db.schema
     .createTable("llm_quota")
@@ -203,13 +182,7 @@ export async function applySchema(db: Kysely<TwoRouteDb>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema
-    .createIndex("llm_model_connection_idx")
-    .ifNotExists()
-    .on("llm_model")
-    .columns(["connection_id", "model_id"])
-    .unique()
-    .execute();
+  await db.schema.createIndex("llm_model_connection_idx").ifNotExists().on("llm_model").columns(["connection_id", "model_id"]).unique().execute();
 
   // config column added late (2026-11): backfill for existing dev DBs.
   await sql`alter table llm_connection add column if not exists config text`.execute(db);

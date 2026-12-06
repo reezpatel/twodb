@@ -76,8 +76,17 @@ export function createRelay(options: RelayOptions) {
      * idempotency. `workspaceId` must come from the verified service token, never the request body —
      * it is written into the job payload as `workspaceId`, overriding anything the sender put there.
      */
-    async receive(input: { type: string; workspaceId: string; payload: unknown; dedupeKey: string; opts?: Pick<EnqueueOptions, "maxAttempts" | "leaseMs"> }): Promise<{ id: string }> {
-      const body = input.payload && typeof input.payload === "object" && !Array.isArray(input.payload) ? (input.payload as Record<string, unknown>) : { value: input.payload };
+    async receive(input: {
+      type: string;
+      workspaceId: string;
+      payload: unknown;
+      dedupeKey: string;
+      opts?: Pick<EnqueueOptions, "maxAttempts" | "leaseMs">;
+    }): Promise<{ id: string }> {
+      const body =
+        input.payload && typeof input.payload === "object" && !Array.isArray(input.payload)
+          ? (input.payload as Record<string, unknown>)
+          : { value: input.payload };
       const id = await engine.queue.enqueue(input.type, { ...body, workspaceId: input.workspaceId }, { dedupeKey: input.dedupeKey, ...input.opts });
       return { id };
     },

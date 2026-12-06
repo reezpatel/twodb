@@ -4,7 +4,10 @@ import type { BoardDto, PinDto } from "../../lib/twopin-client.js";
 interface UseEditPinDialogArgs {
   pin: PinDto | null;
   onOpenChange: (open: boolean) => void;
-  onSave: (id: string, patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; tags?: string[] }) => Promise<unknown>;
+  onSave: (
+    id: string,
+    patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; tags?: string[] },
+  ) => Promise<unknown>;
 }
 
 /** Holding hook for EditPinDialog: form state seeded from the pin. */

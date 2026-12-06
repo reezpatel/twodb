@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, MessageSquarePlus } from "lucide-react";
 import { Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, ModelPicker, type ModelEntry, type ModelProvider } from "@twodb/blocks";
-import { artisanClient, type AgentInfo, type DirectoryInfo, type ModelInfo, type SessionInfo, type SpaceInfo, type ToolInfo } from "../../lib/artisan-client.js";
+import {
+  artisanClient,
+  type AgentInfo,
+  type DirectoryInfo,
+  type ModelInfo,
+  type SessionInfo,
+  type SpaceInfo,
+  type ToolInfo,
+} from "../../lib/artisan-client.js";
 import { cn } from "../../lib/cn.js";
 import { InlineEdit } from "../../components/ui/inline-edit.js";
 import { OvertypeEditor } from "../../components/ui/overtype-editor.js";
@@ -38,20 +46,28 @@ export function AgentView({ agentId, models, directories, onStartChat, onOpenSes
     setAgent(null);
     setError(null);
     setTab("instruction");
-    artisanClient.getAgent(agentId).then(setAgent).catch((e: Error) => setError(e.message));
+    artisanClient
+      .getAgent(agentId)
+      .then(setAgent)
+      .catch((e: Error) => setError(e.message));
   }, [agentId]);
 
   const save = useCallback(
     async (patch: Parameters<typeof artisanClient.updateAgent>[1]) => {
       const next = await artisanClient.updateAgent(agentId, patch);
-      setAgent((cur) => ({ ...(cur as AgentInfo), ...next, instruction: next.instruction ?? (patch.instruction ?? cur?.instruction) }));
+      setAgent((cur) => ({ ...(cur as AgentInfo), ...next, instruction: next.instruction ?? patch.instruction ?? cur?.instruction }));
       void onChanged();
     },
     [agentId, onChanged],
   );
 
   if (error) return <p className="p-6 text-[13px] text-destructive">{error}</p>;
-  if (!agent) return <div className="flex flex-1 items-center justify-center text-ink-muted"><Loader2 className="size-5 animate-spin" /></div>;
+  if (!agent)
+    return (
+      <div className="flex flex-1 items-center justify-center text-ink-muted">
+        <Loader2 className="size-5 animate-spin" />
+      </div>
+    );
 
   // Directory agents are the per-directory defaults and the llm_chat agent is the single shared chat agent:
   // identity is fixed, and neither has a Sessions tab (their sessions live in the Sessions / Chat sidebar tabs).
@@ -61,10 +77,23 @@ export function AgentView({ agentId, models, directories, onStartChat, onOpenSes
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="shrink-0 px-6 pt-5">
         <div className="flex items-center gap-2">
-          <InlineEdit value={agent.name} placeholder="Agent name" required disabled={locked} onSave={(name) => save({ name })} className="text-[18px] font-semibold" />
+          <InlineEdit
+            value={agent.name}
+            placeholder="Agent name"
+            required
+            disabled={locked}
+            onSave={(name) => save({ name })}
+            className="text-[18px] font-semibold"
+          />
           <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-muted">{agent.type.replace(/_/g, " ")}</span>
         </div>
-        <InlineEdit value={agent.description} placeholder="Add a description — shown to callers" disabled={locked} onSave={(description) => save({ description })} className="mt-0.5 text-[13px] text-ink-muted" />
+        <InlineEdit
+          value={agent.description}
+          placeholder="Add a description — shown to callers"
+          disabled={locked}
+          onSave={(description) => save({ description })}
+          className="mt-0.5 text-[13px] text-ink-muted"
+        />
         <div className="mt-4 flex gap-1">
           {tabs.map((t) => (
             <button
@@ -86,7 +115,9 @@ export function AgentView({ agentId, models, directories, onStartChat, onOpenSes
       <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === "instruction" ? <InstructionTab key={agent.id} agent={agent} onSave={(instruction) => save({ instruction })} /> : null}
         {tab === "config" ? <ConfigTab key={agent.id} agent={agent} models={models} onSave={save} /> : null}
-        {tab === "sessions" && !locked ? <SessionsTab agent={agent} models={models} directories={directories} onStartChat={onStartChat} onOpen={onOpenSession} /> : null}
+        {tab === "sessions" && !locked ? (
+          <SessionsTab agent={agent} models={models} directories={directories} onStartChat={onStartChat} onOpen={onOpenSession} />
+        ) : null}
       </div>
     </div>
   );
@@ -106,7 +137,14 @@ function InstructionTab({ agent, onSave }: { agent: AgentInfo; onSave: (v: strin
     if (!dirty || busy) return;
     setBusy(true);
     setErr(null);
-    try { await onSave(text); setSaved(text); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    try {
+      await onSave(text);
+      setSaved(text);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   saveRef.current = save;
@@ -114,7 +152,9 @@ function InstructionTab({ agent, onSave }: { agent: AgentInfo; onSave: (v: strin
     <div className="flex h-full min-h-[24rem] flex-col gap-3 px-6 py-4">
       <div className="flex items-center gap-3">
         <p className="min-w-0 flex-1 text-[12px] text-ink-muted">
-          {agent.type === "llm_chat" ? "The system prompt for every chat. It is added to each message, after the global instruction." : "The system prompt for this agent. It is added to every request it handles, after the built-in tool guidance."}
+          {agent.type === "llm_chat"
+            ? "The system prompt for every chat. It is added to each message, after the global instruction."
+            : "The system prompt for this agent. It is added to every request it handles, after the built-in tool guidance."}
         </p>
         <span className="shrink-0 font-mono text-[11px] text-ink-muted">{text.length.toLocaleString()} chars</span>
         <Button size="sm" variant="primary" disabled={!dirty || busy} onClick={() => void save()}>
@@ -136,7 +176,15 @@ function InstructionTab({ agent, onSave }: { agent: AgentInfo; onSave: (v: strin
 
 /* ───────────── config ───────────── */
 
-function ConfigTab({ agent, models, onSave }: { agent: AgentInfo; models: ModelInfo[]; onSave: (p: { tools?: string[]; model?: string | null; runner?: string | null; directory?: string | null; spaceIds?: string[] }) => Promise<void> }) {
+function ConfigTab({
+  agent,
+  models,
+  onSave,
+}: {
+  agent: AgentInfo;
+  models: ModelInfo[];
+  onSave: (p: { tools?: string[]; model?: string | null; runner?: string | null; directory?: string | null; spaceIds?: string[] }) => Promise<void>;
+}) {
   const [catalog, setCatalog] = useState<ToolInfo[] | null>(null);
   const [spaces, setSpaces] = useState<SpaceInfo[]>([]);
   const [tools, setTools] = useState<string[]>(agent.tools);
@@ -152,20 +200,37 @@ function ConfigTab({ agent, models, onSave }: { agent: AgentInfo; models: ModelI
   const [flash, setFlash] = useState(false);
 
   useEffect(() => {
-    artisanClient.listTools().then(setCatalog).catch(() => setCatalog([]));
-    artisanClient.listSpaces().then(setSpaces).catch(() => setSpaces([]));
+    artisanClient
+      .listTools()
+      .then(setCatalog)
+      .catch(() => setCatalog([]));
+    artisanClient
+      .listSpaces()
+      .then(setSpaces)
+      .catch(() => setSpaces([]));
   }, []);
 
   const allNames = useMemo(() => (catalog ?? []).map((t) => t.name), [catalog]);
   const allTools = tools.length === 0;
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
-  const dirty = !sameSet(tools, agent.tools) || model !== agent.model || runner !== agent.runner || directory !== agent.directory || !sameSet([...spaceIds].sort(), [...(agent.spaceIds?.length ? agent.spaceIds : [agent.spaceId])].sort());
+  const dirty =
+    !sameSet(tools, agent.tools) ||
+    model !== agent.model ||
+    runner !== agent.runner ||
+    directory !== agent.directory ||
+    !sameSet([...spaceIds].sort(), [...(agent.spaceIds?.length ? agent.spaceIds : [agent.spaceId])].sort());
 
   const providers = useMemo<ModelProvider[]>(() => {
     const byConn = new Map<string, ModelEntry[]>();
     for (const m of models) {
       const list = byConn.get(m.connection) ?? [];
-      list.push({ id: m.id, label: m.name, context: m.contextWindow ? `${Math.round(m.contextWindow / 1000)}k` : undefined, triggerLabel: m.id, thinking: m.thinking });
+      list.push({
+        id: m.id,
+        label: m.name,
+        context: m.contextWindow ? `${Math.round(m.contextWindow / 1000)}k` : undefined,
+        triggerLabel: m.id,
+        thinking: m.thinking,
+      });
       byConn.set(m.connection, list);
     }
     return [...byConn.entries()].map(([n, ms]) => ({ id: n, title: n, models: ms }));
@@ -205,44 +270,73 @@ function ConfigTab({ agent, models, onSave }: { agent: AgentInfo; models: ModelI
           <div className={row}>
             <div>
               <div className="text-[13px] text-ink">Model</div>
-              <div className="text-[12px] text-ink-muted">{model ? (chat ? "Default model for new chats." : "Always uses this model.") : chat ? "New chats use the first available model." : "Uses the calling session's model."}</div>
+              <div className="text-[12px] text-ink-muted">
+                {model
+                  ? chat
+                    ? "Default model for new chats."
+                    : "Always uses this model."
+                  : chat
+                    ? "New chats use the first available model."
+                    : "Uses the calling session's model."}
+              </div>
             </div>
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-1.5 text-[12px] text-ink-muted">
-                <Checkbox checked={model === null} onCheckedChange={(v) => setModel(v ? null : (models[0]?.id ?? null))} /> {chat ? "first available" : "inherit"}
+                <Checkbox checked={model === null} onCheckedChange={(v) => setModel(v ? null : (models[0]?.id ?? null))} />{" "}
+                {chat ? "first available" : "inherit"}
               </label>
               {model !== null && providers.length > 0 ? <ModelPicker providers={providers} value={model} onChange={setModel} /> : null}
             </div>
           </div>
 
-          {chat ? null : <div className={row}>
-            <div className="min-w-0">
-              <div className="text-[13px] text-ink">Runner & directory</div>
-              <div className="truncate font-mono text-[12px] text-ink-muted">{pinned ? `${runner}:${directory ?? "—"}` : "Inherited from the calling session."}</div>
-            </div>
-            {fixed ? (
-              <span className="shrink-0 text-[12px] text-ink-muted">fixed for directory agents</span>
-            ) : (
-              <div className="flex shrink-0 items-center gap-2">
-                {pinned ? <Button size="sm" variant="ghost" onClick={() => { setRunner(null); setDirectory(null); }}>Inherit</Button> : null}
-                <Button size="sm" variant="secondary" onClick={() => setPinOpen(true)}>{pinned ? "Change…" : "Pin…"}</Button>
+          {chat ? null : (
+            <div className={row}>
+              <div className="min-w-0">
+                <div className="text-[13px] text-ink">Runner & directory</div>
+                <div className="truncate font-mono text-[12px] text-ink-muted">
+                  {pinned ? `${runner}:${directory ?? "—"}` : "Inherited from the calling session."}
+                </div>
               </div>
-            )}
-          </div>}
-
-          {chat ? null : <div className={row}>
-            <div className="shrink-0">
-              <div className="text-[13px] text-ink">Spaces</div>
-              <div className="text-[12px] text-ink-muted">{fixed ? "Fixed for directory agents." : "Visible in every space you select."}</div>
+              {fixed ? (
+                <span className="shrink-0 text-[12px] text-ink-muted">fixed for directory agents</span>
+              ) : (
+                <div className="flex shrink-0 items-center gap-2">
+                  {pinned ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setRunner(null);
+                        setDirectory(null);
+                      }}
+                    >
+                      Inherit
+                    </Button>
+                  ) : null}
+                  <Button size="sm" variant="secondary" onClick={() => setPinOpen(true)}>
+                    {pinned ? "Change…" : "Pin…"}
+                  </Button>
+                </div>
+              )}
             </div>
-            <SpaceMultiSelect spaces={spaces} value={spaceIds} onChange={setSpaceIds} disabled={fixed} />
-          </div>}
+          )}
+
+          {chat ? null : (
+            <div className={row}>
+              <div className="shrink-0">
+                <div className="text-[13px] text-ink">Spaces</div>
+                <div className="text-[12px] text-ink-muted">{fixed ? "Fixed for directory agents." : "Visible in every space you select."}</div>
+              </div>
+              <SpaceMultiSelect spaces={spaces} value={spaceIds} onChange={setSpaceIds} disabled={fixed} />
+            </div>
+          )}
         </div>
       </section>
 
       {chat ? (
         <p className="text-[12px] text-ink-muted">
-          Each chat runs in its own microVM (working directory /app). It boots the first time the agent calls a tool, goes idle when unused and resumes on the next call. This one agent is used by chats in every space.
+          Each chat runs in its own microVM (working directory /app). It boots the first time the agent calls a tool, goes idle when unused and resumes on the
+          next call. This one agent is used by chats in every space.
         </p>
       ) : null}
 
@@ -253,14 +347,21 @@ function ConfigTab({ agent, models, onSave }: { agent: AgentInfo; models: ModelI
             <Checkbox checked={allTools} onCheckedChange={(v) => setTools(v ? [] : allNames)} /> all tools
           </label>
         </div>
-        <p className="mb-2 text-[12px] text-ink-muted">{allTools ? "This agent can use every tool." : `This agent can use ${tools.length} of ${allNames.length} tools.`}</p>
+        <p className="mb-2 text-[12px] text-ink-muted">
+          {allTools ? "This agent can use every tool." : `This agent can use ${tools.length} of ${allNames.length} tools.`}
+        </p>
         {!catalog ? <Loader2 className="size-4 animate-spin text-ink-muted" /> : null}
         <ul className="grid gap-px">
           {(catalog ?? []).map((t) => {
             const on = allTools || tools.includes(t.name);
             return (
               <li key={t.name}>
-                <label className={cn("flex cursor-pointer items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-muted/60", allTools && "cursor-default opacity-70")}>
+                <label
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-muted/60",
+                    allTools && "cursor-default opacity-70",
+                  )}
+                >
                   <Checkbox className="mt-0.5" checked={on} disabled={allTools} onCheckedChange={() => toggleTool(t.name)} />
                   <span className="min-w-0">
                     <span className="block font-mono text-[12px] text-ink">{t.name}</span>
@@ -277,7 +378,11 @@ function ConfigTab({ agent, models, onSave }: { agent: AgentInfo; models: ModelI
         <PinDialog
           initialRunner={runner ?? ""}
           onClose={() => setPinOpen(false)}
-          onPick={(r, d) => { setRunner(r); setDirectory(d); setPinOpen(false); }}
+          onPick={(r, d) => {
+            setRunner(r);
+            setDirectory(d);
+            setPinOpen(false);
+          }}
         />
       ) : null}
     </div>
@@ -290,21 +395,42 @@ function PinDialog({ initialRunner, onPick, onClose }: { initialRunner: string; 
   const [path, setPath] = useState<string | null>(null);
   const onPickPath = useCallback((p: string | null) => setPath(p), []);
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog
+      open
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+    >
       <DialogContent className="max-w-xl">
-        <DialogHeader><DialogTitle>Pin runner & directory</DialogTitle></DialogHeader>
+        <DialogHeader>
+          <DialogTitle>Pin runner & directory</DialogTitle>
+        </DialogHeader>
         <Stepper step={step} steps={["Runner", "Directory"]} onJump={setStep} />
         <div className="min-h-[22rem] py-1">
-          {step === 0 ? <RunnerStep runner={runner} onSelect={(r) => { if (r !== runner) setPath(null); setRunner(r); }} /> : (
+          {step === 0 ? (
+            <RunnerStep
+              runner={runner}
+              onSelect={(r) => {
+                if (r !== runner) setPath(null);
+                setRunner(r);
+              }}
+            />
+          ) : (
             <FolderPicker key={runner} runner={runner} startPath={runner.startsWith(MICROVM) ? "/app" : "~"} onChange={onPickPath} className="h-[20rem]" />
           )}
         </div>
         <div className="flex justify-between">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
           {step === 0 ? (
-            <Button disabled={!runner} onClick={() => setStep(1)}>Next</Button>
+            <Button disabled={!runner} onClick={() => setStep(1)}>
+              Next
+            </Button>
           ) : (
-            <Button disabled={!path} onClick={() => path && onPick(runner, path)}>Use this folder</Button>
+            <Button disabled={!path} onClick={() => path && onPick(runner, path)}>
+              Use this folder
+            </Button>
           )}
         </div>
       </DialogContent>
@@ -322,7 +448,13 @@ function ago(iso: string): string {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
-function SessionsTab({ agent, models, directories, onStartChat, onOpen }: {
+function SessionsTab({
+  agent,
+  models,
+  directories,
+  onStartChat,
+  onOpen,
+}: {
   agent: AgentInfo;
   models: ModelInfo[];
   directories: DirectoryInfo[];
@@ -337,7 +469,10 @@ function SessionsTab({ agent, models, directories, onStartChat, onOpen }: {
   const [startErr, setStartErr] = useState<string | null>(null);
 
   useEffect(() => {
-    artisanClient.listSessions({ agentId: agent.id, archived: "include" }).then(setSessions).catch((e: Error) => setErr(e.message));
+    artisanClient
+      .listSessions({ agentId: agent.id, archived: "include" })
+      .then(setSessions)
+      .catch((e: Error) => setErr(e.message));
   }, [agent.id]);
   useEffect(() => {
     if (!dirId && directories[0]) setDirId(directories[0].id);
@@ -366,7 +501,17 @@ function SessionsTab({ agent, models, directories, onStartChat, onOpen }: {
   const header = (
     <div className="flex items-center gap-3 px-3 pb-2">
       <p className="min-w-0 flex-1 text-[12px] text-ink-muted">
-        {pinned ? <>Chats with this agent run in <span className="font-mono text-ink">{agent.runner}:{agent.directory}</span>.</> : "This agent runs in the directory you pick for each chat."}
+        {pinned ? (
+          <>
+            Chats with this agent run in{" "}
+            <span className="font-mono text-ink">
+              {agent.runner}:{agent.directory}
+            </span>
+            .
+          </>
+        ) : (
+          "This agent runs in the directory you pick for each chat."
+        )}
       </p>
       <Button size="sm" variant="primary" disabled={busy || (!pinned && directories.length === 0)} onClick={onNew}>
         {busy ? <Loader2 className="size-3.5 animate-spin" /> : <MessageSquarePlus className="size-3.5" />} New chat
@@ -374,17 +519,26 @@ function SessionsTab({ agent, models, directories, onStartChat, onOpen }: {
     </div>
   );
 
-  const picker = picking && !pinned ? (
-    <div className="mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-surface-muted/40 px-3 py-2.5">
-      <span className="text-[12px] text-ink-muted">Run in</span>
-      <select value={dirId} onChange={(e) => setDirId(e.target.value)} className="h-8 min-w-0 flex-1 rounded-md bg-surface-muted px-2 text-[13px] text-ink outline-none focus:ring-1 focus:ring-outline-strong">
-        {directories.map((d) => <option key={d.id} value={d.id}>{d.title} — {d.runner}:{d.path}</option>)}
-      </select>
-      <Button size="sm" variant="primary" disabled={busy || !dirId} onClick={() => void start()}>
-        {busy ? <Loader2 className="size-3.5 animate-spin" /> : null} Start chat
-      </Button>
-    </div>
-  ) : null;
+  const picker =
+    picking && !pinned ? (
+      <div className="mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-surface-muted/40 px-3 py-2.5">
+        <span className="text-[12px] text-ink-muted">Run in</span>
+        <select
+          value={dirId}
+          onChange={(e) => setDirId(e.target.value)}
+          className="h-8 min-w-0 flex-1 rounded-md bg-surface-muted px-2 text-[13px] text-ink outline-none focus:ring-1 focus:ring-outline-strong"
+        >
+          {directories.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.title} — {d.runner}:{d.path}
+            </option>
+          ))}
+        </select>
+        <Button size="sm" variant="primary" disabled={busy || !dirId} onClick={() => void start()}>
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : null} Start chat
+        </Button>
+      </div>
+    ) : null;
 
   const notices = (
     <>
@@ -394,7 +548,12 @@ function SessionsTab({ agent, models, directories, onStartChat, onOpen }: {
   );
 
   if (err) return <p className="px-6 py-4 text-[13px] text-destructive">{err}</p>;
-  if (!sessions) return <div className="flex justify-center py-10"><Loader2 className="size-4 animate-spin text-ink-muted" /></div>;
+  if (!sessions)
+    return (
+      <div className="flex justify-center py-10">
+        <Loader2 className="size-4 animate-spin text-ink-muted" />
+      </div>
+    );
   return (
     <div className="mx-auto max-w-3xl px-4 py-3">
       {header}
@@ -412,10 +571,14 @@ function SessionsTab({ agent, models, directories, onStartChat, onOpen }: {
           >
             <span className="min-w-0">
               <span className={cn("block truncate text-[13px]", s.archivedAt ? "text-ink-muted" : "text-ink")}>{s.title}</span>
-              <span className="block truncate font-mono text-[11px] text-ink-muted">{s.runner}:{s.directory} · {s.model}</span>
+              <span className="block truncate font-mono text-[11px] text-ink-muted">
+                {s.runner}:{s.directory} · {s.model}
+              </span>
             </span>
             <span className="text-[11px] text-ink-muted">
-              {s.parentSessionId ? "subagent · " : ""}{s.archivedAt ? "archived · " : ""}{ago(s.updatedAt)}
+              {s.parentSessionId ? "subagent · " : ""}
+              {s.archivedAt ? "archived · " : ""}
+              {ago(s.updatedAt)}
             </span>
           </button>
         ))

@@ -1,0 +1,54 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { Schema } from "effect";
+import { canUseCapability, PluginManifest, SpaceFilter } from "./index.js";
+
+const decode = Schema.decodeUnknownSync(PluginManifest);
+const base = {
+  manifestVersion: 1,
+  id: "demo",
+  name: "Demo",
+  version: "1.0.0",
+  trust: "internal",
+  protocol: { major: 1, entry: "./main.js" },
+  resources: { database: true, objectStorage: true, filesystem: "private" },
+  permissions: { mode: "declared", requests: ["notifications.send"], publishes: [], subscribes: [] },
+  delegations: [],
+} as const;
+
+describe("plugin manifest policy", () => {
+  it("grants declared capabilities only", () => {
+    const m = decode(base);
+    assert.equal(canUseCapability(m, "notifications.send"), true);
+    assert.equal(canUseCapability(m, "storage.write"), false);
+  });
+  it("supports broad internal mode without admin impersonation", () => {
+    const m = decode({ ...base, permissions: { ...base.permissions, mode: "allow-all-internal" } });
+    assert.equal(canUseCapability(m, "storage.write"), true);
+    assert.equal(canUseCapability(m, "admin.plugins.install"), false);
+  });
+  it("does not grant allow-all to an external plugin", () => {
+    const m = decode({ ...base, trust: "external", permissions: { ...base.permissions, mode: "allow-all-internal" } });
+    assert.equal(canUseCapability(m, "storage.write"), false);
+  });
+  it("accepts documented RPC methods and defaults older manifests to an empty catalog", () => {
+    const rpc = [
+      { method: "notes.list", description: "List notes in the selected Spaces.", example: {} },
+      { method: "notes.create", description: "Create a note.", example: { title: "Hello" } },
+    ];
+    assert.deepEqual(decode({ ...base, rpc }).rpc, rpc);
+    assert.deepEqual(decode(base).rpc, []);
+  });
+  it("rejects incomplete RPC documentation", () => {
+    assert.throws(() => decode({ ...base, rpc: [{ method: "notes.list" }] }));
+  });
+  it("rejects traversal-shaped plugin ids", () => assert.throws(() => decode({ ...base, id: "../console" })));
+});
+
+describe("SpaceFilter", () => {
+  it("distinguishes all from an empty selection", () => {
+    assert.equal(SpaceFilter.all.allows("unknown"), true);
+    assert.equal(SpaceFilter.selected([]).allows("unknown"), false);
+    assert.equal(SpaceFilter.selected(["space-1"]).allows("space-1"), true);
+  });
+});

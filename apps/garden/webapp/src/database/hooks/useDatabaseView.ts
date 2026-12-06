@@ -59,10 +59,15 @@ export function useDatabaseView(databaseId: string, viewId: string | null, onVie
     selectView,
     updateConfig,
     openRow: openPeek,
-    setFieldSetting: (fieldId: string, patch: { hidden?: boolean; width?: number }) => view && garden.patchView(databaseId, view.id, { config: withFieldSetting(view, fields, fieldId, patch) }),
+    setFieldSetting: (fieldId: string, patch: { hidden?: boolean; width?: number }) =>
+      view && garden.patchView(databaseId, view.id, { config: withFieldSetting(view, fields, fieldId, patch) }),
     setValue: (rowId: string, fieldId: string, value: unknown) => garden.setValues(rowId, { [fieldId]: value }),
     async addRow(values: Record<string, unknown> = {}, opts: { open?: boolean; title?: string } = {}) {
-      const page = await garden.createPage({ parentId: databaseId, title: opts.title ?? "", values: { ...prefillFromFilter(view?.config.filter, fields), ...values } });
+      const page = await garden.createPage({
+        parentId: databaseId,
+        title: opts.title ?? "",
+        values: { ...prefillFromFilter(view?.config.filter, fields), ...values },
+      });
       if (opts.open) openPeek(page.id);
       else setEditingTitle(page.id);
       return page;

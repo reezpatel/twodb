@@ -54,9 +54,7 @@ export async function archiveExists(storage: StorageAdapter, identifier: string)
 /** Serves the newest stored archive zip for an identifier (runner resume path). */
 export async function readLatestArchive(storage: StorageAdapter, identifier: string): Promise<Buffer | null> {
   try {
-    const objects = (await storage.list(`vm-archives/${identifier}/`))
-      .filter((o) => o.key.endsWith(".zip"))
-      .sort((a, b) => (a.key < b.key ? -1 : 1));
+    const objects = (await storage.list(`vm-archives/${identifier}/`)).filter((o) => o.key.endsWith(".zip")).sort((a, b) => (a.key < b.key ? -1 : 1));
     const latest = objects[objects.length - 1];
     if (!latest) return null;
     return await storage.get(latest.key);
@@ -66,4 +64,3 @@ export async function readLatestArchive(storage: StorageAdapter, identifier: str
 }
 
 export type { DispatchHub, DispatchRepo, RunnerRow };
-

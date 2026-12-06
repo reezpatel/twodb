@@ -37,10 +37,18 @@ const ROW_BG = { addition: "bg-success/10", deletion: "bg-destructive/10", conte
 
 function Row({ line, wrap }: { line: DiffLine; wrap: boolean }) {
   return (
-    <span className={cn("grid min-w-max grid-cols-[2.5rem_2.5rem_1rem_1fr] px-2 transition-colors hover:brightness-95 dark:hover:brightness-125", ROW_BG[line.type], wrap && "min-w-0")}>
+    <span
+      className={cn(
+        "grid min-w-max grid-cols-[2.5rem_2.5rem_1rem_1fr] px-2 transition-colors hover:brightness-95 dark:hover:brightness-125",
+        ROW_BG[line.type],
+        wrap && "min-w-0",
+      )}
+    >
       <span className="select-none text-right text-ink-muted/60">{line.oldNumber ?? ""}</span>
       <span className="select-none text-right text-ink-muted/60">{line.newNumber ?? ""}</span>
-      <span className={cn("select-none text-center", line.type === "addition" ? "text-success" : line.type === "deletion" ? "text-destructive" : "text-ink-muted")}>
+      <span
+        className={cn("select-none text-center", line.type === "addition" ? "text-success" : line.type === "deletion" ? "text-destructive" : "text-ink-muted")}
+      >
         {SIGN[line.type]}
       </span>
       <span className={cn("pr-4 text-ink", wrap ? "whitespace-pre-wrap break-all" : "whitespace-pre")}>{line.content || " "}</span>
@@ -55,7 +63,7 @@ interface SplitPair {
 
 function pair(lines: DiffLine[]): SplitPair[] {
   const out: SplitPair[] = [];
-  for (let i = 0; i < lines.length; ) {
+  for (let i = 0; i < lines.length;) {
     if (lines[i].type === "context") {
       out.push({ left: lines[i], right: lines[i] });
       i++;
@@ -74,7 +82,9 @@ function SplitRow({ p, wrap }: { p: SplitPair; wrap: boolean }) {
   const cell = (line: DiffLine | undefined, side: "left" | "right") => (
     <span className={cn("grid min-w-0 grid-cols-[2.5rem_1fr] px-2", line ? (line.type === "context" ? "" : ROW_BG[line.type]) : "bg-surface-muted/40")}>
       <span className="select-none text-right text-ink-muted/60 pr-2">{(side === "left" ? line?.oldNumber : line?.newNumber) ?? ""}</span>
-      <span className={cn("pr-2 text-ink", wrap ? "whitespace-pre-wrap break-all" : "overflow-hidden text-ellipsis whitespace-pre")}>{line ? line.content || " " : ""}</span>
+      <span className={cn("pr-2 text-ink", wrap ? "whitespace-pre-wrap break-all" : "overflow-hidden text-ellipsis whitespace-pre")}>
+        {line ? line.content || " " : ""}
+      </span>
     </span>
   );
   return (
@@ -87,7 +97,19 @@ function SplitRow({ p, wrap }: { p: SplitPair; wrap: boolean }) {
 
 /** Card-style per-file diff: collapsible header with +/−, copy patch, viewed toggle; hunks with gap markers. */
 export function FileDiff({
-  filename, hunks, additions, deletions, defaultOpen = true, split = false, wrap = false, actions, viewed, onViewedChange, emptyMessage, className, ...props
+  filename,
+  hunks,
+  additions,
+  deletions,
+  defaultOpen = true,
+  split = false,
+  wrap = false,
+  actions,
+  viewed,
+  onViewedChange,
+  emptyMessage,
+  className,
+  ...props
 }: FileDiffProps) {
   const bodyId = React.useId();
   const all = React.useMemo(() => hunks.flatMap((h) => h.lines), [hunks]);
@@ -120,7 +142,8 @@ export function FileDiff({
     setCopied(true);
   };
 
-  const iconButton = "flex size-6 items-center justify-center rounded-md text-ink-muted outline-none transition-colors hover:bg-surface-muted hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/20";
+  const iconButton =
+    "flex size-6 items-center justify-center rounded-md text-ink-muted outline-none transition-colors hover:bg-surface-muted hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/20";
   const isCode = /\.(tsx?|jsx?|json|css|html|py|rs|go|md|sql|sh|ya?ml)$/i.test(filename);
 
   return (
@@ -131,11 +154,20 @@ export function FileDiff({
       {...props}
     >
       <figcaption className="flex h-10 items-center gap-2 pl-1.5 pr-2 text-xs leading-5">
-        <button type="button" aria-controls={bodyId} aria-expanded={open} aria-label={open ? `Collapse ${filename}` : `Expand ${filename}`} className={iconButton} onClick={() => setOpen((v) => !v)}>
+        <button
+          type="button"
+          aria-controls={bodyId}
+          aria-expanded={open}
+          aria-label={open ? `Collapse ${filename}` : `Expand ${filename}`}
+          className={iconButton}
+          onClick={() => setOpen((v) => !v)}
+        >
           <ChevronRight className={cn("size-3.5 transition-transform duration-200", open && "rotate-90")} />
         </button>
         {isCode ? <FileCode2 aria-hidden="true" className="size-4 shrink-0" /> : <FileText aria-hidden="true" className="size-4 shrink-0" />}
-        <span className={cn("min-w-0 truncate font-mono text-ink transition-opacity", isViewed && "opacity-60")} title={filename}>{filename}</span>
+        <span className={cn("min-w-0 truncate font-mono text-ink transition-opacity", isViewed && "opacity-60")} title={filename}>
+          {filename}
+        </span>
         <span className="ml-auto tabular-nums text-success">+{added}</span>
         <span className="tabular-nums text-destructive">−{removed}</span>
         {actions}
@@ -158,10 +190,16 @@ export function FileDiff({
                   <React.Fragment key={hunk.id}>
                     {hunk.skipped ? (
                       <span className="flex min-w-max items-center gap-2 bg-surface-muted/50 px-2 py-0.5 text-[11px] text-ink-muted/70">
-                        <span className="select-none">⋯ {hunk.skipped} unchanged {hunk.skipped === 1 ? "line" : "lines"}</span>
+                        <span className="select-none">
+                          ⋯ {hunk.skipped} unchanged {hunk.skipped === 1 ? "line" : "lines"}
+                        </span>
                       </span>
                     ) : null}
-                    {hunk.header ? <span className="flex min-w-max items-center gap-2 px-2 text-ink-muted/60"><span className="select-none">{hunk.header}</span></span> : null}
+                    {hunk.header ? (
+                      <span className="flex min-w-max items-center gap-2 px-2 text-ink-muted/60">
+                        <span className="select-none">{hunk.header}</span>
+                      </span>
+                    ) : null}
                     {split
                       ? pair(hunk.lines).map((p, i) => <SplitRow key={i} p={p} wrap={wrap} />)
                       : hunk.lines.map((line, i) => <Row key={`${line.type}-${i}`} line={line} wrap={wrap} />)}

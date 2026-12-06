@@ -28,8 +28,24 @@ export interface Space {
   name: string;
 }
 
-export interface TwodbToolParam { name: string; in: "path" | "query" | "body"; type: string; description: string; required: boolean; options?: string[] }
-export interface TwodbTool { key: string; app: string; appName: string; name: string; description: string; method: string; path: string; params: TwodbToolParam[] }
+export interface TwodbToolParam {
+  name: string;
+  in: "path" | "query" | "body";
+  type: string;
+  description: string;
+  required: boolean;
+  options?: string[];
+}
+export interface TwodbTool {
+  key: string;
+  app: string;
+  appName: string;
+  name: string;
+  description: string;
+  method: string;
+  path: string;
+  params: TwodbToolParam[];
+}
 export type TwodbScopeType = "space" | "agent";
 
 export interface AgentInfo {
@@ -68,7 +84,10 @@ export interface ConnectorField {
   emptyHelp?: string;
 }
 
-export interface FieldOption { value: string; label: string }
+export interface FieldOption {
+  value: string;
+  label: string;
+}
 
 export interface CommandParam {
   type: "string" | "number" | "boolean" | "enum" | "date" | "asset" | "assets";
@@ -186,23 +205,42 @@ export const toolkitClient = {
 
   // --- MCP ---
   listMcp: () => get<McpServer[]>("/mcp"),
-  createMcp: (input: { name: string; url: string; transport: McpTransport; headers?: Record<string, string>; enabled?: boolean; scope?: Scope; agentIds?: string[] }) =>
-    send<McpServer>("/mcp", "POST", input),
-  updateMcp: (id: string, patch: Partial<{ name: string; url: string; transport: McpTransport; headers: Record<string, string>; enabled: boolean; scope: Scope; agentIds: string[] }>) =>
-    send<McpServer>(`/mcp/${id}`, "PATCH", patch),
+  createMcp: (input: {
+    name: string;
+    url: string;
+    transport: McpTransport;
+    headers?: Record<string, string>;
+    enabled?: boolean;
+    scope?: Scope;
+    agentIds?: string[];
+  }) => send<McpServer>("/mcp", "POST", input),
+  updateMcp: (
+    id: string,
+    patch: Partial<{ name: string; url: string; transport: McpTransport; headers: Record<string, string>; enabled: boolean; scope: Scope; agentIds: string[] }>,
+  ) => send<McpServer>(`/mcp/${id}`, "PATCH", patch),
   deleteMcp: (id: string) => send<{ ok: true }>(`/mcp/${id}`, "DELETE"),
   importMcp: (jsonText: string, scope?: Scope, agentIds?: string[]) =>
     send<{ created: McpServer[]; skipped: Array<{ name: string; reason: string }> }>("/mcp/import", "POST", { json: jsonText, scope, agentIds }),
 
   // --- templates + instances ---
   listTemplates: () => get<ConnectorTemplate[]>("/connector-templates"),
-  fieldOptions: (templateId: string, key: string) => get<FieldOption[]>(`/connector-templates/${encodeURIComponent(templateId)}/fields/${encodeURIComponent(key)}/options`),
+  fieldOptions: (templateId: string, key: string) =>
+    get<FieldOption[]>(`/connector-templates/${encodeURIComponent(templateId)}/fields/${encodeURIComponent(key)}/options`),
   listInstances: () => get<ConnectorInstance[]>("/instances"),
   getInstance: (id: string) => get<ConnectorInstance & { template: ConnectorTemplate; tools: Tool[] }>(`/instances/${id}`),
-  createInstance: (input: { templateId: string; name: string; config: Record<string, string>; enabled?: boolean; scope?: Scope; agentIds?: string[]; force?: boolean }) =>
-    send<ConnectorInstance>("/instances", "POST", input),
-  updateInstance: (id: string, patch: Partial<{ name: string; config: Record<string, string>; enabled: boolean; scope: Scope; agentIds: string[]; force?: boolean }>) =>
-    send<ConnectorInstance>(`/instances/${id}`, "PATCH", patch),
+  createInstance: (input: {
+    templateId: string;
+    name: string;
+    config: Record<string, string>;
+    enabled?: boolean;
+    scope?: Scope;
+    agentIds?: string[];
+    force?: boolean;
+  }) => send<ConnectorInstance>("/instances", "POST", input),
+  updateInstance: (
+    id: string,
+    patch: Partial<{ name: string; config: Record<string, string>; enabled: boolean; scope: Scope; agentIds: string[]; force?: boolean }>,
+  ) => send<ConnectorInstance>(`/instances/${id}`, "PATCH", patch),
   deleteInstance: (id: string) => send<{ ok: true }>(`/instances/${id}`, "DELETE"),
   checkHealth: (id: string) => send<ConnectorInstance>(`/instances/${id}/health`, "POST"),
   runPoll: (id: string) => send<{ ok: true }>(`/instances/${id}/poll`, "POST"),

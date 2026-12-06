@@ -47,7 +47,14 @@ const MESSAGE_PAGE_ROUNDS = 2;
 /** What the server needs from the control-plane session to talk to other apps. */
 export type ServiceCaller = Pick<TwoDbRuntime, "serviceFetch" | "verifyServiceToken" | "serviceToken" | "actAs">;
 
-export async function buildServer(config: ArtisanConfig, opts: { twodb?: ServiceCaller; storage?: StorageAdapter | null; /** Real bucket prefix behind `storage` — presigned keys are absolute. */ storagePrefix?: string } = {}) {
+export async function buildServer(
+  config: ArtisanConfig,
+  opts: {
+    twodb?: ServiceCaller;
+    storage?: StorageAdapter | null;
+    /** Real bucket prefix behind `storage` — presigned keys are absolute. */ storagePrefix?: string;
+  } = {},
+) {
   const app = Fastify({ rewriteUrl: webappRewriteUrl, logger: true, bodyLimit: BODY_LIMIT });
   app.addContentTypeParser("*", { parseAs: "buffer" }, (_req, body, done) => done(null, body));
   await app.register(websocket);
@@ -215,22 +222,47 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
 
   // --- sessions --------------------------------------------------------------
   const headlessRuns = createHeadlessRuns(db as never, (workspaceId) => ({
-    repo, hub,
+    repo,
+    hub,
     tworoute: new TworouteClient(config, opts.twodb?.actAs("tworoute", workspaceId) ?? ""),
     dispatch: new DispatchClient(config, opts.twodb?.actAs("dispatch", workspaceId) ?? ""),
     canvas,
     ...(opts.twodb?.serviceFetch ? { toolkit: createToolkitClient(opts.twodb.serviceFetch) } : {}),
   }));
-  void headlessRuns.recover().catch(err => app.log.warn({ err }, "headless run recovery failed"));
+  void headlessRuns.recover().catch((err) => app.log.warn({ err }, "headless run recovery failed"));
   app.post("/headless-runs", async (req, reply) => {
-    const ctx = requireCtx(req, reply); if (!ctx) return;
+    const ctx = requireCtx(req, reply);
+    if (!ctx) return;
     const b = req.body as any;
     if (!b.agentId || !b.spaceId || typeof b.prompt !== "string") return reply.code(400).send({ error: "agentId, spaceId and prompt are required" });
-    try { return reply.code(202).send(await headlessRuns.create({ workspaceId: ctx.workspaceId, spaceId: b.spaceId, agentId: b.agentId, prompt: b.prompt, input: b.input, outputSchema: b.outputSchema, tools: Array.isArray(b.tools) ? b.tools : undefined, metadata: b.metadata })); }
-    catch (e) { return reply.code((e as any).status ?? 500).send({ error: (e as Error).message }); }
+    try {
+      return reply.code(202).send(
+        await headlessRuns.create({
+          workspaceId: ctx.workspaceId,
+          spaceId: b.spaceId,
+          agentId: b.agentId,
+          prompt: b.prompt,
+          input: b.input,
+          outputSchema: b.outputSchema,
+          tools: Array.isArray(b.tools) ? b.tools : undefined,
+          metadata: b.metadata,
+        }),
+      );
+    } catch (e) {
+      return reply.code((e as any).status ?? 500).send({ error: (e as Error).message });
+    }
   });
-  app.get("/headless-runs/:id", async (req, reply) => { const ctx = requireCtx(req, reply); if (!ctx) return; const run = await headlessRuns.get(ctx.workspaceId, (req.params as any).id); return run ?? reply.code(404).send({ error: "not found" }); });
-  app.post("/headless-runs/:id/cancel", async (req, reply) => { const ctx = requireCtx(req, reply); if (!ctx) return; return await headlessRuns.cancel(ctx.workspaceId, (req.params as any).id) ? { ok: true } : reply.code(404).send({ error: "not found" }); });
+  app.get("/headless-runs/:id", async (req, reply) => {
+    const ctx = requireCtx(req, reply);
+    if (!ctx) return;
+    const run = await headlessRuns.get(ctx.workspaceId, (req.params as any).id);
+    return run ?? reply.code(404).send({ error: "not found" });
+  });
+  app.post("/headless-runs/:id/cancel", async (req, reply) => {
+    const ctx = requireCtx(req, reply);
+    if (!ctx) return;
+    return (await headlessRuns.cancel(ctx.workspaceId, (req.params as any).id)) ? { ok: true } : reply.code(404).send({ error: "not found" });
+  });
 
   app.post("/sessions", async (req, reply) => {
     const ctx = requireCtx(req, reply);
@@ -365,7 +397,17 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
     const plan = session.plan_json ? JSON.parse(session.plan_json) : null;
     const live = sessionRunner.snapshot(id);
     const prs = await repo.listSessionPrs(ctx.workspaceId, id);
-    return { ...sessionOut(session), plan, running: live.running, queue: live.queue, ask: live.ask, prs: prs.map((r) => ({ id: r.id, url: r.url })), usage, messages: tail.messages.map(messageOut), hasMoreMessages: tail.hasMore };
+    return {
+      ...sessionOut(session),
+      plan,
+      running: live.running,
+      queue: live.queue,
+      ask: live.ask,
+      prs: prs.map((r) => ({ id: r.id, url: r.url })),
+      usage,
+      messages: tail.messages.map(messageOut),
+      hasMoreMessages: tail.hasMore,
+    };
   });
 
   /** Older transcript rounds (chat scroll-up pagination). */
@@ -425,7 +467,8 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
     if (body.archived !== undefined) await repo.setSessionArchived(ctx.workspaceId, id, body.archived);
     if (body.marker !== undefined) {
       const m = body.marker;
-      if (m !== null && m !== "ip" && m !== "do" && m !== "at" && m !== "re" && m !== "ho") return reply.code(400).send({ error: "marker must be ip|re|do|at|ho|null" });
+      if (m !== null && m !== "ip" && m !== "do" && m !== "at" && m !== "re" && m !== "ho")
+        return reply.code(400).send({ error: "marker must be ip|re|do|at|ho|null" });
       await repo.setSessionMarker(ctx.workspaceId, id, m);
     }
     if (body.prUrl !== undefined) {
@@ -475,7 +518,12 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
     const clean: MessageAttachment[] = [];
     for (const a of atts) {
       if (typeof a?.key !== "string" || !a.key.startsWith(prefix) || a.key.includes("..")) return reply.code(400).send({ error: "invalid attachment key" });
-      clean.push({ key: a.key, name: String(a.name ?? "file").slice(0, 200), mediaType: String(a.mediaType ?? "application/octet-stream"), size: typeof a.size === "number" ? a.size : undefined });
+      clean.push({
+        key: a.key,
+        name: String(a.name ?? "file").slice(0, 200),
+        mediaType: String(a.mediaType ?? "application/octet-stream"),
+        size: typeof a.size === "number" ? a.size : undefined,
+      });
     }
     const { queued } = await sessionRunner.enqueue(ctx.workspaceId, id, body.message, clean);
     return { ok: true, queued };
@@ -499,12 +547,24 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
     const name = (q.name ?? "attachment").replace(/[^A-Za-z0-9._ -]/g, "_").slice(0, 120) || "attachment";
     const sniffed = sniffAttachment(data, name);
     if (!sniffed) return reply.code(415).send({ error: "unsupported_type", message: UNSUPPORTED_MESSAGE });
-    if (data.length > MAX_BYTES[sniffed.kind]) return reply.code(413).send({ error: "too_large", message: `${sniffed.kind} files are limited to ${Math.round(MAX_BYTES[sniffed.kind] / 1024 / 1024 * 10) / 10} MB` });
+    if (data.length > MAX_BYTES[sniffed.kind])
+      return reply
+        .code(413)
+        .send({ error: "too_large", message: `${sniffed.kind} files are limited to ${Math.round((MAX_BYTES[sniffed.kind] / 1024 / 1024) * 10) / 10} MB` });
 
     if (sniffed.kind === "image" || sniffed.kind === "audio" || sniffed.kind === "video") {
-      const caps = modelCaps(await depsFor(req).tworoute.getModel(session.model).catch(() => undefined));
+      const caps = modelCaps(
+        await depsFor(req)
+          .tworoute.getModel(session.model)
+          .catch(() => undefined),
+      );
       const ok = sniffed.kind === "image" ? caps.vision : sniffed.kind === "audio" ? caps.audio : caps.video;
-      if (!ok) return reply.code(422).send({ error: "model_unsupported", kind: sniffed.kind, message: `${session.model} does not support ${sniffed.kind === "image" ? "images" : sniffed.kind}` });
+      if (!ok)
+        return reply.code(422).send({
+          error: "model_unsupported",
+          kind: sniffed.kind,
+          message: `${session.model} does not support ${sniffed.kind === "image" ? "images" : sniffed.kind}`,
+        });
     }
 
     const base = `uploads/${ctx.workspaceId}/${id}/${newId()}`;
@@ -517,7 +577,10 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
       const converter = instances.find((i) => i.enabled && i.healthStatus !== "error");
       if (!converter || !toolkit) {
         await opts.storage.delete(key).catch(() => {});
-        return reply.code(422).send({ error: "no_converter", message: "Office documents need a Document converter connector. Add one in Toolkit → Connectors, or attach a PDF instead." });
+        return reply.code(422).send({
+          error: "no_converter",
+          message: "Office documents need a Document converter connector. Add one in Toolkit → Connectors, or attach a PDF instead.",
+        });
       }
       const pdfKey = `${base}-${name.replace(/\.[^.]*$/, "")}.pdf`;
       const pre = opts.storagePrefix ?? "";
@@ -527,7 +590,10 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
         await opts.storage.delete(key).catch(() => {});
         return reply.code(502).send({ error: "conversion_failed", message: `Could not convert ${name} to PDF: ${(err as Error).message}`.slice(0, 400) });
       }
-      const size = (await opts.storage.get(pdfKey).then((b) => b.length).catch(() => 0));
+      const size = await opts.storage
+        .get(pdfKey)
+        .then((b) => b.length)
+        .catch(() => 0);
       if (!size) return reply.code(502).send({ error: "conversion_failed", message: `The converter produced no output for ${name}` });
       // The model gets the PDF; the original stays in the bucket next to it.
       return { key: pdfKey, name: `${name} (as PDF)`, mediaType: "application/pdf", size };
@@ -551,9 +617,18 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
     const name = key.split("/").pop() ?? "file";
     const sniffed = sniffAttachment(buf, name);
     // Never let the browser guess: only sniffed document/media types are shown inline, text as plain text.
-    const type = sniffed ? (sniffed.kind === "text" ? "text/plain; charset=utf-8" : sniffed.kind === "office" ? "application/octet-stream" : sniffed.mediaType) : "application/octet-stream";
+    const type = sniffed
+      ? sniffed.kind === "text"
+        ? "text/plain; charset=utf-8"
+        : sniffed.kind === "office"
+          ? "application/octet-stream"
+          : sniffed.mediaType
+      : "application/octet-stream";
     reply.header("x-content-type-options", "nosniff").header("cache-control", "private, max-age=300");
-    reply.header("content-disposition", `${type.startsWith("application/octet") ? "attachment" : "inline"}; filename="${name.replace(/[^A-Za-z0-9._ -]/g, "_")}"`);
+    reply.header(
+      "content-disposition",
+      `${type.startsWith("application/octet") ? "attachment" : "inline"}; filename="${name.replace(/[^A-Za-z0-9._ -]/g, "_")}"`,
+    );
     return reply.type(type).send(buf);
   });
 
@@ -1363,11 +1438,13 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
     if (!m) return { pr: null, error: "not a pull request URL" };
     const [, host, owner, repoName, num] = m;
     const deps = depsFor(req);
-    const fields = "number,title,url,state,isDraft,mergeStateStatus,reviewDecision,additions,deletions,changedFiles,statusCheckRollup,reviews,comments,autoMergeRequest";
+    const fields =
+      "number,title,url,state,isDraft,mergeStateStatus,reviewDecision,additions,deletions,changedFiles,statusCheckRollup,reviews,comments,autoMergeRequest";
     // gh runs in the session's directory on its runner. reviewThreads is NOT a
     // `gh pr view --json` field — open/resolved comment counts come from a
     // GraphQL follow-up appended after an @@threads marker.
-    const gql = "query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(first:100){nodes{isResolved}}}}}";
+    const gql =
+      "query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(first:100){nodes{isResolved}}}}}";
     const script = [
       `gh pr view ${JSON.stringify(url)} --json ${fields} 2>&1 || { echo "@@gh_failed"; exit 13; }`,
       "echo @@threads",
@@ -1382,9 +1459,16 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
     const threadsJson = sep >= 0 ? res.stdout.slice(sep + "\n@@threads".length).trim() : "";
     try {
       const raw = JSON.parse(viewJson) as {
-        number: number; title: string; url: string; state: string; isDraft: boolean;
-        mergeStateStatus?: string; reviewDecision?: string;
-        additions?: number; deletions?: number; changedFiles?: number;
+        number: number;
+        title: string;
+        url: string;
+        state: string;
+        isDraft: boolean;
+        mergeStateStatus?: string;
+        reviewDecision?: string;
+        additions?: number;
+        deletions?: number;
+        changedFiles?: number;
         statusCheckRollup?: Array<{ name?: string; context?: string; status?: string; state?: string; conclusion?: string; __typename?: string }>;
         reviews?: Array<{ state?: string }>;
         comments?: unknown[];
@@ -1410,12 +1494,20 @@ export async function buildServer(config: ArtisanConfig, opts: { twodb?: Service
       const resolvedComments = resolvedThreads;
       return {
         pr: {
-          number: raw.number, title: raw.title, url: raw.url, state: raw.state, draft: raw.isDraft,
+          number: raw.number,
+          title: raw.title,
+          url: raw.url,
+          state: raw.state,
+          draft: raw.isDraft,
           mergeState: raw.mergeStateStatus ?? "UNKNOWN",
           reviewDecision: raw.reviewDecision ?? "NONE",
           autoMerge: Boolean(raw.autoMergeRequest),
-          additions: raw.additions ?? 0, deletions: raw.deletions ?? 0, changedFiles: raw.changedFiles ?? 0,
-          checks, openComments, resolvedComments,
+          additions: raw.additions ?? 0,
+          deletions: raw.deletions ?? 0,
+          changedFiles: raw.changedFiles ?? 0,
+          checks,
+          openComments,
+          resolvedComments,
         },
       };
     } catch {
@@ -1723,7 +1815,11 @@ echo saved`;
   // start script uses).
   const EDITOR_BIN_RESOLVE = `${EDITOR_HOME}; ls "$HOME_DIR"/.local/share/twodb-editor/code-server/lib/code-server-*/bin/code-server 2>/dev/null | head -1`;
 
-  async function editorStatus(session: { id: string; runner: string; directory: string }): Promise<{ state: string; bytes?: number; total?: number; port?: number; error?: string }> {
+  async function editorStatus(session: {
+    id: string;
+    runner: string;
+    directory: string;
+  }): Promise<{ state: string; bytes?: number; total?: number; port?: number; error?: string }> {
     const deps = depsFor({ headers: {} } as FastifyRequest);
     const which = await deps.dispatch
       .exec(session.runner, `BIN=$(${EDITOR_BIN_RESOLVE}); [ -n "$BIN" ] && [ -x "$BIN" ] && echo yes`, "/", 10_000)
@@ -1791,7 +1887,8 @@ echo saved`;
     // Run the install in the background but REMEMBER failures — the status
     // endpoint reports them so the UI doesn't spin on "installing" forever
     // when the runner can't download (no curl, no network, wrong HOME).
-    void deps.dispatch.exec(session.runner, script, "/", 600_000)
+    void deps.dispatch
+      .exec(session.runner, script, "/", 600_000)
       .then((r) => {
         if (r.exitCode !== 0 || !/installed|already running/.test(r.stdout)) {
           editorInstallErrors.set(session.id, (r.stderr || r.stdout || "install failed").slice(0, 500));

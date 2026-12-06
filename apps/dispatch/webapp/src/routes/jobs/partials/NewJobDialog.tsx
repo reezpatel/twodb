@@ -43,7 +43,9 @@ export function NewJobDialog(props: NewJobDialogProps) {
               onChange={(e) => setRunnerId(e.target.value)}
             >
               {online.map((r) => (
-                <option key={r.id} value={r.name}>{r.name}</option>
+                <option key={r.id} value={r.name}>
+                  {r.name}
+                </option>
               ))}
             </select>
           </div>
@@ -67,7 +69,9 @@ export function NewJobDialog(props: NewJobDialogProps) {
           </div>
           {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
           <div className="flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={props.onClose}>Cancel</Button>
+            <Button size="sm" variant="ghost" onClick={props.onClose}>
+              Cancel
+            </Button>
             <Button size="sm" variant="primary" disabled={!runnerId || !command.trim() || props.busy} onClick={() => void submit()}>
               {props.busy ? "Starting…" : "Start job"}
             </Button>

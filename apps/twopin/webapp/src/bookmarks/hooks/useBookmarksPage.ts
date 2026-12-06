@@ -29,10 +29,7 @@ export function useBookmarksPage(selection: BookmarkSelection) {
     [folders],
   );
 
-  const renameFolder = useCallback(
-    async (id: string, name: string) => folders.updateFolder(id, { name }),
-    [folders],
-  );
+  const renameFolder = useCallback(async (id: string, name: string) => folders.updateFolder(id, { name }), [folders]);
 
   const moveFolder = useCallback(
     async (id: string, parentId: string | null, position: number) => {
@@ -98,4 +95,3 @@ export function useBookmarksPage(selection: BookmarkSelection) {
     setEditing,
   };
 }
-

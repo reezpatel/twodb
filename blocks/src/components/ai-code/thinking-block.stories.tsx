@@ -23,7 +23,8 @@ export const Collapsed: Story = {
 export const Expanded: Story = {
   args: {
     defaultOpen: true,
-    children: "First I'll read the existing tabs implementation, then swap in the new design.\nThe active tab needs an inverted-radius corner so it blends into the content below.",
+    children:
+      "First I'll read the existing tabs implementation, then swap in the new design.\nThe active tab needs an inverted-radius corner so it blends into the content below.",
   },
   render: (args) => (
     <div className="w-[480px] p-6">

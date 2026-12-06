@@ -74,7 +74,10 @@ export function useGarden() {
         await api.emptyTrash();
         await inv(["trash"]);
       },
-      async createField(dbId: string, b: { name: string; type: UserFieldType; config?: FieldConfig; twoWay?: boolean; reverseName?: string; position?: number }) {
+      async createField(
+        dbId: string,
+        b: { name: string; type: UserFieldType; config?: FieldConfig; twoWay?: boolean; reverseName?: string; position?: number },
+      ) {
         const f = await api.createField(dbId, b);
         await inv(["database"], ["rows"], ["record"]);
         return f;

@@ -49,7 +49,10 @@ export function TreeItem({ node, depth, ctx, showChildren = true }: { node: Tree
         <button
           type="button"
           onClick={() => ctx.toggle(node.id)}
-          className={cn("flex size-5 shrink-0 items-center justify-center rounded text-ink-muted hover:bg-ink/[0.08]", !hasKids && showChildren && "opacity-0 group-hover/ti:opacity-60")}
+          className={cn(
+            "flex size-5 shrink-0 items-center justify-center rounded text-ink-muted hover:bg-ink/[0.08]",
+            !hasKids && showChildren && "opacity-0 group-hover/ti:opacity-60",
+          )}
           aria-label={open ? "Collapse" : "Expand"}
         >
           {showChildren ? <ChevronRight size={13} className={cn("transition-transform", open && "rotate-90")} /> : null}
@@ -57,7 +60,10 @@ export function TreeItem({ node, depth, ctx, showChildren = true }: { node: Tree
         <NavLink
           to={`/${node.id}`}
           className={({ isActive }) =>
-            cn("flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 hover:bg-ink/[0.05]", isActive ? "bg-ink/[0.07] font-medium text-ink" : "text-ink/85")
+            cn(
+              "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 hover:bg-ink/[0.05]",
+              isActive ? "bg-ink/[0.07] font-medium text-ink" : "text-ink/85",
+            )
           }
         >
           <RecordIcon icon={node.icon} kind={node.kind} size={15} />
@@ -68,13 +74,20 @@ export function TreeItem({ node, depth, ctx, showChildren = true }: { node: Tree
             open={menu}
             onOpenChange={setMenu}
             trigger={
-              <button type="button" className="flex size-6 items-center justify-center rounded text-ink-muted hover:bg-ink/[0.08] hover:text-ink" aria-label="More">
+              <button
+                type="button"
+                className="flex size-6 items-center justify-center rounded text-ink-muted hover:bg-ink/[0.08] hover:text-ink"
+                aria-label="More"
+              >
                 <MoreHorizontal size={14} />
               </button>
             }
           >
             <div className="w-[220px] p-1" onClick={() => setMenu(false)}>
-              <MenuButton icon={node.isFavorite ? <StarOff size={14} /> : <Star size={14} />} onClick={() => void ctx.garden.patchRecord(node.id, { isFavorite: !node.isFavorite })}>
+              <MenuButton
+                icon={node.isFavorite ? <StarOff size={14} /> : <Star size={14} />}
+                onClick={() => void ctx.garden.patchRecord(node.id, { isFavorite: !node.isFavorite })}
+              >
                 {node.isFavorite ? "Remove from favorites" : "Add to favorites"}
               </MenuButton>
               {!isDb ? (
@@ -84,7 +97,9 @@ export function TreeItem({ node, depth, ctx, showChildren = true }: { node: Tree
                   </MenuButton>
                   <MenuButton
                     icon={<Database size={14} />}
-                    onClick={() => void ctx.garden.createDatabase({ parentId: node.id }).then((d) => (ctx.toggle(node.id, true), navigate(`/${d.database.id}`)))}
+                    onClick={() =>
+                      void ctx.garden.createDatabase({ parentId: node.id }).then((d) => (ctx.toggle(node.id, true), navigate(`/${d.database.id}`)))
+                    }
                   >
                     Add database
                   </MenuButton>
@@ -99,7 +114,12 @@ export function TreeItem({ node, depth, ctx, showChildren = true }: { node: Tree
               </MenuButton>
             </div>
           </Popover>
-          <button type="button" onClick={() => void addChild()} className="flex size-6 items-center justify-center rounded text-ink-muted hover:bg-ink/[0.08] hover:text-ink" aria-label="Add page inside">
+          <button
+            type="button"
+            onClick={() => void addChild()}
+            className="flex size-6 items-center justify-center rounded text-ink-muted hover:bg-ink/[0.08] hover:text-ink"
+            aria-label="Add page inside"
+          >
             <Plus size={14} />
           </button>
         </div>

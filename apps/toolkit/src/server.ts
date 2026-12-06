@@ -10,7 +10,14 @@ import { createToolkitRepo, type ToolkitRepo } from "./db/repository.js";
 import { readForwardedContext, type ForwardedContext } from "./gateway-context.js";
 import { MCP_TRANSPORTS, NAME_RE, validUrl, parseHeaders, parseMcpServersJson, validateScope, type McpTransport } from "./mcp.js";
 import { listTemplates, getTemplate } from "./connectors/registry.js";
-import { ActionRequiredError, type ConnectorTemplate, type ConnectorRuntime, type ConnectorCommand, type ConnectorHost, type InstanceStatus } from "./connectors/types.js";
+import {
+  ActionRequiredError,
+  type ConnectorTemplate,
+  type ConnectorRuntime,
+  type ConnectorCommand,
+  type ConnectorHost,
+  type InstanceStatus,
+} from "./connectors/types.js";
 import { RunRegistry, outputKey } from "./runs.js";
 import { startPoller } from "./poller.js";
 import { decryptSecret } from "./crypto.js";
@@ -27,12 +34,16 @@ const ARTISAN_APP = "artisan";
 
 function mcpOut(row: Selectable<McpServerRow>) {
   return {
-    id: row.id, name: row.name, url: row.url, transport: row.transport as McpTransport,
+    id: row.id,
+    name: row.name,
+    url: row.url,
+    transport: row.transport as McpTransport,
     headers: JSON.parse(row.headers_json) as Record<string, string>,
     enabled: Number(row.enabled) === 1,
     scope: { all: Number(row.scope_all) === 1, ids: JSON.parse(row.scope_ids_json) as string[] },
     agentIds: JSON.parse(row.agent_ids_json ?? "[]") as string[],
-    createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(),
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString(),
   };
 }
 
@@ -46,20 +57,30 @@ function configOut(template: ConnectorTemplate, row: Selectable<ConnectorInstanc
 function instanceOut(repo: ToolkitRepo, row: Selectable<ConnectorInstanceRow>) {
   const template = getTemplate(row.template_id)!;
   return {
-    id: row.id, templateId: row.template_id, name: row.name, enabled: Number(row.enabled) === 1,
+    id: row.id,
+    templateId: row.template_id,
+    name: row.name,
+    enabled: Number(row.enabled) === 1,
     scope: { all: Number(row.scope_all) === 1, ids: JSON.parse(row.scope_ids_json) as string[] },
     agentIds: JSON.parse(row.agent_ids_json ?? "[]") as string[],
-    healthStatus: row.health_status, healthError: row.health_error,
+    healthStatus: row.health_status,
+    healthError: row.health_error,
     healthCheckedAt: row.health_checked_at ? new Date(row.health_checked_at).toISOString() : null,
     config: configOut(template, row),
-    createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(),
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString(),
   };
 }
 
 function toolsOf(row: Selectable<ConnectorInstanceRow>, template: ConnectorTemplate, commands: ConnectorCommand[] = template.commands) {
   return commands.map((cmd) => ({
-    id: `${row.id}.${cmd.name}`, instanceId: row.id, instanceName: row.name, templateId: template.id,
-    name: connectorToolName(row.name, cmd.name), description: cmd.description, params: cmd.params,
+    id: `${row.id}.${cmd.name}`,
+    instanceId: row.id,
+    instanceName: row.name,
+    templateId: template.id,
+    name: connectorToolName(row.name, cmd.name),
+    description: cmd.description,
+    params: cmd.params,
   }));
 }
 
@@ -112,7 +133,11 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
       }
     }
     for (const sub of sseSubscribers) {
-      try { sub({ event, payload: envelope }); } catch { /* subscriber gone */ }
+      try {
+        sub({ event, payload: envelope });
+      } catch {
+        /* subscriber gone */
+      }
     }
   };
 
@@ -123,7 +148,10 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
 
   const auth = (req: FastifyRequest, reply: FastifyReply): ForwardedContext | null => {
     const ctx = readForwardedContext(req);
-    if (!ctx) { void reply.code(401).send({ error: "unauthorized" }); return null; }
+    if (!ctx) {
+      void reply.code(401).send({ error: "unauthorized" });
+      return null;
+    }
     if (ctx.kind === "service" && !(ctx.serviceApp && TRUSTED_SERVICE_CALLERS.has(ctx.serviceApp))) {
       void reply.code(403).send({ error: "service caller is not trusted" });
       return null;
@@ -149,7 +177,10 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   const parseAgentIds = (raw: unknown): string[] | { error: string } => {
     if (raw === undefined || raw === null) return [];
     if (!Array.isArray(raw)) return { error: "agentIds must be an array of agent ids" };
-    const ids = raw.map(String).map((s) => s.trim()).filter(Boolean);
+    const ids = raw
+      .map(String)
+      .map((s) => s.trim())
+      .filter(Boolean);
     if (ids.length !== new Set(ids).size) return { error: "agentIds contains duplicates" };
     return ids;
   };
@@ -183,7 +214,9 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   const hostFor = (workspaceId: string, instanceId: string): ConnectorHost | undefined => {
     if (!platform) return undefined;
     return {
-      workspaceId, instanceId, runs,
+      workspaceId,
+      instanceId,
+      runs,
       async callApp(appSlug, path, init = {}) {
         const res = await platform.serviceFetch(appSlug, workspaceId, path, {
           method: init.method ?? (init.body !== undefined ? "POST" : "GET"),
@@ -194,12 +227,18 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
         });
         const text = await res.text();
         let body: any = text;
-        try { body = text ? JSON.parse(text) : null; } catch { /* plain text */ }
+        try {
+          body = text ? JSON.parse(text) : null;
+        } catch {
+          /* plain text */
+        }
         return { status: res.status, body };
       },
       async listInstances(templateId) {
         const rows = await repo.instances.list(workspaceId);
-        return rows.filter((r) => r.template_id === templateId).map((r) => ({ id: r.id, name: r.name, enabled: Number(r.enabled) === 1, status: r.health_status }));
+        return rows
+          .filter((r) => r.template_id === templateId)
+          .map((r) => ({ id: r.id, name: r.name, enabled: Number(r.enabled) === 1, status: r.health_status }));
       },
       async invokeInstance(targetId, command, params = {}) {
         const live = await repo.instances.getLive(workspaceId, targetId);
@@ -209,7 +248,9 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
       },
       async presign(ops) {
         const res = await platform.gatewayFetch("/registry/s3/presign", {
-          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ops }),
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ops }),
           signal: AbortSignal.timeout(30_000),
         });
         const body = (await res.json().catch(() => ({}))) as { urls?: Array<{ key: string; url: string }>; error?: string };
@@ -221,7 +262,11 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
 
   /** Per-instance commands (e.g. the pipelines a runner advertises) with a short cache; static commands on failure. */
   const commandCache = new Map<string, { at: number; commands: ConnectorCommand[] }>();
-  const commandsFor = async (row: Selectable<ConnectorInstanceRow>, template: ConnectorTemplate, config?: Record<string, string>): Promise<ConnectorCommand[]> => {
+  const commandsFor = async (
+    row: Selectable<ConnectorInstanceRow>,
+    template: ConnectorTemplate,
+    config?: Record<string, string>,
+  ): Promise<ConnectorCommand[]> => {
     if (!template.resolveCommands) return template.commands;
     const hit = commandCache.get(row.id);
     if (hit && Date.now() - hit.at < 15_000) return hit.commands;
@@ -243,16 +288,31 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     async getState() {
       const s = await repo.state.get(row.id);
       if (!s) return null;
-      try { return JSON.parse(s.state_json); } catch { return null; }
+      try {
+        return JSON.parse(s.state_json);
+      } catch {
+        return null;
+      }
     },
-    async setState(state) { await repo.state.set(row.workspace_id, row.id, JSON.stringify(state)); },
-    async emit(event, payload) { await publishBroadcast(row.workspace_id, row.id, event, payload); },
+    async setState(state) {
+      await repo.state.set(row.workspace_id, row.id, JSON.stringify(state));
+    },
+    async emit(event, payload) {
+      await publishBroadcast(row.workspace_id, row.id, event, payload);
+    },
     log: (m) => app.log.info({ instance: row.name }, m),
-    async setStatus(status, message = null) { await repo.instances.setHealth(row.workspace_id, row.id, status, message); },
+    async setStatus(status, message = null) {
+      await repo.instances.setHealth(row.workspace_id, row.id, status, message);
+    },
   });
 
   /** Execute a template command, mapping ActionRequiredError → status action_required (+ 409). Used by the invoke route and invokeInstance. */
-  const runCommand = async (row: Selectable<ConnectorInstanceRow>, config: Record<string, string>, command: string, params: Record<string, unknown>): Promise<unknown> => {
+  const runCommand = async (
+    row: Selectable<ConnectorInstanceRow>,
+    config: Record<string, string>,
+    command: string,
+    params: Record<string, unknown>,
+  ): Promise<unknown> => {
     const template = getTemplate(row.template_id)!;
     const rt = makeRuntime(row, config);
     try {
@@ -266,7 +326,12 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   };
 
   /** Run a template health check and translate the outcome to a stored status. Never throws. */
-  const evaluateHealth = async (template: ConnectorTemplate, workspaceId: string, instanceId: string, config: Record<string, string>): Promise<{ status: InstanceStatus; message: string | null }> => {
+  const evaluateHealth = async (
+    template: ConnectorTemplate,
+    workspaceId: string,
+    instanceId: string,
+    config: Record<string, string>,
+  ): Promise<{ status: InstanceStatus; message: string | null }> => {
     try {
       const res = await template.healthCheck(config, hostFor(workspaceId, instanceId));
       return { status: res?.status ?? "ok", message: res?.message ?? null };
@@ -305,12 +370,14 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
 
   // ========================================================== MCP ==========
   app.get("/mcp", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     return (await repo.mcp.list(ctx.workspaceId)).map(mcpOut);
   });
 
   app.post("/mcp", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const b = req.body as { name?: string; url?: string; transport?: string; headers?: unknown; enabled?: boolean; scope?: unknown; agentIds?: unknown };
     const name = (b.name ?? "").trim();
     if (!NAME_RE.test(name)) return reply.code(400).send({ error: "name must be letters, digits, _ or - (no spaces)" });
@@ -327,12 +394,23 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     const slugTaken = await ownerSlugTaken("mcp", ctx.workspaceId, name);
     if (slugTaken) return reply.code(409).send({ error: slugTaken });
     if (await repo.mcp.getByName(ctx.workspaceId, name)) return reply.code(409).send({ error: `an MCP server named "${name}" already exists` });
-    const row = await repo.mcp.create({ workspaceId: ctx.workspaceId, name, url, transport, headers: headers ?? {}, enabled: b.enabled !== false, scopeAll: scope.all, scopeIds: scope.ids, agentIds });
+    const row = await repo.mcp.create({
+      workspaceId: ctx.workspaceId,
+      name,
+      url,
+      transport,
+      headers: headers ?? {},
+      enabled: b.enabled !== false,
+      scopeAll: scope.all,
+      scopeIds: scope.ids,
+      agentIds,
+    });
     return reply.code(201).send(mcpOut(row));
   });
 
   app.patch("/mcp/:id", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { id } = req.params as { id: string };
     if (!(await repo.mcp.get(ctx.workspaceId, id))) return reply.code(404).send({ error: "not found" });
     const b = req.body as Record<string, unknown>;
@@ -364,7 +442,9 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     if (b.scope !== undefined) {
       const scope = parseScope(b.scope);
       if ("error" in scope) return reply.code(400).send({ error: scope.error });
-      patch.scope_mode = scope.all ? "all" : "spaces"; patch.scope_all = scope.all ? 1 : 0; patch.scope_ids_json = JSON.stringify(scope.ids);
+      patch.scope_mode = scope.all ? "all" : "spaces";
+      patch.scope_all = scope.all ? 1 : 0;
+      patch.scope_ids_json = JSON.stringify(scope.ids);
     }
     if (b.agentIds !== undefined) {
       const agentIds = parseAgentIds(b.agentIds);
@@ -377,7 +457,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.delete("/mcp/:id", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { id } = req.params as { id: string };
     if (!(await repo.mcp.get(ctx.workspaceId, id))) return reply.code(404).send({ error: "not found" });
     await repo.mcp.remove(ctx.workspaceId, id);
@@ -386,7 +467,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.post("/mcp/import", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const b = req.body as { json?: unknown; scope?: unknown; agentIds?: unknown };
     const parsed = parseMcpServersJson(b.json);
     if ("error" in parsed) return reply.code(400).send({ error: parsed.error });
@@ -397,10 +479,26 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     const created: ReturnType<typeof mcpOut>[] = [];
     const skipped = [...parsed.skipped];
     for (const draft of parsed.drafts) {
-      if (await repo.mcp.getByName(ctx.workspaceId, draft.name)) { skipped.push({ name: draft.name, reason: "a server with this name already exists" }); continue; }
+      if (await repo.mcp.getByName(ctx.workspaceId, draft.name)) {
+        skipped.push({ name: draft.name, reason: "a server with this name already exists" });
+        continue;
+      }
       const slugTaken = await ownerSlugTaken("mcp", ctx.workspaceId, draft.name);
-      if (slugTaken) { skipped.push({ name: draft.name, reason: slugTaken }); continue; }
-      const row = await repo.mcp.create({ workspaceId: ctx.workspaceId, name: draft.name, url: draft.url, transport: draft.transport, headers: draft.headers, enabled: true, scopeAll: scope.all, scopeIds: scope.ids, agentIds });
+      if (slugTaken) {
+        skipped.push({ name: draft.name, reason: slugTaken });
+        continue;
+      }
+      const row = await repo.mcp.create({
+        workspaceId: ctx.workspaceId,
+        name: draft.name,
+        url: draft.url,
+        transport: draft.transport,
+        headers: draft.headers,
+        enabled: true,
+        scopeAll: scope.all,
+        scopeIds: scope.ids,
+        agentIds,
+      });
       created.push(mcpOut(row));
     }
     return { created, skipped };
@@ -408,13 +506,24 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
 
   // ==================================================== Connector templates ==
   app.get("/connector-templates", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
-    return listTemplates().map((t) => ({ id: t.id, name: t.name, description: t.description, icon: t.icon, fields: t.fields, commands: t.commands, broadcasts: t.broadcasts, ...(t.pollIntervalMs ? { pollIntervalMs: t.pollIntervalMs } : {}) }));
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
+    return listTemplates().map((t) => ({
+      id: t.id,
+      name: t.name,
+      description: t.description,
+      icon: t.icon,
+      fields: t.fields,
+      commands: t.commands,
+      broadcasts: t.broadcasts,
+      ...(t.pollIntervalMs ? { pollIntervalMs: t.pollIntervalMs } : {}),
+    }));
   });
 
   /** Options for a `select` field (e.g. the runners an ai-runner connector can use). */
   app.get("/connector-templates/:id/fields/:key/options", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { id, key } = req.params as { id: string; key: string };
     const template = getTemplate(id);
     const field = template?.fields.find((f) => f.key === key);
@@ -465,7 +574,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
 
   // ==================================================== Connector instances ==
   app.get("/instances", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { templateId } = req.query as { templateId?: string };
     let rows = await repo.instances.list(ctx.workspaceId);
     if (templateId) rows = rows.filter((r) => r.template_id === templateId);
@@ -473,8 +583,17 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.post("/instances", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
-    const b = req.body as { templateId?: string; name?: string; config?: Record<string, unknown>; enabled?: boolean; scope?: unknown; agentIds?: unknown; force?: boolean };
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
+    const b = req.body as {
+      templateId?: string;
+      name?: string;
+      config?: Record<string, unknown>;
+      enabled?: boolean;
+      scope?: unknown;
+      agentIds?: unknown;
+      force?: boolean;
+    };
     const template = b.templateId ? getTemplate(b.templateId) : undefined;
     if (!template) return reply.code(400).send({ error: `unknown template "${b.templateId}"` });
     const name = (b.name ?? "").trim();
@@ -504,23 +623,47 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     const agentIds = parseAgentIds(b.agentIds);
     if ("error" in agentIds) return reply.code(400).send({ error: agentIds.error });
 
-    const row = await repo.instances.create({ workspaceId: ctx.workspaceId, template, name, config, enabled: b.enabled !== false, scopeAll: scope.all, scopeIds: scope.ids, agentIds });
+    const row = await repo.instances.create({
+      workspaceId: ctx.workspaceId,
+      template,
+      name,
+      config,
+      enabled: b.enabled !== false,
+      scopeAll: scope.all,
+      scopeIds: scope.ids,
+      agentIds,
+    });
     await repo.instances.setHealth(ctx.workspaceId, row.id, initial.status, initial.message);
     return reply.code(201).send(instanceOut(repo, (await repo.instances.get(ctx.workspaceId, row.id)) ?? row));
   });
 
   app.get("/instances/:id", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { id } = req.params as { id: string };
     const row = await repo.instances.get(ctx.workspaceId, id);
     if (!row) return reply.code(404).send({ error: "not found" });
     const template = getTemplate(row.template_id)!;
     const commands = await commandsFor(row, template);
-    return { ...instanceOut(repo, row), template: { id: template.id, name: template.name, description: template.description, icon: template.icon, fields: template.fields, commands, broadcasts: template.broadcasts, ...(template.pollIntervalMs ? { pollIntervalMs: template.pollIntervalMs } : {}) }, tools: toolsOf(row, template, commands) };
+    return {
+      ...instanceOut(repo, row),
+      template: {
+        id: template.id,
+        name: template.name,
+        description: template.description,
+        icon: template.icon,
+        fields: template.fields,
+        commands,
+        broadcasts: template.broadcasts,
+        ...(template.pollIntervalMs ? { pollIntervalMs: template.pollIntervalMs } : {}),
+      },
+      tools: toolsOf(row, template, commands),
+    };
   });
 
   app.patch("/instances/:id", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { id } = req.params as { id: string };
     const row = await repo.instances.get(ctx.workspaceId, id);
     if (!row) return reply.code(404).send({ error: "not found" });
@@ -556,7 +699,11 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     if (b.scope !== undefined) {
       const scope = parseScope(b.scope);
       if ("error" in scope) return reply.code(400).send({ error: scope.error });
-      await repo.instances.update(ctx.workspaceId, id, { scope_mode: scope.all ? "all" : "spaces", scope_all: scope.all ? 1 : 0, scope_ids_json: JSON.stringify(scope.ids) });
+      await repo.instances.update(ctx.workspaceId, id, {
+        scope_mode: scope.all ? "all" : "spaces",
+        scope_all: scope.all ? 1 : 0,
+        scope_ids_json: JSON.stringify(scope.ids),
+      });
     }
     if (b.agentIds !== undefined) {
       const agentIds = parseAgentIds(b.agentIds);
@@ -569,7 +716,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.delete("/instances/:id", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { id } = req.params as { id: string };
     if (!(await repo.instances.get(ctx.workspaceId, id))) return reply.code(404).send({ error: "not found" });
     await repo.instances.remove(ctx.workspaceId, id);
@@ -577,7 +725,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.post("/instances/:id/health", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { id } = req.params as { id: string };
     const live = await repo.instances.getLive(ctx.workspaceId, id);
     if (!live) return reply.code(404).send({ error: "not found" });
@@ -589,7 +738,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.post("/instances/:id/poll", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { id } = req.params as { id: string };
     const live = await repo.instances.getLive(ctx.workspaceId, id);
     if (!live) return reply.code(404).send({ error: "not found" });
@@ -630,16 +780,34 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
    *  same annotated shape as connectors so the agent/space filters apply. */
   const allMcpTools = async (workspaceId: string) => {
     const rows = (await repo.mcp.list(workspaceId)).filter((r) => Number(r.enabled) === 1);
-    const out: Array<{ id: string; instanceId: string; instanceName: string; templateId: string; name: string; description: string; params: Record<string, ToolParam>; agentIds: string[]; spaceAll: boolean; spaceIds: string[] }> = [];
+    const out: Array<{
+      id: string;
+      instanceId: string;
+      instanceName: string;
+      templateId: string;
+      name: string;
+      description: string;
+      params: Record<string, ToolParam>;
+      agentIds: string[];
+      spaceAll: boolean;
+      spaceIds: string[];
+    }> = [];
     // Discover servers in parallel; a down server just contributes nothing.
     const discovered = await Promise.all(rows.map(async (row) => ({ row, tools: await listMcpToolsSafe(row) })));
     for (const { row, tools } of discovered) {
       const agentIds = JSON.parse(row.agent_ids_json ?? "[]") as string[];
       for (const t of tools) {
         out.push({
-          id: `${row.id}.${t.name}`, instanceId: row.id, instanceName: row.name, templateId: "mcp",
-          name: t.name, description: t.description, params: t.params,
-          agentIds, spaceAll: Number(row.scope_all) === 1, spaceIds: JSON.parse(row.scope_ids_json) as string[],
+          id: `${row.id}.${t.name}`,
+          instanceId: row.id,
+          instanceName: row.name,
+          templateId: "mcp",
+          name: t.name,
+          description: t.description,
+          params: t.params,
+          agentIds,
+          spaceAll: Number(row.scope_all) === 1,
+          spaceIds: JSON.parse(row.scope_ids_json) as string[],
         });
       }
     }
@@ -659,7 +827,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   };
 
   app.get("/tools", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { templateId } = req.query as { templateId?: string };
     const agent = agentCtxOf(req);
     // Connectors + MCP servers, merged. MCP tools are discovered live (cached
@@ -677,7 +846,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.post("/tools/:toolId/invoke", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { toolId } = req.params as { toolId: string };
     const agent = agentCtxOf(req);
 
@@ -770,21 +940,19 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   // webapp reaches this through the gateway with its own session, and we
   // re-call artisan with the same identity (headers pass through).
   app.get("/agents", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     try {
-      const res = await fetch(
-        `${config.TWODB_GATEWAY_URL ?? process.env.TWODB_GATEWAY_URL ?? "http://localhost:6400"}/apps/${ARTISAN_APP}/api/agents`,
-        {
-          headers: {
-            ...(req.headers["x-twodb-auth-kind"] ? { "x-twodb-auth-kind": String(req.headers["x-twodb-auth-kind"]) } : {}),
-            ...(req.headers.authorization ? { authorization: String(req.headers.authorization) } : {}),
-            ...(req.headers.cookie ? { cookie: String(req.headers.cookie) } : {}),
-            "x-twodb-workspace-id": ctx.workspaceId,
-            ...(ctx.spaceIds.length ? { "x-twodb-space-ids": ctx.spaceIds.join(",") } : {}),
-          },
-          signal: AbortSignal.timeout(10_000),
+      const res = await fetch(`${config.TWODB_GATEWAY_URL ?? process.env.TWODB_GATEWAY_URL ?? "http://localhost:6400"}/apps/${ARTISAN_APP}/api/agents`, {
+        headers: {
+          ...(req.headers["x-twodb-auth-kind"] ? { "x-twodb-auth-kind": String(req.headers["x-twodb-auth-kind"]) } : {}),
+          ...(req.headers.authorization ? { authorization: String(req.headers.authorization) } : {}),
+          ...(req.headers.cookie ? { cookie: String(req.headers.cookie) } : {}),
+          "x-twodb-workspace-id": ctx.workspaceId,
+          ...(ctx.spaceIds.length ? { "x-twodb-space-ids": ctx.spaceIds.join(",") } : {}),
         },
-      );
+        signal: AbortSignal.timeout(10_000),
+      });
       if (!res.ok) return reply.code(502).send({ error: `artisan answered ${res.status}` });
       const agents = (await res.json()) as Array<{ id: string; name: string; type: string; description?: string }>;
       return { agents: agents.map((a) => ({ id: a.id, name: a.name, type: a.type, description: a.description ?? null })) };
@@ -795,14 +963,21 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
 
   // ======================================================= Broadcasts =======
   app.get("/events", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const q = req.query as { instanceId?: string; event?: string; since?: string; limit?: string };
-    const rows = await repo.broadcasts.list(ctx.workspaceId, { instanceId: q.instanceId, event: q.event, since: q.since, limit: q.limit ? Number(q.limit) : 50 });
+    const rows = await repo.broadcasts.list(ctx.workspaceId, {
+      instanceId: q.instanceId,
+      event: q.event,
+      since: q.since,
+      limit: q.limit ? Number(q.limit) : 50,
+    });
     return { events: rows.map((r) => repo.broadcasts.norm(r)) };
   });
 
   app.get("/events/stream", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const q = req.query as { instanceId?: string; event?: string };
     reply.raw.writeHead(200, {
       "content-type": "text/event-stream",
@@ -822,39 +997,72 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
       sseSubscribers.delete(push);
       clearInterval(keepAlive);
     });
-    await new Promise(() => { /* held open until client disconnects */ });
+    await new Promise(() => {
+      /* held open until client disconnects */
+    });
   });
 
   // =========================================================== Queues =======
   app.get("/queues", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { instanceId } = req.query as { instanceId?: string };
     const rows = await repo.queues.list(ctx.workspaceId, instanceId);
-    return { queues: rows.map((q) => ({ id: q.id, instanceId: q.instance_id, name: q.name, createdBy: q.created_by, createdAt: new Date(q.created_at).toISOString(), pending: q.pending })) };
+    return {
+      queues: rows.map((q) => ({
+        id: q.id,
+        instanceId: q.instance_id,
+        name: q.name,
+        createdBy: q.created_by,
+        createdAt: new Date(q.created_at).toISOString(),
+        pending: q.pending,
+      })),
+    };
   });
 
   app.post("/queues", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const b = req.body as { instanceId?: string; name?: string };
     const name = (b.name ?? "").trim();
     if (!/^[\w][\w-]*$/.test(name)) return reply.code(400).send({ error: "queue name must be letters, digits, _ or -" });
     if (!b.instanceId) return reply.code(400).send({ error: "instanceId is required" });
     if (!(await repo.instances.get(ctx.workspaceId, b.instanceId))) return reply.code(404).send({ error: "instance not found" });
     const q = await repo.queues.create(ctx.workspaceId, b.instanceId, name, ctx.userId);
-    return reply.code(201).send({ id: q.id, instanceId: q.instance_id, name: q.name, createdBy: q.created_by, createdAt: new Date(q.created_at).toISOString(), pending: 0 });
+    return reply
+      .code(201)
+      .send({ id: q.id, instanceId: q.instance_id, name: q.name, createdBy: q.created_by, createdAt: new Date(q.created_at).toISOString(), pending: 0 });
   });
 
-  const queueItemOut = (i: { id: string; queue_id: string; event: string; payload_json: string; status: string; created_at: string | Date; delivered_at: string | Date | null }) => ({
-    id: i.id, queueId: i.queue_id, event: i.event, payload: JSON.parse(i.payload_json), status: i.status,
-    createdAt: new Date(i.created_at).toISOString(), deliveredAt: i.delivered_at ? new Date(i.delivered_at).toISOString() : null,
+  const queueItemOut = (i: {
+    id: string;
+    queue_id: string;
+    event: string;
+    payload_json: string;
+    status: string;
+    created_at: string | Date;
+    delivered_at: string | Date | null;
+  }) => ({
+    id: i.id,
+    queueId: i.queue_id,
+    event: i.event,
+    payload: JSON.parse(i.payload_json),
+    status: i.status,
+    createdAt: new Date(i.created_at).toISOString(),
+    deliveredAt: i.delivered_at ? new Date(i.delivered_at).toISOString() : null,
   });
-  const leasedQueueItemOut = (i: Parameters<typeof queueItemOut>[0] & { attempts: number; lease_token: string | null; lease_expires_at: string | Date | null }) => ({
-    ...queueItemOut(i), attempts: Number(i.attempts), leaseToken: i.lease_token,
+  const leasedQueueItemOut = (
+    i: Parameters<typeof queueItemOut>[0] & { attempts: number; lease_token: string | null; lease_expires_at: string | Date | null },
+  ) => ({
+    ...queueItemOut(i),
+    attempts: Number(i.attempts),
+    leaseToken: i.lease_token,
     leaseExpiresAt: i.lease_expires_at ? new Date(i.lease_expires_at).toISOString() : null,
   });
 
   app.delete("/queues/:instanceId/:name", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { instanceId, name } = req.params as { instanceId: string; name: string };
     if (!(await repo.queues.get(ctx.workspaceId, instanceId, name))) return reply.code(404).send({ error: "not found" });
     await repo.queues.remove(ctx.workspaceId, instanceId, name);
@@ -862,7 +1070,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.post("/queues/:instanceId/:name/next", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { instanceId, name } = req.params as { instanceId: string; name: string };
     const q = await repo.queues.get(ctx.workspaceId, instanceId, name);
     if (!q) return reply.code(404).send({ error: "not found" });
@@ -877,11 +1086,13 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   const leaseAction = (req: FastifyRequest): { itemId: string; leaseToken: string } | null => {
     const b = req.body as { itemId?: unknown; leaseToken?: unknown };
     return typeof b.itemId === "string" && b.itemId.length > 0 && typeof b.leaseToken === "string" && b.leaseToken.length > 0
-      ? { itemId: b.itemId, leaseToken: b.leaseToken } : null;
+      ? { itemId: b.itemId, leaseToken: b.leaseToken }
+      : null;
   };
 
   app.post("/queues/:instanceId/:name/claim", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { instanceId, name } = req.params as { instanceId: string; name: string };
     const q = await repo.queues.get(ctx.workspaceId, instanceId, name);
     if (!q) return reply.code(404).send({ error: "not found" });
@@ -892,7 +1103,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.post("/queues/:instanceId/:name/ack", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { instanceId, name } = req.params as { instanceId: string; name: string };
     const q = await repo.queues.get(ctx.workspaceId, instanceId, name);
     if (!q) return reply.code(404).send({ error: "not found" });
@@ -903,7 +1115,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.post("/queues/:instanceId/:name/nack", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { instanceId, name } = req.params as { instanceId: string; name: string };
     const q = await repo.queues.get(ctx.workspaceId, instanceId, name);
     if (!q) return reply.code(404).send({ error: "not found" });
@@ -915,7 +1128,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.post("/queues/:instanceId/:name/heartbeat", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { instanceId, name } = req.params as { instanceId: string; name: string };
     const q = await repo.queues.get(ctx.workspaceId, instanceId, name);
     if (!q) return reply.code(404).send({ error: "not found" });
@@ -929,7 +1143,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.get("/queues/:instanceId/:name/peek", async (req, reply) => {
-    const ctx = auth(req, reply); if (!ctx) return reply;
+    const ctx = auth(req, reply);
+    if (!ctx) return reply;
     const { instanceId, name } = req.params as { instanceId: string; name: string };
     const q = await repo.queues.get(ctx.workspaceId, instanceId, name);
     if (!q) return reply.code(404).send({ error: "not found" });
@@ -945,7 +1160,9 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     poller.stop();
     await asyncEngine.close();
   };
-  app.addHook("onClose", async () => { await close(); });
+  app.addHook("onClose", async () => {
+    await close();
+  });
 
   // ============================================================ TwoDB tools =
   //
@@ -960,7 +1177,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
     if (twodbCatalog && Date.now() - twodbCatalog.at < 60_000) return twodbCatalog.tools;
     if (!platform) throw Object.assign(new Error("toolkit is not connected to the control plane"), { status: 503 });
     const res = await platform.gatewayFetch("/registry/catalog");
-    if (!res.ok) throw Object.assign(new Error(`app catalog unavailable (${res.status}): ${(await res.text().catch(() => "")).slice(0, 200)}`), { status: 502 });
+    if (!res.ok)
+      throw Object.assign(new Error(`app catalog unavailable (${res.status}): ${(await res.text().catch(() => "")).slice(0, 200)}`), { status: 502 });
     const tools = deriveTools((await res.json()) as CatalogApp[]);
     twodbCatalog = { at: Date.now(), tools };
     return tools;
@@ -973,9 +1191,13 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
 
   /** Agent-facing guard: needs an agent context (trusted caller), loads the catalog and narrows it to what is enabled for the agent or the space. */
   const twodbForAgent = async (req: FastifyRequest, reply: FastifyReply) => {
-    const ctx = auth(req, reply); if (!ctx) return null;
+    const ctx = auth(req, reply);
+    if (!ctx) return null;
     const agent = agentCtxOf(req);
-    if (!agent) { void reply.code(403).send({ error: "TwoDB tools are only available to agents" }); return null; }
+    if (!agent) {
+      void reply.code(403).send({ error: "TwoDB tools are only available to agents" });
+      return null;
+    }
     const spaceIds = spaceIdsOf(req, agent);
     try {
       const all = await loadTwodbTools();
@@ -989,7 +1211,8 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   };
 
   app.get("/twodb/apps", async (req, reply) => {
-    const g = await twodbForAgent(req, reply); if (!g) return reply;
+    const g = await twodbForAgent(req, reply);
+    if (!g) return reply;
     const byApp = new Map<string, { slug: string; name: string; tools: number }>();
     for (const t of g.tools) {
       const e = byApp.get(t.app) ?? { slug: t.app, name: t.appName, tools: 0 };
@@ -1000,13 +1223,15 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.get("/twodb/apps/:app/tools", async (req, reply) => {
-    const g = await twodbForAgent(req, reply); if (!g) return reply;
+    const g = await twodbForAgent(req, reply);
+    if (!g) return reply;
     const { app: slug } = req.params as { app: string };
     return g.tools.filter((t) => t.app === slug).map((t) => ({ name: t.name, method: t.method, description: t.description }));
   });
 
   app.get("/twodb/apps/:app/tools/:tool", async (req, reply) => {
-    const g = await twodbForAgent(req, reply); if (!g) return reply;
+    const g = await twodbForAgent(req, reply);
+    if (!g) return reply;
     const { app: slug, tool } = req.params as { app: string; tool: string };
     const t = g.tools.find((x) => x.app === slug && x.name === tool);
     if (!t) return reply.code(404).send({ error: `"${slug}/${tool}" is not available to you — call get_app_tools` });
@@ -1014,12 +1239,13 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
   });
 
   app.post("/twodb/apps/:app/tools/:tool/invoke", async (req, reply) => {
-    const g = await twodbForAgent(req, reply); if (!g) return reply;
+    const g = await twodbForAgent(req, reply);
+    if (!g) return reply;
     const { app: slug, tool } = req.params as { app: string; tool: string };
     // Not enabled and not existing look the same: nothing is revealed about tools you cannot use.
     const t = g.tools.find((x) => x.app === slug && x.name === tool);
     if (!t) return reply.code(403).send({ error: `"${slug}/${tool}" is not available to you — call get_app_tools` });
-    const built = buildCall(t, ((req.body as { params?: Record<string, unknown> })?.params ?? {}));
+    const built = buildCall(t, (req.body as { params?: Record<string, unknown> })?.params ?? {});
     if ("error" in built) return reply.code(400).send({ error: built.error });
     const qs = new URLSearchParams(built.query).toString();
     try {
@@ -1032,10 +1258,16 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
       });
       const text = await res.text();
       let output: unknown = text;
-      try { output = text ? JSON.parse(text) : null; } catch { /* plain text */ }
+      try {
+        output = text ? JSON.parse(text) : null;
+      } catch {
+        /* plain text */
+      }
       if (!res.ok) {
         const detail = typeof output === "object" && output && "error" in output ? String((output as { error: unknown }).error) : text.slice(0, 300);
-        return reply.code(res.status >= 400 && res.status < 600 ? res.status : 502).send({ error: `${slug}/${tool} answered ${res.status}${detail ? `: ${detail}` : ""}` });
+        return reply
+          .code(res.status >= 400 && res.status < 600 ? res.status : 502)
+          .send({ error: `${slug}/${tool} answered ${res.status}${detail ? `: ${detail}` : ""}` });
       }
       return { output };
     } catch (err: any) {
@@ -1045,31 +1277,42 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
 
   // --- configuration (the toolkit webapp; never reachable with an agent context) -----------------------
   const twodbConfigAuth = (req: FastifyRequest, reply: FastifyReply) => {
-    const ctx = auth(req, reply); if (!ctx) return null;
-    if (agentCtxOf(req)) { void reply.code(403).send({ error: "agents cannot read or change TwoDB tool access" }); return null; }
+    const ctx = auth(req, reply);
+    if (!ctx) return null;
+    if (agentCtxOf(req)) {
+      void reply.code(403).send({ error: "agents cannot read or change TwoDB tool access" });
+      return null;
+    }
     return ctx;
   };
 
   app.get("/twodb/tools", async (req, reply) => {
     if (!twodbConfigAuth(req, reply)) return reply;
-    try { return await loadTwodbTools(); } catch (err: any) { return reply.code(err?.status ?? 502).send({ error: err?.message ?? String(err) }); }
+    try {
+      return await loadTwodbTools();
+    } catch (err: any) {
+      return reply.code(err?.status ?? 502).send({ error: err?.message ?? String(err) });
+    }
   });
 
   /** Scopes that have anything enabled, with counts — drives the page's scope list badges. */
   app.get("/twodb/access", async (req, reply) => {
-    const ctx = twodbConfigAuth(req, reply); if (!ctx) return reply;
+    const ctx = twodbConfigAuth(req, reply);
+    if (!ctx) return reply;
     return (await repo.twodbAccess.list(ctx.workspaceId)).map((r) => ({ scopeType: r.scopeType, scopeId: r.scopeId, count: r.tools.length }));
   });
 
   app.get("/twodb/access/:scopeType/:scopeId", async (req, reply) => {
-    const ctx = twodbConfigAuth(req, reply); if (!ctx) return reply;
+    const ctx = twodbConfigAuth(req, reply);
+    if (!ctx) return reply;
     const { scopeType, scopeId } = req.params as { scopeType: string; scopeId: string };
     if (scopeType !== "space" && scopeType !== "agent") return reply.code(400).send({ error: "scopeType must be space or agent" });
     return { scopeType, scopeId, tools: await repo.twodbAccess.get(ctx.workspaceId, scopeType, scopeId) };
   });
 
   app.put("/twodb/access/:scopeType/:scopeId", async (req, reply) => {
-    const ctx = twodbConfigAuth(req, reply); if (!ctx) return reply;
+    const ctx = twodbConfigAuth(req, reply);
+    if (!ctx) return reply;
     const { scopeType, scopeId } = req.params as { scopeType: string; scopeId: string };
     if (scopeType !== "space" && scopeType !== "agent") return reply.code(400).send({ error: "scopeType must be space or agent" });
     const raw = (req.body as { tools?: unknown })?.tools;
@@ -1079,7 +1322,9 @@ export async function buildServer(config: ToolkitConfig, platform?: ToolkitPlatf
       const known = new Set((await loadTwodbTools()).map((t) => t.key));
       const unknown = keys.filter((k) => !known.has(k));
       if (unknown.length) return reply.code(400).send({ error: `unknown tools: ${unknown.slice(0, 5).join(", ")}${unknown.length > 5 ? "…" : ""}` });
-    } catch (err: any) { return reply.code(err?.status ?? 502).send({ error: err?.message ?? String(err) }); }
+    } catch (err: any) {
+      return reply.code(err?.status ?? 502).send({ error: err?.message ?? String(err) });
+    }
     await repo.twodbAccess.set(ctx.workspaceId, scopeType, scopeId, keys);
     return { scopeType, scopeId, tools: keys };
   });

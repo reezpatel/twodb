@@ -7,17 +7,16 @@
  */
 import type { Kysely } from "kysely";
 import { ulid } from "ulid";
-import {
-  sendNotificationRequest,
-  pushSubscriptionBody,
-  type Notification,
-} from "@twodb/core-notify";
+import { sendNotificationRequest, pushSubscriptionBody, type Notification } from "@twodb/core-notify";
 import type { ControlPlaneDb, NotificationRow } from "../db/sqlite.js";
 import type { TwoDbConfig } from "../config.js";
+
+import { createFcmSender, fanOutFcm, type FcmSender } from "./native-push.js";
 
 export interface NotifyDeps {
   /** Resolve an app's public base URL for deep links (https://{slug}.twodb.io or the gateway path mount). */
   appBaseUrl: (slug: string) => string;
+  fcmSender?: FcmSender;
 }
 
 function rowToNotification(r: NotificationRow): Notification {
@@ -72,19 +71,16 @@ export function createNotifyService(db: Kysely<ControlPlaneDb>, config: TwoDbCon
     };
     await db.insertInto("notification").values(row).execute();
     const notification = rowToNotification(row);
-    const pushed = await fanOutPush(input.userId, notification, input.data);
+    const pushed =
+      (await fanOutPush(input.userId, notification, input.data)) +
+      (await fanOutFcm(db, deps.fcmSender ?? createFcmSender(config), input.userId, notification, input.data));
     return { notification, pushed };
   }
 
   async function fanOutPush(userId: string, n: Notification, data?: Record<string, unknown>): Promise<number> {
     const wp = await pushLib();
-    if (!wp) return 0;
-    const subs = await db
-      .selectFrom("push_subscription")
-      .selectAll()
-      .where("user_id", "=", userId)
-      .where("app", "=", n.app)
-      .execute();
+    if (!wp || data?.type === "incoming_call" || data?.type === "call_cancelled") return 0;
+    const subs = await db.selectFrom("push_subscription").selectAll().where("user_id", "=", userId).where("app", "=", n.app).execute();
     if (subs.length === 0) return 0;
     const payload = JSON.stringify({
       title: n.title,
@@ -97,11 +93,7 @@ export function createNotifyService(db: Kysely<ControlPlaneDb>, config: TwoDbCon
     await Promise.all(
       subs.map(async (sub) => {
         try {
-          await wp.sendNotification(
-            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-            payload,
-            { TTL: 60 * 60 },
-          );
+          await wp.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { TTL: 60 * 60 });
           ok++;
         } catch (err) {
           const status = (err as { statusCode?: number }).statusCode;
@@ -124,4 +116,3 @@ export function createNotifyService(db: Kysely<ControlPlaneDb>, config: TwoDbCon
 }
 
 export type NotifyService = ReturnType<typeof createNotifyService>;
-

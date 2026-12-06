@@ -26,23 +26,45 @@ export function useRetirementPage() {
   const [debounced, setDebounced] = useState<Record<string, string> | null>(null);
 
   useEffect(() => {
-    if (saved.data && !form) setForm(Object.fromEntries(Object.entries(saved.data.plan).filter(([k]) => FIELDS.some((f) => f.key === k)).map(([k, v]) => [k, String(v)])));
+    if (saved.data && !form)
+      setForm(
+        Object.fromEntries(
+          Object.entries(saved.data.plan)
+            .filter(([k]) => FIELDS.some((f) => f.key === k))
+            .map(([k, v]) => [k, String(v)]),
+        ),
+      );
   }, [saved.data, form]);
-  useEffect(() => { const t = setTimeout(() => setDebounced(form), 350); return () => clearTimeout(t); }, [form]);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(form), 350);
+    return () => clearTimeout(t);
+  }, [form]);
 
   const numeric = useMemo(() => (debounced ? Object.fromEntries(Object.entries(debounced).map(([k, v]) => [k, Number(v)])) : null), [debounced]);
-  const valid = !!numeric && Object.values(numeric).every((v) => Number.isFinite(v)) && numeric.retirementAge > numeric.currentAge && numeric.lifeExpectancy > numeric.retirementAge;
+  const valid =
+    !!numeric &&
+    Object.values(numeric).every((v) => Number.isFinite(v)) &&
+    numeric.retirementAge > numeric.currentAge &&
+    numeric.lifeExpectancy > numeric.retirementAge;
   const preview = useQuery({
     queryKey: ["fc", spaceId, "retirement-preview", numeric],
     queryFn: () => post<RetirementResp>("/retirement/project", { spaceId, ...numeric }),
-    enabled: valid, placeholderData: keepPreviousData,
+    enabled: valid,
+    placeholderData: keepPreviousData,
   });
   const dirty = !!saved.data && !!form && Object.entries(form).some(([k, v]) => String((saved.data!.plan as any)[k]) !== v);
   const save = useApiMutation(() => put("/retirement", { spaceId, ...Object.fromEntries(Object.entries(form!).map(([k, v]) => [k, Number(v)])) }));
-  const result = valid ? preview.data ?? saved.data : saved.data;
+  const result = valid ? (preview.data ?? saved.data) : saved.data;
 
   return {
-    loading: saved.isLoading || !form, form: form ?? {}, setField: (k: string, v: string) => setForm((f) => ({ ...(f ?? {}), [k]: v })),
-    result, valid, dirty, save, reset: () => setForm(null), savedExists: !!saved.data,
+    loading: saved.isLoading || !form,
+    form: form ?? {},
+    setField: (k: string, v: string) => setForm((f) => ({ ...(f ?? {}), [k]: v })),
+    result,
+    valid,
+    dirty,
+    save,
+    reset: () => setForm(null),
+    savedExists: !!saved.data,
   };
 }

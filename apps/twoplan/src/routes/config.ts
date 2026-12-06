@@ -109,7 +109,11 @@ export const configRoutes: RouteDef[] = [
       const f = await ctx.db.selectFrom("custom_field").select(["id", "type"]).where("id", "=", fieldId).where("project_id", "=", p.id).executeTakeFirst();
       if (!f) throw notFound("custom_field_not_found");
       if (f.type !== "select") throw conflict("options only apply to select fields");
-      const max = await ctx.db.selectFrom("custom_field_option").select((eb) => eb.fn.max("position").as("m")).where("field_id", "=", fieldId).executeTakeFirst();
+      const max = await ctx.db
+        .selectFrom("custom_field_option")
+        .select((eb) => eb.fn.max("position").as("m"))
+        .where("field_id", "=", fieldId)
+        .executeTakeFirst();
       const row = await ctx.db
         .insertInto("custom_field_option")
         .values({ id: ulid(), field_id: fieldId, label, color: c ?? "#6b7280", position: Number(max?.m ?? 0) + 1000 })
@@ -123,7 +127,14 @@ export const configRoutes: RouteDef[] = [
     method: "PATCH",
     path: "/projects/:projectId/custom-fields/:fieldId/options/:id",
     description: "Renames / recolors / reorders a custom-field option.",
-    request: z.object({ projectId: z.string(), fieldId: z.string(), id: z.string(), label: z.string().optional(), color: color.optional(), position: z.number().optional() }),
+    request: z.object({
+      projectId: z.string(),
+      fieldId: z.string(),
+      id: z.string(),
+      label: z.string().optional(),
+      color: color.optional(),
+      position: z.number().optional(),
+    }),
     response: optionSchema,
     handler: async (ctx, { projectId, fieldId, id, label, color: c, position }) => {
       const p = await resolveProject(ctx, projectId);
@@ -159,13 +170,18 @@ export const configRoutes: RouteDef[] = [
     name: "getProjectConfig",
     method: "GET",
     path: "/projects/:projectId/config",
-    description:
-      "Everything the UI needs to render a project in one round trip: statuses, ticket types, label groups, labels, custom fields with options.",
+    description: "Everything the UI needs to render a project in one round trip: statuses, ticket types, label groups, labels, custom fields with options.",
     request: z.object({ projectId: z.string() }),
     response: anyObject,
     handler: async (ctx, { projectId }) => {
       const p = await resolveProject(ctx, projectId);
-      const by = (t: string, order: string) => ctx.db.selectFrom(t as any).selectAll().where("project_id", "=", p.id).orderBy(order as any).execute();
+      const by = (t: string, order: string) =>
+        ctx.db
+          .selectFrom(t as any)
+          .selectAll()
+          .where("project_id", "=", p.id)
+          .orderBy(order as any)
+          .execute();
       const [statuses, types, groups, labels, fields] = await Promise.all([
         by("status", "position"),
         by("ticket_type", "position"),

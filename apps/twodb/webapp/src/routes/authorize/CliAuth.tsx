@@ -18,8 +18,7 @@ export function CliAuth() {
           <>
             <p className="text-sm text-ink-muted">
               The <span className="font-mono text-ink">twodb</span> CLI on this machine wants to authenticate as{" "}
-              <span className="font-medium text-ink">{email}</span> and create the API key{" "}
-              <span className="font-mono text-ink">{keyName}</span>.
+              <span className="font-medium text-ink">{email}</span> and create the API key <span className="font-mono text-ink">{keyName}</span>.
             </p>
             <p className="text-xs text-ink-muted">The key is handed only to the local listener on 127.0.0.1 and never shown again.</p>
             {error ? <p className="text-sm text-red-600">{error}</p> : null}

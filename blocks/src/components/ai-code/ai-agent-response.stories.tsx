@@ -19,19 +19,44 @@ const CUSTOM_TOOLS: Record<string, ToolDefinition> = {
 };
 
 const SIMPLE_TRACE: TraceNode[] = [
-  { type: "reasoning", sentences: ["Reading the current tab implementation, then swapping in the Chrome-like design.", "The active tab needs an inverted-radius corner so it blends into the content below."], durationSeconds: 2.1 },
-  { type: "tool", toolName: "read_file", args: { path: "packages/blocks/src/components/appshell/tabs/tabs.tsx" }, lineStart: 1, lineEnd: 12, code: `import * as React from "react";\nimport { Tabs as TabsPrimitive } from "radix-ui";\nimport { X } from "lucide-react";\n\nfunction TabsList({ className, ...props }) {\n  return <TabsPrimitive.List ... />;\n}` },
-  { type: "tool", toolName: "edit_file", args: { path: "packages/blocks/src/components/appshell/tabs/tabs.tsx" }, add: 12, del: 4, diffFile: "tabs.tsx", diffRows: [
-    { old: 1, cur: 1, type: "ctx", text: 'import * as React from "react";' },
-    { old: 2, cur: null, type: "del", text: 'import { Tabs as TabsPrimitive } from "radix-ui";' },
-    { old: null, cur: 2, type: "add", text: 'import { AnimatePresence, Reorder, motion } from "framer-motion";' },
-    { old: 3, cur: 3, type: "ctx", text: 'import { X } from "lucide-react";' },
-  ]},
+  {
+    type: "reasoning",
+    sentences: [
+      "Reading the current tab implementation, then swapping in the Chrome-like design.",
+      "The active tab needs an inverted-radius corner so it blends into the content below.",
+    ],
+    durationSeconds: 2.1,
+  },
+  {
+    type: "tool",
+    toolName: "read_file",
+    args: { path: "packages/blocks/src/components/appshell/tabs/tabs.tsx" },
+    lineStart: 1,
+    lineEnd: 12,
+    code: `import * as React from "react";\nimport { Tabs as TabsPrimitive } from "radix-ui";\nimport { X } from "lucide-react";\n\nfunction TabsList({ className, ...props }) {\n  return <TabsPrimitive.List ... />;\n}`,
+  },
+  {
+    type: "tool",
+    toolName: "edit_file",
+    args: { path: "packages/blocks/src/components/appshell/tabs/tabs.tsx" },
+    add: 12,
+    del: 4,
+    diffFile: "tabs.tsx",
+    diffRows: [
+      { old: 1, cur: 1, type: "ctx", text: 'import * as React from "react";' },
+      { old: 2, cur: null, type: "del", text: 'import { Tabs as TabsPrimitive } from "radix-ui";' },
+      { old: null, cur: 2, type: "add", text: 'import { AnimatePresence, Reorder, motion } from "framer-motion";' },
+      { old: 3, cur: 3, type: "ctx", text: 'import { X } from "lucide-react";' },
+    ],
+  },
   { type: "terminal", command: "pnpm --filter @twodb/blocks build", exitCode: 0, output: "$ tsc --noEmit\n\n✓ done in 1.2s" },
 ];
 
 const WORKFLOW: AgentPhase[] = [
-  { trace: SIMPLE_TRACE, message: "Replaced the tab strip with a Chrome-like one — drag to reorder, close on ✕, and the active tab blends into the content below." },
+  {
+    trace: SIMPLE_TRACE,
+    message: "Replaced the tab strip with a Chrome-like one — drag to reorder, close on ✕, and the active tab blends into the content below.",
+  },
 ];
 
 export const Default: Story = {
@@ -53,12 +78,30 @@ export const Settled: Story = {
 };
 
 export const CustomTools: Story = {
-  args: { phases: [
-    { trace: [
-      { type: "tool", toolName: "vuln_scan", primary: "Audit", secondary: "AST check · 3 files", details: [{ text: "✓ HIGH jwt.verify unpinned" }, { text: "✓ PASS JWT_SECRET never logged" }] },
-      { type: "tool", toolName: "db_inspect", primary: "Query", secondary: "sessions.revoked_tokens", mono: true, details: [{ text: "✓ LRU TTL indexed" }] },
-    ], message: "Audit complete — one high-severity finding." },
-  ] },
+  args: {
+    phases: [
+      {
+        trace: [
+          {
+            type: "tool",
+            toolName: "vuln_scan",
+            primary: "Audit",
+            secondary: "AST check · 3 files",
+            details: [{ text: "✓ HIGH jwt.verify unpinned" }, { text: "✓ PASS JWT_SECRET never logged" }],
+          },
+          {
+            type: "tool",
+            toolName: "db_inspect",
+            primary: "Query",
+            secondary: "sessions.revoked_tokens",
+            mono: true,
+            details: [{ text: "✓ LRU TTL indexed" }],
+          },
+        ],
+        message: "Audit complete — one high-severity finding.",
+      },
+    ],
+  },
   render: (args) => (
     <div className="w-[560px] p-6">
       <AgentWorkflow {...args} tools={CUSTOM_TOOLS} />

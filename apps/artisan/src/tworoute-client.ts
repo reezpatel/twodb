@@ -207,7 +207,12 @@ export class TworouteClient {
         const delay = backoffMs(attempt, null);
         const cause = (err as { cause?: { code?: string; message?: string } }).cause;
         const causeText = cause?.code ?? cause?.message;
-        input.onRetry?.({ attempt: attempt + 1, maxRetries: MAX_RETRIES, delayMs: Math.round(delay), message: `${(err as Error).message}${causeText ? ` (${causeText})` : ""}` });
+        input.onRetry?.({
+          attempt: attempt + 1,
+          maxRetries: MAX_RETRIES,
+          delayMs: Math.round(delay),
+          message: `${(err as Error).message}${causeText ? ` (${causeText})` : ""}`,
+        });
         await abortableSleep(delay, input.signal);
       }
     }
@@ -246,9 +251,7 @@ export class TworouteClient {
         try {
           const raw = JSON.parse(data) as { choices?: ChatChoice[]; usage?: ChatUsage };
           const choice = raw.choices?.[0];
-          const usage = raw.usage
-            ? { ...raw.usage, cached_tokens: raw.usage.cached_tokens ?? raw.usage.prompt_tokens_details?.cached_tokens ?? 0 }
-            : null;
+          const usage = raw.usage ? { ...raw.usage, cached_tokens: raw.usage.cached_tokens ?? raw.usage.prompt_tokens_details?.cached_tokens ?? 0 } : null;
           yield { delta: choice?.delta, finish_reason: choice?.finish_reason ?? null, usage };
         } catch {
           // skip malformed keepalives

@@ -105,7 +105,13 @@ export class DispatchClient {
 
   private async execMicrovm(identifier: string, command: string, cwd: string, timeoutMs: number): Promise<ExecResult> {
     const vm = await this.ensureMicrovm(identifier);
-    return this.post<ExecResult>("/microvms/exec", { runnerId: vm.runnerName ?? vm.runnerId, identifier, command, cwd, timeoutMs: Math.min(timeoutMs, 600_000) });
+    return this.post<ExecResult>("/microvms/exec", {
+      runnerId: vm.runnerName ?? vm.runnerId,
+      identifier,
+      command,
+      cwd,
+      timeoutMs: Math.min(timeoutMs, 600_000),
+    });
   }
 
   /** Stop a microvm (best-effort cleanup, e.g. when its chat is deleted). Missing VMs are fine. */
@@ -120,7 +126,12 @@ export class DispatchClient {
 
   /** Streamed call — yields output chunks; the last yield carries done/exitCode.
    *  Dispatch SSE uses `event:` lines (output|done|error) with `chunk` payloads. */
-  async *call(runner: string, command: string, cwd: string, timeoutMs = 600_000): AsyncGenerator<{ stream: "stdout" | "stderr"; data: string; done?: boolean; exitCode?: number | null }> {
+  async *call(
+    runner: string,
+    command: string,
+    cwd: string,
+    timeoutMs = 600_000,
+  ): AsyncGenerator<{ stream: "stdout" | "stderr"; data: string; done?: boolean; exitCode?: number | null }> {
     if (runner.startsWith(MICROVM_PREFIX)) {
       // microvms expose buffered exec only — emit the whole output as one chunk.
       const r = await this.execMicrovm(runner.slice(MICROVM_PREFIX.length), command, cwd, timeoutMs);
@@ -148,7 +159,10 @@ export class DispatchClient {
         const line = buf.slice(0, nl);
         buf = buf.slice(nl + 1);
         const trimmed = line.trim();
-        if (!trimmed) { event = "message"; continue; }
+        if (!trimmed) {
+          event = "message";
+          continue;
+        }
         if (trimmed.startsWith("event:")) {
           event = trimmed.slice(6).trim();
           continue;
@@ -179,7 +193,10 @@ export class DispatchClient {
   }
 
   /** Proxy one HTTP request to a localhost port on a runner (code-server). */
-  async proxyHttp(runner: string, req: { port: number; method: string; path: string; headers?: Record<string, string>; bodyBase64?: string }): Promise<{ status: number; headers: Record<string, string>; body: string }> {
+  async proxyHttp(
+    runner: string,
+    req: { port: number; method: string; path: string; headers?: Record<string, string>; bodyBase64?: string },
+  ): Promise<{ status: number; headers: Record<string, string>; body: string }> {
     const res = await fetch(`${this.config.DISPATCH_URL}/runners/${encodeURIComponent(runner)}/proxy-http`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${await this.token()}` },
@@ -192,7 +209,9 @@ export class DispatchClient {
     // from dispatch itself (runner unreachable / proxy failed) is an error.
     if (res.status >= 500) throw new Error(`proxy-http ${res.status}`);
     const headers: Record<string, string> = {};
-    res.headers.forEach((v, k) => { headers[k] = v; });
+    res.headers.forEach((v, k) => {
+      headers[k] = v;
+    });
     const buf = Buffer.from(await res.arrayBuffer());
     return { status: res.status, headers, body: buf.toString("base64") };
   }

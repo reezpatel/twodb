@@ -8,7 +8,17 @@ import { BoardHeader } from "../board/partials/BoardHeader";
 import { Canvas } from "../svg-canvas/Canvas";
 
 /** The board screen: header + SVG canvas + palette, toolbar and inspector. */
-export function DiagramCanvas({ boardId, name, sidebar, onRename }: { boardId: string; name: string; sidebar?: { open: boolean; onToggle(): void }; onRename(name: string): void }) {
+export function DiagramCanvas({
+  boardId,
+  name,
+  sidebar,
+  onRename,
+}: {
+  boardId: string;
+  name: string;
+  sidebar?: { open: boolean; onToggle(): void };
+  onRename(name: string): void;
+}) {
   const b = useBoardDiagram(boardId);
   const { cmd } = b;
   return (
@@ -58,7 +68,9 @@ export function DiagramCanvas({ boardId, name, sidebar, onRename }: { boardId: s
           )}
           {!b.loaded && <div className="absolute inset-0 z-30 flex items-center justify-center bg-paper/70 text-ink-muted">Loading board…</div>}
           {b.loaded && b.status !== "open" && (
-            <div className="absolute left-1/2 top-16 z-30 -translate-x-1/2 rounded-full bg-warning px-4 py-1 text-[12px] text-warning-foreground">Reconnecting — editing is paused</div>
+            <div className="absolute left-1/2 top-16 z-30 -translate-x-1/2 rounded-full bg-warning px-4 py-1 text-[12px] text-warning-foreground">
+              Reconnecting — editing is paused
+            </div>
           )}
           <Toast message={b.toast.message} onDismiss={b.toast.dismiss} />
         </div>

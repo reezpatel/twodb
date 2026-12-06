@@ -115,12 +115,7 @@ export function createAsyncEngine(options: AsyncEngineOptions) {
     await sql`alter table _queue_jobs add column if not exists locked_until timestamptz`.execute(db);
     await sql`create unique index if not exists _queue_jobs_dedupe_idx on _queue_jobs (type, dedupe_key) where dedupe_key is not null`.execute(db);
 
-    await db.schema
-      .createIndex("_queue_jobs_poll_idx")
-      .ifNotExists()
-      .on("_queue_jobs")
-      .columns(["status", "run_at"])
-      .execute();
+    await db.schema.createIndex("_queue_jobs_poll_idx").ifNotExists().on("_queue_jobs").columns(["status", "run_at"]).execute();
   }
 
   const deadHandlers: Array<{ types: string[] | "*"; handler: DeadJobHandler }> = [];
@@ -204,12 +199,22 @@ export function createAsyncEngine(options: AsyncEngineOptions) {
           lease_ms: opts.leaseMs ?? 60_000,
           locked_until: null,
         } as any)
-        .onConflict((oc) => oc.columns(["type", "dedupe_key"] as any).where(sql<boolean>`dedupe_key is not null`).doNothing())
+        .onConflict((oc) =>
+          oc
+            .columns(["type", "dedupe_key"] as any)
+            .where(sql<boolean>`dedupe_key is not null`)
+            .doNothing(),
+        )
         .returning("id")
         .executeTakeFirst();
       if (inserted) return inserted.id;
       // Duplicate: hand back the job that already holds this key.
-      const existing = await db.selectFrom("_queue_jobs").select("id").where("type", "=", type).where("dedupe_key", "=", opts.dedupeKey ?? "").executeTakeFirst();
+      const existing = await db
+        .selectFrom("_queue_jobs")
+        .select("id")
+        .where("type", "=", type)
+        .where("dedupe_key", "=", opts.dedupeKey ?? "")
+        .executeTakeFirst();
       return existing?.id ?? id;
     },
 
@@ -281,15 +286,18 @@ export function createAsyncEngine(options: AsyncEngineOptions) {
             continue;
           }
           // Keep the lease alive while the handler runs; a crashed process stops doing this and the reaper takes over.
-          const beat = setInterval(() => {
-            void db
-              .updateTable("_queue_jobs")
-              .set({ locked_until: new Date(Date.now() + row.lease_ms).toISOString() } as any)
-              .where("id", "=", row.id)
-              .where("status", "=", "processing")
-              .execute()
-              .catch(() => undefined);
-          }, Math.max(1_000, Math.floor(row.lease_ms / 3)));
+          const beat = setInterval(
+            () => {
+              void db
+                .updateTable("_queue_jobs")
+                .set({ locked_until: new Date(Date.now() + row.lease_ms).toISOString() } as any)
+                .where("id", "=", row.id)
+                .where("status", "=", "processing")
+                .execute()
+                .catch(() => undefined);
+            },
+            Math.max(1_000, Math.floor(row.lease_ms / 3)),
+          );
           try {
             await handler({ id: row.id, type: row.type, payload: safeParse(row.payload), attempts: row.attempts + 1, maxAttempts: row.max_attempts });
             clearInterval(beat);
@@ -333,9 +341,7 @@ export function createAsyncEngine(options: AsyncEngineOptions) {
     /** Publishes via Postgres NOTIFY. Keep payloads small (~8KB NOTIFY limit) — an id/envelope, not the full record. */
     async publish<T>(event: string, payload: T): Promise<void> {
       const message: BroadcastMessage<T> = { event, payload };
-      await db.executeQuery(
-        sql`select pg_notify(${channel}, ${JSON.stringify(message)})`.compile(db),
-      );
+      await db.executeQuery(sql`select pg_notify(${channel}, ${JSON.stringify(message)})`.compile(db));
     },
 
     /** Subscribes via a dedicated LISTEN connection. Returns `{stop}` to unsubscribe and close the connection. */

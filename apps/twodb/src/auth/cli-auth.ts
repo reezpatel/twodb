@@ -39,7 +39,13 @@ export function isLoopbackRedirect(uri: string): boolean {
   return u.hostname === "127.0.0.1" || u.hostname === "localhost" || u.hostname === "[::1]";
 }
 
-export function createCliAuthFlow(db: Kysely<ControlPlaneDb>, config: TwoDbConfig, deps: { issueApiKey: (userId: string, name: string) => Promise<{ rawKey: string; workspaceId: string; workspaceName: string | null; userName: string | null }> }) {
+export function createCliAuthFlow(
+  db: Kysely<ControlPlaneDb>,
+  config: TwoDbConfig,
+  deps: {
+    issueApiKey: (userId: string, name: string) => Promise<{ rawKey: string; workspaceId: string; workspaceName: string | null; userName: string | null }>;
+  },
+) {
   return {
     /** Mints a one-time CLI login code for an authenticated user. Returns the redirect to send the browser to. */
     async authorize(input: { userId: string; redirectUri: string; codeChallenge: string; keyName: string }) {
@@ -59,7 +65,11 @@ export function createCliAuthFlow(db: Kysely<ControlPlaneDb>, config: TwoDbConfi
           used_at: null,
         })
         .execute();
-      void db.deleteFrom("cli_code").where("expires_at", "<", new Date(Date.now() - 3600_000).toISOString()).execute().catch(() => {});
+      void db
+        .deleteFrom("cli_code")
+        .where("expires_at", "<", new Date(Date.now() - 3600_000).toISOString())
+        .execute()
+        .catch(() => {});
       const target = new URL(input.redirectUri);
       target.searchParams.set("code", code);
       return { redirectTo: target.toString() };

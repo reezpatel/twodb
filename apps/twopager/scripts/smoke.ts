@@ -20,18 +20,30 @@ await sql`drop schema if exists twopager cascade`.execute(admin);
 await sql`create schema twopager`.execute(admin);
 
 const tmp = mkdtempSync(path.join(tmpdir(), "twopager-"));
-const config = { ...loadTwoPagerConfig({ DATABASE_URL: databaseUrl, CACHE_DIR: path.join(tmp, "cache"), ADMIN_HOSTS: "pager.example.com", SITES_DOMAIN: "pages.example.com" }) };
+const config = {
+  ...loadTwoPagerConfig({ DATABASE_URL: databaseUrl, CACHE_DIR: path.join(tmp, "cache"), ADMIN_HOSTS: "pager.example.com", SITES_DOMAIN: "pages.example.com" }),
+};
 // Production gets a prefix-scoped S3 adapter from the control plane; the smoke test uses local disk.
 const storage = withKeyPrefix(createLocalStorage({ rootDir: path.join(tmp, "blobs") }), "twopager/");
 const app = await buildServer(config, { storage });
 
-const as = (workspaceId: string, spaceIds = "") => ({ "x-twodb-auth-kind": "apiKey", "x-twodb-workspace-id": workspaceId, ...(spaceIds ? { "x-twodb-space-ids": spaceIds } : {}) });
+const as = (workspaceId: string, spaceIds = "") => ({
+  "x-twodb-auth-kind": "apiKey",
+  "x-twodb-workspace-id": workspaceId,
+  ...(spaceIds ? { "x-twodb-space-ids": spaceIds } : {}),
+});
 const ws1 = as("w1");
 const call = async (method: string, url: string, headers: Record<string, string>, payload?: unknown, contentType?: string) => {
-  const r = await app.inject({ method: method as any, url: `/api${url}`, headers: { ...headers, ...(contentType ? { "content-type": contentType } : {}) }, payload: payload as any });
+  const r = await app.inject({
+    method: method as any,
+    url: `/api${url}`,
+    headers: { ...headers, ...(contentType ? { "content-type": contentType } : {}) },
+    payload: payload as any,
+  });
   return { status: r.statusCode, body: r.body ? (r.headers["content-type"]?.toString().includes("json") ? r.json() : r.body) : null };
 };
-const web = (host: string, url = "/", headers: Record<string, string> = {}, method = "GET") => app.inject({ method: method as any, url, headers: { host, ...headers } });
+const web = (host: string, url = "/", headers: Record<string, string> = {}, method = "GET") =>
+  app.inject({ method: method as any, url, headers: { host, ...headers } });
 
 try {
   assert.equal((await app.inject({ url: "/api/sites?spaceId=s1" })).statusCode, 401);
@@ -70,7 +82,11 @@ try {
   assert.equal((await web("landing.acme.com")).statusCode, 404, "drafts are not served");
   assert.equal((await call("POST", `/sites/${site.id}/activate`, ws1, { versionId: v1.id })).status, 409, "draft cannot be activated");
   assert.equal((await call("POST", `/sites/${site.id}/versions/${v1.id}/finalize`, ws1, { activate: true })).body.active, true);
-  assert.equal((await call("PUT", `/sites/${site.id}/versions/${v1.id}/files`, ws1, { files: [{ path: "x.html", content: "x" }] })).status, 409, "final versions are immutable");
+  assert.equal(
+    (await call("PUT", `/sites/${site.id}/versions/${v1.id}/files`, ws1, { files: [{ path: "x.html", content: "x" }] })).status,
+    409,
+    "final versions are immutable",
+  );
 
   // serving
   let r = await web("landing.acme.com");
@@ -95,7 +111,9 @@ try {
   assert.ok(readdirSync(path.join(tmp, "cache")).length > 0, "files were cached locally");
 
   // publishPage: add a page on top of the live version (v2), v1 untouched
-  const v2 = (await call("POST", `/sites/${site.id}/pages`, ws1, { pages: [{ path: "pricing/index.html", content: "<h1>pricing</h1>" }], message: "add pricing" })).body;
+  const v2 = (
+    await call("POST", `/sites/${site.id}/pages`, ws1, { pages: [{ path: "pricing/index.html", content: "<h1>pricing</h1>" }], message: "add pricing" })
+  ).body;
   assert.equal(v2.number, 2);
   assert.equal(v2.active, true);
   assert.equal(v2.fileCount, 4);
@@ -103,7 +121,13 @@ try {
   assert.equal((await web("landing.acme.com", "/pricing/")).body, "<h1>pricing</h1>");
   assert.equal((await web("landing.acme.com")).body, "<h1>v1 home</h1>");
   const list = (await call("GET", `/sites/${site.id}/versions`, ws1)).body;
-  assert.deepEqual(list.map((v: any) => [v.number, v.active]), [[2, true], [1, false]]);
+  assert.deepEqual(
+    list.map((v: any) => [v.number, v.active]),
+    [
+      [2, true],
+      [1, false],
+    ],
+  );
   assert.equal((await call("DELETE", `/sites/${site.id}/versions/${v2.id}`, ws1)).status, 409, "active version is protected");
 
   // rollback
@@ -119,7 +143,13 @@ try {
     "dist/index.html": strToU8("<h1>zip home</h1>"),
     "dist/about.html": strToU8("<h1>about</h1>"),
     "dist/404.html": strToU8("<h1>gone</h1>"),
-    "dist/twopager.json": strToU8(JSON.stringify({ cleanUrls: true, redirects: [{ source: "/old", destination: "/about", type: 302 }], headers: [{ source: "**", headers: [{ key: "X-Frame-Options", value: "DENY" }] }] })),
+    "dist/twopager.json": strToU8(
+      JSON.stringify({
+        cleanUrls: true,
+        redirects: [{ source: "/old", destination: "/about", type: 302 }],
+        headers: [{ source: "**", headers: [{ key: "X-Frame-Options", value: "DENY" }] }],
+      }),
+    ),
   });
   const up = await call("POST", `/sites/${site.id}/versions/zip?message=zip%20deploy`, ws1, Buffer.from(zip), "application/zip");
   assert.equal(up.status, 200, JSON.stringify(up.body));

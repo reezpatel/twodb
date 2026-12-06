@@ -90,7 +90,6 @@ export interface PlanResult {
   error: string;
 }
 
-
 export interface PlanSuccess {
   valid: true;
   /** Base monthly contribution (month 0) that makes the plan close exactly. */
@@ -166,7 +165,9 @@ interface Sim {
 export function simulatePlan(p: PlanInput, base: number, startYear: number = new Date().getFullYear()): Sim {
   const n = Math.round((p.lifeExpectancy - p.currentAge) * 12);
   const retireM = Math.round((p.retirementAge - p.currentAge) * 12);
-  const rPre = monthlyRate(p.preReturn), rPost = monthlyRate(p.postReturn), rInfl = monthlyRate(p.inflation);
+  const rPre = monthlyRate(p.preReturn),
+    rPost = monthlyRate(p.postReturn),
+    rInfl = monthlyRate(p.inflation);
   const inflateTo = (amount: number, months: number) => amount * Math.pow(1 + rInfl, months);
   const spend0 = inflateTo(p.postMonthlySpend, retireM);
 
@@ -180,8 +181,11 @@ export function simulatePlan(p: PlanInput, base: number, startYear: number = new
   const years: YearRow[] = [];
   const events: EventRow[] = [];
   const balances: number[] = [p.currentSavings];
-  let totalContributed = 0, totalWithdrawn = 0, totalBigExpenses = 0;
-  let bal = p.currentSavings, corpusAtRetirement = 0;
+  let totalContributed = 0,
+    totalWithdrawn = 0,
+    totalBigExpenses = 0;
+  let bal = p.currentSavings,
+    corpusAtRetirement = 0;
   let cur: YearRow | null = null;
 
   for (let m = 0; m <= n; m++) {
@@ -189,9 +193,15 @@ export function simulatePlan(p: PlanInput, base: number, startYear: number = new
     if (m % 12 === 0) {
       if (cur) years.push({ ...cur, balance: bal });
       cur = {
-        age: p.currentAge + m / 12, year: startYear + m / 12, phase: m >= retireM ? "retired" : "saving",
+        age: p.currentAge + m / 12,
+        year: startYear + m / 12,
+        phase: m >= retireM ? "retired" : "saving",
         monthlySaving: m < retireM ? contributionAt(base, m, p.stepRate, p.stepYears) : 0,
-        contributed: 0, withdrawn: 0, bigExpenses: 0, balance: 0, realBalance: 0,
+        contributed: 0,
+        withdrawn: 0,
+        bigExpenses: 0,
+        balance: 0,
+        realBalance: 0,
       };
     }
     if (m === retireM) {
@@ -206,27 +216,39 @@ export function simulatePlan(p: PlanInput, base: number, startYear: number = new
     // 2. big expense due this month
     const big = expenseAt.get(m) ?? 0;
     if (big > 0) {
-      bal -= big; totalBigExpenses += big;
+      bal -= big;
+      totalBigExpenses += big;
       if (cur) cur.bigExpenses += big;
       for (const e of p.bigExpenses) {
-        if (Math.round(e.yearsFromNow * 12) === m) events.push({ kind: "expense", monthIndex: m, age: p.currentAge + m / 12, year: startYear + Math.floor(m / 12), name: e.name, amount: inflateTo(e.amount, m) });
+        if (Math.round(e.yearsFromNow * 12) === m)
+          events.push({
+            kind: "expense",
+            monthIndex: m,
+            age: p.currentAge + m / 12,
+            year: startYear + Math.floor(m / 12),
+            name: e.name,
+            amount: inflateTo(e.amount, m),
+          });
       }
     }
     // 3. contribution or living withdrawal
     if (m < retireM) {
       const c = contributionAt(base, m, p.stepRate, p.stepYears);
-      bal += c; totalContributed += c;
+      bal += c;
+      totalContributed += c;
       if (cur) cur.contributed += c;
     } else {
       const w = spend0 * Math.pow(1 + rInfl, m - retireM);
-      bal -= w; totalWithdrawn += w;
+      bal -= w;
+      totalWithdrawn += w;
       if (cur) cur.withdrawn += w;
     }
     balances.push(bal);
   }
   if (cur) years.push({ ...cur, balance: bal });
   // Exact life-expectancy birthday: the row opened at month n has no activity — drop it.
-  if (n % 12 === 0 && years.length && years.at(-1)!.age === p.currentAge + n / 12 && years.at(-1)!.withdrawn === 0 && years.at(-1)!.contributed === 0) years.pop();
+  if (n % 12 === 0 && years.length && years.at(-1)!.age === p.currentAge + n / 12 && years.at(-1)!.withdrawn === 0 && years.at(-1)!.contributed === 0)
+    years.pop();
   for (const y of years) y.realBalance = y.balance / Math.pow(1 + rInfl, (y.age - p.currentAge) * 12);
   return { end: bal, corpusAtRetirement, years, events, balances, totalContributed, totalWithdrawn, totalBigExpenses };
 }

@@ -51,7 +51,14 @@ export function route<S extends ZodType = ZodType>(o: RouteOpts<S>): RouteDef {
 /** Binary endpoint (upload/download): handler drives the reply itself. */
 export function rawRoute(o: Omit<RouteOpts<ZodType>, "handler" | "request"> & { raw: NonNullable<RouteDef["raw"]> }): RouteDef {
   return {
-    spec: defineEndpoint({ name: o.name, method: o.method, path: o.path, auth: o.auth ?? "session-or-apiKey", description: o.description, response: o.response }),
+    spec: defineEndpoint({
+      name: o.name,
+      method: o.method,
+      path: o.path,
+      auth: o.auth ?? "session-or-apiKey",
+      description: o.description,
+      response: o.response,
+    }),
     handler: async () => undefined,
     raw: o.raw,
   };
@@ -94,7 +101,10 @@ export function registerRoutes(app: FastifyInstance, base: Omit<Ctx, "workspaceI
         } catch (err) {
           if (err instanceof HttpError) return reply.code(err.status).send({ error: err.code, message: err.message });
           const pg = err as { code?: string; detail?: string };
-          if (pg.code === "23503") return reply.code(409).send({ error: "in_use", message: "Still referenced by other records (e.g. a status that has tickets). Move or delete those first." });
+          if (pg.code === "23503")
+            return reply
+              .code(409)
+              .send({ error: "in_use", message: "Still referenced by other records (e.g. a status that has tickets). Move or delete those first." });
           if (pg.code === "23505") return reply.code(409).send({ error: "conflict", message: "Already exists" });
           if (pg.code === "23514") return reply.code(400).send({ error: "bad_request", message: "A value violates a constraint" });
           req.log.error({ err }, "unhandled route error");

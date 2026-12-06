@@ -216,8 +216,7 @@ const uploadFile = defineEndpoint({
   path: "/storages/:storageId/files",
   auth: "session-or-apiKey",
   description:
-    "Uploads a file. Raw body (any content type) with ?path=target.ext — the path includes the file name. " +
-    "Parent folders are tracked automatically.",
+    "Uploads a file. Raw body (any content type) with ?path=target.ext — the path includes the file name. " + "Parent folders are tracked automatically.",
   request: z.object({ storageId: z.string(), path: z.string() }),
   response: entry,
   streaming: false,
@@ -421,8 +420,7 @@ const appPatchFile = defineEndpoint({
   method: "PATCH",
   path: "/app/objects/*",
   auth: "session-or-apiKey",
-  description:
-    "Moves/renames an app object. Body: {to: 'new/relative/path'} — relative to the app folder. Requires the x-twodb-app header.",
+  description: "Moves/renames an app object. Body: {to: 'new/relative/path'} — relative to the app folder. Requires the x-twodb-app header.",
   request: z.object({ path: z.string(), to: z.string() }),
   response: z.object({ path: z.string(), fullPath: z.string() }),
 });
@@ -442,13 +440,10 @@ const appListFiles = defineEndpoint({
   method: "GET",
   path: "/app/objects",
   auth: "session-or-apiKey",
-  description:
-    "Lists the calling app's folder (recursive, or one level with ?flat=false). Requires the x-twodb-app header.",
+  description: "Lists the calling app's folder (recursive, or one level with ?flat=false). Requires the x-twodb-app header.",
   request: z.object({ prefix: z.string().optional(), recursive: z.boolean().optional() }),
   response: z.object({
-    entries: z.array(
-      z.object({ path: z.string(), type: z.enum(["file", "folder"]), size: z.number(), updatedAt: z.string() }),
-    ),
+    entries: z.array(z.object({ path: z.string(), type: z.enum(["file", "folder"]), size: z.number(), updatedAt: z.string() })),
   }),
 });
 
@@ -461,9 +456,7 @@ const listAppOverrides = defineEndpoint({
   auth: "session-or-apiKey",
   description: "Lists per-app virtual storage overrides (app identifier → virtual storage).",
   response: z.object({
-    overrides: z.array(
-      z.object({ id: z.string(), appId: z.string(), virtualStorageId: z.string(), createdAt: z.string() }),
-    ),
+    overrides: z.array(z.object({ id: z.string(), appId: z.string(), virtualStorageId: z.string(), createdAt: z.string() })),
   }),
 });
 
@@ -473,8 +466,7 @@ const setAppOverride = defineEndpoint({
   path: "/app-overrides/:appId",
   auth: "session-or-apiKey",
   description:
-    "Points an app's file folder at a specific virtual storage. With virtualStorageId=null, clears the override " +
-    "(the app falls back to the default).",
+    "Points an app's file folder at a specific virtual storage. With virtualStorageId=null, clears the override " + "(the app falls back to the default).",
   request: z.object({ appId: z.string(), virtualStorageId: z.string().nullable() }),
   response: z.object({ ok: z.boolean() }),
 });
@@ -509,8 +501,7 @@ const createAccessKey = defineEndpoint({
   method: "POST",
   path: "/storages/:storageId/keys",
   auth: "session-or-apiKey",
-  description:
-    "Creates an access key pair for the S3-compatible endpoint. The secret is returned once, stored only as a hash.",
+  description: "Creates an access key pair for the S3-compatible endpoint. The secret is returned once, stored only as a hash.",
   request: z.object({ storageId: z.string(), label: z.string().optional() }),
   response: z.object({ id: z.string(), accessKeyId: z.string(), secretAccessKey: z.string(), label: z.string() }),
 });

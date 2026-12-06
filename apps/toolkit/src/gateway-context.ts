@@ -32,4 +32,3 @@ export function readForwardedContext(req: FastifyRequest): ForwardedContext | nu
     serviceApp: (req.headers["x-twodb-service-app"] as string | undefined) ?? null,
   };
 }
-

@@ -6,17 +6,12 @@
 
 import { z, type ZodType } from "zod";
 
-export function loadConfig<T extends ZodType>(
-  schema: T,
-  source: Record<string, string | undefined> = process.env,
-): z.infer<T> {
+export function loadConfig<T extends ZodType>(schema: T, source: Record<string, string | undefined> = process.env): z.infer<T> {
   // An empty value means "unset" (docker compose renders `VAR: ${VAR:-}` as ""), so optional/default fields still apply.
   const cleaned = Object.fromEntries(Object.entries(source).filter(([, v]) => v !== ""));
   const result = schema.safeParse(cleaned);
   if (!result.success) {
-    const issues = result.error.issues
-      .map((i) => `  - ${i.path.join(".") || "(root)"}: ${i.message}`)
-      .join("\n");
+    const issues = result.error.issues.map((i) => `  - ${i.path.join(".") || "(root)"}: ${i.message}`).join("\n");
     throw new Error(`Invalid configuration (check your .env):\n${issues}`);
   }
   return result.data;

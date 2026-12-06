@@ -12,14 +12,10 @@ const inline = (text: string): ReactNode[] => {
       );
     }
     if (part.startsWith("**") && part.endsWith("**")) {
-      return (
-        <strong key={index}>{part.slice(2, -2)}</strong>
-      );
+      return <strong key={index}>{part.slice(2, -2)}</strong>;
     }
     if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
-      return (
-        <em key={index}>{part.slice(1, -1)}</em>
-      );
+      return <em key={index}>{part.slice(1, -1)}</em>;
     }
     const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
     if (link) {
@@ -48,7 +44,7 @@ const renderBlock = (block: string, key: number): ReactNode => {
 
   if (/^#{1,6} /.test(block)) {
     const level = block.match(/^#+/)?.[0].length ?? 1;
-    const Tag = (`h${Math.min(level + 1, 6)}`) as "h2" | "h3" | "h4" | "h5" | "h6";
+    const Tag = `h${Math.min(level + 1, 6)}` as "h2" | "h3" | "h4" | "h5" | "h6";
     return <Tag key={key}>{inline(block.replace(/^#+\s*/, ""))}</Tag>;
   }
 
@@ -76,11 +72,7 @@ const renderBlock = (block: string, key: number): ReactNode => {
     );
   }
 
-  return (
-    <p key={key}>
-      {inline(block)}
-    </p>
-  );
+  return <p key={key}>{inline(block)}</p>;
 };
 
 export function Markdown({ children }: { children: string }) {

@@ -1,8 +1,5 @@
 import type { ToolContext, ToolSpec } from "../agent-loop.js";
-import {
-  applicableMemories, isLevel, normalizeContent, normalizeTitle, resolveMemoryContext, titleTaken,
-  type MemoryLevel,
-} from "../../memory.js";
+import { applicableMemories, isLevel, normalizeContent, normalizeTitle, resolveMemoryContext, titleTaken, type MemoryLevel } from "../../memory.js";
 import type { MemoryRow } from "../../db/schema.js";
 
 const LEVELS = ["organization", "code_directory", "self", "session"];
@@ -36,7 +33,8 @@ export function memoryTools(): ToolSpec[] {
   return [
     {
       name: "get_memories",
-      description: "Lists the titles of every memory available to you, with the level each lives at (organization, code_directory, self, session). Use read_memory to get a memory's content.",
+      description:
+        "Lists the titles of every memory available to you, with the level each lives at (organization, code_directory, self, session). Use read_memory to get a memory's content.",
       parameters: { type: "object", properties: {} },
       async execute(_args, ctx) {
         const l = await load(ctx);
@@ -86,12 +84,19 @@ export function memoryTools(): ToolSpec[] {
         if (!l) return fail("session not found");
         const { mctx } = l;
         const target: MemoryLevel = level ?? (mctx.selfAgentId ? "self" : mctx.directoryId ? "code_directory" : "organization");
-        if (target === "self" && !mctx.selfAgentId) return fail("only persona and collaborator agents have their own memory — use session, code_directory or organization");
+        if (target === "self" && !mctx.selfAgentId)
+          return fail("only persona and collaborator agents have their own memory — use session, code_directory or organization");
         if (target === "code_directory" && !mctx.directoryId) return fail("this session has no registered directory — use session or organization");
-        if (l.memories.some((m) => m.title.toLowerCase() === t.title.toLowerCase())) return fail(`a memory titled "${t.title}" already exists — use update_memory`);
+        if (l.memories.some((m) => m.title.toLowerCase() === t.title.toLowerCase()))
+          return fail(`a memory titled "${t.title}" already exists — use update_memory`);
         await ctx.repo.createMemory({
-          workspaceId: ctx.session.workspace_id, level: target, title: t.title, content: c.content,
-          directoryId: mctx.directoryId, agentId: mctx.selfAgentId, sessionId: mctx.sessionId,
+          workspaceId: ctx.session.workspace_id,
+          level: target,
+          title: t.title,
+          content: c.content,
+          directoryId: mctx.directoryId,
+          agentId: mctx.selfAgentId,
+          sessionId: mctx.sessionId,
         });
         return `saved "${t.title}" (${target})`;
       },

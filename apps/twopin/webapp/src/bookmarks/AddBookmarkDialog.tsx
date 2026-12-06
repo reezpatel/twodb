@@ -59,7 +59,12 @@ export function AddBookmarkDialog({ open, onOpenChange, folders, defaultFolderId
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="bm-folder">Folder</Label>
-            <select id="bm-folder" className="h-9 rounded-md border border-outline bg-paper px-3 text-sm text-ink" value={folderId} onChange={(e) => setFolderId(e.target.value)}>
+            <select
+              id="bm-folder"
+              className="h-9 rounded-md border border-outline bg-paper px-3 text-sm text-ink"
+              value={folderId}
+              onChange={(e) => setFolderId(e.target.value)}
+            >
               <option value="">Unfiled</option>
               {folders.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -82,4 +87,3 @@ export function AddBookmarkDialog({ open, onOpenChange, folders, defaultFolderId
     </Dialog>
   );
 }
-

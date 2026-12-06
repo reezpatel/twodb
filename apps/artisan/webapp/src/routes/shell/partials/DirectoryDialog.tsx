@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Cpu, Loader2, MonitorSmartphone, Plus, Server } from "lucide-react";
-import { Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label, ModelPicker, type ModelEntry, type ModelProvider } from "@twodb/blocks";
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  ModelPicker,
+  type ModelEntry,
+  type ModelProvider,
+} from "@twodb/blocks";
 import { artisanClient, type DirectoryInfo, type MicrovmInfo, type ModelInfo, type RunnerInfo, type SpaceInfo } from "../../../lib/artisan-client.js";
 import { cn } from "../../../lib/cn.js";
 import { FolderPicker } from "./FolderPicker.js";
@@ -56,7 +68,14 @@ export function Stepper({ step, onJump, steps = STEPS }: { step: number; onJump:
   );
 }
 
-function RunnerRow({ icon: Icon, title, subtitle, selected, online = true, onClick }: {
+function RunnerRow({
+  icon: Icon,
+  title,
+  subtitle,
+  selected,
+  online = true,
+  onClick,
+}: {
   icon: React.ElementType;
   title: string;
   subtitle?: string;
@@ -94,8 +113,14 @@ export function RunnerStep({ runner, onSelect }: { runner: string; onSelect: (r:
   const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
-    artisanClient.listRunners().then(setRunners).catch((e: Error) => setError(e.message));
-    artisanClient.listMicrovms().then(setVms).catch(() => setVms([]));
+    artisanClient
+      .listRunners()
+      .then(setRunners)
+      .catch((e: Error) => setError(e.message));
+    artisanClient
+      .listMicrovms()
+      .then(setVms)
+      .catch(() => setVms([]));
   }, []);
 
   const hosts = runners ?? [];
@@ -124,7 +149,15 @@ export function RunnerStep({ runner, onSelect }: { runner: string; onSelect: (r:
         {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
         {runners && hosts.length === 0 ? <p className="text-[12px] text-ink-muted">No host runners are online.</p> : null}
         {hosts.map((r) => (
-          <RunnerRow key={r.name} icon={MonitorSmartphone} title={r.name} subtitle={r.kind === "microvm-host" ? "host runner · can run microVMs" : "host runner"} online={r.status === "online"} selected={runner === r.name} onClick={() => onSelect(r.name)} />
+          <RunnerRow
+            key={r.name}
+            icon={MonitorSmartphone}
+            title={r.name}
+            subtitle={r.kind === "microvm-host" ? "host runner · can run microVMs" : "host runner"}
+            online={r.status === "online"}
+            selected={runner === r.name}
+            onClick={() => onSelect(r.name)}
+          />
         ))}
       </section>
 
@@ -150,7 +183,15 @@ export function RunnerStep({ runner, onSelect }: { runner: string; onSelect: (r:
           </p>
           {!hasVmHost ? <p className="mb-2 text-[12px] text-warning">No microvm-host runner is online, so a VM can't be booted right now.</p> : null}
           <div className="flex gap-2">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="name (optional)" className="h-8 flex-1 text-[13px]" onKeyDown={(e) => { if (e.key === "Enter" && hasVmHost && !creating) void createVm(); }} />
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="name (optional)"
+              className="h-8 flex-1 text-[13px]"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && hasVmHost && !creating) void createVm();
+              }}
+            />
             <Button size="sm" onClick={() => void createVm()} disabled={creating || !hasVmHost}>
               {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Server className="size-3.5" />} {creating ? "Booting…" : "Create"}
             </Button>
@@ -245,14 +286,30 @@ export function DirectoryDialog(props: DirectoryDialogProps) {
   };
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) props.onClose(); }}>
-      <DialogContent className="max-w-xl" onKeyDown={(e: React.KeyboardEvent) => {
-        if (e.key === "Enter" && step < 2 && canNext && (e.target as HTMLElement).tagName !== "INPUT") next();
-      }}>
+    <Dialog
+      open
+      onOpenChange={(o) => {
+        if (!o) props.onClose();
+      }}
+    >
+      <DialogContent
+        className="max-w-xl"
+        onKeyDown={(e: React.KeyboardEvent) => {
+          if (e.key === "Enter" && step < 2 && canNext && (e.target as HTMLElement).tagName !== "INPUT") next();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{d ? "Edit directory" : "Add directory"}</DialogTitle>
         </DialogHeader>
-        {!d ? <Stepper step={step} onJump={(i) => { setError(null); setStep(i); }} /> : null}
+        {!d ? (
+          <Stepper
+            step={step}
+            onJump={(i) => {
+              setError(null);
+              setStep(i);
+            }}
+          />
+        ) : null}
 
         <div className="min-h-[22rem] py-1">
           {step === 0 ? (
@@ -277,12 +334,25 @@ export function DirectoryDialog(props: DirectoryDialogProps) {
           {step === 2 ? (
             <div className="flex flex-col gap-4">
               <div className="rounded-lg bg-surface-muted/40 px-3 py-2 text-[12px]">
-                <div className="flex gap-2"><span className="w-14 text-ink-muted">Runner</span><span className="font-mono text-ink">{runner}</span></div>
-                <div className="flex gap-2"><span className="w-14 text-ink-muted">Path</span><span className="min-w-0 truncate font-mono text-ink">{path}</span></div>
+                <div className="flex gap-2">
+                  <span className="w-14 text-ink-muted">Runner</span>
+                  <span className="font-mono text-ink">{runner}</span>
+                </div>
+                <div className="flex gap-2">
+                  <span className="w-14 text-ink-muted">Path</span>
+                  <span className="min-w-0 truncate font-mono text-ink">{path}</span>
+                </div>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label>Title</Label>
-                <Input value={title} onChange={(e) => { setTitle(e.target.value); setTitleTouched(true); }} placeholder={folderName || "My project"} />
+                <Input
+                  value={title}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    setTitleTouched(true);
+                  }}
+                  placeholder={folderName || "My project"}
+                />
               </div>
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -297,7 +367,9 @@ export function DirectoryDialog(props: DirectoryDialogProps) {
                 >
                   {spaces.length === 0 ? <option value="">default</option> : null}
                   {spaces.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -333,10 +405,18 @@ export function DirectoryDialog(props: DirectoryDialogProps) {
 
         {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
         <div className="flex items-center justify-between gap-2">
-          <Button variant="ghost" onClick={props.onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={props.onClose}>
+            Cancel
+          </Button>
           <div className="flex gap-2">
             {!d && step > 0 ? (
-              <Button variant="ghost" onClick={() => { setError(null); setStep(step - 1); }}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setError(null);
+                  setStep(step - 1);
+                }}
+              >
                 <ArrowLeft className="size-3.5" /> Back
               </Button>
             ) : null}

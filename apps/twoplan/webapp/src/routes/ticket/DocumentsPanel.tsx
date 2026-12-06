@@ -13,7 +13,12 @@ export function DocumentsPanel({ t }: { t: TicketDetail }) {
   if (!data.length) return null;
   return (
     <Section title="Documents" count={data.length}>
-      {data.map((d) => <Link key={d.id} to={`/p/${project.key}/docs/${d.id}`} className="flex items-center gap-2 rounded-sm px-1 py-1 text-sm hover:bg-stone">{d.kind === "note" ? <StickyNote className="size-4 text-ink-muted" /> : <FileText className="size-4 text-ink-muted" />}{d.title}</Link>)}
+      {data.map((d) => (
+        <Link key={d.id} to={`/p/${project.key}/docs/${d.id}`} className="flex items-center gap-2 rounded-sm px-1 py-1 text-sm hover:bg-stone">
+          {d.kind === "note" ? <StickyNote className="size-4 text-ink-muted" /> : <FileText className="size-4 text-ink-muted" />}
+          {d.title}
+        </Link>
+      ))}
     </Section>
   );
 }

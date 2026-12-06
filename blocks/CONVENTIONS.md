@@ -1,10 +1,11 @@
 # Blocks Conventions
 
 `blocks` (`@twodb/blocks`) is the shared design system for every Twodb app. It
-holds UI that is *actually reused across 2+ apps*, or is obviously generic
+holds UI that is _actually reused across 2+ apps_, or is obviously generic
 from day one (buttons, inputs, dialogs, layout primitives, the app shell).
 
 ## Promotion rule
+
 - **Never start a component here.** Build it in the owning app first
   (`apps/<app>/src/...`).
 - The moment a **second** app needs the same component — or it's clearly a
@@ -15,6 +16,7 @@ from day one (buttons, inputs, dialogs, layout primitives, the app shell).
   not a one-time pass.
 
 ## File-per-component + partials/hooks split
+
 Applies identically here and in every app's frontend:
 
 - **Each component lives in its own file.**
@@ -44,6 +46,7 @@ If you're tempted to put `useState`/`useEffect`/a fetch call inside something
 under `partials/`, it belongs in a hook instead.
 
 ## Storybook
+
 - `blocks` has its own Storybook (`pnpm --filter @twodb/blocks storybook`)
   covering every exported primitive and the app shell.
 - Every app with a webapp also runs its **own** Storybook for app-specific
@@ -51,6 +54,7 @@ under `partials/`, it belongs in a hook instead.
   them.
 
 ## What already lives here (carried forward from the old monolith)
+
 - `components/ui/*` — button, card, chip, dialog, form controls, tabs
 - `components/appshell/*` — shell, icon rail, nav sidebar, tabs, status bar —
   this is the base the ecosystem's tabs/pane runtime (`core-runtime/shell`)

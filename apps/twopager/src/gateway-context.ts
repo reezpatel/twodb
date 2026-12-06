@@ -18,6 +18,9 @@ export function readForwardedContext(req: FastifyRequest): ForwardedContext | nu
     kind: kind as "session" | "apiKey",
     userId: (req.headers["x-twodb-user-id"] as string | undefined) ?? null,
     workspaceId,
-    spaceIds: spaces.split(",").map((s) => s.trim()).filter(Boolean),
+    spaceIds: spaces
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
   };
 }

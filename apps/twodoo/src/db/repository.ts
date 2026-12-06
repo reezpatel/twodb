@@ -133,15 +133,28 @@ type Db = Kysely<TwoDooDb>;
 export function createTwoDooRepo(db: Db) {
   const nextPosition = async (opts: { space_id?: string; board_id?: string; task_id?: string }) => {
     if (opts.task_id) {
-      const row = await db.selectFrom("checklist_item").select((eb) => eb.fn.max<number | null>("position").as("max")).where("task_id", "=", opts.task_id).executeTakeFirst();
+      const row = await db
+        .selectFrom("checklist_item")
+        .select((eb) => eb.fn.max<number | null>("position").as("max"))
+        .where("task_id", "=", opts.task_id)
+        .executeTakeFirst();
       return (row?.max ?? -1024) + 1024;
     }
     if (opts.board_id) {
-      const row = await db.selectFrom("list").select((eb) => eb.fn.max<number | null>("position").as("max")).where("board_id", "=", opts.board_id).executeTakeFirst();
+      const row = await db
+        .selectFrom("list")
+        .select((eb) => eb.fn.max<number | null>("position").as("max"))
+        .where("board_id", "=", opts.board_id)
+        .executeTakeFirst();
       return (row?.max ?? -1024) + 1024;
     }
     if (opts.space_id) {
-      const row = await db.selectFrom("board").select((eb) => eb.fn.max<number | null>("position").as("max")).where("space_id", "=", opts.space_id).where("parent_board_id", "is", null).executeTakeFirst();
+      const row = await db
+        .selectFrom("board")
+        .select((eb) => eb.fn.max<number | null>("position").as("max"))
+        .where("space_id", "=", opts.space_id)
+        .where("parent_board_id", "is", null)
+        .executeTakeFirst();
       return (row?.max ?? -1024) + 1024;
     }
     return 0;
@@ -198,12 +211,7 @@ export function createTwoDooRepo(db: Db) {
       .select(["task_tag.task_id", "tag.id as tag_id", "tag.name", "tag.color", "tag.created_at"])
       .where("task_tag.task_id", "in", ids)
       .execute();
-    const checklistRows = await db
-      .selectFrom("checklist_item")
-      .selectAll()
-      .where("task_id", "in", ids)
-      .orderBy("position")
-      .execute();
+    const checklistRows = await db.selectFrom("checklist_item").selectAll().where("task_id", "in", ids).orderBy("position").execute();
     const tagsByTask = new Map<string, TagPayload[]>();
     for (const t of tagRows) {
       const list = tagsByTask.get(t.task_id) ?? [];
@@ -312,7 +320,11 @@ export function createTwoDooRepo(db: Db) {
       }
     }
 
-    const rows = await qb.orderBy("position").orderBy("created_at").limit(filters.limit ?? 1000).execute();
+    const rows = await qb
+      .orderBy("position")
+      .orderBy("created_at")
+      .limit(filters.limit ?? 1000)
+      .execute();
     return hydrateTasks(scope, rows);
   }
 
@@ -339,12 +351,7 @@ export function createTwoDooRepo(db: Db) {
   }
 
   async function createTask(scope: SpaceScope, input: CreateTaskInput): Promise<TaskPayload | null> {
-    const listRow = await db
-      .selectFrom("list")
-      .selectAll()
-      .where("id", "=", input.listId)
-      .where("workspace_id", "=", scope.workspaceId)
-      .executeTakeFirst();
+    const listRow = await db.selectFrom("list").selectAll().where("id", "=", input.listId).where("workspace_id", "=", scope.workspaceId).executeTakeFirst();
     if (!listRow) return null;
 
     const parentPosition = await db
@@ -357,28 +364,31 @@ export function createTwoDooRepo(db: Db) {
 
     const id = `tsk_${ulid()}`;
     const startAt = input.startAt ?? null;
-    await db.insertInto("task").values({
-      id,
-      workspace_id: scope.workspaceId,
-      space_id: listRow.space_id,
-      list_id: input.listId,
-      parent_task_id: input.parentId ?? null,
-      title: input.title,
-      description_html: input.descriptionHtml ?? null,
-      status: "open",
-      priority: input.priority ?? "none",
-      start_at: startAt,
-      end_at: input.endAt ?? startAt,
-      all_day: input.allDay ?? false,
-      recurrence_rule: input.recurrenceRule ?? null,
-      recurrence_next_at: startAt,
-      habit_id: input.habitId ?? null,
-      completed_at: null,
-      assignee_user_id: input.assigneeUserId ?? null,
-      position,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }).execute();
+    await db
+      .insertInto("task")
+      .values({
+        id,
+        workspace_id: scope.workspaceId,
+        space_id: listRow.space_id,
+        list_id: input.listId,
+        parent_task_id: input.parentId ?? null,
+        title: input.title,
+        description_html: input.descriptionHtml ?? null,
+        status: "open",
+        priority: input.priority ?? "none",
+        start_at: startAt,
+        end_at: input.endAt ?? startAt,
+        all_day: input.allDay ?? false,
+        recurrence_rule: input.recurrenceRule ?? null,
+        recurrence_next_at: startAt,
+        habit_id: input.habitId ?? null,
+        completed_at: null,
+        assignee_user_id: input.assigneeUserId ?? null,
+        position,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .execute();
 
     // tags: ids + auto-create names
     const tagIds = new Set(input.tagIds ?? []);
@@ -492,41 +502,47 @@ export function createTwoDooRepo(db: Db) {
       if (nextStart) {
         const duration = row.start_at && row.end_at ? new Date(row.end_at).getTime() - new Date(row.start_at).getTime() : 0;
         const nextId = `tsk_${ulid()}`;
-        await db.insertInto("task").values({
-          id: nextId,
-          workspace_id: row.workspace_id,
-          space_id: row.space_id,
-          list_id: row.list_id,
-          parent_task_id: null,
-          title: row.title,
-          description_html: row.description_html,
-          status: "open",
-          priority: row.priority,
-          start_at: nextStart.toISOString(),
-          end_at: new Date(nextStart.getTime() + duration).toISOString(),
-          all_day: row.all_day,
-          recurrence_rule: row.recurrence_rule,
-          recurrence_next_at: nextStart.toISOString(),
-          habit_id: row.habit_id,
-          completed_at: null,
-          assignee_user_id: row.assignee_user_id,
-          position: row.position,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        }).execute();
+        await db
+          .insertInto("task")
+          .values({
+            id: nextId,
+            workspace_id: row.workspace_id,
+            space_id: row.space_id,
+            list_id: row.list_id,
+            parent_task_id: null,
+            title: row.title,
+            description_html: row.description_html,
+            status: "open",
+            priority: row.priority,
+            start_at: nextStart.toISOString(),
+            end_at: new Date(nextStart.getTime() + duration).toISOString(),
+            all_day: row.all_day,
+            recurrence_rule: row.recurrence_rule,
+            recurrence_next_at: nextStart.toISOString(),
+            habit_id: row.habit_id,
+            completed_at: null,
+            assignee_user_id: row.assignee_user_id,
+            position: row.position,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .execute();
         // copy checklist (unchecked)
         const cl = await db.selectFrom("checklist_item").selectAll().where("task_id", "=", id).orderBy("position").execute();
         for (const item of cl) {
-          await db.insertInto("checklist_item").values({
-            id: `chk_${ulid()}`,
-            workspace_id: row.workspace_id,
-            task_id: nextId,
-            content: item.content,
-            checked: false,
-            position: item.position,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          }).execute();
+          await db
+            .insertInto("checklist_item")
+            .values({
+              id: `chk_${ulid()}`,
+              workspace_id: row.workspace_id,
+              task_id: nextId,
+              content: item.content,
+              checked: false,
+              position: item.position,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            })
+            .execute();
         }
         // copy tags
         const tagLinks = await db.selectFrom("task_tag").select(["task_id", "tag_id"]).where("task_id", "=", id).execute();
@@ -556,7 +572,11 @@ export function createTwoDooRepo(db: Db) {
       const before = await db.selectFrom("task").select("position").where("id", "=", beforeId).executeTakeFirst();
       pos = (before?.position ?? 0) + 1024;
     } else {
-      const max = await db.selectFrom("task").select((eb) => eb.fn.max<number | null>("position").as("max")).where("list_id", "=", targetList).executeTakeFirst();
+      const max = await db
+        .selectFrom("task")
+        .select((eb) => eb.fn.max<number | null>("position").as("max"))
+        .where("list_id", "=", targetList)
+        .executeTakeFirst();
       pos = (max?.max ?? -1024) + 1024;
     }
     const values: Record<string, unknown> = { position: pos, updated_at: new Date().toISOString() };
@@ -569,7 +589,11 @@ export function createTwoDooRepo(db: Db) {
   async function addChecklistItem(scope: SpaceScope, taskId: string, content: string): Promise<ChecklistItemPayload | null> {
     const task = await db.selectFrom("task").selectAll().where("id", "=", taskId).where("workspace_id", "=", scope.workspaceId).executeTakeFirst();
     if (!task) return null;
-    const max = await db.selectFrom("checklist_item").select((eb) => eb.fn.max<number | null>("position").as("max")).where("task_id", "=", taskId).executeTakeFirst();
+    const max = await db
+      .selectFrom("checklist_item")
+      .select((eb) => eb.fn.max<number | null>("position").as("max"))
+      .where("task_id", "=", taskId)
+      .executeTakeFirst();
     const id = `chk_${ulid()}`;
     const row = {
       id,
@@ -585,13 +609,23 @@ export function createTwoDooRepo(db: Db) {
     return rowToChecklist(row);
   }
 
-  async function updateChecklistItem(scope: SpaceScope, id: string, patch: { content?: string; checked?: boolean; position?: number }): Promise<ChecklistItemPayload | null> {
+  async function updateChecklistItem(
+    scope: SpaceScope,
+    id: string,
+    patch: { content?: string; checked?: boolean; position?: number },
+  ): Promise<ChecklistItemPayload | null> {
     const values: Record<string, unknown> = {};
     if (patch.content !== undefined) values.content = patch.content;
     if (patch.checked !== undefined) values.checked = patch.checked;
     if (patch.position !== undefined) values.position = patch.position;
     values.updated_at = new Date().toISOString();
-    const row = await db.updateTable("checklist_item").set(values).where("id", "=", id).where("workspace_id", "=", scope.workspaceId).returningAll().executeTakeFirst();
+    const row = await db
+      .updateTable("checklist_item")
+      .set(values)
+      .where("id", "=", id)
+      .where("workspace_id", "=", scope.workspaceId)
+      .returningAll()
+      .executeTakeFirst();
     return row ? rowToChecklist(row) : null;
   }
 
@@ -622,21 +656,14 @@ export function createTwoDooRepo(db: Db) {
   }
 
   async function listBoards(scope: SpaceScope): Promise<BoardPayload[]> {
-    const boardRows = await db
-      .selectFrom("board")
-      .selectAll()
-      .where("workspace_id", "=", scope.workspaceId)
-      .orderBy("position")
-      .execute();
+    const boardRows = await db.selectFrom("board").selectAll().where("workspace_id", "=", scope.workspaceId).orderBy("position").execute();
     const scoped = scope.spaceIds.length ? boardRows.filter((b) => scope.spaceIds.includes(b.space_id)) : boardRows;
-    const listRows = await db
-      .selectFrom("list")
-      .selectAll()
-      .where("workspace_id", "=", scope.workspaceId)
-      .orderBy("position")
-      .execute();
+    const listRows = await db.selectFrom("list").selectAll().where("workspace_id", "=", scope.workspaceId).orderBy("position").execute();
     const listIds = new Set(listRows.map((l) => l.id));
-    const counts = await countByList(scope, listRows.map((l) => l.id));
+    const counts = await countByList(
+      scope,
+      listRows.map((l) => l.id),
+    );
 
     const boardPayloads = new Map<string, BoardPayload>();
     for (const b of scoped) {
@@ -725,7 +752,10 @@ export function createTwoDooRepo(db: Db) {
     return out;
   }
 
-  async function createBoard(scope: SpaceScope, input: { spaceId: string; parentId?: string | null; name: string; color?: string | null; icon?: string | null }): Promise<BoardPayload | null> {
+  async function createBoard(
+    scope: SpaceScope,
+    input: { spaceId: string; parentId?: string | null; name: string; color?: string | null; icon?: string | null },
+  ): Promise<BoardPayload | null> {
     const id = `brd_${ulid()}`;
     const position = await db
       .selectFrom("board")
@@ -733,25 +763,32 @@ export function createTwoDooRepo(db: Db) {
       .where("space_id", "=", input.spaceId)
       .where("parent_board_id", "=", input.parentId ?? null)
       .executeTakeFirst();
-    await db.insertInto("board").values({
-      id,
-      workspace_id: scope.workspaceId,
-      space_id: input.spaceId,
-      parent_board_id: input.parentId ?? null,
-      name: input.name,
-      color: input.color ?? null,
-      icon: input.icon ?? null,
-      position: (position?.max ?? -1024) + 1024,
-      collapsed: false,
-      archived_at: null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }).execute();
+    await db
+      .insertInto("board")
+      .values({
+        id,
+        workspace_id: scope.workspaceId,
+        space_id: input.spaceId,
+        parent_board_id: input.parentId ?? null,
+        name: input.name,
+        color: input.color ?? null,
+        icon: input.icon ?? null,
+        position: (position?.max ?? -1024) + 1024,
+        collapsed: false,
+        archived_at: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .execute();
     const boards = await listBoards(scope);
     return findBoard(boards, id);
   }
 
-  async function updateBoard(scope: SpaceScope, id: string, patch: { name?: string; color?: string | null; icon?: string | null; parentId?: string | null; position?: number; collapsed?: boolean }): Promise<BoardPayload | null> {
+  async function updateBoard(
+    scope: SpaceScope,
+    id: string,
+    patch: { name?: string; color?: string | null; icon?: string | null; parentId?: string | null; position?: number; collapsed?: boolean },
+  ): Promise<BoardPayload | null> {
     // prevent cycles when re-parenting
     if (patch.parentId !== undefined && patch.parentId !== null) {
       const ids = await descendantBoardIds(scope, id);
@@ -804,28 +841,53 @@ export function createTwoDooRepo(db: Db) {
     return out;
   }
 
-  async function createList(scope: SpaceScope, input: { boardId: string; name: string; color?: string | null; icon?: string | null }): Promise<ListPayload | null> {
+  async function createList(
+    scope: SpaceScope,
+    input: { boardId: string; name: string; color?: string | null; icon?: string | null },
+  ): Promise<ListPayload | null> {
     const board = await db.selectFrom("board").selectAll().where("id", "=", input.boardId).where("workspace_id", "=", scope.workspaceId).executeTakeFirst();
     if (!board) return null;
-    const max = await db.selectFrom("list").select((eb) => eb.fn.max<number | null>("position").as("max")).where("board_id", "=", input.boardId).executeTakeFirst();
+    const max = await db
+      .selectFrom("list")
+      .select((eb) => eb.fn.max<number | null>("position").as("max"))
+      .where("board_id", "=", input.boardId)
+      .executeTakeFirst();
     const id = `lst_${ulid()}`;
-    await db.insertInto("list").values({
+    await db
+      .insertInto("list")
+      .values({
+        id,
+        workspace_id: scope.workspaceId,
+        space_id: board.space_id,
+        board_id: input.boardId,
+        name: input.name,
+        color: input.color ?? null,
+        icon: input.icon ?? null,
+        position: (max?.max ?? -1024) + 1024,
+        archived_at: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .execute();
+    return {
       id,
-      workspace_id: scope.workspaceId,
-      space_id: board.space_id,
-      board_id: input.boardId,
+      boardId: input.boardId,
       name: input.name,
       color: input.color ?? null,
       icon: input.icon ?? null,
       position: (max?.max ?? -1024) + 1024,
-      archived_at: null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }).execute();
-    return { id, boardId: input.boardId, name: input.name, color: input.color ?? null, icon: input.icon ?? null, position: (max?.max ?? -1024) + 1024, openCount: 0, dueTodayCount: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+      openCount: 0,
+      dueTodayCount: 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
   }
 
-  async function updateList(scope: SpaceScope, id: string, patch: { name?: string; color?: string | null; icon?: string | null; boardId?: string; position?: number }): Promise<ListPayload | null> {
+  async function updateList(
+    scope: SpaceScope,
+    id: string,
+    patch: { name?: string; color?: string | null; icon?: string | null; boardId?: string; position?: number },
+  ): Promise<ListPayload | null> {
     const values: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (patch.name !== undefined) values.name = patch.name;
     if (patch.color !== undefined) values.color = patch.color;
@@ -835,7 +897,18 @@ export function createTwoDooRepo(db: Db) {
     await db.updateTable("list").set(values).where("id", "=", id).where("workspace_id", "=", scope.workspaceId).execute();
     const row = await db.selectFrom("list").selectAll().where("id", "=", id).executeTakeFirst();
     if (!row) return null;
-    return { id: row.id, boardId: row.board_id, name: row.name, color: row.color, icon: row.icon, position: row.position, openCount: 0, dueTodayCount: 0, createdAt: iso(row.created_at)!, updatedAt: iso(row.updated_at)! };
+    return {
+      id: row.id,
+      boardId: row.board_id,
+      name: row.name,
+      color: row.color,
+      icon: row.icon,
+      position: row.position,
+      openCount: 0,
+      dueTodayCount: 0,
+      createdAt: iso(row.created_at)!,
+      updatedAt: iso(row.updated_at)!,
+    };
   }
 
   async function deleteList(scope: SpaceScope, id: string): Promise<void> {
@@ -877,18 +950,17 @@ export function createTwoDooRepo(db: Db) {
   // --- habits ------------------------------------------------------------------
 
   async function listHabits(scope: SpaceScope, from?: string, to?: string): Promise<HabitPayload[]> {
-    const rows = await db
-      .selectFrom("habit")
-      .selectAll()
-      .where("workspace_id", "=", scope.workspaceId)
-      .orderBy("created_at")
-      .execute();
+    const rows = await db.selectFrom("habit").selectAll().where("workspace_id", "=", scope.workspaceId).orderBy("created_at").execute();
     const scoped = scope.spaceIds.length ? rows.filter((h) => scope.spaceIds.includes(h.space_id)) : rows;
     if (!scoped.length) return [];
     const logRows = await db
       .selectFrom("habit_log")
       .selectAll()
-      .where("habit_id", "in", scoped.map((h) => h.id))
+      .where(
+        "habit_id",
+        "in",
+        scoped.map((h) => h.id),
+      )
       .execute();
     const byHabit = new Map<string, TwoDooDb["habit_log"][]>();
     for (const log of logRows) {
@@ -937,23 +1009,26 @@ export function createTwoDooRepo(db: Db) {
 
   async function createHabit(scope: SpaceScope, input: CreateHabitInput): Promise<HabitPayload | null> {
     const id = `hbt_${ulid()}`;
-    await db.insertInto("habit").values({
-      id,
-      workspace_id: scope.workspaceId,
-      space_id: input.spaceId,
-      name: input.name,
-      color: input.color ?? null,
-      icon: input.icon ?? null,
-      schedule: input.schedule ?? "daily",
-      interval_days: input.intervalDays ?? null,
-      by_weekday: input.byWeekday ?? null,
-      target_count: input.targetCount ?? 1,
-      goal_streak: input.goalStreak ?? null,
-      direction: input.direction ?? "build",
-      archived_at: null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }).execute();
+    await db
+      .insertInto("habit")
+      .values({
+        id,
+        workspace_id: scope.workspaceId,
+        space_id: input.spaceId,
+        name: input.name,
+        color: input.color ?? null,
+        icon: input.icon ?? null,
+        schedule: input.schedule ?? "daily",
+        interval_days: input.intervalDays ?? null,
+        by_weekday: input.byWeekday ?? null,
+        target_count: input.targetCount ?? 1,
+        goal_streak: input.goalStreak ?? null,
+        direction: input.direction ?? "build",
+        archived_at: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .execute();
     const habits = await listHabits(scope);
     return habits.find((h) => h.id === id) ?? null;
   }
@@ -1120,7 +1195,8 @@ function computeStreak(h: TwoDooDb["habit"], logs: TwoDooDb["habit_log"][]): num
     const key = toDayKey(cursor);
     if (days === null || days.includes(cursor.getDay())) {
       if (met.has(key)) streak += 1;
-      else if (i > 0) break; // a scheduled day missed in the past ends the streak
+      else if (i > 0)
+        break; // a scheduled day missed in the past ends the streak
       else if (!met.has(key)) {
         // today not yet done — keep looking back, don't break yet
       }
@@ -1132,7 +1208,10 @@ function computeStreak(h: TwoDooDb["habit"], logs: TwoDooDb["habit_log"][]): num
 
 function computeBestStreak(h: TwoDooDb["habit"], logs: TwoDooDb["habit_log"][]): number {
   const days = scheduledDays(h);
-  const met = logs.filter((l) => dayMet(h, logs, l.log_date)).map((l) => l.log_date).sort();
+  const met = logs
+    .filter((l) => dayMet(h, logs, l.log_date))
+    .map((l) => l.log_date)
+    .sort();
   if (!met.length) return 0;
   let best = 1;
   let run = 1;

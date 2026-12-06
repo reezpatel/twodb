@@ -69,9 +69,7 @@ export async function provisionAppDatabase(
     await client.query(`GRANT ALL ON ALL SEQUENCES IN SCHEMA ${client.escapeIdentifier(schema)} TO ${client.escapeIdentifier(role)}`);
     await client.query(`ALTER ROLE ${client.escapeIdentifier(role)} SET search_path = ${client.escapeIdentifier(schema)}`);
     // Default privileges so future tables the app creates stay owned/grantable the same way.
-    await client.query(
-      `ALTER DEFAULT PRIVILEGES IN SCHEMA ${client.escapeIdentifier(schema)} GRANT ALL ON TABLES TO ${client.escapeIdentifier(role)}`,
-    );
+    await client.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA ${client.escapeIdentifier(schema)} GRANT ALL ON TABLES TO ${client.escapeIdentifier(role)}`);
   } finally {
     await client.end();
   }

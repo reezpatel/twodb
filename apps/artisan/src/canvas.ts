@@ -3,7 +3,12 @@ import type { ArtisanRepo } from "./db/repository.js";
 import type { ToolSpec } from "./ws/agent-loop.js";
 
 export const PAINTRESS_APP = "paintress";
-export type ServiceFetch = (audience: string, workspaceId: string, path: string, init?: RequestInit & { scopes?: string[]; act?: { type: string; id: string } }) => Promise<Response>;
+export type ServiceFetch = (
+  audience: string,
+  workspaceId: string,
+  path: string,
+  init?: RequestInit & { scopes?: string[]; act?: { type: string; id: string } },
+) => Promise<Response>;
 
 /** Plain service tokens may only reach another app's /_svc/* surface — the
  * gateway 403s everything else. Canvas routes are regular /api endpoints, so
@@ -56,8 +61,13 @@ export async function fetchCanvasContent(canvas: CanvasClient, workspaceId: stri
   const response = await canvas.fetch(workspaceId, `/api/boards/${encodeURIComponent(row.resource_id)}`);
   const body = await responseJson<{ doc: { markdown: string; version: number } | null }>(response);
   return {
-    id: row.id, title: row.title, type: row.type, resourceId: row.resource_id,
-    markdown: body.doc?.markdown ?? "", version: body.doc?.version ?? 0, updatedAt: row.updated_at,
+    id: row.id,
+    title: row.title,
+    type: row.type,
+    resourceId: row.resource_id,
+    markdown: body.doc?.markdown ?? "",
+    version: body.doc?.version ?? 0,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -68,7 +78,8 @@ export function canvasTools(canvas?: CanvasClient): ToolSpec[] {
   return [
     {
       name: "update_canvas",
-      description: "Creates or updates a document in the Canvas tab. Pass the FULL Markdown content each time; an existing document with the same title is replaced.",
+      description:
+        "Creates or updates a document in the Canvas tab. Pass the FULL Markdown content each time; an existing document with the same title is replaced.",
       parameters: {
         type: "object",
         properties: {
@@ -80,7 +91,9 @@ export function canvasTools(canvas?: CanvasClient): ToolSpec[] {
       async execute(args, ctx) {
         const cv = canvas ?? ctx.canvas;
         if (!cv) throw new Error("canvas integration unavailable");
-        const title = String(args.title ?? "").trim().slice(0, 120);
+        const title = String(args.title ?? "")
+          .trim()
+          .slice(0, 120);
         if (!title) throw new Error("title is required");
         const content = String(args.content ?? "");
         const owner = canvasOwner(ctx.session, ctx.agent);
@@ -88,7 +101,9 @@ export function canvasTools(canvas?: CanvasClient): ToolSpec[] {
 
         if (existing) {
           const response = await cv.fetch(ctx.session.workspace_id, `/api/boards/${encodeURIComponent(existing.resource_id)}/doc`, {
-            method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ markdown: content }),
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ markdown: content }),
           });
           await responseJson(response);
           await ctx.repo.touchCanvas(existing.id);
@@ -97,16 +112,23 @@ export function canvasTools(canvas?: CanvasClient): ToolSpec[] {
         }
 
         const response = await cv.fetch(ctx.session.workspace_id, "/api/boards", {
-          method: "POST", headers: { "content-type": "application/json" },
+          method: "POST",
+          headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            name: title, kind: "doc", markdown: content,
-            groupName: canvasGroupName(ctx.session, ctx.agent), spaceId: ctx.session.space_id,
+            name: title,
+            kind: "doc",
+            markdown: content,
+            groupName: canvasGroupName(ctx.session, ctx.agent),
+            spaceId: ctx.session.space_id,
           }),
         });
         const board = await responseJson<{ id: string }>(response);
         const row = await ctx.repo.createCanvas({
           workspaceId: ctx.session.workspace_id,
-          ...(owner), type: "doc", title, resourceId: board.id,
+          ...owner,
+          type: "doc",
+          title,
+          resourceId: board.id,
         });
         ctx.emit({ type: "canvas", canvasId: row.id });
         return `canvas created: ${title}`;
@@ -156,7 +178,10 @@ export function canvasTools(canvas?: CanvasClient): ToolSpec[] {
         if (!title) throw new Error("title is required");
         const row = await ctx.repo.findCanvas(ctx.session.workspace_id, canvasOwner(ctx.session, ctx.agent), title);
         if (!row) return `no canvas document titled "${title}"`;
-        await cv.fetch(ctx.session.workspace_id, `/api/boards/${encodeURIComponent(row.resource_id)}`, { method: "DELETE" }).then(responseJson).catch(() => undefined);
+        await cv
+          .fetch(ctx.session.workspace_id, `/api/boards/${encodeURIComponent(row.resource_id)}`, { method: "DELETE" })
+          .then(responseJson)
+          .catch(() => undefined);
         await ctx.repo.deleteCanvas(ctx.session.workspace_id, row.id);
         ctx.emit({ type: "canvas", canvasId: row.id });
         return `canvas deleted: ${title}`;
@@ -165,9 +190,7 @@ export function canvasTools(canvas?: CanvasClient): ToolSpec[] {
   ];
 }
 
-export async function listCanvasContent(input: {
-  repo: ArtisanRepo; canvas: CanvasClient; session: SessionRow; agent: AgentRow;
-}): Promise<CanvasContent[]> {
+export async function listCanvasContent(input: { repo: ArtisanRepo; canvas: CanvasClient; session: SessionRow; agent: AgentRow }): Promise<CanvasContent[]> {
   const rows = await input.repo.listCanvases(input.session.workspace_id, canvasOwner(input.session, input.agent));
   const fetched = await Promise.all(rows.map((row) => fetchCanvasContent(input.canvas, input.session.workspace_id, row).catch(() => null)));
   return fetched.filter((row): row is CanvasContent => row !== null);

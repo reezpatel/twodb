@@ -48,4 +48,3 @@ export function PinProperties({ pin }: { pin: PinDto }) {
     </dl>
   );
 }
-

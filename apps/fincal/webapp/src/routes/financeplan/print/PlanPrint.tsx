@@ -8,9 +8,17 @@ import { DetailPage, TablePage } from "./sections/TablePage";
 import { ScheduleTable, TrackerPages, savingSteps } from "./sections/TrackerPages";
 import { H2, Page } from "./primitives";
 
-interface Props { r: PlanSuccess; input: PlanInput; spaceName: string; /** ISO yyyy-mm-dd the plan was prepared. */ date: string }
+interface Props {
+  r: PlanSuccess;
+  input: PlanInput;
+  spaceName: string;
+  /** ISO yyyy-mm-dd the plan was prepared. */ date: string;
+}
 
-const PREPARED = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS_SHORT[(m || 1) - 1]} ${y}`; };
+const PREPARED = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS_SHORT[(m || 1) - 1]} ${y}`;
+};
 
 /**
  * The printed plan. Hidden on screen; only rendered in the browser's print dialog (Save as PDF…).
@@ -44,9 +52,13 @@ const PCTS = [10, 25, 50, 75, 100];
 function Milestones({ r, steps }: { r: PlanSuccess; steps: { from: number; total: number }[] }) {
   const startAge = r.years[0]!.age;
   const marks = PCTS.map((p) => (r.totalContributed * p) / 100);
-  let cum = 0, si = 0;
+  let cum = 0,
+    si = 0;
   const rows = marks.map((mark) => {
-    while (si < steps.length - 1 && cum + steps[si]!.total < mark) { cum += steps[si]!.total; si++; }
+    while (si < steps.length - 1 && cum + steps[si]!.total < mark) {
+      cum += steps[si]!.total;
+      si++;
+    }
     const from = steps[si]!.from;
     return { amount: mark, age: startAge + from / 12, yearsIn: from / 12 };
   });
@@ -57,7 +69,9 @@ function Milestones({ r, steps }: { r: PlanSuccess; steps: { from: number; total
         <div key={i} style={{ border: "1px solid #cfc8b8", borderRadius: 4, padding: "8px 10px", textAlign: "center" }}>
           <div style={{ fontSize: 7.5, textTransform: "uppercase", letterSpacing: 0.5, color: "#5f5b54" }}>{PCTS[i]}% of contributions</div>
           <div style={{ fontSize: 12, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>₹{fmt(x.amount)}</div>
-          <div style={{ fontSize: 8, color: "#5f5b54", marginTop: 2 }}>by age {x.age.toFixed(x.age % 1 ? 1 : 0)} · {x.yearsIn.toFixed(0)} yrs in</div>
+          <div style={{ fontSize: 8, color: "#5f5b54", marginTop: 2 }}>
+            by age {x.age.toFixed(x.age % 1 ? 1 : 0)} · {x.yearsIn.toFixed(0)} yrs in
+          </div>
         </div>
       ))}
     </div>

@@ -21,7 +21,12 @@ export interface PollerOptions {
   /** Platform services for templates (absent without a control plane). */
   hostFor?: (workspaceId: string, instanceId: string) => ConnectorHost | undefined;
   /** Runs a template health check and maps the outcome to a status (never throws). */
-  evaluateHealth?: (template: ConnectorTemplate, workspaceId: string, instanceId: string, config: Record<string, string>) => Promise<{ status: InstanceStatus; message: string | null }>;
+  evaluateHealth?: (
+    template: ConnectorTemplate,
+    workspaceId: string,
+    instanceId: string,
+    config: Record<string, string>,
+  ) => Promise<{ status: InstanceStatus; message: string | null }>;
 }
 
 export function startPoller(opts: PollerOptions): { stop(): void } {
@@ -36,7 +41,11 @@ export function startPoller(opts: PollerOptions): { stop(): void } {
     async getState() {
       const s = await repo.state.get(row.id);
       if (!s) return null;
-      try { return JSON.parse(s.state_json); } catch { return null; }
+      try {
+        return JSON.parse(s.state_json);
+      } catch {
+        return null;
+      }
     },
     async setState(state) {
       await repo.state.set(row.workspace_id, row.id, JSON.stringify(state));
@@ -45,7 +54,9 @@ export function startPoller(opts: PollerOptions): { stop(): void } {
       await publish(row.workspace_id, row.id, event, payload);
     },
     log: (message) => log(`connector ${row.name}`, message),
-    async setStatus(status, message = null) { await repo.instances.setHealth(row.workspace_id, row.id, status, message); },
+    async setStatus(status, message = null) {
+      await repo.instances.setHealth(row.workspace_id, row.id, status, message);
+    },
   });
 
   const getLiveByInstance = async (instanceId: string) => {
@@ -97,7 +108,9 @@ export function startPoller(opts: PollerOptions): { stop(): void } {
         const checkedAt = row.health_checked_at ? new Date(row.health_checked_at).getTime() : 0;
         if (now - checkedAt >= template.recheckIntervalMs) {
           inFlight.add(row.id);
-          void recheckOne(row.id).catch((err) => log(`poller: recheck of ${row.name} failed`, (err as Error).message)).finally(() => inFlight.delete(row.id));
+          void recheckOne(row.id)
+            .catch((err) => log(`poller: recheck of ${row.name} failed`, (err as Error).message))
+            .finally(() => inFlight.delete(row.id));
           continue;
         }
       }

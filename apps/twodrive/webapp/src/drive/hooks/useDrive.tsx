@@ -55,7 +55,7 @@ export function DriveProvider({ children }: { children: ReactNode }) {
       setStorages(res.storages);
       setTreeError(null);
       // Keep the active storage valid.
-      setActiveStorageId((cur) => (cur && res.storages.some((s) => s.id === cur) ? cur : res.storages[0]?.id ?? null));
+      setActiveStorageId((cur) => (cur && res.storages.some((s) => s.id === cur) ? cur : (res.storages[0]?.id ?? null)));
     } catch (e) {
       setTreeError(e instanceof Error ? e.message : String(e));
     } finally {

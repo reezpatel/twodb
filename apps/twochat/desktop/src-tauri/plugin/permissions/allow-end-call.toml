@@ -1,0 +1,2 @@
+description = "End or decline a native DM call"
+command = "endCall"

@@ -8,7 +8,10 @@ export const cardCls = "rounded-md border border-outline bg-card";
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-xl font-semibold">{title}</h1>{subtitle ? <p className="text-sm text-ink-muted">{subtitle}</p> : null}</div>
+      <div>
+        <h1 className="text-xl font-semibold">{title}</h1>
+        {subtitle ? <p className="text-sm text-ink-muted">{subtitle}</p> : null}
+      </div>
       <div className="flex flex-wrap items-center gap-2">{actions}</div>
     </div>
   );
@@ -21,7 +24,12 @@ export function Page({ children, wide }: { children: ReactNode; wide?: boolean }
 export function Section({ title, actions, children, className = "" }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`${cardCls} p-4 ${className}`}>
-      {title || actions ? <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">{title}</h2>{actions}</div> : null}
+      {title || actions ? (
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{title}</h2>
+          {actions}
+        </div>
+      ) : null}
       {children}
     </section>
   );
@@ -38,7 +46,17 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
   );
 }
 
-export function Progress({ pct, color = "var(--color-ion-deep, #6366f1)", over = false, className = "" }: { pct: number; color?: string; over?: boolean; className?: string }) {
+export function Progress({
+  pct,
+  color = "var(--color-ion-deep, #6366f1)",
+  over = false,
+  className = "",
+}: {
+  pct: number;
+  color?: string;
+  over?: boolean;
+  className?: string;
+}) {
   return (
     <div className={`h-2 w-full overflow-hidden rounded-full bg-paper-grid ${className}`}>
       <div className="h-full rounded-full transition-all" style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: over ? "#ef4444" : color }} />
@@ -61,13 +79,21 @@ export const Spinner = ({ label = "Loading…" }: { label?: string }) => <div cl
 /** Label + control + optional hint. A single form-control child is linked to the label (id/htmlFor) for a11y. */
 export function Field({ label, children, hint, className = "" }: { label: string; children: ReactNode; hint?: string; className?: string }) {
   const id = useId();
-  let control = children, htmlFor: string | undefined;
-  const isControl = isValidElement(children) && (children.type === Input || (typeof children.type === "string" && ["input", "select", "textarea"].includes(children.type)));
+  let control = children,
+    htmlFor: string | undefined;
+  const isControl =
+    isValidElement(children) && (children.type === Input || (typeof children.type === "string" && ["input", "select", "textarea"].includes(children.type)));
   if (isControl) {
     control = cloneElement(children as ReactElement<ComponentPropsWithoutRef<"input">>, { id });
     htmlFor = id;
   }
-  return <div className={className}><Label htmlFor={htmlFor}>{label}</Label>{control}{hint ? <p className="mt-1 text-xs text-ink-muted">{hint}</p> : null}</div>;
+  return (
+    <div className={className}>
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {control}
+      {hint ? <p className="mt-1 text-xs text-ink-muted">{hint}</p> : null}
+    </div>
+  );
 }
 
 export function Swatch({ color, size = 10 }: { color: string; size?: number }) {
@@ -78,7 +104,14 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
   return (
     <div className="inline-flex rounded-md border border-outline bg-paper p-0.5">
       {options.map((o) => (
-        <button key={o.id} type="button" onClick={() => onChange(o.id)} className={`rounded-sm px-3 py-1 text-sm ${value === o.id ? "bg-stone font-medium text-ink" : "text-ink-muted hover:text-ink"}`}>{o.label}</button>
+        <button
+          key={o.id}
+          type="button"
+          onClick={() => onChange(o.id)}
+          className={`rounded-sm px-3 py-1 text-sm ${value === o.id ? "bg-stone font-medium text-ink" : "text-ink-muted hover:text-ink"}`}
+        >
+          {o.label}
+        </button>
       ))}
     </div>
   );

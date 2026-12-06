@@ -2,12 +2,7 @@ import { cn } from "../lib/cn.js";
 import type { Scope, Space } from "../lib/toolkit-client.js";
 
 /** Toggle chips: "All spaces" or a multi-select of specific spaces. */
-export function ScopePicker({ spaces, value, onChange, disabled }: {
-  spaces: Space[];
-  value: Scope;
-  onChange: (scope: Scope) => void;
-  disabled?: boolean;
-}) {
+export function ScopePicker({ spaces, value, onChange, disabled }: { spaces: Space[]; value: Scope; onChange: (scope: Scope) => void; disabled?: boolean }) {
   const known = new Set(spaces.map((s) => s.id));
   const chips = [...spaces, ...value.ids.filter((id) => !known.has(id)).map((id) => ({ id, name: id }))];
 

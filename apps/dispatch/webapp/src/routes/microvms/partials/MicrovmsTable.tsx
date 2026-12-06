@@ -20,22 +20,36 @@ export function MicrovmsTable(props: MicrovmsTableProps) {
       {!props.vms.length ? (
         <TableEmpty>No MicroVMs yet.</TableEmpty>
       ) : (
-        <DataTable columns={["Identifier", "Status", { label: "Runner", mobile: false }, { label: "Boots", mobile: false }, { label: "Last active", mobile: false }, ""]}>
+        <DataTable
+          columns={["Identifier", "Status", { label: "Runner", mobile: false }, { label: "Boots", mobile: false }, { label: "Last active", mobile: false }, ""]}
+        >
           {props.vms.map((vm) => {
             const tone = vm.status === "running" ? "success" : vm.status === "failed" ? "danger" : "neutral";
             return (
               <Tr key={vm.id} onClick={() => props.onOpen(vm)}>
                 <Td className="font-medium text-ink">{vm.identifier}</Td>
-                <Td><Badge tone={tone}>{vm.status}</Badge></Td>
-                <Td hideOnMobile className="text-ink-muted">{vm.runnerName ?? vm.runnerId}</Td>
-                <Td hideOnMobile className="text-ink-muted">{vm.bootCount}</Td>
-                <Td hideOnMobile className="text-ink-muted">{formatRelative(vm.lastActiveAt)}</Td>
+                <Td>
+                  <Badge tone={tone}>{vm.status}</Badge>
+                </Td>
+                <Td hideOnMobile className="text-ink-muted">
+                  {vm.runnerName ?? vm.runnerId}
+                </Td>
+                <Td hideOnMobile className="text-ink-muted">
+                  {vm.bootCount}
+                </Td>
+                <Td hideOnMobile className="text-ink-muted">
+                  {formatRelative(vm.lastActiveAt)}
+                </Td>
                 <Td className="text-right">
                   <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                     {vm.status === "running" ? (
                       <>
-                        <Button size="sm" variant="ghost" disabled={props.busy} onClick={() => props.onShutdown(vm, true)}>Stop & archive</Button>
-                        <Button size="sm" variant="ghost" disabled={props.busy} onClick={() => props.onShutdown(vm, false)}>Stop</Button>
+                        <Button size="sm" variant="ghost" disabled={props.busy} onClick={() => props.onShutdown(vm, true)}>
+                          Stop & archive
+                        </Button>
+                        <Button size="sm" variant="ghost" disabled={props.busy} onClick={() => props.onShutdown(vm, false)}>
+                          Stop
+                        </Button>
                       </>
                     ) : (
                       // Boot on the same identifier = resume with /app restored.

@@ -19,22 +19,28 @@ export function NotesSection({ sessionId }: { sessionId: string }) {
     setLoaded(false);
     setText("");
     dirty.current = false;
-    void artisanClient.getSession(sessionId).then((d) => {
-      // Don't clobber text typed while the fetch was in flight.
-      if (!dirty.current) setText(d.notes ?? "");
-      setLoaded(true);
-    }).catch(() => setLoaded(true));
+    void artisanClient
+      .getSession(sessionId)
+      .then((d) => {
+        // Don't clobber text typed while the fetch was in flight.
+        if (!dirty.current) setText(d.notes ?? "");
+        setLoaded(true);
+      })
+      .catch(() => setLoaded(true));
   }, [sessionId]);
 
-  const save = useCallback(async (value: string) => {
-    setSaving("saving");
-    try {
-      await artisanClient.updateSession(sessionId, { notes: value || null });
-      setSaving("saved");
-    } catch {
-      setSaving("error");
-    }
-  }, [sessionId]);
+  const save = useCallback(
+    async (value: string) => {
+      setSaving("saving");
+      try {
+        await artisanClient.updateSession(sessionId, { notes: value || null });
+        setSaving("saved");
+      } catch {
+        setSaving("error");
+      }
+    },
+    [sessionId],
+  );
 
   const onChange = (value: string) => {
     dirty.current = true;
@@ -44,9 +50,12 @@ export function NotesSection({ sessionId }: { sessionId: string }) {
   };
 
   // Flush a pending save on unmount / session switch.
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, [sessionId]);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [sessionId],
+  );
 
   return (
     // Explicit bottom border: Notes is often the last child, where the default `last:border-b-0` would drop it.

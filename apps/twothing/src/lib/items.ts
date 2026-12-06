@@ -189,7 +189,13 @@ export { resolveLabel };
 
 const cleanList = (xs: string[] | undefined) => (xs ? [...new Set(xs.map((x) => x.trim()).filter(Boolean))] : undefined);
 const cleanSpecs = (s: Record<string, string> | undefined) =>
-  s ? Object.fromEntries(Object.entries(s).filter(([k, v]) => k.trim() && v.trim()).map(([k, v]) => [k.trim(), v.trim()])) : undefined;
+  s
+    ? Object.fromEntries(
+        Object.entries(s)
+          .filter(([k, v]) => k.trim() && v.trim())
+          .map(([k, v]) => [k.trim(), v.trim()]),
+      )
+    : undefined;
 
 export async function createItem(db: Kysely<TwoThingDb>, ws: string, userId: string | null, input: ItemInput) {
   let code = await resolveLabel(db, ws, input.code);
@@ -224,9 +230,21 @@ export async function createItem(db: Kysely<TwoThingDb>, ws: string, userId: str
   };
   await db
     .insertInto("tt_item")
-    .values({ ...row, tags: JSON.stringify(row.tags), barcodes: JSON.stringify(row.barcodes), specs: JSON.stringify(row.specs), image_ids: JSON.stringify(row.image_ids) } as never)
+    .values({
+      ...row,
+      tags: JSON.stringify(row.tags),
+      barcodes: JSON.stringify(row.barcodes),
+      specs: JSON.stringify(row.specs),
+      image_ids: JSON.stringify(row.image_ids),
+    } as never)
     .execute();
-  await logActivity(db, ws, userId, { targetKind: "item", targetId: row.id, targetName: row.name, action: "created", detail: { quantity: row.quantity, unit: row.unit } });
+  await logActivity(db, ws, userId, {
+    targetKind: "item",
+    targetId: row.id,
+    targetName: row.name,
+    action: "created",
+    detail: { quantity: row.quantity, unit: row.unit },
+  });
   return row;
 }
 
@@ -286,7 +304,12 @@ export async function updateItem(db: Kysely<TwoThingDb>, ws: string, userId: str
 
   if (Object.keys(set).length === 0) return prev;
   set.updated_at = new Date();
-  await db.updateTable("tt_item").set(set as never).where("id", "=", id).where("workspace_id", "=", ws).execute();
+  await db
+    .updateTable("tt_item")
+    .set(set as never)
+    .where("id", "=", id)
+    .where("workspace_id", "=", ws)
+    .execute();
 
   const name = (set.name as string) ?? prev.name;
   if (changed.length) await logActivity(db, ws, userId, { targetKind: "item", targetId: id, targetName: name, action: "updated", detail: { fields: changed } });
@@ -306,11 +329,24 @@ export async function updateItem(db: Kysely<TwoThingDb>, ws: string, userId: str
       action: "moved",
       detail: { from: tree.pathText(prev.location_id) || null, to: tree.pathText(set.location_id as string | null) || null, toId: set.location_id ?? null },
     });
-  if (codeChanged) await logActivity(db, ws, userId, { targetKind: "item", targetId: id, targetName: name, action: "labeled", detail: { from: prev.code, to: set.code ?? null } });
+  if (codeChanged)
+    await logActivity(db, ws, userId, {
+      targetKind: "item",
+      targetId: id,
+      targetName: name,
+      action: "labeled",
+      detail: { from: prev.code, to: set.code ?? null },
+    });
   return getItemRow(db, ws, id);
 }
 
-export async function adjustQuantity(db: Kysely<TwoThingDb>, ws: string, userId: string | null, id: string, body: { delta?: number; set?: number; reason?: string }) {
+export async function adjustQuantity(
+  db: Kysely<TwoThingDb>,
+  ws: string,
+  userId: string | null,
+  id: string,
+  body: { delta?: number; set?: number; reason?: string },
+) {
   const prev = await getItemRow(db, ws, id);
   const from = Number(prev.quantity);
   const to = body.set !== undefined ? body.set : from + (body.delta ?? 0);
@@ -330,7 +366,12 @@ export async function adjustQuantity(db: Kysely<TwoThingDb>, ws: string, userId:
 
 export async function moveItems(db: Kysely<TwoThingDb>, ws: string, userId: string | null, ids: string[], locationId: string | null, tree: LocationTree) {
   await requireLocation(db, ws, locationId);
-  const rows = await db.selectFrom("tt_item").selectAll().where("workspace_id", "=", ws).where("id", "in", ids.length ? ids : ["-"]).execute();
+  const rows = await db
+    .selectFrom("tt_item")
+    .selectAll()
+    .where("workspace_id", "=", ws)
+    .where("id", "in", ids.length ? ids : ["-"])
+    .execute();
   const moving = rows.filter((r) => r.location_id !== locationId);
   if (!moving.length) return 0;
   await db
@@ -358,7 +399,13 @@ export async function deleteItem(db: Kysely<TwoThingDb>, ws: string, userId: str
   const prev = await getItemRow(db, ws, id);
   await db.deleteFrom("tt_item").where("id", "=", id).where("workspace_id", "=", ws).execute();
   if (prev.image_ids?.length) await db.deleteFrom("tt_image").where("workspace_id", "=", ws).where("id", "in", prev.image_ids).execute();
-  await logActivity(db, ws, userId, { targetKind: "item", targetId: id, targetName: prev.name, action: "deleted", detail: { code: prev.code, quantity: Number(prev.quantity) } });
+  await logActivity(db, ws, userId, {
+    targetKind: "item",
+    targetId: id,
+    targetName: prev.name,
+    action: "deleted",
+    detail: { code: prev.code, quantity: Number(prev.quantity) },
+  });
 }
 
 export async function listTags(db: Kysely<TwoThingDb>, ws: string) {

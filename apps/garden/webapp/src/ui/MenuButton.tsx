@@ -2,7 +2,15 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "@twodb/blocks";
 
 /** A row inside a popover menu (icon + label + optional trailing content). */
-export function MenuButton({ icon, children, trailing, danger, active, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { icon?: ReactNode; trailing?: ReactNode; danger?: boolean; active?: boolean }) {
+export function MenuButton({
+  icon,
+  children,
+  trailing,
+  danger,
+  active,
+  className,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { icon?: ReactNode; trailing?: ReactNode; danger?: boolean; active?: boolean }) {
   return (
     <button
       type="button"

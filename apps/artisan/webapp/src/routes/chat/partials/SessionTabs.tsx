@@ -21,7 +21,12 @@ export function SessionTabs(props: { active: SessionTabId; onChange: (id: Sessio
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" data-slot="session-tabs-menu" aria-label={`View: ${current.label}`} className="flex h-8 items-center gap-1.5 rounded-md bg-surface-muted px-2.5 text-[13px] text-ink">
+          <button
+            type="button"
+            data-slot="session-tabs-menu"
+            aria-label={`View: ${current.label}`}
+            className="flex h-8 items-center gap-1.5 rounded-md bg-surface-muted px-2.5 text-[13px] text-ink"
+          >
             <current.icon className="size-4" />
             {current.label}
             <ChevronDown className="size-3.5 text-ink-muted" />

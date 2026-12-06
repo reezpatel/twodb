@@ -106,9 +106,7 @@ export function createS3Driver(config: S3DriverConfig): StorageDriver {
     async stream(path, range) {
       const client = await clientPromise;
       const { GetObjectCommand } = await import("@aws-sdk/client-s3");
-      const res = await client.send(
-        new GetObjectCommand({ Bucket: bucket, Key: path, ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}) }),
-      );
+      const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: path, ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}) }));
       // Newer @aws-sdk/client-s3 returns a Node Readable (ChecksumStream); older
       // builds return a web ReadableStream. Handle both.
       const body = res.Body as unknown;

@@ -41,7 +41,12 @@ export function validateScope(scope: McpScope): string | null {
   return null;
 }
 
-export interface McpImportDraft { name: string; url: string; transport: McpTransport; headers: Record<string, string> }
+export interface McpImportDraft {
+  name: string;
+  url: string;
+  transport: McpTransport;
+  headers: Record<string, string>;
+}
 
 /**
  * Parses the standard `{ "mcpServers": { <name>: { type: "http"|"sse", url, headers } } }`
@@ -50,7 +55,11 @@ export interface McpImportDraft { name: string; url: string; transport: McpTrans
  */
 export function parseMcpServersJson(input: unknown): { drafts: McpImportDraft[]; skipped: Array<{ name: string; reason: string }> } | { error: string } {
   if (typeof input === "string") {
-    try { input = JSON.parse(input); } catch { return { error: "not valid JSON" }; }
+    try {
+      input = JSON.parse(input);
+    } catch {
+      return { error: "not valid JSON" };
+    }
   }
   const record = input as Record<string, unknown> | null;
   if (!record || typeof record !== "object" || Array.isArray(record)) return { error: "expected a JSON object" };
@@ -60,23 +69,36 @@ export function parseMcpServersJson(input: unknown): { drafts: McpImportDraft[];
   const drafts: McpImportDraft[] = [];
   const skipped: Array<{ name: string; reason: string }> = [];
   for (const [name, raw] of Object.entries(root)) {
-    if (!NAME_RE.test(name)) { skipped.push({ name, reason: "name must be letters, digits, _ or -" }); continue; }
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) { skipped.push({ name, reason: "entry is not an object" }); continue; }
+    if (!NAME_RE.test(name)) {
+      skipped.push({ name, reason: "name must be letters, digits, _ or -" });
+      continue;
+    }
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      skipped.push({ name, reason: "entry is not an object" });
+      continue;
+    }
     const e = raw as { type?: unknown; url?: unknown; headers?: unknown; command?: unknown };
     if (typeof e.url !== "string" || !e.url.trim()) {
       skipped.push({ name, reason: e.type === "stdio" || e.command !== undefined ? "stdio servers are not supported — use an http/sse URL" : "missing url" });
       continue;
     }
     const url = validUrl(e.url);
-    if (!url) { skipped.push({ name, reason: `invalid url "${e.url}"` }); continue; }
+    if (!url) {
+      skipped.push({ name, reason: `invalid url "${e.url}"` });
+      continue;
+    }
     const headers: Record<string, string> = {};
     if (e.headers && typeof e.headers === "object" && !Array.isArray(e.headers)) {
       for (const [k, v] of Object.entries(e.headers as Record<string, unknown>)) {
-        if (typeof v !== "string") { skipped.push({ name, reason: "header values must be strings" }); continue; }
+        if (typeof v !== "string") {
+          skipped.push({ name, reason: "header values must be strings" });
+          continue;
+        }
         headers[k.trim()] = v;
       }
     }
-    const transport: McpTransport = e.type === "sse" ? "sse" : e.type === "http" || e.type === "streamable-http" || e.type === "streamableHttp" ? "http" : "auto";
+    const transport: McpTransport =
+      e.type === "sse" ? "sse" : e.type === "http" || e.type === "streamable-http" || e.type === "streamableHttp" ? "http" : "auto";
     drafts.push({ name, url, transport, headers });
   }
   return { drafts, skipped };

@@ -75,30 +75,16 @@ export function MessageBubble(props: MessageBubbleProps) {
   const isMine = props.isMine === true;
 
   const actions = [
-    props.copyText
-      ? { key: "copy", label: hasCopied ? "Copied" : "Copy", active: hasCopied, icon: hasCopied ? Check : Copy, onClick: copy }
-      : null,
-    props.onReply
-      ? { key: "reply", label: "Reply", active: false, icon: MessageSquare, onClick: props.onReply }
-      : null,
-    props.onReact
-      ? { key: "react", label: "React", active: false, icon: Smile, onClick: () => props.onReact?.("🎉") }
-      : null,
-    props.onVote && !isMine
-      ? { key: "up", label: "Good response", active: vote === "up", icon: ThumbsUp, onClick: () => castVote("up") }
-      : null,
-    props.onVote && !isMine
-      ? { key: "down", label: "Bad response", active: vote === "down", icon: ThumbsDown, onClick: () => castVote("down") }
-      : null,
-    props.onPin
-      ? { key: "pin", label: props.isPinned ? "Unpin" : "Pin", active: props.isPinned === true, icon: Pin, onClick: props.onPin }
-      : null,
+    props.copyText ? { key: "copy", label: hasCopied ? "Copied" : "Copy", active: hasCopied, icon: hasCopied ? Check : Copy, onClick: copy } : null,
+    props.onReply ? { key: "reply", label: "Reply", active: false, icon: MessageSquare, onClick: props.onReply } : null,
+    props.onReact ? { key: "react", label: "React", active: false, icon: Smile, onClick: () => props.onReact?.("🎉") } : null,
+    props.onVote && !isMine ? { key: "up", label: "Good response", active: vote === "up", icon: ThumbsUp, onClick: () => castVote("up") } : null,
+    props.onVote && !isMine ? { key: "down", label: "Bad response", active: vote === "down", icon: ThumbsDown, onClick: () => castVote("down") } : null,
+    props.onPin ? { key: "pin", label: props.isPinned ? "Unpin" : "Pin", active: props.isPinned === true, icon: Pin, onClick: props.onPin } : null,
     props.onSave
       ? { key: "save", label: props.isSaved ? "Remove from saved" : "Save", active: props.isSaved === true, icon: Bookmark, onClick: props.onSave }
       : null,
-    props.onDelete
-      ? { key: "delete", label: "Delete", active: false, icon: Trash2, onClick: props.onDelete }
-      : null,
+    props.onDelete ? { key: "delete", label: "Delete", active: false, icon: Trash2, onClick: props.onDelete } : null,
   ].filter((action): action is NonNullable<typeof action> => action !== null);
 
   return (

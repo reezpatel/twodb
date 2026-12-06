@@ -16,13 +16,24 @@ export function LoginWithTwoDbButton(props: { label?: string; className?: string
 /** The app's own icon, borrowed from the page (apple-touch-icon / icon link); undefined when the app has none. */
 function pageIcon(): string | undefined {
   if (typeof document === "undefined") return undefined;
-  const link = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]') ?? document.querySelector<HTMLLinkElement>('link[rel~="icon"][sizes="32x32"], link[rel~="icon"]');
+  const link =
+    document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]') ??
+    document.querySelector<HTMLLinkElement>('link[rel~="icon"][sizes="32x32"], link[rel~="icon"]');
   return link?.href || undefined;
 }
 
 function LockIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      className="size-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <rect x="4" y="10.5" width="16" height="10" rx="2.5" />
       <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
     </svg>
@@ -74,7 +85,10 @@ function PassButton({ label }: { label: string }) {
     >
       <img src={twodbMark} alt="" className="size-9 shrink-0 rounded-full bg-paper object-cover" />
       <span className="flex-1 text-center text-[14px] font-medium tracking-[-0.005em]">{label}</span>
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-paper/12 transition group-hover:translate-x-0.5 group-hover:bg-paper/20" aria-hidden="true">
+      <span
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-paper/12 transition group-hover:translate-x-0.5 group-hover:bg-paper/20"
+        aria-hidden="true"
+      >
         <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 12h14M13 6l6 6-6 6" />
         </svg>
@@ -101,7 +115,9 @@ export function RequireTwoDbAuth(props: { children: ReactNode; title?: string; d
             {icon ? <img src={icon} alt="" className="size-full object-cover" onError={() => setIconFailed(true)} /> : <LockIcon />}
           </div>
           <h1 className="mt-5 text-xl font-medium tracking-[-0.01em]">{props.title ?? (appName ? `Sign in to ${appName}` : "Sign in to continue")}</h1>
-          <p className="mt-1.5 text-sm font-light text-ink-muted">{props.description ?? "Continue with your TwoDB account. One sign-in works across all your apps."}</p>
+          <p className="mt-1.5 text-sm font-light text-ink-muted">
+            {props.description ?? "Continue with your TwoDB account. One sign-in works across all your apps."}
+          </p>
         </div>
 
         <TearLine />

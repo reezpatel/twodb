@@ -6,7 +6,12 @@ import type { AgentInfo } from "../lib/toolkit-client.js";
  * specific agents restricts the tool to them. Chips toggle; a second click
  * on the last selected chip returns to "all agents".
  */
-export function AgentAccessPicker({ agents, value, onChange, disabled }: {
+export function AgentAccessPicker({
+  agents,
+  value,
+  onChange,
+  disabled,
+}: {
   agents: AgentInfo[];
   value: string[];
   onChange: (agentIds: string[]) => void;
@@ -43,7 +48,19 @@ export function AgentAccessPicker({ agents, value, onChange, disabled }: {
   );
 }
 
-function Chip({ active, onClick, children, disabled, title }: { active: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean; title?: string }) {
+function Chip({
+  active,
+  onClick,
+  children,
+  disabled,
+  title,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  disabled?: boolean;
+  title?: string;
+}) {
   return (
     <button
       type="button"

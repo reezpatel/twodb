@@ -28,7 +28,11 @@ export function PropertiesPanel({ record, defaultOpen = true }: { record: Record
 
   return (
     <div className="mt-4">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="flex h-7 items-center gap-1 rounded-md pr-2 text-[13px] font-medium text-ink-muted hover:text-ink">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-7 items-center gap-1 rounded-md pr-2 text-[13px] font-medium text-ink-muted hover:text-ink"
+      >
         <ChevronRight size={14} className={cn("transition-transform", open && "rotate-90")} />
         Properties
         {!open ? <span className="text-[12px] font-normal">· {fields.length}</span> : null}
@@ -38,7 +42,11 @@ export function PropertiesPanel({ record, defaultOpen = true }: { record: Record
           {parentDb ? (
             <div className="flex min-h-[30px] items-center">
               <div className="w-[160px] shrink-0 px-2 text-[13px] text-ink-muted">Database</div>
-              <button type="button" onClick={() => navigate(`/${parentDb.id}`)} className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[13.5px] hover:bg-ink/[0.05]">
+              <button
+                type="button"
+                onClick={() => navigate(`/${parentDb.id}`)}
+                className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[13.5px] hover:bg-ink/[0.05]"
+              >
                 <RecordIcon icon={parentDb.icon} kind="database" size={14} /> {parentDb.title || "Untitled"}
               </button>
             </div>
@@ -49,7 +57,10 @@ export function PropertiesPanel({ record, defaultOpen = true }: { record: Record
                 open={menu === f.id}
                 onOpenChange={(o) => setMenu(o ? f.id : null)}
                 trigger={
-                  <button type="button" className="flex h-[30px] w-[160px] shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-[13px] text-ink-muted hover:bg-ink/[0.05]">
+                  <button
+                    type="button"
+                    className="flex h-[30px] w-[160px] shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-[13px] text-ink-muted hover:bg-ink/[0.05]"
+                  >
                     <FieldIcon type={f.type} size={14} />
                     <span className="truncate">{f.name}</span>
                   </button>
@@ -74,7 +85,10 @@ export function PropertiesPanel({ record, defaultOpen = true }: { record: Record
               open={adding}
               onOpenChange={setAdding}
               trigger={
-                <button type="button" className="flex h-[30px] items-center gap-1.5 rounded-md px-2 text-[13px] text-ink-muted hover:bg-ink/[0.05] hover:text-ink">
+                <button
+                  type="button"
+                  className="flex h-[30px] items-center gap-1.5 rounded-md px-2 text-[13px] text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
+                >
                   <Plus size={14} /> Add property
                 </button>
               }

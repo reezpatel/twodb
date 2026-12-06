@@ -29,6 +29,10 @@ apps/two-runner/two-vm-agent
 # twodb-core per-app token cache
 .twodb/
 
+# twodb-console v3 local state and isolated plugin credentials
+.twodb-console-v3/
+.twodb-console/
+
 # moon
 .moon/cache/
 .moon/docker/

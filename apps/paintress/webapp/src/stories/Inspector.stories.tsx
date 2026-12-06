@@ -35,7 +35,10 @@ export const Edge: StoryObj = {
   render: () => (
     <Host>
       <Inspector
-        item={item({ type: "edge", data: { from: { itemId: "a" }, to: { itemId: "b" }, label: "calls", kind: "async", routing: "orthogonal", endCap: "arrow" } })}
+        item={item({
+          type: "edge",
+          data: { from: { itemId: "a" }, to: { itemId: "b" }, label: "calls", kind: "async", routing: "orthogonal", endCap: "arrow" },
+        })}
         disabled={false}
         onPatch={noop}
         onDelete={noop}
@@ -49,7 +52,14 @@ export const Edge: StoryObj = {
 export const Sticky: StoryObj = {
   render: () => (
     <Host>
-      <Inspector item={item({ type: "sticky", width: 180, height: 180, data: { text: "Note", color: "#fde68a" } })} disabled={false} onPatch={noop} onDelete={noop} onDuplicate={noop} onAddLane={noop} />
+      <Inspector
+        item={item({ type: "sticky", width: 180, height: 180, data: { text: "Note", color: "#fde68a" } })}
+        disabled={false}
+        onPatch={noop}
+        onDelete={noop}
+        onDuplicate={noop}
+        onAddLane={noop}
+      />
     </Host>
   ),
 };
@@ -57,7 +67,14 @@ export const Sticky: StoryObj = {
 export const Pool: StoryObj = {
   render: () => (
     <Host>
-      <Inspector item={item({ type: "pool", width: 520, height: 320, data: { title: "Checkout flow" } })} disabled={false} onPatch={noop} onDelete={noop} onDuplicate={noop} onAddLane={noop} />
+      <Inspector
+        item={item({ type: "pool", width: 520, height: 320, data: { title: "Checkout flow" } })}
+        disabled={false}
+        onPatch={noop}
+        onDelete={noop}
+        onDuplicate={noop}
+        onAddLane={noop}
+      />
     </Host>
   ),
 };

@@ -15,8 +15,12 @@ export function SitesTable({ sites, onOpen }: { sites: Site[]; onOpen: (id: stri
               <Td className="font-medium text-ink">
                 <span className="block max-w-[11rem] truncate sm:max-w-none">{s.name}</span>
               </Td>
-              <Td><Badge tone={s.activeVersionNumber ? "success" : "neutral"}>{s.activeVersionNumber ? `v${s.activeVersionNumber} live` : "unpublished"}</Badge></Td>
-              <Td hideOnMobile className="font-mono text-ink-muted">{s.hosts.length ? s.hosts.join(", ") : "No domain yet"}</Td>
+              <Td>
+                <Badge tone={s.activeVersionNumber ? "success" : "neutral"}>{s.activeVersionNumber ? `v${s.activeVersionNumber} live` : "unpublished"}</Badge>
+              </Td>
+              <Td hideOnMobile className="font-mono text-ink-muted">
+                {s.hosts.length ? s.hosts.join(", ") : "No domain yet"}
+              </Td>
             </Tr>
           ))}
         </DataTable>

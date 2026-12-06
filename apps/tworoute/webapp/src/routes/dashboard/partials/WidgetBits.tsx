@@ -2,15 +2,7 @@ import type { ReactNode } from "react";
 
 /** Shared dumb widget building blocks — B+W tokens, no state. */
 
-export function Shell({
-  title,
-  meta,
-  children,
-}: {
-  title: string;
-  meta?: ReactNode;
-  children: ReactNode;
-}) {
+export function Shell({ title, meta, children }: { title: string; meta?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex h-full flex-col gap-4 p-4">
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-[14px] leading-none">
@@ -48,8 +40,7 @@ export function Delta({ value, good = "up" }: { value: number; good?: "up" | "do
 }
 
 export function Dot({ tone, pulse = false }: { tone: "ok" | "warn" | "err" | "idle"; pulse?: boolean }) {
-  const bg =
-    tone === "ok" ? "bg-success" : tone === "warn" ? "bg-warning" : tone === "err" ? "bg-destructive" : "bg-ink-muted/60";
+  const bg = tone === "ok" ? "bg-success" : tone === "warn" ? "bg-warning" : tone === "err" ? "bg-destructive" : "bg-ink-muted/60";
   return (
     <span aria-hidden="true" className="relative inline-flex size-2 shrink-0">
       {pulse ? <span className={`absolute inset-0 animate-ping rounded-full opacity-50 motion-reduce:hidden ${bg}`} /> : null}

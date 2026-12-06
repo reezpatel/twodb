@@ -6,7 +6,17 @@ import { useBoardDoc } from "./hooks/useBoardDoc";
 import { ConflictBanner } from "./partials/ConflictBanner";
 
 /** Document board: one shared TwoDB rich editor whose persisted value is Markdown. */
-export function BoardDoc({ boardId, name, sidebar, onRename }: { boardId: string; name: string; sidebar?: { open: boolean; onToggle(): void }; onRename(name: string): void }) {
+export function BoardDoc({
+  boardId,
+  name,
+  sidebar,
+  onRename,
+}: {
+  boardId: string;
+  name: string;
+  sidebar?: { open: boolean; onToggle(): void };
+  onRename(name: string): void;
+}) {
   const d = useBoardDoc(boardId);
   const uploadImage = async (file: File) => {
     const asset = await paintressClient.uploadAsset(boardId, file);

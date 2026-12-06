@@ -65,6 +65,18 @@ export function createSqliteDb<DB>(options: SqliteDbOptions): Kysely<DB> {
   });
 }
 
+/** Creates a consistent online backup, including committed WAL content, using better-sqlite3. */
+export async function backupSqliteDb(file: string, destination: string): Promise<void> {
+  const dir = path.dirname(destination);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const sqlite = new Database(file, { readonly: true, fileMustExist: true });
+  try {
+    await sqlite.backup(destination);
+  } finally {
+    sqlite.close();
+  }
+}
+
 /**
  * Runs every `.sql` file in a migrations directory, in filename order,
  * tracked in a `_migrations` table in the current search_path/schema.
@@ -72,10 +84,7 @@ export function createSqliteDb<DB>(options: SqliteDbOptions): Kysely<DB> {
  * parts" principle. Good enough for app-local schema evolution; TwoDB's own
  * provisioning migrations (cross-schema) are handled separately in TwoDB.
  */
-export async function runSqlMigrations(
-  db: Kysely<any>,
-  migrationsDir: string,
-): Promise<{ applied: string[] }> {
+export async function runSqlMigrations(db: Kysely<any>, migrationsDir: string): Promise<{ applied: string[] }> {
   await db.schema
     .createTable("_migrations")
     .ifNotExists()
@@ -83,14 +92,15 @@ export async function runSqlMigrations(
     .addColumn("applied_at", "text", (c) => c.defaultTo(sql`CURRENT_TIMESTAMP`))
     .execute();
 
-  const files = (await fsp.readdir(migrationsDir))
-    .filter((f) => f.endsWith(".sql"))
-    .sort();
+  const files = (await fsp.readdir(migrationsDir)).filter((f) => f.endsWith(".sql")).sort();
 
   const already = new Set(
-    (await db.selectFrom("_migrations" as any).select("name" as any).execute()).map(
-      (r: any) => r.name,
-    ),
+    (
+      await db
+        .selectFrom("_migrations" as any)
+        .select("name" as any)
+        .execute()
+    ).map((r: any) => r.name),
   );
 
   const applied: string[] = [];

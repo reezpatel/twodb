@@ -26,7 +26,8 @@
   --ink-muted: #5f5b54;
   /* Neutral (no warm tint) muted text — used for sidebar/nav chrome instead of ink-muted */
   --muted-foreground: #6b6b6b;
-  --outline: #ddd5c4;  --ion: #a9c1e8;
+  --outline: #ddd5c4;
+  --ion: #a9c1e8;
   --ion-deep: #4f63ad;
   --tritium: #a8d8b9;
   --transmute: #eab0bd;
@@ -300,7 +301,8 @@ html {
   background-color: var(--paper);
   padding: var(--space-6);
   border-radius: var(--radius-md);
-  background-image: linear-gradient(var(--paper-grid) var(--stroke-hair), transparent var(--stroke-hair)),
+  background-image:
+    linear-gradient(var(--paper-grid) var(--stroke-hair), transparent var(--stroke-hair)),
     linear-gradient(90deg, var(--paper-grid) var(--stroke-hair), transparent var(--stroke-hair));
   background-size: var(--space-6) var(--space-6);
 }

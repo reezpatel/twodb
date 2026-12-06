@@ -17,8 +17,21 @@ export function GroupList(props: { armed: unknown; onArm(styleId: string): void 
           <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{TITLES[pack]}</div>
           <div className="grid grid-cols-2 gap-1">
             {GROUP_STYLES.filter((g) => g.pack === pack).map((g) => (
-              <PaletteItem key={g.id} title={g.label} payload={{ kind: "group", style: g.id }} active={sameSpec(props.armed as ArmedSpec | null, { kind: "group", style: g.id })} onClick={() => props.onArm(g.id)}>
-                <div className="flex h-9 w-full items-center gap-1.5 rounded-sm px-1.5 text-[11px] font-semibold" style={{ border: `2px ${g.dashed ? "dashed" : "solid"} ${visibleStroke(g.stroke, theme)}`, color: visibleStroke(g.stroke, theme), background: g.fill }}>
+              <PaletteItem
+                key={g.id}
+                title={g.label}
+                payload={{ kind: "group", style: g.id }}
+                active={sameSpec(props.armed as ArmedSpec | null, { kind: "group", style: g.id })}
+                onClick={() => props.onArm(g.id)}
+              >
+                <div
+                  className="flex h-9 w-full items-center gap-1.5 rounded-sm px-1.5 text-[11px] font-semibold"
+                  style={{
+                    border: `2px ${g.dashed ? "dashed" : "solid"} ${visibleStroke(g.stroke, theme)}`,
+                    color: visibleStroke(g.stroke, theme),
+                    background: g.fill,
+                  }}
+                >
                   {g.icon && <img src={paintressClient.iconUrl(g.icon)} alt="" className="size-4" />}
                   <span className="truncate">{g.label}</span>
                 </div>

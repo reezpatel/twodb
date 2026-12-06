@@ -43,4 +43,3 @@ export function PinDetailDialog({ pin, onOpenChange }: PinDetailDialogProps) {
     </Dialog>
   );
 }
-

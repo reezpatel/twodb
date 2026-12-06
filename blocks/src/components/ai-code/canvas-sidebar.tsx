@@ -20,10 +20,7 @@ function CanvasSidebar({ open = true, onClose, title, width = 400, className, ch
     <aside
       data-slot="canvas-sidebar"
       data-state={open ? "open" : "closed"}
-      className={cn(
-        "flex h-full shrink-0 flex-col overflow-hidden border-l border-outline bg-paper transition-[width] duration-200 ease-out",
-        className,
-      )}
+      className={cn("flex h-full shrink-0 flex-col overflow-hidden border-l border-outline bg-paper transition-[width] duration-200 ease-out", className)}
       style={{ width: open ? width : 0 }}
       {...props}
     >

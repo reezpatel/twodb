@@ -11,7 +11,10 @@ export function TagFilterBar({ activeTag, onSelect }: TagFilterBarProps) {
   const [tags, setTags] = useState<{ tag: string; count: number }[]>([]);
 
   useEffect(() => {
-    void twopinClient.listTags().then(setTags).catch(() => {});
+    void twopinClient
+      .listTags()
+      .then(setTags)
+      .catch(() => {});
   }, []);
 
   if (tags.length === 0) return null;
@@ -40,4 +43,3 @@ function Chip({ label, count, active, onClick }: { label: string; count?: number
     </button>
   );
 }
-

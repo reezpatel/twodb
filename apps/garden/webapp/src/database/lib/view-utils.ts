@@ -132,4 +132,5 @@ export function prefillFromFilter(filter: FilterGroup | null | undefined, fields
   return out;
 }
 
-export const countFilters = (g: FilterGroup | null | undefined): number => (g ? g.conditions.reduce((n, c) => n + (isFilterGroup(c) ? countFilters(c) : 1), 0) : 0);
+export const countFilters = (g: FilterGroup | null | undefined): number =>
+  g ? g.conditions.reduce((n, c) => n + (isFilterGroup(c) ? countFilters(c) : 1), 0) : 0;

@@ -14,19 +14,34 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const PROVIDERS: ModelProvider[] = [
-  { id: "anthropic", title: "Anthropic", icon: Sparkles, models: [
-    { id: "opus-4.5", label: "Claude Opus 4.5", context: "200k", thinking: true },
-    { id: "sonnet-4.5", label: "Claude Sonnet 4.5", context: "200k", thinking: true },
-    { id: "haiku-4.5", label: "Claude Haiku 4.5", context: "200k" },
-  ]},
-  { id: "openai", title: "OpenAI", icon: Bot, models: [
-    { id: "gpt-5.2", label: "GPT-5.2", context: "256k", thinking: true },
-    { id: "gpt-5-mini", label: "GPT-5 mini", context: "128k" },
-  ]},
-  { id: "google", title: "Google", icon: Zap, models: [
-    { id: "gemini-3-pro", label: "Gemini 3 Pro", context: "1M", thinking: true },
-    { id: "gemini-3-flash", label: "Gemini 3 Flash", context: "1M" },
-  ]},
+  {
+    id: "anthropic",
+    title: "Anthropic",
+    icon: Sparkles,
+    models: [
+      { id: "opus-4.5", label: "Claude Opus 4.5", context: "200k", thinking: true },
+      { id: "sonnet-4.5", label: "Claude Sonnet 4.5", context: "200k", thinking: true },
+      { id: "haiku-4.5", label: "Claude Haiku 4.5", context: "200k" },
+    ],
+  },
+  {
+    id: "openai",
+    title: "OpenAI",
+    icon: Bot,
+    models: [
+      { id: "gpt-5.2", label: "GPT-5.2", context: "256k", thinking: true },
+      { id: "gpt-5-mini", label: "GPT-5 mini", context: "128k" },
+    ],
+  },
+  {
+    id: "google",
+    title: "Google",
+    icon: Zap,
+    models: [
+      { id: "gemini-3-pro", label: "Gemini 3 Pro", context: "1M", thinking: true },
+      { id: "gemini-3-flash", label: "Gemini 3 Flash", context: "1M" },
+    ],
+  },
 ];
 
 export const Default: Story = {

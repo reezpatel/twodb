@@ -3,13 +3,23 @@ import { ChevronUp } from "lucide-react";
 import { cn } from "../../../lib/cn.js";
 
 /** Collapsible sidebar section (legacy code-sidebar-section). */
-export function SideSection(props: { title: string; count?: number | string; defaultOpen?: boolean; children: ReactNode; className?: string; /** Drop the body padding (content runs edge to edge). */ flush?: boolean }) {
+export function SideSection(props: {
+  title: string;
+  count?: number | string;
+  defaultOpen?: boolean;
+  children: ReactNode;
+  className?: string;
+  /** Drop the body padding (content runs edge to edge). */ flush?: boolean;
+}) {
   const [open, setOpen] = useState(props.defaultOpen ?? true);
   return (
     <div data-slot="side-section" className={cn("border-b last:border-b-0", props.className)}>
       <button
         type="button"
-        className={cn("flex w-full items-center gap-1.5 bg-surface-muted/40 px-3 py-2 text-left text-[13px] font-medium hover:bg-surface-muted/70", open && "border-b border-outline")}
+        className={cn(
+          "flex w-full items-center gap-1.5 bg-surface-muted/40 px-3 py-2 text-left text-[13px] font-medium hover:bg-surface-muted/70",
+          open && "border-b border-outline",
+        )}
         onClick={() => setOpen((o) => !o)}
       >
         {props.title}
@@ -51,7 +61,11 @@ export function SubagentRow(props: { title: string; running: boolean; adhoc: boo
 
 /** Git file row: status letter + path. */
 export function GitFileRow(props: { path: string; status: string }) {
-  const tone = props.status.startsWith("D") ? "text-destructive" : props.status.startsWith("A") || props.status.startsWith("?") ? "text-success" : "text-warning";
+  const tone = props.status.startsWith("D")
+    ? "text-destructive"
+    : props.status.startsWith("A") || props.status.startsWith("?")
+      ? "text-success"
+      : "text-warning";
   return (
     <div className="flex items-center gap-1.5 py-0.5 font-mono text-[11px]">
       <span className={cn("w-3 shrink-0 text-center", tone)}>{props.status.slice(0, 1)}</span>
@@ -67,8 +81,10 @@ export function JobRow(props: { command: string; status: string; exitCode: numbe
   return (
     <div className="flex items-center gap-2 py-0.5 text-[11px]">
       <span className={cn("size-1.5 shrink-0 rounded-full", running ? "animate-pulse bg-info" : props.exitCode === 0 ? "bg-success" : "bg-destructive")} />
-      <span className="min-w-0 flex-1 truncate font-mono text-ink-muted" title={props.command}>{props.command}</span>
-      <span className={cn("shrink-0", tone)}>{running ? props.status : props.exitCode ?? props.status}</span>
+      <span className="min-w-0 flex-1 truncate font-mono text-ink-muted" title={props.command}>
+        {props.command}
+      </span>
+      <span className={cn("shrink-0", tone)}>{running ? props.status : (props.exitCode ?? props.status)}</span>
     </div>
   );
 }
@@ -79,8 +95,12 @@ export function CheckpointRow(props: { label: string | null; sha: string; create
     <div className="flex items-center gap-2 rounded-md px-1.5 py-1 text-[12px] hover:bg-surface-muted/60">
       <span className="truncate">{props.label ?? props.sha.slice(0, 8)}</span>
       <span className="ml-auto shrink-0 font-mono text-[10px] text-ink-muted">{new Date(props.createdAt).toLocaleTimeString()}</span>
-      <button type="button" className="text-[10px] text-info hover:underline" onClick={props.onRestore}>restore</button>
-      <button type="button" className="text-[10px] text-destructive hover:underline" onClick={props.onDelete}>×</button>
+      <button type="button" className="text-[10px] text-info hover:underline" onClick={props.onRestore}>
+        restore
+      </button>
+      <button type="button" className="text-[10px] text-destructive hover:underline" onClick={props.onDelete}>
+        ×
+      </button>
     </div>
   );
 }

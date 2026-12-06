@@ -42,8 +42,9 @@ export async function buildServer(config: TwoRouteConfig) {
     return PROVIDERS;
   });
 
-  const normalizeSpaceIds = (ids?: string[], single?: string) =>
-    [...new Set([...(ids ?? []), ...(single ? [single] : [])].map((s) => String(s).trim()).filter(Boolean))];
+  const normalizeSpaceIds = (ids?: string[], single?: string) => [
+    ...new Set([...(ids ?? []), ...(single ? [single] : [])].map((s) => String(s).trim()).filter(Boolean)),
+  ];
 
   // --- OAuth flows (claude-code, codex) -----------------------------------
   app.post("/oauth/claude-code/start", async (req, reply) => {
@@ -150,9 +151,7 @@ export async function buildServer(config: TwoRouteConfig) {
     // No space filter (workspace API keys, or a session with all spaces
     // active) means workspace-wide visibility — not "a space literally
     // named after the workspace".
-    const rows = ctx.spaceIds.length
-      ? await connections.listForSpaces(ctx.spaceIds)
-      : await connections.listForWorkspace(ctx.workspaceId);
+    const rows = ctx.spaceIds.length ? await connections.listForSpaces(ctx.spaceIds) : await connections.listForWorkspace(ctx.workspaceId);
     const spaceMap = await connections.spaceIdsFor(rows.map((r) => r.id));
     return rows.map((r) => ({
       id: r.id,
@@ -235,12 +234,15 @@ export async function buildServer(config: TwoRouteConfig) {
       // expires_at is still in the future) and retry once.
       if (!models && OAUTH_PROVIDERS.has(live.provider)) {
         try {
-          const upstream = await provider.streamCompletion({ ...live, configParsed: fresh }, {
-            model: live.default_model ?? "ping",
-            messages: [{ role: "user", content: "ping" }],
-            stream: false,
-            max_tokens: 1,
-          });
+          const upstream = await provider.streamCompletion(
+            { ...live, configParsed: fresh },
+            {
+              model: live.default_model ?? "ping",
+              messages: [{ role: "user", content: "ping" }],
+              stream: false,
+              max_tokens: 1,
+            },
+          );
           if (upstream.status === 401) {
             fresh = await ensureFreshTokens(live, db, quotaCtx.encrypt, { force: true });
             models = provider.listModels ? await provider.listModels({ ...live, configParsed: fresh }) : null;
@@ -251,12 +253,15 @@ export async function buildServer(config: TwoRouteConfig) {
       }
       if (models) return { ok: true, via: "models", modelCount: models.length };
       if (live.default_model) {
-        const upstream = await provider.streamCompletion({ ...live, configParsed: fresh }, {
-          model: live.default_model,
-          messages: [{ role: "user", content: "ping" }],
-          stream: false,
-          max_tokens: 1,
-        });
+        const upstream = await provider.streamCompletion(
+          { ...live, configParsed: fresh },
+          {
+            model: live.default_model,
+            messages: [{ role: "user", content: "ping" }],
+            stream: false,
+            max_tokens: 1,
+          },
+        );
         if (upstream.ok) return { ok: true, via: "completion", modelCount: null };
         return reply.code(422).send({ error: `provider returned ${upstream.status}: ${(await upstream.text()).slice(0, 200)}` });
       }
@@ -315,17 +320,19 @@ export async function buildServer(config: TwoRouteConfig) {
     const ctx = readForwardedContext(req);
     if (!ctx) return reply.code(401).send({ error: "unauthorized" });
     const rows = await connections.listQuotasForWorkspace(ctx.workspaceId);
-    return { quotas: rows.map((q) => ({
-      id: q.id,
-      connectionId: q.connection_id,
-      quotaType: q.quota_type,
-      groupName: q.group_name,
-      unit: q.unit,
-      quotaTotal: q.quota_total,
-      quotaUsed: q.quota_used,
-      capturedAt: q.captured_at,
-      resetAt: q.reset_at,
-    })) };
+    return {
+      quotas: rows.map((q) => ({
+        id: q.id,
+        connectionId: q.connection_id,
+        quotaType: q.quota_type,
+        groupName: q.group_name,
+        unit: q.unit,
+        quotaTotal: q.quota_total,
+        quotaUsed: q.quota_used,
+        capturedAt: q.captured_at,
+        resetAt: q.reset_at,
+      })),
+    };
   });
 
   app.get("/connections/:id/quotas", async (req, reply) => {
@@ -337,17 +344,19 @@ export async function buildServer(config: TwoRouteConfig) {
       return reply.code(404).send({ error: "not found" });
     }
     const rows = await connections.listQuotas(id);
-    return { quotas: rows.map((q) => ({
-      id: q.id,
-      connectionId: q.connection_id,
-      quotaType: q.quota_type,
-      groupName: q.group_name,
-      unit: q.unit,
-      quotaTotal: q.quota_total,
-      quotaUsed: q.quota_used,
-      capturedAt: q.captured_at,
-      resetAt: q.reset_at,
-    })) };
+    return {
+      quotas: rows.map((q) => ({
+        id: q.id,
+        connectionId: q.connection_id,
+        quotaType: q.quota_type,
+        groupName: q.group_name,
+        unit: q.unit,
+        quotaTotal: q.quota_total,
+        quotaUsed: q.quota_used,
+        capturedAt: q.captured_at,
+        resetAt: q.reset_at,
+      })),
+    };
   });
 
   app.post("/connections/:id/refresh-quotas", async (req, reply) => {
@@ -379,9 +388,7 @@ export async function buildServer(config: TwoRouteConfig) {
   app.post("/connections/refresh-quotas", async (req, reply) => {
     const ctx = readForwardedContext(req);
     if (!ctx) return reply.code(401).send({ error: "unauthorized" });
-    const visible = ctx.spaceIds.length
-      ? await connections.listForSpaces(ctx.spaceIds)
-      : await connections.listForWorkspace(ctx.workspaceId);
+    const visible = ctx.spaceIds.length ? await connections.listForSpaces(ctx.spaceIds) : await connections.listForWorkspace(ctx.workspaceId);
 
     const results = await Promise.all(
       visible.map(async (c) => {
@@ -520,9 +527,7 @@ export async function buildServer(config: TwoRouteConfig) {
       max_tokens?: number;
     };
 
-    const visible = ctx.spaceIds.length
-      ? await connections.listForSpaces(ctx.spaceIds)
-      : await connections.listForWorkspace(ctx.workspaceId);
+    const visible = ctx.spaceIds.length ? await connections.listForSpaces(ctx.spaceIds) : await connections.listForWorkspace(ctx.workspaceId);
 
     // Model ids from GET /v1/models are "<connection-name>/<model-id>" —
     // a prefix matching a visible connection's name targets it, with the
@@ -767,7 +772,17 @@ export async function buildServer(config: TwoRouteConfig) {
   app.post("/completions", completionsHandler);
 
   /** Row → JSON shape shared by every quota-returning route. */
-  function toQuotaJson(q: { id: string; connection_id: string; quota_type: string; group_name: string; unit: string; quota_total: number | null; quota_used: number; captured_at: string; reset_at: string | null }) {
+  function toQuotaJson(q: {
+    id: string;
+    connection_id: string;
+    quota_type: string;
+    group_name: string;
+    unit: string;
+    quota_total: number | null;
+    quota_used: number;
+    captured_at: string;
+    reset_at: string | null;
+  }) {
     return {
       id: q.id,
       connectionId: q.connection_id,
@@ -786,9 +801,7 @@ export async function buildServer(config: TwoRouteConfig) {
    * or the first visible in-scope. Shared by /completions and /audio/*.
    */
   async function resolveConnection(ctx: { workspaceId: string; spaceIds: string[] }, body: { connectionId?: string; connectionName?: string }) {
-    const visible = ctx.spaceIds.length
-      ? await connections.listForSpaces(ctx.spaceIds)
-      : await connections.listForWorkspace(ctx.workspaceId);
+    const visible = ctx.spaceIds.length ? await connections.listForSpaces(ctx.spaceIds) : await connections.listForWorkspace(ctx.workspaceId);
     const connection = body.connectionId
       ? await connections.getLive(body.connectionId)
       : body.connectionName
@@ -834,15 +847,20 @@ export async function buildServer(config: TwoRouteConfig) {
     const text = await upstream.text();
 
     const ok = upstream.ok;
-    await connections.logUsage({
-      connectionId: connection.id,
-      workspaceId: ctx.workspaceId,
-      model: "audio-transcription",
-      status: ok ? "ok" : "error",
-      latencyMs: Date.now() - started,
-    }).catch(() => {});
+    await connections
+      .logUsage({
+        connectionId: connection.id,
+        workspaceId: ctx.workspaceId,
+        model: "audio-transcription",
+        status: ok ? "ok" : "error",
+        latencyMs: Date.now() - started,
+      })
+      .catch(() => {});
 
-    return reply.code(upstream.status).type(upstream.headers.get("content-type") ?? "application/json").send(text);
+    return reply
+      .code(upstream.status)
+      .type(upstream.headers.get("content-type") ?? "application/json")
+      .send(text);
   }
 
   app.post("/audio/transcriptions", transcriptionsHandler);
@@ -865,9 +883,7 @@ export async function buildServer(config: TwoRouteConfig) {
   app.get("/v1/models", async (req, reply) => {
     const ctx = readForwardedContext(req);
     if (!ctx) return reply.code(401).send({ error: "unauthorized" });
-    const visible = ctx.spaceIds.length
-      ? await connections.listForSpaces(ctx.spaceIds)
-      : await connections.listForWorkspace(ctx.workspaceId);
+    const visible = ctx.spaceIds.length ? await connections.listForSpaces(ctx.spaceIds) : await connections.listForWorkspace(ctx.workspaceId);
 
     const data: Array<Record<string, unknown>> = [];
     const seen = new Set<string>();

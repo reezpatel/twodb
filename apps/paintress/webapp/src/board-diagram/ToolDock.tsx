@@ -61,10 +61,18 @@ export function ToolDock(props: {
         </DockButton>
         <span className="my-0.5 h-px w-6 bg-outline" />
 
-        <DockButton title="Rectangle (R)" active={is({ kind: "shape", pack: "basic", shape: "rectangle" })} onClick={() => armAndClose({ kind: "shape", pack: "basic", shape: "rectangle" })}>
+        <DockButton
+          title="Rectangle (R)"
+          active={is({ kind: "shape", pack: "basic", shape: "rectangle" })}
+          onClick={() => armAndClose({ kind: "shape", pack: "basic", shape: "rectangle" })}
+        >
           <Square className="size-4" />
         </DockButton>
-        <DockButton title="Circle (O)" active={is({ kind: "shape", pack: "basic", shape: "ellipse" })} onClick={() => armAndClose({ kind: "shape", pack: "basic", shape: "ellipse" })}>
+        <DockButton
+          title="Circle (O)"
+          active={is({ kind: "shape", pack: "basic", shape: "ellipse" })}
+          onClick={() => armAndClose({ kind: "shape", pack: "basic", shape: "ellipse" })}
+        >
           <Circle className="size-4" />
         </DockButton>
 
@@ -104,7 +112,14 @@ export function ToolDock(props: {
       )}
       {open === "shapes" && (
         <DockFlyout title="Shapes">
-          <ShapeGrid pack={shapePack} onPack={setShapePack} packs={SHAPE_PACKS} exclude={QUICK} armed={armed} onArm={(pack, shape) => armAndClose({ kind: "shape", pack, shape })} />
+          <ShapeGrid
+            pack={shapePack}
+            onPack={setShapePack}
+            packs={SHAPE_PACKS}
+            exclude={QUICK}
+            armed={armed}
+            onArm={(pack, shape) => armAndClose({ kind: "shape", pack, shape })}
+          />
         </DockFlyout>
       )}
       {open === "notes" && (
@@ -127,7 +142,16 @@ export function ToolDock(props: {
             icons={search.icons}
             searching={search.searching}
             armed={armed}
-            onArm={(i) => armAndClose({ kind: "icon", icon: i.id, label: i.name.replace(/^aws-/, "").replace(/-icon$/, "").replace(/[-_]/g, " ") })}
+            onArm={(i) =>
+              armAndClose({
+                kind: "icon",
+                icon: i.id,
+                label: i.name
+                  .replace(/^aws-/, "")
+                  .replace(/-icon$/, "")
+                  .replace(/[-_]/g, " "),
+              })
+            }
           />
         </DockFlyout>
       )}

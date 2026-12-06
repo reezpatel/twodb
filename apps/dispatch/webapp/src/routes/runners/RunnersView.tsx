@@ -23,11 +23,13 @@ export function RunnersView() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 text-[13px] text-ink-muted">
-          Machines connected to run your jobs.
-        </p>
+        <p className="min-w-0 text-[13px] text-ink-muted">Machines connected to run your jobs.</p>
       </div>
-      {runners.error ? <Card><CardContent className="p-4 text-[13px] text-destructive">{runners.error}</CardContent></Card> : null}
+      {runners.error ? (
+        <Card>
+          <CardContent className="p-4 text-[13px] text-destructive">{runners.error}</CardContent>
+        </Card>
+      ) : null}
       <RunnersTable runners={shown} busy={runners.busy} onExec={setExecFor} onDelete={(r) => void runners.remove(r.name)} />
       {execFor ? <RunnerExecDialog runner={execFor} onClose={() => setExecFor(null)} /> : null}
     </div>

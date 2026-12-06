@@ -8,7 +8,11 @@ export function formatAppName(name: string): string {
   if (!n) return n;
   if (/[A-Z]/.test(n)) return n; // already has intentional casing
   const cap = (w: string) => (w ? w[0].toUpperCase() + w.slice(1) : w);
-  if (/[-_\s]/.test(n)) return n.split(/[-_\s]+/).map(cap).join(" ");
+  if (/[-_\s]/.test(n))
+    return n
+      .split(/[-_\s]+/)
+      .map(cap)
+      .join(" ");
   // First-party "two…" family: TwoMail, TwoContacts, …
   const m = n.match(/^two(.+)$/);
   return m ? `Two${cap(m[1])}` : cap(n);

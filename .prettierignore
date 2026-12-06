@@ -1,0 +1,52 @@
+# Dependencies and package-manager output
+node_modules/
+pnpm-lock.yaml
+**/package-lock.json
+**/yarn.lock
+
+# Build, development, and local runtime state
+dist/
+build/
+coverage/
+.turbo/
+.moon/cache/
+.moon/docker/
+.vite/
+.cache/
+.next/
+.svelte-kit/
+.storybook/
+storybook-static/
+.dev-certs/
+.secrets/
+.twodb-console*/
+.data/
+.work/
+result/
+result-*/
+.env
+.env.*
+
+# Vendored dependencies, generated native projects, and scratch work
+vendor/
+archive/
+.pi/
+.impeccable/
+tools/cli/node_modules/
+**/src-tauri/gen/
+**/src-tauri/target/
+
+# Generated API reference documents (use gen:docs to regenerate)
+**/endpoint.json
+**/messages.json
+**/ENDPOINTS.md
+**/MESSAGES.md
+
+# Local data, backups, and generated assets
+.db-backups/
+**/*.sqlite
+**/*.sqlite-shm
+**/*.sqlite-wal
+**/*.dump
+**/*.log
+

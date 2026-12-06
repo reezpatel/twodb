@@ -49,8 +49,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return outputArray;
 }
 
-const supported = (): boolean =>
-  typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const supported = (): boolean => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 async function fetchVapidKey(): Promise<string | null> {
   const res = await fetch(VAPID_KEY_URL(), { headers: authHeaders() });
@@ -148,4 +147,3 @@ export function usePushSubscription(options: UsePushSubscriptionOptions): UsePus
     },
   };
 }
-

@@ -99,10 +99,7 @@ export function toEndpointsMarkdown(manifest: AppManifestSpec): string {
   const lines: string[] = [];
   lines.push(`# ENDPOINTS.md — ${manifest.name}`);
   lines.push("");
-  lines.push(
-    "> **Generated file — do not hand-edit.** Source of truth is `src/manifest.ts` " +
-      "(Zod schemas). Regenerate with `pnpm gen:docs`.",
-  );
+  lines.push("> **Generated file — do not hand-edit.** Source of truth is `src/manifest.ts` " + "(Zod schemas). Regenerate with `pnpm gen:docs`.");
   lines.push("");
   lines.push(manifest.description);
   lines.push("");
@@ -125,10 +122,7 @@ export function toEndpointsMarkdown(manifest: AppManifestSpec): string {
   return lines.join("\n");
 }
 
-export async function writeManifestArtifacts(
-  manifest: AppManifestSpec,
-  outDir: string,
-): Promise<{ endpointJsonPath: string; endpointsMdPath: string }> {
+export async function writeManifestArtifacts(manifest: AppManifestSpec, outDir: string): Promise<{ endpointJsonPath: string; endpointsMdPath: string }> {
   await fs.mkdir(outDir, { recursive: true });
   const endpointJsonPath = path.join(outDir, "endpoint.json");
   const endpointsMdPath = path.join(outDir, "ENDPOINTS.md");

@@ -56,12 +56,7 @@ function QuotaBlocks({ ratio }: { ratio: number }) {
   const filled = Math.round(Math.min(1, ratio) * BLOCKS);
   const tone = toneFor(ratio);
   return (
-    <div
-      className="flex items-end gap-1"
-      style={{ height: 14 }}
-      role="img"
-      aria-label={`${Math.round(ratio * 100)}% used`}
-    >
+    <div className="flex items-end gap-1" style={{ height: 14 }} role="img" aria-label={`${Math.round(ratio * 100)}% used`}>
       {Array.from({ length: BLOCKS }, (_, i) => (
         <span key={i} className={`w-3 flex-1 rounded-[1px] ${i < filled ? tone : "bg-info/15"}`} style={{ height: 14 }} />
       ))}
@@ -126,9 +121,7 @@ export function ProviderQuotaWidget({ scope }: { scope: string | null }) {
   // One entry per connection (that has snapshots); scoped boards keep only
   // their own connection.
   const scopedConnections = scope ? connections.filter((c) => c.name === scope) : connections;
-  const entries = scopedConnections
-    .map((c) => ({ connection: c, quotas: quotas.filter((q) => q.connectionId === c.id) }))
-    .filter((e) => e.quotas.length > 0);
+  const entries = scopedConnections.map((c) => ({ connection: c, quotas: quotas.filter((q) => q.connectionId === c.id) })).filter((e) => e.quotas.length > 0);
 
   // Aggregate board: group entries by provider (providers sorted by label,
   // connections by name inside). Scoped board: the single entry, ungrouped.
@@ -151,11 +144,7 @@ export function ProviderQuotaWidget({ scope }: { scope: string | null }) {
       {entries.length === 0 ? (
         <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
           <p className="text-[13px] text-ink-muted">No quota snapshots yet.</p>
-          <button
-            className="text-[13px] font-medium text-ink underline-offset-4 hover:underline"
-            onClick={() => void refreshAllQuotas()}
-            disabled={busy}
-          >
+          <button className="text-[13px] font-medium text-ink underline-offset-4 hover:underline" onClick={() => void refreshAllQuotas()} disabled={busy}>
             {busy ? "Fetching…" : "Fetch from providers"}
           </button>
         </div>
@@ -163,9 +152,7 @@ export function ProviderQuotaWidget({ scope }: { scope: string | null }) {
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain pr-1">
           {sortedGroups.map((g) => (
             <div key={g.provider} className="flex shrink-0 flex-col gap-3">
-              {!scope ? (
-                <p className="text-[12px] font-semibold tracking-wide text-ink-muted uppercase">{providerLabel(g.provider)}</p>
-              ) : null}
+              {!scope ? <p className="text-[12px] font-semibold tracking-wide text-ink-muted uppercase">{providerLabel(g.provider)}</p> : null}
               {g.entries.map((e) => (
                 <ConnectionEntry
                   key={e.connection.id}

@@ -3,6 +3,7 @@
 Central host for external MCP servers + API connectors. Read `README.md` first.
 
 ## Before writing any route
+
 - Add a `defineEndpoint(...)` to `src/manifest.ts` first (request/response
   Zod schemas + description) — this is the single source of truth
   `ENDPOINTS.md`/`endpoint.json` are generated from. Write the Fastify
@@ -24,6 +25,7 @@ Central host for external MCP servers + API connectors. Read `README.md` first.
   the stored secret.
 
 ## Connector framework
+
 - Templates live in `src/connectors/` and are code-owned
   (`registry.ts` is the single list). A template declares fields, commands,
   broadcast events, an optional `poll()` + interval, and a `healthCheck`.
@@ -35,10 +37,12 @@ Central host for external MCP servers + API connectors. Read `README.md` first.
   baselines state (no events) so creating an instance doesn't spam.
 
 ## Messaging
+
 Events are declared in `src/messages.ts` via `@twodb/core-async/registry` —
 run `pnpm gen:docs` after changes.
 
 ## Frontend
+
 Follow `blocks/CONVENTIONS.md` exactly: one component per file,
 `partials/` = dumb UI only, `hooks/` = all business logic with one holding
 hook per component.

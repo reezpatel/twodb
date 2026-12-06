@@ -12,7 +12,8 @@ const Ctx = createContext<ProjectCtx | null>(null);
 
 export function ProjectProvider({ project, config, children }: { project: Project; config: ProjectConfig; children: ReactNode }) {
   const value: ProjectCtx = {
-    project, config,
+    project,
+    config,
     status: (id) => config.statuses.find((s) => s.id === id),
     type: (id) => config.ticketTypes.find((s) => s.id === id),
     label: (id) => config.labels.find((l) => l.id === id),

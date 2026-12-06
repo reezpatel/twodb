@@ -8,7 +8,8 @@ import { useCamera } from "./useCamera";
 import { useScanSession, type Target } from "./useScanSession";
 import { useWedgeScanner } from "./useWedgeScanner";
 
-export type OverlayRequest = { kind: "session"; mode?: ScanMode; target?: Target | null } | ({ kind: "pick"; resolve: (v: string | null) => void } & PickOptions);
+export type OverlayRequest =
+  { kind: "session"; mode?: ScanMode; target?: Target | null } | ({ kind: "pick"; resolve: (v: string | null) => void } & PickOptions);
 
 const MODE_TITLES: Record<ScanMode, string> = {
   lookup: "Scan anything",

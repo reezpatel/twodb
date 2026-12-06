@@ -20,23 +20,11 @@ export function TableHeader({ className, ...props }: React.ComponentProps<"thead
 }
 
 export function TableBody({ className, ...props }: React.ComponentProps<"tbody">): React.ReactElement {
-  return (
-    <tbody
-      data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0 [&_tr]:border-b [&_tr]:border-outline", className)}
-      {...props}
-    />
-  );
+  return <tbody data-slot="table-body" className={cn("[&_tr:last-child]:border-0 [&_tr]:border-b [&_tr]:border-outline", className)} {...props} />;
 }
 
 export function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">): React.ReactElement {
-  return (
-    <tfoot
-      data-slot="table-footer"
-      className={cn("border-t border-outline bg-stone font-medium [&>tr]:last:border-b-0", className)}
-      {...props}
-    />
-  );
+  return <tfoot data-slot="table-footer" className={cn("border-t border-outline bg-stone font-medium [&>tr]:last:border-b-0", className)} {...props} />;
 }
 
 export function TableRow({ className, ...props }: React.ComponentProps<"tr">): React.ReactElement {
@@ -53,23 +41,14 @@ export function TableHead({ className, ...props }: React.ComponentProps<"th">): 
   return (
     <th
       data-slot="table-head"
-      className={cn(
-        "h-9 whitespace-nowrap px-2.5 text-left align-middle font-sans text-[13px] font-medium leading-none text-ink-muted",
-        className,
-      )}
+      className={cn("h-9 whitespace-nowrap px-2.5 text-left align-middle font-sans text-[13px] font-medium leading-none text-ink-muted", className)}
       {...props}
     />
   );
 }
 
 export function TableCell({ className, ...props }: React.ComponentProps<"td">): React.ReactElement {
-  return (
-    <td
-      data-slot="table-cell"
-      className={cn("whitespace-nowrap p-2.5 align-middle leading-none", className)}
-      {...props}
-    />
-  );
+  return <td data-slot="table-cell" className={cn("whitespace-nowrap p-2.5 align-middle leading-none", className)} {...props} />;
 }
 
 export function TableCaption({ className, ...props }: React.ComponentProps<"caption">): React.ReactElement {

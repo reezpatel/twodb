@@ -28,7 +28,14 @@ interface TwoPinState {
   pinsError: string | null;
   activeTag: string | undefined;
   setActiveTag: (tag: string | undefined) => void;
-  createPin: (input: { boardId: string; url?: string | null; note?: string; title?: string; mediaBase64?: string; mediaContentType?: string }) => Promise<PinDto>;
+  createPin: (input: {
+    boardId: string;
+    url?: string | null;
+    note?: string;
+    title?: string;
+    mediaBase64?: string;
+    mediaContentType?: string;
+  }) => Promise<PinDto>;
   updatePin: (id: string, patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null }) => Promise<PinDto>;
   refreshPin: (id: string) => Promise<PinDto>;
   deletePin: (id: string) => Promise<void>;
@@ -113,4 +120,3 @@ export function useTwoPin(): TwoPinState {
   if (!v) throw new Error("useTwoPin must be used within TwoPinProvider");
   return v;
 }
-

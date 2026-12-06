@@ -22,13 +22,26 @@ const SECTIONS: Array<{ id: Section; label: string; icon: React.ReactNode }> = [
  */
 const headBtn = "flex items-center gap-1 rounded-md border border-outline/60 px-2 py-1 text-[12px] text-ink-muted hover:border-outline-strong hover:text-ink";
 
-export function InstancePage({ data, instance, onEdit, onDelete }: { data: ToolkitData; instance: ConnectorInstance; onEdit: () => void; onDelete: () => void }) {
+export function InstancePage({
+  data,
+  instance,
+  onEdit,
+  onDelete,
+}: {
+  data: ToolkitData;
+  instance: ConnectorInstance;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   const [section, setSection] = useState<Section>("tools");
   const [full, setFull] = useState<Awaited<ReturnType<typeof toolkitClient.getInstance>> | null>(null);
 
   useEffect(() => {
     setFull(null);
-    toolkitClient.getInstance(instance.id).then(setFull).catch(() => setFull(null));
+    toolkitClient
+      .getInstance(instance.id)
+      .then(setFull)
+      .catch(() => setFull(null));
   }, [instance.id, instance.updatedAt]);
 
   return (
@@ -41,7 +54,14 @@ export function InstancePage({ data, instance, onEdit, onDelete }: { data: Toolk
               <div className={cn("size-2 rounded-full", instanceStatus(instance).dot)} />
               {instance.enabled ? <span className="text-[11px] text-ink-muted">{instanceStatus(instance).label}</span> : null}
               {!instance.enabled ? <span className="text-[11px] text-warning">disabled</span> : null}
-              {instance.healthError ? <span className={cn("truncate text-[11px]", instance.healthStatus === "action_required" ? "text-warning" : "text-destructive")} title={instance.healthError}>{instance.healthError}</span> : null}
+              {instance.healthError ? (
+                <span
+                  className={cn("truncate text-[11px]", instance.healthStatus === "action_required" ? "text-warning" : "text-destructive")}
+                  title={instance.healthError}
+                >
+                  {instance.healthError}
+                </span>
+              ) : null}
             </div>
             {full?.template.pollIntervalMs ? (
               <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-muted">
@@ -74,7 +94,13 @@ export function InstancePage({ data, instance, onEdit, onDelete }: { data: Toolk
                 <Play className="size-3.5" /> <span className="hidden sm:inline">Poll now</span>
               </button>
             ) : null}
-            <button type="button" onClick={onDelete} aria-label="Delete instance" title="Delete instance" className={`${headBtn} hover:!border-destructive hover:!text-destructive`}>
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label="Delete instance"
+              title="Delete instance"
+              className={`${headBtn} hover:!border-destructive hover:!text-destructive`}
+            >
               <Trash2 className="size-3.5" />
             </button>
           </div>
@@ -100,7 +126,9 @@ export function InstancePage({ data, instance, onEdit, onDelete }: { data: Toolk
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
         {!full ? (
-          <div className="flex h-full items-center justify-center text-ink-muted"><Loader2 className="size-5 animate-spin" /></div>
+          <div className="flex h-full items-center justify-center text-ink-muted">
+            <Loader2 className="size-5 animate-spin" />
+          </div>
         ) : section === "tools" ? (
           <ToolsSection instance={instance} tools={full.tools} />
         ) : section === "events" ? (
@@ -154,7 +182,15 @@ function ToolsSection({ instance, tools }: { instance: ConnectorInstance; tools:
           const open = openTool === tool.id;
           return (
             <li key={tool.id} className="rounded-lg border border-outline/60 bg-surface">
-              <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => { setOpenTool(open ? null : tool.id); setOutput(null); setErr(null); }}>
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 px-4 py-3 text-left"
+                onClick={() => {
+                  setOpenTool(open ? null : tool.id);
+                  setOutput(null);
+                  setErr(null);
+                }}
+              >
                 <Wrench className="size-4 shrink-0 text-ink-muted" />
                 <div className="min-w-0 flex-1">
                   <p className="font-mono text-[13px] font-semibold">{tool.name}</p>
@@ -181,7 +217,11 @@ function ToolsSection({ instance, tools }: { instance: ConnectorInstance; tools:
                               className="mt-0.5 h-8 w-full rounded-md bg-surface-muted px-2 font-mono text-[12px] outline-none"
                             >
                               <option value="">—</option>
-                              {spec.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                              {spec.options.map((o) => (
+                                <option key={o} value={o}>
+                                  {o}
+                                </option>
+                              ))}
                             </select>
                           ) : (
                             <input
@@ -196,13 +236,20 @@ function ToolsSection({ instance, tools }: { instance: ConnectorInstance; tools:
                     </div>
                   )}
                   <div className="mt-3 flex items-center gap-2">
-                    <button type="button" disabled={busy} onClick={() => void run(tool)} className="flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[12px] font-medium text-accent-foreground disabled:opacity-50">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void run(tool)}
+                      className="flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[12px] font-medium text-accent-foreground disabled:opacity-50"
+                    >
                       {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />} Run
                     </button>
                     {err ? <span className="text-[12px] text-destructive">{err}</span> : null}
                   </div>
                   {output !== null ? (
-                    <pre className="mt-3 max-h-64 overflow-auto rounded-md bg-surface-muted p-3 font-mono text-[11px] leading-relaxed">{JSON.stringify(output, null, 2)}</pre>
+                    <pre className="mt-3 max-h-64 overflow-auto rounded-md bg-surface-muted p-3 font-mono text-[11px] leading-relaxed">
+                      {JSON.stringify(output, null, 2)}
+                    </pre>
                   ) : null}
                 </div>
               ) : null}
@@ -233,17 +280,24 @@ function EventsSection({ instance }: { instance: ConnectorInstance }) {
 
   useEffect(() => {
     void load();
-    const es = new EventSource(`/api/events/stream?instanceId=${encodeURIComponent(instance.id)}&token=${encodeURIComponent(new URLSearchParams(location.search).get("token") ?? "")}`);
+    const es = new EventSource(
+      `/api/events/stream?instanceId=${encodeURIComponent(instance.id)}&token=${encodeURIComponent(new URLSearchParams(location.search).get("token") ?? "")}`,
+    );
     es.onopen = () => setLive(true);
     es.onerror = () => setLive(false);
     es.onmessage = (m) => {
       try {
         const parsed = JSON.parse(m.data) as { event: string; instanceId: string; payload: unknown; at?: string };
         setEvents((prev) => [parsed as unknown as BroadcastEvent, ...(prev ?? [])].slice(0, 200));
-      } catch { /* skip malformed */ }
+      } catch {
+        /* skip malformed */
+      }
     };
     esRef.current = es;
-    return () => { es.close(); esRef.current = null; };
+    return () => {
+      es.close();
+      esRef.current = null;
+    };
   }, [load, instance.id]);
 
   return (
@@ -258,7 +312,9 @@ function EventsSection({ instance }: { instance: ConnectorInstance }) {
       </div>
       {error ? <p className="mt-2 text-[12px] text-destructive">{error}</p> : null}
       {events === null ? (
-        <div className="mt-8 flex justify-center text-ink-muted"><Loader2 className="size-4 animate-spin" /></div>
+        <div className="mt-8 flex justify-center text-ink-muted">
+          <Loader2 className="size-4 animate-spin" />
+        </div>
       ) : events.length === 0 ? (
         <p className="mt-8 text-center text-[13px] text-ink-muted">No broadcasts yet — the poller emits events when work items change.</p>
       ) : (
@@ -317,7 +373,8 @@ function QueuesSection({ instance }: { instance: ConnectorInstance }) {
   return (
     <div className="mx-auto max-w-3xl">
       <p className="text-[12px] text-ink-muted">
-        Durable queues other apps requested for this instance's broadcasts — every event is inserted, so nothing is lost when a live broadcast is dropped. Consume with <code className="font-mono">POST /api/queues/&#123;instanceId&#125;/&#123;name&#125;/next</code>.
+        Durable queues other apps requested for this instance's broadcasts — every event is inserted, so nothing is lost when a live broadcast is dropped.
+        Consume with <code className="font-mono">POST /api/queues/&#123;instanceId&#125;/&#123;name&#125;/next</code>.
       </p>
       <div className="mt-3 flex gap-2">
         <input
@@ -326,13 +383,20 @@ function QueuesSection({ instance }: { instance: ConnectorInstance }) {
           placeholder="queue-name (e.g. twoloop-sync)"
           className="h-9 flex-1 rounded-md bg-surface-muted px-2.5 font-mono text-[13px] outline-none focus:ring-1 focus:ring-outline-strong"
         />
-        <button type="button" disabled={busy || !/^[\w][\w-]*$/.test(name.trim())} onClick={() => void create()} className="flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-accent-foreground disabled:opacity-50">
+        <button
+          type="button"
+          disabled={busy || !/^[\w][\w-]*$/.test(name.trim())}
+          onClick={() => void create()}
+          className="flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-accent-foreground disabled:opacity-50"
+        >
           <Plus className="size-3.5" /> Request queue
         </button>
       </div>
       {err ? <p className="mt-2 text-[12px] text-destructive">{err}</p> : null}
       {queues === null ? (
-        <div className="mt-8 flex justify-center text-ink-muted"><Loader2 className="size-4 animate-spin" /></div>
+        <div className="mt-8 flex justify-center text-ink-muted">
+          <Loader2 className="size-4 animate-spin" />
+        </div>
       ) : queues.length === 0 ? (
         <p className="mt-8 text-center text-[13px] text-ink-muted">No queues requested yet.</p>
       ) : (
@@ -384,7 +448,15 @@ function QueuesSection({ instance }: { instance: ConnectorInstance }) {
 
 // --- settings -----------------------------------------------------------------
 
-function SettingsSection({ data, instance, full }: { data: ToolkitData; instance: ConnectorInstance; full: NonNullable<Awaited<ReturnType<typeof toolkitClient.getInstance>>> }) {
+function SettingsSection({
+  data,
+  instance,
+  full,
+}: {
+  data: ToolkitData;
+  instance: ConnectorInstance;
+  full: NonNullable<Awaited<ReturnType<typeof toolkitClient.getInstance>>>;
+}) {
   const [scope, setScope] = useState(instance.scope);
   const [agentIds, setAgentIds] = useState<string[]>(instance.agentIds);
   const [enabled, setEnabled] = useState(instance.enabled);
@@ -417,13 +489,16 @@ function SettingsSection({ data, instance, full }: { data: ToolkitData; instance
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <div>
         <p className="text-[12px] font-medium text-ink-muted">Template</p>
-        <p className="text-[13px]">{full.template.name} — {full.template.description}</p>
+        <p className="text-[13px]">
+          {full.template.name} — {full.template.description}
+        </p>
       </div>
       <div>
         <p className="text-[12px] font-medium text-ink-muted">Instance id</p>
         <p className="font-mono text-[12px] text-ink-muted">{instance.id}</p>
         <p className="mt-1 text-[11px] text-ink-muted">
-          Agents address these tools by name — <code className="font-mono">{slug(instance.name)}_&lt;command&gt;</code> via artisan's <code className="font-mono">call_tool</code>.
+          Agents address these tools by name — <code className="font-mono">{slug(instance.name)}_&lt;command&gt;</code> via artisan's{" "}
+          <code className="font-mono">call_tool</code>.
         </p>
       </div>
       <div>
@@ -440,7 +515,12 @@ function SettingsSection({ data, instance, full }: { data: ToolkitData; instance
       </label>
       {err ? <p className="text-[12px] text-destructive">{err}</p> : null}
       <div>
-        <button type="button" disabled={busy || !dirty} onClick={() => void save()} className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-accent-foreground disabled:opacity-50">
+        <button
+          type="button"
+          disabled={busy || !dirty}
+          onClick={() => void save()}
+          className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-accent-foreground disabled:opacity-50"
+        >
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : saved ? "Saved" : "Save"}
         </button>
       </div>
@@ -449,5 +529,13 @@ function SettingsSection({ data, instance, full }: { data: ToolkitData; instance
 }
 
 function slug(name: string): string {
-  return name.toLowerCase().trim().replace(/['"]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "tool";
+  return (
+    name
+      .toLowerCase()
+      .trim()
+      .replace(/['"]/g, "")
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 40) || "tool"
+  );
 }

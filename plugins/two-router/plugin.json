@@ -1,0 +1,1055 @@
+{
+  "manifestVersion": 1,
+  "id": "two-router",
+  "name": "Two Router",
+  "version": "1.1.0",
+  "description": "Multi-provider LLM gateway: provider connections, model and quota tracking, usage analytics, and completions for other plugins",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js",
+    "websocketPaths": ["/completions/stream"]
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/two-router",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": false,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["spaces.validate", "bridge.receive", "secrets.plugin", "events.publish"],
+    "publishes": ["two-router.completion.recorded"],
+    "subscribes": []
+  },
+  "delegations": [],
+  "http": {
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "maxBodyBytes": 33554432,
+        "description": "OpenAI-compatible chat completions (JSON or SSE)",
+        "openapi": {
+          "summary": "Create a chat completion",
+          "description": "OpenAI-compatible chat completion. Set `stream: true` for Server-Sent Events. Select a connection with `connectionId`, `connectionName`, or a `<connection>/<model>` model ID.",
+          "tags": ["Completions"],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["model", "messages"],
+                  "properties": {
+                    "model": {
+                      "type": "string",
+                      "description": "Model ID, optionally prefixed: `<connection>/<model>`.",
+                      "example": "my-openai/gpt-5.2"
+                    },
+                    "connectionId": {
+                      "type": "string"
+                    },
+                    "connectionName": {
+                      "type": "string"
+                    },
+                    "messages": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "required": ["role", "content"],
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": ["system", "user", "assistant"]
+                          },
+                          "content": {
+                            "description": "Text or an OpenAI-compatible multimodal content array."
+                          }
+                        }
+                      }
+                    },
+                    "stream": {
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "temperature": {
+                      "type": "number"
+                    },
+                    "max_tokens": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "effort": {
+                      "type": "string"
+                    },
+                    "tools": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  }
+                },
+                "example": {
+                  "model": "my-openai/gpt-5.2",
+                  "messages": [
+                    {
+                      "role": "user",
+                      "content": "Hello"
+                    }
+                  ],
+                  "stream": false
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Completion JSON, or SSE when `stream` is true.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "object": {
+                        "type": "string",
+                        "example": "chat.completion"
+                      },
+                      "created": {
+                        "type": "integer"
+                      },
+                      "model": {
+                        "type": "string"
+                      },
+                      "choices": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "usage": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                },
+                "text/event-stream": {
+                  "schema": {
+                    "type": "string",
+                    "description": "OpenAI-compatible completion chunks followed by `data: [DONE]`."
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid completion input"
+            },
+            "404": {
+              "description": "No matching connection or model"
+            },
+            "504": {
+              "description": "Upstream completion timed out"
+            }
+          },
+          "operationId": "createChatCompletion"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/completions",
+        "maxBodyBytes": 33554432,
+        "description": "Alias of /v1/chat/completions",
+        "openapi": {
+          "summary": "Create a chat completion",
+          "description": "OpenAI-compatible chat completion. Set `stream: true` for Server-Sent Events. Select a connection with `connectionId`, `connectionName`, or a `<connection>/<model>` model ID.",
+          "tags": ["Completions"],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["model", "messages"],
+                  "properties": {
+                    "model": {
+                      "type": "string",
+                      "description": "Model ID, optionally prefixed: `<connection>/<model>`.",
+                      "example": "my-openai/gpt-5.2"
+                    },
+                    "connectionId": {
+                      "type": "string"
+                    },
+                    "connectionName": {
+                      "type": "string"
+                    },
+                    "messages": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "required": ["role", "content"],
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": ["system", "user", "assistant"]
+                          },
+                          "content": {
+                            "description": "Text or an OpenAI-compatible multimodal content array."
+                          }
+                        }
+                      }
+                    },
+                    "stream": {
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "temperature": {
+                      "type": "number"
+                    },
+                    "max_tokens": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "effort": {
+                      "type": "string"
+                    },
+                    "tools": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  }
+                },
+                "example": {
+                  "model": "my-openai/gpt-5.2",
+                  "messages": [
+                    {
+                      "role": "user",
+                      "content": "Hello"
+                    }
+                  ],
+                  "stream": false
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Completion JSON, or SSE when `stream` is true.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "object": {
+                        "type": "string",
+                        "example": "chat.completion"
+                      },
+                      "created": {
+                        "type": "integer"
+                      },
+                      "model": {
+                        "type": "string"
+                      },
+                      "choices": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "usage": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                },
+                "text/event-stream": {
+                  "schema": {
+                    "type": "string",
+                    "description": "OpenAI-compatible completion chunks followed by `data: [DONE]`."
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid completion input"
+            },
+            "404": {
+              "description": "No matching connection or model"
+            },
+            "504": {
+              "description": "Upstream completion timed out"
+            }
+          },
+          "operationId": "createChatCompletionAlias"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/v1/models",
+        "rpc": "models.openai",
+        "description": "OpenAI-shaped model list across visible connections",
+        "openapi": {
+          "summary": "List available models",
+          "description": "Invokes `models.openai`. The result is an OpenAI-compatible model list aggregated across connections visible to the API key's workspace and Space scope.",
+          "tags": ["Models"],
+          "operationId": "listModels",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OpenAI-compatible model list",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["object", "data"],
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "list"
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": ["id", "object", "created", "owned_by"],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "example": "my-openai/gpt-5.2"
+                            },
+                            "object": {
+                              "type": "string",
+                              "const": "model"
+                            },
+                            "created": {
+                              "type": "integer"
+                            },
+                            "owned_by": {
+                              "type": "string",
+                              "example": "openai"
+                            },
+                            "connection_name": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "type": "string"
+                            },
+                            "display_name": {
+                              "type": ["string", "null"]
+                            },
+                            "context_window": {
+                              "type": ["integer", "null"]
+                            },
+                            "thinking": {
+                              "type": ["boolean", "null"]
+                            },
+                            "thinking_level": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "input_modalities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "output_modalities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "temperature": {
+                              "type": ["number", "null"]
+                            },
+                            "max_input_tokens": {
+                              "type": ["integer", "null"]
+                            },
+                            "max_output_tokens": {
+                              "type": ["integer", "null"]
+                            },
+                            "cost_per_million_input": {
+                              "type": ["number", "null"]
+                            },
+                            "cost_per_million_output": {
+                              "type": ["number", "null"]
+                            },
+                            "cost_per_million_cache_read": {
+                              "type": ["number", "null"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "example": {
+                    "object": "list",
+                    "data": [
+                      {
+                        "id": "my-openai/gpt-5.2",
+                        "object": "model",
+                        "created": 1767225600,
+                        "owned_by": "openai",
+                        "connection_name": "my-openai",
+                        "provider": "openai"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/models",
+        "rpc": "models.openai",
+        "description": "Alias of /v1/models",
+        "openapi": {
+          "summary": "List available models",
+          "description": "Invokes `models.openai`. The result is an OpenAI-compatible model list aggregated across connections visible to the API key's workspace and Space scope.",
+          "tags": ["Models"],
+          "operationId": "listModelsAlias",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "OpenAI-compatible model list",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["object", "data"],
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "list"
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": ["id", "object", "created", "owned_by"],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "example": "my-openai/gpt-5.2"
+                            },
+                            "object": {
+                              "type": "string",
+                              "const": "model"
+                            },
+                            "created": {
+                              "type": "integer"
+                            },
+                            "owned_by": {
+                              "type": "string",
+                              "example": "openai"
+                            },
+                            "connection_name": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "type": "string"
+                            },
+                            "display_name": {
+                              "type": ["string", "null"]
+                            },
+                            "context_window": {
+                              "type": ["integer", "null"]
+                            },
+                            "thinking": {
+                              "type": ["boolean", "null"]
+                            },
+                            "thinking_level": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "input_modalities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "output_modalities": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "temperature": {
+                              "type": ["number", "null"]
+                            },
+                            "max_input_tokens": {
+                              "type": ["integer", "null"]
+                            },
+                            "max_output_tokens": {
+                              "type": ["integer", "null"]
+                            },
+                            "cost_per_million_input": {
+                              "type": ["number", "null"]
+                            },
+                            "cost_per_million_output": {
+                              "type": ["number", "null"]
+                            },
+                            "cost_per_million_cache_read": {
+                              "type": ["number", "null"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "example": {
+                    "object": "list",
+                    "data": [
+                      {
+                        "id": "my-openai/gpt-5.2",
+                        "object": "model",
+                        "created": 1767225600,
+                        "owned_by": "openai",
+                        "connection_name": "my-openai",
+                        "provider": "openai"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/audio/transcriptions",
+        "maxBodyBytes": 104857600,
+        "description": "OpenAI-compatible transcription (multipart, streamed to the provider)",
+        "openapi": {
+          "summary": "Transcribe audio",
+          "description": "Multipart data is streamed byte-for-byte to the provider; no buffering or base64 encoding.",
+          "tags": ["Audio"],
+          "parameters": [
+            {
+              "name": "connectionId",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              },
+              "required": false
+            },
+            {
+              "name": "connectionName",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              },
+              "required": false
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "multipart/form-data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["file", "model"],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "model": {
+                      "type": "string",
+                      "example": "whisper-1"
+                    },
+                    "language": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    },
+                    "response_format": {
+                      "type": "string",
+                      "enum": ["json", "text", "srt", "verbose_json", "vtt"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Provider transcription response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Expected multipart/form-data or invalid input"
+            },
+            "502": {
+              "description": "Provider transcription failed"
+            }
+          },
+          "operationId": "createTranscription"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/audio/transcriptions",
+        "maxBodyBytes": 104857600,
+        "description": "Alias of /v1/audio/transcriptions",
+        "openapi": {
+          "summary": "Transcribe audio",
+          "description": "Multipart data is streamed byte-for-byte to the provider; no buffering or base64 encoding.",
+          "tags": ["Audio"],
+          "parameters": [
+            {
+              "name": "connectionId",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              },
+              "required": false
+            },
+            {
+              "name": "connectionName",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              },
+              "required": false
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "multipart/form-data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["file", "model"],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "model": {
+                      "type": "string",
+                      "example": "whisper-1"
+                    },
+                    "language": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    },
+                    "response_format": {
+                      "type": "string",
+                      "enum": ["json", "text", "srt", "verbose_json", "vtt"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Provider transcription response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Expected multipart/form-data or invalid input"
+            },
+            "502": {
+              "description": "Provider transcription failed"
+            }
+          },
+          "operationId": "createTranscriptionAlias"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/tools/invoke",
+        "rpc": "tools.log",
+        "description": "Record a tool invocation in usage analytics",
+        "openapi": {
+          "summary": "Record a tool invocation",
+          "description": "Invokes `tools.log` to record tool usage for a visible connection. The connection can be selected by ID or name.",
+          "tags": ["Usage"],
+          "operationId": "recordToolInvocation",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["tool"],
+                  "properties": {
+                    "tool": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "connectionId": {
+                      "type": "string"
+                    },
+                    "connectionName": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["ok", "error"],
+                      "default": "ok"
+                    },
+                    "latencyMs": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "example": {
+                  "tool": "demo.search",
+                  "connectionName": "my-openai",
+                  "status": "ok",
+                  "latencyMs": 120
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The invocation was recorded",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["ok"],
+                    "properties": {
+                      "ok": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    }
+                  },
+                  "example": {
+                    "ok": true
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "No matching visible connection"
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/usage",
+        "rpc": "usage.summary",
+        "description": "Token usage per connection and model",
+        "openapi": {
+          "summary": "Summarize token usage",
+          "description": "Invokes `usage.summary`. Results group successful usage by connection and model within the requested lookback window.",
+          "tags": ["Usage"],
+          "operationId": "getUsageSummary",
+          "parameters": [
+            {
+              "name": "days",
+              "in": "query",
+              "required": false,
+              "description": "Lookback window in days. The gateway forwards the query string to the RPC, which accepts a number or numeric string.",
+              "schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 90,
+                "default": 7
+              },
+              "example": 7
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Aggregated usage",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["since", "days", "rows"],
+                    "properties": {
+                      "since": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "days": {
+                        "type": "integer"
+                      },
+                      "rows": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": ["connection_id", "model", "calls", "input_tokens", "output_tokens"],
+                          "properties": {
+                            "connection_id": {
+                              "type": "string"
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "calls": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "input_tokens": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "output_tokens": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "example": {
+                    "since": "2026-01-01T00:00:00.000Z",
+                    "days": 7,
+                    "rows": [
+                      {
+                        "connection_id": "connection-id",
+                        "model": "gpt-5.2",
+                        "calls": 12,
+                        "input_tokens": 800,
+                        "output_tokens": 420
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "rpc": [
+    {
+      "method": "providers.list",
+      "description": "The provider catalog: form fields, wire protocol, auth style and default base URL for every supported provider.",
+      "example": {}
+    },
+    {
+      "method": "connections.list",
+      "description": "List LLM connections visible to the active Spaces. Keys and config are never returned.",
+      "example": {}
+    },
+    {
+      "method": "connections.create",
+      "description": "Create a connection in one or more Spaces. The key is sealed by the console secure store; the model cache is seeded immediately.",
+      "example": {
+        "name": "my-openai",
+        "provider": "openai",
+        "apiKey": "sk-\u2026",
+        "spaceIds": ["<space-id>"]
+      }
+    },
+    {
+      "method": "connections.update",
+      "description": "Rename, move Spaces, change base URL/default model, rotate the key, or merge config (config keys are merged, not replaced).",
+      "example": {
+        "id": "<connection-id>",
+        "defaultModel": "gpt-5.2"
+      }
+    },
+    {
+      "method": "connections.delete",
+      "description": "Delete a connection with its models and quota snapshots. Usage history is kept.",
+      "example": {
+        "id": "<connection-id>"
+      }
+    },
+    {
+      "method": "connections.test",
+      "description": "Smoke-test a connection without a real completion (lists models, else a 1-token ping). OAuth tokens are refreshed first.",
+      "example": {
+        "id": "<connection-id>"
+      }
+    },
+    {
+      "method": "models.list",
+      "description": "Cached models for one connection, with context window, modalities and per-million prices.",
+      "example": {
+        "id": "<connection-id>"
+      }
+    },
+    {
+      "method": "models.refresh",
+      "description": "Re-fetch a connection's model list from the provider (static catalog fallback), enriched from models.dev.",
+      "example": {
+        "id": "<connection-id>"
+      }
+    },
+    {
+      "method": "models.openai",
+      "description": "OpenAI `GET /v1/models` shape across every visible connection; ids are `<connection>/<model>`.",
+      "example": {}
+    },
+    {
+      "method": "quotas.list",
+      "description": "Latest quota snapshots (5h/weekly windows, credits) for visible connections.",
+      "example": {}
+    },
+    {
+      "method": "quotas.refresh",
+      "description": "Fetch fresh quota snapshots for one connection (providers with a quota collector only).",
+      "example": {
+        "id": "<connection-id>"
+      }
+    },
+    {
+      "method": "quotas.refreshAll",
+      "description": "Refresh every visible quota-capable connection; one dead credential does not fail the batch.",
+      "example": {}
+    },
+    {
+      "method": "usage.summary",
+      "description": "Successful calls and tokens per connection and model over the last N days (max 90).",
+      "example": {
+        "days": 7
+      }
+    },
+    {
+      "method": "usage.connection",
+      "description": "Total requests/tokens and last-used time for one connection.",
+      "example": {
+        "id": "<connection-id>"
+      }
+    },
+    {
+      "method": "analytics.summary",
+      "description": "Per connection+model calls (completed/failed), tokens and avg/p95 latency (max 7 days).",
+      "example": {
+        "days": 1
+      }
+    },
+    {
+      "method": "analytics.calls",
+      "description": "Daily call buckets per connection, up to a year.",
+      "example": {
+        "days": 365
+      }
+    },
+    {
+      "method": "analytics.tools",
+      "description": "Tool invocations grouped by tool name (max 7 days).",
+      "example": {
+        "days": 1
+      }
+    },
+    {
+      "method": "oauth.start",
+      "description": "Begin a Claude Code or Codex sign-in; returns the authorize URL and a state to poll.",
+      "example": {
+        "provider": "claude-code"
+      }
+    },
+    {
+      "method": "oauth.poll",
+      "description": "Poll a sign-in started with oauth.start.",
+      "example": {
+        "provider": "claude-code",
+        "state": "<state>"
+      }
+    },
+    {
+      "method": "oauth.complete",
+      "description": "Finish a sign-in from a pasted callback URL (or `code state`).",
+      "example": {
+        "provider": "claude-code",
+        "input": "<callback URL>"
+      }
+    },
+    {
+      "method": "tools.log",
+      "description": "Record that the caller executed a tool (name, status, latency) against a connection, for the tool-calls analytics.",
+      "example": {
+        "tool": "grep",
+        "connectionName": "my-openai",
+        "latencyMs": 12
+      }
+    },
+    {
+      "method": "completions.create",
+      "description": "For other plugins (via the bridge): an OpenAI-shaped chat completion. Returns {status, contentType, body} with the provider body verbatim. `<connection>/<model>`, connectionName or connectionId picks the connection. Unary only \u2014 use the HTTP/SSE route for streaming.",
+      "example": {
+        "model": "my-openai/gpt-5.2",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ]
+      }
+    },
+    {
+      "method": "audio.transcribe",
+      "description": "For other plugins (via the bridge): transcribe base64 audio. Over HTTP use the multipart route instead.",
+      "example": {
+        "connectionName": "my-openai",
+        "filename": "clip.wav",
+        "contentType": "audio/wav",
+        "dataBase64": "<base64>",
+        "model": "whisper-1"
+      }
+    }
+  ]
+}

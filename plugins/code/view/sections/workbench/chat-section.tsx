@@ -182,12 +182,7 @@ export function ChatSection({
 
       <div className="code-chat__tools">
         {TOP_TOOLS.map((tool) => (
-          <button
-            key={tool.id}
-            type="button"
-            className={`code-chat__tool${screen === tool.id ? " is-active" : ""}`}
-            onClick={() => setScreen(tool.id)}
-          >
+          <button key={tool.id} type="button" className={`code-chat__tool${screen === tool.id ? " is-active" : ""}`} onClick={() => setScreen(tool.id)}>
             <tool.icon size={14} aria-hidden="true" />
             {tool.label}
           </button>
@@ -247,11 +242,7 @@ export function ChatSection({
             </div>
 
             <div className="code-chat__info">
-              <button
-                type="button"
-                className="code-chat__info-item code-chat__info-item--button"
-                onClick={() => setPickerOpen(true)}
-              >
+              <button type="button" className="code-chat__info-item code-chat__info-item--button" onClick={() => setPickerOpen(true)}>
                 {activeConnection
                   ? `${activeConnection.name}${model ? ` · ${model}` : ""}`
                   : model

@@ -7,18 +7,40 @@ import { badRequest } from "../lib/http.js";
 import { anyObject, money, spaceId } from "./schemas.js";
 
 // ── finance planning (calculator inputs, persisted per space) ─────────────
-const expenseShape = z.object({ id: z.string().min(1).max(40), name: z.string().min(1).max(80), amount: money.pipe(z.number().min(0)), yearsFromNow: money.pipe(z.number().min(0).max(150)) });
+const expenseShape = z.object({
+  id: z.string().min(1).max(40),
+  name: z.string().min(1).max(80),
+  amount: money.pipe(z.number().min(0)),
+  yearsFromNow: money.pipe(z.number().min(0).max(150)),
+});
 
 export const FINANCE_PLAN_DEFAULTS = {
-  currentAge: 30, retirementAge: 60, lifeExpectancy: 85, postMonthlySpend: 50000, currentSavings: 0, inflation: 6,
-  stepRate: 10, stepYears: 2, legacyAmount: 10000000, preReturn: 11, postReturn: 8, bigExpenses: [] as { id: string; name: string; amount: number; yearsFromNow: number }[],
+  currentAge: 30,
+  retirementAge: 60,
+  lifeExpectancy: 85,
+  postMonthlySpend: 50000,
+  currentSavings: 0,
+  inflation: 6,
+  stepRate: 10,
+  stepYears: 2,
+  legacyAmount: 10000000,
+  preReturn: 11,
+  postReturn: 8,
+  bigExpenses: [] as { id: string; name: string; amount: number; yearsFromNow: number }[],
 };
 
 export const financePlanFields = z.object({
-  currentAge: z.number().int().min(14).max(100), retirementAge: z.number().int().min(15).max(100), lifeExpectancy: z.number().int().min(16).max(120),
-  postMonthlySpend: money.pipe(z.number().min(0)), currentSavings: money.pipe(z.number().min(0)), inflation: money.pipe(z.number().min(0).max(30)),
-  stepRate: money.pipe(z.number().min(0).max(50)), stepYears: z.number().int().min(1).max(30), legacyAmount: money.pipe(z.number().min(0)),
-  preReturn: money.pipe(z.number().min(0).max(40)), postReturn: money.pipe(z.number().min(0).max(30)),
+  currentAge: z.number().int().min(14).max(100),
+  retirementAge: z.number().int().min(15).max(100),
+  lifeExpectancy: z.number().int().min(16).max(120),
+  postMonthlySpend: money.pipe(z.number().min(0)),
+  currentSavings: money.pipe(z.number().min(0)),
+  inflation: money.pipe(z.number().min(0).max(30)),
+  stepRate: money.pipe(z.number().min(0).max(50)),
+  stepYears: z.number().int().min(1).max(30),
+  legacyAmount: money.pipe(z.number().min(0)),
+  preReturn: money.pipe(z.number().min(0).max(40)),
+  postReturn: money.pipe(z.number().min(0).max(30)),
   bigExpenses: z.array(expenseShape).max(50),
 });
 
@@ -29,8 +51,17 @@ async function loadFinancePlan(ctx: Ctx, sid: string): Promise<FinancePlan> {
   if (!row) return { ...FINANCE_PLAN_DEFAULTS, bigExpenses: [] };
   const r = toApi(row) as Record<string, any>;
   return {
-    currentAge: r.currentAge, retirementAge: r.retirementAge, lifeExpectancy: r.lifeExpectancy, postMonthlySpend: num(r.postMonthlySpend), currentSavings: num(r.currentSavings),
-    inflation: num(r.inflation), stepRate: num(r.stepRate), stepYears: r.stepYears, legacyAmount: num(r.legacyAmount), preReturn: num(r.preReturn), postReturn: num(r.postReturn),
+    currentAge: r.currentAge,
+    retirementAge: r.retirementAge,
+    lifeExpectancy: r.lifeExpectancy,
+    postMonthlySpend: num(r.postMonthlySpend),
+    currentSavings: num(r.currentSavings),
+    inflation: num(r.inflation),
+    stepRate: num(r.stepRate),
+    stepYears: r.stepYears,
+    legacyAmount: num(r.legacyAmount),
+    preReturn: num(r.preReturn),
+    postReturn: num(r.postReturn),
     bigExpenses: Array.isArray(r.bigExpenses) ? r.bigExpenses : [],
   };
 }
@@ -43,15 +74,22 @@ function validateFinancePlan(p: FinancePlan) {
 
 const financePlanRoutes: RouteDef[] = [
   route({
-    name: "getFinancePlan", method: "GET", path: "/finance-plan",
-    description: "Saved finance-planning inputs for this space (or defaults): ages, post-retirement spend, current savings, inflation, saving step-up, legacy amount, growth rates and planned big expenses.",
-    request: z.object({ spaceId }), response: anyObject,
+    name: "getFinancePlan",
+    method: "GET",
+    path: "/finance-plan",
+    description:
+      "Saved finance-planning inputs for this space (or defaults): ages, post-retirement spend, current savings, inflation, saving step-up, legacy amount, growth rates and planned big expenses.",
+    request: z.object({ spaceId }),
+    response: anyObject,
     handler: async (ctx, { spaceId: sid }) => ({ plan: await loadFinancePlan(ctx, sid) }),
   }),
   route({
-    name: "saveFinancePlan", method: "PUT", path: "/finance-plan",
+    name: "saveFinancePlan",
+    method: "PUT",
+    path: "/finance-plan",
     description: "Saves the finance-planning inputs (partial update; bigExpenses replaces the list). The projection is computed client-side.",
-    request: z.object({ spaceId, ...financePlanFields.partial().shape }), response: anyObject,
+    request: z.object({ spaceId, ...financePlanFields.partial().shape }),
+    response: anyObject,
     handler: async (ctx, { spaceId: sid, ...patch }) => {
       const next = { ...(await loadFinancePlan(ctx, sid)), ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) } as FinancePlan;
       validateFinancePlan(next);

@@ -37,7 +37,11 @@ export function hasIcon(id: string): boolean {
   return !!json && !!name && (name in json.icons || name in (json.aliases ?? {}));
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 
 export function searchIcons(query: string, opts: { set?: string; limit?: number } = {}): { id: string; set: string; name: string }[] {
   const q = norm(query);

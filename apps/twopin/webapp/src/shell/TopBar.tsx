@@ -29,4 +29,3 @@ export function TopBar({ title, subtitle, navOpen, onToggleNav, actionLabel, onA
     </AppShellHeader>
   );
 }
-

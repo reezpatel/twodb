@@ -1,4 +1,6 @@
-# Generic Dockerfile for any backend app in this monorepo. Build with:
+# Legacy generic app image builder retained only for old local orchestrator flows.
+# CI publishes deploy/docker/control.Dockerfile as twodb-control instead.
+# New deployments should use deploy/docker-compose.full.yaml and GitHub Packages plugins.
 #
 #   docker build -f deploy/docker/app.Dockerfile --build-arg APP_PKG=@twodb/app-tworoute -t twodb/tworoute:0.1.0 .
 #

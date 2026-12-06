@@ -12,9 +12,17 @@ export function TablePage({ r, date, num: page, total }: { r: PlanSuccess; date:
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         {cols.map((ys, ci) => (
           <table key={ci} style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr>
-              <th style={th}>Age</th><th style={th}>Year</th><th style={{ ...th, textAlign: "right" }}>Saved in</th><th style={{ ...th, textAlign: "right" }}>Spent</th><th style={{ ...th, textAlign: "right" }}>Goals</th><th style={{ ...th, textAlign: "right" }}>Balance</th><th style={{ ...th, textAlign: "right" }}>Today ₹</th>
-            </tr></thead>
+            <thead>
+              <tr>
+                <th style={th}>Age</th>
+                <th style={th}>Year</th>
+                <th style={{ ...th, textAlign: "right" }}>Saved in</th>
+                <th style={{ ...th, textAlign: "right" }}>Spent</th>
+                <th style={{ ...th, textAlign: "right" }}>Goals</th>
+                <th style={{ ...th, textAlign: "right" }}>Balance</th>
+                <th style={{ ...th, textAlign: "right" }}>Today ₹</th>
+              </tr>
+            </thead>
             <tbody>
               {ys.map((y, i) => {
                 const isRetired = y.phase === "retired";
@@ -25,7 +33,9 @@ export function TablePage({ r, date, num: page, total }: { r: PlanSuccess; date:
                     <td style={td}>{y.year}</td>
                     <td style={{ ...td, textAlign: "right" }}>{y.contributed ? short(y.contributed, 1) : "—"}</td>
                     <td style={{ ...td, textAlign: "right" }}>{y.withdrawn ? short(y.withdrawn, 1) : "—"}</td>
-                    <td style={{ ...td, textAlign: "right", color: y.bigExpenses ? INK.danger : undefined }}>{y.bigExpenses ? short(y.bigExpenses, 1) : "—"}</td>
+                    <td style={{ ...td, textAlign: "right", color: y.bigExpenses ? INK.danger : undefined }}>
+                      {y.bigExpenses ? short(y.bigExpenses, 1) : "—"}
+                    </td>
                     <td style={{ ...td, textAlign: "right", fontWeight: 600 }}>{short(y.balance, 2)}</td>
                     <td style={{ ...td, textAlign: "right", color: INK.muted }}>{short(y.realBalance, 2)}</td>
                   </tr>
@@ -36,10 +46,18 @@ export function TablePage({ r, date, num: page, total }: { r: PlanSuccess; date:
         ))}
       </div>
       <div style={{ display: "flex", gap: 14, fontSize: 8, color: INK.muted, marginTop: 6 }}>
-        <span><b style={{ color: INK.text }}>Saved in</b> = contributions that year</span>
-        <span><b style={{ color: INK.text }}>Spent</b> = living withdrawals</span>
-        <span><b style={{ color: INK.danger }}>Pink row</b> = a goal was paid that year</span>
-        <span><b style={{ color: INK.text }}>Today ₹</b> = balance deflated to today's money</span>
+        <span>
+          <b style={{ color: INK.text }}>Saved in</b> = contributions that year
+        </span>
+        <span>
+          <b style={{ color: INK.text }}>Spent</b> = living withdrawals
+        </span>
+        <span>
+          <b style={{ color: INK.danger }}>Pink row</b> = a goal was paid that year
+        </span>
+        <span>
+          <b style={{ color: INK.text }}>Today ₹</b> = balance deflated to today's money
+        </span>
       </div>
     </Page>
   );
@@ -56,11 +74,21 @@ export function DetailPage({ r, date, preReturn, num: page, total }: { r: PlanSu
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         {cols.map((ys, ci) => (
           <table key={ci} style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr><th style={th}>Age</th><th style={th}>Year</th><th style={{ ...th, textAlign: "right" }}>Per month</th><th style={{ ...th, textAlign: "right" }}>Saved in year</th><th style={{ ...th, textAlign: "right" }}>Goals paid</th><th style={{ ...th, textAlign: "right" }}>Balance</th></tr></thead>
+            <thead>
+              <tr>
+                <th style={th}>Age</th>
+                <th style={th}>Year</th>
+                <th style={{ ...th, textAlign: "right" }}>Per month</th>
+                <th style={{ ...th, textAlign: "right" }}>Saved in year</th>
+                <th style={{ ...th, textAlign: "right" }}>Goals paid</th>
+                <th style={{ ...th, textAlign: "right" }}>Balance</th>
+              </tr>
+            </thead>
             <tbody>
               {ys.map((y) => (
                 <tr key={y.age}>
-                  <td style={td}>{y.age}</td><td style={td}>{y.year}</td>
+                  <td style={td}>{y.age}</td>
+                  <td style={td}>{y.year}</td>
                   <td style={{ ...td, textAlign: "right", fontWeight: 600 }}>{num(y.monthlySaving)}</td>
                   <td style={{ ...td, textAlign: "right" }}>{num(y.contributed)}</td>
                   <td style={{ ...td, textAlign: "right", color: y.bigExpenses ? INK.danger : INK.muted }}>{y.bigExpenses ? num(y.bigExpenses) : "—"}</td>
@@ -71,7 +99,10 @@ export function DetailPage({ r, date, preReturn, num: page, total }: { r: PlanSu
           </table>
         ))}
       </div>
-      <p style={{ fontSize: 8.5, color: INK.muted, marginTop: 8 }}>Each month the balance first grows at {preReturn}% a year (compounded monthly), then the contribution is added; big expenses are paid when due. After retirement the same order applies to withdrawals at the post-retirement rate.</p>
+      <p style={{ fontSize: 8.5, color: INK.muted, marginTop: 8 }}>
+        Each month the balance first grows at {preReturn}% a year (compounded monthly), then the contribution is added; big expenses are paid when due. After
+        retirement the same order applies to withdrawals at the post-retirement rate.
+      </p>
     </Page>
   );
 }

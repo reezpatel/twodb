@@ -33,7 +33,14 @@ export function App() {
         <Route element={<RequireAuth />}>
           <Route element={<Shell />}>
             <Route index element={<SpacesPage />} />
-            <Route path="s/:spaceId" element={<SpaceProvider><Outlet /></SpaceProvider>}>
+            <Route
+              path="s/:spaceId"
+              element={
+                <SpaceProvider>
+                  <Outlet />
+                </SpaceProvider>
+              }
+            >
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="overview" element={<OverviewPage />} />
               <Route path="transactions" element={<TransactionsPage />} />

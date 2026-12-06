@@ -32,7 +32,11 @@ export function BlockView(props: BlockViewProps) {
             const item = element as { type?: string; text?: string; kind?: string; id?: string; label?: string };
             if (item.type === "mention") {
               const label = props.resolveMention?.(item.kind ?? "user", item.id ?? "") ?? item.label ?? item.id ?? "unknown";
-              return <span key={index} className="rounded bg-primary/15 px-1 py-0.5 font-medium text-primary">@{label}</span>;
+              return (
+                <span key={index} className="rounded bg-primary/15 px-1 py-0.5 font-medium text-primary">
+                  @{label}
+                </span>
+              );
             }
             return <span key={index}>{item.text ?? ""}</span>;
           })}

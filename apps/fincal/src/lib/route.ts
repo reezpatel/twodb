@@ -80,7 +80,10 @@ export function registerRoutes(app: FastifyInstance, base: Omit<Ctx, "workspaceI
         } catch (err) {
           if (err instanceof HttpError) return reply.code(err.status).send({ error: err.code, message: err.message });
           const pg = err as { code?: string; detail?: string };
-          if (pg.code === "23503") return reply.code(409).send({ error: "in_use", message: "Still referenced by other records (e.g. an account that has transactions). Move or delete those first." });
+          if (pg.code === "23503")
+            return reply
+              .code(409)
+              .send({ error: "in_use", message: "Still referenced by other records (e.g. an account that has transactions). Move or delete those first." });
           if (pg.code === "23505") return reply.code(409).send({ error: "conflict", message: "Already exists" });
           if (pg.code === "23514") return reply.code(400).send({ error: "bad_request", message: "A value violates a constraint" });
           req.log.error({ err }, "unhandled route error");

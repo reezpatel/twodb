@@ -55,6 +55,8 @@ export function renderMessage(m: MessagePayload, clicks: ActionClick[]): Rendere
     text: (m.text || blocksToText(blocks)).slice(0, 4000),
     ...(attachments.length ? { attachments } : {}),
     ...(interactive.length ? { interactive } : {}),
-    ...(mine.length ? { actions: mine.map((c) => ({ by: c.userName, actionId: c.actionId, label: buttonLabels.get(c.actionId), value: c.value, at: c.createdAt })) } : {}),
+    ...(mine.length
+      ? { actions: mine.map((c) => ({ by: c.userName, actionId: c.actionId, label: buttonLabels.get(c.actionId), value: c.value, at: c.createdAt })) }
+      : {}),
   };
 }

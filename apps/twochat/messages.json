@@ -1,7 +1,7 @@
 {
   "name": "TwoChat",
   "slug": "twochat",
-  "generatedAt": "2026-11-28T16:15:06.300Z",
+  "generatedAt": "2026-12-04T22:44:24.554Z",
   "jobs": [
     {
       "type": "twochat.read_state.sweep",

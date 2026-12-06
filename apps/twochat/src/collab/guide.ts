@@ -24,7 +24,10 @@ export function messageFormat() {
 }
 
 /** The agent's message ({text, components}) as stored blocks, validated against the live schema. */
-export function composeAgentMessage(input: { text?: unknown; blocks?: unknown }): { text: string; blocks: z.infer<typeof messageBlocks> | null } | { error: string } {
+export function composeAgentMessage(input: {
+  text?: unknown;
+  blocks?: unknown;
+}): { text: string; blocks: z.infer<typeof messageBlocks> | null } | { error: string } {
   const text = typeof input.text === "string" ? input.text.trim() : "";
   const extra = Array.isArray(input.blocks) ? input.blocks : [];
   if (!text && !extra.length) return { error: "empty message" };

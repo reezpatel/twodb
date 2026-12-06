@@ -271,9 +271,7 @@ const analyticsCalls = defineEndpoint({
   response: z.object({
     since: z.string(),
     days: z.number(),
-    buckets: z.array(
-      z.object({ connectionId: z.string(), day: z.string(), calls: z.number(), completed: z.number(), failed: z.number() }),
-    ),
+    buckets: z.array(z.object({ connectionId: z.string(), day: z.string(), calls: z.number(), completed: z.number(), failed: z.number() })),
   }),
 });
 
@@ -357,8 +355,7 @@ const oauthPoll = (provider: "claude-code" | "codex") =>
     path: `/oauth/${provider}/poll`,
     auth: "session-or-apiKey",
     description:
-      "Polls an OAuth flow started with /start. pending → done (tokens) | error. Once done, save the " +
-      "refresh/access tokens on the connection's config.",
+      "Polls an OAuth flow started with /start. pending → done (tokens) | error. Once done, save the " + "refresh/access tokens on the connection's config.",
     request: z.object({ state: z.string() }),
     response: z.object({ status: z.enum(["pending", "done", "error", "unknown"]) }).passthrough(),
   });
@@ -370,8 +367,7 @@ const oauthComplete = (provider: "claude-code" | "codex") =>
     path: `/oauth/${provider}/complete`,
     auth: "session-or-apiKey",
     description:
-      "Manual OAuth completion for firewalled local callbacks: accepts the pasted callback URL (or " +
-      '"code state" pair) instead of the local listener.',
+      "Manual OAuth completion for firewalled local callbacks: accepts the pasted callback URL (or " + '"code state" pair) instead of the local listener.',
     request: z.object({ input: z.string() }),
     response: z.object({ status: z.string() }).passthrough(),
   });
@@ -425,7 +421,7 @@ const openaiCompatChat = defineEndpoint({
     "OpenAI path-shape alias of POST /completions — same handler. Point any stock OpenAI SDK client " +
     "(openai npm pkg, Cursor, Continue…) at {gateway}/apps/tworoute/v1 with a TwoDB workspace API key " +
     "as the apiKey; the gateway accepts workspace keys in the Authorization: Bearer slot too. A model id " +
-    "of the form \"<connection-name>/<model-id>\" (as returned by GET /v1/models) targets that connection " +
+    'of the form "<connection-name>/<model-id>" (as returned by GET /v1/models) targets that connection ' +
     "specifically; a bare model name uses the first visible connection (or explicit connectionId/connectionName).",
   request: z.object({
     connectionId: z.string().optional(),
@@ -445,7 +441,7 @@ const openaiCompatModels = defineEndpoint({
   auth: "session-or-apiKey",
   description:
     "OpenAI list-shape model catalog aggregated across ALL visible connections. Each id is " +
-    "\"<connection-name>/<model-id>\" (e.g. \"kilo/anthropic/claude-opus-4.8\", \"openai/gpt-5.2\") — use that id " +
+    '"<connection-name>/<model-id>" (e.g. "kilo/anthropic/claude-opus-4.8", "openai/gpt-5.2") — use that id ' +
     "as the model in /v1/chat/completions to target the connection. Beyond the standard fields (id, object, " +
     "created, owned_by) each entry carries connection_name, provider, display_name, context_window, thinking, " +
     "input/output modalities, temperature support, max input/output tokens, and per-million costs (cached from " +

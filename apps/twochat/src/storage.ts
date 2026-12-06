@@ -19,4 +19,3 @@ export interface ChatStorage extends StorageAdapter {
 export function wrapS3Storage(adapter: StorageAdapter): ChatStorage {
   return { backend: "s3", ...adapter };
 }
-

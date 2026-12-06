@@ -63,11 +63,15 @@ export const api = {
   place: (id: string) => req<{ location: Place; children: Place[]; items: Item[]; activity: Activity[] }>(`/locations/${id}`),
   createPlace: (input: PlaceInput) => req<Place>("/locations", { method: "POST", json: input }),
   updatePlace: (id: string, patch: PlaceInput) => req<Place>(`/locations/${id}`, { method: "PATCH", json: patch }),
-  deletePlace: (id: string, moveContentsUp = false) => req<{ ok: boolean }>(`/locations/${id}${moveContentsUp ? "?contents=parent" : ""}`, { method: "DELETE" }),
+  deletePlace: (id: string, moveContentsUp = false) =>
+    req<{ ok: boolean }>(`/locations/${id}${moveContentsUp ? "?contents=parent" : ""}`, { method: "DELETE" }),
 
   resolve: (code: string) => req<ResolveResult>(`/resolve${qs({ code })}`),
   generateCodes: (count: number, note?: string) =>
-    req<{ batchId: string; codes: { code: string; display: string }[]; reissueWindowDays: number }>("/codes/generate", { method: "POST", json: { count, note } }),
+    req<{ batchId: string; codes: { code: string; display: string }[]; reissueWindowDays: number }>("/codes/generate", {
+      method: "POST",
+      json: { count, note },
+    }),
   nextCode: () => req<{ code: string; display: string }>("/codes/next", { method: "POST" }),
   batches: () => req<{ batches: CodeBatch[]; pool: { free: number; fresh: number }; reissueWindowDays: number }>("/codes/batches"),
   batch: (id: string) => req<{ batch: Omit<CodeBatch, "live" | "used">; codes: BatchCode[] }>(`/codes/batches/${id}`),
@@ -78,7 +82,10 @@ export const api = {
   imageUrl: (id: string) => `${BASE}/images/${id}`,
   exportUrl: () => `${BASE}/export.csv`,
   importCsv: (csv: string, dryRun: boolean) =>
-    req<{ created: number; errors: { row: number; error: string }[]; dryRun: boolean; columns: (string | null)[] }>("/import", { method: "POST", json: { csv, dryRun } }),
+    req<{ created: number; errors: { row: number; error: string }[]; dryRun: boolean; columns: (string | null)[] }>("/import", {
+      method: "POST",
+      json: { csv, dryRun },
+    }),
 };
 
 /** Human message for an API error code. */

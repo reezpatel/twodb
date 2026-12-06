@@ -39,13 +39,7 @@ export function BookmarkRow({ bookmark, onEdit, onDelete }: BookmarkRowProps) {
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-        <a
-          href={bookmark.url}
-          target="_blank"
-          rel="noreferrer"
-          className="rounded-full p-1.5 text-ink-muted hover:bg-stone hover:text-ink"
-          title="Open link"
-        >
+        <a href={bookmark.url} target="_blank" rel="noreferrer" className="rounded-full p-1.5 text-ink-muted hover:bg-stone hover:text-ink" title="Open link">
           <ExternalLink className="size-4" />
         </a>
         <button className="rounded-full p-1.5 text-ink-muted hover:bg-stone hover:text-ink" title="Edit bookmark" onClick={() => onEdit(bookmark)}>
@@ -64,4 +58,3 @@ export function BookmarkRow({ bookmark, onEdit, onDelete }: BookmarkRowProps) {
     </div>
   );
 }
-

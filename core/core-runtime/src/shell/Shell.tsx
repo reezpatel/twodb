@@ -22,12 +22,7 @@ export function Shell(props: ShellProps) {
 
   return (
     <div className="twodb-shell">
-      <ShellTabsBar
-        panes={shell.panes}
-        activePaneId={shell.activePane?.id ?? null}
-        onSelect={shell.setActivePane}
-        onClose={shell.closePane}
-      />
+      <ShellTabsBar panes={shell.panes} activePaneId={shell.activePane?.id ?? null} onSelect={shell.setActivePane} onClose={shell.closePane} />
       <ShellPaneHost pane={shell.activePane} definition={shell.activeDefinition} />
     </div>
   );

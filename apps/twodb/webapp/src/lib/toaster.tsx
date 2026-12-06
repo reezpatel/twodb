@@ -15,8 +15,7 @@ export function Toaster(props: ToasterProps) {
       className="toaster group"
       toastOptions={{
         classNames: {
-          toast:
-            "group toast group-[.toaster]:bg-paper group-[.toaster]:text-ink group-[.toaster]:border-outline group-[.toaster]:shadow-lg",
+          toast: "group toast group-[.toaster]:bg-paper group-[.toaster]:text-ink group-[.toaster]:border-outline group-[.toaster]:shadow-lg",
           description: "group-[.toast]:text-ink-muted",
           actionButton: "group-[.toast]:bg-ink group-[.toast]:text-paper",
           cancelButton: "group-[.toast]:bg-stone group-[.toast]:text-ink-muted",

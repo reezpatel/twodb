@@ -62,7 +62,19 @@ describe("generateCodes", () => {
       .execute();
     await db
       .insertInto("tt_location")
-      .values({ id: ulid(), workspace_id: WS, code: "FFFFFF", name: "box", kind: "box", parent_id: null, description: "", color: null, image_id: null, created_at: old, updated_at: old })
+      .values({
+        id: ulid(),
+        workspace_id: WS,
+        code: "FFFFFF",
+        name: "box",
+        kind: "box",
+        parent_id: null,
+        description: "",
+        color: null,
+        image_id: null,
+        created_at: old,
+        updated_at: old,
+      })
       .execute();
     const { codes } = await generateCodes(db, WS, 1, { random: replay(["EEEEEE", "FFFFFF", "GGGGGG"]) });
     assert.deepEqual(codes, ["GGGGGG"]);

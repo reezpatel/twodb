@@ -25,7 +25,14 @@ export function ChatHeaderStatus({ status, label, className, ...props }: Compone
   const dot = status === "connecting" ? "animate-pulse bg-warning" : "bg-destructive";
   const text = status === "connecting" ? "text-warning" : "text-destructive";
   return (
-    <span data-slot="chat-header-status" data-status={status} role="status" title={label} className={cn("flex shrink-0 items-center gap-1.5 px-1", className)} {...props}>
+    <span
+      data-slot="chat-header-status"
+      data-status={status}
+      role="status"
+      title={label}
+      className={cn("flex shrink-0 items-center gap-1.5 px-1", className)}
+      {...props}
+    >
       <span className={cn("inline-block size-2 shrink-0 rounded-full", dot)} aria-hidden="true" />
       <span className={cn("text-xs font-medium", text)}>{label}</span>
     </span>
@@ -37,7 +44,15 @@ export function ChatHeaderActions({ className, ...props }: ComponentProps<"div">
 }
 
 /** Ghost icon button with title tooltip (native title, keeps it simple). */
-export function ChatHeaderAction({ icon, label, active = false, loading = false, className, type = "button", ...props }: Omit<ComponentProps<"button">, "children"> & {
+export function ChatHeaderAction({
+  icon,
+  label,
+  active = false,
+  loading = false,
+  className,
+  type = "button",
+  ...props
+}: Omit<ComponentProps<"button">, "children"> & {
   icon: ReactNode;
   label: string;
   active?: boolean;

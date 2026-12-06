@@ -1,0 +1,16 @@
+{
+  "manifestVersion": 1,
+  "id": "bridge-worker-b",
+  "name": "Bridge worker B (integration fixture)",
+  "version": "1.0.0",
+  "trust": "internal",
+  "protocol": { "major": 1, "entry": "./server.mjs" },
+  "resources": { "database": false, "objectStorage": false, "filesystem": "private" },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["bridge.receive"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": []
+}

@@ -41,14 +41,7 @@ function Tabs({ tabs, activeValue, onChange, onClose, onReorder, onAdd, classNam
     <div data-slot="tabs" className={cn("flex min-h-0 flex-1 flex-col overflow-hidden bg-paper", className)} {...props}>
       <div className="flex items-end bg-stone pt-2">
         <div className="scrollbar-hide flex flex-1 items-end overflow-x-auto" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
-          <Reorder.Group
-            as="ol"
-            axis="x"
-            values={tabs}
-            onReorder={(next: TabData[]) => onReorder?.(next)}
-            className="flex items-end"
-            role="tablist"
-          >
+          <Reorder.Group as="ol" axis="x" values={tabs} onReorder={(next: TabData[]) => onReorder?.(next)} className="flex items-end" role="tablist">
             <AnimatePresence initial={false}>
               {tabs.map((tab, index) => {
                 const isActive = tab.value === activeValue;
@@ -152,11 +145,7 @@ function TabItem({ tab, isActive, canClose, hasRightNeighborActive, onClick, onC
       ref={tabRef}
     >
       {isActive ? (
-        <motion.div
-          className="absolute inset-0 rounded-t-[10px] bg-paper"
-          layoutId="activeTabBg"
-          transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
-        >
+        <motion.div className="absolute inset-0 rounded-t-[10px] bg-paper" layoutId="activeTabBg" transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}>
           {/* Left inverted-radius corner */}
           <div className="absolute bottom-0 -left-3 h-3 w-3 overflow-hidden">
             <div className="absolute right-0 bottom-0 h-6 w-6 rounded-full bg-stone" />
@@ -196,7 +185,9 @@ function TabItem({ tab, isActive, canClose, hasRightNeighborActive, onClick, onC
               }}
               className={cn(
                 "absolute inset-0 flex items-center justify-center rounded-full transition-opacity",
-                isActive ? "text-ink-muted hover:bg-stone hover:text-ink" : "text-muted-foreground opacity-0 hover:bg-paper-grid hover:text-ink group-hover:opacity-100",
+                isActive
+                  ? "text-ink-muted hover:bg-stone hover:text-ink"
+                  : "text-muted-foreground opacity-0 hover:bg-paper-grid hover:text-ink group-hover:opacity-100",
               )}
             >
               <X className="size-3.5" strokeWidth={2} />
@@ -205,9 +196,7 @@ function TabItem({ tab, isActive, canClose, hasRightNeighborActive, onClick, onC
         </span>
       </div>
 
-      {!isActive && !hasRightNeighborActive ? (
-        <div className="absolute top-1/2 right-0 h-4 w-px -translate-y-1/2 bg-outline" />
-      ) : null}
+      {!isActive && !hasRightNeighborActive ? <div className="absolute top-1/2 right-0 h-4 w-px -translate-y-1/2 bg-outline" /> : null}
     </div>
   );
 }

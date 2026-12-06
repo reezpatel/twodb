@@ -6,10 +6,7 @@ export function MessageContent({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="message-content"
-      className={cn(
-        "flex min-w-0 max-w-[min(82%,48rem)] flex-col break-words group-data-[align=end]/message:items-end",
-        className,
-      )}
+      className={cn("flex min-w-0 max-w-[min(82%,48rem)] flex-col break-words group-data-[align=end]/message:items-end", className)}
       {...props}
     />
   );

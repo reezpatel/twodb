@@ -32,6 +32,7 @@ both paths exist — container→host traffic is firewalled on stock Linux
 Docker).
 
 ## Endpoints (see generated `ENDPOINTS.md`)
+
 - `POST /connections` — register a provider connection, scoped to a Space.
   `name` is unique per workspace (CLI/tests address connections by it); the
   API key is encrypted at rest (AES-256-GCM keyed off `TWODB_DATA_KEY`).
@@ -52,11 +53,13 @@ Docker).
   workspace API key.
 
 ## Providers implemented
+
 - `openai-compatible` — pure pass-through (covers OpenAI, Groq, Together,
   local OpenAI-shim servers, etc).
 - `anthropic` — translates to the native Messages API shape.
 
 ## Known stubs / not hardened yet
+
 - Encryption at rest is AES-256-GCM keyed off `TWODB_DATA_KEY` (stable
   per-app key injected by TwoDB's orchestrator) — fine for self-hosted/dev,
   replace with a real secrets manager before any serious multi-tenant

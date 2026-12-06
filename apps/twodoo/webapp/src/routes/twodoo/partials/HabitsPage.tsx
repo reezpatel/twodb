@@ -40,9 +40,7 @@ export function HabitsPage() {
       </div>
 
       {app.habits.length === 0 && !app.loading && (
-        <div className="rounded-xl border border-dashed border-outline px-4 py-10 text-center text-xs text-muted-ink/70">
-          No habits yet — add one above
-        </div>
+        <div className="rounded-xl border border-dashed border-outline px-4 py-10 text-center text-xs text-muted-ink/70">No habits yet — add one above</div>
       )}
 
       <div className="flex flex-col gap-3">

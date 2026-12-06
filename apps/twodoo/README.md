@@ -30,8 +30,8 @@ Space (from x-twodb-space-ids)
   queries, smart-list ranges, streak math)
 - `webapp/src/lib/quick-add.ts` — the smart parser (pure; live chips in the UI)
 - `webapp/src/routes/twodoo/` — TwoDoo scene: hooks/useTwoDoo.tsx (holding hook)
-  + partials/ (sidebar, home, board page, task rows, detail panel, quick-add
-  bar, habits, calendar, kanban)
+  - partials/ (sidebar, home, board page, task rows, detail panel, quick-add
+    bar, habits, calendar, kanban)
 
 ## Dev
 

@@ -65,9 +65,7 @@ function BoardCard(props: { board: Board }) {
           <span className="text-sm font-semibold">{board.name}</span>
         </div>
         <div className="flex items-center gap-2 text-[11px]">
-          {board.dueTodayCount > 0 && (
-            <span className="rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-600">{board.dueTodayCount} today</span>
-          )}
+          {board.dueTodayCount > 0 && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-600">{board.dueTodayCount} today</span>}
           <span className="font-mono text-muted-ink">{board.openCount}</span>
         </div>
       </div>

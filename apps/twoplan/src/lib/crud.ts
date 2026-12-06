@@ -58,7 +58,12 @@ export function projectCrud(o: ProjectCrudOpts): RouteDef[] {
       response: z.array(o.response),
       handler: async (ctx, { projectId }) => {
         const project = await resolveProject(ctx, projectId);
-        const rows = await ctx.db.selectFrom(o.table as any).selectAll().where("project_id", "=", project.id).orderBy(order as any).execute();
+        const rows = await ctx.db
+          .selectFrom(o.table as any)
+          .selectAll()
+          .where("project_id", "=", project.id)
+          .orderBy(order as any)
+          .execute();
         return toApiList(rows);
       },
     }),
@@ -74,10 +79,18 @@ export function projectCrud(o: ProjectCrudOpts): RouteDef[] {
         await checkFks(ctx, project.id, input);
         const values: Record<string, any> = { id: ulid(), project_id: project.id, ...toColumns(input, o.columns), ...(o.onCreate?.(ctx) ?? {}) };
         if (posCol && input[posCol] === undefined) {
-          const max = await ctx.db.selectFrom(o.table as any).select((eb: any) => eb.fn.max(posCol).as("m")).where("project_id", "=", project.id).executeTakeFirst();
+          const max = await ctx.db
+            .selectFrom(o.table as any)
+            .select((eb: any) => eb.fn.max(posCol).as("m"))
+            .where("project_id", "=", project.id)
+            .executeTakeFirst();
           values[posCol] = Number((max as any)?.m ?? 0) + 1000;
         }
-        const row = await ctx.db.insertInto(o.table as any).values(json(o.json, values)).returningAll().executeTakeFirstOrThrow();
+        const row = await ctx.db
+          .insertInto(o.table as any)
+          .values(json(o.json, values))
+          .returningAll()
+          .executeTakeFirstOrThrow();
         return toApi(row);
       },
     }),
@@ -93,10 +106,18 @@ export function projectCrud(o: ProjectCrudOpts): RouteDef[] {
         await checkFks(ctx, project.id, input);
         const patch = json(o.json, toColumns(input, o.columns));
         if (o.touch) patch.updated_at = new Date();
-        const q = ctx.db.updateTable(o.table as any).where("id", "=", input.id).where("project_id", "=", project.id);
+        const q = ctx.db
+          .updateTable(o.table as any)
+          .where("id", "=", input.id)
+          .where("project_id", "=", project.id);
         const row = Object.keys(patch).length
           ? await q.set(patch).returningAll().executeTakeFirst()
-          : await ctx.db.selectFrom(o.table as any).selectAll().where("id", "=", input.id).where("project_id", "=", project.id).executeTakeFirst();
+          : await ctx.db
+              .selectFrom(o.table as any)
+              .selectAll()
+              .where("id", "=", input.id)
+              .where("project_id", "=", project.id)
+              .executeTakeFirst();
         if (!row) throw notFound(`${o.entity.toLowerCase()}_not_found`);
         return toApi(row);
       },
@@ -110,7 +131,11 @@ export function projectCrud(o: ProjectCrudOpts): RouteDef[] {
       response: z.object({ ok: z.literal(true) }),
       handler: async (ctx, { projectId, id }) => {
         const project = await resolveProject(ctx, projectId);
-        const res = await ctx.db.deleteFrom(o.table as any).where("id", "=", id).where("project_id", "=", project.id).executeTakeFirst();
+        const res = await ctx.db
+          .deleteFrom(o.table as any)
+          .where("id", "=", id)
+          .where("project_id", "=", project.id)
+          .executeTakeFirst();
         if (!Number(res.numDeletedRows)) throw notFound(`${o.entity.toLowerCase()}_not_found`);
         return { ok: true };
       },

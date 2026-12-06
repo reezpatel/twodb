@@ -1,7 +1,17 @@
 import { Keyboard } from "lucide-react";
 
 /** Type a code (or let a USB scanner type it) — Enter submits. */
-export function ManualEntry({ value, onChange, onSubmit, placeholder }: { value: string; onChange: (v: string) => void; onSubmit: () => void; placeholder?: string }) {
+export function ManualEntry({
+  value,
+  onChange,
+  onSubmit,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onSubmit: () => void;
+  placeholder?: string;
+}) {
   return (
     <form
       className="flex items-center gap-2 rounded-lg border border-outline bg-paper px-3 py-1.5"

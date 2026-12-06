@@ -20,9 +20,30 @@ export interface LocalStore {
   remove(id: string): Promise<void>;
 }
 
-export interface SyncFolder { id: string; parentId: string | null; name: string; position: number; rev: number; deleted: boolean }
-export interface SyncBookmark { id: string; folderId: string | null; url: string; title: string | null; position: number; rev: number; deleted: boolean }
-export interface Changes { deletedFolderId: string; rev: number; full: boolean; folders: SyncFolder[]; bookmarks: SyncBookmark[] }
+export interface SyncFolder {
+  id: string;
+  parentId: string | null;
+  name: string;
+  position: number;
+  rev: number;
+  deleted: boolean;
+}
+export interface SyncBookmark {
+  id: string;
+  folderId: string | null;
+  url: string;
+  title: string | null;
+  position: number;
+  rev: number;
+  deleted: boolean;
+}
+export interface Changes {
+  deletedFolderId: string;
+  rev: number;
+  full: boolean;
+  folders: SyncFolder[];
+  bookmarks: SyncBookmark[];
+}
 
 export type PushOp =
   | { op: "createFolder"; id: string; name: string; parentId: string | null; position?: number }
@@ -68,7 +89,16 @@ export interface SyncStats {
   errors: string[];
 }
 
-export const emptyState = (): SyncState => ({ phase: "new", lastRev: 0, snap: {}, importFolderId: null, cycles: 0, lastSyncAt: null, lastError: null, lastStats: null });
+export const emptyState = (): SyncState => ({
+  phase: "new",
+  lastRev: 0,
+  snap: {},
+  importFolderId: null,
+  cycles: 0,
+  lastSyncAt: null,
+  lastError: null,
+  lastStats: null,
+});
 
 export interface Config {
   base: string;

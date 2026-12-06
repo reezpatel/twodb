@@ -43,15 +43,19 @@ const markdownBlock = z.object({
 const richTextBlock = z.object({
   type: z.literal("rich-text"),
   /** Inline text and stable actor mentions produced by the rich composer. */
-  elements: z.array(z.discriminatedUnion("type", [
-    z.object({ type: z.literal("text"), text: z.string() }),
-    z.object({
-      type: z.literal("mention"),
-      kind: z.enum(["user", "bot"]),
-      id: z.string(),
-      label: z.string(),
-    }),
-  ])).min(1),
+  elements: z
+    .array(
+      z.discriminatedUnion("type", [
+        z.object({ type: z.literal("text"), text: z.string() }),
+        z.object({
+          type: z.literal("mention"),
+          kind: z.enum(["user", "bot"]),
+          id: z.string(),
+          label: z.string(),
+        }),
+      ]),
+    )
+    .min(1),
 });
 
 const dividerBlock = z.object({ type: z.literal("divider") });
@@ -213,7 +217,7 @@ export function blocksToText(input: MessageBlock[]): string {
         out.push(b.text);
         break;
       case "rich-text":
-        out.push(b.elements.map((element) => element.type === "mention" ? `@${element.label}` : element.text).join(""));
+        out.push(b.elements.map((element) => (element.type === "mention" ? `@${element.label}` : element.text)).join(""));
         break;
       case "divider":
         out.push("—");

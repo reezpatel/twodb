@@ -22,14 +22,11 @@ export function useBoards() {
     void reload();
   }, [reload]);
 
-  const createBoard = useCallback(
-    async (name: string, description?: string) => {
-      const board = await twopinClient.createBoard({ name, description });
-      setBoards((prev) => [...prev, board]);
-      return board;
-    },
-    [],
-  );
+  const createBoard = useCallback(async (name: string, description?: string) => {
+    const board = await twopinClient.createBoard({ name, description });
+    setBoards((prev) => [...prev, board]);
+    return board;
+  }, []);
 
   const deleteBoard = useCallback(async (id: string) => {
     await twopinClient.deleteBoard(id);

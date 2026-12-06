@@ -52,7 +52,10 @@ export function useShell() {
   }, []);
   useEffect(() => {
     refresh();
-    paintressClient.listSpaces().then((r) => setSpaces(r.spaces)).catch(() => undefined);
+    paintressClient
+      .listSpaces()
+      .then((r) => setSpaces(r.spaces))
+      .catch(() => undefined);
     const t = setInterval(refresh, 15_000); // agents create boards too
     return () => clearInterval(t);
   }, [refresh]);
@@ -98,5 +101,22 @@ export function useShell() {
     [activeBoardId, navigate, refresh],
   );
 
-  return { boards, groups, spaces, tab, setTab, visible, counts, activeBoardId, creating, setCreating, openBoard, create, rename, remove, sidebarOpen, toggleSidebar };
+  return {
+    boards,
+    groups,
+    spaces,
+    tab,
+    setTab,
+    visible,
+    counts,
+    activeBoardId,
+    creating,
+    setCreating,
+    openBoard,
+    create,
+    rename,
+    remove,
+    sidebarOpen,
+    toggleSidebar,
+  };
 }

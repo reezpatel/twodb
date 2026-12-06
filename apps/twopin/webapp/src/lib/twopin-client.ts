@@ -114,7 +114,15 @@ export const twopinClient = {
   },
   getPin: (id: string) => fetch(`${BASE}/pins/${id}`).then((r) => json<PinDto>(r)),
   listTags: () => fetch(`${BASE}/tags`).then((r) => json<{ tag: string; count: number }[]>(r)),
-  createPin: (input: { boardId: string; url?: string | null; note?: string; title?: string; mediaBase64?: string; mediaContentType?: string; tags?: string[] }) =>
+  createPin: (input: {
+    boardId: string;
+    url?: string | null;
+    note?: string;
+    title?: string;
+    mediaBase64?: string;
+    mediaContentType?: string;
+    tags?: string[];
+  }) =>
     fetch(`${BASE}/pins`, {
       method: "POST",
       headers: { "content-type": "application/json" },

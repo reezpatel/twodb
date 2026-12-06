@@ -34,7 +34,15 @@ function hasBinaryControl(head: Buffer): boolean {
   return false;
 }
 
-const TEXT_TYPES: Record<string, string> = { md: "text/markdown", markdown: "text/markdown", csv: "text/csv", tsv: "text/tab-separated-values", json: "application/json", html: "text/html", xml: "application/xml" };
+const TEXT_TYPES: Record<string, string> = {
+  md: "text/markdown",
+  markdown: "text/markdown",
+  csv: "text/csv",
+  tsv: "text/tab-separated-values",
+  json: "application/json",
+  html: "text/html",
+  xml: "application/xml",
+};
 
 export function sniffAttachment(b: Buffer, filename: string): Sniffed | null {
   const ext = extOf(filename);
@@ -68,14 +76,17 @@ export function sniffAttachment(b: Buffer, filename: string): Sniffed | null {
     return { kind: "video", mediaType: "video/mp4", ext: "mp4" };
   }
   // EBML (webm / mkv)
-  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { kind: "video", mediaType: ext === "mkv" ? "video/x-matroska" : "video/webm", ext: ext === "mkv" ? "mkv" : "webm" };
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3)
+    return { kind: "video", mediaType: ext === "mkv" ? "video/x-matroska" : "video/webm", ext: ext === "mkv" ? "mkv" : "webm" };
 
   // text: no control bytes in the head (NUL, \x01-\x08, \x0e-\x1f except ESC) and valid UTF-8 throughout
   if (!hasBinaryControl(b.subarray(0, 8192))) {
     try {
       new TextDecoder("utf-8", { fatal: true }).decode(b);
       return { kind: "text", mediaType: TEXT_TYPES[ext] ?? "text/plain", ext };
-    } catch { /* not UTF-8 → binary */ }
+    } catch {
+      /* not UTF-8 → binary */
+    }
   }
   return null;
 }
@@ -89,7 +100,11 @@ export function kindOfMedia(mediaType: string): AttachmentKind {
   return "text";
 }
 
-export interface ModelCaps { vision: boolean; audio: boolean; video: boolean }
+export interface ModelCaps {
+  vision: boolean;
+  audio: boolean;
+  video: boolean;
+}
 
 /**
  * Input modalities from the catalog. Images: an empty/unknown list counts as supported so uncatalogued models aren't
@@ -100,5 +115,5 @@ export function modelCaps(m: { inputModalities?: string[] } | undefined): ModelC
   return { vision: mods.length === 0 || mods.includes("image"), audio: mods.includes("audio"), video: mods.includes("video") };
 }
 
-export const UNSUPPORTED_MESSAGE = "Unsupported file type. Attach a PDF, image, Word/Excel/PowerPoint/OpenDocument/RTF file, audio, video, or a UTF-8 text file.";
-
+export const UNSUPPORTED_MESSAGE =
+  "Unsupported file type. Attach a PDF, image, Word/Excel/PowerPoint/OpenDocument/RTF file, audio, video, or a UTF-8 text file.";

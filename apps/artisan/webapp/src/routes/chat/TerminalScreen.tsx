@@ -30,7 +30,14 @@ export function TerminalScreen(props: { sessionId: string }) {
     setDead(false);
     let disposed = false;
 
-    const term = new Terminal({ convertEol: true, fontSize: 13, fontFamily: "'JetBrains Mono', monospace", theme: THEME, cursorBlink: true, allowProposedApi: true });
+    const term = new Terminal({
+      convertEol: true,
+      fontSize: 13,
+      fontFamily: "'JetBrains Mono', monospace",
+      theme: THEME,
+      cursorBlink: true,
+      allowProposedApi: true,
+    });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(container);
@@ -61,7 +68,9 @@ export function TerminalScreen(props: { sessionId: string }) {
           try {
             const m = JSON.parse(raw) as { type?: string; message?: string };
             if (m.type === "error") term.write(`\r\n[${m.message}]\r\n`);
-          } catch { /* ignore */ }
+          } catch {
+            /* ignore */
+          }
           return;
         }
         term.write(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)));
@@ -71,7 +80,9 @@ export function TerminalScreen(props: { sessionId: string }) {
         term.write("\r\n[disconnected]\r\n");
         setDead(true);
       };
-      sock.onerror = () => { /* onclose follows */ };
+      sock.onerror = () => {
+        /* onclose follows */
+      };
 
       const dataSub = term.onData((data) => {
         if (sock.readyState === sock.OPEN) sock.send(btoa(data));
@@ -82,14 +93,20 @@ export function TerminalScreen(props: { sessionId: string }) {
           if (sock.readyState === sock.OPEN && term.cols && term.rows) {
             sock.send(JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }));
           }
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       });
       ro.observe(container!);
 
       return () => {
         ro.disconnect();
         dataSub.dispose();
-        try { sock.close(); } catch { /* ignore */ }
+        try {
+          sock.close();
+        } catch {
+          /* ignore */
+        }
       };
     }
 
@@ -114,7 +131,9 @@ export function TerminalScreen(props: { sessionId: string }) {
           <RotateCw size={15} />
         </button>
       ) : null}
-      <span className="sr-only"><TerminalSquare /> terminal</span>
+      <span className="sr-only">
+        <TerminalSquare /> terminal
+      </span>
     </div>
   );
 }

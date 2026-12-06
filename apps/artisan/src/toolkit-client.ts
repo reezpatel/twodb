@@ -19,8 +19,24 @@ export interface ToolkitTool {
   params: Record<string, { type: "string" | "number" | "boolean" | "enum" | "date"; description: string; required?: boolean; options?: string[] }>;
 }
 
-export interface TwodbParam { name: string; in: "path" | "query" | "body"; type: string; description: string; required: boolean; options?: string[] }
-export interface TwodbTool { key: string; app: string; appName: string; name: string; description: string; method: string; path: string; params: TwodbParam[] }
+export interface TwodbParam {
+  name: string;
+  in: "path" | "query" | "body";
+  type: string;
+  description: string;
+  required: boolean;
+  options?: string[];
+}
+export interface TwodbTool {
+  key: string;
+  app: string;
+  appName: string;
+  name: string;
+  description: string;
+  method: string;
+  path: string;
+  params: TwodbParam[];
+}
 
 export interface ToolkitAgent {
   id: string;
@@ -40,7 +56,11 @@ async function call<T>(serviceFetch: ServiceFetch, workspaceId: string, path: st
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     let detail = body;
-    try { detail = JSON.parse(body).error ?? body; } catch { /* raw */ }
+    try {
+      detail = JSON.parse(body).error ?? body;
+    } catch {
+      /* raw */
+    }
     throw new Error(`toolkit answered ${res.status}${detail ? `: ${detail.slice(0, 300)}` : ""}`);
   }
   return (await res.json()) as T;
@@ -80,23 +100,46 @@ export function createToolkitClient(serviceFetch: ServiceCaller["serviceFetch"])
     async twodbApps(workspaceId: string, agentId: string, spaceId: string | null): Promise<Array<{ slug: string; name: string; tools: number }>> {
       return call(serviceFetch, workspaceId, `/twodb/apps?${scoped(agentId, spaceId)}`, { headers: spaceHeaders(spaceId) });
     },
-    async twodbAppTools(workspaceId: string, agentId: string, spaceId: string | null, app: string): Promise<Array<{ name: string; method: string; description: string }>> {
+    async twodbAppTools(
+      workspaceId: string,
+      agentId: string,
+      spaceId: string | null,
+      app: string,
+    ): Promise<Array<{ name: string; method: string; description: string }>> {
       return call(serviceFetch, workspaceId, `/twodb/apps/${encodeURIComponent(app)}/tools?${scoped(agentId, spaceId)}`, { headers: spaceHeaders(spaceId) });
     },
     async twodbAppTool(workspaceId: string, agentId: string, spaceId: string | null, app: string, tool: string): Promise<TwodbTool> {
-      return call(serviceFetch, workspaceId, `/twodb/apps/${encodeURIComponent(app)}/tools/${encodeURIComponent(tool)}?${scoped(agentId, spaceId)}`, { headers: spaceHeaders(spaceId) });
+      return call(serviceFetch, workspaceId, `/twodb/apps/${encodeURIComponent(app)}/tools/${encodeURIComponent(tool)}?${scoped(agentId, spaceId)}`, {
+        headers: spaceHeaders(spaceId),
+      });
     },
-    async twodbInvoke(workspaceId: string, agentId: string, spaceId: string | null, app: string, tool: string, params: Record<string, unknown>): Promise<unknown> {
-      return call<{ output: unknown }>(serviceFetch, workspaceId, `/twodb/apps/${encodeURIComponent(app)}/tools/${encodeURIComponent(tool)}/invoke?${scoped(agentId, spaceId)}`, {
-        method: "POST",
-        headers: { "content-type": "application/json", ...spaceHeaders(spaceId) },
-        body: JSON.stringify({ params }),
-      }).then((r) => r.output);
+    async twodbInvoke(
+      workspaceId: string,
+      agentId: string,
+      spaceId: string | null,
+      app: string,
+      tool: string,
+      params: Record<string, unknown>,
+    ): Promise<unknown> {
+      return call<{ output: unknown }>(
+        serviceFetch,
+        workspaceId,
+        `/twodb/apps/${encodeURIComponent(app)}/tools/${encodeURIComponent(tool)}/invoke?${scoped(agentId, spaceId)}`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", ...spaceHeaders(spaceId) },
+          body: JSON.stringify({ params }),
+        },
+      ).then((r) => r.output);
     },
 
     /** Enabled, healthy instances of a connector template (e.g. "doc-converter") in the workspace. */
     async findInstances(workspaceId: string, templateId: string): Promise<Array<{ id: string; name: string; enabled: boolean; healthStatus: string | null }>> {
-      return call<Array<{ id: string; name: string; enabled: boolean; healthStatus: string | null }>>(serviceFetch, workspaceId, `/instances?templateId=${encodeURIComponent(templateId)}`);
+      return call<Array<{ id: string; name: string; enabled: boolean; healthStatus: string | null }>>(
+        serviceFetch,
+        workspaceId,
+        `/instances?templateId=${encodeURIComponent(templateId)}`,
+      );
     },
 
     /** Run one command on a connector instance by id (system call — no agent scoping). */

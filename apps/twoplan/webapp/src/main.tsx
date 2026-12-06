@@ -14,10 +14,10 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <TwoDbAuthProvider>
-      <RequireTwoDbAuth>
-        <App />
-      </RequireTwoDbAuth>
-    </TwoDbAuthProvider>
+        <RequireTwoDbAuth>
+          <App />
+        </RequireTwoDbAuth>
+      </TwoDbAuthProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

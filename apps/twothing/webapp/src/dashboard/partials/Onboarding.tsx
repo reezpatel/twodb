@@ -3,8 +3,20 @@ import { Link } from "../../lib/router";
 
 const STEPS = [
   { icon: QrCode, title: "Print a stack of labels", body: "Random, unique QR codes on sticker sheets or a label roll.", to: "/labels", cta: "Generate labels" },
-  { icon: Warehouse, title: "Label your boxes & drawers", body: "Create places (Workshop › Shelf › SMD box) and scan a sticker onto each.", to: "/places/new", cta: "Add a place" },
-  { icon: PackagePlus, title: "Add things", body: "Stick a label, scan it, scan the box — done. Or scan the product's own barcode.", to: "/items/new", cta: "Add an item" },
+  {
+    icon: Warehouse,
+    title: "Label your boxes & drawers",
+    body: "Create places (Workshop › Shelf › SMD box) and scan a sticker onto each.",
+    to: "/places/new",
+    cta: "Add a place",
+  },
+  {
+    icon: PackagePlus,
+    title: "Add things",
+    body: "Stick a label, scan it, scan the box — done. Or scan the product's own barcode.",
+    to: "/items/new",
+    cta: "Add an item",
+  },
 ];
 
 export function Onboarding() {
@@ -20,7 +32,10 @@ export function Onboarding() {
             <div className="font-semibold">{s.title}</div>
             <div className="mt-1 text-sm text-ink-muted">{s.body}</div>
           </div>
-          <Link to={s.to} className="mt-auto inline-flex w-fit items-center rounded-[6px] border border-outline bg-paper px-4 py-1.5 text-sm font-semibold hover:bg-stone">
+          <Link
+            to={s.to}
+            className="mt-auto inline-flex w-fit items-center rounded-[6px] border border-outline bg-paper px-4 py-1.5 text-sm font-semibold hover:bg-stone"
+          >
             {s.cta} →
           </Link>
         </div>

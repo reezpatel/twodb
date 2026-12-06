@@ -88,10 +88,7 @@ export function toMessagesMarkdown(spec: AppMessagesSpec): string {
   return lines.join("\n");
 }
 
-export async function writeMessagesArtifacts(
-  spec: AppMessagesSpec,
-  outDir: string,
-): Promise<{ messagesJsonPath: string; messagesMdPath: string }> {
+export async function writeMessagesArtifacts(spec: AppMessagesSpec, outDir: string): Promise<{ messagesJsonPath: string; messagesMdPath: string }> {
   await fs.mkdir(outDir, { recursive: true });
   const messagesJsonPath = path.join(outDir, "messages.json");
   const messagesMdPath = path.join(outDir, "MESSAGES.md");

@@ -21,16 +21,7 @@ export { Label } from "./components/ui/form/label";
 export { RadioGroup, RadioGroupItem } from "./components/ui/form/radio-group";
 export { Switch } from "./components/ui/form/switch";
 export { Textarea } from "./components/ui/form/textarea";
-export {
-  Table,
-  TableHeader,
-  TableBody,
-  TableFooter,
-  TableRow,
-  TableHead,
-  TableCell,
-  TableCaption,
-} from "./components/ui/table/table";
+export { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell, TableCaption } from "./components/ui/table/table";
 export { Collapsible, CollapsibleTrigger, CollapsibleContent, CollapsibleChevron } from "./components/ui/collapsible/collapsible";
 export { Badge, badgeVariants, type BadgeTone } from "./components/ui/badge/badge";
 export { DraggableWidgetGrid, type WidgetItem, type WidgetSize } from "./components/ui/widget-grid/widget-grid";
@@ -67,7 +58,19 @@ export { StatusBar, StatusBarGroup, StatusBarItem, statusBarVariants } from "./c
 export { Tabs as TabStrip, type TabData, type TabsProps as TabStripProps } from "./components/appshell/tabs/tabs";
 
 // AI code chat
-export { AgentWorkflow, ThinkingState, NestedReasoningBlock, CodeBlock, TerminalCommand, FileDiff, StreamingText, Markdown, PixelDotsLoader, highlightCode, DEFAULT_TOOL_REGISTRY } from "./components/ai-code/ai-agent-response";
+export {
+  AgentWorkflow,
+  ThinkingState,
+  NestedReasoningBlock,
+  CodeBlock,
+  TerminalCommand,
+  FileDiff,
+  StreamingText,
+  Markdown,
+  PixelDotsLoader,
+  highlightCode,
+  DEFAULT_TOOL_REGISTRY,
+} from "./components/ai-code/ai-agent-response";
 export type { TraceNode, TraceNodeType, DetailLine, ToolDefinition, AgentPhase, DiffRow } from "./components/ai-code/ai-agent-response";
 export { FolderTree, type FolderNode, type FolderTreeProps } from "./components/ai-code/folder-tree";
 export { CanvasSidebar, type CanvasSidebarProps } from "./components/ai-code/canvas-sidebar";

@@ -73,7 +73,14 @@ export function useDocEditor(record: RecordDetail) {
         run: (editor, range) => {
           editor.chain().focus().deleteRange(range).run();
           void garden.createPage({ parentId: id }).then((p) => {
-            editor.chain().focus().insertContent([{ type: "pageMention", attrs: { id: p.id, title: "Untitled" } }, { type: "text", text: " " }]).run();
+            editor
+              .chain()
+              .focus()
+              .insertContent([
+                { type: "pageMention", attrs: { id: p.id, title: "Untitled" } },
+                { type: "text", text: " " },
+              ])
+              .run();
             navigate(`/${p.id}`);
           });
         },
@@ -87,7 +94,9 @@ export function useDocEditor(record: RecordDetail) {
         keywords: ["table", "db", "kanban", "board", "notion"],
         run: (editor, range) => {
           editor.chain().focus().deleteRange(range).run();
-          void garden.createDatabase({ parentId: id, inline: true }).then((d) => editor.chain().focus().insertDatabaseView({ databaseId: d.database.id, viewId: d.views[0]?.id }).run());
+          void garden
+            .createDatabase({ parentId: id, inline: true })
+            .then((d) => editor.chain().focus().insertDatabaseView({ databaseId: d.database.id, viewId: d.views[0]?.id }).run());
         },
       },
       {
@@ -100,7 +109,14 @@ export function useDocEditor(record: RecordDetail) {
         run: (editor, range) => {
           editor.chain().focus().deleteRange(range).run();
           void garden.createDatabase({ parentId: id }).then((d) => {
-            editor.chain().focus().insertContent([{ type: "pageMention", attrs: { id: d.database.id, title: "Untitled database" } }, { type: "text", text: " " }]).run();
+            editor
+              .chain()
+              .focus()
+              .insertContent([
+                { type: "pageMention", attrs: { id: d.database.id, title: "Untitled database" } },
+                { type: "text", text: " " },
+              ])
+              .run();
             navigate(`/${d.database.id}`);
           });
         },
@@ -119,7 +135,8 @@ export function useDocEditor(record: RecordDetail) {
       },
     ];
     return {
-      searchPages: async (q) => (await api.search(q, { limit: 8 })).hits.filter((h) => h.id !== id).map((h) => ({ id: h.id, title: h.title || "Untitled", icon: h.icon })),
+      searchPages: async (q) =>
+        (await api.search(q, { limit: 8 })).hits.filter((h) => h.id !== id).map((h) => ({ id: h.id, title: h.title || "Untitled", icon: h.icon })),
       createPage: async (title) => {
         const p = await garden.createPage({ parentId: id, title });
         return { id: p.id, title: p.title };
@@ -147,4 +164,3 @@ export function useDocEditor(record: RecordDetail) {
     editorRef,
   };
 }
-

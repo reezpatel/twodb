@@ -256,7 +256,17 @@ export interface CanvasRow {
   updated_at: string;
 }
 
-export interface HeadlessRunRow { id: string; workspace_id: string; session_id: string; status: string; output_json: string | null; error_json: string | null; metadata_json: string; created_at: string; updated_at: string }
+export interface HeadlessRunRow {
+  id: string;
+  workspace_id: string;
+  session_id: string;
+  status: string;
+  output_json: string | null;
+  error_json: string | null;
+  metadata_json: string;
+  created_at: string;
+  updated_at: string;
+}
 export interface ArtisanDb {
   canvas: CanvasRow;
   collab_task: CollabTaskRow;
@@ -401,7 +411,10 @@ export async function applySchema(db: Kysely<ArtisanDb>): Promise<void> {
     .addColumn("updated_at", "text", (c) => c.notNull())
     .execute();
   try {
-    await db.schema.alterTable("agent").addColumn("space_ids_json", "text", (c) => c.notNull().defaultTo("[]")).execute();
+    await db.schema
+      .alterTable("agent")
+      .addColumn("space_ids_json", "text", (c) => c.notNull().defaultTo("[]"))
+      .execute();
   } catch {
     /* column already exists */
   }
@@ -428,7 +441,10 @@ export async function applySchema(db: Kysely<ArtisanDb>): Promise<void> {
     ["scope_ids_json", (c: any) => c.notNull().defaultTo("[]")],
   ] as const) {
     try {
-      await db.schema.alterTable("skill").addColumn(col, col === "scope_all" ? "integer" : "text", build).execute();
+      await db.schema
+        .alterTable("skill")
+        .addColumn(col, col === "scope_all" ? "integer" : "text", build)
+        .execute();
       if (col === "scope_ids_json") await sql`update skill set scope_ids_json = '["' || space_id || '"]'`.execute(db);
     } catch {
       /* column already exists */
@@ -462,7 +478,9 @@ export async function applySchema(db: Kysely<ArtisanDb>): Promise<void> {
   await db.schema.createIndex("session_pr_session_idx").ifNotExists().on("session_pr").columns(["workspace_id", "session_id"]).execute();
   // Move the single pr_url column into the list table (best effort).
   try {
-    await sql`insert into session_pr (id, workspace_id, session_id, url, created_at) select 'spr_' || lower(hex(randomblob(12))), workspace_id, id, pr_url, updated_at from session where pr_url is not null and pr_url <> '' and not exists (select 1 from session_pr sp where sp.session_id = session.id)`.execute(db as never);
+    await sql`insert into session_pr (id, workspace_id, session_id, url, created_at) select 'spr_' || lower(hex(randomblob(12))), workspace_id, id, pr_url, updated_at from session where pr_url is not null and pr_url <> '' and not exists (select 1 from session_pr sp where sp.session_id = session.id)`.execute(
+      db as never,
+    );
   } catch {
     /* nothing to migrate or already done */
   }
@@ -507,7 +525,9 @@ export async function applySchema(db: Kysely<ArtisanDb>): Promise<void> {
   // idx was created as text: `order by idx` then sorted "0,1,10,11,…,2" and, once a thread passed
   // 10 messages, rebuilt history out of order (the newest user message landed mid-history).
   for (const table of ["message", "thread"] as const) {
-    const col = await sql<{ data_type: string }>`select data_type from information_schema.columns where table_schema = current_schema() and table_name = ${table} and column_name = 'idx'`.execute(db);
+    const col = await sql<{
+      data_type: string;
+    }>`select data_type from information_schema.columns where table_schema = current_schema() and table_name = ${table} and column_name = 'idx'`.execute(db);
     if (col.rows[0] && col.rows[0].data_type !== "integer") {
       await sql.raw(`alter table ${table} alter column idx type integer using idx::integer`).execute(db);
     }
@@ -565,10 +585,19 @@ export async function applySchema(db: Kysely<ArtisanDb>): Promise<void> {
     .addColumn("output_tokens", "integer", (c) => c.notNull().defaultTo(0))
     .addColumn("cached_tokens", "integer", (c) => c.notNull().defaultTo(0))
     .addColumn("calls", "integer", (c) => c.notNull().defaultTo(0))
-    .addColumn("cost_usd", "double precision")
-  await db.schema.createTable("headless_run").ifNotExists()
-    .addColumn("id", "text", c => c.primaryKey()).addColumn("workspace_id", "text", c => c.notNull()).addColumn("session_id", "text", c => c.notNull())
-    .addColumn("status", "text", c => c.notNull()).addColumn("output_json", "text").addColumn("error_json", "text").addColumn("metadata_json", "text", c => c.notNull())
-    .addColumn("created_at", "text", c => c.notNull()).addColumn("updated_at", "text", c => c.notNull()).execute();
+    .addColumn("cost_usd", "double precision");
+  await db.schema
+    .createTable("headless_run")
+    .ifNotExists()
+    .addColumn("id", "text", (c) => c.primaryKey())
+    .addColumn("workspace_id", "text", (c) => c.notNull())
+    .addColumn("session_id", "text", (c) => c.notNull())
+    .addColumn("status", "text", (c) => c.notNull())
+    .addColumn("output_json", "text")
+    .addColumn("error_json", "text")
+    .addColumn("metadata_json", "text", (c) => c.notNull())
+    .addColumn("created_at", "text", (c) => c.notNull())
+    .addColumn("updated_at", "text", (c) => c.notNull())
+    .execute();
   await db.schema.createIndex("headless_run_workspace_idx").ifNotExists().on("headless_run").columns(["workspace_id", "created_at"]).execute();
 }

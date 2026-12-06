@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type UIEvent } from "react";
-import { artisanClient, type AskInfo, type MessageInfo, type QueueItemInfo, type SessionDetail, type UploadedAttachment, type UsageInfo } from "../../../lib/artisan-client.js";
+import {
+  artisanClient,
+  type AskInfo,
+  type MessageInfo,
+  type QueueItemInfo,
+  type SessionDetail,
+  type UploadedAttachment,
+  type UsageInfo,
+} from "../../../lib/artisan-client.js";
 import { useWorkspaceWs } from "../../../lib/workspace-ws.js";
 
 /**
@@ -75,21 +83,27 @@ export function useSessionChat(sessionId: string) {
   }, [sessionId, refresh, socket]);
 
   /** Sends text — queued server-side while a run is in flight. */
-  const send = useCallback(async (text: string, attachments?: UploadedAttachment[]) => {
-    if (!running) setStreamText("");
-    try {
-      await artisanClient.sendMessage(sessionId, text, attachments);
-      // run_start / queue come back via WS frames; also poke for the user row
-      void refresh();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [sessionId, running, refresh]);
+  const send = useCallback(
+    async (text: string, attachments?: UploadedAttachment[]) => {
+      if (!running) setStreamText("");
+      try {
+        await artisanClient.sendMessage(sessionId, text, attachments);
+        // run_start / queue come back via WS frames; also poke for the user row
+        void refresh();
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    },
+    [sessionId, running, refresh],
+  );
 
-  const removeQueued = useCallback((id: string) => {
-    setQueue((prev) => prev.filter((q) => q.id !== id));
-    void artisanClient.removeQueuedMessage(sessionId, id).catch(() => void refresh());
-  }, [sessionId, refresh]);
+  const removeQueued = useCallback(
+    (id: string) => {
+      setQueue((prev) => prev.filter((q) => q.id !== id));
+      void artisanClient.removeQueuedMessage(sessionId, id).catch(() => void refresh());
+    },
+    [sessionId, refresh],
+  );
 
   /** Send the queued messages now: the server aborts the current run and
    * dispatches the queue the moment the run ends. */
@@ -135,15 +149,21 @@ export function useSessionChat(sessionId: string) {
         case "message_done":
           // Swap the streamed text for the saved message in one render, so the
           // text never disappears (or shows twice) while the transcript reloads.
-          void artisanClient.getSession(sessionId).then((d) => {
-            if (activeIdRef.current !== sessionId) return;
-            setDetail(d);
-            setUsage(d.usage);
-            setRunning(d.running);
-            setQueue(d.queue);
-            setStreamText("");
-            setThinking("");
-          }).catch(() => { setStreamText(""); setThinking(""); });
+          void artisanClient
+            .getSession(sessionId)
+            .then((d) => {
+              if (activeIdRef.current !== sessionId) return;
+              setDetail(d);
+              setUsage(d.usage);
+              setRunning(d.running);
+              setQueue(d.queue);
+              setStreamText("");
+              setThinking("");
+            })
+            .catch(() => {
+              setStreamText("");
+              setThinking("");
+            });
           break;
         case "ask_user":
           setAsk({ askId: String(frame.askId), questions: (frame.questions as AskInfo["questions"]) ?? [] });
@@ -183,15 +203,20 @@ export function useSessionChat(sessionId: string) {
           setCompacting(false);
           setStatus(null);
           // Saved messages now carry every tool call — drop the live copies once loaded.
-          void artisanClient.getSession(sessionId).then((d) => {
-            if (activeIdRef.current !== sessionId) return;
-            setDetail(d);
-            setUsage(d.usage);
-            setQueue(d.queue);
-            setToolEvents([]);
-            setStreamText("");
-            setThinking("");
-          }).catch(() => { setToolEvents([]); });
+          void artisanClient
+            .getSession(sessionId)
+            .then((d) => {
+              if (activeIdRef.current !== sessionId) return;
+              setDetail(d);
+              setUsage(d.usage);
+              setQueue(d.queue);
+              setToolEvents([]);
+              setStreamText("");
+              setThinking("");
+            })
+            .catch(() => {
+              setToolEvents([]);
+            });
           break;
       }
     });
@@ -210,7 +235,6 @@ export function useSessionChat(sessionId: string) {
     }
     if (!userScrolledUpRef.current) el.scrollTo({ top: el.scrollHeight });
   }, [streamText, toolEvents.length, detail?.messages.length, detail?.messages[0]?.id]);
-
 
   /** Load the previous rounds of history (scroll-up pagination). Prepends
    * to the loaded window and keeps the viewport on the same message. */
@@ -235,11 +259,14 @@ export function useSessionChat(sessionId: string) {
 
   /** Track the user's scroll position: near the top loads older rounds; the
    * stick-to-bottom effect only runs while the user is at the bottom. */
-  const onScroll = useCallback((e: UIEvent<HTMLDivElement>) => {
-    const el = e.currentTarget;
-    userScrolledUpRef.current = el.scrollHeight - el.scrollTop - el.clientHeight > 80;
-    if (el.scrollTop < 80 && !loadingOlder && detail?.hasMoreMessages) void loadOlder();
-  }, [loadingOlder, detail?.hasMoreMessages, loadOlder]);
+  const onScroll = useCallback(
+    (e: UIEvent<HTMLDivElement>) => {
+      const el = e.currentTarget;
+      userScrolledUpRef.current = el.scrollHeight - el.scrollTop - el.clientHeight > 80;
+      if (el.scrollTop < 80 && !loadingOlder && detail?.hasMoreMessages) void loadOlder();
+    },
+    [loadingOlder, detail?.hasMoreMessages, loadOlder],
+  );
 
   // Short threads don't overflow the viewport, so there is no scrollbar and
   // no scroll event to trigger pagination — pull older rounds until the
@@ -250,17 +277,23 @@ export function useSessionChat(sessionId: string) {
     if (el.scrollHeight <= el.clientHeight + 1) void loadOlder();
   }, [detail?.hasMoreMessages, detail?.messages.length, loadingOlder, loadOlder]);
 
-  const answer = useCallback((askId: string, answers: Array<string | string[]>) => {
-    socket.send({ type: "answer", sessionId, askId, answers });
-    // Clear immediately instead of waiting for the ask_resolved echo — a fresh
-    // ask_user frame re-opens the widget if the agent asks again.
-    setAsk(null);
-  }, [sessionId, socket]);
+  const answer = useCallback(
+    (askId: string, answers: Array<string | string[]>) => {
+      socket.send({ type: "answer", sessionId, askId, answers });
+      // Clear immediately instead of waiting for the ask_resolved echo — a fresh
+      // ask_user frame re-opens the widget if the agent asks again.
+      setAsk(null);
+    },
+    [sessionId, socket],
+  );
 
-  const cancelAsk = useCallback((askId: string) => {
-    socket.send({ type: "cancel", sessionId, askId });
-    setAsk(null);
-  }, [sessionId, socket]);
+  const cancelAsk = useCallback(
+    (askId: string) => {
+      socket.send({ type: "cancel", sessionId, askId });
+      setAsk(null);
+    },
+    [sessionId, socket],
+  );
 
   const newThread = useCallback(async () => {
     await artisanClient.newThread(sessionId);
@@ -284,14 +317,17 @@ export function useSessionChat(sessionId: string) {
   }, [sessionId, refresh]);
 
   /** Unsend a message: it and everything after it are deleted server-side. */
-  const unsend = useCallback(async (messageId: string) => {
-    try {
-      await artisanClient.unsendMessage(sessionId, messageId);
-      void refresh();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [sessionId, refresh]);
+  const unsend = useCallback(
+    async (messageId: string) => {
+      try {
+        await artisanClient.unsendMessage(sessionId, messageId);
+        void refresh();
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    },
+    [sessionId, refresh],
+  );
 
   const abort = useCallback(async () => {
     // Optimistic: the server clears the steering queue and ends the run; the
@@ -306,14 +342,33 @@ export function useSessionChat(sessionId: string) {
   }, [sessionId]);
 
   return {
-    detail, error, running, compacting, status, streamText, thinking, toolEvents, ask, usage,
+    detail,
+    error,
+    running,
+    compacting,
+    status,
+    streamText,
+    thinking,
+    toolEvents,
+    ask,
+    usage,
     queue,
-    messages: detail?.messages ?? [] as MessageInfo[],
+    messages: detail?.messages ?? ([] as MessageInfo[]),
     hasMoreMessages: detail?.hasMoreMessages ?? false,
     loadingOlder,
     loadOlder,
     onScroll,
-    scroller, send, removeQueued, sendQueueNow, unsend, answer, cancelAsk, newThread, clearThread, compact, abort, refresh,
+    scroller,
+    send,
+    removeQueued,
+    sendQueueNow,
+    unsend,
+    answer,
+    cancelAsk,
+    newThread,
+    clearThread,
+    compact,
+    abort,
+    refresh,
   };
 }
-

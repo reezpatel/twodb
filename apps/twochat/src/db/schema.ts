@@ -228,12 +228,7 @@ export async function applySchema(db: Kysely<TwoChatDb>): Promise<void> {
     .execute();
   await db.schema.createIndex("channel_workspace_idx").ifNotExists().on("channel").columns(["workspace_id"]).execute();
   await db.schema.createIndex("channel_dm_key_idx").ifNotExists().on("channel").columns(["workspace_id", "dm_key"]).execute();
-  await db.schema
-    .createIndex("channel_ws_kind_name_idx")
-    .ifNotExists()
-    .on("channel")
-    .columns(["workspace_id", "kind", "name"])
-    .execute();
+  await db.schema.createIndex("channel_ws_kind_name_idx").ifNotExists().on("channel").columns(["workspace_id", "kind", "name"]).execute();
 
   await db.schema
     .createTable("channel_member")
@@ -248,12 +243,7 @@ export async function applySchema(db: Kysely<TwoChatDb>): Promise<void> {
     .addColumn("joined_at", "timestamptz", (c) => c.notNull().defaultTo(now))
     .execute();
   await db.schema.createIndex("channel_member_channel_idx").ifNotExists().on("channel_member").columns(["channel_id"]).execute();
-  await db.schema
-    .createIndex("channel_member_user_idx")
-    .ifNotExists()
-    .on("channel_member")
-    .columns(["user_id", "channel_id"])
-    .execute();
+  await db.schema.createIndex("channel_member_user_idx").ifNotExists().on("channel_member").columns(["user_id", "channel_id"]).execute();
   await db.schema.createIndex("channel_member_bot_idx").ifNotExists().on("channel_member").columns(["bot_id", "channel_id"]).execute();
 
   await db.schema
@@ -290,12 +280,7 @@ export async function applySchema(db: Kysely<TwoChatDb>): Promise<void> {
     .addColumn("emoji", "text", (c) => c.notNull())
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(now))
     .execute();
-  await db.schema
-    .createIndex("reaction_message_idx")
-    .ifNotExists()
-    .on("reaction")
-    .columns(["message_id", "actor_id", "emoji"])
-    .execute();
+  await db.schema.createIndex("reaction_message_idx").ifNotExists().on("reaction").columns(["message_id", "actor_id", "emoji"]).execute();
 
   await db.schema
     .createTable("pin")
@@ -320,12 +305,7 @@ export async function applySchema(db: Kysely<TwoChatDb>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(now))
     .execute();
   await db.schema.createIndex("saved_user_idx").ifNotExists().on("saved").columns(["user_id"]).execute();
-  await db.schema
-    .createIndex("saved_message_user_idx")
-    .ifNotExists()
-    .on("saved")
-    .columns(["message_id", "user_id"])
-    .execute();
+  await db.schema.createIndex("saved_message_user_idx").ifNotExists().on("saved").columns(["message_id", "user_id"]).execute();
 
   await db.schema
     .createTable("draft")
@@ -337,12 +317,7 @@ export async function applySchema(db: Kysely<TwoChatDb>): Promise<void> {
     .addColumn("text", "text", (c) => c.notNull().defaultTo(""))
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(now))
     .execute();
-  await db.schema
-    .createIndex("draft_channel_user_idx")
-    .ifNotExists()
-    .on("draft")
-    .columns(["channel_id", "user_id"])
-    .execute();
+  await db.schema.createIndex("draft_channel_user_idx").ifNotExists().on("draft").columns(["channel_id", "user_id"]).execute();
 
   await db.schema
     .createTable("read_state")
@@ -354,12 +329,7 @@ export async function applySchema(db: Kysely<TwoChatDb>): Promise<void> {
     .addColumn("last_read_message_id", "text")
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(now))
     .execute();
-  await db.schema
-    .createIndex("read_state_channel_user_idx")
-    .ifNotExists()
-    .on("read_state")
-    .columns(["channel_id", "user_id"])
-    .execute();
+  await db.schema.createIndex("read_state_channel_user_idx").ifNotExists().on("read_state").columns(["channel_id", "user_id"]).execute();
 
   await db.schema
     .createTable("asset")
@@ -408,18 +378,8 @@ export async function applySchema(db: Kysely<TwoChatDb>): Promise<void> {
     .addColumn("acknowledged_at", "timestamptz")
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(now))
     .execute();
-  await db.schema
-    .createIndex("message_action_bot_created_idx")
-    .ifNotExists()
-    .on("message_action")
-    .columns(["bot_id", "created_at"])
-    .execute();
-  await db.schema
-    .createIndex("message_action_message_idx")
-    .ifNotExists()
-    .on("message_action")
-    .columns(["message_id"])
-    .execute();
+  await db.schema.createIndex("message_action_bot_created_idx").ifNotExists().on("message_action").columns(["bot_id", "created_at"]).execute();
+  await db.schema.createIndex("message_action_message_idx").ifNotExists().on("message_action").columns(["message_id"]).execute();
 
   await db.schema
     .createTable("conversation_list")
@@ -452,6 +412,4 @@ export async function applySchema(db: Kysely<TwoChatDb>): Promise<void> {
   await sql`create index if not exists channel_list_idx on channel (list_id, position)`.execute(db);
   await sql`create unique index if not exists message_channel_external_idx on message (channel_id, external_id) where external_id is not null`.execute(db);
   await applyCollabSchema(db as never);
-
-
 }

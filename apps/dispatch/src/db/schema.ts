@@ -148,12 +148,7 @@ export async function applySchema(db: Kysely<DispatchDb>): Promise<void> {
     .execute();
 
   // One log table per (job, seq): strict ordering without an id primary key.
-  await db.schema
-    .createIndex("job_log_job_seq_idx")
-    .ifNotExists()
-    .on("job_log")
-    .columns(["job_id", "seq"])
-    .execute();
+  await db.schema.createIndex("job_log_job_seq_idx").ifNotExists().on("job_log").columns(["job_id", "seq"]).execute();
 
   await db.schema
     .createTable("exec_log")

@@ -61,7 +61,8 @@ function ModelPicker({ providers, models, value, onChange, thinkingLevel, onThin
   const selected = groups.flatMap((g) => g.models).find((m) => m.id === value);
   const selectedLabel = selected?.triggerLabel ?? selected?.label ?? (groups.flatMap((g) => g.models).length ? "Select model" : "No models");
   const effortLevels = selected?.thinkingLevels ?? (selected?.thinking ? ["low", "medium", "high"] : []);
-  const activeEffort = thinkingLevel && effortLevels.includes(thinkingLevel) ? thinkingLevel : effortLevels[Math.floor(effortLevels.length / 2)] ?? effortLevels[0];
+  const activeEffort =
+    thinkingLevel && effortLevels.includes(thinkingLevel) ? thinkingLevel : (effortLevels[Math.floor(effortLevels.length / 2)] ?? effortLevels[0]);
 
   const filtered = (list: ModelEntry[]) => {
     const q = query.trim().toLowerCase();
@@ -94,7 +95,12 @@ function ModelPicker({ providers, models, value, onChange, thinkingLevel, onThin
         <ChevronDown className="size-3.5 shrink-0 opacity-60 transition-transform group-data-[state=open]:rotate-180" strokeWidth={2} aria-hidden="true" />
       </button>
 
-      <DialogContent showClose={false} className="flex max-h-[86vh] flex-col gap-0 overflow-hidden p-0" style={{ width: 560, maxWidth: "92vw" }} aria-describedby={undefined}>
+      <DialogContent
+        showClose={false}
+        className="flex max-h-[86vh] flex-col gap-0 overflow-hidden p-0"
+        style={{ width: 560, maxWidth: "92vw" }}
+        aria-describedby={undefined}
+      >
         <DialogTitle className="sr-only">Choose a model</DialogTitle>
         {/* Search */}
         <div className="flex items-center gap-2 border-b border-outline px-3 py-2.5">
@@ -138,7 +144,12 @@ function ModelPicker({ providers, models, value, onChange, thinkingLevel, onThin
               .filter((g) => g.id === activeProvider)
               .map((g) => {
                 const list = filtered(g.models);
-                if (!list.length) return <p key={g.id} className="px-3 py-6 text-center font-sans text-[13px] text-muted-foreground">No models match “{query}”.</p>;
+                if (!list.length)
+                  return (
+                    <p key={g.id} className="px-3 py-6 text-center font-sans text-[13px] text-muted-foreground">
+                      No models match “{query}”.
+                    </p>
+                  );
                 return (
                   <div key={g.id} className="flex flex-col">
                     {list.map((m) => {
@@ -157,7 +168,9 @@ function ModelPicker({ providers, models, value, onChange, thinkingLevel, onThin
                             "focus-visible:outline-2 focus-visible:outline-ion-deep",
                           )}
                         >
-                          <span className="flex size-4 shrink-0 items-center justify-center">{isSel ? <Check className="size-3.5 text-ion-deep" strokeWidth={2.5} /> : null}</span>
+                          <span className="flex size-4 shrink-0 items-center justify-center">
+                            {isSel ? <Check className="size-3.5 text-ion-deep" strokeWidth={2.5} /> : null}
+                          </span>
                           <span className="min-w-0 flex-1 font-mono text-[12.5px] text-ink">{m.label ?? m.id}</span>
                           {m.context ? <span className="shrink-0 font-sans text-[11px] text-muted-foreground tabular-nums">{m.context}</span> : null}
                           {m.thinking ? (

@@ -114,7 +114,8 @@ const endpoints = [
     method: "GET",
     path: "/items",
     auth,
-    description: "Search/filter items. `q` matches every term across name, label, specs, tags, part number and barcodes. `locationId` includes sub-places unless recursive=false.",
+    description:
+      "Search/filter items. `q` matches every term across name, label, specs, tags, part number and barcodes. `locationId` includes sub-places unless recursive=false.",
     request: z.object({
       q: z.string().optional(),
       category: z.string().optional(),
@@ -129,7 +130,15 @@ const endpoints = [
     }),
     response: z.object({ items: z.array(item) }),
   }),
-  defineEndpoint({ name: "createItem", method: "POST", path: "/items", auth, description: "Creates an item. 409 code_in_use if the label is already on something.", request: itemInput, response: item }),
+  defineEndpoint({
+    name: "createItem",
+    method: "POST",
+    path: "/items",
+    auth,
+    description: "Creates an item. 409 code_in_use if the label is already on something.",
+    request: itemInput,
+    response: item,
+  }),
   defineEndpoint({
     name: "getItem",
     method: "GET",
@@ -139,8 +148,24 @@ const endpoints = [
     request: z.object({ id: z.string() }),
     response: z.object({ item, activity: z.array(activity) }),
   }),
-  defineEndpoint({ name: "updateItem", method: "PATCH", path: "/items/:id", auth, description: "Partial update; changes are diffed into the activity log.", request: itemInput.partial().extend({ id: z.string() }), response: item }),
-  defineEndpoint({ name: "deleteItem", method: "DELETE", path: "/items/:id", auth, description: "Deletes an item (its label code becomes free again after the re-issue window).", request: z.object({ id: z.string() }), response: ok }),
+  defineEndpoint({
+    name: "updateItem",
+    method: "PATCH",
+    path: "/items/:id",
+    auth,
+    description: "Partial update; changes are diffed into the activity log.",
+    request: itemInput.partial().extend({ id: z.string() }),
+    response: item,
+  }),
+  defineEndpoint({
+    name: "deleteItem",
+    method: "DELETE",
+    path: "/items/:id",
+    auth,
+    description: "Deletes an item (its label code becomes free again after the re-issue window).",
+    request: z.object({ id: z.string() }),
+    response: ok,
+  }),
   defineEndpoint({
     name: "adjustQuantity",
     method: "POST",
@@ -159,7 +184,14 @@ const endpoints = [
     request: z.object({ itemIds: z.array(z.string()), locationId: z.string().nullable() }),
     response: z.object({ moved: z.number() }),
   }),
-  defineEndpoint({ name: "listTags", method: "GET", path: "/tags", auth, description: "All tags with usage counts.", response: z.object({ tags: z.array(z.object({ tag: z.string(), n: z.number() })) }) }),
+  defineEndpoint({
+    name: "listTags",
+    method: "GET",
+    path: "/tags",
+    auth,
+    description: "All tags with usage counts.",
+    response: z.object({ tags: z.array(z.object({ tag: z.string(), n: z.number() })) }),
+  }),
 
   // -------------------------------------------------------------------------
   // Locations
@@ -172,7 +204,15 @@ const endpoints = [
     description: "Every place in tree (depth-first) order with direct + recursive item counts.",
     response: z.object({ locations: z.array(location), unplacedCount: z.number() }),
   }),
-  defineEndpoint({ name: "createLocation", method: "POST", path: "/locations", auth, description: "Creates a place (room/shelf/box…).", request: locationInput, response: location }),
+  defineEndpoint({
+    name: "createLocation",
+    method: "POST",
+    path: "/locations",
+    auth,
+    description: "Creates a place (room/shelf/box…).",
+    request: locationInput,
+    response: location,
+  }),
   defineEndpoint({
     name: "getLocation",
     method: "GET",
@@ -182,7 +222,15 @@ const endpoints = [
     request: z.object({ id: z.string() }),
     response: z.object({ location, children: z.array(location), items: z.array(item), activity: z.array(activity) }),
   }),
-  defineEndpoint({ name: "updateLocation", method: "PATCH", path: "/locations/:id", auth, description: "Partial update. Re-parenting into own subtree → 400 cycle.", request: locationInput.partial().extend({ id: z.string() }), response: location }),
+  defineEndpoint({
+    name: "updateLocation",
+    method: "PATCH",
+    path: "/locations/:id",
+    auth,
+    description: "Partial update. Re-parenting into own subtree → 400 cycle.",
+    request: locationInput.partial().extend({ id: z.string() }),
+    response: location,
+  }),
   defineEndpoint({
     name: "deleteLocation",
     method: "DELETE",
@@ -235,7 +283,9 @@ const endpoints = [
     request: z.object({ id: z.string() }),
     response: z.object({
       batch: z.object({ id: z.string(), count: z.number(), note: z.string(), createdAt: z.string() }),
-      codes: z.array(z.object({ code: z.string(), display: z.string(), usedBy: z.object({ kind: z.string(), id: z.string(), name: z.string().nullable() }).nullable() })),
+      codes: z.array(
+        z.object({ code: z.string(), display: z.string(), usedBy: z.object({ kind: z.string(), id: z.string(), name: z.string().nullable() }).nullable() }),
+      ),
     }),
   }),
   defineEndpoint({
@@ -269,7 +319,15 @@ const endpoints = [
     auth,
     description: "Dashboard: totals, per-category counts/value, low stock, recently added, favorites, recent activity.",
     response: z.object({
-      totals: z.object({ items: z.number(), units: z.number(), value: z.number(), low: z.number(), unplaced: z.number(), unlabeled: z.number(), locations: z.number() }),
+      totals: z.object({
+        items: z.number(),
+        units: z.number(),
+        value: z.number(),
+        low: z.number(),
+        unplaced: z.number(),
+        unlabeled: z.number(),
+        locations: z.number(),
+      }),
       categories: z.array(z.object({ category: z.string(), n: z.number(), value: z.number() })),
       lowStock: z.array(item),
       recent: z.array(item),
@@ -286,9 +344,29 @@ const endpoints = [
     request: z.object({ target: z.string().optional(), limit: z.string().optional(), before: z.string().optional() }),
     response: z.object({ entries: z.array(activity) }),
   }),
-  defineEndpoint({ name: "uploadImage", method: "POST", path: "/images", auth, description: "Raw image body (content-type image/*, ≤ 8 MB). Returns the id to put in imageIds/imageId.", response: z.object({ id: z.string() }) }),
-  defineEndpoint({ name: "getImage", method: "GET", path: "/images/:id", auth, description: "Image bytes (immutable cache).", request: z.object({ id: z.string() }) }),
-  defineEndpoint({ name: "exportCsv", method: "GET", path: "/export.csv", auth, description: "All items as CSV (location as 'A > B > C' path, specs as k=v; pairs)." }),
+  defineEndpoint({
+    name: "uploadImage",
+    method: "POST",
+    path: "/images",
+    auth,
+    description: "Raw image body (content-type image/*, ≤ 8 MB). Returns the id to put in imageIds/imageId.",
+    response: z.object({ id: z.string() }),
+  }),
+  defineEndpoint({
+    name: "getImage",
+    method: "GET",
+    path: "/images/:id",
+    auth,
+    description: "Image bytes (immutable cache).",
+    request: z.object({ id: z.string() }),
+  }),
+  defineEndpoint({
+    name: "exportCsv",
+    method: "GET",
+    path: "/export.csv",
+    auth,
+    description: "All items as CSV (location as 'A > B > C' path, specs as k=v; pairs).",
+  }),
   defineEndpoint({
     name: "importCsv",
     method: "POST",
@@ -296,7 +374,12 @@ const endpoints = [
     auth,
     description: "Imports items from CSV (headers auto-mapped; missing location paths are created). dryRun validates only.",
     request: z.object({ csv: z.string(), dryRun: z.boolean().optional() }),
-    response: z.object({ created: z.number(), errors: z.array(z.object({ row: z.number(), error: z.string() })), dryRun: z.boolean(), columns: z.array(z.string().nullable()) }),
+    response: z.object({
+      created: z.number(),
+      errors: z.array(z.object({ row: z.number(), error: z.string() })),
+      dryRun: z.boolean(),
+      columns: z.array(z.string().nullable()),
+    }),
   }),
 ];
 

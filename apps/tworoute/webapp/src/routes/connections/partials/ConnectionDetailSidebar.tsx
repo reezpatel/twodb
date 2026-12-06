@@ -184,12 +184,7 @@ export function ConnectionDetailSidebar(props: ConnectionDetailSidebarProps) {
             </Button>
           }
         >
-          <ModelList
-            models={props.models}
-            defaultModel={c.defaultModel}
-            onLoad={props.onLoadModels}
-            onSetDefault={props.onSetDefault}
-          />
+          <ModelList models={props.models} defaultModel={c.defaultModel} onLoad={props.onLoadModels} onSetDefault={props.onSetDefault} />
         </Section>
         {/* Footer actions — pinned to the panel's bottom edge. */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-t border-outline bg-paper px-4 py-3">

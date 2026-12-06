@@ -10,7 +10,10 @@ export function CategoryBars({ categories }: { categories: { category: string; n
         const cat = categoryOf(c.category);
         return (
           <Link key={c.category} to={`/items?category=${c.category}`} className="group flex items-center gap-3">
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg" style={{ background: `color-mix(in oklab, ${cat.color} 15%, transparent)`, color: cat.color }}>
+            <span
+              className="grid size-8 shrink-0 place-items-center rounded-lg"
+              style={{ background: `color-mix(in oklab, ${cat.color} 15%, transparent)`, color: cat.color }}
+            >
               <cat.icon className="size-4" />
             </span>
             <div className="min-w-0 flex-1">

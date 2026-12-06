@@ -118,15 +118,7 @@ export const Responsive: Story = {
           <span className="font-sans text-[13px] font-medium text-ink">Responsive nav — resize below 1024px</span>
         </div>
         <div className="relative flex min-h-0 flex-1">
-          <NavSidebar
-            variant="responsive"
-            open={open}
-            onOpenChange={setOpen}
-            groups={groups}
-            footerItems={footerItems}
-            activeId={activeId}
-            onSelect={select}
-          />
+          <NavSidebar variant="responsive" open={open} onOpenChange={setOpen} groups={groups} footerItems={footerItems} activeId={activeId} onSelect={select} />
           <div className="flex-1 p-4 text-ink-muted">
             Main content. On lg+ the nav docks inline and pushes this pane; below lg it floats above it as a sheet with a backdrop.
           </div>

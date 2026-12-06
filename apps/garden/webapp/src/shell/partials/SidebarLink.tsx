@@ -7,7 +7,12 @@ export function SidebarLink({ to, icon, children, end }: { to: string; icon: Rea
     <NavLink
       to={to}
       end={end}
-      className={({ isActive }) => cn("flex h-[30px] items-center gap-2 rounded-md px-2 text-[13.5px] hover:bg-ink/[0.05]", isActive ? "bg-ink/[0.07] font-medium text-ink" : "text-ink/85")}
+      className={({ isActive }) =>
+        cn(
+          "flex h-[30px] items-center gap-2 rounded-md px-2 text-[13.5px] hover:bg-ink/[0.05]",
+          isActive ? "bg-ink/[0.07] font-medium text-ink" : "text-ink/85",
+        )
+      }
     >
       <span className="flex size-4 items-center justify-center text-ink-muted">{icon}</span>
       {children}

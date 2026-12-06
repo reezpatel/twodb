@@ -32,10 +32,19 @@ export function StartDmDialog(props: {
         if (cancelled) return;
         const list = bots.filter((bot) => bot.runtimeApp === "artisan");
         setCollaborators(list);
-        setCollaboratorId((current) => (list.some((b) => b.id === current && b.enabled !== false) ? current : (list.find((b) => b.enabled !== false)?.id ?? "")));
+        setCollaboratorId((current) =>
+          list.some((b) => b.id === current && b.enabled !== false) ? current : (list.find((b) => b.enabled !== false)?.id ?? ""),
+        );
       })
-      .catch((err: Error) => { if (!cancelled) { setCollaborators([]); setLoadError(err.message); } });
-    return () => { cancelled = true; };
+      .catch((err: Error) => {
+        if (!cancelled) {
+          setCollaborators([]);
+          setLoadError(err.message);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [props.open]);
 
   if (!props.open) return null;
@@ -48,12 +57,26 @@ export function StartDmDialog(props: {
       <div className="w-full max-w-sm rounded-xl border border-border bg-card p-4 shadow-lg" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
           <span className="text-sm font-semibold">New direct message</span>
-          <Button variant="ghost" size="sm" aria-label="Close" onClick={props.onClose}><X size={14} /></Button>
+          <Button variant="ghost" size="sm" aria-label="Close" onClick={props.onClose}>
+            <X size={14} />
+          </Button>
         </div>
         <div className="flex flex-col gap-3">
           <div className="flex gap-2">
-            <button type="button" onClick={() => setKind("bot")} className={`rounded-full border px-3 py-1 text-xs ${kind === "bot" ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>Collaborator</button>
-            <button type="button" onClick={() => setKind("user")} className={`rounded-full border px-3 py-1 text-xs ${kind === "user" ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>Person</button>
+            <button
+              type="button"
+              onClick={() => setKind("bot")}
+              className={`rounded-full border px-3 py-1 text-xs ${kind === "bot" ? "border-primary bg-primary/10 text-primary" : "border-border"}`}
+            >
+              Collaborator
+            </button>
+            <button
+              type="button"
+              onClick={() => setKind("user")}
+              className={`rounded-full border px-3 py-1 text-xs ${kind === "user" ? "border-primary bg-primary/10 text-primary" : "border-border"}`}
+            >
+              Person
+            </button>
           </div>
 
           {kind === "bot" ? (
@@ -63,7 +86,8 @@ export function StartDmDialog(props: {
                 <span className="text-xs text-muted-foreground">Loading…</span>
               ) : collaborators.length === 0 ? (
                 <p className="rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
-                  No collaborators yet. Create an agent of type <span className="font-medium text-foreground">Collaborator</span> in Artisan and give it a runner and folder — it shows up here automatically.
+                  No collaborators yet. Create an agent of type <span className="font-medium text-foreground">Collaborator</span> in Artisan and give it a
+                  runner and folder — it shows up here automatically.
                 </p>
               ) : (
                 <CollaboratorPicker id="dm-collaborator" collaborators={collaborators} value={collaboratorId} onChange={setCollaboratorId} />
@@ -87,8 +111,12 @@ export function StartDmDialog(props: {
 
           {props.error ? <p className="text-xs text-red-500">{props.error}</p> : null}
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={props.onClose}>Cancel</Button>
-            <Button size="sm" disabled={!target} onClick={start}>Open DM</Button>
+            <Button variant="ghost" size="sm" onClick={props.onClose}>
+              Cancel
+            </Button>
+            <Button size="sm" disabled={!target} onClick={start}>
+              Open DM
+            </Button>
           </div>
         </div>
       </div>

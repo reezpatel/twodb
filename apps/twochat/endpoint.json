@@ -6,7 +6,8 @@
   "description": "Workspace chat (Slack-style): public channels, DMs, threads, reactions, pins, saved items, drafts, read state, attachments, notifications, and composed block messages (buttons, images, fields, task lists…) authored by humans AND agent bots — bots participate as first-class members via workspace API keys.",
   "capabilities": [
     "search",
-    "ws"
+    "ws",
+    "calls"
   ],
   "coreDeps": [
     "core-data",
@@ -14,7 +15,7 @@
     "core-async"
   ],
   "basePath": "/apps/twochat/api",
-  "generatedAt": "2026-11-28T16:15:06.283Z",
+  "generatedAt": "2026-12-04T22:44:24.536Z",
   "websocketPaths": [
     "/ws"
   ],
@@ -2139,6 +2140,266 @@
         "required": [
           "messages",
           "next"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inviteCall",
+      "method": "PUT",
+      "path": "/channels/:id/call",
+      "auth": "session",
+      "description": "Starts a 45-second audio/video ring for human members of a writable DM. Gateway identity and conversation membership are required.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "video": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "video"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "callId": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "string"
+          },
+          "callerId": {
+            "type": "string"
+          },
+          "callerName": {
+            "type": "string"
+          },
+          "video": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "livekitUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "callId",
+          "channelId",
+          "callerId",
+          "callerName",
+          "video",
+          "expiresAt",
+          "recipients",
+          "livekitUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "getCall",
+      "method": "GET",
+      "path": "/channels/:id/call",
+      "auth": "session",
+      "description": "Current DM call/ring visible to the signed-in member. Contains no LiveKit credential.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "call": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "callId": {
+                    "type": "string"
+                  },
+                  "channelId": {
+                    "type": "string"
+                  },
+                  "callerId": {
+                    "type": "string"
+                  },
+                  "callerName": {
+                    "type": "string"
+                  },
+                  "video": {
+                    "type": "boolean"
+                  },
+                  "expiresAt": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "ringing",
+                      "active"
+                    ]
+                  }
+                },
+                "required": [
+                  "callId",
+                  "channelId",
+                  "callerId",
+                  "callerName",
+                  "video",
+                  "expiresAt",
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "call"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "joinCall",
+      "method": "POST",
+      "path": "/channels/:id/call/join",
+      "auth": "session",
+      "description": "Joins an unexpired ring and returns a short-lived, room-scoped LiveKit participant token. Call after the user accepts.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "callId": {
+            "type": "string"
+          },
+          "video": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "video"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "callId": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "string"
+          },
+          "callerId": {
+            "type": "string"
+          },
+          "callerName": {
+            "type": "string"
+          },
+          "video": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "roomName": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "tokenExpiresAt": {
+            "type": "string"
+          },
+          "participantIdentity": {
+            "type": "string"
+          },
+          "livekitUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "callId",
+          "channelId",
+          "callerId",
+          "callerName",
+          "video",
+          "expiresAt",
+          "roomName",
+          "token",
+          "tokenExpiresAt",
+          "participantIdentity",
+          "livekitUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "endCall",
+      "method": "DELETE",
+      "path": "/channels/:id/call",
+      "auth": "session",
+      "description": "Ends a DM call for all participants; only its caller or a joined participant may end it.",
+      "request": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
         ],
         "additionalProperties": false
       }

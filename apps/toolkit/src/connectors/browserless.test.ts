@@ -3,16 +3,29 @@ import { test } from "node:test";
 import { browserlessTemplate } from "./browserless.js";
 import type { ConnectorHost, ConnectorRuntime, InstanceStatus } from "./types.js";
 
-interface ExecCall { runnerId: string; command: string; env: Record<string, string> }
+interface ExecCall {
+  runnerId: string;
+  command: string;
+  env: Record<string, string>;
+}
 
 function fakeRuntime(config: Record<string, string>, respond: (c: ExecCall) => { exitCode?: number; stdout?: string; stderr?: string } | number) {
   const execs: ExecCall[] = [];
   const statuses: Array<[InstanceStatus, string | null | undefined]> = [];
   const host = {
-    workspaceId: "w", instanceId: "i",
+    workspaceId: "w",
+    instanceId: "i",
     async callApp(app: string, path: string, init: { body: ExecCall }) {
-      assert.equal(app, "dispatch"); 
-      if (path === "/api/runners") return { status: 200, body: [{ name: "home", status: "online", kind: "host" }, { name: "old", status: "offline", kind: "host" }, { name: "vmh", status: "online", kind: "microvm-host" }] };
+      assert.equal(app, "dispatch");
+      if (path === "/api/runners")
+        return {
+          status: 200,
+          body: [
+            { name: "home", status: "online", kind: "host" },
+            { name: "old", status: "offline", kind: "host" },
+            { name: "vmh", status: "online", kind: "microvm-host" },
+          ],
+        };
       assert.equal(path, "/api/exec");
       execs.push(init.body);
       const r = respond(init.body);
@@ -20,7 +33,19 @@ function fakeRuntime(config: Record<string, string>, respond: (c: ExecCall) => {
       return { status: 200, body: { exitCode: r.exitCode ?? 0, stdout: r.stdout ?? "", stderr: r.stderr ?? "", durationMs: 1 } };
     },
   } as unknown as ConnectorHost;
-  const rt: ConnectorRuntime = { config, host, async getState() { return null; }, async setState() {}, async emit() {}, log() {}, async setStatus(s, m) { statuses.push([s, m]); } };
+  const rt: ConnectorRuntime = {
+    config,
+    host,
+    async getState() {
+      return null;
+    },
+    async setState() {},
+    async emit() {},
+    log() {},
+    async setStatus(s, m) {
+      statuses.push([s, m]);
+    },
+  };
   return { rt, host, execs, statuses };
 }
 
@@ -38,7 +63,10 @@ test("prepareConfig generates token, key and defaults once and keeps existing va
 
 test("fieldOptions lists every online runner, microvm hosts included, and skips offline ones", async () => {
   const { host } = fakeRuntime(base, () => ({}));
-  assert.deepEqual(await browserlessTemplate.fieldOptions!("runner", host), [{ value: "home", label: "home" }, { value: "vmh", label: "vmh · microvm host" }]);
+  assert.deepEqual(await browserlessTemplate.fieldOptions!("runner", host), [
+    { value: "home", label: "home" },
+    { value: "vmh", label: "vmh · microvm host" },
+  ]);
 });
 
 test("healthCheck starts the container through the runner and reports running; secrets only travel in env", async () => {
@@ -89,9 +117,9 @@ test("start / stop / status set the instance status", async () => {
 });
 
 test("run_script posts code to /function in the profile and decodes the JSON answer", async () => {
-  const { rt, execs } = fakeRuntime(base, (call) => call.command.includes("/function")
-    ? { stdout: '{"data":{"hello":"world"},"type":"application/json"}\n200' }
-    : { stdout: "OK\n" });
+  const { rt, execs } = fakeRuntime(base, (call) =>
+    call.command.includes("/function") ? { stdout: '{"data":{"hello":"world"},"type":"application/json"}\n200' } : { stdout: "OK\n" },
+  );
   const out = (await browserlessTemplate.execute("run_script", { code: "export default async()=>({})", profile: "reddit", context: '{"a":1}' }, rt)) as any;
   assert.deepEqual(out.result, { data: { hello: "world" }, type: "application/json" });
   const call = execs.find((e) => e.command.includes("/function"))!;
@@ -104,7 +132,8 @@ test("run_script posts code to /function in the profile and decodes the JSON ans
 });
 
 test("run_script maps Browserless failures", async () => {
-  const fail = (http: number, body: string) => fakeRuntime(base, (c) => (c.command.includes("/function") ? { stdout: `${body}\n${http}` } : { stdout: "OK\n" }));
+  const fail = (http: number, body: string) =>
+    fakeRuntime(base, (c) => (c.command.includes("/function") ? { stdout: `${body}\n${http}` } : { stdout: "OK\n" }));
   await assert.rejects(browserlessTemplate.execute("run_script", { code: "x" }, fail(500, '{"error":"boom"}').rt), /script failed: boom/);
   await assert.rejects(browserlessTemplate.execute("run_script", { code: "x" }, fail(429, "full").rt), (e: any) => e.status === 429);
   await assert.rejects(browserlessTemplate.execute("run_script", { code: "x", profile: "../etc" }, fail(200, "{}").rt), /profile/);
@@ -112,14 +141,19 @@ test("run_script maps Browserless failures", async () => {
 });
 
 test("run_script calls on one profile are serialised, different profiles are not", async () => {
-  let active = 0, peak = 0;
+  let active = 0,
+    peak = 0;
   const slow = (c: ExecCall) => ({ stdout: c.command.includes("/function") ? '{"ok":1}\n200' : "OK\n" });
   const mk = () => {
     const f = fakeRuntime(base, slow);
     const orig = f.host.callApp.bind(f.host);
     (f.host as any).callApp = async (a: string, p: string, i: { body: ExecCall }) => {
       const isFn = i.body.command.includes("/function");
-      if (isFn) { active++; peak = Math.max(peak, active); await new Promise((r) => setTimeout(r, 30)); }
+      if (isFn) {
+        active++;
+        peak = Math.max(peak, active);
+        await new Promise((r) => setTimeout(r, 30));
+      }
       const r = await orig(a, p, i as never);
       if (isFn) active--;
       return r;
@@ -145,7 +179,11 @@ test("login_info gives the debugger url and launch options for the profile", asy
 test("start_session returns right away with the debugger details; busy profiles are refused", async () => {
   let busy = false;
   const { rt, execs } = fakeRuntime(base, (c) => (c.command.includes("nohup") ? { stdout: busy ? "BUSY abc123abc123\n" : "STARTED\n" } : { stdout: "OK\n" }));
-  const out = (await browserlessTemplate.execute("start_session", { code: "export default async()=>({})", profile: "reddit", ttlMinutes: 99, context: '{"a":1}' }, rt)) as any;
+  const out = (await browserlessTemplate.execute(
+    "start_session",
+    { code: "export default async()=>({})", profile: "reddit", ttlMinutes: 99, context: '{"a":1}' },
+    rt,
+  )) as any;
   assert.match(out.sessionId, /^[0-9a-f]{12}$/);
   assert.equal(out.expiresInMinutes, 15, "ttl is capped at 15 minutes");
   assert.match(out.debuggerUrl, new RegExp(`localhost:3300/debugger/\\?token=${base.token}`));
@@ -157,15 +195,28 @@ test("start_session returns right away with the debugger details; busy profiles 
   assert.ok(!start.command.includes(base.token!));
 
   busy = true;
-  await assert.rejects(browserlessTemplate.execute("start_session", { code: "x", profile: "reddit" }, rt), (e: any) => e.status === 409 && /already running/.test(e.message));
+  await assert.rejects(
+    browserlessTemplate.execute("start_session", { code: "x", profile: "reddit" }, rt),
+    (e: any) => e.status === 409 && /already running/.test(e.message),
+  );
 });
 
 test("session_status decodes running and finished sessions and rejects bad ids", async () => {
-  const run = fakeRuntime(base, () => ({ stdout: 'RUNNING\n[{"type":"page","title":"Log in","url":"https://www.reddit.com/login"},{"type":"background_page","title":"x","url":"y"}]' }));
-  assert.deepEqual(await browserlessTemplate.execute("session_status", { sessionId: "0123456789ab" }, run.rt), { running: true, result: null, pages: [{ title: "Log in", url: "https://www.reddit.com/login" }] });
+  const run = fakeRuntime(base, () => ({
+    stdout: 'RUNNING\n[{"type":"page","title":"Log in","url":"https://www.reddit.com/login"},{"type":"background_page","title":"x","url":"y"}]',
+  }));
+  assert.deepEqual(await browserlessTemplate.execute("session_status", { sessionId: "0123456789ab" }, run.rt), {
+    running: true,
+    result: null,
+    pages: [{ title: "Log in", url: "https://www.reddit.com/login" }],
+  });
 
   const done = fakeRuntime(base, () => ({ stdout: 'DONE\n{"data":{"loggedInAs":"me"},"type":"application/json"}\n200' }));
-  assert.deepEqual(await browserlessTemplate.execute("session_status", { sessionId: "0123456789ab" }, done.rt), { running: false, result: { data: { loggedInAs: "me" }, type: "application/json" }, pages: [] });
+  assert.deepEqual(await browserlessTemplate.execute("session_status", { sessionId: "0123456789ab" }, done.rt), {
+    running: false,
+    result: { data: { loggedInAs: "me" }, type: "application/json" },
+    pages: [],
+  });
 
   const gone = fakeRuntime(base, () => ({ stdout: "UNKNOWN\n" }));
   await assert.rejects(browserlessTemplate.execute("session_status", { sessionId: "0123456789ab" }, gone.rt), (e: any) => e.status === 404);

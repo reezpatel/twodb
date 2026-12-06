@@ -3,12 +3,7 @@ import { cn } from "@twodb/blocks";
 import type { ConversationList } from "../../../lib/chat-client";
 
 /** Dynamic top-level list tabs, styled as artisan's segmented icon tabs. Messages is simply the default list. */
-export function ListGroupTabs(props: {
-  lists: ConversationList[];
-  activeId: string | null;
-  onSelect: (id: string) => void;
-  onAdd: () => void;
-}) {
+export function ListGroupTabs(props: { lists: ConversationList[]; activeId: string | null; onSelect: (id: string) => void; onAdd: () => void }) {
   return (
     <div className="mb-2 flex shrink-0 gap-1 rounded-[8px] bg-paper-grid/60 p-0.5" role="tablist" aria-label="Conversation lists">
       {props.lists.map((list) => (
@@ -25,7 +20,11 @@ export function ListGroupTabs(props: {
             props.activeId === list.id ? "bg-stone text-ink" : "text-muted-foreground hover:text-ink",
           )}
         >
-          {list.isDefault ? <MessageCircle className="size-4 shrink-0" strokeWidth={1.5} /> : <span className="grid size-4 shrink-0 place-items-center rounded font-sans text-[9px] font-semibold">{list.name[0]?.toUpperCase()}</span>}
+          {list.isDefault ? (
+            <MessageCircle className="size-4 shrink-0" strokeWidth={1.5} />
+          ) : (
+            <span className="grid size-4 shrink-0 place-items-center rounded font-sans text-[9px] font-semibold">{list.name[0]?.toUpperCase()}</span>
+          )}
           {list.unreadCount > 0 ? (
             <span
               aria-label={`${list.unreadCount} unread messages`}

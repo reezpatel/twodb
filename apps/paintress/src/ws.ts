@@ -25,7 +25,8 @@ export function registerBoardSocket(app: FastifyInstance, store: Store, hub: Hub
 
     const fail = (e: unknown, opId?: string) => {
       if (e instanceof HttpError) send({ t: "error", opId, code: e.code, message: e.message });
-      else if (e instanceof ZodError) send({ t: "error", opId, code: "invalid_request", message: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") });
+      else if (e instanceof ZodError)
+        send({ t: "error", opId, code: "invalid_request", message: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") });
       else {
         req.log.error({ err: e }, "ws handler failed");
         send({ t: "error", opId, code: "internal_error", message: "internal error" });
@@ -39,7 +40,8 @@ export function registerBoardSocket(app: FastifyInstance, store: Store, hub: Hub
       let replay = msg.since !== undefined && msg.since >= 0;
       if (replay) {
         const events = await store.eventsSince(boardId, msg.since!, REPLAY_LIMIT);
-        if (events.length >= REPLAY_LIMIT) replay = false; // too far behind: resync from a snapshot
+        if (events.length >= REPLAY_LIMIT)
+          replay = false; // too far behind: resync from a snapshot
         else {
           seq = events.length ? events[events.length - 1]!.seq : msg.since!;
           if (events.length) send({ t: "events", events });

@@ -28,4 +28,3 @@ export function PinAssetsPanel({ pin }: { pin: PinDto }) {
     </div>
   );
 }
-

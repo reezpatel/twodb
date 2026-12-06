@@ -5,6 +5,7 @@ Two independent concerns — **always import the subpath you need**
 barrel, so frontend bundles never pull in Node-only CLI code.
 
 ## `cli` — twodb-cli
+
 Reads any registered app's `endpoint.json` (served by TwoDB's gateway
 registry at `/registry/apps/:slug/endpoint.json`) and turns it into a live
 CLI with one subcommand per endpoint — path params become required flags,
@@ -20,6 +21,7 @@ Auth: `--api-key`/`TWODB_API_KEY` for workspace API keys; `--workspace`/
 `--space` are only meaningful for session auth (not needed with API keys).
 
 ## `shell` — tabs/panes runtime
+
 `<Shell definitions={[...]} store={...} />` — the tabs/panes runtime every
 B+W app's frontend sits on top of.
 

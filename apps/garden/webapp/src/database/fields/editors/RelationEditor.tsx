@@ -7,7 +7,17 @@ import { useGarden } from "../../../lib/queries";
 import { RecordIcon } from "../../../ui/RecordIcon";
 
 /** Search rows of the target database, toggle links, or create a new row inline. */
-export function RelationEditor({ field, value, relations, onChange }: { field: Field; value: unknown; relations?: Record<string, RecordRef>; onChange: (v: unknown) => void }) {
+export function RelationEditor({
+  field,
+  value,
+  relations,
+  onChange,
+}: {
+  field: Field;
+  value: unknown;
+  relations?: Record<string, RecordRef>;
+  onChange: (v: unknown) => void;
+}) {
   const garden = useGarden();
   const target = field.config.relation?.databaseId;
   const [q, setQ] = useState("");
@@ -61,7 +71,12 @@ export function RelationEditor({ field, value, relations, onChange }: { field: F
         {(data?.hits ?? [])
           .filter((h) => !selected.includes(h.id))
           .map((h) => (
-            <button key={h.id} type="button" onClick={() => toggle(h)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-ink/[0.06]">
+            <button
+              key={h.id}
+              type="button"
+              onClick={() => toggle(h)}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-ink/[0.06]"
+            >
               <RecordIcon icon={h.icon} kind="page" size={14} />
               <span className="min-w-0 flex-1 truncate">{h.title || "Untitled"}</span>
             </button>

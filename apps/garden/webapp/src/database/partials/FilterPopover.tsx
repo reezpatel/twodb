@@ -15,7 +15,17 @@ export function newCondition(field: Field): FilterCondition {
 }
 
 /** Filter builder (AND/OR, nested groups). Edits locally and persists to the view, debounced. */
-export function FilterPopover({ fields, filter, onSave, footer }: { fields: Field[]; filter: FilterGroup | null | undefined; onSave: (f: FilterGroup | null) => void; footer?: ReactNode }) {
+export function FilterPopover({
+  fields,
+  filter,
+  onSave,
+  footer,
+}: {
+  fields: Field[];
+  filter: FilterGroup | null | undefined;
+  onSave: (f: FilterGroup | null) => void;
+  footer?: ReactNode;
+}) {
   const [draft, setDraft] = useState<FilterGroup>(filter ?? emptyGroup());
   const pending = useRef<FilterGroup | null>(null);
   const save = useRef(onSave);
@@ -50,8 +60,21 @@ export function FilterPopover({ fields, filter, onSave, footer }: { fields: Fiel
   );
 }
 
-function GroupEditor({ group, fields, onChange, depth, onRemove }: { group: FilterGroup; fields: Field[]; onChange: (g: FilterGroup) => void; depth: number; onRemove?: () => void }) {
-  const setNode = (i: number, n: FilterNode | null) => onChange({ ...group, conditions: n ? group.conditions.map((c, j) => (j === i ? n : c)) : group.conditions.filter((_, j) => j !== i) });
+function GroupEditor({
+  group,
+  fields,
+  onChange,
+  depth,
+  onRemove,
+}: {
+  group: FilterGroup;
+  fields: Field[];
+  onChange: (g: FilterGroup) => void;
+  depth: number;
+  onRemove?: () => void;
+}) {
+  const setNode = (i: number, n: FilterNode | null) =>
+    onChange({ ...group, conditions: n ? group.conditions.map((c, j) => (j === i ? n : c)) : group.conditions.filter((_, j) => j !== i) });
   const titleField = fields.find((f) => f.id === "title") ?? fields[0];
   return (
     <div className={depth ? "rounded-md border border-outline bg-ink/[0.02] p-2" : ""}>
@@ -62,7 +85,11 @@ function GroupEditor({ group, fields, onChange, depth, onRemove }: { group: Filt
             {i === 0 ? (
               "Where"
             ) : i === 1 ? (
-              <select className={`${sel} w-full`} value={group.conjunction} onChange={(e) => onChange({ ...group, conjunction: e.target.value as "and" | "or" })}>
+              <select
+                className={`${sel} w-full`}
+                value={group.conjunction}
+                onChange={(e) => onChange({ ...group, conjunction: e.target.value as "and" | "or" })}
+              >
                 <option value="and">and</option>
                 <option value="or">or</option>
               </select>
@@ -80,16 +107,28 @@ function GroupEditor({ group, fields, onChange, depth, onRemove }: { group: Filt
         </div>
       ))}
       <div className="mt-1 flex items-center gap-1">
-        <button type="button" onClick={() => titleField && onChange({ ...group, conditions: [...group.conditions, newCondition(titleField)] })} className="flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-muted hover:bg-ink/[0.06] hover:text-ink">
+        <button
+          type="button"
+          onClick={() => titleField && onChange({ ...group, conditions: [...group.conditions, newCondition(titleField)] })}
+          className="flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
+        >
           <Plus size={14} /> Add filter
         </button>
         {depth < 1 ? (
-          <button type="button" onClick={() => onChange({ ...group, conditions: [...group.conditions, emptyGroup()] })} className="flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-muted hover:bg-ink/[0.06] hover:text-ink">
+          <button
+            type="button"
+            onClick={() => onChange({ ...group, conditions: [...group.conditions, emptyGroup()] })}
+            className="flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
+          >
             <FolderPlus size={14} /> Add group
           </button>
         ) : null}
         {onRemove ? (
-          <button type="button" onClick={onRemove} className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-muted hover:text-destructive">
+          <button
+            type="button"
+            onClick={onRemove}
+            className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-muted hover:text-destructive"
+          >
             <Trash2 size={13} /> Remove group
           </button>
         ) : null}

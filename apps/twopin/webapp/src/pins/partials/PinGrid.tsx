@@ -35,4 +35,3 @@ export function PinGrid({ pins, loading, error, boardSelected, onOpenPin, onEdit
     </div>
   );
 }
-

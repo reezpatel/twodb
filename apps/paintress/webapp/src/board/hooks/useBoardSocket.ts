@@ -96,7 +96,7 @@ export function useBoardSocket(boardId: string, handlers: SocketHandlers) {
     };
   }, [boardId]);
 
-  const request = useCallback(<T,>(msg: ClientMsg & { opId: string }): Promise<T> => {
+  const request = useCallback(<T>(msg: ClientMsg & { opId: string }): Promise<T> => {
     const ws = wsRef.current;
     if (!ws || ws.readyState !== ws.OPEN) return Promise.reject(new Error("offline"));
     return new Promise<T>((resolve, reject) => {

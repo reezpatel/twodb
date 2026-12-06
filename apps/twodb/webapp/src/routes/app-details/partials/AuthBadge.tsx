@@ -24,7 +24,12 @@ export function AuthBadge({ auth, className }: { auth: string; className?: strin
   // Split compound schemes: "session-or-apiKey" → ["session", "apiKey"]
   const schemes = auth
     .split(/[-_\s]+/)
-    .map((s) => s.trim().toLowerCase().replace(/[^a-z]/g, ""))
+    .map((s) =>
+      s
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z]/g, ""),
+    )
     .filter((s) => s && s !== "or" && s in AUTH_TONES);
 
   if (schemes.length === 0) {
@@ -34,12 +39,7 @@ export function AuthBadge({ auth, className }: { auth: string; className?: strin
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-1", className)}>
       {schemes.map((scheme) => (
-        <Chip
-          key={scheme}
-          tone={AUTH_TONES[scheme]}
-          dot={false}
-          className="pointer-events-none cursor-default rounded-md px-2 py-0.5 text-[11px] leading-4"
-        >
+        <Chip key={scheme} tone={AUTH_TONES[scheme]} dot={false} className="pointer-events-none cursor-default rounded-md px-2 py-0.5 text-[11px] leading-4">
           {AUTH_LABELS[scheme]}
         </Chip>
       ))}

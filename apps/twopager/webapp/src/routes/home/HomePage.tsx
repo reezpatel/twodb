@@ -20,11 +20,19 @@ export function HomePage() {
   return (
     <Page>
       <PageHeader title="Spaces" description="Every space has its own sites. Pick one to publish landing pages and static sites." />
-      {!spaces?.length ? <EmptyState title="No spaces yet" hint="Create a space in the TwoDB console, then come back to host your first site." /> : (
+      {!spaces?.length ? (
+        <EmptyState title="No spaces yet" hint="Create a space in the TwoDB console, then come back to host your first site." />
+      ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {spaces.map((s) => (
-            <Link key={s.id} to={`/s/${s.id}`} onClick={() => localStorage.setItem("twopager.space", s.id)} className="flex items-center gap-3 rounded-xl border border-outline bg-card p-4 transition-colors hover:bg-stone/50">
-              <Globe className="size-5 text-ink-muted" /><span className="truncate font-medium">{s.name}</span>
+            <Link
+              key={s.id}
+              to={`/s/${s.id}`}
+              onClick={() => localStorage.setItem("twopager.space", s.id)}
+              className="flex items-center gap-3 rounded-xl border border-outline bg-card p-4 transition-colors hover:bg-stone/50"
+            >
+              <Globe className="size-5 text-ink-muted" />
+              <span className="truncate font-medium">{s.name}</span>
             </Link>
           ))}
         </div>

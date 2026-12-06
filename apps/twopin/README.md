@@ -8,6 +8,7 @@ Postgres schema so the UI never hotlinks third-party origins.
 Shape: `backend+webapp`
 
 ## Backend (`src/`)
+
 - Fastify server; every route (except `/healthz` + the internal manifest
   endpoint) requires the Gateway-forwarded `x-twodb-*` identity headers.
 - `src/lib/link-metadata.ts` — the fetcher: bounded fetch (timeouts, byte caps,
@@ -21,11 +22,13 @@ Shape: `backend+webapp`
   `pnpm gen:docs` after changing them.
 
 ## Webapp (`webapp/`)
+
 Boards sidebar + masonry pin grid, add-pin dialog with live URL preview
 (`POST /metadata/preview`), edit/move/refresh/delete per pin. Follows
 `blocks/CONVENTIONS.md` (partials/hooks split).
 
 ## Dev
+
 ```sh
 pnpm --filter @twodb/app-twodb provision:dev twopin   # one-time: DB creds → .env
 pnpm --filter @twodb/app-twopin dev                   # backend on :6415

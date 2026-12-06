@@ -1,13 +1,5 @@
 import { KeyRound, MoreVertical, Play, RotateCw, Square, Trash2, Upload } from "lucide-react";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@twodb/blocks";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@twodb/blocks";
 import { formatAppName } from "../../../lib/app-name.js";
 import type { RegisteredAppSummary } from "../../../lib/gateway-client.js";
 
@@ -28,7 +20,12 @@ export function AppMenu({ app, running, busy, onAction, onRotateToken, onRemove 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`${name} actions`} className="px-1.5 text-ink-muted data-[state=open]:bg-stone data-[state=open]:text-ink">
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`${name} actions`}
+          className="px-1.5 text-ink-muted data-[state=open]:bg-stone data-[state=open]:text-ink"
+        >
           <MoreVertical className="size-4" />
         </Button>
       </DropdownMenuTrigger>

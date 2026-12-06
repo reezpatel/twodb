@@ -6,7 +6,21 @@ export type Db = Kysely<any>;
 export const ACCOUNT_TYPES = ["bank", "cash", "upi", "credit_card", "wallet", "other"] as const;
 export const TXN_KINDS = ["expense", "income", "transfer"] as const;
 export const ASSET_CLASSES = [
-  "stock", "mutual_fund", "etf", "gold", "silver", "platinum", "fd", "rd", "ppf", "epf", "nps", "bond", "crypto", "real_estate", "other",
+  "stock",
+  "mutual_fund",
+  "etf",
+  "gold",
+  "silver",
+  "platinum",
+  "fd",
+  "rd",
+  "ppf",
+  "epf",
+  "nps",
+  "bond",
+  "crypto",
+  "real_estate",
+  "other",
 ] as const;
 export const LIABILITY_KINDS = ["home_loan", "car_loan", "personal_loan", "education_loan", "credit_card", "other"] as const;
 export const PAY_METHODS = ["upi", "card", "cash", "netbanking", "cheque", "auto_debit", "other"] as const;

@@ -219,9 +219,72 @@ const listMessages = defineEndpoint({
   method: "GET",
   path: "/channels/:id/messages",
   auth: "session-or-apiKey",
-  description: "Channel history, newest-last, keyset-paginated with `before` = \"<createdAtISO>~<messageId>\". Agents poll this to catch up.",
+  description: 'Channel history, newest-last, keyset-paginated with `before` = "<createdAtISO>~<messageId>". Agents poll this to catch up.',
   request: z.object({ id: z.string(), before: z.string().optional(), limit: z.coerce.number().int().min(1).max(100).optional() }),
   response: z.object({ messages: z.array(message), next: z.string().nullable() }),
+});
+
+const callInvitation = z.object({
+  callId: z.string(),
+  channelId: z.string(),
+  callerId: z.string(),
+  callerName: z.string(),
+  video: z.boolean(),
+  expiresAt: z.string(),
+  recipients: z.array(z.string()),
+  livekitUrl: z.string(),
+});
+const callState = z.object({
+  callId: z.string(),
+  channelId: z.string(),
+  callerId: z.string(),
+  callerName: z.string(),
+  video: z.boolean(),
+  expiresAt: z.string(),
+  state: z.enum(["ringing", "active"]),
+});
+const callSession = callState.omit({ state: true }).extend({
+  roomName: z.string(),
+  token: z.string(),
+  tokenExpiresAt: z.string(),
+  participantIdentity: z.string(),
+  livekitUrl: z.string(),
+});
+const inviteCall = defineEndpoint({
+  name: "inviteCall",
+  method: "PUT",
+  path: "/channels/:id/call",
+  auth: "session",
+  description: "Starts a 45-second audio/video ring for human members of a writable DM. Gateway identity and conversation membership are required.",
+  request: z.object({ id: z.string(), video: z.boolean().default(true) }),
+  response: callInvitation,
+});
+const getCall = defineEndpoint({
+  name: "getCall",
+  method: "GET",
+  path: "/channels/:id/call",
+  auth: "session",
+  description: "Current DM call/ring visible to the signed-in member. Contains no LiveKit credential.",
+  request: z.object({ id: z.string() }),
+  response: z.object({ call: callState.nullable() }),
+});
+const joinCall = defineEndpoint({
+  name: "joinCall",
+  method: "POST",
+  path: "/channels/:id/call/join",
+  auth: "session",
+  description: "Joins an unexpired ring and returns a short-lived, room-scoped LiveKit participant token. Call after the user accepts.",
+  request: z.object({ id: z.string(), callId: z.string().optional(), video: z.boolean().default(true) }),
+  response: callSession,
+});
+const endCall = defineEndpoint({
+  name: "endCall",
+  method: "DELETE",
+  path: "/channels/:id/call",
+  auth: "session",
+  description: "Ends a DM call for all participants; only its caller or a joined participant may end it.",
+  request: z.object({ id: z.string() }),
+  response: z.object({ ok: z.boolean() }),
 });
 
 const postMessage = defineEndpoint({
@@ -291,7 +354,8 @@ const collabStop = defineEndpoint({
   method: "POST",
   path: "/channels/:id/collab/stop",
   auth: "session",
-  description: "Stops whatever collaborators (agent bots) are working on in this channel. Queued runs never start; a running one is aborted, files it already changed stay changed, and the bot posts what it did with roll-back buttons.",
+  description:
+    "Stops whatever collaborators (agent bots) are working on in this channel. Queued runs never start; a running one is aborted, files it already changed stay changed, and the bot posts what it did with roll-back buttons.",
   request: z.object({ id: z.string() }),
   response: z.object({ stopped: z.number() }),
 });
@@ -323,7 +387,8 @@ const svcMessageSchema = defineEndpoint({
   method: "GET",
   path: "/_svc/messages/schema",
   auth: "public",
-  description: "Service token (scope twochat.messages.schema). The message-component JSON Schema plus the agent composing guide, with a version hash — what collaborators load via describe_message_format.",
+  description:
+    "Service token (scope twochat.messages.schema). The message-component JSON Schema plus the agent composing guide, with a version hash — what collaborators load via describe_message_format.",
   request: z.object({}),
   response: z.object({ version: z.string(), guide: z.string(), schema: z.unknown() }),
 });
@@ -452,8 +517,7 @@ const createBot = defineEndpoint({
   method: "POST",
   path: "/bots",
   auth: "session",
-  description:
-    "Registers a bot participant. `apiKeyId` binds a workspace API key (from TwoDB control plane) so the agent can post via /bots/webhook.",
+  description: "Registers a bot participant. `apiKeyId` binds a workspace API key (from TwoDB control plane) so the agent can post via /bots/webhook.",
   request: z.object({
     name: z.string().min(1),
     kind: z.string().optional(),
@@ -508,7 +572,8 @@ const listConversationLists = defineEndpoint({
   method: "GET",
   path: "/lists",
   auth: "session",
-  description: "Lists the dynamic top-level conversation lists visible to the caller. Lists may be workspace-wide or scoped to one accessible space. Messages is created automatically as the default list.",
+  description:
+    "Lists the dynamic top-level conversation lists visible to the caller. Lists may be workspace-wide or scoped to one accessible space. Messages is created automatically as the default list.",
   response: z.array(conversationList),
 });
 
@@ -557,7 +622,8 @@ const createListConversation = defineEndpoint({
   method: "POST",
   path: "/lists/:id/conversations",
   auth: "session",
-  description: "Creates a conversation in a list. Each conversation independently chooses isReadOnly; optional source metadata supports local copies from Slack, Teams, WhatsApp, or any external system.",
+  description:
+    "Creates a conversation in a list. Each conversation independently chooses isReadOnly; optional source metadata supports local copies from Slack, Teams, WhatsApp, or any external system.",
   request: z.object({
     id: z.string(),
     name: z.string(),
@@ -577,17 +643,20 @@ const importConversationMessages = defineEndpoint({
   method: "POST",
   path: "/conversations/:id/import",
   auth: "session-or-apiKey",
-  description: "Idempotently stores immutable local message copies in a read-only conversation. Source-specific collectors normalize into this provider-neutral envelope.",
+  description:
+    "Idempotently stores immutable local message copies in a read-only conversation. Source-specific collectors normalize into this provider-neutral envelope.",
   request: z.object({
     id: z.string(),
-    messages: z.array(z.object({
-      externalId: z.string(),
-      senderName: z.string(),
-      senderAvatarUrl: z.string().optional(),
-      text: z.string(),
-      sourceUrl: z.string().optional(),
-      sentAt: z.string(),
-    })),
+    messages: z.array(
+      z.object({
+        externalId: z.string(),
+        senderName: z.string(),
+        senderAvatarUrl: z.string().optional(),
+        text: z.string(),
+        sourceUrl: z.string().optional(),
+        sentAt: z.string(),
+      }),
+    ),
   }),
   response: z.object({ inserted: z.number(), duplicate: z.number() }),
 });
@@ -614,7 +683,7 @@ export const twochatManifest = defineAppManifest({
     "Workspace chat (Slack-style): public channels, DMs, threads, reactions, pins, saved items, drafts, read state, attachments, " +
     "notifications, and composed block messages (buttons, images, fields, task lists…) authored by humans AND agent bots — " +
     "bots participate as first-class members via workspace API keys.",
-  capabilities: ["search", "ws"],
+  capabilities: ["search", "ws", "calls"],
   coreDeps: ["core-data", "core-platform", "core-async"],
   basePath: "/apps/twochat/api",
   websocketPaths: ["/ws"],
@@ -633,6 +702,10 @@ export const twochatManifest = defineAppManifest({
     leaveChannel,
     openDm,
     listMessages,
+    inviteCall,
+    getCall,
+    joinCall,
+    endCall,
     postMessage,
     editMessage,
     deleteMessage,

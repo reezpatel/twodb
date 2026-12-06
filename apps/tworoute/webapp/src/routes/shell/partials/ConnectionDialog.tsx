@@ -1,14 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogTitle,
-  DialogTrigger,
-  Input,
-  Label,
-} from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogFooter, DialogTitle, DialogTrigger, Input, Label } from "@twodb/blocks";
 import type { Connection, ProviderSpec } from "../../../lib/tworoute-client.js";
 import type { Space } from "../../connections/hooks/useConnections.js";
 
@@ -149,7 +140,8 @@ export function ConnectionDialog({
   const toggleSpace = (id: string) => setSpaceIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   const requiredFieldsOk = (spec?.fields ?? []).filter((f) => !f.optional && mode === "add").every((f) => (fieldValues[f.key] ?? "").trim().length > 0);
-  const canSubmit = spaceIds.length > 0 && name.trim() && spec && (mode === "edit" || requiredFieldsOk) && !busy && (!isOauth || oauthState === "done" || mode === "edit");
+  const canSubmit =
+    spaceIds.length > 0 && name.trim() && spec && (mode === "edit" || requiredFieldsOk) && !busy && (!isOauth || oauthState === "done" || mode === "edit");
 
   const submit = () => {
     const config: Record<string, string> = {};
@@ -178,9 +170,7 @@ export function ConnectionDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {trigger ? (
-        <DialogTrigger asChild>{trigger}</DialogTrigger>
-      ) : null}
+      {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
       <DialogContent>
         <DialogTitle className="sr-only">{mode === "add" ? "Add connection" : `Edit ${connection?.name}`}</DialogTitle>
         <div className="grid gap-3">
@@ -227,9 +217,7 @@ export function ConnectionDialog({
 
           {isOauth ? (
             <div className="flex flex-col gap-2 rounded-[10px] border border-outline bg-stone/60 p-3">
-              <p className="text-[13px] text-ink-muted">
-                {spec?.label} signs in with OAuth — a browser window opens; tokens arrive automatically.
-              </p>
+              <p className="text-[13px] text-ink-muted">{spec?.label} signs in with OAuth — a browser window opens; tokens arrive automatically.</p>
               <Button size="sm" className="self-start" disabled={oauthBusy || oauthState === "waiting"} onClick={() => void startOauth()}>
                 {oauthState === "waiting" ? "Waiting for sign-in…" : oauthState === "done" ? "Signed in ✓" : "Sign in with OAuth"}
               </Button>

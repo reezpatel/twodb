@@ -58,7 +58,13 @@ function sseWrite(reply: FastifyReply, event: string, data: unknown): boolean {
   return true;
 }
 
-export async function buildServer(config: DispatchConfig, deps: { storage?: import("@twodb/core-data/storage").StorageAdapter | null; serviceFetch?: (audience: string, workspaceId: string, path: string, init?: RequestInit & { scopes?: string[] }) => Promise<Response> } = {}) {
+export async function buildServer(
+  config: DispatchConfig,
+  deps: {
+    storage?: import("@twodb/core-data/storage").StorageAdapter | null;
+    serviceFetch?: (audience: string, workspaceId: string, path: string, init?: RequestInit & { scopes?: string[] }) => Promise<Response>;
+  } = {},
+) {
   // /app archive store lives in the install's shared S3 bucket (prefix-scoped
   // by the control plane) — mandatory, no local fallback.
   const archiveStorage = deps.storage;
@@ -80,12 +86,19 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
   setPipelineSvcFetch(async (workspaceId, path, body) => {
     if (!deps.serviceFetch) throw new Error("no platform connection for service calls");
     const res = await deps.serviceFetch("toolkit", workspaceId, path, {
-      method: "POST", scopes: ["toolkit.runs.upload"], headers: { "content-type": "application/json" },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
+      method: "POST",
+      scopes: ["toolkit.runs.upload"],
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30_000),
     });
     const text = await res.text();
     let parsed: any = text;
-    try { parsed = text ? JSON.parse(text) : null; } catch { /* plain text */ }
+    try {
+      parsed = text ? JSON.parse(text) : null;
+    } catch {
+      /* plain text */
+    }
     return { ok: res.ok, status: res.status, body: parsed };
   });
 
@@ -217,7 +230,14 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
   app.post("/pipelines/run", async (req, reply) => {
     const ctx = requireCtx(req, reply);
     if (!ctx) return reply;
-    const body = (req.body ?? {}) as { runnerId?: string; pipeline?: string; runId?: string; params?: Record<string, unknown>; assets?: Record<string, unknown>; timeoutMs?: number };
+    const body = (req.body ?? {}) as {
+      runnerId?: string;
+      pipeline?: string;
+      runId?: string;
+      params?: Record<string, unknown>;
+      assets?: Record<string, unknown>;
+      timeoutMs?: number;
+    };
     if (!body.runnerId || !body.pipeline || !body.runId) return reply.code(400).send({ error: "runnerId, pipeline and runId are required" });
     const runner = mustRunner(ctx, body.runnerId, reply);
     if (!runner) return reply;
@@ -225,13 +245,28 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
     hub.beginPipelineRun(body.runId, runner.runnerId);
     const started = Date.now();
     try {
-      const res = (await hub.sendToRunner(runner, {
-        type: "pipelineRun", callId: newId(), runId: body.runId, pipeline: body.pipeline,
-        params: body.params ?? {}, assets: body.assets ?? {}, timeoutMs,
-        // the runner enforces timeoutMs itself; this outer wait only has to outlive it (queueing + transfers included)
-      }, { timeoutMs: timeoutMs + 10 * 60_000 })) as Record<string, any>;
+      const res = (await hub.sendToRunner(
+        runner,
+        {
+          type: "pipelineRun",
+          callId: newId(),
+          runId: body.runId,
+          pipeline: body.pipeline,
+          params: body.params ?? {},
+          assets: body.assets ?? {},
+          timeoutMs,
+          // the runner enforces timeoutMs itself; this outer wait only has to outlive it (queueing + transfers included)
+        },
+        { timeoutMs: timeoutMs + 10 * 60_000 },
+      )) as Record<string, any>;
       if (res.error) return reply.code(422).send({ error: res.error, stdout: res.stdout ?? "", stderr: res.stderr ?? "" });
-      return { output: res.output ?? null, files: res.files ?? [], stdout: String(res.stdout ?? ""), stderr: String(res.stderr ?? ""), durationMs: Date.now() - started };
+      return {
+        output: res.output ?? null,
+        files: res.files ?? [],
+        stdout: String(res.stdout ?? ""),
+        stderr: String(res.stderr ?? ""),
+        durationMs: Date.now() - started,
+      };
     } catch (err) {
       return reply.code(502).send({ error: (err as Error).message });
     } finally {
@@ -244,25 +279,39 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
     const ctx = requireCtx(req, reply);
     if (!ctx) return reply;
     const body = (req.body ?? {}) as {
-      runnerId: string; resourceId?: string; command: string; cwd?: string;
-      env?: Record<string, string>; timeoutMs?: number;
+      runnerId: string;
+      resourceId?: string;
+      command: string;
+      cwd?: string;
+      env?: Record<string, string>;
+      timeoutMs?: number;
     };
     if (!body?.runnerId || !body?.command) return reply.code(400).send({ error: "runnerId and command are required" });
     const runner = mustRunner(ctx, body.runnerId, reply);
     if (!runner) return reply;
     const started = Date.now();
-    const result = await hub.sendToRunner(runner, {
-      type: "exec",
-      callId: newId(),
-      command: body.command,
-      cwd: body.cwd,
-      env: body.env,
-      timeoutMs: body.timeoutMs,
-    }, { timeoutMs: body.timeoutMs ? body.timeoutMs + 10_000 : 60_000 });
-    void repo.appendExecLog({
-      workspaceId: ctx.workspaceId, runnerId: runner.runnerId, resourceId: body.resourceId ?? null,
-      command: body.command, stream: "stdout", chunk: String((result as any)?.stdout ?? ""),
-    }).catch(() => {});
+    const result = await hub.sendToRunner(
+      runner,
+      {
+        type: "exec",
+        callId: newId(),
+        command: body.command,
+        cwd: body.cwd,
+        env: body.env,
+        timeoutMs: body.timeoutMs,
+      },
+      { timeoutMs: body.timeoutMs ? body.timeoutMs + 10_000 : 60_000 },
+    );
+    void repo
+      .appendExecLog({
+        workspaceId: ctx.workspaceId,
+        runnerId: runner.runnerId,
+        resourceId: body.resourceId ?? null,
+        command: body.command,
+        stream: "stdout",
+        chunk: String((result as any)?.stdout ?? ""),
+      })
+      .catch(() => {});
     return {
       exitCode: Number((result as any)?.exitCode ?? -1),
       stdout: String((result as any)?.stdout ?? ""),
@@ -276,8 +325,12 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
     const ctx = requireCtx(req, reply);
     if (!ctx) return reply;
     const body = (req.body ?? {}) as {
-      runnerId: string; resourceId?: string; command: string; cwd?: string;
-      env?: Record<string, string>; timeoutMs?: number;
+      runnerId: string;
+      resourceId?: string;
+      command: string;
+      cwd?: string;
+      env?: Record<string, string>;
+      timeoutMs?: number;
     };
     if (!body?.runnerId || !body?.command) return reply.code(400).send({ error: "runnerId and command are required" });
     const runner = mustRunner(ctx, body.runnerId, reply);
@@ -286,14 +339,18 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
     // Collect into the replay buffer while subscribers stream live.
     const unsubBuffer = hub.subscribe(callId, (frame) => bufferCall(callId, frame));
     void unsubBuffer;
-    await hub.sendToRunner(runner, {
-      type: "call",
-      callId,
-      command: body.command,
-      cwd: body.cwd,
-      env: body.env,
-      timeoutMs: body.timeoutMs,
-    }, { reply: false });
+    await hub.sendToRunner(
+      runner,
+      {
+        type: "call",
+        callId,
+        command: body.command,
+        cwd: body.cwd,
+        env: body.env,
+        timeoutMs: body.timeoutMs,
+      },
+      { reply: false },
+    );
     return { callId, runnerName: runner.name };
   });
 
@@ -332,7 +389,11 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
     const ctx = requireCtx(req, reply);
     if (!ctx) return reply;
     const body = (req.body ?? {}) as {
-      runnerId: string; resourceId?: string; command: string; cwd?: string; env?: Record<string, string>;
+      runnerId: string;
+      resourceId?: string;
+      command: string;
+      cwd?: string;
+      env?: Record<string, string>;
     };
     if (!body?.runnerId || !body?.command) return reply.code(400).send({ error: "runnerId and command are required" });
     const runner = mustRunner(ctx, body.runnerId, reply);
@@ -343,14 +404,18 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
       resourceId: body.resourceId ?? null,
       command: body.command,
     });
-    void hub.sendToRunner(runner, {
-      type: "jobCreate",
-      callId: newId(),
-      jobId: job.id,
-      command: body.command,
-      cwd: body.cwd,
-      env: body.env,
-    }, { reply: false });
+    void hub.sendToRunner(
+      runner,
+      {
+        type: "jobCreate",
+        callId: newId(),
+        jobId: job.id,
+        command: body.command,
+        cwd: body.cwd,
+        env: body.env,
+      },
+      { reply: false },
+    );
     return jobOut(job, new Map([[runner.runnerId, runner.name]]));
   });
 
@@ -442,13 +507,17 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
     if (!runner) return reply.code(409).send({ error: "runner is offline" });
     const body = (req.body ?? {}) as { data?: string; eof?: boolean };
     if (!body.data && !body.eof) return reply.code(400).send({ error: "data or eof is required" });
-    const res = await hub.sendToRunner(runner, {
-      type: "jobInput",
-      callId: newId(),
-      jobId: id,
-      data: body.data,
-      eof: body.eof ?? false,
-    }, { timeoutMs: 10_000 });
+    const res = await hub.sendToRunner(
+      runner,
+      {
+        type: "jobInput",
+        callId: newId(),
+        jobId: id,
+        data: body.data,
+        eof: body.eof ?? false,
+      },
+      { timeoutMs: 10_000 },
+    );
     if (!res || res.error) return reply.code(422).send({ error: (res as any)?.error ?? "input failed" });
     return { ok: true };
   });
@@ -539,7 +608,11 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
     const ctx = requireCtx(req, reply);
     if (!ctx) return reply;
     const body = (req.body ?? {}) as {
-      runnerId?: string; identifier: string; memMb?: number; vcpu?: number; idleShutdownSec?: number;
+      runnerId?: string;
+      identifier: string;
+      memMb?: number;
+      vcpu?: number;
+      idleShutdownSec?: number;
     };
     if (!body?.identifier) return reply.code(400).send({ error: "identifier is required" });
     // Runner selection: explicit runnerId (name) wins; without one, an
@@ -566,23 +639,26 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
     // the archive store — the runner restores it. Rows get pruned; archives
     // outlive them, so a stored archive also forces resume.
     const hasArchive = await archiveExists(archiveStorage, body.identifier);
-    const resume =
-      hasArchive || Boolean(vm && (vm.status === "idle-stopped" || vm.status === "archived" || vm.status === "failed"));
+    const resume = hasArchive || Boolean(vm && (vm.status === "idle-stopped" || vm.status === "archived" || vm.status === "failed"));
     if (vm && vm.status === "archived") {
       // Resuming past the archive window: fresh row, archive still restored.
       await repo.deleteMicrovm(ctx.workspaceId, body.identifier);
     }
     const callId = newId();
-    const res = await hub.sendToRunner(runner, {
-      type: "vmBoot",
-      callId,
-      identifier: body.identifier,
-      cid: vm?.cid ?? null,
-      resume,
-      memMb: body.memMb,
-      vcpu: body.vcpu,
-      idleShutdownSec: body.idleShutdownSec ?? DEFAULT_IDLE_SEC,
-    }, { timeoutMs: 60_000 });
+    const res = await hub.sendToRunner(
+      runner,
+      {
+        type: "vmBoot",
+        callId,
+        identifier: body.identifier,
+        cid: vm?.cid ?? null,
+        resume,
+        memMb: body.memMb,
+        vcpu: body.vcpu,
+        idleShutdownSec: body.idleShutdownSec ?? DEFAULT_IDLE_SEC,
+      },
+      { timeoutMs: 60_000 },
+    );
     if (!res || res.error) return reply.code(422).send({ error: (res as any)?.error ?? "boot failed" });
     if (!vm) {
       vm = await repo.createMicrovm({
@@ -614,14 +690,18 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
     const runner = mustRunner(ctx, body.runnerId, reply);
     if (!runner) return reply;
     const started = Date.now();
-    const res = await hub.sendToRunner(runner, {
-      type: "vmExec",
-      callId: newId(),
-      identifier: body.identifier,
-      command: body.command,
-      cwd: body.cwd,
-      timeoutMs: body.timeoutMs,
-    }, { timeoutMs: (body.timeoutMs ?? 30_000) + 30_000 });
+    const res = await hub.sendToRunner(
+      runner,
+      {
+        type: "vmExec",
+        callId: newId(),
+        identifier: body.identifier,
+        command: body.command,
+        cwd: body.cwd,
+        timeoutMs: body.timeoutMs,
+      },
+      { timeoutMs: (body.timeoutMs ?? 30_000) + 30_000 },
+    );
     if (!res || res.error) return reply.code(422).send({ error: (res as any)?.error ?? "vm exec failed" });
     const vm = await repo.getMicrovm(ctx.workspaceId, body.identifier);
     if (vm) await repo.touchMicrovm(vm.id, { last_active_at: new Date().toISOString() });
@@ -650,12 +730,16 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
     if (!vm) return reply.code(404).send({ error: "not found" });
     const runner = hub.listOnline(ctx.workspaceId).find((r) => r.runnerId === vm.runner_id);
     if (!runner) return reply.code(409).send({ error: "runner is offline" });
-    await hub.sendToRunner(runner, {
-      type: "vmShutdown",
-      identifier,
-      archive: q.archive === "1",
-      archiveAfterDays: DEFAULT_ARCHIVE_DAYS,
-    }, { reply: false });
+    await hub.sendToRunner(
+      runner,
+      {
+        type: "vmShutdown",
+        identifier,
+        archive: q.archive === "1",
+        archiveAfterDays: DEFAULT_ARCHIVE_DAYS,
+      },
+      { reply: false },
+    );
     await repo.touchMicrovm(vm.id, {
       status: q.archive === "1" ? "archived" : "idle-stopped",
       archived_at: q.archive === "1" ? new Date().toISOString() : null,
@@ -691,9 +775,18 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
       const callId = newId();
       // Ask the runner for a vmStream relay; runner replies, then pipes raw
       // bytes as {type:"vmData", callId, data} frames; we send {type:"vmWrite"}.
-      const ack = await hub.sendToRunner(runner, {
-        type: "vmStream", callId, identifier, mode,
-      }, { timeoutMs: 15_000 }).catch(() => null);
+      const ack = await hub
+        .sendToRunner(
+          runner,
+          {
+            type: "vmStream",
+            callId,
+            identifier,
+            mode,
+          },
+          { timeoutMs: 15_000 },
+        )
+        .catch(() => null);
       if (!ack || ack.error) {
         socket.close(1011, String((ack as any)?.error ?? "stream failed to start"));
         return;
@@ -762,7 +855,9 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
                 void hub.sendToRunner(runner, { type: "termResize", callId, cols: m.cols, rows: m.rows }, { reply: false });
                 return;
               }
-            } catch { /* fall through */ }
+            } catch {
+              /* fall through */
+            }
           }
           void hub.sendToRunner(runner, { type: "termWrite", callId, data: str }, { reply: false });
         }
@@ -837,11 +932,21 @@ export async function buildServer(config: DispatchConfig, deps: { storage?: impo
         done = true;
       }
     });
-    const ack = await hub.sendToRunner(runner, {
-      type: "proxyHttp", callId,
-      port: body.port, method: body.method, path: body.path,
-      headers: body.headers ?? {}, bodyBase64: body.bodyBase64 ?? "",
-    }, { timeoutMs: 60_000 }).catch(() => null);
+    const ack = await hub
+      .sendToRunner(
+        runner,
+        {
+          type: "proxyHttp",
+          callId,
+          port: body.port,
+          method: body.method,
+          path: body.path,
+          headers: body.headers ?? {},
+          bodyBase64: body.bodyBase64 ?? "",
+        },
+        { timeoutMs: 60_000 },
+      )
+      .catch(() => null);
     if (!ack || ack.error) {
       unsub();
       return reply.code(502).send({ error: String((ack as any)?.error ?? "proxy failed") });

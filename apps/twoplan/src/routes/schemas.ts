@@ -13,28 +13,88 @@ export const ok = z.object({ ok: z.literal(true) });
 export const anyObject = z.record(z.string(), z.any());
 export const anyList = z.array(anyObject);
 
-export const statusSchema = z.object({ id: z.string(), projectId: z.string(), name: z.string(), color: z.string(), category: statusCategory, position: z.number() });
-export const ticketTypeSchema = z.object({ id: z.string(), projectId: z.string(), name: z.string(), icon: z.string(), color: z.string(), position: z.number() });
+export const statusSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  name: z.string(),
+  color: z.string(),
+  category: statusCategory,
+  position: z.number(),
+});
+export const ticketTypeSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  name: z.string(),
+  icon: z.string(),
+  color: z.string(),
+  position: z.number(),
+});
 export const labelGroupSchema = z.object({ id: z.string(), projectId: z.string(), name: z.string(), position: z.number() });
 export const labelSchema = z.object({ id: z.string(), projectId: z.string(), groupId: z.string().nullable(), name: z.string(), color: z.string() });
 export const epicSchema = z.object({
-  id: z.string(), projectId: z.string(), title: z.string(), description: z.string(), status: epicStatus,
-  ownerUserId: z.string().nullable(), priority: priority.nullable(), startDate: z.string().nullable(), targetDate: z.string().nullable(),
-  position: z.number(), createdAt: ts, updatedAt: ts,
+  id: z.string(),
+  projectId: z.string(),
+  title: z.string(),
+  description: z.string(),
+  status: epicStatus,
+  ownerUserId: z.string().nullable(),
+  priority: priority.nullable(),
+  startDate: z.string().nullable(),
+  targetDate: z.string().nullable(),
+  position: z.number(),
+  createdAt: ts,
+  updatedAt: ts,
 });
 export const milestoneSchema = z.object({
-  id: z.string(), projectId: z.string(), name: z.string(), goal: z.string(), startDate: z.string(), endDate: z.string(),
-  completedAt: z.string().nullable(), createdAt: ts, updatedAt: ts,
+  id: z.string(),
+  projectId: z.string(),
+  name: z.string(),
+  goal: z.string(),
+  startDate: z.string(),
+  endDate: z.string(),
+  completedAt: z.string().nullable(),
+  createdAt: ts,
+  updatedAt: ts,
 });
 export const projectSchema = z.object({
-  id: z.string(), workspaceId: z.string(), spaceId: z.string(), key: z.string(), name: z.string(), description: z.string(), icon: z.string().nullable(),
-  pointsEstimateEnabled: z.boolean(), timeEstimateEnabled: z.boolean(), subtasksEnabled: z.boolean(), checklistsEnabled: z.boolean(),
-  archivedAt: z.string().nullable(), createdAt: ts, updatedAt: ts,
+  id: z.string(),
+  workspaceId: z.string(),
+  spaceId: z.string(),
+  key: z.string(),
+  name: z.string(),
+  description: z.string(),
+  icon: z.string().nullable(),
+  pointsEstimateEnabled: z.boolean(),
+  timeEstimateEnabled: z.boolean(),
+  subtasksEnabled: z.boolean(),
+  checklistsEnabled: z.boolean(),
+  archivedAt: z.string().nullable(),
+  createdAt: ts,
+  updatedAt: ts,
 });
 export const ticketSchema = z.object({
-  id: z.string(), projectId: z.string(), identifier: z.string(), sequenceNumber: z.number(), typeId: z.string().nullable(), epicId: z.string().nullable(),
-  milestoneId: z.string().nullable(), statusId: z.string(), parentId: z.string().nullable(), assigneeUserId: z.string().nullable(),
-  title: z.string(), description: z.string(), priority: priority.nullable(), estimatePoints: z.number().nullable(), estimateMinutes: z.number().nullable(),
-  startDate: z.string().nullable(), dueDate: z.string().nullable(), position: z.number(), archivedAt: z.string().nullable(),
-  labelIds: z.array(z.string()), subtaskCount: z.number(), subtaskDoneCount: z.number(), createdAt: ts, updatedAt: ts,
+  id: z.string(),
+  projectId: z.string(),
+  identifier: z.string(),
+  sequenceNumber: z.number(),
+  typeId: z.string().nullable(),
+  epicId: z.string().nullable(),
+  milestoneId: z.string().nullable(),
+  statusId: z.string(),
+  parentId: z.string().nullable(),
+  assigneeUserId: z.string().nullable(),
+  title: z.string(),
+  description: z.string(),
+  priority: priority.nullable(),
+  estimatePoints: z.number().nullable(),
+  estimateMinutes: z.number().nullable(),
+  startDate: z.string().nullable(),
+  dueDate: z.string().nullable(),
+  position: z.number(),
+  archivedAt: z.string().nullable(),
+  labelIds: z.array(z.string()),
+  subtaskCount: z.number(),
+  subtaskDoneCount: z.number(),
+  createdAt: ts,
+  updatedAt: ts,
 });

@@ -22,7 +22,9 @@ export function siteHosts(ctx: Ctx, slug: string, domains: string[]): string[] {
 }
 
 export async function siteView(ctx: Ctx, row: any) {
-  const domains = ((await ctx.db.selectFrom("site_domain").select("host").where("site_id", "=", row.id).orderBy("created_at").execute()) as any[]).map((d) => d.host as string);
+  const domains = ((await ctx.db.selectFrom("site_domain").select("host").where("site_id", "=", row.id).orderBy("created_at").execute()) as any[]).map(
+    (d) => d.host as string,
+  );
   let activeVersionNumber: number | null = null;
   if (row.active_version_id) {
     const v = (await ctx.db.selectFrom("site_version").select("number").where("id", "=", row.active_version_id).executeTakeFirst()) as any;
@@ -67,7 +69,13 @@ export async function loadSite(ctx: Ctx, siteId: string) {
 }
 
 export async function loadVersion(ctx: Ctx, siteId: string, versionId: string) {
-  const row = (await ctx.db.selectFrom("site_version").selectAll().where("id", "=", versionId).where("site_id", "=", siteId).where("workspace_id", "=", ctx.workspaceId).executeTakeFirst()) as any;
+  const row = (await ctx.db
+    .selectFrom("site_version")
+    .selectAll()
+    .where("id", "=", versionId)
+    .where("site_id", "=", siteId)
+    .where("workspace_id", "=", ctx.workspaceId)
+    .executeTakeFirst()) as any;
   if (!row) throw notFound("version_not_found");
   return row;
 }
@@ -86,7 +94,11 @@ export async function createDraft(ctx: Ctx, siteId: string, opts: { fromVersionI
   const id = ulid();
   await ctx.db.transaction().execute(async (trx) => {
     await trx.selectFrom("site").select("id").where("id", "=", siteId).forUpdate().execute(); // serialize numbering per site
-    const max = (await trx.selectFrom("site_version").select(sql<number>`coalesce(max(number), 0)`.as("n")).where("site_id", "=", siteId).executeTakeFirst()) as any;
+    const max = (await trx
+      .selectFrom("site_version")
+      .select(sql<number>`coalesce(max(number), 0)`.as("n"))
+      .where("site_id", "=", siteId)
+      .executeTakeFirst()) as any;
     await trx
       .insertInto("site_version")
       .values({
@@ -166,10 +178,19 @@ export async function ingest(ctx: Ctx, siteId: string, versionId: string, input:
       await trx
         .insertInto("site_file")
         .values(rows.slice(i, i + 500))
-        .onConflict((oc) => oc.columns(["version_id", "path"]).doUpdateSet((eb) => ({ sha256: eb.ref("excluded.sha256"), size: eb.ref("excluded.size"), content_type: eb.ref("excluded.content_type") })))
+        .onConflict((oc) =>
+          oc
+            .columns(["version_id", "path"])
+            .doUpdateSet((eb) => ({ sha256: eb.ref("excluded.sha256"), size: eb.ref("excluded.size"), content_type: eb.ref("excluded.content_type") })),
+        )
         .execute();
     }
-    if (config) await trx.updateTable("site_version").set({ config: JSON.stringify(config) }).where("id", "=", versionId).execute();
+    if (config)
+      await trx
+        .updateTable("site_version")
+        .set({ config: JSON.stringify(config) })
+        .where("id", "=", versionId)
+        .execute();
     await recount(trx, versionId);
     const t = (await trx.selectFrom("site_version").select(["file_count", "total_bytes"]).where("id", "=", versionId).executeTakeFirst()) as any;
     if (Number(t.file_count) > lim.maxFiles) throw tooLarge(`a version may hold at most ${lim.maxFiles} files`);
@@ -190,7 +211,11 @@ export async function removeFile(ctx: Ctx, siteId: string, versionId: string, fi
 }
 
 export async function setConfig(ctx: Ctx, versionId: string, config: SiteConfig) {
-  await ctx.db.updateTable("site_version").set({ config: JSON.stringify(config) }).where("id", "=", versionId).execute();
+  await ctx.db
+    .updateTable("site_version")
+    .set({ config: JSON.stringify(config) })
+    .where("id", "=", versionId)
+    .execute();
   ctx.resolver.forgetVersion(versionId);
 }
 
@@ -198,14 +223,22 @@ export async function finalize(ctx: Ctx, siteId: string, versionId: string) {
   const v = await loadVersion(ctx, siteId, versionId);
   if (v.status === "final") return v;
   if (Number(v.file_count) === 0) throw badRequest("cannot finalize an empty version");
-  await ctx.db.updateTable("site_version").set({ status: "final", finalized_at: sql`now()` }).where("id", "=", versionId).execute();
+  await ctx.db
+    .updateTable("site_version")
+    .set({ status: "final", finalized_at: sql`now()` })
+    .where("id", "=", versionId)
+    .execute();
   return loadVersion(ctx, siteId, versionId);
 }
 
 export async function activate(ctx: Ctx, siteId: string, versionId: string) {
   const v = await loadVersion(ctx, siteId, versionId);
   if (v.status !== "final") throw conflict("version_not_final", "only finalized versions can be activated");
-  await ctx.db.updateTable("site").set({ active_version_id: versionId, updated_at: sql`now()` }).where("id", "=", siteId).execute();
+  await ctx.db
+    .updateTable("site")
+    .set({ active_version_id: versionId, updated_at: sql`now()` })
+    .where("id", "=", siteId)
+    .execute();
   ctx.resolver.invalidateSite(siteId);
 }
 

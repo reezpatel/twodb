@@ -30,8 +30,12 @@ export function EnrollTokensTable(props: EnrollTokensTableProps) {
                   </span>
                 </Td>
                 <Td>{expired ? <Badge tone="danger">expired</Badge> : <Badge tone="neutral">active</Badge>}</Td>
-                <Td hideOnMobile className="text-ink-muted">{t.enrollCount}</Td>
-                <Td hideOnMobile className="text-ink-muted">{formatRelative(t.lastUsedAt)}</Td>
+                <Td hideOnMobile className="text-ink-muted">
+                  {t.enrollCount}
+                </Td>
+                <Td hideOnMobile className="text-ink-muted">
+                  {formatRelative(t.lastUsedAt)}
+                </Td>
                 <Td className="text-ink-muted">{t.expiresAt ? formatDate(t.expiresAt) : "No expiry"}</Td>
                 <Td className="text-right">
                   <Button size="sm" variant="ghost" disabled={props.busy} onClick={() => props.onDelete(t)}>

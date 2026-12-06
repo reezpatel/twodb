@@ -134,7 +134,9 @@ export async function updateField(
       const col = sql.raw(`"${fieldId}"`);
       const table = sql.raw(`"db_${databaseId.replace(/-/g, "")}"`);
       if (type === "multi_select") {
-        await sql`update ${table} set ${col} = nullif(array(select e from unnest(${col}) e where e = any(${keep}::text[])), '{}') where ${col} is not null`.execute(trx);
+        await sql`update ${table} set ${col} = nullif(array(select e from unnest(${col}) e where e = any(${keep}::text[])), '{}') where ${col} is not null`.execute(
+          trx,
+        );
       } else {
         await sql`update ${table} set ${col} = null where ${col} is not null and not (${col} = any(${keep}::text[]))`.execute(trx);
       }
@@ -257,7 +259,11 @@ export async function updateView(db: Db, scope: Scope, viewId: string, patch: { 
 
 export async function deleteView(db: Db, scope: Scope, viewId: string) {
   const v = await requireView(db, scope, viewId);
-  const count = await db.selectFrom("database_view").select(sql<number>`count(*)`.as("n")).where("database_id", "=", v.database_id).executeTakeFirst();
+  const count = await db
+    .selectFrom("database_view")
+    .select(sql<number>`count(*)`.as("n"))
+    .where("database_id", "=", v.database_id)
+    .executeTakeFirst();
   if (Number(count?.n ?? 0) <= 1) throw new HttpError(409, "last_view", "A database needs at least one view");
   await db.deleteFrom("database_view").where("id", "=", viewId).execute();
 }

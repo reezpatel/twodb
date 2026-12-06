@@ -49,16 +49,16 @@ export function VmDetailPanel(props: VmDetailPanelProps) {
               {props.vm?.status === "idle-stopped" ? "Resume" : "Boot"}
             </Button>
           ) : null}
-          <Button
-            size="sm"
-            variant={terminalOn ? "secondary" : "primary"}
-            disabled={!running}
-            onClick={() => setTerminalOn((v) => !v)}
-          >
+          <Button size="sm" variant={terminalOn ? "secondary" : "primary"} disabled={!running} onClick={() => setTerminalOn((v) => !v)}>
             <TerminalSquare className="size-3.5" />
             {terminalOn ? "Close terminal" : "Terminal"}
           </Button>
-          <Button size="sm" variant="secondary" disabled={!running} onClick={() => window.open(dispatchClient.vmStreamUrl(props.identifier, "vscode"), "_blank")}>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!running}
+            onClick={() => window.open(dispatchClient.vmStreamUrl(props.identifier, "vscode"), "_blank")}
+          >
             <ExternalLink className="size-3.5" />
             VSCode
           </Button>
@@ -150,7 +150,15 @@ function Console(props: ReturnType<typeof useVmConsole>) {
             }
           }}
         />
-        <Button size="sm" variant="primary" disabled={!command || props.busy} onClick={() => { void props.run(command); setCommand(""); }}>
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={!command || props.busy}
+          onClick={() => {
+            void props.run(command);
+            setCommand("");
+          }}
+        >
           Run
         </Button>
       </div>

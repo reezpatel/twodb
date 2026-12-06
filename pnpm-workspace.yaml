@@ -6,17 +6,24 @@ packages:
   - "blocks"
   - "editor"
   - "tools/*"
+  - "plugins/demo"
+  - "plugins/dispatch"
+  - "plugins/two-router"
 
+autoInstallPeers: false
 onlyBuiltDependencies:
   - esbuild
 allowBuilds:
   "@google/genai": false
+  "@firebase/util": true
   "@prisma/client": false
   better-sqlite3: true
   core-js: false
   esbuild: true
   node-pty: true
   protobufjs: false
+  msgpackr-extract: true
+  "@parcel/watcher": true
 minimumReleaseAgeExclude:
   - pg-protocol@1.16.0
   - pg@8.23.0

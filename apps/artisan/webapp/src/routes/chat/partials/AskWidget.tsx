@@ -30,11 +30,7 @@ function partsOf(d: Draft): string[] {
  * or skip), then a final review where every answer can be edited before submitting.
  * Wire format is unchanged — string | string[] per question, "" when skipped.
  */
-export function AskWidget(props: {
-  questions: Question[];
-  onAnswer: (answers: Array<string | string[]>) => void;
-  onCancel: () => void;
-}) {
+export function AskWidget(props: { questions: Question[]; onAnswer: (answers: Array<string | string[]>) => void; onCancel: () => void }) {
   const { questions } = props;
   const total = questions.length;
   // Drafts + step belong to ONE set of questions. A new ask (different
@@ -105,7 +101,9 @@ export function AskWidget(props: {
     >
       {/* header: progress */}
       <div className="flex shrink-0 items-center gap-2 border-b border-info/20 px-3 py-2">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">{reviewing ? "Review answers" : total > 1 ? `Question ${step + 1} of ${total}` : "Question"}</span>
+        <span className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">
+          {reviewing ? "Review answers" : total > 1 ? `Question ${step + 1} of ${total}` : "Question"}
+        </span>
         {hasReview ? (
           <div className="ml-auto flex items-center gap-1.5">
             {Array.from({ length: total + 1 }).map((_, i) => {
@@ -135,7 +133,9 @@ export function AskWidget(props: {
             const skipped = parts.length === 0;
             return (
               <div key={i} className="group flex items-start gap-2 rounded-md px-2 py-1.5 hover:bg-surface-muted/50">
-                <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-surface-muted text-[10px] text-ink-muted">{i + 1}</span>
+                <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-surface-muted text-[10px] text-ink-muted">
+                  {i + 1}
+                </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[12px] text-ink-muted">{qq.question}</p>
                   {skipped ? (

@@ -1,13 +1,30 @@
 import { INK } from "../printTheme";
 
-interface Props { width?: number; height?: number; points: { x: number; y: number }[]; retireX?: number; events?: { x: number; label: string; row?: number }[]; yTicks?: number; yFormat: (n: number) => string; xTicks: number[]; xLabel: (x: number) => string; }
+interface Props {
+  width?: number;
+  height?: number;
+  points: { x: number; y: number }[];
+  retireX?: number;
+  events?: { x: number; label: string; row?: number }[];
+  yTicks?: number;
+  yFormat: (n: number) => string;
+  xTicks: number[];
+  xLabel: (x: number) => string;
+}
 
 /** Static corpus-over-age area chart. Saving phase solid + filled, retirement phase lighter; milestone markers for big expenses. */
 export function PrintAreaChart({ width = 640, height = 220, points, retireX, events = [], yTicks = 4, yFormat, xTicks, xLabel }: Props) {
-  const padL = 44, padR = 10, padT = 12, padB = 22;
-  const w = width - padL - padR, h = height - padT - padB;
-  const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), yMax = niceMax(Math.max(...ys, 1));
+  const padL = 44,
+    padR = 10,
+    padT = 12,
+    padB = 22;
+  const w = width - padL - padR,
+    h = height - padT - padB;
+  const xs = points.map((p) => p.x),
+    ys = points.map((p) => p.y);
+  const x0 = Math.min(...xs),
+    x1 = Math.max(...xs),
+    yMax = niceMax(Math.max(...ys, 1));
   const X = (x: number) => padL + ((x - x0) / Math.max(1e-9, x1 - x0)) * w;
   const Y = (y: number) => padT + h - (y / yMax) * h;
   const split = retireX !== undefined ? points.findIndex((p) => p.x >= retireX) : -1;
@@ -20,7 +37,9 @@ export function PrintAreaChart({ width = 640, height = 220, points, retireX, eve
       {Array.from({ length: yTicks + 1 }, (_, i) => yMax * (i / yTicks)).map((v) => (
         <g key={v}>
           <line x1={padL} x2={width - padR} y1={Y(v)} y2={Y(v)} stroke={INK.grid} strokeWidth={1} />
-          <text x={padL - 6} y={Y(v) + 3.5} textAnchor="end" fontSize={9} fill={INK.muted}>{yFormat(v)}</text>
+          <text x={padL - 6} y={Y(v) + 3.5} textAnchor="end" fontSize={9} fill={INK.muted}>
+            {yFormat(v)}
+          </text>
         </g>
       ))}
       <line x1={padL} x2={width - padR} y1={Y(0)} y2={Y(0)} stroke={INK.line} />
@@ -36,20 +55,29 @@ export function PrintAreaChart({ width = 640, height = 220, points, retireX, eve
           <g key={i}>
             <line x1={X(e.x)} x2={X(e.x)} y1={Y(0)} y2={Y(0) - stem} stroke={INK.danger} strokeWidth={1.5} />
             <circle cx={X(e.x)} cy={Y(0) - stem - 2} r={2.4} fill={INK.danger} />
-            <text x={X(e.x)} y={Y(0) - stem - 6} textAnchor="middle" fontSize={7.5} fill={INK.danger}>{e.label}</text>
+            <text x={X(e.x)} y={Y(0) - stem - 6} textAnchor="middle" fontSize={7.5} fill={INK.danger}>
+              {e.label}
+            </text>
           </g>
         );
       })}
       {xTicks.map((t) => (
-        <text key={t} x={X(t)} y={height - 6} textAnchor="middle" fontSize={9} fill={INK.muted}>{xLabel(t)}</text>
+        <text key={t} x={X(t)} y={height - 6} textAnchor="middle" fontSize={9} fill={INK.muted}>
+          {xLabel(t)}
+        </text>
       ))}
-      {retireX !== undefined ? <text x={X(retireX) + 4} y={padT + 9} fontSize={8.5} fill={INK.muted}>retire</text> : null}
+      {retireX !== undefined ? (
+        <text x={X(retireX) + 4} y={padT + 9} fontSize={8.5} fill={INK.muted}>
+          retire
+        </text>
+      ) : null}
     </svg>
   );
 }
 
 export function niceMax(v: number): number {
   if (v <= 0) return 1;
-  const p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
+  const p = Math.pow(10, Math.floor(Math.log10(v))),
+    n = v / p;
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
 }

@@ -13,9 +13,7 @@ export function McpDialog({ data, initial, onClose }: { data: ToolkitData; initi
   const [name, setName] = useState(initial?.name ?? "");
   const [url, setUrl] = useState(initial?.url ?? "");
   const [transport, setTransport] = useState<McpTransport>(initial?.transport ?? "auto");
-  const [headerRows, setHeaderRows] = useState<Array<{ k: string; v: string }>>(
-    Object.entries(initial?.headers ?? {}).map(([k, v]) => ({ k, v: String(v) })),
-  );
+  const [headerRows, setHeaderRows] = useState<Array<{ k: string; v: string }>>(Object.entries(initial?.headers ?? {}).map(([k, v]) => ({ k, v: String(v) })));
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
   const [scope, setScope] = useState<Scope>(initial?.scope ?? { all: true, ids: [] });
   const [agentIds, setAgentIds] = useState<string[]>(initial?.agentIds ?? []);
@@ -64,7 +62,9 @@ export function McpDialog({ data, initial, onClose }: { data: ToolkitData; initi
                 type="button"
                 onClick={() => setTransport(t)}
                 className={`rounded-md border px-3 py-1.5 font-mono text-[12px] transition-colors ${
-                  transport === t ? "border-accent bg-accent/10 text-accent-foreground" : "border-outline/60 text-ink-muted hover:border-outline-strong hover:text-ink"
+                  transport === t
+                    ? "border-accent bg-accent/10 text-accent-foreground"
+                    : "border-outline/60 text-ink-muted hover:border-outline-strong hover:text-ink"
                 }`}
               >
                 {t}
@@ -73,7 +73,12 @@ export function McpDialog({ data, initial, onClose }: { data: ToolkitData; initi
           </div>
         </div>
         <div>
-<label className={labelCls}>Headers <span className="font-normal normal-case text-ink-muted">— values may use &lt;ENV_NAME&gt; to inject a toolkit env var (keeps secrets out of the DB)</span></label>
+          <label className={labelCls}>
+            Headers{" "}
+            <span className="font-normal normal-case text-ink-muted">
+              — values may use &lt;ENV_NAME&gt; to inject a toolkit env var (keeps secrets out of the DB)
+            </span>
+          </label>
           <div className="mt-1 flex flex-col gap-1.5">
             {headerRows.map((row, i) => (
               <div key={i} className="flex gap-1.5">
@@ -89,10 +94,21 @@ export function McpDialog({ data, initial, onClose }: { data: ToolkitData; initi
                   placeholder="Bearer …"
                   className={`${inputCls} font-mono`}
                 />
-                <button type="button" onClick={() => setHeaderRows(headerRows.filter((_, j) => j !== i))} className="rounded px-2 text-ink-muted hover:text-destructive" aria-label="Remove header">✕</button>
+                <button
+                  type="button"
+                  onClick={() => setHeaderRows(headerRows.filter((_, j) => j !== i))}
+                  className="rounded px-2 text-ink-muted hover:text-destructive"
+                  aria-label="Remove header"
+                >
+                  ✕
+                </button>
               </div>
             ))}
-            <button type="button" onClick={() => setHeaderRows([...headerRows, { k: "", v: "" }])} className="self-start text-[12px] text-accent-foreground hover:underline">
+            <button
+              type="button"
+              onClick={() => setHeaderRows([...headerRows, { k: "", v: "" }])}
+              className="self-start text-[12px] text-accent-foreground hover:underline"
+            >
               + header
             </button>
           </div>
@@ -115,7 +131,9 @@ export function McpDialog({ data, initial, onClose }: { data: ToolkitData; initi
         </label>
         {err ? <p className="text-[12px] text-destructive">{err}</p> : null}
         <div className="mt-1 flex justify-end gap-2">
-          <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
+          <button type="button" className={btnGhost} onClick={onClose}>
+            Cancel
+          </button>
           <button type="button" disabled={busy || !name.trim() || !url.trim()} onClick={() => void save()} className={btnPrimary}>
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : null} {initial ? "Save" : "Add"}
           </button>

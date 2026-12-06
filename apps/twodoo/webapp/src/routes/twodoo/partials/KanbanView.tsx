@@ -46,7 +46,10 @@ export function KanbanView(props: { title: string }) {
       <header className="mb-4 flex items-center justify-between px-1">
         <h1 className="text-base font-semibold">{props.title}</h1>
         <div className="flex items-center gap-1 rounded-lg border border-outline bg-paper p-0.5 text-xs">
-          <button className="flex items-center gap-1 rounded-md px-2 py-1 text-muted-ink hover:bg-ink/5" onClick={() => app.setView({ kind: "list", listId: (app.view as { listId: string }).listId })}>
+          <button
+            className="flex items-center gap-1 rounded-md px-2 py-1 text-muted-ink hover:bg-ink/5"
+            onClick={() => app.setView({ kind: "list", listId: (app.view as { listId: string }).listId })}
+          >
             <List size={12} /> List
           </button>
           <span className="flex items-center gap-1 rounded-md bg-ion/10 px-2 py-1 font-medium text-ion-deep">
@@ -61,10 +64,7 @@ export function KanbanView(props: { title: string }) {
           return (
             <div
               key={col.key}
-              className={cn(
-                "flex min-h-0 flex-col rounded-xl border border-outline bg-paper/60",
-                dragOver === col.key && "border-ion/60 bg-ion/5",
-              )}
+              className={cn("flex min-h-0 flex-col rounded-xl border border-outline bg-paper/60", dragOver === col.key && "border-ion/60 bg-ion/5")}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragOver(col.key);

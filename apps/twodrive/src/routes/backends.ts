@@ -90,18 +90,8 @@ export function registerBackendRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get("/backends", async (req, reply) => {
     const auth = readForwardedContext(req);
     if (!auth) return unauthorized(reply);
-    const backends = await db
-      .selectFrom("drive_backend")
-      .selectAll()
-      .where("workspace_id", "=", auth.workspaceId)
-      .orderBy("name")
-      .execute();
-    const storages = await db
-      .selectFrom("drive_virtual_storage")
-      .selectAll()
-      .where("workspace_id", "=", auth.workspaceId)
-      .orderBy("name")
-      .execute();
+    const backends = await db.selectFrom("drive_backend").selectAll().where("workspace_id", "=", auth.workspaceId).orderBy("name").execute();
+    const storages = await db.selectFrom("drive_virtual_storage").selectAll().where("workspace_id", "=", auth.workspaceId).orderBy("name").execute();
 
     const defaultVsId = await ctx.getDefaultVsId(auth.workspaceId);
     const storagesOut = [];
@@ -130,12 +120,7 @@ export function registerBackendRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!name) return reply.code(400).send({ error: "name is required" });
     if (body.type !== "s3" && body.type !== "local") return reply.code(400).send({ error: "type must be s3 or local" });
 
-    const dupe = await db
-      .selectFrom("drive_backend")
-      .select("id")
-      .where("workspace_id", "=", auth.workspaceId)
-      .where("name", "=", name)
-      .executeTakeFirst();
+    const dupe = await db.selectFrom("drive_backend").select("id").where("workspace_id", "=", auth.workspaceId).where("name", "=", name).executeTakeFirst();
     if (dupe) return reply.code(409).send({ error: "a backend with that name already exists" });
 
     // Validate + optionally test before storing anything.
@@ -158,7 +143,10 @@ export function registerBackendRoutes(app: FastifyInstance, ctx: Ctx) {
       created_at: now,
       updated_at: now,
     };
-    await db.insertInto("drive_backend").values(row as never).execute();
+    await db
+      .insertInto("drive_backend")
+      .values(row as never)
+      .execute();
     return backendDto(row);
   });
 
@@ -169,12 +157,7 @@ export function registerBackendRoutes(app: FastifyInstance, ctx: Ctx) {
     const { id } = req.params as { id: string };
     const body = req.body as { name?: string; config?: Record<string, unknown>; enabled?: boolean };
 
-    const existing = await db
-      .selectFrom("drive_backend")
-      .selectAll()
-      .where("workspace_id", "=", auth.workspaceId)
-      .where("id", "=", id)
-      .executeTakeFirst();
+    const existing = await db.selectFrom("drive_backend").selectAll().where("workspace_id", "=", auth.workspaceId).where("id", "=", id).executeTakeFirst();
     if (!existing) return reply.code(404).send({ error: "backend not found" });
 
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -191,12 +174,7 @@ export function registerBackendRoutes(app: FastifyInstance, ctx: Ctx) {
       patch.config = JSON.stringify(encryptConfig(merged, dataKey));
     }
 
-    const updated = await db
-      .updateTable("drive_backend")
-      .set(patch)
-      .where("id", "=", id)
-      .returningAll()
-      .executeTakeFirst();
+    const updated = await db.updateTable("drive_backend").set(patch).where("id", "=", id).returningAll().executeTakeFirst();
     return backendDto(updated!);
   });
 
@@ -206,19 +184,10 @@ export function registerBackendRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!auth) return unauthorized(reply);
     const { id } = req.params as { id: string };
 
-    const existing = await db
-      .selectFrom("drive_backend")
-      .select("id")
-      .where("workspace_id", "=", auth.workspaceId)
-      .where("id", "=", id)
-      .executeTakeFirst();
+    const existing = await db.selectFrom("drive_backend").select("id").where("workspace_id", "=", auth.workspaceId).where("id", "=", id).executeTakeFirst();
     if (!existing) return reply.code(404).send({ error: "backend not found" });
 
-    const dependent = await db
-      .selectFrom("drive_virtual_storage")
-      .select("name")
-      .where("backend_id", "=", id)
-      .executeTakeFirst();
+    const dependent = await db.selectFrom("drive_virtual_storage").select("name").where("backend_id", "=", id).executeTakeFirst();
     if (dependent) return reply.code(409).send({ error: `virtual storage "${dependent.name}" still lives on this backend` });
 
     await db.deleteFrom("drive_backend").where("id", "=", id).execute();
@@ -289,7 +258,10 @@ export function registerStorageRoutes(app: FastifyInstance, ctx: Ctx) {
       created_at: now,
       updated_at: now,
     };
-    await db.insertInto("drive_virtual_storage").values(row as never).execute();
+    await db
+      .insertInto("drive_virtual_storage")
+      .values(row as never)
+      .execute();
     if (body.setAsDefault) await ctx.setDefaultVsId(row.id, auth.workspaceId);
 
     const { driver } = await getStorageDriver(db, auth.workspaceId, backend.id, dataKey);
@@ -334,12 +306,7 @@ export function registerStorageRoutes(app: FastifyInstance, ctx: Ctx) {
       if (dupe) return reply.code(409).send({ error: "a virtual storage with that name already exists" });
       patch.name = name;
     }
-    const updated = await db
-      .updateTable("drive_virtual_storage")
-      .set(patch)
-      .where("id", "=", id)
-      .returningAll()
-      .executeTakeFirst();
+    const updated = await db.updateTable("drive_virtual_storage").set(patch).where("id", "=", id).returningAll().executeTakeFirst();
     if (body.setAsDefault === true) await ctx.setDefaultVsId(id, auth.workspaceId);
     return {
       id: updated!.id,

@@ -4,8 +4,12 @@ import { AssigneePicker, PriorityPicker, StatusPicker } from "../../components/P
 import type { Priority } from "../../lib/types";
 
 interface Props {
-  count: number; onClear: () => void; statusId: string;
-  onApply: (patch: Record<string, unknown>) => void; onArchive: () => void; onDelete: () => void;
+  count: number;
+  onClear: () => void;
+  statusId: string;
+  onApply: (patch: Record<string, unknown>) => void;
+  onArchive: () => void;
+  onDelete: () => void;
 }
 
 /** Floating action bar shown while rows are selected. */
@@ -16,9 +20,17 @@ export function BulkBar({ count, onClear, onApply, onArchive, onDelete, statusId
       <StatusPicker compact value={statusId} onChange={(v) => onApply({ statusId: v })} />
       <PriorityPicker compact value={null} onChange={(v: Priority | null) => onApply({ priority: v })} />
       <AssigneePicker compact value={null} onChange={(v) => onApply({ assigneeUserId: v })} />
-      <Button size="sm" variant="ghost" onClick={onArchive}><Archive />Archive</Button>
-      <Button size="sm" variant="ghost" className="text-destructive" onClick={onDelete}><Trash2 />Delete</Button>
-      <button onClick={onClear} aria-label="Clear selection" className="rounded-full p-1 text-ink-muted hover:bg-paper-grid"><X className="size-4" /></button>
+      <Button size="sm" variant="ghost" onClick={onArchive}>
+        <Archive />
+        Archive
+      </Button>
+      <Button size="sm" variant="ghost" className="text-destructive" onClick={onDelete}>
+        <Trash2 />
+        Delete
+      </Button>
+      <button onClick={onClear} aria-label="Clear selection" className="rounded-full p-1 text-ink-muted hover:bg-paper-grid">
+        <X className="size-4" />
+      </button>
     </div>
   );
 }

@@ -7,6 +7,7 @@ this package knowing their shapes. Type safety and documentation come from
 the optional layer on top (`./registry`).
 
 ## Engine
+
 ```ts
 import { createAsyncEngine } from "@twodb/core-async/engine";
 
@@ -14,13 +15,18 @@ const async = createAsyncEngine({ connectionString, schema: "twomail" });
 await async.init(); // idempotent, creates _queue_jobs table in this app's schema
 
 await async.queue.enqueue("send-email", { threadId: "..." });
-async.queue.worker(["send-email"], async (job) => { /* ... */ });
+async.queue.worker(["send-email"], async (job) => {
+  /* ... */
+});
 
 await async.broadcast.publish("mail.received", { threadId: "..." });
-await async.broadcast.subscribe((msg) => { /* msg.event, msg.payload */ });
+await async.broadcast.subscribe((msg) => {
+  /* msg.event, msg.payload */
+});
 ```
 
 ## Registry (typed, generates MESSAGES.md)
+
 ```ts
 import { z } from "zod";
 import { defineJob, defineBroadcastEvent, defineAppMessages, writeMessagesArtifacts } from "@twodb/core-async/registry";
@@ -41,8 +47,10 @@ export const mailReceivedEvent = defineBroadcastEvent({
 });
 
 const messages = defineAppMessages({
-  name: "TwoMail", slug: "twomail",
-  jobs: [sendEmailJob], events: [mailReceivedEvent],
+  name: "TwoMail",
+  slug: "twomail",
+  jobs: [sendEmailJob],
+  events: [mailReceivedEvent],
 });
 
 // in scripts/gen-docs.ts:

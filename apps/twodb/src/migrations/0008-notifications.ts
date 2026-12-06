@@ -22,18 +22,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("read_at", "text")
     .addColumn("created_at", "text", (c) => c.notNull())
     .execute();
-  await db.schema
-    .createIndex("notification_user_created_idx")
-    .ifNotExists()
-    .on("notification")
-    .columns(["user_id", "created_at"])
-    .execute();
-  await db.schema
-    .createIndex("notification_user_app_idx")
-    .ifNotExists()
-    .on("notification")
-    .columns(["user_id", "app"])
-    .execute();
+  await db.schema.createIndex("notification_user_created_idx").ifNotExists().on("notification").columns(["user_id", "created_at"]).execute();
+  await db.schema.createIndex("notification_user_app_idx").ifNotExists().on("notification").columns(["user_id", "app"]).execute();
 
   await db.schema
     .createTable("push_subscription")
@@ -49,11 +39,5 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("device_label", "text")
     .addColumn("created_at", "text", (c) => c.notNull())
     .execute();
-  await db.schema
-    .createIndex("push_subscription_user_app_idx")
-    .ifNotExists()
-    .on("push_subscription")
-    .columns(["user_id", "app"])
-    .execute();
+  await db.schema.createIndex("push_subscription_user_app_idx").ifNotExists().on("push_subscription").columns(["user_id", "app"]).execute();
 }
-

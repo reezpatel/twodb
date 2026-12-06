@@ -26,9 +26,7 @@ export function useFolderDnd(folders: BookmarkFolderDto[], onMove: (id: string, 
   };
 
   const siblingsOf = (parentId: string | null) =>
-    folders
-      .filter((f) => (f.parentId ?? null) === parentId)
-      .sort((a, b) => a.position - b.position || a.createdAt.localeCompare(b.createdAt));
+    folders.filter((f) => (f.parentId ?? null) === parentId).sort((a, b) => a.position - b.position || a.createdAt.localeCompare(b.createdAt));
 
   const zoneFor = (e: React.DragEvent): DropZone => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -87,4 +85,3 @@ export function useFolderDnd(folders: BookmarkFolderDto[], onMove: (id: string, 
     }),
   };
 }
-

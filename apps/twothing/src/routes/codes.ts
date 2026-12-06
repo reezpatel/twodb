@@ -51,7 +51,14 @@ export function registerCodeRoutes(app: FastifyInstance, { db }: Ctx) {
           from tt_code c where c.workspace_id = ${ws}
         ) s`.execute(db);
       return {
-        batches: rows.rows.map((r) => ({ id: r.id, count: r.count, note: r.note, createdAt: new Date(r.created_at).toISOString(), live: r.live, used: r.used })),
+        batches: rows.rows.map((r) => ({
+          id: r.id,
+          count: r.count,
+          note: r.note,
+          createdAt: new Date(r.created_at).toISOString(),
+          live: r.live,
+          used: r.used,
+        })),
         pool: pool.rows[0] ?? { free: 0, fresh: 0 },
         reissueWindowDays: REISSUE_WINDOW_DAYS,
       };
@@ -117,7 +124,13 @@ export function registerCodeRoutes(app: FastifyInstance, { db }: Ctx) {
         matches.push({ type: "item", via: items.includes(i) ? "label" : "barcode", item: itemDto(i, tree) });
       }
       if (!matches.length && code) {
-        matches.push({ type: "free_code", code, display: formatCode(code), inPool: !!pooled, generatedAt: pooled ? new Date(pooled.generated_at).toISOString() : null });
+        matches.push({
+          type: "free_code",
+          code,
+          display: formatCode(code),
+          inPool: !!pooled,
+          generatedAt: pooled ? new Date(pooled.generated_at).toISOString() : null,
+        });
       }
       return { raw, code, matches };
     }),

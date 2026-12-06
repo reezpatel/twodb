@@ -33,7 +33,8 @@ export function registerBuildRoutes(app: FastifyInstance, store: Store): void {
     try {
       plan = await build(existing);
     } catch (e) {
-      if (e instanceof MermaidError || e instanceof ZodError || (e instanceof Error && e.constructor === Error)) throw new HttpError(400, "invalid_diagram", e.message);
+      if (e instanceof MermaidError || e instanceof ZodError || (e instanceof Error && e.constructor === Error))
+        throw new HttpError(400, "invalid_diagram", e.message);
       throw e;
     }
     if (!plan.ops.length) throw new HttpError(400, "empty_diagram", "nothing to build");
@@ -93,7 +94,17 @@ export function registerBuildRoutes(app: FastifyInstance, store: Store): void {
     const { ops, warnings } = await buildRelayout(b, items);
     if (!ops.length) return { seq: Number(board.last_seq), batchId: "", keyToId: {}, created: 0, updated: 0, deleted: 0, warnings, items: [] };
     const res = await store.applyBatch(b.id, ctx.workspaceId, ctx.actor, { ops, label: b.label ?? "Tidy up" });
-    return { seq: res.seq, batchId: res.batchId, keyToId: {}, created: 0, updated: ops.length, deleted: 0, warnings: [...warnings, ...res.skipped], items: res.upserts, inverse: res.inverse };
+    return {
+      seq: res.seq,
+      batchId: res.batchId,
+      keyToId: {},
+      created: 0,
+      updated: ops.length,
+      deleted: 0,
+      warnings: [...warnings, ...res.skipped],
+      items: res.upserts,
+      inverse: res.inverse,
+    };
   });
 
   app.get("/boards/:id/describe", async (req) => {

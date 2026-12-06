@@ -8,7 +8,18 @@ import type { Blobs } from "../lib/blobs.js";
 /** Internal mount for site traffic — the rewrite target (see `siteRewriteUrl`), never visible to clients. */
 export const SITE_PREFIX = "/__site";
 
-const BLOCKED_HEADERS = new Set(["content-length", "transfer-encoding", "connection", "content-encoding", "host", "set-cookie", "upgrade", "keep-alive", "te", "trailer"]);
+const BLOCKED_HEADERS = new Set([
+  "content-length",
+  "transfer-encoding",
+  "connection",
+  "content-encoding",
+  "host",
+  "set-cookie",
+  "upgrade",
+  "keep-alive",
+  "te",
+  "trailer",
+]);
 
 export function requestHost(req: { headers: Record<string, string | string[] | undefined> }): string | null {
   const h = req.headers["x-forwarded-host"] ?? req.headers.host;
@@ -20,7 +31,12 @@ export function requestHost(req: { headers: Record<string, string | string[] | u
  * names (docker-internal service names). Everything else — i.e. any real domain — is site traffic.
  */
 export function createAdminHostCheck(adminHosts: string): (host: string | null) => boolean {
-  const set = new Set(adminHosts.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean));
+  const set = new Set(
+    adminHosts
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean),
+  );
   return (host) => !host || set.has(host) || host === "localhost" || host.endsWith(".localhost") || isIP(host) !== 0 || !host.includes(".");
 }
 

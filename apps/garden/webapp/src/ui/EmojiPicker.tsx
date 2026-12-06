@@ -2,13 +2,24 @@ import { useMemo, useState } from "react";
 
 // Compact curated set (no dependency): enough for page icons, grouped like AFFiNE's picker.
 const GROUPS: { name: string; emojis: string }[] = [
-  { name: "Smileys", emojis: "😀😃😄😁😆🥹😅😂🤣🥲☺️😊😇🙂🙃😉😌😍🥰😘😋😛😜🤪🤨🧐🤓😎🥸🤩🥳😏😒😞😔😟😕🙁😣😖😫😩🥺😢😭😤😠😡🤯😳🥵🥶😱😨😰😥😓🤗🤔🫣🤭🫢🤫🤥😶😐😑😬🙄😯😦😧😮😲🥱😴🤤😪😵🤐🥴🤢🤮🤧😷🤒🤕" },
+  {
+    name: "Smileys",
+    emojis:
+      "😀😃😄😁😆🥹😅😂🤣🥲☺️😊😇🙂🙃😉😌😍🥰😘😋😛😜🤪🤨🧐🤓😎🥸🤩🥳😏😒😞😔😟😕🙁😣😖😫😩🥺😢😭😤😠😡🤯😳🥵🥶😱😨😰😥😓🤗🤔🫣🤭🫢🤫🤥😶😐😑😬🙄😯😦😧😮😲🥱😴🤤😪😵🤐🥴🤢🤮🤧😷🤒🤕",
+  },
   { name: "People", emojis: "👋🤚🖐️✋🖖👌🤌🤏✌️🤞🫰🤟🤘🤙👈👉👆👇☝️👍👎✊👊🤛🤜👏🙌🫶👐🤲🤝🙏✍️💪🧠👀👁️👤👥🧑‍💻👩‍🔬🧑‍🎨🧑‍🚀🧑‍🏫🧑‍🍳" },
   { name: "Nature", emojis: "🌱🌿☘️🍀🌵🌲🌳🌴🪴🍃🍂🍁🌾🌷🌹🥀🌺🌸🌼🌻🌞🌝🌛⭐🌟✨⚡🔥🌈☀️⛅☁️🌧️❄️🌊💧🐶🐱🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🐔🐧🐦🦉🦋🐝🐞🐢🐙🐳🐬" },
   { name: "Food", emojis: "🍏🍎🍐🍊🍋🍌🍉🍇🍓🫐🍒🍑🥭🍍🥥🥝🍅🥑🥦🥕🌽🌶️🥐🍞🧀🥚🍳🥞🥓🍔🍟🍕🌮🍣🍜🍝🍰🎂🍪🍩🍫🍿☕🍵🧃🍷🍺" },
-  { name: "Objects", emojis: "💡🔦🕯️📱💻⌨️🖥️🖨️🖱️💾💿📷🎥📺📻⏰⌛📡🔋🔌💰💳💎⚖️🧰🔧🔨⚙️🧲🔬🔭💊🩺🧬🧪🌡️🧹🧺🧻🛒🎁🎈🎉🎊📦📫📮📝📄📃📑📊📈📉🗂️📁📂🗃️🗄️📅📆🗓️📇📋📌📍📎🖇️📏📐✂️🖊️🖋️✒️🖌️🖍️✏️🔍🔎🔒🔓🔑🗝️🏷️📚📖📕📗📘📙📓📔📒" },
+  {
+    name: "Objects",
+    emojis:
+      "💡🔦🕯️📱💻⌨️🖥️🖨️🖱️💾💿📷🎥📺📻⏰⌛📡🔋🔌💰💳💎⚖️🧰🔧🔨⚙️🧲🔬🔭💊🩺🧬🧪🌡️🧹🧺🧻🛒🎁🎈🎉🎊📦📫📮📝📄📃📑📊📈📉🗂️📁📂🗃️🗄️📅📆🗓️📇📋📌📍📎🖇️📏📐✂️🖊️🖋️✒️🖌️🖍️✏️🔍🔎🔒🔓🔑🗝️🏷️📚📖📕📗📘📙📓📔📒",
+  },
   { name: "Travel", emojis: "🚗🚕🚙🚌🏎️🚓🚑🚒🚲🛴✈️🚀🛸🚁⛵🚤🚢⚓🗺️🧭🏔️⛰️🌋🏕️🏖️🏜️🏝️🏞️🏟️🏛️🏗️🏠🏡🏢🏬🏣🏥🏦🏨🏪🏫🏰🗼🗽⛪🕌🌁🌃🌄🌅🌆🌇🌉" },
-  { name: "Symbols", emojis: "❤️🧡💛💚💙💜🖤🤍🤎💔❣️💕💞💓💗💖💘💝✅☑️✔️❌❎➕➖➗✖️♾️❓❗‼️⁉️💯🔴🟠🟡🟢🔵🟣⚫⚪🟥🟧🟨🟩🟦🟪⬛⬜🔶🔷🔸🔹🔺🔻💠🔘🏁🚩🎯🏆🥇🥈🥉🎖️🏅" },
+  {
+    name: "Symbols",
+    emojis: "❤️🧡💛💚💙💜🖤🤍🤎💔❣️💕💞💓💗💖💘💝✅☑️✔️❌❎➕➖➗✖️♾️❓❗‼️⁉️💯🔴🟠🟡🟢🔵🟣⚫⚪🟥🟧🟨🟩🟦🟪⬛⬜🔶🔷🔸🔹🔺🔻💠🔘🏁🚩🎯🏆🥇🥈🥉🎖️🏅",
+  },
 ];
 
 const split = (s: string) => Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s), (x) => x.segment);
@@ -39,7 +50,12 @@ export function EmojiPicker({ onPick, onRemove }: { onPick: (emoji: string) => v
             <div className="px-1 pb-1 text-[11.5px] font-semibold text-ink-muted">{g.name}</div>
             <div className="grid grid-cols-9 gap-0.5">
               {g.list.map((e, i) => (
-                <button key={`${e}${i}`} type="button" className="flex size-8 items-center justify-center rounded-md text-[19px] hover:bg-ink/[0.07]" onClick={() => onPick(e)}>
+                <button
+                  key={`${e}${i}`}
+                  type="button"
+                  className="flex size-8 items-center justify-center rounded-md text-[19px] hover:bg-ink/[0.07]"
+                  onClick={() => onPick(e)}
+                >
                   {e}
                 </button>
               ))}

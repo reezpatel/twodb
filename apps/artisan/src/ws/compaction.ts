@@ -14,13 +14,7 @@ export interface CompactionResult {
   summary: string;
 }
 
-export async function runCompaction(
-  deps: RunDeps,
-  session: SessionRow,
-  model: string,
-  messages: ChatMessage[],
-  signal?: AbortSignal,
-): Promise<string> {
+export async function runCompaction(deps: RunDeps, session: SessionRow, model: string, messages: ChatMessage[], signal?: AbortSignal): Promise<string> {
   // Serialize the conversation for the summarizer.
   const lines: string[] = [];
   for (const m of messages) {

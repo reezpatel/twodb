@@ -18,7 +18,13 @@ function CalcView({ calc }: { calc: Calculator }) {
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(calc.fields.map((f) => [f.key, String(f.value)])));
   const numeric = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, Number(v)])), [vals]);
   const valid = Object.values(numeric).every((n) => Number.isFinite(n) && n >= 0);
-  const result = useMemo(() => { try { return valid ? calc.run(numeric) : null; } catch { return null; } }, [calc, numeric, valid]);
+  const result = useMemo(() => {
+    try {
+      return valid ? calc.run(numeric) : null;
+    } catch {
+      return null;
+    }
+  }, [calc, numeric, valid]);
 
   return (
     <div className="grid gap-4 lg:grid-cols-5">
@@ -33,18 +39,28 @@ function CalcView({ calc }: { calc: Calculator }) {
         </div>
       </Section>
       <div className="flex flex-col gap-4 lg:col-span-3">
-        {!result ? <Section><p className="text-sm text-ink-muted">Enter valid, non-negative numbers.</p></Section> : (
+        {!result ? (
+          <Section>
+            <p className="text-sm text-ink-muted">Enter valid, non-negative numbers.</p>
+          </Section>
+        ) : (
           <>
             <div className="grid gap-3 sm:grid-cols-2">
               {result.stats.map((s) => (
                 <div key={s.label} className="rounded-md border border-outline bg-card p-4">
                   <div className="text-xs font-medium tracking-wide text-ink-muted uppercase">{s.label}</div>
-                  <div className={`mt-1 text-xl font-semibold tabular-nums ${s.tone === "good" ? "text-success" : s.tone === "bad" ? "text-destructive" : ""}`}>{show(s, money)}</div>
+                  <div className={`mt-1 text-xl font-semibold tabular-nums ${s.tone === "good" ? "text-success" : s.tone === "bad" ? "text-destructive" : ""}`}>
+                    {show(s, money)}
+                  </div>
                 </div>
               ))}
             </div>
             {result.note ? <p className="text-sm text-ink-muted">{result.note}</p> : null}
-            {result.chart ? <Section title={result.chart.title}><LineChart area fmt={compact} labels={result.chart.labels} series={result.chart.series} /></Section> : null}
+            {result.chart ? (
+              <Section title={result.chart.title}>
+                <LineChart area fmt={compact} labels={result.chart.labels} series={result.chart.series} />
+              </Section>
+            ) : null}
           </>
         )}
       </div>
@@ -62,8 +78,22 @@ export function CalculatorsPage() {
     <Page wide>
       <PageHeader title={calc.title} subtitle="Quick what-if — nothing here is saved or touches your data" />
       <div className="mb-5 flex flex-wrap gap-1.5">
-        {CALCULATORS.map((c) => <button key={c.id} onClick={() => nav(`/s/${spaceId}/calculators/${c.id}`)} className={`rounded-full border px-3 py-1 text-sm ${c.id === calc.id ? "border-outline bg-stone font-medium" : "border-transparent text-ink-muted hover:bg-paper-grid"}`}>{c.title}</button>)}
-        <Link to={`/s/${spaceId}/retirement`} className="inline-flex items-center gap-1 rounded-full border border-transparent px-3 py-1 text-sm text-ink-muted hover:bg-paper-grid"><Hourglass className="size-3.5" />Retirement planner →</Link>
+        {CALCULATORS.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => nav(`/s/${spaceId}/calculators/${c.id}`)}
+            className={`rounded-full border px-3 py-1 text-sm ${c.id === calc.id ? "border-outline bg-stone font-medium" : "border-transparent text-ink-muted hover:bg-paper-grid"}`}
+          >
+            {c.title}
+          </button>
+        ))}
+        <Link
+          to={`/s/${spaceId}/retirement`}
+          className="inline-flex items-center gap-1 rounded-full border border-transparent px-3 py-1 text-sm text-ink-muted hover:bg-paper-grid"
+        >
+          <Hourglass className="size-3.5" />
+          Retirement planner →
+        </Link>
       </div>
       <CalcView calc={calc} key={calc.id} />
     </Page>

@@ -32,4 +32,3 @@ export default defineConfig({
     ...(devHttps && hasCerts ? { https: { cert: readFileSync(certPath), key: readFileSync(keyPath) } } : {}),
   },
 });
-

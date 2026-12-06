@@ -1,0 +1,2 @@
+description = "Mute the current native call"
+command = "setMuted"

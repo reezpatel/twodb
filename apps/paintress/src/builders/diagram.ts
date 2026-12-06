@@ -91,7 +91,7 @@ export async function buildDiagram(req: DiagramRequest, existing: Item[]): Promi
         routing: e.routing ?? "orthogonal",
         startCap: e.bidirectional ? "arrow" : "none",
         endCap: "arrow",
-        ...(e.dashed ?? kind === "async" ? { dashed: true } : {}),
+        ...((e.dashed ?? kind === "async") ? { dashed: true } : {}),
       },
     });
     ledges.push({ id: key, from: e.from, to: e.to });

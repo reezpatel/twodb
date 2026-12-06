@@ -14,7 +14,10 @@ export function SkillDialog({ agents, onClose, onCreated }: { agents: AgentInfo[
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    artisanClient.listSpaces().then(setSpaces).catch(() => setSpaces([]));
+    artisanClient
+      .listSpaces()
+      .then(setSpaces)
+      .catch(() => setSpaces([]));
   }, []);
 
   const valid = Boolean(name.trim()) && scopeValid(scope);
@@ -32,7 +35,12 @@ export function SkillDialog({ agents, onClose, onCreated }: { agents: AgentInfo[
   };
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog
+      open
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+    >
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>New skill</DialogTitle>
@@ -40,11 +48,21 @@ export function SkillDialog({ agents, onClose, onCreated }: { agents: AgentInfo[
         <div className="flex flex-col gap-4 py-1">
           <div className="flex flex-col gap-1.5">
             <Label>Name</Label>
-            <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="release-checklist" onKeyDown={(e) => { if (e.key === "Enter") void create(); }} />
+            <Input
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="release-checklist"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void create();
+              }}
+            />
             <p className="text-[11px] text-ink-muted">Agents load the skill by this name (read_skill).</p>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Description <span className="font-normal text-ink-muted">(listed in the agent's prompt — say when to use it)</span></Label>
+            <Label>
+              Description <span className="font-normal text-ink-muted">(listed in the agent's prompt — say when to use it)</span>
+            </Label>
             <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Steps to cut and verify a release" />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -54,7 +72,9 @@ export function SkillDialog({ agents, onClose, onCreated }: { agents: AgentInfo[
         </div>
         {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
         <div className="flex items-center justify-between">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
           <Button onClick={() => void create()} disabled={!valid || busy}>
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : null} Create skill
           </Button>

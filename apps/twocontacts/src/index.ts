@@ -9,6 +9,13 @@ async function main() {
   const twodb = await connectTwoDb({ manifest, httpUrl, skipConnections: true });
   const app = await buildServer({ databaseUrl: twodb.config.postgres.connectionString });
   await app.listen({ host: "0.0.0.0", port });
-  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { void app.close(); void twodb.close(); });
+  for (const signal of ["SIGINT", "SIGTERM"] as const)
+    process.once(signal, () => {
+      void app.close();
+      void twodb.close();
+    });
 }
-main().catch(err => { console.error(err); process.exitCode = 1; });
+main().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

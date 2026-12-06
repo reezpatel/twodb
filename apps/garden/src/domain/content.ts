@@ -25,7 +25,11 @@ export function extractText(doc: unknown, max = 200_000): string {
     if (n.type && BLOCKS.has(n.type)) parts.push("\n");
   };
   if (doc && typeof doc === "object") walk(doc as PMNode);
-  return parts.join("").replace(/\n{2,}/g, "\n").trim().slice(0, max);
+  return parts
+    .join("")
+    .replace(/\n{2,}/g, "\n")
+    .trim()
+    .slice(0, max);
 }
 
 function collect(doc: unknown, type: string, attr: string): string[] {

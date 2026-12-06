@@ -27,19 +27,16 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || "/";
   event.waitUntil(
-    self.clients
-      .matchAll({ type: "window", includeUncontrolled: true })
-      .then((clients) => {
-        // Focus an existing window if one is already open on this origin.
-        for (const client of clients) {
-          if ("focus" in client) {
-            client.focus();
-            if ("navigate" in client) client.navigate(url);
-            return;
-          }
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      // Focus an existing window if one is already open on this origin.
+      for (const client of clients) {
+        if ("focus" in client) {
+          client.focus();
+          if ("navigate" in client) client.navigate(url);
+          return;
         }
-        return self.clients.openWindow(url);
-      }),
+      }
+      return self.clients.openWindow(url);
+    }),
   );
 });
-

@@ -19,7 +19,17 @@ export function RunnersTable(props: RunnersTableProps) {
       {!props.runners.length ? (
         <TableEmpty>No runners yet.</TableEmpty>
       ) : (
-        <DataTable columns={["Name", "Status", { label: "Kind", mobile: false }, { label: "Platform", mobile: false }, { label: "Agent", mobile: false }, { label: "Last seen", mobile: false }, ""]}>
+        <DataTable
+          columns={[
+            "Name",
+            "Status",
+            { label: "Kind", mobile: false },
+            { label: "Platform", mobile: false },
+            { label: "Agent", mobile: false },
+            { label: "Last seen", mobile: false },
+            "",
+          ]}
+        >
           {props.runners.map((r) => {
             const meta = r.meta ?? {};
             return (
@@ -30,11 +40,21 @@ export function RunnersTable(props: RunnersTableProps) {
                     {r.name}
                   </span>
                 </Td>
-                <Td><Badge tone={r.status === "online" ? "success" : "neutral"}>{r.status}</Badge></Td>
-                <Td hideOnMobile><Badge>{r.kind === "microvm-host" ? "microvm host" : "host"}</Badge></Td>
-                <Td hideOnMobile className="text-ink-muted">{String(meta.os ?? "?")}/{String(meta.arch ?? "?")}</Td>
-                <Td hideOnMobile className="text-ink-muted">{String(meta.version ?? "?")}</Td>
-                <Td hideOnMobile className="text-ink-muted">{r.lastSeenAt ? formatRelative(r.lastSeenAt) : "Never connected"}</Td>
+                <Td>
+                  <Badge tone={r.status === "online" ? "success" : "neutral"}>{r.status}</Badge>
+                </Td>
+                <Td hideOnMobile>
+                  <Badge>{r.kind === "microvm-host" ? "microvm host" : "host"}</Badge>
+                </Td>
+                <Td hideOnMobile className="text-ink-muted">
+                  {String(meta.os ?? "?")}/{String(meta.arch ?? "?")}
+                </Td>
+                <Td hideOnMobile className="text-ink-muted">
+                  {String(meta.version ?? "?")}
+                </Td>
+                <Td hideOnMobile className="text-ink-muted">
+                  {r.lastSeenAt ? formatRelative(r.lastSeenAt) : "Never connected"}
+                </Td>
                 <Td className="text-right">
                   <div className="flex justify-end gap-1">
                     <Button size="sm" variant="secondary" disabled={r.status !== "online"} onClick={() => props.onExec(r)}>

@@ -24,7 +24,8 @@ export function CalendarView({ m }: { m: DatabaseViewModel }) {
   const field = m.fields.find((f) => f.id === m.view?.config.calendar?.dateFieldId);
   const editable = field?.type === "date";
 
-  const valueOf = (r: Row) => (field?.id === "created_time" ? r.createdAt : field?.id === "updated_time" ? r.updatedAt : (r.values[field?.id ?? ""] as string | null));
+  const valueOf = (r: Row) =>
+    field?.id === "created_time" ? r.createdAt : field?.id === "updated_time" ? r.updatedAt : (r.values[field?.id ?? ""] as string | null);
   const byDay = useMemo(() => {
     const map = new Map<string, Row[]>();
     for (const r of m.rows) {
@@ -61,17 +62,38 @@ export function CalendarView({ m }: { m: DatabaseViewModel }) {
     <div className="pb-3">
       <div className="mb-2 flex items-center gap-1">
         <span className="mr-2 text-[15px] font-semibold">{month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span>
-        <button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06]" aria-label="Previous month">
+        <button
+          type="button"
+          onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+          className="flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06]"
+          aria-label="Previous month"
+        >
           <ChevronLeft size={16} />
         </button>
-        <button type="button" onClick={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))} className="h-7 rounded-md px-2 text-[13px] text-ink-muted hover:bg-ink/[0.06]">
+        <button
+          type="button"
+          onClick={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}
+          className="h-7 rounded-md px-2 text-[13px] text-ink-muted hover:bg-ink/[0.06]"
+        >
           Today
         </button>
-        <button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06]" aria-label="Next month">
+        <button
+          type="button"
+          onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+          className="flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06]"
+          aria-label="Next month"
+        >
           <ChevronRight size={16} />
         </button>
         {undated.length ? (
-          <Popover trigger={<button type="button" className="ml-auto h-7 rounded-md px-2 text-[12.5px] text-ink-muted hover:bg-ink/[0.06]">{undated.length} without date</button>} align="end">
+          <Popover
+            trigger={
+              <button type="button" className="ml-auto h-7 rounded-md px-2 text-[12.5px] text-ink-muted hover:bg-ink/[0.06]">
+                {undated.length} without date
+              </button>
+            }
+            align="end"
+          >
             <div className="max-h-[300px] w-[240px] overflow-y-auto p-1">
               {undated.map((r) => (
                 <div key={r.id} draggable={editable} onDragStart={() => setDrag(r.id)}>
@@ -107,9 +129,21 @@ export function CalendarView({ m }: { m: DatabaseViewModel }) {
               className={cn("group/day min-h-[104px] border-b border-r border-outline/70 p-1", !inMonth && "bg-ink/[0.02]", over === k && "bg-ion/20")}
             >
               <div className="mb-1 flex items-center justify-between">
-                <span className={cn("flex size-6 items-center justify-center rounded-full text-[12px]", k === today ? "bg-pin font-semibold text-paper" : inMonth ? "text-ink" : "text-ink-muted/60")}>{d.getDate()}</span>
+                <span
+                  className={cn(
+                    "flex size-6 items-center justify-center rounded-full text-[12px]",
+                    k === today ? "bg-pin font-semibold text-paper" : inMonth ? "text-ink" : "text-ink-muted/60",
+                  )}
+                >
+                  {d.getDate()}
+                </span>
                 {editable ? (
-                  <button type="button" onClick={() => void m.addRow({ [field.id]: atNoon(d) }, { open: true })} className="flex size-5 items-center justify-center rounded text-ink-muted opacity-0 hover:bg-ink/[0.06] group-hover/day:opacity-100" aria-label="Add">
+                  <button
+                    type="button"
+                    onClick={() => void m.addRow({ [field.id]: atNoon(d) }, { open: true })}
+                    className="flex size-5 items-center justify-center rounded text-ink-muted opacity-0 hover:bg-ink/[0.06] group-hover/day:opacity-100"
+                    aria-label="Add"
+                  >
                     <Plus size={13} />
                   </button>
                 ) : null}

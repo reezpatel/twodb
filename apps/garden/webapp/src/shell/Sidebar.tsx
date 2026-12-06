@@ -43,7 +43,11 @@ export function Sidebar({ onSearch, onCollapse }: { onSearch: () => void; onColl
       </div>
 
       <div className="px-2">
-        <button type="button" onClick={onSearch} className="mb-1 flex h-[30px] w-full items-center gap-2 rounded-md border border-outline bg-paper/70 px-2 text-[13px] text-ink-muted hover:bg-paper">
+        <button
+          type="button"
+          onClick={onSearch}
+          className="mb-1 flex h-[30px] w-full items-center gap-2 rounded-md border border-outline bg-paper/70 px-2 text-[13px] text-ink-muted hover:bg-paper"
+        >
           <Search size={14} /> <span className="flex-1 text-left">Search</span>
           <kbd className="font-sans text-[11px]">{mod}K</kbd>
         </button>
@@ -95,7 +99,11 @@ export function Sidebar({ onSearch, onCollapse }: { onSearch: () => void; onColl
       </div>
 
       <div className="border-t border-outline p-2">
-        <button type="button" onClick={() => void s.newDoc()} className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-ink text-[13px] font-semibold text-paper hover:opacity-90">
+        <button
+          type="button"
+          onClick={() => void s.newDoc()}
+          className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-ink text-[13px] font-semibold text-paper hover:opacity-90"
+        >
           <Plus size={15} strokeWidth={2.5} /> New doc
         </button>
       </div>

@@ -137,7 +137,9 @@ export function CheckpointsScreen(props: { sessionId: string }) {
       <div className="flex h-full flex-col items-center justify-center gap-2 text-ink-muted">
         <History className="size-7 opacity-50" />
         <p className="text-[13px] font-medium">Not a git repository</p>
-        <p className="max-w-xs text-center text-[11px]">Checkpoints snapshot the session directory via hidden git refs. Run `git init` in the terminal tab first.</p>
+        <p className="max-w-xs text-center text-[11px]">
+          Checkpoints snapshot the session directory via hidden git refs. Run `git init` in the terminal tab first.
+        </p>
       </div>
     );
   }

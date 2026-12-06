@@ -12,11 +12,22 @@ export function ChatAgentView() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    artisanClient.getChatAgent().then((a) => setAgentId(a.id)).catch((e: Error) => setError(e.message));
-    artisanClient.listModels().then(setModels).catch(() => {});
+    artisanClient
+      .getChatAgent()
+      .then((a) => setAgentId(a.id))
+      .catch((e: Error) => setError(e.message));
+    artisanClient
+      .listModels()
+      .then(setModels)
+      .catch(() => {});
   }, []);
 
   if (error) return <p className="p-6 text-[13px] text-destructive">{error}</p>;
-  if (!agentId) return <div className="flex flex-1 items-center justify-center text-ink-muted"><Loader2 className="size-5 animate-spin" /></div>;
+  if (!agentId)
+    return (
+      <div className="flex flex-1 items-center justify-center text-ink-muted">
+        <Loader2 className="size-5 animate-spin" />
+      </div>
+    );
   return <AgentView agentId={agentId} models={models} directories={[]} onStartChat={async () => {}} onOpenSession={noop} onChanged={noop} />;
 }

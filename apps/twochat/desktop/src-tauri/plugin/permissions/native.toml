@@ -1,0 +1,2 @@
+description = "TwoChat native session, call and notification controls for the bundled local webview"
+permissions = ["allow-login", "allow-logout", "allow-restore-session", "allow-start-call", "allow-answer-call", "allow-end-call", "allow-set-muted", "allow-set-camera-enabled"]

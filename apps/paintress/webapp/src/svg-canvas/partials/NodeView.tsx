@@ -45,7 +45,11 @@ function NodeViewImpl(p: NodeViewProps) {
   const centerEditor = item.type === "shape";
   const editor = edit.editing ? (
     <foreignObject x={0} y={0} width={rect.width} height={rect.height}>
-      <div style={centerEditor ? { display: "flex", width: "100%", height: "100%", alignItems: "center", justifyContent: "center" } : { width: "100%", height: "100%" }}>
+      <div
+        style={
+          centerEditor ? { display: "flex", width: "100%", height: "100%", alignItems: "center", justifyContent: "center" } : { width: "100%", height: "100%" }
+        }
+      >
         <textarea
           autoFocus
           defaultValue={text}
@@ -109,7 +113,18 @@ function NodeViewImpl(p: NodeViewProps) {
         {...common}
       >
         {body}
-        {p.selected && <rect width={rect.width} height={rect.height} fill="none" stroke="var(--ion-deep)" strokeWidth={1.5 / 1} strokeDasharray="5 4" rx={6} className="pa-select-ring" />}
+        {p.selected && (
+          <rect
+            width={rect.width}
+            height={rect.height}
+            fill="none"
+            stroke="var(--ion-deep)"
+            strokeWidth={1.5 / 1}
+            strokeDasharray="5 4"
+            rx={6}
+            className="pa-select-ring"
+          />
+        )}
         {p.dropTarget && <rect width={rect.width} height={rect.height} fill="var(--ion)" fillOpacity={0.12} stroke="var(--ion-deep)" strokeWidth={2} rx={6} />}
         {editor}
       </g>
@@ -122,14 +137,31 @@ export const NodeView = memo(NodeViewImpl);
 // ---------------------------------------------------------------- shapes
 
 function ShapeBody({ item, rect, theme, editing }: { item: Item; rect: Rect; theme: CanvasTheme; editing: boolean }) {
-  const d = item.data as { pack?: string; shape?: string; text?: string; sublabel?: string; icon?: string; fill?: string; stroke?: string; dashed?: boolean; fontSize?: number };
+  const d = item.data as {
+    pack?: string;
+    shape?: string;
+    text?: string;
+    sublabel?: string;
+    icon?: string;
+    fill?: string;
+    stroke?: string;
+    dashed?: boolean;
+    fontSize?: number;
+  };
   const def = getShape(d.pack ?? "basic", d.shape ?? "rectangle");
   const w = rect.width;
   const h = rect.height;
   const stroke = visibleStroke(d.stroke ?? def.stroke ?? theme.shapeStroke, theme);
   const filled = def.fill && def.fill !== "#ffffff" && !def.fill.startsWith("#fff");
   const color = filled ? "#ffffff" : theme.shapeText;
-  const path = <path d={def.d(w, h)} style={{ fill: d.fill ?? def.fill ?? theme.shapeFill, stroke, strokeWidth: def.heavy ? 3.5 : 1.5 }} strokeLinejoin="round" strokeDasharray={d.dashed ? "6 4" : undefined} />;
+  const path = (
+    <path
+      d={def.d(w, h)}
+      style={{ fill: d.fill ?? def.fill ?? theme.shapeFill, stroke, strokeWidth: def.heavy ? 3.5 : 1.5 }}
+      strokeLinejoin="round"
+      strokeDasharray={d.dashed ? "6 4" : undefined}
+    />
+  );
   return (
     <>
       {path}
@@ -162,7 +194,15 @@ function ShapeLabel({ item, def, color, w, h }: { item: Item; def: { iconCard: b
   return (
     <>
       {iconUrl && <image href={iconUrl} x={8} y={h / 2 - 12} width={24} height={24} />}
-      <text x={iconUrl ? 38 : w / 2} y={labelY} textAnchor={iconUrl ? "start" : "middle"} dominantBaseline="middle" fontSize={fontSize} fill={color} className="pa-svg-text">
+      <text
+        x={iconUrl ? 38 : w / 2}
+        y={labelY}
+        textAnchor={iconUrl ? "start" : "middle"}
+        dominantBaseline="middle"
+        fontSize={fontSize}
+        fill={color}
+        className="pa-svg-text"
+      >
         {d.text}
       </text>
       {d.sublabel && !def.labelBelow && (
@@ -196,7 +236,10 @@ function TextBody({ item, rect, theme, editing }: { item: Item; rect: Rect; them
     <>
       {!editing && (
         <foreignObject x={0} y={0} width={rect.width} height={rect.height}>
-          <div className="pa-svg-fo" style={{ fontSize: d.fontSize ?? 16, color: d.color ?? theme.shapeText, textAlign: (d.align ?? "left") as never, fontWeight: 500 }}>
+          <div
+            className="pa-svg-fo"
+            style={{ fontSize: d.fontSize ?? 16, color: d.color ?? theme.shapeText, textAlign: (d.align ?? "left") as never, fontWeight: 500 }}
+          >
             {d.text || <span style={{ color: theme.subText }}>Text</span>}
           </div>
         </foreignObject>
@@ -241,7 +284,13 @@ function GroupBody({ item, rect, theme, editing }: { item: Item; rect: Rect; the
   const icon = d.icon ?? style.icon;
   return (
     <>
-      <rect width={rect.width} height={rect.height} rx={6} style={{ fill: d.fill ?? style.fill, stroke, strokeWidth: 2 }} strokeDasharray={(d.dashed ?? style.dashed) ? "8 6" : undefined} />
+      <rect
+        width={rect.width}
+        height={rect.height}
+        rx={6}
+        style={{ fill: d.fill ?? style.fill, stroke, strokeWidth: 2 }}
+        strokeDasharray={(d.dashed ?? style.dashed) ? "8 6" : undefined}
+      />
       {!editing && (
         <g style={{ color: stroke }}>
           {icon && <image href={paintressClient.iconUrl(icon)} x={8} y={8} width={22} height={22} />}
@@ -258,10 +307,25 @@ function PoolBody({ item, rect, theme, editing }: { item: Item; rect: Rect; them
   const title = (item.data as { title?: string }).title ?? "";
   return (
     <>
-      <rect width={rect.width} height={rect.height} rx={4} fill={theme.dark ? "rgba(53,53,53,0.35)" : "rgba(255,255,255,0.4)"} stroke={theme.poolBorder} strokeWidth={2} />
+      <rect
+        width={rect.width}
+        height={rect.height}
+        rx={4}
+        fill={theme.dark ? "rgba(53,53,53,0.35)" : "rgba(255,255,255,0.4)"}
+        stroke={theme.poolBorder}
+        strokeWidth={2}
+      />
       <rect width={36} height={rect.height} fill={theme.laneTitleBg} stroke={theme.poolBorder} strokeWidth={2} rx={4} />
       {!editing && (
-        <text transform={`translate(18, ${rect.height / 2}) rotate(-90)`} textAnchor="middle" dominantBaseline="middle" fontSize={13} fontWeight={700} fill={theme.shapeText} className="pa-svg-text">
+        <text
+          transform={`translate(18, ${rect.height / 2}) rotate(-90)`}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fontSize={13}
+          fontWeight={700}
+          fill={theme.shapeText}
+          className="pa-svg-text"
+        >
           {title}
         </text>
       )}
@@ -273,10 +337,24 @@ function LaneBody({ item, rect, theme, editing }: { item: Item; rect: Rect; them
   const d = item.data as { title?: string; fill?: string };
   return (
     <>
-      <rect width={rect.width} height={rect.height} style={{ fill: d.fill ?? (theme.dark ? "rgba(165,160,168,0.07)" : "rgba(148,163,184,0.06)") }} stroke={theme.cardBorder} strokeWidth={1.5} />
+      <rect
+        width={rect.width}
+        height={rect.height}
+        style={{ fill: d.fill ?? (theme.dark ? "rgba(165,160,168,0.07)" : "rgba(148,163,184,0.06)") }}
+        stroke={theme.cardBorder}
+        strokeWidth={1.5}
+      />
       <rect x={-36} width={36} height={rect.height} fill={theme.laneTitleBg} stroke={theme.cardBorder} strokeWidth={1.5} />
       {!editing && (
-        <text transform={`translate(-18, ${rect.height / 2}) rotate(-90)`} textAnchor="middle" dominantBaseline="middle" fontSize={12} fontWeight={600} fill={theme.subText} className="pa-svg-text">
+        <text
+          transform={`translate(-18, ${rect.height / 2}) rotate(-90)`}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fontSize={12}
+          fontWeight={600}
+          fill={theme.subText}
+          className="pa-svg-text"
+        >
           {d.title}
         </text>
       )}

@@ -22,7 +22,11 @@ export function TrashPage() {
               <p className="text-[13.5px] text-ink-muted">Pages and databases you deleted, with everything inside them.</p>
             </div>
             {items.length ? (
-              <button type="button" onClick={() => window.confirm("Permanently delete everything in Trash?") && void garden.emptyTrash()} className="rounded-md border border-outline px-2.5 py-1 text-[13px] text-destructive hover:bg-destructive/10">
+              <button
+                type="button"
+                onClick={() => window.confirm("Permanently delete everything in Trash?") && void garden.emptyTrash()}
+                className="rounded-md border border-outline px-2.5 py-1 text-[13px] text-destructive hover:bg-destructive/10"
+              >
                 Empty trash
               </button>
             ) : null}
@@ -39,7 +43,10 @@ export function TrashPage() {
                 <IconButton title="Restore" onClick={() => void garden.restore(it.id)}>
                   <RotateCcw size={15} />
                 </IconButton>
-                <IconButton title="Delete forever" onClick={() => window.confirm(`Permanently delete “${it.title || "Untitled"}”?`) && void garden.deleteForever(it.id)}>
+                <IconButton
+                  title="Delete forever"
+                  onClick={() => window.confirm(`Permanently delete “${it.title || "Untitled"}”?`) && void garden.deleteForever(it.id)}
+                >
                   <Trash2 size={15} />
                 </IconButton>
               </div>

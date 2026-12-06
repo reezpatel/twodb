@@ -44,8 +44,7 @@ export function MessageRow(props: MessageRowProps) {
   // Cards/code/callouts already draw their own surface. Avoid wrapping a
   // stack of cards in another tinted box while keeping simple text bubble-like.
   const carriesOwnSurface =
-    m.authorType === "bot" &&
-    !!m.blocks?.some((block) => ["callout", "code", "link-card", "image", "status", "task-list"].includes(block.type));
+    m.authorType === "bot" && !!m.blocks?.some((block) => ["callout", "code", "link-card", "image", "status", "task-list"].includes(block.type));
 
   return (
     <div id={`post-${m.id}`} className="group/row py-0.5">
@@ -101,12 +100,7 @@ export function MessageRow(props: MessageRowProps) {
           {m.blocks?.length ? (
             <div className="flex min-w-0 flex-col gap-2">
               {m.blocks.map((block, index) => (
-                <BlockView
-                  key={index}
-                  block={block}
-                  resolveMention={props.resolveMention}
-                  onAction={(actionId, value) => props.onAction(m, actionId, value)}
-                />
+                <BlockView key={index} block={block} resolveMention={props.resolveMention} onAction={(actionId, value) => props.onAction(m, actionId, value)} />
               ))}
             </div>
           ) : (
@@ -129,9 +123,29 @@ export function MessageRow(props: MessageRowProps) {
             confirmingRollback ? (
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 <span className="text-muted-foreground">Hide this and everything after, and undo the work done since:</span>
-                <button type="button" className="rounded border border-border px-1.5 py-0.5 hover:bg-muted" onClick={() => { props.onRollback?.(m, false); setConfirmingRollback(false); }}>messages only</button>
-                <button type="button" className="rounded border border-border px-1.5 py-0.5 hover:bg-muted" onClick={() => { props.onRollback?.(m, true); setConfirmingRollback(false); }}>messages + files</button>
-                <button type="button" className="px-1 text-muted-foreground hover:text-foreground" onClick={() => setConfirmingRollback(false)}>cancel</button>
+                <button
+                  type="button"
+                  className="rounded border border-border px-1.5 py-0.5 hover:bg-muted"
+                  onClick={() => {
+                    props.onRollback?.(m, false);
+                    setConfirmingRollback(false);
+                  }}
+                >
+                  messages only
+                </button>
+                <button
+                  type="button"
+                  className="rounded border border-border px-1.5 py-0.5 hover:bg-muted"
+                  onClick={() => {
+                    props.onRollback?.(m, true);
+                    setConfirmingRollback(false);
+                  }}
+                >
+                  messages + files
+                </button>
+                <button type="button" className="px-1 text-muted-foreground hover:text-foreground" onClick={() => setConfirmingRollback(false)}>
+                  cancel
+                </button>
               </div>
             ) : (
               <button
@@ -146,7 +160,9 @@ export function MessageRow(props: MessageRowProps) {
           ) : null}
 
           {props.readOnly && m.sourceUrl ? (
-            <a href={m.sourceUrl} target="_blank" rel="noopener" className="text-[11px] text-primary hover:underline">View original</a>
+            <a href={m.sourceUrl} target="_blank" rel="noopener" className="text-[11px] text-primary hover:underline">
+              View original
+            </a>
           ) : null}
 
           {m.reactions.length ? (

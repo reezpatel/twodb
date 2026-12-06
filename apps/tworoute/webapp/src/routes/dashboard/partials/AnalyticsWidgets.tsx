@@ -32,13 +32,7 @@ export function TokensWidget({ rows }: { rows: SummaryRow[] }) {
   );
 }
 
-export function CostWidget({
-  rows,
-  modelsByConnection,
-}: {
-  rows: SummaryRow[];
-  modelsByConnection: Map<string, CachedModel[]>;
-}) {
+export function CostWidget({ rows, modelsByConnection }: { rows: SummaryRow[]; modelsByConnection: Map<string, CachedModel[]> }) {
   // cost = in/1M * priceIn + out/1M * priceOut, per model with cached prices.
   let cost = 0;
   const perModel: Array<{ model: string; cost: number }> = [];
@@ -80,9 +74,7 @@ export function StatusWidget({ rows }: { rows: SummaryRow[] }) {
       <Big unit="success">{rate.toFixed(1)}%</Big>
       <p className={`mt-3 flex items-center gap-2 text-[13px] ${hasErrors ? "text-warning" : "text-ink"}`}>
         <Dot tone={hasErrors ? "warn" : "ok"} pulse />
-        <span className="truncate">
-          {total === 0 ? "No calls in this window" : `${fmt(completed)} completed · ${fmt(failed)} failed`}
-        </span>
+        <span className="truncate">{total === 0 ? "No calls in this window" : `${fmt(completed)} completed · ${fmt(failed)} failed`}</span>
       </p>
       <dl className="mt-auto space-y-2">
         <Row value={fmt(total)}>
@@ -117,7 +109,8 @@ export function LatencyWidget({ rows }: { rows: SummaryRow[] }) {
   );
 }
 
-export function ModelsWidget({ rows }: { rows: SummaryRow[] }) {  // Per-model token share over 24h.
+export function ModelsWidget({ rows }: { rows: SummaryRow[] }) {
+  // Per-model token share over 24h.
   const byModel = new Map<string, number>();
   for (const r of rows) byModel.set(r.model, (byModel.get(r.model) ?? 0) + r.inputTokens + r.outputTokens);
   const entries = [...byModel.entries()].sort((a, b) => b[1] - a[1]);
@@ -219,10 +212,7 @@ export function ToolCallsWidget({ tools }: { tools: ToolStat[] }) {
           <tbody>
             {sorted.map((t, i) => (
               <tr key={t.name}>
-                <th
-                  scope="row"
-                  className={`w-[140px] truncate py-[6px] pr-3 font-normal ${i === 0 ? "text-ink" : "text-ink-muted"}`}
-                >
+                <th scope="row" className={`w-[140px] truncate py-[6px] pr-3 font-normal ${i === 0 ? "text-ink" : "text-ink-muted"}`}>
                   {t.name}
                 </th>
                 <td className="py-[6px]">
@@ -239,9 +229,7 @@ export function ToolCallsWidget({ tools }: { tools: ToolStat[] }) {
           </tbody>
         </table>
       ) : (
-        <p className="mt-auto text-[13px] text-ink-muted">
-          No tool invocations yet — assistant tool_calls and POST /tools/invoke land here.
-        </p>
+        <p className="mt-auto text-[13px] text-ink-muted">No tool invocations yet — assistant tool_calls and POST /tools/invoke land here.</p>
       )}
     </Shell>
   );

@@ -60,9 +60,7 @@ export function fieldExpr(f: FieldDef, ctx: ExprCtx, mode: "raw" | "display" = "
     case "number":
       return { sql: columnRef(f.id, ctx.s), type: "number" };
     case "checkbox":
-      return mode === "display"
-        ? { sql: sql`coalesce(${columnRef(f.id, ctx.s)}, false)`, type: "boolean" }
-        : { sql: columnRef(f.id, ctx.s), type: "boolean" };
+      return mode === "display" ? { sql: sql`coalesce(${columnRef(f.id, ctx.s)}, false)`, type: "boolean" } : { sql: columnRef(f.id, ctx.s), type: "boolean" };
     case "date":
       return { sql: columnRef(f.id, ctx.s), type: "date" };
     case "select":
@@ -76,8 +74,7 @@ export function fieldExpr(f: FieldDef, ctx: ExprCtx, mode: "raw" | "display" = "
       return { sql: columnRef(f.id, ctx.s), type: "array" };
     case "relation": {
       const ids = liveRelation(columnRef(f.id, ctx.s));
-      if (mode === "display")
-        return { sql: sql`array(select d.title from database_record d where d.id = any(${ids}) order by d.title)`, type: "array" };
+      if (mode === "display") return { sql: sql`array(select d.title from database_record d where d.id = any(${ids}) order by d.title)`, type: "array" };
       return { sql: ids, type: "array" };
     }
     case "rollup":

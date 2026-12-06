@@ -106,14 +106,10 @@ interface Box {
   h: number;
 }
 
-const overlaps = (a: Box, b: Box) =>
-  a.col < b.col + b.w && b.col < a.col + a.w && a.row < b.row + b.h && b.row < a.row + a.h;
+const overlaps = (a: Box, b: Box) => a.col < b.col + b.w && b.col < a.col + a.w && a.row < b.row + b.h && b.row < a.row + a.h;
 
 const contains = (outer: Box, inner: Box) =>
-  inner.col >= outer.col &&
-  inner.row >= outer.row &&
-  inner.col + inner.w <= outer.col + outer.w &&
-  inner.row + inner.h <= outer.row + outer.h;
+  inner.col >= outer.col && inner.row >= outer.row && inner.col + inner.w <= outer.col + outer.w && inner.row + inner.h <= outer.row + outer.h;
 
 function spanOf(item: WidgetItem, columns: number) {
   return { w: Math.min(SPANS[item.size].col, columns), h: SPANS[item.size].row };
@@ -190,8 +186,7 @@ function pack(items: WidgetItem[], columns: number): Placement[] {
         const c = i % columns;
         if (c + q.w > columns || r + q.h > height) continue;
         let free = true;
-        for (let y = r; y < r + q.h && free; y++)
-          for (let x = c; x < c + q.w && free; x++) if (cells[y * columns + x]) free = false;
+        for (let y = r; y < r + q.h && free; y++) for (let x = c; x < c + q.w && free; x++) if (cells[y * columns + x]) free = false;
         if (free) spot = i;
       }
       if (spot < 0 || rest.length > 0) {
@@ -228,9 +223,7 @@ function canonical(items: WidgetItem[], columns: number): WidgetItem[] {
   const places = layout(items, columns);
   if (places.length !== items.length) return items;
   const byId = new Map(items.map((item) => [item.id, item]));
-  const sorted = [...places]
-    .sort((a, b) => a.row - b.row || a.col - b.col)
-    .map((p) => byId.get(p.id) as WidgetItem);
+  const sorted = [...places].sort((a, b) => a.row - b.row || a.col - b.col).map((p) => byId.get(p.id) as WidgetItem);
   if (sorted.every((item, i) => item === items[i])) return items;
   const at = new Map(places.map((p) => [p.id, p]));
   const same = layout(sorted, columns).every((p) => {
@@ -293,12 +286,7 @@ function choose(home: Slot, candidates: Candidate[], cx: number, cy: number): Wi
   return pick;
 }
 
-function candidatesFor(
-  items: WidgetItem[],
-  id: string,
-  columns: number,
-  toSlot: (box: Box) => Slot,
-): Candidate[] {
+function candidatesFor(items: WidgetItem[], id: string, columns: number, toSlot: (box: Box) => Slot): Candidate[] {
   const places = layout(items, columns);
   const me = places.find((p) => p.id === id);
   if (!me) return [];
@@ -313,11 +301,7 @@ function candidatesFor(
       const group = places.filter((p) => overlaps(p, area));
       if (group.length < 2 || !group.every((p) => contains(area, p))) continue;
       const moved = places.map((p) =>
-        p.id === id
-          ? { ...p, col, row }
-          : group.includes(p)
-            ? { ...p, col: p.col - col + me.col, row: p.row - row + me.row }
-            : p,
+        p.id === id ? { ...p, col, row } : group.includes(p) ? { ...p, col: p.col - col + me.col, row: p.row - row + me.row } : p,
       );
       moved.sort((a, b) => a.row - b.row || a.col - b.col);
       out.push({ order: moved.map((p) => byId.get(p.id) as WidgetItem), slot: toSlot(area) });
@@ -627,9 +611,7 @@ export function DraggableWidgetGrid({
       frame.current = 0;
       const id = dragging.current;
       const { items: current, metrics: m } = latest.current;
-      const el = id
-        ? (grid.current?.querySelector(`[data-widget-id="${CSS.escape(id)}"]`) as HTMLElement | null)
-        : null;
+      const el = id ? (grid.current?.querySelector(`[data-widget-id="${CSS.escape(id)}"]`) as HTMLElement | null) : null;
       if (!id || !el || !m.columns) return;
       const now = performance.now();
       if (!force && now - lastMove.current < SETTLE_MS) {
@@ -639,12 +621,7 @@ export function DraggableWidgetGrid({
       const me = layout(current, m.columns).find((p) => p.id === id);
       if (!me) return;
       const r = el.getBoundingClientRect();
-      const order = choose(
-        toSlot(me),
-        candidatesFor(current, id, m.columns, toSlot),
-        r.left + r.width / 2,
-        r.top + r.height / 2,
-      );
+      const order = choose(toSlot(me), candidatesFor(current, id, m.columns, toSlot), r.left + r.width / 2, r.top + r.height / 2);
       if (!order) return;
       lastMove.current = now;
       commit(canonical(order, m.columns));
@@ -735,9 +712,7 @@ export function DraggableWidgetGrid({
   const domOrder = useRef(items.map((item) => item.id));
   for (const item of items) if (!domOrder.current.includes(item.id)) domOrder.current.push(item.id);
   const placementById = new Map(placements.map((p) => [p.id, p]));
-  const visualIndex = new Map(
-    [...placements].sort((a, b) => a.row - b.row || a.col - b.col).map((p, i) => [p.id, i]),
-  );
+  const visualIndex = new Map([...placements].sort((a, b) => a.row - b.row || a.col - b.col).map((p, i) => [p.id, i]));
 
   return (
     <MotionConfig reducedMotion="user">

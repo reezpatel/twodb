@@ -3,8 +3,24 @@ import { cloneOps, containerAt } from "./containers";
 import type { Item } from "@shared/model";
 
 const mk = (over: Partial<Item> & { id: string }): Item => ({
-  boardId: "b", key: null, type: "shape", parentId: null, x: 0, y: 0, width: 100, height: 60, zIndex: 0, locked: false, pinned: false, version: 1,
-  data: {}, createdBy: "u", updatedBy: "u", createdAt: "", updatedAt: "", ...over,
+  boardId: "b",
+  key: null,
+  type: "shape",
+  parentId: null,
+  x: 0,
+  y: 0,
+  width: 100,
+  height: 60,
+  zIndex: 0,
+  locked: false,
+  pinned: false,
+  version: 1,
+  data: {},
+  createdBy: "u",
+  updatedBy: "u",
+  createdAt: "",
+  updatedAt: "",
+  ...over,
 });
 const toMap = (items: Item[]) => new Map(items.map((i) => [i.id, i]));
 

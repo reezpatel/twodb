@@ -123,7 +123,14 @@ export function Composer(props: ComposerProps) {
           <CornerUpLeft size={12} className="shrink-0 text-muted-foreground" />
           <span className="shrink-0 font-medium text-primary">@{props.replyTo.authorName}</span>
           <span className="truncate text-muted-foreground">{props.replyTo.text.slice(0, 100) || "(attachments)"}</span>
-          <button type="button" className="ml-auto shrink-0 text-muted-foreground hover:text-foreground" onClick={props.onCancelReply} aria-label="Cancel reply"><X size={13} /></button>
+          <button
+            type="button"
+            className="ml-auto shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={props.onCancelReply}
+            aria-label="Cancel reply"
+          >
+            <X size={13} />
+          </button>
         </div>
       ) : null}
 
@@ -132,7 +139,13 @@ export function Composer(props: ComposerProps) {
           {attachments.map((asset) => (
             <span key={asset.id} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-xs">
               📎 {asset.filename}
-              <button type="button" onClick={() => setAttachments((current) => current.filter((item) => item.id !== asset.id))} aria-label={`Remove ${asset.filename}`}><X size={11} /></button>
+              <button
+                type="button"
+                onClick={() => setAttachments((current) => current.filter((item) => item.id !== asset.id))}
+                aria-label={`Remove ${asset.filename}`}
+              >
+                <X size={11} />
+              </button>
             </span>
           ))}
         </div>
@@ -173,7 +186,9 @@ export function Composer(props: ComposerProps) {
           </Button>
         </div>
         <div className="flex items-center justify-end border-t border-border/50 px-3 py-1 text-[10px] text-muted-foreground">
-          <span><kbd className="font-sans">Shift</kbd> + <kbd className="font-sans">Enter</kbd> for a new line</span>
+          <span>
+            <kbd className="font-sans">Shift</kbd> + <kbd className="font-sans">Enter</kbd> for a new line
+          </span>
         </div>
       </div>
     </div>

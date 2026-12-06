@@ -165,7 +165,10 @@ export const tworouteClient = {
   },
 
   /** 24h usage summary per (connection, model) — feeds every widget. */
-  analyticsSummary(connectionId?: string, days = 1): Promise<{
+  analyticsSummary(
+    connectionId?: string,
+    days = 1,
+  ): Promise<{
     since: string;
     days: number;
     rows: Array<{
@@ -195,7 +198,10 @@ export const tworouteClient = {
   },
 
   /** Daily call buckets per connection (up to a year), completed/failed split. */
-  analyticsCalls(connectionId?: string, days = 365): Promise<{
+  analyticsCalls(
+    connectionId?: string,
+    days = 365,
+  ): Promise<{
     since: string;
     days: number;
     buckets: Array<{ connectionId: string; day: string; calls: number; completed: number; failed: number }>;

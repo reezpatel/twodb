@@ -8,7 +8,17 @@ const W = 180;
 const H = 120;
 
 /** Miniature of the whole board; the rectangle is the current viewport. Drag/click to pan. */
-export const Minimap = memo(function Minimap({ map, viewport, viewportSize, onPan }: { map: ItemMap; viewport: Viewport; viewportSize: { width: number; height: number }; onPan(center: { x: number; y: number }): void }) {
+export const Minimap = memo(function Minimap({
+  map,
+  viewport,
+  viewportSize,
+  onPan,
+}: {
+  map: ItemMap;
+  viewport: Viewport;
+  viewportSize: { width: number; height: number };
+  onPan(center: { x: number; y: number }): void;
+}) {
   const { bounds, scale } = useMemo(() => {
     const rects = [...map.values()].filter((i) => i.type !== "edge").map((i) => absRect(map, i));
     const acc = { x: Infinity, y: Infinity, x2: -Infinity, y2: -Infinity };
@@ -25,7 +35,12 @@ export const Minimap = memo(function Minimap({ map, viewport, viewportSize, onPa
     return { bounds: { x: b.x - 50, y: b.y - 50 }, scale };
   }, [map]);
 
-  const toMini = (r: { x: number; y: number; width: number; height: number }) => ({ x: (r.x - bounds.x) * scale, y: (r.y - bounds.y) * scale, w: r.width * scale, h: r.height * scale });
+  const toMini = (r: { x: number; y: number; width: number; height: number }) => ({
+    x: (r.x - bounds.x) * scale,
+    y: (r.y - bounds.y) * scale,
+    w: r.width * scale,
+    h: r.height * scale,
+  });
   const viewRect = toMini({ x: viewport.x, y: viewport.y, width: viewportSize.width / viewport.zoom, height: viewportSize.height / viewport.zoom });
 
   const jump = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -34,7 +49,16 @@ export const Minimap = memo(function Minimap({ map, viewport, viewportSize, onPa
   };
 
   return (
-    <svg width={W} height={H} className="pa-minimap" onPointerDown={(e) => { e.stopPropagation(); jump(e); }} onPointerMove={(e) => e.buttons === 1 && jump(e)}>
+    <svg
+      width={W}
+      height={H}
+      className="pa-minimap"
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        jump(e);
+      }}
+      onPointerMove={(e) => e.buttons === 1 && jump(e)}
+    >
       <rect width={W} height={H} className="pa-minimap-bg" />
       {[...map.values()]
         .filter((i) => i.type !== "edge")

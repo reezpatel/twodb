@@ -4,8 +4,7 @@ import { chatSectionStyles } from "../chat-section.style";
 
 export function ChangesScreen({ events }: { events: CodeSessionEvent[] }) {
   const changes = events.filter(
-    (event): event is Extract<CodeSessionEvent, { type: "tool_result" }> =>
-      event.type === "tool_result" && (event.name === "write" || event.name === "patch"),
+    (event): event is Extract<CodeSessionEvent, { type: "tool_result" }> => event.type === "tool_result" && (event.name === "write" || event.name === "patch"),
   );
 
   return (

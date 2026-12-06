@@ -63,9 +63,10 @@ async function verifyAccessKey(ctx: Ctx, storageId: string, creds: { accessKeyId
 }
 
 function s3Error(reply: Parameters<typeof sendStoreError>[0], code: string, message: string, status: number) {
-  return reply.code(status).type("application/xml").send(
-    `<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>${code}</Code><Message>${message}</Message></Error>`,
-  );
+  return reply
+    .code(status)
+    .type("application/xml")
+    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>${code}</Code><Message>${message}</Message></Error>`);
 }
 
 function xmlEscape(s: string): string {
@@ -172,11 +173,7 @@ export function registerS3Routes(app: FastifyInstance, ctx: Ctx) {
 
 /** The S3 surface is credential-scoped, not gateway-auth-scoped — resolves the workspace through the storage row. */
 async function lookupWorkspace(ctx: Ctx, storageId: string): Promise<string | null> {
-  const row = await ctx.db
-    .selectFrom("drive_virtual_storage")
-    .select("workspace_id")
-    .where("id", "=", storageId)
-    .executeTakeFirst();
+  const row = await ctx.db.selectFrom("drive_virtual_storage").select("workspace_id").where("id", "=", storageId).executeTakeFirst();
   return row?.workspace_id ?? null;
 }
 
@@ -261,21 +258,13 @@ export function registerShareRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get("/shares/:token", async (req, reply) => {
     const { token } = req.params as { token: string };
-    const share = await db
-      .selectFrom("drive_share_link")
-      .selectAll()
-      .where("token", "=", token)
-      .executeTakeFirst();
+    const share = await db.selectFrom("drive_share_link").selectAll().where("token", "=", token).executeTakeFirst();
     if (!share) return reply.code(404).send({ error: "share not found" });
     if (share.expires_at && new Date(share.expires_at).getTime() < Date.now()) {
       return reply.code(410).send({ error: "share link expired" });
     }
 
-    const entry = await db
-      .selectFrom("drive_entry")
-      .selectAll()
-      .where("id", "=", share.entry_id)
-      .executeTakeFirst();
+    const entry = await db.selectFrom("drive_entry").selectAll().where("id", "=", share.entry_id).executeTakeFirst();
     if (!entry || entry.deleted_at) return reply.code(404).send({ error: "shared file is gone" });
 
     try {

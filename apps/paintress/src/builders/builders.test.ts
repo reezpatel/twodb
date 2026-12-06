@@ -47,11 +47,37 @@ describe("diagram builder", () => {
   });
 
   it("merge updates by key and keeps pinned positions", async () => {
-    const req = DiagramRequest.parse({ nodes: [{ key: "a", label: "A" }, { key: "b", label: "B" }] });
+    const req = DiagramRequest.parse({
+      nodes: [
+        { key: "a", label: "A" },
+        { key: "b", label: "B" },
+      ],
+    });
     const first = await buildDiagram(req, []);
     const items: Item[] = first.ops.flatMap((o) =>
       o.op === "create"
-        ? [{ ...o.item, id: o.item.id!, boardId: "b", key: o.item.key ?? null, parentId: null, width: 1, height: 1, zIndex: 0, locked: false, pinned: o.item.key === "a", version: 1, data: o.item.data, createdBy: "x", updatedBy: "x", createdAt: "", updatedAt: "", x: 500, y: 500 } as Item]
+        ? [
+            {
+              ...o.item,
+              id: o.item.id!,
+              boardId: "b",
+              key: o.item.key ?? null,
+              parentId: null,
+              width: 1,
+              height: 1,
+              zIndex: 0,
+              locked: false,
+              pinned: o.item.key === "a",
+              version: 1,
+              data: o.item.data,
+              createdBy: "x",
+              updatedBy: "x",
+              createdAt: "",
+              updatedAt: "",
+              x: 500,
+              y: 500,
+            } as Item,
+          ]
         : [],
     );
     const again = await buildDiagram(req, items);
@@ -77,8 +103,20 @@ describe("erd builder", () => {
     const plan = await buildErd(
       ErdRequest.parse({
         entities: [
-          { key: "users", columns: [{ name: "id", type: "uuid", pk: true }, { name: "email", type: "text", unique: true }] },
-          { key: "orders", columns: [{ name: "id", type: "uuid", pk: true }, { name: "user_id", type: "uuid", fk: "users.id" }] },
+          {
+            key: "users",
+            columns: [
+              { name: "id", type: "uuid", pk: true },
+              { name: "email", type: "text", unique: true },
+            ],
+          },
+          {
+            key: "orders",
+            columns: [
+              { name: "id", type: "uuid", pk: true },
+              { name: "user_id", type: "uuid", fk: "users.id" },
+            ],
+          },
         ],
       }),
       [],
@@ -98,13 +136,20 @@ describe("process builder", () => {
   it("places steps inside lanes inside a pool", async () => {
     const plan = await buildProcess(
       ProcessRequest.parse({
-        lanes: [{ key: "cust", title: "Customer" }, { key: "ops", title: "Ops" }],
+        lanes: [
+          { key: "cust", title: "Customer" },
+          { key: "ops", title: "Ops" },
+        ],
         steps: [
           { key: "s", lane: "cust", label: "Start", shape: "terminator" },
           { key: "t", lane: "ops", label: "Review", shape: "task" },
           { key: "d", lane: "ops", label: "OK?", shape: "decision" },
         ],
-        flows: [{ from: "s", to: "t" }, { from: "t", to: "d" }, { from: "d", to: "s", label: "no" }],
+        flows: [
+          { from: "s", to: "t" },
+          { from: "t", to: "d" },
+          { from: "d", to: "s", label: "no" },
+        ],
       }),
       [],
     );
@@ -112,7 +157,8 @@ describe("process builder", () => {
     expect(get("pool")).toBeTruthy();
     const t = get("t");
     expect(t && t.op === "create" && t.item.parentId).toBe(plan.keyToId["lane:ops"]);
-    const s = get("s"), d = get("d");
+    const s = get("s"),
+      d = get("d");
     // back-edge (d -> s) must not push s to the right of d
     expect(s && s.op === "create" && s.item.x).toBeLessThan(d && d.op === "create" ? d.item.x : 0);
   });

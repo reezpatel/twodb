@@ -183,7 +183,10 @@ export function convertValues(
         value = parts.length ? optionId(parts[0].split(",")[0]) : null;
         break;
       case "multi_select": {
-        const ids = parts.flatMap((p) => p.split(",")).map(optionId).filter((x): x is string => !!x);
+        const ids = parts
+          .flatMap((p) => p.split(","))
+          .map(optionId)
+          .filter((x): x is string => !!x);
         value = ids.length ? [...new Set(ids)] : null;
         break;
       }

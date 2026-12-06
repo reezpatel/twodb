@@ -48,7 +48,11 @@ export function DocEditor({ record, mode = "page" }: { record: RecordDetail; mod
       {trashed ? (
         <div className="flex items-center justify-center gap-3 bg-pin/90 px-4 py-2 text-[13px] font-medium text-paper">
           This page is in Trash.
-          <button type="button" onClick={() => void garden.restore(record.id)} className="flex items-center gap-1 rounded-md border border-paper/60 px-2 py-0.5 hover:bg-paper/10">
+          <button
+            type="button"
+            onClick={() => void garden.restore(record.id)}
+            className="flex items-center gap-1 rounded-md border border-paper/60 px-2 py-0.5 hover:bg-paper/10"
+          >
             <RotateCcw size={13} /> Restore
           </button>
           <button
@@ -67,7 +71,11 @@ export function DocEditor({ record, mode = "page" }: { record: RecordDetail; mod
           {record.icon ? (
             <Popover
               trigger={
-                <button type="button" disabled={!editable} className="relative mb-2 flex size-[72px] items-center justify-center rounded-lg text-[60px] leading-none hover:bg-ink/[0.05]">
+                <button
+                  type="button"
+                  disabled={!editable}
+                  className="relative mb-2 flex size-[72px] items-center justify-center rounded-lg text-[60px] leading-none hover:bg-ink/[0.05]"
+                >
                   {record.icon}
                 </button>
               }
@@ -78,12 +86,20 @@ export function DocEditor({ record, mode = "page" }: { record: RecordDetail; mod
           {editable ? (
             <div className="mb-1 flex h-7 gap-1 opacity-0 transition-opacity group-hover/head:opacity-100">
               {!record.icon ? (
-                <button type="button" onClick={() => setDecor({ icon: randomEmoji() })} className="flex items-center gap-1 rounded-md px-1.5 text-[13px] text-ink-muted hover:bg-ink/[0.05]">
+                <button
+                  type="button"
+                  onClick={() => setDecor({ icon: randomEmoji() })}
+                  className="flex items-center gap-1 rounded-md px-1.5 text-[13px] text-ink-muted hover:bg-ink/[0.05]"
+                >
                   <Smile size={14} /> Add icon
                 </button>
               ) : null}
               {!record.cover ? (
-                <button type="button" onClick={() => setDecor({ cover: COVER_PRESETS[Math.floor(Math.random() * COVER_PRESETS.length)] })} className="flex items-center gap-1 rounded-md px-1.5 text-[13px] text-ink-muted hover:bg-ink/[0.05]">
+                <button
+                  type="button"
+                  onClick={() => setDecor({ cover: COVER_PRESETS[Math.floor(Math.random() * COVER_PRESETS.length)] })}
+                  className="flex items-center gap-1 rounded-md px-1.5 text-[13px] text-ink-muted hover:bg-ink/[0.05]"
+                >
                   <ImageIcon size={14} /> Add cover
                 </button>
               ) : null}
@@ -133,4 +149,3 @@ export function DocEditor({ record, mode = "page" }: { record: RecordDetail; mod
     </div>
   );
 }
-

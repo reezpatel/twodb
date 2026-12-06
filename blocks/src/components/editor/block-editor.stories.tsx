@@ -1,12 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-  BlockEditor,
-  type DatabaseBlockProps,
-  type JSONContent,
-  type PageMentionProps,
-  type PageRef,
-} from "@twodb/editor";
+import { BlockEditor, type DatabaseBlockProps, type JSONContent, type PageMentionProps, type PageRef } from "@twodb/editor";
 import "@twodb/editor/block.css";
 
 const PAGES: PageRef[] = [
@@ -75,14 +69,18 @@ function DemoDatabase({ databaseId, viewId, editable, setViewId, remove }: Datab
       <div className="flex items-center justify-between border-b border-outline bg-stone px-3 py-2">
         <div>
           <p className="text-sm font-semibold">Project tasks</p>
-          <p className="text-xs text-ink-muted">{databaseId} · {viewId ?? "default view"}</p>
+          <p className="text-xs text-ink-muted">
+            {databaseId} · {viewId ?? "default view"}
+          </p>
         </div>
         {editable ? (
           <div className="flex gap-1">
             <button className="rounded border border-outline bg-paper px-2 py-1 text-xs" onClick={() => setViewId(viewId === "active" ? "all" : "active")}>
               Switch view
             </button>
-            <button className="rounded px-2 py-1 text-xs text-ink-muted hover:bg-paper" onClick={remove}>Remove</button>
+            <button className="rounded px-2 py-1 text-xs text-ink-muted hover:bg-paper" onClick={remove}>
+              Remove
+            </button>
           </div>
         ) : null}
       </div>
@@ -98,7 +96,12 @@ function DemoDatabase({ databaseId, viewId, editable, setViewId, remove }: Datab
 
 function DemoMention({ id, title }: PageMentionProps) {
   const page = PAGES.find((candidate) => candidate.id === id);
-  return <><span>{page?.icon ?? "📄"}</span><span>{page?.title ?? title}</span></>;
+  return (
+    <>
+      <span>{page?.icon ?? "📄"}</span>
+      <span>{page?.title ?? title}</span>
+    </>
+  );
 }
 
 function InteractiveBlockEditor({ initialContent = SAMPLE_DOC, editable = true }: { initialContent?: JSONContent; editable?: boolean }) {

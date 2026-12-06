@@ -5,7 +5,19 @@ import { FieldIcon } from "../fields/fieldMeta";
 import { FieldMenu, type FieldMenuActions } from "../fields/FieldMenu";
 
 /** Column header: click → field menu, drag the right edge → resize (persisted on release). */
-export function TableHeaderCell({ field, fields, width, onResize, actions }: { field: Field; fields: Field[]; width: number; onResize: (w: number) => void; actions: FieldMenuActions }) {
+export function TableHeaderCell({
+  field,
+  fields,
+  width,
+  onResize,
+  actions,
+}: {
+  field: Field;
+  fields: Field[];
+  width: number;
+  onResize: (w: number) => void;
+  actions: FieldMenuActions;
+}) {
   const [open, setOpen] = useState(false);
   const [live, setLive] = useState<number | null>(null);
   const start = useRef<{ x: number; w: number } | null>(null);
@@ -36,7 +48,11 @@ export function TableHeaderCell({ field, fields, width, onResize, actions }: { f
           <button type="button" className="flex h-[34px] w-full items-center gap-1.5 px-2 text-left text-[13px] text-ink-muted hover:bg-ink/[0.04]">
             <FieldIcon type={field.type} size={13} />
             <span className="truncate">{field.name}</span>
-            {field.error ? <span className="text-destructive" title={field.error}>!</span> : null}
+            {field.error ? (
+              <span className="text-destructive" title={field.error}>
+                !
+              </span>
+            ) : null}
           </button>
         }
       >

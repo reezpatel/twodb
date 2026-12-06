@@ -3,11 +3,13 @@
 Read this before touching anything in `blocks/`.
 
 ## What this package is
+
 The shared design system for every Twodb app: UI primitives, tokens, and the
 app shell (icon rail, nav sidebar, tabs) that every B+W app's frontend is
 built on top of.
 
 ## Before you add or change a component
+
 1. Read `CONVENTIONS.md` in this folder — **promotion rule** (don't add
    components here speculatively) and the **partials/hooks file-structure
    rule** (same rule applies here as in every app).
@@ -19,6 +21,7 @@ built on top of.
    one exists.
 
 ## Structure
+
 ```
 src/
 ├── components/
@@ -29,11 +32,13 @@ src/
 ```
 
 ## Build / dev
+
 - `pnpm --filter @twodb/blocks storybook` — Storybook dev server
 - `pnpm --filter @twodb/blocks build` — typecheck (no bundling; consumers
   import TS source directly via the `exports` map in `package.json`)
 
 ## Don't
+
 - Don't put business logic in anything under `components/`.
 - Don't import from any `apps/*` package here — dependency direction is
   one-way: apps depend on blocks, never the reverse.

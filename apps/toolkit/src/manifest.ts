@@ -5,64 +5,128 @@ const scope = z.object({ all: z.boolean(), ids: z.array(z.string()) });
 const mcpTransport = z.enum(["auto", "http", "sse"]);
 
 const mcpOut = z.object({
-  id: z.string(), name: z.string(), url: z.string(), transport: mcpTransport, headers: z.record(z.string(), z.string()),
-  enabled: z.boolean(), scope, agentIds: z.array(z.string()), createdAt: z.string(), updatedAt: z.string(),
+  id: z.string(),
+  name: z.string(),
+  url: z.string(),
+  transport: mcpTransport,
+  headers: z.record(z.string(), z.string()),
+  enabled: z.boolean(),
+  scope,
+  agentIds: z.array(z.string()),
+  createdAt: z.string(),
+  updatedAt: z.string(),
 });
 
 const fieldSpec = z.object({
-  key: z.string(), label: z.string(), secret: z.boolean().optional(), required: z.boolean().optional(),
-  optional: z.boolean().optional(), placeholder: z.string().optional(), help: z.string().optional(),
+  key: z.string(),
+  label: z.string(),
+  secret: z.boolean().optional(),
+  required: z.boolean().optional(),
+  optional: z.boolean().optional(),
+  placeholder: z.string().optional(),
+  help: z.string().optional(),
 });
 const paramSpec = z.object({
-  type: z.enum(["string", "number", "boolean", "enum", "date"]), description: z.string(),
-  required: z.boolean().optional(), options: z.array(z.string()).optional(),
+  type: z.enum(["string", "number", "boolean", "enum", "date"]),
+  description: z.string(),
+  required: z.boolean().optional(),
+  options: z.array(z.string()).optional(),
 });
 const templateOut = z.object({
-  id: z.string(), name: z.string(), description: z.string(), icon: z.string(), fields: z.array(fieldSpec),
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  icon: z.string(),
+  fields: z.array(fieldSpec),
   commands: z.array(z.object({ name: z.string(), description: z.string(), params: z.record(z.string(), paramSpec) })),
   broadcasts: z.array(z.object({ event: z.string(), description: z.string() })),
   pollIntervalMs: z.number().optional(),
 });
 
 const instanceOut = z.object({
-  id: z.string(), templateId: z.string(), name: z.string(), enabled: z.boolean(), scope, agentIds: z.array(z.string()),
-  healthStatus: z.enum(["ok", "running", "stopped", "action_required", "error"]).nullable(), healthError: z.string().nullable(), healthCheckedAt: z.string().nullable(),
+  id: z.string(),
+  templateId: z.string(),
+  name: z.string(),
+  enabled: z.boolean(),
+  scope,
+  agentIds: z.array(z.string()),
+  healthStatus: z.enum(["ok", "running", "stopped", "action_required", "error"]).nullable(),
+  healthError: z.string().nullable(),
+  healthCheckedAt: z.string().nullable(),
   /** Secret fields are masked (******); plain fields echo their value. */
   config: z.record(z.string(), z.string()),
-  createdAt: z.string(), updatedAt: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
 });
 
 const toolOut = z.object({
-  id: z.string(), instanceId: z.string(), instanceName: z.string(), templateId: z.string(),
-  name: z.string(), description: z.string(), params: z.record(z.string(), paramSpec),
+  id: z.string(),
+  instanceId: z.string(),
+  instanceName: z.string(),
+  templateId: z.string(),
+  name: z.string(),
+  description: z.string(),
+  params: z.record(z.string(), paramSpec),
 });
 
 const twodbToolOut = z.object({
-  key: z.string(), app: z.string(), appName: z.string(), name: z.string(), description: z.string(), method: z.string(), path: z.string(),
-  params: z.array(z.object({
-    name: z.string(), in: z.enum(["path", "query", "body"]), type: z.enum(["string", "number", "boolean", "array", "object"]),
-    description: z.string(), required: z.boolean(), options: z.array(z.string()).optional(),
-  })),
+  key: z.string(),
+  app: z.string(),
+  appName: z.string(),
+  name: z.string(),
+  description: z.string(),
+  method: z.string(),
+  path: z.string(),
+  params: z.array(
+    z.object({
+      name: z.string(),
+      in: z.enum(["path", "query", "body"]),
+      type: z.enum(["string", "number", "boolean", "array", "object"]),
+      description: z.string(),
+      required: z.boolean(),
+      options: z.array(z.string()).optional(),
+    }),
+  ),
 });
 
 const broadcastOut = z.object({
-  id: z.string(), instanceId: z.string(), event: z.string(), payload: z.unknown(), createdAt: z.string(),
+  id: z.string(),
+  instanceId: z.string(),
+  event: z.string(),
+  payload: z.unknown(),
+  createdAt: z.string(),
 });
 
 const queueOut = z.object({
-  id: z.string(), instanceId: z.string(), name: z.string(), createdBy: z.string().nullable(), createdAt: z.string(), pending: z.number(),
+  id: z.string(),
+  instanceId: z.string(),
+  name: z.string(),
+  createdBy: z.string().nullable(),
+  createdAt: z.string(),
+  pending: z.number(),
 });
 
 const queueItemOut = z.object({
-  id: z.string(), queueId: z.string(), event: z.string(), payload: z.unknown(), status: z.string(), createdAt: z.string(), deliveredAt: z.string().nullable(),
+  id: z.string(),
+  queueId: z.string(),
+  event: z.string(),
+  payload: z.unknown(),
+  status: z.string(),
+  createdAt: z.string(),
+  deliveredAt: z.string().nullable(),
 });
 const leasedQueueItemOut = queueItemOut.extend({
-  attempts: z.number(), leaseToken: z.string().nullable(), leaseExpiresAt: z.string().nullable(),
+  attempts: z.number(),
+  leaseToken: z.string().nullable(),
+  leaseExpiresAt: z.string().nullable(),
 });
 
 const leaseMs = z.number().int().min(1_000).max(3_600_000).optional();
 const leaseActionRequest = z.object({
-  instanceId: z.string(), name: z.string(), itemId: z.string(), leaseToken: z.string(),
+  instanceId: z.string(),
+  name: z.string(),
+  itemId: z.string(),
+  leaseToken: z.string(),
 });
 
 export const toolkitManifest = defineAppManifest({
@@ -70,7 +134,8 @@ export const toolkitManifest = defineAppManifest({
   slug: "toolkit",
   version: "0.1.0",
   shape: "backend+webapp",
-  description: "Central host for external MCP servers and API connectors — connector instances expose invocable tools and background broadcasts (with optional durable queues).",
+  description:
+    "Central host for external MCP servers and API connectors — connector instances expose invocable tools and background broadcasts (with optional durable queues).",
   capabilities: [],
   coreDeps: ["core-data", "core-platform", "core-async"],
   basePath: "/apps/toolkit/api",
@@ -92,9 +157,13 @@ export const toolkitManifest = defineAppManifest({
       auth: "session-or-apiKey",
       description: "Registers an external MCP server (http/sse). Name must be unique in the workspace.",
       request: z.object({
-        name: z.string(), url: z.string(), transport: mcpTransport.optional(),
-        headers: z.record(z.string(), z.string()).optional(), enabled: z.boolean().optional(),
-        scope: scope.optional(), agentIds: z.array(z.string()).optional(),
+        name: z.string(),
+        url: z.string(),
+        transport: mcpTransport.optional(),
+        headers: z.record(z.string(), z.string()).optional(),
+        enabled: z.boolean().optional(),
+        scope: scope.optional(),
+        agentIds: z.array(z.string()).optional(),
       }),
       response: mcpOut,
     }),
@@ -105,8 +174,13 @@ export const toolkitManifest = defineAppManifest({
       auth: "session-or-apiKey",
       description: "Updates name/url/transport/headers/enabled/scope. Only provided fields change.",
       request: z.object({
-        id: z.string(), name: z.string().optional(), url: z.string().optional(), transport: mcpTransport.optional(),
-        headers: z.record(z.string(), z.string()).optional(), enabled: z.boolean().optional(), scope: scope.optional(),
+        id: z.string(),
+        name: z.string().optional(),
+        url: z.string().optional(),
+        transport: mcpTransport.optional(),
+        headers: z.record(z.string(), z.string()).optional(),
+        enabled: z.boolean().optional(),
+        scope: scope.optional(),
         agentIds: z.array(z.string()).optional(),
       }),
       response: mcpOut,
@@ -125,7 +199,7 @@ export const toolkitManifest = defineAppManifest({
       method: "POST",
       path: "/mcp/import",
       auth: "session-or-apiKey",
-      description: "Bulk-imports the standard `{ \"mcpServers\": { … } }` JSON (VS Code / Claude Desktop / Cursor). stdio entries are skipped.",
+      description: 'Bulk-imports the standard `{ "mcpServers": { … } }` JSON (VS Code / Claude Desktop / Cursor). stdio entries are skipped.',
       request: z.object({ json: z.unknown(), scope: scope.optional(), agentIds: z.array(z.string()).optional() }),
       response: z.object({
         created: z.array(mcpOut),
@@ -157,10 +231,16 @@ export const toolkitManifest = defineAppManifest({
       method: "POST",
       path: "/instances",
       auth: "session-or-apiKey",
-      description: "Configures a new instance of a connector template. Config values for secret fields are encrypted at rest. Runs healthCheck before saving; a failing check is a 502 unless force=true; an action_required outcome (a human must act, e.g. log in) is not a failure and the instance is still saved.",
+      description:
+        "Configures a new instance of a connector template. Config values for secret fields are encrypted at rest. Runs healthCheck before saving; a failing check is a 502 unless force=true; an action_required outcome (a human must act, e.g. log in) is not a failure and the instance is still saved.",
       request: z.object({
-        templateId: z.string(), name: z.string(), config: z.record(z.string(), z.string()),
-        enabled: z.boolean().optional(), scope: scope.optional(), agentIds: z.array(z.string()).optional(), force: z.boolean().optional(),
+        templateId: z.string(),
+        name: z.string(),
+        config: z.record(z.string(), z.string()),
+        enabled: z.boolean().optional(),
+        scope: scope.optional(),
+        agentIds: z.array(z.string()).optional(),
+        force: z.boolean().optional(),
       }),
       response: instanceOut,
     }),
@@ -178,10 +258,16 @@ export const toolkitManifest = defineAppManifest({
       method: "PATCH",
       path: "/instances/:id",
       auth: "session-or-apiKey",
-      description: "Updates name/config/enabled/scope. Secret fields left masked in the request keep their stored value. Re-runs healthCheck on config changes.",
+      description:
+        "Updates name/config/enabled/scope. Secret fields left masked in the request keep their stored value. Re-runs healthCheck on config changes.",
       request: z.object({
-        id: z.string(), name: z.string().optional(), config: z.record(z.string(), z.string()).optional(),
-        enabled: z.boolean().optional(), scope: scope.optional(), agentIds: z.array(z.string()).optional(), force: z.boolean().optional(),
+        id: z.string(),
+        name: z.string().optional(),
+        config: z.record(z.string(), z.string()).optional(),
+        enabled: z.boolean().optional(),
+        scope: scope.optional(),
+        agentIds: z.array(z.string()).optional(),
+        force: z.boolean().optional(),
       }),
       response: instanceOut,
     }),
@@ -219,7 +305,8 @@ export const toolkitManifest = defineAppManifest({
       method: "GET",
       path: "/tools",
       auth: "session-or-apiKey",
-      description: "Every available tool across enabled instances (optionally ?templateId= filters). Tool names are `<instance>_<command>` (slugified instance name — stable, id-free). Trusted app callers (e.g. Artisan) pass ?agentId= (+ x-twodb-space-ids via the gateway) to get only tools that agent may use; without it, the full workspace list returns.",
+      description:
+        "Every available tool across enabled instances (optionally ?templateId= filters). Tool names are `<instance>_<command>` (slugified instance name — stable, id-free). Trusted app callers (e.g. Artisan) pass ?agentId= (+ x-twodb-space-ids via the gateway) to get only tools that agent may use; without it, the full workspace list returns.",
       request: z.object({ templateId: z.string().optional(), agentId: z.string().optional() }),
       response: z.array(toolOut),
     }),
@@ -228,7 +315,8 @@ export const toolkitManifest = defineAppManifest({
       method: "POST",
       path: "/tools/:toolId/invoke",
       auth: "session-or-apiKey",
-      description: "Invokes a connector tool and returns `{ output }`. toolId is either the id form `<instanceId>.<command>` (webapp) or the agent-facing NAME `<instance>_<command>` — name-form calls should carry ?agentId= (Artisan sends it) so access lists are enforced. Required/number params validated by toolkit.",
+      description:
+        "Invokes a connector tool and returns `{ output }`. toolId is either the id form `<instanceId>.<command>` (webapp) or the agent-facing NAME `<instance>_<command>` — name-form calls should carry ?agentId= (Artisan sends it) so access lists are enforced. Required/number params validated by toolkit.",
       request: z.object({ toolId: z.string(), params: z.record(z.string(), z.unknown()).optional(), agentId: z.string().optional() }),
       response: z.object({ output: z.unknown() }),
     }),
@@ -238,7 +326,8 @@ export const toolkitManifest = defineAppManifest({
       method: "GET",
       path: "/twodb/tools",
       auth: "session-or-apiKey",
-      description: "The full TwoDB tool catalog: one tool per endpoint of every installed app (except toolkit), derived live from the control plane. Used by the configuration page; 403 when called with an agent context.",
+      description:
+        "The full TwoDB tool catalog: one tool per endpoint of every installed app (except toolkit), derived live from the control plane. Used by the configuration page; 403 when called with an agent context.",
       request: z.object({}),
       response: z.array(twodbToolOut),
     }),
@@ -265,7 +354,8 @@ export const toolkitManifest = defineAppManifest({
       method: "PUT",
       path: "/twodb/access/:scopeType/:scopeId",
       auth: "session-or-apiKey",
-      description: "Replaces the enabled TwoDB tools of one scope. Keys must exist in the catalog (400 otherwise); an empty list clears the scope. A tool is callable when enabled for the calling agent OR for the space of the call.",
+      description:
+        "Replaces the enabled TwoDB tools of one scope. Keys must exist in the catalog (400 otherwise); an empty list clears the scope. A tool is callable when enabled for the calling agent OR for the space of the call.",
       request: z.object({ scopeType: z.enum(["space", "agent"]), scopeId: z.string(), tools: z.array(z.string()) }),
       response: z.object({ scopeType: z.string(), scopeId: z.string(), tools: z.array(z.string()) }),
     }),
@@ -274,7 +364,8 @@ export const toolkitManifest = defineAppManifest({
       method: "GET",
       path: "/twodb/apps",
       auth: "session-or-apiKey",
-      description: "Agent-facing (needs ?agentId= + the call's space via x-twodb-space-ids or ?spaceId=): the apps that have at least one TwoDB tool enabled for this agent or space, with tool counts.",
+      description:
+        "Agent-facing (needs ?agentId= + the call's space via x-twodb-space-ids or ?spaceId=): the apps that have at least one TwoDB tool enabled for this agent or space, with tool counts.",
       request: z.object({ agentId: z.string(), spaceId: z.string().optional() }),
       response: z.array(z.object({ slug: z.string(), name: z.string(), tools: z.number() })),
     }),
@@ -301,8 +392,15 @@ export const toolkitManifest = defineAppManifest({
       method: "POST",
       path: "/twodb/apps/:app/tools/:tool/invoke",
       auth: "session-or-apiKey",
-      description: "Agent-facing: runs an enabled tool and returns `{ output }`. Toolkit acts machine-to-machine through the gateway in the workspace, attaching the call's space (x-twodb-space-ids). Params are validated against the tool (400); a tool not enabled for the agent or space answers 403; the app's own error status is passed through.",
-      request: z.object({ app: z.string(), tool: z.string(), params: z.record(z.string(), z.unknown()).optional(), agentId: z.string(), spaceId: z.string().optional() }),
+      description:
+        "Agent-facing: runs an enabled tool and returns `{ output }`. Toolkit acts machine-to-machine through the gateway in the workspace, attaching the call's space (x-twodb-space-ids). Params are validated against the tool (400); a tool not enabled for the agent or space answers 403; the app's own error status is passed through.",
+      request: z.object({
+        app: z.string(),
+        tool: z.string(),
+        params: z.record(z.string(), z.unknown()).optional(),
+        agentId: z.string(),
+        spaceId: z.string().optional(),
+      }),
       response: z.object({ output: z.unknown() }),
     }),
 
@@ -311,7 +409,8 @@ export const toolkitManifest = defineAppManifest({
       method: "GET",
       path: "/agents",
       auth: "session-or-apiKey",
-      description: "Proxies Artisan's agent list (id, name, type, description) for the workspace — the catalog the access picker builds from. 502 when Artisan is unreachable.",
+      description:
+        "Proxies Artisan's agent list (id, name, type, description) for the workspace — the catalog the access picker builds from. 502 when Artisan is unreachable.",
       request: z.object({}),
       response: z.object({ agents: z.array(z.object({ id: z.string(), name: z.string(), type: z.string(), description: z.string().nullable() })) }),
     }),
@@ -331,7 +430,8 @@ export const toolkitManifest = defineAppManifest({
       method: "GET",
       path: "/events/stream",
       auth: "session-or-apiKey",
-      description: "Server-sent events of broadcasts as they are emitted (one SSE `data:` line per event). Same filters as /events for the initial snapshot behavior — stream emits only new events.",
+      description:
+        "Server-sent events of broadcasts as they are emitted (one SSE `data:` line per event). Same filters as /events for the initial snapshot behavior — stream emits only new events.",
       request: z.object({ instanceId: z.string().optional(), event: z.string().optional() }),
       response: z.unknown(),
     }),
@@ -351,7 +451,8 @@ export const toolkitManifest = defineAppManifest({
       method: "POST",
       path: "/queues",
       auth: "session-or-apiKey",
-      description: "Requests a named durable queue for an instance's broadcasts — every emitted event is also inserted, so nothing is lost when a live broadcast is dropped. Idempotent per (instance, name).",
+      description:
+        "Requests a named durable queue for an instance's broadcasts — every emitted event is also inserted, so nothing is lost when a live broadcast is dropped. Idempotent per (instance, name).",
       request: z.object({ instanceId: z.string(), name: z.string() }),
       response: queueOut,
     }),
@@ -378,7 +479,8 @@ export const toolkitManifest = defineAppManifest({
       method: "POST",
       path: "/queues/:instanceId/:name/claim",
       auth: "session-or-apiKey",
-      description: "Atomically leases the oldest pending or expired processing item. Returns a lease token and increments attempts; concurrent consumers cannot claim the same item. leaseMs defaults to 30000 (1000–3600000).",
+      description:
+        "Atomically leases the oldest pending or expired processing item. Returns a lease token and increments attempts; concurrent consumers cannot claim the same item. leaseMs defaults to 30000 (1000–3600000).",
       request: z.object({ instanceId: z.string(), name: z.string(), leaseMs }),
       response: z.object({ item: leasedQueueItemOut.nullable() }),
     }),
@@ -396,7 +498,8 @@ export const toolkitManifest = defineAppManifest({
       method: "POST",
       path: "/queues/:instanceId/:name/nack",
       auth: "session-or-apiKey",
-      description: "Releases a processing item back to pending using its live lease token, making it immediately claimable. Returns 409 for a missing, stale, or expired lease.",
+      description:
+        "Releases a processing item back to pending using its live lease token, making it immediately claimable. Returns 409 for a missing, stale, or expired lease.",
       request: leaseActionRequest,
       response: z.object({ item: leasedQueueItemOut }),
     }),
@@ -405,7 +508,8 @@ export const toolkitManifest = defineAppManifest({
       method: "POST",
       path: "/queues/:instanceId/:name/heartbeat",
       auth: "session-or-apiKey",
-      description: "Extends a live processing lease using its token. leaseMs defaults to 30000 (1000–3600000). Returns 409 for a missing, stale, or expired lease.",
+      description:
+        "Extends a live processing lease using its token. leaseMs defaults to 30000 (1000–3600000). Returns 409 for a missing, stale, or expired lease.",
       request: leaseActionRequest.extend({ leaseMs }),
       response: z.object({ item: leasedQueueItemOut }),
     }),

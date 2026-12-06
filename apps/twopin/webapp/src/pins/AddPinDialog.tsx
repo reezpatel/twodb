@@ -22,7 +22,10 @@ export function AddPinDialog(props: AddPinDialogProps) {
 
   useEffect(() => {
     if (props.open) {
-      void twopinClient.listTags().then((ts) => setSuggestions(ts.map((t) => t.tag))).catch(() => {});
+      void twopinClient
+        .listTags()
+        .then((ts) => setSuggestions(ts.map((t) => t.tag)))
+        .catch(() => {});
     }
   }, [props.open]);
   return (
@@ -79,13 +82,7 @@ export function AddPinDialog(props: AddPinDialogProps) {
                     </>
                   )}
                 </button>
-                <input
-                  ref={state.fileRef}
-                  type="file"
-                  accept="image/*,video/*"
-                  hidden
-                  onChange={(e) => state.setFile(e.target.files?.[0] ?? null)}
-                />
+                <input ref={state.fileRef} type="file" accept="image/*,video/*" hidden onChange={(e) => state.setFile(e.target.files?.[0] ?? null)} />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="pin-title">Title (optional)</Label>
@@ -150,4 +147,3 @@ function TabButton({ active, onClick, icon: Icon, children }: { active: boolean;
     </button>
   );
 }
-

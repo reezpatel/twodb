@@ -13,7 +13,6 @@ async function main() {
   const server = await buildServer({ ...config, DATABASE_URL: twodb.config.postgres.connectionString, TWODB_DATA_KEY: twodb.dataKey ?? config.TWODB_DATA_KEY });
   await server.listen({ port: config.PORT, host: "0.0.0.0" });
   server.log.info(`TwoDoo listening on :${config.PORT}`);
-
 }
 
 main().catch((err) => {

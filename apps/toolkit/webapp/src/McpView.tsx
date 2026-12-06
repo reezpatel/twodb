@@ -7,7 +7,14 @@ import type { ToolkitData } from "./hooks/useToolkitData.js";
  * MCP main view: list of registered servers (select one for detail); empty
  * state offers add. Add/edit/import live in the shell header + dialogs.
  */
-export function McpView({ data, active, onSelect, onNew, onEdit, onDelete }: {
+export function McpView({
+  data,
+  active,
+  onSelect,
+  onNew,
+  onEdit,
+  onDelete,
+}: {
   data: ToolkitData;
   active: McpServer | null;
   onSelect: (server: McpServer) => void;
@@ -41,10 +48,18 @@ function McpDetail({ server, spaces, onEdit, onDelete }: { server: McpServer; sp
           <p className="break-all font-mono text-[12px] text-ink-muted">{server.url}</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <button type="button" onClick={onEdit} className="rounded-md border border-outline/60 px-2.5 py-1.5 text-[12px] text-ink-muted hover:border-outline-strong hover:text-ink">
+          <button
+            type="button"
+            onClick={onEdit}
+            className="rounded-md border border-outline/60 px-2.5 py-1.5 text-[12px] text-ink-muted hover:border-outline-strong hover:text-ink"
+          >
             Edit
           </button>
-          <button type="button" onClick={onDelete} className="rounded-md border border-outline/60 px-2.5 py-1.5 text-[12px] text-ink-muted hover:border-destructive hover:text-destructive">
+          <button
+            type="button"
+            onClick={onDelete}
+            className="rounded-md border border-outline/60 px-2.5 py-1.5 text-[12px] text-ink-muted hover:border-destructive hover:text-destructive"
+          >
             Delete
           </button>
         </div>
@@ -58,7 +73,11 @@ function McpDetail({ server, spaces, onEdit, onDelete }: { server: McpServer; sp
         <dd>{server.scope.all ? "all spaces" : server.scope.ids.map((id) => spaces.find((s) => s.id === id)?.name ?? id).join(", ")}</dd>
         <dt className="text-ink-muted">Headers</dt>
         <dd className="break-words font-mono text-[12px]">
-          {Object.keys(server.headers).length === 0 ? "—" : Object.entries(server.headers).map(([k]) => k).join(", ")}
+          {Object.keys(server.headers).length === 0
+            ? "—"
+            : Object.entries(server.headers)
+                .map(([k]) => k)
+                .join(", ")}
         </dd>
       </dl>
       <p className="text-[12px] text-ink-muted">

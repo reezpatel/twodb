@@ -37,16 +37,22 @@ export function EditorScreen(props: { sessionId: string }) {
     if (status.state !== "ready") return;
     let live = true;
     void gatewayToken().then((t) => {
-      if (live) setIframeSrc(`/api/sessions/${props.sessionId}/editor/?folder=${encodeURIComponent("/")}&cb=${Date.now()}&access_token=${encodeURIComponent(t)}`);
+      if (live)
+        setIframeSrc(`/api/sessions/${props.sessionId}/editor/?folder=${encodeURIComponent("/")}&cb=${Date.now()}&access_token=${encodeURIComponent(t)}`);
     });
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   }, [status.state, props.sessionId]);
 
   useEffect(() => {
     void refresh();
-    const t = setInterval(() => {
-      void refresh();
-    }, status.state === "installing" || status.state === "idle" ? 1500 : 4000);
+    const t = setInterval(
+      () => {
+        void refresh();
+      },
+      status.state === "installing" || status.state === "idle" ? 1500 : 4000,
+    );
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refresh, status.state]);
@@ -83,14 +89,7 @@ export function EditorScreen(props: { sessionId: string }) {
   };
 
   if (status.state === "ready" && iframeSrc) {
-    return (
-      <iframe
-        src={iframeSrc}
-        className="h-full w-full border-0"
-        title="Code editor"
-        allow="clipboard-read; clipboard-write"
-      />
-    );
+    return <iframe src={iframeSrc} className="h-full w-full border-0" title="Code editor" allow="clipboard-read; clipboard-write" />;
   }
 
   return (
@@ -100,8 +99,8 @@ export function EditorScreen(props: { sessionId: string }) {
         <>
           <p className="text-sm font-medium">VS Code Server isn't installed on this runner</p>
           <p className="max-w-sm text-xs text-ink-muted">
-            The editor runs on the runner as a local <code>code-server</code> process — downloaded as a standalone
-            tarball (~60MB, no admin rights needed) on first use.
+            The editor runs on the runner as a local <code>code-server</code> process — downloaded as a standalone tarball (~60MB, no admin rights needed) on
+            first use.
           </p>
           <button
             type="button"
@@ -114,9 +113,7 @@ export function EditorScreen(props: { sessionId: string }) {
       ) : status.state === "installing" || status.state === "idle" || status.state === "starting" ? (
         <>
           <Loader2 size={20} className="animate-spin text-ink-muted" />
-          <p className="text-sm text-ink-muted">
-            {status.state === "installing" ? "Installing code-server…" : "Starting code-server…"}
-          </p>
+          <p className="text-sm text-ink-muted">{status.state === "installing" ? "Installing code-server…" : "Starting code-server…"}</p>
         </>
       ) : status.state === "unsupported" ? (
         <>
@@ -129,7 +126,9 @@ export function EditorScreen(props: { sessionId: string }) {
           <p className="text-sm font-medium text-destructive">Editor failed to start</p>
           {status.error ? <p className="max-w-md break-all text-xs text-ink-muted">{status.error}</p> : null}
           {error ? <p className="max-w-sm text-xs text-ink-muted">{error}</p> : null}
-          <button type="button" onClick={() => void refresh()} className="text-[13px] text-info hover:underline">Retry</button>
+          <button type="button" onClick={() => void refresh()} className="text-[13px] text-info hover:underline">
+            Retry
+          </button>
         </>
       )}
     </div>

@@ -46,16 +46,12 @@ export function DriveSidebar() {
                 <span className="shrink-0 text-[10px] text-muted-foreground">{formatFileSize(storage.usage.used)}</span>
               </button>
             ))}
-            {children.length === 0 && (
-              <p className="px-2 pb-1 text-[11px] text-muted-foreground/70">No virtual storages — create one in Settings.</p>
-            )}
+            {children.length === 0 && <p className="px-2 pb-1 text-[11px] text-muted-foreground/70">No virtual storages — create one in Settings.</p>}
           </div>
         );
       })}
       {!treeLoading && backends.length === 0 && (
-        <p className="px-2 text-xs text-muted-foreground">
-          No backends yet — add an S3 bucket or local path in Settings.
-        </p>
+        <p className="px-2 text-xs text-muted-foreground">No backends yet — add an S3 bucket or local path in Settings.</p>
       )}
 
       <div className="mt-auto flex flex-col gap-1 pt-4">

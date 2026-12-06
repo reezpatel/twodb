@@ -115,13 +115,7 @@ export async function applySchema(db: Kysely<TwoDriveDb>): Promise<void> {
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema
-    .createIndex("drive_backend_workspace_name_idx")
-    .ifNotExists()
-    .on("drive_backend")
-    .columns(["workspace_id", "name"])
-    .unique()
-    .execute();
+  await db.schema.createIndex("drive_backend_workspace_name_idx").ifNotExists().on("drive_backend").columns(["workspace_id", "name"]).unique().execute();
 
   await db.schema
     .createTable("drive_virtual_storage")
@@ -170,13 +164,7 @@ export async function applySchema(db: Kysely<TwoDriveDb>): Promise<void> {
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema
-    .createIndex("drive_entry_vs_path_idx")
-    .ifNotExists()
-    .on("drive_entry")
-    .columns(["virtual_storage_id", "path"])
-    .unique()
-    .execute();
+  await db.schema.createIndex("drive_entry_vs_path_idx").ifNotExists().on("drive_entry").columns(["virtual_storage_id", "path"]).unique().execute();
 
   await db.schema
     .createIndex("drive_entry_vs_deleted_updated_idx")
@@ -217,20 +205,9 @@ export async function applySchema(db: Kysely<TwoDriveDb>): Promise<void> {
     .addColumn("last_used_at", "timestamptz")
     .execute();
 
-  await db.schema
-    .createIndex("drive_access_key_vs_idx")
-    .ifNotExists()
-    .on("drive_access_key")
-    .columns(["virtual_storage_id"])
-    .execute();
+  await db.schema.createIndex("drive_access_key_vs_idx").ifNotExists().on("drive_access_key").columns(["virtual_storage_id"]).execute();
 
-  await db.schema
-    .createIndex("drive_access_key_key_idx")
-    .ifNotExists()
-    .on("drive_access_key")
-    .columns(["access_key_id"])
-    .unique()
-    .execute();
+  await db.schema.createIndex("drive_access_key_key_idx").ifNotExists().on("drive_access_key").columns(["access_key_id"]).unique().execute();
 
   await db.schema
     .createTable("drive_share_link")
@@ -244,11 +221,5 @@ export async function applySchema(db: Kysely<TwoDriveDb>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema
-    .createIndex("drive_share_link_token_idx")
-    .ifNotExists()
-    .on("drive_share_link")
-    .columns(["token"])
-    .unique()
-    .execute();
+  await db.schema.createIndex("drive_share_link_token_idx").ifNotExists().on("drive_share_link").columns(["token"]).unique().execute();
 }

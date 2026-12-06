@@ -1,0 +1,2 @@
+description = "Restore non-secret account metadata; tokens stay in native storage"
+command = "restoreSession"

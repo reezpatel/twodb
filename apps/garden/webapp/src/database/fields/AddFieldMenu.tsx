@@ -43,11 +43,23 @@ export function AddFieldMenu({ databaseId, onCreated }: { databaseId: string; on
         </div>
         <label className="flex items-center justify-between">
           Show on {target.title || "Untitled"} (two-way)
-          <input type="checkbox" checked={twoWay && target.id !== databaseId} disabled={target.id === databaseId} onChange={(e) => setTwoWay(e.target.checked)} className="accent-[var(--ion-deep)]" />
+          <input
+            type="checkbox"
+            checked={twoWay && target.id !== databaseId}
+            disabled={target.id === databaseId}
+            onChange={(e) => setTwoWay(e.target.checked)}
+            className="accent-[var(--ion-deep)]"
+          />
         </label>
         <button
           type="button"
-          onClick={() => void create("relation", { name: target.title || "Relation", config: { relation: { databaseId: target.id } }, twoWay: twoWay && target.id !== databaseId })}
+          onClick={() =>
+            void create("relation", {
+              name: target.title || "Relation",
+              config: { relation: { databaseId: target.id } },
+              twoWay: twoWay && target.id !== databaseId,
+            })
+          }
           className="h-7 w-full rounded-md bg-ink font-semibold text-paper"
         >
           Add relation

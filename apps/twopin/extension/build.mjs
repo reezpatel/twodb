@@ -4,7 +4,12 @@ import { cpSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 mkdirSync("dist", { recursive: true });
 await build({
   entryPoints: { background: "src/background.ts", popup: "src/popup.ts", full: "src/full.ts" },
-  bundle: true, format: "esm", target: "chrome110", outdir: "dist", minify: false, sourcemap: false,
+  bundle: true,
+  format: "esm",
+  target: "chrome110",
+  outdir: "dist",
+  minify: false,
+  sourcemap: false,
 });
 cpSync("public", "dist", { recursive: true });
 cpSync("manifest.json", "dist/manifest.json");

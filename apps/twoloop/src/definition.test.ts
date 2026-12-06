@@ -3,22 +3,35 @@ import { test } from "node:test";
 import { resolveMapping, topologicalNodes, validateDefinition, validateJson } from "./definition.js";
 import type { WorkflowDefinition } from "./types.js";
 
-const base = (): WorkflowDefinition => ({ nodes: [
-  { id: "t", key: "trigger", name: "Trigger", type: "trigger", position: { x: 0, y: 0 }, config: { kind: "manual" } },
-  { id: "s", key: "script", name: "Script", type: "script", position: { x: 1, y: 0 }, config: { code: "return input" } },
-], edges: [{ id: "e", source: "t", target: "s" }] });
+const base = (): WorkflowDefinition => ({
+  nodes: [
+    { id: "t", key: "trigger", name: "Trigger", type: "trigger", position: { x: 0, y: 0 }, config: { kind: "manual" } },
+    { id: "s", key: "script", name: "Script", type: "script", position: { x: 1, y: 0 }, config: { code: "return input" } },
+  ],
+  edges: [{ id: "e", source: "t", target: "s" }],
+});
 
 test("validates DAG and required node config", () => {
   assert.deepEqual(validateDefinition(base()), []);
-  const cycle = base(); cycle.edges.push({ id: "back", source: "s", target: "t" });
-  assert.ok(validateDefinition(cycle).some(e => e.includes("cycle")));
-  const disconnected = base(); disconnected.edges = [];
-  assert.ok(validateDefinition(disconnected).some(e => e.includes("incoming")));
+  const cycle = base();
+  cycle.edges.push({ id: "back", source: "s", target: "t" });
+  assert.ok(validateDefinition(cycle).some((e) => e.includes("cycle")));
+  const disconnected = base();
+  disconnected.edges = [];
+  assert.ok(validateDefinition(disconnected).some((e) => e.includes("incoming")));
 });
 
 test("resolves exact JSON references and interpolated strings", () => {
-  const context = { trigger: { payload: { id: 42, name: "Ada" } }, input: { ok: true }, nodes: { fetch: { output: { items: [1, 2] } } }, execution: { id: "e" } };
-  assert.deepEqual(resolveMapping({ id: "{{ $trigger.payload.id }}", text: "Hello {{ $trigger.payload.name }}", items: "{{ $nodes.fetch.output.items }}" }, context), { id: 42, text: "Hello Ada", items: [1, 2] });
+  const context = {
+    trigger: { payload: { id: 42, name: "Ada" } },
+    input: { ok: true },
+    nodes: { fetch: { output: { items: [1, 2] } } },
+    execution: { id: "e" },
+  };
+  assert.deepEqual(
+    resolveMapping({ id: "{{ $trigger.payload.id }}", text: "Hello {{ $trigger.payload.name }}", items: "{{ $nodes.fetch.output.items }}" }, context),
+    { id: 42, text: "Hello Ada", items: [1, 2] },
+  );
   assert.throws(() => resolveMapping("{{ $trigger.__proto__ }}", context), /Unsafe/);
   assert.throws(() => resolveMapping("{{ $unknown.id }}", context), /Unknown mapping root/);
   assert.equal(resolveMapping("User ${fetch.items}", context), "User [1,2]");
@@ -32,6 +45,8 @@ test("validates structured output", () => {
 });
 
 test("topological order puts dependencies first", () => {
-  assert.deepEqual(topologicalNodes(base()).map(n => n.id), ["t", "s"]);
+  assert.deepEqual(
+    topologicalNodes(base()).map((n) => n.id),
+    ["t", "s"],
+  );
 });
-

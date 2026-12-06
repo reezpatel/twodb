@@ -7,10 +7,7 @@ export interface FileEntry {
   contentType: string;
 }
 
-export type Resolution =
-  | { kind: "redirect"; location: string; status: number }
-  | { kind: "file"; file: FileEntry; status: 200 | 404 }
-  | { kind: "notfound" };
+export type Resolution = { kind: "redirect"; location: string; status: number } | { kind: "file"; file: FileEntry; status: 200 | 404 } | { kind: "notfound" };
 
 interface Compiled {
   re: RegExp;
@@ -30,12 +27,19 @@ export function compileGlob(glob: string): Compiled {
     if (c === "*") {
       if (glob[i + 1] === "*") {
         i++;
-        if (glob[i + 1] === "/") { i++; out += "(?:.*/)?"; } else out += ".*";
+        if (glob[i + 1] === "/") {
+          i++;
+          out += "(?:.*/)?";
+        } else out += ".*";
       } else out += "[^/]*";
     } else if (c === "?") out += "[^/]";
-    else if (c === "{") { braces++; out += "(?:"; }
-    else if (c === "}" && braces > 0) { braces--; out += ")"; }
-    else if (c === "," && braces > 0) out += "|";
+    else if (c === "{") {
+      braces++;
+      out += "(?:";
+    } else if (c === "}" && braces > 0) {
+      braces--;
+      out += ")";
+    } else if (c === "," && braces > 0) out += "|";
     else if (c === ":" && /[A-Za-z_]/.test(glob[i + 1] ?? "") && (i === 0 || glob[i - 1] === "/")) {
       let j = i + 1;
       while (j < glob.length && /[A-Za-z0-9_]/.test(glob[j]!)) j++;
@@ -55,7 +59,9 @@ export function matchGlob(glob: string, pathname: string): Record<string, string
   const m = re.exec(pathname);
   if (!m) return null;
   const out: Record<string, string> = {};
-  params.forEach((p, i) => { out[p] = m[i + 1] ?? ""; });
+  params.forEach((p, i) => {
+    out[p] = m[i + 1] ?? "";
+  });
   return out;
 }
 

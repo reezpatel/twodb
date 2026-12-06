@@ -30,7 +30,11 @@ export function RichTextEditor({ minimal, bare, className, ...opts }: RichTextEd
             const f = e.target.files?.[0];
             e.target.value = "";
             if (!f || !opts.onUploadImage) return;
-            editor.chain().focus().setImage({ src: await opts.onUploadImage(f), alt: f.name }).run();
+            editor
+              .chain()
+              .focus()
+              .setImage({ src: await opts.onUploadImage(f), alt: f.name })
+              .run();
           }}
         />
       ) : null}

@@ -9,7 +9,12 @@ import { Overlay, btnGhost, btnPrimary, inputCls, labelCls } from "./partials/ui
 const MASK = "••••••••";
 
 /** Configure (create) or edit a connector instance. Health-checks on save. */
-export function InstanceDialog({ data, template, initial, onClose }: {
+export function InstanceDialog({
+  data,
+  template,
+  initial,
+  onClose,
+}: {
   data: ToolkitData;
   template: ConnectorTemplate;
   initial: ConnectorInstance | null;
@@ -35,7 +40,8 @@ export function InstanceDialog({ data, template, initial, onClose }: {
   useEffect(() => {
     for (const f of template.fields) {
       if (f.type !== "select") continue;
-      toolkitClient.fieldOptions(template.id, f.key)
+      toolkitClient
+        .fieldOptions(template.id, f.key)
         .then((items) => setOptions((o) => ({ ...o, [f.key]: { items } })))
         .catch((e: Error) => setOptions((o) => ({ ...o, [f.key]: { items: [], error: e.message } })));
     }
@@ -75,18 +81,22 @@ export function InstanceDialog({ data, template, initial, onClose }: {
             </label>
             {f.type === "select" ? (
               <>
-                <select
-                  value={values[f.key] ?? ""}
-                  onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
-                  className={`${inputCls} mt-1`}
-                >
+                <select value={values[f.key] ?? ""} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} className={`${inputCls} mt-1`}>
                   <option value="">{options[f.key] ? "Select…" : "Loading…"}</option>
                   {/* keep a saved value visible even when its runner is currently offline */}
-                  {values[f.key] && !options[f.key]?.items.some((o) => o.value === values[f.key]) ? <option value={values[f.key]}>{values[f.key]} (offline)</option> : null}
-                  {options[f.key]?.items.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  {values[f.key] && !options[f.key]?.items.some((o) => o.value === values[f.key]) ? (
+                    <option value={values[f.key]}>{values[f.key]} (offline)</option>
+                  ) : null}
+                  {options[f.key]?.items.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
                 </select>
                 {options[f.key]?.error ? <p className="mt-1 text-[11px] text-destructive">{options[f.key]!.error}</p> : null}
-                {options[f.key] && !options[f.key]!.error && options[f.key]!.items.length === 0 ? <p className="mt-1 text-[11px] text-ink-muted">{f.emptyHelp ?? "No options available."}</p> : null}
+                {options[f.key] && !options[f.key]!.error && options[f.key]!.items.length === 0 ? (
+                  <p className="mt-1 text-[11px] text-ink-muted">{f.emptyHelp ?? "No options available."}</p>
+                ) : null}
               </>
             ) : (
               <input
@@ -132,7 +142,9 @@ export function InstanceDialog({ data, template, initial, onClose }: {
         ) : null}
 
         <div className="mt-1 flex justify-end gap-2">
-          <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
+          <button type="button" className={btnGhost} onClick={onClose}>
+            Cancel
+          </button>
           <button type="button" disabled={busy || !name.trim()} onClick={() => void save()} className={btnPrimary}>
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : null} {initial ? "Save" : "Create"}
           </button>

@@ -49,7 +49,7 @@ export function toolToNode(tool: ToolCallMeta, live = false): TraceNode {
       type: "terminal",
       status,
       durationMs,
-      command: typeof args.command === "string" ? args.command : (typeof args.jobId === "string" ? `${tool.name} ${args.jobId}` : tool.name),
+      command: typeof args.command === "string" ? args.command : typeof args.jobId === "string" ? `${tool.name} ${args.jobId}` : tool.name,
       output: tool.output ?? undefined,
       exitCode: failed ? 1 : 0,
     };

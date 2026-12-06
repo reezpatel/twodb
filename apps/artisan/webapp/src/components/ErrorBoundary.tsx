@@ -38,15 +38,10 @@ export class ErrorBoundary extends Component<Props, State> {
           {this.props.name ? `${this.props.name} crashed` : "Something crashed"}
         </div>
         <p className="break-all text-[12px] text-ink-muted">{this.state.error.message}</p>
-        <button
-          type="button"
-          onClick={this.reset}
-          className="rounded-md border border-outline px-2.5 py-1 text-[12px] text-ink hover:bg-surface-muted"
-        >
+        <button type="button" onClick={this.reset} className="rounded-md border border-outline px-2.5 py-1 text-[12px] text-ink hover:bg-surface-muted">
           Try again
         </button>
       </div>
     );
   }
 }
-

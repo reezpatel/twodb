@@ -10,6 +10,7 @@ registry (`/registry/spaces`), like TwoPlan.
   then `pnpm --filter @twodb/app-fincal dev`.
 
 ## Features
+
 - **Accounts**: bank, cash, UPI, wallet, credit cards (limit, utilisation, statement/due day, "pay bill" = transfer).
 - **Transactions**: expense / income / transfer, categories, payee, payment method (UPI/card/cash/…), tags, notes, CSV export.
 - **Budgets** (monthly per category) and **envelopes** (allocate, release, move, monthly fill; tag expenses to spend from one).

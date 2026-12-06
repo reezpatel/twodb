@@ -34,7 +34,11 @@ export const Collapsible: Story = {
     return (
       <div className="flex h-80 bg-stone">
         <div className="flex flex-1 flex-col gap-2 p-4">
-          <button type="button" onClick={() => setOpen((o) => !o)} className="w-fit rounded-[6px] border border-outline bg-paper px-2 py-1 text-[12px] text-ink">
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            className="w-fit rounded-[6px] border border-outline bg-paper px-2 py-1 text-[12px] text-ink"
+          >
             Toggle canvas
           </button>
           <div className="text-ink-muted">Main chat area.</div>

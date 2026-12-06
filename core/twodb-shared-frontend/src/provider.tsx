@@ -31,9 +31,15 @@ const Ctx = createContext<TwoDbAuth | null>(null);
  * Wrap the app once. Handles the ?code callback, restores the stored session, and installs an
  * auth-aware fetch so plain `fetch("/apps/<slug>/…")` calls carry the user's token.
  */
-export function TwoDbAuthProvider(props: { children: ReactNode; config?: TwoDbAuthConfig }) {
+export interface NativeAuthAdapter {
+  restore(): Promise<TwoDbUser | null>;
+  login(): Promise<void>;
+  logout(): Promise<void>;
+}
+
+export function TwoDbAuthProvider(props: { children: ReactNode; config?: TwoDbAuthConfig; nativeAuth?: NativeAuthAdapter }) {
   const cfg = useMemo(() => resolveConfig(props.config), [props.config]);
-  const tokenRef = useRef<string | null>(loadToken(cfg));
+  const tokenRef = useRef<string | null>(props.nativeAuth ? null : loadToken(cfg));
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUser] = useState<TwoDbUser | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +50,20 @@ export function TwoDbAuthProvider(props: { children: ReactNode; config?: TwoDbAu
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      if (props.nativeAuth) {
+        try {
+          const nativeUser = await props.nativeAuth.restore();
+          if (cancelled) return;
+          setUser(nativeUser);
+          setStatus(nativeUser ? "authenticated" : "unauthenticated");
+        } catch (err) {
+          if (!cancelled) {
+            setError(err instanceof Error ? err.message : String(err));
+            setStatus("unauthenticated");
+          }
+        }
+        return;
+      }
       try {
         await completeLoginIfCallback(cfg);
         tokenRef.current = loadToken(cfg);
@@ -63,10 +83,17 @@ export function TwoDbAuthProvider(props: { children: ReactNode; config?: TwoDbAu
     return () => {
       cancelled = true;
     };
-  }, [cfg]);
+  }, [cfg, props.nativeAuth]);
 
-  const login = useCallback(() => startLogin(cfg), [cfg]);
+  const login = useCallback(() => props.nativeAuth?.login() ?? startLogin(cfg), [cfg, props.nativeAuth]);
   const logout = useCallback(async () => {
+    if (props.nativeAuth) {
+      await props.nativeAuth.logout();
+      tokenRef.current = null;
+      setUser(null);
+      setStatus("unauthenticated");
+      return;
+    }
     const t = tokenRef.current;
     clearToken(cfg);
     tokenRef.current = null;

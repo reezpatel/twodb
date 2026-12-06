@@ -18,12 +18,7 @@ export function inScope<QB extends { where: (...a: any[]) => QB }>(qb: QB, scope
 
 export async function getRecord(db: Db, scope: Scope, id: string, opts: { includeDeleted?: boolean; kind?: DatabaseRecordRow["kind"] } = {}) {
   if (!isUuid(id)) return null;
-  let q = db
-    .selectFrom("database_record")
-    .selectAll()
-    .where("id", "=", id)
-    .where("workspace_id", "=", scope.workspaceId)
-    .where("space_id", "=", scope.spaceId);
+  let q = db.selectFrom("database_record").selectAll().where("id", "=", id).where("workspace_id", "=", scope.workspaceId).where("space_id", "=", scope.spaceId);
   if (!opts.includeDeleted) q = q.where("deleted_at", "is", null);
   if (opts.kind) q = q.where("kind", "=", opts.kind);
   return (await q.executeTakeFirst()) ?? null;
@@ -134,12 +129,26 @@ export async function insertView(db: Db, scope: Scope, databaseId: string, spec:
   const t = now();
   let position = spec.position;
   if (position === undefined) {
-    const r = await db.selectFrom("database_view").select(sql<number>`coalesce(max(position), 0) + 1`.as("p")).where("database_id", "=", databaseId).executeTakeFirst();
+    const r = await db
+      .selectFrom("database_view")
+      .select(sql<number>`coalesce(max(position), 0) + 1`.as("p"))
+      .where("database_id", "=", databaseId)
+      .executeTakeFirst();
     position = Number(r?.p ?? 1);
   }
   await db
     .insertInto("database_view")
-    .values({ id, workspace_id: scope.workspaceId, database_id: databaseId, name: spec.name, type: spec.type, position, config: (spec.config ?? {}) as Record<string, unknown>, created_at: t, updated_at: t })
+    .values({
+      id,
+      workspace_id: scope.workspaceId,
+      database_id: databaseId,
+      name: spec.name,
+      type: spec.type,
+      position,
+      config: (spec.config ?? {}) as Record<string, unknown>,
+      created_at: t,
+      updated_at: t,
+    })
     .execute();
   return id;
 }
@@ -174,7 +183,12 @@ export async function createDatabaseRecord(
   await createDynamicTable(db, id);
   const tags = await insertField(db, scope, id, { name: "Tags", type: "multi_select", config: { options: [] }, position: 1 });
   if (spec.isDefault) {
-    await insertView(db, scope, id, { name: "All docs", type: "list", position: 1, config: { sorts: [{ fieldId: "updated_time", direction: "desc" }], fields: [{ fieldId: tags.id }, { fieldId: "updated_time" }] } });
+    await insertView(db, scope, id, {
+      name: "All docs",
+      type: "list",
+      position: 1,
+      config: { sorts: [{ fieldId: "updated_time", direction: "desc" }], fields: [{ fieldId: tags.id }, { fieldId: "updated_time" }] },
+    });
     await insertView(db, scope, id, { name: "Table", type: "table", position: 2 });
   } else {
     await insertView(db, scope, id, { name: "Table", type: "table", position: 1 });

@@ -36,4 +36,3 @@ export function createNotifier(runtime: NotifyRuntime): Notifier {
     },
   };
 }
-

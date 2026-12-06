@@ -3,6 +3,7 @@
 Knowledge base (notes + Notion-style databases). Read `README.md` for the data model first.
 
 ## Rules
+
 - Endpoints: add/change the Zod schema in `src/schemas.ts` + `defineEndpoint` in `src/manifest.ts` first, then the route; run `pnpm gen:docs`. Never hand-edit `ENDPOINTS.md`/`endpoint.json`.
 - Identity comes only from gateway `x-twodb-*` headers (`src/gateway-context.ts`); the active space from `x-garden-space` (validated against `x-twodb-space-ids`). Every query must be scoped by `workspace_id` + `space_id` (`store/base.ts` helpers).
 - Dynamic SQL identifiers (`db_<uuid>` tables, `"<field uuid>"` columns) are only ever built through `domain/dynamic-table.ts` (`tableRef`, `columnRef`), which validate uuids. Never interpolate user strings into SQL; formula literals become bind parameters.

@@ -59,9 +59,7 @@ export function useResizableWidth(key: string, initial: number, min = 160, max: 
         role="separator"
         aria-orientation="vertical"
         onPointerDown={start}
-        className={`group relative z-20 w-2 shrink-0 cursor-col-resize touch-none ${
-          edge === "right" ? "order-last" : "order-first"
-        }`}
+        className={`group relative z-20 w-2 shrink-0 cursor-col-resize touch-none ${edge === "right" ? "order-last" : "order-first"}`}
         style={{ marginLeft: edge === "right" ? -4 : -4, marginRight: -4 }}
       >
         {/* wide invisible hit-target + a visible 1px divider that highlights on hover/active */}

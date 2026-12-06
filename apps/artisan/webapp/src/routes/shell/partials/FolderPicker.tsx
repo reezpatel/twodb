@@ -18,7 +18,12 @@ const parentOf = (p: string) => (p === "/" ? "/" : p.replace(/\/[^/]+\/?$/, "") 
  * `onChange` reports the chosen folder: the highlighted subfolder, else the
  * folder being viewed.
  */
-export function FolderPicker({ runner, startPath, onChange, className }: {
+export function FolderPicker({
+  runner,
+  startPath,
+  onChange,
+  className,
+}: {
   runner: string;
   startPath: string;
   onChange: (path: string | null) => void;
@@ -65,8 +70,7 @@ export function FolderPicker({ runner, startPath, onChange, className }: {
   const chosen = highlight ? (here ? join(here, highlight) : null) : error ? null : here;
   useEffect(() => onChange(chosen), [chosen, onChange]);
 
-  const navigate = (p: string) =>
-    setHistory((h) => ({ stack: [...h.stack.slice(0, h.index + 1), p], index: h.index + 1 }));
+  const navigate = (p: string) => setHistory((h) => ({ stack: [...h.stack.slice(0, h.index + 1), p], index: h.index + 1 }));
 
   const entries = useMemo(() => {
     const list = (listing?.entries ?? []).filter((e) => showHidden || !e.name.startsWith("."));
@@ -117,15 +121,28 @@ export function FolderPicker({ runner, startPath, onChange, className }: {
     }
   };
 
-  const btn = "flex size-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink disabled:pointer-events-none disabled:opacity-30";
+  const btn =
+    "flex size-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink disabled:pointer-events-none disabled:opacity-30";
 
   return (
     <div className={cn("flex min-h-0 flex-col overflow-hidden rounded-lg bg-surface-muted/40", className)}>
       <div className="flex shrink-0 items-center gap-0.5 px-1.5 py-1.5">
-        <button type="button" className={btn} aria-label="Back" disabled={history.index === 0} onClick={() => setHistory((h) => ({ ...h, index: h.index - 1 }))}>
+        <button
+          type="button"
+          className={btn}
+          aria-label="Back"
+          disabled={history.index === 0}
+          onClick={() => setHistory((h) => ({ ...h, index: h.index - 1 }))}
+        >
           <ChevronLeft className="size-4" />
         </button>
-        <button type="button" className={btn} aria-label="Forward" disabled={history.index >= history.stack.length - 1} onClick={() => setHistory((h) => ({ ...h, index: h.index + 1 }))}>
+        <button
+          type="button"
+          className={btn}
+          aria-label="Forward"
+          disabled={history.index >= history.stack.length - 1}
+          onClick={() => setHistory((h) => ({ ...h, index: h.index + 1 }))}
+        >
           <ChevronRight className="size-4" />
         </button>
         <button type="button" className={btn} aria-label="Up one level" disabled={!here || here === "/"} onClick={() => here && navigate(parentOf(here))}>
@@ -147,7 +164,17 @@ export function FolderPicker({ runner, startPath, onChange, className }: {
             if (e.key === "Escape") setDraft(null);
           }}
         />
-        <button type="button" className={btn} title="New folder" aria-label="New folder" disabled={!here || Boolean(error)} onClick={() => { setCreating(""); setCreateError(null); }}>
+        <button
+          type="button"
+          className={btn}
+          title="New folder"
+          aria-label="New folder"
+          disabled={!here || Boolean(error)}
+          onClick={() => {
+            setCreating("");
+            setCreateError(null);
+          }}
+        >
           <FolderPlus className="size-4" />
         </button>
       </div>
@@ -159,7 +186,9 @@ export function FolderPicker({ runner, startPath, onChange, className }: {
             <span className="text-ink-muted">Fix the path above and press Enter, or go back.</span>
           </div>
         ) : loading && !listing ? (
-          <div className="flex justify-center py-10"><Loader2 className="size-4 animate-spin text-ink-muted" /></div>
+          <div className="flex justify-center py-10">
+            <Loader2 className="size-4 animate-spin text-ink-muted" />
+          </div>
         ) : (
           <div className={cn("flex flex-col gap-px", loading && "pointer-events-none opacity-50")}>
             {creating !== null ? (
@@ -170,10 +199,18 @@ export function FolderPicker({ runner, startPath, onChange, className }: {
                   value={creating}
                   onChange={(e) => setCreating(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") { e.preventDefault(); void submitFolder(); }
-                    if (e.key === "Escape") { e.stopPropagation(); setCreating(null); }
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void submitFolder();
+                    }
+                    if (e.key === "Escape") {
+                      e.stopPropagation();
+                      setCreating(null);
+                    }
                   }}
-                  onBlur={() => { if (!creating.trim()) setCreating(null); }}
+                  onBlur={() => {
+                    if (!creating.trim()) setCreating(null);
+                  }}
                   placeholder="New folder name"
                   className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-muted/60"
                 />

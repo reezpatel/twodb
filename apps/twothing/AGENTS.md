@@ -4,6 +4,7 @@ Personal inventory management. **Implemented** — read `README.md` first for th
 feature map and file layout.
 
 ## Invariants (don't break these)
+
 - Label codes are allocated ONLY through `src/lib/code-pool.ts`
   (`generateCodes` / `autoCode`). Never insert into `tt_code` with a code that
   is on an item/place or was generated within `REISSUE_WINDOW_DAYS`. Tests in
@@ -17,6 +18,7 @@ feature map and file layout.
   to boot with it in production.
 
 ## Before writing any route
+
 - Add a `defineEndpoint(...)` to `src/manifest.ts` first (request/response
   Zod schemas + description) — this is the single source of truth
   `ENDPOINTS.md`/`endpoint.json` are generated from. Write the Fastify
@@ -38,12 +40,14 @@ feature map and file layout.
   apps; requests arriving via the gateway carry `x-gateway-verified`.
 
 ## Frontend (if this app has a webapp)
+
 Follow `blocks/CONVENTIONS.md` exactly: one component per file,
 `partials/` = dumb UI only, `hooks/` = all business logic with one holding
 hook per component. Don't add anything to `blocks/` speculatively — only
 once a second app needs the same component.
 
 ## Messaging
+
 If this app needs background jobs or cross-app notifications, declare them
 in `src/messages.ts` via `@twodb/core-async/registry`'s `defineJob`/
 `defineBroadcastEvent` — don't reach for Redis/NATS (v1 is Postgres-backed

@@ -317,13 +317,7 @@ export function TwoDooProvider(props: { children: ReactNode }) {
 
   const addChecklistItem = useCallback(async (taskId: string, content: string) => {
     const item = await twodooApi.addChecklistItem(taskId, content);
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId
-          ? { ...t, checklist: [...t.checklist, item], checklistTotal: t.checklistTotal + 1 }
-          : t,
-      ),
-    );
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, checklist: [...t.checklist, item], checklistTotal: t.checklistTotal + 1 } : t)));
   }, []);
 
   const toggleChecklistItem = useCallback(async (taskId: string, itemId: string, checked: boolean) => {

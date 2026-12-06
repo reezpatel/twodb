@@ -1,0 +1,280 @@
+import type * as http from "node:http";
+import type { Duplex } from "node:stream";
+import { Context, Effect } from "effect";
+import { WebSocketServer, type WebSocket } from "ws";
+import { AuthHeaders, verifyPluginInvocation } from "@twodb/plugin-protocol";
+import { DispatchRepository, friendlyName, newId, now, type RunnerRow } from "./repository.js";
+import { DispatchHub, type RunnerHub, type RunnerSocket } from "./hub.js";
+
+export interface DispatchWebsocket {
+  handleUpgrade(request: http.IncomingMessage, socket: Duplex, head: Buffer): void;
+  close(): Promise<void>;
+}
+
+export function createDispatchWebsocket(
+  runtime: import("effect").ManagedRuntime.ManagedRuntime<DispatchRepository | DispatchHub, unknown>,
+  invocationKey: string,
+): DispatchWebsocket {
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
+  const run = <A>(effect: Effect.Effect<A, unknown, DispatchRepository | DispatchHub>) => runtime.runPromise(effect as Effect.Effect<A, unknown, never>);
+  const closeSocket = (socket: Duplex, status: number, message: string) => {
+    if (!socket.destroyed) {
+      socket.write(`HTTP/1.1 ${status} ${message}\r\nConnection: close\r\n\r\n`);
+      socket.destroy();
+    }
+  };
+  return {
+    handleUpgrade(request, socket, head) {
+      const url = new URL(request.url ?? "/", "http://internal");
+      const path = url.pathname;
+      if (path !== "/runner-ws" && !/^\/runners\/[^/]+\/(term|proxy-ws)$/.test(path)) return closeSocket(socket, 404, "Not Found");
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        if (path === "/runner-ws")
+          void runnerConnection(ws, url, run).catch((error) => {
+            console.error(`[dispatch] runner connection: ${error instanceof Error ? error.stack : String(error)}`);
+            ws.close(1011, "runner connection failed");
+          });
+        else void browserConnection(ws, url, path, request, run, invocationKey).catch(() => ws.close(1011, "stream connection failed"));
+      });
+    },
+    close: async () => {
+      for (const client of wss.clients) client.close(1012, "Dispatch restarting");
+      await new Promise<void>((resolve) => wss.close(() => resolve()));
+    },
+  };
+}
+
+type Run = <A>(effect: Effect.Effect<A, unknown, DispatchRepository | DispatchHub>) => Promise<A>;
+const parse = (raw: unknown) => {
+  try {
+    return JSON.parse(String(raw)) as Record<string, any>;
+  } catch {
+    return null;
+  }
+};
+const authenticateInvocation = (request: http.IncomingMessage, invocationKey: string) => {
+  try {
+    const encoded = request.headers[AuthHeaders.invocation];
+    if (typeof encoded !== "string") return null;
+    return verifyPluginInvocation(JSON.parse(encoded), invocationKey, "dispatch");
+  } catch {
+    return null;
+  }
+};
+
+async function runnerConnection(ws: WebSocket, url: URL, run: Run) {
+  const early: unknown[] = [];
+  const onEarly = (raw: unknown) => early.push(raw);
+  ws.on("message", onEarly);
+  const repo = await run(DispatchRepository);
+  const hub = await run(DispatchHub);
+  const key = url.searchParams.get("key");
+  const enrollment = url.searchParams.get("enroll");
+  let runner: RunnerRow | undefined;
+  let runnerKey: string | null = null;
+  let initialHello: Record<string, any> | null = null;
+  if (enrollment) {
+    const token = await run(repo.enrollmentByKey(enrollment));
+    if (!token) return ws.close(4401, "unknown or expired enrollment token");
+    const hello = await firstHello(ws, early);
+    if (!hello) return ws.close(4400, "expected hello frame");
+    initialHello = hello;
+    let name = typeof hello.name === "string" ? hello.name.trim().slice(0, 80) : "";
+    if (name && (await run(repo.runnerByName(token.workspace_id, name)))) name = `${name}-${newId().slice(-4)}`;
+    const created = await run(
+      repo.createRunner({
+        workspaceId: token.workspace_id,
+        name: name || friendlyName(),
+        meta: validMeta(hello.meta),
+      }),
+    );
+    await run(repo.enrollmentUsed(token.id)).catch(() => undefined);
+    runner = created.runner;
+    runnerKey = created.key;
+  } else if (key) runner = await run(repo.runnerByKey(key));
+  if (!runner) return ws.close(4401, "missing or unknown runner key");
+  const identity = runner;
+  ws.off("message", onEarly);
+  ws.on("message", (raw) => {
+    const frame = parse(raw);
+    if (frame) void runnerFrame(ws, identity, frame, runnerKey, repo, hub, run);
+  });
+  const ping = setInterval(() => {
+    if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: "ping" }));
+  }, 10_000);
+  const disconnect = () => {
+    clearInterval(ping);
+    hub.drop(identity.id, ws);
+    hub.failRunner(identity.id);
+    void run(repo.updateRunner(identity.id, { status: "offline", last_seen_at: now() })).catch(() => undefined);
+  };
+  ws.once("close", disconnect);
+  ws.once("error", disconnect);
+  if (initialHello) await runnerFrame(ws, identity, initialHello, runnerKey, repo, hub, run);
+}
+
+function firstHello(ws: WebSocket, early: unknown[]): Promise<Record<string, any> | null> {
+  const buffered = early.map(parse).find((frame) => frame?.type === "hello");
+  if (buffered) return Promise.resolve(buffered);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      ws.off("message", onMessage);
+      resolve(null);
+    }, 5000);
+    const onMessage = (raw: unknown) => {
+      const frame = parse(raw);
+      if (frame?.type === "hello") {
+        clearTimeout(timer);
+        ws.off("message", onMessage);
+        resolve(frame);
+      }
+    };
+    ws.on("message", onMessage);
+  });
+}
+const validMeta = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
+
+async function runnerFrame(
+  ws: WebSocket,
+  runner: RunnerRow,
+  frame: Record<string, any>,
+  runnerKey: string | null,
+  repo: Context.Tag.Service<DispatchRepository>,
+  hub: RunnerHub,
+  run: Run,
+) {
+  const send = (body: Record<string, unknown>) => {
+    if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(body));
+  };
+  switch (frame.type) {
+    case "hello": {
+      if (typeof frame.name === "string" && frame.name.trim() && frame.name !== runner.name) {
+        const name = frame.name.trim().slice(0, 80);
+        const existing = await run(repo.runnerByName(runner.workspace_id, name)).catch(() => undefined);
+        if (existing && existing.id !== runner.id) return ws.close(4409, "runner name already taken");
+        await run(repo.updateRunner(runner.id, { name })).catch(() => undefined);
+        runner.name = name;
+      }
+      const live = hub.online(runner.workspace_id, runner.name);
+      hub.register({ runnerId: runner.id, workspaceId: runner.workspace_id, name: runner.name, socket: ws, lastSeen: Date.now() });
+      if (live && live.socket !== ws) live.socket.close(4000, "reconnected");
+      await run(repo.updateRunner(runner.id, { status: "online", last_seen_at: now(), meta_json: JSON.stringify(validMeta(frame.meta)) })).catch(
+        () => undefined,
+      );
+      send({ type: "helloAck", name: runner.name, workspaceId: runner.workspace_id, ...(runnerKey ? { runnerKey } : {}) });
+      runnerKey = null;
+      return;
+    }
+    case "pong":
+      return;
+    case "result":
+      hub.resolve(String(frame.callId), frame as any);
+      return;
+    case "output": {
+      const callId = String(frame.callId);
+      const event = { type: frame.done ? "done" : "output", callId, stream: frame.stream, chunk: frame.chunk, exitCode: frame.exitCode ?? null };
+      await run(repo.appendCallEvent(runner.workspace_id, runner.id, callId, event)).catch(() => undefined);
+      hub.publish(callId, event);
+      return;
+    }
+    case "jobLog": {
+      if (!hub.isOnline(runner.id)) return;
+      await run(
+        repo.appendJobLog(
+          runner.workspace_id,
+          runner.id,
+          String(frame.jobId),
+          Number(frame.seq),
+          frame.stream === "stderr" ? "stderr" : "stdout",
+          String(frame.line ?? ""),
+        ),
+      ).catch(() => undefined);
+      hub.publish(`job:${frame.jobId}`, frame as any);
+      return;
+    }
+    case "jobStatus": {
+      if (!hub.isOnline(runner.id) || !["completed", "failed", "terminated", "running"].includes(frame.status)) return;
+      await run(
+        repo.finishJob(runner.workspace_id, runner.id, String(frame.jobId), frame.status, typeof frame.exitCode === "number" ? frame.exitCode : null),
+      ).catch(() => undefined);
+      hub.publish(`job:${frame.jobId}`, frame as any);
+      return;
+    }
+    case "termData":
+    case "termClosed":
+    case "proxyWsData":
+    case "proxyWsClose":
+    case "proxyHttpResponse":
+    case "proxyHttpChunk":
+    case "proxyHttpEnd":
+      hub.publish(String(frame.callId), frame as any);
+      return;
+    case "pipelineUpload":
+      send({ type: "result", callId: frame.callId, error: "Pipeline uploads require a Toolkit bridge, which is not configured" });
+      return;
+    default:
+      return;
+  }
+}
+
+async function browserConnection(ws: WebSocket, url: URL, path: string, request: http.IncomingMessage, run: Run, invocationKey: string) {
+  const invocation = authenticateInvocation(request, invocationKey);
+  if (!invocation || Date.parse(invocation.deadline) <= Date.now()) return ws.close(4401, "unauthorized");
+  const workspaceId = invocation.actor.workspaceId;
+  const repo = await run(DispatchRepository);
+  const hub = await run(DispatchHub);
+  const callId = url.searchParams.get("callId") || newId();
+  let runner: RunnerSocket | undefined;
+  let open: Record<string, unknown>;
+  let writeType: string;
+  let closeType: string;
+  let dataType: string;
+  let closedType: string;
+  const terminal = path.match(/^\/runners\/([^/]+)\/term$/);
+  const proxy = path.match(/^\/runners\/([^/]+)\/proxy-ws$/);
+  if (terminal) {
+    runner = hub.online(workspaceId, decodeURIComponent(terminal[1]));
+    if (!runner) return ws.close(4409, "runner offline");
+    open = {
+      type: "termOpen",
+      command: url.searchParams.get("command") ?? "exec $SHELL",
+      cwd: url.searchParams.get("cwd") ?? "",
+      cols: Number(url.searchParams.get("cols") ?? 0),
+      rows: Number(url.searchParams.get("rows") ?? 0),
+    };
+    writeType = "termWrite";
+    closeType = "termClose";
+    dataType = "termData";
+    closedType = "termClosed";
+  } else if (proxy) {
+    runner = hub.online(workspaceId, decodeURIComponent(proxy[1]));
+    const port = Number(url.searchParams.get("port") ?? 0);
+    if (!runner || !port) return ws.close(4409, "runner offline");
+    open = { type: "proxyWsOpen", port, path: url.searchParams.get("path") ?? "/", headers: {} };
+    writeType = "proxyWsWrite";
+    closeType = "proxyWsClose";
+    dataType = "proxyWsData";
+    closedType = "proxyWsClose";
+  } else return ws.close(4404, "not found");
+  const ack = await hub.send(runner, { ...open, callId } as any, { timeoutMs: 15_000 }).catch(() => null);
+  if (!ack || ack.error) return ws.close(1011, String(ack?.error ?? "stream failed"));
+  const unsubscribe = hub.subscribe(callId, (frame) => {
+    if (frame.type === dataType && ws.readyState === ws.OPEN) ws.send(String(frame.data ?? frame.dataBase64 ?? ""));
+    else if (frame.type === closedType) ws.close();
+  });
+  ws.on("message", (raw) => {
+    const text = String(raw);
+    if (terminal && text.startsWith("{")) {
+      const message = parse(text);
+      if (message?.type === "termResize") {
+        void hub.send(runner!, { type: "termResize", callId, cols: message.cols, rows: message.rows }, { reply: false });
+        return;
+      }
+    }
+    void hub.send(runner!, { type: writeType, callId, ...(writeType === "proxyWsWrite" ? { dataBase64: text } : { data: text }) }, { reply: false });
+  });
+  ws.once("close", () => {
+    unsubscribe();
+    void hub.send(runner!, { type: closeType, callId }, { reply: false });
+  });
+}

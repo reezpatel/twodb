@@ -1,0 +1,53 @@
+import { LayoutDashboard, Plug } from "lucide-react";
+import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, NavSidebar, NavSidebarToggle, type NavGroupData } from "@twodb/blocks";
+import type { ReactNode } from "react";
+import type { Connection } from "../../../lib/router-client.js";
+
+export interface ShellChromeProps {
+  connections: Connection[];
+  activeId: string;
+  onSelect: (id: string) => void;
+  navOpen: boolean;
+  onToggleNav: () => void;
+  /** Overlay sheet visibility changes (backdrop click / Escape below lg). */
+  onNavOpenChange: (open: boolean) => void;
+  header: ReactNode;
+  /** Optional right-docked panel (connection detail) beside AppShellMain. */
+  sidebar?: ReactNode;
+  children: ReactNode;
+}
+
+/** Dumb chrome — nav (Dashboard + one entry per connection) and the shared header. The console owns
+ * identity, workspace switching, sign-out and install, so none of that lives here. */
+export function ShellChrome(props: ShellChromeProps) {
+  const groups: NavGroupData[] = [
+    { heading: "Overview", items: [{ id: "dashboard", title: "Dashboard", icon: LayoutDashboard }] },
+    { heading: "Connections", items: props.connections.map((c) => ({ id: c.name, title: c.name, icon: Plug })) },
+  ];
+
+  return (
+    <AppShell className="two-router-shell">
+      <AppShellBody>
+        <NavSidebar
+          variant="responsive"
+          open={props.navOpen}
+          onOpenChange={props.onNavOpenChange}
+          defaultWidth={240}
+          minWidth={200}
+          maxWidth={360}
+          groups={groups}
+          activeId={props.activeId}
+          onSelect={props.onSelect}
+        />
+        <AppShellMain>
+          <AppShellHeader className="h-14 gap-2 border-b border-outline px-4 sm:gap-3 sm:px-6">
+            <NavSidebarToggle open={props.navOpen} onToggle={props.onToggleNav} aria-label={props.navOpen ? "Hide navigation" : "Show navigation"} />
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">{props.header}</div>
+          </AppShellHeader>
+          <AppShellContent>{props.children}</AppShellContent>
+        </AppShellMain>
+        {props.sidebar}
+      </AppShellBody>
+    </AppShell>
+  );
+}

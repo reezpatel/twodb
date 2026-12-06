@@ -1,0 +1,23 @@
+{
+  "name": "@twodb/app-twochat-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "android:init": "tauri android init --ci --skip-targets-install",
+    "android:dev": "tauri android dev --skip-targets-install",
+    "android:build": "tauri android build --skip-targets-install",
+    "lint": "cargo check --manifest-path src-tauri/Cargo.toml"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-notification": "^2.8.1",
+    "livekit-client": "^2.26.2"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

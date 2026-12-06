@@ -12,7 +12,12 @@ export function ConnectedAppRow({ app, onChanged }: { app: RegisteredAppSummary;
       busy={busy || app.installStatus === "installing"}
       onAction={act}
       onRotateToken={async () => {
-        if (!confirm(`Rotate the token for "${app.slug}"? The current token stops working immediately${app.managed ? " and the container is restarted with the new one" : ""}.`)) return;
+        if (
+          !confirm(
+            `Rotate the token for "${app.slug}"? The current token stops working immediately${app.managed ? " and the container is restarted with the new one" : ""}.`,
+          )
+        )
+          return;
         try {
           const r = await rotate();
           if (r) {

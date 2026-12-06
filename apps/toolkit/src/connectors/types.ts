@@ -27,11 +27,17 @@ export type InstanceStatus = "ok" | "running" | "stopped" | "action_required" | 
 export class ActionRequiredError extends Error {
   readonly status = 409;
   readonly code = "action_required";
-  constructor(message: string) { super(message); this.name = "ActionRequiredError"; }
+  constructor(message: string) {
+    super(message);
+    this.name = "ActionRequiredError";
+  }
 }
 
 /** Optional return value of healthCheck: a status other than the default "ok". */
-export interface HealthResult { status?: InstanceStatus; message?: string }
+export interface HealthResult {
+  status?: InstanceStatus;
+  message?: string;
+}
 
 export interface ConnectorField {
   key: string;
@@ -54,7 +60,10 @@ export interface ConnectorCommand {
   name: string;
   description: string;
   /** JSON-schema-ish parameter docs — { key: {type, description, required?} }. */
-  params: Record<string, { type: "string" | "number" | "boolean" | "enum" | "date" | "asset" | "assets"; description: string; required?: boolean; options?: string[] }>;
+  params: Record<
+    string,
+    { type: "string" | "number" | "boolean" | "enum" | "date" | "asset" | "assets"; description: string; required?: boolean; options?: string[] }
+  >;
 }
 
 export interface BroadcastEventSpec {

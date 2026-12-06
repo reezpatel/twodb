@@ -1,15 +1,7 @@
 import type { CodeSession, CodeSessionEvent } from "../../../shared/api";
 import { sidebarStyles } from "./sidebar.style";
 
-export function Sidebar({
-  session,
-  events,
-  connectionName,
-}: {
-  session: CodeSession | null;
-  events: CodeSessionEvent[];
-  connectionName: string | null;
-}) {
+export function Sidebar({ session, events, connectionName }: { session: CodeSession | null; events: CodeSessionEvent[]; connectionName: string | null }) {
   const toolCalls = events.filter((event) => event.type === "tool_call");
   const commands = events.filter((event) => event.type === "tool_result" && event.name === "command");
   const errors = events.filter((event) => event.type === "error" || (event.type === "tool_result" && !event.ok));

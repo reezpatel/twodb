@@ -165,13 +165,10 @@ export const chatApi = {
 
   joinChannel: (id: string) => call<{ ok: boolean }>(`/channels/${id}/join`, { method: "POST" }),
 
-  openDm: (input: { listId?: string; userIds?: string[]; botIds?: string[] }) =>
-    call<Channel>("/dms", { method: "POST", body: JSON.stringify(input) }),
+  openDm: (input: { listId?: string; userIds?: string[]; botIds?: string[] }) => call<Channel>("/dms", { method: "POST", body: JSON.stringify(input) }),
 
   listMessages: (channelId: string, before?: string | null) =>
-    call<{ messages: Message[]; next: string | null }>(
-      `/channels/${channelId}/messages${before ? `?before=${encodeURIComponent(before)}` : ""}`,
-    ),
+    call<{ messages: Message[]; next: string | null }>(`/channels/${channelId}/messages${before ? `?before=${encodeURIComponent(before)}` : ""}`),
 
   postMessage: (channelId: string, input: { text?: string; blocks?: MessageBlock[]; replyToId?: string }) =>
     call<Message>(`/channels/${channelId}/messages`, { method: "POST", body: JSON.stringify(input) }),
@@ -200,11 +197,22 @@ export const chatApi = {
 
   getDraft: (channelId: string) => call<{ text: string }>(`/drafts/${channelId}`),
 
-  saveDraft: (channelId: string, text: string) =>
-    call<{ ok: boolean }>(`/drafts/${channelId}`, { method: "PUT", body: JSON.stringify({ text }) }),
+  saveDraft: (channelId: string, text: string) => call<{ ok: boolean }>(`/drafts/${channelId}`, { method: "PUT", body: JSON.stringify({ text }) }),
 
   markRead: (channelId: string, messageId: string | null) =>
     call<{ ok: boolean }>(`/channels/${channelId}/read`, { method: "POST", body: JSON.stringify({ messageId }) }),
+
+  inviteCall: (channelId: string, video: boolean) =>
+    call<import("./call-contract").CallInvite & { expiresAt: string }>(`/channels/${channelId}/call`, { method: "PUT", body: JSON.stringify({ video }) }),
+  startCall: async (channelId: string, video: boolean) => {
+    await call(`/channels/${channelId}/call`, { method: "PUT", body: JSON.stringify({ video }) });
+    return call<import("./call-contract").CallSession>(`/channels/${channelId}/call/join`, { method: "POST", body: JSON.stringify({ video }) });
+  },
+  joinCall: (channelId: string, video: boolean) =>
+    call<import("./call-contract").CallSession>(`/channels/${channelId}/call/join`, { method: "POST", body: JSON.stringify({ video }) }),
+  answerCall: (channelId: string, callId: string, video: boolean) =>
+    call<import("./call-contract").CallSession>(`/channels/${channelId}/call/join`, { method: "POST", body: JSON.stringify({ callId, video }) }),
+  endCall: (channelId: string) => call<{ ok: boolean }>(`/channels/${channelId}/call`, { method: "DELETE", body: "{}" }),
 
   uploadAssets: async (channelId: string, files: File[]): Promise<Asset[]> => {
     const body = new FormData();
@@ -221,8 +229,7 @@ export const chatApi = {
 
   listLists: () => call<ConversationList[]>("/lists"),
 
-  createList: (input: { name: string; spaceId?: string | null }) =>
-    call<ConversationList>("/lists", { method: "POST", body: JSON.stringify(input) }),
+  createList: (input: { name: string; spaceId?: string | null }) => call<ConversationList>("/lists", { method: "POST", body: JSON.stringify(input) }),
 
   updateList: (id: string, patch: { name?: string; spaceId?: string | null; position?: number }) =>
     call<{ ok: boolean }>(`/lists/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
@@ -231,25 +238,31 @@ export const chatApi = {
 
   listListConversations: (listId: string) => call<Channel[]>(`/lists/${listId}/conversations`),
 
-  createListConversation: (listId: string, input: {
-    name: string;
-    kind?: "channel" | "dm";
-    topic?: string;
-    isReadOnly?: boolean;
-    sourceProvider?: string;
-    sourceExternalId?: string;
-    sourceUrl?: string;
-    avatarUrl?: string;
-  }) => call<Channel>(`/lists/${listId}/conversations`, { method: "POST", body: JSON.stringify(input) }),
+  createListConversation: (
+    listId: string,
+    input: {
+      name: string;
+      kind?: "channel" | "dm";
+      topic?: string;
+      isReadOnly?: boolean;
+      sourceProvider?: string;
+      sourceExternalId?: string;
+      sourceUrl?: string;
+      avatarUrl?: string;
+    },
+  ) => call<Channel>(`/lists/${listId}/conversations`, { method: "POST", body: JSON.stringify(input) }),
 
-  importConversationMessages: (conversationId: string, messages: Array<{
-    externalId: string;
-    senderName: string;
-    senderAvatarUrl?: string;
-    text: string;
-    sourceUrl?: string;
-    sentAt: string;
-  }>) => call<{ inserted: number; duplicate: number }>(`/conversations/${conversationId}/import`, { method: "POST", body: JSON.stringify({ messages }) }),
+  importConversationMessages: (
+    conversationId: string,
+    messages: Array<{
+      externalId: string;
+      senderName: string;
+      senderAvatarUrl?: string;
+      text: string;
+      sourceUrl?: string;
+      sentAt: string;
+    }>,
+  ) => call<{ inserted: number; duplicate: number }>(`/conversations/${conversationId}/import`, { method: "POST", body: JSON.stringify({ messages }) }),
 };
 
 /** Derive the channel id from the notification's deep link (/chat?channel=<id>&message=<id>). */

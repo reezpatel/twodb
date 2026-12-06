@@ -1,14 +1,5 @@
 import { Download, LayoutDashboard, ListTree, Plug } from "lucide-react";
-import {
-  AppShell,
-  AppShellBody,
-  AppShellContent,
-  AppShellHeader,
-  AppShellMain,
-  NavSidebar,
-  NavSidebarToggle,
-  type NavGroupData,
-} from "@twodb/blocks";
+import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, NavSidebar, NavSidebarToggle, type NavGroupData } from "@twodb/blocks";
 import type { ReactNode } from "react";
 import type { Connection } from "../../../lib/tworoute-client.js";
 
@@ -44,9 +35,7 @@ export function ShellChrome(props: ShellChromeProps) {
     },
     {
       heading: "Connections",
-      items: [
-        ...props.connections.map((c) => ({ id: c.name, title: c.name, icon: Plug })),
-      ],
+      items: [...props.connections.map((c) => ({ id: c.name, title: c.name, icon: Plug }))],
     },
   ];
 

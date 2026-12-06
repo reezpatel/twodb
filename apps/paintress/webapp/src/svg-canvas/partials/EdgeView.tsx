@@ -31,7 +31,14 @@ export const EdgeView = memo(function EdgeView({ item, map, selected, onClick }:
     <g data-edge={item.id} onClick={(e) => onClick(e, item)} style={{ cursor: "pointer" }}>
       {/* fat invisible hit path */}
       <path d={path} fill="none" stroke="transparent" strokeWidth={20} />
-      <path d={path} fill="none" stroke={stroke} strokeWidth={selected ? width + 0.8 : width} strokeDasharray={dashed ? "7 5" : undefined} strokeLinecap="round" />
+      <path
+        d={path}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={selected ? width + 0.8 : width}
+        strokeDasharray={dashed ? "7 5" : undefined}
+        strokeLinecap="round"
+      />
       {d.endCap !== "none" && <polygon points={arrowHead(ends.b.p, ends.b.dir)} fill={stroke} />}
       {d.startCap === "arrow" && <polygon points={arrowHead(ends.a.p, ends.a.dir)} fill={stroke} />}
       {d.cardinality?.from && <CrowsFoot p={ends.a.p} dir={ends.a.dir} kind={d.cardinality.from as Cardinality} stroke={stroke} fill={theme.glyphFill} />}
@@ -83,9 +90,19 @@ function CrowsFoot({ p, dir, kind, stroke, fill }: { p: Point; dir: Point; kind:
   const px = { x: -dir.y, y: dir.x };
   const u = (t: number, s = 0): Point => ({ x: p.x + dir.x * t + px.x * s, y: p.y + dir.y * t + px.y * s });
   const parts: React.ReactNode[] = [];
-  if (kind === "one" || kind === "one_or_many") parts.push(<line key="bar" x1={u(10, -7).x} y1={u(10, -7).y} x2={u(10, 7).x} y2={u(10, 7).y} stroke={stroke} strokeWidth={1.6} />);
+  if (kind === "one" || kind === "one_or_many")
+    parts.push(<line key="bar" x1={u(10, -7).x} y1={u(10, -7).y} x2={u(10, 7).x} y2={u(10, 7).y} stroke={stroke} strokeWidth={1.6} />);
   if (kind === "many" || kind === "one_or_many" || kind === "zero_or_many")
-    parts.push(<path key="foot" d={`M ${p.x} ${p.y} L ${u(14, -7).x} ${u(14, -7).y} M ${p.x} ${p.y} L ${u(14, 7).x} ${u(14, 7).y}`} stroke={stroke} strokeWidth={1.6} fill="none" />);
-  if (kind === "zero_or_one" || kind === "zero_or_many") parts.push(<circle key="o" cx={u(12).x} cy={u(12).y} r={4} fill={fill} stroke={stroke} strokeWidth={1.6} />);
+    parts.push(
+      <path
+        key="foot"
+        d={`M ${p.x} ${p.y} L ${u(14, -7).x} ${u(14, -7).y} M ${p.x} ${p.y} L ${u(14, 7).x} ${u(14, 7).y}`}
+        stroke={stroke}
+        strokeWidth={1.6}
+        fill="none"
+      />,
+    );
+  if (kind === "zero_or_one" || kind === "zero_or_many")
+    parts.push(<circle key="o" cx={u(12).x} cy={u(12).y} r={4} fill={fill} stroke={stroke} strokeWidth={1.6} />);
   return <g>{parts}</g>;
 }

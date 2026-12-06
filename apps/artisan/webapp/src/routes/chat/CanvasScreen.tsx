@@ -28,7 +28,7 @@ export function CanvasScreen({ sessionId, onClose, hideHeader }: { sessionId: st
       if (!response.ok) return;
       const rows = (await response.json()) as CanvasDocument[];
       setDocuments(rows);
-      setSelectedId((current) => (current && rows.some((row) => row.id === current) ? current : rows[0]?.id ?? null));
+      setSelectedId((current) => (current && rows.some((row) => row.id === current) ? current : (rows[0]?.id ?? null)));
     } finally {
       setLoading(false);
     }
@@ -49,21 +49,23 @@ export function CanvasScreen({ sessionId, onClose, hideHeader }: { sessionId: st
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {hideHeader ? null : <div className="flex shrink-0 items-center gap-2 border-b border-outline px-3 py-2">
-        <Palette className="size-4 shrink-0 text-ink-muted" />
-        <span className="text-[13px] font-medium">Canvas</span>
-        {onClose ? (
-          <button
-            type="button"
-            aria-label="Back to sidebar"
-            title="Back to sidebar"
-            onClick={onClose}
-            className="ml-auto rounded-md p-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
-          >
-            <X className="size-4" />
-          </button>
-        ) : null}
-      </div>}
+      {hideHeader ? null : (
+        <div className="flex shrink-0 items-center gap-2 border-b border-outline px-3 py-2">
+          <Palette className="size-4 shrink-0 text-ink-muted" />
+          <span className="text-[13px] font-medium">Canvas</span>
+          {onClose ? (
+            <button
+              type="button"
+              aria-label="Back to sidebar"
+              title="Back to sidebar"
+              onClick={onClose}
+              className="ml-auto rounded-md p-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+            >
+              <X className="size-4" />
+            </button>
+          ) : null}
+        </div>
+      )}
       {documents.length > 1 ? (
         <div className="flex shrink-0 flex-wrap gap-1 border-b border-outline px-2 py-1.5">
           {documents.map((document) => (
@@ -97,7 +99,9 @@ export function CanvasScreen({ sessionId, onClose, hideHeader }: { sessionId: st
             </div>
             <div className="text-[15px] font-normal">{loading ? "Loading canvas…" : "No canvas documents yet"}</div>
             {!loading ? (
-              <div className="max-w-sm text-sm font-light text-ink-muted">Ask the agent to create a document in Canvas. Documents created with update_canvas appear here.</div>
+              <div className="max-w-sm text-sm font-light text-ink-muted">
+                Ask the agent to create a document in Canvas. Documents created with update_canvas appear here.
+              </div>
             ) : null}
           </div>
         </div>
@@ -105,4 +109,3 @@ export function CanvasScreen({ sessionId, onClose, hideHeader }: { sessionId: st
     </div>
   );
 }
-

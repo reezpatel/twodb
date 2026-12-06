@@ -80,7 +80,14 @@ function ShellRoutes() {
       header={
         <AppHeader
           title={title}
-          onCreateRunner={(input) => runners.create(input).then((r) => ({ key: r.key })).catch((e) => { throw e; })}
+          onCreateRunner={(input) =>
+            runners
+              .create(input)
+              .then((r) => ({ key: r.key }))
+              .catch((e) => {
+                throw e;
+              })
+          }
         />
       }
     >

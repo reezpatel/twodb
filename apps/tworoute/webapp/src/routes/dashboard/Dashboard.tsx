@@ -12,7 +12,7 @@ import type { CachedModel } from "../../lib/tworoute-client.js";
  * a per-connection board scopes to it. Layout stays draggable. */
 export function Dashboard({ scope }: { scope: string | null }) {
   const conn = useSharedConnections();
-  const active = scope ? conn.connections.find((c) => c.name === scope) ?? null : null;
+  const active = scope ? (conn.connections.find((c) => c.name === scope) ?? null) : null;
   const { summary, buckets, tools, loading } = useAnalytics(active?.id ?? null);
 
   // Cached model metadata (prices) per connection — the cost widget needs it.
@@ -46,9 +46,7 @@ export function Dashboard({ scope }: { scope: string | null }) {
 
   return (
     <div className="w-full max-w-6xl p-4 sm:p-6">
-      {loading ? (
-        <p className="mb-4 text-[13px] text-ink-muted">Loading analytics…</p>
-      ) : null}
+      {loading ? <p className="mb-4 text-[13px] text-ink-muted">Loading analytics…</p> : null}
       <DraggableWidgetGrid
         className="max-w-full"
         editable={false}

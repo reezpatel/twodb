@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
-import { Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label, ModelPicker, type ModelEntry, type ModelProvider } from "@twodb/blocks";
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  ModelPicker,
+  type ModelEntry,
+  type ModelProvider,
+} from "@twodb/blocks";
 import { artisanClient, type AgentInfo, type ModelInfo, type SpaceInfo } from "../../../lib/artisan-client.js";
 import { SpaceMultiSelect } from "./SpaceMultiSelect.js";
 import { FolderPicker } from "../../shell/partials/FolderPicker.js";
@@ -58,7 +70,13 @@ export function AgentWizard(props: AgentWizardProps) {
     const byConn = new Map<string, ModelEntry[]>();
     for (const m of props.models) {
       const list = byConn.get(m.connection) ?? [];
-      list.push({ id: m.id, label: m.name, context: m.contextWindow ? `${Math.round(m.contextWindow / 1000)}k` : undefined, triggerLabel: m.id, thinking: m.thinking });
+      list.push({
+        id: m.id,
+        label: m.name,
+        context: m.contextWindow ? `${Math.round(m.contextWindow / 1000)}k` : undefined,
+        triggerLabel: m.id,
+        thinking: m.thinking,
+      });
       byConn.set(m.connection, list);
     }
     return [...byConn.entries()].map(([n, models]) => ({ id: n, title: n, models }));
@@ -66,7 +84,8 @@ export function AgentWizard(props: AgentWizardProps) {
 
   const onPick = useCallback((p: string | null) => setPath(p), []);
 
-  const canNext = current === "Basics" ? Boolean(name.trim()) : current === "Runner" ? inheritRunner || Boolean(runner) : current === "Directory" ? Boolean(path) : true;
+  const canNext =
+    current === "Basics" ? Boolean(name.trim()) : current === "Runner" ? inheritRunner || Boolean(runner) : current === "Directory" ? Boolean(path) : true;
 
   const submit = async () => {
     setError(null);
@@ -96,7 +115,12 @@ export function AgentWizard(props: AgentWizardProps) {
   };
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) props.onClose(); }}>
+    <Dialog
+      open
+      onOpenChange={(o) => {
+        if (!o) props.onClose();
+      }}
+    >
       <DialogContent
         className="max-w-xl"
         onKeyDown={(e: React.KeyboardEvent) => {
@@ -109,7 +133,14 @@ export function AgentWizard(props: AgentWizardProps) {
         <DialogHeader>
           <DialogTitle>New agent</DialogTitle>
         </DialogHeader>
-        <Stepper step={step} steps={steps} onJump={(i) => { setError(null); setStep(i); }} />
+        <Stepper
+          step={step}
+          steps={steps}
+          onJump={(i) => {
+            setError(null);
+            setStep(i);
+          }}
+        />
 
         <div className="min-h-[22rem] py-1">
           {current === "Basics" ? (
@@ -135,7 +166,9 @@ export function AgentWizard(props: AgentWizardProps) {
                 <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="code-reviewer" />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label>Description <span className="font-normal text-ink-muted">(shown to callers)</span></Label>
+                <Label>
+                  Description <span className="font-normal text-ink-muted">(shown to callers)</span>
+                </Label>
                 <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Reviews diffs for bugs and style issues" />
               </div>
               <div className="flex items-center justify-between gap-3">
@@ -154,10 +187,20 @@ export function AgentWizard(props: AgentWizardProps) {
                 <Checkbox className="mt-0.5" checked={inheritRunner} onCheckedChange={(v) => setInheritRunner(Boolean(v))} />
                 <span>
                   <span className="block text-[13px] font-medium text-ink">Inherit runner and directory</span>
-                  <span className="block text-[12px] text-ink-muted">Run wherever the calling session runs. Uncheck to pin this agent to one runner and folder.</span>
+                  <span className="block text-[12px] text-ink-muted">
+                    Run wherever the calling session runs. Uncheck to pin this agent to one runner and folder.
+                  </span>
                 </span>
               </label>
-              {!inheritRunner ? <RunnerStep runner={runner} onSelect={(r) => { if (r !== runner) setPath(null); setRunner(r); }} /> : null}
+              {!inheritRunner ? (
+                <RunnerStep
+                  runner={runner}
+                  onSelect={(r) => {
+                    if (r !== runner) setPath(null);
+                    setRunner(r);
+                  }}
+                />
+              ) : null}
             </div>
           ) : null}
 
@@ -185,7 +228,11 @@ export function AgentWizard(props: AgentWizardProps) {
                     <Label>Model</Label>
                     <p className="text-[12px] text-ink-muted">Used whenever this agent runs.</p>
                   </div>
-                  {providers.length > 0 ? <ModelPicker providers={providers} value={model} onChange={setModel} /> : <span className="text-[12px] text-ink-muted">no models</span>}
+                  {providers.length > 0 ? (
+                    <ModelPicker providers={providers} value={model} onChange={setModel} />
+                  ) : (
+                    <span className="text-[12px] text-ink-muted">no models</span>
+                  )}
                 </div>
               ) : null}
               <p className="rounded-lg bg-surface-muted/40 px-3 py-2 text-[12px] text-ink-muted">
@@ -197,18 +244,24 @@ export function AgentWizard(props: AgentWizardProps) {
 
         {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
         <div className="flex items-center justify-between gap-2">
-          <Button variant="ghost" onClick={props.onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={props.onClose}>
+            Cancel
+          </Button>
           <div className="flex gap-2">
             {step > 0 ? (
-              <Button variant="ghost" onClick={() => { setError(null); setStep(step - 1); }}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setError(null);
+                  setStep(step - 1);
+                }}
+              >
                 <ArrowLeft className="size-3.5" /> Back
               </Button>
             ) : null}
             <Button onClick={next} disabled={!canNext || saving}>
               {last ? (
-                <>
-                  {saving ? <Loader2 className="size-3.5 animate-spin" /> : null} Create agent
-                </>
+                <>{saving ? <Loader2 className="size-3.5 animate-spin" /> : null} Create agent</>
               ) : (
                 <>
                   Next <ArrowRight className="size-3.5" />

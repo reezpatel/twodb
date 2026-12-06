@@ -39,7 +39,11 @@ export function ResolvePage({ code }: { code: string }) {
         <Spinner />
       ) : (
         <div className="space-y-3">
-          {data.matches.length ? data.matches.map((m, i) => <MatchCard key={i} match={m} h={h} />) : <NoMatchCard raw={code} onNewItem={() => h.onNewItem({ barcode: code })} onSearch={() => navigate(`/items?q=${encodeURIComponent(code)}`)} />}
+          {data.matches.length ? (
+            data.matches.map((m, i) => <MatchCard key={i} match={m} h={h} />)
+          ) : (
+            <NoMatchCard raw={code} onNewItem={() => h.onNewItem({ barcode: code })} onSearch={() => navigate(`/items?q=${encodeURIComponent(code)}`)} />
+          )}
           <button className={btn.secondary} onClick={() => scanner.open()}>
             <ScanLine className="size-4" /> Scan another
           </button>

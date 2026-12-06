@@ -1,0 +1,2 @@
+description = "Sign out and unregister this device"
+command = "logout"

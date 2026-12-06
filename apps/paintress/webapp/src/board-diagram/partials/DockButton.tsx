@@ -2,7 +2,15 @@ import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
 /** One button in the left tool dock. `flyout` shows the open-chevron affordance. */
-export function DockButton(props: { title: string; active?: boolean; flyout?: boolean; open?: boolean; disabled?: boolean; onClick(): void; children: ReactNode }) {
+export function DockButton(props: {
+  title: string;
+  active?: boolean;
+  flyout?: boolean;
+  open?: boolean;
+  disabled?: boolean;
+  onClick(): void;
+  children: ReactNode;
+}) {
   return (
     <button
       type="button"

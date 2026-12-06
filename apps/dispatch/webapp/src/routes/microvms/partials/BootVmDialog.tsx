@@ -39,11 +39,11 @@ export function BootVmDialog(props: BootVmDialogProps) {
         </DialogHeader>
         {props.runners.length === 0 ? (
           <div className="space-y-3">
-            <p className="text-[13px] text-ink-muted">
-              No runner is available for MicroVMs. Connect a machine with virtualization support first.
-            </p>
+            <p className="text-[13px] text-ink-muted">No runner is available for MicroVMs. Connect a machine with virtualization support first.</p>
             <div className="flex justify-end">
-              <Button size="sm" variant="secondary" onClick={props.onClose}>Close</Button>
+              <Button size="sm" variant="secondary" onClick={props.onClose}>
+                Close
+              </Button>
             </div>
           </div>
         ) : (
@@ -57,7 +57,9 @@ export function BootVmDialog(props: BootVmDialogProps) {
                 onChange={(e) => setRunnerId(e.target.value)}
               >
                 {props.runners.map((r) => (
-                  <option key={r.id} value={r.name}>{r.name}</option>
+                  <option key={r.id} value={r.name}>
+                    {r.name}
+                  </option>
                 ))}
               </select>
             </div>
@@ -82,7 +84,9 @@ export function BootVmDialog(props: BootVmDialogProps) {
             </div>
             {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
             <div className="flex justify-end gap-2">
-              <Button size="sm" variant="ghost" onClick={props.onClose}>Cancel</Button>
+              <Button size="sm" variant="ghost" onClick={props.onClose}>
+                Cancel
+              </Button>
               <Button size="sm" variant="primary" disabled={!identifier.trim() || props.busy} onClick={() => void submit()}>
                 {props.busy ? "Booting…" : "Boot"}
               </Button>

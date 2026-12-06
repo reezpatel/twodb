@@ -1,0 +1,2 @@
+description = "Toggle the current native call camera"
+command = "setCameraEnabled"

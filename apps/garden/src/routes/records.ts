@@ -77,7 +77,9 @@ export function registerRecordRoutes(app: FastifyInstance, db: Db) {
     const results = [];
     for (const spaceId of spaces) {
       const hits = await search(db, { workspaceId: ctx.workspaceId, spaceId, actor: ctx.actor, userId: ctx.userId }, query, { limit: 10 });
-      results.push(...hits.map((h) => ({ id: h.id, kind: h.kind, title: h.title || "Untitled", snippet: h.snippet, spaceId, url: appUiUrl("garden", `/${h.id}`) })));
+      results.push(
+        ...hits.map((h) => ({ id: h.id, kind: h.kind, title: h.title || "Untitled", snippet: h.snippet, spaceId, url: appUiUrl("garden", `/${h.id}`) })),
+      );
     }
     return { results };
   });

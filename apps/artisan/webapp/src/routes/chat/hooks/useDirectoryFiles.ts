@@ -65,7 +65,9 @@ export async function buildAttachmentBlock(sessionId: string, paths: string[]): 
 const skillCache = new Map<string, { at: number; skills: Array<{ id: string; name: string; description: string; content: string }> }>();
 
 export function useSkills(sessionId?: string): Array<{ id: string; name: string; description: string; content: string }> {
-  const [skills, setSkills] = useState<Array<{ id: string; name: string; description: string; content: string }>>(sessionId ? (skillCache.get(sessionId)?.skills ?? []) : []);
+  const [skills, setSkills] = useState<Array<{ id: string; name: string; description: string; content: string }>>(
+    sessionId ? (skillCache.get(sessionId)?.skills ?? []) : [],
+  );
 
   useEffect(() => {
     if (!sessionId) {
@@ -122,10 +124,7 @@ export async function uploadAttachment(sessionId: string, file: File): Promise<s
 
 /** Build the attachment block for the outgoing prompt. `items` are either
  *  relative session paths or absolute uploaded paths (read via /files/read). */
-export async function buildAttachmentBlock2(
-  sessionId: string,
-  items: Array<{ path: string; uploaded?: boolean }>,
-): Promise<string> {
+export async function buildAttachmentBlock2(sessionId: string, items: Array<{ path: string; uploaded?: boolean }>): Promise<string> {
   if (items.length === 0) return "";
   const parts = await Promise.all(
     items.map(async (it) => {

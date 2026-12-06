@@ -1,6 +1,21 @@
 import { useState } from "react";
 import { Database, HardDrive, KeyRound, Plus, Star, Trash2, Loader2 } from "lucide-react";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label, Switch, cn } from "@twodb/blocks";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  Switch,
+  cn,
+} from "@twodb/blocks";
 import { formatFileSize } from "../../lib/drive-client.js";
 import { useDrive } from "../hooks/useDrive.js";
 import { useAccessKeys, useAppOverrides, useBackends, useStorages } from "../hooks/useSettings.js";
@@ -25,10 +40,7 @@ function BackendCreateDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 
   const submit = async () => {
     if (!name.trim()) return;
-    const config =
-      type === "s3"
-        ? { endpoint, region, bucket, accessKeyId, secretAccessKey, forcePathStyle }
-        : { rootPath };
+    const config = type === "s3" ? { endpoint, region, bucket, accessKeyId, secretAccessKey, forcePathStyle } : { rootPath };
     const ok = await create({ name: name.trim().toLowerCase(), type, config });
     if (ok) {
       setName("");
@@ -198,8 +210,8 @@ function AccessKeysCard({ storageId, storageName }: { storageId: string; storage
           <KeyRound size={15} /> S3 API keys — {storageName}
         </CardTitle>
         <CardDescription>
-          Credentials for the S3-compatible endpoint of this virtual storage
-          (<code className="text-[11px]">/api/s3/{storageId}/…</code>). The secret is shown once.
+          Credentials for the S3-compatible endpoint of this virtual storage (<code className="text-[11px]">/api/s3/{storageId}/…</code>). The secret is shown
+          once.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -277,8 +289,7 @@ export function SettingsScene() {
         <div>
           <h2 className="text-xl font-semibold">Storage settings</h2>
           <p className="text-xs text-muted-foreground">
-            Backends hold the bytes; virtual storages are soft buckets carved out of them. Every virtual storage appears
-            in the sidebar.
+            Backends hold the bytes; virtual storages are soft buckets carved out of them. Every virtual storage appears in the sidebar.
           </p>
         </div>
         <div className="flex gap-2">
@@ -304,8 +315,8 @@ export function SettingsScene() {
             <Star size={15} /> Default storage for app files
           </CardTitle>
           <CardDescription>
-            Apps that insert files via the internal API (x-twodb-app) get a dedicated folder inside this virtual
-            storage. Without a default (and without a per-app override below), those calls fail with
+            Apps that insert files via the internal API (x-twodb-app) get a dedicated folder inside this virtual storage. Without a default (and without a
+            per-app override below), those calls fail with
             <code className="text-[11px]"> no_default_storage</code>.
           </CardDescription>
         </CardHeader>
@@ -423,7 +434,11 @@ export function SettingsScene() {
                   </div>
                 ))}
                 <div className="mt-1 flex gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => void testBackend(backend.id).then((r) => window.alert(r.ok ? "Backend reachable" : `Failed: ${r.error}`))}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void testBackend(backend.id).then((r) => window.alert(r.ok ? "Backend reachable" : `Failed: ${r.error}`))}
+                  >
                     Test
                   </Button>
                   <Button
@@ -444,9 +459,7 @@ export function SettingsScene() {
             </Card>
           );
         })}
-        {backends.length === 0 && (
-          <p className="text-xs text-muted-foreground">No backends — add an S3 bucket or a local path to start.</p>
-        )}
+        {backends.length === 0 && <p className="text-xs text-muted-foreground">No backends — add an S3 bucket or a local path to start.</p>}
       </div>
 
       {/* Access keys for the active virtual storage */}

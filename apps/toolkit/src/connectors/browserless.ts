@@ -21,13 +21,28 @@ const SESSION_TIMEOUT_MS = 15 * 60_000;
 const DEFAULT_SCRIPT_TIMEOUT_MS = 60_000;
 
 export class BrowserlessError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
 }
 
-export interface RunnerExecResult { exitCode: number; stdout: string; stderr: string }
+export interface RunnerExecResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
 
 /** Run a shell command on a Dispatch runner. Secrets travel in `env`, never in the command text. */
-export async function runnerExec(host: ConnectorHost | undefined, runner: string, command: string, env: Record<string, string> = {}, timeoutMs = 60_000): Promise<RunnerExecResult> {
+export async function runnerExec(
+  host: ConnectorHost | undefined,
+  runner: string,
+  command: string,
+  env: Record<string, string> = {},
+  timeoutMs = 60_000,
+): Promise<RunnerExecResult> {
   if (!host) throw new BrowserlessError("platform not connected", 503);
   const res = await host.callApp("dispatch", "/api/exec", { body: { runnerId: runner, command, env, timeoutMs }, timeoutMs: timeoutMs + 15_000 });
   if (res.status === 404) throw new BrowserlessError(`runner "${runner}" is offline`, 409);
@@ -55,9 +70,9 @@ function resolve(config: Record<string, string>): Resolved {
   const token = config.token?.trim();
   if (!key || !token) throw new BrowserlessError("instance is not initialised — save it once to generate its key and token", 400);
   if (!/^[a-z0-9-]{3,32}$/.test(key)) throw new BrowserlessError("instance key must be 3–32 chars of a-z, 0-9, -", 400);
-  const port = (config.port?.trim() || DEFAULT_PORT);
+  const port = config.port?.trim() || DEFAULT_PORT;
   if (!/^\d+$/.test(port) || Number(port) < 1024 || Number(port) > 65535) throw new BrowserlessError("port must be 1024–65535", 400);
-  const concurrent = (config.concurrent?.trim() || DEFAULT_CONCURRENT);
+  const concurrent = config.concurrent?.trim() || DEFAULT_CONCURRENT;
   if (!/^\d+$/.test(concurrent) || Number(concurrent) < 1 || Number(concurrent) > 20) throw new BrowserlessError("concurrent must be 1–20", 400);
   const image = config.image?.trim() || DEFAULT_IMAGE;
   if (!/^[a-zA-Z0-9][\w./:@-]*$/.test(image)) throw new BrowserlessError("invalid image name", 400);
@@ -73,7 +88,7 @@ function profileName(value: unknown): string {
 
 // ------------------------------------------------------------ shell scripts ---
 
-const PROFILE_ROOT = '${XDG_CONFIG_HOME:-$HOME/.config}/twodb/browserless';
+const PROFILE_ROOT = "${XDG_CONFIG_HOME:-$HOME/.config}/twodb/browserless";
 
 /** Idempotent: make the container exist (with the right config) and be ready to answer. Prints OK or `ERR <reason>`. */
 const ENSURE_SCRIPT = `
@@ -99,8 +114,14 @@ echo "ERR container started but Browserless did not answer on 127.0.0.1:$BL_PORT
 `;
 
 const baseEnv = (r: Resolved): Record<string, string> => ({
-  BL_NAME: r.container, BL_KEY: r.key, BL_CFG: r.cfgHash, BL_PORT: r.port, BL_IMAGE: r.image,
-  TOKEN: r.token, CONCURRENT: r.concurrent, TIMEOUT: String(SESSION_TIMEOUT_MS),
+  BL_NAME: r.container,
+  BL_KEY: r.key,
+  BL_CFG: r.cfgHash,
+  BL_PORT: r.port,
+  BL_IMAGE: r.image,
+  TOKEN: r.token,
+  CONCURRENT: r.concurrent,
+  TIMEOUT: String(SESSION_TIMEOUT_MS),
 });
 
 const lastLine = (s: string) => s.trim().split("\n").filter(Boolean).pop() ?? "";
@@ -109,7 +130,10 @@ async function ensureRunning(host: ConnectorHost | undefined, r: Resolved): Prom
   const out = await runnerExec(host, r.runner, ENSURE_SCRIPT, baseEnv(r), 10 * 60_000); // first run pulls the image
   const line = lastLine(out.stdout);
   if (out.exitCode !== 0 || !line.startsWith("OK")) {
-    throw new BrowserlessError(line.startsWith("ERR ") ? line.slice(4) : `could not start Browserless (exit ${out.exitCode}): ${(out.stderr || out.stdout).slice(-300)}`, 502);
+    throw new BrowserlessError(
+      line.startsWith("ERR ") ? line.slice(4) : `could not start Browserless (exit ${out.exitCode}): ${(out.stderr || out.stdout).slice(-300)}`,
+      502,
+    );
   }
 }
 
@@ -126,13 +150,20 @@ function serialise<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const prev = chains.get(key) ?? Promise.resolve();
   const next = prev.catch(() => {}).then(fn);
   chains.set(key, next);
-  void next.finally(() => { if (chains.get(key) === next) chains.delete(key); }).catch(() => {});
+  void next
+    .finally(() => {
+      if (chains.get(key) === next) chains.delete(key);
+    })
+    .catch(() => {});
   return next;
 }
 
 // -------------------------------------------------------------- run_script ---
 
-export interface ScriptResult { status: number; body: unknown }
+export interface ScriptResult {
+  status: number;
+  body: unknown;
+}
 
 /**
  * POST /function on the runner's Browserless. `code` is an ESM module: `export default async ({ page, context }) => ({ data, type })`.
@@ -144,25 +175,49 @@ async function runScript(host: ConnectorHost | undefined, r: Resolved, params: R
   const profile = profileName(params.profile);
   const timeoutMs = Math.min(Math.max(Number(params.timeoutMs) || DEFAULT_SCRIPT_TIMEOUT_MS, 1_000), SESSION_TIMEOUT_MS);
   let context: unknown = params.context ?? {};
-  if (typeof context === "string") { try { context = context.trim() ? JSON.parse(context) : {}; } catch { throw new BrowserlessError("context must be valid JSON", 400); } }
+  if (typeof context === "string") {
+    try {
+      context = context.trim() ? JSON.parse(context) : {};
+    } catch {
+      throw new BrowserlessError("context must be valid JSON", 400);
+    }
+  }
 
   // Reddit & co. flag plain headless Chrome; a stealth, non-headless launch with a real window size passes.
-  const launch = { stealth: true, headless: false, args: [`--user-data-dir=/profile/${profile}`, "--window-size=1280,900"], ...(typeof params.launch === "object" && params.launch ? params.launch as object : {}) };
+  const launch = {
+    stealth: true,
+    headless: false,
+    args: [`--user-data-dir=/profile/${profile}`, "--window-size=1280,900"],
+    ...(typeof params.launch === "object" && params.launch ? (params.launch as object) : {}),
+  };
   const body = JSON.stringify({ code, context });
 
   return serialise(`${r.runner}/${r.container}/${profile}`, async () => {
     await ensureRunning(host, r);
     const cmd = `printf %s "$BL_BODY" | curl -sS -m ${Math.ceil(timeoutMs / 1000) + 10} -X POST -H 'content-type: application/json' --data-binary @- -w '\\n%{http_code}' "http://127.0.0.1:$BL_PORT/function?token=$TOKEN&timeout=${timeoutMs}&launch=$BL_LAUNCH"`;
-    const out = await runnerExec(host, r.runner, cmd, {
-      BL_BODY: body, BL_PORT: r.port, TOKEN: r.token, BL_LAUNCH: encodeURIComponent(JSON.stringify(launch)),
-    }, timeoutMs + 15_000);
+    const out = await runnerExec(
+      host,
+      r.runner,
+      cmd,
+      {
+        BL_BODY: body,
+        BL_PORT: r.port,
+        TOKEN: r.token,
+        BL_LAUNCH: encodeURIComponent(JSON.stringify(launch)),
+      },
+      timeoutMs + 15_000,
+    );
     const text = out.stdout;
     const nl = text.lastIndexOf("\n");
     const http = Number(text.slice(nl + 1).trim());
     const payload = text.slice(0, nl);
     if (out.exitCode !== 0 || !http) throw new BrowserlessError(`Browserless request failed: ${(out.stderr || text).slice(-300)}`, 502);
     let parsed: unknown = payload;
-    try { parsed = payload ? JSON.parse(payload) : null; } catch { /* non-JSON (e.g. plain error text) */ }
+    try {
+      parsed = payload ? JSON.parse(payload) : null;
+    } catch {
+      /* non-JSON (e.g. plain error text) */
+    }
     if (http === 401 || http === 403) throw new BrowserlessError("Browserless rejected the token", 502);
     if (http === 429) throw new BrowserlessError("Browserless is at capacity, try again shortly", 429);
     if (http >= 400) {
@@ -174,7 +229,12 @@ async function runScript(host: ConnectorHost | undefined, r: Resolved, params: R
 }
 
 /** Used by site connectors that want to call a Browserless instance with typed errors preserved. */
-export const browserlessScriptParams = (code: string, profile: string, context: unknown, timeoutMs?: number) => ({ code, profile, context: JSON.stringify(context ?? {}), ...(timeoutMs ? { timeoutMs } : {}) });
+export const browserlessScriptParams = (code: string, profile: string, context: unknown, timeoutMs?: number) => ({
+  code,
+  profile,
+  context: JSON.stringify(context ?? {}),
+  ...(timeoutMs ? { timeoutMs } : {}),
+});
 
 // ------------------------------------------------------- detached sessions ---
 
@@ -185,7 +245,11 @@ const SESSION_DIR = "/tmp/twodb-browserless";
  * behind other calls on the same profile like run_script, then runs under nohup; its result lands in a file on the
  * runner. Returns as soon as the session is up. `sessionId` identifies it for status/cancel.
  */
-async function startDetached(host: ConnectorHost | undefined, r: Resolved, params: { code: string; profile: string; context: unknown; ttlMs: number }): Promise<{ sessionId: string }> {
+async function startDetached(
+  host: ConnectorHost | undefined,
+  r: Resolved,
+  params: { code: string; profile: string; context: unknown; ttlMs: number },
+): Promise<{ sessionId: string }> {
   const sessionId = randomBytes(6).toString("hex");
   const launch = { stealth: true, headless: false, args: [`--user-data-dir=/profile/${params.profile}`, "--window-size=1280,900"] };
   const body = JSON.stringify({ code: params.code, context: params.context });
@@ -202,38 +266,64 @@ echo $! > "$BL_DIR/$BL_SID.pid"
 echo STARTED
 `;
     const out = await runnerExec(host, r.runner, script, {
-      BL_DIR: SESSION_DIR, BL_SID: sessionId, BL_PROFILE: params.profile, BL_BODY: body, BL_PORT: r.port, TOKEN: r.token,
-      BL_TTL: String(Math.ceil(params.ttlMs / 1000)), BL_LAUNCH: encodeURIComponent(JSON.stringify(launch)),
+      BL_DIR: SESSION_DIR,
+      BL_SID: sessionId,
+      BL_PROFILE: params.profile,
+      BL_BODY: body,
+      BL_PORT: r.port,
+      TOKEN: r.token,
+      BL_TTL: String(Math.ceil(params.ttlMs / 1000)),
+      BL_LAUNCH: encodeURIComponent(JSON.stringify(launch)),
     });
     const line = lastLine(out.stdout);
-    if (line.startsWith("BUSY")) throw new BrowserlessError(`a session is already running on profile "${params.profile}" (${line.slice(5)}) — finish or cancel it first`, 409);
+    if (line.startsWith("BUSY"))
+      throw new BrowserlessError(`a session is already running on profile "${params.profile}" (${line.slice(5)}) — finish or cancel it first`, 409);
     if (line !== "STARTED") throw new BrowserlessError(`could not start the session: ${(out.stderr || out.stdout).slice(-300)}`, 502);
   });
   return { sessionId };
 }
 
-interface SessionInfo { running: boolean; result: unknown | null; pages: Array<{ title: string; url: string }> }
+interface SessionInfo {
+  running: boolean;
+  result: unknown | null;
+  pages: Array<{ title: string; url: string }>;
+}
 
 /** State of a detached session: still running, or its decoded result once finished. */
 async function sessionInfo(host: ConnectorHost | undefined, r: Resolved, sessionId: string): Promise<SessionInfo> {
   if (!/^[0-9a-f]{12}$/.test(sessionId)) throw new BrowserlessError("invalid session id", 400);
-  const out = await runnerExec(host, r.runner, `
+  const out = await runnerExec(
+    host,
+    r.runner,
+    `
 if [ -e "$BL_DIR/$BL_SID.pid" ] && kill -0 "$(cat "$BL_DIR/$BL_SID.pid")" 2>/dev/null; then echo RUNNING; curl -fs -m 5 "http://127.0.0.1:$BL_PORT/json/list?token=$TOKEN"; else
-  if [ -e "$BL_DIR/$BL_SID.out" ]; then echo DONE; cat "$BL_DIR/$BL_SID.out"; else echo UNKNOWN; fi; fi`, { BL_DIR: SESSION_DIR, BL_SID: sessionId, BL_PORT: r.port, TOKEN: r.token });
+  if [ -e "$BL_DIR/$BL_SID.out" ]; then echo DONE; cat "$BL_DIR/$BL_SID.out"; else echo UNKNOWN; fi; fi`,
+    { BL_DIR: SESSION_DIR, BL_SID: sessionId, BL_PORT: r.port, TOKEN: r.token },
+  );
   const text = out.stdout;
   const nl = text.indexOf("\n");
   const head = text.slice(0, nl < 0 ? undefined : nl).trim();
   const rest = nl < 0 ? "" : text.slice(nl + 1);
   if (head === "RUNNING") {
     let pages: SessionInfo["pages"] = [];
-    try { pages = (JSON.parse(rest) as Array<{ type?: string; title?: string; url?: string }>).filter((p) => p.type === "page").map((p) => ({ title: p.title ?? "", url: p.url ?? "" })); } catch { /* list not ready */ }
+    try {
+      pages = (JSON.parse(rest) as Array<{ type?: string; title?: string; url?: string }>)
+        .filter((p) => p.type === "page")
+        .map((p) => ({ title: p.title ?? "", url: p.url ?? "" }));
+    } catch {
+      /* list not ready */
+    }
     return { running: true, result: null, pages };
   }
   if (head === "UNKNOWN") throw new BrowserlessError(`no such session ${sessionId} (already cleaned up or never started)`, 404);
   const cut = rest.lastIndexOf("\n");
   const payload = rest.slice(0, cut < 0 ? undefined : cut);
   let parsed: unknown = payload;
-  try { parsed = payload ? JSON.parse(payload) : null; } catch { /* plain text */ }
+  try {
+    parsed = payload ? JSON.parse(payload) : null;
+  } catch {
+    /* plain text */
+  }
   return { running: false, result: parsed, pages: [] };
 }
 
@@ -252,7 +342,12 @@ async function cancelDetached(host: ConnectorHost | undefined, r: Resolved, prof
     `echo CANCELLED`,
   ].join("\n");
   await runnerExec(host, r.runner, script, {
-    BL_DIR: SESSION_DIR, BL_PORT: r.port, TOKEN: r.token, BL_PROFILE: profile, BL_NAME: r.container, BL_KEY: r.key,
+    BL_DIR: SESSION_DIR,
+    BL_PORT: r.port,
+    TOKEN: r.token,
+    BL_PROFILE: profile,
+    BL_NAME: r.container,
+    BL_KEY: r.key,
   });
 }
 
@@ -261,45 +356,93 @@ async function cancelDetached(host: ConnectorHost | undefined, r: Resolved, prof
 export const browserlessTemplate: ConnectorTemplate = {
   id: "browserless",
   name: "Browserless",
-  description: "Headless Chromium (Browserless) in Docker on a Dispatch runner, with persistent browser profiles. Other connectors (Reddit, …) run scripts in it; you log in once by hand through its debugger.",
+  description:
+    "Headless Chromium (Browserless) in Docker on a Dispatch runner, with persistent browser profiles. Other connectors (Reddit, …) run scripts in it; you log in once by hand through its debugger.",
   icon: "globe",
   fields: [
-    { key: "runner", label: "Runner", type: "select", required: true, help: "The Dispatch runner that hosts the Docker container. It needs Docker, and the runner user must be allowed to use it.", emptyHelp: "No runner is online. Enroll one in Dispatch first." },
-    { key: "port", label: "Port on the runner", optional: true, placeholder: DEFAULT_PORT, help: "Bound to 127.0.0.1 on the runner only. Change it when several Browserless instances share a runner." },
-    { key: "concurrent", label: "Concurrent sessions", optional: true, placeholder: DEFAULT_CONCURRENT, help: "Browser sessions at once. One profile still runs one call at a time. An open debugger session also counts." },
+    {
+      key: "runner",
+      label: "Runner",
+      type: "select",
+      required: true,
+      help: "The Dispatch runner that hosts the Docker container. It needs Docker, and the runner user must be allowed to use it.",
+      emptyHelp: "No runner is online. Enroll one in Dispatch first.",
+    },
+    {
+      key: "port",
+      label: "Port on the runner",
+      optional: true,
+      placeholder: DEFAULT_PORT,
+      help: "Bound to 127.0.0.1 on the runner only. Change it when several Browserless instances share a runner.",
+    },
+    {
+      key: "concurrent",
+      label: "Concurrent sessions",
+      optional: true,
+      placeholder: DEFAULT_CONCURRENT,
+      help: "Browser sessions at once. One profile still runs one call at a time. An open debugger session also counts.",
+    },
     { key: "image", label: "Docker image", optional: true, placeholder: DEFAULT_IMAGE },
-    { key: "token", label: "Access token", secret: true, optional: true, placeholder: "Generated automatically", help: "Protects the Browserless API on the runner. Leave empty to generate one." },
-    { key: "instanceKey", label: "Container key", optional: true, placeholder: "Generated automatically", help: "Names the container (twodb-browserless-<key>) and its profile folder under ~/.config/twodb/browserless/. Do not change it later unless you want a fresh browser." },
+    {
+      key: "token",
+      label: "Access token",
+      secret: true,
+      optional: true,
+      placeholder: "Generated automatically",
+      help: "Protects the Browserless API on the runner. Leave empty to generate one.",
+    },
+    {
+      key: "instanceKey",
+      label: "Container key",
+      optional: true,
+      placeholder: "Generated automatically",
+      help: "Names the container (twodb-browserless-<key>) and its profile folder under ~/.config/twodb/browserless/. Do not change it later unless you want a fresh browser.",
+    },
   ],
   commands: [
-    { name: "start", description: "Start (or recreate after a config change) the Browserless container on the runner and mark the instance running.", params: {} },
+    {
+      name: "start",
+      description: "Start (or recreate after a config change) the Browserless container on the runner and mark the instance running.",
+      params: {},
+    },
     { name: "stop", description: "Stop the container. Browser profiles and logins are kept on the runner.", params: {} },
     { name: "restart", description: "Restart the container.", params: {} },
     { name: "status", description: "Container state on the runner plus Browserless version.", params: {} },
     { name: "logs", description: "Tail the container logs.", params: { lines: { type: "number", description: "Lines to return (default 100, max 1000)." } } },
     {
       name: "login_info",
-      description: "How to log in to a site by hand in a persistent profile via the Browserless debugger. Site connectors (Reddit) have a start_login command that does this for you; this is the manual way.",
-      params: { profile: { type: "string", description: "Profile name (default \"default\"). Site connectors document the profile they use." } },
+      description:
+        "How to log in to a site by hand in a persistent profile via the Browserless debugger. Site connectors (Reddit) have a start_login command that does this for you; this is the manual way.",
+      params: { profile: { type: "string", description: 'Profile name (default "default"). Site connectors document the profile they use.' } },
     },
     {
       name: "start_session",
-      description: "Start a long-lived script (e.g. a login session) in a persistent profile WITHOUT waiting for it. Returns a sessionId, the debugger URL and the SSH tunnel command so you can watch and control the page. Site connectors build their login flow on this.",
+      description:
+        "Start a long-lived script (e.g. a login session) in a persistent profile WITHOUT waiting for it. Returns a sessionId, the debugger URL and the SSH tunnel command so you can watch and control the page. Site connectors build their login flow on this.",
       params: {
         code: { type: "string", description: "The module source (same format as run_script).", required: true },
-        profile: { type: "string", description: "Chrome profile name (default \"default\")." },
+        profile: { type: "string", description: 'Chrome profile name (default "default").' },
         context: { type: "string", description: "JSON object passed to the function as `context`." },
         ttlMinutes: { type: "number", description: "Hard limit for the session, 1–15 (default 15)." },
       },
     },
-    { name: "session_status", description: "Whether a started session is still running (with its open pages) or finished (with its result).", params: { sessionId: { type: "string", description: "From start_session.", required: true } } },
-    { name: "cancel_session", description: "End the running session on a profile and release its lock. Safe to call when nothing is running.", params: { profile: { type: "string", description: "Profile name (default \"default\")." } } },
+    {
+      name: "session_status",
+      description: "Whether a started session is still running (with its open pages) or finished (with its result).",
+      params: { sessionId: { type: "string", description: "From start_session.", required: true } },
+    },
+    {
+      name: "cancel_session",
+      description: "End the running session on a profile and release its lock. Safe to call when nothing is running.",
+      params: { profile: { type: "string", description: 'Profile name (default "default").' } },
+    },
     {
       name: "run_script",
-      description: "Run a Puppeteer function inside a persistent Chrome profile and return its result. code is an ES module: export default async ({ page, context }) => ({ data, type: \"application/json\" }).",
+      description:
+        'Run a Puppeteer function inside a persistent Chrome profile and return its result. code is an ES module: export default async ({ page, context }) => ({ data, type: "application/json" }).',
       params: {
         code: { type: "string", description: "The module source.", required: true },
-        profile: { type: "string", description: "Chrome profile name; cookies persist per profile (default \"default\")." },
+        profile: { type: "string", description: 'Chrome profile name; cookies persist per profile (default "default").' },
         context: { type: "string", description: "JSON object passed to the function as `context`." },
         timeoutMs: { type: "number", description: "Script time limit in ms (default 60000, max 900000)." },
       },
@@ -346,7 +489,12 @@ export const browserlessTemplate: ConnectorTemplate = {
     }
 
     if (command === "stop") {
-      const out = await runnerExec(host, r.runner, `docker stop "$BL_NAME" >/dev/null 2>&1; docker inspect -f '{{.State.Status}}' "$BL_NAME" 2>/dev/null || echo missing`, { BL_NAME: r.container });
+      const out = await runnerExec(
+        host,
+        r.runner,
+        `docker stop "$BL_NAME" >/dev/null 2>&1; docker inspect -f '{{.State.Status}}' "$BL_NAME" 2>/dev/null || echo missing`,
+        { BL_NAME: r.container },
+      );
       const state = lastLine(out.stdout);
       await rt.setStatus("stopped", null);
       return { state, container: r.container, runner: r.runner };
@@ -356,8 +504,15 @@ export const browserlessTemplate: ConnectorTemplate = {
       const state = await containerState(host, r);
       let version: unknown = null;
       if (state === "running") {
-        const out = await runnerExec(host, r.runner, `curl -fs -m 10 "http://127.0.0.1:$BL_PORT/json/version?token=$TOKEN"`, { BL_PORT: r.port, TOKEN: r.token });
-        try { version = (JSON.parse(out.stdout) as { Browser?: string }).Browser ?? null; } catch { /* not ready */ }
+        const out = await runnerExec(host, r.runner, `curl -fs -m 10 "http://127.0.0.1:$BL_PORT/json/version?token=$TOKEN"`, {
+          BL_PORT: r.port,
+          TOKEN: r.token,
+        });
+        try {
+          version = (JSON.parse(out.stdout) as { Browser?: string }).Browser ?? null;
+        } catch {
+          /* not ready */
+        }
       }
       await rt.setStatus(state === "running" ? "running" : "stopped", state === "running" ? null : `container is ${state}`);
       return { state, version, container: r.container, runner: r.runner, port: Number(r.port), profileRoot: `~/.config/twodb/browserless/${r.key}` };
@@ -379,9 +534,9 @@ export const browserlessTemplate: ConnectorTemplate = {
           `1. From your computer open an SSH tunnel to the runner host "${sshHost}": ssh -N -L ${r.port}:127.0.0.1:${r.port} <user>@<${sshHost} address>`,
           `2. Open http://localhost:${r.port}/debugger/?token=${r.token} in your browser.`,
           `3. In the debugger set the launch options to ${JSON.stringify(launch)} and run a script that opens the site's login page, e.g. export default async ({ page }) => { await page.goto("https://www.reddit.com/login"); await new Promise(r => setTimeout(r, 600000)); };`,
-          "4. Use the live view to sign in, including 2FA and any \"prove you are human\" check. Do not browse other pages of the site in that profile first.",
+          '4. Use the live view to sign in, including 2FA and any "prove you are human" check. Do not browse other pages of the site in that profile first.',
           "5. Close the debugger session when you are done (it holds a session slot and the profile lock). Cookies stay in the profile.",
-          "6. Back in Toolkit, use \"Check health\" on the connector that uses this browser; it leaves \"action required\" once it sees you logged in.",
+          '6. Back in Toolkit, use "Check health" on the connector that uses this browser; it leaves "action required" once it sees you logged in.',
         ],
         launch,
         debuggerUrl: `http://localhost:${r.port}/debugger/?token=${r.token}`,
@@ -394,11 +549,19 @@ export const browserlessTemplate: ConnectorTemplate = {
       const code = String(params.code ?? "");
       if (!code.trim()) throw new BrowserlessError("code is required", 400);
       let context: unknown = params.context ?? {};
-      if (typeof context === "string") { try { context = context.trim() ? JSON.parse(context) : {}; } catch { throw new BrowserlessError("context must be valid JSON", 400); } }
+      if (typeof context === "string") {
+        try {
+          context = context.trim() ? JSON.parse(context) : {};
+        } catch {
+          throw new BrowserlessError("context must be valid JSON", 400);
+        }
+      }
       const ttlMinutes = Math.min(Math.max(Math.floor(Number(params.ttlMinutes) || 15), 1), 15);
       const { sessionId } = await startDetached(host, r, { code, profile, context, ttlMs: ttlMinutes * 60_000 });
       return {
-        sessionId, profile, expiresInMinutes: ttlMinutes,
+        sessionId,
+        profile,
+        expiresInMinutes: ttlMinutes,
         tunnel: `ssh -N -L ${r.port}:127.0.0.1:${r.port} <user>@<${r.runner} address>`,
         debuggerUrl: `http://localhost:${r.port}/debugger/?token=${r.token}`,
         inspectorHint: `http://localhost:${r.port}/devtools/inspector.html?token=${r.token} lists the open pages of the session; or use chrome://inspect → Configure → localhost:${r.port}.`,
@@ -420,4 +583,3 @@ export const browserlessTemplate: ConnectorTemplate = {
     throw new BrowserlessError(`unknown Browserless command "${command}"`, 404);
   },
 };
-

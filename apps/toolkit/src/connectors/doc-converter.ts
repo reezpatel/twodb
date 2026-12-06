@@ -18,10 +18,21 @@ export const CONVERTIBLE_EXTENSIONS = ["docx", "doc", "xlsx", "xls", "pptx", "pp
 const CONVERT_TIMEOUT_S = 180;
 
 export class DocConverterError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
 }
 
-interface Resolved { runner: string; key: string; port: string; image: string; container: string }
+interface Resolved {
+  runner: string;
+  key: string;
+  port: string;
+  image: string;
+  container: string;
+}
 
 function resolve(config: Record<string, string>): Resolved {
   const runner = config.runner?.trim();
@@ -74,7 +85,10 @@ async function ensureRunning(host: ConnectorHost | undefined, r: Resolved): Prom
   const out = await runnerExec(host, r.runner, ENSURE_SCRIPT, { DC_NAME: r.container, DC_PORT: r.port, DC_IMAGE: r.image }, 10 * 60_000); // first run pulls ~1 GB
   const line = lastLine(out.stdout);
   if (out.exitCode !== 0 || !line.startsWith("OK")) {
-    throw new DocConverterError(line.startsWith("ERR ") ? line.slice(4) : `could not start the converter (exit ${out.exitCode}): ${(out.stderr || out.stdout).slice(-300)}`, 502);
+    throw new DocConverterError(
+      line.startsWith("ERR ") ? line.slice(4) : `could not start the converter (exit ${out.exitCode}): ${(out.stderr || out.stdout).slice(-300)}`,
+      502,
+    );
   }
 }
 
@@ -90,16 +104,40 @@ function cleanKey(v: unknown, what: string): string {
 export const docConverterTemplate: ConnectorTemplate = {
   id: "doc-converter",
   name: "Document converter",
-  description: "Converts Office documents (Word, Excel, PowerPoint, OpenDocument, RTF) to PDF with Gotenberg (LibreOffice) in Docker on a Dispatch runner. Files move by storage key only: the runner downloads the input and uploads the PDF through presigned URLs.",
+  description:
+    "Converts Office documents (Word, Excel, PowerPoint, OpenDocument, RTF) to PDF with Gotenberg (LibreOffice) in Docker on a Dispatch runner. Files move by storage key only: the runner downloads the input and uploads the PDF through presigned URLs.",
   icon: "file-text",
   fields: [
-    { key: "runner", label: "Runner", type: "select", required: true, help: "The Dispatch runner that hosts the Docker container. It needs Docker, and the runner user must be allowed to use it.", emptyHelp: "No runner is online. Enroll one in Dispatch first." },
-    { key: "port", label: "Port on the runner", optional: true, placeholder: DEFAULT_PORT, help: "Bound to 127.0.0.1 on the runner only. Change it when several converters share a runner." },
+    {
+      key: "runner",
+      label: "Runner",
+      type: "select",
+      required: true,
+      help: "The Dispatch runner that hosts the Docker container. It needs Docker, and the runner user must be allowed to use it.",
+      emptyHelp: "No runner is online. Enroll one in Dispatch first.",
+    },
+    {
+      key: "port",
+      label: "Port on the runner",
+      optional: true,
+      placeholder: DEFAULT_PORT,
+      help: "Bound to 127.0.0.1 on the runner only. Change it when several converters share a runner.",
+    },
     { key: "image", label: "Docker image", optional: true, placeholder: DEFAULT_IMAGE },
-    { key: "instanceKey", label: "Container key", optional: true, placeholder: "Generated automatically", help: "Names the container (twodb-docconv-<key>). Generated on first save." },
+    {
+      key: "instanceKey",
+      label: "Container key",
+      optional: true,
+      placeholder: "Generated automatically",
+      help: "Names the container (twodb-docconv-<key>). Generated on first save.",
+    },
   ],
   commands: [
-    { name: "start", description: "Start (or recreate after an image change) the converter container on the runner and mark the instance running.", params: {} },
+    {
+      name: "start",
+      description: "Start (or recreate after an image change) the converter container on the runner and mark the instance running.",
+      params: {},
+    },
     { name: "stop", description: "Stop the converter container.", params: {} },
     { name: "status", description: "Container state on the runner.", params: {} },
     {
@@ -147,7 +185,12 @@ export const docConverterTemplate: ConnectorTemplate = {
     }
 
     if (command === "stop") {
-      const out = await runnerExec(host, r.runner, `docker stop "$DC_NAME" >/dev/null 2>&1; docker inspect -f '{{.State.Status}}' "$DC_NAME" 2>/dev/null || echo missing`, { DC_NAME: r.container });
+      const out = await runnerExec(
+        host,
+        r.runner,
+        `docker stop "$DC_NAME" >/dev/null 2>&1; docker inspect -f '{{.State.Status}}' "$DC_NAME" 2>/dev/null || echo missing`,
+        { DC_NAME: r.container },
+      );
       await rt.setStatus("stopped", null);
       return { state: lastLine(out.stdout), container: r.container, runner: r.runner };
     }
@@ -174,12 +217,24 @@ export const docConverterTemplate: ConnectorTemplate = {
       ]);
       if (!get || !put) throw new DocConverterError("could not presign the storage keys", 502);
       await ensureRunning(host, r);
-      const out = await runnerExec(host, r.runner, CONVERT_SCRIPT, {
-        DC_PORT: r.port, DC_FILE: `input.${ext}`, DC_IN_URL: get.url, DC_OUT_URL: put.url,
-      }, (CONVERT_TIMEOUT_S + 700) * 1000);
+      const out = await runnerExec(
+        host,
+        r.runner,
+        CONVERT_SCRIPT,
+        {
+          DC_PORT: r.port,
+          DC_FILE: `input.${ext}`,
+          DC_IN_URL: get.url,
+          DC_OUT_URL: put.url,
+        },
+        (CONVERT_TIMEOUT_S + 700) * 1000,
+      );
       const line = lastLine(out.stdout);
       if (out.exitCode !== 0 || !line.startsWith("OK")) {
-        throw new DocConverterError(line.startsWith("ERR ") ? line.slice(4) : `conversion failed (exit ${out.exitCode}): ${(out.stderr || out.stdout).slice(-300)}`, 502);
+        throw new DocConverterError(
+          line.startsWith("ERR ") ? line.slice(4) : `conversion failed (exit ${out.exitCode}): ${(out.stderr || out.stdout).slice(-300)}`,
+          502,
+        );
       }
       return { outputKey: outKey, size: Number(line.slice(3)) || null, contentType: "application/pdf" };
     }
@@ -187,4 +242,3 @@ export const docConverterTemplate: ConnectorTemplate = {
     throw new DocConverterError(`unknown converter command "${command}"`, 404);
   },
 };
-

@@ -154,7 +154,15 @@ export function Canvas(props: CanvasProps) {
       <svg
         ref={svgRef}
         className={`h-full w-full touch-none select-none ${
-          props.tool === "hand" || spacePan ? "cursor-grab" : props.armed ? "cursor-none" : props.tool === "pen" || props.tool === "highlighter" ? "cursor-crosshair" : props.tool === "eraser" ? "cursor-cell" : ""
+          props.tool === "hand" || spacePan
+            ? "cursor-grab"
+            : props.armed
+              ? "cursor-none"
+              : props.tool === "pen" || props.tool === "highlighter"
+                ? "cursor-crosshair"
+                : props.tool === "eraser"
+                  ? "cursor-cell"
+                  : ""
         }`}
         onPointerDown={inter.handlers.panePointerDown}
         onPointerMove={inter.handlers.pointerMove}
@@ -192,17 +200,31 @@ export function Canvas(props: CanvasProps) {
                     {item.type !== "pool" && item.type !== "lane" && (
                       <Handles item={item} rect={r} visible={connecting || selectedSet.has(item.id)} onPointerDown={inter.handlers.handlePointerDown} />
                     )}
-                    {selectedSet.has(item.id) && !connecting && <ResizeHandles item={item} rect={r} zoom={v.zoom} onPointerDown={inter.handlers.resizePointerDown} />}
+                    {selectedSet.has(item.id) && !connecting && (
+                      <ResizeHandles item={item} rect={r} zoom={v.zoom} onPointerDown={inter.handlers.resizePointerDown} />
+                    )}
                   </g>
                 )}
               </g>
             );
           })}
           {inter.connectLine && (
-            <line x1={inter.connectLine.from.x} y1={inter.connectLine.from.y} x2={inter.connectLine.to.x} y2={inter.connectLine.to.y} stroke="var(--ion-deep)" strokeWidth={1.5} strokeDasharray="5 4" />
+            <line
+              x1={inter.connectLine.from.x}
+              y1={inter.connectLine.from.y}
+              x2={inter.connectLine.to.x}
+              y2={inter.connectLine.to.y}
+              stroke="var(--ion-deep)"
+              strokeWidth={1.5}
+              strokeDasharray="5 4"
+            />
           )}
-          {inter.marquee && <rect x={inter.marquee.x} y={inter.marquee.y} width={inter.marquee.width} height={inter.marquee.height} className="pa-svg-marquee" />}
-          {inter.createRect && <rect x={inter.createRect.x} y={inter.createRect.y} width={inter.createRect.width} height={inter.createRect.height} className="pa-svg-create" />}
+          {inter.marquee && (
+            <rect x={inter.marquee.x} y={inter.marquee.y} width={inter.marquee.width} height={inter.marquee.height} className="pa-svg-marquee" />
+          )}
+          {inter.createRect && (
+            <rect x={inter.createRect.x} y={inter.createRect.y} width={inter.createRect.width} height={inter.createRect.height} className="pa-svg-create" />
+          )}
           {props.armed && inter.cursorWorld && !inter.createRect && <ArmedPreview spec={props.armed} at={inter.cursorWorld} />}
           {inter.drawPoints && (
             <path
@@ -259,4 +281,3 @@ function contentBounds(map: ItemMap): Rect | null {
   }
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
-

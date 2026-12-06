@@ -14,8 +14,7 @@ export function BookmarksPage({ selection }: { selection: BookmarkSelection }) {
 
   const totalCount = useMemo(() => state.folders.reduce((s, f) => s + f.bookmarkCount, 0), [state.folders]);
 
-  const title =
-    selection === "all" ? "All bookmarks" : selection === "unfiled" ? "Unfiled" : (state.selectedFolder?.name ?? "Bookmarks");
+  const title = selection === "all" ? "All bookmarks" : selection === "unfiled" ? "Unfiled" : (state.selectedFolder?.name ?? "Bookmarks");
 
   usePageHeader({
     title,
@@ -76,4 +75,3 @@ export function BookmarksPage({ selection }: { selection: BookmarkSelection }) {
     </div>
   );
 }
-

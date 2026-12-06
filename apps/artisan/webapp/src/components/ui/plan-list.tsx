@@ -110,7 +110,17 @@ function DrawnCheck({ draw }: { draw: boolean }) {
     return () => anim.cancel();
   }, [draw]);
   return (
-    <svg ref={ref} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="size-2.5" aria-hidden="true">
+    <svg
+      ref={ref}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-2.5"
+      aria-hidden="true"
+    >
       <path d="m4.5 12.75 3.23 3.23a2.5 2.5 0 0 0 3.54 0l8.48-8.48" />
     </svg>
   );
@@ -132,11 +142,19 @@ function StatusGlyph({ status, className }: { status: PlanStepStatus; className?
       );
       break;
     case "blocked":
-      glyph = <span className="grid size-3.5 place-items-center rounded-full bg-warning text-warning-foreground"><span className="text-[9px] leading-none font-bold">!</span></span>;
+      glyph = (
+        <span className="grid size-3.5 place-items-center rounded-full bg-warning text-warning-foreground">
+          <span className="text-[9px] leading-none font-bold">!</span>
+        </span>
+      );
       tone = "text-warning";
       break;
     case "failed":
-      glyph = <span className="grid size-3.5 place-items-center rounded-full bg-destructive text-destructive-foreground"><span className="text-[9px] leading-none font-bold">×</span></span>;
+      glyph = (
+        <span className="grid size-3.5 place-items-center rounded-full bg-destructive text-destructive-foreground">
+          <span className="text-[9px] leading-none font-bold">×</span>
+        </span>
+      );
       tone = "text-destructive";
       break;
     default:
@@ -144,7 +162,9 @@ function StatusGlyph({ status, className }: { status: PlanStepStatus; className?
   }
   return (
     <span aria-hidden="true" data-task-status={status} className={cn("relative grid size-4 shrink-0 place-items-center", tone, className)}>
-      <span key={status} className={cn("grid place-items-center", changed && "motion-safe:animate-[plan-swap_150ms_ease-out]")}>{glyph}</span>
+      <span key={status} className={cn("grid place-items-center", changed && "motion-safe:animate-[plan-swap_150ms_ease-out]")}>
+        {glyph}
+      </span>
     </span>
   );
 }
@@ -273,10 +293,7 @@ export function PlanList({
     onOpenChange?.(next);
   };
 
-  const current =
-    items.find((i) => i.status === "in_progress") ??
-    items.find((i) => i.status === "blocked") ??
-    items.find((i) => i.status === "pending");
+  const current = items.find((i) => i.status === "in_progress") ?? items.find((i) => i.status === "blocked") ?? items.find((i) => i.status === "pending");
   const allDone = items.length > 0 && items.every((i) => isSettled(i.status));
 
   const body =
@@ -306,7 +323,16 @@ export function PlanList({
       </span>
     ) : (
       <span className="flex min-w-0 items-center gap-2">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="size-3.5 shrink-0 text-ink-muted"
+          aria-hidden="true"
+        >
           <path d="m3 6.5 1.04 1.04a1 1 0 0 0 1.42 0L8.5 4.5" />
           <path d="m3 17.5 1.04 1.04a1 1 0 0 0 1.42 0L8.5 15.5" />
           <path d="M12.5 6h8" />
@@ -320,32 +346,41 @@ export function PlanList({
   return (
     <div data-slot="plan-list" className={cn("flex min-w-0 flex-col", className)} {...props}>
       {hideHeader ? null : (
-      <button
-        type="button"
-        aria-expanded={open}
-        disabled={!collapsible}
-        onClick={collapsible ? () => setOpen(!open) : undefined}
-        className={cn(
-          "flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-1 text-start transition-colors",
-          collapsible && "cursor-pointer hover:bg-surface-muted/60",
-          !collapsible && "cursor-default",
-        )}
-      >
-        <span className="min-w-0 flex-1 text-[12px] leading-tight">{summary}</span>
-        {items.length > 0 ? <PlanCount items={items} /> : null}
-        {collapsible ? (
-          <svg
-            viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
-            aria-hidden="true"
-            className={cn("size-3.5 shrink-0 text-ink-muted transition-transform duration-200 motion-reduce:transition-none", open ? "rotate-180" : "")}
-          >
-            <path d="m6 9.25 4.23 4.23a2.5 2.5 0 0 0 3.54 0L18 9.25" />
-          </svg>
-        ) : null}
-      </button>
+        <button
+          type="button"
+          aria-expanded={open}
+          disabled={!collapsible}
+          onClick={collapsible ? () => setOpen(!open) : undefined}
+          className={cn(
+            "flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-1 text-start transition-colors",
+            collapsible && "cursor-pointer hover:bg-surface-muted/60",
+            !collapsible && "cursor-default",
+          )}
+        >
+          <span className="min-w-0 flex-1 text-[12px] leading-tight">{summary}</span>
+          {items.length > 0 ? <PlanCount items={items} /> : null}
+          {collapsible ? (
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className={cn("size-3.5 shrink-0 text-ink-muted transition-transform duration-200 motion-reduce:transition-none", open ? "rotate-180" : "")}
+            >
+              <path d="m6 9.25 4.23 4.23a2.5 2.5 0 0 0 3.54 0L18 9.25" />
+            </svg>
+          ) : null}
+        </button>
       )}
 
-      {hideProgress ? null : <div className="px-1 pb-1"><PlanProgress items={items} /></div>}
+      {hideProgress ? null : (
+        <div className="px-1 pb-1">
+          <PlanProgress items={items} />
+        </div>
+      )}
 
       <div
         className={cn(
@@ -359,7 +394,9 @@ export function PlanList({
       </div>
 
       <style>{`@keyframes plan-swap { from { opacity: 0; transform: translateY(1px);} to { opacity: 1; transform: none; } }`}</style>
-      <span aria-live="polite" className="sr-only">{announcement}</span>
+      <span aria-live="polite" className="sr-only">
+        {announcement}
+      </span>
     </div>
   );
 }

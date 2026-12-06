@@ -14,7 +14,6 @@ export interface InstancesTableProps {
   onDelete: (i: ConnectorInstance) => void;
 }
 
-
 /** Dumb table of configured (active) connector instances. */
 export function InstancesTable(props: InstancesTableProps) {
   return (
@@ -22,7 +21,18 @@ export function InstancesTable(props: InstancesTableProps) {
       {!props.instances.length ? (
         <TableEmpty>No connected instances yet — configure one from the available connectors below.</TableEmpty>
       ) : (
-        <DataTable columns={["Name", "Status", { label: "Connector", mobile: false }, { label: "Spaces", mobile: false }, { label: "Agents", mobile: false }, { label: "Last checked", mobile: false }, ""]} minWidth={760}>
+        <DataTable
+          columns={[
+            "Name",
+            "Status",
+            { label: "Connector", mobile: false },
+            { label: "Spaces", mobile: false },
+            { label: "Agents", mobile: false },
+            { label: "Last checked", mobile: false },
+            "",
+          ]}
+          minWidth={760}
+        >
           {props.instances.map((i) => (
             <Tr key={i.id} onClick={() => props.onOpen(i)}>
               <Td className="font-medium text-ink">
@@ -36,10 +46,18 @@ export function InstancesTable(props: InstancesTableProps) {
                   <Badge tone={instanceStatus(i).tone}>{instanceStatus(i).label}</Badge>
                 </span>
               </Td>
-              <Td hideOnMobile><Badge>{props.templates.find((t) => t.id === i.templateId)?.name ?? i.templateId}</Badge></Td>
-              <Td hideOnMobile className="text-ink-muted">{i.scope.all ? "All spaces" : `${i.scope.ids.length} space${i.scope.ids.length === 1 ? "" : "s"}`}</Td>
-              <Td hideOnMobile className="text-ink-muted">{i.agentIds.length === 0 ? "All agents" : `${i.agentIds.length} agent${i.agentIds.length === 1 ? "" : "s"}`}</Td>
-              <Td hideOnMobile className="text-ink-muted">{formatRelative(i.healthCheckedAt, "Never")}</Td>
+              <Td hideOnMobile>
+                <Badge>{props.templates.find((t) => t.id === i.templateId)?.name ?? i.templateId}</Badge>
+              </Td>
+              <Td hideOnMobile className="text-ink-muted">
+                {i.scope.all ? "All spaces" : `${i.scope.ids.length} space${i.scope.ids.length === 1 ? "" : "s"}`}
+              </Td>
+              <Td hideOnMobile className="text-ink-muted">
+                {i.agentIds.length === 0 ? "All agents" : `${i.agentIds.length} agent${i.agentIds.length === 1 ? "" : "s"}`}
+              </Td>
+              <Td hideOnMobile className="text-ink-muted">
+                {formatRelative(i.healthCheckedAt, "Never")}
+              </Td>
               <Td className="text-right">
                 <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                   <Button size="sm" variant="secondary" onClick={() => props.onEdit(i)}>

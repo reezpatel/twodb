@@ -26,11 +26,14 @@ export function WorkspaceProvider(props: { children: ReactNode }) {
     };
   }, [socket]);
 
-  const value = useMemo<WsState>(() => ({
-    socket,
-    connected,
-    onFrame: (l) => socket.onFrame(l),
-  }), [socket, connected]);
+  const value = useMemo<WsState>(
+    () => ({
+      socket,
+      connected,
+      onFrame: (l) => socket.onFrame(l),
+    }),
+    [socket, connected],
+  );
 
   return <WsContext.Provider value={value}>{props.children}</WsContext.Provider>;
 }

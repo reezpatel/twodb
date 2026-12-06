@@ -409,7 +409,15 @@ const shareSave = defineEndpoint({
 });
 
 const syncFolder = z.object({ id: z.string(), parentId: z.string().nullable(), name: z.string(), position: z.number(), rev: z.number(), deleted: z.boolean() });
-const syncBookmark = z.object({ id: z.string(), folderId: z.string().nullable(), url: z.string(), title: z.string().nullable(), position: z.number(), rev: z.number(), deleted: z.boolean() });
+const syncBookmark = z.object({
+  id: z.string(),
+  folderId: z.string().nullable(),
+  url: z.string(),
+  title: z.string().nullable(),
+  position: z.number(),
+  rev: z.number(),
+  deleted: z.boolean(),
+});
 
 const syncChanges = defineEndpoint({
   name: "syncChanges",

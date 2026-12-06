@@ -38,11 +38,7 @@ export function createRegistryRepo(db: Kysely<ControlPlaneDb>) {
      * "managed" token and injects it into the container's env.
      */
     async beginInstall(input: CreateInstallInput): Promise<void> {
-      const existing = await db
-        .selectFrom("registered_app")
-        .select("slug")
-        .where("slug", "=", input.slug)
-        .executeTakeFirst();
+      const existing = await db.selectFrom("registered_app").select("slug").where("slug", "=", input.slug).executeTakeFirst();
 
       const base = {
         name: input.name,
@@ -96,11 +92,7 @@ export function createRegistryRepo(db: Kysely<ControlPlaneDb>) {
     },
 
     async setDataKey(slug: string, encryptedDataKey: string) {
-      await db
-        .updateTable("registered_app")
-        .set({ data_key_encrypted: encryptedDataKey })
-        .where("slug", "=", slug)
-        .execute();
+      await db.updateTable("registered_app").set({ data_key_encrypted: encryptedDataKey }).where("slug", "=", slug).execute();
     },
 
     async setContainerInfo(slug: string, info: { imageTag: string; containerName: string; hostPort: number }) {
@@ -144,11 +136,7 @@ export function createRegistryRepo(db: Kysely<ControlPlaneDb>) {
 
     /** Returns the token's kind iff it is live (unrevoked, unexpired) and was issued for exactly `slug`; otherwise null. */
     async verifyToken(slug: string, token: string): Promise<{ kind: AppTokenRow["kind"] } | null> {
-      const row = await db
-        .selectFrom("app_token")
-        .selectAll()
-        .where("token_hash", "=", hashToken(token))
-        .executeTakeFirst();
+      const row = await db.selectFrom("app_token").selectAll().where("token_hash", "=", hashToken(token)).executeTakeFirst();
       if (!row || row.slug !== slug || row.revoked_at) return null;
       if (row.expires_at && Date.parse(row.expires_at) <= Date.now()) return null;
       // Best-effort usage stamp, throttled to once a minute to keep the hot path read-only.
@@ -164,11 +152,7 @@ export function createRegistryRepo(db: Kysely<ControlPlaneDb>) {
     },
 
     async revokeTokens(slug: string, kind?: AppTokenRow["kind"]) {
-      let q = db
-        .updateTable("app_token")
-        .set({ revoked_at: new Date().toISOString() })
-        .where("slug", "=", slug)
-        .where("revoked_at", "is", null);
+      let q = db.updateTable("app_token").set({ revoked_at: new Date().toISOString() }).where("slug", "=", slug).where("revoked_at", "is", null);
       if (kind) q = q.where("kind", "=", kind);
       await q.execute();
     },
@@ -380,11 +364,7 @@ export function createRegistryRepo(db: Kysely<ControlPlaneDb>) {
       capabilities: string[];
       manifestJson: unknown;
     }): Promise<void> {
-      const existing = await db
-        .selectFrom("registered_app")
-        .select("slug")
-        .where("slug", "=", input.slug)
-        .executeTakeFirst();
+      const existing = await db.selectFrom("registered_app").select("slug").where("slug", "=", input.slug).executeTakeFirst();
 
       const row = {
         name: input.name,
@@ -432,17 +412,11 @@ export function createRegistryRepo(db: Kysely<ControlPlaneDb>) {
 
     async listAppsWithCapability(capability: string): Promise<RegisteredAppRow[]> {
       const apps = await db.selectFrom("registered_app").selectAll().execute();
-      return apps.filter(
-        (a) => a.manifest_json && (JSON.parse(a.capabilities) as string[]).includes(capability),
-      );
+      return apps.filter((a) => a.manifest_json && (JSON.parse(a.capabilities) as string[]).includes(capability));
     },
 
     async touchLastSeen(slug: string) {
-      await db
-        .updateTable("registered_app")
-        .set({ last_seen_at: new Date().toISOString() })
-        .where("slug", "=", slug)
-        .execute();
+      await db.updateTable("registered_app").set({ last_seen_at: new Date().toISOString() }).where("slug", "=", slug).execute();
     },
 
     async remove(slug: string) {

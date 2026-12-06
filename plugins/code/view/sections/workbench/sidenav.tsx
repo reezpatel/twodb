@@ -90,11 +90,7 @@ function NewSessionDialog({ onDone }: { onDone: (session: CodeSession) => void }
         {error ? <p className="code-sidenav__dialog-error">{error}</p> : null}
       </div>
       <div className="code-sidenav__dialog-actions">
-        <Button
-          size="sm"
-          disabled={title.trim().length === 0 || folder.trim().length === 0 || nodeId === "" || pending}
-          onClick={() => void create()}
-        >
+        <Button size="sm" disabled={title.trim().length === 0 || folder.trim().length === 0 || nodeId === "" || pending} onClick={() => void create()}>
           {pending ? "Creating…" : "Create"}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => onDone(null as unknown as CodeSession)}>
@@ -125,12 +121,7 @@ export function Sidenav({
       <style jsx>{sidenavStyles}</style>
       <header className="code-sidenav__header">
         <span className="code-sidenav__heading">Sessions</span>
-        <button
-          type="button"
-          className="code-sidenav__new"
-          aria-label="New session"
-          onClick={() => setCreating(true)}
-        >
+        <button type="button" className="code-sidenav__new" aria-label="New session" onClick={() => setCreating(true)}>
           <Plus size={15} aria-hidden="true" />
         </button>
       </header>

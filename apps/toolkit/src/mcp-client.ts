@@ -128,7 +128,11 @@ class McpConnection {
         if (t.startsWith("data:")) {
           const payload = t.slice(5).trim();
           if (!payload) continue;
-          try { return JSON.parse(payload) as JsonRpcResponse; } catch { /* keep scanning */ }
+          try {
+            return JSON.parse(payload) as JsonRpcResponse;
+          } catch {
+            /* keep scanning */
+          }
         }
       }
       throw new Error("mcp: SSE response carried no JSON-RPC message");
@@ -189,8 +193,7 @@ class McpConnection {
   async callTool(name: string, args: Record<string, unknown>): Promise<unknown> {
     await this.initialize();
     const result = (await this.request("tools/call", { name, arguments: args })) as
-      | { content?: Array<{ type?: string; text?: string }>; isError?: boolean }
-      | undefined;
+      { content?: Array<{ type?: string; text?: string }>; isError?: boolean } | undefined;
     // MCP returns { content: [{type:"text", text}, ...], isError? } — unwrap to text/json.
     if (!result) return null;
     if (Array.isArray(result.content)) {
@@ -198,7 +201,11 @@ class McpConnection {
       const joined = texts.join("\n");
       if (result.isError) throw new Error(joined || "mcp tool reported an error");
       // Try to return structured JSON when the payload is JSON.
-      try { return JSON.parse(joined); } catch { return joined; }
+      try {
+        return JSON.parse(joined);
+      } catch {
+        return joined;
+      }
     }
     return result;
   }
@@ -271,4 +278,3 @@ export function parseMcpToolName(name: string): { serverSlug: string; tool: stri
 export function invalidateMcp(rowId: string): void {
   cache.delete(rowId);
 }
-

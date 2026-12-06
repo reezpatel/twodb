@@ -90,9 +90,7 @@ export async function registerWebapp(app: FastifyInstance, options: WebappOption
  */
 export function appUiUrl(slug: string, uiPath = "/"): string {
   const tpl = process.env.TWODB_APP_URL_TEMPLATE;
-  const base = tpl
-    ? tpl.replace("{slug}", slug)
-    : `${(process.env.TWODB_GATEWAY_URL ?? "http://localhost:6400").replace(/\/+$/, "")}/apps/${slug}`;
+  const base = tpl ? tpl.replace("{slug}", slug) : `${(process.env.TWODB_GATEWAY_URL ?? "http://localhost:6400").replace(/\/+$/, "")}/apps/${slug}`;
   return base.replace(/\/+$/, "") + (uiPath.startsWith("/") ? uiPath : `/${uiPath}`);
 }
 

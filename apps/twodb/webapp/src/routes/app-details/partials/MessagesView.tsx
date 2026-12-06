@@ -13,8 +13,7 @@ export function MessagesView({ messages }: { messages: MessagesJson }) {
           <h4 style={{ fontSize: 13, textTransform: "uppercase", opacity: 0.7 }}>Queue jobs</h4>
           {messages.jobs.map((job) => (
             <div key={job.type} style={{ marginBottom: 12 }}>
-              <code style={{ fontWeight: 600 }}>{job.type}</code>{" "}
-              <span style={{ fontSize: 11, opacity: 0.6 }}>({job.direction})</span>
+              <code style={{ fontWeight: 600 }}>{job.type}</code> <span style={{ fontSize: 11, opacity: 0.6 }}>({job.direction})</span>
               <p style={{ fontSize: 13, opacity: 0.75, margin: "2px 0" }}>{job.description}</p>
               <SchemaView schema={job.payload} title="Payload" />
             </div>
@@ -26,8 +25,7 @@ export function MessagesView({ messages }: { messages: MessagesJson }) {
           <h4 style={{ fontSize: 13, textTransform: "uppercase", opacity: 0.7 }}>Broadcast events</h4>
           {messages.events.map((evt) => (
             <div key={evt.event} style={{ marginBottom: 12 }}>
-              <code style={{ fontWeight: 600 }}>{evt.event}</code>{" "}
-              <span style={{ fontSize: 11, opacity: 0.6 }}>({evt.direction})</span>
+              <code style={{ fontWeight: 600 }}>{evt.event}</code> <span style={{ fontSize: 11, opacity: 0.6 }}>({evt.direction})</span>
               <p style={{ fontSize: 13, opacity: 0.75, margin: "2px 0" }}>{evt.description}</p>
               <SchemaView schema={evt.payload} title="Payload" />
             </div>

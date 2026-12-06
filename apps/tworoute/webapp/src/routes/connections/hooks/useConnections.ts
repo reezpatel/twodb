@@ -64,13 +64,18 @@ export function useConnections() {
 
   const spaceName = useCallback((id: string) => spaces.find((s) => s.id === id)?.name ?? id, [spaces]);
   const spaceNames = useCallback((ids: string[]) => ids.map(spaceName).join(", "), [spaceName]);
-  const providerLabel = useCallback(
-    (id: string) => providers.find((p) => p.id === id)?.label ?? id,
-    [providers],
-  );
+  const providerLabel = useCallback((id: string) => providers.find((p) => p.id === id)?.label ?? id, [providers]);
 
   const create = useCallback(
-    async (input: { spaceIds: string[]; name: string; provider: string; baseUrl?: string; apiKey?: string; defaultModel?: string; config?: Record<string, string> }) => {
+    async (input: {
+      spaceIds: string[];
+      name: string;
+      provider: string;
+      baseUrl?: string;
+      apiKey?: string;
+      defaultModel?: string;
+      config?: Record<string, string>;
+    }) => {
       setBusy(true);
       setError(null);
       try {
@@ -146,33 +151,33 @@ export function useConnections() {
     }
   }, []);
 
-  const refreshModelsFor = useCallback(async (id: string) => {
-    setBusy(true);
-    try {
-      await tworouteClient.refreshModels(id);
-      await loadModels(id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  }, [loadModels]);
-
-  const refreshQuotasFor = useCallback(
+  const refreshModelsFor = useCallback(
     async (id: string) => {
       setBusy(true);
       try {
-        await tworouteClient.refreshQuotas(id);
-        const { quotas: qs } = await tworouteClient.listQuotas();
-        setQuotas(qs);
+        await tworouteClient.refreshModels(id);
+        await loadModels(id);
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       } finally {
         setBusy(false);
       }
     },
-    [],
+    [loadModels],
   );
+
+  const refreshQuotasFor = useCallback(async (id: string) => {
+    setBusy(true);
+    try {
+      await tworouteClient.refreshQuotas(id);
+      const { quotas: qs } = await tworouteClient.listQuotas();
+      setQuotas(qs);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
 
   /** One sweep across every supported connection — dead credentials fail
    * per-connection without failing the batch. Returns the result summary

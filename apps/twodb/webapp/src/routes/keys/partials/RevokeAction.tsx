@@ -20,11 +20,7 @@ export function RevokeAction({ active, disabled, onStart, onCancel, onConfirm }:
           exit={{ opacity: 0, x: 4 }}
           className="inline-flex h-7 items-center gap-1"
         >
-          <button
-            type="button"
-            onClick={onCancel}
-            className="inline-flex h-7 items-center rounded-sm px-2 text-[11px] text-ink-muted hover:bg-stone"
-          >
+          <button type="button" onClick={onCancel} className="inline-flex h-7 items-center rounded-sm px-2 text-[11px] text-ink-muted hover:bg-stone">
             Cancel
           </button>
           <button

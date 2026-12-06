@@ -12,7 +12,11 @@ const SETS = [
   ["mdi", "General"],
 ] as const;
 
-const pretty = (name: string) => name.replace(/^aws-/, "").replace(/-icon$/, "").replace(/[-_]/g, " ");
+const pretty = (name: string) =>
+  name
+    .replace(/^aws-/, "")
+    .replace(/-icon$/, "")
+    .replace(/[-_]/g, " ");
 
 export function IconGrid(props: {
   query: string;
@@ -48,11 +52,22 @@ export function IconGrid(props: {
           </button>
         ))}
       </div>
-      {!props.query.trim() && <div className="text-[11px] text-ink-muted">Type to search ~4,000 icons — AWS and Google Cloud services, databases, brokers, languages, generic infrastructure.</div>}
+      {!props.query.trim() && (
+        <div className="text-[11px] text-ink-muted">
+          Type to search ~4,000 icons — AWS and Google Cloud services, databases, brokers, languages, generic infrastructure.
+        </div>
+      )}
       {props.query.trim() && !props.icons.length && !props.searching && <div className="text-[11px] text-ink-muted">No icons found.</div>}
       <div className="grid grid-cols-3 gap-1">
         {props.icons.map((i) => (
-          <PaletteItem key={i.id} title={i.id} label={pretty(i.name)} payload={{ kind: "icon", icon: i.id, label: pretty(i.name) }} active={sameSpec(props.armed as ArmedSpec | null, { kind: "icon", icon: i.id, label: pretty(i.name) })} onClick={() => props.onArm(i)}>
+          <PaletteItem
+            key={i.id}
+            title={i.id}
+            label={pretty(i.name)}
+            payload={{ kind: "icon", icon: i.id, label: pretty(i.name) }}
+            active={sameSpec(props.armed as ArmedSpec | null, { kind: "icon", icon: i.id, label: pretty(i.name) })}
+            onClick={() => props.onArm(i)}
+          >
             <img src={paintressClient.iconUrl(i.id)} alt={i.name} loading="lazy" draggable={false} className="size-8 object-contain" />
           </PaletteItem>
         ))}

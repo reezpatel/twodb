@@ -22,15 +22,16 @@ export function useHubShell() {
   });
 
   // An app's details page (/app/:slug/…) belongs to the Apps section.
-  const activeId = location.pathname.startsWith("/apps") || location.pathname.startsWith("/app/")
-    ? "apps"
-    : location.pathname.startsWith("/keys")
-      ? "keys"
-      : location.pathname.startsWith("/spaces")
-        ? "spaces"
-        : location.pathname.startsWith("/storage")
-          ? "storage"
-          : "apps";
+  const activeId =
+    location.pathname.startsWith("/apps") || location.pathname.startsWith("/app/")
+      ? "apps"
+      : location.pathname.startsWith("/keys")
+        ? "keys"
+        : location.pathname.startsWith("/spaces")
+          ? "spaces"
+          : location.pathname.startsWith("/storage")
+            ? "storage"
+            : "apps";
 
   const signOut = useCallback(async () => {
     setSigningOut(true);

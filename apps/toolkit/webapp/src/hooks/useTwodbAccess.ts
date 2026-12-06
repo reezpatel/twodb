@@ -23,7 +23,10 @@ export function useTwodbAccess() {
   }, []);
 
   useEffect(() => {
-    toolkitClient.listTwodbTools().then(setCatalog).catch((e: Error) => setCatalogError(e.message));
+    toolkitClient
+      .listTwodbTools()
+      .then(setCatalog)
+      .catch((e: Error) => setCatalogError(e.message));
     void refreshCounts();
   }, [refreshCounts]);
 
@@ -37,7 +40,8 @@ export function useTwodbAccess() {
     let cancelled = false;
     setLoadingScope(true);
     setError(null);
-    toolkitClient.getTwodbAccess(scopeType, scopeId)
+    toolkitClient
+      .getTwodbAccess(scopeType, scopeId)
       .then((r) => {
         if (cancelled) return;
         setSaved(new Set(r.tools));
@@ -55,7 +59,7 @@ export function useTwodbAccess() {
   const toggle = useCallback((keys: string[], on: boolean) => {
     setDraft((d) => {
       const next = new Set(d);
-      for (const k of keys) (on ? next.add(k) : next.delete(k));
+      for (const k of keys) on ? next.add(k) : next.delete(k);
       return next;
     });
   }, []);

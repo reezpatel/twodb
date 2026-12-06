@@ -13,7 +13,15 @@ export function TableEmpty({ children }: { children: ReactNode }) {
 }
 
 /** Scrollable table with the uppercase header row; `columns` = header labels ("" = actions col). */
-export function DataTable({ columns, minWidth = 720, children }: { columns: (string | { label: string; mobile?: boolean })[]; minWidth?: number; children: ReactNode }) {
+export function DataTable({
+  columns,
+  minWidth = 720,
+  children,
+}: {
+  columns: (string | { label: string; mobile?: boolean })[];
+  minWidth?: number;
+  children: ReactNode;
+}) {
   return (
     <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <table className="w-full border-collapse text-left" style={{ minWidth: minWidth || undefined }}>

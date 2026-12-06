@@ -15,9 +15,7 @@ export function SettingsPage() {
       <div className="mx-auto flex max-w-md flex-col gap-4">
         <section className="flex flex-col gap-2 rounded-xl border border-outline bg-paper p-4 shadow-sm">
           <h2 className="text-sm font-semibold text-ink">Share target</h2>
-          <p className="text-xs text-ink-muted">
-            Links shared to TwoPin from other apps are saved to this board.
-          </p>
+          <p className="text-xs text-ink-muted">Links shared to TwoPin from other apps are saved to this board.</p>
           {state.loading ? (
             <p className="text-sm text-ink-muted">Loading…</p>
           ) : (
@@ -55,4 +53,3 @@ export function SettingsPage() {
     </div>
   );
 }
-

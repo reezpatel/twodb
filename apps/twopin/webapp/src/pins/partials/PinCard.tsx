@@ -94,19 +94,11 @@ export function PinCard({ pin, onOpen, onEdit, onRefresh, onDelete }: PinCardPro
 
           <span className="hidden shrink-0 gap-0.5 group-hover:flex" onClick={(e) => e.stopPropagation()}>
             {href && (
-              <button
-                className="rounded-full p-1 text-ink-muted hover:bg-stone hover:text-ink"
-                title="Refresh metadata"
-                onClick={() => void onRefresh(pin.id)}
-              >
+              <button className="rounded-full p-1 text-ink-muted hover:bg-stone hover:text-ink" title="Refresh metadata" onClick={() => void onRefresh(pin.id)}>
                 <RefreshCw className="size-3.5" />
               </button>
             )}
-            <button
-              className="rounded-full p-1 text-ink-muted hover:bg-stone hover:text-ink"
-              title="Edit pin"
-              onClick={() => onEdit(pin)}
-            >
+            <button className="rounded-full p-1 text-ink-muted hover:bg-stone hover:text-ink" title="Edit pin" onClick={() => onEdit(pin)}>
               <Pencil className="size-3.5" />
             </button>
             <button
@@ -124,4 +116,3 @@ export function PinCard({ pin, onOpen, onEdit, onRefresh, onDelete }: PinCardPro
     </div>
   );
 }
-

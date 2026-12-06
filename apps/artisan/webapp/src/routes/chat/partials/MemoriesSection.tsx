@@ -24,7 +24,10 @@ export function MemoriesSection({ sessionId }: { sessionId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    artisanClient.listMemories(sessionId).then(setItems).catch(() => setItems((v) => v ?? []));
+    artisanClient
+      .listMemories(sessionId)
+      .then(setItems)
+      .catch(() => setItems((v) => v ?? []));
   }, [sessionId]);
 
   useEffect(() => {
@@ -36,9 +39,13 @@ export function MemoriesSection({ sessionId }: { sessionId: string }) {
   }, [load]);
 
   // The agent edits memory mid-run — refresh as soon as one of its memory tools finishes.
-  useEffect(() => onFrame((f) => {
-    if (f.sessionId === sessionId && f.type === "tool_result" && MEMORY_TOOLS.has(String(f.name))) load();
-  }), [onFrame, sessionId, load]);
+  useEffect(
+    () =>
+      onFrame((f) => {
+        if (f.sessionId === sessionId && f.type === "tool_result" && MEMORY_TOOLS.has(String(f.name))) load();
+      }),
+    [onFrame, sessionId, load],
+  );
 
   const remove = async (m: MemoryInfo) => {
     setItems((v) => v?.filter((x) => x.id !== m.id) ?? v);
@@ -67,7 +74,9 @@ export function MemoriesSection({ sessionId }: { sessionId: string }) {
 
         {groups.map((g, gi) => (
           <div key={g.id}>
-            <p className="pb-2 text-[10px] font-medium uppercase tracking-wide text-ink-muted" title={g.hint}>{g.label}</p>
+            <p className="pb-2 text-[10px] font-medium uppercase tracking-wide text-ink-muted" title={g.hint}>
+              {g.label}
+            </p>
             <div className="flex flex-wrap gap-1.5">
               {g.rows.map((m) => (
                 <MemoryPill key={m.id} memory={m} onOpen={() => setOpen(m.id)} />
@@ -92,7 +101,10 @@ export function MemoriesSection({ sessionId }: { sessionId: string }) {
             levelLabel={LEVELS.find((l) => l.id === openMemory.level)?.label ?? openMemory.level}
             onClose={() => setOpen(null)}
             onSaved={(u) => setItems((v) => v?.map((x) => (x.id === u.id ? u : x)) ?? v)}
-            onDelete={() => { setOpen(null); void remove(openMemory); }}
+            onDelete={() => {
+              setOpen(null);
+              void remove(openMemory);
+            }}
           />
         ) : null}
       </div>

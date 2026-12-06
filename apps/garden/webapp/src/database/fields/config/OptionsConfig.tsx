@@ -13,7 +13,10 @@ export function OptionsConfig({ field, onSave }: { field: Field; onSave: (option
   const add = () => {
     const name = draft.trim();
     if (!name || options.some((o) => o.name.toLowerCase() === name.toLowerCase())) return;
-    onSave([...options, { id: newId(), name, color: OPTION_COLORS[(options.length + 1) % OPTION_COLORS.length], ...(field.type === "status" ? { group: "todo" as const } : {}) }]);
+    onSave([
+      ...options,
+      { id: newId(), name, color: OPTION_COLORS[(options.length + 1) % OPTION_COLORS.length], ...(field.type === "status" ? { group: "todo" as const } : {}) },
+    ]);
     setDraft("");
   };
   return (
@@ -23,12 +26,22 @@ export function OptionsConfig({ field, onSave }: { field: Field; onSave: (option
         <div key={o.id} className="group flex items-center gap-1.5 rounded-md px-1 py-0.5 hover:bg-ink/[0.04]">
           <Popover
             trigger={
-              <button type="button" className="size-4 shrink-0 rounded-[4px] border border-outline" style={{ background: OPTION_BG[o.color] }} aria-label="Color" />
+              <button
+                type="button"
+                className="size-4 shrink-0 rounded-[4px] border border-outline"
+                style={{ background: OPTION_BG[o.color] }}
+                aria-label="Color"
+              />
             }
           >
             <div className="grid grid-cols-3 gap-1 p-2">
               {OPTION_COLORS.map((c: OptionColor) => (
-                <button key={c} type="button" onClick={() => update(o.id, { color: c })} className="flex items-center gap-1.5 rounded px-1.5 py-1 text-xs capitalize hover:bg-ink/[0.06]">
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => update(o.id, { color: c })}
+                  className="flex items-center gap-1.5 rounded px-1.5 py-1 text-xs capitalize hover:bg-ink/[0.06]"
+                >
                   <span className="size-3 rounded-full" style={{ background: OPTION_DOT[c] }} /> {c}
                 </button>
               ))}
@@ -41,20 +54,35 @@ export function OptionsConfig({ field, onSave }: { field: Field; onSave: (option
             className="h-6 min-w-0 flex-1 bg-transparent text-[13px] outline-none"
           />
           {field.type === "status" ? (
-            <select value={o.group ?? "todo"} onChange={(e) => update(o.id, { group: e.target.value as SelectOption["group"] })} className="h-6 rounded bg-transparent text-[11px] text-ink-muted outline-none">
+            <select
+              value={o.group ?? "todo"}
+              onChange={(e) => update(o.id, { group: e.target.value as SelectOption["group"] })}
+              className="h-6 rounded bg-transparent text-[11px] text-ink-muted outline-none"
+            >
               <option value="todo">To-do</option>
               <option value="in_progress">In progress</option>
               <option value="complete">Complete</option>
             </select>
           ) : null}
-          <button type="button" onClick={() => onSave(options.filter((x) => x.id !== o.id))} className="text-ink-muted opacity-0 hover:text-destructive group-hover:opacity-100" aria-label="Delete option">
+          <button
+            type="button"
+            onClick={() => onSave(options.filter((x) => x.id !== o.id))}
+            className="text-ink-muted opacity-0 hover:text-destructive group-hover:opacity-100"
+            aria-label="Delete option"
+          >
             <Trash2 size={13} />
           </button>
         </div>
       ))}
       <div className="flex items-center gap-1.5 px-1 py-0.5">
         <Plus size={14} className="text-ink-muted" />
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="Add an option" className="h-6 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-ink-muted" />
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && add()}
+          placeholder="Add an option"
+          className="h-6 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-ink-muted"
+        />
       </div>
     </div>
   );

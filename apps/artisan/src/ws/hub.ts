@@ -18,7 +18,13 @@ export type ClientFrame =
 /** Frames the server pushes to clients, all tagged with sessionId. */
 export type ServerFrameBody =
   | { type: "joined"; title: string }
-  | { type: "state"; title: string; running: boolean; queue: Array<{ id: string; content: string }>; ask: { askId: string; questions: Array<{ question: string; options?: string[]; allowMultiple?: boolean }> } | null }
+  | {
+      type: "state";
+      title: string;
+      running: boolean;
+      queue: Array<{ id: string; content: string }>;
+      ask: { askId: string; questions: Array<{ question: string; options?: string[]; allowMultiple?: boolean }> } | null;
+    }
   | { type: "left" }
   | { type: "message"; message: { id: string; role: string; content: string; meta: unknown; createdAt: string } }
   | { type: "run_start" }
@@ -34,7 +40,17 @@ export type ServerFrameBody =
   | { type: "status"; text: string }
   | { type: "plan"; plan: Array<{ description: string; status: string }> | null }
   | { type: "canvas"; canvasId: string }
-  | { type: "usage"; usage: { inputTokens: number; outputTokens: number; cachedTokens: number; /** prompt size of the latest request = current context fill */ contextTokens?: number; calls: number; costUsd: number | null } }
+  | {
+      type: "usage";
+      usage: {
+        inputTokens: number;
+        outputTokens: number;
+        cachedTokens: number;
+        /** prompt size of the latest request = current context fill */ contextTokens?: number;
+        calls: number;
+        costUsd: number | null;
+      };
+    }
   | { type: "compaction_done"; summary: string }
   | { type: "new_thread" }
   | { type: "session_renamed"; title: string }

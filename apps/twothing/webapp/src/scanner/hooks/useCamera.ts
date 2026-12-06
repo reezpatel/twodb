@@ -11,13 +11,17 @@ let detectorPromise: Promise<Detector> | null = null;
 /** Native BarcodeDetector when the platform has one (Chrome/Android), else the bundled ZXing WASM build (iOS Safari, Firefox, desktop). */
 function getDetector(): Promise<Detector> {
   detectorPromise ??= (async () => {
-    const native = (window as unknown as { BarcodeDetector?: { new (o: { formats: string[] }): Detector; getSupportedFormats(): Promise<string[]> } }).BarcodeDetector;
+    const native = (window as unknown as { BarcodeDetector?: { new (o: { formats: string[] }): Detector; getSupportedFormats(): Promise<string[]> } })
+      .BarcodeDetector;
     if (native) {
       const supported = await native.getSupportedFormats().catch(() => [] as string[]);
       const formats = FORMATS.filter((f) => supported.includes(f));
       if (formats.includes("qr_code")) return new native({ formats });
     }
-    const [{ BarcodeDetector, prepareZXingModule }, wasm] = await Promise.all([import("barcode-detector/ponyfill"), import("zxing-wasm/reader/zxing_reader.wasm?url")]);
+    const [{ BarcodeDetector, prepareZXingModule }, wasm] = await Promise.all([
+      import("barcode-detector/ponyfill"),
+      import("zxing-wasm/reader/zxing_reader.wasm?url"),
+    ]);
     prepareZXingModule({ overrides: { locateFile: (path: string, prefix: string) => (path.endsWith(".wasm") ? wasm.default : prefix + path) } });
     return new BarcodeDetector({ formats: FORMATS as never }) as unknown as Detector;
   })();

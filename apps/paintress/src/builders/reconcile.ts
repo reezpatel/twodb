@@ -92,7 +92,7 @@ export function reconcile(existing: Item[], desired: Desired[], opts: ReconcileO
 
   const desiredKeys = new Set(desired.map((d) => d.key));
   for (const d of ordered) {
-    const parentId = d.parentKey ? keyToId[d.parentKey] ?? byKey.get(d.parentKey)?.id : undefined;
+    const parentId = d.parentKey ? (keyToId[d.parentKey] ?? byKey.get(d.parentKey)?.id) : undefined;
     if (d.parentKey && !parentId) warnings.push(`${d.key}: parent "${d.parentKey}" not found, placed at top level`);
     const parentIsDesired = !!d.parentKey && desiredKeys.has(d.parentKey);
     const prev = byKey.get(d.key);
@@ -135,12 +135,7 @@ export function reconcile(existing: Item[], desired: Desired[], opts: ReconcileO
   return { ops, keyToId, created, updated, deleted, warnings };
 }
 
-function resolveEdgeEnds(
-  d: Desired,
-  keyToId: Record<string, string>,
-  byKey: Map<string, Item>,
-  warnings: string[],
-): Record<string, unknown> | null {
+function resolveEdgeEnds(d: Desired, keyToId: Record<string, string>, byKey: Map<string, Item>, warnings: string[]): Record<string, unknown> | null {
   if (d.type !== "edge") return d.data;
   const from = d.data.from as { itemId: string; handle?: string };
   const to = d.data.to as { itemId: string; handle?: string };

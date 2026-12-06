@@ -85,7 +85,7 @@ async function spawnChild(args: Record<string, unknown>, ctx: ToolContext): Prom
 
   // Child agent row for the loop: reuse target config or synthesize ad-hoc.
   const childAgent: AgentRow = targetAgent ?? {
-    ...(ctx.agent),
+    ...ctx.agent,
     id: "adhoc",
     name: "adhoc-subagent",
     type: "sub_agent",
@@ -117,24 +117,32 @@ async function runChild(ctx: ToolContext, session: SessionRow, agent: AgentRow, 
     deps.hub.broadcast(session.workspace_id, session.id, frame);
   };
   try {
-  await runAgentLoop({
-    deps,
-    session,
-    agent,
-    model,
-    apiKey: ctx.apiKey ?? "",
-    // The task is the child's first USER message. Without it the request holds only a system prompt, which providers
-    // reject (HTTP 400), and a configured agent (agent_id) never saw its task at all — only ad-hoc children had it in
-    // the system prompt.
-    userMessage: prompt,
-    emitOverride: emitChild,
-  });
+    await runAgentLoop({
+      deps,
+      session,
+      agent,
+      model,
+      apiKey: ctx.apiKey ?? "",
+      // The task is the child's first USER message. Without it the request holds only a system prompt, which providers
+      // reject (HTTP 400), and a configured agent (agent_id) never saw its task at all — only ad-hoc children had it in
+      // the system prompt.
+      userMessage: prompt,
+      emitOverride: emitChild,
+    });
   } catch (err) {
     // A child that dies (provider error, abort) used to leave an empty session. Keep the reason in its transcript so
     // opening it from the parent's Subagents list shows what happened; the parent still gets the error as the tool result.
     const thread = await deps.repo.currentThread(session.id).catch(() => undefined);
     if (thread) {
-      await deps.repo.addMessage({ threadId: thread.id, sessionId: session.id, role: "assistant", content: `Subagent failed: ${(err as Error).message}`, meta: { error: true } }).catch(() => undefined);
+      await deps.repo
+        .addMessage({
+          threadId: thread.id,
+          sessionId: session.id,
+          role: "assistant",
+          content: `Subagent failed: ${(err as Error).message}`,
+          meta: { error: true },
+        })
+        .catch(() => undefined);
     }
     throw err;
   }

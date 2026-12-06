@@ -35,4 +35,3 @@ export function Routes() {
       return <div className="p-10 text-center text-ink-muted">Page not found.</div>;
   }
 }
-

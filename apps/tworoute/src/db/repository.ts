@@ -68,19 +68,17 @@ export function createConnectionsRepo(db: Kysely<TwoRouteDb>, encryptionKey: str
         config: input.config && Object.keys(input.config).length ? encryptSecret(JSON.stringify(input.config), encryptionKey) : null,
         created_at: new Date().toISOString(),
       };
-      await db.insertInto("llm_connection").values(row as any).execute();
+      await db
+        .insertInto("llm_connection")
+        .values(row as any)
+        .execute();
       await replaceSpaces(row.id, spaceIds);
       return row;
     },
 
     /** Name is unique per workspace (DB-enforced) — the CLI/tests address connections by it. */
     async getByName(workspaceId: string, name: string) {
-      const row = await db
-        .selectFrom("llm_connection")
-        .selectAll()
-        .where("workspace_id", "=", workspaceId)
-        .where("name", "=", name)
-        .executeTakeFirst();
+      const row = await db.selectFrom("llm_connection").selectAll().where("workspace_id", "=", workspaceId).where("name", "=", name).executeTakeFirst();
       return row ? decryptRow(row) : undefined;
     },
 
@@ -331,7 +329,13 @@ export function createConnectionsRepo(db: Kysely<TwoRouteDb>, encryptionKey: str
     },
 
     async listQuotasForWorkspace(workspaceId: string) {
-      return db.selectFrom("llm_quota").selectAll().where("workspace_id", "=", workspaceId).orderBy("connection_id", "asc").orderBy("quota_type", "asc").execute();
+      return db
+        .selectFrom("llm_quota")
+        .selectAll()
+        .where("workspace_id", "=", workspaceId)
+        .orderBy("connection_id", "asc")
+        .orderBy("quota_type", "asc")
+        .execute();
     },
 
     async upsertQuota(input: {

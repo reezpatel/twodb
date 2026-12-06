@@ -21,7 +21,10 @@ export function TransportPicker({ value, onChange }: { value: McpTransport; onCh
           title={t.hint}
           aria-pressed={value === t.id}
           onClick={() => onChange(t.id)}
-          className={cn("h-7 rounded-full px-3 text-[12px] transition-colors", value === t.id ? "bg-primary/15 text-ink" : "bg-surface-muted text-ink-muted hover:text-ink")}
+          className={cn(
+            "h-7 rounded-full px-3 text-[12px] transition-colors",
+            value === t.id ? "bg-primary/15 text-ink" : "bg-surface-muted text-ink-muted hover:text-ink",
+          )}
         >
           {t.label}
         </button>

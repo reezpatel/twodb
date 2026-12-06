@@ -38,4 +38,3 @@ export function navigate(to: string, opts: { replace?: boolean } = {}) {
   if (opts.replace) window.location.replace(hash);
   else window.location.hash = hash;
 }
-

@@ -111,9 +111,7 @@ export function buildInvocation(opts: { basePath: string; spec: CliCommandSpec; 
   // --- listed-item invoke path (cli.json `invoke`) ------------------------
   if (args.item && spec.invoke) {
     const invoke = spec.invoke;
-    const path = invoke.path
-      ? opts.basePath + resolveTemplate(invoke.path, vars)
-      : resolveTemplatesInPath(opts.basePath + call.path, vars);
+    const path = invoke.path ? opts.basePath + resolveTemplate(invoke.path, vars) : resolveTemplatesInPath(opts.basePath + call.path, vars);
     const body: Record<string, unknown> = { ...(invoke.body ?? {}) };
     for (const [k, v] of Object.entries(invoke.body ?? {})) {
       if (typeof v === "string") body[k] = resolveTemplate(v, vars);

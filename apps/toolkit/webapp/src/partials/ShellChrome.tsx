@@ -1,15 +1,6 @@
 import { Download, LogOut, Plug, Server, TerminalSquare, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
-import {
-  AppShell,
-  AppShellBody,
-  AppShellContent,
-  AppShellHeader,
-  AppShellMain,
-  NavSidebar,
-  NavSidebarToggle,
-  type NavGroupData,
-} from "@twodb/blocks";
+import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, NavSidebar, NavSidebarToggle, type NavGroupData } from "@twodb/blocks";
 import type { ConnectorInstance, McpServer } from "../lib/toolkit-client.js";
 
 export interface ShellChromeProps {
@@ -44,9 +35,7 @@ export function ShellChrome(props: ShellChromeProps) {
     ...(props.instances.length > 0
       ? [{ heading: "Instances", items: props.instances.map((i) => ({ id: `instance:${i.id}`, title: i.name, icon: Plug })) }]
       : []),
-    ...(props.mcpServers.length > 0
-      ? [{ heading: "MCP", items: props.mcpServers.map((s) => ({ id: `mcp:${s.id}`, title: s.name, icon: Wrench })) }]
-      : []),
+    ...(props.mcpServers.length > 0 ? [{ heading: "MCP", items: props.mcpServers.map((s) => ({ id: `mcp:${s.id}`, title: s.name, icon: Wrench })) }] : []),
   ];
 
   return (

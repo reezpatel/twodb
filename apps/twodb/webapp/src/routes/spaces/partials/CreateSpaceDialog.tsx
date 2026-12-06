@@ -21,8 +21,7 @@ export function CreateSpaceDialog({ busy, onCreate }: { busy: boolean; onCreate:
           <Label htmlFor="space-name">Space name</Label>
           <Input id="space-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. personal" />
           <p className="text-[13px] text-ink-muted">
-            Spaces are the workspace's sub-scopes — apps link resources (like TwoRoute connections) to one or more of
-            them to control who can see what.
+            Spaces are the workspace's sub-scopes — apps link resources (like TwoRoute connections) to one or more of them to control who can see what.
           </p>
         </div>
         <DialogFooter>

@@ -41,4 +41,3 @@ export function Frame({ children }: { children: ReactNode }) {
     </HeaderProvider>
   );
 }
-

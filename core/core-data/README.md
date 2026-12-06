@@ -17,14 +17,17 @@ and role is `apps/twodb`'s job (see its `ENDPOINTS.md` /
 already exists.
 
 ## Usage
+
 ```ts
 import { createPgDb, loadConfig, commonConfigFields } from "@twodb/core-data";
 import { z } from "zod";
 
-const config = loadConfig(z.object({
-  ...commonConfigFields,
-  DATABASE_URL: z.string().url(),
-}));
+const config = loadConfig(
+  z.object({
+    ...commonConfigFields,
+    DATABASE_URL: z.string().url(),
+  }),
+);
 
 const db = createPgDb<MyAppSchema>({
   connectionString: config.DATABASE_URL,

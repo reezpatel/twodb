@@ -104,25 +104,12 @@ export const dispatchClient = {
   },
 
   // --- exec / call -------------------------------------------------------------
-  exec(input: {
-    runnerId: string;
-    resourceId?: string;
-    command: string;
-    cwd?: string;
-    env?: Record<string, string>;
-    timeoutMs?: number;
-  }): Promise<ExecResult> {
+  exec(input: { runnerId: string; resourceId?: string; command: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<ExecResult> {
     return post("/exec", input);
   },
 
   // --- jobs ---------------------------------------------------------------------
-  createJob(input: {
-    runnerId: string;
-    resourceId?: string;
-    command: string;
-    cwd?: string;
-    env?: Record<string, string>;
-  }): Promise<Job> {
+  createJob(input: { runnerId: string; resourceId?: string; command: string; cwd?: string; env?: Record<string, string> }): Promise<Job> {
     return post("/jobs", input);
   },
 
@@ -169,13 +156,7 @@ export const dispatchClient = {
   // --- microvms ------------------------------------------------------------------
   /** Boot or resume by identifier — runnerId optional (server resolves the
    *  VM's runner, falling back to any online runner). */
-  bootMicrovm(input: {
-    runnerId?: string;
-    identifier: string;
-    memMb?: number;
-    vcpu?: number;
-    idleShutdownSec?: number;
-  }): Promise<Microvm> {
+  bootMicrovm(input: { runnerId?: string; identifier: string; memMb?: number; vcpu?: number; idleShutdownSec?: number }): Promise<Microvm> {
     return post("/microvms/boot", input);
   },
 

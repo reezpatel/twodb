@@ -48,13 +48,19 @@ export function CalendarView() {
       <header className="mb-4 flex items-center justify-between">
         <h1 className="px-1 text-base font-semibold">{monthLabel}</h1>
         <div className="flex items-center gap-1">
-          <button className="rounded-md border border-outline bg-paper p-1.5 hover:border-ion/40" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
+          <button
+            className="rounded-md border border-outline bg-paper p-1.5 hover:border-ion/40"
+            onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+          >
             <ChevronLeft size={13} />
           </button>
           <button className="rounded-md border border-outline bg-paper px-2 py-1 text-xs hover:border-ion/40" onClick={() => setMonth(new Date())}>
             Today
           </button>
-          <button className="rounded-md border border-outline bg-paper p-1.5 hover:border-ion/40" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
+          <button
+            className="rounded-md border border-outline bg-paper p-1.5 hover:border-ion/40"
+            onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+          >
             <ChevronRight size={13} />
           </button>
         </div>
@@ -75,7 +81,11 @@ export function CalendarView() {
           return (
             <button
               key={key}
-              className={cn("min-h-20 bg-paper p-1.5 text-left align-top transition-colors hover:bg-ion/[0.04]", other && "bg-paper/40", isSelected && "bg-ion/10")}
+              className={cn(
+                "min-h-20 bg-paper p-1.5 text-left align-top transition-colors hover:bg-ion/[0.04]",
+                other && "bg-paper/40",
+                isSelected && "bg-ion/10",
+              )}
               onClick={() => setSelectedDay(key)}
             >
               <div className={cn("mb-1 inline-grid size-5 place-items-center rounded-full text-[11px]", isToday && "bg-ion font-semibold text-paper")}>
@@ -92,9 +102,7 @@ export function CalendarView() {
                       t.priority === "high" && "bg-amber-500/15 text-amber-700",
                     )}
                   >
-                    {!t.allDay && t.startAt && new Date(t.startAt).getHours() > 0
-                      ? `${new Date(t.startAt).toLocaleTimeString([], { hour: "numeric" })} `
-                        : ""}
+                    {!t.allDay && t.startAt && new Date(t.startAt).getHours() > 0 ? `${new Date(t.startAt).toLocaleTimeString([], { hour: "numeric" })} ` : ""}
                     {t.title}
                   </div>
                 ))}
@@ -110,9 +118,7 @@ export function CalendarView() {
           {new Date(`${selectedDay}T12:00`).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
         </h2>
         <div className="flex flex-col rounded-xl border border-outline bg-paper p-1">
-          {(byDay.get(selectedDay) ?? []).length === 0 && (
-            <div className="px-3 py-6 text-center text-xs text-muted-ink/60">Nothing scheduled</div>
-          )}
+          {(byDay.get(selectedDay) ?? []).length === 0 && <div className="px-3 py-6 text-center text-xs text-muted-ink/60">Nothing scheduled</div>}
           {(byDay.get(selectedDay) ?? []).map((t) => (
             <button
               key={t.id}
@@ -122,9 +128,18 @@ export function CalendarView() {
                 app.setActiveTaskId(t.id);
               }}
             >
-              <span className={cn("size-1.5 shrink-0 rounded-full", t.status === "done" ? "bg-emerald-500" : t.priority === "urgent" ? "bg-rose-500" : t.priority === "high" ? "bg-amber-500" : "bg-muted-ink/40")} />
+              <span
+                className={cn(
+                  "size-1.5 shrink-0 rounded-full",
+                  t.status === "done" ? "bg-emerald-500" : t.priority === "urgent" ? "bg-rose-500" : t.priority === "high" ? "bg-amber-500" : "bg-muted-ink/40",
+                )}
+              />
               <span className={cn("min-w-0 flex-1 truncate text-sm", t.status === "done" && "text-muted-ink line-through")}>{t.title}</span>
-              {!t.allDay && t.startAt && <span className="font-mono text-[11px] text-muted-ink">{new Date(t.startAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>}
+              {!t.allDay && t.startAt && (
+                <span className="font-mono text-[11px] text-muted-ink">
+                  {new Date(t.startAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                </span>
+              )}
             </button>
           ))}
         </div>

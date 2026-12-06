@@ -105,8 +105,7 @@ export interface S3StorageOptions {
  * actually called.
  */
 export async function createS3Storage(options: S3StorageOptions): Promise<StorageAdapter> {
-  const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, ListObjectsV2Command } =
-    await import("@aws-sdk/client-s3");
+  const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, ListObjectsV2Command } = await import("@aws-sdk/client-s3");
   const { getSignedUrl } = await import("@aws-sdk/s3-request-presigner");
 
   const client = new S3Client({
@@ -141,9 +140,7 @@ export async function createS3Storage(options: S3StorageOptions): Promise<Storag
       await client.send(new DeleteObjectCommand({ Bucket: options.bucket, Key: key }));
     },
     async list(prefix) {
-      const res = await client.send(
-        new ListObjectsV2Command({ Bucket: options.bucket, Prefix: prefix }),
-      );
+      const res = await client.send(new ListObjectsV2Command({ Bucket: options.bucket, Prefix: prefix }));
       return (res.Contents ?? []).map((o) => ({ key: o.Key!, size: o.Size ?? 0 }));
     },
     async getSignedUrl(key, expiresInSeconds = 3600) {

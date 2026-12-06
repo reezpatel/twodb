@@ -25,7 +25,16 @@ export function useOverlayHost(): { overlays: Map<string, Overlay>; api: Overlay
     setOverlays((m) => {
       const had = m.get(id);
       if (!overlay && !had) return m;
-      if (overlay && had && had.at.x === overlay.at.x && had.at.y === overlay.at.y && had.width === overlay.width && had.height === overlay.height && had.el === overlay.el) return m;
+      if (
+        overlay &&
+        had &&
+        had.at.x === overlay.at.x &&
+        had.at.y === overlay.at.y &&
+        had.width === overlay.width &&
+        had.height === overlay.height &&
+        had.el === overlay.el
+      )
+        return m;
       const next = new Map(m);
       if (overlay) next.set(id, overlay);
       else next.delete(id);

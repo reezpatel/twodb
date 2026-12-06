@@ -17,17 +17,31 @@ export function TemplatesTable(props: TemplatesTableProps) {
       {!props.templates.length ? (
         <TableEmpty>No connectors available.</TableEmpty>
       ) : (
-        <DataTable columns={["Connector", { label: "Description", mobile: false }, { label: "Tools", mobile: false }, { label: "Broadcasts", mobile: false }, "Instances", ""]} minWidth={760}>
+        <DataTable
+          columns={[
+            "Connector",
+            { label: "Description", mobile: false },
+            { label: "Tools", mobile: false },
+            { label: "Broadcasts", mobile: false },
+            "Instances",
+            "",
+          ]}
+          minWidth={760}
+        >
           {props.templates.map((t) => {
             const count = props.instances.filter((i) => i.templateId === t.id).length;
             return (
               <Tr key={t.id}>
                 <Td className="font-medium text-ink">{t.name}</Td>
-                <Td hideOnMobile className="max-w-[26rem] truncate text-ink-muted" >
+                <Td hideOnMobile className="max-w-[26rem] truncate text-ink-muted">
                   <span title={t.description}>{t.description}</span>
                 </Td>
-                <Td hideOnMobile className="text-ink-muted">{t.commands.length}</Td>
-                <Td hideOnMobile className="text-ink-muted">{t.broadcasts.length || "—"}</Td>
+                <Td hideOnMobile className="text-ink-muted">
+                  {t.commands.length}
+                </Td>
+                <Td hideOnMobile className="text-ink-muted">
+                  {t.broadcasts.length || "—"}
+                </Td>
                 <Td>{count ? <Badge tone="success">{`${count} connected`}</Badge> : <span className="text-ink-muted">—</span>}</Td>
                 <Td className="text-right">
                   <Button size="sm" variant="secondary" onClick={() => props.onConnect(t)}>

@@ -17,11 +17,7 @@ export interface FederatedSearchResult {
  * `capability: "search"` in its manifest; we call it with the same
  * resolved AuthContext as any other proxied request.
  */
-export async function federatedSearch(
-  registry: RegistryRepo,
-  ctx: AuthContext,
-  query: string,
-): Promise<FederatedSearchResult[]> {
+export async function federatedSearch(registry: RegistryRepo, ctx: AuthContext, query: string): Promise<FederatedSearchResult[]> {
   const apps = await registry.listAppsWithCapability("search");
 
   const settled = await Promise.allSettled(
@@ -60,7 +56,5 @@ export async function federatedSearch(
     }),
   );
 
-  return settled.map((s, i) =>
-    s.status === "fulfilled" ? s.value : { app: apps[i].slug, results: [], error: String(s.reason) },
-  );
+  return settled.map((s, i) => (s.status === "fulfilled" ? s.value : { app: apps[i].slug, results: [], error: String(s.reason) }));
 }

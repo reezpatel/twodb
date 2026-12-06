@@ -57,7 +57,7 @@ function isPrivateIp(ip: string): boolean {
     norm.startsWith("fc") ||
     norm.startsWith("fd") ||
     norm.startsWith("fe80") ||
-    norm.startsWith("::ffff:") && isPrivateIp(norm.slice(7)) // v4-mapped
+    (norm.startsWith("::ffff:") && isPrivateIp(norm.slice(7))) // v4-mapped
   );
 }
 
@@ -157,10 +157,7 @@ function absolutize(maybe: string | null, base: URL): string | null {
   }
 }
 
-async function downloadImage(
-  urlStr: string | null,
-  capBytes: number,
-): Promise<{ bytes: Buffer; contentType: string } | null> {
+async function downloadImage(urlStr: string | null, capBytes: number): Promise<{ bytes: Buffer; contentType: string } | null> {
   if (!urlStr) return null;
   let url: URL;
   try {
@@ -194,33 +191,21 @@ export async function fetchLinkMetadata(rawUrl: string): Promise<LinkMetadata> {
   const html = body.toString("utf8");
   const $ = cheerio.load(html);
 
-  const title =
-    firstAttr($, ['meta[property="og:title"]', 'meta[name="twitter:title"]'], "content") ??
-    ($("title").first().text().trim() || null);
-  const description =
-    firstAttr($, ['meta[property="og:description"]', 'meta[name="description"]', 'meta[name="twitter:description"]'], "content");
+  const title = firstAttr($, ['meta[property="og:title"]', 'meta[name="twitter:title"]'], "content") ?? ($("title").first().text().trim() || null);
+  const description = firstAttr($, ['meta[property="og:description"]', 'meta[name="description"]', 'meta[name="twitter:description"]'], "content");
   const siteName = firstAttr($, ['meta[property="og:site_name"]', 'meta[name="application-name"]'], "content") ?? finalUrl.hostname;
-  const imageUrl = absolutize(
-    firstAttr($, ['meta[property="og:image"]', 'meta[property="og:image:url"]', 'meta[name="twitter:image"]'], "content"),
-    finalUrl,
-  );
+  const imageUrl = absolutize(firstAttr($, ['meta[property="og:image"]', 'meta[property="og:image:url"]', 'meta[name="twitter:image"]'], "content"), finalUrl);
   const videoUrl = absolutize(
     firstAttr($, ['meta[property="og:video"]', 'meta[property="og:video:url"]', 'meta[property="og:video:secure_url"]'], "content"),
     finalUrl,
   );
   const faviconUrl = absolutize(
-    firstAttr(
-      $,
-      ['link[rel="icon"]', 'link[rel="shortcut icon"]', 'link[rel="apple-touch-icon"]', 'link[rel="apple-touch-icon-precomposed"]'],
-      "href",
-    ) ?? "/favicon.ico",
+    firstAttr($, ['link[rel="icon"]', 'link[rel="shortcut icon"]', 'link[rel="apple-touch-icon"]', 'link[rel="apple-touch-icon-precomposed"]'], "href") ??
+      "/favicon.ico",
     finalUrl,
   );
 
-  const [image, favicon] = await Promise.all([
-    downloadImage(imageUrl, IMAGE_CAP_BYTES),
-    downloadImage(faviconUrl, FAVICON_CAP_BYTES),
-  ]);
+  const [image, favicon] = await Promise.all([downloadImage(imageUrl, IMAGE_CAP_BYTES), downloadImage(faviconUrl, FAVICON_CAP_BYTES)]);
 
   return {
     finalUrl: finalUrl.toString(),

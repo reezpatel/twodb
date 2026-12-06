@@ -45,7 +45,11 @@ export interface CatalogApp {
   } | null;
 }
 
-interface JsonSchemaProp { type?: string | string[]; description?: string; enum?: unknown[] }
+interface JsonSchemaProp {
+  type?: string | string[];
+  description?: string;
+  enum?: unknown[];
+}
 
 const BODYLESS = new Set(["GET", "DELETE", "HEAD"]);
 
@@ -77,20 +81,35 @@ export function deriveTools(apps: CatalogApp[]): TwoDbTool[] {
       for (const [name, p] of Object.entries(props)) {
         if (pathParams.includes(name)) continue;
         params.push({
-          name, in: loc, type: paramType(p), description: p.description ?? "", required: required.has(name),
+          name,
+          in: loc,
+          type: paramType(p),
+          description: p.description ?? "",
+          required: required.has(name),
           ...(Array.isArray(p.enum) ? { options: p.enum.map(String) } : {}),
         });
       }
       out.push({
-        key: `${app.slug}/${ep.name}`, app: app.slug, appName: app.name, name: ep.name,
-        description: ep.description ?? "", method: ep.method.toUpperCase(), path: `${base}${ep.path}`, params,
+        key: `${app.slug}/${ep.name}`,
+        app: app.slug,
+        appName: app.name,
+        name: ep.name,
+        description: ep.description ?? "",
+        method: ep.method.toUpperCase(),
+        path: `${base}${ep.path}`,
+        params,
       });
     }
   }
   return out.sort((a, b) => a.key.localeCompare(b.key));
 }
 
-export interface BuiltCall { method: string; path: string; query: Record<string, string>; body?: Record<string, unknown> }
+export interface BuiltCall {
+  method: string;
+  path: string;
+  query: Record<string, string>;
+  body?: Record<string, unknown>;
+}
 
 /** Validates agent-supplied params against a tool and builds the HTTP call (path substitution, query vs JSON body). */
 export function buildCall(tool: TwoDbTool, raw: Record<string, unknown>): BuiltCall | { error: string } {
@@ -111,7 +130,11 @@ export function buildCall(tool: TwoDbTool, raw: Record<string, unknown>): BuiltC
     } else if (p.type === "boolean" && typeof v === "string") {
       v = v === "true" || v === "1";
     } else if ((p.type === "array" || p.type === "object") && typeof v === "string") {
-      try { v = JSON.parse(v); } catch { return { error: `parameter "${p.name}" must be valid JSON (${p.type})` }; }
+      try {
+        v = JSON.parse(v);
+      } catch {
+        return { error: `parameter "${p.name}" must be valid JSON (${p.type})` };
+      }
     }
     if (p.options && !p.options.includes(String(v))) return { error: `parameter "${p.name}" must be one of: ${p.options.join(", ")}` };
     if (p.in === "path") path = path.replace(`:${p.name}`, encodeURIComponent(String(v)));
