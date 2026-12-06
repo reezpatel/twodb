@@ -33,11 +33,37 @@ export const HttpRoute = Schema.Struct({
 });
 export type HttpRoute = typeof HttpRoute.Type;
 
+/**
+ * Extract wildcard values of a matched route pattern by position: `param`, `param2`, `param3`, …
+ * in the order `*` segments appear. A trailing `/*` catch-all is also `param<n>` with the rest joined
+ * (path params are never merged into RPC payloads, so collisions with body/query fields are impossible —
+ * the gateway applies them last with precedence).
+ */
+export function httpPathParams(pattern: string, path: string): Record<string, string> {
+  const expected = pattern.split("/").filter(Boolean);
+  const actual = path.split("/").filter(Boolean);
+  const params: Record<string, string> = {};
+  let n = 0;
+  for (let i = 0; i < expected.length; i++) {
+    if (expected[i] !== "*") continue;
+    n += 1;
+    const isTrailing = i === expected.length - 1 && expected.length > 1 && pattern.endsWith("/*");
+    params[n === 1 ? "param" : `param${n}`] = isTrailing ? actual.slice(i).join("/") : (actual[i] ?? "");
+    if (isTrailing) break;
+  }
+  return params;
+}
+
 /** Match `/a/*` style route patterns against a plugin-relative path. */
 export function matchHttpPath(pattern: string, path: string): boolean {
-  if (pattern.endsWith("/*")) return path === pattern.slice(0, -2) || path.startsWith(pattern.slice(0, -1));
   const expected = pattern.split("/");
   const actual = path.split("/");
+  // A trailing standalone `/*` is a catch-all for the rest; a mid-path `*` matches exactly one segment.
+  if (expected[expected.length - 1] === "*") {
+    const base = expected.slice(0, -1);
+    if (actual.length < base.length) return false;
+    return base.every((part, index) => part === "*" || part === actual[index]);
+  }
   return expected.length === actual.length && expected.every((part, index) => part === "*" || part === actual[index]);
 }
 
@@ -55,6 +81,8 @@ export class PluginManifest extends Schema.Class<PluginManifest>("PluginManifest
     websocketPaths: Schema.optional(Schema.Array(Schema.String)),
     /** Explicit machine-credential endpoints. The plugin still authenticates every connection. */
     publicWebsocketPaths: Schema.optional(Schema.Array(Schema.String)),
+    /** Opt-in raw HTTP paths a browser may load (iframes) via the console's cookie-authenticated `/api/plugin-http/<id>/<workspaceId>/…`. */
+    browserHttpPaths: Schema.optional(Schema.Array(Schema.String)),
   }),
   ui: Schema.optional(
     Schema.Struct({
@@ -71,6 +99,8 @@ export class PluginManifest extends Schema.Class<PluginManifest>("PluginManifest
       Schema.Struct({
         method: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(160)),
         description: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(1000)),
+        /** Browser session calls require a console superadmin. API-key and bridge callers are always denied. */
+        admin: Schema.optionalWith(Schema.NullOr(Schema.Literal("superadmin")), { default: () => null }),
         example: Schema.optional(Schema.Unknown),
       }),
     ),

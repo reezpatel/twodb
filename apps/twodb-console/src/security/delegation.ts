@@ -38,6 +38,25 @@ export async function authorizeDelegation(
   target: string,
   method: string,
 ): Promise<PluginManifest> {
+  // The console answers a small set of bridge targets itself (it is not a plugin and cannot
+  // self-invoke). These are console-owned, read-only, and only reachable by trusted internal
+  // plugins that declare the method in their delegations.
+  if (target === "console") {
+    if (target === source.id) throw new HostError({ code: "bridge_loop", message: "Plugin cannot delegate to itself", retryable: false });
+    if (invocation.actor.kind === "system")
+      throw new HostError({ code: "delegation_forbidden", message: "System readiness cannot be delegated", retryable: false });
+    if (!canUseCapability(source, "bridge.invoke")) throw new HostError({ code: "bridge_forbidden", message: "Caller lacks bridge.invoke", retryable: false });
+    if (!source.allowsAllInternal)
+      throw new HostError({ code: "delegation_forbidden", message: "Console bridge targets require a trusted internal plugin", retryable: false });
+    const declaration = source.delegations.find(
+      (item) =>
+        item.target === "console" &&
+        (item.capabilities.includes("*") || item.capabilities.includes(method) || item.capabilities.includes("bridge:*") || item.capabilities.includes(`bridge:${method}`)),
+    );
+    if (!declaration)
+      throw new HostError({ code: "delegation_not_declared", message: "Source manifest does not declare this console method", retryable: false });
+    return source;
+  }
   if (!/^[a-z][a-z0-9-]{0,62}$/.test(target) || !/^[a-z][a-z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)+$/.test(method))
     throw new HostError({ code: "invalid_delegation", message: "Invalid delegation target or method", retryable: false });
   if (target === source.id) throw new HostError({ code: "bridge_loop", message: "Plugin cannot delegate to itself", retryable: false });
@@ -53,7 +72,7 @@ export async function authorizeDelegation(
   const declaration = source.delegations.find(
     (item) =>
       item.target === target &&
-      (item.capabilities.includes(method) || item.capabilities.includes("bridge:*") || item.capabilities.includes(`bridge:${method}`)),
+      (item.capabilities.includes("*") || item.capabilities.includes(method) || item.capabilities.includes("bridge:*") || item.capabilities.includes(`bridge:${method}`)),
   );
   if (!declaration)
     throw new HostError({ code: "delegation_not_declared", message: "Source manifest does not declare this target and method", retryable: false });

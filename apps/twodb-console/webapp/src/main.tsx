@@ -11,6 +11,7 @@ import { PluginSettings } from "./plugins/PluginSettings";
 import type { PluginSummary as Plugin, RpcInvocationContext } from "./plugins/types";
 import { ConsoleSignIn } from "./ConsoleSignIn";
 import { ConsoleUserPopover } from "./ConsoleUserPopover";
+import { SpaceFooter } from "./SpaceFooter";
 import { registerFirstPasskey, signInWithPasskey, authClient } from "./auth";
 import { usePwa } from "./pwa";
 import "./styles.css";
@@ -20,7 +21,7 @@ type Session = { user: { id: string; name: string; isSuperadmin: boolean }; work
 function PluginPage({
   plugin,
   workspaceId,
-  spaceId,
+  spaceIds,
   spaces,
   userId,
   call,
@@ -29,7 +30,7 @@ function PluginPage({
 }: {
   plugin: Plugin;
   workspaceId: string;
-  spaceId: string;
+  spaceIds: string[];
   spaces: any[];
   userId: string;
   call: (pluginId: string, method: string, payload: unknown) => Promise<any>;
@@ -47,6 +48,8 @@ function PluginPage({
 }) {
   const basePath = plugin.ui!.route.replace(/\/+$/, "");
   const routePath = window.location.pathname === basePath ? "/" : window.location.pathname.slice(basePath.length) || "/";
+  /** First selected space for the demo form's single-space picker. */
+  const spaceId = spaceIds[0] ?? "";
   return (
     <section className={plugin.id === "demo" ? "content-grid" : "plugin-page"}>
       {plugin.id === "demo" && (
@@ -87,7 +90,7 @@ function PluginPage({
       <PluginOutlet
         pluginId={plugin.id}
         workspaceId={workspaceId}
-        spaceIds={spaceId ? [spaceId] : []}
+        spaceIds={spaceIds}
         userId={userId}
         basePath={basePath}
         routePath={routePath}
@@ -124,8 +127,12 @@ function App() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [spaces, setSpaces] = useState<any[]>([]);
-  const [spaceId, setSpaceId] = useState("");
+  /** Selected space ids ([] = all spaces), persisted per-workspace so a reload keeps the scope. */
+  const [spaceIds, setSpaceIds] = useState<string[]>([]);
   const [spacesReady, setSpacesReady] = useState(false);
+  /** First selected space id, kept for the demo form's single-space picker. */
+  const spaceId = spaceIds[0] ?? "";
+  const setSpaceId = (id: string) => setSpaceIds(id ? [id] : []);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -297,7 +304,18 @@ function App() {
       const r = await fetch(`/api/spaces?workspaceId=${encodeURIComponent(id)}`, { credentials: "include" }).then((response) => response.json());
       const next: Array<{ id: string; name: string }> = r.spaces ?? [];
       setSpaces(next);
-      setSpaceId((current) => (keepSelection && next.some((space) => space.id === current) ? current : (next[0]?.id ?? "")));
+      setSpaceIds((current) => {
+        // Restore the persisted scope on first load; afterwards keep the current selection if still valid.
+        if (!keepSelection) {
+          try {
+            const stored = JSON.parse(localStorage.getItem(`twodb.spaceIds.${id}`) ?? "[]") as string[];
+            if (Array.isArray(stored)) return stored.filter((sid) => next.some((space) => space.id === sid));
+          } catch {
+            /* ignore */
+          }
+        }
+        return current.filter((sid) => next.some((space) => space.id === sid));
+      });
     } catch {
       /* pickers simply stay empty */
     } finally {
@@ -308,13 +326,21 @@ function App() {
     void loadSpaces(workspaceId, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId]);
+  useEffect(() => {
+    if (!workspaceId) return;
+    try {
+      localStorage.setItem(`twodb.spaceIds.${workspaceId}`, JSON.stringify(spaceIds));
+    } catch {
+      /* best-effort */
+    }
+  }, [workspaceId, spaceIds]);
   const refreshSpaces = useCallback(() => loadSpaces(workspaceId, true), [workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
   const call = async (pluginId: string, method: string, payload: unknown) => {
     const r = await fetch(`/api/plugins/${pluginId}/${method}`, {
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ workspaceId, spaceIds: spaceId ? [spaceId] : [], payload }),
+      body: JSON.stringify({ workspaceId, spaceIds, allSpaces: spaceIds.length === 0, payload }),
     });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error ?? "Plugin call failed");
@@ -337,11 +363,11 @@ function App() {
     return data.value;
   };
   useEffect(() => {
-    if (workspaceId && spaceId && plugins.some((p) => p.id === "demo"))
+    if (workspaceId && plugins.some((p) => p.id === "demo"))
       void call("demo", "notes.list", {})
         .then(setNotes)
         .catch((e) => setError(e.message));
-  }, [workspaceId, spaceId, plugins]);
+  }, [workspaceId, spaceIds, plugins]);
 
   const createNote = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -377,7 +403,7 @@ function App() {
     setWorkspaceId("");
     setPlugins([]);
     setSpaces([]);
-    setSpaceId("");
+    setSpaceIds([]);
     setNotes([]);
     setNotifications([]);
     setSigningOut(false);
@@ -587,7 +613,7 @@ function App() {
           <PluginPage
             plugin={plugins.find((candidate) => candidate.id === active)!}
             workspaceId={workspaceId}
-            spaceId={spaceId}
+            spaceIds={spaceIds}
             spaces={spaces}
             userId={session.user.id}
             call={call}
@@ -618,6 +644,7 @@ function App() {
           </section>
         )}
       </main>
+      <SpaceFooter spaces={spaces} selected={spaceIds} onChange={setSpaceIds} />
     </div>
   );
 }

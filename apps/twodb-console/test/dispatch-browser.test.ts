@@ -7,6 +7,7 @@ import * as net from "node:net";
 import * as path from "node:path";
 import { chromium, type Browser } from "playwright-core";
 import { cleanupTestWorkDir } from "./test-utils.js";
+import { stagePluginForTest } from "./stage-plugin.js";
 
 const enabled = process.env.TWODB_BROWSER_TEST === "true";
 
@@ -24,6 +25,9 @@ describe("Dispatch microfrontend in Chromium", { skip: !enabled }, () => {
         server.close(() => resolve(address.port));
       });
     });
+    // Stage under a unique id: installing the real `dispatch` id would rotate the live plugin's PostgreSQL password.
+    const staged = await stagePluginForTest(root, workDir, "plugins/dispatch", "Dispatch (browser)");
+    const route = `/${staged.pluginId}`;
     let child: ChildProcess | undefined;
     let browser: Browser | undefined;
     let logs = "";
@@ -40,7 +44,7 @@ describe("Dispatch microfrontend in Chromium", { skip: !enabled }, () => {
           PORT: String(port),
           PUBLIC_SCHEME: "http",
           TWODB_DEV_AUTH: "false",
-          PRE_INSTALL_PLUGIN: path.join(root, "plugins/dispatch"),
+          PRE_INSTALL_PLUGIN: staged.source,
           POSTGRES_ADMIN_URL: process.env.POSTGRES_ADMIN_URL ?? "postgres://twodb:twodb@localhost:5432/twodb",
           S3_ENDPOINT: process.env.S3_ENDPOINT ?? "http://localhost:9000",
           S3_BUCKET: process.env.S3_BUCKET ?? "twodb",
@@ -75,7 +79,7 @@ describe("Dispatch microfrontend in Chromium", { skip: !enabled }, () => {
       page.on("pageerror", (error) => errors.push(String(error)));
       let uiRequests = 0;
       page.on("request", (request) => {
-        if (new URL(request.url()).pathname === "/plugin-assets/dispatch/ui.js") uiRequests++;
+        if (new URL(request.url()).pathname === `/plugin-assets/${staged.pluginId}/ui.js`) uiRequests++;
       });
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("WebAuthn.enable");
@@ -87,13 +91,13 @@ describe("Dispatch microfrontend in Chromium", { skip: !enabled }, () => {
       await page.locator("input[type=email]").fill("dispatch-browser@example.com");
       await page.getByRole("button", { name: "Create first passkey" }).click();
       await page.getByText("Everything in one console", { exact: true }).waitFor({ timeout: 20_000 });
-      await page.goto(`http://localhost:${port}/dispatch`, { waitUntil: "networkidle" });
+      await page.goto(`http://localhost:${port}${route}`, { waitUntil: "networkidle" });
       await page.getByRole("heading", { name: "Your infrastructure, ready to dispatch." }).waitFor({ timeout: 20_000 });
       assert.equal(await page.locator(".dispatch-plugin").count(), 1);
-      assert.equal(await page.locator('link[data-twodb-plugin="dispatch"]').count(), 1);
+      assert.equal(await page.locator(`link[data-twodb-plugin="${staged.pluginId}"]`).count(), 1);
       await page.getByRole("button", { name: "All runners", exact: true }).click();
       await page.getByText("No runners yet.", { exact: true }).waitFor();
-      assert.equal(new URL(page.url()).pathname, "/dispatch/runners");
+      assert.equal(new URL(page.url()).pathname, `${route}/runners`);
       await page.getByRole("button", { name: "Add runner", exact: true }).first().click();
       await page.getByRole("dialog").waitFor();
       await page.getByLabel("Friendly name").fill("browser-runner");
@@ -116,10 +120,10 @@ describe("Dispatch microfrontend in Chromium", { skip: !enabled }, () => {
       await page.getByRole("table").getByText("browser-runner", { exact: true }).waitFor();
       assert.equal(uiRequests, 1, "tab navigation must not reload the microfrontend");
       assert.equal(await page.getByText("Loading plugin…", { exact: true }).count(), 0);
-      await page.goto(`http://localhost:${port}/dispatch/jobs`, { waitUntil: "networkidle" });
+      await page.goto(`http://localhost:${port}${route}/jobs`, { waitUntil: "networkidle" });
       await page.getByRole("button", { name: "New job", exact: true }).waitFor();
       await page.goBack();
-      await page.waitForURL("**/dispatch/runners/browser-runner");
+      await page.waitForURL(`**${route}/runners/browser-runner`);
       await page.getByRole("table").getByText("browser-runner", { exact: true }).waitFor();
       assert.deepEqual(errors, []);
       await page.screenshot({ path: "/tmp/twodb-dispatch-browser.png", fullPage: true });

@@ -162,4 +162,3 @@ export async function registerStorageBrowser(root: FastifyInstance, deps: Storag
 }
 
 export type { StorageRoot };
-

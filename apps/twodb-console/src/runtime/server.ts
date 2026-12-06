@@ -16,8 +16,10 @@ import { connectPluginWebsocket, resolvePluginWebsocket } from "./websocket.js";
 import { Keyring } from "../keyring/keyring.js";
 import { ApiKeyService } from "../gateway/api-keys.js";
 import { registerPluginGateway } from "../gateway/http.js";
+import { registerBrowserHttp } from "../gateway/browser-http.js";
 import { registerStorageBrowser } from "../gateway/storage-browser.js";
 import { createSpace, deleteSpace, listSpaces, renameSpace } from "../identity/spaces.js";
+import type { PluginManifest } from "@twodb/plugin-protocol";
 
 /** HTTP status for a typed plugin failure. Explicit codes win; otherwise a non-retryable plugin error is a client error. */
 const STATUS_404 = new Set([
@@ -29,10 +31,41 @@ const STATUS_404 = new Set([
   "field_not_found",
   "method_not_found",
   "no_connection",
+  // fincal: one code per ledger table
+  "account_not_found",
+  // twoday: events and calendars
+  "event_not_found",
+  "calendar_not_found",
+  "category_not_found",
+  "txn_not_found",
+  "budget_not_found",
+  "envelope_not_found",
+  "envelope_alloc_not_found",
+  "goal_not_found",
+  "goal_contribution_not_found",
+  "holding_not_found",
+  "liability_not_found",
+  // layer (boards): boards, groups, assets, events
+  "board_not_found",
+  "group_not_found",
+  "asset_not_found",
+  "event_not_found",
+  "icon_not_found",
+  "item_not_found",
 ]);
-const STATUS_400 = new Set(["invalid_input", "unsupported_media_type", "too_large", "invalid_topic", "payload_too_large", "invalid_json"]);
-const STATUS_403 = new Set(["workspace_forbidden", "space_forbidden", "permission_denied", "capability_denied", "plugin_not_allowed"]);
-const STATUS_409 = new Set(["name_taken", "view_mismatch"]);
+const STATUS_409_EXTRA = ["in_use", "conflict", "no_default_storage", "version_conflict"];
+const STATUS_400 = new Set([
+  "invalid_input",
+  "unsupported_media_type",
+  "too_large",
+  "invalid_topic",
+  "payload_too_large",
+  "invalid_json",
+  "file_too_large",
+  "backend_unreachable",
+]);
+const STATUS_403 = new Set(["workspace_forbidden", "space_forbidden", "permission_denied", "capability_denied", "plugin_not_allowed", "superadmin_required"]);
+const STATUS_409 = new Set(["name_taken", "view_mismatch", ...STATUS_409_EXTRA]);
 const STATUS_504 = new Set(["deadline_exceeded", "upstream_timeout"]);
 function hostHttpStatus(code: string, retryable: boolean): number {
   if (STATUS_404.has(code)) return 404;
@@ -220,6 +253,22 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     if (result.status === 200)
       await audit(identity.user.id, "space.renamed", { workspaceId: body.workspaceId, spaceId: result.body.space.id, name: result.body.space.name });
     return reply.code(result.status).send(result.body);
+  });
+  // --- Members: users of a workspace (id + display fields), so plugins can render assignee pickers/avatars
+  // without owning user data. Mirrors the legacy gateway `/registry/members`; session-only. --------------------
+  app.get("/api/members", async (req, reply) => {
+    const identity = await user(req, reply);
+    if (!identity) return;
+    const workspaceId = String((req.query as any).workspaceId ?? "");
+    if (!identity.memberships.some((m) => m.workspace_id === workspaceId)) return reply.code(403).send({ error: "workspace_forbidden" });
+    const rows = await (db as any)
+      .selectFrom("workspace_member")
+      .innerJoin("user", "user.id", "workspace_member.user_id")
+      .select(["user.id as id", "user.name as name", "user.email as email", "user.image as image", "workspace_member.role as role"])
+      .where("workspace_member.workspace_id", "=", workspaceId)
+      .orderBy("user.name")
+      .execute();
+    return { members: rows, me: identity.user.id };
   });
   app.delete("/api/spaces/:id", async (req, reply) => {
     // DELETE bodies are awkward for many clients; accept the workspace in the query string too.
@@ -535,15 +584,27 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     if (!body.workspaceId || !identity.memberships.some((m) => m.workspace_id === body.workspaceId))
       return reply.code(403).send({ error: "workspace_forbidden" });
     if ((req.params as any).id === "dispatch" && (req.params as any).method === "config.get") return { value: { gatewayUrl: config.gatewayUrl } };
+    const pluginId = (req.params as any).id as string;
+    const method = (req.params as any).method as string;
+    const installed = await db.selectFrom("installed_plugin").select("manifest_json").where("id", "=", pluginId).executeTakeFirst();
+    let rpc: PluginManifest["rpc"][number] | undefined;
     try {
-      return {
-        value: await processes.invoke(
-          (req.params as any).id,
-          { userId: identity.user.id, workspaceId: body.workspaceId, spaceIds: body.allSpaces === false ? body.spaceIds : undefined },
-          (req.params as any).method,
-          body.payload ?? {},
-        ),
-      };
+      rpc = installed ? (JSON.parse(installed.manifest_json) as PluginManifest).rpc.find((entry) => entry.method === method) : undefined;
+    } catch {
+      return reply.code(503).send({ error: "plugin_policy_unavailable", message: "Installed plugin policy is unavailable" });
+    }
+    if (rpc?.admin === "superadmin" && !identity.user.is_superadmin)
+      return reply.code(403).send({ error: "superadmin_required", message: "Console superadmin required" });
+    const auditPolicyUpdate = pluginId === "twomail" && method === "settings.update" ? identity.user.id : null;
+    try {
+      const value = await processes.invoke(
+        pluginId,
+        { userId: identity.user.id, workspaceId: body.workspaceId, spaceIds: body.allSpaces === false ? body.spaceIds : undefined },
+        method,
+        body.payload ?? {},
+      );
+      if (auditPolicyUpdate) await audit(auditPolicyUpdate, "twomail.policy.updated", { workspaceId: body.workspaceId });
+      return { value };
     } catch (error) {
       // Plugin RPCs fail with typed HostErrors (`{ code, message }`): keep the code as the error and map it to an HTTP
       // status like the API-key gateway does, so a plugin's validation/not-found failures are not reported as outages.
@@ -624,6 +685,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     return reply.code(404).send({ error: "not_found" });
   });
   await registerPluginGateway(app, { db, keys: apiKeys, signer, processes, registry });
+  await registerBrowserHttp(app, { db, auth, signer, processes });
   await registerStorageBrowser(app, { db, config, user });
   app.addHook("onClose", async () => {
     await localWatcher?.close();

@@ -20,22 +20,22 @@ async function freePort() {
   });
 }
 
-describe("Two Draw Effect plugin", { skip: !enabled }, () => {
+describe("Keypad (Two Draw) Effect plugin", { skip: !enabled }, () => {
   it("runs the notes + databases lifecycle, scoping and asset uploads against the real runtime", { timeout: 180_000 }, async () => {
     const root = path.resolve(import.meta.dirname, "../../..");
-    const workDir = await fs.mkdtemp("/tmp/twodb-draw-test-");
-    // Never install the real `two-draw` ID: provisioning rotates that PostgreSQL role's password, which would lock a live
+    const workDir = await fs.mkdtemp("/tmp/twodb-keypad-test-");
+    // Never install the real `keypad` ID: provisioning rotates that PostgreSQL role's password, which would lock a live
     // console out of its own plugin. Stage the built artifact under a unique short identity (distinct role + schema).
     const pluginId = `it-${crypto.randomUUID().replaceAll("-", "").slice(0, 17)}`;
     const staged = path.join(workDir, "staged-draw");
     await fs.mkdir(path.join(staged, "dist"), { recursive: true });
-    const manifest = JSON.parse(await fs.readFile(path.join(root, "plugins/two-draw/plugin.json"), "utf8"));
+    const manifest = JSON.parse(await fs.readFile(path.join(root, "plugins/keypad/plugin.json"), "utf8"));
     manifest.id = pluginId;
-    manifest.name = "Two Draw (integration)";
+    manifest.name = "Keypad (integration)";
     await fs.writeFile(path.join(staged, "plugin.json"), JSON.stringify(manifest));
-    for (const file of ["dist/server.js", "dist/ui.js", "dist/ui.css"]) await fs.copyFile(path.join(root, "plugins/two-draw", file), path.join(staged, file));
+    for (const file of ["dist/server.js", "dist/ui.js", "dist/ui.css"]) await fs.copyFile(path.join(root, "plugins/keypad", file), path.join(staged, file));
     await fs.mkdir(path.join(staged, "assets"), { recursive: true });
-    await fs.copyFile(path.join(root, "plugins/two-draw/assets/icon.svg"), path.join(staged, "assets/icon.svg"));
+    await fs.copyFile(path.join(root, "plugins/keypad/assets/icon.svg"), path.join(staged, "assets/icon.svg"));
     assert.ok(path.join(workDir, "console", "bridge", `${pluginId}-g1.sock`).length < 108, "bridge socket path must fit the Unix socket limit");
     const port = await freePort();
     let child: ChildProcess | undefined;
@@ -112,10 +112,17 @@ describe("Two Draw Effect plugin", { skip: !enabled }, () => {
       };
 
       // --- empty state: the tree lazily creates the default Notes database (one round trip) -------------
-      const tree = await invoke("tree.get");
+      // `tree.get` returns one tree per Space (Space is a top-level entity); `treeOf` picks the actor's Space.
+      const treeOf = async (spaces: string[] = [spaceId], payload: unknown = {}) => {
+        const result = await invoke("tree.get", payload, spaces);
+        const ids = result.spaces.map((t: any) => t.spaceId);
+        assert.ok(ids.includes(spaceId), `tree.get must include the actor's Space (got ${ids.join(",")})`);
+        return result.spaces.find((t: any) => t.spaceId === spaceId);
+      };
+      const tree = await treeOf();
       assert.equal(tree.nodes.length, 0);
       assert.match(tree.defaultDatabaseId, /^[0-9a-f-]{36}$/);
-      const tree2 = await invoke("tree.get");
+      const tree2 = await treeOf();
       assert.equal(tree2.defaultDatabaseId, tree.defaultDatabaseId, "default database is created once per space");
 
       // --- validation + scoping ------------------------------------------------------------------
@@ -165,7 +172,7 @@ describe("Two Draw Effect plugin", { skip: !enabled }, () => {
       );
       // favorites + tree order
       await invoke("records.patch", { id: home.id, isFavorite: true });
-      const withFav = await invoke("tree.get");
+      const withFav = await treeOf();
       assert.ok(withFav.favorites.some((n: any) => n.id === home.id));
       // the tree lists roots, favourites and direct children of pages (sidebar expansion), ordered by position
       const byId = new Map<string, any>(withFav.nodes.map((n: any) => [n.id, n]));
@@ -282,7 +289,7 @@ describe("Two Draw Effect plugin", { skip: !enabled }, () => {
       const trashed = await invoke("records.get", { id: draft.id });
       assert.ok(trashed.deletedAt, "trashing takes the whole subtree");
       assert.deepEqual(
-        (await invoke("tree.get")).nodes.map((n: any) => n.id),
+        (await treeOf()).nodes.map((n: any) => n.id),
         [a.id],
         "only the page moved out to the root survives",
       );
@@ -313,7 +320,7 @@ describe("Two Draw Effect plugin", { skip: !enabled }, () => {
       await invoke("records.deleteForever", { id: a.id });
       assert.equal((await raw("records.get", { id: orphan.id })).status, 404);
       assert.equal((await invoke("trash.list")).items.length, 0);
-      assert.equal((await invoke("tree.get")).nodes.length, 0);
+      assert.equal((await treeOf()).nodes.length, 0);
 
       // --- assets: presigned PUT to object storage + presigned GET -------------------------------------
       assert.equal((await raw("assets.create", { name: "x.exe", contentType: "application/octet-stream", size: 10 })).body.error, "unsupported_media_type");
@@ -328,18 +335,132 @@ describe("Two Draw Effect plugin", { skip: !enabled }, () => {
       assert.equal(Buffer.from(await fetched.arrayBuffer()).equals(png), true, "the uploaded bytes round-trip through object storage");
       assert.equal((await raw("assets.url", { id: crypto.randomUUID() })).status, 404);
 
-      // --- second Space is fully isolated -----------------------------------------------------------
+      // --- Space is a top-level entity: every record has one, nothing moves across Spaces -----------------
       const other = await request("/api/spaces", { method: "POST", token, body: { workspaceId, name: "Other" } });
       assert.equal(other.status, 201, JSON.stringify(other.body));
       const otherSpace = other.body.space.id as string;
       const otherTree = await invoke("tree.get", {}, [otherSpace]);
-      assert.equal(otherTree.nodes.length, 0, "the other Space starts empty");
+      assert.deepEqual(
+        otherTree.spaces.map((t: any) => t.spaceId),
+        [otherSpace],
+        "a selected actor gets exactly the selected Spaces",
+      );
+      assert.equal(otherTree.spaces[0].nodes.length, 0, "the other Space starts empty");
       assert.equal((await raw("records.get", { id: draft.id }, [otherSpace])).status, 404, "records are invisible across Spaces");
       assert.equal(
         (await raw("assets.url", { id: asset.id }, [otherSpace])).status,
         200,
         "assets are workspace-scoped (as in Garden), readable from any Space",
       );
+      // root creates name their Space; a Space the actor may not act in is refused
+      const otherPage = await invoke("records.createPage", { title: "Elsewhere", spaceId: otherSpace }, [otherSpace]);
+      assert.equal(otherPage.spaceId, otherSpace, "a root page lands in the Space it names");
+      assert.equal(otherPage.databaseId, otherTree.spaces[0].defaultDatabaseId, "its home is that Space's Notes database");
+      assert.equal((await raw("records.createPage", { title: "Nope", spaceId: otherSpace })).status, 403, "a Space outside the actor's scope is forbidden");
+      assert.equal((await raw("records.createDatabase", { spaceId: otherSpace })).status, 403);
+      assert.equal((await raw("records.createPage", { title: "Nope", spaceId: "missing-space" }, [otherSpace])).status, 403);
+      // a parent's Space always wins over a conflicting spaceId
+      const underOther = await invoke("records.createPage", { parentId: otherPage.id, spaceId, title: "Child" }, [otherSpace]);
+      assert.equal(underOther.spaceId, otherSpace);
+      // pages and databases never move across Spaces
+      const here = await invoke("records.createPage", { title: "Here" });
+      assert.equal(here.spaceId, spaceId, "a root page without spaceId lands in the actor's first Space");
+      assert.equal(
+        (await raw("records.patch", { id: here.id, parentId: otherPage.id }, [spaceId])).status,
+        404,
+        "a parent in another Space is not found from a scope without it",
+      );
+      // with both Spaces in scope (or all-Space access) the parent IS visible — and the move is refused for crossing Spaces
+      const all = (method: string, payload: unknown = {}) =>
+        request(`/api/plugins/${pluginId}/${method}`, { token, body: { workspaceId, allSpaces: true, payload } });
+      for (const attempt of [
+        () => raw("records.patch", { id: here.id, parentId: otherPage.id }, [spaceId, otherSpace]),
+        () => all("records.patch", { id: here.id, parentId: otherPage.id }),
+      ]) {
+        const crossed = await attempt();
+        assert.equal(crossed.status, 400, JSON.stringify(crossed.body));
+        assert.equal(crossed.body.error, "cannot_move_across_spaces", "pages cannot be moved into another Space");
+      }
+      assert.equal((await invoke("records.get", { id: here.id })).parentId, null, "the refused move changed nothing");
+      // relations never cross Spaces either
+      const otherDb = await invoke("records.createDatabase", { title: "Other tracker", spaceId: otherSpace }, [otherSpace]);
+      const thisDb = await invoke("records.createDatabase", { title: "This tracker" });
+      const relAcross = await all("fields.create", {
+        databaseId: thisDb.database.id,
+        name: "Nope",
+        type: "relation",
+        config: { relation: { databaseId: otherDb.database.id } },
+      });
+      assert.equal(relAcross.status, 400, JSON.stringify(relAcross.body));
+      assert.equal(relAcross.body.error, "relation_across_spaces", "relations stay inside a Space");
+      // an all-Space actor sees one tree per Space that holds data, in both Spaces
+      const allTrees = await all("tree.get", {});
+      assert.equal(allTrees.status, 200, JSON.stringify(allTrees.body));
+      const allIds = allTrees.body.value.spaces.map((t: any) => t.spaceId).sort();
+      assert.deepEqual(allIds, [spaceId, otherSpace].sort(), "all-Space access lists every Space with data");
+      const otherSection = allTrees.body.value.spaces.find((t: any) => t.spaceId === otherSpace);
+      // `nodes` = roots + favourites + direct children of pages (sidebar expansion); roots are the null-parent ones
+      assert.deepEqual(
+        otherSection.nodes.filter((n: any) => n.parentId === null).map((n: any) => n.id),
+        [otherPage.id, otherDb.database.id],
+        "each Space's tree holds only its own roots",
+      );
+      assert.deepEqual(otherSection.nodes.map((n: any) => n.id).sort(), [otherPage.id, underOther.id, otherDb.database.id].sort());
+      const thisSection = allTrees.body.value.spaces.find((t: any) => t.spaceId === spaceId);
+      assert.deepEqual(
+        thisSection.nodes.filter((n: any) => n.parentId === null).map((n: any) => n.id),
+        [here.id, thisDb.database.id],
+        "the first Space's tree holds only its own roots",
+      );
+      // an explicit subset is honoured (intersected with what the actor may read)
+      const subset = await all("tree.get", { spaceIds: [otherSpace, "unknown-space"] });
+      assert.deepEqual(
+        subset.body.value.spaces.map((t: any) => t.spaceId),
+        [otherSpace],
+        "unknown Spaces are dropped from the requested list (host spaces.validate)",
+      );
+      assert.deepEqual((await all("tree.get", { spaceIds: ["unknown-space"] })).body.value.spaces, [], "nothing valid → no trees");
+      // an all-Space actor cannot guess the "first" Space: root records must name one
+      const noSpace = await all("records.createPage", { title: "Nowhere" });
+      assert.equal(noSpace.status, 400, JSON.stringify(noSpace.body));
+      assert.equal(noSpace.body.error, "space_required", "root records need an explicit Space when every Space is in scope");
+      assert.equal((await raw("records.createPage", { title: "Nope", spaceId: "unknown-space" })).status, 403);
+      // search: per Space, or across every allowed Space with the hit's Space attached
+      const hitHere = await invoke("search.query", { q: "Here" });
+      assert.ok(
+        hitHere.hits.every((h: any) => h.spaceId === spaceId),
+        "hits carry their Space",
+      );
+      const hitAll = (await all("search.query", { q: "Elsewhere" })).body.value.hits;
+      assert.deepEqual(
+        hitAll.map((h: any) => h.spaceId),
+        [otherSpace],
+      );
+      assert.equal((await raw("search.query", { q: "x", spaceId: otherSpace })).status, 403, "searching a Space outside the scope is forbidden");
+      // one trash for every Space in scope (the sidebar's single Trash): items carry their Space
+      await invoke("records.trash", { id: otherPage.id }, [otherSpace]);
+      assert.deepEqual((await invoke("trash.list")).items, [], "the other Space's trash is not in ours");
+      const bothSpaces = (method: string, payload: unknown = {}) =>
+        request(`/api/plugins/${pluginId}/${method}`, { token, body: { workspaceId, spaceIds: [spaceId, otherSpace], allSpaces: false, payload } });
+      await invoke("records.trash", { id: here.id });
+      const combined = (await bothSpaces("trash.list", {})).body.value.items.map((t: any) => [t.id, t.spaceId]).sort();
+      assert.deepEqual(
+        combined,
+        [
+          [here.id, spaceId],
+          [otherPage.id, otherSpace],
+        ].sort(),
+        "the shared trash lists every Space in scope and says which Space each item came from",
+      );
+      const onlyOther = (await bothSpaces("trash.list", { spaceIds: [otherSpace] })).body.value.items.map((t: any) => t.id);
+      assert.deepEqual(onlyOther, [otherPage.id], "spaceIds narrows the trash");
+      assert.deepEqual(
+        (await raw("trash.list", { spaceIds: [otherSpace] })).body.value.items,
+        [],
+        "a Space outside the actor's scope is dropped from the list, never shown",
+      );
+      await invoke("trash.empty", { spaceIds: [otherSpace] }, [otherSpace]);
+      assert.equal((await raw("records.get", { id: otherPage.id }, [otherSpace])).status, 404);
     } finally {
       if (child && child.exitCode === null) {
         try {

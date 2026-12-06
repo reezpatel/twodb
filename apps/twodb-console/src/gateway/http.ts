@@ -1,7 +1,7 @@
 import * as http from "node:http";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { Effect } from "effect";
-import { HTTP_GATEWAY_PREFIX, HostError, matchHttpPath, AuthHeaders, type HttpRoute, type PluginManifest } from "@twodb/plugin-protocol";
+import { HTTP_GATEWAY_PREFIX, HostError, matchHttpPath, httpPathParams, AuthHeaders, type HttpRoute, type PluginManifest } from "@twodb/plugin-protocol";
 import type { ConsoleDatabase } from "../db/schema.js";
 import type { ApiKeyRecord, ApiKeyService } from "./api-keys.js";
 import { presentedKey } from "./api-keys.js";
@@ -49,14 +49,30 @@ function readCapped(stream: http.IncomingMessage, limit: number): Promise<Buffer
 }
 
 const errorBody = (code: string, message: string) => ({ error: { code, message } });
+const NOT_FOUND = new Set([
+  "not_found",
+  "method_not_found",
+  "no_connection",
+  "account_not_found",
+  "category_not_found",
+  "txn_not_found",
+  "budget_not_found",
+  "envelope_not_found",
+  "envelope_alloc_not_found",
+  "goal_not_found",
+  "goal_contribution_not_found",
+  "holding_not_found",
+  "liability_not_found",
+]);
+const CONFLICT = new Set(["name_taken", "in_use", "conflict"]);
 const statusFor = (code: string) =>
-  code === "not_found" || code === "method_not_found" || code === "no_connection"
+  NOT_FOUND.has(code)
     ? 404
     : code === "invalid_input" || code === "invalid_topic"
       ? 400
       : code === "permission_denied" || code === "space_forbidden"
         ? 403
-        : code === "name_taken"
+        : CONFLICT.has(code)
           ? 409
           : code === "deadline_exceeded" || code === "upstream_timeout"
             ? 504
@@ -115,7 +131,7 @@ export async function registerPluginGateway(
       } catch {
         return send(403, "workspace_forbidden", "Workspace or Space access denied");
       }
-      return route.rpc ? rpcRoute(req, reply, route, url, invocation, pluginId) : streamRoute(req, reply, route, url, invocation, pluginId, path);
+      return route.rpc ? rpcRoute(req, reply, route, url, invocation, pluginId, path) : streamRoute(req, reply, route, url, invocation, pluginId, path);
     };
 
     const rpcRoute = async (
@@ -125,6 +141,7 @@ export async function registerPluginGateway(
       url: URL,
       invocation: ReturnType<InvocationSigner["issue"]>,
       pluginId: string,
+      path: string,
     ) => {
       let payload: unknown = {};
       if (req.method === "GET" || req.method === "DELETE") payload = Object.fromEntries(url.searchParams);
@@ -139,6 +156,10 @@ export async function registerPluginGateway(
           }
         }
       }
+      // Wildcard route values are the plugin's path params; they take precedence over body/query
+      // fields so a client cannot smuggle a different id than the routed one.
+      const pathParams = httpPathParams(route.path, path);
+      if (Object.keys(pathParams).length) payload = { ...(typeof payload === "object" && payload !== null ? payload : {}), ...pathParams };
       try {
         const value = await Effect.runPromise(registry.invoke(pluginId, invocation, route.rpc!, payload));
         if (route.response === "envelope") {

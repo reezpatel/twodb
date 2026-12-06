@@ -70,6 +70,8 @@ export {
   PixelDotsLoader,
   highlightCode,
   DEFAULT_TOOL_REGISTRY,
+  copyTraceOpenState,
+  forgetTraceOpenState,
 } from "./components/ai-code/ai-agent-response";
 export type { TraceNode, TraceNodeType, DetailLine, ToolDefinition, AgentPhase, DiffRow } from "./components/ai-code/ai-agent-response";
 export { FolderTree, type FolderNode, type FolderTreeProps } from "./components/ai-code/folder-tree";

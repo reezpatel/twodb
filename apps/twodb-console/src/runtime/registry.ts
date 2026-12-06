@@ -286,6 +286,9 @@ export class RuntimeRegistry {
         try: () => auditDelegation(this.db, invocation, source.id, target, method, "allowed"),
         catch: () => new HostError({ code: "audit_failed", message: "Unable to record delegation", retryable: true }),
       });
+      // The console is not a plugin and cannot self-invoke: it answers its own bridge targets here.
+      // These are console-owned, read-only, and delegation-authorized exactly like plugin targets.
+      if (target === "console") return yield* this.answerConsole(method, invocation, payload);
       const delegated = this.signer.issue({
         ...invocation,
         targetPluginId: target,
@@ -298,6 +301,28 @@ export class RuntimeRegistry {
           error instanceof HostError ? error : new HostError({ code: "bridge_target_failed", message: "Target plugin invocation failed", retryable: true }),
       });
       return value;
+    });
+  }
+
+  /** Console-owned bridge targets, answered directly (the console is not a plugin). */
+  private answerConsole(method: string, invocation: PluginInvocation, _payload: unknown): Effect.Effect<unknown, HostError> {
+    return Effect.gen(this, function* () {
+      if (method === "registry.installed") {
+        const rows = yield* Effect.tryPromise({
+          try: () => this.db.selectFrom("installed_plugin").select(["id", "manifest_json", "trust", "status"]).execute(),
+          catch: () => new HostError({ code: "registry_unavailable", message: "Plugin registry is unavailable", retryable: true }),
+        });
+        return rows
+          .filter((row) => row.id !== invocation.caller.pluginId || true)
+          .map((row) => ({
+            id: row.id,
+            name: (JSON.parse(row.manifest_json) as { name?: string }).name ?? row.id,
+            status: row.status,
+            trust: row.trust,
+            manifest: JSON.parse(row.manifest_json),
+          }));
+      }
+      return yield* new HostError({ code: "method_not_found", message: `Unknown console method: ${method}`, retryable: false });
     });
   }
 
@@ -360,6 +385,11 @@ export class RuntimeRegistry {
     const generation = requestedGeneration ?? this.activeGenerations.get(pluginId) ?? row?.active_generation;
     if (!row || !generation) throw new Error("Plugin is not active");
     if (this.draining.has(this.bridgeKey(pluginId, generation)) && method !== "host.health") throw new Error("Plugin generation is draining");
+    if (invocation.caller.kind === "plugin" || invocation.actor.kind === "automation") {
+      const manifest = await Effect.runPromise(this.approvedManifest(pluginId, generation));
+      if (manifest.rpc.some((entry) => entry.method === method && entry.admin === "superadmin"))
+        throw new HostError({ code: "superadmin_required", message: "Console superadmin session required", retryable: false });
+    }
     const key = this.bridgeKey(pluginId, generation);
     this.inFlight.set(key, (this.inFlight.get(key) ?? 0) + 1);
     const active = (this.activeGenerations.get(pluginId) ?? row.active_generation) === generation;
@@ -381,13 +411,10 @@ export class RuntimeRegistry {
         ),
       );
       await Effect.runPromise(Scope.close(scope, { _tag: "Success", value: undefined } as any));
-      return result.value;
-    } catch (error) {
-      throw new HostError({
-        code: "plugin_rpc_error",
-        message: error instanceof Error ? `${error.message} ${JSON.stringify(error)}` : String(error),
-        retryable: true,
-      });
+      if (Exit.isSuccess(exit)) return exit.value.value;
+      const failure = Cause.squash(exit.cause) as Error;
+      // The plugin answered with a typed failure: forward it. Transport/protocol errors stay `plugin_rpc_error`.
+      throw failure instanceof HostError ? failure : new HostError({ code: "plugin_rpc_error", message: failure?.message ?? String(failure), retryable: true });
     } finally {
       await Effect.runPromise(Scope.close(scope, { _tag: "Success", value: undefined } as any)).catch(() => undefined);
       const remaining = Math.max(0, (this.inFlight.get(key) ?? 1) - 1);

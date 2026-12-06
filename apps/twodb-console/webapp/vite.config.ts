@@ -102,6 +102,7 @@ export default defineConfig({
       "/api": { target: `http://127.0.0.1:${process.env.TWODB_CONSOLE_PORT ?? "6422"}`, ws: true },
       "/plugin-assets": { target: `http://127.0.0.1:${process.env.TWODB_CONSOLE_PORT ?? "6422"}` },
       "/healthz": { target: `http://127.0.0.1:${process.env.TWODB_CONSOLE_PORT ?? "6422"}` },
+      "/apps": { target: `http://127.0.0.1:${process.env.TWODB_CONSOLE_PORT ?? "6422"}` },
     },
   },
   build: {

@@ -36,8 +36,16 @@ describe("plugin manifest policy", () => {
       { method: "notes.list", description: "List notes in the selected Spaces.", example: {} },
       { method: "notes.create", description: "Create a note.", example: { title: "Hello" } },
     ];
-    assert.deepEqual(decode({ ...base, rpc }).rpc, rpc);
+    assert.deepEqual(
+      decode({ ...base, rpc }).rpc.map(({ admin: _admin, ...entry }) => entry),
+      rpc,
+    );
     assert.deepEqual(decode(base).rpc, []);
+  });
+  it("documents superadmin-only RPCs without treating documentation as a capability grant", () => {
+    const manifest = decode({ ...base, rpc: [{ method: "settings.update", description: "Change installation policy.", admin: "superadmin" }] });
+    assert.equal(manifest.rpc[0]?.admin, "superadmin");
+    assert.equal(decode(base).rpc[0]?.admin, undefined);
   });
   it("rejects incomplete RPC documentation", () => {
     assert.throws(() => decode({ ...base, rpc: [{ method: "notes.list" }] }));

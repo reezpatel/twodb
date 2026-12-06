@@ -51,6 +51,35 @@ function basename(path: string): string {
   return path.split(/[/\\]/).filter(Boolean).pop() ?? path;
 }
 
+/* ─── Remembered open state ───
+ * Expand/collapse state is remembered per stable id so a block that remounts (a live trace handing over to the saved
+ * message, a list re-keyed by the host) keeps the section the user opened. */
+const openMemory = new Map<string, boolean>();
+/** Hand a block's remembered open state to a new id (live node → persisted node). Never overrides an existing entry. */
+export function copyTraceOpenState(fromId: string, toId: string): void {
+  for (const prefix of ["", "tool:", "grp:"]) {
+    const v = openMemory.get(`${prefix}${fromId}`);
+    if (v !== undefined && !openMemory.has(`${prefix}${toId}`)) openMemory.set(`${prefix}${toId}`, v);
+  }
+}
+/** Forget remembered open state (e.g. the "live" group at the start of a run). */
+export function forgetTraceOpenState(id: string): void {
+  for (const prefix of ["", "tool:", "grp:"]) openMemory.delete(`${prefix}${id}`);
+}
+function useRememberedOpen(id: string | undefined, initial: boolean): [boolean, (next: boolean | ((prev: boolean) => boolean)) => void] {
+  const [open, setOpenState] = React.useState<boolean>(() => (id ? (openMemory.get(id) ?? initial) : initial));
+  const idRef = React.useRef(id);
+  idRef.current = id;
+  const set = React.useCallback((next: boolean | ((prev: boolean) => boolean)) => {
+    setOpenState((prev) => {
+      const value = typeof next === "function" ? next(prev) : next;
+      if (idRef.current) openMemory.set(idRef.current, value);
+      return value;
+    });
+  }, []);
+  return [open, set];
+}
+
 /* ─── Types ─── */
 export type TraceNodeType = "reasoning" | "step" | "search" | "tool" | "terminal" | "diffs" | (string & {});
 export type DetailLine = { text: string; tone?: "add" | "del" | "ctx" | "muted" | "error" };
@@ -885,25 +914,31 @@ export function NestedReasoningBlock({
   delays,
   isActive,
   isFinished,
-  durationSeconds = 4.2,
+  durationSeconds,
   onFinished,
   first,
   last,
   forceOpen,
+  memoryId,
+  running = false,
 }: {
   sentences: string[];
   delays?: number[];
   isActive: boolean;
   isFinished: boolean;
+  /** Measured thinking time. Never defaulted: unknown → the duration label is hidden once finished. */
   durationSeconds?: number;
   onFinished?: () => void;
   first: boolean;
   last: boolean;
   /** Overrides the manual open state (expand/collapse-all). */
   forceOpen?: boolean;
+  memoryId?: string;
+  /** Externally-driven live thinking (host streams the text): open by default, live timer, no scripted reveal. */
+  running?: boolean;
 }) {
   const [revealed, setRevealed] = React.useState(isFinished ? sentences.length : 0);
-  const [manualOpen, setManualOpen] = React.useState(false);
+  const [manualOpen, setManualOpen] = useRememberedOpen(memoryId, running);
   const [fade, setFade] = React.useState({ top: false, bottom: true });
   const viewportRef = React.useRef<HTMLDivElement>(null);
   const onFinishedRef = React.useRef(onFinished);
@@ -935,18 +970,20 @@ export function NestedReasoningBlock({
   }, [isActive, isFinished, delays, sentences]);
 
   const [liveSecs, setLiveSecs] = React.useState(0);
+  const initialSecsRef = React.useRef(durationSeconds);
   React.useEffect(() => {
-    if (!isActive || isFinished) return;
-    const start = Date.now();
-    const t = setInterval(() => setLiveSecs((Date.now() - start) / 1000), 100);
+    if (!(isActive && !isFinished) && !running) return;
+    const start = Date.now() - (running ? (initialSecsRef.current ?? 0) * 1000 : 0);
+    const t = setInterval(() => setLiveSecs((Date.now() - start) / 1000), 200);
     return () => clearInterval(t);
-  }, [isActive, isFinished]);
-  const shownSecs = isFinished ? (liveSecs > 0 ? liveSecs : durationSeconds) : liveSecs;
+  }, [isActive, isFinished, running]);
+  // A finished block shows its measured duration (undefined = unknown → no label); a running one ticks live.
+  const shownSecs = running ? liveSecs : isFinished ? durationSeconds : liveSecs;
 
-  const open = forceOpen !== undefined ? forceOpen : isFinished ? manualOpen : true;
-  const count = isFinished ? sentences.length : revealed;
+  const open = forceOpen !== undefined ? forceOpen : isFinished || running ? manualOpen : true;
+  const count = isFinished || running ? sentences.length : revealed;
   const capped = contentH > THOUGHT_MAX_H;
-  const scrollable = isFinished && open;
+  const scrollable = (isFinished || running) && open;
   React.useEffect(() => {
     const el = viewportRef.current;
     if (!scrollable || !el) return;
@@ -964,12 +1001,16 @@ export function NestedReasoningBlock({
       last={last}
       failed={false}
       label="Thought process"
-      labelSuffix={<span className="font-mono text-[11px] tabular-nums text-muted-foreground/60">{shownSecs.toFixed(1)}s</span>}
+      labelSuffix={
+        shownSecs !== undefined && Number.isFinite(shownSecs) ? (
+          <span className="font-mono text-[11px] tabular-nums text-muted-foreground/60">{shownSecs.toFixed(1)}s</span>
+        ) : undefined
+      }
       icon={<Brain className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
       isActive={isActive}
       expandable
       open={open}
-      onToggle={forceOpen === undefined ? () => isFinished && setManualOpen((v) => !v) : undefined}
+      onToggle={forceOpen === undefined ? () => (isFinished || running) && setManualOpen((v) => !v) : undefined}
       bodyPadLeft={ACTIVITY_ICON_LEFT + ACTIVITY_ICON_SIZE}
       body={
         <div className="py-1 pl-3">
@@ -1148,7 +1189,7 @@ function TracePillRow({
   forceOpen?: boolean;
 }) {
   void isFinished;
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = useRememberedOpen(node.id ? `tool:${node.id}` : undefined, false);
   const isOpen = forceOpen !== undefined ? forceOpen : open;
   const def = node.toolName ? toolRegistry[node.toolName] : undefined;
   const call = nodeToCall(node);
@@ -1280,17 +1321,32 @@ export interface ThinkingStateProps extends React.HTMLAttributes<HTMLDivElement>
   onSettled?: () => void;
   /** When true, force the group expanded; when false, force collapsed (overrides manual toggle). */
   forceExpanded?: boolean;
+  /** Stable id: the group's manual open state is remembered under it across remounts. */
+  stateId?: string;
+  /** Host-driven live state for streamed traces (autoPlay off): shimmering title, auto-expanded until the user toggles. */
+  working?: boolean;
 }
 
 export const ThinkingState = React.forwardRef<HTMLDivElement, ThinkingStateProps>(
   (
-    { nodes = [], tools = DEFAULT_TOOL_REGISTRY, autoPlay = true, defaultExpanded, workingLabel, onSettled, forceExpanded, className, style, ...props },
+    { nodes = [], tools = DEFAULT_TOOL_REGISTRY, autoPlay = true, defaultExpanded, workingLabel, onSettled, forceExpanded, stateId, working, className, style, ...props },
     ref,
   ) => {
     const total = nodes.length;
-    const [activeIndex, setActiveIndex] = React.useState(autoPlay ? 0 : total);
-    const [isWorking, setIsWorking] = React.useState(autoPlay);
-    const [manualExpanded, setManualExpanded] = React.useState<boolean | null>(defaultExpanded ?? null);
+    const [playIndex, setActiveIndex] = React.useState(autoPlay ? 0 : total);
+    // Hosts that stream real nodes (autoPlay off) reveal everything: the trace grows after mount.
+    const activeIndex = autoPlay ? playIndex : total;
+    const [playWorking, setIsWorking] = React.useState(autoPlay);
+    const isWorking = autoPlay ? playWorking : Boolean(working);
+    const [manualExpanded, setManualExpandedState] = React.useState<boolean | null>(() =>
+      stateId && openMemory.has(`grp:${stateId}`) ? (openMemory.get(`grp:${stateId}`) as boolean) : (defaultExpanded ?? null),
+    );
+    const setManualExpanded = (update: (prev: boolean | null) => boolean) =>
+      setManualExpandedState((prev) => {
+        const next = update(prev);
+        if (stateId) openMemory.set(`grp:${stateId}`, next);
+        return next;
+      });
     const isWorkingRef = React.useRef(isWorking);
     isWorkingRef.current = isWorking;
     const onSettledRef = React.useRef(onSettled);
@@ -1399,6 +1455,8 @@ export const ThinkingState = React.forwardRef<HTMLDivElement, ThinkingStateProps
                       first={idx === 0}
                       last={idx === total - 1}
                       forceOpen={forceExpanded}
+                      memoryId={node.id}
+                      running={!autoPlay && node.status === "running"}
                     />
                   );
                 }

@@ -7,6 +7,7 @@ import * as net from "node:net";
 import * as path from "node:path";
 import WebSocket from "ws";
 import { cleanupTestWorkDir } from "./test-utils.js";
+import { stagePluginForTest } from "./stage-plugin.js";
 
 const enabled = process.env.TWODB_INTEGRATION === "true";
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -26,6 +27,9 @@ describe("Dispatch Effect plugin", { skip: !enabled }, () => {
   it("installs, enrolls a runner, executes work, and isolates workspaces", { timeout: 90_000 }, async () => {
     const root = path.resolve(import.meta.dirname, "../../..");
     const workDir = await fs.mkdtemp("/tmp/twodb-dispatch-test-");
+    // Stage under a unique id: installing the real `dispatch` id would rotate the live plugin's PostgreSQL password.
+    const staged = await stagePluginForTest(root, workDir, "plugins/dispatch", "Dispatch (integration)");
+    const pluginId = staged.pluginId;
     const port = await freePort();
     let child: ChildProcess | undefined;
     let logs = "";
@@ -43,7 +47,7 @@ describe("Dispatch Effect plugin", { skip: !enabled }, () => {
           PORT: String(port),
           PUBLIC_SCHEME: "http",
           TWODB_DEV_AUTH: "true",
-          PRE_INSTALL_PLUGIN: path.join(root, "plugins/dispatch"),
+          PRE_INSTALL_PLUGIN: staged.source,
           POSTGRES_ADMIN_URL: process.env.POSTGRES_ADMIN_URL ?? "postgres://twodb:twodb@localhost:5432/twodb",
           S3_ENDPOINT: process.env.S3_ENDPOINT ?? "http://localhost:9000",
           S3_BUCKET: process.env.S3_BUCKET ?? "twodb",
@@ -92,24 +96,24 @@ describe("Dispatch Effect plugin", { skip: !enabled }, () => {
       const workspaceId = identity.workspaceId as string;
       const spaceId = identity.spaceId as string;
       const invoke = async (method: string, payload: unknown = {}, workspace = workspaceId) => {
-        const response = await request(`/api/plugins/dispatch/${method}`, { token, body: { workspaceId: workspace, spaceIds: [spaceId], payload } });
+        const response = await request(`/api/plugins/${pluginId}/${method}`, { token, body: { workspaceId: workspace, spaceIds: [spaceId], payload } });
         assert.equal(response.status, 200, `${method}: ${JSON.stringify(response.body)}\n${logs.slice(-6000)}`);
         return response.body.value;
       };
       assert.deepEqual(await invoke("runners.list"), []);
       const apiKey = await request(`/api/workspaces/${workspaceId}/api-keys`, {
         token,
-        body: { name: "Dispatch REST integration", spaceIds: [spaceId], pluginIds: ["dispatch"] },
+        body: { name: "Dispatch REST integration", spaceIds: [spaceId], pluginIds: [pluginId] },
       });
       assert.equal(apiKey.status, 200, JSON.stringify(apiKey.body));
-      const restRunners = await request("/apps/dispatch/runners", { token: apiKey.body.key });
+      const restRunners = await request(`/apps/${pluginId}/runners`, { token: apiKey.body.key });
       assert.equal(restRunners.status, 200, JSON.stringify(restRunners.body));
       assert.deepEqual(restRunners.body, []);
       const enrollment = await invoke("enrollment.create", { name: "integration" });
       assert.match(enrollment.key, /^twodbenroll_/);
       assert.equal("token_hash" in enrollment.token, false);
 
-      const runner = new WebSocket(`ws://localhost:${port}/api/plugin-ws/dispatch/runner-ws?enroll=${encodeURIComponent(enrollment.key)}`);
+      const runner = new WebSocket(`ws://localhost:${port}/api/plugin-ws/${pluginId}/runner-ws?enroll=${encodeURIComponent(enrollment.key)}`);
       sockets.add(runner);
       const frames = new Map<string, any[]>();
       const waiters = new Map<string, () => void>();
@@ -179,12 +183,12 @@ describe("Dispatch Effect plugin", { skip: !enabled }, () => {
         ["hello from runner"],
       );
       assert.equal((await invoke("jobs.get", { id: job.id })).status, "completed");
-      const forbidden = await request("/api/plugins/dispatch/runners.list", { token, body: { workspaceId: "not-a-member", spaceIds: [], payload: {} } });
+      const forbidden = await request(`/api/plugins/${pluginId}/runners.list`, { token, body: { workspaceId: "not-a-member", spaceIds: [], payload: {} } });
       assert.equal(forbidden.status, 403);
-      const assets = await request("/plugin-assets/dispatch/ui.css", { token });
+      const assets = await request(`/plugin-assets/${pluginId}/ui.css`, { token });
       assert.equal(assets.status, 200);
       assert.match(String(assets.body), /dispatch-plugin/);
-      const badSocket = new WebSocket(`ws://localhost:${port}/api/plugin-ws/dispatch/runner-ws?key=invalid`);
+      const badSocket = new WebSocket(`ws://localhost:${port}/api/plugin-ws/${pluginId}/runner-ws?key=invalid`);
       sockets.add(badSocket);
       const closeCode = await new Promise<number>((resolve) => badSocket.once("close", resolve));
       assert.equal(closeCode, 4401);
