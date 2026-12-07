@@ -11,6 +11,7 @@
     "lint": "turbo lint",
     "gen:docs": "turbo gen:docs",
     "scaffold": "node tools/scaffold-app.mjs",
+    "publish": "node tools/publish-plugins.mjs",
     "db:up": "docker compose -f deploy/docker-compose.db.yaml up -d",
     "db:down": "docker compose -f deploy/docker-compose.db.yaml down",
     "db:logs": "docker compose -f deploy/docker-compose.db.yaml logs -f",

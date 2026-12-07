@@ -1,9 +1,18 @@
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-const [directory, version, repository] = process.argv.slice(2);
-if (!directory || !/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version ?? "") || !repository) {
-  throw new Error("Usage: node tools/prepare-plugin-package.mjs <plugin-directory> <version> <owner/repo>");
+const [directory, version, repository, ...options] = process.argv.slice(2);
+const registry = options.includes("--npmjs") ? "https://registry.npmjs.org" : "https://npm.pkg.github.com";
+const scope = options.includes("--npmjs") ? "twodb" : repository?.split("/")[0]?.toLowerCase();
+if (
+  !directory ||
+  !/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version ?? "") ||
+  !repository ||
+  !scope ||
+  !/^[a-z0-9-]+$/.test(scope) ||
+  options.some((option) => option !== "--npmjs")
+) {
+  throw new Error("Usage: node tools/prepare-plugin-package.mjs <plugin-directory> <version> <owner/repo> [--npmjs]");
 }
 const root = path.resolve(directory);
 const manifest = JSON.parse(await readFile(path.join(root, "plugin.json"), "utf8"));
@@ -26,13 +35,13 @@ await writeFile(path.join(output, "plugin.json"), `${JSON.stringify(manifest, nu
 delete source.dependencies;
 delete source.devDependencies;
 delete source.scripts;
-source.name = `@${owner}/${source.name.split("/").pop()}`;
+source.name = `@${scope}/${source.name.split("/").pop()}`;
 source.private = false;
 source.version = version;
 source.description = manifest.description;
 source.license = "MIT";
 source.repository = { type: "git", url: `git+https://github.com/${repository}.git`, directory: directory.replaceAll("\\", "/") };
-source.publishConfig = { registry: "https://npm.pkg.github.com", access: "public" };
+source.publishConfig = { registry, access: "public" };
 source.files = ["dist", "plugin.json", "README.md", "assets"];
 source.exports = { "./plugin.json": "./plugin.json" };
 await writeFile(path.join(output, "package.json"), `${JSON.stringify(source, null, 2)}\n`);
