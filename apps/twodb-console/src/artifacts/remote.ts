@@ -34,10 +34,10 @@ export function parseRemoteSource(source: string): {
 } {
   if (source.startsWith("npm:")) {
     const match =
-      /^npm:(@(?:[a-z0-9-~][a-z0-9-._~]*\/)[a-z0-9-~][a-z0-9-._~]*|[a-z0-9-~][a-z0-9-._~]*)@((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?)$/.exec(
+      /^npm:(@(?:[a-z0-9-~][a-z0-9-._~]*\/)[a-z0-9-~][a-z0-9-._~]*|[a-z0-9-~][a-z0-9-._~]*)@((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?|latest)$/.exec(
         source,
       );
-    if (!match) throw new Error("npm source must use an exact version: npm:<package>@<x.y.z>");
+    if (!match) throw new Error("npm source must use an exact version or latest: npm:<package>@<x.y.z|latest>");
     return { kind: "npm", canonical: source, name: match[1], version: match[2] };
   }
   const match = /^(?:github:|https:\/\/github\.com\/)([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+?)(?:\.git)?(?:@|\/tree\/)([a-f0-9]{40})$/.exec(source);
@@ -82,13 +82,21 @@ export async function fetchRemoteArtifact(source: string, options: RemoteFetchOp
   try {
     if (parsed.kind === "npm") {
       const registry = options.npmRegistry.replace(/\/$/, "");
-      const metadataUrl = `${registry}/${parsed.name!.replace("/", "%2f")}/${parsed.version}`;
+      // GitHub Packages supports the package document, but returns HTTP 405
+      // for both /<name>/<version> and /<name>/latest.
+      const metadataUrl = `${registry}/${parsed.name!.replace("/", "%2f")}`;
       const metadataResponse = await fetch(metadataUrl, {
         headers: { accept: "application/json", ...(options.npmToken ? { authorization: `Bearer ${options.npmToken}` } : {}) },
         signal: AbortSignal.timeout(30_000),
       });
       if (!metadataResponse.ok) throw new Error(`npm metadata request failed with HTTP ${metadataResponse.status}`);
-      const metadata = (await metadataResponse.json()) as any;
+      const packument = (await metadataResponse.json()) as any;
+      const resolvedVersion = parsed.version === "latest" ? packument["dist-tags"]?.latest : parsed.version;
+      if (typeof resolvedVersion !== "string" || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/.test(resolvedVersion))
+        throw new Error(`npm package has no valid ${parsed.version} release`);
+      const metadata = packument.versions?.[resolvedVersion];
+      if (!metadata || metadata.name !== parsed.name || metadata.version !== resolvedVersion)
+        throw new Error(`npm registry metadata is missing ${parsed.name}@${resolvedVersion}`);
       if (!metadata.dist?.tarball || typeof metadata.dist.tarball !== "string") throw new Error("npm package has no tarball");
       if (metadata.deprecated) throw new Error(`npm package version is deprecated: ${metadata.deprecated}`);
       const tarballUrl = new URL(metadata.dist.tarball);
@@ -112,7 +120,8 @@ export async function fetchRemoteArtifact(source: string, options: RemoteFetchOp
         provenance: {
           kind: "npm",
           name: parsed.name,
-          version: parsed.version,
+          version: resolvedVersion,
+          requestedVersion: parsed.version,
           registry,
           integrity: metadata.dist.integrity ?? null,
           attestations: metadata.dist.attestations?.url ?? null,

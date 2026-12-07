@@ -55,10 +55,17 @@ describe("npm and GitHub artifact resolvers", () => {
       await fs.cp(npmPackage, githubPackage, { recursive: true });
       execFileSync("tar", ["-czf", path.join(dir, "github.tgz"), "-C", dir, path.basename(githubPackage)]);
       const githubArchive = await fs.readFile(path.join(dir, "github.tgz"));
+      let npmMetadataRequests = 0;
       server = createServer((request, response) => {
-        if (request.url === "/remote-test/2.0.0") {
+        if (request.url === "/remote-test") {
+          npmMetadataRequests += 1;
+          const metadata = {
+            name: "remote-test",
+            version: "2.0.0",
+            dist: { tarball: `http://127.0.0.1:${(server!.address() as any).port}/remote-test.tgz`, integrity },
+          };
           response.setHeader("content-type", "application/json");
-          response.end(JSON.stringify({ dist: { tarball: `http://127.0.0.1:${(server!.address() as any).port}/remote-test.tgz`, integrity } }));
+          response.end(JSON.stringify({ name: "remote-test", "dist-tags": { latest: "2.0.0" }, versions: { "2.0.0": metadata } }));
         } else if (request.url === "/remote-test.tgz") response.end(archive);
         else if (request.url?.startsWith("/acme/plugin/tar.gz/") || request.url?.startsWith("/codeload/")) response.end(githubArchive);
         else {
@@ -90,7 +97,14 @@ describe("npm and GitHub artifact resolvers", () => {
       assert.equal(npm.provenance.kind, "npm");
       assert.equal(npm.digest, path.basename(npm.root));
       assert.equal(await fs.stat(path.join(npm.root, "dist/server.js")).then((stat) => stat.mode & 0o200), 0);
-      await assert.rejects(resolvePluginSource("npm:remote-test@latest", cfg), /exact version/);
+      const latest = await resolvePluginSource("npm:remote-test@latest", cfg);
+      assert.equal(latest.manifest.version, "2.0.0");
+      assert.equal(latest.source, "npm:remote-test@latest", "the mutable source remains configured for boot-time upgrade checks");
+      assert.equal(latest.provenance.version, "2.0.0", "provenance records the immutable version actually installed");
+      assert.equal(latest.provenance.requestedVersion, "latest");
+      assert.equal(latest.provenance.integrity, integrity);
+      assert.equal(npmMetadataRequests, 2);
+      await assert.rejects(resolvePluginSource("npm:remote-test@next", cfg), /exact version or latest/);
       await assert.rejects(resolvePluginSource("github:acme/plugin@main", cfg), /commit/);
       // The production URL is fixed to codeload.github.com. A separate DNS/HTTP
       // fixture is not used to impersonate GitHub in unit tests; extraction and

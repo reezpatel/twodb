@@ -58,14 +58,14 @@ describe("boot-time plugin sync", () => {
     const logs: string[] = [];
     const deferred = await preinstallMissing(
       db,
-      ["plugins/known", "plugins/fresh", "npm:@scope/remote"],
+      ["plugins/known", "plugins/fresh", "npm:@scope/remote@latest"],
       async (source) => (calls.push(source), result(path.basename(source))),
       (line) => logs.push(line),
     );
-    assert.deepEqual(calls, ["plugins/fresh", "npm:@scope/remote"], "only the uninstalled sources are installed during boot");
+    assert.deepEqual(calls, ["plugins/fresh", "npm:@scope/remote@latest"], "only the uninstalled sources are installed during boot");
     assert.deepEqual(deferred, ["plugins/known"], "the installed one is returned for the post-listen upgrade check");
     assert.equal(logs.length, 2);
-    assert.equal(canonicalSource("npm:x"), "npm:x");
+    assert.equal(canonicalSource("npm:x@latest"), "npm:x@latest");
     assert.equal(canonicalSource("a/b"), path.resolve("a/b"));
     await db.updateTable("installed_plugin").set({ status: "stopped", desired_state: "stopped" }).where("id", "=", "known").execute();
     await preinstallMissing(db, ["plugins/known"], async (source) => (calls.push(source), result("known")));

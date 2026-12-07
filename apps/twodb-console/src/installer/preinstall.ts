@@ -12,7 +12,8 @@ type Install = (source: string) => Promise<{ plugin: { id: string; version: stri
  *  - not installed yet → install (awaited by the caller, so a fresh console has its plugins before it serves traffic);
  *  - already installed → try an upgrade. `install` is the single decision point: an identical build throws
  *    `AlreadyInstalledError` (no-op), a changed build becomes a new generation that is health-checked and, if it fails,
- *    rolled back to the release that was running. Upgrade failures are logged, never fatal.
+ *    rolled back to the release that was running. npm `@latest` sources retain that source, so each console restart
+ *    resolves the current release. Upgrade failures are logged, never fatal.
  * Returns the sources that need the (slow, content-hashing) upgrade check so the caller can run it after listening.
  */
 export async function preinstallMissing(db: ConsoleDatabase, sources: readonly string[], install: Install, log: (line: string) => void = console.log) {

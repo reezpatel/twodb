@@ -101,7 +101,7 @@ describe("signed immutable plugin artifacts", () => {
     }
   });
 
-  it("rejects traversal, symlink escapes, mutable npm versions and GitHub branches", async () => {
+  it("rejects traversal, symlink escapes, mutable npm ranges and GitHub branches", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "twodb-plugin-artifact-"));
     const outside = path.join(dir, "outside.js");
     const root = path.join(dir, "package");
@@ -112,7 +112,13 @@ describe("signed immutable plugin artifacts", () => {
       await fs.symlink(outside, path.join(root, "server.js"));
       await assert.rejects(safePackagePath(root, "./server.js"), /symlink escapes package/);
       assert.equal(parseRemoteSource("npm:@twodb/example@1.2.3").version, "1.2.3");
-      assert.throws(() => parseRemoteSource("npm:example@latest"), /exact version/);
+      assert.deepEqual(parseRemoteSource("npm:example@latest"), {
+        kind: "npm",
+        canonical: "npm:example@latest",
+        name: "example",
+        version: "latest",
+      });
+      assert.throws(() => parseRemoteSource("npm:example@^1.2.3"), /exact version or latest/);
       assert.throws(() => parseRemoteSource("github:twodb/example@main"), /commit/);
       assert.equal(parseRemoteSource("github:twodb/example@0123456789012345678901234567890123456789").kind, "github");
     } finally {
