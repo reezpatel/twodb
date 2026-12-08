@@ -34,11 +34,12 @@ export function parseRemoteSource(source: string): {
 } {
   if (source.startsWith("npm:")) {
     const match =
-      /^npm:(@(?:[a-z0-9-~][a-z0-9-._~]*\/)[a-z0-9-~][a-z0-9-._~]*|[a-z0-9-~][a-z0-9-._~]*)@((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?|latest)$/.exec(
+      /^npm:(@(?:[a-z0-9-~][a-z0-9-._~]*\/)[a-z0-9-~][a-z0-9-._~]*|[a-z0-9-~][a-z0-9-._~]*)(?:@((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?|latest))?$/.exec(
         source,
       );
-    if (!match) throw new Error("npm source must use an exact version or latest: npm:<package>@<x.y.z|latest>");
-    return { kind: "npm", canonical: source, name: match[1], version: match[2] };
+    if (!match) throw new Error("npm source must use npm:<package>, npm:<package>@latest, or npm:<package>@<x.y.z>");
+    const version = match[2] ?? "latest";
+    return { kind: "npm", canonical: version === "latest" ? `npm:${match[1]}@latest` : source, name: match[1], version };
   }
   const match = /^(?:github:|https:\/\/github\.com\/)([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+?)(?:\.git)?(?:@|\/tree\/)([a-f0-9]{40})$/.exec(source);
   if (!match) throw new Error("GitHub source must pin a full 40-character commit SHA: github:<owner>/<repo>@<commit>");
@@ -89,7 +90,12 @@ export async function fetchRemoteArtifact(source: string, options: RemoteFetchOp
         headers: { accept: "application/json", ...(options.npmToken ? { authorization: `Bearer ${options.npmToken}` } : {}) },
         signal: AbortSignal.timeout(30_000),
       });
-      if (!metadataResponse.ok) throw new Error(`npm metadata request failed with HTTP ${metadataResponse.status}`);
+      if (!metadataResponse.ok) {
+        const responseBody = (await metadataResponse.text()).slice(0, 300);
+        throw new Error(
+          `npm metadata request for ${parsed.name} (${parsed.version}) failed with HTTP ${metadataResponse.status}: ${metadataUrl}${responseBody ? ` — ${responseBody}` : ""}`,
+        );
+      }
       const packument = (await metadataResponse.json()) as any;
       const resolvedVersion = parsed.version === "latest" ? packument["dist-tags"]?.latest : parsed.version;
       if (typeof resolvedVersion !== "string" || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/.test(resolvedVersion))

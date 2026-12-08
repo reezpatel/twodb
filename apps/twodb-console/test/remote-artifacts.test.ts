@@ -103,8 +103,12 @@ describe("npm and GitHub artifact resolvers", () => {
       assert.equal(latest.provenance.version, "2.0.0", "provenance records the immutable version actually installed");
       assert.equal(latest.provenance.requestedVersion, "latest");
       assert.equal(latest.provenance.integrity, integrity);
-      assert.equal(npmMetadataRequests, 2);
-      await assert.rejects(resolvePluginSource("npm:remote-test@next", cfg), /exact version or latest/);
+      const omittedVersion = await resolvePluginSource("npm:remote-test", cfg);
+      assert.equal(omittedVersion.manifest.version, "2.0.0");
+      assert.equal(omittedVersion.source, "npm:remote-test@latest", "an omitted version is stored as latest for future boot-time upgrades");
+      assert.equal(omittedVersion.provenance.version, "2.0.0");
+      assert.equal(npmMetadataRequests, 3);
+      await assert.rejects(resolvePluginSource("npm:remote-test@next", cfg), /npm:<package>/);
       await assert.rejects(resolvePluginSource("github:acme/plugin@main", cfg), /commit/);
       // The production URL is fixed to codeload.github.com. A separate DNS/HTTP
       // fixture is not used to impersonate GitHub in unit tests; extraction and

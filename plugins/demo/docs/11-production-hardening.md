@@ -8,7 +8,7 @@ This implementation supports immutable signed local/npm/GitHub packages, hot rea
 | --------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Local directory | `/srv/plugins/my-plugin`                                     | Built `plugin.json` and declared entries                                                                    |
 | npm             | `npm:@acme/notes@1.2.3`                                      | Exact semver (recommended), HTTPS registry/tarball (loopback allowed for tests), SHA-512 registry integrity |
-| npm latest      | `npm:@acme/notes@latest`                                     | Resolves on every console restart; changed releases use the normal health-checked upgrade flow              |
+| npm latest      | `npm:@acme/notes@latest` or `npm:@acme/notes`                | Resolves on every console restart; changed releases use the normal health-checked upgrade flow              |
 | GitHub          | `github:acme/notes@0123456789012345678901234567890123456789` | Full commit SHA; branch/tag/`latest` rejected                                                               |
 
 All are copied into `WORK_DIR/artifacts/<sha256>`. The package digest covers every regular file (except the detached signature document), including built server/UI/assets and materialized dependencies. Manifest entry containment and realpath/symlink escapes are checked. Read-only staged bytes are executed, never the mutable source directory. Archive traversal and excessive file counts are rejected.

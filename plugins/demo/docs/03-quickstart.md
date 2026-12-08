@@ -128,7 +128,7 @@ curl --fail http://localhost:6422/healthz
 # {"ok":true,"service":"twodb-console","protocol":"v1"}
 ```
 
-`PRE_INSTALL_PLUGIN` accepts a comma-separated list of local source directories. Each is resolved and started during console boot. Installation happens before the HTTP listener starts, so database/S3/configuration failures can prevent console startup. Installed plugins are restored from SQLite on console boot. A matching `PRE_INSTALL_PLUGIN` source is not reinstalled when already registered; changing/rebuilding that source and explicitly installing it again is the current version/reload mechanism.
+`PRE_INSTALL_PLUGIN` accepts a comma-separated list of local source directories. Each is resolved and started during console boot. Installation happens before the HTTP listener starts; a failed new preinstall is logged and skipped so remaining plugins and the console can start. Configuration or database failures outside plugin installation can still prevent startup. Installed plugins are restored from SQLite on console boot. A matching `PRE_INSTALL_PLUGIN` source is not reinstalled when already registered; changing/rebuilding that source and explicitly installing it again is the current version/reload mechanism.
 
 Use a fresh `WORK_DIR` for an isolated run. Do not delete a work directory while its console/plugins are running. Runtime bootstrap and database connection material live below the work directory; protect it and do not commit it.
 

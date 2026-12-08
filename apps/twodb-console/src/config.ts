@@ -1,6 +1,7 @@
 import { Config, Effect, Redacted } from "effect";
 import * as path from "node:path";
 import type { ArtifactSigner } from "./artifacts/integrity.js";
+import { defaultNpmPreinstallSources } from "../../../tools/plugin-release-list.mjs";
 
 export interface ConsoleConfig {
   workDir: string;
@@ -50,6 +51,22 @@ export function parseSigners(input: string): ArtifactSigner[] {
       throw new Error("Invalid trusted artifact signer");
     return { keyId: value.keyId, publicKey: value.publicKey };
   });
+}
+
+export async function expandPreinstallSources(input: string, npmRegistry = "https://registry.npmjs.org"): Promise<string[]> {
+  const entries = input
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  const expanded = await Promise.all(
+    entries.map(async (entry) => {
+      if (entry !== "default") return [entry];
+      if (npmRegistry.replace(/\/$/, "") !== "https://registry.npmjs.org")
+        throw new Error("PRE_INSTALL_PLUGIN=default requires NPM_REGISTRY=https://registry.npmjs.org");
+      return defaultNpmPreinstallSources();
+    }),
+  );
+  return [...new Set(expanded.flat())];
 }
 
 export const loadConfig = Effect.gen(function* () {
@@ -121,10 +138,7 @@ export const loadConfig = Effect.gen(function* () {
     port: env.port,
     host: env.host,
     authSecret: env.authSecret,
-    preinstall: env.preinstall
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
+    preinstall: yield* Effect.tryPromise(() => expandPreinstallSources(env.preinstall, env.npmRegistry)),
     pluginWatch: {
       enabled: env.pluginWatch && (local || env.pluginWatchAllowNonLocalDomain),
       debounceMs: Math.max(50, env.pluginWatchDebounceMs),

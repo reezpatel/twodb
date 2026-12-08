@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { releasePlugins } from "./plugin-release-list.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repository = "reezpatel/twodb";
@@ -31,11 +32,7 @@ if (
   process.exit(1);
 }
 
-const plugins = (await readFile(path.join(root, "tools/release-plugins.txt"), "utf8"))
-  .split(/\r?\n/)
-  .map((plugin) => plugin.trim())
-  .filter(Boolean);
-if (!plugins.length || new Set(plugins).size !== plugins.length) throw new Error("tools/release-plugins.txt must contain unique plugin names");
+const plugins = await releasePlugins();
 
 const pnpmCommand = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 const run = (command, commandArgs, options = {}) =>

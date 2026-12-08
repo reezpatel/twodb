@@ -9,7 +9,7 @@ type Install = (source: string) => Promise<{ plugin: { id: string; version: stri
 
 /**
  * Boot-time plugin sync for `PRE_INSTALL_PLUGIN`.
- *  - not installed yet → install (awaited by the caller, so a fresh console has its plugins before it serves traffic);
+ *  - not installed yet → install, logging and skipping failures so one unavailable package cannot crash the console;
  *  - already installed → try an upgrade. `install` is the single decision point: an identical build throws
  *    `AlreadyInstalledError` (no-op), a changed build becomes a new generation that is health-checked and, if it fails,
  *    rolled back to the release that was running. npm `@latest` sources retain that source, so each console restart
@@ -25,8 +25,13 @@ export async function preinstallMissing(db: ConsoleDatabase, sources: readonly s
       existing.push(source);
       continue;
     }
-    const result = await install(source);
-    log(`[console] preinstalled ${result.plugin.id}@${result.plugin.version}`);
+    try {
+      log(`[console] preinstalling ${source}`);
+      const result = await install(source);
+      log(`[console] preinstalled ${result.plugin.id}@${result.plugin.version}`);
+    } catch (error) {
+      log(`[console] preinstall of ${source} failed; continuing without it: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
   return existing;
 }

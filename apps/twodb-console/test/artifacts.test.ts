@@ -112,13 +112,19 @@ describe("signed immutable plugin artifacts", () => {
       await fs.symlink(outside, path.join(root, "server.js"));
       await assert.rejects(safePackagePath(root, "./server.js"), /symlink escapes package/);
       assert.equal(parseRemoteSource("npm:@twodb/example@1.2.3").version, "1.2.3");
+      assert.deepEqual(parseRemoteSource("npm:example"), {
+        kind: "npm",
+        canonical: "npm:example@latest",
+        name: "example",
+        version: "latest",
+      });
       assert.deepEqual(parseRemoteSource("npm:example@latest"), {
         kind: "npm",
         canonical: "npm:example@latest",
         name: "example",
         version: "latest",
       });
-      assert.throws(() => parseRemoteSource("npm:example@^1.2.3"), /exact version or latest/);
+      assert.throws(() => parseRemoteSource("npm:example@^1.2.3"), /npm:<package>/);
       assert.throws(() => parseRemoteSource("github:twodb/example@main"), /commit/);
       assert.equal(parseRemoteSource("github:twodb/example@0123456789012345678901234567890123456789").kind, "github");
     } finally {

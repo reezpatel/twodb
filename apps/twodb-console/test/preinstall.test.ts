@@ -64,12 +64,35 @@ describe("boot-time plugin sync", () => {
     );
     assert.deepEqual(calls, ["plugins/fresh", "npm:@scope/remote@latest"], "only the uninstalled sources are installed during boot");
     assert.deepEqual(deferred, ["plugins/known"], "the installed one is returned for the post-listen upgrade check");
-    assert.equal(logs.length, 2);
+    assert.equal(logs.length, 4);
     assert.equal(canonicalSource("npm:x@latest"), "npm:x@latest");
     assert.equal(canonicalSource("a/b"), path.resolve("a/b"));
     await db.updateTable("installed_plugin").set({ status: "stopped", desired_state: "stopped" }).where("id", "=", "known").execute();
     await preinstallMissing(db, ["plugins/known"], async (source) => (calls.push(source), result("known")));
     assert.equal(calls.length, 2, "boot does not fetch or activate a deliberately stopped configured plugin");
+    await close();
+  });
+
+  it("logs missing preinstalls and continues instead of crashing console startup", async () => {
+    const { db, close } = await open();
+    const calls: string[] = [];
+    const logs: string[] = [];
+    await preinstallMissing(
+      db,
+      ["npm:@twodb/plugin-missing@latest", "npm:@twodb/plugin-available@latest"],
+      async (source) => {
+        calls.push(source);
+        if (source.includes("missing")) throw new Error("npm metadata request failed with HTTP 404");
+        return result("available", "1.0.2");
+      },
+      (line) => logs.push(line),
+    );
+    assert.deepEqual(calls, ["npm:@twodb/plugin-missing@latest", "npm:@twodb/plugin-available@latest"]);
+    assert.equal(logs.length, 4);
+    assert.match(logs[0], /preinstalling.*missing/);
+    assert.match(logs[1], /preinstall.*failed; continuing without it.*404/);
+    assert.match(logs[2], /preinstalling.*available/);
+    assert.match(logs[3], /preinstalled available@1.0.2/);
     await close();
   });
 
