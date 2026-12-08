@@ -125,10 +125,18 @@ func TestSpawnEnvUsesPasswdHomeOverEnvHome(t *testing.T) {
 	// lives) must win, or user profile tools stay unreachable.
 	t.Setenv("PATH", "/usr/bin:/bin")
 	t.Setenv("HOME", "/var/lib/two-runner")
-	u, err := user.Current()
-	if err != nil || u.HomeDir == "" || u.HomeDir == "/var/lib/two-runner" {
+	// Skip unless the mechanism under test (passwdLookup, a hand-rolled
+	// /etc/passwd parse that works without cgo) actually finds a home.
+	// user.Current() uses a different code path (cgo / the OS user DB) and
+	// can succeed where passwdLookup cannot — e.g. the macOS Nix build
+	// sandbox exposes the build user via the OS but not in /etc/passwd —
+	// which would otherwise make this test assert a home that spawnEnv
+	// never derived.
+	_, home := passwdLookup()
+	if home == "" || home == "/var/lib/two-runner" {
 		t.Skip("no distinct passwd home on this host")
 	}
+	u := &user.User{HomeDir: home}
 	var path string
 	for _, e := range spawnEnv() {
 		if strings.HasPrefix(e, "PATH=") {
