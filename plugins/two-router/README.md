@@ -61,8 +61,7 @@ token counts, `latencyMs`, `toolNames`). Subscribe by adding the topic (or `two-
 `quotas.{list,refresh,refreshAll}` · `usage.{summary,connection}` · `analytics.{summary,calls,tools}` ·
 `oauth.{start,poll,complete}` · `tools.log` · `completions.create` · `audio.transcribe` (base64, for bridge callers)
 
-Other plugins call these through the host bridge (`bridge.receive` is declared; a caller also needs `bridge.invoke`, a `delegations`
-entry and a workspace grant — see `apps/twodb-console/src/security/delegation.ts`). Browser streaming uses the
+Other plugins call these through the host bridge (`bridge.receive` is declared; a caller also needs `bridge.invoke` and a `delegations` entry). Trusted default-plugin connections are approved automatically; custom plugins need a workspace grant — see `apps/twodb-console/src/security/delegation.ts`. Browser streaming uses the
 `/api/plugin-ws/two-router/completions/stream` WebSocket: send one `CompletionInput` JSON frame, read `{type:"chunk",data}` frames
 (OpenAI SSE text; a provider error arrives as one `{type:"upstream",status,body}` frame) then `{type:"done"}` or `{type:"error"}`.
 

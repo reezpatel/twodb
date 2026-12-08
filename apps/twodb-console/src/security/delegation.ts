@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { Effect } from "effect";
 import { HostError, PluginInvocation, PluginManifest, canUseCapability } from "@twodb/plugin-protocol";
 import type { ConsoleDatabase } from "../db/schema.js";
+import { defaultPluginIds } from "./default-plugins.js";
 
 export interface DelegationChainEntry {
   source: string;
@@ -30,7 +31,7 @@ export function delegationHash(invocation: PluginInvocation): string {
     .digest("base64url");
 }
 
-/** Match explicit workspace grants and declared target/method contracts. */
+/** Match a workspace grant or an explicit first-party delegation. */
 export async function authorizeDelegation(
   db: ConsoleDatabase,
   invocation: PluginInvocation,
@@ -51,7 +52,10 @@ export async function authorizeDelegation(
     const declaration = source.delegations.find(
       (item) =>
         item.target === "console" &&
-        (item.capabilities.includes("*") || item.capabilities.includes(method) || item.capabilities.includes("bridge:*") || item.capabilities.includes(`bridge:${method}`)),
+        (item.capabilities.includes("*") ||
+          item.capabilities.includes(method) ||
+          item.capabilities.includes("bridge:*") ||
+          item.capabilities.includes(`bridge:${method}`)),
     );
     if (!declaration)
       throw new HostError({ code: "delegation_not_declared", message: "Source manifest does not declare this console method", retryable: false });
@@ -72,7 +76,10 @@ export async function authorizeDelegation(
   const declaration = source.delegations.find(
     (item) =>
       item.target === target &&
-      (item.capabilities.includes("*") || item.capabilities.includes(method) || item.capabilities.includes("bridge:*") || item.capabilities.includes(`bridge:${method}`)),
+      (item.capabilities.includes("*") ||
+        item.capabilities.includes(method) ||
+        item.capabilities.includes("bridge:*") ||
+        item.capabilities.includes(`bridge:${method}`)),
   );
   if (!declaration)
     throw new HostError({ code: "delegation_not_declared", message: "Source manifest does not declare this target and method", retryable: false });
@@ -87,7 +94,16 @@ export async function authorizeDelegation(
     .where("method", "in", [method, "*"])
     .where("revoked_at", "is", null)
     .executeTakeFirst();
-  if (!grant) throw new HostError({ code: "delegation_not_approved", message: "Workspace administrator has not approved this delegation", retryable: false });
+  if (!grant) {
+    // Default-installed plugins are curated first-party code and already declare
+    // their exact integration surface in their manifests. Do not require a second,
+    // per-workspace approval for those connections. A custom plugin must not gain
+    // this trust merely by being installed with `internal`, and an explicitly
+    // external first-party artifact must not gain it merely by having a known ID.
+    const defaults = await defaultPluginIds();
+    if (!(source.trust === "internal" && targetRow.trust === "internal" && defaults.has(source.id) && defaults.has(target)))
+      throw new HostError({ code: "delegation_not_approved", message: "Workspace administrator has not approved this delegation", retryable: false });
+  }
   if (invocation.caller.kind === "plugin" && invocation.caller.pluginId !== source.id)
     throw new HostError({ code: "delegation_forbidden", message: "Delegation caller does not match authenticated source", retryable: false });
   return targetManifest;

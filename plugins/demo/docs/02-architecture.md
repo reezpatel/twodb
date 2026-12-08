@@ -54,7 +54,7 @@ Storage keys are `workspace/<workspace>/plugin/<actual-caller>/<relative>`. Smal
 
 ## Delegated bridge
 
-The source must declare target/method in `delegations`; a workspace owner/admin must approve a grant. Caller `bridge.invoke`, target `bridge.receive`, authenticated actor, membership/Space, on-behalf-of-user policy and bounded depth are enforced. Invocation/trace context is preserved and each decision is audited. This is a narrow delegated RPC mechanism, not a general event bus.
+The source must declare target/method in `delegations`. Connections between trusted internal plugins in `tools/release-plugins.txt` are approved automatically as first-party integrations. Every other connection requires a workspace owner/admin grant. Caller `bridge.invoke`, target `bridge.receive`, authenticated actor, membership/Space, on-behalf-of-user policy and bounded depth are enforced. Invocation/trace context is preserved and each decision is audited. This is a narrow delegated RPC mechanism, not a general event bus.
 
 ## Browser and PWA
 

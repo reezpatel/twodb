@@ -68,7 +68,7 @@ A source manifest must declare target/method:
 }]
 ```
 
-A workspace owner/admin then approves it:
+A connection between two trusted internal plugins in `tools/release-plugins.txt` is approved automatically. For any custom or external plugin, a workspace owner/admin then approves it:
 
 ```sh
 curl -X POST "$CONSOLE/api/admin/delegations" \
@@ -76,7 +76,7 @@ curl -X POST "$CONSOLE/api/admin/delegations" \
   --data '{"workspaceId":"...","source":"source-plugin","target":"target-plugin","method":"target.method"}'
 ```
 
-`DELETE /api/admin/delegations/:id` revokes it. Every call checks source `bridge.invoke`, target `bridge.receive`, manifest declaration, workspace grant, actor/membership/Space filter, and delegation depth. Invocation ID, trace, actor and Space filter are preserved; calls are recorded in `audit_event`. This is not an unrestricted event bus.
+`DELETE /api/admin/delegations/:id` revokes it. Every call checks source `bridge.invoke`, target `bridge.receive`, manifest declaration, and either first-party trust or a workspace grant, plus actor/membership/Space filter and delegation depth. Invocation ID, trace, actor and Space filter are preserved; calls are recorded in `audit_event`. This is not an unrestricted event bus.
 
 ## Streaming storage
 

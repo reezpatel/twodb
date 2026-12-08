@@ -30,7 +30,9 @@ RUN npm install --prefix /tmp/tsx --omit=dev --no-audit --no-fund tsx@4.20.0 \
     mkdir -p "/out/plugins/$plugin"; \
     cp -a "plugins/$plugin/dist" "plugins/$plugin/plugin.json" "plugins/$plugin/README.md" "/out/plugins/$plugin/"; \
     if [ -d "plugins/$plugin/assets" ]; then cp -a "plugins/$plugin/assets" "/out/plugins/$plugin/"; fi; \
-  done < tools/release-plugins.txt
+  done < tools/release-plugins.txt \
+  && mkdir -p /out/tools \
+  && cp -a tools/plugin-release-list.mjs tools/plugin-release-list.d.mts tools/release-plugins.txt /out/tools/
 
 FROM node:22-slim AS runtime
 WORKDIR /app
