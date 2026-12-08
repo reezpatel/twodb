@@ -121,7 +121,7 @@ export function registerRunnerWs(
       const runner_ = runner;
 
       socket.removeListener("message", onEarly);
-      // register the real handler, then replay anything queued during auth
+      // Install the real handler before replaying anything queued during auth.
       const onMessage = (raw: unknown) => handleFrame(socket, runner_, raw, enrolledKey);
       socket.on("message", onMessage);
       for (const raw of early) onMessage(raw);
@@ -164,31 +164,36 @@ function handleFrame(socket: WebSocket, runner: RunnerRow, raw: unknown, enrolle
   switch (frame.type) {
     case "hello": {
       void (async () => {
-        if (typeof frame.name === "string" && frame.name && frame.name !== runner.name) {
-          const taken = await repo_.getRunnerByName(runner.workspace_id, frame.name);
-          if (taken && taken.id !== runner.id) {
-            return socket.close(4409, `runner name "${frame.name}" already taken`);
+        try {
+          if (typeof frame.name === "string" && frame.name && frame.name !== runner.name) {
+            const taken = await repo_.getRunnerByName(runner.workspace_id, frame.name);
+            if (taken && taken.id !== runner.id) {
+              return socket.close(4409, `runner name "${frame.name}" already taken`);
+            }
+            await repo_.touchRunnerName(runner.id, frame.name).catch(() => {});
+            runner.name = frame.name;
           }
-          await repo_.touchRunnerName(runner.id, frame.name).catch(() => {});
-          runner.name = frame.name;
+          if (typeof frame.kind === "string" && (frame.kind === "host" || frame.kind === "microvm-host")) {
+            await repo_.touchRunnerKind(runner.id, frame.kind).catch(() => {});
+          }
+          const meta = typeof frame.meta === "object" && frame.meta ? frame.meta : {};
+          hub_.registerRunner({
+            runnerId: runner.id,
+            workspaceId: runner.workspace_id,
+            name: runner.name,
+            socket,
+            lastSeen: Date.now(),
+          });
+          void repo_.runnerSeen(runner.id, meta).catch(() => {});
+          // Enrolled machines get their per-runner key exactly once here;
+          // they persist it and reconnect with ?key= from then on.
+          const ack: Record<string, unknown> = { type: "helloAck", name: runner.name, workspaceId: runner.workspace_id };
+          if (enrolledKey) ack.runnerKey = enrolledKey;
+          socket.send(JSON.stringify(ack));
+        } catch (error) {
+          console.error(`[dispatch] runner hello: ${error instanceof Error ? error.stack : String(error)}`);
+          socket.close(1011, "runner hello failed");
         }
-        if (typeof frame.kind === "string" && (frame.kind === "host" || frame.kind === "microvm-host")) {
-          await repo_.touchRunnerKind(runner.id, frame.kind).catch(() => {});
-        }
-        const meta = typeof frame.meta === "object" && frame.meta ? frame.meta : {};
-        hub_.registerRunner({
-          runnerId: runner.id,
-          workspaceId: runner.workspace_id,
-          name: runner.name,
-          socket,
-          lastSeen: Date.now(),
-        });
-        void repo_.runnerSeen(runner.id, meta).catch(() => {});
-        // Enrolled machines get their per-runner key exactly once here;
-        // they persist it and reconnect with ?key= from then on.
-        const ack: Record<string, unknown> = { type: "helloAck", name: runner.name, workspaceId: runner.workspace_id };
-        if (enrolledKey) ack.runnerKey = enrolledKey;
-        socket.send(JSON.stringify(ack));
       })();
       return;
     }

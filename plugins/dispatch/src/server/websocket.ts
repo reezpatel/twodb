@@ -72,13 +72,11 @@ async function runnerConnection(ws: WebSocket, url: URL, run: Run) {
   const enrollment = url.searchParams.get("enroll");
   let runner: RunnerRow | undefined;
   let runnerKey: string | null = null;
-  let initialHello: Record<string, any> | null = null;
   if (enrollment) {
     const token = await run(repo.enrollmentByKey(enrollment));
     if (!token) return ws.close(4401, "unknown or expired enrollment token");
     const hello = await firstHello(ws, early);
     if (!hello) return ws.close(4400, "expected hello frame");
-    initialHello = hello;
     let name = typeof hello.name === "string" ? hello.name.trim().slice(0, 80) : "";
     if (name && (await run(repo.runnerByName(token.workspace_id, name)))) name = `${name}-${newId().slice(-4)}`;
     const created = await run(
@@ -94,11 +92,20 @@ async function runnerConnection(ws: WebSocket, url: URL, run: Run) {
   } else if (key) runner = await run(repo.runnerByKey(key));
   if (!runner) return ws.close(4401, "missing or unknown runner key");
   const identity = runner;
-  ws.off("message", onEarly);
-  ws.on("message", (raw) => {
+  const failFrame = (error: unknown) => {
+    console.error(`[dispatch] runner frame: ${error instanceof Error ? error.stack : String(error)}`);
+    ws.close(1011, "runner frame failed");
+  };
+  const onMessage = (raw: unknown) => {
     const frame = parse(raw);
-    if (frame) void runnerFrame(ws, identity, frame, runnerKey, repo, hub, run);
-  });
+    if (frame) void runnerFrame(ws, identity, frame, runnerKey, repo, hub, run).catch(failFrame);
+  };
+  ws.off("message", onEarly);
+  ws.on("message", onMessage);
+  // The first hello normally arrives while the persisted runner key is being
+  // looked up. Replay it (and any other early frames) instead of dropping it
+  // when replacing the buffering listener; otherwise no helloAck is ever sent.
+  for (const raw of early) onMessage(raw);
   const ping = setInterval(() => {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: "ping" }));
   }, 10_000);
@@ -110,7 +117,6 @@ async function runnerConnection(ws: WebSocket, url: URL, run: Run) {
   };
   ws.once("close", disconnect);
   ws.once("error", disconnect);
-  if (initialHello) await runnerFrame(ws, identity, initialHello, runnerKey, repo, hub, run);
 }
 
 function firstHello(ws: WebSocket, early: unknown[]): Promise<Record<string, any> | null> {
