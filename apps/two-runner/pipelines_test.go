@@ -85,7 +85,7 @@ func TestPipelineRunVideoToAudio(t *testing.T) {
 	state := t.TempDir()
 	r := &runner{
 		gateway: gw.URL, key: "k", name: "t", stateDir: state,
-		jobs: map[string]*jobHandle{}, calls: map[string]*callState{}, vms: map[string]*microvm{}, resultWaiters: map[string]chan map[string]any{},
+		jobs: map[string]*jobHandle{}, calls: map[string]*callState{}, resultWaiters: map[string]chan map[string]any{},
 		pipelinesOn: true, pipelinesDir: state + "/pipelines", pipelineSem: make(chan struct{}, 1),
 	}
 	if err := extractPipelines(r.pipelinesDir); err != nil {

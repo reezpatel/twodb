@@ -1,11 +1,17 @@
 package main
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/user"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/gorilla/websocket"
 )
 
 func TestEnvOrPrefersFirstNonEmpty(t *testing.T) {
@@ -29,6 +35,45 @@ func TestReadSecretFileTrims(t *testing.T) {
 	}
 	if got := readSecretFile(""); got != "" {
 		t.Fatalf("empty path should give empty secret, got %q", got)
+	}
+}
+
+func TestRunnerRegistersAsHost(t *testing.T) {
+	upgrader := websocket.Upgrader{}
+	hello := make(chan frame, 1)
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		conn, err := upgrader.Upgrade(w, req, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		var message frame
+		if err := conn.ReadJSON(&message); err == nil {
+			hello <- message
+		}
+		_ = conn.WriteJSON(frame{"type": "helloAck", "name": "runner-test", "workspaceId": "workspace-test"})
+		time.Sleep(time.Second)
+	}))
+	defer gateway.Close()
+
+	r := &runner{gateway: gateway.URL, key: "runner-key", name: "runner-test", resultWaiters: map[string]chan map[string]any{}}
+	go func() { _ = r.connect() }()
+	select {
+	case message := <-hello:
+		if got := message["kind"]; got != "host" {
+			t.Fatalf("runner kind = %v, want host", got)
+		}
+		encoded, err := json.Marshal(message)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, legacy := range []string{"microvm", "vmBoot", "vsock", "firecracker"} {
+			if strings.Contains(strings.ToLower(string(encoded)), strings.ToLower(legacy)) {
+				t.Fatalf("handshake contains removed VM capability %q: %s", legacy, encoded)
+			}
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for runner handshake")
 	}
 }
 

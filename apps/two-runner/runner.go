@@ -32,16 +32,10 @@ type jobHandle struct {
 	stdinClosed bool
 }
 
-// Set once main() wires the runner; archive flows (microvm.go) need to send
-// frames outside a handler's closure.
-var globalRunner *runner
-
 type runner struct {
 	gateway  string
 	key      string
 	name     string
-	microvm  bool
-	vmNet    bool // --vm-net: NAT'd tap per microvm (see net_linux.go)
 	stateDir string
 	// Enrollment (first boot with --enroll): set until helloAck returns the
 	// minted runner key, which is persisted to keyPath and used from then on.
@@ -58,22 +52,15 @@ type runner struct {
 	calls   map[string]*callState
 	callsMu sync.Mutex
 
-	vms   map[string]*microvm
-	vmsMu sync.Mutex
-
 	nextSeq map[string]int // jobId -> seq
 	seqMu   sync.Mutex
 
-	// callId -> channel receiving every frame carrying that callId (multi-
-	// frame flows like vmArchiveGet).
+	// callId -> channel receiving every frame carrying that callId (used by
+	// pipeline upload URL requests).
 	resultWaiters map[string]chan map[string]any
 	waitersMu     sync.Mutex
 
-	cidCounter int
-	kernelPath string
-	rootfsPath string
-
-	// set after helloAck: workspace this runner serves (archive uploads).
+	// Set after helloAck for connection diagnostics.
 	workspaceID string
 
 	// ai-pipelines capability (pipelines.go)
@@ -114,10 +101,6 @@ func (r *runner) connect() error {
 	r.conn = conn
 	log.Printf("connected to %s://%s%s (credentials not logged)", scheme, u.Host, "/apps/dispatch/api/runner-ws")
 
-	kind := "host"
-	if r.microvm {
-		kind = "microvm-host"
-	}
 	meta := map[string]any{
 		"os":       runtimeOS(),
 		"arch":     runtimeArch(),
@@ -137,7 +120,7 @@ func (r *runner) connect() error {
 	if err := r.send(frame{
 		"type": "hello",
 		"name": r.name,
-		"kind": kind,
+		"kind": "host",
 		"meta": meta,
 	}); err != nil {
 		return err
@@ -177,7 +160,7 @@ func (r *runner) connect() error {
 			log.Printf("registered as %q (workspace %s)", f.str("name"), r.workspaceID)
 			continue
 		}
-		if t := f.str("type"); t == "result" || t == "vmArchiveData" {
+		if f.str("type") == "result" {
 			r.dispatchResult(f)
 			continue
 		}
@@ -243,19 +226,6 @@ func (r *runner) handle(f frame) {
 		r.doJobSignal(f)
 	case "jobInput":
 		r.doJobInput(f)
-	case "vmBoot":
-		r.doVmBoot(f)
-	case "vmExec":
-		r.doVmExec(f)
-	case "vmShutdown":
-		r.doVmShutdown(f)
-	case "vmStream":
-		r.doVmStream(f)
-	case "vmWrite":
-		r.doVmWrite(f)
-	case "vmClose":
-		r.doVmClose(f)
-
 	case "termOpen":
 		r.doTermOpen(f)
 	case "termWrite":
@@ -527,12 +497,6 @@ func (r *runner) shutdownAll() {
 		_ = h.process.Signal(os.Kill)
 	}
 	r.jobsMu.Unlock()
-	r.vmsMu.Lock()
-	for id, vm := range r.vms {
-		_ = vm.shutdown(true)
-		_ = id
-	}
-	r.vmsMu.Unlock()
 }
 
 // lockedBuffer: strings.Builder with a mutex (concurrent stdout/stderr writes).

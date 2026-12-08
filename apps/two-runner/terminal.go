@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"os"
@@ -26,6 +27,10 @@ var (
 	terms   = map[string]*termHandle{}
 	termsMu sync.Mutex
 )
+
+func b64Encode(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
+
+func b64Decode(s string) ([]byte, error) { return base64.StdEncoding.DecodeString(s) }
 
 // doTermOpen: spawn `command` under a PTY and stream its output as base64
 // termData frames. Reattaching to an existing session is the caller's job

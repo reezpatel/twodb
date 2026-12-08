@@ -7,15 +7,12 @@
 //	call        streamed output chunks
 //	jobCreate   detached long-running job (logs streamed line-by-line)
 //	jobSignal   terminate
-//	vmBoot      boot/resume a Firecracker microvm (this build: requires
-//	            /dev/kvm + firecracker binary; VMs talk vsock only unless
-//	            --vm-net adds a NAT'd tap for outbound internet)
-//	vmExec      command inside a VM over vsock
-//	vmStream    terminal (pty) or vscode relay into a VM over vsock
+//	termOpen    interactive terminal on the host
+//	proxyHttp   HTTP proxy through the gateway
 //
 // Run:
 //
-//	two-runner --gateway http://localhost:6400 --key twodbrun_... [--name divine] [--microvm]
+//	two-runner --gateway http://localhost:6400 --key twodbrun_... [--name divine]
 package main
 
 import (
@@ -65,11 +62,9 @@ func main() {
 	enroll := flag.String("enroll", envOr("", "TWO_RUNNER_ENROLL"), "enrollment token (twodbenroll_...) — used only while the runner has no key yet; the minted key is persisted and reused (env TWO_RUNNER_ENROLL)")
 	enrollFile := flag.String("enroll-file", envOr("", "TWO_RUNNER_ENROLL_FILE"), "file holding the enrollment token (env TWO_RUNNER_ENROLL_FILE)")
 	name := flag.String("name", envOr("", "TWO_RUNNER_NAME"), "friendly runner name, defaults to the hostname (env TWO_RUNNER_NAME)")
-	vmHost := flag.Bool("microvm", envOr("", "TWO_RUNNER_MICROVM") == "true", "also host Firecracker microvms (needs /dev/kvm) (env TWO_RUNNER_MICROVM=true)")
-	vmNet := flag.Bool("vm-net", envOr("", "TWO_RUNNER_VM_NET") == "true", "give microvms outbound internet: tap per VM NAT'd through the host (Linux; needs CAP_NET_ADMIN, /dev/net/tun, ip + iptables) (env TWO_RUNNER_VM_NET=true)")
 	pipelinesOn := flag.Bool("pipelines", envOr("", "TWO_RUNNER_PIPELINES") == "true", "enable the ai-pipelines capability: run the bundled AI pipelines (ffmpeg, whisper, OCR...) for Dispatch/Toolkit (env TWO_RUNNER_PIPELINES=true)")
 	pipelinesDir := flag.String("pipelines-dir", envOr("", "TWO_RUNNER_PIPELINES_DIR"), "directory of pipelines to serve; default: the bundled ones extracted to <state>/pipelines (env TWO_RUNNER_PIPELINES_DIR)")
-	stateDir := flag.String("state", envOr("", "TWO_RUNNER_STATE"), "state dir: runner key + microvms (default ~/.two-runner) (env TWO_RUNNER_STATE)")
+	stateDir := flag.String("state", envOr("", "TWO_RUNNER_STATE"), "state dir: runner key and runtime state (default ~/.two-runner) (env TWO_RUNNER_STATE)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 
@@ -131,15 +126,11 @@ func main() {
 		enrollFallback: map[bool]string{true: enrollVal, false: ""}[fromPersisted],
 		keyPath:        persisted,
 		name:           *name,
-		microvm:        *vmHost,
-		vmNet:          *vmNet && *vmHost,
 		stateDir:       dir,
 		jobs:           map[string]*jobHandle{},
 		calls:          map[string]*callState{},
-		vms:            map[string]*microvm{},
 		resultWaiters:  map[string]chan map[string]any{},
 	}
-	globalRunner = r
 
 	if *pipelinesOn {
 		pdir := *pipelinesDir
@@ -153,13 +144,6 @@ func main() {
 		r.gpu = hasNvidiaGPU()
 		r.pipelineSem = make(chan struct{}, pipelineConcurrency())
 		log.Printf("ai-pipelines enabled: %d pipelines in %s (gpu: %q)", len(loadPipelines(pdir)), pdir, r.gpu)
-	}
-
-	if *vmHost {
-		if err := r.initMicrovmHost(); err != nil {
-			log.Printf("microvm hosting disabled: %v", err)
-			r.microvm = false
-		}
 	}
 
 	interrupt := make(chan os.Signal, 1)

@@ -11,10 +11,6 @@ tasks:
     command: "go build -o two-runner ."
     inputs: ["@globs(sources)"]
     outputs: ["two-runner"]
-  build-agent:
-    command: "go build -o two-vm-agent ./cmd/two-vm-agent"
-    inputs: ["@globs(sources)"]
-    outputs: ["two-vm-agent"]
   lint:
     command: "go vet ./..."
     inputs: ["@globs(sources)"]

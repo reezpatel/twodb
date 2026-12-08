@@ -15,9 +15,6 @@
 # that is persisted in the state dir (/var/lib/two-runner); restarts reuse it, so a token that stays in the config never
 # creates duplicate runners. If the runner is deleted in Dispatch the stale key is rejected and the machine enrolls again.
 #
-# Microvms (NixOS only — Firecracker needs Linux + /dev/kvm; macOS runners simply run commands, jobs and terminals): `microvm = true;` — the kernel, rootfs and static guest agent come from this flake
-# (packages.two-vm-kernel / two-vm-rootfs / two-vm-agent); override with microvm.kernel / microvm.rootfs.
-#
 # Secrets are never copied into the Nix store: only the PATH of the token/key file is configured. On NixOS the file is
 # handed to the (unprivileged) service with systemd LoadCredential, so root-owned agenix/sops files work as-is.
 { self }:
@@ -72,7 +69,7 @@ let
       stateDir = lib.mkOption {
         type = lib.types.str;
         default = "/var/lib/two-runner";
-        description = "Where the runner keeps its key and microvm state.";
+        description = "Where the runner keeps its key and runtime state.";
       };
 
       homeDir = lib.mkOption {
@@ -147,56 +144,6 @@ in
     in
     {
       options.services.two-runner = options { inherit lib pkgs config; } // {
-      microvm = lib.mkOption {
-        description = ''
-          Host Firecracker microvms on this machine (Linux with /dev/kvm only). `microvm = true;` is shorthand for
-          `microvm.enable = true;`. The guest assets (static agent, Firecracker kernel, busybox rootfs) are built by
-          Nix — nothing to download or build by hand.
-        '';
-        default = { };
-        example = lib.literalExpression "{ enable = true; }";
-        type = lib.types.coercedTo lib.types.bool (enable: { inherit enable; }) (
-          lib.types.submodule {
-            options = {
-              enable = lib.mkEnableOption "hosting Firecracker microvms (needs /dev/kvm)";
-              network = lib.mkOption {
-                type = lib.types.bool;
-                default = true;
-                description = ''
-                  Give microvms outbound internet: the runner creates one tap per VM (fc-vm<n>, host 172.16.<n+1>.1/30,
-                  guest .2 via udhcpc) and masquerades onto the host's default route (sets TWO_RUNNER_VM_NET=true). The
-                  service is granted CAP_NET_ADMIN and gets iproute2/iptables on PATH; the module also enables
-                  boot.kernel.sysctl net.ipv4.ip_forward and creates /dev/net/tun when missing. Nothing is exposed
-                  inbound and guests cannot reach the host's own services (point-to-point link, no bridge) — but they
-                  CAN reach anything the host routes to, including the LAN; set to false to keep VMs vsock-only.
-                '';
-              };
-              kernel = lib.mkOption {
-                type = lib.types.path;
-                default = "${self.packages.${pkgs.stdenv.hostPlatform.system}.two-vm-kernel}/vmlinux";
-                defaultText = "the flake's two-vm-kernel (Firecracker CI kernel 6.1)";
-                description = "Uncompressed guest kernel (vmlinux) passed as TWO_RUNNER_KERNEL.";
-              };
-              rootfs = lib.mkOption {
-                type = lib.types.path;
-                default = "${self.packages.${pkgs.stdenv.hostPlatform.system}.two-vm-rootfs}/rootfs.ext4";
-                defaultText = "the flake's two-vm-rootfs (busybox + two-vm-agent, 2 GiB ext4)";
-                description = ''
-                  Guest root filesystem (ext4) passed as TWO_RUNNER_ROOTFS. Every microvm boots from its own copy.
-                  Replace it to give guests more tools (it must contain a static two-vm-agent started by /sbin/init).
-                '';
-              };
-              firecracker = lib.mkOption {
-                type = lib.types.package;
-                default = pkgs.firecracker;
-                defaultText = "pkgs.firecracker";
-                description = "Firecracker package (its binary is passed as TWO_RUNNER_FC_BIN).";
-              };
-            };
-          }
-        );
-      };
-
         user = lib.mkOption {
           type = lib.types.str;
           default = "two-runner";
@@ -237,7 +184,7 @@ in
             isSystemUser = true;
             group = cfg.group;
             home = cfg.stateDir;
-            extraGroups = cfg.extraGroups ++ lib.optional cfg.microvm.enable "kvm";
+            extraGroups = cfg.extraGroups;
           };
         };
         users.groups = lib.mkIf (cfg.group == "two-runner") { two-runner = { }; };
@@ -247,26 +194,16 @@ in
           wantedBy = [ "multi-user.target" ];
           after = [ "network-online.target" ] ++ cfg.after;
           wants = [ "network-online.target" ];
-          path = basePackages pkgs ++ cfg.extraPackages
-            ++ lib.optionals cfg.pipelines.enable (pipelinePackages pkgs ++ cfg.pipelines.extraPackages)
-            ++ lib.optionals (cfg.microvm.enable && cfg.microvm.network) [ pkgs.iproute2 pkgs.iptables ];
+          path = basePackages pkgs ++ cfg.extraPackages ++ lib.optionals cfg.pipelines.enable (pipelinePackages pkgs ++ cfg.pipelines.extraPackages);
           environment = {
             HOME = if cfg.homeDir != null then cfg.homeDir else cfg.stateDir;
-          } // lib.optionalAttrs cfg.pipelines.enable (pipelineEnv { inherit cfg pkgs; })
-          // lib.optionalAttrs cfg.microvm.enable {
-            TWO_RUNNER_FC_BIN = "${cfg.microvm.firecracker}/bin/firecracker";
-            TWO_RUNNER_KERNEL = toString cfg.microvm.kernel;
-            TWO_RUNNER_ROOTFS = toString cfg.microvm.rootfs;
-          } // lib.optionalAttrs (cfg.microvm.enable && cfg.microvm.network) {
-            TWO_RUNNER_VM_NET = "true";
-          };
+          } // lib.optionalAttrs cfg.pipelines.enable (pipelineEnv { inherit cfg pkgs; });
 
           serviceConfig = {
             ExecStart = lib.escapeShellArgs (
               [ "${cfg.package}/bin/two-runner" "--gateway" cfg.gateway "--name" cfg.name "--state" cfg.stateDir ]
               ++ lib.optionals (cfg.enrollTokenFile != null) [ "--enroll-file" "%d/enroll" ]
               ++ lib.optionals (cfg.keyFile != null) [ "--key-file" "%d/key" ]
-              ++ lib.optional cfg.microvm.enable "--microvm"
               ++ cfg.extraArgs
             );
             LoadCredential =
@@ -279,30 +216,6 @@ in
             Restart = "always";
             RestartSec = "5s";
             # Commands Dispatch runs are arbitrary by design, so the unit is deliberately not sandboxed further.
-          } // lib.optionalAttrs (cfg.microvm.enable && cfg.microvm.network) {
-            # Per-VM tap + NAT: create/configure interfaces and iptables rules as the unprivileged user.
-            AmbientCapabilities = [ "CAP_NET_ADMIN" ];
-            CapabilityBoundingSet = [ "CAP_NET_ADMIN" ];
-          };
-        };
-
-        # Guest internet (microvm.network): VMs masquerade onto the host's default route.
-        boot.kernel.sysctl = lib.mkIf (cfg.microvm.enable && cfg.microvm.network) {
-          "net.ipv4.ip_forward" = true;
-        };
-        # Minimal NixOS containers lack tun/tap; the runner opens /dev/net/tun to create taps.
-        systemd.services.two-runner-net-tun = lib.mkIf (cfg.microvm.enable && cfg.microvm.network) {
-          description = "Ensure /dev/net/tun for two-runner microvms";
-          before = [ "two-runner.service" ];
-          wantedBy = [ "two-runner.service" ];
-          unitConfig.ConditionPathExists = "!/dev/net/tun";
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            ExecStart = [
-              "${pkgs.kmod}/bin/modprobe tun"
-              "${pkgs.busybox}/bin/busybox mknod -m 0666 /dev/net/tun c 10 200"
-            ];
           };
         };
       };

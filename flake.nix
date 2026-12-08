@@ -391,20 +391,12 @@
             env.CGO_ENABLED = "0";
             ldflags = [ "-s" "-w" "-X main.version=${twoRunnerVersion}" ];
             meta = {
-              description = "TwoDB Dispatch runner: executes commands, jobs and microvms for a TwoDB workspace";
+              description = "TwoDB Dispatch runner: executes commands, jobs and pipelines for a TwoDB workspace";
               mainProgram = "two-runner";
               platforms = pkgs.lib.platforms.unix;
             };
           };
         }
-        // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
-          # Microvm guest assets (static agent + Firecracker kernel + busybox rootfs) — no Docker needed.
-          import ./deploy/nix/two-vm-guest.nix {
-            inherit pkgs nixpkgs;
-            src = twoRunnerSrc;
-            version = twoRunnerVersion;
-          }
-        )
         // {
           twodb-runner = runnerPackage (runnerTarballFor system);
           twodb-server = serverPackage serverTarballFor;
