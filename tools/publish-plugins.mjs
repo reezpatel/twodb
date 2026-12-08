@@ -53,60 +53,74 @@ const run = (command, commandArgs, options = {}) =>
     });
   });
 const pnpm = (args) => run(pnpmCommand, args);
-
-await pnpm(["--filter", "@twodb/plugin-sdk...", "build"]);
-for (const plugin of plugins) await pnpm(["--filter", `@twodb/plugin-${plugin}`, "build"]);
-for (const plugin of plugins) {
-  await run(process.execPath, [path.join(root, "tools/prepare-plugin-package.mjs"), path.join(root, "plugins", plugin), version, repository, "--npmjs"]);
-}
-
-if (!dryRun && !process.env.NPM_TOKEN && !process.env.NODE_AUTH_TOKEN) {
-  console.error("No NPM_TOKEN or NODE_AUTH_TOKEN is set. Falling back to the npm credentials saved by 'npm login'.");
-}
-const tag = version.includes("-") ? "next" : "latest";
-for (const plugin of plugins) {
-  const directory = path.join(root, "plugins", plugin, ".release");
-  const manifest = JSON.parse(await readFile(path.join(directory, "package.json"), "utf8"));
-  const expectedName = `@twodb/plugin-${plugin}`;
-  if (
-    manifest.name !== expectedName ||
-    manifest.version !== version ||
-    manifest.publishConfig?.registry !== registry ||
-    manifest.publishConfig?.access !== "public"
-  ) {
-    throw new Error(`Refusing to publish unexpected package metadata in ${directory}`);
+const npmrc = path.join(root, ".npmrc.release");
+const { rm, writeFile } = await import("node:fs/promises");
+const cleanup = () => rm(npmrc, { force: true });
+try {
+  await cleanup();
+  // setup-node writes a GitHub Packages token to NPM_CONFIG_USERCONFIG. npmjs
+  // needs its own registry-scoped token, otherwise pnpm sends it no credentials.
+  if (!dryRun && (process.env.NPM_TOKEN || process.env.NODE_AUTH_TOKEN)) {
+    const token = process.env.NPM_TOKEN || process.env.NODE_AUTH_TOKEN;
+    await writeFile(npmrc, `//registry.npmjs.org/:_authToken=${token}\n`, { mode: 0o600 });
+    process.env.NPM_CONFIG_USERCONFIG = npmrc;
   }
-  const publishArgs = [
-    "--dir",
-    directory,
-    "publish",
-    "--no-git-checks",
-    "--ignore-scripts",
-    "--access",
-    "public",
-    "--registry",
-    registry,
-    "--tag",
-    tag,
-    "--reporter=append-only",
-  ];
-  if (dryRun) publishArgs.push("--dry-run");
-  else {
-    const existing = await fetch(`${registry}/${manifest.name.replace("/", "%2f")}/${version}`, {
-      headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (existing.ok) {
-      console.log(`Skipping ${manifest.name}@${version}: this exact version is already on npmjs.com.`);
-      continue;
+  await pnpm(["--filter", "@twodb/plugin-sdk...", "build"]);
+  for (const plugin of plugins) await pnpm(["--filter", `@twodb/plugin-${plugin}`, "build"]);
+  for (const plugin of plugins) {
+    await run(process.execPath, [path.join(root, "tools/prepare-plugin-package.mjs"), path.join(root, "plugins", plugin), version, repository, "--npmjs"]);
+  }
+
+  if (!dryRun && !process.env.NPM_TOKEN && !process.env.NODE_AUTH_TOKEN) {
+    console.error("No NPM_TOKEN or NODE_AUTH_TOKEN is set. Falling back to the npm credentials saved by 'npm login'.");
+  }
+  const tag = version.includes("-") ? "next" : "latest";
+  for (const plugin of plugins) {
+    const directory = path.join(root, "plugins", plugin, ".release");
+    const manifest = JSON.parse(await readFile(path.join(directory, "package.json"), "utf8"));
+    const expectedName = `@twodb/plugin-${plugin}`;
+    if (
+      manifest.name !== expectedName ||
+      manifest.version !== version ||
+      manifest.publishConfig?.registry !== registry ||
+      manifest.publishConfig?.access !== "public"
+    ) {
+      throw new Error(`Refusing to publish unexpected package metadata in ${directory}`);
     }
-    if (existing.status !== 404) throw new Error(`Could not check ${manifest.name}@${version}: npm registry returned HTTP ${existing.status}`);
+    const publishArgs = [
+      "--dir",
+      directory,
+      "publish",
+      "--no-git-checks",
+      "--ignore-scripts",
+      "--access",
+      "public",
+      "--registry",
+      registry,
+      "--tag",
+      tag,
+      "--reporter=append-only",
+    ];
+    if (dryRun) publishArgs.push("--dry-run");
+    else {
+      const existing = await fetch(`${registry}/${manifest.name.replace("/", "%2f")}/${version}`, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (existing.ok) {
+        console.log(`Skipping ${manifest.name}@${version}: this exact version is already on npmjs.com.`);
+        continue;
+      }
+      if (existing.status !== 404) throw new Error(`Could not check ${manifest.name}@${version}: npm registry returned HTTP ${existing.status}`);
+    }
+    await pnpm(publishArgs);
   }
-  await pnpm(publishArgs);
-}
 
-console.log(
-  dryRun
-    ? `\nDry run complete: ${plugins.length} @twodb plugin packages validated for ${registry}. Nothing was uploaded.`
-    : `\nPublished ${plugins.length} @twodb plugin packages at ${version} to ${registry} (dist-tag: ${tag}).`,
-);
+  console.log(
+    dryRun
+      ? `\nDry run complete: ${plugins.length} @twodb plugin packages validated for ${registry}. Nothing was uploaded.`
+      : `\nPublished ${plugins.length} @twodb plugin packages at ${version} to ${registry} (dist-tag: ${tag}).`,
+  );
+} finally {
+  await cleanup();
+}

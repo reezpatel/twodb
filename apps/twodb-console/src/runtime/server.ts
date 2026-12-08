@@ -410,7 +410,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     };
     if (!body.source) return reply.code(400).send({ error: "source_required" });
     try {
-      return await processes.install(path.resolve(body.source), body.trust);
+      return await processes.install(body.source, body.trust);
     } catch (error) {
       return reply.code(422).send({ error: error instanceof Error ? error.message : "installation_failed" });
     }
