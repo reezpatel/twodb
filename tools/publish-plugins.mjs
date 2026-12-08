@@ -9,7 +9,8 @@ const repository = "reezpatel/twodb";
 const registry = "https://registry.npmjs.org";
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
-const positional = args.filter((argument) => argument !== "--dry-run");
+const direct = args.includes("--direct");
+const positional = args.filter((argument) => !["--dry-run", "--direct"].includes(argument));
 const version = positional[0];
 
 if (args.includes("--help") || args.includes("-h")) {
@@ -24,7 +25,7 @@ Use --dry-run to build and inspect packages without uploading them.`);
   process.exit(0);
 }
 if (
-  args.some((argument) => argument.startsWith("-") && argument !== "--dry-run") ||
+  args.some((argument) => argument.startsWith("-") && !["--dry-run", "--direct"].includes(argument)) ||
   positional.length !== 1 ||
   !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(version ?? "")
 ) {
@@ -113,13 +114,22 @@ try {
       }
       if (existing.status !== 404) throw new Error(`Could not check ${manifest.name}@${version}: npm registry returned HTTP ${existing.status}`);
     }
-    await pnpm(publishArgs);
+    if (direct) await pnpm(publishArgs);
+    else {
+      // Stage-only npm tokens require a maintainer to approve the staged
+      // package with 2FA before it becomes available at the requested tag.
+      const npmArgs = ["stage", "publish", "--access", "public", "--registry", registry, "--tag", tag];
+      if (dryRun) npmArgs.push("--dry-run");
+      await run("npx", ["--yes", "npm@12.2.3", ...npmArgs], { cwd: directory });
+    }
   }
 
   console.log(
     dryRun
       ? `\nDry run complete: ${plugins.length} @twodb plugin packages validated for ${registry}. Nothing was uploaded.`
-      : `\nPublished ${plugins.length} @twodb plugin packages at ${version} to ${registry} (dist-tag: ${tag}).`,
+      : direct
+        ? `\nPublished ${plugins.length} @twodb plugin packages at ${version} to ${registry} (dist-tag: ${tag}).`
+        : `\nStaged ${plugins.length} @twodb plugin packages at ${version} on ${registry} (dist-tag: ${tag}). A maintainer must approve them with 2FA before installation.`,
   );
 } finally {
   await cleanup();
