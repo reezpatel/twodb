@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, MessageSquarePlus } from "lucide-react";
-import { Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, ModelPicker, type ModelEntry, type ModelProvider } from "@twodb/blocks";
+import { Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, Input, ModelPicker, type ModelEntry, type ModelProvider } from "@twodb/blocks";
 import { artisanClient, type AgentInfo, type DirectoryInfo, type ModelInfo, type SessionInfo, type SpaceInfo, type ToolInfo } from "../../lib/decode-client.js";
 import { cn } from "../../lib/cn.js";
 import { InlineEdit } from "../../components/ui/inline-edit.js";
@@ -172,7 +172,15 @@ function ConfigTab({
 }: {
   agent: AgentInfo;
   models: ModelInfo[];
-  onSave: (p: { tools?: string[]; model?: string | null; runner?: string | null; directory?: string | null; spaceIds?: string[] }) => Promise<void>;
+  onSave: (p: {
+    tools?: string[];
+    model?: string | null;
+    runner?: string | null;
+    directory?: string | null;
+    spaceIds?: string[];
+    compactPercent?: number | null;
+    compactTokens?: number | null;
+  }) => Promise<void>;
 }) {
   const [catalog, setCatalog] = useState<ToolInfo[] | null>(null);
   const [spaces, setSpaces] = useState<SpaceInfo[]>([]);
@@ -181,6 +189,12 @@ function ConfigTab({
   const [runner, setRunner] = useState<string | null>(agent.runner);
   const [directory, setDirectory] = useState<string | null>(agent.directory);
   const [spaceIds, setSpaceIds] = useState<string[]>(agent.spaceIds?.length ? agent.spaceIds : [agent.spaceId]);
+  const [compactPercent, setCompactPercent] = useState<string>(agent.compactPercent ? String(agent.compactPercent) : "");
+  const [compactTokens, setCompactTokens] = useState<string>(agent.compactTokens ? String(agent.compactTokens) : "");
+  const pct = compactPercent.trim() === "" ? null : Number(compactPercent);
+  const tok = compactTokens.trim() === "" ? null : Number(compactTokens);
+  const pctOk = pct === null || (Number.isInteger(pct) && pct >= 1 && pct <= 100);
+  const tokOk = tok === null || (Number.isInteger(tok) && tok >= 1000);
   const fixed = agent.type === "directory";
   const [pinOpen, setPinOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -206,6 +220,8 @@ function ConfigTab({
     model !== agent.model ||
     runner !== agent.runner ||
     directory !== agent.directory ||
+    pct !== (agent.compactPercent ?? null) ||
+    tok !== (agent.compactTokens ?? null) ||
     !sameSet([...spaceIds].sort(), [...(agent.spaceIds?.length ? agent.spaceIds : [agent.spaceId])].sort());
 
   const providers = useMemo<ModelProvider[]>(() => {
@@ -230,7 +246,8 @@ function ConfigTab({
     setBusy(true);
     setErr(null);
     try {
-      await onSave(fixed ? { tools, model } : { tools, model, runner, directory, spaceIds });
+      const compaction = { compactPercent: pct, compactTokens: tok };
+      await onSave(fixed ? { tools, model, ...compaction } : { tools, model, runner, directory, spaceIds, ...compaction });
       setFlash(true);
       setTimeout(() => setFlash(false), 1500);
     } catch (e) {
@@ -247,7 +264,7 @@ function ConfigTab({
       <div className="flex items-center gap-3">
         <p className="flex-1 text-[12px] text-ink-muted">Changes apply to the next run of this agent.</p>
         {err ? <span className="text-[12px] text-destructive">{err}</span> : null}
-        <Button size="sm" variant="primary" disabled={!dirty || busy} onClick={() => void save()}>
+        <Button size="sm" variant="primary" disabled={!dirty || busy || !pctOk || !tokOk} onClick={() => void save()}>
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : flash ? <Check className="size-3.5" /> : null} {flash ? "Saved" : "Save changes"}
         </Button>
       </div>
@@ -309,6 +326,44 @@ function ConfigTab({
               <SpaceMultiSelect spaces={spaces} value={spaceIds} onChange={setSpaceIds} disabled={fixed} />
             </div>
           }
+        </div>
+      </section>
+
+      <section>
+        <h3 className="mb-1 text-[11px] font-medium uppercase tracking-wide text-ink-muted">Auto compaction</h3>
+        <p className="mb-1 text-[12px] text-ink-muted">
+          After a round completes (tool calls done, run stopped), the conversation is summarized if the context is over either limit. Leave both empty to use the
+          default (context window minus a safety margin). The agent can also compact on its own with the compact_context tool.
+        </p>
+        <div className="divide-y divide-outline/40">
+          <div className={row}>
+            <div>
+              <div className="text-[13px] text-ink">Percent of context window</div>
+              <div className="text-[12px] text-ink-muted">1–100, e.g. 70</div>
+            </div>
+            <Input
+              className="w-28"
+              inputMode="numeric"
+              placeholder="off"
+              aria-invalid={!pctOk}
+              value={compactPercent}
+              onChange={(e) => setCompactPercent(e.target.value.replace(/[^0-9]/g, ""))}
+            />
+          </div>
+          <div className={row}>
+            <div>
+              <div className="text-[13px] text-ink">Tokens</div>
+              <div className="text-[12px] text-ink-muted">Absolute context size, at least 1000, e.g. 100000</div>
+            </div>
+            <Input
+              className="w-28"
+              inputMode="numeric"
+              placeholder="off"
+              aria-invalid={!tokOk}
+              value={compactTokens}
+              onChange={(e) => setCompactTokens(e.target.value.replace(/[^0-9]/g, ""))}
+            />
+          </div>
         </div>
       </section>
 

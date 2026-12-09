@@ -430,6 +430,8 @@ const make = Effect.gen(function* () {
       tags: string[];
       runner: string | null;
       directory: string | null;
+      compactPercent: number | null;
+      compactTokens: number | null;
     }>,
   ) => {
     const cols: Record<string, unknown> = { updated_at: now() };
@@ -446,6 +448,8 @@ const make = Effect.gen(function* () {
     if (patch.tags !== undefined) cols.tags_json = JSON.stringify(patch.tags);
     if (patch.runner !== undefined) cols.runner = patch.runner;
     if (patch.directory !== undefined) cols.directory = patch.directory;
+    if (patch.compactPercent !== undefined) cols.compact_percent = patch.compactPercent;
+    if (patch.compactTokens !== undefined) cols.compact_tokens = patch.compactTokens;
     return run("update agent", Effect.map(sql<AgentRow>`update agent set ${set(cols)} where workspace_id = ${workspaceId} and id = ${id} returning *`, first));
   };
 

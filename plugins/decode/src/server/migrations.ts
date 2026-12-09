@@ -135,6 +135,12 @@ export const DecodeMigrations = Migrator.fromRecord({
     yield* sql`create index if not exists collab_run_task_idx on collab_run (task_id, run_id)`;
     yield* sql`create index if not exists collab_run_state_idx on collab_run (state)`;
   }),
+  /** Per-agent auto-compaction thresholds (null = built-in default: context window minus 24k). */
+  "0004_agent_compaction": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    yield* sql`alter table agent add column if not exists compact_percent integer`;
+    yield* sql`alter table agent add column if not exists compact_tokens integer`;
+  }),
 });
 
 export function runMigrations() {

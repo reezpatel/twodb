@@ -7,6 +7,23 @@ import { handler, idOf, optString, type Body, type Handler } from "./util.js";
 const strings = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.map(String) : undefined);
 const MAX_INSTRUCTION = 20_000;
 
+/** Validates the optional auto-compaction thresholds (`null` clears one). */
+const compactionPatch = (b: Body) =>
+  Effect.gen(function* () {
+    const out: { compactPercent?: number | null; compactTokens?: number | null } = {};
+    if (b.compactPercent !== undefined) {
+      const v = b.compactPercent;
+      if (v !== null && (!Number.isInteger(v) || (v as number) < 1 || (v as number) > 100)) return yield* Effect.fail(invalid("compactPercent must be 1–100 or null"));
+      out.compactPercent = v as number | null;
+    }
+    if (b.compactTokens !== undefined) {
+      const v = b.compactTokens;
+      if (v !== null && (!Number.isInteger(v) || (v as number) < 1_000)) return yield* Effect.fail(invalid("compactTokens must be an integer ≥ 1000 or null"));
+      out.compactTokens = v as number | null;
+    }
+    return out;
+  });
+
 const spaceIdsOf = (b: Body): string[] | undefined => strings(b.spaceIds) ?? (typeof b.spaceId === "string" ? [b.spaceId] : undefined);
 
 export const agentHandlers: Record<string, Handler> = {
@@ -56,6 +73,7 @@ export const agentHandlers: Record<string, Handler> = {
       if (!current) return yield* Effect.fail(notFound());
       // Directory agents are fixed to their runner + directory + space.
       const fixed = current.type === "directory";
+      const compaction = yield* compactionPatch(body);
       const agent = yield* repo.updateAgent(workspaceId, id, {
         name: body.name as string | undefined,
         spaceIds: fixed ? undefined : spaceIdsOf(body),
@@ -67,6 +85,7 @@ export const agentHandlers: Record<string, Handler> = {
         tags: body.tags as string[] | undefined,
         runner: fixed ? undefined : (body.runner as string | null | undefined),
         directory: fixed ? undefined : (body.directory as string | null | undefined),
+        ...compaction,
       });
       return agent ? agentOut(agent) : yield* Effect.fail(notFound());
     }),
@@ -109,6 +128,7 @@ export const agentHandlers: Record<string, Handler> = {
         return yield* Effect.fail(invalid(`too long (max ${MAX_INSTRUCTION} characters)`));
       for (const k of ["model", "runner", "directory"] as const)
         if (body[k] !== undefined && body[k] !== null && typeof body[k] !== "string") return yield* Effect.fail(invalid(`${k} must be a string or null`));
+      const compaction = yield* compactionPatch(body);
       const chat = yield* repo.getOrCreateChatAgent(workspaceId);
       const blank = (v: unknown) => (v === "" ? null : (v as string | null | undefined));
       const updated = yield* repo.updateAgent(workspaceId, chat.id, {
@@ -116,6 +136,7 @@ export const agentHandlers: Record<string, Handler> = {
         model: blank(body.model),
         runner: blank(body.runner),
         directory: blank(body.directory),
+        ...compaction,
       });
       return agentOut(updated ?? chat);
     }),

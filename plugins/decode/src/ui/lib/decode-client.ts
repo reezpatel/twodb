@@ -154,6 +154,10 @@ export interface AgentInfo {
   spaceId: string;
   spaceIds: string[];
   instruction?: string;
+  /** Auto-compact at this % of the model's context window (null = unset). */
+  compactPercent?: number | null;
+  /** Auto-compact at this many context tokens (null = unset). Whichever threshold is hit first triggers. */
+  compactTokens?: number | null;
 }
 
 export type SkillMode = "global" | "agents" | "spaces" | "types";
@@ -433,6 +437,8 @@ export const artisanClient = {
       tags: string[];
       runner: string | null;
       directory: string | null;
+      compactPercent: number | null;
+      compactTokens: number | null;
     }>,
   ): Promise<AgentInfo> {
     return rpc("agents.update", { id, ...body });

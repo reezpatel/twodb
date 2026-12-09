@@ -66,6 +66,8 @@ export const agentOut = (a: AgentRow) => {
     tags: parse<string[]>(a.tags_json, []),
     runner: a.runner,
     directory: a.directory,
+    compactPercent: a.compact_percent ?? null,
+    compactTokens: a.compact_tokens ?? null,
     spaceId: spaceIds[0] ?? "",
     spaceIds,
   };

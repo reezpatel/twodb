@@ -116,6 +116,10 @@ export interface AgentRow {
   /** Personas may pin their own runner+directory. */
   runner: string | null;
   directory: string | null;
+  /** Auto-compact once the context reaches this % of the model's window (null = unset). */
+  compact_percent: number | null;
+  /** Auto-compact once the context reaches this many tokens (null = unset). Either threshold triggers. */
+  compact_tokens: number | null;
   created_at: string;
   updated_at: string;
 }

@@ -44,6 +44,8 @@ export interface ToolContext {
   apiKey: string;
   tools: ToolSpec[];
   emit: (frame: ServerFrameBody) => void;
+  /** Ask the run to compact the context once the current round's tool calls are done (the `compact_context` tool). */
+  requestCompaction?: () => void;
   askUser: (
     questions: Array<{ question: string; options?: string[]; allowMultiple?: boolean }>,
   ) => Promise<{ cancelled: boolean; answers?: Array<string | string[]> }>;
@@ -253,6 +255,17 @@ export function fileTools(dispatch: DispatchClient): ToolSpec[] {
       },
     },
     {
+      name: "compact_context",
+      description:
+        "Compacts this conversation: it is summarized and continues in a fresh context. Call it when the context is getting long or you are between tasks. It runs after the current round's tool calls finish; the summary replaces the earlier messages, so save anything durable (memory, files) first.",
+      parameters: { type: "object", properties: {} },
+      async execute(_args, ctx) {
+        if (!ctx.requestCompaction) return "compaction is not available in this run";
+        ctx.requestCompaction();
+        return "Compaction scheduled — it runs as soon as this round's tool calls finish. Continue with your work after it.";
+      },
+    },
+    {
       name: "set_pr",
       description:
         "Links a pull request to this session — the sidebar shows live Pull request cards (checks, approval, merge state, comments). A session can track several PRs; calling set_pr ADDS one (calling it again with the same URL is a no-op). Use clear_pr to unlink.",
@@ -438,6 +451,8 @@ export async function runAgentLoop(opts: {
     const maxTokens = Math.min(modelInfo?.contextWindow ?? 8192, 32_768);
 
     let round = 0;
+    // Set by the compact_context tool; honoured once the round's tool calls are done.
+    let compactRequested = false;
     const roundUsage = { input: 0, output: 0, cached: 0 };
     // Per-round display trace: thinking text + tool results, persisted on the
     // assistant message meta so the UI can replay tool accordions later.
@@ -568,6 +583,42 @@ export async function runAgentLoop(opts: {
         });
       }
 
+      /** Context size now: provider prompt_tokens for the request just made + an estimate of what was appended since. */
+      const contextSize = () => {
+        const charsOf = (ms: ChatMessage[]) =>
+          ms.reduce(
+            (n, m) => n + contentChars(m.content) + (m.tool_calls ?? []).reduce((k, c) => k + c.function.name.length + c.function.arguments.length, 0),
+            0,
+          );
+        const estimated = Math.ceil((charsOf(messages) + JSON.stringify(toolDefs).length) / 4);
+        const measured = usage?.prompt_tokens ? usage.prompt_tokens + Math.ceil(charsOf(messages.slice(sentCount)) / 4) : 0;
+        return Math.max(estimated, measured);
+      };
+      /** Compact when asked (tool) or when the agent's thresholds — % of the window and/or an absolute token count, whichever is hit first — are reached. */
+      const compactionDue = () => {
+        if (compactRequested) return true;
+        const window = modelInfo?.contextWindow ?? 128_000;
+        const limits = [window - 24_000]; // hard safety margin: always leave room for the next turn
+        if (agent.compact_percent) limits.push(Math.floor((window * agent.compact_percent) / 100));
+        if (agent.compact_tokens) limits.push(agent.compact_tokens);
+        return contextSize() > Math.min(...limits);
+      };
+      const compactNow = async (trigger: "auto" | "tool") => {
+        emit({ type: "status", text: "compacting context…" });
+        const summary = await runCompaction(deps, session, model, messages, ctrl.signal);
+        compactRequested = false;
+        emit({ type: "compaction_done", summary });
+        // Same transcript marker as manual /compact so the compaction is visible in the thread after a reload.
+        const markerThread = await deps.repo.currentThread(session.id);
+        if (markerThread) {
+          await deps.repo.addMessage({ threadId: markerThread.id, sessionId: session.id, role: "compaction", content: summary, meta: { trigger } });
+        }
+        const lastUser = [...messages].reverse().find((m) => m.role === "user" && m.content)?.content ?? null;
+        const next = await deps.repo.currentThread(session.id);
+        if (next) thread = next;
+        return lastUser;
+      };
+
       const modelEndedAt = Date.now();
       const timing = { modelStartedAt, firstTokenAt, modelEndedAt, request, inspectId };
 
@@ -609,7 +660,14 @@ export async function runAgentLoop(opts: {
           await deps.repo.addMessage({ threadId: thread.id, sessionId: session.id, role: "user", content: nudge, meta: { system: true } });
           continue loop;
         }
-        // No tools — the run is complete.
+        // No tools — the run is complete. Compact now if the context is over the agent's limit, so the next message starts light.
+        if (!opts.hooks && compactionDue()) {
+          try {
+            await compactNow("auto");
+          } catch (e) {
+            if (!ctrl.signal.aborted) emit({ type: "status", text: `compaction failed: ${(e as Error).message.slice(0, 160)}` });
+          }
+        }
         await deps.repo.touchSession(session.id);
         emit({ type: "done", ok: true, message: content.slice(0, 200) });
         break loop;
@@ -650,6 +708,9 @@ export async function runAgentLoop(opts: {
             toolkit: deps.toolkit!,
             layer: deps.layer,
             tools: visible,
+            requestCompaction: () => {
+              compactRequested = true;
+            },
             askUser: async (questions) => {
               if (!session.interactive || deps.hub.roomSize(session.workspace_id, session.id) === 0) {
                 return { cancelled: false };
@@ -737,34 +798,10 @@ export async function runAgentLoop(opts: {
         break loop;
       }
 
-      // Auto-compaction check. Count what is really sent: message text, tool-call arguments and
-      // the tool schemas. Prefer the provider's own prompt_tokens for the request just made, plus
-      // an estimate for what was appended since (tool results).
-      const charsOf = (ms: ChatMessage[]) =>
-        ms.reduce(
-          (n, m) => n + contentChars(m.content) + (m.tool_calls ?? []).reduce((k, c) => k + c.function.name.length + c.function.arguments.length, 0),
-          0,
-        );
-      const schemaChars = JSON.stringify(toolDefs).length;
-      const estimated = Math.ceil((charsOf(messages) + schemaChars) / 4);
-      const measured = usage?.prompt_tokens ? usage.prompt_tokens + Math.ceil(charsOf(messages.slice(sentCount)) / 4) : 0;
-      const estTokens = Math.max(estimated, measured);
-      const limit = modelInfo?.contextWindow ?? 128_000;
-      if (estTokens > limit - 24_000) {
-        emit({ type: "status", text: "compacting context…" });
-        const summary = await runCompaction(deps, session, model, messages, ctrl.signal);
-        emit({ type: "compaction_done", summary });
-        // Same transcript marker as manual /compact (server.ts) so the
-        // compaction is visible in the thread after a reload.
-        const markerThread = await deps.repo.currentThread(session.id);
-        if (markerThread) {
-          await deps.repo.addMessage({ threadId: markerThread.id, sessionId: session.id, role: "compaction", content: summary, meta: { trigger: "auto" } });
-        }
-        // Compaction closed this thread and opened a new one holding the summary: continue there,
-        // and re-state the request in flight (the new thread has no messages of its own yet).
-        const lastUser = [...messages].reverse().find((m) => m.role === "user" && m.content)?.content ?? null;
-        const next = await deps.repo.currentThread(session.id);
-        if (next) thread = next;
+      // Round complete (all tool calls done): compact if the agent asked for it or the context is over its limit.
+      if (compactionDue()) {
+        const lastUser = await compactNow(compactRequested ? "tool" : "auto");
+        // The new thread holds only the summary: rebuild the context and re-state the request in flight.
         messages.length = 0;
         messages.push(...(await buildContext(deps, session, agent, visible, thread, systemExtra)));
         if (lastUser) {

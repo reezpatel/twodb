@@ -21,7 +21,7 @@
     "database": true,
     "objectStorage": true,
     "filesystem": "private",
-    "databaseSchemaVersion": 3,
+    "databaseSchemaVersion": 4,
     "rollbackCompatibleWith": 1
   },
   "permissions": {
