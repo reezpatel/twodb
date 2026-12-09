@@ -13,6 +13,8 @@ import {
   IconRailItem,
   Input,
   Label,
+  SpacePicker,
+  type SpaceOption,
 } from "@twodb/blocks";
 
 export type ConsoleWorkspace = { workspace_id: string; name: string; role: string };
@@ -21,9 +23,13 @@ export interface ConsoleUserPopoverProps {
   userName: string;
   workspaceId: string;
   workspaces: ConsoleWorkspace[];
+  spaces: SpaceOption[];
+  /** Selected space ids; empty = all spaces. */
+  spaceIds: string[];
   canInstall: boolean;
   signingOut: boolean;
   onWorkspaceChange: (workspaceId: string) => void;
+  onSpaceChange: (ids: string[]) => void;
   onInstall: () => void;
   onSignOut: () => void;
   onCreateWorkspace: (name: string) => Promise<void>;
@@ -94,6 +100,12 @@ export function ConsoleUserPopover(props: ConsoleUserPopoverProps) {
                 <Plus className="size-4 shrink-0" aria-hidden />
                 Create workspace
               </button>
+            </div>
+            <div className="mt-2 border-t border-outline/60 pt-2">
+              <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Spaces</p>
+              <div className="px-2 pb-1">
+                <SpacePicker spaces={props.spaces} selected={props.spaceIds} onChange={props.onSpaceChange} />
+              </div>
             </div>
             <div className="mt-2 space-y-0.5 border-t border-outline/60 pt-2">
               {props.canInstall && (

@@ -22,8 +22,6 @@ body {
 .main {
   flex: 1;
   min-width: 0;
-  /* Room for the fixed Space footer. */
-  padding-bottom: 40px;
   background: var(--paper);
   color: var(--ink);
   font-family: "Outfit Variable", "Outfit", "Helvetica Neue", Arial, system-ui, sans-serif;

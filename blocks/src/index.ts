@@ -16,6 +16,7 @@ export {
   DialogDescription,
 } from "./components/ui/dialog/dialog";
 export { Checkbox } from "./components/ui/form/checkbox";
+export { SpacePicker, type SpaceOption, type SpacePickerProps } from "./components/ui/space-picker/space-picker";
 export { Input } from "./components/ui/form/input";
 export { Label } from "./components/ui/form/label";
 export { RadioGroup, RadioGroupItem } from "./components/ui/form/radio-group";

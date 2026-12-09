@@ -12,7 +12,6 @@ import { PluginSettings } from "./plugins/PluginSettings";
 import type { PluginSummary as Plugin, RpcInvocationContext } from "./plugins/types";
 import { ConsoleSignIn } from "./ConsoleSignIn";
 import { ConsoleUserPopover } from "./ConsoleUserPopover";
-import { SpaceFooter } from "./SpaceFooter";
 import { registerFirstPasskey, signInWithPasskey, authClient } from "./auth";
 import { clearPluginCaches, usePwa } from "./pwa";
 import "./styles.css";
@@ -404,6 +403,9 @@ function App() {
           userName={session.user.name}
           workspaceId={workspaceId}
           workspaces={session.workspaces}
+          spaces={spaces}
+          spaceIds={spaceIds}
+          onSpaceChange={setSpaceIds}
           canInstall={pwa.canInstall}
           signingOut={signingOut}
           onWorkspaceChange={setWorkspaceId}
@@ -581,7 +583,6 @@ function App() {
           )
         )}
       </main>
-      <SpaceFooter spaces={spaces} selected={spaceIds} onChange={setSpaceIds} />
     </div>
   );
 }
