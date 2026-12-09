@@ -31,6 +31,8 @@
 | PUT    | `/settings/away-mode`               | `settings.awayMode.set`          |
 | GET    | `/settings/global-instruction`      | `settings.globalInstruction.get` |
 | PUT    | `/settings/global-instruction`      | `settings.globalInstruction.set` |
+| GET    | `/settings/chat-agent`              | `settings.chatAgent.get`         |
+| PUT    | `/settings/chat-agent`              | `settings.chatAgent.set`         |
 | GET    | `/mcp`                              | `mcp.list`                       |
 | GET    | `/mcp/:id`                          | `mcp.get`                        |
 | POST   | `/mcp`                              | `mcp.create`                     |

@@ -499,6 +499,13 @@ export const artisanClient = {
     return rpc("settings.globalInstruction.set", { content });
   },
 
+  getChatAgent(): Promise<AgentInfo> {
+    return rpc("settings.chatAgent.get", {});
+  },
+  setChatAgent(body: { instruction?: string; model?: string | null; runner?: string | null; directory?: string | null }): Promise<AgentInfo> {
+    return rpc("settings.chatAgent.set", body);
+  },
+
   getSkill(id: string): Promise<SkillInfo> {
     return rpc("skills.get", { id });
   },

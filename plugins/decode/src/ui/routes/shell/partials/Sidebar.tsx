@@ -7,6 +7,7 @@ import {
   Settings,
   LogOut,
   SquareTerminal,
+  MessageCircle,
   FolderPlus,
   Pencil,
   Search,
@@ -62,6 +63,11 @@ export interface SidebarProps {
   open?: boolean;
   onClose?: () => void;
   userName?: string;
+  /** Plain LLM chats (session type llm_chat) — the Chat tab. */
+  chats: SessionInfo[];
+  /** Spaces — the Chat tab has one section per space, each with its own `+`. */
+  spaces: SpaceInfo[];
+  onNewChat: (spaceId: string) => void;
   agents: AgentInfo[];
   onNewAgent: () => void;
   onOpenAgent: (agent: AgentInfo) => void;
@@ -69,9 +75,10 @@ export interface SidebarProps {
   onDeleteAgent: (agent: AgentInfo) => Promise<void> | void;
 }
 
-type SidebarTab = "sessions" | "agents" | "skills" | "mcp";
+type SidebarTab = "sessions" | "chat" | "agents" | "skills" | "mcp";
 const SIDEBAR_TABS: Array<{ id: SidebarTab; label: string; icon: typeof Bot }> = [
   { id: "sessions", label: "Sessions", icon: SquareTerminal },
+  { id: "chat", label: "Chat", icon: MessageCircle },
   { id: "agents", label: "Agents", icon: Bot },
   { id: "skills", label: "Skills", icon: BookOpen },
   { id: "mcp", label: "MCP", icon: Plug },
@@ -88,7 +95,7 @@ interface DirGroup {
 export function Sidebar(props: SidebarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [tab, setTabState] = useState<SidebarTab>(() =>
-    ["agents", "skills", "mcp"].includes(localStorage.getItem("decode.sidebar.tab") ?? "")
+    ["chat", "agents", "skills", "mcp"].includes(localStorage.getItem("decode.sidebar.tab") ?? "")
       ? (localStorage.getItem("decode.sidebar.tab") as SidebarTab)
       : "sessions",
   );
@@ -143,7 +150,15 @@ export function Sidebar(props: SidebarProps) {
     return out;
   }, [directorySessions, props.directories, archiveMode]);
   // Search covers every session, including those with custom agents.
-  const searchable = useMemo(() => props.sessions.filter((s) => !s.archivedAt), [props.sessions]);
+  const searchable = useMemo(() => [...props.sessions, ...props.chats].filter((s) => !s.archivedAt), [props.sessions, props.chats]);
+  const chatGroups = useMemo(() => {
+    const shown = props.chats.filter((s) => !!s.archivedAt === archiveMode);
+    const known = new Set(props.spaces.map((sp) => sp.id));
+    const groups = props.spaces.map((sp) => ({ id: sp.id, name: sp.name, chats: shown.filter((c) => c.spaceId === sp.id).sort(byMarkerThenRecency) }));
+    const orphans = shown.filter((c) => !known.has(c.spaceId)).sort(byMarkerThenRecency); // chats whose space is no longer visible
+    if (orphans.length) groups.push({ id: "_other", name: "Other", chats: orphans });
+    return archiveMode ? groups.filter((g) => g.chats.length > 0) : groups;
+  }, [props.chats, props.spaces, archiveMode]);
 
   useEffect(() => {
     if (!props.overlay || !props.open) return;
@@ -166,7 +181,7 @@ export function Sidebar(props: SidebarProps) {
         <div className="flex h-full min-h-0 w-full flex-col border-r border-outline/50 bg-card/50 p-3">
           <div className="flex shrink-0 items-center justify-between gap-2 px-1 pb-2">
             <span className="min-w-0 flex-1 truncate px-1.5 font-sans text-[13px] font-medium text-ink">
-              {tab === "agents" ? "Agents" : tab === "skills" ? "Skills" : tab === "mcp" ? "MCP servers" : "Sessions"}
+              {tab === "agents" ? "Agents" : tab === "skills" ? "Skills" : tab === "mcp" ? "MCP servers" : tab === "chat" ? "Chat" : "Sessions"}
             </span>
             {tab === "sessions" ? (
               <>
@@ -189,7 +204,7 @@ export function Sidebar(props: SidebarProps) {
                   <Search className="size-4" strokeWidth={1.5} />
                 </button>
               </>
-            ) : (
+            ) : tab === "chat" ? null : (
               <button
                 type="button"
                 aria-label={tab === "skills" ? "New skill" : tab === "mcp" ? "New MCP server" : "New agent"}
@@ -244,6 +259,61 @@ export function Sidebar(props: SidebarProps) {
               onNew={props.onNewAgent}
               onDelete={props.onDeleteAgent}
             />
+          ) : null}
+          {tab === "chat" ? (
+            <div className="mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {chatGroups.map((g) => (
+                <div key={g.id} className="flex flex-col">
+                  <div className="group/header flex items-center pr-1">
+                    <button
+                      type="button"
+                      className="group/title flex min-w-0 flex-1 items-center gap-1 px-2.5 pb-1 text-left"
+                      aria-expanded={!collapsed[`chat:${g.id}`]}
+                      onClick={() => toggle(`chat:${g.id}`)}
+                      title={g.name}
+                    >
+                      <span className="min-w-0 truncate font-sans text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/50 transition-colors group-hover/title:text-muted-foreground">
+                        {g.name}
+                      </span>
+                      <ChevronRight
+                        className={`size-3 shrink-0 text-muted-foreground/40 opacity-0 transition-all group-hover/title:opacity-100 ${collapsed[`chat:${g.id}`] ? "" : "rotate-90"}`}
+                        strokeWidth={2}
+                      />
+                    </button>
+                    {g.id !== "_other" ? (
+                      <button
+                        type="button"
+                        aria-label={`New chat in ${g.name}`}
+                        title="New chat"
+                        className="rounded-sm p-1 text-muted-foreground opacity-100 transition-opacity hover:bg-paper-grid hover:text-ink md:opacity-0 md:focus-visible:opacity-100 md:group-hover/header:opacity-100"
+                        onClick={() => props.onNewChat(g.id)}
+                      >
+                        <Plus className="size-3.5" />
+                      </button>
+                    ) : null}
+                  </div>
+                  {collapsed[`chat:${g.id}`] ? null : (
+                    <div className="flex flex-col gap-0.5">
+                      {g.chats.map((s) => (
+                        <SessionRow key={s.id} session={s} active={s.id === props.activeSessionId} {...props} />
+                      ))}
+                      {g.chats.length === 0 ? <p className="px-2.5 py-1 text-[11px] text-muted-foreground/60">no chats yet</p> : null}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {chatGroups.length === 0 ? (
+                <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+                  <div className="flex size-10 items-center justify-center rounded-full bg-surface-muted text-ink-muted">
+                    {archiveMode ? <Archive className="size-5" /> : <MessageCircle className="size-5" />}
+                  </div>
+                  <p className="text-sm font-medium tracking-wide">{archiveMode ? "Nothing archived" : "No spaces"}</p>
+                  <p className="text-sm leading-relaxed text-ink-muted">
+                    {archiveMode ? "Chats you archive will appear here" : "Chats live in a space — none is available to you yet."}
+                  </p>
+                </div>
+              ) : null}
+            </div>
           ) : null}
           <div
             className={`mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${tab !== "sessions" ? "hidden" : ""}`}
@@ -321,7 +391,7 @@ export function Sidebar(props: SidebarProps) {
             ) : null}
           </div>
           <div className="mt-auto flex shrink-0 flex-col gap-0.5 border-t border-outline/50 pt-3">
-            {tab === "sessions" ? (
+            {tab === "sessions" || tab === "chat" ? (
               <NavRow
                 icon={Archive}
                 label="Archive"
@@ -645,6 +715,7 @@ function AgentList(props: {
   const groups = useMemo(() => {
     const by = new Map<string, AgentInfo[]>();
     for (const a of props.agents) {
+      if (a.type === "llm_chat") continue; // the shared chat agent lives in Settings → Chat
       const list = by.get(a.type) ?? [];
       list.push(a);
       by.set(a.type, list);

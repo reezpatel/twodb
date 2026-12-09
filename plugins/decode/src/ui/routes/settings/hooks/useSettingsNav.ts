@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export type SettingsTabId = "instruction";
+export type SettingsTabId = "instruction" | "chat";
 
 /** Business hook for the settings dialog: which page is showing (remembered between opens). */
 export function useSettingsNav() {

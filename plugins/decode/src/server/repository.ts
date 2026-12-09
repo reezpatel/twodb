@@ -24,6 +24,8 @@ import { dbError } from "./errors.js";
 export const newId = (): string => ulid().toLowerCase();
 export const now = (): string => new Date().toISOString();
 
+export const CHAT_DIRECTORY = "/tmp/decode-chat";
+
 export function parseJson<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
   try {
@@ -390,11 +392,29 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  /** The agent that runs a session: its own agent or the directory agent. */
+  /** The workspace's single chat agent (type "llm_chat"): instruction, default model and the runner chats execute tools on. */
+  const getOrCreateChatAgent = (workspaceId: string): Effect.Effect<AgentRow, HostError> =>
+    run(
+      "read chat agent",
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const existing = (yield* sql<AgentRow>`select * from agent where workspace_id = ${workspaceId} and type = 'llm_chat' limit 1`)[0];
+          if (existing) return existing;
+          const rows =
+            yield* sql<AgentRow>`insert into agent (id, workspace_id, space_id, space_ids_json, type, name, description, instruction, model, tools_json, skill_tags_json, tags_json, runner, directory, created_at, updated_at)
+            values (${newId()}, ${workspaceId}, '*', '[]', 'llm_chat', 'Chats', 'All chat conversations', '', ${null}, '[]', '["default"]', '["chat"]', ${null}, ${CHAT_DIRECTORY}, ${now()}, ${now()}) returning *`;
+          return rows[0]!;
+        }),
+      ),
+    );
+
+  /** The agent that runs a session: its own agent, the chat agent (llm_chat) or the directory agent. */
   const agentForSession = (session: SessionRow): Effect.Effect<AgentRow | undefined, HostError> =>
     session.agent_id
       ? getAgent(session.workspace_id, session.agent_id)
-      : getOrCreateDirectoryAgent(session.workspace_id, session.space_id, session.runner, session.directory);
+      : session.type === "llm_chat"
+        ? getOrCreateChatAgent(session.workspace_id)
+        : getOrCreateDirectoryAgent(session.workspace_id, session.space_id, session.runner, session.directory);
 
   const updateAgent = (
     workspaceId: string,
@@ -862,6 +882,7 @@ const make = Effect.gen(function* () {
     getAgentByName,
     listAgents,
     getOrCreateDirectoryAgent,
+    getOrCreateChatAgent,
     agentForSession,
     updateAgent,
     deleteAgent,

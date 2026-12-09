@@ -1,9 +1,12 @@
-import { ScrollText } from "lucide-react";
+import { MessageCircle, ScrollText } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@twodb/blocks";
+import { ChatAgentView } from "../ChatAgentView.js";
 import { GlobalInstructionView } from "../GlobalInstructionView.js";
 import { useSettingsNav, type SettingsTabId } from "../hooks/useSettingsNav.js";
 
-const PAGES: Array<{ id: SettingsTabId; label: string; icon: typeof ScrollText }> = [{ id: "instruction", label: "Global instruction", icon: ScrollText }];
+const PAGES: Array<{ id: SettingsTabId; label: string; icon: typeof ScrollText }> = [{ id: "instruction", label: "Global instruction", icon: ScrollText },
+  { id: "chat", label: "Chat", icon: MessageCircle },
+];
 
 /** Settings dialog: its own sidenav on the left, the selected page on the right. Add a page to PAGES + the switch below. */
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
@@ -33,7 +36,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </nav>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">{tab === "instruction" ? <GlobalInstructionView /> : null}</div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">{tab === "instruction" ? <GlobalInstructionView /> : <ChatAgentView />}</div>
       </DialogContent>
     </Dialog>
   );

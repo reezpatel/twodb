@@ -874,8 +874,15 @@ async function buildContext(
   const visibleSkills = (await deps.repo.listSkills(session.workspace_id)).filter((s) => skillApplies(s, agent, session));
 
   const systemParts: string[] = [];
-  systemParts.push("You are an expert coding agent operating on a remote machine via tools.");
-  systemParts.push(`Working directory: ${session.directory} on runner ${session.runner}. Use relative paths from there.`);
+  if (session.type === "llm_chat") {
+    systemParts.push("You are a helpful, concise assistant in a chat. Answer directly from your own knowledge whenever you can — use Markdown for formatting.");
+    systemParts.push(
+      `You also have a Linux machine (runner ${session.runner}, working directory ${session.directory}) reachable through your tools. Reach for tools only when the task needs a machine: running code, reading or writing files, fetching data. Paths are relative to the working directory.`,
+    );
+  } else {
+    systemParts.push("You are an expert coding agent operating on a remote machine via tools.");
+    systemParts.push(`Working directory: ${session.directory} on runner ${session.runner}. Use relative paths from there.`);
+  }
   const globalInstruction = (await deps.repo.getSetting(session.workspace_id, "global_instruction"))?.value.trim();
   if (globalInstruction) systemParts.push(`\n## Global instructions\nThese apply to every agent in this workspace:\n${globalInstruction}`);
   if (agent.instruction) systemParts.push(`\n## Instructions\n${agent.instruction}`);

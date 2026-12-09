@@ -350,6 +350,19 @@
       }
     },
     {
+      "method": "settings.chatAgent.get",
+      "description": "The agent behind every chat (llm_chat) session: instruction, default model, runner and directory.",
+      "example": {}
+    },
+    {
+      "method": "settings.chatAgent.set",
+      "description": "Update the chat agent (instruction, model, runner, directory; null/empty clears).",
+      "example": {
+        "runner": "<runner>",
+        "directory": "/tmp/decode-chat"
+      }
+    },
+    {
       "method": "mcp.list",
       "description": "List MCP server definitions.",
       "example": {}

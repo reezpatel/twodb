@@ -3,7 +3,7 @@ import { fail, invalid, notFound, conflict, tp, rh, requireSession, shellQuote }
 import { sessionOut } from "../domain/serializers.js";
 import { canvasOwner, canvasesWithContent } from "../domain/canvas.js";
 import { resolveSpace } from "../scope.js";
-import { newId } from "../repository.js";
+import { CHAT_DIRECTORY, newId } from "../repository.js";
 import { MAX_BYTES, UNSUPPORTED_MESSAGE, modelCaps, sniffAttachment } from "../domain/attachments.js";
 import type { MessageAttachment } from "../runtime/session-runner.js";
 import { runCompaction } from "../runtime/compaction.js";
@@ -46,29 +46,35 @@ export const runtimeSessionHandlers: Record<string, Handler> = {
         agentId?: string | null;
         message?: string;
       };
-      if (!b.runner || !b.directory) return yield* Effect.fail(invalid("runner and directory required"));
+      const isChat = b.type === "llm_chat";
+      // llm_chat: no registered directory — the chat agent (Settings → Chat) decides runner, working directory and default model.
+      const chatAgent = isChat ? yield* ctx.repo.getOrCreateChatAgent(ctx.workspaceId) : undefined;
+      const runner = isChat ? chatAgent?.runner : b.runner;
+      const directory = isChat ? (chatAgent?.directory || CHAT_DIRECTORY) : b.directory;
+      if (!runner || !directory)
+        return yield* Effect.fail(invalid(isChat ? "no runner configured for chats — pick one in Settings → Chat" : "runner and directory required"));
       // Owning directory first (explicit id or auto-register) so its space is the default.
-      let directoryId = b.directoryId ?? null;
-      if (!directoryId) directoryId = (yield* ctx.repo.getDirectoryByPath(ctx.workspaceId, b.runner, b.directory))?.id ?? null;
+      let directoryId = isChat ? null : (b.directoryId ?? null);
+      if (!directoryId && !isChat) directoryId = (yield* ctx.repo.getDirectoryByPath(ctx.workspaceId, runner, directory))?.id ?? null;
       const dirRow = directoryId ? yield* ctx.repo.getDirectory(ctx.workspaceId, directoryId) : undefined;
       const agentRow = b.agentId ? yield* ctx.repo.getAgent(ctx.workspaceId, b.agentId) : undefined;
       const agentSpace = agentRow && agentRow.space_id !== "*" ? agentRow.space_id : undefined;
       const requested = b.spaceId ?? dirRow?.space_id ?? agentSpace;
       const spaceId = resolveSpace(ctx.scope, requested);
-      const model = b.model ?? dirRow?.default_model ?? process.env.DECODE_DEFAULT_MODEL ?? "";
+      const model = b.model ?? chatAgent?.model ?? dirRow?.default_model ?? process.env.DECODE_DEFAULT_MODEL ?? "";
       if (!model) return yield* Effect.fail(invalid("model required (no default configured)"));
-      yield* tp(() => ctx.c.dispatch.exec(b.runner!, `mkdir -p ${shellQuote(b.directory!)} && echo ok`, "/", 15_000)).pipe(
-        Effect.mapError((e) => fail("runner_unreachable", `runner "${b.runner}" unreachable: ${e.message}`, true)),
+      yield* tp(() => ctx.c.dispatch.exec(runner, `mkdir -p ${shellQuote(directory)} && echo ok`, "/", 15_000)).pipe(
+        Effect.mapError((e) => fail("runner_unreachable", `runner "${runner}" unreachable: ${e.message}`, true)),
       );
-      if (!directoryId)
-        directoryId = (yield* ctx.repo.createDirectory({ workspaceId: ctx.workspaceId, spaceId, runner: b.runner, path: b.directory, defaultModel: model })).id;
+      if (!directoryId && !isChat)
+        directoryId = (yield* ctx.repo.createDirectory({ workspaceId: ctx.workspaceId, spaceId, runner, path: directory, defaultModel: model })).id;
       const session = yield* ctx.repo.createSession({
         workspaceId: ctx.workspaceId,
         spaceId,
         type: b.type ?? "directory",
         title: b.title ?? `session-${newId().slice(-4)}`,
-        runner: b.runner,
-        directory: b.directory,
+        runner,
+        directory,
         directoryId,
         model,
         interactive: b.interactive ?? true,

@@ -99,4 +99,25 @@ export const agentHandlers: Record<string, Handler> = {
       return { content: s.value, updatedAt: s.updatedAt };
     }),
   ),
+
+  // ----- chat agent (the one agent behind every llm_chat session) --------------------------------------
+  "settings.chatAgent.get": handler(({ repo, workspaceId }) => Effect.map(repo.getOrCreateChatAgent(workspaceId), agentOut)),
+  "settings.chatAgent.set": handler(({ repo, workspaceId, body }) =>
+    Effect.gen(function* () {
+      if (body.instruction !== undefined && typeof body.instruction !== "string") return yield* Effect.fail(invalid("instruction must be a string"));
+      if (typeof body.instruction === "string" && body.instruction.length > MAX_INSTRUCTION)
+        return yield* Effect.fail(invalid(`too long (max ${MAX_INSTRUCTION} characters)`));
+      for (const k of ["model", "runner", "directory"] as const)
+        if (body[k] !== undefined && body[k] !== null && typeof body[k] !== "string") return yield* Effect.fail(invalid(`${k} must be a string or null`));
+      const chat = yield* repo.getOrCreateChatAgent(workspaceId);
+      const blank = (v: unknown) => (v === "" ? null : (v as string | null | undefined));
+      const updated = yield* repo.updateAgent(workspaceId, chat.id, {
+        instruction: body.instruction as string | undefined,
+        model: blank(body.model),
+        runner: blank(body.runner),
+        directory: blank(body.directory),
+      });
+      return agentOut(updated ?? chat);
+    }),
+  ),
 };

@@ -21,6 +21,7 @@ import { isTypingTarget, toggleExpand } from "./routes/chat/hooks/useExpandToggl
 import { useTabs } from "./routes/shell/hooks/useTabs.js";
 import { useCatalog } from "./routes/shell/hooks/useCatalog.js";
 import { SessionScreen } from "./routes/chat/SessionScreen.js";
+import { ChatScreen } from "./routes/chat/ChatScreen.js";
 import { AgentView, type AgentViewProps } from "./routes/agents/AgentView.js";
 import { AgentWizard } from "./routes/agents/partials/AgentWizard.js";
 import { SkillView } from "./routes/skills/SkillView.js";
@@ -63,6 +64,7 @@ function Shell() {
   const nav = useSidebarToggle("decode.nav-open");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
+  const [chats, setChats] = useState<SessionInfo[]>([]);
   const [spaces, setSpaces] = useState<SpaceInfo[]>([]);
   const [directories, setDirectories] = useState<DirectoryInfo[]>([]);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
@@ -78,6 +80,7 @@ function Shell() {
   const refreshSessions = useCallback(async () => {
     try {
       setSessions(await artisanClient.listSessions({ archived: "include" }));
+      setChats(await artisanClient.listSessions({ type: "llm_chat", archived: "include" }));
       setSpaces(await artisanClient.listSpaces());
       setDirectories(await artisanClient.listRegisteredDirectories());
       setAgents(await artisanClient.listAgents());
@@ -114,7 +117,7 @@ function Shell() {
   useEffect(() => {
     if (!sessionsLoaded || restoredRef.current) return;
     restoredRef.current = true;
-    const valid = new Set(sessions.map((s) => s.id));
+    const valid = new Set([...sessions, ...chats].map((s) => s.id));
     tabs.prune(valid);
     if (location.pathname === "/" && tabs.active && valid.has(tabs.active)) navigate(`/s/${tabs.active}`, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -125,20 +128,20 @@ function Shell() {
     const m = location.pathname.match(/^\/s\/([a-z0-9]+)$/i);
     if (m) {
       const id = m[1];
-      const s = sessions.find((x) => x.id === id);
+      const s = [...sessions, ...chats].find((x) => x.id === id);
       tabs.open(id, s?.title);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, sessions.length]);
+  }, [location.pathname, sessions.length, chats.length]);
 
   // rename tabs when session titles change
   useEffect(() => {
-    for (const s of sessions) {
+    for (const s of [...sessions, ...chats]) {
       const tab = tabs.tabs.find((t) => t.sessionId === s.id);
       if (tab && tab.label !== s.title) tabs.rename(s.id, s.title);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessions]);
+  }, [sessions, chats]);
 
   const openSession = (s: SessionInfo) => {
     tabs.open(s.id, s.title);
@@ -164,6 +167,29 @@ function Shell() {
     return null;
   };
 
+  /** Chat tab section `+`: a plain llm_chat session in that space; runner/model come from Settings → Chat. */
+  const newChat = async (spaceId: string) => {
+    const cfg = await artisanClient.getChatAgent().catch(() => null);
+    const model = cfg?.model ?? catalog.models[0]?.id;
+    if (!model) {
+      window.alert("No model available yet — connect a provider in Two Router first.");
+      return;
+    }
+    if (!cfg?.runner) {
+      window.alert("Pick a runner for chats in Settings → Chat first.");
+      setSettingsOpen(true);
+      return;
+    }
+    try {
+      const s = await artisanClient.createSession({ type: "llm_chat", spaceId, model, title: `chat-${Date.now().toString(36).slice(-4)}` });
+      await refreshSessions();
+      tabs.open(s.id, s.title);
+      navigate(`/s/${s.id}`);
+    } catch (e) {
+      window.alert((e as Error).message);
+    }
+  };
+
   /** Directory creation: create the first session immediately with the directory's defaults. */
   const quickCreate = async (dir: DirectoryInfo) => {
     await createSession({
@@ -182,6 +208,7 @@ function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
 
+  const chatIds = new Set(chats.map((c) => c.id));
   const showTabs = tabs.tabs.length > 0;
   const onSessionRoute = location.pathname === "/" || location.pathname.startsWith("/s/");
 
@@ -192,6 +219,9 @@ function Shell() {
         open={nav.open}
         onClose={() => nav.setOpen(false)}
         sessions={sessions}
+        chats={chats}
+        spaces={spaces}
+        onNewChat={(spaceId) => void newChat(spaceId)}
         directories={directories}
         activeSessionId={tabs.active}
         onOpenSession={openSession}
@@ -335,6 +365,9 @@ function Shell() {
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {route.name === "home" ? (
             showTabs && tabs.active ? (
+              chatIds.has(tabs.active) ? (
+                <ChatScreen key={tabs.active} connected={connected} sessionId={tabs.active} title={tabs.tabs.find((t) => t.sessionId === tabs.active)?.label} />
+              ) : (
               <SessionScreen
                 connected={connected}
                 sessionId={tabs.active}
@@ -344,11 +377,12 @@ function Shell() {
                 }}
                 title={tabs.tabs.find((t) => t.sessionId === tabs.active)?.label}
               />
+              )
             ) : (
               <EmptyState onNew={() => setNewOpen(true)} />
             )
           ) : route.name === "session" ? (
-            <ChatViewRoute sessionId={route.sessionId} tabs={tabs} connected={connected} navigate={navigate} />
+            <ChatViewRoute sessionId={route.sessionId} tabs={tabs} connected={connected} navigate={navigate} isChat={chatIds.has(route.sessionId)} />
           ) : route.name === "agent" ? (
             <AgentRoute
               agentId={route.agentId}
@@ -476,13 +510,14 @@ function AgentRoute(props: {
   );
 }
 
-function ChatViewRoute(props: { sessionId: string; tabs: ReturnType<typeof useTabs>; connected: boolean; navigate: (path: string) => void }) {
+function ChatViewRoute(props: { sessionId: string; tabs: ReturnType<typeof useTabs>; connected: boolean; navigate: (path: string) => void; isChat: boolean }) {
   const { sessionId } = props;
   const found = props.tabs.tabs.some((t) => t.sessionId === sessionId);
   useEffect(() => {
     if (!found) props.tabs.open(sessionId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, found]);
+  if (props.isChat) return <ChatScreen key={sessionId} connected={props.connected} sessionId={sessionId} title={props.tabs.tabs.find((t) => t.sessionId === sessionId)?.label} />;
   return (
     <SessionScreen
       key={sessionId}
