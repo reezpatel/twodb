@@ -497,7 +497,10 @@ export async function runAgentLoop(opts: {
           // empty content when it runs out — size to the model's context capacity.
           maxTokens,
           onRetry: (info) =>
-            emit({ type: "status", text: `provider unreachable — retry ${info.attempt}/${info.maxRetries} in ${Math.round(info.delayMs / 1000)}s` }),
+            emit({
+              type: "status",
+              text: `provider unreachable — retry ${info.attempt}/${info.maxRetries} in ${Math.round(info.delayMs / 1000)}s: ${info.message.slice(0, 240)}`,
+            }),
         })) {
           const think = chunk.delta?.reasoning ?? chunk.delta?.reasoning_content;
           if (firstTokenAt === null && (think || chunk.delta?.content || chunk.delta?.tool_calls?.length)) firstTokenAt = Date.now();

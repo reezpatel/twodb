@@ -42,7 +42,7 @@ export interface DecodeRuntimeService {
   clientsFor(invocation: PluginInvocation): BoundClients;
   /** Clients for background work: every call mints a fresh plugin-signed invocation for the workspace/space. */
   backgroundClients(workspaceId: string, spaceId?: string): BoundClients;
-  /** Mint a background invocation (long-lived work that outlives the RPC deadline). */
+  /** Return a factory of fresh per-RPC invocations; a long run never reuses its start-time credential. */
   background(workspaceId: string, spaceId?: string): InvocationSource;
   depsFor(workspaceId: string, spaceId?: string): RunDeps;
 }
@@ -79,8 +79,9 @@ export function buildRuntime(
   const background =
     (workspaceId: string, spaceId?: string): InvocationSource =>
     () =>
-      issuePluginInvocation(client.bootstrap, { workspaceId, spaceIds: spaceId ? [spaceId] : [], deadlineMs: 5 * 60_000 });
-  const backgroundClients = (workspaceId: string, spaceId?: string) => bindClients(client, background(workspaceId, spaceId), `bg:${workspaceId}`);
+      issuePluginInvocation(client.bootstrap, { workspaceId, spaceIds: spaceId ? [spaceId] : [], deadlineMs: 60_000 });
+  const backgroundClients = (workspaceId: string, spaceId?: string) =>
+    bindClients(client, background(workspaceId, spaceId), `bg:${workspaceId}:${spaceId ?? "*"}`);
 
   let runner!: SessionRunner;
   const depsFor = (workspaceId: string, spaceId?: string): RunDeps => {
@@ -117,7 +118,12 @@ export function buildRuntime(
     runner,
     headless,
     collab,
-    clientsFor: (invocation) => bindClients(client, () => invocation, `ws:${invocation.actor.workspaceId}`),
+    clientsFor: (invocation) =>
+      bindClients(
+        client,
+        () => invocation,
+        `ws:${invocation.actor.workspaceId}:${invocation.actor.spaceFilter.kind === "all" ? "*" : [...invocation.actor.spaceFilter.ids].sort().join(",")}`,
+      ),
     backgroundClients,
     background,
     depsFor,
