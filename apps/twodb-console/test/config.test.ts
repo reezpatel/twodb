@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
 import { Effect, ConfigProvider } from "effect";
-import { loadConfig } from "../src/config.js";
+import { loadConfig, expandPreinstallSources } from "../src/config.js";
 
 async function config(values: Record<string, string>) {
   return Effect.runPromise(loadConfig.pipe(Effect.withConfigProvider(ConfigProvider.fromMap(new Map(Object.entries(values))))));
@@ -30,5 +30,21 @@ describe("console local development configuration", () => {
     );
     assert.equal(result.plugins.npmRegistry, "https://registry.npmjs.org");
     await assert.rejects(config({ DOMAIN: "localhost", PRE_INSTALL_PLUGIN: "default", NPM_REGISTRY: "https://npm.pkg.github.com" }), /requires NPM_REGISTRY/);
+  });
+
+  it("prefers bundled GHCR plugins and keeps an explicit npm-default alternative", async () => {
+    const directory = await fs.mkdtemp("/tmp/twodb-bundled-config-");
+    try {
+      await fs.mkdir(`${directory}/dispatch`);
+      await fs.mkdir(`${directory}/decode`);
+      const bundled = await expandPreinstallSources("default", "https://npm.pkg.github.com", directory);
+      assert.deepEqual(bundled, [`${directory}/decode`, `${directory}/dispatch`]);
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true });
+    }
+    const sources = await expandPreinstallSources("npm-default", "https://registry.npmjs.org", "/missing");
+    assert.equal(sources.length, 17);
+    assert.ok(sources.every((source) => source.startsWith("npm:@twodb/plugin-")));
+    await assert.rejects(expandPreinstallSources("npm-default", "https://npm.pkg.github.com", "/missing"), /requires NPM_REGISTRY/);
   });
 });

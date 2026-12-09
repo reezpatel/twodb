@@ -1,5 +1,6 @@
-import { Config, Effect, Redacted } from "effect";
 import * as path from "node:path";
+import * as fs from "node:fs/promises";
+import { Config, Effect, Redacted } from "effect";
 import type { ArtifactSigner } from "./artifacts/integrity.js";
 import { defaultNpmPreinstallSources } from "../../../tools/plugin-release-list.mjs";
 
@@ -53,16 +54,33 @@ export function parseSigners(input: string): ArtifactSigner[] {
   });
 }
 
-export async function expandPreinstallSources(input: string, npmRegistry = "https://registry.npmjs.org"): Promise<string[]> {
+export async function expandPreinstallSources(
+  input: string,
+  npmRegistry = "https://registry.npmjs.org",
+  bundledRoot = process.env.TWODB_BUNDLED_PLUGIN_DIR || "/app/plugins",
+): Promise<string[]> {
   const entries = input
     .split(",")
     .map((entry) => entry.trim())
     .filter(Boolean);
   const expanded = await Promise.all(
     entries.map(async (entry) => {
-      if (entry !== "default") return [entry];
+      if (entry !== "default" && entry !== "npm-default") return [entry];
+      if (entry === "npm-default") {
+        if (npmRegistry.replace(/\/$/, "") !== "https://registry.npmjs.org")
+          throw new Error("PRE_INSTALL_PLUGIN=npm-default requires NPM_REGISTRY=https://registry.npmjs.org");
+        return defaultNpmPreinstallSources();
+      }
+      // GHCR images ship the release set under /app/plugins. Prefer these
+      // immutable, version-matched artifacts over runtime registry downloads.
+      if (process.platform === "linux") {
+        const bundled = await fs.readdir(bundledRoot, { withFileTypes: true }).catch(() => []);
+        if (bundled.some((item) => item.isDirectory())) {
+          return bundled.filter((item) => item.isDirectory()).map((item) => path.join(bundledRoot, item.name));
+        }
+      }
       if (npmRegistry.replace(/\/$/, "") !== "https://registry.npmjs.org")
-        throw new Error("PRE_INSTALL_PLUGIN=default requires NPM_REGISTRY=https://registry.npmjs.org");
+        throw new Error("PRE_INSTALL_PLUGIN=default requires NPM_REGISTRY=https://registry.npmjs.org outside the GHCR image");
       return defaultNpmPreinstallSources();
     }),
   );

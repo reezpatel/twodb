@@ -2,6 +2,9 @@
 # Build from the repository root; no legacy app images or Docker socket required.
 FROM node:22-slim AS build
 
+ARG TWODB_VERSION=0.0.0
+RUN test "$TWODB_VERSION" != "0.0.0" || (echo "TWODB_VERSION build arg is required" >&2; exit 1)
+
 RUN corepack enable && corepack prepare pnpm@11.11.0 --activate
 WORKDIR /repo
 
@@ -29,6 +32,7 @@ RUN npm install --prefix /tmp/tsx --omit=dev --no-audit --no-fund tsx@4.20.0 \
   && while read -r plugin; do \
     mkdir -p "/out/plugins/$plugin"; \
     cp -a "plugins/$plugin/dist" "plugins/$plugin/plugin.json" "plugins/$plugin/README.md" "/out/plugins/$plugin/"; \
+    node -e 'const fs=require("fs");const file=process.argv[1];const manifest=JSON.parse(fs.readFileSync(file));manifest.version=process.argv[2];fs.writeFileSync(file,JSON.stringify(manifest,null,2)+"\n")' "/out/plugins/$plugin/plugin.json" "$TWODB_VERSION"; \
     if [ -d "plugins/$plugin/assets" ]; then cp -a "plugins/$plugin/assets" "/out/plugins/$plugin/"; fi; \
   done < tools/release-plugins.txt \
   && mkdir -p /out/tools \

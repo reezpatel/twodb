@@ -110,6 +110,8 @@ jobs:
         with:
           context: .
           file: deploy/docker/control.Dockerfile
+          build-args: |
+            TWODB_VERSION=${{ env.RELEASE_VERSION }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
