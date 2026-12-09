@@ -77,6 +77,75 @@ func TestRunnerRegistersAsHost(t *testing.T) {
 	}
 }
 
+func TestRunnerJobCreateStreamsOutput(t *testing.T) {
+	upgrader := websocket.Upgrader{}
+	logs := make(chan frame, 1)
+	status := make(chan frame, 1)
+	registered := make(chan struct{}, 1)
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		conn, err := upgrader.Upgrade(w, req, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		for {
+			var message frame
+			if err := conn.ReadJSON(&message); err != nil {
+				return
+			}
+			switch message.str("type") {
+			case "hello":
+				_ = conn.WriteJSON(frame{"type": "helloAck", "name": "runner-test", "workspaceId": "workspace-test"})
+				registered <- struct{}{}
+			case "jobLog":
+				if message.str("line") == "job worked" {
+					logs <- message
+				}
+			case "jobStatus":
+				status <- message
+			}
+		}
+	}))
+	defer gateway.Close()
+
+	// Deliberately omit nextSeq: zero-value or test-constructed runners must
+	// not panic when their first job starts streaming output.
+	r := &runner{
+		gateway: gateway.URL, key: "runner-key", name: "runner-test",
+		jobs: map[string]*jobHandle{}, calls: map[string]*callState{},
+		resultWaiters: map[string]chan map[string]any{},
+	}
+	connected := make(chan error, 1)
+	go func() { connected <- r.connect() }()
+	select {
+	case <-registered:
+	case err := <-connected:
+		t.Fatalf("runner connection ended during registration: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for runner registration")
+	}
+	r.handle(frame{"type": "jobCreate", "jobId": "job-test", "command": "printf 'job worked\\n'"})
+
+	select {
+	case message := <-logs:
+		if got := message["seq"]; got != float64(1) {
+			t.Fatalf("first job log sequence = %v, want 1", got)
+		}
+	case err := <-connected:
+		t.Fatalf("runner connection ended before job output: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for job output")
+	}
+	select {
+	case message := <-status:
+		if got := message["status"]; got != "completed" {
+			t.Fatalf("job status = %v, want completed", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for job completion")
+	}
+}
+
 func TestSpawnEnvWidensPathWithNixLocations(t *testing.T) {
 	// Simulate a systemd-style minimal PATH.
 	t.Setenv("PATH", "/usr/bin:/bin")

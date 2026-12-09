@@ -327,6 +327,13 @@ func (r *runner) pump(callID, stream string, rd interface{ Read([]byte) (int, er
 
 func (r *runner) doJobCreate(f frame) {
 	jobID := f.str("jobId")
+	// Keep job state usable for tests and alternate runner constructions too;
+	// assigning into a nil nextSeq map panics as soon as stdout/stderr starts.
+	r.seqMu.Lock()
+	if r.nextSeq == nil {
+		r.nextSeq = map[string]int{}
+	}
+	r.seqMu.Unlock()
 	cmd := r.buildCmd(f, func(c *exec.Cmd) {
 		// Jobs log line-by-line; a pty would add echo noise we don't want.
 	})

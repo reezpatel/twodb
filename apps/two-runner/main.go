@@ -129,6 +129,7 @@ func main() {
 		stateDir:       dir,
 		jobs:           map[string]*jobHandle{},
 		calls:          map[string]*callState{},
+		nextSeq:        map[string]int{},
 		resultWaiters:  map[string]chan map[string]any{},
 	}
 
