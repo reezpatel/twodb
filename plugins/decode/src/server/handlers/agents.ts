@@ -71,12 +71,12 @@ export const agentHandlers: Record<string, Handler> = {
       const id = yield* idOf(body);
       const current = yield* repo.getAgent(workspaceId, id);
       if (!current) return yield* Effect.fail(notFound());
-      // Directory agents are fixed to their runner + directory + space.
+      // Directory agents are fixed to their runner + directory, but their Spaces are editable.
       const fixed = current.type === "directory";
       const compaction = yield* compactionPatch(body);
       const agent = yield* repo.updateAgent(workspaceId, id, {
         name: body.name as string | undefined,
-        spaceIds: fixed ? undefined : spaceIdsOf(body),
+        spaceIds: spaceIdsOf(body),
         description: body.description as string | undefined,
         instruction: body.instruction as string | undefined,
         model: body.model as string | null | undefined,
