@@ -25,6 +25,32 @@ import { EventBus } from "../events/bus.js";
 import { SecretStore } from "../keyring/secret-store.js";
 import type { Keyring } from "../keyring/keyring.js";
 
+/** Effect FiberFailures wrap the useful target error. Keep only its message and
+ * type, never an invocation payload, signature, or command body. */
+export function bridgeErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message && !error.message.startsWith("FiberFailure")) return error.message.slice(0, 500);
+  const seen = new Set<object>();
+  const visit = (value: unknown): string | undefined => {
+    if (!value || typeof value !== "object" || seen.has(value as object)) return undefined;
+    seen.add(value as object);
+    const candidate = value as { message?: unknown; cause?: unknown; error?: unknown; defects?: unknown };
+    if (typeof candidate.message === "string" && candidate.message && !candidate.message.startsWith("FiberFailure")) return candidate.message.slice(0, 500);
+    for (const child of [candidate.cause, candidate.error, candidate.defects]) {
+      if (Array.isArray(child))
+        for (const entry of child) {
+          const message = visit(entry);
+          if (message) return message;
+        }
+      else {
+        const message = visit(child);
+        if (message) return message;
+      }
+    }
+    return undefined;
+  };
+  return visit(error) ?? "Unknown downstream failure";
+}
+
 export class RuntimeRegistry {
   private readonly bridges = new Map<string, { close(): Promise<void> }>();
   private readonly activeGenerations = new Map<string, number>();
@@ -298,7 +324,13 @@ export class RuntimeRegistry {
       const value = yield* Effect.tryPromise({
         try: () => Effect.runPromise(this.invoke(target, delegated, method, payload)),
         catch: (error) =>
-          error instanceof HostError ? error : new HostError({ code: "bridge_target_failed", message: "Target plugin invocation failed", retryable: true }),
+          error instanceof HostError
+            ? error
+            : new HostError({
+                code: "bridge_target_failed",
+                message: `${target}.${method} failed: ${bridgeErrorMessage(error)}`,
+                retryable: true,
+              }),
       });
       return value;
     });

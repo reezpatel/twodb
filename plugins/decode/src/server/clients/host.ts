@@ -16,8 +16,20 @@ export async function runWith<A>(effect: Effect.Effect<A, unknown, CurrentInvoca
 
 export const makeBridge =
   (client: PluginClientService, source: InvocationSource): Bridge =>
-  (target, method, payload = {}) =>
-    runWith(client.bridge(target, method, payload), source);
+  async (target, method, payload = {}) => {
+    try {
+      return await runWith(client.bridge(target, method, payload), source);
+    } catch (error) {
+      // Preserve the typed failure for retry classification, while making the
+      // downstream operation visible in the user-facing agent error.
+      const message = error instanceof Error ? error.message : String(error);
+      if (!message.includes(`${target}.${method}`)) {
+        if (error && typeof error === "object" && "message" in error) (error as { message: string }).message = `${target}.${method}: ${message}`;
+        else throw new Error(`${target}.${method}: ${message}`);
+      }
+      throw error;
+    }
+  };
 
 /** Prefix-scoped blob storage (decode's plugin object storage) for attachments. */
 export interface BlobStore {
