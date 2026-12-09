@@ -1,11 +1,19 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { releasePlugins } from "./plugin-release-list.mjs";
 import { selectReleaseTargets, workspacePackages } from "./release-targets.mjs";
 
 const plugins = await releasePlugins();
 const packages = await workspacePackages();
 const select = (files) => selectReleaseTargets(files, { plugins, packages });
+const script = fileURLToPath(new URL("./release-targets.mjs", import.meta.url));
+const exec = promisify(execFile);
 
 test("release selection reads the real workspace and maps changed plugins to packages", () => {
   assert.equal(
@@ -38,6 +46,14 @@ test("shared workspace changes release their transitive dependents", () => {
 test("root dependency and release-manifest changes safely select everything", () => {
   assert.deepEqual(select(["pnpm-lock.yaml"]), { console: true, plugins: [...plugins] });
   assert.deepEqual(select(["tools/release-plugins.txt"]), { console: true, plugins: [...plugins] });
+});
+
+test("GitHub output is a comma-separated plugin list usable by the npm publisher", async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "release-targets-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const output = path.join(directory, "github-output.txt");
+  await exec(process.execPath, [script, "--base", "v1.0.26", "--head", "v1.0.27^{}", "--github-output", output]);
+  assert.equal(await readFile(output, "utf8"), "console=false\nplugins=decode\n");
 });
 
 test("unrelated documentation and deleted-only differences publish nothing", () => {
