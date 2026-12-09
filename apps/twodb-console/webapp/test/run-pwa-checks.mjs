@@ -65,6 +65,11 @@ const server = createServer(async (req, res) => {
       res.end(await readFile(path.join(dist, name)));
       return;
     }
+    if (req.method === "GET" && /\.[a-z0-9]+$/i.test(url.pathname)) {
+      res.writeHead(404, { "content-type": "application/json", "cache-control": "no-store" });
+      res.end('{"error":"not_found"}');
+      return;
+    }
     if (req.method === "GET") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       res.end(await readFile(path.join(dist, "index.html"), "utf8"));

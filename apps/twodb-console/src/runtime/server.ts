@@ -689,8 +689,12 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
       },
     });
   app.setNotFoundHandler(async (req, reply) => {
-    if (req.method === "GET" && !req.url.startsWith("/api/")) return reply.type("text/html").send(consoleIndex(config));
-    return reply.code(404).send({ error: "not_found" });
+    const pathname = new URL(req.url, config.consoleUrl).pathname;
+    // SPA history routes return HTML; asset paths never do. In particular an
+    // obsolete lazy chunk must not be interpreted as an HTML module script.
+    const staticAsset = pathname.startsWith("/assets/") || pathname.startsWith("/plugin-assets/") || /\.[a-z0-9]+$/i.test(pathname);
+    if (req.method === "GET" && !pathname.startsWith("/api/") && !staticAsset) return reply.type("text/html").send(consoleIndex(config));
+    return reply.code(404).type("application/json").header("cache-control", "no-store").send({ error: "not_found" });
   });
   await registerPluginGateway(app, { db, keys: apiKeys, signer, processes, registry });
   await registerBrowserHttp(app, { db, auth, signer, processes });

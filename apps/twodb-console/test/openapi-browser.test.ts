@@ -91,6 +91,13 @@ describe("OpenAPI console documentation", { skip: !enabled }, () => {
       await cdp.send("WebAuthn.addVirtualAuthenticator", {
         options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
       });
+      const staleAsset = await page.request.get(`http://localhost:${port}/assets/redoc-obsolete-build.js`, { headers: { accept: "*/*" } });
+      assert.equal(staleAsset.status(), 404);
+      assert.match(staleAsset.headers()["content-type"], /^application\/json/);
+      assert.equal(await staleAsset.text(), '{"error":"not_found"}');
+      const historyRoute = await page.request.get(`http://localhost:${port}/openapi`);
+      assert.match(historyRoute.headers()["content-type"], /^text\/html/);
+      assert.match(await historyRoute.text(), /<div id="root"><\/div>/);
       await page.goto(`http://localhost:${port}`, { waitUntil: "networkidle" });
       await page.getByRole("button", { name: "First time? Register a passkey" }).click();
       await page.locator("input[type=email]").fill("openapi-admin@example.com");
