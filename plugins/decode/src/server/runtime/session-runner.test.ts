@@ -113,3 +113,15 @@ test("tworoute streamChat: polls start/poll into chunks, retries a transient ups
     for await (const _ of slow.streamChat({ model: "a/b", messages: [], signal: ctrl.signal })) void _;
   }, /stop/);
 });
+
+test("invalid completion input fails immediately instead of becoming a provider retry loop", async () => {
+  let attempts = 0;
+  const client = createTworouteClient(async () => {
+    attempts++;
+    throw Object.assign(new Error("two-router.completions.start failed: Invalid Two Router input"), { code: "invalid_input" });
+  }, "invalid-input");
+  await assert.rejects(async () => {
+    for await (const _ of client.streamChat({ model: "a/b", messages: [{ role: "user", content: "hi" }], sleepFn: async () => {} })) void _;
+  }, /Invalid Two Router input/);
+  assert.equal(attempts, 1);
+});

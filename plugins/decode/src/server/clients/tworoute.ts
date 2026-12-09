@@ -204,7 +204,7 @@ export function createTworouteClient(bridge: Bridge, cacheKey = "default") {
         if (failure || yielded || attempt >= MAX_RETRIES) throw err;
         const code = (err as { code?: string }).code;
         // Typed host rejections that retrying cannot fix (bad request, missing delegation…) surface at once.
-        if (code && ["invalid_input", "not_found", "permission_denied", "bridge_denied", "capability_denied"].includes(code)) throw err;
+        if (code && ["invalid_input", "not_found", "no_connection", "permission_denied", "bridge_denied", "capability_denied"].includes(code)) throw err;
         const delay = backoffMs(attempt);
         input.onRetry?.({ attempt: attempt + 1, maxRetries: MAX_RETRIES, delayMs: Math.round(delay), message: (err as Error).message });
         await wait(delay, signal);

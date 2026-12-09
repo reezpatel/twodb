@@ -2,10 +2,12 @@ import type { LiveConnection } from "../types.js";
 export type { LiveConnection } from "../types.js";
 
 export interface ChatMessage {
-  role: "system" | "user" | "assistant";
-  /** Plain text, or OpenAI-style parts — `{type:"file", file:{filename, file_data:"data:…;base64,…"}}` carries a PDF. */
+  /** Tool results are ordinary OpenAI history after an assistant tool call. */
+  role: "system" | "user" | "assistant" | "tool";
+  /** Plain text, OpenAI-style parts, or null for an assistant tool-call turn. */
   content:
     | string
+    | null
     | Array<{
         type: string;
         text?: string;
@@ -15,6 +17,8 @@ export interface ChatMessage {
         input_audio?: { data: string; format: string };
         video_url?: { url: string };
       }>;
+  tool_call_id?: string;
+  tool_calls?: Array<{ id?: string; type?: string; function?: { name?: string; arguments?: unknown } }>;
 }
 
 /** Callers send either the OpenAI shape ({type:"function", function:{…}}) or a flat {name, description, parameters}. */

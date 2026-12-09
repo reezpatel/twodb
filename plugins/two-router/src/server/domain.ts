@@ -69,12 +69,29 @@ export class ToolLogInput extends Schema.Class<ToolLogInput>("ToolLogInput")({
   latencyMs: Schema.optional(Schema.Union(Schema.Number, Schema.NumberFromString).pipe(Schema.nonNegative())),
 }) {}
 
-/** OpenAI-shaped chat completion. `connectionId`/`connectionName`/`<connection>/<model>` pick the connection. */
+/** OpenAI conversation history, including tool calls/results after the first model round.
+ * Mirrors Artisan's `ChatMessage` contract: role, nullable content, tool_calls and tool_call_id.
+ */
+const CompletionMessage = Schema.Struct({
+  role: Schema.Literal("system", "user", "assistant", "tool"),
+  content: Schema.NullOr(Schema.Unknown),
+  tool_call_id: Schema.optional(Schema.String.pipe(Schema.minLength(1))),
+  tool_calls: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        id: Schema.optional(Schema.String),
+        type: Schema.optional(Schema.String),
+        function: Schema.optional(Schema.Struct({ name: Schema.optional(Schema.String), arguments: Schema.optional(Schema.Unknown) })),
+      }),
+    ),
+  ),
+});
+
 export class CompletionInput extends Schema.Class<CompletionInput>("CompletionInput")({
   connectionId: Schema.optional(Id),
   connectionName: Schema.optional(Name),
   model: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(300)),
-  messages: Schema.Array(Schema.Struct({ role: Schema.Literal("system", "user", "assistant"), content: Schema.Unknown })).pipe(Schema.minItems(1)),
+  messages: Schema.Array(CompletionMessage).pipe(Schema.minItems(1)),
   stream: Schema.optional(Schema.Boolean),
   temperature: Schema.optional(Schema.Number),
   max_tokens: Schema.optional(Schema.Number.pipe(Schema.int(), Schema.positive())),
