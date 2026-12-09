@@ -9,6 +9,7 @@ RUN corepack enable && corepack prepare pnpm@11.11.0 --activate
 WORKDIR /repo
 
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY assets ./assets
 COPY core ./core
 COPY blocks ./blocks
 COPY editor ./editor
