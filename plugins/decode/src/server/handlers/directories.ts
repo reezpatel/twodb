@@ -28,7 +28,7 @@ export const directoryHandlers: Record<string, Handler> = {
       if (!runner || !path) return yield* Effect.fail(invalid("runner and path required"));
       const spaceId = resolveSpace(scope, body.spaceId);
       const existing = yield* repo.getDirectoryByPath(workspaceId, runner, path);
-      // Legacy 409 also carried the existing row; the UI only shows the message.
+      // Legacy 409 also carried the existing row; the UI offers to resume setup.
       if (existing) return yield* Effect.fail(new HostError({ code: "conflict", message: "directory already registered", retryable: false }));
       const row = yield* repo.createDirectory({
         workspaceId,

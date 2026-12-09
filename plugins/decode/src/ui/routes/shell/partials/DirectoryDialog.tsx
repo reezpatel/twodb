@@ -204,6 +204,7 @@ export function DirectoryDialog(props: DirectoryDialogProps) {
   const submit = async () => {
     setError(null);
     if (!d && (!runner || !path)) return setError("runner and directory are required");
+    if (!model) return setError("Choose a default model so Decode can create this directory's first session. Add a model connection in Two Router first.");
     setSaving(true);
     try {
       await props.onSave({
@@ -316,7 +317,7 @@ export function DirectoryDialog(props: DirectoryDialogProps) {
                 {providers.length > 0 ? (
                   <ModelPicker providers={providers} value={model} onChange={setModel} />
                 ) : (
-                  <span className="text-[12px] text-ink-muted">no models</span>
+                  <span className="text-[12px] text-destructive">No model connection. Add one in Two Router before creating a directory.</span>
                 )}
               </div>
               <div className="flex flex-col gap-2">

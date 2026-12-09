@@ -73,7 +73,6 @@ function Shell() {
   const [mcpDialog, setMcpDialog] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [dirDialog, setDirDialog] = useState<{ open: boolean; directory?: DirectoryInfo }>({ open: false });
-  const [quickCreateDir, setQuickCreateDir] = useState<DirectoryInfo | null>(null);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
 
   const refreshSessions = useCallback(async () => {
@@ -157,26 +156,22 @@ function Shell() {
   }) => {
     const s = await artisanClient.createSession(input);
     setNewOpen(false);
-    setQuickCreateDir(null);
+    setDirDialog({ open: false });
     await refreshSessions();
     tabs.open(s.id, s.title);
     navigate(`/s/${s.id}`);
     return null;
   };
 
-  /** Directory `+` button: create a session immediately with the directory's defaults. */
+  /** Directory creation: create the first session immediately with the directory's defaults. */
   const quickCreate = async (dir: DirectoryInfo) => {
-    try {
-      await createSession({
-        runner: dir.runner,
-        directory: dir.path,
-        directoryId: dir.id,
-        model: dir.defaultModel ?? catalog.models[0]?.id ?? "",
-        title: `session-${Date.now().toString(36).slice(-4)}`,
-      });
-    } catch {
-      setQuickCreateDir(dir); // fall back to the full dialog on error
-    }
+    await createSession({
+      runner: dir.runner,
+      directory: dir.path,
+      directoryId: dir.id,
+      model: dir.defaultModel ?? catalog.models[0]?.id ?? "",
+      title: `session-${Date.now().toString(36).slice(-4)}`,
+    });
   };
 
   // The sheet closes itself after any navigation (opening a session, agent, skill…).
@@ -417,23 +412,35 @@ function Shell() {
           busy={false}
           onClose={() => setDirDialog({ open: false })}
           onSave={async (input) => {
-            if (dirDialog.directory) {
-              await artisanClient.updateDirectory(dirDialog.directory.id, {
+            let dir = dirDialog.directory;
+            if (dir) {
+              await artisanClient.updateDirectory(dir.id, {
                 title: input.title,
                 spaceId: input.spaceId,
                 defaultModel: input.defaultModel ?? null,
                 projectSettings: input.projectSettings,
               });
             } else {
-              const dir = await artisanClient.createDirectory(input);
-              setDirDialog({ open: false });
-              await refreshSessions();
-              // First session for the new directory, with its defaults.
-              await quickCreate(dir);
-              return null;
+              try {
+                dir = await artisanClient.createDirectory(input);
+              } catch (error) {
+                // A previous attempt may have saved the directory before its
+                // first session failed. Resume it rather than duplicating it.
+                if (!(error instanceof Error) || !/directory already registered/i.test(error.message)) throw error;
+                dir = (await artisanClient.listRegisteredDirectories()).find((item) => item.runner === input.runner && item.path === input.path);
+                if (!dir) throw error;
+                await artisanClient.updateDirectory(dir.id, {
+                  title: input.title,
+                  spaceId: input.spaceId,
+                  defaultModel: input.defaultModel ?? null,
+                  projectSettings: input.projectSettings,
+                });
+              }
             }
-            setDirDialog({ open: false });
             await refreshSessions();
+            // Creating or reconfiguring a directory always creates its default
+            // session. Failures stay visible in this dialog instead of being hidden.
+            await quickCreate({ ...dir, defaultModel: input.defaultModel ?? null });
             return null;
           }}
         />
