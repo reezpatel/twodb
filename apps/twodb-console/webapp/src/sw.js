@@ -3,14 +3,17 @@
  *
  * CACHE_VERSION is replaced with a content hash by Vite's closeBundle hook.
  * Only the allow-listed public shell may enter Cache Storage. In particular,
- * /api/*, /plugin-assets/*, authenticated navigations, and arbitrary runtime
- * URLs are never cached. The server must send `Service-Worker-Allowed: /` for
+ * /api/*, authenticated navigations, and arbitrary runtime URLs are never
+ * cached. Only immutable, exact-version public plugin code is cached. The server must send `Service-Worker-Allowed: /` for
  * /assets/sw.js because this worker intentionally controls the root scope.
  */
 
 const CACHE_VERSION = "__TWODB_SHELL_VERSION__";
 const SHELL_CACHE = `twodb-console-shell-${CACHE_VERSION}`;
 const CACHE_PREFIX = "twodb-console-shell-";
+const PLUGIN_CACHE = "twodb-console-plugin-assets-v1";
+const PLUGIN_ASSET = /^\/plugin-assets\/([a-z][a-z0-9-]{0,62})\/(ui\.js|ui\.css)$/;
+const ARTIFACT_VERSION = /^[a-f0-9]{64}$/;
 const SHELL = Object.freeze([
   "/assets/main.js",
   "/assets/styles.css",
@@ -56,6 +59,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+  if (event.data?.type === "CLEAR_PLUGIN_CACHE") event.waitUntil(caches.delete(PLUGIN_CACHE));
 });
 
 self.addEventListener("fetch", (event) => {
@@ -66,16 +70,57 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   // Belt and suspenders: these paths bypass even if this allow-list changes.
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/plugin-assets/")) return;
+  if (url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
     event.respondWith(networkWithOfflineFallback(request));
     return;
   }
 
-  if (!staticShellPaths.has(url.pathname)) return;
+  if (!staticShellPaths.has(url.pathname)) {
+    if (isVersionedPluginAsset(url)) event.respondWith(cacheVersionedPlugin(request, url));
+    return;
+  }
   event.respondWith(cacheOnlyShell(request, url.pathname));
 });
+
+function isVersionedPluginAsset(url) {
+  return PLUGIN_ASSET.test(url.pathname) && ARTIFACT_VERSION.test(url.searchParams.get("v") ?? "") && url.search === `?v=${url.searchParams.get("v")}`;
+}
+
+async function cacheVersionedPlugin(request, url) {
+  const cache = await caches.open(PLUGIN_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  try {
+    // Authentication is still checked by the server on a cache miss. Cache
+    // Storage remains private to this browser profile and is never shared.
+    const response = await fetch(request, { credentials: "include" });
+    const contentType = response.headers.get("content-type") ?? "";
+    const validType = url.pathname.endsWith(".js") ? /(?:text|application)\/javascript/i.test(contentType) : /text\/css/i.test(contentType);
+    const privateResponse = /(?:^|,)\s*private(?:\s|,|$)/i.test(response.headers.get("cache-control") ?? "");
+    if (response.ok && !response.redirected && response.type !== "opaqueredirect" && validType && privateResponse) {
+      await cache.put(request, response.clone());
+      // An exact version is immutable. Once its successor is available, older
+      // code for this plugin asset need not consume disk indefinitely.
+      const requests = await cache.keys();
+      await Promise.all(
+        requests
+          .filter((candidate) => {
+            const other = new URL(candidate.url);
+            return other.pathname === url.pathname && other.search !== url.search && isVersionedPluginAsset(other);
+          })
+          .map((candidate) => cache.delete(candidate)),
+      );
+    }
+    return response;
+  } catch {
+    return new Response("This plugin version is unavailable offline", {
+      status: 503,
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+  }
+}
 
 async function networkWithOfflineFallback(request) {
   try {

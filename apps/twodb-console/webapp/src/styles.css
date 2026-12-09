@@ -16,6 +16,7 @@ body {
 .console-rail {
   position: sticky;
   top: 0;
+  z-index: 50;
   height: 100vh;
 }
 .main {
@@ -717,4 +718,71 @@ body {
 }
 .openapi-document .redoc-wrap {
   font-family: "Outfit Variable", Outfit, sans-serif;
+}
+
+/* Visited microfrontends remain mounted; hidden never affects their layout. */
+.plugin-stack-item[hidden],
+.plugin-stack[hidden] {
+  display: none;
+}
+
+/* General console installation settings. */
+.general-settings-card {
+  margin-top: 28px;
+}
+.twodb-settings-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 12px;
+}
+.general-install-row,
+.general-update-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.general-install-row p {
+  max-width: 570px;
+  margin: 6px 0 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.general-install-row button,
+.general-update-row button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+}
+.general-installed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #34513b;
+  font-size: 13px;
+}
+.general-settings-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.general-update-row {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid color-mix(in srgb, var(--outline) 60%, transparent);
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .general-install-row,
+  .general-update-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }

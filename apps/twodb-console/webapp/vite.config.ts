@@ -107,6 +107,10 @@ export default defineConfig({
   },
   build: {
     lib: { entry: "src/main.tsx", formats: ["es"], fileName: () => "main.js" },
-    rollupOptions: { external: [], output: { assetFileNames: (asset) => (asset.name?.endsWith(".css") ? "styles.css" : "assets/[name][extname]") } },
+    rollupOptions: {
+      external: [],
+      preserveEntrySignatures: false,
+      output: { assetFileNames: (asset) => (asset.name?.endsWith(".css") ? "styles.css" : "assets/[name][extname]") },
+    },
   },
 });

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { NavSidebar, NavSidebarToggle } from "@twodb/blocks";
-import { KeyRound, Package } from "lucide-react";
+import { KeyRound, Package, Settings2 } from "lucide-react";
 import { ApiKeysPage } from "./ApiKeysPage";
 import { PluginInfoPage } from "./PluginInfoPage";
+import { GeneralSettings } from "./GeneralSettings";
 import type { PluginSummary, RpcInvoker } from "./types";
 
 export function PluginSettings({
@@ -30,6 +31,9 @@ export function PluginSettings({
   user,
   spacesReady,
   onWorkspaceChange,
+  pwa,
+  onInstallApp,
+  onApplyUpdate,
 }: {
   plugins: PluginSummary[];
   plugin?: PluginSummary;
@@ -56,6 +60,9 @@ export function PluginSettings({
   user: { id: string; name: string };
   spacesReady: boolean;
   onWorkspaceChange: (workspaceId: string) => void;
+  pwa: { online: boolean; installed: boolean; canInstall: boolean; updateAvailable: boolean; applyingUpdate: boolean };
+  onInstallApp: () => Promise<"accepted" | "dismissed" | "unavailable">;
+  onApplyUpdate: () => void;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
   useEffect(() => {
@@ -75,9 +82,15 @@ export function PluginSettings({
         maxWidth={300}
         resizable={false}
         className="settings-sidebar"
-        activeId={section === "api-keys" ? "__api-keys" : plugin?.id}
+        activeId={section === "general" ? "__general" : section === "api-keys" ? "__api-keys" : plugin?.id}
         groups={[
-          { heading: "Workspace", items: [{ id: "__api-keys", title: "API keys", icon: KeyRound }] },
+          {
+            heading: "Workspace",
+            items: [
+              { id: "__general", title: "General", icon: Settings2 },
+              { id: "__api-keys", title: "API keys", icon: KeyRound },
+            ],
+          },
           {
             heading: "Plugins",
             items: plugins.map((item) => ({
@@ -89,6 +102,11 @@ export function PluginSettings({
           },
         ]}
         onSelect={(id) => {
+          if (id === "__general") {
+            onSection("general");
+            setSidebarOpen(false);
+            return;
+          }
           if (id === "__api-keys") {
             onSection("api-keys");
             setSidebarOpen(false);
@@ -104,9 +122,11 @@ export function PluginSettings({
           <NavSidebarToggle open={sidebarOpen} onToggle={() => setSidebarOpen((current) => !current)} />
           <span>Settings</span>
           <span aria-hidden>/</span>
-          <strong>{plugin?.name ?? "Plugins"}</strong>
+          <strong>{section === "general" ? "General" : section === "api-keys" ? "API keys" : (plugin?.name ?? "Plugins")}</strong>
         </div>
-        {section === "api-keys" ? (
+        {section === "general" ? (
+          <GeneralSettings {...pwa} onInstall={onInstallApp} onApplyUpdate={onApplyUpdate} />
+        ) : section === "api-keys" ? (
           <ApiKeysPage workspaceId={workspaceId} spaces={spaces} plugins={plugins} canManage={canManageKeys} />
         ) : plugin ? (
           <PluginInfoPage
@@ -134,8 +154,8 @@ export function PluginSettings({
         ) : (
           <div className="plugin-info-state settings-empty">
             <Package size={22} />
-            <h1>{plugins.length ? "Plugin not found" : "No plugins installed"}</h1>
-            <p>{plugins.length ? "Select a plugin from the sidebar." : "Install a plugin to inspect its RPC surface."}</p>
+            <h1>Plugin settings</h1>
+            <p>Select General or a plugin from the sidebar.</p>
           </div>
         )}
       </section>

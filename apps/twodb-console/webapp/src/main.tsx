@@ -6,102 +6,18 @@ import "@twodb/blocks/styles.css";
 import { OpenApiPage } from "./OpenApiPage";
 import { SpacesPage } from "./features/spaces/SpacesPage";
 import { StoragePage } from "./features/storage/StoragePage";
-import { PluginOutlet } from "./PluginOutlet";
+import { resetPluginArtifacts } from "./PluginOutlet";
+import { PluginStack } from "./PluginStack";
 import { PluginSettings } from "./plugins/PluginSettings";
 import type { PluginSummary as Plugin, RpcInvocationContext } from "./plugins/types";
 import { ConsoleSignIn } from "./ConsoleSignIn";
 import { ConsoleUserPopover } from "./ConsoleUserPopover";
 import { SpaceFooter } from "./SpaceFooter";
 import { registerFirstPasskey, signInWithPasskey, authClient } from "./auth";
-import { usePwa } from "./pwa";
+import { clearPluginCaches, usePwa } from "./pwa";
 import "./styles.css";
 
 type Session = { user: { id: string; name: string; isSuperadmin: boolean }; workspaces: { workspace_id: string; name: string; role: string }[] };
-
-function PluginPage({
-  plugin,
-  workspaceId,
-  spaceIds,
-  spaces,
-  userId,
-  call,
-  navigatePlugin,
-  demo,
-}: {
-  plugin: Plugin;
-  workspaceId: string;
-  spaceIds: string[];
-  spaces: any[];
-  userId: string;
-  call: (pluginId: string, method: string, payload: unknown) => Promise<any>;
-  navigatePlugin: (plugin: Plugin, path: string) => void;
-  demo: {
-    notes: any[];
-    title: string;
-    body: string;
-    busy: boolean;
-    setTitle: (value: string) => void;
-    setBody: (value: string) => void;
-    setSpaceId: (value: string) => void;
-    createNote: (event: React.FormEvent) => void;
-  };
-}) {
-  const basePath = plugin.ui!.route.replace(/\/+$/, "");
-  const routePath = window.location.pathname === basePath ? "/" : window.location.pathname.slice(basePath.length) || "/";
-  /** First selected space for the demo form's single-space picker. */
-  const spaceId = spaceIds[0] ?? "";
-  return (
-    <section className={plugin.id === "demo" ? "content-grid" : "plugin-page"}>
-      {plugin.id === "demo" && (
-        <Card>
-          <CardHeader>
-            <h2>{plugin.name}</h2>
-            <p>Process-isolated plugin · Effect RPC · workspace + Space scoped data.</p>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={demo.createNote} className="note-form">
-              <select value={spaceId} onChange={(event) => demo.setSpaceId(event.target.value)}>
-                {spaces.map((space) => (
-                  <option key={space.id} value={space.id}>
-                    {space.name}
-                  </option>
-                ))}
-              </select>
-              <Input placeholder="Note title" required value={demo.title} onChange={(event) => demo.setTitle(event.target.value)} />
-              <textarea placeholder="Write a note…" value={demo.body} onChange={(event) => demo.setBody(event.target.value)} />
-              <Button type="submit" disabled={demo.busy || !spaceId}>
-                {demo.busy ? "Saving…" : "Create note"}
-              </Button>
-            </form>
-            <div className="notes">
-              {demo.notes.map((note) => (
-                <article key={note.id}>
-                  <h3>{note.title}</h3>
-                  <p>{note.body}</p>
-                  <small>
-                    {note.spaceId} · {new Date(note.createdAt).toLocaleString()}
-                  </small>
-                </article>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-      <PluginOutlet
-        pluginId={plugin.id}
-        workspaceId={workspaceId}
-        spaceIds={spaceIds}
-        userId={userId}
-        basePath={basePath}
-        routePath={routePath}
-        assetVersion={plugin.assetVersion}
-        styles={plugin.ui!.styles}
-        call={(method, payload) => call(plugin.id, method, payload)}
-        navigate={(path) => navigatePlugin(plugin, path)}
-      />
-    </section>
-  );
-}
 
 function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -129,6 +45,7 @@ function App() {
   const [spaces, setSpaces] = useState<any[]>([]);
   /** Selected space ids ([] = all spaces), persisted per-workspace so a reload keeps the scope. */
   const [spaceIds, setSpaceIds] = useState<string[]>([]);
+  const [mountedPlugins, setMountedPlugins] = useState<string[]>([]);
   const [spacesReady, setSpacesReady] = useState(false);
   /** First selected space id, kept for the demo form's single-space picker. */
   const spaceId = spaceIds[0] ?? "";
@@ -147,9 +64,10 @@ function App() {
 
   const installConsole = async () => {
     try {
-      await pwa.install();
+      return await pwa.install();
     } catch {
       setError("Console installation is not available in this browser.");
+      return "unavailable" as const;
     }
   };
 
@@ -273,7 +191,7 @@ function App() {
     setLocationKey("/openapi");
   };
   const navigateSettings = (pluginId?: string) => {
-    const pathname = pluginId ? `/settings/plugins/${encodeURIComponent(pluginId)}` : "/settings";
+    const pathname = pluginId ? `/settings/plugins/${encodeURIComponent(pluginId)}` : "/settings/general";
     window.history.pushState({}, "", pathname);
     setDocs(false);
     setSection(null);
@@ -363,6 +281,14 @@ function App() {
     return data.value;
   };
   useEffect(() => {
+    setMountedPlugins([]);
+  }, [workspaceId, session?.user.id]);
+  useEffect(() => {
+    if (plugins.some((plugin) => plugin.id === active && plugin.ui) && spacesReady) {
+      setMountedPlugins((current) => (current.includes(active) ? current : [...current, active]));
+    }
+  }, [active, plugins, spacesReady]);
+  useEffect(() => {
     if (workspaceId && plugins.some((p) => p.id === "demo"))
       void call("demo", "notes.list", {})
         .then(setNotes)
@@ -402,6 +328,9 @@ function App() {
     setAdmin(false);
     setWorkspaceId("");
     setPlugins([]);
+    setMountedPlugins([]);
+    resetPluginArtifacts();
+    await clearPluginCaches();
     setSpaces([]);
     setSpaceIds([]);
     setNotes([]);
@@ -503,6 +432,18 @@ function App() {
             <button onClick={() => setError("")}>Dismiss</button>
           </div>
         )}
+        <PluginStack
+          plugins={plugins.filter((plugin) => mountedPlugins.includes(plugin.id))}
+          active={active}
+          hidden={docs || admin || section !== null || !plugins.some((plugin) => plugin.id === active && plugin.ui) || !spacesReady}
+          workspaceId={workspaceId}
+          spaceIds={spaceIds}
+          spaces={spaces}
+          userId={session.user.id}
+          call={call}
+          navigatePlugin={navigatePlugin}
+          demo={{ notes, title, body, busy, setTitle, setBody, setSpaceId, createNote }}
+        />
         {docs ? (
           <OpenApiPage />
         ) : section === "spaces" ? (
@@ -527,17 +468,22 @@ function App() {
             call={invokeRpc}
             onSourceChange={setSource}
             onSelect={(plugin) => navigateSettings(plugin.id)}
-            section={window.location.pathname === "/settings/api-keys" ? "api-keys" : undefined}
+            section={["general", "api-keys"].includes(window.location.pathname.split("/")[2] ?? "") ? window.location.pathname.split("/")[2] : undefined}
             workspaceId={workspaceId}
             spaces={spaces}
             workspaces={session.workspaces}
             user={session.user}
             spacesReady={spacesReady}
             onWorkspaceChange={setWorkspaceId}
+            pwa={pwa}
+            onInstallApp={installConsole}
+            onApplyUpdate={pwa.applyUpdate}
             canManageKeys={session.workspaces.some((item) => item.workspace_id === workspaceId && ["owner", "admin"].includes(item.role))}
             onSection={(section) => {
               const pathname = `/settings/${section}`;
               window.history.pushState({}, "", pathname);
+              setSection(null);
+              setDocs(false);
               setAdmin(true);
               setActive("settings");
               setLocationKey(pathname);
@@ -609,39 +555,30 @@ function App() {
               }
             }}
           />
-        ) : plugins.some((plugin) => plugin.id === active && plugin.ui) && spacesReady ? (
-          <PluginPage
-            plugin={plugins.find((candidate) => candidate.id === active)!}
-            workspaceId={workspaceId}
-            spaceIds={spaceIds}
-            spaces={spaces}
-            userId={session.user.id}
-            call={call}
-            navigatePlugin={navigatePlugin}
-            demo={{ notes, title, body, busy, setTitle, setBody, setSpaceId, createNote }}
-          />
         ) : (
-          <section className="welcome">
-            <h2>Everything in one console</h2>
-            <p>Select a plugin from the sidebar to get started.</p>
-            <div className="plugin-cards">
-              {plugins.map((p) => (
-                <button key={p.id} onClick={() => navigatePlugin(p, p.ui?.route ?? "/")}>
-                  <span>{p.name.slice(0, 1)}</span>
-                  <strong>{p.name}</strong>
-                  <small>
-                    {p.version} · {p.status}
-                  </small>
-                </button>
+          !plugins.some((plugin) => plugin.id === active && plugin.ui) && (
+            <section className="welcome">
+              <h2>Everything in one console</h2>
+              <p>Select a plugin from the sidebar to get started.</p>
+              <div className="plugin-cards">
+                {plugins.map((p) => (
+                  <button key={p.id} onClick={() => navigatePlugin(p, p.ui?.route ?? "/")}>
+                    <span>{p.name.slice(0, 1)}</span>
+                    <strong>{p.name}</strong>
+                    <small>
+                      {p.version} · {p.status}
+                    </small>
+                  </button>
+                ))}
+              </div>
+              <h3>Notifications</h3>
+              {notifications.slice(0, 5).map((n) => (
+                <p key={n.id}>
+                  <strong>{n.title}</strong> — {n.body}
+                </p>
               ))}
-            </div>
-            <h3>Notifications</h3>
-            {notifications.slice(0, 5).map((n) => (
-              <p key={n.id}>
-                <strong>{n.title}</strong> — {n.body}
-              </p>
-            ))}
-          </section>
+            </section>
+          )
         )}
       </main>
       <SpaceFooter spaces={spaces} selected={spaceIds} onChange={setSpaceIds} />

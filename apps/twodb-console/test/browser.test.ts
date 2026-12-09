@@ -163,6 +163,7 @@ describe("real Chromium console auth and microfrontend", { skip: !enabled }, () 
       assert.match(page.url(), /\/settings\/plugins\/demo$/);
       await page.getByRole("button", { name: "Home", exact: true }).click();
       await page.getByRole("button", { name: "User and workspace", exact: true }).click();
+      await page.locator('[data-slot="console-user-popover"]').waitFor();
       assert.equal(await page.locator(".topbar").count(), 0);
       assert.equal(await page.getByText("browser-admin@example.com", { exact: true }).count(), 1);
       const workspace = page.getByRole("radio", { name: "Default", exact: true });
@@ -182,10 +183,16 @@ describe("real Chromium console auth and microfrontend", { skip: !enabled }, () 
       await page.getByRole("button", { name: "User and workspace", exact: true }).click();
       await page.getByRole("button", { name: "Sign out", exact: true }).click();
       await page.getByRole("button", { name: "Sign in with passkey" }).waitFor();
+      await page.waitForFunction(
+        async () => !(await (globalThis as any).caches.keys()).some((name: string) => name.startsWith("twodb-console-plugin-assets-")),
+      );
       assert.equal(await page.evaluate(async () => (await fetch("/api/session")).status), 401);
       await page.getByRole("button", { name: "Sign in with passkey" }).click();
       await page.getByText("Everything in one console", { exact: true }).waitFor({ timeout: 20_000 });
-      assert.deepEqual(await page.evaluate(() => ({ ...localStorage })), {});
+      const stored = await page.evaluate(() => ({ ...localStorage }));
+      assert.ok(Object.keys(stored).every((key) => key.startsWith("twodb.spaceIds.")));
+      assert.ok(Object.values(stored).every((value) => value === "[]"));
+      assert.ok(!Object.keys(stored).some((key) => /auth|session|token|credential/i.test(key)));
       assert.equal(await page.evaluate(() => (globalThis as any).document.cookie), "");
 
       await page.evaluate(async () => {
@@ -202,35 +209,68 @@ describe("real Chromium console auth and microfrontend", { skip: !enabled }, () 
       assert.equal(await page.getByText("browser-admin@example.com", { exact: true }).count(), 1);
       await page.keyboard.press("Escape");
 
+      const pluginAssetRequests: string[] = [];
+      const recordAssetRequest = (request: any) => {
+        if (request.url().includes("/plugin-assets/demo/")) pluginAssetRequests.push(request.url());
+      };
+      page.on("request", recordAssetRequest);
+      page.on("requestfinished", recordAssetRequest);
+      // Listen for requests from the root worker too; navigation should not
+      // trigger a request in either execution context.
+      const serviceWorker = (await page.context().serviceWorkers()[0]) ?? (await page.context().waitForEvent("serviceworker"));
+      (serviceWorker as any).on("request", recordAssetRequest);
       await page.getByTitle("Demo Notes").click();
       await page.locator("h2").filter({ hasText: "Demo Notes" }).waitFor();
+      await page.getByRole("button", { name: "Select spaces", exact: true }).click();
+      const firstSpace = page.getByRole("group", { name: "Spaces", exact: true }).getByRole("checkbox").first();
+      await firstSpace.waitFor();
+      if ((await firstSpace.getAttribute("aria-checked")) !== "true") await firstSpace.click();
+      await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "Create a sample note" }).click();
       await page.locator("pre").filter({ hasText: "Microfrontend note" }).waitFor({ timeout: 10_000 });
       const note = JSON.parse(await page.locator("pre").innerText());
       assert.equal(note.title, "Microfrontend note");
+      const demoView = page.locator('[data-plugin-id="demo"]');
+      const mountedDemo = await demoView.locator(".plugin-outlet > div").elementHandle();
       await page.getByTitle("Home").click();
-      assert.equal(await page.locator("h2").filter({ hasText: "Demo Notes" }).count(), 0);
+      assert.equal(await page.locator("h2").filter({ hasText: "Demo Notes" }).isVisible(), false);
+      assert.equal(await demoView.isHidden(), true);
       await page.getByTitle("Demo Notes").click();
       await page.locator("h2").filter({ hasText: "Demo Notes" }).waitFor();
-      // A delayed import must not mount after the outlet has unmounted.
-      await page.getByTitle("Home").click();
-      await page.route("**/plugin-assets/demo/ui.js", async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        await route.continue();
-      });
-      await page.getByTitle("Demo Notes").click();
-      await page.getByTitle("Home").click();
-      await page.waitForTimeout(750);
-      assert.equal(await page.locator("h2").filter({ hasText: "Demo Notes" }).count(), 0);
-      assert.equal(await page.getByText("Loading plugin…", { exact: true }).count(), 0);
-      await page.unroute("**/plugin-assets/demo/ui.js");
+      const revisitLoader = page.getByText("Loading plugin…", { exact: true });
+      assert.equal(await revisitLoader.isVisible().catch(() => false), false);
+      const sameMountedDemo = await demoView.locator(".plugin-outlet > div").evaluate((element, previous) => element === previous, mountedDemo);
+      if (!sameMountedDemo)
+        console.log(
+          "Remount diagnostics",
+          await demoView.evaluate((element) => ({ html: element.outerHTML, hidden: (element as HTMLElement).hidden })),
+          errors,
+        );
+      const preservedText = await page.locator("pre").innerText();
+      const preservedRequests = pluginAssetRequests.length;
+      assert.equal(sameMountedDemo, true);
+      assert.equal(preservedText, JSON.stringify(note, null, 2), "plugin state survives navigation");
+      assert.ok(preservedRequests >= 1 && preservedRequests <= 2, "initial load imports only Demo's JavaScript asset");
       await page.getByTitle("Administration").click();
-      await page.getByText("Plugin not found", { exact: true }).waitFor();
+      await page.getByRole("heading", { name: "General", exact: true }).waitFor();
+      await page.getByRole("heading", { name: "Install TwoDB", exact: true }).waitFor();
+      assert.equal(await demoView.isHidden(), true);
       await page.locator(".settings-sidebar").getByRole("button", { name: "Demo Notes", exact: true }).click();
       await page.getByText("RPC surface", { exact: true }).waitFor();
       await page.getByTitle("Demo Notes").click();
       await page.locator("h2").filter({ hasText: "Demo Notes" }).waitFor();
       assert.equal(await page.getByText("RPC surface", { exact: true }).count(), 0);
+      assert.equal(pluginAssetRequests.length, 2, "Settings navigation preserves the loaded microfrontend");
+      await page.reload({ waitUntil: "networkidle" });
+      await page.locator("h2").filter({ hasText: "Demo Notes" }).waitFor();
+      await page.waitForFunction(() => Boolean((navigator as any).serviceWorker.controller));
+      assert.ok(pluginAssetRequests.length >= 2 && pluginAssetRequests.length <= 4, "reload requests only the versioned JS artifact");
+      const pluginCache = await page.evaluate(async () => {
+        const cache = await (globalThis as any).caches.open("twodb-console-plugin-assets-v1");
+        return (await cache.keys()).map((request: any) => request.url).sort();
+      });
+      assert.equal(pluginCache.length, 1);
+      assert.ok(pluginCache.every((url: string) => /\/plugin-assets\/demo\/ui\.js\?v=[a-f0-9]{64}$/.test(url)));
       assert.deepEqual(errors, []);
       const manifest = await page.evaluate(async () => (await (await fetch("/manifest.webmanifest")).json()) as { icons: unknown[] });
       assert.ok(Array.isArray(manifest.icons));
@@ -241,11 +281,11 @@ describe("real Chromium console auth and microfrontend", { skip: !enabled }, () 
         caches: await (globalThis as any).caches.keys(),
       }));
       assert.equal(worker.scope, `http://localhost:${port}/`);
-      assert.equal(worker.caches.length, 1);
-      const cached = await page.evaluate(async () =>
-        (await (await (globalThis as any).caches.open((await (globalThis as any).caches.keys())[0])).keys())
-          .map((request: any) => new URL(request.url).pathname)
-          .sort(),
+      assert.ok(worker.caches.includes("twodb-console-plugin-assets-v1"));
+      const shellName = worker.caches.find((name: string) => name.startsWith("twodb-console-shell-"));
+      const cached = await page.evaluate(
+        async (shellName) => (await (await (globalThis as any).caches.open(shellName)).keys()).map((request: any) => new URL(request.url).pathname).sort(),
+        shellName,
       );
       assert.deepEqual(
         cached,
@@ -258,8 +298,8 @@ describe("real Chromium console auth and microfrontend", { skip: !enabled }, () 
           "/assets/styles.css",
         ].sort(),
       );
-      // A manifest is not an offline/installable PWA; service-worker support is
-      // deliberately not asserted until that implementation exists.
+      // Installability and offline/update behavior are covered by the dedicated
+      // PWA Chromium suite.
     } catch (error) {
       assert.fail(`${String(error)}\n${logs.slice(-8000)}`);
     } finally {

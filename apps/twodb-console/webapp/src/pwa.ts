@@ -2,6 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type InstallOutcome = "accepted" | "dismissed" | "unavailable";
 
+/** Remove authenticated plugin code on logout, retaining only the public shell. */
+export async function clearPluginCaches(): Promise<void> {
+  const cachesApi = globalThis.caches;
+  if (!cachesApi) return;
+  await Promise.all((await cachesApi.keys()).filter((name) => name.startsWith("twodb-console-plugin-assets-")).map((name) => cachesApi.delete(name)));
+  const registration = await navigator.serviceWorker?.getRegistration("/");
+  registration?.active?.postMessage({ type: "CLEAR_PLUGIN_CACHE" });
+}
+
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
   userChoice: Promise<{ outcome: InstallOutcome }>;

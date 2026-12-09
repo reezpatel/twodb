@@ -35,8 +35,18 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (url.pathname.startsWith("/plugin-assets/")) {
-      res.writeHead(200, { "content-type": "text/javascript", "cache-control": "private, no-store" });
-      res.end(`export default ${JSON.stringify(`private-plugin-${requests.length}`)};`);
+      const version = url.searchParams.get("v");
+      const versioned = /^[a-f0-9]{64}$/.test(version ?? "");
+      const css = url.pathname.endsWith(".css");
+      res.writeHead(200, {
+        "content-type": css ? "text/css" : "text/javascript",
+        "cache-control": versioned ? "private, max-age=31536000, immutable" : "private, no-store",
+      });
+      res.end(
+        css
+          ? `.plugin-version { content: ${JSON.stringify(version)}; }`
+          : `export default ${JSON.stringify(versioned ? `plugin-${version}` : `private-plugin-${requests.length}`)};`,
+      );
       return;
     }
     if (url.pathname === "/assets/sw.js") {
@@ -81,14 +91,27 @@ const browser = context.browser();
 try {
   const page = await context.newPage();
   const errors = [];
-  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("pageerror", (error) => {
+    errors.push(String(error));
+    console.error("Browser error:", String(error));
+  });
+  page.on("console", (message) => {
+    if (message.type() === "error") console.error("Browser console:", message.text());
+  });
+  page.on("requestfailed", (request) => console.error("Request failed:", request.url(), request.failure()?.errorText));
   const cdp = await context.newCDPSession(page);
   await page.goto(origin, { waitUntil: "domcontentloaded" });
-  await page.getByRole("heading", { name: "TwoDB Console", exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "Sign in with passkey", exact: true })
+    .waitFor({ timeout: 10_000 })
+    .catch(async (error) => {
+      console.error("Page diagnostics", { url: page.url(), body: (await page.locator("body").innerText()).slice(0, 2000), errors, requests });
+      throw error;
+    });
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   await page.waitForFunction(async () => {
-    const names = await caches.keys();
+    const names = (await caches.keys()).filter((name) => name.startsWith("twodb-console-shell-"));
     return names.length === 1 && (await (await caches.open(names[0])).keys()).length === 6;
   });
 
@@ -128,7 +151,7 @@ try {
     [512, 512],
   ]);
 
-  const initialCache = await inspectCaches(page);
+  const initialCache = await inspectShellCaches(page);
   assert.equal(initialCache.names.length, 1);
   assert.match(initialCache.names[0], /^twodb-console-shell-[a-f0-9]{16}$/);
   assert.deepEqual(initialCache.urls.sort(), shellNames.map((name) => `${origin}/assets/${name}`).sort());
@@ -136,8 +159,29 @@ try {
   for (const url of ["/api/private?item=one", "/plugin-assets/demo/ui.js"]) {
     await page.evaluate(async (url) => (await fetch(url)).text(), url);
   }
+  const versionA = "a".repeat(64);
+  const versionB = "b".repeat(64);
+  const versionedAssets = [`/plugin-assets/demo/ui.js?v=${versionA}`, `/plugin-assets/demo/ui.css?v=${versionA}`];
+  for (const url of versionedAssets) {
+    const response = await page.evaluate(async (url) => {
+      const result = await fetch(url);
+      return { status: result.status, body: await result.text() };
+    }, url);
+    assert.equal(response.status, 200);
+    assert.ok(response.body.includes(versionA));
+  }
+  const pluginCache = await page.evaluate(async () => {
+    const cache = await caches.open("twodb-console-plugin-assets-v1");
+    return (await cache.keys()).map((request) => request.url);
+  });
+  assert.deepEqual(pluginCache.sort(), versionedAssets.map((url) => `${origin}${url}`).sort());
+
   const requestCount = requests.length;
   await context.setOffline(true);
+  for (const url of versionedAssets) {
+    const body = await page.evaluate(async (url) => (await fetch(url)).text(), url);
+    assert.ok(body.includes(versionA), "exact cached version is available offline");
+  }
   for (const url of ["/api/private?item=one", "/plugin-assets/demo/ui.js"]) {
     await assert.rejects(page.evaluate(async (url) => fetch(url), url));
   }
@@ -148,7 +192,7 @@ try {
   assert.equal(page.url(), `${origin}/workspace/deep-link`);
   assert.equal(await page.title(), "Offline · TwoDB Console");
   assert.match(await page.locator("main").innerText(), /No private console data has been saved/);
-  assert.deepEqual((await inspectCaches(page)).urls.sort(), initialCache.urls.sort());
+  assert.deepEqual((await inspectShellCaches(page)).urls.sort(), initialCache.urls.sort());
 
   await context.setOffline(false);
   await page.goto(origin, { waitUntil: "domcontentloaded" });
@@ -158,20 +202,31 @@ try {
     await (await navigator.serviceWorker.getRegistration()).update();
   });
   await page.getByRole("button", { name: "Reload to update", exact: true }).waitFor({ timeout: 15_000 });
-  const waitingCache = await inspectCaches(page);
+  const waitingCache = await inspectShellCaches(page);
   assert.equal(waitingCache.names.length, 2, "new version precaches beside the intact old shell");
   assert.ok(waitingCache.names.includes(initialCache.names[0]));
 
   await Promise.all([page.waitForURL(origin, { waitUntil: "domcontentloaded" }), page.getByRole("button", { name: "Reload to update", exact: true }).click()]);
   await page.waitForFunction(() => document.readyState !== "loading");
   await page.evaluate(() => navigator.serviceWorker.ready);
-  const updatedCache = await inspectCaches(page);
+  const updatedCache = await inspectShellCaches(page);
   assert.deepEqual(updatedCache.names, ["twodb-console-shell-browser-update-v2"]);
   assert.deepEqual(updatedCache.urls.sort(), initialCache.urls.sort());
+
+  await page.evaluate(async (url) => (await fetch(url)).text(), `/plugin-assets/demo/ui.js?v=${versionB}`);
+  const upgradedPluginCache = await page.evaluate(async () => {
+    const cache = await caches.open("twodb-console-plugin-assets-v1");
+    return (await cache.keys()).map((request) => request.url).sort();
+  });
+  assert.deepEqual(upgradedPluginCache, [`${origin}/plugin-assets/demo/ui.css?v=${versionA}`, `${origin}/plugin-assets/demo/ui.js?v=${versionB}`].sort());
   assert.equal(await page.getByRole("button", { name: "Reload to update", exact: true }).count(), 0);
+  await page.evaluate(async () => {
+    (await navigator.serviceWorker.ready).active.postMessage({ type: "CLEAR_PLUGIN_CACHE" });
+  });
+  await page.waitForFunction(async () => !(await caches.keys()).includes("twodb-console-plugin-assets-v1"));
   assert.deepEqual(errors, []);
   console.log(
-    `PWA verified at ${origin}: root worker, ${shellNames.length} cached shell files, offline deep-link fallback, private-data bypass, confirmed update and old-cache cleanup.`,
+    `PWA verified at ${origin}: root worker, ${shellNames.length} cached shell files, exact-version plugin caching/offline reuse and eviction, offline deep-link fallback, private-data bypass, confirmed shell update and old-cache cleanup.`,
   );
   console.log(`Chromium installability errors: ${JSON.stringify(installability.installabilityErrors)}`);
 } finally {
@@ -179,9 +234,9 @@ try {
   await new Promise((resolve) => server.close(resolve));
 }
 
-async function inspectCaches(page) {
+async function inspectShellCaches(page) {
   return page.evaluate(async () => {
-    const names = await caches.keys();
+    const names = (await caches.keys()).filter((name) => name.startsWith("twodb-console-shell-"));
     const urls = (
       await Promise.all(
         names.map(async (name) => {

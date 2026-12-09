@@ -12,8 +12,9 @@ await mkdir(dist, { recursive: true });
 // Icons are deterministic generated source assets, and are also copied to src
 // so the development server serves the exact same PNGs as the production build.
 for (const size of [192, 512]) {
-  await writeFile(path.join(dist, `icon-${size}.png`), createIcon(size));
-  await writeFile(path.join(source, `icon-${size}.png`), createIcon(size));
+  const icon = await createIcon(size);
+  await writeFile(path.join(dist, `icon-${size}.png`), icon);
+  await writeFile(path.join(source, `icon-${size}.png`), icon);
 }
 
 const shellFiles = ["main.js", "styles.css", "manifest.webmanifest", "offline.html", "icon-192.png", "icon-512.png"];

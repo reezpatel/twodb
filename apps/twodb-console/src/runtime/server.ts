@@ -633,10 +633,18 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
       const resolved = await resolveInstalledArtifact(row.artifact_root ?? row.source);
       const entry = asset.file === "ui.js" ? resolved.uiEntry : resolved.stylesEntry;
       if (resolved.digest !== row.artifact_digest || !entry) return reply.code(409).send({ error: "artifact_integrity_failed" });
-      return reply
-        .header("cache-control", "private, max-age=0, must-revalidate")
-        .type(asset.type)
-        .send(await fs.readFile(entry));
+      const requestedVersion = (req.query as { v?: unknown }).v;
+      const versioned = typeof requestedVersion === "string" && requestedVersion === row.artifact_digest;
+      reply.header("etag", `"${row.artifact_digest}"`).header("vary", "cookie");
+      if (req.headers["if-none-match"] === `"${row.artifact_digest}"`) return reply.code(304).send();
+      return (
+        reply
+          // Unversioned requests revalidate. A verified artifact digest makes the
+          // URL immutable for both browser HTTP cache and the console worker.
+          .header("cache-control", versioned ? "private, max-age=31536000, immutable" : "private, no-cache")
+          .type(asset.type)
+          .send(await fs.readFile(entry))
+      );
     });
   }
   app.get("/api/openapi.json", async (req, reply) => {
