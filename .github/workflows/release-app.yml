@@ -38,11 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 'HEAD^' || true)"
-          args=()
+          args=(--head "$GITHUB_SHA" --github-output "$GITHUB_OUTPUT" --plugins-file "$GITHUB_WORKSPACE/.release-plugins.txt")
           if [[ -n "$previous" ]]; then args+=(--base "${previous}^{}"); fi
-          node tools/release-targets.mjs --head "$GITHUB_SHA" \
-            --github-output "$GITHUB_OUTPUT" \
-            --plugins-file "$GITHUB_WORKSPACE/.release-plugins.txt" "${args[@]}"
+          node tools/release-targets.mjs "${args[@]}"
           node --test tools/release-targets.test.mjs
 
       - name: Set up pnpm
@@ -103,7 +101,7 @@ jobs:
         run: |
           set -euo pipefail
           while read -r plugin; do
-            if gh api "users/$GITHUB_REPOSITORY_OWNER/packages/npm/plugin-$plugin/versions/$RELEASE_VERSION" >/dev/null 2>&1; then
+            if node tools/plugin-version-exists.mjs "$GITHUB_REPOSITORY_OWNER" "$plugin" "$RELEASE_VERSION"; then
               echo "Skipping ${PLUGIN_SCOPE}/plugin-$plugin@$RELEASE_VERSION: already published."
               continue
             fi
@@ -166,9 +164,9 @@ jobs:
         run: |
           set -euo pipefail
           previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 'HEAD^' || true)"
-          args=()
+          args=(--head "$GITHUB_SHA" --github-output "$GITHUB_OUTPUT" --plugins-file "$GITHUB_WORKSPACE/.release-plugins.txt")
           if [[ -n "$previous" ]]; then args+=(--base "${previous}^{}"); fi
-          node tools/release-targets.mjs --head "$GITHUB_SHA" --plugins-file "$GITHUB_WORKSPACE/.release-plugins.txt" "${args[@]}"
+          node tools/release-targets.mjs "${args[@]}"
 
       - name: Publish changed plugins to npmjs
         if: steps.targets.outputs.plugins != ''
