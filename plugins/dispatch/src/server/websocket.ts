@@ -63,6 +63,10 @@ const authenticateInvocation = (request: http.IncomingMessage, invocationKey: st
 };
 
 async function runnerConnection(ws: WebSocket, url: URL, run: Run) {
+  let closedBeforeReady = false;
+  ws.once("close", () => {
+    closedBeforeReady = true;
+  });
   const early: unknown[] = [];
   const onEarly = (raw: unknown) => early.push(raw);
   ws.on("message", onEarly);
@@ -92,27 +96,39 @@ async function runnerConnection(ws: WebSocket, url: URL, run: Run) {
   } else if (key) runner = await run(repo.runnerByKey(key));
   if (!runner) return ws.close(4401, "missing or unknown runner key");
   const identity = runner;
+  let frames = Promise.resolve();
   const failFrame = (error: unknown) => {
     console.error(`[dispatch] runner frame: ${error instanceof Error ? error.stack : String(error)}`);
     ws.close(1011, "runner frame failed");
   };
+  // Preserve frame order while database writes complete; a final done must not
+  // race the connection's close handler.
   const onMessage = (raw: unknown) => {
     const frame = parse(raw);
-    if (frame) void runnerFrame(ws, identity, frame, runnerKey, repo, hub, run).catch(failFrame);
+    if (frame) frames = frames.then(() => runnerFrame(ws, identity, frame, runnerKey, repo, hub, run)).catch(failFrame);
   };
   ws.off("message", onEarly);
   ws.on("message", onMessage);
-  // The first hello normally arrives while the persisted runner key is being
-  // looked up. Replay it (and any other early frames) instead of dropping it
-  // when replacing the buffering listener; otherwise no helloAck is ever sent.
   for (const raw of early) onMessage(raw);
   const ping = setInterval(() => {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: "ping" }));
   }, 10_000);
+  let disconnected = false;
   const disconnect = () => {
+    if (disconnected) return;
+    disconnected = true;
     clearInterval(ping);
     hub.drop(identity.id, ws);
     hub.failRunner(identity.id);
+    // Streamed calls have no pending promise. Give their pollers a durable
+    // terminal event instead of leaving the session running indefinitely.
+    void frames.then(async () => {
+      const failed = await run(repo.failRunnerCalls(identity.id)).catch((error) => {
+        console.error(`[dispatch] streamed-call cleanup failed: ${error instanceof Error ? error.stack : String(error)}`);
+        return [];
+      });
+      for (const call of failed) hub.publish(call.id, { type: "error", callId: call.id, error: "Runner disconnected" });
+    });
     void run(repo.updateRunner(identity.id, { status: "offline", last_seen_at: now() })).catch(() => undefined);
   };
   ws.once("close", disconnect);

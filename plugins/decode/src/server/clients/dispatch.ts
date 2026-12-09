@@ -62,6 +62,7 @@ export function createDispatchClient(bridge: Bridge) {
         after = Math.max(after, ev.seq);
         if (ev.error || ev.type === "error") throw new Error(ev.error ?? "call failed");
         if (ev.type === "done") {
+          if (ev.error) throw new Error(ev.error);
           yield { stream: "stdout", data: "", done: true, exitCode: ev.exitCode ?? null };
           return;
         }

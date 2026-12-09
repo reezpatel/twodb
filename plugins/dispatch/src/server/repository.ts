@@ -84,6 +84,7 @@ export class DispatchRepository extends Context.Tag("@twodb/dispatch/Repository"
     }): Effect.Effect<void, HostError>;
     appendCallEvent(workspaceId: string, runnerId: string, callId: string, frame: Record<string, unknown>): Effect.Effect<void, HostError>;
     createCall(workspaceId: string, runnerId: string, callId: string): Effect.Effect<void, HostError>;
+    failRunnerCalls(runnerId: string): Effect.Effect<ReadonlyArray<{ id: string }>, HostError>;
     callEvents(workspaceId: string, callId: string, afterSeq: number): Effect.Effect<ReadonlyArray<Record<string, unknown>>, HostError>;
     prune(retentionDays: number): Effect.Effect<void, HostError>;
   }
@@ -207,6 +208,22 @@ export const DispatchRepositoryLive = Layer.effect(
           sql`insert into call_session (id, workspace_id, runner_id, created_at) values (${callId}, ${workspaceId}, ${runnerId}, ${now()})`,
           () => undefined,
         ),
+      ),
+    failRunnerCalls: (runnerId) =>
+      query(sql, "end disconnected runner calls", (sql) =>
+        Effect.gen(function* () {
+          const rows = yield* sql<{
+            id: string;
+            workspace_id: string;
+          }>`update call_session set status = 'failed', ended_at = ${now()} where runner_id = ${runnerId} and status = 'running' returning id, workspace_id`;
+          for (const row of rows) {
+            const existing = yield* sql<{ seq: string }>`select seq from call_event where call_id = ${row.id} order by seq desc limit 1`;
+            const seq = Number(existing[0]?.seq ?? 0) + 1;
+            yield* sql`insert into call_event (call_id, workspace_id, seq, kind, stream, chunk, exit_code, error, at)
+              values (${row.id}, ${row.workspace_id}, ${seq}, 'done', 'stdout', '', null, 'Runner disconnected', ${now()}) on conflict (call_id, seq) do nothing`;
+          }
+          return rows.map((row) => ({ id: row.id }));
+        }),
       ),
     appendCallEvent: (workspaceId, runnerId, callId, frame) =>
       query(sql, "append call event", (sql) =>

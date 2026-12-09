@@ -18,7 +18,10 @@ const runner: RunnerRow = {
   created_at: new Date().toISOString(),
 };
 
-async function socketProbe(t: { after: (fn: () => void | Promise<void>) => void }, options: { hub?: RunnerHub; enrollment?: boolean } = {}) {
+async function socketProbe(
+  t: { after: (fn: () => void | Promise<void>) => void },
+  options: { hub?: RunnerHub; enrollment?: boolean; repository?: Record<string, unknown> } = {},
+) {
   const hub = options.hub ?? new RunnerHub();
   const repo = Layer.succeed(DispatchRepository, {
     runnerByKey: () => Effect.promise(() => new Promise<RunnerRow>((resolve) => setTimeout(() => resolve(runner), 100))),
@@ -28,6 +31,11 @@ async function socketProbe(t: { after: (fn: () => void | Promise<void>) => void 
     createRunner: () => Effect.succeed({ runner, key: "twodbrun_test-key" }),
     enrollmentUsed: () => Effect.void,
     updateRunner: () => Effect.void,
+    failRunnerCalls: () => Effect.succeed([]),
+    appendCallEvent: () => Effect.void,
+    runnerById: () => Effect.succeed(runner),
+    listRunners: () => Effect.succeed([]),
+    ...options.repository,
   } as any);
   const runtime = ManagedRuntime.make(Layer.mergeAll(Layer.succeed(DispatchHub, hub), repo));
   const websocket = createDispatchWebsocket(runtime, "test-invocation-key");
@@ -83,6 +91,48 @@ describe("Dispatch runner WebSocket authentication handshake", () => {
     const deadline = Date.now() + 1000;
     while (!closed.length && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
     assert.deepEqual(closed, [[1011, "runner frame failed"]]);
+  });
+
+  it("terminates streamed calls when their runner disconnects", async (t) => {
+    const ended: string[] = [];
+    const terminal: any[] = [];
+    const { ws, received } = await socketProbe(t, {
+      repository: {
+        failRunnerCalls: (runnerId: string) =>
+          Effect.sync(() => {
+            assert.equal(runnerId, runner.id);
+            ended.push(runnerId);
+            terminal.push({ type: "done", callId: "call-1", error: "Runner disconnected" });
+            return [{ id: "call-1" }];
+          }),
+      },
+    });
+    t.after(() => ws.terminate());
+    const deadline = Date.now() + 1000;
+    while (!received.some((frame) => frame.type === "helloAck") && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+    ws.terminate();
+    const closedDeadline = Date.now() + 1000;
+    while (!ended.length && Date.now() < closedDeadline) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.deepEqual(ended, [runner.id]);
+    assert.equal(terminal[0].error, "Runner disconnected");
+  });
+
+  it("persists a final done frame before processing an immediate close", async (t) => {
+    const frames: any[] = [];
+    const { ws, received } = await socketProbe(t, {
+      repository: {
+        appendCallEvent: (_workspaceId: string, _runnerId: string, _callId: string, frame: any) => Effect.sync(() => frames.push(frame)),
+      },
+    });
+    t.after(() => ws.terminate());
+    const deadline = Date.now() + 1000;
+    while (!received.some((frame) => frame.type === "helloAck") && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+    ws.send(JSON.stringify({ type: "output", callId: "call-1", stream: "stdout", chunk: "done" }));
+    ws.send(JSON.stringify({ type: "output", callId: "call-1", done: true, exitCode: 0 }));
+    ws.close();
+    const end = Date.now() + 1000;
+    while (!frames.some((frame) => frame.type === "done") && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(frames.at(-1)?.type, "done");
   });
 
   it("still returns the one-time runner key for immediate enrollment hello", async (t) => {

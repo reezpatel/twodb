@@ -21,3 +21,16 @@ test("bridge failures identify the target operation and retain the typed error",
     },
   );
 });
+
+test("a terminal runner-disconnect event fails the streamed call immediately", async () => {
+  const { createDispatchClient } = await import("./dispatch.js");
+  const client = createDispatchClient(async (_target, method, payload) => {
+    if (method === "calls.start") return { callId: "call-1" };
+    if (method === "calls.events") return { events: [{ seq: 1, type: "done", error: "Runner disconnected", exitCode: null }] };
+    throw new Error(String(method));
+  });
+  const chunks: any[] = [];
+  await assert.rejects(async () => {
+    for await (const chunk of client.call("runner", "pwd", "/work", 60_000)) chunks.push(chunk);
+  }, /Runner disconnected/);
+});
