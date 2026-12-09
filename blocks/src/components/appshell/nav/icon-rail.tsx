@@ -47,7 +47,13 @@ function IconRailItem({ className, icon: Icon, iconSrc, label, active = false, b
     >
       {active ? <span aria-hidden className="absolute left-0 h-5 w-[3px] -translate-x-1.5 rounded-full bg-ion-deep" /> : null}
       {iconSrc ? (
-        <img data-slot="icon-rail-item-image" src={iconSrc} alt="" draggable={false} className={cn("size-6 rounded-md object-contain", !active && "opacity-80")} />
+        <img
+          data-slot="icon-rail-item-image"
+          src={iconSrc}
+          alt=""
+          draggable={false}
+          className={cn("size-6 rounded-md object-contain", !active && "opacity-80")}
+        />
       ) : Icon ? (
         <Icon className="size-4" strokeWidth={1.5} />
       ) : null}

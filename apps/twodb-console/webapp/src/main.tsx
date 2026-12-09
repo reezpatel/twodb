@@ -384,7 +384,9 @@ function App() {
           <IconRailItem
             key={plugin.id}
             icon={StickyNote}
-            iconSrc={plugin.ui?.icon ? `/plugin-assets/${encodeURIComponent(plugin.id)}/icon.svg?v=${encodeURIComponent(plugin.assetVersion ?? "")}` : undefined}
+            iconSrc={
+              plugin.ui?.icon ? `/plugin-assets/${encodeURIComponent(plugin.id)}/icon.svg?v=${encodeURIComponent(plugin.assetVersion ?? "")}` : undefined
+            }
             label={plugin.name}
             active={!admin && active === plugin.id}
             onClick={() => {
