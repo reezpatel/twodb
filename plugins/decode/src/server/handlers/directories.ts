@@ -63,27 +63,13 @@ export const directoryHandlers: Record<string, Handler> = {
     }),
   ),
 
-  /** Registered directories and implicit directories derived from sessions. */
+  /** Implicit directories derived from sessions, merged with the registered ones. */
   "directories.list": handler(({ repo, workspaceId }) =>
     Effect.gen(function* () {
       const registered = yield* repo.listDirectories(workspaceId);
       const byPath = new Map(registered.map((d) => [`${d.runner}:${d.path}`, d]));
-      const dirs = new Map<string, DirectoryRef>(
-        registered.map((d) => [
-          `${d.runner}:${d.path}`,
-          {
-            runner: d.runner,
-            directory: d.path,
-            spaceId: d.space_id,
-            sessions: 0,
-            id: d.id,
-            title: d.title,
-            defaultModel: d.default_model,
-            projectSettings: parseJson<unknown>(d.project_settings_json || "{}", {}),
-          },
-        ]),
-      );
       const rows = yield* repo.listSessions(workspaceId, {});
+      const dirs = new Map<string, DirectoryRef>();
       for (const s of rows) {
         const key = `${s.runner}:${s.directory}`;
         const existing = dirs.get(key);
