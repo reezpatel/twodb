@@ -17,14 +17,17 @@ function IconRailSpacer({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 export interface IconRailItemProps extends React.ComponentProps<"button"> {
-  icon: React.ElementType;
+  /** Component icon (monochrome, takes the rail's text colour). Ignored when `iconSrc` is set. */
+  icon?: React.ElementType;
+  /** Full-colour image icon (e.g. a plugin's SVG). Rendered as an `<img>`, so it keeps its own colours. */
+  iconSrc?: string;
   label: string;
   active?: boolean;
   badge?: number | string;
 }
 
 /** A single icon button in the rail. `label` is used as the tooltip/accessible name. */
-function IconRailItem({ className, icon: Icon, label, active = false, badge, ...props }: IconRailItemProps) {
+function IconRailItem({ className, icon: Icon, iconSrc, label, active = false, badge, ...props }: IconRailItemProps) {
   return (
     <button
       type="button"
@@ -43,7 +46,11 @@ function IconRailItem({ className, icon: Icon, label, active = false, badge, ...
       {...props}
     >
       {active ? <span aria-hidden className="absolute left-0 h-5 w-[3px] -translate-x-1.5 rounded-full bg-ion-deep" /> : null}
-      <Icon className="size-4" strokeWidth={1.5} />
+      {iconSrc ? (
+        <img data-slot="icon-rail-item-image" src={iconSrc} alt="" draggable={false} className={cn("size-6 rounded-md object-contain", !active && "opacity-80")} />
+      ) : Icon ? (
+        <Icon className="size-4" strokeWidth={1.5} />
+      ) : null}
       {badge ? (
         <span
           aria-hidden

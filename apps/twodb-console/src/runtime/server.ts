@@ -647,6 +647,32 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
       );
     });
   }
+  // Per-plugin sidebar icon (manifest `ui.icon`, an SVG inside the package). Served as an image only: the CSP sandbox
+  // stops any script in a hand-crafted SVG from running if the URL is opened directly.
+  app.get("/plugin-assets/:id/icon.svg", async (req, reply) => {
+    const identity = await user(req, reply);
+    if (!identity) return;
+    const row = await db
+      .selectFrom("installed_plugin")
+      .selectAll()
+      .where("id", "=", (req.params as any).id)
+      .executeTakeFirst();
+    if (!row) return reply.code(404).send({ error: "not_found" });
+    const { resolveInstalledArtifact } = await import("../installer/local.js");
+    const resolved = await resolveInstalledArtifact(row.artifact_root ?? row.source);
+    if (resolved.digest !== row.artifact_digest) return reply.code(409).send({ error: "artifact_integrity_failed" });
+    if (!resolved.iconEntry || !/\.svg$/i.test(resolved.iconEntry)) return reply.code(404).send({ error: "icon_not_found" });
+    const requestedVersion = (req.query as { v?: unknown }).v;
+    const versioned = typeof requestedVersion === "string" && requestedVersion === row.artifact_digest;
+    reply.header("etag", `"${row.artifact_digest}"`).header("vary", "cookie");
+    if (req.headers["if-none-match"] === `"${row.artifact_digest}"`) return reply.code(304).send();
+    return reply
+      .header("cache-control", versioned ? "private, max-age=31536000, immutable" : "private, no-cache")
+      .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+      .header("x-content-type-options", "nosniff")
+      .type("image/svg+xml")
+      .send(await fs.readFile(resolved.iconEntry));
+  });
   app.get("/api/openapi.json", async (req, reply) => {
     const identity = await user(req, reply);
     if (!identity) return;
