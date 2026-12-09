@@ -91,6 +91,13 @@ describe("OpenAPI console documentation", { skip: !enabled }, () => {
       await cdp.send("WebAuthn.addVirtualAuthenticator", {
         options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
       });
+      const legacyEntry = await page.request.get(`http://localhost:${port}/assets/main-BAcPq38o.js`, { headers: { accept: "*/*" }, maxRedirects: 0 });
+      assert.equal(legacyEntry.status(), 307);
+      assert.equal(legacyEntry.headers().location, "/assets/main.js");
+      assert.match(legacyEntry.headers()["cache-control"], /no-store/);
+      const recoveredEntry = await page.request.get(`http://localhost:${port}/assets/main-BAcPq38o.js`, { headers: { accept: "*/*" } });
+      assert.equal(recoveredEntry.status(), 200);
+      assert.match(recoveredEntry.headers()["content-type"], /javascript/);
       const staleAsset = await page.request.get(`http://localhost:${port}/assets/redoc-obsolete-build.js`, { headers: { accept: "*/*" } });
       assert.equal(staleAsset.status(), 404);
       assert.match(staleAsset.headers()["content-type"], /^application\/json/);

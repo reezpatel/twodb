@@ -96,7 +96,12 @@ test("decode repository + CRUD handlers", { skip: !url }, async () => {
     assert.equal(mem.sessionId, s.id);
     assert.equal((yield* call("memories.list", { sessionId: s.id })).length, 1);
     const dir = yield* call("directories.create", { runner: "r", path: "/d" });
-    assert.equal((yield* Effect.flip(call("directories.create", { runner: "r", path: "/d" }))).code, "conflict");
+    assert.deepEqual(
+      yield* call("directories.create", { runner: "r", path: "/d" }),
+      dir,
+      "existing registration resumes setup instead of blocking the default session",
+    );
+    assert.equal((yield* repo.listDirectories("w1")).length, 1);
     const dirs = yield* call("directories.list", {});
     assert.equal(dirs[0].id, dir.id);
 

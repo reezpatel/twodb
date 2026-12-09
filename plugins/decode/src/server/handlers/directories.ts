@@ -1,5 +1,4 @@
 import { Effect } from "effect";
-import { HostError } from "@twodb/plugin-sdk/server";
 import { invalid, notFound } from "../errors.js";
 import { checkpointOut, directoryOut } from "../domain/serializers.js";
 import { resolveSpace } from "../scope.js";
@@ -28,8 +27,9 @@ export const directoryHandlers: Record<string, Handler> = {
       if (!runner || !path) return yield* Effect.fail(invalid("runner and path required"));
       const spaceId = resolveSpace(scope, body.spaceId);
       const existing = yield* repo.getDirectoryByPath(workspaceId, runner, path);
-      // Legacy 409 also carried the existing row; the UI offers to resume setup.
-      if (existing) return yield* Effect.fail(new HostError({ code: "conflict", message: "directory already registered", retryable: false }));
+      // A previous attempt can save the directory before its first session
+      // fails. Return that registration so every caller can resume setup.
+      if (existing) return directoryOut(existing);
       const row = yield* repo.createDirectory({
         workspaceId,
         spaceId,
