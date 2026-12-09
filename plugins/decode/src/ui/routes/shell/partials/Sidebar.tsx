@@ -84,6 +84,34 @@ interface DirGroup {
   sessions: SessionInfo[];
 }
 
+export function directoryGroups(directories: DirectoryInfo[], sessions: SessionInfo[], archiveMode: boolean): DirGroup[] {
+  const filtered = sessions.filter((s) => !s.agentId && !!s.archivedAt === archiveMode);
+
+  // Bucket sessions under their registered directory (by runner:path); unmatched → legacy.
+  const byPath = new Map(directories.map((d) => [`${d.runner}:${d.path}`, d]));
+  const buckets = new Map<string, SessionInfo[]>();
+  for (const s of filtered) {
+    const key = `${s.runner}:${s.directory}`;
+    const list = buckets.get(key) ?? [];
+    list.push(s);
+    buckets.set(key, list);
+  }
+  const out: DirGroup[] = [];
+  for (const d of directories) {
+    const key = `${d.runner}:${d.path}`;
+    const sessions = buckets.get(key) ?? [];
+    if (archiveMode && sessions.length === 0) continue; // the archive view lists only archived sessions
+    out.push({ dir: d, key, label: d.title, sessions: [...sessions].sort(byMarkerThenRecency) });
+  }
+  // Sessions with no registered directory (legacy / ad-hoc paths).
+  for (const [key, sessions] of buckets) {
+    if (byPath.has(key)) continue;
+    const first = sessions[0];
+    out.push({ dir: null, key, label: first ? `${first.runner} · ${first.directory}` : key, sessions: [...sessions].sort(byMarkerThenRecency) });
+  }
+  return out;
+}
+
 /** Left sidebar: registered directories as sections, each with a `+` to start a session. */
 export function Sidebar(props: SidebarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -112,36 +140,7 @@ export function Sidebar(props: SidebarProps) {
     });
   const { width, Handle } = useResizableWidth("decode.sidebar.left", 256, 180, 480);
 
-  // Sessions run by the directory agent only — sessions with a custom agent live on that agent's Sessions tab.
-  const directorySessions = useMemo(() => props.sessions.filter((s) => !s.agentId), [props.sessions]);
-
-  const groups = useMemo<DirGroup[]>(() => {
-    const filtered = directorySessions.filter((s) => !!s.archivedAt === archiveMode);
-
-    // Bucket sessions under their registered directory (by runner:path); unmatched → legacy.
-    const byPath = new Map(props.directories.map((d) => [`${d.runner}:${d.path}`, d]));
-    const buckets = new Map<string, SessionInfo[]>();
-    for (const s of filtered) {
-      const key = `${s.runner}:${s.directory}`;
-      const list = buckets.get(key) ?? [];
-      list.push(s);
-      buckets.set(key, list);
-    }
-    const out: DirGroup[] = [];
-    for (const d of props.directories) {
-      const key = `${d.runner}:${d.path}`;
-      const sessions = buckets.get(key) ?? [];
-      if (sessions.length === 0) continue; // hide empty directories
-      out.push({ dir: d, key, label: d.title, sessions: [...sessions].sort(byMarkerThenRecency) });
-    }
-    // Sessions with no registered directory (legacy / ad-hoc paths).
-    for (const [key, sessions] of buckets) {
-      if (byPath.has(key)) continue;
-      const first = sessions[0];
-      out.push({ dir: null, key, label: first ? `${first.runner} · ${first.directory}` : key, sessions: [...sessions].sort(byMarkerThenRecency) });
-    }
-    return out;
-  }, [directorySessions, props.directories, archiveMode]);
+  const groups = useMemo<DirGroup[]>(() => directoryGroups(props.directories, props.sessions, archiveMode), [props.directories, props.sessions, archiveMode]);
   // Search covers every session, including those with custom agents.
   const searchable = useMemo(() => props.sessions.filter((s) => !s.archivedAt), [props.sessions]);
 
