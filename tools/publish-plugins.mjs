@@ -10,14 +10,18 @@ const registry = "https://registry.npmjs.org";
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const direct = args.includes("--direct");
-const positional = args.filter((argument) => !["--dry-run", "--direct"].includes(argument));
+const pluginIndex = args.indexOf("--plugins");
+const pluginSelection = pluginIndex === -1 ? undefined : args[pluginIndex + 1];
+if (pluginIndex !== -1 && (!pluginSelection || pluginSelection.startsWith("-"))) throw new Error("--plugins requires a comma-separated, non-empty plugin list");
+const positional = args.filter((argument, index) => !["--dry-run", "--direct"].includes(argument) && argument !== "--plugins" && index !== pluginIndex + 1);
 const version = positional[0];
 
 if (args.includes("--help") || args.includes("-h")) {
-  console.log(`Usage: pnpm run publish <version> [--dry-run]
+  console.log(`Usage: pnpm run publish <version> [--plugins <names>] [--dry-run] [--direct]
 
 Build and publish every plugin in tools/release-plugins.txt to npmjs.org as
-@twodb/plugin-<name>@<version>. Stable releases use the latest dist-tag;
+@twodb/plugin-<name>@<version>. Pass --plugins with a comma-separated subset
+for selective CI releases. Stable releases use the latest dist-tag;
 prereleases use next. The version may be X.Y.Z or X.Y.Z-prerelease.
 
 Authenticate with 'npm login --registry=${registry}' or set NPM_TOKEN.
@@ -25,7 +29,7 @@ Use --dry-run to build and inspect packages without uploading them.`);
   process.exit(0);
 }
 if (
-  args.some((argument) => argument.startsWith("-") && !["--dry-run", "--direct"].includes(argument)) ||
+  args.some((argument) => argument.startsWith("-") && !["--dry-run", "--direct", "--plugins"].includes(argument)) ||
   positional.length !== 1 ||
   !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(version ?? "")
 ) {
@@ -34,6 +38,23 @@ if (
 }
 
 const plugins = await releasePlugins();
+if (pluginSelection !== undefined) {
+  const requested = [
+    ...new Set(
+      pluginSelection
+        .split(",")
+        .map((plugin) => plugin.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const unknown = requested.filter((plugin) => !plugins.includes(plugin));
+  if (!requested.length || unknown.length) throw new Error(`Unknown release plugins: ${unknown.join(", ") || "none"}`);
+  plugins.splice(0, plugins.length, ...requested);
+}
+if (!plugins.length) {
+  console.log("No plugins changed; skipping npm publication.");
+  process.exit(0);
+}
 
 const pnpmCommand = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 const run = (command, commandArgs, options = {}) =>
