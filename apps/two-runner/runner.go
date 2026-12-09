@@ -350,14 +350,42 @@ func (r *runner) doJobCreate(f frame) {
 	r.jobs[jobID] = &jobHandle{process: cmd.Process, stdin: stdin}
 	r.jobsMu.Unlock()
 
+	// Sequence numbers are per job, shared by both streams: initialise once here, not per pump
+	// (a pump resetting it would race with the other stream's lines).
+	r.seqMu.Lock()
+	r.nextSeq[jobID] = 0
+	r.seqMu.Unlock()
+	// cmd.Wait closes the pipes, so a fast command's output could be dropped if it ran before the pumps had
+	// read it (exec docs: all reads must complete before Wait). Wait for the process itself, let the pumps
+	// drain (bounded: a backgrounded child may keep the pipe open forever), then close the pipes.
+	pumpsDone := make(chan struct{})
+	var pumps sync.WaitGroup
+	pumps.Add(2)
 	go func() {
+		defer pumps.Done()
 		r.pumpJob(jobID, "stdout", stdout)
 	}()
 	go func() {
+		defer pumps.Done()
 		r.pumpJob(jobID, "stderr", stderr)
 	}()
 	go func() {
-		exit := exitCode(cmd.Wait())
+		pumps.Wait()
+		close(pumpsDone)
+	}()
+	go func() {
+		state, werr := cmd.Process.Wait()
+		select {
+		case <-pumpsDone:
+		case <-time.After(2 * time.Second):
+		}
+		_ = stdout.Close()
+		_ = stderr.Close()
+		_ = stdin.Close()
+		exit := -1
+		if werr == nil {
+			exit = state.ExitCode()
+		}
 		r.jobsMu.Lock()
 		if h := r.jobs[jobID]; h != nil {
 			h.stdinClosed = true
@@ -403,9 +431,6 @@ func (r *runner) doJobInput(f frame) {
 }
 
 func (r *runner) pumpJob(jobID, stream string, rd interface{ Read([]byte) (int, error) }) {
-	r.seqMu.Lock()
-	r.nextSeq[jobID] = 0
-	r.seqMu.Unlock()
 	buf := make([]byte, 8192)
 	var carry []byte
 	for {
