@@ -12,7 +12,7 @@ export type PluginSummary = {
   assetVersion: string;
   trust?: string;
   description?: string;
-  ui?: { route: string; entry: string; styles?: string } | null;
+  ui?: { route: string; entry: string; styles?: string; icon?: string } | null;
 };
 
 export type PluginDetails = PluginSummary & {

@@ -211,7 +211,7 @@ describe("real Chromium console auth and microfrontend", { skip: !enabled }, () 
 
       const pluginAssetRequests: string[] = [];
       const recordAssetRequest = (request: any) => {
-        if (request.url().includes("/plugin-assets/demo/")) pluginAssetRequests.push(request.url());
+        if (request.url().includes("/plugin-assets/demo/ui.js")) pluginAssetRequests.push(request.url());
       };
       page.on("request", recordAssetRequest);
       page.on("requestfinished", recordAssetRequest);
@@ -221,11 +221,25 @@ describe("real Chromium console auth and microfrontend", { skip: !enabled }, () 
       (serviceWorker as any).on("request", recordAssetRequest);
       await page.getByTitle("Demo Notes").click();
       await page.locator("h2").filter({ hasText: "Demo Notes" }).waitFor();
+      const pluginIcon = page.getByTitle("Demo Notes").locator('[data-slot="icon-rail-item-image"]');
+      assert.match((await pluginIcon.getAttribute("src")) ?? "", /\/plugin-assets\/demo\/icon\.svg\?v=[a-f0-9]{64}$/);
+      await page.waitForFunction(() => {
+        const image = document.querySelector<HTMLImageElement>('img[data-slot="icon-rail-item-image"]');
+        return Boolean(image?.complete && image.naturalWidth > 0);
+      });
+      assert.equal(await page.locator('[data-slot="space-footer"]').count(), 0);
+      await page.getByRole("button", { name: "User and workspace", exact: true }).click();
+      const spacesSection = page.locator('[data-slot="console-user-popover"]').getByText("Spaces", { exact: true });
+      const workspaceSection = page.locator('[data-slot="console-user-popover"]').getByText("Workspace", { exact: true });
+      assert.ok((await spacesSection.boundingBox())!.y > (await workspaceSection.boundingBox())!.y);
       await page.getByRole("button", { name: "Select spaces", exact: true }).click();
       const firstSpace = page.getByRole("group", { name: "Spaces", exact: true }).getByRole("checkbox").first();
       await firstSpace.waitFor();
       if ((await firstSpace.getAttribute("aria-checked")) !== "true") await firstSpace.click();
       await page.keyboard.press("Escape");
+      await page.locator('[data-slot="space-picker-popover"]').waitFor({ state: "detached" });
+      await page.keyboard.press("Escape");
+      await page.locator('[data-slot="console-user-popover"]').waitFor({ state: "detached" });
       await page.getByRole("button", { name: "Create a sample note" }).click();
       await page.locator("pre").filter({ hasText: "Microfrontend note" }).waitFor({ timeout: 10_000 });
       const note = JSON.parse(await page.locator("pre").innerText());
@@ -269,8 +283,9 @@ describe("real Chromium console auth and microfrontend", { skip: !enabled }, () 
         const cache = await (globalThis as any).caches.open("twodb-console-plugin-assets-v1");
         return (await cache.keys()).map((request: any) => request.url).sort();
       });
-      assert.equal(pluginCache.length, 1);
-      assert.ok(pluginCache.every((url: string) => /\/plugin-assets\/demo\/ui\.js\?v=[a-f0-9]{64}$/.test(url)));
+      assert.equal(pluginCache.length, 2);
+      assert.ok(pluginCache.some((url: string) => /\/plugin-assets\/demo\/ui\.js\?v=[a-f0-9]{64}$/.test(url)));
+      assert.ok(pluginCache.some((url: string) => /\/plugin-assets\/demo\/icon\.svg\?v=[a-f0-9]{64}$/.test(url)));
       assert.deepEqual(errors, []);
       const manifest = await page.evaluate(async () => (await (await fetch("/manifest.webmanifest")).json()) as { icons: unknown[] });
       assert.ok(Array.isArray(manifest.icons));

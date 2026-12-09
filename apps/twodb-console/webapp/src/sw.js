@@ -12,7 +12,7 @@ const CACHE_VERSION = "__TWODB_SHELL_VERSION__";
 const SHELL_CACHE = `twodb-console-shell-${CACHE_VERSION}`;
 const CACHE_PREFIX = "twodb-console-shell-";
 const PLUGIN_CACHE = "twodb-console-plugin-assets-v1";
-const PLUGIN_ASSET = /^\/plugin-assets\/([a-z][a-z0-9-]{0,62})\/(ui\.js|ui\.css)$/;
+const PLUGIN_ASSET = /^\/plugin-assets\/([a-z][a-z0-9-]{0,62})\/(ui\.js|ui\.css|icon\.svg)$/;
 const ARTIFACT_VERSION = /^[a-f0-9]{64}$/;
 const SHELL = Object.freeze([
   "/assets/main.js",
@@ -97,7 +97,11 @@ async function cacheVersionedPlugin(request, url) {
     // Storage remains private to this browser profile and is never shared.
     const response = await fetch(request, { credentials: "include" });
     const contentType = response.headers.get("content-type") ?? "";
-    const validType = url.pathname.endsWith(".js") ? /(?:text|application)\/javascript/i.test(contentType) : /text\/css/i.test(contentType);
+    const validType = url.pathname.endsWith(".js")
+      ? /(?:text|application)\/javascript/i.test(contentType)
+      : url.pathname.endsWith(".svg")
+        ? /image\/svg\+xml/i.test(contentType)
+        : /text\/css/i.test(contentType);
     const privateResponse = /(?:^|,)\s*private(?:\s|,|$)/i.test(response.headers.get("cache-control") ?? "");
     if (response.ok && !response.redirected && response.type !== "opaqueredirect" && validType && privateResponse) {
       await cache.put(request, response.clone());

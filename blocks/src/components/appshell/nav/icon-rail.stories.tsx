@@ -13,6 +13,22 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const SVG = (fill: string) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${fill}"/></svg>`)}`;
+
+/** Items can carry a full-colour image (a plugin's own SVG) instead of a monochrome icon. */
+export const ImageIcons: Story = {
+  render: () => (
+    <div className="h-64 bg-paper">
+      <IconRail>
+        <IconRailItem icon={LayoutDashboard} label="Home" />
+        <IconRailItem iconSrc={SVG("#202a23")} label="Decode" active />
+        <IconRailItem iconSrc={SVG("#3b5bdb")} label="Mail" />
+      </IconRail>
+    </div>
+  ),
+};
+
 export const Default: Story = {
   render: () => {
     const [active, setActive] = React.useState("home");

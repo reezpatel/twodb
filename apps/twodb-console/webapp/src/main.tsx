@@ -12,7 +12,6 @@ import { PluginSettings } from "./plugins/PluginSettings";
 import type { PluginSummary as Plugin, RpcInvocationContext } from "./plugins/types";
 import { ConsoleSignIn } from "./ConsoleSignIn";
 import { ConsoleUserPopover } from "./ConsoleUserPopover";
-import { SpaceFooter } from "./SpaceFooter";
 import { registerFirstPasskey, signInWithPasskey, authClient } from "./auth";
 import { clearPluginCaches, usePwa } from "./pwa";
 import "./styles.css";
@@ -385,6 +384,9 @@ function App() {
           <IconRailItem
             key={plugin.id}
             icon={StickyNote}
+            iconSrc={
+              plugin.ui?.icon ? `/plugin-assets/${encodeURIComponent(plugin.id)}/icon.svg?v=${encodeURIComponent(plugin.assetVersion ?? "")}` : undefined
+            }
             label={plugin.name}
             active={!admin && active === plugin.id}
             onClick={() => {
@@ -404,6 +406,9 @@ function App() {
           userName={session.user.name}
           workspaceId={workspaceId}
           workspaces={session.workspaces}
+          spaces={spaces}
+          spaceIds={spaceIds}
+          onSpaceChange={setSpaceIds}
           canInstall={pwa.canInstall}
           signingOut={signingOut}
           onWorkspaceChange={setWorkspaceId}
@@ -581,7 +586,6 @@ function App() {
           )
         )}
       </main>
-      <SpaceFooter spaces={spaces} selected={spaceIds} onChange={setSpaceIds} />
     </div>
   );
 }
