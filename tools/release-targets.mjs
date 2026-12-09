@@ -137,7 +137,7 @@ async function main() {
     ? selectReleaseTargets(await changedFiles(options.base, options.head), { plugins, packages: await workspacePackages() })
     : { console: true, plugins };
   if (options["github-output"]) {
-    await appendFile(options["github-output"], `console=${targets.console}\nplugins=${targets.plugins.join(" ")}\n`);
+    await appendFile(options["github-output"], `console=${targets.console}\nplugins=${targets.plugins.join(",")}\n`);
   }
   if (options["plugins-file"]) {
     await writeFile(options["plugins-file"], targets.plugins.length ? `${targets.plugins.join("\n")}\n` : "");
