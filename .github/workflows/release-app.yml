@@ -81,11 +81,8 @@ jobs:
             pnpm --dir "plugins/$plugin/.release" publish --access public --no-git-checks
           done < tools/release-plugins.txt
 
-      - name: Publish plugins to npmjs
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: pnpm run publish "$RELEASE_VERSION"
-
+      # GHCR deployments use the plugins bundled in the image. Do not hold the
+      # control image behind npm's manual staged-release approval.
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3 # zizmor: ignore[unpinned-uses]
 
@@ -117,3 +114,22 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=twodb-control
           cache-to: type=gha,mode=max,scope=twodb-control
+
+  # npm staging is independent of GHCR. A maintainer may approve the staged
+  # packages later with 2FA; Trinity never waits for or installs from them.
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4 # zizmor: ignore[unpinned-uses]
+        with:
+          persist-credentials: false
+      - name: Publish plugins to npmjs
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          RELEASE_VERSION: ${{ github.ref_name }}
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.11.0 --activate
+          pnpm install --frozen-lockfile
+          pnpm run publish "${RELEASE_VERSION#v}"
