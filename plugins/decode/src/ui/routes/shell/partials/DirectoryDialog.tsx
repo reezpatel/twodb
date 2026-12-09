@@ -152,6 +152,8 @@ export function DirectoryDialog(props: DirectoryDialogProps) {
   const [loadClaude, setLoadClaude] = useState(d?.projectSettings?.loadClaude ?? false);
   const [loadAgentsMd, setLoadAgentsMd] = useState(d?.projectSettings?.loadAgentsMd ?? true);
   const [spaces, setSpaces] = useState<SpaceInfo[]>([]);
+  const [spacesLoaded, setSpacesLoaded] = useState(false);
+  const [spacesError, setSpacesError] = useState(false);
   const [spaceId, setSpaceId] = useState(d?.spaceId ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -161,9 +163,13 @@ export function DirectoryDialog(props: DirectoryDialogProps) {
       .listSpaces()
       .then((list) => {
         setSpaces(list);
+        setSpacesLoaded(true);
         setSpaceId((cur) => (cur && list.some((s) => s.id === cur) ? cur : (list[0]?.id ?? cur)));
       })
-      .catch(() => setSpaces([]));
+      .catch(() => {
+        setSpaces([]);
+        setSpacesError(true);
+      });
   }, []);
 
   useEffect(() => {
@@ -298,16 +304,19 @@ export function DirectoryDialog(props: DirectoryDialogProps) {
                 <select
                   value={spaceId}
                   onChange={(e) => setSpaceId(e.target.value)}
-                  disabled={spaces.length === 0}
+                  disabled={!spacesLoaded || spaces.length === 0}
                   className="h-9 min-w-40 rounded-md bg-surface-muted px-2 text-[13px] text-ink outline-none focus:ring-1 focus:ring-outline-strong disabled:opacity-60"
                 >
-                  {spaces.length === 0 ? <option value="">default</option> : null}
+                  {!spacesLoaded && !spacesError ? <option value="">Loading Spaces…</option> : null}
+                  {spacesError ? <option value="">Unable to load Spaces</option> : null}
+                  {spacesLoaded && spaces.length === 0 ? <option value="">No Spaces available</option> : null}
                   {spaces.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
                     </option>
                   ))}
                 </select>
+                {spacesError ? <p className="text-[12px] text-destructive">Unable to load the workspace Spaces. Close and try again.</p> : null}
               </div>
               <div className="flex items-center justify-between gap-3">
                 <div>

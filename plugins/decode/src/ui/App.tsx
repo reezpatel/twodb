@@ -153,6 +153,7 @@ function Shell() {
     message?: string;
     directoryId?: string;
     agentId?: string;
+    spaceId?: string;
   }) => {
     const s = await artisanClient.createSession(input);
     setNewOpen(false);
@@ -169,6 +170,7 @@ function Shell() {
       runner: dir.runner,
       directory: dir.path,
       directoryId: dir.id,
+      spaceId: dir.spaceId,
       model: dir.defaultModel ?? catalog.models[0]?.id ?? "",
       title: `session-${Date.now().toString(36).slice(-4)}`,
     });

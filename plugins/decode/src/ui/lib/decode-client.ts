@@ -524,9 +524,12 @@ export const artisanClient = {
     return rpc("runners.list", {});
   },
 
-  /** Spaces come straight from the console context (no registry call). */
+  /** All workspace Spaces, independent of the console's current view filter. */
   async listSpaces(): Promise<SpaceInfo[]> {
-    return getHost().spaceIds.map((id) => ({ id, name: id }));
+    const response = await fetch(`/api/spaces?workspaceId=${encodeURIComponent(getHost().workspaceId)}`, { credentials: "include" });
+    if (!response.ok) throw new Error("Unable to load Spaces");
+    const body = (await response.json()) as { spaces?: SpaceInfo[] };
+    return body.spaces ?? [];
   },
 
   getAgent(id: string): Promise<AgentInfo> {

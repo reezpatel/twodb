@@ -29,11 +29,15 @@ export const scopeOf = (invocation: PluginInvocation): Scope => ({
   userId: invocation.actor.userId,
 });
 
-/** Space a new record lands in: the payload's `spaceId` when the invocation allows it, else the first allowed (or "default" for all-Space actors). */
+/**
+ * Explicit record assignment wins over the console's current Space view filter.
+ * The filter is not a permission boundary in Decode: its records are workspace-wide
+ * and the console lists every Space for directory assignment. Omitted assignments
+ * keep the old fallback to the first selected Space.
+ */
 export const resolveSpace = (scope: Scope, requested?: unknown): string => {
   const want = typeof requested === "string" && requested ? requested : undefined;
-  if (want && (scope.allSpaces || scope.spaceIds.includes(want))) return want;
-  return scope.spaceIds[0] ?? want ?? DEFAULT_SPACE;
+  return want ?? scope.spaceIds[0] ?? DEFAULT_SPACE;
 };
 
 export const allowsSpace = (scope: Scope, spaceId: string): boolean => scope.allSpaces || scope.spaceIds.includes(spaceId);
