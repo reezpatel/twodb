@@ -693,7 +693,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     // Older library builds emitted a hashed entry stub which imported main.js.
     // Preserve those already-installed shells by directing only the stable
     // entry alias (not arbitrary chunks) to the current full entry bundle.
-    if (req.method === "GET" && /^\/assets\/main-[A-Za-z0-9_-]+\.js$/.test(pathname))
+    if (["GET", "HEAD"].includes(req.method) && /^\/assets\/main-[A-Za-z0-9_-]+\.js$/.test(pathname))
       return reply.code(307).header("cache-control", "no-store").header("location", "/assets/main.js").send();
     // SPA history routes return HTML; asset paths never do. In particular an
     // obsolete lazy chunk must not be interpreted as an HTML module script.

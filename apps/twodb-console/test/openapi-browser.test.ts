@@ -95,6 +95,9 @@ describe("OpenAPI console documentation", { skip: !enabled }, () => {
       assert.equal(legacyEntry.status(), 307);
       assert.equal(legacyEntry.headers().location, "/assets/main.js");
       assert.match(legacyEntry.headers()["cache-control"], /no-store/);
+      const legacyEntryHead = await page.request.head(`http://localhost:${port}/assets/main-BAcPq38o.js`, { maxRedirects: 0 });
+      assert.equal(legacyEntryHead.status(), 307);
+      assert.equal(legacyEntryHead.headers().location, "/assets/main.js");
       const recoveredEntry = await page.request.get(`http://localhost:${port}/assets/main-BAcPq38o.js`, { headers: { accept: "*/*" } });
       assert.equal(recoveredEntry.status(), 200);
       assert.match(recoveredEntry.headers()["content-type"], /javascript/);
