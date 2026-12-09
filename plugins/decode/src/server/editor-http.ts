@@ -1,4 +1,5 @@
 import type * as http from "node:http";
+import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { Effect } from "effect";
 import type { PluginInvocation } from "@twodb/plugin-protocol";
@@ -57,7 +58,7 @@ async function readBody(request: http.IncomingMessage): Promise<Buffer | null> {
 }
 
 /** Script injected right after `<head>`: replaces `WebSocket` for same-origin editor sockets. */
-export function buildShim(config: { runner: string; workspaceId: string; spaceIds: string[]; prefix: string; port: number }): string {
+export function buildShim(config: { runner: string; workspaceId: string; spaceIds: string[]; prefix: string; port: number }, nonce?: string): string {
   const cfg = JSON.stringify(config).replace(/</g, "\\u003c");
   const body = `(() => {
   const cfg = ${cfg};
@@ -116,7 +117,19 @@ export function buildShim(config: { runner: string; workspaceId: string; spaceId
   }
   window.WebSocket = EditorSocket;
 })();`;
-  return `<script>${body}</script>`;
+  return `<script${nonce ? ` nonce="${nonce}"` : ""}>${body}</script>`;
+}
+
+/** Allow our injected inline script under the page's CSP: add its sha256 to `script-src` (and report the nonce, if any, so the tag can carry it). */
+export function allowShimInCsp(csp: string, shim: string): { csp: string; nonce?: string } {
+  const body = shim.replace(/^<script[^>]*>/, "").replace(/<\/script>$/, "");
+  const hash = `'sha256-${createHash("sha256").update(body, "utf8").digest("base64")}'`;
+  const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
+  const next = csp
+    .split(";")
+    .map((d) => (/^\s*script-src(\s|$)/.test(d) && !d.includes("'unsafe-inline'") ? `${d} ${hash}` : d))
+    .join(";");
+  return { csp: next, nonce };
 }
 
 /** Rewrites code-server HTML so root-relative workbench assets resolve through the console prefix and injects the shim. */
@@ -191,12 +204,19 @@ async function handle(
   let result: { status: number; headers: Record<string, string>; body: string } | undefined;
   try {
     for (let redirect = 0; redirect < 4; redirect++) {
-      const attempt = await proxy(session.runner, {
-        port: EDITOR_PORT,
-        method: request.method ?? "GET",
-        path: proxyPath,
-        headers,
-        bodyBase64: body?.toString("base64") ?? "",
+      const send1 = () =>
+        proxy(session.runner, {
+          port: EDITOR_PORT,
+          method: request.method ?? "GET",
+          path: proxyPath,
+          headers,
+          bodyBase64: body?.toString("base64") ?? "",
+        });
+      // Idempotent reads get one retry: large workbench bundles occasionally fail on a cold runner link.
+      const attempt = await send1().catch(async (e) => {
+        if (!["GET", "HEAD"].includes(request.method ?? "GET")) throw e;
+        await new Promise((r) => setTimeout(r, 400));
+        return send1();
       });
       const loc = attempt.headers["location"];
       if (attempt.status >= 300 && attempt.status < 400 && loc) {
@@ -231,7 +251,16 @@ async function handle(
   if (result.status === 200 && /\/stable-[a-z0-9]+\//.test(rest) && /\/(static|node_modules)\//.test(rest) && !out["cache-control"])
     out["cache-control"] = "private, max-age=86400";
   if ((out["content-type"] ?? "").startsWith("text/html")) {
-    const shim = buildShim({ runner: session.runner, workspaceId, spaceIds, prefix, port: EDITOR_PORT });
+    const cfg = { runner: session.runner, workspaceId, spaceIds, prefix, port: EDITOR_PORT };
+    let shim = buildShim(cfg);
+    // code-server's CSP only allows its own inline scripts: whitelist ours by hash (the shim is deterministic per session).
+    const cspKey = out["content-security-policy"] ? "content-security-policy" : undefined;
+    if (cspKey) {
+      const allowed = allowShimInCsp(out[cspKey]!, shim);
+      out[cspKey] = allowed.csp;
+      if (allowed.nonce) shim = buildShim(cfg, allowed.nonce);
+      // a nonce changes the tag, not the script body, so the hash stays valid either way
+    }
     buf = Buffer.from(rewriteHtml(buf.toString("utf8"), prefix, shim), "utf8");
     out["cache-control"] = "no-store";
   }
