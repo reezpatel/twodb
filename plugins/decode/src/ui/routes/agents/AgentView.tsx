@@ -247,7 +247,7 @@ function ConfigTab({
     setErr(null);
     try {
       const compaction = { compactPercent: pct, compactTokens: tok };
-      await onSave(fixed ? { tools, model, ...compaction } : { tools, model, runner, directory, spaceIds, ...compaction });
+      await onSave(fixed ? { tools, model, spaceIds, ...compaction } : { tools, model, runner, directory, spaceIds, ...compaction });
       setFlash(true);
       setTimeout(() => setFlash(false), 1500);
     } catch (e) {
@@ -321,9 +321,9 @@ function ConfigTab({
             <div className={row}>
               <div className="shrink-0">
                 <div className="text-[13px] text-ink">Spaces</div>
-                <div className="text-[12px] text-ink-muted">{fixed ? "Fixed for directory agents." : "Visible in every space you select."}</div>
+                <div className="text-[12px] text-ink-muted">Visible in every space you select.</div>
               </div>
-              <SpaceMultiSelect spaces={spaces} value={spaceIds} onChange={setSpaceIds} disabled={fixed} />
+              <SpaceMultiSelect spaces={spaces} value={spaceIds} onChange={setSpaceIds} />
             </div>
           }
         </div>

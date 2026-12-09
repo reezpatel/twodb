@@ -1,8 +1,8 @@
 name: Release control plane and plugins
 
-# Push vX.Y.Z to publish:
-#   ghcr.io/<owner>/twodb-control:X.Y.Z and :latest
-#   @<owner>/plugin-<name>:X.Y.Z for every plugin in tools/release-plugins.txt on GitHub Packages
+# Push vX.Y.Z to publish only artifacts changed since the previous version tag:
+#   ghcr.io/<owner>/twodb-control:X.Y.Z when the Console or its dependencies changed
+#   @<owner>/plugin-<name>:X.Y.Z for changed plugins (and dependents of shared changes)
 # Legacy per-app Docker images are intentionally no longer published.
 
 on:
@@ -21,6 +21,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4 # zizmor: ignore[unpinned-uses]
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Validate release tag
@@ -30,6 +31,19 @@ jobs:
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "RELEASE_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           echo "PLUGIN_SCOPE=@${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+
+      - name: Select changed release artifacts
+        id: targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 'HEAD^' || true)"
+          args=()
+          if [[ -n "$previous" ]]; then args+=(--base "${previous}^{}"); fi
+          node tools/release-targets.mjs --head "$GITHUB_SHA" \
+            --github-output "$GITHUB_OUTPUT" \
+            --plugins-file "$GITHUB_WORKSPACE/.release-plugins.txt" "${args[@]}"
+          node --test tools/release-targets.test.mjs
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4 # zizmor: ignore[unpinned-uses]
@@ -47,46 +61,64 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build control plane and plugins
+      - name: Build shared plugin packages
+        if: steps.targets.outputs.console == 'true' || steps.targets.outputs.plugins != ''
+        run: pnpm --filter '@twodb/plugin-sdk...' build
+
+      - name: Build changed plugins
+        if: steps.targets.outputs.plugins != ''
+        shell: bash
         run: |
-          pnpm --filter '@twodb/plugin-sdk...' build
+          set -euo pipefail
           while read -r plugin; do
             pnpm --filter "@twodb/plugin-$plugin" build
-          done < tools/release-plugins.txt
+          done < "$GITHUB_WORKSPACE/.release-plugins.txt"
 
-      - name: Test plugins
+      - name: Test release packages
+        if: steps.targets.outputs.console == 'true' || steps.targets.outputs.plugins != ''
+        shell: bash
         run: |
+          set -euo pipefail
           pnpm --filter @twodb/plugin-protocol test
           pnpm --filter @twodb/plugin-sdk test
           while read -r plugin; do
             pnpm --filter "@twodb/plugin-$plugin" test
-          done < tools/release-plugins.txt
+          done < "$GITHUB_WORKSPACE/.release-plugins.txt"
 
-      - name: Prepare plugin packages
+      - name: Prepare changed plugin packages
+        if: steps.targets.outputs.plugins != ''
+        shell: bash
         run: |
+          set -euo pipefail
           while read -r plugin; do
             node tools/prepare-plugin-package.mjs "plugins/$plugin" "$RELEASE_VERSION" "$GITHUB_REPOSITORY"
-          done < tools/release-plugins.txt
+          done < "$GITHUB_WORKSPACE/.release-plugins.txt"
 
-      - name: Publish plugins to GitHub Packages
+      - name: Publish changed plugins to GitHub Packages
+        if: steps.targets.outputs.plugins != ''
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
         run: |
+          set -euo pipefail
           while read -r plugin; do
             if gh api "users/$GITHUB_REPOSITORY_OWNER/packages/npm/plugin-$plugin/versions/$RELEASE_VERSION" >/dev/null 2>&1; then
               echo "Skipping ${PLUGIN_SCOPE}/plugin-$plugin@$RELEASE_VERSION: already published."
               continue
             fi
             pnpm --dir "plugins/$plugin/.release" publish --access public --no-git-checks
-          done < tools/release-plugins.txt
+          done < "$GITHUB_WORKSPACE/.release-plugins.txt"
 
       # GHCR deployments use the plugins bundled in the image. Do not hold the
-      # control image behind npm's manual staged-release approval.
+      # control image behind npm's manual staged-release approval. Plugin-only
+      # releases do not build or move the Console image's `latest` tag.
       - name: Set up Docker Buildx
+        if: steps.targets.outputs.console == 'true'
         uses: docker/setup-buildx-action@v3 # zizmor: ignore[unpinned-uses]
 
       - name: Log in to GHCR
+        if: steps.targets.outputs.console == 'true'
         uses: docker/login-action@v3 # zizmor: ignore[unpinned-uses]
         with:
           registry: ghcr.io
@@ -94,6 +126,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Control image metadata
+        if: steps.targets.outputs.console == 'true'
         id: meta
         uses: docker/metadata-action@v5 # zizmor: ignore[unpinned-uses]
         with:
@@ -103,6 +136,7 @@ jobs:
             type=raw,value=latest
 
       - name: Build and push twodb-control
+        if: steps.targets.outputs.console == 'true'
         uses: docker/build-push-action@v6 # zizmor: ignore[unpinned-uses]
         with:
           context: .
@@ -123,13 +157,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4 # zizmor: ignore[unpinned-uses]
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Publish plugins to npmjs
+
+      - name: Select changed release artifacts
+        id: targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 'HEAD^' || true)"
+          args=()
+          if [[ -n "$previous" ]]; then args+=(--base "${previous}^{}"); fi
+          node tools/release-targets.mjs --head "$GITHUB_SHA" --plugins-file "$GITHUB_WORKSPACE/.release-plugins.txt" "${args[@]}"
+
+      - name: Publish changed plugins to npmjs
+        if: steps.targets.outputs.plugins != ''
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           RELEASE_VERSION: ${{ github.ref_name }}
+          RELEASE_PLUGINS: ${{ steps.targets.outputs.plugins }}
+        shell: bash
         run: |
+          set -euo pipefail
           corepack enable
           corepack prepare pnpm@11.11.0 --activate
           pnpm install --frozen-lockfile
-          pnpm run publish "${RELEASE_VERSION#v}"
+          pnpm run publish "${RELEASE_VERSION#v}" --plugins "${RELEASE_PLUGINS// /,}"
