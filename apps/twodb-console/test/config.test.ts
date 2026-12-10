@@ -20,31 +20,11 @@ describe("console local development configuration", () => {
     assert.equal(result.consoleUrl, "https://192.168.2.5:6522");
   });
 
-  it("expands the default npm release set and treats an omitted version as latest", async () => {
-    const result = await config({ DOMAIN: "localhost", PRE_INSTALL_PLUGIN: "default", NPM_REGISTRY: "https://registry.npmjs.org" });
-    const plugins = (await fs.readFile(new URL("../../../tools/release-plugins.txt", import.meta.url), "utf8")).trim().split(/\r?\n/);
-    assert.equal(plugins.length, 17);
-    assert.deepEqual(
-      result.preinstall,
-      plugins.map((plugin) => `npm:@twodb/plugin-${plugin}`),
-    );
-    assert.equal(result.plugins.npmRegistry, "https://registry.npmjs.org");
-    const gh = await config({ DOMAIN: "localhost", PRE_INSTALL_PLUGIN: "npm-default", NPM_REGISTRY: "https://npm.pkg.github.com", PLUGIN_NPM_SCOPE: "reezpatel" });
-    assert.ok(gh.preinstall.every((source) => source.startsWith("npm:@reezpatel/plugin-")));
-  });
-
-  it("prefers bundled GHCR plugins and keeps an explicit npm-default alternative", async () => {
-    const directory = await fs.mkdtemp("/tmp/twodb-bundled-config-");
-    try {
-      await fs.mkdir(`${directory}/dispatch`);
-      await fs.mkdir(`${directory}/decode`);
-      const bundled = await expandPreinstallSources("default", "https://npm.pkg.github.com", directory);
-      assert.deepEqual(bundled, [`${directory}/decode`, `${directory}/dispatch`]);
-    } finally {
-      await fs.rm(directory, { recursive: true, force: true });
-    }
-    const sources = await expandPreinstallSources("npm-default", "https://registry.npmjs.org", "/missing");
-    assert.equal(sources.length, 17);
-    assert.ok(sources.every((source) => source.startsWith("npm:@twodb/plugin-")));
+  it("takes an explicit source list and rejects the removed default/npm-default keywords", async () => {
+    const result = await config({ DOMAIN: "localhost", PRE_INSTALL_PLUGIN: "oci:ghcr.io/o/twodb-plugin-decode, oci:ghcr.io/o/twodb-plugin-decode,npm:@o/plugin-x" });
+    assert.deepEqual(result.preinstall, ["oci:ghcr.io/o/twodb-plugin-decode", "npm:@o/plugin-x"]);
+    assert.deepEqual((await config({ DOMAIN: "localhost" })).preinstall, []);
+    await assert.rejects(config({ DOMAIN: "localhost", PRE_INSTALL_PLUGIN: "default" }), /no longer supports/);
+    assert.throws(() => expandPreinstallSources("npm-default"), /no longer supports/);
   });
 });

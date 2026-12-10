@@ -97,9 +97,8 @@ services:
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
       S3_FORCE_PATH_STYLE: "true"
-      # Use the plugins packaged in this GHCR image by default. No npm registry
-      # or token is needed unless PRE_INSTALL_PLUGIN is overridden explicitly.
-      PRE_INSTALL_PLUGIN: ${PRE_INSTALL_PLUGIN:-default}
+      # Explicit comma-separated plugin sources, e.g. oci:ghcr.io/<owner>/twodb-plugin-decode
+      PRE_INSTALL_PLUGIN: ${PRE_INSTALL_PLUGIN:-}
       TWODB_GATEWAY_PUBLIC_URL: ${TWODB_GATEWAY_PUBLIC_URL:-${PUBLIC_SCHEME:-https}://${ROOT_DOMAIN}}
       # Optional compatibility with an existing legacy gateway.
       TWODB_CONSOLE_URL: ${PUBLIC_SCHEME:-https}://${ROOT_DOMAIN}

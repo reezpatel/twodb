@@ -2,7 +2,6 @@ import * as path from "node:path";
 import * as fs from "node:fs/promises";
 import { Config, Effect, Redacted } from "effect";
 import type { ArtifactSigner } from "./artifacts/integrity.js";
-import { defaultNpmPreinstallSources } from "../../../tools/plugin-release-list.mjs";
 
 export interface ConsoleConfig {
   workDir: string;
@@ -54,34 +53,16 @@ export function parseSigners(input: string): ArtifactSigner[] {
   });
 }
 
-export async function expandPreinstallSources(
-  input: string,
-  npmRegistry = "https://registry.npmjs.org",
-  bundledRoot = process.env.TWODB_BUNDLED_PLUGIN_DIR || "/app/plugins",
-  npmScope = "twodb",
-): Promise<string[]> {
+/** `PRE_INSTALL_PLUGIN` is an explicit comma-separated list of sources (oci:, npm:, github:, or a local path). */
+export function expandPreinstallSources(input: string): string[] {
   const entries = input
     .split(",")
     .map((entry) => entry.trim())
     .filter(Boolean);
-  const expanded = await Promise.all(
-    entries.map(async (entry) => {
-      if (entry !== "default" && entry !== "npm-default") return [entry];
-      // Registry-backed release set (npmjs or GitHub Packages): sources are `npm:@<scope>/plugin-*@latest`-style, so
-      // Reinstall and restarts resolve the newest published version. GitHub Packages scope = repository owner.
-      if (entry === "npm-default") return defaultNpmPreinstallSources(npmScope);
-      // GHCR images ship the release set under /app/plugins. Prefer these
-      // immutable, version-matched artifacts over runtime registry downloads.
-      if (process.platform === "linux") {
-        const bundled = await fs.readdir(bundledRoot, { withFileTypes: true }).catch(() => []);
-        if (bundled.some((item) => item.isDirectory())) {
-          return bundled.filter((item) => item.isDirectory()).map((item) => path.join(bundledRoot, item.name));
-        }
-      }
-      return defaultNpmPreinstallSources(npmScope);
-    }),
-  );
-  return [...new Set(expanded.flat())];
+  for (const entry of entries)
+    if (entry === "default" || entry === "npm-default")
+      throw new Error(`PRE_INSTALL_PLUGIN no longer supports "${entry}": list sources explicitly, e.g. oci:ghcr.io/<owner>/twodb-plugin-decode`);
+  return [...new Set(entries)];
 }
 
 export const loadConfig = Effect.gen(function* () {
@@ -113,7 +94,6 @@ export const loadConfig = Effect.gen(function* () {
     requireSignatures: Config.boolean("PLUGIN_REQUIRE_SIGNATURES").pipe(Config.withDefault(false)),
     trustedSigners: Config.string("PLUGIN_TRUSTED_SIGNERS").pipe(Config.withDefault("")),
     githubToken: Config.string("GITHUB_TOKEN").pipe(Config.withDefault("")),
-    npmScope: Config.string("PLUGIN_NPM_SCOPE").pipe(Config.withDefault("twodb")),
     npmRegistry: Config.string("NPM_REGISTRY").pipe(Config.withDefault("https://registry.npmjs.org")),
     sandboxExternal: Config.boolean("PLUGIN_SANDBOX_EXTERNAL").pipe(Config.withDefault(true)),
     readyTimeoutMs: Config.integer("PLUGIN_READY_TIMEOUT_MS").pipe(Config.withDefault(30_000)),
@@ -154,7 +134,7 @@ export const loadConfig = Effect.gen(function* () {
     port: env.port,
     host: env.host,
     authSecret: env.authSecret,
-    preinstall: yield* Effect.tryPromise(() => expandPreinstallSources(env.preinstall, env.npmRegistry, undefined, env.npmScope)),
+    preinstall: expandPreinstallSources(env.preinstall),
     pluginWatch: {
       enabled: env.pluginWatch && (local || env.pluginWatchAllowNonLocalDomain),
       debounceMs: Math.max(50, env.pluginWatchDebounceMs),
