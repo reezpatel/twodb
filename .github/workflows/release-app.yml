@@ -108,9 +108,7 @@ jobs:
             pnpm --dir "plugins/$plugin/.release" publish --access public --no-git-checks
           done < "$GITHUB_WORKSPACE/.release-plugins.txt"
 
-      # GHCR deployments use the plugins bundled in the image. Do not hold the
-      # control image behind npm's manual staged-release approval. Plugin-only
-      # releases do not build or move the Console image's `latest` tag.
+      # Plugin-only releases do not build or move the Console image's `latest` tag.
       - name: Set up Docker Buildx
         if: steps.targets.outputs.console == 'true'
         uses: docker/setup-buildx-action@v3 # zizmor: ignore[unpinned-uses]
@@ -146,38 +144,3 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=twodb-control
           cache-to: type=gha,mode=max,scope=twodb-control
-
-  # npm staging is independent of GHCR. A maintainer may approve the staged
-  # packages later with 2FA; Trinity never waits for or installs from them.
-  npm:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4 # zizmor: ignore[unpinned-uses]
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Select changed release artifacts
-        id: targets
-        shell: bash
-        run: |
-          set -euo pipefail
-          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 'HEAD^' || true)"
-          args=(--head "$GITHUB_SHA" --github-output "$GITHUB_OUTPUT" --plugins-file "$GITHUB_WORKSPACE/.release-plugins.txt")
-          if [[ -n "$previous" ]]; then args+=(--base "${previous}^{}"); fi
-          node tools/release-targets.mjs "${args[@]}"
-
-      - name: Publish changed plugins to npmjs
-        if: steps.targets.outputs.plugins != ''
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          RELEASE_VERSION: ${{ github.ref_name }}
-          RELEASE_PLUGINS: ${{ steps.targets.outputs.plugins }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          corepack enable
-          corepack prepare pnpm@11.11.0 --activate
-          pnpm install --frozen-lockfile
-          pnpm run publish "${RELEASE_VERSION#v}" --plugins "$RELEASE_PLUGINS"
