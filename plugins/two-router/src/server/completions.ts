@@ -1,4 +1,5 @@
 import { createParser } from "eventsource-parser";
+import { createGeminiTranslator } from "./providers/gemini-stream.js";
 import { createAnthropicTranslator } from "./providers/anthropic-stream.js";
 import { getProvider, getProviderSpec } from "./providers/index.js";
 import type { CompletionRequest } from "./providers/types.js";
@@ -53,7 +54,8 @@ export async function completeStream(connection: LiveConnection, request: Comple
   if (!upstream.ok || !(upstream.headers.get("content-type") ?? "").includes("text/event-stream"))
     return { ok: upstream.ok, status: upstream.status, usage, body: (await upstream.text()).slice(0, 4000) };
 
-  const translator = getProviderSpec(connection.provider)?.api === "anthropic" ? createAnthropicTranslator(request.model) : null;
+  const wire = getProviderSpec(connection.provider)?.api;
+  const translator = wire === "anthropic" ? createAnthropicTranslator(request.model) : wire === "gemini-cloudcode" ? createGeminiTranslator(request.model) : null;
   const decoder = new TextDecoder();
   const reader = upstream.body.getReader();
   const abort = () => void reader.cancel().catch(() => undefined);

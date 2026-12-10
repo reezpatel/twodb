@@ -4,7 +4,7 @@ const Id = Schema.String.pipe(Schema.minLength(1), Schema.maxLength(128));
 const Name = Schema.String.pipe(Schema.minLength(1), Schema.maxLength(120));
 const ConfigRecord = Schema.Record({ key: Schema.String, value: Schema.String });
 const SpaceIds = Schema.Array(Id).pipe(Schema.maxItems(200));
-export const OAuthProvider = Schema.Literal("claude-code", "codex");
+export const OAuthProvider = Schema.Literal("claude-code", "codex", "antigravity");
 /** Numbers also arrive as strings from HTTP query parameters (`?days=7`), so accept both. */
 const Whole = Schema.Union(Schema.Number, Schema.NumberFromString).pipe(Schema.int());
 const Days = (max: number, fallback: number) =>

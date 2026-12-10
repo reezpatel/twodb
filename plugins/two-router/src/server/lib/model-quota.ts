@@ -1,6 +1,7 @@
 import type { ConnectionConfig, FetchedModel, LiveConnection, QuotaSnapshotInput } from "../types.js";
 import { getProviderSpec, type ProviderSpec } from "../providers/catalog.js";
 import { modelsDevCatalog, modelsDevLookup, type ModelsDevModel } from "./models-dev.js";
+import { antigravityProject, fetchAvailableModels, quotaGroup, toFetchedModels } from "./antigravity.js";
 import { ensureFreshTokens } from "./token-refresh.js";
 
 // Model refresh + quota collection — ported from the legacy app's
@@ -129,7 +130,17 @@ export async function collectConnectionModels(connection: LiveConnection): Promi
   const warnings: string[] = [];
 
   // responses-wire providers (codex) have no listing endpoint — static list is the catalog
-  if (spec && (spec.api === "anthropic" || spec.api === "openai")) {
+  if (spec?.api === "gemini-cloudcode") {
+    try {
+      const config = await ensureFreshTokens(connection, async () => undefined);
+      const token = config.accessToken ?? config.access_token;
+      if (!token) throw new Error("missing OAuth access token");
+      const base = connection.base_url || spec.defaultBaseUrl;
+      models = toFetchedModels(await fetchAvailableModels(token, await antigravityProject(config, token, base), base));
+    } catch (e) {
+      warnings.push((e as Error).message);
+    }
+  } else if (spec && (spec.api === "anthropic" || spec.api === "openai")) {
     try {
       models = await fetchProviderModels(connection);
     } catch (e) {
@@ -256,6 +267,36 @@ async function collectClaudeCode(connection: LiveConn, ctx: QuotaCtx): Promise<Q
     });
   }
   if (snap.length === 0) throw new Error(`unrecognized usage payload: ${JSON.stringify(json).slice(0, 250)}`);
+  return snap;
+}
+
+/** Antigravity: per-model remaining fraction from fetchAvailableModels, folded to the lowest per family (claude / gemini-pro / gemini-flash). */
+async function collectAntigravity(connection: LiveConn, ctx: QuotaCtx): Promise<QuotaSnapshot[]> {
+  const config = await ensureFreshTokens(connection, ctx.persistConfig);
+  const token = config.accessToken ?? config.access_token;
+  if (!token) throw new Error("missing OAuth access token");
+  const base = connection.base_url || undefined;
+  const data = await fetchAvailableModels(token, await antigravityProject(config, token, base), base);
+  const groups = new Map<string, { remaining: number; reset: string | null }>();
+  for (const [id, model] of Object.entries(data.models ?? {})) {
+    if (model.disabled || !model.quotaInfo) continue;
+    const group = quotaGroup(id, model.displayName);
+    if (!group) continue;
+    const raw = finite(model.quotaInfo.remainingFraction);
+    const remaining = raw === undefined ? 0 : Math.max(0, Math.min(1, raw));
+    const reset = model.quotaInfo.resetTime && Number.isFinite(Date.parse(model.quotaInfo.resetTime)) ? model.quotaInfo.resetTime : null;
+    const current = groups.get(group);
+    if (!current || remaining < current.remaining) groups.set(group, { remaining, reset });
+  }
+  const snap: QuotaSnapshot[] = [...groups].map(([group, g]) => ({
+    quotaType: group,
+    groupName: "default",
+    unit: "percent",
+    quotaTotal: 100,
+    quotaUsed: Number(((1 - g.remaining) * 100).toFixed(2)),
+    resetAt: g.reset,
+  }));
+  if (snap.length === 0) throw new Error(`no quota information in response: ${JSON.stringify(Object.keys(data.models ?? {})).slice(0, 250)}`);
   return snap;
 }
 
@@ -659,6 +700,7 @@ async function collectCline(connection: LiveConn): Promise<QuotaSnapshot[]> {
 const QUOTA_COLLECTORS: Record<string, QuotaCollector> = {
   "claude-code": collectClaudeCode,
   codex: collectCodex,
+  antigravity: collectAntigravity,
   zai: collectZai,
   kimi: collectKimi,
   "ollama-cloud": collectOllamaCloud,

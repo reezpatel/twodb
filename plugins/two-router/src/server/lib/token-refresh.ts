@@ -1,10 +1,11 @@
 import type { ConnectionConfig } from "../types.js";
+import { ANTIGRAVITY_OAUTH } from "./antigravity.js";
 
 // OAuth refresh endpoints for token-exchange providers. Public client ids
 // used by the first-party CLIs; tokens come from the user's own login.
 // Ported from the legacy app's lib/token-refresh.ts, adapted to the typed
 // config column.
-const OAUTH: Record<string, { url: string; clientId: string; form?: boolean }> = {
+const OAUTH: Record<string, { url: string; clientId: string; clientSecret?: string; form?: boolean }> = {
   "claude-code": {
     url: "https://console.anthropic.com/v1/oauth/token",
     clientId: "9d1c250a-e61b-44d9-88ed-5944d1962f5e",
@@ -14,12 +15,18 @@ const OAUTH: Record<string, { url: string; clientId: string; form?: boolean }> =
     clientId: "app_EMoamEEZ73f0CkXaXp7hrann",
     form: true,
   },
+  antigravity: {
+    url: ANTIGRAVITY_OAUTH.tokenUrl,
+    clientId: ANTIGRAVITY_OAUTH.clientId,
+    clientSecret: ANTIGRAVITY_OAUTH.clientSecret,
+    form: true,
+  },
 };
 
 /** Providers whose credentials are OAuth-refreshable. */
 export const OAUTH_PROVIDERS = new Set(Object.keys(OAUTH));
 
-const ALLOWED_TOKEN_HOSTS = new Set(["console.anthropic.com", "auth.openai.com"]);
+const ALLOWED_TOKEN_HOSTS = new Set(["console.anthropic.com", "auth.openai.com", "oauth2.googleapis.com"]);
 const EXPIRY_SLACK_MS = 120_000;
 
 interface TokenResponse {
@@ -88,6 +95,7 @@ export async function ensureFreshTokens(
     grant_type: "refresh_token",
     refresh_token: refreshToken,
     client_id: oauth.clientId,
+    ...(oauth.clientSecret ? { client_secret: oauth.clientSecret } : {}),
   };
   const res = await fetch(tokenUrl, {
     method: "POST",

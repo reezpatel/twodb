@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import * as oauth from "oauth4webapi";
+import { ANTIGRAVITY_OAUTH, loadAntigravityProject } from "./lib/antigravity.js";
 
 /**
  * PKCE sign-in for the subscription providers (Claude Code, Codex). PKCE verifier/challenge/state come from
@@ -8,7 +9,7 @@ import * as oauth from "oauth4webapi";
  * One loopback listener per provider dispatches by `state`, so several sign-ins can run concurrently.
  */
 
-export type OAuthProviderId = "claude-code" | "codex";
+export type OAuthProviderId = "claude-code" | "codex" | "antigravity";
 export type FlowResult =
   | { status: "pending" }
   | { status: "done"; accessToken: string; refreshToken: string; accountId: string | null; expiresAt: number | null }
@@ -24,6 +25,10 @@ interface ProviderConfig {
   callbackPath: string;
   scopes: string;
   tokenEncoding: "json" | "form";
+  /** Public installed-app client secret, sent on code exchange (Google requires it). */
+  clientSecret?: string;
+  /** Resolves the account id after the token exchange (Antigravity: its Cloud Code project). */
+  resolveAccountId?(accessToken: string): Promise<string | null>;
   /** Extra authorize-URL params. */
   authorizeParams?: Record<string, string>;
   signedInTitle: string;
@@ -69,6 +74,26 @@ const PROVIDERS: Record<OAuthProviderId, ProviderConfig> = {
       accountId: accountIdFromJwt(body.access_token) ?? accountIdFromJwt(body.id_token),
     }),
   },
+  antigravity: {
+    clientId: ANTIGRAVITY_OAUTH.clientId,
+    clientSecret: ANTIGRAVITY_OAUTH.clientSecret,
+    authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+    tokenUrl: ANTIGRAVITY_OAUTH.tokenUrl,
+    callbackPort: 51121,
+    callbackPath: "/oauth-callback",
+    scopes: [
+      "https://www.googleapis.com/auth/cloud-platform",
+      "https://www.googleapis.com/auth/userinfo.email",
+      "https://www.googleapis.com/auth/userinfo.profile",
+      "https://www.googleapis.com/auth/cclog",
+      "https://www.googleapis.com/auth/experimentsandconfigs",
+    ].join(" "),
+    tokenEncoding: "form",
+    authorizeParams: { access_type: "offline", prompt: "consent" },
+    signedInTitle: "Signed in to Antigravity",
+    parseTokens: (body) => ({ expiresAt: typeof body.expires_in === "number" ? Date.now() + body.expires_in * 1000 : null, accountId: null }),
+    resolveAccountId: (token) => loadAntigravityProject(token).catch(() => null),
+  },
 };
 
 const PENDING_TTL_MS = 5 * 60 * 1000;
@@ -84,7 +109,13 @@ const redirectUri = (c: ProviderConfig) => `http://localhost:${c.callbackPort}${
 
 async function exchange(flow: Flow, code: string, state: string): Promise<{ status: number; title: string; detail?: string }> {
   const config = PROVIDERS[flow.provider];
-  const fields = { grant_type: "authorization_code", client_id: config.clientId, code, code_verifier: flow.verifier, redirect_uri: redirectUri(config) };
+  const fields: Record<string, string> = {
+    grant_type: "authorization_code",
+    client_id: config.clientId,
+    ...(config.clientSecret ? { client_secret: config.clientSecret } : {}),
+    code, code_verifier: flow.verifier,
+    redirect_uri: redirectUri(config),
+  };
   try {
     const response = await fetch(config.tokenUrl, {
       method: "POST",
@@ -101,7 +132,9 @@ async function exchange(flow: Flow, code: string, state: string): Promise<{ stat
       };
       return { status: 502, title: "Token exchange failed", detail: reason };
     }
-    flow.result = { status: "done", accessToken: body.access_token, refreshToken: body.refresh_token, ...config.parseTokens(body) };
+    const tokens = config.parseTokens(body);
+    const accountId = tokens.accountId ?? (config.resolveAccountId ? await config.resolveAccountId(body.access_token) : null);
+    flow.result = { status: "done", accessToken: body.access_token, refreshToken: body.refresh_token, ...tokens, accountId };
     return { status: 200, title: config.signedInTitle, detail: "Tokens delivered to Two Router." };
   } catch (error) {
     flow.result = { status: "error", error: (error as Error).message };

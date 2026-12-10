@@ -14,10 +14,10 @@ export interface ProviderField {
 }
 
 /** Chat wire protocol the provider speaks. */
-export type LlmWire = "anthropic" | "openai" | "responses";
+export type LlmWire = "anthropic" | "openai" | "responses" | "gemini-cloudcode";
 
 /** How requests authenticate. */
-export type LlmAuth = "x-api-key" | "bearer" | "claude-oauth" | "codex-oauth";
+export type LlmAuth = "x-api-key" | "bearer" | "claude-oauth" | "codex-oauth" | "google-oauth";
 
 export interface ProviderSpec {
   id: string;
@@ -103,6 +103,17 @@ export const PROVIDERS: ProviderSpec[] = [
     defaultBaseUrl: "https://chatgpt.com/backend-api/codex",
     // chatgpt backend has no model-listing endpoint — this static list IS the catalog
     models: ["gpt-5.5", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-6-astra", "gpt-6-luna", "gpt-6-sol", "gpt-5.3-codex-spark"],
+  },
+  {
+    id: "antigravity",
+    label: "Antigravity (Google)",
+    fields: [REFRESH_TOKEN, opt({ key: "accountId", label: "Project ID", placeholder: "filled automatically" }), opt(ACCESS_TOKEN)],
+    api: "gemini-cloudcode",
+    auth: "google-oauth",
+    authKey: "accessToken",
+    defaultBaseUrl: "https://daily-cloudcode-pa.googleapis.com",
+    // models come from fetchAvailableModels at refresh time
+    models: [],
   },
   {
     id: "kimi",

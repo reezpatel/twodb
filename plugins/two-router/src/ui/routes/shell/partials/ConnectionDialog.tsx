@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Dialog, DialogContent, DialogFooter, DialogTitle, DialogTrigger, Input, Label } from "@twodb/blocks";
-import type { Connection, ProviderSpec } from "../../../lib/router-client.js";
+import type { Connection, OauthProvider, ProviderSpec } from "../../../lib/router-client.js";
 import type { Space } from "../../connections/hooks/useConnections.js";
 
 export interface ConnectionFormValues {
@@ -14,8 +14,8 @@ export interface ConnectionFormValues {
 }
 
 export type OauthTokens = { accessToken: string; refreshToken: string; accountId?: string | null };
-export type OauthRunner = (provider: "claude-code" | "codex") => Promise<OauthTokens | null>;
-export type OauthCompleter = (provider: "claude-code" | "codex", input: string) => Promise<OauthTokens>;
+export type OauthRunner = (provider: OauthProvider) => Promise<OauthTokens | null>;
+export type OauthCompleter = (provider: OauthProvider, input: string) => Promise<OauthTokens>;
 
 /**
  * Shared add/edit connection dialog — one dumb component, two modes. Add:
@@ -64,7 +64,7 @@ export function ConnectionDialog({
   const [oauthError, setOauthError] = useState<string | null>(null);
 
   const spec = useMemo(() => providers.find((p) => p.id === providerId), [providers, providerId]);
-  const isOauth = spec?.auth === "claude-oauth" || spec?.auth === "codex-oauth";
+  const isOauth = spec?.auth === "claude-oauth" || spec?.auth === "codex-oauth" || spec?.auth === "google-oauth";
 
   // Prefill non-secret, known fields when switching to edit mode / provider.
   useEffect(() => {
@@ -104,7 +104,7 @@ export function ConnectionDialog({
     setCallbackUrl("");
   };
 
-  const oauthProvider = providerId as "claude-code" | "codex";
+  const oauthProvider = providerId as OauthProvider;
 
   const startOauth = async () => {
     const run = ++oauthRun.current;

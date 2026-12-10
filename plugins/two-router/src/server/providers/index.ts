@@ -1,5 +1,6 @@
 import type { LlmProvider } from "./types.js";
 import { openAiCompatibleProvider, anthropicProvider, responsesProvider } from "./wires.js";
+import { antigravityProvider } from "./antigravity.js";
 import { getProviderSpec } from "./catalog.js";
 
 export * from "./types.js";
@@ -16,5 +17,7 @@ export function getProvider(kind: string): LlmProvider {
       return anthropicProvider;
     case "responses":
       return responsesProvider;
+    case "gemini-cloudcode":
+      return antigravityProvider;
   }
 }

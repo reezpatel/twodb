@@ -24,8 +24,8 @@ export interface ProviderSpec {
   id: string;
   label: string;
   fields: ProviderField[];
-  api: "anthropic" | "openai" | "responses";
-  auth: "x-api-key" | "bearer" | "claude-oauth" | "codex-oauth";
+  api: "anthropic" | "openai" | "responses" | "gemini-cloudcode";
+  auth: "x-api-key" | "bearer" | "claude-oauth" | "codex-oauth" | "google-oauth";
   authKey?: string;
   defaultBaseUrl?: string;
   models: string[];
@@ -95,7 +95,7 @@ export interface OauthDone {
   refreshToken: string;
   accountId?: string | null;
 }
-export type OauthProvider = "claude-code" | "codex";
+export type OauthProvider = "claude-code" | "codex" | "antigravity";
 
 export interface CreateConnectionInput {
   spaceIds: string[];
