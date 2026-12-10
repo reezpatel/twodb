@@ -110,16 +110,31 @@ jobs:
 
       # Plugin-only releases do not build or move the Console image's `latest` tag.
       - name: Set up Docker Buildx
-        if: steps.targets.outputs.console == 'true'
+        if: steps.targets.outputs.console == 'true' || steps.targets.outputs.plugins != ''
         uses: docker/setup-buildx-action@v3 # zizmor: ignore[unpinned-uses]
 
       - name: Log in to GHCR
-        if: steps.targets.outputs.console == 'true'
+        if: steps.targets.outputs.console == 'true' || steps.targets.outputs.plugins != ''
         uses: docker/login-action@v3 # zizmor: ignore[unpinned-uses]
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # One single-layer image per changed plugin (package/ = the prepared npm package), so the Console can
+      # install `oci:ghcr.io/<owner>/twodb-plugin-<name>` anonymously once the GHCR package is public.
+      - name: Publish changed plugins to GHCR
+        if: steps.targets.outputs.plugins != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          while read -r plugin; do
+            image="ghcr.io/${owner}/twodb-plugin-${plugin}"
+            printf 'FROM scratch\nCOPY .release/ /package/\n' | docker buildx build --provenance=false --sbom=false \
+              --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+              -f - -t "${image}:${RELEASE_VERSION}" -t "${image}:latest" --push "plugins/$plugin"
+          done < "$GITHUB_WORKSPACE/.release-plugins.txt"
 
       - name: Control image metadata
         if: steps.targets.outputs.console == 'true'

@@ -2,7 +2,7 @@ import * as path from "node:path";
 import type { ConsoleDatabase } from "../db/schema.js";
 import { AlreadyInstalledError } from "./service.js";
 
-const remote = (source: string) => source.startsWith("npm:") || source.startsWith("github:") || source.startsWith("https://");
+const remote = (source: string) => source.startsWith("npm:") || source.startsWith("oci:") || source.startsWith("github:") || source.startsWith("https://");
 export const canonicalSource = (source: string) => (remote(source) ? source : path.resolve(source));
 
 type Install = (source: string) => Promise<{ plugin: { id: string; version: string } }>;

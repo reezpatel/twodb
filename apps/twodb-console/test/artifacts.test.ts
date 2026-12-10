@@ -124,6 +124,14 @@ describe("signed immutable plugin artifacts", () => {
         name: "example",
         version: "latest",
       });
+      assert.deepEqual(parseRemoteSource("oci:ghcr.io/reezpatel/twodb-plugin-decode"), {
+        kind: "oci",
+        canonical: "oci:ghcr.io/reezpatel/twodb-plugin-decode",
+        repository: "reezpatel/twodb-plugin-decode",
+        tag: "latest",
+      });
+      assert.equal(parseRemoteSource("oci:ghcr.io/reezpatel/twodb-plugin-decode:1.0.30").tag, "1.0.30");
+      assert.throws(() => parseRemoteSource("oci:docker.io/x/y"), /oci:ghcr.io/);
       assert.throws(() => parseRemoteSource("npm:example@^1.2.3"), /npm:<package>/);
       assert.throws(() => parseRemoteSource("github:twodb/example@main"), /commit/);
       assert.equal(parseRemoteSource("github:twodb/example@0123456789012345678901234567890123456789").kind, "github");

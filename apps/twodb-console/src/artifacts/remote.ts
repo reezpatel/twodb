@@ -24,14 +24,22 @@ export interface RemoteFetchOptions {
 }
 
 export function parseRemoteSource(source: string): {
-  kind: "npm" | "github";
+  kind: "npm" | "github" | "oci";
   canonical: string;
   name?: string;
   version?: string;
   owner?: string;
   repo?: string;
   commit?: string;
+  repository?: string;
+  tag?: string;
 } {
+  if (source.startsWith("oci:")) {
+    // oci:ghcr.io/<owner>/<image>[:<tag>] — public GHCR images only (anonymous pull token).
+    const match = /^oci:ghcr\.io\/([a-z0-9][a-z0-9-_.]*(?:\/[a-z0-9][a-z0-9-_.]*)+)(?::([A-Za-z0-9_][A-Za-z0-9_.-]{0,127}))?$/.exec(source);
+    if (!match) throw new Error("OCI source must use oci:ghcr.io/<owner>/<image>[:<tag>]");
+    return { kind: "oci", canonical: source, repository: match[1], tag: match[2] ?? "latest" };
+  }
   if (source.startsWith("npm:")) {
     const match =
       /^npm:(@(?:[a-z0-9-~][a-z0-9-._~]*\/)[a-z0-9-~][a-z0-9-._~]*|[a-z0-9-~][a-z0-9-._~]*)(?:@((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?|latest))?$/.exec(
@@ -77,10 +85,71 @@ async function extract(source: Buffer, directory: string, npm: boolean): Promise
   await fs.rm(archive, { force: true });
 }
 
+const OCI_MANIFEST_ACCEPT = [
+  "application/vnd.oci.image.manifest.v1+json",
+  "application/vnd.oci.image.index.v1+json",
+  "application/vnd.docker.distribution.manifest.v2+json",
+  "application/vnd.docker.distribution.manifest.list.v2+json",
+].join(", ");
+
+/** Pulls a single-layer plugin image from GHCR: manifest by tag → layer blob, verified against its sha256 digest. */
+async function fetchOciLayer(repository: string, tag: string, githubToken?: string): Promise<{ archive: Buffer; manifestDigest: string; layerDigest: string }> {
+  const { createHash } = await import("node:crypto");
+  const tokenResponse = await fetch(`https://ghcr.io/token?service=ghcr.io&scope=${encodeURIComponent(`repository:${repository}:pull`)}`, {
+    headers: githubToken ? { authorization: `Basic ${Buffer.from(`token:${githubToken}`).toString("base64")}` } : {},
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!tokenResponse.ok) throw new Error(`GHCR token request for ${repository} failed with HTTP ${tokenResponse.status}`);
+  const bearer = ((await tokenResponse.json()) as { token?: string }).token;
+  if (!bearer) throw new Error("GHCR returned no pull token");
+  const get = (pathname: string, accept: string) => fetch(`https://ghcr.io/v2/${repository}/${pathname}`, { headers: { authorization: `Bearer ${bearer}`, accept }, redirect: "manual", signal: AbortSignal.timeout(60_000) });
+  const manifestOf = async (reference: string) => {
+    const response = await get(`manifests/${reference}`, OCI_MANIFEST_ACCEPT);
+    if (!response.ok)
+      throw new Error(`GHCR manifest ${repository}:${reference} failed with HTTP ${response.status}${response.status === 401 || response.status === 404 ? " (is the package public?)" : ""}`);
+    const text = await response.text();
+    return { json: JSON.parse(text) as any, digest: `sha256:${createHash("sha256").update(text).digest("hex")}` };
+  };
+  let manifest = await manifestOf(tag);
+  if (Array.isArray(manifest.json.manifests)) {
+    const entry = manifest.json.manifests.find((m: any) => m.platform?.os !== "unknown" && m.platform?.architecture !== "unknown") ?? manifest.json.manifests[0];
+    if (!entry?.digest) throw new Error("OCI index has no manifests");
+    manifest = await manifestOf(entry.digest);
+  }
+  const layers = manifest.json.layers as Array<{ digest?: string; mediaType?: string; size?: number }> | undefined;
+  if (!layers || layers.length !== 1 || !/^sha256:[a-f0-9]{64}$/.test(layers[0]!.digest ?? "")) throw new Error("plugin image must contain exactly one layer");
+  if (!/gzip/.test(layers[0]!.mediaType ?? "")) throw new Error("plugin image layer must be gzip-compressed");
+  if ((layers[0]!.size ?? 0) > 256 * 1024 * 1024) throw new Error("Remote artifact exceeds 256 MiB");
+  const layerDigest = layers[0]!.digest!;
+  let blob = await get(`blobs/${layerDigest}`, "application/octet-stream");
+  // GHCR serves blobs from a signed CDN URL; follow it without forwarding the registry credential.
+  if (blob.status >= 300 && blob.status < 400) {
+    const location = blob.headers.get("location");
+    if (!location || new URL(location).protocol !== "https:") throw new Error("GHCR blob redirect is invalid");
+    blob = await fetch(location, { redirect: "error", signal: AbortSignal.timeout(60_000) });
+  }
+  if (!blob.ok) throw new Error(`GHCR blob request failed with HTTP ${blob.status}`);
+  const archive = Buffer.from(await blob.arrayBuffer());
+  if (`sha256:${createHash("sha256").update(archive).digest("hex")}` !== layerDigest) throw new Error("OCI layer digest mismatch");
+  return { archive, manifestDigest: manifest.digest, layerDigest };
+}
+
 export async function fetchRemoteArtifact(source: string, options: RemoteFetchOptions): Promise<RemoteFetchResult> {
   const parsed = parseRemoteSource(source);
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "twodb-plugin-download-"));
   try {
+    if (parsed.kind === "oci") {
+      const { archive, manifestDigest, layerDigest } = await fetchOciLayer(parsed.repository!, parsed.tag!, options.githubToken);
+      await extract(archive, directory, true); // the layer holds the package under package/
+      const root = path.join(directory, "package");
+      return {
+        root,
+        release: () => fs.rm(directory, { recursive: true, force: true }),
+        digest: await digestArtifact(root),
+        source: parsed.canonical,
+        provenance: { kind: "oci", repository: parsed.repository, tag: parsed.tag, manifestDigest, layerDigest },
+      };
+    }
     if (parsed.kind === "npm") {
       const registry = options.npmRegistry.replace(/\/$/, "");
       // GitHub Packages supports the package document, but returns HTTP 405

@@ -65,7 +65,7 @@ export async function resolveInstalledArtifact(root: string): Promise<ResolvedPl
 
 export async function resolvePluginSource(source: string, config: ConsoleConfig): Promise<ResolvedPlugin> {
   const artifactStore = path.join(config.workDir, "artifacts");
-  const remote = source.startsWith("npm:") || source.startsWith("github:") || source.startsWith("https://github.com/");
+  const remote = source.startsWith("npm:") || source.startsWith("oci:") || source.startsWith("github:") || source.startsWith("https://github.com/");
   let fetched: Awaited<ReturnType<typeof fetchRemoteArtifact>> | undefined;
   try {
     const root = remote
