@@ -58,6 +58,7 @@ export async function expandPreinstallSources(
   input: string,
   npmRegistry = "https://registry.npmjs.org",
   bundledRoot = process.env.TWODB_BUNDLED_PLUGIN_DIR || "/app/plugins",
+  npmScope = "twodb",
 ): Promise<string[]> {
   const entries = input
     .split(",")
@@ -66,11 +67,9 @@ export async function expandPreinstallSources(
   const expanded = await Promise.all(
     entries.map(async (entry) => {
       if (entry !== "default" && entry !== "npm-default") return [entry];
-      if (entry === "npm-default") {
-        if (npmRegistry.replace(/\/$/, "") !== "https://registry.npmjs.org")
-          throw new Error("PRE_INSTALL_PLUGIN=npm-default requires NPM_REGISTRY=https://registry.npmjs.org");
-        return defaultNpmPreinstallSources();
-      }
+      // Registry-backed release set (npmjs or GitHub Packages): sources are `npm:@<scope>/plugin-*@latest`-style, so
+      // Reinstall and restarts resolve the newest published version. GitHub Packages scope = repository owner.
+      if (entry === "npm-default") return defaultNpmPreinstallSources(npmScope);
       // GHCR images ship the release set under /app/plugins. Prefer these
       // immutable, version-matched artifacts over runtime registry downloads.
       if (process.platform === "linux") {
@@ -79,9 +78,7 @@ export async function expandPreinstallSources(
           return bundled.filter((item) => item.isDirectory()).map((item) => path.join(bundledRoot, item.name));
         }
       }
-      if (npmRegistry.replace(/\/$/, "") !== "https://registry.npmjs.org")
-        throw new Error("PRE_INSTALL_PLUGIN=default requires NPM_REGISTRY=https://registry.npmjs.org outside the GHCR image");
-      return defaultNpmPreinstallSources();
+      return defaultNpmPreinstallSources(npmScope);
     }),
   );
   return [...new Set(expanded.flat())];
@@ -116,6 +113,7 @@ export const loadConfig = Effect.gen(function* () {
     requireSignatures: Config.boolean("PLUGIN_REQUIRE_SIGNATURES").pipe(Config.withDefault(false)),
     trustedSigners: Config.string("PLUGIN_TRUSTED_SIGNERS").pipe(Config.withDefault("")),
     githubToken: Config.string("GITHUB_TOKEN").pipe(Config.withDefault("")),
+    npmScope: Config.string("PLUGIN_NPM_SCOPE").pipe(Config.withDefault("twodb")),
     npmRegistry: Config.string("NPM_REGISTRY").pipe(Config.withDefault("https://registry.npmjs.org")),
     sandboxExternal: Config.boolean("PLUGIN_SANDBOX_EXTERNAL").pipe(Config.withDefault(true)),
     readyTimeoutMs: Config.integer("PLUGIN_READY_TIMEOUT_MS").pipe(Config.withDefault(30_000)),
@@ -156,7 +154,7 @@ export const loadConfig = Effect.gen(function* () {
     port: env.port,
     host: env.host,
     authSecret: env.authSecret,
-    preinstall: yield* Effect.tryPromise(() => expandPreinstallSources(env.preinstall, env.npmRegistry)),
+    preinstall: yield* Effect.tryPromise(() => expandPreinstallSources(env.preinstall, env.npmRegistry, undefined, env.npmScope)),
     pluginWatch: {
       enabled: env.pluginWatch && (local || env.pluginWatchAllowNonLocalDomain),
       debounceMs: Math.max(50, env.pluginWatchDebounceMs),

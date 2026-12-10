@@ -29,7 +29,8 @@ describe("console local development configuration", () => {
       plugins.map((plugin) => `npm:@twodb/plugin-${plugin}`),
     );
     assert.equal(result.plugins.npmRegistry, "https://registry.npmjs.org");
-    await assert.rejects(config({ DOMAIN: "localhost", PRE_INSTALL_PLUGIN: "default", NPM_REGISTRY: "https://npm.pkg.github.com" }), /requires NPM_REGISTRY/);
+    const gh = await config({ DOMAIN: "localhost", PRE_INSTALL_PLUGIN: "npm-default", NPM_REGISTRY: "https://npm.pkg.github.com", PLUGIN_NPM_SCOPE: "reezpatel" });
+    assert.ok(gh.preinstall.every((source) => source.startsWith("npm:@reezpatel/plugin-")));
   });
 
   it("prefers bundled GHCR plugins and keeps an explicit npm-default alternative", async () => {
@@ -45,6 +46,5 @@ describe("console local development configuration", () => {
     const sources = await expandPreinstallSources("npm-default", "https://registry.npmjs.org", "/missing");
     assert.equal(sources.length, 17);
     assert.ok(sources.every((source) => source.startsWith("npm:@twodb/plugin-")));
-    await assert.rejects(expandPreinstallSources("npm-default", "https://npm.pkg.github.com", "/missing"), /requires NPM_REGISTRY/);
   });
 });
