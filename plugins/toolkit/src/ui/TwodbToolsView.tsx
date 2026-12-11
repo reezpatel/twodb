@@ -1,11 +1,8 @@
 import { useMemo, useState } from "react";
 import { Loader2, Search } from "lucide-react";
-import { Button, Input } from "@twodb/blocks";
+import { Alert, Button, EmptyState, Input, Page, ScopeBar, Stack, TableCard, TableEmpty, Text, ToolGroup } from "@twodb/blocks";
 import type { ToolkitData } from "./hooks/useToolkitData.js";
 import { useTwodbAccess } from "./hooks/useTwodbAccess.js";
-import { ScopeBar } from "./partials/ScopeBar.js";
-import { ToolGroup } from "./partials/ToolGroup.js";
-import { TableCard, TableEmpty } from "./lib/data-table.js";
 
 /**
  * TwoDB tools page. The catalog is fixed (every installed app's API, as agent tools) — nothing to configure per tool.
@@ -39,12 +36,12 @@ export function TwodbToolsView({ data }: { data: ToolkitData }) {
   const locked = !a.scopeId || a.loadingScope || a.saving;
 
   return (
-    <div className="h-full overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-        <p className="text-[12px] text-ink-muted">
+    <Page width="wide" padding="lg">
+      <Stack gap="lg">
+        <Text variant="caption">
           Every TwoDB app's API as tools for agents — the same surface as the <code className="font-mono">twodb</code> CLI. Nothing is enabled by default: pick
           a space or an agent and choose what it may use. A tool runs when it is enabled for the agent <em>or</em> for the space of the call.
-        </p>
+        </Text>
 
         <ScopeBar
           scopeType={a.scopeType}
@@ -67,7 +64,7 @@ export function TwodbToolsView({ data }: { data: ToolkitData }) {
           onDiscard={a.discard}
         />
 
-        {a.error ? <p className="text-[12px] text-destructive">{a.error}</p> : null}
+        {a.error ? <Alert tone="danger">{a.error}</Alert> : null}
 
         {a.catalogError ? (
           <TableCard>
@@ -76,47 +73,35 @@ export function TwodbToolsView({ data }: { data: ToolkitData }) {
             </TableEmpty>
           </TableCard>
         ) : !a.catalog ? (
-          <div className="flex justify-center py-12 text-ink-muted">
-            <Loader2 className="size-5 animate-spin" />
-          </div>
+          <EmptyState icon={<Loader2 className="animate-spin" />} title="Loading tool catalog…" />
         ) : (
           <>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Stack gap="sm" className="sm:flex-row sm:items-center">
               <div className="relative min-w-0 flex-1 sm:max-w-sm">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-muted" />
-                <Input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search tools…"
-                  className="pl-8 text-[13px]"
-                  aria-label="Search tools"
-                />
+                <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-muted" />
+                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tools…" className="pl-8" aria-label="Search tools" />
               </div>
-              <span className="text-[12px] text-ink-muted" aria-live="polite">
+              <Text as="span" variant="caption" aria-live="polite">
                 {a.draft.size} of {total} enabled
-              </span>
-              <div className="flex gap-2 sm:ml-auto">
+              </Text>
+              <Stack direction="row" gap="sm" className="sm:ml-auto">
                 <Button size="sm" variant="secondary" disabled={locked || shownKeys.length === 0} onClick={() => a.toggle(shownKeys, true)}>
                   Select all{query.trim() ? " shown" : ""}
                 </Button>
                 <Button size="sm" variant="ghost" disabled={locked || shownKeys.length === 0} onClick={() => a.toggle(shownKeys, false)}>
                   Clear
                 </Button>
-              </div>
-            </div>
+              </Stack>
+            </Stack>
 
-            {!a.scopeId ? (
-              <p className="rounded-lg border border-dashed border-outline px-4 py-3 text-[12px] text-ink-muted">
-                Choose a {a.scopeType === "space" ? "space" : "agent"} above to see and change what it can use.
-              </p>
-            ) : null}
+            {!a.scopeId ? <Alert>Choose a {a.scopeType === "space" ? "space" : "agent"} above to see and change what it can use.</Alert> : null}
 
             {groups.length === 0 ? (
               <TableCard>
                 <TableEmpty>No tools match “{query}”.</TableEmpty>
               </TableCard>
             ) : (
-              <div className="flex flex-col gap-4">
+              <Stack gap="lg">
                 {groups.map((g) => (
                   <ToolGroup
                     key={g.slug}
@@ -130,11 +115,11 @@ export function TwodbToolsView({ data }: { data: ToolkitData }) {
                     onToggle={a.toggle}
                   />
                 ))}
-              </div>
+              </Stack>
             )}
           </>
         )}
-      </div>
-    </div>
+      </Stack>
+    </Page>
   );
 }

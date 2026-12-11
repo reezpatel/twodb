@@ -1,10 +1,10 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@twodb/blocks";
+import { Badge, InstancesTable, Page, TemplatesTable, Tabs, TabsContent, TabsList, TabsTrigger, Text, type InstanceRowData, type TemplateRowData } from "@twodb/blocks";
 import { useState } from "react";
 import { type ConnectorInstance, type ConnectorTemplate } from "./lib/toolkit-client.js";
 import type { ToolkitData } from "./hooks/useToolkitData.js";
 import { InstancePage } from "./InstancePage.js";
-import { InstancesTable } from "./partials/InstancesTable.js";
-import { TemplatesTable } from "./partials/TemplatesTable.js";
+import { instanceStatus } from "./lib/instance-status.js";
+import { formatRelative } from "./lib/format.js";
 
 type ConnectorsTab = "active" | "available";
 
@@ -43,30 +43,49 @@ export function ConnectorsView({
   const [tab, onTab] = useConnectorsTab();
   if (active) return <InstancePage data={data} instance={active} onEdit={() => onEditInstance(active)} onDelete={() => onDeleteInstance(active)} />;
 
+  const instanceRows: InstanceRowData[] = data.instances.map((i) => {
+    const st = instanceStatus(i);
+    return {
+      id: i.id,
+      name: i.name,
+      templateName: data.templates.find((t) => t.id === i.templateId)?.name ?? i.templateId,
+      state: { label: st.label, tone: st.tone, dot: st.dot },
+      stateTitle: i.healthError ?? undefined,
+      scope: i.scope,
+      agentIds: i.agentIds,
+      lastChecked: formatRelative(i.healthCheckedAt, "Never"),
+    };
+  });
+  const templateRows: TemplateRowData[] = data.templates.map((t) => ({
+    id: t.id,
+    name: t.name,
+    description: t.description,
+    commandCount: t.commands.length,
+    broadcastCount: t.broadcasts.length,
+    instanceCount: data.instances.filter((i) => i.templateId === t.id).length,
+  }));
+  const byInstance = (id: string) => data.instances.find((i) => i.id === id)!;
+
   return (
-    <div className="h-full overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
-      <div className="mx-auto w-full max-w-6xl">
-        <Tabs value={tab} onValueChange={(v) => onTab(v as ConnectorsTab)} className="gap-4">
-          <TabsList variant="line" size="md">
-            <TabsTrigger value="active" className="px-1 pb-2">
-              Active
-              <span className="rounded bg-stone px-1.5 py-0.5 text-[10px] text-ink-muted">{data.instances.length}</span>
-            </TabsTrigger>
-            <TabsTrigger value="available" className="px-1 pb-2">
-              Available
-              <span className="rounded bg-stone px-1.5 py-0.5 text-[10px] text-ink-muted">{data.templates.length}</span>
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="active" className="space-y-3">
-            <p className="text-[12px] text-ink-muted">Connected instances running in this workspace — open one for its tools, events and queues.</p>
-            <InstancesTable instances={data.instances} templates={data.templates} onOpen={onSelect} onEdit={onEditInstance} onDelete={onDeleteInstance} />
-          </TabsContent>
-          <TabsContent value="available" className="space-y-3">
-            <p className="text-[12px] text-ink-muted">Every connector you can configure — connect one per account or workspace.</p>
-            <TemplatesTable templates={data.templates} instances={data.instances} onConnect={onNewInstance} />
-          </TabsContent>
-        </Tabs>
-      </div>
-    </div>
+    <Page width="wide" padding="lg">
+      <Tabs value={tab} onValueChange={(v) => onTab(v as ConnectorsTab)} className="gap-4">
+        <TabsList variant="line" size="md">
+          <TabsTrigger value="active">
+            Active <Badge>{data.instances.length}</Badge>
+          </TabsTrigger>
+          <TabsTrigger value="available">
+            Available <Badge>{data.templates.length}</Badge>
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="active" className="grid gap-3">
+          <Text variant="caption">Connected instances running in this workspace — open one for its tools, events and queues.</Text>
+          <InstancesTable instances={instanceRows} onOpen={(id) => onSelect(byInstance(id))} onEdit={(id) => onEditInstance(byInstance(id))} onDelete={(id) => onDeleteInstance(byInstance(id))} />
+        </TabsContent>
+        <TabsContent value="available" className="grid gap-3">
+          <Text variant="caption">Every connector you can configure — connect one per account or workspace.</Text>
+          <TemplatesTable templates={templateRows} onConnect={(id) => onNewInstance(data.templates.find((t) => t.id === id)!)} />
+        </TabsContent>
+      </Tabs>
+    </Page>
   );
 }

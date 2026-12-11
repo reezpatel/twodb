@@ -1,17 +1,4 @@
-/* Toolkit plugin surface. The console supplies Blocks variables/base styles; Tailwind utilities
- * used by the components are provided by the console's stylesheet — only plugin-scoped base
- * styles live here. */
-.toolkit-plugin {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  height: 100%;
-  font-family: inherit;
-}
-
-.toolkit-plugin *,
-.toolkit-plugin *::before,
-.toolkit-plugin *::after {
-  box-sizing: border-box;
-}
-
+/* Toolkit: all UI comes from @twodb/blocks; Tailwind scans Blocks + this plugin and compiles to dist/ui.css. */
+@import "@twodb/blocks/styles.css";
+@source "./";
+@source "../../node_modules/@twodb/blocks/src";

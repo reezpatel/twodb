@@ -39,7 +39,7 @@ export function ShellChrome(props: ShellChromeProps) {
   ];
 
   return (
-    <AppShell>
+    <AppShell height="viewport">
       <AppShellBody>
         <NavSidebar
           variant="responsive"
@@ -60,9 +60,9 @@ export function ShellChrome(props: ShellChromeProps) {
           activeWorkspace={props.userName || "Toolkit"}
         />
         <AppShellMain>
-          <AppShellHeader className="h-12 gap-2 border-b border-outline px-4 sm:gap-3 sm:px-6">
+          <AppShellHeader size="lg" inset="wide" bordered>
             <NavSidebarToggle open={props.navOpen} onToggle={props.onToggleNav} aria-label={props.navOpen ? "Hide navigation" : "Show navigation"} />
-            <div className="min-w-0 flex-1">{props.header}</div>
+            {props.header}
           </AppShellHeader>
           <AppShellContent>{props.children}</AppShellContent>
         </AppShellMain>

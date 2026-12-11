@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { X } from "lucide-react";
+import { AgentAccessPicker, Button, Field, FormDialog, IconButton, Input, Label, ScopePicker, Stack, Switch, ToggleChip } from "@twodb/blocks";
 import { type McpServer, type McpTransport, type Scope } from "./lib/toolkit-client.js";
 import { useToolkit } from "./lib/toolkit-context.js";
 import type { ToolkitData } from "./hooks/useToolkitData.js";
-import { ScopePicker } from "./partials/ScopePicker.js";
-import { AgentAccessPicker } from "./partials/AgentAccessPicker.js";
-import { Overlay, btnGhost, btnPrimary, inputCls, labelCls } from "./partials/ui.js";
 
 const TRANSPORTS: McpTransport[] = ["auto", "http", "sse"];
 
@@ -25,16 +23,15 @@ export function McpDialog({ data, initial, onClose }: { data: ToolkitData; initi
   useEffect(() => setErr(null), [name, url, transport, headerRows, scope]);
 
   const headers = Object.fromEntries(headerRows.filter((r) => r.k.trim()).map((r) => [r.k.trim(), r.v]));
+  const setRow = (i: number, patch: Partial<{ k: string; v: string }>) => setHeaderRows(headerRows.map((r, j) => (i === j ? { ...r, ...patch } : r)));
 
   const save = async () => {
     setBusy(true);
     setErr(null);
     try {
-      if (initial) {
-        await toolkitClient.updateMcp(initial.id, { name: name.trim(), url: url.trim(), transport, headers, enabled, scope, agentIds });
-      } else {
-        await toolkitClient.createMcp({ name: name.trim(), url: url.trim(), transport, headers, enabled, scope, agentIds });
-      }
+      const body = { name: name.trim(), url: url.trim(), transport, headers, enabled, scope, agentIds };
+      if (initial) await toolkitClient.updateMcp(initial.id, body);
+      else await toolkitClient.createMcp(body);
       await data.refreshMcp();
       onClose();
     } catch (e) {
@@ -45,102 +42,57 @@ export function McpDialog({ data, initial, onClose }: { data: ToolkitData; initi
   };
 
   return (
-    <Overlay title={initial ? `Edit ${initial.name}` : "Add MCP server"} onClose={onClose}>
-      <div className="flex flex-col gap-3">
-        <div>
-          <label className={labelCls}>Name</label>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="my-server" className={`${inputCls} mt-1 font-mono`} />
-        </div>
-        <div>
-          <label className={labelCls}>URL</label>
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" className={`${inputCls} mt-1 font-mono`} />
-        </div>
-        <div>
-          <label className={labelCls}>Transport</label>
-          <div className="mt-1 flex gap-1">
-            {TRANSPORTS.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTransport(t)}
-                className={`rounded-md border px-3 py-1.5 font-mono text-[12px] transition-colors ${
-                  transport === t
-                    ? "border-accent bg-accent/10 text-accent-foreground"
-                    : "border-outline/60 text-ink-muted hover:border-outline-strong hover:text-ink"
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <label className={labelCls}>
-            Headers{" "}
-            <span className="font-normal normal-case text-ink-muted">
-              — values may use &lt;ENV_NAME&gt; to inject a toolkit env var (keeps secrets out of the DB)
-            </span>
-          </label>
-          <div className="mt-1 flex flex-col gap-1.5">
-            {headerRows.map((row, i) => (
-              <div key={i} className="flex gap-1.5">
-                <input
-                  value={row.k}
-                  onChange={(e) => setHeaderRows(headerRows.map((r, j) => (i === j ? { ...r, k: e.target.value } : r)))}
-                  placeholder="Authorization"
-                  className={`${inputCls} font-mono`}
-                />
-                <input
-                  value={row.v}
-                  onChange={(e) => setHeaderRows(headerRows.map((r, j) => (i === j ? { ...r, v: e.target.value } : r)))}
-                  placeholder="Bearer …"
-                  className={`${inputCls} font-mono`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setHeaderRows(headerRows.filter((_, j) => j !== i))}
-                  className="rounded px-2 text-ink-muted hover:text-destructive"
-                  aria-label="Remove header"
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() => setHeaderRows([...headerRows, { k: "", v: "" }])}
-              className="self-start text-[12px] text-accent-foreground hover:underline"
-            >
-              + header
-            </button>
-          </div>
-        </div>
-        <div>
-          <label className={labelCls}>Spaces</label>
-          <div className="mt-1.5">
-            <ScopePicker spaces={data.spaces} value={scope} onChange={setScope} />
-          </div>
-        </div>
-        <div>
-          <label className={labelCls}>Agent access</label>
-          <div className="mt-1.5">
-            <AgentAccessPicker agents={data.agents} value={agentIds} onChange={setAgentIds} />
-          </div>
-        </div>
-        <label className="flex items-center gap-2 text-[13px]">
-          <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="accent-accent" />
-          Enabled
-        </label>
-        {err ? <p className="text-[12px] text-destructive">{err}</p> : null}
-        <div className="mt-1 flex justify-end gap-2">
-          <button type="button" className={btnGhost} onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" disabled={busy || !name.trim() || !url.trim()} onClick={() => void save()} className={btnPrimary}>
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : null} {initial ? "Save" : "Add"}
-          </button>
-        </div>
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={initial ? `Edit ${initial.name}` : "Add MCP server"}
+      submitLabel={initial ? "Save" : "Add"}
+      busy={busy}
+      submitDisabled={!name.trim() || !url.trim()}
+      onSubmit={() => void save()}
+      error={err}
+    >
+      <Field label="Name" size="sm">
+        <Input font="mono" value={name} onChange={(e) => setName(e.target.value)} placeholder="my-server" />
+      </Field>
+      <Field label="URL" size="sm">
+        <Input font="mono" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" />
+      </Field>
+      <Field label="Transport" size="sm">
+        <Stack direction="row" gap="xs">
+          {TRANSPORTS.map((t) => (
+            <ToggleChip key={t} shape="box" active={transport === t} onClick={() => setTransport(t)}>
+              {t}
+            </ToggleChip>
+          ))}
+        </Stack>
+      </Field>
+      <Field label="Headers" size="sm" hint="Values may use <ENV_NAME> to inject a toolkit env var (keeps secrets out of the DB).">
+        <Stack gap="sm">
+          {headerRows.map((row, i) => (
+            <Stack key={i} direction="row" gap="sm">
+              <Input font="mono" value={row.k} onChange={(e) => setRow(i, { k: e.target.value })} placeholder="Authorization" />
+              <Input font="mono" value={row.v} onChange={(e) => setRow(i, { v: e.target.value })} placeholder="Bearer …" />
+              <IconButton label="Remove header" onClick={() => setHeaderRows(headerRows.filter((_, j) => j !== i))}>
+                <X />
+              </IconButton>
+            </Stack>
+          ))}
+          <Button type="button" size="sm" variant="ghost" className="self-start" onClick={() => setHeaderRows([...headerRows, { k: "", v: "" }])}>
+            + Add header
+          </Button>
+        </Stack>
+      </Field>
+      <Field label="Spaces" size="sm">
+        <ScopePicker spaces={data.spaces} value={scope} onChange={setScope} />
+      </Field>
+      <Field label="Agent access" size="sm">
+        <AgentAccessPicker agents={data.agents} value={agentIds} onChange={setAgentIds} />
+      </Field>
+      <div className="flex items-center gap-2">
+        <Switch id="mcp-enabled" checked={enabled} onCheckedChange={setEnabled} />
+        <Label htmlFor="mcp-enabled">Enabled</Label>
       </div>
-    </Overlay>
+    </FormDialog>
   );
 }

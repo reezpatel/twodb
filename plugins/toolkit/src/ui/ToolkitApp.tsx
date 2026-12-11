@@ -1,13 +1,12 @@
 import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
 import { useCallback, useEffect, useState } from "react";
 import { FileJson, Plus } from "lucide-react";
+import { AppHeaderTitle, Button } from "@twodb/blocks";
 import { ToolkitProvider, useToolkit } from "./lib/toolkit-context.js";
 import { useToolkitData } from "./hooks/useToolkitData.js";
 import { useToolkitNav } from "./hooks/useToolkitNav.js";
 import { useSidebarToggle } from "./hooks/useSidebarToggle.js";
 import { ShellChrome } from "./partials/ShellChrome.js";
-import { AppHeader } from "./partials/AppHeader.js";
-import { btnGhost, btnPrimary } from "./partials/ui.js";
 import { ConnectorsView } from "./ConnectorsView.js";
 import { McpView } from "./McpView.js";
 import { TwodbToolsView } from "./TwodbToolsView.js";
@@ -83,25 +82,19 @@ function ToolkitLayout() {
   const mcpActions =
     view.page === "mcp" ? (
       <>
-        <button
-          type="button"
-          onClick={() => setImportOpen(true)}
-          className={`${btnGhost} flex items-center gap-1.5`}
-          aria-label="Import JSON"
-          title="Import JSON"
-        >
-          <FileJson className="size-3.5" />
+        <Button size="sm" variant="ghost" onClick={() => setImportOpen(true)} aria-label="Import JSON" title="Import JSON">
+          <FileJson />
           <span className="hidden sm:inline">Import JSON</span>
-        </button>
-        <button type="button" onClick={() => setMcpDialog({ mode: "add" })} className={btnPrimary} aria-label="Add server" title="Add server">
-          <Plus className="size-3.5" />
+        </Button>
+        <Button size="sm" onClick={() => setMcpDialog({ mode: "add" })} aria-label="Add server" title="Add server">
+          <Plus />
           <span className="hidden sm:inline">Add server</span>
-        </button>
+        </Button>
       </>
     ) : null;
 
   return (
-    <div className="toolkit-plugin h-full min-h-0">
+    <>
       <ShellChrome
         instances={data.instances}
         mcpServers={data.mcpServers}
@@ -117,9 +110,9 @@ function ToolkitLayout() {
         onSignOut={undefined}
         navOpen={navOpen}
         onToggleNav={toggleNav}
-        header={<AppHeader title={title} subtitle={subtitle} status={status} actions={mcpActions} />}
+        header={<AppHeaderTitle title={title} subtitle={subtitle} status={status} actions={mcpActions} />}
       >
-        <div className="min-h-0 flex-1 overflow-hidden">
+        <>
           {view.page === "twodb" ? (
             <TwodbToolsView data={data} />
           ) : view.page === "connectors" ? (
@@ -141,7 +134,7 @@ function ToolkitLayout() {
               onDelete={(server) => void deleteMcp(server)}
             />
           )}
-        </div>
+        </>
       </ShellChrome>
 
       {instanceDialog ? (
@@ -154,7 +147,7 @@ function ToolkitLayout() {
       ) : null}
       {mcpDialog ? <McpDialog data={data} initial={mcpDialog.mode === "edit" ? mcpDialog.server : null} onClose={() => setMcpDialog(null)} /> : null}
       {importOpen ? <ImportDialog data={data} onClose={() => setImportOpen(false)} /> : null}
-    </div>
+    </>
   );
 }
 

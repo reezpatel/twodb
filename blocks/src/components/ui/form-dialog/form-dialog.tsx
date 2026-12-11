@@ -1,0 +1,64 @@
+import * as React from "react";
+import { Loader2 } from "lucide-react";
+import { Alert } from "../alert/alert";
+import { Button } from "../button/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../dialog/dialog";
+
+export interface FormDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: React.ReactNode;
+  size?: "sm" | "md" | "lg" | "xl";
+  children: React.ReactNode;
+  /** Primary action label, e.g. "Save". */
+  submitLabel: string;
+  cancelLabel?: string;
+  onSubmit: () => void;
+  busy?: boolean;
+  submitDisabled?: boolean;
+  error?: React.ReactNode;
+  /** Extra content under the error (e.g. a "save anyway" checkbox). */
+  errorExtra?: React.ReactNode;
+  /** Hide the primary button (info-only dialogs). */
+  hideSubmit?: boolean;
+}
+
+/** Modal with a scrolling body, inline error, and Cancel / primary actions. */
+function FormDialog({ open, onOpenChange, title, size, children, submitLabel, cancelLabel = "Cancel", onSubmit, busy, submitDisabled, error, errorExtra, hideSubmit }: FormDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent size={size} scroll="body">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <form
+          className="grid gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSubmit();
+          }}
+        >
+          {children}
+          {error ? (
+            <Alert tone="danger">
+              {error}
+              {errorExtra}
+            </Alert>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              {cancelLabel}
+            </Button>
+            {hideSubmit ? null : (
+              <Button type="submit" disabled={busy || submitDisabled}>
+                {busy ? <Loader2 className="animate-spin" /> : null} {submitLabel}
+              </Button>
+            )}
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export { FormDialog };

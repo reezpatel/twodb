@@ -220,3 +220,40 @@ export { ProviderLogo } from "./components/router/provider-logo";
 export { ModelList, type ModelListItem, type ModelListProps } from "./components/router/model-list";
 export { DetailRow, DetailSection, DetailNote, DetailFooter, type DetailSectionProps } from "./components/router/detail-panel";
 export { ProviderQuotaBoard, type ProviderQuotaBoardProps, type QuotaBoardConnection } from "./components/router/provider-quota-board";
+
+// Data tables, chips, lists, form dialog
+export { TableCard, TableEmpty, DataTable, DataRow, DataCell, type DataTableProps, type DataTableColumn, type DataRowProps, type DataCellProps } from "./components/ui/data-table/data-table";
+export { ToggleChip, ToggleChipGroup, toggleChipVariants, type ToggleChipProps, type ToggleChipGroupProps, type ToggleChipGroupOption } from "./components/ui/toggle-chip/toggle-chip";
+export { ItemList, ListItem, ExpandableItem, listItemVariants, type ExpandableItemProps } from "./components/ui/list/list";
+export { FormDialog, type FormDialogProps } from "./components/ui/form-dialog/form-dialog";
+
+// Business: toolkit
+export * from "./components/toolkit/toolkit-types";
+export { ScopePicker, AgentAccessPicker, type ScopePickerProps, type AgentAccessPickerProps } from "./components/toolkit/scope-pickers";
+export { ScopeBar, type ScopeBarProps, type ScopeBarOption } from "./components/toolkit/scope-bar";
+export { ToolGroup, type ToolGroupProps, type ToolGroupTool } from "./components/toolkit/tool-group";
+export {
+  InstancesTable,
+  TemplatesTable,
+  McpTable,
+  type InstanceRowData,
+  type InstancesTableProps,
+  type TemplateRowData,
+  type McpRowData,
+} from "./components/toolkit/connector-tables";
+export {
+  InstanceToolsList,
+  BroadcastsFeed,
+  QueuesPanel,
+  InstanceSettingsForm,
+  type InstanceToolsListProps,
+  type InvocableTool,
+  type ToolParamSpec,
+  type BroadcastItem,
+  type QueueItem,
+  type QueuesPanelProps,
+  type InstanceSettingsFormProps,
+} from "./components/toolkit/instance-sections";
+export { InstancePageHeader, type InstancePageHeaderProps, type InstanceSectionTab } from "./components/toolkit/instance-page-chrome";
+export { McpDetail, type McpDetailProps } from "./components/toolkit/mcp-detail";
+export { AppHeaderTitle, type AppHeaderTitleProps } from "./components/appshell/header/app-header-title";
