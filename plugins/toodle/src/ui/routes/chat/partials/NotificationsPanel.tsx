@@ -1,5 +1,5 @@
 import { Bell, BellOff, Check } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, NotificationItem } from "@twodb/blocks";
 import type { Notification } from "../../../lib/chat-client";
 
 /**
@@ -43,25 +43,22 @@ export function NotificationsPanel(props: NotificationsPanelProps) {
         ) : (
           <div className="flex flex-col gap-1">
             {props.notifications.map((n) => (
-              <button
+              <NotificationItem
                 key={n.id}
-                type="button"
+                item={{
+                  id: n.id,
+                  icon: n.kind === "dm" ? "💬" : n.kind === "bot-post" ? "🤖" : n.kind === "mention" ? "@" : "🔔",
+                  title: n.title,
+                  body: n.body,
+                  time: new Date(n.createdAt).toLocaleString(),
+                  unread: !n.readAt,
+                }}
                 onClick={() => {
                   if (!n.readAt) props.onRead(n.id);
                   props.onOpen(n.channelId);
                   props.onClose();
                 }}
-                className={`flex flex-col gap-0.5 rounded-lg border p-2.5 text-left transition-colors ${
-                  n.readAt ? "border-transparent hover:bg-muted/60" : "border-primary/30 bg-primary/5 hover:bg-primary/10"
-                }`}
-              >
-                <span className="flex items-center gap-1.5 text-xs font-semibold">
-                  {n.kind === "dm" ? "💬" : n.kind === "bot-post" ? "🤖" : n.kind === "mention" ? "@" : "🔔"}
-                  {n.title}
-                </span>
-                <span className="line-clamp-2 text-xs text-muted-foreground">{n.body}</span>
-                <span className="text-[10px] text-muted-foreground">{new Date(n.createdAt).toLocaleString()}</span>
-              </button>
+              />
             ))}
           </div>
         )}

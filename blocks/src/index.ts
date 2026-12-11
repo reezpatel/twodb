@@ -279,8 +279,6 @@ export { FolderTreePanel, type FolderTreePanelProps, type FolderTreeNode, type F
 export { Picker, PopoverBox, PickerTrigger, type PickerOption, type PickerProps } from "./components/tactick/picker";
 
 // Toodle-derived
-export { ChatSidebar, ChatSidebarAction, ChatSection, ChatEmptyRow, ChatRow, ChatListTabs, ChannelAvatar, DirectAvatar, PresenceDot, type ChatSidebarProps, type ChatListTab, type PresenceStatus } from "./components/toodle/chat-sidebar";
-export { ReplyPreview, AttachmentChip, ReactionChip, NotificationItem, PickerField, type ChatNotificationData } from "./components/toodle/chat-parts";
 
 // Decode-derived
 export { DecodeFileDiff, type DecodeFileDiffProps, type DiffLine, type DiffHunk } from "./components/decode/file-diff";
@@ -336,3 +334,7 @@ export { HabitCard, type HabitCardProps, type HabitCardData, type HeatCell } fro
 export { ListCard, type ListCardProps } from "./components/twodoo/list-card";
 export { TaskDetailShell, TaskMetaRow, PriorityPicker, ChecklistEditor, type ChecklistEditorProps, type ChecklistEntry } from "./components/twodoo/task-detail";
 export { SidebarGroupLabel } from "./components/ui/sidebar-panel/sidebar-panel";
+
+// Toodle-derived
+export { ChatSidebar, ChatSidebarAction, ChatSection, ChatEmptyRow, ChatRow, ChatListTabs, ChannelAvatar, DirectAvatar, PresenceDot, type ChatSidebarProps, type ChatListTab, type PresenceStatus } from "./components/toodle/chat-sidebar";
+export { ReplyPreview, AttachmentChip, ReactionChip, NotificationItem, PickerField, type ChatNotificationData } from "./components/toodle/chat-parts";

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Hash, ArrowDown } from "lucide-react";
+import { IconButton } from "@twodb/blocks";
 import type { Channel, Message } from "../../../lib/chat-client";
 import { MessageRow } from "./MessageRow";
 import { MessageGroup } from "./message";
@@ -80,18 +81,20 @@ export function ChatScene(props: ChatSceneProps) {
           <MessageList {...props} />
         </div>
         {!stickBottomRef.current ? (
-          <button
-            type="button"
-            aria-label="Jump to latest"
-            className="absolute bottom-3 right-4 grid size-8 place-items-center rounded-full border border-border bg-card shadow-sm"
-            onClick={() => {
-              stickBottomRef.current = true;
-              const el = scrollerRef.current;
-              if (el) el.scrollTop = el.scrollHeight;
-            }}
-          >
-            <ArrowDown size={14} />
-          </button>
+          <span className="absolute bottom-3 right-4">
+            <IconButton
+              label="Jump to latest"
+              variant="solid"
+              size="lg"
+              onClick={() => {
+                stickBottomRef.current = true;
+                const el = scrollerRef.current;
+                if (el) el.scrollTop = el.scrollHeight;
+              }}
+            >
+              <ArrowDown />
+            </IconButton>
+          </span>
         ) : null}
       </div>
 

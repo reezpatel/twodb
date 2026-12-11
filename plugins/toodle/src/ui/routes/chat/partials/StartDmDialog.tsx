@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { Button, Input, Label } from "@twodb/blocks";
+import { Button, Input, Label, ToggleChip } from "@twodb/blocks";
 import { type Bot } from "../../../lib/chat-client";
 import { useChat } from "../../../lib/chat-context";
 import { BotPicker } from "./BotPicker";
@@ -63,20 +63,12 @@ export function StartDmDialog(props: {
         </div>
         <div className="flex flex-col gap-3">
           <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setKind("bot")}
-              className={`rounded-full border px-3 py-1 text-xs ${kind === "bot" ? "border-primary bg-primary/10 text-primary" : "border-border"}`}
-            >
+            <ToggleChip active={kind === "bot"} onClick={() => setKind("bot")}>
               Bot
-            </button>
-            <button
-              type="button"
-              onClick={() => setKind("user")}
-              className={`rounded-full border px-3 py-1 text-xs ${kind === "user" ? "border-primary bg-primary/10 text-primary" : "border-border"}`}
-            >
+            </ToggleChip>
+            <ToggleChip active={kind === "user"} onClick={() => setKind("user")}>
               Person
-            </button>
+            </ToggleChip>
           </div>
 
           {kind === "bot" ? (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { CornerUpLeft, Paperclip, Send, X } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { AttachmentChip, Button, Input, ReplyPreview } from "@twodb/blocks";
 import type { Asset, Member, Message } from "../../../lib/chat-client";
 import { parseRichMentionValue, useRichMentionComposer } from "../hooks/useRichMentionComposer";
 import { RichMentionEditor } from "./RichMentionEditor";
@@ -119,39 +119,18 @@ export function Composer(props: ComposerProps) {
   return (
     <div className="flex flex-col gap-2 border-t border-border bg-card p-3">
       {props.replyTo ? (
-        <div className="flex items-center gap-2 rounded-md border-l-2 border-primary/50 bg-muted/50 px-2 py-1 text-xs">
-          <CornerUpLeft size={12} className="shrink-0 text-muted-foreground" />
-          <span className="shrink-0 font-medium text-primary">@{props.replyTo.authorName}</span>
-          <span className="truncate text-muted-foreground">{props.replyTo.text.slice(0, 100) || "(attachments)"}</span>
-          <button
-            type="button"
-            className="ml-auto shrink-0 text-muted-foreground hover:text-foreground"
-            onClick={props.onCancelReply}
-            aria-label="Cancel reply"
-          >
-            <X size={13} />
-          </button>
-        </div>
+        <ReplyPreview author={props.replyTo.authorName} text={props.replyTo.text.slice(0, 100) || "(attachments)"} onCancel={props.onCancelReply} />
       ) : null}
 
       {attachments.length ? (
         <div className="flex flex-wrap gap-1.5">
           {attachments.map((asset) => (
-            <span key={asset.id} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-xs">
-              📎 {asset.filename}
-              <button
-                type="button"
-                onClick={() => setAttachments((current) => current.filter((item) => item.id !== asset.id))}
-                aria-label={`Remove ${asset.filename}`}
-              >
-                <X size={11} />
-              </button>
-            </span>
+            <AttachmentChip key={asset.id} filename={asset.filename} onRemove={() => setAttachments((current) => current.filter((item) => item.id !== asset.id))} />
           ))}
         </div>
       ) : null}
 
-      <input ref={fileRef} type="file" multiple className="hidden" onChange={(event) => void pickFiles(event.target.files)} aria-label="Attach files" />
+      <Input ref={fileRef} type="file" multiple hidden onChange={(event) => void pickFiles(event.target.files)} aria-label="Attach files" />
       <div className="rounded-xl border border-border bg-background shadow-sm transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10">
         <div className="flex min-w-0 items-end gap-1 px-1.5 py-1">
           <Button

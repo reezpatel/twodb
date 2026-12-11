@@ -1,4 +1,4 @@
-import { cn } from "@twodb/blocks";
+import { IconButton, cn } from "@twodb/blocks";
 import { Bookmark, Check, Copy, MessageSquare, Pin, Smile, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMessageBubbleActions } from "./hooks/useMessageBubbleActions";
@@ -118,19 +118,15 @@ export function MessageBubble(props: MessageBubbleProps) {
           {actions.map((action, index) => {
             const Icon = action.icon;
             return (
-              <button
-                aria-label={action.label}
-                aria-pressed={action.active}
-                className={cn(
-                  "twochat-message-action cursor-pointer rounded-lg p-1.5",
-                  isMine ? "twochat-message-action-right" : "twochat-message-action-left",
-                  action.active ? "text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  action.key === "delete" && "hover:bg-destructive/10 hover:text-destructive",
-                )}
+              <IconButton
                 key={action.key}
+                label={action.label}
+                aria-pressed={action.active}
+                active={action.active}
+                variant={action.key === "delete" ? "danger" : "ghost"}
+                size="md"
                 onClick={action.onClick}
                 style={{ transitionDelay: `${index * ACTION_STAGGER_MS}ms` }}
-                type="button"
               >
                 <Icon
                   aria-hidden="true"
@@ -142,7 +138,7 @@ export function MessageBubble(props: MessageBubbleProps) {
                   key={action.key === "copy" && hasCopied ? "copied" : "idle"}
                   size={14}
                 />
-              </button>
+              </IconButton>
             );
           })}
         </MessageFooter>

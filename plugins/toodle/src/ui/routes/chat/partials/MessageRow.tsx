@@ -1,3 +1,4 @@
+import { ReactionChip } from "@twodb/blocks";
 import type { Message } from "../../../lib/chat-client";
 import { MessageBubble } from "../MessageBubble";
 import { BlockView } from "./BlockView";
@@ -110,22 +111,7 @@ export function MessageRow(props: MessageRowProps) {
           {m.reactions.length ? (
             <div className={`flex flex-wrap gap-1.5 ${mine ? "justify-end" : "justify-start"}`}>
               {m.reactions.map((reaction) => (
-                <button
-                  key={reaction.emoji}
-                  type="button"
-                  onClick={() => props.onReact(m, reaction.emoji)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors ${
-                    mine
-                      ? reaction.mine
-                        ? "border-background/70 bg-background/20 text-background"
-                        : "border-background/30 bg-background/10 text-background/80 hover:bg-background/20"
-                      : reaction.mine
-                        ? "border-primary/50 bg-primary/10 text-primary"
-                        : "border-border bg-card text-muted-foreground hover:border-primary/30"
-                  }`}
-                >
-                  {reaction.emoji} {reaction.count}
-                </button>
+                <ReactionChip key={reaction.emoji} emoji={reaction.emoji} count={reaction.count} reacted={reaction.mine} own={mine} onClick={() => props.onReact(m, reaction.emoji)} />
               ))}
             </div>
           ) : null}
