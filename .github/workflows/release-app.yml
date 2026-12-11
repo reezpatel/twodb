@@ -35,6 +35,8 @@ jobs:
       - name: Select changed release artifacts
         id: targets
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           previous="$(for run in $(gh run list --workflow release-app.yml --status success --event push --json databaseId --jq '.[].databaseId' --limit 30); do
@@ -44,7 +46,6 @@ jobs:
           if [[ -n "$previous" ]]; then args+=(--base "${previous}^{}"); fi
           node tools/release-targets.mjs "${args[@]}"
           node --test tools/release-targets.test.mjs
-          node tools/check-blocks-imports.mjs
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4 # zizmor: ignore[unpinned-uses]
@@ -61,6 +62,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Audit Blocks imports
+        run: node tools/check-blocks-imports.mjs
 
       - name: Build shared plugin packages
         if: steps.targets.outputs.console == 'true' || steps.targets.outputs.plugins != ''
