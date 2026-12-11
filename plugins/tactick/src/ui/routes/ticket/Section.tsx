@@ -12,4 +12,3 @@ export function Section({ title, count, action, children }: { title: string; cou
     </section>
   );
 }
-export const addBtn = "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs text-ink-muted hover:bg-paper-grid hover:text-ink";

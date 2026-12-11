@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "@twodb/blocks";
+import { Button, IconButton, Textarea, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "@twodb/blocks";
 import { RichTextEditor } from "@twodb/editor";
 import { Group, rowCls } from "./parts";
 import { TypePicker, PriorityPicker, LabelsPicker } from "../../components/PropertyPickers";
@@ -78,12 +78,7 @@ function TemplateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </div>
           <div>
             <Label>Checklist items (one per line)</Label>
-            <textarea
-              value={items}
-              onChange={(e) => setItems(e.target.value)}
-              rows={3}
-              className="w-full rounded-md border border-outline bg-paper p-2 text-sm"
-            />
+            <Textarea value={items} onChange={(e) => setItems(e.target.value)} rows={3} />
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
@@ -122,9 +117,9 @@ export function TemplatesSettings() {
             <div key={t.id} className={rowCls}>
               <span className="flex-1 truncate text-sm font-medium">{t.name}</span>
               <span className="truncate text-xs text-ink-muted">{t.title}</span>
-              <button className="rounded-sm p-1 text-ink-muted hover:text-destructive" aria-label={`Delete ${t.name}`} onClick={() => remove.mutate(t.id)}>
-                <Trash2 className="size-3.5" />
-              </button>
+              <IconButton label={`Delete ${t.name}`} variant="danger" size="sm" onClick={() => remove.mutate(t.id)}>
+                <Trash2 />
+              </IconButton>
             </div>
           ))}
           {!data.length ? <p className="text-sm text-ink-muted">No templates yet.</p> : null}

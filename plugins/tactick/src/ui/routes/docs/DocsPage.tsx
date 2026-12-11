@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { FileText, Plus, StickyNote, Trash2 } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, IconButton, Input, Picker, PickerTrigger } from "@twodb/blocks";
 import { RichTextEditor } from "@twodb/editor";
 import { useQuery } from "@tanstack/react-query";
 import { EmptyState, Spinner } from "../../components/Visuals";
-import { Picker, triggerCls } from "../../components/Picker";
 import { del, get, patch, post, put } from "../../lib/api";
 import { useApiMutation, useDocs, useSearch } from "../../lib/queries";
 import { useProjectCtx } from "../../lib/project-context";
@@ -26,14 +25,9 @@ function TicketLinks({ doc }: { doc: Doc }) {
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className="text-xs text-ink-muted">Linked tickets:</span>
       {ids.map((id) => (
-        <button
-          key={id}
-          onClick={() => save.mutate(ids.filter((x) => x !== id))}
-          title="Click to unlink"
-          className="rounded-full border border-outline px-2 py-0.5 font-mono text-xs hover:border-destructive"
-        >
+        <Button key={id} variant="dashed" size="xs" onClick={() => save.mutate(ids.filter((x) => x !== id))} title="Click to unlink">
           {id.slice(-6)} ×
-        </button>
+        </Button>
       ))}
       <Picker
         value={null}
@@ -42,18 +36,13 @@ function TicketLinks({ doc }: { doc: Doc }) {
         placeholder="Search tickets…"
         options={(found?.tickets ?? []).map((t) => ({ id: t.id, label: t.title, hint: t.identifier }))}
         footer={
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Type to search…"
-            className="w-full bg-transparent px-2 py-1 text-sm outline-none"
-          />
+          <Input appearance="bare" size="sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type to search…" />
         }
         trigger={
-          <button className={triggerCls}>
+          <PickerTrigger>
             <Plus className="size-3.5" />
             Link ticket
-          </button>
+          </PickerTrigger>
         }
       />
     </div>
@@ -70,23 +59,18 @@ function DocEditor({ doc }: { doc: Doc }) {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-8 py-6">
       <div className="flex items-center gap-2">
-        <input
+        <Input
+          appearance="bare"
+          size="heading"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onBlur={() => title.trim() && title !== doc.title && save.mutate({ title: title.trim() })}
-          className="min-w-0 flex-1 bg-transparent text-2xl font-semibold tracking-tight outline-none"
           aria-label="Title"
         />
         <span className="text-xs text-ink-muted">Updated {timeAgo(doc.updatedAt)}</span>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-destructive"
-          aria-label="Delete document"
-          onClick={() => confirm(`Delete “${doc.title}”?`) && remove.mutate()}
-        >
+        <IconButton label="Delete document" variant="danger" onClick={() => confirm(`Delete “${doc.title}”?`) && remove.mutate()}>
           <Trash2 />
-        </Button>
+        </IconButton>
       </div>
       <RichTextEditor
         key={doc.id}
@@ -115,11 +99,11 @@ export function DocsPage() {
     <div className="flex min-h-0 flex-1">
       <aside className="flex w-64 shrink-0 flex-col gap-1 overflow-y-auto border-r border-outline p-3">
         <div className="mb-1 flex gap-1">
-          <Button size="sm" variant="secondary" className="flex-1" onClick={() => create.mutate("doc")}>
+          <Button size="sm" variant="secondary" width="full" onClick={() => create.mutate("doc")}>
             <FileText />
             Doc
           </Button>
-          <Button size="sm" variant="secondary" className="flex-1" onClick={() => create.mutate("note")}>
+          <Button size="sm" variant="secondary" width="full" onClick={() => create.mutate("note")}>
             <StickyNote />
             Note
           </Button>

@@ -21,7 +21,7 @@ export type DataTableColumn = string | { label: string; /** Hide below md. */ mo
 
 const dataTableVariants = cva("w-full border-collapse text-left", {
   variants: {
-    minWidth: { none: "", sm: "min-w-[480px]", md: "min-w-[720px]", lg: "min-w-[820px]" },
+    minWidth: { none: "", xs: "min-w-[420px]", sm: "min-w-[480px]", cozy: "min-w-[560px]", roomy: "min-w-[640px]", md: "min-w-[720px]", lg: "min-w-[820px]" },
   },
   defaultVariants: { minWidth: "md" },
 });
@@ -57,10 +57,11 @@ function DataTable({ columns, minWidth, children }: DataTableProps) {
 
 export interface DataRowProps extends Omit<React.ComponentProps<"tr">, "onClick"> {
   onClick?: () => void;
+  selected?: boolean;
 }
 
-function DataRow({ onClick, className, ...props }: DataRowProps) {
-  return <tr onClick={onClick} className={cn("group text-[12px] hover:bg-stone/50", onClick && "cursor-pointer", className)} {...props} />;
+function DataRow({ onClick, selected, className, ...props }: DataRowProps) {
+  return <tr onClick={onClick} className={cn("group text-[12px] hover:bg-stone/50", onClick && "cursor-pointer", selected && "bg-stone/70", className)} {...props} />;
 }
 
 const dataCellVariants = cva("h-14 px-3 py-0 align-middle whitespace-nowrap sm:px-4", {
@@ -69,15 +70,18 @@ const dataCellVariants = cva("h-14 px-3 py-0 align-middle whitespace-nowrap sm:p
     hideOnMobile: { true: "hidden md:table-cell", false: "" },
     justify: { start: "", end: "text-right" },
     tone: { default: "", muted: "text-ink-muted", strong: "font-medium text-ink", mono: "font-mono text-ink-muted" },
-    truncate: { none: "", sm: "max-w-[16rem] truncate", md: "max-w-[22rem] truncate", lg: "max-w-[34rem] truncate" },
+    density: { default: "", compact: "h-11" },
+    numeric: { true: "tabular-nums", false: "" },
+    cellWidth: { auto: "", icon: "w-10", action: "w-8" },
+    truncate: { none: "", xs: "max-w-64 truncate", sm: "max-w-[16rem] truncate", md: "max-w-[22rem] truncate", lg: "max-w-[34rem] truncate" },
   },
-  defaultVariants: { hideOnMobile: false, justify: "start", tone: "default", truncate: "none" },
+  defaultVariants: { hideOnMobile: false, justify: "start", tone: "default", truncate: "none", density: "default", numeric: false, cellWidth: "auto" },
 });
 
-export interface DataCellProps extends React.ComponentProps<"td">, VariantProps<typeof dataCellVariants> {}
+export interface DataCellProps extends Omit<React.ComponentProps<"td">, "width">, VariantProps<typeof dataCellVariants> {}
 
-function DataCell({ hideOnMobile, justify, tone, truncate, className, ...props }: DataCellProps) {
-  return <td className={cn(dataCellVariants({ hideOnMobile, justify, tone, truncate }), className)} {...props} />;
+function DataCell({ hideOnMobile, justify, tone, truncate, density, numeric, cellWidth, className, ...props }: DataCellProps) {
+  return <td className={cn(dataCellVariants({ hideOnMobile, justify, tone, truncate, density, numeric, cellWidth }), className)} {...props} />;
 }
 
 export { TableCard, TableEmpty, DataTable, DataRow, DataCell };

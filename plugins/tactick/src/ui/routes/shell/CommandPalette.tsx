@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogTitle } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogTitle, Input } from "@twodb/blocks";
 import { FolderKanban, Layers, Ticket } from "lucide-react";
 import { useSearch } from "../../lib/queries";
 
@@ -44,27 +44,24 @@ export function CommandPalette({ open, onOpenChange, onGo }: { open: boolean; on
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="top-[20%] max-w-xl translate-y-0 gap-0 p-0">
         <DialogTitle className="sr-only">Search</DialogTitle>
-        <input
+        <Input
           autoFocus
+          appearance="bare"
+          size="lg"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search projects, tickets, epics… (try PLAN-12)"
           onKeyDown={(e) => {
             if (e.key === "Enter" && rows[0]) onGo(rows[0].path);
           }}
-          className="w-full border-b border-outline bg-transparent px-4 py-3 text-[15px] outline-none placeholder:text-ink-muted"
         />
         <div className="max-h-80 overflow-y-auto p-1">
           {rows.map((r) => (
-            <button
-              key={r.id}
-              onClick={() => onGo(r.path)}
-              className="flex w-full items-center gap-3 rounded-sm px-3 py-2 text-left text-sm hover:bg-paper-grid"
-            >
+            <Button key={r.id} variant="subtle" size="field" width="full" align="start" onClick={() => onGo(r.path)}>
               <span className="text-ink-muted">{r.icon}</span>
               <span className="truncate">{r.label}</span>
               <span className="ml-auto shrink-0 font-mono text-xs text-ink-muted">{r.hint}</span>
-            </button>
+            </Button>
           ))}
           {debounced && !rows.length ? <div className="px-3 py-6 text-center text-sm text-ink-muted">No results</div> : null}
           {!debounced ? <div className="px-3 py-6 text-center text-sm text-ink-muted">Type to search across the workspace</div> : null}

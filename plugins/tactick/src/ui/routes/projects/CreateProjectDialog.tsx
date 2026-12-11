@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label, Select } from "@twodb/blocks";
 import { post } from "../../lib/api";
 import { useApiMutation, useProjectTemplates, useSpaces } from "../../lib/queries";
 import { useTactickHost } from "../../lib/host";
@@ -11,7 +11,6 @@ const deriveKey = (name: string) => {
   const k = (words.length > 1 ? words.map((w) => w[0]).join("") : name.replace(/[^a-zA-Z0-9]/g, "")).toUpperCase().slice(0, 5);
   return /^[A-Z]/.test(k) ? k : "";
 };
-export const selectCls = "h-9 w-full rounded-md border border-outline bg-paper px-2.5 text-sm text-ink outline-none focus:border-ion-deep";
 
 export function CreateProjectDialog({ open, onOpenChange, defaultSpaceId }: { open: boolean; onOpenChange: (o: boolean) => void; defaultSpaceId?: string }) {
   const nav = useNavigate();
@@ -94,8 +93,7 @@ export function CreateProjectDialog({ open, onOpenChange, defaultSpaceId }: { op
           <div>
             <Label>Space</Label>
             {spaces.length ? (
-              <select
-                className={selectCls}
+              <Select
                 value={spaceId || spaces[0]?.id}
                 onChange={(e) => {
                   setSpaceId(e.target.value);
@@ -107,7 +105,7 @@ export function CreateProjectDialog({ open, onOpenChange, defaultSpaceId }: { op
                     {s.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             ) : null}
             <Input
               className="mt-2"
@@ -119,14 +117,14 @@ export function CreateProjectDialog({ open, onOpenChange, defaultSpaceId }: { op
           {templates.length ? (
             <div>
               <Label>Start from template</Label>
-              <select className={selectCls} value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+              <Select value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
                 <option value="">Default workflow</option>
                 {templates.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           ) : null}
           {error ? <p className="text-sm text-destructive">{error}</p> : null}

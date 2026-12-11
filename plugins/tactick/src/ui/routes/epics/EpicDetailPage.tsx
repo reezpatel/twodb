@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Plus, Trash2 } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, Input, Picker, PickerTrigger, Select } from "@twodb/blocks";
 import { RichTextEditor } from "@twodb/editor";
 import { useQuery } from "@tanstack/react-query";
 import { EpicStatusBadge } from "./EpicsPage";
 import { TicketList } from "../tickets/TicketList";
 import { CreateTicketDialog } from "../tickets/CreateTicketDialog";
 import { AssigneePicker, DateField, PriorityPicker } from "../../components/PropertyPickers";
-import { Picker, triggerCls } from "../../components/Picker";
 import { LabelPill, ProgressBar, Spinner, EmptyState } from "../../components/Visuals";
 import { del, get, patch, put, qs } from "../../lib/api";
 import { useApiMutation, useEpics } from "../../lib/queries";
@@ -52,11 +51,12 @@ export function EpicDetailPage() {
           </Link>{" "}
           / {epic.title}
         </div>
-        <input
+        <Input
+          appearance="bare"
+          size="heading"
           key={epic.title}
           defaultValue={epic.title}
           onBlur={(e) => e.target.value.trim() && e.target.value !== epic.title && upd.mutate({ title: e.target.value.trim() })}
-          className="w-full rounded-sm bg-transparent px-1 text-2xl font-semibold tracking-tight outline-none hover:bg-stone focus:bg-stone"
           aria-label="Epic title"
         />
         <RichTextEditor
@@ -75,9 +75,9 @@ export function EpicDetailPage() {
           </div>
           <ProgressBar done={p.done} inProgress={p.inProgress} total={p.total} />
         </div>
-        <div className="flex items-center">
+        <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold tracking-wide text-ink-muted uppercase">Tickets</h2>
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setAdding(true)}>
+          <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
             <Plus />
             Add ticket
           </Button>
@@ -86,17 +86,13 @@ export function EpicDetailPage() {
       </div>
       <aside className="flex w-80 shrink-0 flex-col gap-2 border-l border-outline p-4 text-sm">
         <Row label="Status">
-          <select
-            value={epic.status}
-            onChange={(e) => upd.mutate({ status: e.target.value as EpicStatus })}
-            className="h-7 rounded-sm bg-transparent px-1 hover:bg-paper-grid"
-          >
+          <Select size="sm" span="sm" value={epic.status} onChange={(e) => upd.mutate({ status: e.target.value as EpicStatus })}>
             {EPIC_STATUSES.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
               </option>
             ))}
-          </select>
+          </Select>
           <EpicStatusBadge status={epic.status} />
         </Row>
         <Row label="Owner">
@@ -119,7 +115,7 @@ export function EpicDetailPage() {
             onChange={(v) => setLabels.mutate(v)}
             options={config.labels.map((l) => ({ id: l.id, label: l.name, icon: <span className="size-2.5 rounded-full" style={{ background: l.color }} /> }))}
             trigger={
-              <button type="button" className={triggerCls}>
+              <PickerTrigger>
                 {epic.labelIds.length ? (
                   <span className="flex flex-wrap gap-1">
                     {epic.labelIds.map((i) => {
@@ -130,15 +126,14 @@ export function EpicDetailPage() {
                 ) : (
                   <span className="text-ink-muted">No labels</span>
                 )}
-              </button>
+              </PickerTrigger>
             }
           />
         </Row>
         <div className="mt-4 border-t border-outline pt-3">
           <Button
             size="sm"
-            variant="ghost"
-            className="text-destructive"
+            variant="danger"
             onClick={() => confirm("Delete this epic? Its tickets are kept (just unlinked).") && remove.mutate()}
           >
             <Trash2 />

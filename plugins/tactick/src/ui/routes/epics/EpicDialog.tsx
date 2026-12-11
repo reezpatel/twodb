@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label, Select } from "@twodb/blocks";
 import { RichTextEditor } from "@twodb/editor";
 import { post } from "../../lib/api";
 import { useApiMutation } from "../../lib/queries";
 import { useProjectCtx } from "../../lib/project-context";
 import { AssigneePicker, DateField, PriorityPicker } from "../../components/PropertyPickers";
 import { EPIC_STATUSES } from "../../lib/meta";
-import { selectCls } from "../projects/CreateProjectDialog";
 import type { Epic, EpicStatus, Priority } from "../../lib/types";
 
 export function EpicDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (o: boolean) => void; onCreated?: (e: Epic) => void }) {
@@ -47,13 +46,13 @@ export function EpicDialog({ open, onOpenChange, onCreated }: { open: boolean; o
           <div className="flex flex-wrap items-center gap-1">
             <div>
               <Label className="sr-only">Status</Label>
-              <select className={`${selectCls} h-8 w-36`} value={status} onChange={(e) => setStatus(e.target.value as EpicStatus)}>
+              <Select size="sm" span="sm" value={status} onChange={(e) => setStatus(e.target.value as EpicStatus)}>
                 {EPIC_STATUSES.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <PriorityPicker value={priority} onChange={setPriority} />
             <AssigneePicker value={owner} onChange={setOwner} />

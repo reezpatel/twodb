@@ -1,10 +1,9 @@
 import { useNavigate } from "react-router";
-import { Button, Input, Label, Switch } from "@twodb/blocks";
+import { Button, Input, Label, Select, Switch } from "@twodb/blocks";
 import { Group } from "./parts";
 import { del, patch, post } from "../../lib/api";
 import { useApiMutation, useSpaces } from "../../lib/queries";
 import { useProjectCtx } from "../../lib/project-context";
-import { selectCls } from "../projects/CreateProjectDialog";
 
 function Toggle({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -52,13 +51,13 @@ export function GeneralSettings() {
             </div>
             <div className="flex-1">
               <Label>Space</Label>
-              <select className={selectCls} value={project.spaceId} onChange={(e) => upd.mutate({ spaceId: e.target.value })}>
+              <Select value={project.spaceId} onChange={(e) => upd.mutate({ spaceId: e.target.value })}>
                 {spaces.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
           <p className="text-xs text-ink-muted">The key is part of every ticket identifier ({project.key}-1, …) and can't be changed.</p>

@@ -276,7 +276,6 @@ export { PinDetail, LinkPreview, type PinDetailData, type PinMedia, type LinkPre
 export { FolderTreePanel, type FolderTreePanelProps, type FolderTreeNode, type FolderSelection, type FolderTreeDnd, type DropZone } from "./components/inkeep/folder-tree";
 
 // Tactick-derived
-export { Picker, PopoverBox, PickerTrigger, type PickerOption, type PickerProps } from "./components/tactick/picker";
 
 // Toodle-derived
 
@@ -287,7 +286,6 @@ export { AgentTrace, formatMs, type AgentTraceProps, type SpanKind, type SpanSta
 export { PlanList, PlanCount, PlanProgress, type PlanListProps, type PlanStep, type PlanStepStatus } from "./components/decode/plan-list";
 export { Orb, mountOrb, type OrbLook, type OrbState, type OrbOptions } from "./components/decode/thinking-orbs";
 export { InlineEdit } from "./components/decode/inline-edit";
-export { TimelineBar, TimelineMilestone, TimelineRowLabel, type TimelineBarProps, type TimelineMilestoneProps, type TimelineRowLabelProps } from "./components/tactick/timeline";
 
 // Layer-derived
 
@@ -317,7 +315,6 @@ export {
 } from "./components/decode/session-sidebar";
 
 // Twodoo-derived
-export { ProgressBar, type ProgressBarProps } from "./components/ui/progress/progress";
 export { PriorityFlag, TaskCheck, TaskRow, type TaskPriority, type TaskRowData, type TaskRowProps, type TaskCheckProps } from "./components/twodoo/task-parts";
 export { QuickAddInput, type QuickAddInputProps, type QuickAddChip } from "./components/twodoo/quick-add";
 export { KanbanBoard, type KanbanBoardProps, type KanbanColumnData, type KanbanCardData } from "./components/twodoo/kanban";
@@ -340,3 +337,8 @@ export { FloatingPanel, floatingPanelVariants, type FloatingPanelProps } from ".
 export { ColorSwatches, DEFAULT_SWATCHES, type ColorSwatchesProps } from "./components/layer/color-swatches";
 export { ZoomControls, type ZoomControlsProps } from "./components/layer/zoom-controls";
 export { SidebarGroupLabel } from "./components/ui/sidebar-panel/sidebar-panel";
+
+// Tactick-derived
+export { Picker, PopoverBox, PickerTrigger, type PickerOption, type PickerProps } from "./components/tactick/picker";
+export { TimelineBar, TimelineMilestone, TimelineRowLabel, type TimelineBarProps, type TimelineMilestoneProps, type TimelineRowLabelProps } from "./components/tactick/timeline";
+export { ProgressBar, type ProgressBarProps } from "./components/ui/progress/progress";

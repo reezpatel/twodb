@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Copy, Download, Trash2, Upload } from "lucide-react";
-import { Button, Input, Label } from "@twodb/blocks";
+import { Button, IconButton, Input, Label } from "@twodb/blocks";
 import { Group, rowCls } from "./parts";
 import { del, exportTickets, post } from "../../lib/api";
 import { useApiMutation, useShareLinks } from "../../lib/queries";
@@ -17,7 +17,7 @@ function CsvImport() {
   );
   return (
     <div className="flex flex-col gap-2">
-      <input
+      <Input
         ref={file}
         type="file"
         accept=".csv,text/csv"
@@ -167,12 +167,12 @@ export function DataSettings() {
               <div key={l.id} className={rowCls}>
                 <span className="min-w-0 flex-1 truncate font-mono text-xs">{url(l.token)}</span>
                 <span className="text-xs text-ink-muted">{formatDate(l.createdAt.slice(0, 10), true)}</span>
-                <button className="rounded-sm p-1 hover:bg-paper-grid" aria-label="Copy link" onClick={() => navigator.clipboard?.writeText(url(l.token))}>
-                  <Copy className="size-3.5" />
-                </button>
-                <button className="rounded-sm p-1 text-ink-muted hover:text-destructive" aria-label="Revoke link" onClick={() => revoke.mutate(l.id)}>
-                  <Trash2 className="size-3.5" />
-                </button>
+                <IconButton label="Copy link" size="sm" onClick={() => navigator.clipboard?.writeText(url(l.token))}>
+                  <Copy />
+                </IconButton>
+                <IconButton label="Revoke link" variant="danger" size="sm" onClick={() => revoke.mutate(l.id)}>
+                  <Trash2 />
+                </IconButton>
               </div>
             ))}
           {!links.some((l) => !l.ticketId) ? (

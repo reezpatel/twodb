@@ -2,7 +2,7 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../../lib/utils";
 
-export const BADGE_TONES = ["info", "danger", "success", "warning", "neutral"] as const;
+export const BADGE_TONES = ["info", "danger", "success", "warning", "neutral", "solid"] as const;
 export type BadgeTone = (typeof BADGE_TONES)[number];
 
 /**
@@ -21,6 +21,7 @@ const badgeVariants = cva(
         danger: "border-destructive/25 bg-destructive/[0.07] text-destructive",
         success: "border-success/25 bg-success/[0.07] text-success",
         warning: "border-warning/25 bg-warning/[0.07] text-warning",
+        solid: "border-ink bg-ink text-paper",
       },
     },
     defaultVariants: {

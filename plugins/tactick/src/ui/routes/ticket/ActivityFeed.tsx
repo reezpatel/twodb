@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, IconButton } from "@twodb/blocks";
 import { RichTextEditor, RichTextView, isEmptyHtml } from "@twodb/editor";
 import { Section } from "./Section";
 import { Avatar } from "../../components/Visuals";
@@ -47,16 +47,12 @@ function CommentItem({ c, api }: { c: Comment; api: TicketPageApi }) {
           {c.updatedAt !== c.createdAt ? <span>(edited)</span> : null}
           {mine && !editing ? (
             <span className="ml-auto flex gap-1">
-              <button aria-label="Edit comment" className="hover:text-ink" onClick={() => setEditing(true)}>
-                <Pencil className="size-3.5" />
-              </button>
-              <button
-                aria-label="Delete comment"
-                className="hover:text-destructive"
-                onClick={() => confirm("Delete this comment?") && api.removeComment.mutate(c.id)}
-              >
-                <Trash2 className="size-3.5" />
-              </button>
+              <IconButton label="Edit comment" size="sm" onClick={() => setEditing(true)}>
+                <Pencil />
+              </IconButton>
+              <IconButton label="Delete comment" variant="danger" size="sm" onClick={() => confirm("Delete this comment?") && api.removeComment.mutate(c.id)}>
+                <Trash2 />
+              </IconButton>
             </span>
           ) : null}
         </div>

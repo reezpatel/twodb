@@ -49,7 +49,7 @@ export function Shell() {
           onSelect={(id) => (id === "__search" ? setPalette(true) : id === "__theme" ? toggleTheme() : id === "__signout" ? onSelect("/") : onSelect(id))}
         />
         <AppShellMain>
-          <AppShellHeader className="h-12 gap-3 border-b border-outline px-6 text-sm">
+          <AppShellHeader size="lg" inset="wide" weight="normal" bordered>
             <NavSidebarToggle open={navOpen} onToggle={toggleNav} aria-label={navOpen ? "Hide navigation" : "Show navigation"} />
           </AppShellHeader>
           <AppShellContent>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Archive, ArrowLeft, Copy, MoreHorizontal, Share2, Trash2 } from "lucide-react";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@twodb/blocks";
+import { DropdownMenu, IconButton, Input, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@twodb/blocks";
 import { RichTextEditor } from "@twodb/editor";
 import { useTicketPage } from "./useTicketPage";
 import { PropertiesSidebar } from "./PropertiesSidebar";
@@ -18,7 +18,9 @@ import { useProjectCtx } from "../../lib/project-context";
 
 function TitleField({ value, onSave }: { value: string; onSave: (v: string) => void }) {
   return (
-    <input
+    <Input
+      appearance="bare"
+      size="heading"
       key={value}
       defaultValue={value}
       onBlur={(e) => {
@@ -27,7 +29,6 @@ function TitleField({ value, onSave }: { value: string; onSave: (v: string) => v
         else e.target.value = value;
       }}
       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-      className="w-full rounded-sm bg-transparent px-1 text-2xl font-semibold tracking-tight outline-none hover:bg-stone focus:bg-stone"
       aria-label="Title"
     />
   );
@@ -65,9 +66,9 @@ export function TicketPage() {
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-8 py-5">
         <div className="flex items-center gap-2 text-sm text-ink-muted">
-          <button onClick={() => nav(-1)} className="rounded-sm p-1 hover:bg-paper-grid" aria-label="Back">
-            <ArrowLeft className="size-4" />
-          </button>
+          <IconButton label="Back" onClick={() => nav(-1)}>
+            <ArrowLeft />
+          </IconButton>
           <Link to={`/p/${project.key}/tickets`} className="hover:underline">
             {project.name}
           </Link>
@@ -82,11 +83,11 @@ export function TicketPage() {
           <span>/</span>
           <span className="font-mono">{t.identifier}</span>
           {t.archivedAt ? <span className="rounded-full bg-warning/20 px-2 py-0.5 text-xs text-warning">Archived</span> : null}
-          <DropdownMenu>
+          <span className="ml-auto"><DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="ml-auto" aria-label="Ticket actions">
+              <IconButton label="Ticket actions">
                 <MoreHorizontal />
-              </Button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem
@@ -108,12 +109,12 @@ export function TicketPage() {
                 {t.archivedAt ? "Restore" : "Archive"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-destructive" onSelect={() => confirm(`Delete ${t.identifier}? This cannot be undone.`) && api.remove.mutate()}>
+              <DropdownMenuItem onSelect={() => confirm(`Delete ${t.identifier}? This cannot be undone.`) && api.remove.mutate()}>
                 <Trash2 />
                 Delete
               </DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu></span>
         </div>
         <TitleField value={t.title} onSave={(title) => api.update.mutate({ title })} />
         <RichTextEditor

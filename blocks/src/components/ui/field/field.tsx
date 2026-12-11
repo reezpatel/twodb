@@ -1,7 +1,10 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../../lib/utils";
+import { Input } from "../form/input";
 import { Label } from "../form/label";
+import { Select } from "../select/select";
+import { Textarea } from "../form/textarea";
 
 const fieldVariants = cva("grid", {
   variants: {
@@ -27,6 +30,13 @@ export interface FieldProps extends Omit<React.ComponentProps<"div">, "children"
 
 /** Label + control + optional hint/error, the standard form row. */
 function Field({ label, htmlFor, hint, action, error, layout, size, className, children, ...props }: FieldProps) {
+  const autoId = React.useId();
+  let control = children;
+  // A lone Input/Select/Textarea child is linked to the label automatically.
+  if (!htmlFor && React.isValidElement<{ id?: string }>(children) && (children.type === Input || children.type === Select || children.type === Textarea)) {
+    htmlFor = children.props.id ?? autoId;
+    control = children.props.id ? children : React.cloneElement(children, { id: htmlFor });
+  }
   return (
     <div data-slot="field" className={cn(fieldVariants({ layout }), className)} {...props}>
       <div className="flex items-center justify-between gap-2">
@@ -36,7 +46,7 @@ function Field({ label, htmlFor, hint, action, error, layout, size, className, c
         {action}
       </div>
       <div className="grid gap-1">
-        {children}
+        {control}
         {hint && !error ? <p className="text-[13px] leading-5 text-ink-muted">{hint}</p> : null}
         {error ? (
           <p role="alert" className="text-[13px] leading-5 text-destructive">

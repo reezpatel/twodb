@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Bookmark, ChevronDown, GanttChart, KanbanSquare, Plus, Search, Table2 } from "lucide-react";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@twodb/blocks";
+import { Button, Checkbox, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Input, SegmentedControl, Select } from "@twodb/blocks";
 import { FilterBar } from "./FilterBar";
 import type { TicketsPageState } from "./useTicketsPage";
 import type { GroupBy, Layout, SavedView } from "../../lib/types";
@@ -47,20 +47,12 @@ export function TicketsToolbar({ state, views, total, update, clear, applyView, 
   return (
     <div className="flex shrink-0 flex-col gap-2 border-b border-outline px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-md border border-outline p-0.5" role="tablist" aria-label="Layout">
-          {LAYOUTS.map(({ id, label, icon: I }) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={state.layout === id}
-              onClick={() => update({ layout: id === "table" ? null : id, group: null }, { keepView: true })}
-              className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-sm ${state.layout === id ? "bg-paper-grid text-ink" : "text-ink-muted hover:text-ink"}`}
-            >
-              <I className="size-4" />
-              {label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          size="md"
+          value={state.layout}
+          onChange={(id) => update({ layout: id === "table" ? null : id, group: null }, { keepView: true })}
+          options={LAYOUTS.map(({ id, label, icon: I }) => ({ value: id, label, icon: <I className="size-4" /> }))}
+        />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="sm" variant="ghost">
@@ -96,20 +88,23 @@ export function TicketsToolbar({ state, views, total, update, clear, applyView, 
             update({ q: q.trim() || null });
           }}
         >
-          <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-muted" />
-          <input
+          <Search className="absolute top-1/2 left-2.5 z-10 size-4 -translate-y-1/2 text-ink-muted" />
+          <Input
+            size="sm"
+            span="md"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onBlur={() => q !== (state.filters.q ?? "") && update({ q: q.trim() || null })}
             placeholder="Search title or KEY-12"
-            className="h-8 w-56 rounded-md border border-outline bg-paper pr-2 pl-8 text-sm outline-none focus:border-ion-deep"
+            className="pl-8"
           />
         </form>
         <div className="ml-auto flex items-center gap-2">
           {state.layout === "table" ? (
-            <select
+            <Select
               aria-label="Group by"
-              className="h-8 rounded-md border border-outline bg-paper px-2 text-sm"
+              size="sm"
+              span="md"
               value={state.group ?? ""}
               onChange={(e) => update({ group: e.target.value || "none" }, { keepView: true })}
             >
@@ -118,12 +113,13 @@ export function TicketsToolbar({ state, views, total, update, clear, applyView, 
                   {g.id ? `Group: ${g.label}` : g.label}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : null}
           {state.layout !== "board" ? (
-            <select
+            <Select
               aria-label="Sort"
-              className="h-8 rounded-md border border-outline bg-paper px-2 text-sm"
+              size="sm"
+              span="lg"
               value={`${state.sort}:${state.dir}`}
               onChange={(e) => {
                 const [s, d] = e.target.value.split(":");
@@ -146,10 +142,10 @@ export function TicketsToolbar({ state, views, total, update, clear, applyView, 
                       </option>,
                     ],
               )}
-            </select>
+            </Select>
           ) : null}
           <label className="flex items-center gap-1.5 text-xs text-ink-muted">
-            <input type="checkbox" checked={getParam("subtasks") === "1"} onChange={(e) => update({ subtasks: e.target.checked ? "1" : null })} />
+            <Checkbox checked={getParam("subtasks") === "1"} onCheckedChange={(v) => update({ subtasks: v === true ? "1" : null })} />
             Sub-tasks
           </label>
           <span className="text-xs text-ink-muted">{total ?? "…"} tickets</span>

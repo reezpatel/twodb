@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
-import { Checkbox } from "@twodb/blocks";
-import { Section, addBtn } from "./Section";
+import { Button, Checkbox, IconButton, Input } from "@twodb/blocks";
+import { Section } from "./Section";
 import { ProgressBar } from "../../components/Visuals";
 import { useProjectCtx } from "../../lib/project-context";
 import type { Checklist, TicketDetail } from "../../lib/types";
@@ -19,12 +19,7 @@ function AddInput({ placeholder, onAdd }: { placeholder: string; onAdd: (v: stri
         }
       }}
     >
-      <input
-        value={v}
-        onChange={(e) => setV(e.target.value)}
-        placeholder={placeholder}
-        className="w-full rounded-sm bg-transparent px-1.5 py-1 text-sm outline-none placeholder:text-ink-muted hover:bg-stone focus:bg-stone"
-      />
+      <Input appearance="bare" size="sm" value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} />
     </form>
   );
 }
@@ -34,40 +29,36 @@ function ChecklistCard({ c, api }: { c: Checklist; api: TicketPageApi }) {
   return (
     <div className="flex flex-col gap-1 rounded-md border border-outline p-3">
       <div className="flex items-center gap-2">
-        <input
+        <Input
+          appearance="bare"
+          emphasis="strong"
+          size="sm"
           defaultValue={c.title}
           key={c.title}
           onBlur={(e) => e.target.value.trim() && e.target.value !== c.title && api.checklist.rename.mutate({ id: c.id, title: e.target.value.trim() })}
-          className="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none"
         />
         <span className="text-xs text-ink-muted">
           {done}/{c.items.length}
         </span>
-        <button
-          aria-label="Delete checklist"
-          className="rounded-sm p-1 text-ink-muted hover:bg-paper-grid hover:text-destructive"
-          onClick={() => api.checklist.remove.mutate(c.id)}
-        >
-          <Trash2 className="size-3.5" />
-        </button>
+        <IconButton label="Delete checklist" variant="danger" size="sm" onClick={() => api.checklist.remove.mutate(c.id)}>
+          <Trash2 />
+        </IconButton>
       </div>
       {c.items.length ? <ProgressBar done={done} total={c.items.length} /> : null}
       {c.items.map((i) => (
         <div key={i.id} className="group flex items-center gap-2 rounded-sm px-1 py-0.5 hover:bg-stone">
           <Checkbox checked={i.done} onCheckedChange={(v) => api.checklist.updateItem.mutate({ id: i.id, done: v === true })} />
-          <input
+          <Input
+            appearance="bare"
+            size="sm"
+            emphasis={i.done ? "done" : "normal"}
             defaultValue={i.text}
             key={i.text}
             onBlur={(e) => e.target.value.trim() && e.target.value !== i.text && api.checklist.updateItem.mutate({ id: i.id, text: e.target.value.trim() })}
-            className={`min-w-0 flex-1 bg-transparent text-sm outline-none ${i.done ? "text-ink-muted line-through" : ""}`}
           />
-          <button
-            aria-label="Remove item"
-            className="hidden rounded-sm p-0.5 text-ink-muted group-hover:block hover:text-destructive"
-            onClick={() => api.checklist.removeItem.mutate(i.id)}
-          >
-            <X className="size-3.5" />
-          </button>
+          <IconButton label="Remove item" variant="danger" size="sm" onClick={() => api.checklist.removeItem.mutate(i.id)}>
+            <X />
+          </IconButton>
         </div>
       ))}
       <AddInput placeholder="Add an item…" onAdd={(text) => api.checklist.addItem.mutate({ checklistId: c.id, text })} />
@@ -84,10 +75,10 @@ export function ChecklistsPanel({ t, api }: { t: TicketDetail; api: TicketPageAp
       title="Checklists"
       count={t.checklists.length}
       action={
-        <button className={addBtn} onClick={() => setAdding(true)}>
+        <Button variant="muted" size="xs" onClick={() => setAdding(true)}>
           <Plus className="size-3" />
           Add
-        </button>
+        </Button>
       }
     >
       {t.checklists.map((c) => (

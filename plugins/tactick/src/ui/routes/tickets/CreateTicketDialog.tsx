@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Button, Checkbox, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input } from "@twodb/blocks";
+import { Button, Checkbox, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Select } from "@twodb/blocks";
 import { RichTextEditor } from "@twodb/editor";
 import { post } from "../../lib/api";
 import { useApiMutation, useTicketTemplates } from "../../lib/queries";
@@ -90,7 +90,7 @@ export function CreateTicketDialog({ open, onOpenChange, defaults = {} }: { open
             create.mutate(undefined, { onError: (er) => setError((er as Error).message) });
           }}
         >
-          <Input autoFocus value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="Ticket title" className="text-base" />
+          <Input autoFocus value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="Ticket title" />
           <RichTextEditor value={f.description} onChange={(v) => set("description", v)} placeholder="Add a description…" minimal />
           <div className="flex flex-wrap items-center gap-1">
             <StatusPicker value={f.statusId} onChange={(v) => set("statusId", v)} />
@@ -103,8 +103,9 @@ export function CreateTicketDialog({ open, onOpenChange, defaults = {} }: { open
             <DateField value={f.dueDate} onChange={(v) => set("dueDate", v)} label="Due date" />
           </div>
           {templates.length ? (
-            <select
-              className="h-8 w-56 rounded-md border border-outline bg-paper px-2 text-sm"
+            <Select
+              size="sm"
+              span="lg"
               value={f.templateId}
               onChange={(e) => set("templateId", e.target.value)}
             >
@@ -114,7 +115,7 @@ export function CreateTicketDialog({ open, onOpenChange, defaults = {} }: { open
                   Template: {t.name}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : null}
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <DialogFooter className="items-center sm:justify-between">

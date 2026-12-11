@@ -1,5 +1,5 @@
 import { ListFilter, X } from "lucide-react";
-import { Picker, triggerCls } from "../../components/Picker";
+import { Badge, Button, Picker } from "@twodb/blocks";
 import { Avatar, PriorityIcon, StatusIcon, TypeIcon } from "../../components/Visuals";
 import { useProjectCtx } from "../../lib/project-context";
 import { useMembers } from "../../lib/members";
@@ -17,10 +17,10 @@ const csv = (s: string | null) => (s ? s.split(",") : []);
 
 function FilterButton({ label, count, ...rest }: { label: string; count: number } & React.ComponentProps<"button">) {
   return (
-    <button type="button" {...rest} className={`${triggerCls} border border-dashed border-outline ${count ? "border-solid bg-paper-grid" : "text-ink-muted"}`}>
+    <Button type="button" {...rest} variant={count ? "secondary" : "dashed"} size="field">
       {label}
-      {count ? <span className="rounded-full bg-ink px-1.5 text-[11px] text-paper">{count}</span> : null}
-    </button>
+      {count ? <Badge tone="solid">{count}</Badge> : null}
+    </Button>
   );
 }
 
@@ -73,10 +73,10 @@ export function FilterBar({ get, set, clear, activeCount }: Props) {
           )
         : null}
       {activeCount ? (
-        <button type="button" onClick={clear} className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-ink-muted hover:text-ink">
+        <Button type="button" variant="muted" size="xs" onClick={clear}>
           <X className="size-3" />
           Clear
-        </button>
+        </Button>
       ) : null}
     </div>
   );

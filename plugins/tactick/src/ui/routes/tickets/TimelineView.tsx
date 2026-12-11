@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { Layers } from "lucide-react";
+import { Button, TimelineBar, TimelineMilestone, TimelineRowLabel } from "@twodb/blocks";
 import { useProjectCtx } from "../../lib/project-context";
 import { useEpics, useMilestones } from "../../lib/queries";
 import { addDays, diffDays, formatDate, parseDate, toIsoDate } from "../../lib/format";
@@ -106,20 +107,13 @@ export function TimelineView({ tickets }: { tickets: Ticket[] }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-1 border-b border-outline px-4 py-1.5 text-xs">
         {(Object.keys(ZOOMS) as (keyof typeof ZOOMS)[]).map((z) => (
-          <button
-            key={z}
-            onClick={() => setZoom(z)}
-            className={`rounded-sm px-2 py-1 capitalize ${zoom === z ? "bg-paper-grid text-ink" : "text-ink-muted hover:text-ink"}`}
-          >
+          <Button key={z} size="xs" variant={zoom === z ? "subtle" : "muted"} onClick={() => setZoom(z)}>
             {z}
-          </button>
+          </Button>
         ))}
-        <button
-          className="ml-2 rounded-sm px-2 py-1 text-ink-muted hover:text-ink"
-          onClick={() => scroller.current?.scrollTo({ left: Math.max(0, todayX - 200), behavior: "smooth" })}
-        >
+        <Button size="xs" variant="muted" onClick={() => scroller.current?.scrollTo({ left: Math.max(0, todayX - 200), behavior: "smooth" })}>
           Today
-        </button>
+        </Button>
       </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-auto">
         <div style={{ width: width + LABEL_W }} className="relative">
@@ -140,15 +134,16 @@ export function TimelineView({ tickets }: { tickets: Ticket[] }) {
                 const s = parseDate(m.startDate)!,
                   e = parseDate(m.endDate)!;
                 return (
-                  <button
+                  <TimelineMilestone
                     key={m.id}
                     onClick={() => nav(`/p/${project.key}/milestones/${m.id}`)}
                     title={`${m.name}: ${formatDate(m.startDate)} – ${formatDate(m.endDate)}`}
-                    className={`absolute top-7 h-6 truncate rounded-sm px-1.5 text-left text-[11px] leading-6 ${m.state === "active" ? "bg-ion-deep/25 text-ink" : "bg-paper-grid text-ink-muted"}`}
-                    style={{ left: x(s), width: Math.max(dayW, (diffDays(s, e) + 1) * dayW) }}
+                    state={m.state === "active" ? "active" : "idle"}
+                    left={x(s)}
+                    width={Math.max(dayW, (diffDays(s, e) + 1) * dayW)}
                   >
                     {m.name}
-                  </button>
+                  </TimelineMilestone>
                 );
               })}
             </div>
@@ -162,30 +157,22 @@ export function TimelineView({ tickets }: { tickets: Ticket[] }) {
             />
             {rows.map((r) => (
               <div key={r.kind + r.id} className="flex border-b border-outline/50 hover:bg-stone/60" style={{ height: ROW }}>
-                <button
-                  onClick={() => r.to && nav(r.to)}
-                  className={`sticky left-0 z-10 flex shrink-0 items-center gap-1.5 truncate border-r border-outline bg-paper px-3 text-left text-sm ${r.indent ? "pl-8" : "font-medium"}`}
-                  style={{ width: LABEL_W }}
-                >
+                <TimelineRowLabel onClick={() => r.to && nav(r.to)} indent={!!r.indent} labelWidth={LABEL_W}>
                   {!r.indent ? <Layers className="size-3.5 shrink-0 text-ion-deep" /> : null}
                   {r.sub ? <span className="shrink-0 font-mono text-xs text-ink-muted">{r.sub}</span> : null}
                   <span className="truncate">{r.label}</span>
-                </button>
+                </TimelineRowLabel>
                 <div className="relative" style={{ width }}>
                   {r.start && r.end ? (
-                    <button
+                    <TimelineBar
                       onClick={() => nav(r.to)}
                       title={`${r.label}: ${formatDate(toIsoDate(r.start))} – ${formatDate(toIsoDate(r.end))}`}
-                      className="absolute top-1.5 h-5 overflow-hidden rounded-sm text-left text-[11px] leading-5 text-white"
-                      style={{
-                        left: x(r.start),
-                        width: Math.max(dayW, (diffDays(r.start, r.end) + 1) * dayW),
-                        background: r.color,
-                        opacity: r.kind === "epic" ? 0.55 : 0.9,
-                      }}
-                    >
-                      {r.progress != null ? <span className="absolute inset-y-0 left-0 bg-black/25" style={{ width: `${r.progress * 100}%` }} /> : null}
-                    </button>
+                      left={x(r.start)}
+                      width={Math.max(dayW, (diffDays(r.start, r.end) + 1) * dayW)}
+                      color={r.color}
+                      opacity={r.kind === "epic" ? 0.55 : 0.9}
+                      progress={r.progress}
+                    />
                   ) : null}
                 </div>
               </div>

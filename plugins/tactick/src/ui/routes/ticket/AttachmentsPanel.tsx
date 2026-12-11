@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, Paperclip, X } from "lucide-react";
-import { Section, addBtn } from "./Section";
+import { Button, IconButton, Input } from "@twodb/blocks";
+import { Section } from "./Section";
 import { bytes, timeAgo } from "../../lib/format";
 import type { TicketDetail } from "../../lib/types";
 import type { TicketPageApi } from "./useTicketPage";
@@ -43,13 +44,13 @@ export function AttachmentsPanel({ t, api }: { t: TicketDetail; api: TicketPageA
         title="Attachments"
         count={t.attachments.length}
         action={
-          <button className={addBtn} onClick={() => input.current?.click()}>
+          <Button variant="muted" size="xs" onClick={() => input.current?.click()}>
             <Paperclip className="size-3" />
             Attach
-          </button>
+          </Button>
         }
       >
-        <input
+        <Input
           ref={input}
           type="file"
           multiple
@@ -87,13 +88,11 @@ function AttachmentCell({ a, url, onRemove }: { a: TicketDetail["attachments"][n
           {bytes(a.size)} · {timeAgo(a.createdAt)}
         </div>
       </a>
-      <button
-        aria-label={`Delete ${a.fileName}`}
-        className="absolute top-1 right-1 hidden rounded-full bg-paper/90 p-1 group-hover:block hover:text-destructive"
-        onClick={onRemove}
-      >
-        <X className="size-3.5" />
-      </button>
+      <span className="absolute top-1 right-1 hidden group-hover:block">
+        <IconButton label={`Delete ${a.fileName}`} variant="danger" size="sm" onClick={onRemove}>
+          <X />
+        </IconButton>
+      </span>
     </div>
   );
 }

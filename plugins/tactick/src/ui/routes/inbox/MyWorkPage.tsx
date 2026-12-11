@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { Button } from "@twodb/blocks";
 import { EmptyState, PriorityIcon, Spinner, StatusIcon } from "../../components/Visuals";
 import { useMyTickets } from "../../lib/queries";
 import { formatDate, today } from "../../lib/format";
@@ -20,13 +21,9 @@ export function MyWorkPage() {
       <h1 className="mb-4 text-lg font-semibold">My work</h1>
       <div className="mb-4 flex gap-1">
         {SCOPES.map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => setScope(id)}
-            className={`rounded-md px-3 py-1.5 text-sm ${scope === id ? "bg-paper-grid text-ink" : "text-ink-muted hover:text-ink"}`}
-          >
+          <Button key={id} size="sm" variant={scope === id ? "secondary" : "muted"} onClick={() => setScope(id)}>
             {label}
-          </button>
+          </Button>
         ))}
       </div>
       {isLoading ? (

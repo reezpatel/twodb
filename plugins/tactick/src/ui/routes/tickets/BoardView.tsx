@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { IconButton } from "@twodb/blocks";
 import {
   DndContext,
   DragOverlay,
@@ -56,9 +57,11 @@ function Column({
         <StatusIcon category={status.category} color={status.color} />
         {status.name}
         <span className="font-normal text-ink-muted">{ids.length}</span>
-        <button className="ml-auto rounded-sm p-1 text-ink-muted hover:bg-paper-grid" aria-label={`Add ticket to ${status.name}`} onClick={onCreate}>
-          <Plus className="size-4" />
-        </button>
+        <span className="ml-auto">
+          <IconButton label={`Add ticket to ${status.name}`} onClick={onCreate}>
+            <Plus />
+          </IconButton>
+        </span>
       </div>
       <div ref={setNodeRef} className={`flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2 ${isOver ? "rounded-md bg-paper-grid/60" : ""}`}>
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>

@@ -1,5 +1,5 @@
 import { Archive, Trash2, X } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, IconButton } from "@twodb/blocks";
 import { AssigneePicker, PriorityPicker, StatusPicker } from "../../components/PropertyPickers";
 import type { Priority } from "../../lib/types";
 
@@ -24,13 +24,13 @@ export function BulkBar({ count, onClear, onApply, onArchive, onDelete, statusId
         <Archive />
         Archive
       </Button>
-      <Button size="sm" variant="ghost" className="text-destructive" onClick={onDelete}>
+      <Button size="sm" variant="danger" onClick={onDelete}>
         <Trash2 />
         Delete
       </Button>
-      <button onClick={onClear} aria-label="Clear selection" className="rounded-full p-1 text-ink-muted hover:bg-paper-grid">
-        <X className="size-4" />
-      </button>
+      <IconButton label="Clear selection" onClick={onClear}>
+        <X />
+      </IconButton>
     </div>
   );
 }

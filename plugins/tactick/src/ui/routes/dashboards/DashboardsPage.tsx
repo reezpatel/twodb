@@ -1,6 +1,6 @@
 import { Link, useNavigate, useParams } from "react-router";
 import { LayoutDashboard, Plus, Trash2, X } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, IconButton, Input, Select } from "@twodb/blocks";
 import { EmptyState, ProgressBar, Spinner } from "../../components/Visuals";
 import { del, patch, post } from "../../lib/api";
 import { useApiMutation, useDashboards, useStats, useMilestones } from "../../lib/queries";
@@ -130,35 +130,28 @@ function DashboardView({ d }: { d: Dashboard }) {
   return (
     <div className="flex flex-col gap-4 p-6">
       <div className="flex items-center gap-2">
-        <input
+        <Input
+          appearance="bare"
+          size="heading"
+          span="md"
           key={d.name}
           defaultValue={d.name}
           onBlur={(e) => e.target.value.trim() && e.target.value !== d.name && save.mutate({ name: e.target.value.trim() })}
-          className="bg-transparent text-xl font-semibold outline-none"
           aria-label="Dashboard name"
         />
-        <select
-          value=""
-          onChange={(e) => e.target.value && add(e.target.value)}
-          className="ml-auto h-8 rounded-md border border-outline bg-paper px-2 text-sm"
-          aria-label="Add widget"
-        >
+        <span className="ml-auto">
+        <Select size="sm" span="md" value="" onChange={(e) => e.target.value && add(e.target.value)} aria-label="Add widget">
           <option value="">+ Add widget</option>
           {WIDGETS.map((w) => (
             <option key={w.type} value={w.type}>
               {w.title}
             </option>
           ))}
-        </select>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-destructive"
-          aria-label="Delete dashboard"
-          onClick={() => confirm("Delete this dashboard?") && remove.mutate()}
-        >
+        </Select>
+        </span>
+        <IconButton label="Delete dashboard" variant="danger" onClick={() => confirm("Delete this dashboard?") && remove.mutate()}>
           <Trash2 />
-        </Button>
+        </IconButton>
       </div>
       {!d.widgets.length ? (
         <EmptyState title="Empty dashboard" hint="Add widgets from the menu above." />
@@ -168,13 +161,11 @@ function DashboardView({ d }: { d: Dashboard }) {
             <div key={w.id} className="rounded-md border border-outline bg-card p-4">
               <div className="mb-3 flex items-center text-sm font-medium">
                 {w.title ?? w.type}
-                <button
-                  aria-label="Remove widget"
-                  className="ml-auto text-ink-muted hover:text-destructive"
-                  onClick={() => save.mutate({ widgets: d.widgets.filter((x) => x.id !== w.id) })}
-                >
-                  <X className="size-4" />
-                </button>
+                <span className="ml-auto">
+                  <IconButton label="Remove widget" variant="danger" size="sm" onClick={() => save.mutate({ widgets: d.widgets.filter((x) => x.id !== w.id) })}>
+                    <X />
+                  </IconButton>
+                </span>
               </div>
               <WidgetBody w={w} />
             </div>

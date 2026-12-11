@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Button, Input } from "@twodb/blocks";
-import { Group, ColorDot, randomColor, rowCls, bareInput } from "./parts";
+import { Button, IconButton, Input, Select } from "@twodb/blocks";
+import { Group, ColorDot, randomColor, rowCls } from "./parts";
 import { del, patch, post } from "../../lib/api";
 import { useApiMutation } from "../../lib/queries";
 import { useProjectCtx } from "../../lib/project-context";
-import { selectCls } from "../projects/CreateProjectDialog";
 import type { CustomField, FieldType } from "../../lib/types";
 
 export function LabelsSettings() {
@@ -26,17 +25,19 @@ export function LabelsSettings() {
           {config.labels.map((l) => (
             <div key={l.id} className={rowCls}>
               <ColorDot value={l.color} onChange={(color) => upd.mutate({ id: l.id, color })} />
-              <input
+              <Input
+                appearance="bare"
+                size="sm"
                 key={l.name}
                 defaultValue={l.name}
-                className={bareInput}
-                onBlur={(e) => e.target.value.trim() && e.target.value !== l.name && upd.mutate({ id: l.id, name: e.target.value.trim() })}
+                                onBlur={(e) => e.target.value.trim() && e.target.value !== l.name && upd.mutate({ id: l.id, name: e.target.value.trim() })}
                 aria-label="Label name"
               />
-              <select
+              <Select
+                size="sm"
+                span="sm"
                 value={l.groupId ?? ""}
                 onChange={(e) => upd.mutate({ id: l.id, groupId: e.target.value || null })}
-                className="h-7 rounded-sm bg-transparent text-xs text-ink-muted"
                 aria-label="Group"
               >
                 <option value="">No group</option>
@@ -45,10 +46,10 @@ export function LabelsSettings() {
                     {g.name}
                   </option>
                 ))}
-              </select>
-              <button className="rounded-sm p-1 text-ink-muted hover:text-destructive" aria-label={`Delete ${l.name}`} onClick={() => remove.mutate(l.id)}>
-                <Trash2 className="size-3.5" />
-              </button>
+              </Select>
+              <IconButton label={`Delete ${l.name}`} variant="danger" size="sm" onClick={() => remove.mutate(l.id)}>
+                <Trash2 />
+              </IconButton>
             </div>
           ))}
         </div>
@@ -59,15 +60,15 @@ export function LabelsSettings() {
             if (name.trim()) add.mutate();
           }}
         >
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New label" className="max-w-xs" />
-          <select value={group} onChange={(e) => setGroup(e.target.value)} className={`${selectCls} w-40`}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New label" span="md" />
+          <Select value={group} onChange={(e) => setGroup(e.target.value)} span="md">
             <option value="">No group</option>
             {config.labelGroups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
               </option>
             ))}
-          </select>
+          </Select>
           <Button type="submit" size="sm" disabled={!name.trim()}>
             <Plus />
             Add
@@ -80,9 +81,9 @@ export function LabelsSettings() {
           {config.labelGroups.map((g) => (
             <span key={g.id} className="inline-flex items-center gap-1 rounded-full border border-outline px-3 py-1 text-sm">
               {g.name}
-              <button aria-label={`Delete group ${g.name}`} className="text-ink-muted hover:text-destructive" onClick={() => removeGroup.mutate(g.id)}>
-                <Trash2 className="size-3" />
-              </button>
+              <IconButton label={`Delete group ${g.name}`} variant="danger" size="sm" onClick={() => removeGroup.mutate(g.id)}>
+                <Trash2 />
+              </IconButton>
             </span>
           ))}
         </div>
@@ -93,7 +94,7 @@ export function LabelsSettings() {
             if (gname.trim()) addGroup.mutate();
           }}
         >
-          <Input value={gname} onChange={(e) => setGname(e.target.value)} placeholder="New group" className="max-w-xs" />
+          <Input value={gname} onChange={(e) => setGname(e.target.value)} placeholder="New group" span="md" />
           <Button type="submit" size="sm" variant="secondary" disabled={!gname.trim()}>
             <Plus />
             Add group
@@ -114,21 +115,19 @@ function FieldRow({ f, base }: { f: CustomField; base: string }) {
   return (
     <div className="flex flex-col gap-2 rounded-md border border-outline p-3">
       <div className="flex items-center gap-2">
-        <input
+        <Input
+          appearance="bare"
+          size="sm"
           key={f.name}
           defaultValue={f.name}
-          className={`${bareInput} font-medium`}
+          emphasis="strong"
           onBlur={(e) => e.target.value.trim() && e.target.value !== f.name && upd.mutate({ name: e.target.value.trim() })}
           aria-label="Field name"
         />
         <span className="rounded-full bg-paper-grid px-2 py-0.5 text-xs text-ink-muted">{f.type}</span>
-        <button
-          className="rounded-sm p-1 text-ink-muted hover:text-destructive"
-          aria-label={`Delete ${f.name}`}
-          onClick={() => confirm(`Delete field “${f.name}” and all its values?`) && remove.mutate()}
-        >
-          <Trash2 className="size-3.5" />
-        </button>
+        <IconButton label={`Delete ${f.name}`} variant="danger" size="sm" onClick={() => confirm(`Delete field “${f.name}” and all its values?`) && remove.mutate()}>
+          <Trash2 />
+        </IconButton>
       </div>
       {f.type === "select" ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -136,9 +135,9 @@ function FieldRow({ f, base }: { f: CustomField; base: string }) {
             <span key={o.id} className="inline-flex items-center gap-1.5 rounded-full border border-outline px-2 py-0.5 text-xs">
               <ColorDot value={o.color} onChange={(color) => updOpt.mutate({ id: o.id, color })} />
               {o.label}
-              <button aria-label={`Remove ${o.label}`} className="text-ink-muted hover:text-destructive" onClick={() => delOpt.mutate(o.id)}>
-                <Trash2 className="size-3" />
-              </button>
+              <IconButton label={`Remove ${o.label}`} variant="danger" size="sm" onClick={() => delOpt.mutate(o.id)}>
+                <Trash2 />
+              </IconButton>
             </span>
           ))}
           <form
@@ -147,12 +146,7 @@ function FieldRow({ f, base }: { f: CustomField; base: string }) {
               if (opt.trim()) addOpt.mutate();
             }}
           >
-            <input
-              value={opt}
-              onChange={(e) => setOpt(e.target.value)}
-              placeholder="Add option…"
-              className="h-7 w-32 rounded-sm bg-transparent px-1.5 text-xs outline-none hover:bg-stone focus:bg-stone"
-            />
+            <Input appearance="bare" size="sm" span="sm" value={opt} onChange={(e) => setOpt(e.target.value)} placeholder="Add option…" />
           </form>
         </div>
       ) : null}
@@ -180,12 +174,12 @@ export function FieldsSettings() {
           if (name.trim()) add.mutate();
         }}
       >
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New field name" className="max-w-xs" />
-        <select value={type} onChange={(e) => setType(e.target.value as FieldType)} className={`${selectCls} w-36`}>
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New field name" span="md" />
+        <Select value={type} onChange={(e) => setType(e.target.value as FieldType)} span="sm">
           {["text", "number", "date", "select", "checkbox", "url"].map((t) => (
             <option key={t}>{t}</option>
           ))}
-        </select>
+        </Select>
         <Button type="submit" size="sm" disabled={!name.trim()}>
           <Plus />
           Add

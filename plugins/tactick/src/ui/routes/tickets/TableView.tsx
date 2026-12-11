@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
-import { Checkbox } from "@twodb/blocks";
+import { Button, Checkbox, IconButton } from "@twodb/blocks";
 import { TicketRow } from "./TicketRow";
 import { BulkBar } from "./BulkBar";
 import { groupTickets } from "./grouping";
@@ -59,8 +59,9 @@ export function TableView({ tickets, group, onPatch, onCreateIn }: Props) {
                 onCheckedChange={(v) => toggleGroup(g.tickets, v === true)}
                 aria-label={`Select all in ${g.label}`}
               />
-              <button
-                className="flex items-center gap-2"
+              <Button
+                variant="subtle"
+                size="field"
                 onClick={() =>
                   setCollapsed((c) => {
                     const n = new Set(c);
@@ -73,15 +74,13 @@ export function TableView({ tickets, group, onPatch, onCreateIn }: Props) {
                 {g.icon}
                 {g.label}
                 <span className="font-normal text-ink-muted">{g.tickets.length}</span>
-              </button>
+              </Button>
               {group === "status" || !group ? (
-                <button
-                  className="ml-auto rounded-sm p-1 text-ink-muted hover:bg-paper-grid"
-                  aria-label={`Add ticket to ${g.label}`}
-                  onClick={() => onCreateIn(g.id, group)}
-                >
-                  <Plus className="size-4" />
-                </button>
+                <span className="ml-auto">
+                  <IconButton label={`Add ticket to ${g.label}`} onClick={() => onCreateIn(g.id, group)}>
+                    <Plus />
+                  </IconButton>
+                </span>
               ) : null}
             </div>
             {open

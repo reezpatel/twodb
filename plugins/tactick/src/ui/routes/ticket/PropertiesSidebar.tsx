@@ -1,5 +1,5 @@
 import { Eye, EyeOff } from "lucide-react";
-import { Input } from "@twodb/blocks";
+import { Button, Checkbox, Input, Picker, PickerTrigger } from "@twodb/blocks";
 import {
   AssigneePicker,
   DateField,
@@ -10,7 +10,6 @@ import {
   StatusPicker,
   TypePicker,
 } from "../../components/PropertyPickers";
-import { Picker, triggerCls } from "../../components/Picker";
 import { useProjectCtx } from "../../lib/project-context";
 import { formatMinutes, parseMinutes, timeAgo } from "../../lib/format";
 import type { CustomField, TicketDetail } from "../../lib/types";
@@ -26,7 +25,7 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
 function CustomFieldControl({ field, value, onChange }: { field: CustomField; value: unknown; onChange: (v: unknown) => void }) {
   switch (field.type) {
     case "checkbox":
-      return <input type="checkbox" className="ml-2" checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
+      return <Checkbox checked={value === true} onCheckedChange={(v) => onChange(v === true)} />;
     case "select": {
       const opt = field.options.find((o) => o.id === value);
       return (
@@ -36,7 +35,7 @@ function CustomFieldControl({ field, value, onChange }: { field: CustomField; va
           clearLabel="None"
           options={field.options.map((o) => ({ id: o.id, label: o.label, icon: <span className="size-2.5 rounded-full" style={{ background: o.color }} /> }))}
           trigger={
-            <button type="button" className={triggerCls}>
+            <PickerTrigger>
               {opt ? (
                 <>
                   <span className="size-2.5 rounded-full" style={{ background: opt.color }} />
@@ -45,7 +44,7 @@ function CustomFieldControl({ field, value, onChange }: { field: CustomField; va
               ) : (
                 <span className="text-ink-muted">None</span>
               )}
-            </button>
+            </PickerTrigger>
           }
         />
       );
@@ -58,7 +57,7 @@ function CustomFieldControl({ field, value, onChange }: { field: CustomField; va
           type="number"
           defaultValue={(value as number) ?? ""}
           key={String(value)}
-          className="h-7"
+          size="sm"
           onBlur={(e) => {
             const n = e.target.value === "" ? null : Number(e.target.value);
             if (n !== (value ?? null)) onChange(n);
@@ -71,7 +70,7 @@ function CustomFieldControl({ field, value, onChange }: { field: CustomField; va
           type={field.type === "url" ? "url" : "text"}
           defaultValue={(value as string) ?? ""}
           key={String(value)}
-          className="h-7"
+          size="sm"
           placeholder={field.type === "url" ? "https://" : ""}
           onBlur={(e) => {
             const v = e.target.value.trim() || null;
@@ -124,7 +123,8 @@ export function PropertiesSidebar({ t, api }: { t: TicketDetail; api: TicketPage
             step="0.5"
             key={String(t.estimatePoints)}
             defaultValue={t.estimatePoints ?? ""}
-            className="h-7 w-24"
+            size="sm"
+            span="xs"
             onBlur={(e) => {
               const n = e.target.value === "" ? null : Number(e.target.value);
               if (n !== t.estimatePoints) set({ estimatePoints: n });
@@ -138,7 +138,8 @@ export function PropertiesSidebar({ t, api }: { t: TicketDetail; api: TicketPage
             key={String(t.estimateMinutes)}
             defaultValue={formatMinutes(t.estimateMinutes)}
             placeholder="e.g. 1h 30m"
-            className="h-7 w-32"
+            size="sm"
+            span="sm"
             onBlur={(e) => {
               const m = parseMinutes(e.target.value);
               if (m !== t.estimateMinutes) set({ estimateMinutes: m });
@@ -153,15 +154,11 @@ export function PropertiesSidebar({ t, api }: { t: TicketDetail; api: TicketPage
         </Row>
       ))}
       <div className="my-2 border-t border-outline" />
-      <button
-        type="button"
-        onClick={() => api.watch.mutate(!watching)}
-        className="inline-flex items-center gap-2 self-start rounded-sm px-2 py-1 text-sm text-ink-muted hover:bg-paper-grid hover:text-ink"
-      >
+      <Button type="button" variant="muted" size="field" onClick={() => api.watch.mutate(!watching)}>
         {watching ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
         {watching ? "Unwatch" : "Watch"}
         <span className="text-xs">· {t.watcherUserIds.length}</span>
-      </button>
+      </Button>
       <div className="px-2 pt-1 text-xs text-ink-muted">
         Created {timeAgo(t.createdAt)} · Updated {timeAgo(t.updatedAt)}
       </div>

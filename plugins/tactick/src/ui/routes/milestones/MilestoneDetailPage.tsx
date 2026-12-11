@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { CheckCircle2, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, IconButton, DialogFooter, DialogHeader, DialogTitle, Input, Select } from "@twodb/blocks";
 import { useQuery } from "@tanstack/react-query";
 import { TicketList } from "../tickets/TicketList";
 import { CreateTicketDialog } from "../tickets/CreateTicketDialog";
 import { EmptyState, ProgressBar, Spinner } from "../../components/Visuals";
-import { selectCls } from "../projects/CreateProjectDialog";
 import { del, get, patch, post, qs } from "../../lib/api";
 import { useApiMutation, useMilestones } from "../../lib/queries";
 import { useProjectCtx } from "../../lib/project-context";
@@ -55,19 +54,21 @@ export function MilestoneDetailPage() {
       </div>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <input
+          <Input
+            appearance="bare"
+            size="heading"
             key={m.name}
             defaultValue={m.name}
             onBlur={(e) => e.target.value.trim() && e.target.value !== m.name && upd.mutate({ name: e.target.value.trim() })}
-            className="w-full rounded-sm bg-transparent px-1 text-2xl font-semibold tracking-tight outline-none hover:bg-stone focus:bg-stone"
             aria-label="Name"
           />
-          <input
+          <Input
+            appearance="bare"
+            size="sm"
             key={m.goal}
             defaultValue={m.goal}
             placeholder="Add a goal…"
             onBlur={(e) => e.target.value !== m.goal && upd.mutate({ goal: e.target.value })}
-            className="mt-1 w-full rounded-sm bg-transparent px-1 text-sm text-ink-muted outline-none hover:bg-stone focus:bg-stone"
             aria-label="Goal"
           />
         </div>
@@ -82,26 +83,21 @@ export function MilestoneDetailPage() {
             Complete
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-destructive"
-          aria-label="Delete milestone"
-          onClick={() => confirm("Delete this milestone? Its tickets are kept (just unlinked).") && remove.mutate()}
-        >
+        <IconButton label="Delete milestone" variant="danger" onClick={() => confirm("Delete this milestone? Its tickets are kept (just unlinked).") && remove.mutate()}>
           <Trash2 />
-        </Button>
+        </IconButton>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2 text-ink-muted">
           Start
-          <Input type="date" className="h-8 w-40" value={m.startDate} onChange={(e) => e.target.value && upd.mutate({ startDate: e.target.value })} />
+          <Input type="date" size="sm" span="sm" value={m.startDate} onChange={(e) => e.target.value && upd.mutate({ startDate: e.target.value })} />
         </label>
         <label className="flex items-center gap-2 text-ink-muted">
           End
           <Input
             type="date"
-            className="h-8 w-40"
+            size="sm"
+            span="sm"
             min={m.startDate}
             value={m.endDate}
             onChange={(e) => e.target.value && upd.mutate({ endDate: e.target.value })}
@@ -132,9 +128,9 @@ export function MilestoneDetailPage() {
           </div>
         ) : null}
       </div>
-      <div className="flex items-center">
+      <div className="flex items-center justify-between">
         <h2 className="text-xs font-semibold tracking-wide text-ink-muted uppercase">Tickets</h2>
-        <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setAdding(true)}>
+        <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
           <Plus />
           Add ticket
         </Button>
@@ -147,7 +143,7 @@ export function MilestoneDetailPage() {
             <DialogTitle>Complete “{m.name}”</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-ink-muted">{open} ticket(s) are not finished. What should happen to them?</p>
-          <select className={selectCls} value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
+          <Select value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
             <option value="">Keep them in this milestone</option>
             <option value="__none">Move to no milestone (backlog)</option>
             {others.map((o) => (
@@ -155,7 +151,7 @@ export function MilestoneDetailPage() {
                 Move to {o.name}
               </option>
             ))}
-          </select>
+          </Select>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setCompleting(false)}>
               Cancel

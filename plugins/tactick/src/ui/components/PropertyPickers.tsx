@@ -1,5 +1,5 @@
 import { CalendarDays, Flag, Layers, Milestone as MilestoneIcon, Tag, UserRound, X } from "lucide-react";
-import { Picker, PopoverBox, triggerCls } from "./Picker";
+import { Input, Picker, PickerTrigger, PopoverBox, Button } from "@twodb/blocks";
 import { Avatar, LabelPill, PriorityIcon, StatusIcon, TypeIcon } from "./Visuals";
 import { useProjectCtx } from "../lib/project-context";
 import { useMembers } from "../lib/members";
@@ -27,10 +27,10 @@ export function StatusPicker({ value, onChange, compact, disabled }: P<string>) 
       onChange={(v) => v && onChange(v)}
       options={config.statuses.map((x) => ({ id: x.id, label: x.name, icon: <StatusIcon category={x.category} color={x.color} /> }))}
       trigger={
-        <button type="button" className={triggerCls} title={s?.name}>
+        <PickerTrigger title={s?.name}>
           {s ? <StatusIcon category={s.category} color={s.color} /> : null}
           {compact ? null : <span className="truncate">{s?.name}</span>}
-        </button>
+        </PickerTrigger>
       }
     />
   );
@@ -46,10 +46,10 @@ export function PriorityPicker({ value, onChange, compact, disabled }: P<Priorit
       clearLabel="No priority"
       options={PRIORITIES.map((p) => ({ id: p.id, label: p.label, icon: <PriorityIcon priority={p.id} /> }))}
       trigger={
-        <button type="button" className={triggerCls} title={m?.label ?? "No priority"}>
+        <PickerTrigger title={m?.label ?? "No priority"}>
           <PriorityIcon priority={value} />
           {compact ? null : <span className={m ? "" : muted}>{m?.label ?? "No priority"}</span>}
-        </button>
+        </PickerTrigger>
       }
     />
   );
@@ -68,10 +68,10 @@ export function AssigneePicker({ value, onChange, compact, disabled }: P<string 
       placeholder="Assign to…"
       options={members.map((x) => ({ id: x.id, label: x.name, hint: x.email, icon: <Avatar name={x.name} image={x.image} size={18} /> }))}
       trigger={
-        <button type="button" className={triggerCls} title={m?.name ?? "Unassigned"}>
+        <PickerTrigger title={m?.name ?? "Unassigned"}>
           {m ? <Avatar name={m.name} image={m.image} size={18} /> : <UserRound className={`size-4 ${muted}`} />}
           {compact ? null : <span className={m ? "truncate" : muted}>{m?.name ?? "Unassigned"}</span>}
-        </button>
+        </PickerTrigger>
       }
     />
   );
@@ -88,10 +88,10 @@ export function TypePicker({ value, onChange, compact, disabled }: P<string | nu
       clearLabel="No type"
       options={config.ticketTypes.map((x) => ({ id: x.id, label: x.name, icon: <TypeIcon icon={x.icon} color={x.color} /> }))}
       trigger={
-        <button type="button" className={triggerCls} title={t?.name ?? "No type"}>
+        <PickerTrigger title={t?.name ?? "No type"}>
           {t ? <TypeIcon icon={t.icon} color={t.color} /> : <Tag className={`size-4 ${muted}`} />}
           {compact ? null : <span className={t ? "" : muted}>{t?.name ?? "No type"}</span>}
-        </button>
+        </PickerTrigger>
       }
     />
   );
@@ -111,10 +111,10 @@ export function EpicPicker({ value, onChange, compact, disabled }: P<string | nu
       placeholder="Find epic…"
       options={epics.map((x) => ({ id: x.id, label: x.title }))}
       trigger={
-        <button type="button" className={triggerCls} title={e?.title ?? "No epic"}>
+        <PickerTrigger title={e?.title ?? "No epic"}>
           <Layers className={`size-4 ${e ? "text-ion-deep" : muted}`} />
           {compact ? null : <span className={e ? "truncate" : muted}>{e?.title ?? "No epic"}</span>}
-        </button>
+        </PickerTrigger>
       }
     />
   );
@@ -134,10 +134,10 @@ export function MilestonePicker({ value, onChange, compact, disabled }: P<string
       placeholder="Find milestone…"
       options={ms.map((x) => ({ id: x.id, label: x.name, hint: `${formatDate(x.startDate)} – ${formatDate(x.endDate)}` }))}
       trigger={
-        <button type="button" className={triggerCls} title={m?.name ?? "No milestone"}>
+        <PickerTrigger title={m?.name ?? "No milestone"}>
           <MilestoneIcon className={`size-4 ${m ? "text-ion-deep" : muted}`} />
           {compact ? null : <span className={m ? "truncate" : muted}>{m?.name ?? "No milestone"}</span>}
-        </button>
+        </PickerTrigger>
       }
     />
   );
@@ -162,7 +162,7 @@ export function LabelsPicker({ value, onChange, compact, disabled }: P<string[]>
         icon: <span className="size-2.5 rounded-full" style={{ background: l.color }} />,
       }))}
       trigger={
-        <button type="button" className={triggerCls} title="Labels">
+        <PickerTrigger title="Labels">
           {sel.length ? (
             compact ? (
               <span className="flex -space-x-1">
@@ -183,7 +183,7 @@ export function LabelsPicker({ value, onChange, compact, disabled }: P<string[]>
               {compact ? null : <span className={muted}>No labels</span>}
             </>
           )}
-        </button>
+        </PickerTrigger>
       }
     />
   );
@@ -192,29 +192,24 @@ export function LabelsPicker({ value, onChange, compact, disabled }: P<string[]>
 export function DateField({ value, onChange, compact, disabled, label = "Set date", icon }: P<string | null> & { label?: string; icon?: React.ReactNode }) {
   return (
     <PopoverBox
-      width="w-56"
+      size="sm"
       trigger={
-        <button type="button" disabled={disabled} className={triggerCls} title={label}>
+        <PickerTrigger disabled={disabled} title={label}>
           {icon ?? <CalendarDays className={`size-4 ${value ? "" : muted}`} />}
           {compact && !value ? null : <span className={value ? "" : muted}>{value ? formatDate(value) : label}</span>}
-        </button>
+        </PickerTrigger>
       }
     >
-      <input
-        type="date"
-        value={value ?? ""}
-        onChange={(e) => onChange(e.target.value || null)}
-        className="w-full rounded-sm border border-outline bg-paper px-2 py-1.5 text-sm"
-      />
+      <Input type="date" size="sm" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} />
       <div className="mt-2 flex justify-between text-xs">
-        <button type="button" className="text-ion-deep hover:underline" onClick={() => onChange(today())}>
+        <Button type="button" variant="accent" size="xs" onClick={() => onChange(today())}>
           Today
-        </button>
+        </Button>
         {value ? (
-          <button type="button" className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" onClick={() => onChange(null)}>
+          <Button type="button" variant="muted" size="xs" onClick={() => onChange(null)}>
             <X className="size-3" />
             Clear
-          </button>
+          </Button>
         ) : null}
       </div>
     </PopoverBox>

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Plus } from "lucide-react";
-import { Section, addBtn } from "./Section";
+import { Button } from "@twodb/blocks";
+import { Section } from "./Section";
 import { StatusPicker, AssigneePicker } from "../../components/PropertyPickers";
 import { ProgressBar } from "../../components/Visuals";
 import { CreateTicketDialog } from "../tickets/CreateTicketDialog";
@@ -22,10 +23,10 @@ export function SubtasksPanel({ t }: { t: TicketDetail; api: TicketPageApi }) {
       title="Sub-tasks"
       count={t.subtasks.length}
       action={
-        <button className={addBtn} onClick={() => setAdding(true)}>
+        <Button variant="muted" size="xs" onClick={() => setAdding(true)}>
           <Plus className="size-3" />
           Add
-        </button>
+        </Button>
       }
     >
       {t.subtasks.length ? <ProgressBar done={done} total={t.subtasks.length} /> : null}

@@ -45,14 +45,15 @@ const appShellHeaderVariants = cva("flex shrink-0 items-center bg-paper font-san
   variants: {
     size: { md: "h-10 gap-2", lg: "h-12 gap-2 sm:gap-3", xl: "h-14 gap-2 sm:gap-3" },
     inset: { default: "px-4", wide: "px-4 sm:px-6" },
+    weight: { bold: "font-bold", normal: "text-sm font-normal" },
     bordered: { true: "border-b border-outline", false: "" },
   },
   defaultVariants: { size: "md", inset: "default", bordered: false },
 });
 
 /** A slim header local to `AppShellMain` — does not span above the side nav. */
-function AppShellHeader({ className, size, inset, bordered, ...props }: React.ComponentProps<"header"> & VariantProps<typeof appShellHeaderVariants>) {
-  return <header data-slot="app-shell-header" className={cn(appShellHeaderVariants({ size, inset, bordered }), className)} {...props} />;
+function AppShellHeader({ className, size, inset, weight, bordered, ...props }: React.ComponentProps<"header"> & VariantProps<typeof appShellHeaderVariants>) {
+  return <header data-slot="app-shell-header" className={cn(appShellHeaderVariants({ size, inset, weight, bordered }), className)} {...props} />;
 }
 
 /** Scrollable content region inside `AppShellMain`. */
