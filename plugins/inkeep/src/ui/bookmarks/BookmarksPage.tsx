@@ -3,7 +3,8 @@ import { usePageHeader } from "../shell/usePageHeader";
 import { useBookmarksPage } from "./hooks/useBookmarksPage";
 import type { BookmarkSelection } from "./hooks/useBookmarks";
 import { FolderList } from "./partials/FolderList";
-import { BookmarkRow } from "./partials/BookmarkRow";
+import { BookmarkRow, Button } from "@twodb/blocks";
+import { toBookmarkRow } from "../lib/mappers";
 import { AddBookmarkDialog } from "./AddBookmarkDialog";
 import { EditBookmarkDialog } from "./EditBookmarkDialog";
 import { Bookmark } from "lucide-react";
@@ -46,14 +47,21 @@ export function BookmarksPage({ selection, onSelect }: { selection: BookmarkSele
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
             <Bookmark className="size-10 text-ink-muted" />
             <p className="text-sm text-ink-muted">No bookmarks here yet.</p>
-            <button className="text-sm font-semibold text-ion-deep hover:underline" onClick={() => state.setAddOpen(true)}>
+            <Button variant="ghost" size="sm" onClick={() => state.setAddOpen(true)}>
               Add your first bookmark →
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="flex flex-col gap-2">
             {state.bookmarks.map((bookmark) => (
-              <BookmarkRow key={bookmark.id} bookmark={bookmark} onEdit={state.setEditing} onDelete={state.deleteBookmark} />
+              <BookmarkRow
+                key={bookmark.id}
+                bookmark={toBookmarkRow(bookmark)}
+                onEdit={() => state.setEditing(bookmark)}
+                onDelete={() => {
+                  if (window.confirm("Delete this bookmark?")) void state.deleteBookmark(bookmark.id);
+                }}
+              />
             ))}
           </div>
         )}

@@ -1,9 +1,8 @@
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Textarea } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Textarea, Select, TagInput } from "@twodb/blocks";
 import { useEffect, useState } from "react";
 import type { Board, Pin } from "../lib/inkeep-client";
 import { useInkeep } from "../state/InkeepProvider";
 import { useEditPinDialog } from "./hooks/useEditPinDialog";
-import { TagInput } from "./partials/TagInput";
 
 interface EditPinDialogProps {
   pin: Pin | null;
@@ -62,9 +61,8 @@ export function EditPinDialog(props: EditPinDialogProps) {
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="edit-pin-board">Board</Label>
-            <select
-              id="edit-pin-board"
-              className="h-9 rounded-md border border-outline bg-paper px-3 text-sm text-ink"
+            <Select id="edit-pin-board"
+              
               value={state.boardId}
               onChange={(e) => state.setBoardId(e.target.value)}
             >
@@ -73,7 +71,7 @@ export function EditPinDialog(props: EditPinDialogProps) {
                   {b.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           {state.error && <p className="text-sm text-destructive">{state.error}</p>}

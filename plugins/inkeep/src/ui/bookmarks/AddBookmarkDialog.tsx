@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Select } from "@twodb/blocks";
 import { useEffect, useState } from "react";
 import type { BookmarkFolder } from "../lib/inkeep-client";
 
@@ -59,9 +59,8 @@ export function AddBookmarkDialog({ open, onOpenChange, folders, defaultFolderId
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="bm-folder">Folder</Label>
-            <select
-              id="bm-folder"
-              className="h-9 rounded-md border border-outline bg-paper px-3 text-sm text-ink"
+            <Select id="bm-folder"
+              
               value={folderId}
               onChange={(e) => setFolderId(e.target.value)}
             >
@@ -71,7 +70,7 @@ export function AddBookmarkDialog({ open, onOpenChange, folders, defaultFolderId
                   {f.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter>

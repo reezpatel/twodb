@@ -2,12 +2,13 @@ import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { Alert } from "../alert/alert";
 import { Button } from "../button/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../dialog/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../dialog/dialog";
 
 export interface FormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: React.ReactNode;
+  description?: React.ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
   children: React.ReactNode;
   /** Primary action label, e.g. "Save". */
@@ -24,12 +25,13 @@ export interface FormDialogProps {
 }
 
 /** Modal with a scrolling body, inline error, and Cancel / primary actions. */
-function FormDialog({ open, onOpenChange, title, size, children, submitLabel, cancelLabel = "Cancel", onSubmit, busy, submitDisabled, error, errorExtra, hideSubmit }: FormDialogProps) {
+function FormDialog({ open, onOpenChange, title, description, size, children, submitLabel, cancelLabel = "Cancel", onSubmit, busy, submitDisabled, error, errorExtra, hideSubmit }: FormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size={size} scroll="body">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
+          {description ? <DialogDescription className="truncate">{description}</DialogDescription> : null}
         </DialogHeader>
         <form
           className="grid gap-3"

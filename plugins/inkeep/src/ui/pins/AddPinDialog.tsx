@@ -1,11 +1,9 @@
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Textarea } from "@twodb/blocks";
-import { Image as ImageIcon, Link2, Upload } from "lucide-react";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Textarea, Select, SegmentedControl, FileDropzone, LinkPreview, TagInput } from "@twodb/blocks";
+import { Link2, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Board } from "../lib/inkeep-client";
 import { useInkeep } from "../state/InkeepProvider";
 import { useAddPinDialog, type CreatePinInput } from "./hooks/useAddPinDialog";
-import { PinPreviewCard } from "./partials/PinPreviewCard";
-import { TagInput } from "./partials/TagInput";
 
 interface AddPinDialogProps {
   open: boolean;
@@ -37,15 +35,14 @@ export function AddPinDialog(props: AddPinDialogProps) {
           <DialogDescription>Pin a link, or upload an image / video directly.</DialogDescription>
         </DialogHeader>
 
-        {/* Mode tabs */}
-        <div className="flex gap-1 rounded-lg bg-stone p-1">
-          <TabButton active={state.mode === "link"} onClick={() => state.setMode("link")} icon={Link2}>
-            Link
-          </TabButton>
-          <TabButton active={state.mode === "upload"} onClick={() => state.setMode("upload")} icon={Upload}>
-            Upload
-          </TabButton>
-        </div>
+        <SegmentedControl
+          value={state.mode}
+          onChange={state.setMode}
+          options={[
+            { value: "link", label: "Link", icon: <Link2 /> },
+            { value: "upload", label: "Upload", icon: <Upload /> },
+          ]}
+        />
 
         <form
           className="grid gap-3"
@@ -60,30 +57,21 @@ export function AddPinDialog(props: AddPinDialogProps) {
                 <Label htmlFor="pin-url">URL</Label>
                 <Input id="pin-url" autoFocus value={state.url} onChange={(e) => state.setUrl(e.target.value)} placeholder="https://example.com/article" />
               </div>
-              <PinPreviewCard status={state.preview.status} preview={state.preview.preview} error={state.preview.error} />
+              <LinkPreview
+                status={state.preview.status}
+                title={state.preview.preview?.title ?? state.preview.preview?.finalUrl}
+                description={state.preview.preview?.description}
+                siteName={state.preview.preview?.siteName}
+                imageSrc={state.preview.preview?.imageDataUri}
+                faviconSrc={state.preview.preview?.faviconDataUri}
+                error={state.preview.error}
+              />
             </>
           ) : (
             <>
               <div className="grid gap-1.5">
                 <Label>Media (image or video)</Label>
-                <button
-                  type="button"
-                  onClick={() => state.fileRef.current?.click()}
-                  className="flex h-28 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-outline text-ink-muted transition-colors hover:border-ion-deep hover:text-ink"
-                >
-                  {state.file ? (
-                    <>
-                      <ImageIcon className="size-6" />
-                      <span className="max-w-full truncate px-2 text-xs">{state.file.name}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="size-6" />
-                      <span className="text-xs">Click to choose an image or video</span>
-                    </>
-                  )}
-                </button>
-                <input ref={state.fileRef} type="file" accept="image/*,video/*" hidden onChange={(e) => state.setFile(e.target.files?.[0] ?? null)} />
+                <FileDropzone file={state.file} onFile={state.setFile} accept="image/*,video/*" prompt="Click to choose an image or video" />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="pin-title">Title (optional)</Label>
@@ -94,9 +82,8 @@ export function AddPinDialog(props: AddPinDialogProps) {
 
           <div className="grid gap-1.5">
             <Label htmlFor="pin-board">Board</Label>
-            <select
-              id="pin-board"
-              className="h-9 rounded-md border border-outline bg-paper px-3 text-sm text-ink"
+            <Select id="pin-board"
+              
               value={state.boardId}
               onChange={(e) => state.setBoardId(e.target.value)}
             >
@@ -105,7 +92,7 @@ export function AddPinDialog(props: AddPinDialogProps) {
                   {b.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="grid gap-1.5">
@@ -131,20 +118,5 @@ export function AddPinDialog(props: AddPinDialogProps) {
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function TabButton({ active, onClick, icon: Icon, children }: { active: boolean; onClick: () => void; icon: typeof Link2; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-        active ? "bg-paper text-ink shadow-sm" : "text-ink-muted hover:text-ink"
-      }`}
-    >
-      <Icon className="size-4" />
-      {children}
-    </button>
   );
 }

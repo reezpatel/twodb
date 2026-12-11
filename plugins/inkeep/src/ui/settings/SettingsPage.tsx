@@ -1,4 +1,4 @@
-import { Button } from "@twodb/blocks";
+import { Button, Select } from "@twodb/blocks";
 import { usePageHeader } from "../shell/usePageHeader";
 import { useInkeep } from "../state/InkeepProvider";
 import { useSettings } from "./hooks/useSettings";
@@ -26,8 +26,7 @@ export function SettingsPage() {
                 void state.save(state.defaultBoardId);
               }}
             >
-              <select
-                className="h-9 rounded-md border border-outline bg-paper px-3 text-sm text-ink"
+              <Select 
                 value={state.defaultBoardId ?? ""}
                 onChange={(e) => state.setDefaultBoardId(e.target.value || null)}
                 disabled={state.saving}
@@ -38,7 +37,7 @@ export function SettingsPage() {
                     {b.name}
                   </option>
                 ))}
-              </select>
+              </Select>
               {state.error && <p className="text-sm text-destructive">{state.error}</p>}
               {state.saved && <p className="text-sm text-ink-muted">Saved.</p>}
               <div>

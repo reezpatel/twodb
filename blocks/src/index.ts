@@ -262,3 +262,15 @@ export { AppHeaderTitle, type AppHeaderTitleProps } from "./components/appshell/
 export { CommandBlock } from "./components/dispatch/command-block";
 export { TerminalLog, ExecOutput, type TerminalLine, type TerminalLogProps } from "./components/dispatch/terminal-log";
 export { HeroCard, SummaryCard, Panel, RecentList, QuickActions, CapacityNote, type SummaryCardProps, type RecentItem, type QuickAction } from "./components/dispatch/overview";
+
+// Inkeep-derived primitives + business
+export { TagInput, type TagInputProps } from "./components/ui/tag-input/tag-input";
+export { FilterChipBar, type FilterChipBarProps, type FilterChipOption } from "./components/ui/filter-chips/filter-chips";
+export { FileDropzone, type FileDropzoneProps } from "./components/ui/file-dropzone/file-dropzone";
+export { DescriptionList, type DescriptionItem } from "./components/ui/description-list/description-list";
+export { SidebarPanel, SidebarRow, sidebarRowVariants, type SidebarRowProps } from "./components/ui/sidebar-panel/sidebar-panel";
+export { PageToolbar, type PageToolbarProps } from "./components/ui/page-toolbar/page-toolbar";
+export { PinCard, PinGrid, type PinCardData, type PinCardProps, type PinGridProps, type PinHero } from "./components/inkeep/pin-card";
+export { BookmarkRow, type BookmarkRowData } from "./components/inkeep/bookmark-row";
+export { PinDetail, LinkPreview, type PinDetailData, type PinMedia, type LinkPreviewProps } from "./components/inkeep/pin-detail";
+export { FolderTreePanel, type FolderTreePanelProps, type FolderTreeNode, type FolderSelection, type FolderTreeDnd, type DropZone } from "./components/inkeep/folder-tree";
