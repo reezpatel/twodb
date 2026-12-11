@@ -1,9 +1,10 @@
+import { Button } from "@twodb/blocks";
 import { useState } from "react";
 import { api } from "../lib/api";
 import { useQuery } from "../lib/query";
 import type { Activity } from "../lib/types";
 import { toTimelineItems } from "../ui/ActivityList";
-import { Page, PageHeader, btn } from "../ui/Page";
+import { Page, PageHeader } from "../ui/Page";
 import { Timeline } from "../ui/Timeline";
 
 const dayLabel = (d: Date) => {
@@ -68,9 +69,9 @@ export function ActivityPage() {
       )}
       {all.length >= 60 && !done && (
         <div className="mt-8 flex justify-center">
-          <button className={btn.secondary} disabled={busy} onClick={() => void loadMore()}>
+          <Button variant="outline" disabled={busy} onClick={() => void loadMore()}>
             {busy ? "Loading…" : "Load older"}
-          </button>
+          </Button>
         </div>
       )}
     </Page>

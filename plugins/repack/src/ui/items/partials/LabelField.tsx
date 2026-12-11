@@ -1,4 +1,4 @@
-import { cn } from "@twodb/blocks";
+import { Button, Checkbox, Input, cn } from "@twodb/blocks";
 import { CircleCheck, CircleX, Loader2, QrCode, ScanLine, Sparkles } from "lucide-react";
 import type { LabelStatus } from "../hooks/useItemEditor";
 
@@ -25,7 +25,9 @@ export function LabelField({
       <div className="flex gap-2">
         <div className="relative flex-1">
           <QrCode className="pointer-events-none absolute top-3 left-3 size-4 text-ink-muted" />
-          <input
+          <Input
+            size="lg"
+            font="mono"
             value={code}
             onChange={(e) => onChange(e.target.value)}
             placeholder={autoCode ? "Will be generated on save" : "e.g. K7Q-M2X"}
@@ -33,18 +35,14 @@ export function LabelField({
             autoCorrect="off"
             spellCheck={false}
             className={cn(
-              "h-11 w-full rounded-md border bg-paper pr-3 pl-9 font-mono text-[16px] font-semibold tracking-[0.15em] uppercase outline-none placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-ink-muted",
+              "pr-3 pl-9 font-semibold tracking-[0.15em] uppercase placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case",
               status.state === "taken" ? "border-destructive" : status.state === "free" || status.state === "mine" ? "border-emerald-500/60" : "border-outline",
             )}
           />
         </div>
-        <button
-          type="button"
-          onClick={onScan}
-          className="inline-flex h-11 items-center gap-1.5 rounded-md bg-ink px-4 text-sm font-semibold text-paper active:scale-95"
-        >
+        <Button type="button" size="lg" onClick={onScan}>
           <ScanLine className="size-4" /> Scan
-        </button>
+        </Button>
       </div>
       <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         {status.state === "checking" && (
@@ -70,7 +68,7 @@ export function LabelField({
         {status.state === "custom" && <span className="text-ink-muted">Custom code (not a TwoThing label format)</span>}
         {status.state === "empty" && (
           <label className="inline-flex cursor-pointer items-center gap-1.5 text-ink-muted select-none hover:text-ink">
-            <input type="checkbox" checked={autoCode} onChange={(e) => onAuto(e.target.checked)} className="accent-[var(--ink)]" />
+            <Checkbox checked={autoCode} onCheckedChange={(v) => onAuto(v === true)} />
             <Sparkles className="size-3.5" /> Generate a fresh label for this {entity} on save
           </label>
         )}

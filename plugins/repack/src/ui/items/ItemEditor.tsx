@@ -1,6 +1,11 @@
 import { StoredImage } from "../ui/StoredImage";
 import {
+  Button,
   cn,
+  FormGroup as Group,
+  FormRow as Row,
+  IconButton,
+  Input,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -11,15 +16,15 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  Switch,
+  Textarea,
 } from "@twodb/blocks";
 import { Camera, ChevronDown, ChevronsUpDown, CircleCheck, CircleX, Loader2, MapPinOff, Plus, ScanBarcode, ScanLine, Star, Trash2, X } from "lucide-react";
 import { api } from "../lib/api";
 import { ALL_UNITS, CATEGORIES, categoryOf, kindOf } from "../lib/catalog";
 import { back } from "../lib/router";
 import { PlacePickerDialog } from "../pickers/PlacePickerDialog";
-import { Group, Row, control } from "../ui/FormKit";
-import { Page, PageHeader, Spinner, cbtn } from "../ui/Page";
-import { Switch } from "../ui/Switch";
+import { Page, PageHeader, Spinner } from "../ui/Page";
 import { useItemEditor } from "./hooks/useItemEditor";
 
 export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean }) {
@@ -40,9 +45,15 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
   const units = [...new Set([...cat.units, ...ALL_UNITS])];
 
   const starBtn = (
-    <button type="button" onClick={() => h.set("favorite", !d.favorite)} className={cn(cbtn.secondary, d.favorite && "border-amber-500 text-amber-600")}>
+    <Button
+      type="button"
+      variant="control"
+      size="compact"
+      onClick={() => h.set("favorite", !d.favorite)}
+      className={d.favorite ? "border-amber-500 text-amber-600" : undefined}
+    >
       <Star className="size-3.5" fill={d.favorite ? "currentColor" : "none"} /> {d.favorite ? "Starred" : "Star"}
-    </button>
+    </Button>
   );
   const fields = (
     <>
@@ -54,23 +65,19 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
             {i === 0 ? (
               <span className="absolute bottom-1.5 left-1.5 rounded-[4px] bg-ink/80 px-1.5 py-0.5 text-[10px] font-medium text-paper">Cover</span>
             ) : (
-              <button
-                type="button"
-                title="Make cover"
+              <IconButton
+                label="Make cover"
+                variant="scrim"
+                size="sm"
                 onClick={() => h.makeCover(imgId)}
-                className="absolute bottom-1.5 left-1.5 grid size-6 place-items-center rounded-[6px] bg-paper/90 opacity-0 transition group-hover:opacity-100"
+                className="absolute bottom-1.5 left-1.5 opacity-0 transition group-hover:opacity-100"
               >
                 <Star className="size-3" />
-              </button>
+              </IconButton>
             )}
-            <button
-              type="button"
-              aria-label="Remove photo"
-              onClick={() => h.removePhoto(imgId)}
-              className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-[6px] bg-paper/90 text-ink-muted transition hover:text-ink"
-            >
+            <IconButton label="Remove photo" variant="scrim" size="sm" onClick={() => h.removePhoto(imgId)} className="absolute top-1.5 right-1.5">
               <X className="size-3.5" />
-            </button>
+            </IconButton>
           </div>
         ))}
         {Array.from({ length: h.uploading }).map((_, i) => (
@@ -87,23 +94,23 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
 
       <Group title="Details">
         <Row label="Name">
-          <input
+          <Input
+            size="compact"
             ref={h.nameRef}
             autoFocus={!h.isEdit}
             value={d.name}
             onChange={(e) => h.set("name", e.target.value)}
             placeholder={`e.g. ${cat.example}`}
-            className={control}
           />
         </Row>
         <Row label="Category">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" className={cn(control, "flex items-center gap-2 text-left")}>
+              <Button type="button" variant="control" size="compact" width="full" align="start">
                 <CatIcon className="size-3.5 shrink-0" style={{ color: cat.color }} />
                 <span className="flex-1 truncate">{cat.label}</span>
                 <ChevronDown className="size-3.5 shrink-0 text-ink-muted" />
-              </button>
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
               <DropdownMenuRadioGroup value={d.category} onValueChange={h.setCategory}>
@@ -117,27 +124,29 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
           </DropdownMenu>
         </Row>
         <Row label="Description">
-          <textarea
+          <Textarea
+            height="auto"
+            density="compact"
+            resize="y"
             rows={2}
             value={d.description}
             onChange={(e) => h.set("description", e.target.value)}
             placeholder="Short description"
-            className={cn(control, "h-auto py-1.5")}
           />
         </Row>
       </Group>
 
       <Group title="Stock">
         <Row label="Quantity">
-          <input inputMode="decimal" value={d.quantity} onChange={(e) => h.set("quantity", e.target.value)} className={cn(control, "tabular-nums")} />
+          <Input size="compact" numeric inputMode="decimal" value={d.quantity} onChange={(e) => h.set("quantity", e.target.value)} />
         </Row>
         <Row label="Unit">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" className={cn(control, "flex items-center gap-2 text-left")}>
+              <Button type="button" variant="control" size="compact" width="full" align="start">
                 <span className="flex-1 truncate">{d.unit || "Choose unit"}</span>
                 <ChevronDown className="size-3.5 shrink-0 text-ink-muted" />
-              </button>
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
               <DropdownMenuRadioGroup value={d.unit} onValueChange={(v) => h.set("unit", v)}>
@@ -151,20 +160,14 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
           </DropdownMenu>
         </Row>
         <Row label="Alert below" hint="Low-stock threshold">
-          <input
-            inputMode="decimal"
-            value={d.minQuantity}
-            onChange={(e) => h.set("minQuantity", e.target.value)}
-            placeholder="—"
-            className={cn(control, "tabular-nums")}
-          />
+          <Input inputMode="decimal" value={d.minQuantity} onChange={(e) => h.set("minQuantity", e.target.value)} placeholder="—" size="compact" numeric />
         </Row>
       </Group>
 
       <Group title="Location">
         <Row label="Stored in" hint="Where it lives">
           <div className="flex gap-2">
-            <button type="button" onClick={() => h.setPlaceOpen(true)} className={cn(control, "flex min-w-0 flex-1 items-center gap-2 text-left")}>
+            <Button type="button" variant="control" size="compact" align="start" onClick={() => h.setPlaceOpen(true)} className="min-w-0 flex-1">
               <PlaceIcon className="size-3.5 shrink-0 text-ink-muted" />
               {h.place ? (
                 <span className="min-w-0 flex-1 truncate">
@@ -185,10 +188,10 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
               ) : (
                 <ChevronsUpDown className="size-3.5 shrink-0 text-ink-muted" />
               )}
-            </button>
-            <button type="button" onClick={() => void h.scanPlace()} title="Scan the box label" className={cbtn.secondary}>
+            </Button>
+            <Button type="button" variant="control" size="compact" onClick={() => void h.scanPlace()} title="Scan the box label">
               <ScanLine className="size-3.5" /> Scan
-            </button>
+            </Button>
           </div>
         </Row>
       </Group>
@@ -196,12 +199,13 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
       <Group title="Label">
         <Row label="Generate label" hint="Create a new code on save">
           <div className="flex h-8 items-center justify-end">
-            <Switch label="Generate label" checked={d.autoCode} onChange={(v) => h.set("autoCode", v)} />
+            <Switch aria-label="Generate label" checked={d.autoCode} onCheckedChange={(v) => h.set("autoCode", v)} />
           </div>
         </Row>
         <Row label="Code" hint={d.autoCode ? "Generated on save" : "Scan a printed sticker or type one"}>
           <div className="flex gap-2">
-            <input
+            <Input
+              size="compact"
               value={d.code}
               onChange={(e) => h.set("code", e.target.value)}
               placeholder={d.autoCode ? "Generated on save" : "e.g. K7Q-M2X"}
@@ -209,16 +213,16 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
               autoCapitalize="characters"
               autoCorrect="off"
               spellCheck={false}
+              font="mono"
               className={cn(
-                control,
-                "flex-1 font-mono tracking-[0.12em] uppercase disabled:opacity-50 placeholder:font-sans placeholder:tracking-normal placeholder:normal-case",
+                "tracking-[0.12em] uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case",
                 st.state === "taken" && "border-destructive",
                 (st.state === "free" || st.state === "mine") && "border-emerald-500/60",
               )}
             />
-            <button type="button" disabled={d.autoCode} onClick={() => void h.scanLabel()} className={cbtn.secondary}>
+            <Button type="button" variant="control" size="compact" disabled={d.autoCode} onClick={() => void h.scanLabel()}>
               <ScanLine className="size-3.5" /> Scan
-            </button>
+            </Button>
           </div>
           <div className="flex min-h-4 flex-wrap items-center gap-x-3 text-[12px]" hidden={d.autoCode}>
             {st.state === "checking" && (
@@ -251,14 +255,14 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
                 <span className="truncate" title={b}>
                   {b}
                 </span>
-                <button type="button" aria-label="Remove barcode" onClick={() => h.removeBarcode(b)} className="rounded p-0.5 text-ink-muted hover:text-ink">
+                <IconButton label="Remove barcode" size="sm" onClick={() => h.removeBarcode(b)} className="size-5">
                   <X className="size-3" />
-                </button>
+                </IconButton>
               </span>
             ))}
           </div>
           <div className="flex gap-2">
-            <input
+            <Input
               placeholder="Type or scan EAN / UPC / QR, Enter to add"
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -267,11 +271,12 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
                   e.currentTarget.value = "";
                 }
               }}
-              className={cn(control, "flex-1 font-mono placeholder:font-sans")}
+              font="mono"
+              className="placeholder:font-sans"
             />
-            <button type="button" onClick={() => void h.scanBarcode()} className={cbtn.secondary}>
+            <Button type="button" variant="control" size="compact" onClick={() => void h.scanBarcode()}>
               <ScanBarcode className="size-3.5" /> Scan
-            </button>
+            </Button>
           </div>
         </Row>
       </Group>
@@ -281,26 +286,22 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
           <div className="space-y-1.5">
             {d.specs.map((r, i) => (
               <div key={i} className="flex gap-2">
-                <input
+                <Input
                   value={r.key}
                   onChange={(e) => h.setSpec(i, { ...r, key: e.target.value })}
                   placeholder="Property"
-                  className={cn(control, "w-2/5 font-medium")}
+                  size="compact"
+                  className="w-2/5 font-medium"
                 />
-                <input value={r.value} onChange={(e) => h.setSpec(i, { ...r, value: e.target.value })} placeholder="—" className={cn(control, "flex-1")} />
-                <button
-                  type="button"
-                  aria-label="Remove row"
-                  onClick={() => h.removeSpec(i)}
-                  className="grid size-8 shrink-0 place-items-center rounded-[6px] text-ink-muted hover:bg-stone hover:text-ink"
-                >
+                <Input size="compact" value={r.value} onChange={(e) => h.setSpec(i, { ...r, value: e.target.value })} placeholder="—" className="flex-1" />
+                <IconButton label="Remove row" size="lg" onClick={() => h.removeSpec(i)}>
                   <X className="size-3.5" />
-                </button>
+                </IconButton>
               </div>
             ))}
-            <button type="button" onClick={h.addSpec} className="inline-flex items-center gap-1 text-[12px] text-ink-muted hover:text-ink">
+            <Button type="button" variant="quiet" size="compact" onClick={h.addSpec}>
               <Plus className="size-3.5" /> Add property
-            </button>
+            </Button>
           </div>
         </Row>
         <Row label="Tags">
@@ -308,12 +309,12 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
             {d.tags.map((t) => (
               <span key={t} className="inline-flex items-center gap-1 rounded-[4px] bg-ink px-2 py-0.5 text-[11px] font-medium text-paper">
                 {t}
-                <button type="button" aria-label={`Remove ${t}`} onClick={() => h.removeTag(t)} className="opacity-60 hover:opacity-100">
+                <IconButton label={`Remove ${t}`} size="sm" onClick={() => h.removeTag(t)} className="size-4 opacity-60 hover:opacity-100">
                   <X className="size-3" />
-                </button>
+                </IconButton>
               </span>
             ))}
-            <input
+            <Input
               value={h.tagInput}
               onChange={(e) => (e.target.value.endsWith(",") ? h.addTag(e.target.value) : h.setTagInput(e.target.value))}
               onKeyDown={(e) => {
@@ -323,21 +324,18 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
                 } else if (e.key === "Backspace" && !h.tagInput && d.tags.length) h.removeTag(d.tags[d.tags.length - 1]);
               }}
               placeholder={d.tags.length ? "" : "Add tags…"}
-              className="h-6 min-w-24 flex-1 bg-transparent px-1 text-[13px] outline-none placeholder:text-ink-muted"
+              size="xs"
+              appearance="bare"
+              className="h-6 min-w-24 flex-1 px-1"
             />
           </div>
           {h.tagSuggestions.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {h.tagSuggestions.map((s) => (
-                <button
-                  type="button"
-                  key={s}
-                  onClick={() => h.addTag(s)}
-                  className="inline-flex items-center gap-0.5 rounded-[4px] border border-dashed border-ink/25 px-1.5 py-0.5 text-[11px] text-ink-muted hover:border-ink/50 hover:text-ink"
-                >
+                <Button type="button" key={s} variant="dashed" size="xs" onClick={() => h.addTag(s)}>
                   <Plus className="size-3" />
                   {s}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -346,55 +344,50 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
 
       <Group title="Notes">
         <Row label="Notes">
-          <textarea
+          <Textarea
+            height="auto"
+            density="compact"
+            resize="y"
             rows={3}
             value={d.notes}
             onChange={(e) => h.set("notes", e.target.value)}
             placeholder="Pinout quirks, which project it's for, who borrowed it…"
-            className={cn(control, "h-auto py-1.5")}
           />
         </Row>
       </Group>
 
       <section className="space-y-2">
-        <button
+        <Button
           type="button"
+          variant="quiet"
+          size="compact"
+          width="full"
+          align="start"
           onClick={() => h.setMoreOpen(!h.moreOpen)}
-          className="flex w-full items-center gap-2 px-1 text-[11px] font-semibold tracking-wider text-ink-muted uppercase hover:text-ink"
+          className="px-1 text-[11px] font-semibold tracking-wider uppercase"
         >
           Sourcing & links
           <ChevronDown className={cn("ml-auto size-3.5 transition", h.moreOpen && "rotate-180")} />
-        </button>
+        </Button>
         {h.moreOpen && (
           <Group>
             <Row label="Manufacturer">
-              <input value={d.manufacturer} onChange={(e) => h.set("manufacturer", e.target.value)} className={control} />
+              <Input size="compact" value={d.manufacturer} onChange={(e) => h.set("manufacturer", e.target.value)} />
             </Row>
             <Row label="Part number">
-              <input value={d.mpn} onChange={(e) => h.set("mpn", e.target.value)} className={cn(control, "font-mono")} />
+              <Input size="compact" value={d.mpn} onChange={(e) => h.set("mpn", e.target.value)} font="mono" />
             </Row>
             <Row label="Supplier">
-              <input
-                value={d.supplier}
-                onChange={(e) => h.set("supplier", e.target.value)}
-                placeholder="AliExpress, Digikey, local store…"
-                className={control}
-              />
+              <Input value={d.supplier} onChange={(e) => h.set("supplier", e.target.value)} placeholder="AliExpress, Digikey, local store…" size="compact" />
             </Row>
             <Row label="Unit cost">
-              <input
-                inputMode="decimal"
-                value={d.unitCost}
-                onChange={(e) => h.set("unitCost", e.target.value)}
-                placeholder="0.00"
-                className={cn(control, "tabular-nums")}
-              />
+              <Input inputMode="decimal" value={d.unitCost} onChange={(e) => h.set("unitCost", e.target.value)} placeholder="0.00" size="compact" numeric />
             </Row>
             <Row label="Buy again link">
-              <input type="url" value={d.purchaseUrl} onChange={(e) => h.set("purchaseUrl", e.target.value)} placeholder="https://" className={control} />
+              <Input size="compact" type="url" value={d.purchaseUrl} onChange={(e) => h.set("purchaseUrl", e.target.value)} placeholder="https://" />
             </Row>
             <Row label="Datasheet / manual">
-              <input type="url" value={d.datasheetUrl} onChange={(e) => h.set("datasheetUrl", e.target.value)} placeholder="https://" className={control} />
+              <Input size="compact" type="url" value={d.datasheetUrl} onChange={(e) => h.set("datasheetUrl", e.target.value)} placeholder="https://" />
             </Row>
           </Group>
         )}
@@ -404,22 +397,22 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
   const actions = (
     <>
       {h.isEdit && (
-        <button type="button" onClick={() => void h.remove()} className={cn(cbtn.secondary, "border-destructive/40 text-destructive hover:bg-destructive/10")}>
+        <Button type="button" variant="outlineDanger" size="compact" onClick={() => void h.remove()}>
           <Trash2 className="size-3.5" /> Delete
-        </button>
+        </Button>
       )}
       <div className="ml-auto flex gap-2">
-        <button type="button" className={cbtn.secondary} onClick={() => back("/items")}>
+        <Button type="button" variant="control" size="compact" onClick={() => back("/items")}>
           Cancel
-        </button>
+        </Button>
         {!h.isEdit && (
-          <button type="button" disabled={h.saving || h.uploading > 0} onClick={() => void h.save(true)} className={cbtn.secondary}>
+          <Button type="button" variant="control" size="compact" disabled={h.saving || h.uploading > 0} onClick={() => void h.save(true)}>
             Save & add another
-          </button>
+          </Button>
         )}
-        <button type="submit" disabled={h.saving || h.uploading > 0} className={cbtn.primary}>
+        <Button type="submit" size="compact" disabled={h.saving || h.uploading > 0}>
           {h.saving ? "Saving…" : h.isEdit ? "Save" : "Add item"}
-        </button>
+        </Button>
       </div>
     </>
   );

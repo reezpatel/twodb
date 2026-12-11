@@ -1,6 +1,5 @@
+import { IconButton } from "@twodb/blocks";
 import { Flashlight, FlashlightOff, SwitchCamera, X } from "lucide-react";
-
-const iconBtn = "grid size-10 place-items-center rounded-[6px] bg-black/40 text-white backdrop-blur transition hover:bg-black/60 active:scale-90";
 
 export function ScanHeader({
   title,
@@ -21,22 +20,22 @@ export function ScanHeader({
 }) {
   return (
     <div className="pointer-events-auto flex items-center gap-2 p-3">
-      <button aria-label="Close scanner" className={iconBtn} onClick={onClose}>
+      <IconButton label="Close scanner" variant="overlay" size="lg" className="size-10" onClick={onClose}>
         <X className="size-5" />
-      </button>
+      </IconButton>
       <div className="min-w-0 flex-1 px-1 text-white drop-shadow">
         <div className="truncate font-semibold">{title}</div>
         {subtitle && <div className="truncate text-xs text-white/70">{subtitle}</div>}
       </div>
       {torch.supported && (
-        <button aria-label="Toggle flashlight" className={iconBtn} onClick={onTorch}>
+        <IconButton label="Toggle flashlight" variant="overlay" size="lg" className="size-10" onClick={onTorch}>
           {torch.on ? <FlashlightOff className="size-5" /> : <Flashlight className="size-5" />}
-        </button>
+        </IconButton>
       )}
       {canSwitch && (
-        <button aria-label="Switch camera" className={iconBtn} onClick={onSwitch}>
+        <IconButton label="Switch camera" variant="overlay" size="lg" className="size-10" onClick={onSwitch}>
           <SwitchCamera className="size-5" />
-        </button>
+        </IconButton>
       )}
     </div>
   );

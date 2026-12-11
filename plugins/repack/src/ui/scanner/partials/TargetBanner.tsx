@@ -1,3 +1,4 @@
+import { IconButton } from "@twodb/blocks";
 import { MapPin, X } from "lucide-react";
 import { pathText } from "../../lib/format";
 import type { Target } from "../hooks/useScanSession";
@@ -19,9 +20,9 @@ export function TargetBanner({ target, onClear }: { target: Target | null; onCle
         <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Putting away into</div>
         <div className="truncate font-semibold">{pathText(target.path) || target.name}</div>
       </div>
-      <button aria-label="Clear target" className="rounded-[6px] p-1.5 hover:bg-black/5" onClick={onClear}>
+      <IconButton label="Clear target" size="md" onClick={onClear}>
         <X className="size-4" />
-      </button>
+      </IconButton>
     </div>
   );
 }

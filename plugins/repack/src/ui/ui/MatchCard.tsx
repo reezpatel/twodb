@@ -1,9 +1,8 @@
-import { cn } from "@twodb/blocks";
+import { Button, cn, CodeChip } from "@twodb/blocks";
 import { ArrowRight, Barcode, PackagePlus, QrCode, Sparkles, Waypoints } from "lucide-react";
 import { kindOf } from "../lib/catalog";
 import { displayCode } from "../lib/format";
 import type { Item, Place, ResolveMatch } from "../lib/types";
-import { CodeChip } from "./CodeChip";
 import { ItemThumb } from "./ItemThumb";
 import { PlacePath } from "./PlacePath";
 import { QtyStepper } from "./QtyStepper";
@@ -19,9 +18,6 @@ export interface MatchHandlers {
 }
 
 const card = "flex items-center gap-3 rounded-lg border border-outline bg-paper p-3";
-const pill =
-  "inline-flex items-center gap-1.5 rounded-[6px] border border-outline px-3 py-1.5 text-[13px] font-semibold hover:bg-stone active:scale-95 transition";
-
 /** One resolved scan result with the actions that make sense for it. */
 export function MatchCard({ match, h, choosing }: { match: ResolveMatch; h: MatchHandlers; choosing?: boolean }) {
   if (match.type === "item") {
@@ -36,11 +32,13 @@ export function MatchCard({ match, h, choosing }: { match: ResolveMatch; h: Matc
           </div>
           <PlacePath path={it.locationPath} compact className="mt-0.5" />
           <div className="mt-1">
-            <CodeChip code={it.codeDisplay} muted />
+            <CodeChip code={it.codeDisplay} tone="muted" />
           </div>
         </div>
         {choosing ? (
-          <span className={pill}>Choose</span>
+          <Button variant="outline" size="sm" tabIndex={-1}>
+            Choose
+          </Button>
         ) : h.onDelta ? (
           <QtyStepper quantity={it.quantity} unit={it.unit} low={it.low} onDelta={(d) => h.onDelta!(it, d)} />
         ) : null}
@@ -66,13 +64,13 @@ export function MatchCard({ match, h, choosing }: { match: ResolveMatch; h: Matc
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
           {h.onPutAwayInto && (
-            <button className={pill} onClick={() => h.onPutAwayInto!(p)}>
+            <Button variant="outline" size="sm" onClick={() => h.onPutAwayInto!(p)}>
               <Waypoints className="size-3.5" /> Put away here
-            </button>
+            </Button>
           )}
-          <button className={cn(pill, "bg-ink text-paper hover:bg-ink/90")} onClick={() => h.onOpenPlace(p)}>
+          <Button size="sm" onClick={() => h.onOpenPlace(p)}>
             Open <ArrowRight className="size-3.5" />
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -89,12 +87,12 @@ export function MatchCard({ match, h, choosing }: { match: ResolveMatch; h: Matc
         <div className="text-xs text-ink-muted">{match.inPool ? "From your printed batch — ready to assign." : "Valid code, not from a batch."}</div>
       </div>
       <div className="flex w-full gap-2 sm:w-auto">
-        <button className={cn(pill, "bg-ink text-paper hover:bg-ink/90")} onClick={() => h.onNewItem({ code: match.code })}>
+        <Button size="sm" onClick={() => h.onNewItem({ code: match.code })}>
           <PackagePlus className="size-3.5" /> New item
-        </button>
-        <button className={pill} onClick={() => h.onNewPlace({ code: match.code })}>
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => h.onNewPlace({ code: match.code })}>
           <QrCode className="size-3.5" /> New box / place
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -114,12 +112,12 @@ export function NoMatchCard({ raw, onNewItem, onSearch }: { raw: string; onNewIt
         </div>
       </div>
       <div className="flex w-full gap-2 sm:w-auto">
-        <button className={cn(pill, "bg-ink text-paper hover:bg-ink/90")} onClick={onNewItem}>
+        <Button size="sm" onClick={onNewItem}>
           <PackagePlus className="size-3.5" /> Add with this barcode
-        </button>
-        <button className={pill} onClick={onSearch}>
+        </Button>
+        <Button variant="outline" size="sm" onClick={onSearch}>
           Search
-        </button>
+        </Button>
       </div>
     </div>
   );

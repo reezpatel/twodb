@@ -1,3 +1,4 @@
+import { IconButton } from "@twodb/blocks";
 import { StoredImage } from "../../ui/StoredImage";
 import { Camera, ImagePlus, Loader2, Star, X } from "lucide-react";
 import { api } from "../../lib/api";
@@ -23,23 +24,25 @@ export function PhotoStrip({
           {i === 0 ? (
             <span className="absolute bottom-1 left-1 rounded-[6px] bg-ink/80 px-1.5 text-[10px] font-semibold text-paper">Cover</span>
           ) : (
-            <button
-              type="button"
-              title="Make cover"
+            <IconButton
+              label="Make cover"
+              variant="scrim"
+              size="sm"
               onClick={() => onCover(id)}
-              className="absolute bottom-1 left-1 grid size-6 place-items-center rounded-[6px] bg-paper/90 opacity-0 transition group-hover:opacity-100"
+              className="absolute bottom-1 left-1 opacity-0 transition group-hover:opacity-100"
             >
               <Star className="size-3" />
-            </button>
+            </IconButton>
           )}
-          <button
-            type="button"
-            aria-label="Remove photo"
+          <IconButton
+            label="Remove photo"
+            variant="scrim"
+            size="sm"
             onClick={() => onRemove(id)}
-            className="absolute top-1 right-1 grid size-6 place-items-center rounded-[6px] bg-paper/90 opacity-80 hover:opacity-100"
+            className="absolute top-1 right-1 opacity-80 hover:opacity-100"
           >
             <X className="size-3" />
-          </button>
+          </IconButton>
         </div>
       ))}
       {Array.from({ length: uploading }).map((_, i) => (

@@ -1,3 +1,4 @@
+import { Button } from "@twodb/blocks";
 import { ScanLine, Trash2 } from "lucide-react";
 import { useScanOverlay, type OverlayRequest } from "./hooks/useScanOverlay";
 import { ManualEntry } from "./partials/ManualEntry";
@@ -60,9 +61,9 @@ export function ScanOverlay({ request, onClose }: { request: OverlayRequest; onC
               {s.entries.map((e, i) => (
                 <ScanEntryView key={e.id} entry={e} latest={i === 0} h={o.handlers} onUndo={() => void s.runUndo(e)} onSearch={() => o.onSearch(e.raw)} />
               ))}
-              <button onClick={s.clear} className="mx-auto flex items-center gap-1.5 text-xs text-ink-muted hover:text-ink">
+              <Button variant="quiet" size="sm" onClick={s.clear} className="mx-auto">
                 <Trash2 className="size-3" /> Clear history
-              </button>
+              </Button>
             </>
           )}
         </div>

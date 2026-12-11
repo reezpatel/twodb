@@ -1,10 +1,8 @@
-import { cn } from "@twodb/blocks";
+import { IconButton, DataCell, DataRow, cn, CodeChip } from "@twodb/blocks";
 import { ChevronRight, Plus } from "lucide-react";
 import { kindOf } from "../../lib/catalog";
 import { navigate } from "../../lib/router";
 import type { Place } from "../../lib/types";
-import { CodeChip } from "../../ui/CodeChip";
-import { Td, Tr } from "../../ui/DataTable";
 
 /** One place as a table row; nesting is shown by indenting the name cell. */
 export function PlaceTreeRow({ place, collapsed, onToggle, flat }: { place: Place; collapsed: boolean; onToggle: () => void; flat: boolean }) {
@@ -18,51 +16,49 @@ export function PlaceTreeRow({ place, collapsed, onToggle, flat }: { place: Plac
           .join(" › ")
       : "";
   return (
-    <Tr onClick={() => navigate(`/places/${place.id}`)}>
-      <Td>
+    <DataRow onClick={() => navigate(`/places/${place.id}`)}>
+      <DataCell>
         <div className="flex items-center gap-1.5" style={{ paddingLeft: flat ? 0 : place.depth * 20 }}>
-          <button
-            aria-label={collapsed ? "Expand" : "Collapse"}
+          <IconButton
+            label={collapsed ? "Expand" : "Collapse"}
+            size="sm"
             onClick={(e) => {
               e.stopPropagation();
               onToggle();
             }}
-            className={cn(
-              "grid size-5 shrink-0 place-items-center rounded-[4px] text-ink-muted hover:bg-stone",
-              (flat || place.childCount === 0) && "invisible",
-            )}
+            className={cn("size-5", (flat || place.childCount === 0) && "invisible")}
           >
             <ChevronRight className={cn("size-3.5 transition", !collapsed && "rotate-90")} />
-          </button>
+          </IconButton>
           <Icon className="size-3.5 shrink-0 text-ink-muted" />
           <div className="min-w-0">
             <div className="truncate font-medium text-ink">{place.name}</div>
             {parentPath && <div className="truncate text-[11px] font-light text-ink-muted">{parentPath}</div>}
           </div>
         </div>
-      </Td>
-      <Td hideOnMobile className="text-ink-muted">
+      </DataCell>
+      <DataCell hideOnMobile className="text-ink-muted">
         {kind.label}
-      </Td>
-      <Td hideOnMobile>
-        <CodeChip code={place.codeDisplay} muted />
-      </Td>
-      <Td className="tabular-nums text-ink-muted">
+      </DataCell>
+      <DataCell hideOnMobile>
+        <CodeChip code={place.codeDisplay} tone="muted" />
+      </DataCell>
+      <DataCell className="tabular-nums text-ink-muted">
         <span title={`${place.itemCount} directly inside`}>{place.totalItemCount > 0 ? place.totalItemCount : "—"}</span>
-      </Td>
-      <Td className="w-10 text-right">
-        <button
-          title="Add a place inside"
-          aria-label="Add a place inside"
+      </DataCell>
+      <DataCell className="w-10 text-right">
+        <IconButton
+          label="Add a place inside"
+          size="sm"
           onClick={(e) => {
             e.stopPropagation();
             navigate(`/places/new?parent=${place.id}`);
           }}
-          className="grid size-6 place-items-center rounded-[4px] text-ink-muted opacity-0 transition group-hover:opacity-100 hover:bg-stone hover:text-ink"
+          className="opacity-0 transition group-hover:opacity-100"
         >
           <Plus className="size-3.5" />
-        </button>
-      </Td>
-    </Tr>
+        </IconButton>
+      </DataCell>
+    </DataRow>
   );
 }

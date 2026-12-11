@@ -1,8 +1,7 @@
-import { Dialog, DialogContent, DialogDescription, DialogTitle, cn } from "@twodb/blocks";
+import { Button, CodeChip, Dialog, DialogContent, DialogDescription, DialogTitle, Input, cn } from "@twodb/blocks";
 import { MapPinOff, ScanLine, Search } from "lucide-react";
 import { kindOf } from "../lib/catalog";
 import type { Place } from "../lib/types";
-import { CodeChip } from "../ui/CodeChip";
 import { usePlacePicker } from "./hooks/usePlacePicker";
 
 export function PlacePickerDialog({
@@ -50,40 +49,28 @@ function Body({
       <div className="flex gap-2">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-ink-muted" />
-          <input
-            autoFocus
-            value={h.q}
-            onChange={(e) => h.setQ(e.target.value)}
-            placeholder="Search places…"
-            className="h-9 w-full rounded-[6px] border border-outline bg-card pr-3 pl-9 text-sm outline-none focus:border-ink/30"
-          />
+          <Input autoFocus value={h.q} onChange={(e) => h.setQ(e.target.value)} placeholder="Search places…" className="bg-card pr-3 pl-9" />
         </div>
-        <button onClick={() => void h.scan()} className="inline-flex items-center gap-1.5 rounded-[6px] bg-ink px-3 text-sm font-semibold text-paper">
+        <Button onClick={() => void h.scan()}>
           <ScanLine className="size-4" /> Scan
-        </button>
+        </Button>
       </div>
       <div className="-mx-1 min-h-40 flex-1 overflow-y-auto px-1">
         {allowNone && !h.searching && (
-          <button
-            onClick={() => onPick(null)}
-            className={cn(
-              "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-ink-muted hover:bg-stone",
-              selectedId === null && "bg-stone",
-            )}
-          >
+          <Button variant="quiet" width="full" align="start" onClick={() => onPick(null)} className={selectedId === null ? "bg-stone" : undefined}>
             <MapPinOff className="size-4" /> No place (unplaced)
-          </button>
+          </Button>
         )}
         {h.list.map((p) => {
           const Icon = kindOf(p.kind).icon;
           return (
-            <button
+            <Button
               key={p.id}
+              variant="quiet"
+              width="full"
+              align="start"
               onClick={() => onPick(p)}
-              className={cn(
-                "flex w-full items-center gap-2 rounded-md py-2 pr-3 text-left text-sm hover:bg-stone",
-                selectedId === p.id && "bg-stone ring-1 ring-ink/20",
-              )}
+              className={selectedId === p.id ? "bg-stone ring-1 ring-ink/20" : undefined}
               style={{ paddingLeft: h.searching ? 12 : 12 + p.depth * 18 }}
             >
               <Icon className="size-4 shrink-0 text-ink-muted" />
@@ -97,9 +84,9 @@ function Body({
                   <span className="font-medium">{p.name}</span>
                 )}
               </span>
-              <CodeChip code={p.codeDisplay} muted />
+              <CodeChip code={p.codeDisplay} tone="muted" />
               <span className="w-6 text-right text-xs text-ink-muted tabular-nums">{p.totalItemCount || ""}</span>
-            </button>
+            </Button>
           );
         })}
         {!h.loading && h.list.length === 0 && (

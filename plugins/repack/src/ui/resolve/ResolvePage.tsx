@@ -1,3 +1,4 @@
+import { Button } from "@twodb/blocks";
 import { useEffect } from "react";
 import { ScanLine } from "lucide-react";
 import { adjustItem } from "../lib/actions";
@@ -7,7 +8,7 @@ import { useQuery } from "../lib/query";
 import { navigate } from "../lib/router";
 import { useScanner } from "../scanner/ScanContext";
 import { MatchCard, NoMatchCard, type MatchHandlers } from "../ui/MatchCard";
-import { Page, PageHeader, Spinner, btn } from "../ui/Page";
+import { Page, PageHeader, Spinner } from "../ui/Page";
 
 /**
  * /c/:code — where printed deep-link QRs and USB-scanner scans land. A single
@@ -44,9 +45,9 @@ export function ResolvePage({ code }: { code: string }) {
           ) : (
             <NoMatchCard raw={code} onNewItem={() => h.onNewItem({ barcode: code })} onSearch={() => navigate(`/items?q=${encodeURIComponent(code)}`)} />
           )}
-          <button className={btn.secondary} onClick={() => scanner.open()}>
+          <Button variant="outline" onClick={() => scanner.open()}>
             <ScanLine className="size-4" /> Scan another
-          </button>
+          </Button>
         </div>
       )}
     </Page>

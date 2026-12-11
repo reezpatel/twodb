@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
+  Button,
+  Checkbox,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -9,14 +11,13 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Input,
+  SegmentedControl,
 } from "@twodb/blocks";
 import { ChevronDown, Printer } from "lucide-react";
 import { usePrintStudio } from "./hooks/usePrintStudio";
 import { LAYOUTS, perPage, type LabelSpec } from "./layouts";
 import { LabelSheet } from "./partials/LabelSheet";
-
-const control = "h-8 rounded-[6px] border border-ink/20 bg-transparent px-2.5 text-[13px] outline-none transition focus:border-ink/50";
-const seg = "h-full rounded-[4px] text-[12px] font-medium transition";
 
 function Opt({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -46,10 +47,10 @@ export function PrintStudio({ labels, children, extraOptions }: { labels: LabelS
         <Opt label="Label stock">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className={cn(control, "flex w-full items-center justify-between gap-2 text-left")}>
+              <Button variant="control" size="compact" width="full" align="start">
                 <span className="truncate">{stockLabel}</span>
                 <ChevronDown className="size-3.5 shrink-0 text-ink-muted" />
-              </button>
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
               <DropdownMenuRadioGroup value={h.opts.layoutId} onValueChange={(v) => h.set("layoutId", v)}>
@@ -77,36 +78,41 @@ export function PrintStudio({ labels, children, extraOptions }: { labels: LabelS
               : "Smallest, most robust. Scan with TwoThing's scanner."
           }
         >
-          <div className="grid h-8 grid-cols-2 gap-1 rounded-[6px] border border-ink/20 p-[3px]">
-            {(["code", "link"] as const).map((q) => (
-              <button key={q} onClick={() => h.set("qr", q)} className={cn(seg, h.opts.qr === q ? "bg-ink text-paper" : "text-ink-muted hover:text-ink")}>
-                {q === "code" ? "Code only" : "Deep link"}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            aria-label="QR contains"
+            className="grid w-full grid-cols-2"
+            options={[
+              { value: "code", label: "Code only" },
+              { value: "link", label: "Deep link" },
+            ]}
+            value={h.opts.qr}
+            onChange={(q) => h.set("qr", q)}
+          />
         </Opt>
 
         <div className="grid grid-cols-2 gap-3">
           {h.sheet && (
             <Opt label="Skip first" hint="Used positions">
-              <input
+              <Input
+                size="compact"
+                numeric
                 type="number"
                 min={0}
                 max={perPage(L) - 1}
                 value={h.opts.offset}
                 onChange={(e) => h.set("offset", Math.max(0, Math.min(perPage(L) - 1, Number(e.target.value) || 0)))}
-                className={cn(control, "w-full")}
               />
             </Opt>
           )}
           <Opt label="Copies each">
-            <input
+            <Input
+              size="compact"
+              numeric
               type="number"
               min={1}
               max={10}
               value={h.opts.copies}
               onChange={(e) => h.set("copies", Math.max(1, Math.min(10, Number(e.target.value) || 1)))}
-              className={cn(control, "w-full")}
             />
           </Opt>
         </div>
@@ -114,18 +120,14 @@ export function PrintStudio({ labels, children, extraOptions }: { labels: LabelS
         <div className="space-y-3">
           {extraOptions}
           <label className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" checked={h.opts.showText} onChange={(e) => h.set("showText", e.target.checked)} className="accent-[var(--ink)]" />
+            <Checkbox checked={h.opts.showText} onCheckedChange={(v) => h.set("showText", v === true)} />
             Print code text {labels.some((l) => l.title) && "& names"}
           </label>
         </div>
 
-        <button
-          onClick={h.print}
-          disabled={!labels.length}
-          className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[6px] bg-ink px-3 text-[12px] font-medium text-paper transition hover:bg-ink/90 active:scale-[0.98] disabled:opacity-40"
-        >
+        <Button size="compact" width="full" onClick={h.print} disabled={!labels.length}>
           <Printer className="size-3.5" /> Print {h.total} label{h.total === 1 ? "" : "s"}
-        </button>
+        </Button>
         <p className="text-[12px] font-light text-ink-muted">
           {h.pages} page{h.pages === 1 ? "" : "s"}. In the print dialog choose <b className="font-medium">scale 100% / actual size</b> and no margins
           {h.sheet ? "" : "; set the printer's paper size to the label size"}.

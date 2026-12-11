@@ -1,13 +1,24 @@
 import { StoredImage } from "../ui/StoredImage";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@twodb/blocks";
+import {
+  Button,
+  DataCell,
+  DataRow,
+  DataTable,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  IconButton,
+  TableCard,
+  TableEmpty,
+} from "@twodb/blocks";
 import { MoreHorizontal, MoveRight, Pencil, Plus, Printer, Waypoints } from "lucide-react";
 import { api } from "../lib/api";
 import { kindOf } from "../lib/catalog";
 import { navigate } from "../lib/router";
 import { ItemsTable } from "../items/partials/ItemsTable";
 import { PlacePickerDialog } from "../pickers/PlacePickerDialog";
-import { DataTable, TableCard, Td, Tr } from "../ui/DataTable";
-import { Page, PageHeader, Spinner, cbtn } from "../ui/Page";
+import { Page, PageHeader, Spinner } from "../ui/Page";
 import { QrSvg } from "../ui/QrSvg";
 import { usePlaceDetail } from "./hooks/usePlaceDetail";
 
@@ -51,20 +62,17 @@ export function PlaceDetail({ id }: { id: string }) {
         }
         actions={
           <>
-            <button className={cbtn.secondary} onClick={h.putAway}>
+            <Button variant="control" size="compact" onClick={h.putAway}>
               <Waypoints className="size-3.5" /> Put away here
-            </button>
-            <button className={cbtn.primary} onClick={h.addItem}>
+            </Button>
+            <Button size="compact" onClick={h.addItem}>
               <Plus className="size-3.5" /> Add item
-            </button>
+            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
-                  aria-label="More actions"
-                  className="grid size-8 shrink-0 place-items-center rounded-[6px] border border-ink/20 text-ink-muted transition hover:bg-stone hover:text-ink"
-                >
+                <IconButton label="More actions" variant="outline" size="lg" className="size-8 border-ink/20 bg-transparent">
                   <MoreHorizontal className="size-4" />
-                </button>
+                </IconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={h.edit}>
@@ -92,9 +100,9 @@ export function PlaceDetail({ id }: { id: string }) {
               <QrSvg text={p.code} className="size-20 rounded-[6px] border border-outline" />
               <div className="space-y-2">
                 <div className="font-mono text-[15px] tracking-[0.15em] text-ink">{p.codeDisplay}</div>
-                <button className={cbtn.secondary} onClick={h.print}>
+                <Button variant="control" size="compact" onClick={h.print}>
                   <Printer className="size-3.5" /> Print label
-                </button>
+                </Button>
               </div>
             </>
           ) : (
@@ -110,18 +118,18 @@ export function PlaceDetail({ id }: { id: string }) {
           <section className="space-y-3">
             <h2 className={heading}>Inside</h2>
             <TableCard>
-              <DataTable minWidth={420} columns={["Place", { label: "Type", mobile: false }, { label: "Code", mobile: false }, "Items"]}>
+              <DataTable minWidth="xs" columns={["Place", { label: "Type", mobile: false }, { label: "Code", mobile: false }, "Items"]}>
                 {h.children.map((c) => (
-                  <Tr key={c.id} onClick={() => navigate(`/places/${c.id}`)}>
-                    <Td className="font-medium text-ink">{c.name}</Td>
-                    <Td hideOnMobile className="text-ink-muted">
+                  <DataRow key={c.id} onClick={() => navigate(`/places/${c.id}`)}>
+                    <DataCell className="font-medium text-ink">{c.name}</DataCell>
+                    <DataCell hideOnMobile className="text-ink-muted">
                       {kindOf(c.kind).label}
-                    </Td>
-                    <Td hideOnMobile className="font-mono text-ink-muted">
+                    </DataCell>
+                    <DataCell hideOnMobile className="font-mono text-ink-muted">
                       {c.codeDisplay ?? "—"}
-                    </Td>
-                    <Td className="tabular-nums text-ink-muted">{c.totalItemCount || "—"}</Td>
-                  </Tr>
+                    </DataCell>
+                    <DataCell className="tabular-nums text-ink-muted">{c.totalItemCount || "—"}</DataCell>
+                  </DataRow>
                 ))}
               </DataTable>
             </TableCard>
@@ -133,14 +141,14 @@ export function PlaceDetail({ id }: { id: string }) {
             <h2 className={heading}>Items here ({h.items.length})</h2>
             <div className="ml-auto flex gap-2">
               {p.childCount > 0 && (
-                <button className={cbtn.secondary} onClick={h.allItems}>
+                <Button variant="control" size="compact" onClick={h.allItems}>
                   Incl. nested ({p.totalItemCount})
-                </button>
+                </Button>
               )}
               {h.items.length > 0 && (
-                <button className={cbtn.secondary} onClick={h.printContents}>
+                <Button variant="control" size="compact" onClick={h.printContents}>
                   <Printer className="size-3.5" /> Labels
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -148,9 +156,7 @@ export function PlaceDetail({ id }: { id: string }) {
             <ItemsTable items={h.items} onOpen={h.openItem} showPlace={false} />
           ) : (
             <TableCard>
-              <p className="p-8 text-center text-[13px] font-light text-ink-muted">
-                {p.name} is empty. Scan things into it with “Put away here”, or add an item.
-              </p>
+              <TableEmpty>{p.name} is empty. Scan things into it with “Put away here”, or add an item.</TableEmpty>
             </TableCard>
           )}
         </section>

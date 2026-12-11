@@ -1,13 +1,10 @@
-import { cn } from "@twodb/blocks";
+import { Button, DataTable, TableCard, TableEmpty, DataCell, DataRow, Input } from "@twodb/blocks";
 import { ChevronRight, Sparkles } from "lucide-react";
 import { timeAgo } from "../lib/format";
 import { navigate } from "../lib/router";
-import { DataTable, TableCard, TableEmpty, Td, Tr } from "../ui/DataTable";
 import { Page, PageHeader, Spinner } from "../ui/Page";
 import { QrSvg } from "../ui/QrSvg";
 import { useLabelsPage } from "./hooks/useLabelsPage";
-
-const field = "h-8 rounded-[6px] border border-ink/20 bg-transparent px-2.5 text-[13px] outline-none transition placeholder:text-ink-muted focus:border-ink/50";
 
 export function LabelsPage() {
   const h = useLabelsPage();
@@ -36,47 +33,40 @@ export function LabelsPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             {h.presets.map((p) => (
-              <button
-                key={p}
-                onClick={() => h.setCount(p)}
-                className={cn(
-                  "h-8 rounded-[6px] border px-2.5 text-[12px] font-medium tabular-nums transition",
-                  h.count === p ? "border-ink bg-ink text-paper" : "border-ink/20 bg-paper hover:border-ink/40",
-                )}
-              >
+              <Button key={p} variant={h.count === p ? "primary" : "control"} size="compact" className="tabular-nums" onClick={() => h.setCount(p)}>
                 {p}
                 {h.sheetSize && p % h.sheetSize === 0 ? (
                   <span className="ml-1 text-[11px] opacity-60">
                     · {p / h.sheetSize} sheet{p / h.sheetSize > 1 ? "s" : ""}
                   </span>
                 ) : null}
-              </button>
+              </Button>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input
+            <Input
+              size="compact"
+              numeric
               type="number"
               min={1}
               max={1000}
               value={h.count}
               onChange={(e) => h.setCount(Number(e.target.value))}
               aria-label="Number of labels"
-              className={cn(field, "w-20 tabular-nums")}
+              span="xs"
+              className="w-20"
             />
-            <input
+            <Input
+              size="compact"
               value={h.note}
               onChange={(e) => h.setNote(e.target.value)}
               placeholder="Note (optional) — e.g. “workshop drawers”"
-              className={cn(field, "min-w-48 flex-1")}
+              className="min-w-48 flex-1"
             />
           </div>
-          <button
-            onClick={() => void h.generate()}
-            disabled={h.busy}
-            className="mt-6 inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-ink px-3 text-[12px] font-medium text-paper transition hover:bg-ink/90 active:scale-[0.98] disabled:opacity-40"
-          >
+          <Button size="compact" className="mt-6" onClick={() => void h.generate()} disabled={h.busy}>
             <Sparkles className="size-3.5" /> {h.busy ? "Generating…" : `Generate ${h.count} & print`}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -87,21 +77,21 @@ export function LabelsPage() {
           {h.batches.length === 0 ? (
             <TableEmpty>No batches yet. Generate your first one above.</TableEmpty>
           ) : (
-            <DataTable minWidth={560} columns={["Batch", { label: "Created", mobile: false }, "Used", ""]}>
+            <DataTable minWidth="cozy" columns={["Batch", { label: "Created", mobile: false }, "Used", ""]}>
               {h.batches.map((b) => (
-                <Tr key={b.id} onClick={() => navigate(`/labels/batch/${b.id}`)}>
-                  <Td className="font-medium text-ink">{b.note || `${b.count} labels`}</Td>
-                  <Td hideOnMobile className="text-ink-muted">
+                <DataRow key={b.id} onClick={() => navigate(`/labels/batch/${b.id}`)}>
+                  <DataCell className="font-medium text-ink">{b.note || `${b.count} labels`}</DataCell>
+                  <DataCell hideOnMobile className="text-ink-muted">
                     {new Date(b.createdAt).toLocaleDateString()} · {timeAgo(b.createdAt)}
                     {b.live < b.count && ` · ${b.count - b.live} re-issued later`}
-                  </Td>
-                  <Td className="tabular-nums text-ink-muted">
+                  </DataCell>
+                  <DataCell className="tabular-nums text-ink-muted">
                     {b.used}/{b.live}
-                  </Td>
-                  <Td className="w-8 text-right">
+                  </DataCell>
+                  <DataCell className="w-8 text-right">
                     <ChevronRight className="size-4 text-ink-muted" />
-                  </Td>
-                </Tr>
+                  </DataCell>
+                </DataRow>
               ))}
             </DataTable>
           )}

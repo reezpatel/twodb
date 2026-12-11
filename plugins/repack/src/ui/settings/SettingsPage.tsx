@@ -1,39 +1,17 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Download, FileUp } from "lucide-react";
-import type { ReactNode } from "react";
-import { cn } from "@twodb/blocks";
+import { Button, FormGroup as Group, FormRow, Switch, cn } from "@twodb/blocks";
 import { refreshAll } from "../lib/actions";
 import { api, errorMessage } from "../lib/api";
 import { toast } from "../lib/toast";
-import { Page, PageHeader, btn } from "../ui/Page";
-import { Switch } from "../ui/Switch";
+import { Page, PageHeader } from "../ui/Page";
 
-const ctl =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[6px] border border-ink/20 bg-transparent px-3 text-[12px] font-medium transition hover:bg-stone active:scale-[0.98] disabled:opacity-40";
-
-/** A titled group: small heading above a bordered card of rows. */
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="space-y-2">
-      <h2 className="px-1 text-[11px] font-semibold tracking-wider text-ink-muted uppercase">{title}</h2>
-      <div className="divide-y divide-outline overflow-hidden rounded-[6px] border border-outline bg-card">{children}</div>
-    </section>
-  );
-}
-
-/** Label + description on the left, control on the right; `children` renders full-width below. */
 function Row({ label, hint, control, children }: { label: string; hint?: ReactNode; control?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="px-4 py-3.5">
-      <div className="flex items-center gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-medium text-ink">{label}</div>
-          {hint && <div className="mt-0.5 text-[12px] font-light text-ink-muted">{hint}</div>}
-        </div>
-        {control}
-      </div>
+    <FormRow label={label} hint={hint}>
+      <div className="flex items-center gap-4 @lg:justify-end">{control}</div>
       {children}
-    </div>
+    </FormRow>
   );
 }
 
@@ -86,16 +64,25 @@ export function SettingsPage() {
             label="Export items"
             hint="Every item as CSV, opens in any spreadsheet. Locations are written as “Room > Shelf > Box”."
             control={
-              <button type="button" onClick={() => void api.downloadCsv().catch((e) => toast(errorMessage(e), { tone: "error" }))} className={ctl}>
+              <Button
+                type="button"
+                variant="control"
+                size="compact"
+                onClick={() => void api.downloadCsv().catch((e) => toast(errorMessage(e), { tone: "error" }))}
+              >
                 <Download className="size-3.5" /> Download CSV
-              </button>
+              </Button>
             }
           />
           <Row
             label="Import items"
             hint="CSV with a header row. The export file re-imports cleanly."
             control={
-              <label className={cn(ctl, "cursor-pointer")}>
+              <label
+                className={cn(
+                  "inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-ink/20 bg-transparent px-3 text-[12px] font-medium transition hover:bg-stone active:scale-[0.98]",
+                )}
+              >
                 <FileUp className="size-3.5" /> {csv ? csv.name : "Choose CSV…"}
                 <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
               </label>
@@ -123,9 +110,9 @@ export function SettingsPage() {
                     ))}
                   </ul>
                 )}
-                <button className={cn(ctl, "border-ink bg-ink text-paper hover:bg-ink/90")} disabled={busy || !preview.created} onClick={() => void run()}>
+                <Button size="compact" disabled={busy || !preview.created} onClick={() => void run()}>
                   Import {preview.created} items
-                </button>
+                </Button>
               </div>
             )}
           </Row>
@@ -137,9 +124,9 @@ export function SettingsPage() {
             hint="Play a short sound when a code is recognised."
             control={
               <Switch
-                label="Beep on scan"
+                aria-label="Beep on scan"
                 checked={sound}
-                onChange={(v) => {
+                onCheckedChange={(v) => {
                   setSound(v);
                   localStorage.setItem("twothing.sound", v ? "on" : "off");
                 }}

@@ -1,3 +1,4 @@
+import { Button, IconButton, Input } from "@twodb/blocks";
 import { Barcode, ScanBarcode, X } from "lucide-react";
 
 /** Manufacturer barcodes / product QR payloads. Enter adds (USB scanners type + Enter too). */
@@ -22,15 +23,16 @@ export function BarcodeField({
               <span className="truncate" title={b}>
                 {b}
               </span>
-              <button type="button" aria-label="Remove barcode" onClick={() => onRemove(b)} className="rounded p-0.5 hover:bg-stone">
+              <IconButton label="Remove barcode" size="sm" onClick={() => onRemove(b)} className="size-5">
                 <X className="size-3" />
-              </button>
+              </IconButton>
             </span>
           ))}
         </div>
       )}
       <div className="flex gap-2">
-        <input
+        <Input
+          font="mono"
           placeholder="Type or scan EAN / UPC / QR, Enter to add"
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -39,15 +41,11 @@ export function BarcodeField({
               e.currentTarget.value = "";
             }
           }}
-          className="h-10 min-w-0 flex-1 rounded-md border border-outline bg-paper px-3 font-mono text-sm outline-none placeholder:font-sans placeholder:text-ink-muted focus:border-ink/30"
+          className="placeholder:font-sans"
         />
-        <button
-          type="button"
-          onClick={onScan}
-          className="inline-flex h-10 items-center gap-1.5 rounded-md border border-outline bg-paper px-3 text-sm font-semibold hover:bg-stone active:scale-95"
-        >
+        <Button type="button" variant="outline" onClick={onScan}>
           <ScanBarcode className="size-4" /> Scan
-        </button>
+        </Button>
       </div>
     </div>
   );

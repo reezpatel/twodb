@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import { Camera, CameraOff, Loader2 } from "lucide-react";
-import { cn } from "@twodb/blocks";
+import { Button, cn } from "@twodb/blocks";
 import type { CameraStatus } from "../hooks/useCamera";
 
 /** Full-bleed video with a bracketed reticle, sweeping laser and a green flash on every hit. */
@@ -42,9 +42,9 @@ export function Viewfinder({
           {status === "starting" ? <Loader2 className="size-8 animate-spin" /> : <CameraOff className="size-8" />}
           {error && <p className="max-w-xs">{error}</p>}
           {status !== "starting" && (
-            <button onClick={onStart} className="inline-flex items-center gap-2 rounded-[6px] bg-white px-5 py-2.5 font-semibold text-black active:scale-95">
+            <Button variant="light" size="lg" onClick={onStart}>
               <Camera className="size-4" /> Start camera
-            </button>
+            </Button>
           )}
         </div>
       )}

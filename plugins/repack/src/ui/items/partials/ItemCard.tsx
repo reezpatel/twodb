@@ -1,10 +1,9 @@
 import { StoredImage } from "../../ui/StoredImage";
-import { cn } from "@twodb/blocks";
-import { Check, Star, TriangleAlert } from "lucide-react";
+import { Checkbox, IconButton, cn, CodeChip } from "@twodb/blocks";
+import { Star, TriangleAlert } from "lucide-react";
 import { api } from "../../lib/api";
 import { categoryOf } from "../../lib/catalog";
 import type { Item } from "../../lib/types";
-import { CodeChip } from "../../ui/CodeChip";
 import { PlacePath } from "../../ui/PlacePath";
 import { QtyStepper } from "../../ui/QtyStepper";
 
@@ -50,35 +49,25 @@ export function ItemCard({
         >
           <Icon className="size-3" /> {cat.short}
         </span>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={!!selected}
+        <Checkbox
+          checked={!!selected}
           aria-label={selected ? "Deselect" : "Select"}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect();
-          }}
-          className={cn(
-            "absolute top-2 right-2 grid size-5 place-items-center rounded-full border-2 border-paper shadow-sm transition",
-            selected ? "bg-ink text-paper" : "bg-paper/80 hover:bg-paper",
-          )}
-        >
-          {selected && <Check className="size-3" />}
-        </button>
-        <button
-          aria-label={item.favorite ? "Unstar" : "Star"}
+          onCheckedChange={() => onSelect()}
+          onClick={(e) => e.stopPropagation()}
+          className={cn("absolute top-2 right-2 rounded-full border-paper shadow-sm", !selected && "bg-paper/80 hover:bg-paper")}
+        />
+        <IconButton
+          label={item.favorite ? "Unstar" : "Star"}
+          variant="scrim"
+          size="sm"
           onClick={(e) => {
             e.stopPropagation();
             onFavorite();
           }}
-          className={cn(
-            "absolute top-2 right-9 grid size-5 place-items-center rounded-[6px] bg-paper/80 backdrop-blur transition",
-            item.favorite ? "text-amber-500" : "text-ink-muted opacity-0 group-hover:opacity-100",
-          )}
+          className={cn("absolute top-2 right-9 size-5", item.favorite ? "text-amber-500" : "text-ink-muted opacity-0 group-hover:opacity-100")}
         >
           <Star className="size-3" fill={item.favorite ? "currentColor" : "none"} />
-        </button>
+        </IconButton>
         {item.low && (
           <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-[6px] bg-destructive px-2 py-0.5 text-[11px] font-semibold text-destructive-foreground">
             <TriangleAlert className="size-3" /> Low
@@ -90,7 +79,7 @@ export function ItemCard({
         {specs && <div className="truncate text-xs text-ink-muted">{specs}</div>}
         <PlacePath path={item.locationPath} compact />
         <div className="mt-auto flex items-end justify-between gap-2 pt-1">
-          <CodeChip code={item.codeDisplay} muted />
+          <CodeChip code={item.codeDisplay} tone="muted" />
           <QtyStepper quantity={item.quantity} unit={item.unit} low={item.low} onDelta={onDelta} size="sm" />
         </div>
       </div>

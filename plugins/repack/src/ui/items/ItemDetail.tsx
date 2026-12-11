@@ -1,5 +1,5 @@
 import { StoredImage } from "../ui/StoredImage";
-import { Dialog, DialogContent, DialogDescription, DialogTitle, cn } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, IconButton, Input, cn } from "@twodb/blocks";
 import {
   Barcode,
   Copy,
@@ -24,7 +24,7 @@ import { Link } from "../lib/router";
 import { PlacePickerDialog } from "../pickers/PlacePickerDialog";
 import { ActivityList } from "../ui/ActivityList";
 import { PlacePath } from "../ui/PlacePath";
-import { Page, PageHeader, Section, Spinner, btn } from "../ui/Page";
+import { Page, PageHeader, Section, Spinner } from "../ui/Page";
 import { QrSvg } from "../ui/QrSvg";
 import { QtyStepper } from "../ui/QtyStepper";
 import { useItemDetail } from "./hooks/useItemDetail";
@@ -60,24 +60,25 @@ export function ItemDetail({ id }: { id: string }) {
         title={
           <span className="inline-flex items-center gap-2">
             {it.name}
-            <button
-              aria-label="Star"
+            <IconButton
+              label={it.favorite ? "Remove star" : "Star"}
+              size="sm"
               onClick={h.toggleFavorite}
-              className={cn("rounded-[6px] p-1 transition hover:bg-stone", it.favorite ? "text-amber-500" : "text-ink-muted/50")}
+              className={it.favorite ? "text-amber-500" : "text-ink-muted/50"}
             >
               <Star className="size-5" fill={it.favorite ? "currentColor" : "none"} />
-            </button>
+            </IconButton>
           </span>
         }
         subtitle={it.description || undefined}
         actions={
           <>
-            <button className={btn.secondary} onClick={h.duplicate} title="Add a similar item in the same place">
+            <Button variant="outline" onClick={h.duplicate} title="Add a similar item in the same place">
               <Copy className="size-4" /> <span className="hidden sm:inline">Similar</span>
-            </button>
-            <button className={btn.primary} onClick={h.edit}>
+            </Button>
+            <Button onClick={h.edit}>
               <Pencil className="size-4" /> Edit
-            </button>
+            </Button>
           </>
         }
       />
@@ -90,12 +91,12 @@ export function ItemDetail({ id }: { id: string }) {
               {it.imageIds.length ? (
                 <StoredImage id={it.imageIds[Math.min(h.photo, it.imageIds.length - 1)]} alt={it.name} className="size-full object-contain" />
               ) : (
-                <button onClick={h.edit} className="grid size-full place-items-center" style={{ color: cat.color }}>
+                <Button variant="ghost" onClick={h.edit} className="size-full rounded-none" style={{ color: cat.color }}>
                   <div className="flex flex-col items-center gap-2">
                     <Icon className="size-20 opacity-60" strokeWidth={1.25} />
                     <span className="text-xs font-medium text-ink-muted">Add a photo</span>
                   </div>
-                </button>
+                </Button>
               )}
               {it.low && (
                 <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-[6px] bg-destructive px-2.5 py-1 text-xs font-semibold text-destructive-foreground shadow">
@@ -106,13 +107,15 @@ export function ItemDetail({ id }: { id: string }) {
             {it.imageIds.length > 1 && (
               <div className="flex gap-2 overflow-x-auto p-2">
                 {it.imageIds.map((img, i) => (
-                  <button
+                  <Button
                     key={img}
+                    variant="ghost"
+                    aria-label={`Show photo ${i + 1}`}
                     onClick={() => h.setPhoto(i)}
-                    className={cn("size-16 shrink-0 overflow-hidden rounded-lg border-2", i === h.photo ? "border-ink" : "border-transparent opacity-70")}
+                    className={cn("size-16 shrink-0 overflow-hidden rounded-lg border-2 p-0", i === h.photo ? "border-ink" : "border-transparent opacity-70")}
                   >
                     <StoredImage id={img} alt="" className="size-full object-cover" />
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -170,14 +173,18 @@ export function ItemDetail({ id }: { id: string }) {
               {(it.purchaseUrl || it.datasheetUrl) && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   {it.purchaseUrl && (
-                    <a href={it.purchaseUrl} target="_blank" rel="noreferrer" className={btn.secondary}>
-                      <ExternalLink className="size-4" /> Buy again
-                    </a>
+                    <Button asChild variant="outline">
+                      <a href={it.purchaseUrl} target="_blank" rel="noreferrer">
+                        <ExternalLink className="size-4" /> Buy again
+                      </a>
+                    </Button>
                   )}
                   {it.datasheetUrl && (
-                    <a href={it.datasheetUrl} target="_blank" rel="noreferrer" className={btn.secondary}>
-                      <FileText className="size-4" /> Datasheet
-                    </a>
+                    <Button asChild variant="outline">
+                      <a href={it.datasheetUrl} target="_blank" rel="noreferrer">
+                        <FileText className="size-4" /> Datasheet
+                      </a>
+                    </Button>
                   )}
                 </div>
               )}
@@ -202,12 +209,12 @@ export function ItemDetail({ id }: { id: string }) {
             <div className="flex items-center justify-between gap-3">
               <QtyStepper quantity={it.quantity} unit={it.unit} low={it.low} onDelta={h.delta} size="lg" />
               <div className="flex flex-col gap-1.5">
-                <button className={cn(btn.secondary, "px-3 py-1.5 text-xs")} onClick={() => h.delta(10)}>
+                <Button variant="outline" size="sm" onClick={() => h.delta(10)}>
                   +10
-                </button>
-                <button className={cn(btn.ghost, "px-3 py-1.5 text-xs")} onClick={() => h.setSetQtyOpen(true)}>
+                </Button>
+                <Button variant="quiet" size="sm" onClick={() => h.setSetQtyOpen(true)}>
                   Set…
-                </button>
+                </Button>
               </div>
             </div>
             {stockPct !== null && (
@@ -233,12 +240,12 @@ export function ItemDetail({ id }: { id: string }) {
             }
             action={
               <div className="flex gap-1">
-                <button className={cn(btn.ghost, "px-2 py-1 text-xs")} onClick={() => void h.scanMove()}>
+                <Button variant="quiet" size="sm" onClick={() => void h.scanMove()}>
                   <ScanLine className="size-3.5" /> Scan box
-                </button>
-                <button className={cn(btn.ghost, "px-2 py-1 text-xs")} onClick={() => h.setMoveOpen(true)}>
+                </Button>
+                <Button variant="quiet" size="sm" onClick={() => h.setMoveOpen(true)}>
                   <MoveRight className="size-3.5" /> Move
-                </button>
+                </Button>
               </div>
             }
           >
@@ -253,9 +260,9 @@ export function ItemDetail({ id }: { id: string }) {
             }
             action={
               it.code ? (
-                <button className={cn(btn.ghost, "px-2 py-1 text-xs")} onClick={h.print}>
+                <Button variant="quiet" size="sm" onClick={h.print}>
                   <Printer className="size-3.5" /> Print
-                </button>
+                </Button>
               ) : undefined
             }
           >
@@ -264,21 +271,21 @@ export function ItemDetail({ id }: { id: string }) {
                 <QrSvg text={it.code} className="size-24 rounded-lg border border-outline" />
                 <div>
                   <div className="font-mono text-2xl font-bold tracking-[0.15em]">{it.codeDisplay}</div>
-                  <button className="mt-1 text-xs text-ink-muted hover:text-ink hover:underline" onClick={() => void h.assignLabel()}>
+                  <Button variant="link" size="xs" onClick={() => void h.assignLabel()}>
                     Replace label…
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
               <div className="space-y-2">
                 <p className="text-sm text-ink-muted">No label yet.</p>
                 <div className="flex flex-wrap gap-2">
-                  <button className={btn.primary} onClick={() => void h.assignLabel()}>
+                  <Button onClick={() => void h.assignLabel()}>
                     <ScanLine className="size-4" /> Scan a sticker
-                  </button>
-                  <button className={btn.secondary} onClick={h.autoLabel}>
+                  </Button>
+                  <Button variant="outline" onClick={h.autoLabel}>
                     <Sparkles className="size-4" /> Generate
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -303,14 +310,8 @@ export function ItemDetail({ id }: { id: string }) {
               if (Number.isFinite(v) && v >= 0) h.setExact(v);
             }}
           >
-            <input
-              name="q"
-              autoFocus
-              inputMode="decimal"
-              defaultValue={it.quantity}
-              className="h-10 min-w-0 flex-1 rounded-md border border-outline bg-paper px-3 text-lg font-semibold tabular-nums outline-none"
-            />
-            <button className={btn.primary}>Set</button>
+            <Input name="q" autoFocus inputMode="decimal" numeric defaultValue={it.quantity} className="h-10 text-lg font-semibold" />
+            <Button type="submit">Set</Button>
           </form>
         </DialogContent>
       </Dialog>

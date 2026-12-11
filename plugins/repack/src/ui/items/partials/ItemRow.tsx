@@ -1,7 +1,6 @@
-import { cn } from "@twodb/blocks";
-import { Check, Star } from "lucide-react";
+import { Checkbox, cn, CodeChip } from "@twodb/blocks";
+import { Star } from "lucide-react";
 import type { Item } from "../../lib/types";
-import { CodeChip } from "../../ui/CodeChip";
 import { ItemThumb } from "../../ui/ItemThumb";
 import { PlacePath } from "../../ui/PlacePath";
 import { QtyStepper } from "../../ui/QtyStepper";
@@ -23,19 +22,13 @@ export function ItemRow({
   return (
     <div onClick={onOpen} className={cn("flex cursor-pointer items-center gap-3 px-3 py-2.5 transition hover:bg-stone/60", selected && "bg-stone")}>
       {onSelect && (
-        <button
-          type="button"
-          role="radio"
-          aria-checked={!!selected}
+        <Checkbox
+          checked={!!selected}
           aria-label={selected ? "Deselect" : "Select"}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect();
-          }}
-          className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", selected ? "border-ink bg-ink text-paper" : "border-outline")}
-        >
-          {selected && <Check className="size-3" />}
-        </button>
+          onCheckedChange={() => onSelect()}
+          onClick={(e) => e.stopPropagation()}
+          className="rounded-full"
+        />
       )}
       <ItemThumb imageId={item.imageIds[0]} category={item.category} className="size-11" />
       <div className="min-w-0 flex-1">
@@ -47,7 +40,7 @@ export function ItemRow({
         <div className="truncate text-xs text-ink-muted">{specLine(item, 4) || item.description || "\u00a0"}</div>
       </div>
       <PlacePath path={item.locationPath} compact className="hidden w-56 lg:inline-flex" />
-      <CodeChip code={item.codeDisplay} muted className="hidden sm:inline-flex" />
+      <CodeChip code={item.codeDisplay} tone="muted" hideOnMobile />
       <QtyStepper quantity={item.quantity} unit={item.unit} low={item.low} onDelta={onDelta} size="sm" />
     </div>
   );

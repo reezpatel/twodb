@@ -1,9 +1,9 @@
+import { Button, EmptyState } from "@twodb/blocks";
 import { Package, Plus, SearchX } from "lucide-react";
 import { categoryOf } from "../lib/catalog";
 import { Link } from "../lib/router";
 import { PlacePickerDialog } from "../pickers/PlacePickerDialog";
-import { EmptyState } from "../ui/EmptyState";
-import { Page, PageHeader, Spinner, btn } from "../ui/Page";
+import { Page, PageHeader, Spinner } from "../ui/Page";
 import { useItemsPage } from "./hooks/useItemsPage";
 import { BulkBar } from "./partials/BulkBar";
 import { FilterBar } from "./partials/FilterBar";
@@ -23,21 +23,26 @@ export function ItemsPage() {
           <Spinner />
         ) : h.items.length === 0 ? (
           h.activeFilters ? (
-            <EmptyState icon={SearchX} title="Nothing matches">
-              Try fewer words or a different category. Search covers names, specs, tags, part numbers and labels.
-            </EmptyState>
+            <EmptyState
+              icon={<SearchX />}
+              title="Nothing matches"
+              description="Try fewer words or a different category. Search covers names, specs, tags, part numbers and labels."
+              className="rounded-lg border border-dashed border-outline px-6 py-14"
+            />
           ) : (
             <EmptyState
-              icon={Package}
+              icon={<Package />}
               title="Your inventory is empty"
               action={
-                <Link to="/items/new" className={btn.primary}>
-                  <Plus className="size-4" /> Add your first item
-                </Link>
+                <Button asChild>
+                  <Link to="/items/new">
+                    <Plus className="size-4" /> Add your first item
+                  </Link>
+                </Button>
               }
-            >
-              Add things one by one, scan a pre-printed label to start, or import a CSV under Import &amp; export.
-            </EmptyState>
+              description="Add things one by one, scan a pre-printed label to start, or import a CSV under Import & export."
+              className="rounded-lg border border-dashed border-outline px-6 py-14"
+            />
           )
         ) : h.view === "grid" ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">

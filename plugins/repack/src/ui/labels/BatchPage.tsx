@@ -1,3 +1,4 @@
+import { Checkbox } from "@twodb/blocks";
 import { useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { useQuery } from "../lib/query";
@@ -31,7 +32,7 @@ export function BatchPage({ id }: { id: string }) {
         labels={labels}
         extraOptions={
           <label className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" checked={unusedOnly} onChange={(e) => setUnusedOnly(e.target.checked)} className="accent-[var(--ink)]" />
+            <Checkbox checked={unusedOnly} onCheckedChange={(v) => setUnusedOnly(v === true)} />
             Unused only ({codes.length - used.length} of {codes.length})
           </label>
         }

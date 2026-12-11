@@ -1,3 +1,4 @@
+import { Button, IconButton, Input } from "@twodb/blocks";
 import { Plus, X } from "lucide-react";
 import type { SpecRow } from "../hooks/useItemEditor";
 
@@ -17,32 +18,31 @@ export function SpecsEditor({
       <div className="overflow-hidden rounded-md border border-outline bg-paper">
         {rows.map((r, i) => (
           <div key={i} className="flex items-center border-b border-outline last:border-b-0">
-            <input
+            <Input
+              size="compact"
+              appearance="bare"
               value={r.key}
               onChange={(e) => onChange(i, { ...r, key: e.target.value })}
               placeholder="Property"
-              className="h-10 w-[38%] min-w-0 border-r border-outline bg-stone/40 px-3 text-[13px] font-semibold outline-none placeholder:font-normal placeholder:text-ink-muted"
+              className="h-10 w-[38%] rounded-none border-r border-outline bg-stone/40 px-3 font-semibold"
             />
-            <input
+            <Input
+              size="compact"
+              appearance="bare"
               value={r.value}
               onChange={(e) => onChange(i, { ...r, value: e.target.value })}
               placeholder="—"
-              className="h-10 min-w-0 flex-1 bg-transparent px-3 text-[15px] outline-none placeholder:text-ink-muted/60"
+              className="h-10 px-3"
             />
-            <button
-              type="button"
-              aria-label="Remove row"
-              onClick={() => onRemove(i)}
-              className="mr-1 rounded-[6px] p-1.5 text-ink-muted hover:bg-stone hover:text-ink"
-            >
+            <IconButton label="Remove row" size="sm" onClick={() => onRemove(i)} className="mr-1">
               <X className="size-3.5" />
-            </button>
+            </IconButton>
           </div>
         ))}
       </div>
-      <button type="button" onClick={onAdd} className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-ink">
+      <Button variant="quiet" size="sm" onClick={onAdd}>
         <Plus className="size-3.5" /> Add property
-      </button>
+      </Button>
     </div>
   );
 }

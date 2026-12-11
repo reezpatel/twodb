@@ -1,4 +1,4 @@
-import { cn } from "@twodb/blocks";
+import { SegmentedControl } from "@twodb/blocks";
 import { PackageMinus, PackagePlus, ScanSearch, Waypoints } from "lucide-react";
 import type { ScanMode } from "../ScanContext";
 
@@ -11,20 +11,12 @@ const MODES: { id: ScanMode; label: string; icon: typeof ScanSearch }[] = [
 
 export function ModeTabs({ mode, onChange }: { mode: ScanMode; onChange: (m: ScanMode) => void }) {
   return (
-    <div className="flex gap-1 rounded-[6px] bg-white/10 p-1 backdrop-blur">
-      {MODES.map((m) => (
-        <button
-          key={m.id}
-          onClick={() => onChange(m.id)}
-          className={cn(
-            "inline-flex flex-1 items-center justify-center gap-1.5 rounded-[6px] px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition",
-            mode === m.id ? "bg-white text-black shadow" : "text-white/75 hover:text-white",
-          )}
-        >
-          <m.icon className="size-3.5" />
-          {m.label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      aria-label="Scanner mode"
+      className="flex w-full border-white/10 bg-white/10 p-1 backdrop-blur [&_button]:flex-1 [&_button[aria-pressed=false]]:text-white/75 [&_button[aria-pressed=true]]:bg-white [&_button[aria-pressed=true]]:text-black"
+      options={MODES.map((m) => ({ value: m.id, label: m.label, icon: <m.icon className="size-3.5" /> }))}
+      value={mode}
+      onChange={onChange}
+    />
   );
 }

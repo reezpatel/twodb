@@ -1,4 +1,4 @@
-import { AppShell, AppShellBody, AppShellContent, AppShellMain, isLargeViewport } from "@twodb/blocks";
+import { AppShell, AppShellBody, AppShellContent, AppShellMain, IconButton, isLargeViewport } from "@twodb/blocks";
 import { ScanLine } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useRoute } from "../lib/router";
@@ -32,14 +32,15 @@ export function Frame({ children }: { children: ReactNode }) {
           </AppShellMain>
         </AppShellBody>
       </AppShell>
-      <button
+      <IconButton
+        label="Scan (S)"
+        variant="floating"
+        size="fab"
         onClick={f.openScan}
-        aria-label="Scan"
-        title="Scan (S)"
-        className="tt-safe-bottom fixed right-4 bottom-4 z-40 grid size-14 place-items-center rounded-full bg-ink text-paper shadow-lg transition hover:bg-ink/90 active:scale-95 md:right-6 md:bottom-6"
+        className="tt-safe-bottom fixed right-4 bottom-4 z-40 md:right-6 md:bottom-6"
       >
         <ScanLine className="size-6" />
-      </button>
+      </IconButton>
     </div>
   );
 }

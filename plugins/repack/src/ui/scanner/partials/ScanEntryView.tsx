@@ -1,4 +1,4 @@
-import { cn } from "@twodb/blocks";
+import { Button, cn } from "@twodb/blocks";
 import { CircleAlert, CircleCheck, Loader2, TriangleAlert, Undo2 } from "lucide-react";
 import { displayCode } from "../../lib/format";
 import { MatchCard, NoMatchCard, type MatchHandlers } from "../../ui/MatchCard";
@@ -38,9 +38,9 @@ export function ScanEntryView({
           <OutIcon className="size-4 shrink-0" />
           <span className="flex-1">{entry.outcome.text}</span>
           {entry.undo && (
-            <button className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-xs font-semibold hover:bg-black/5" onClick={onUndo}>
+            <Button variant="quiet" size="xs" onClick={onUndo}>
               <Undo2 className="size-3" /> Undo
-            </button>
+            </Button>
           )}
         </div>
       )}

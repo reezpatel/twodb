@@ -1,13 +1,25 @@
 import { StoredImage } from "../ui/StoredImage";
-import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@twodb/blocks";
+import {
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  FormGroup as Group,
+  FormRow as Row,
+  IconButton,
+  Input,
+  Switch,
+  Textarea,
+} from "@twodb/blocks";
 import { Camera, ChevronDown, ChevronsUpDown, CircleCheck, CircleX, Loader2, ScanLine, Trash2, X } from "lucide-react";
 import { api } from "../lib/api";
 import { PLACE_KINDS, kindOf } from "../lib/catalog";
 import { back } from "../lib/router";
 import { PlacePickerDialog } from "../pickers/PlacePickerDialog";
-import { Group, Row, control } from "../ui/FormKit";
-import { Page, PageHeader, Spinner, cbtn } from "../ui/Page";
-import { Switch } from "../ui/Switch";
+import { Page, PageHeader, Spinner } from "../ui/Page";
 import { usePlaceEditor } from "./hooks/usePlaceEditor";
 
 export function PlaceEditor({ id }: { id?: string }) {
@@ -44,14 +56,9 @@ export function PlaceEditor({ id }: { id?: string }) {
           {d.imageId ? (
             <div className="group relative size-32 overflow-hidden rounded-[6px] border border-outline bg-stone">
               <StoredImage id={d.imageId} alt="" className="size-full object-cover" />
-              <button
-                type="button"
-                aria-label="Remove photo"
-                onClick={() => h.set("imageId", null)}
-                className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-[6px] bg-paper/90 text-ink-muted transition hover:text-ink"
-              >
+              <IconButton label="Remove photo" variant="scrim" size="sm" onClick={() => h.set("imageId", null)} className="absolute top-1.5 right-1.5">
                 <X className="size-3.5" />
-              </button>
+              </IconButton>
             </div>
           ) : (
             <label className="flex size-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-ink/25 text-[12px] text-ink-muted transition hover:border-ink/50 hover:bg-stone hover:text-ink">
@@ -64,16 +71,16 @@ export function PlaceEditor({ id }: { id?: string }) {
 
         <Group title="Details">
           <Row label="Name">
-            <input autoFocus value={d.name} onChange={(e) => h.set("name", e.target.value)} placeholder="e.g. SMD resistors box, Shelf B" className={control} />
+            <Input size="compact" autoFocus value={d.name} onChange={(e) => h.set("name", e.target.value)} placeholder="e.g. SMD resistors box, Shelf B" />
           </Row>
           <Row label="Kind">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" className={cn(control, "flex items-center gap-2 text-left")}>
+                <Button type="button" variant="control" size="compact" width="full" align="start">
                   <KindIcon className="size-3.5 shrink-0 text-ink-muted" />
                   <span className="flex-1 truncate">{kind.label}</span>
                   <ChevronDown className="size-3.5 shrink-0 text-ink-muted" />
-                </button>
+                </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 <DropdownMenuRadioGroup value={d.kind} onValueChange={(v) => h.set("kind", v)}>
@@ -88,7 +95,7 @@ export function PlaceEditor({ id }: { id?: string }) {
           </Row>
           <Row label="Inside" hint="Where this place sits">
             <div className="flex gap-2">
-              <button type="button" onClick={() => h.setParentOpen(true)} className={cn(control, "flex min-w-0 flex-1 items-center gap-2 text-left")}>
+              <Button type="button" variant="control" size="compact" align="start" onClick={() => h.setParentOpen(true)} className="min-w-0 flex-1">
                 {ParentIcon && <ParentIcon className="size-3.5 shrink-0 text-ink-muted" />}
                 {h.parent ? (
                   <span className="min-w-0 flex-1 truncate">
@@ -109,19 +116,20 @@ export function PlaceEditor({ id }: { id?: string }) {
                 ) : (
                   <ChevronsUpDown className="size-3.5 shrink-0 text-ink-muted" />
                 )}
-              </button>
-              <button type="button" onClick={() => void h.scanParent()} title="Scan the parent's label" className={cbtn.secondary}>
+              </Button>
+              <Button type="button" variant="control" size="compact" onClick={() => void h.scanParent()} title="Scan the parent's label">
                 <ScanLine className="size-3.5" /> Scan
-              </button>
+              </Button>
             </div>
           </Row>
           <Row label="Description">
-            <textarea
+            <Textarea
+              height="auto"
+              density="compact"
               rows={2}
               value={d.description}
               onChange={(e) => h.set("description", e.target.value)}
               placeholder="What goes here?"
-              className={cn(control, "h-auto py-1.5")}
             />
           </Row>
         </Group>
@@ -129,12 +137,14 @@ export function PlaceEditor({ id }: { id?: string }) {
         <Group title="Label">
           <Row label="Generate label" hint="Create a new code on save">
             <div className="flex h-8 items-center justify-end">
-              <Switch label="Generate label" checked={d.autoCode} onChange={(v) => h.set("autoCode", v)} />
+              <Switch aria-label="Generate label" checked={d.autoCode} onCheckedChange={(v) => h.set("autoCode", v)} />
             </div>
           </Row>
           <Row label="Code" hint={d.autoCode ? "Generated on save" : "Scan a printed sticker or type one"}>
             <div className="flex gap-2">
-              <input
+              <Input
+                size="compact"
+                font="mono"
                 value={d.code}
                 onChange={(e) => h.set("code", e.target.value)}
                 placeholder={d.autoCode ? "Generated on save" : "e.g. K7Q-M2X"}
@@ -143,15 +153,14 @@ export function PlaceEditor({ id }: { id?: string }) {
                 autoCorrect="off"
                 spellCheck={false}
                 className={cn(
-                  control,
-                  "flex-1 font-mono tracking-[0.12em] uppercase disabled:opacity-50 placeholder:font-sans placeholder:tracking-normal placeholder:normal-case",
+                  "tracking-[0.12em] uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case",
                   st.state === "taken" && "border-destructive",
                   (st.state === "free" || st.state === "mine") && "border-emerald-500/60",
                 )}
               />
-              <button type="button" disabled={d.autoCode} onClick={() => void h.scanLabel()} className={cbtn.secondary}>
+              <Button type="button" variant="control" size="compact" disabled={d.autoCode} onClick={() => void h.scanLabel()}>
                 <ScanLine className="size-3.5" /> Scan
-              </button>
+              </Button>
             </div>
             <div className="flex min-h-4 flex-wrap items-center gap-x-3 text-[12px]" hidden={d.autoCode}>
               {st.state === "checking" && (
@@ -183,26 +192,22 @@ export function PlaceEditor({ id }: { id?: string }) {
 
         <div className="flex flex-wrap items-center gap-2">
           {h.isEdit && (
-            <button
-              type="button"
-              onClick={() => void h.remove()}
-              className={cn(cbtn.secondary, "border-destructive/40 text-destructive hover:bg-destructive/10")}
-            >
+            <Button type="button" variant="outlineDanger" size="compact" onClick={() => void h.remove()}>
               <Trash2 className="size-3.5" /> Delete
-            </button>
+            </Button>
           )}
           <div className="ml-auto flex gap-2">
-            <button type="button" className={cbtn.secondary} onClick={() => back("/places")}>
+            <Button type="button" variant="control" size="compact" onClick={() => back("/places")}>
               Cancel
-            </button>
+            </Button>
             {!h.isEdit && (
-              <button type="button" disabled={h.saving} className={cbtn.secondary} onClick={() => void h.save(true)}>
+              <Button type="button" variant="control" size="compact" disabled={h.saving} onClick={() => void h.save(true)}>
                 Save & add another
-              </button>
+              </Button>
             )}
-            <button type="submit" disabled={h.saving || h.uploading > 0} className={cbtn.primary}>
+            <Button type="submit" size="compact" disabled={h.saving || h.uploading > 0}>
               {h.saving ? "Saving…" : h.isEdit ? "Save" : "Create"}
-            </button>
+            </Button>
           </div>
         </div>
       </form>

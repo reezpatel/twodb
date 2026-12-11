@@ -1,3 +1,4 @@
+import { Button } from "@twodb/blocks";
 import { useMemo, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { refreshAll } from "../lib/actions";
@@ -6,7 +7,7 @@ import { pathText } from "../lib/format";
 import { useQuery } from "../lib/query";
 import { useRoute } from "../lib/router";
 import { toast } from "../lib/toast";
-import { Page, PageHeader, Spinner, btn } from "../ui/Page";
+import { Page, PageHeader, Spinner } from "../ui/Page";
 import type { LabelSpec } from "./layouts";
 import { PrintStudio } from "./PrintStudio";
 
@@ -54,9 +55,9 @@ export function PrintLabelsPage() {
             <div>
               <b>{unlabeled.length}</b> selected {unlabeled.length === 1 ? "has" : "have"} no label yet.
             </div>
-            <button className={btn.primary} disabled={busy} onClick={() => void labelAll()}>
+            <Button disabled={busy} onClick={() => void labelAll()}>
               <Sparkles className="size-4" /> Generate labels for them
-            </button>
+            </Button>
           </div>
         )}
       </PrintStudio>

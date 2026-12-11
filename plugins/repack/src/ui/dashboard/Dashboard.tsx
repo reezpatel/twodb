@@ -1,4 +1,4 @@
-import { cn } from "@twodb/blocks";
+import { Button, cn } from "@twodb/blocks";
 import { PackageMinus, PackagePlus, QrCode, ScanLine, Warehouse, Waypoints } from "lucide-react";
 import type { ReactNode } from "react";
 import { categoryOf } from "../lib/catalog";
@@ -6,7 +6,7 @@ import { formatMoney, formatQty } from "../lib/format";
 import { Link, navigate } from "../lib/router";
 import { ItemsTable } from "../items/partials/ItemsTable";
 import { toTimelineItems } from "../ui/ActivityList";
-import { Page, PageHeader, Spinner, cbtn } from "../ui/Page";
+import { Page, PageHeader, Spinner } from "../ui/Page";
 import { Timeline } from "../ui/Timeline";
 import { useDashboard } from "./hooks/useDashboard";
 
@@ -77,15 +77,15 @@ export function Dashboard() {
         title="Home"
         actions={
           <>
-            <button className={cbtn.secondary} onClick={h.putAway}>
+            <Button variant="control" size="compact" onClick={h.putAway}>
               <Waypoints className="size-3.5" /> Put away
-            </button>
-            <button className={cbtn.secondary} onClick={h.stockOut}>
+            </Button>
+            <Button variant="control" size="compact" onClick={h.stockOut}>
               <PackageMinus className="size-3.5" /> Use up
-            </button>
-            <button className={cbtn.primary} onClick={h.scan}>
+            </Button>
+            <Button size="compact" onClick={h.scan}>
               <ScanLine className="size-3.5" /> Scan
-            </button>
+            </Button>
           </>
         }
         eyebrow={
@@ -111,9 +111,11 @@ export function Dashboard() {
                 {st.title}
               </div>
               <p className="text-[12px] font-light text-ink-muted">{st.body}</p>
-              <Link to={st.to} className={cbtn.secondary}>
-                <st.icon className="size-3.5" /> {st.cta}
-              </Link>
+              <Button asChild variant="control" size="compact">
+                <Link to={st.to}>
+                  <st.icon className="size-3.5" /> {st.cta}
+                </Link>
+              </Button>
             </li>
           ))}
         </ol>

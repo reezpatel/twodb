@@ -340,8 +340,6 @@ export { TimelineBar, TimelineMilestone, TimelineRowLabel, type TimelineBarProps
 export { ProgressBar, type ProgressBarProps } from "./components/ui/progress/progress";
 
 // Repack-derived
-export { Toaster, type ToasterProps, type ToastData, type ToastTone } from "./components/ui/toaster/toaster";
-export { RepackPage, RepackSpinner, HeaderCrumbs, RepackSectionCard, FormGroup, FormRow, CodeChip, QtyStepper, type HeaderCrumb, type QtyStepperProps } from "./components/repack/repack";
 
 // Fincal-derived
 export {
@@ -374,3 +372,7 @@ export { MenuItem, MenuToggle, MenuSeparator, MenuLabel, menuItemVariants, type 
 export { PopoverMenu, type PopoverMenuProps } from "./components/ui/popover/popover-menu";
 export { PopoverSearch } from "./components/ui/popover/popover-search";
 export { EmojiPicker, randomEmoji } from "./components/keypad/emoji-picker";
+
+// Repack-derived
+export { Toaster, type ToasterProps, type ToastData, type ToastTone } from "./components/ui/toaster/toaster";
+export { RepackPage, RepackSpinner, HeaderCrumbs, RepackSectionCard, FormGroup, FormRow, CodeChip, QtyStepper, type HeaderCrumb, type QtyStepperProps } from "./components/repack/repack";

@@ -1,4 +1,14 @@
-import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@twodb/blocks";
+import {
+  Button,
+  SegmentedControl,
+  ToggleChip,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@twodb/blocks";
 import { ChevronDown, LayoutGrid, List, MapPin, MapPinOff, Star, Tag, TriangleAlert, X } from "lucide-react";
 import type { ItemQuery } from "../../lib/api";
 import type { Place } from "../../lib/types";
@@ -33,15 +43,23 @@ export function FilterBar({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <button className={cn(chip, filters.low ? "border-destructive bg-destructive text-destructive-foreground" : off)} onClick={() => toggle("low")}>
-          <TriangleAlert className="size-3.5" /> Low stock
-        </button>
-        <button className={cn(chip, filters.unplaced ? on : off)} onClick={() => toggle("unplaced")}>
-          <MapPinOff className="size-3.5" /> Unplaced
-        </button>
-        <button className={cn(chip, filters.favorite ? "border-amber-500 bg-amber-500 text-white" : off)} onClick={() => toggle("favorite")}>
-          <Star className="size-3.5" /> Starred
-        </button>
+        <ToggleChip
+          active={!!filters.low}
+          onClick={() => toggle("low")}
+          className={filters.low ? "border-destructive bg-destructive text-destructive-foreground" : undefined}
+        >
+          <TriangleAlert className="mr-1 inline size-3.5" /> Low stock
+        </ToggleChip>
+        <ToggleChip active={!!filters.unplaced} onClick={() => toggle("unplaced")} className={filters.unplaced ? on : undefined}>
+          <MapPinOff className="mr-1 inline size-3.5" /> Unplaced
+        </ToggleChip>
+        <ToggleChip
+          active={!!filters.favorite}
+          onClick={() => toggle("favorite")}
+          className={filters.favorite ? "border-amber-500 bg-amber-500 text-white" : undefined}
+        >
+          <Star className="mr-1 inline size-3.5" /> Starred
+        </ToggleChip>
         {filterPlace && (
           <span className={cn(chip, on)}>
             <MapPin className="size-3.5" /> in {filterPlace.name}
@@ -57,10 +75,10 @@ export function FilterBar({
         <div className="ml-auto flex items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-outline bg-card px-2.5 text-[12px] outline-none transition hover:border-ink/30">
+              <Button variant="outline" size="compact">
                 {SORTS.find((o) => o.value === (filters.sort ?? "name"))?.label}
                 <ChevronDown className="size-3.5 text-ink-muted" />
-              </button>
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuRadioGroup value={filters.sort ?? "name"} onValueChange={(v) => setFilter("sort", v === "name" ? null : v)}>
@@ -72,21 +90,16 @@ export function FilterBar({
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          <div className="flex h-8 items-center gap-1 rounded-[6px] border border-outline bg-card p-[3px]">
-            {(["grid", "list"] as const).map((v) => {
-              const I = v === "grid" ? LayoutGrid : List;
-              return (
-                <button
-                  key={v}
-                  aria-label={`${v} view`}
-                  onClick={() => setView(v)}
-                  className={cn("grid size-[22px] place-items-center rounded-[4px]", view === v ? "bg-ink text-paper" : "text-ink-muted")}
-                >
-                  <I className="size-3.5" />
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            aria-label="Item view"
+            options={[
+              { value: "grid", label: "Grid", icon: <LayoutGrid /> },
+              { value: "list", label: "List", icon: <List /> },
+            ]}
+            iconOnly
+            value={view}
+            onChange={setView}
+          />
         </div>
       </div>
     </div>
