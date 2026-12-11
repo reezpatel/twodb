@@ -1,3 +1,4 @@
+import { Button, IconButton, PopoverMenu } from "@twodb/blocks";
 import { useState } from "react";
 import { Maximize2, Plus, Trash2 } from "lucide-react";
 import type { Row } from "../../../shared/model.js";
@@ -7,7 +8,6 @@ import { TableHeaderCell } from "../partials/TableHeaderCell.js";
 import { GroupHeader } from "../partials/GroupHeader.js";
 import { PropertyValue } from "../fields/PropertyValue.js";
 import { AddFieldMenu } from "../fields/AddFieldMenu.js";
-import { Popover } from "../../ui/Popover.js";
 import { RecordIcon } from "../../ui/RecordIcon.js";
 import { newCondition } from "../partials/FilterPopover.js";
 
@@ -40,21 +40,24 @@ export function TableView({ m }: { m: DatabaseViewModel }) {
                 />
               </div>
               <div className="absolute right-1 top-1/2 flex -translate-y-1/2 gap-0.5 opacity-0 group-hover/row:opacity-100">
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="xs"
                   onClick={() => m.openRow(r.id)}
-                  className="flex h-6 items-center gap-1 rounded border border-outline bg-paper px-1.5 text-[11.5px] font-medium text-ink-muted hover:text-ink"
+                  className="h-6 gap-1 rounded bg-paper px-1.5 py-0 text-[11.5px] font-medium hover:bg-paper"
                 >
                   <Maximize2 size={11} /> Open
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <IconButton
+                  label="Delete row"
+                  variant="outline"
+                  size="sm"
                   onClick={() => void m.deleteRow(r.id)}
-                  className="flex size-6 items-center justify-center rounded border border-outline bg-paper text-ink-muted hover:text-destructive"
-                  aria-label="Delete row"
+                  className="rounded bg-paper hover:text-destructive active:scale-100"
                 >
                   <Trash2 size={11} />
-                </button>
+                </IconButton>
               </div>
             </div>
           ) : (
@@ -74,13 +77,17 @@ export function TableView({ m }: { m: DatabaseViewModel }) {
   );
 
   const newRow = (g?: RowGroup) => (
-    <button
+    <Button
       type="button"
+      variant="quiet"
+      size="xs"
+      width="full"
+      align="start"
       onClick={() => void m.addRow(g && m.groupField ? { [m.groupField.id]: g.value } : {})}
-      className="flex h-[34px] w-full items-center gap-1.5 border-b border-outline/70 px-2 text-[13px] text-ink-muted hover:bg-ink/[0.03] hover:text-ink"
+      className="h-[34px] gap-1.5 rounded-none border-b border-outline/70 px-2 text-[13px] font-normal hover:bg-ink/[0.03]"
     >
       <Plus size={14} /> New page
-    </button>
+    </Button>
   );
 
   return (
@@ -108,22 +115,22 @@ export function TableView({ m }: { m: DatabaseViewModel }) {
               }}
             />
           ))}
-          <Popover
+          <PopoverMenu
             open={adding}
             onOpenChange={setAdding}
             align="end"
             trigger={
-              <button
-                type="button"
-                className="flex h-[34px] w-[44px] shrink-0 items-center justify-center text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
-                aria-label="Add property"
+              <IconButton
+                label="Add property"
+                size="md"
+                className="h-[34px] w-[44px] rounded-none hover:bg-ink/[0.04]"
               >
                 <Plus size={15} />
-              </button>
+              </IconButton>
             }
           >
             <AddFieldMenu databaseId={view.databaseId} onCreated={(f) => (setAdding(false), void m.setFieldSetting(f.id, { hidden: false }))} />
-          </Popover>
+          </PopoverMenu>
         </div>
         {m.groups ? (
           m.groups.map((g) => (

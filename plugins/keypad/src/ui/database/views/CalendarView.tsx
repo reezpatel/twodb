@@ -1,12 +1,10 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { cn } from "@twodb/blocks";
+import { Button, IconButton, MenuItem, PopoverMenu, cn } from "@twodb/blocks";
 import type { Row } from "../../../shared/model.js";
 import type { DatabaseViewModel } from "../hooks/useDatabaseView.js";
 import { dayKey } from "../../lib/format.js";
 import { RecordIcon } from "../../ui/RecordIcon.js";
-import { Popover } from "../../ui/Popover.js";
-import { MenuButton } from "../../ui/MenuButton.js";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -46,9 +44,9 @@ export function CalendarView({ m }: { m: DatabaseViewModel }) {
           {m.fields
             .filter((f) => f.type === "date" || f.type === "created_time" || f.type === "updated_time")
             .map((f) => (
-              <MenuButton key={f.id} onClick={() => void m.updateConfig({ calendar: { dateFieldId: f.id } })}>
+              <MenuItem key={f.id} onClick={() => void m.updateConfig({ calendar: { dateFieldId: f.id } })}>
                 {f.name}
-              </MenuButton>
+              </MenuItem>
             ))}
         </div>
       </div>
@@ -62,48 +60,48 @@ export function CalendarView({ m }: { m: DatabaseViewModel }) {
     <div className="pb-3">
       <div className="mb-2 flex items-center gap-1">
         <span className="mr-2 text-[15px] font-semibold">{month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span>
-        <button
-          type="button"
+        <IconButton
+          label="Previous month"
           onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
-          className="flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06]"
-          aria-label="Previous month"
+          className="hover:bg-ink/[0.06]"
         >
           <ChevronLeft size={16} />
-        </button>
-        <button
+        </IconButton>
+        <Button
           type="button"
+          variant="quiet"
+          size="xs"
           onClick={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}
-          className="h-7 rounded-md px-2 text-[13px] text-ink-muted hover:bg-ink/[0.06]"
+          className="h-7 rounded-md px-2 text-[13px] hover:bg-ink/[0.06]"
         >
           Today
-        </button>
-        <button
-          type="button"
+        </Button>
+        <IconButton
+          label="Next month"
           onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
-          className="flex size-7 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.06]"
-          aria-label="Next month"
+          className="hover:bg-ink/[0.06]"
         >
           <ChevronRight size={16} />
-        </button>
+        </IconButton>
         {undated.length ? (
-          <Popover
+          <PopoverMenu
             trigger={
-              <button type="button" className="ml-auto h-7 rounded-md px-2 text-[12.5px] text-ink-muted hover:bg-ink/[0.06]">
+              <Button type="button" variant="quiet" size="xs" className="ml-auto h-7 rounded-md px-2 text-[12.5px] hover:bg-ink/[0.06]">
                 {undated.length} without date
-              </button>
+              </Button>
             }
             align="end"
           >
             <div className="max-h-[300px] w-[240px] overflow-y-auto p-1">
               {undated.map((r) => (
                 <div key={r.id} draggable={editable} onDragStart={() => setDrag(r.id)}>
-                  <MenuButton icon={<RecordIcon icon={r.icon} kind="page" size={14} />} onClick={() => m.openRow(r.id)}>
+                  <MenuItem icon={<RecordIcon icon={r.icon} kind="page" size={14} />} onClick={() => m.openRow(r.id)}>
                     {r.title || "Untitled"}
-                  </MenuButton>
+                  </MenuItem>
                 </div>
               ))}
             </div>
-          </Popover>
+          </PopoverMenu>
         ) : null}
       </div>
       <div className="grid grid-cols-7 border-l border-t border-outline/70">
@@ -138,29 +136,33 @@ export function CalendarView({ m }: { m: DatabaseViewModel }) {
                   {d.getDate()}
                 </span>
                 {editable ? (
-                  <button
-                    type="button"
+                  <IconButton
+                    label="Add"
+                    size="sm"
                     onClick={() => void m.addRow({ [field.id]: atNoon(d) }, { open: true })}
-                    className="flex size-5 items-center justify-center rounded text-ink-muted opacity-0 hover:bg-ink/[0.06] group-hover/day:opacity-100"
-                    aria-label="Add"
+                    className="size-5 rounded opacity-0 hover:bg-ink/[0.06] group-hover/day:opacity-100"
                   >
                     <Plus size={13} />
-                  </button>
+                  </IconButton>
                 ) : null}
               </div>
               <div className="flex flex-col gap-0.5">
                 {items.slice(0, 4).map((r) => (
-                  <button
+                  <Button
                     key={r.id}
                     type="button"
+                    variant="control"
+                    size="xs"
+                    width="full"
+                    align="start"
                     draggable={editable}
                     onDragStart={() => setDrag(r.id)}
                     onClick={() => m.openRow(r.id)}
-                    className="flex items-center gap-1 truncate rounded-[5px] border border-outline bg-paper px-1.5 py-0.5 text-left text-[12px] hover:border-ink/25"
+                    className="min-w-0 gap-1 truncate rounded-[5px] border-outline bg-paper px-1.5 py-0.5 text-[12px] font-normal hover:border-ink/25 hover:bg-paper"
                   >
                     <RecordIcon icon={r.icon} kind="page" size={12} />
                     <span className="truncate">{r.title || "Untitled"}</span>
-                  </button>
+                  </Button>
                 ))}
                 {items.length > 4 ? <span className="px-1 text-[11px] text-ink-muted">+{items.length - 4} more</span> : null}
               </div>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import { Button, cn } from "@twodb/blocks";
 import type { Row } from "../../../shared/model.js";
 import type { DatabaseViewModel } from "../hooks/useDatabaseView.js";
 import { CellDisplay } from "../fields/CellDisplay.js";
@@ -12,15 +13,19 @@ export function ListView({ m }: { m: DatabaseViewModel }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const props = m.visible.filter((v) => v.field.id !== "title");
   const item = (r: Row) => (
-    <button
+    <Button
       key={r.id}
       type="button"
+      variant="ghost"
+      size="xs"
+      width="full"
+      align="start"
       onClick={() => m.openRow(r.id)}
-      className="group/li flex w-full items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-ink/[0.04]"
+      className="group/li h-auto gap-3 rounded-md px-2 py-2 text-left font-normal hover:bg-ink/[0.04]"
     >
       <RecordIcon icon={r.icon} kind="page" size={17} />
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-[14px] font-medium ${r.title ? "" : "text-ink-muted"}`}>{r.title || "Untitled"}</span>
+        <span className={cn("block truncate text-[14px] font-medium", !r.title && "text-ink-muted")}>{r.title || "Untitled"}</span>
         {r.preview ? <span className="block truncate text-[12.5px] text-ink-muted">{r.preview.replace(/\s+/g, " ")}</span> : null}
       </span>
       <span className="flex max-w-[55%] shrink-0 items-center justify-end gap-3 overflow-hidden">
@@ -46,16 +51,20 @@ export function ListView({ m }: { m: DatabaseViewModel }) {
           );
         })}
       </span>
-    </button>
+    </Button>
   );
   const newItem = (values: Record<string, unknown> = {}) => (
-    <button
+    <Button
       type="button"
+      variant="quiet"
+      size="sm"
+      width="full"
+      align="start"
       onClick={() => void m.addRow(values, { open: true })}
-      className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-[13px] text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
+      className="h-9 gap-2 rounded-md px-2 text-[13px] font-normal hover:bg-ink/[0.04]"
     >
       <Plus size={15} /> New page
-    </button>
+    </Button>
   );
   if (m.groups)
     return (

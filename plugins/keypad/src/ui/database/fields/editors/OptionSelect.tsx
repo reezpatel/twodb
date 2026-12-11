@@ -1,3 +1,4 @@
+import { Input, MenuItem } from "@twodb/blocks";
 import { useState } from "react";
 import { Check, Plus } from "lucide-react";
 import type { Field, SelectOption } from "../../../../shared/model.js";
@@ -44,7 +45,11 @@ export function OptionSelect({ field, value, onChange, multi }: { field: Field; 
           const o = options.find((x) => x.id === id);
           return o ? <OptionPill key={id} option={o} onRemove={() => toggle(id)} /> : null;
         })}
-        <input
+        <Input
+          size="xs"
+          appearance="bare"
+          span="auto"
+          className="min-w-[60px] flex-1"
           autoFocus
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -58,7 +63,6 @@ export function OptionSelect({ field, value, onChange, multi }: { field: Field; 
             if (e.key === "Backspace" && !q && selected.length) toggle(selected[selected.length - 1]);
           }}
           placeholder={selected.length ? "" : "Search or create…"}
-          className="h-6 min-w-[60px] flex-1 bg-transparent text-[13px] outline-none placeholder:text-ink-muted"
         />
       </div>
       <div className="max-h-[260px] overflow-y-auto p-1">
@@ -69,25 +73,17 @@ export function OptionSelect({ field, value, onChange, multi }: { field: Field; 
             <div key={g ?? "all"}>
               {g ? <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-semibold text-ink-muted">{groupLabel[g]}</div> : null}
               {list.map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => toggle(o.id)}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1 hover:bg-ink/[0.06]"
-                >
+                <MenuItem key={o.id} trailing={selected.includes(o.id) ? <Check size={14} /> : undefined} onClick={() => toggle(o.id)}>
                   <OptionPill option={o} />
-                  <span className="flex-1" />
-                  {selected.includes(o.id) ? <Check size={14} className="text-ink-muted" /> : null}
-                </button>
+                </MenuItem>
               ))}
             </div>
           );
         })}
         {q.trim() && !exact ? (
-          <button type="button" onClick={() => void create()} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-ink/[0.06]">
-            <Plus size={14} className="text-ink-muted" /> Create{" "}
-            <OptionPill option={{ name: q.trim(), color: OPTION_COLORS[(options.length + 1) % OPTION_COLORS.length] }} />
-          </button>
+          <MenuItem icon={<Plus size={14} />} onClick={() => void create()}>
+            Create <OptionPill option={{ name: q.trim(), color: OPTION_COLORS[(options.length + 1) % OPTION_COLORS.length] }} />
+          </MenuItem>
         ) : null}
         {!filtered.length && !q.trim() ? <div className="px-2 py-1.5 text-[13px] text-ink-muted">Type to create an option</div> : null}
       </div>

@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import type { Field, RecordDetail } from "../../../shared/model.js";
-import { cn } from "@twodb/blocks";
+import { Button, PopoverMenu, cn } from "@twodb/blocks";
 import { useGarden } from "../../lib/queries.js";
 import { useNavigate } from "../../lib/keypad-context.js";
 import { usePeek } from "../../lib/usePeek.js";
-import { Popover } from "../../ui/Popover.js";
 import { RecordIcon } from "../../ui/RecordIcon.js";
 import { FieldIcon } from "../../database/fields/fieldMeta.js";
 import { FieldMenu } from "../../database/fields/FieldMenu.js";
@@ -28,46 +27,53 @@ export function PropertiesPanel({ record, defaultOpen = true }: { record: Record
 
   return (
     <div className="mt-4">
-      <button
+      <Button
         type="button"
+        variant="quiet"
+        size="xs"
         onClick={() => setOpen((o) => !o)}
-        className="flex h-7 items-center gap-1 rounded-md pr-2 text-[13px] font-medium text-ink-muted hover:text-ink"
+        className="h-7 gap-1 rounded-md px-0 pr-2 text-[13px] font-medium hover:bg-transparent"
       >
         <ChevronRight size={14} className={cn("transition-transform", open && "rotate-90")} />
         Properties
         {!open ? <span className="text-[12px] font-normal">· {fields.length}</span> : null}
-      </button>
+      </Button>
       {open ? (
         <div className="mt-1 space-y-px">
           {parentDb ? (
             <div className="flex min-h-[30px] items-center">
               <div className="w-[160px] shrink-0 px-2 text-[13px] text-ink-muted">Database</div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="xs"
                 onClick={() => navigate(`/${parentDb.id}`)}
-                className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[13.5px] hover:bg-ink/[0.05]"
+                className="gap-1.5 rounded-md px-2 py-1 text-[13.5px] font-normal hover:bg-ink/[0.05]"
               >
                 <RecordIcon icon={parentDb.icon} kind="database" size={14} /> {parentDb.title || "Untitled"}
-              </button>
+              </Button>
             </div>
           ) : null}
           {fields.map((f) => (
             <div key={f.id} className="flex items-start">
-              <Popover
+              <PopoverMenu
                 open={menu === f.id}
                 onOpenChange={(o) => setMenu(o ? f.id : null)}
                 trigger={
-                  <button
+                  <Button
                     type="button"
-                    className="flex h-[30px] w-[160px] shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-[13px] text-ink-muted hover:bg-ink/[0.05]"
+                    variant="quiet"
+                    size="xs"
+                    align="start"
+                    className="h-[30px] w-[160px] shrink-0 gap-1.5 rounded-md px-2 py-0 text-[13px] font-normal hover:bg-ink/[0.05]"
                   >
                     <FieldIcon type={f.type} size={14} />
                     <span className="truncate">{f.name}</span>
-                  </button>
+                  </Button>
                 }
               >
                 <FieldMenu field={f} fields={record.fields ?? []} actions={{ onClose: () => setMenu(null) }} />
-              </Popover>
+              </PopoverMenu>
               <div className="min-w-0 flex-1">
                 <PropertyValue
                   field={f}
@@ -81,20 +87,22 @@ export function PropertiesPanel({ record, defaultOpen = true }: { record: Record
             </div>
           ))}
           {record.databaseId && !record.deletedAt ? (
-            <Popover
+            <PopoverMenu
               open={adding}
               onOpenChange={setAdding}
               trigger={
-                <button
+                <Button
                   type="button"
-                  className="flex h-[30px] items-center gap-1.5 rounded-md px-2 text-[13px] text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
+                  variant="quiet"
+                  size="xs"
+                  className="h-[30px] gap-1.5 rounded-md px-2 py-0 text-[13px] font-normal hover:bg-ink/[0.05]"
                 >
                   <Plus size={14} /> Add property
-                </button>
+                </Button>
               }
             >
               <AddFieldMenu databaseId={record.databaseId} onCreated={(f) => (setAdding(false), setMenu(f.id))} />
-            </Popover>
+            </PopoverMenu>
           ) : null}
         </div>
       ) : null}

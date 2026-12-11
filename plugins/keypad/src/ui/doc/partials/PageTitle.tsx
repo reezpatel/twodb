@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { Textarea } from "@twodb/blocks";
 
 export interface PageTitleHandle {
   focus: (atEnd?: boolean) => void;
@@ -35,9 +36,12 @@ export const PageTitle = forwardRef<
     timer.current = setTimeout(() => onChange(v), 400);
   };
   return (
-    <textarea
+    <Textarea
       ref={el}
       rows={1}
+      height="auto"
+      appearance="bare"
+      resize="none"
       value={draft}
       readOnly={readOnly}
       placeholder={placeholder ?? "Untitled"}
@@ -56,7 +60,7 @@ export const PageTitle = forwardRef<
           onEnter();
         }
       }}
-      className={`block w-full resize-none overflow-hidden bg-transparent font-bold leading-[1.2] tracking-[-0.02em] text-ink outline-none placeholder:text-ink-muted/40 ${size === "page" ? "text-[40px]" : "text-[30px]"}`}
+      className={`block min-h-0 resize-none overflow-hidden rounded-none font-bold leading-[1.2] tracking-[-0.02em] placeholder:text-ink-muted/40 ${size === "page" ? "text-[40px]" : "text-[30px]"}`}
     />
   );
 });

@@ -1,3 +1,4 @@
+import { Button, IconButton, Select } from "@twodb/blocks";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Plus, Trash2, FolderPlus } from "lucide-react";
 import type { Field, FilterCondition, FilterGroup, FilterNode, FilterOperator } from "../../../shared/model.js";
@@ -5,8 +6,6 @@ import { isFilterGroup, OPERATOR_LABELS, operatorsFor } from "../../../shared/mo
 import { newId } from "../../lib/format.js";
 import { FieldIcon } from "../fields/fieldMeta.js";
 import { FilterValueInput } from "./FilterValueInput.js";
-
-const sel = "h-7 min-w-0 rounded-md border border-outline bg-paper px-1.5 text-[13px] outline-none focus:border-ion-deep";
 
 export const emptyGroup = (): FilterGroup => ({ id: newId(), conjunction: "and", conditions: [] });
 
@@ -85,14 +84,14 @@ function GroupEditor({
             {i === 0 ? (
               "Where"
             ) : i === 1 ? (
-              <select
-                className={`${sel} w-full`}
+              <Select
+                size="sm"
                 value={group.conjunction}
                 onChange={(e) => onChange({ ...group, conjunction: e.target.value as "and" | "or" })}
               >
                 <option value="and">and</option>
                 <option value="or">or</option>
-              </select>
+              </Select>
             ) : (
               group.conjunction
             )}
@@ -107,30 +106,18 @@ function GroupEditor({
         </div>
       ))}
       <div className="mt-1 flex items-center gap-1">
-        <button
-          type="button"
-          onClick={() => titleField && onChange({ ...group, conditions: [...group.conditions, newCondition(titleField)] })}
-          className="flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
-        >
+        <Button type="button" variant="quiet" size="xs" className="gap-1 rounded-md px-2 py-1 text-[13px]" onClick={() => titleField && onChange({ ...group, conditions: [...group.conditions, newCondition(titleField)] })}>
           <Plus size={14} /> Add filter
-        </button>
+        </Button>
         {depth < 1 ? (
-          <button
-            type="button"
-            onClick={() => onChange({ ...group, conditions: [...group.conditions, emptyGroup()] })}
-            className="flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
-          >
+          <Button type="button" variant="quiet" size="xs" className="gap-1 rounded-md px-2 py-1 text-[13px]" onClick={() => onChange({ ...group, conditions: [...group.conditions, emptyGroup()] })}>
             <FolderPlus size={14} /> Add group
-          </button>
+          </Button>
         ) : null}
         {onRemove ? (
-          <button
-            type="button"
-            onClick={onRemove}
-            className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-muted hover:text-destructive"
-          >
+          <Button type="button" variant="quiet" size="xs" className="ml-auto gap-1 rounded-md px-2 py-1 text-[13px] hover:text-destructive" onClick={onRemove}>
             <Trash2 size={13} /> Remove group
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>
@@ -147,27 +134,27 @@ function ConditionRow({ cond, fields, onChange }: { cond: FilterCondition; field
         <span className="pointer-events-none absolute left-1.5 top-1.5">
           <FieldIcon type={field.type} size={13} />
         </span>
-        <select className={`${sel} w-full pl-6`} value={field.id} onChange={(e) => onChange(newCondition(fields.find((f) => f.id === e.target.value)!))}>
+        <Select size="sm" className="ps-6" value={field.id} onChange={(e) => onChange(newCondition(fields.find((f) => f.id === e.target.value)!))}>
           {fields.map((f) => (
             <option key={f.id} value={f.id}>
               {f.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
-      <select className={`${sel} w-[130px] shrink-0`} value={cond.operator} onChange={(e) => onChange({ ...cond, operator: e.target.value as FilterOperator })}>
+      <Select size="sm" span="md" value={cond.operator} onChange={(e) => onChange({ ...cond, operator: e.target.value as FilterOperator })}>
         {ops.map((o) => (
           <option key={o} value={o}>
             {OPERATOR_LABELS[o]}
           </option>
         ))}
-      </select>
+      </Select>
       <div className="min-w-0 flex-1">
         <FilterValueInput key={`${field.id}-${cond.operator}`} field={field} cond={cond} onChange={(value) => onChange({ ...cond, value })} />
       </div>
-      <button type="button" onClick={() => onChange(null)} className="mt-1 shrink-0 text-ink-muted hover:text-destructive" aria-label="Remove filter">
+      <IconButton variant="danger" size="sm" label="Remove filter" onClick={() => onChange(null)}>
         <Trash2 size={14} />
-      </button>
+      </IconButton>
     </div>
   );
 }

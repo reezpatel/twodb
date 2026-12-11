@@ -1,10 +1,10 @@
+import { Button, IconButton } from "@twodb/blocks";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { useMemo } from "react";
 import { useGarden, useTrash } from "../lib/queries.js";
 import { useKeypad, useNavigate } from "../lib/keypad-context.js";
 import { relativeTime } from "../lib/format.js";
 import { RecordIcon } from "../ui/RecordIcon.js";
-import { IconButton } from "../ui/IconButton.js";
 import { HeaderBar } from "../shell/partials/HeaderBar.js";
 import { spacePath } from "../lib/host-router.js";
 
@@ -22,16 +22,16 @@ export function TrashPage({ spaceId }: { spaceId?: string }) {
   const bySpace = spaceId ? null : [...new Set(items.map((it) => it.spaceId))];
   const row = (it: (typeof items)[number]) => (
     <div key={it.id} className="group flex items-center gap-3 border-b border-outline/70 px-2 py-2.5 hover:bg-ink/[0.02]">
-      <button type="button" onClick={() => navigate(`/${it.id}`)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+      <Button type="button" variant="ghost" size="xs" align="start" onClick={() => navigate(`/${it.id}`)} className="min-w-0 flex-1 justify-start gap-2 rounded-none px-0 py-0 text-left hover:bg-transparent">
         <RecordIcon icon={it.icon} kind={it.kind} size={16} />
         <span className="truncate text-[14px] font-medium">{it.title || "Untitled"}</span>
         {it.parentTitle ? <span className="truncate text-[12.5px] text-ink-muted">in {it.parentTitle}</span> : null}
-      </button>
+      </Button>
       <span className="text-[12px] text-ink-muted">{relativeTime(it.deletedAt)}</span>
-      <IconButton title="Restore" onClick={() => void garden.restore(it.id)}>
+      <IconButton label="Restore" onClick={() => void garden.restore(it.id)}>
         <RotateCcw size={15} />
       </IconButton>
-      <IconButton title="Delete forever" onClick={() => window.confirm(`Permanently delete “${it.title || "Untitled"}”?`) && void garden.deleteForever(it.id)}>
+      <IconButton label="Delete forever" onClick={() => window.confirm(`Permanently delete “${it.title || "Untitled"}”?`) && void garden.deleteForever(it.id)}>
         <Trash2 size={15} />
       </IconButton>
     </div>
@@ -47,13 +47,15 @@ export function TrashPage({ spaceId }: { spaceId?: string }) {
               <p className="text-[13.5px] text-ink-muted">Pages and databases you deleted, with everything inside them.</p>
             </div>
             {items.length ? (
-              <button
+              <Button
                 type="button"
+                variant="outlineDanger"
+                size="xs"
                 onClick={() => window.confirm("Permanently delete everything in Trash?") && void garden.emptyTrash(spaceIds)}
-                className="rounded-md border border-outline px-2.5 py-1 text-[13px] text-destructive hover:bg-destructive/10"
+                className="rounded-md border-outline px-2.5 py-1 text-[13px]"
               >
                 Empty trash
-              </button>
+              </Button>
             ) : null}
           </div>
           <div className="border-t border-outline/70">

@@ -1,5 +1,5 @@
+import { MenuItem, MenuLabel, MenuSeparator, MenuToggle } from "@twodb/blocks";
 import type { Field, ViewConfig } from "../../../shared/model.js";
-import { MenuButton, MenuLabel, MenuSeparator } from "../../ui/MenuButton.js";
 import { FieldIcon } from "../fields/fieldMeta.js";
 import { GROUPABLE } from "../lib/view-utils.js";
 
@@ -19,32 +19,26 @@ export function GroupPopover({
     <div className="w-[240px] p-1">
       <MenuLabel>Group by</MenuLabel>
       {!required ? (
-        <MenuButton active={!groupBy} onClick={() => onSave(null)}>
+        <MenuItem active={!groupBy} onClick={() => onSave(null)}>
           None
-        </MenuButton>
+        </MenuItem>
       ) : null}
       {candidates.map((f) => (
-        <MenuButton
+        <MenuItem
           key={f.id}
           icon={<FieldIcon type={f.type} />}
           active={groupBy?.fieldId === f.id}
           onClick={() => onSave({ fieldId: f.id, hideEmpty: groupBy?.hideEmpty })}
         >
           {f.name}
-        </MenuButton>
+        </MenuItem>
       ))}
       {groupBy ? (
         <>
           <MenuSeparator />
-          <label className="flex items-center justify-between px-2 py-1.5 text-[13px]">
+          <MenuToggle checked={!!groupBy.hideEmpty} onCheckedChange={(hideEmpty) => onSave({ ...groupBy, hideEmpty })}>
             Hide empty groups
-            <input
-              type="checkbox"
-              checked={!!groupBy.hideEmpty}
-              onChange={(e) => onSave({ ...groupBy, hideEmpty: e.target.checked })}
-              className="accent-[var(--ion-deep)]"
-            />
-          </label>
+          </MenuToggle>
         </>
       ) : null}
       {!candidates.length ? <p className="px-2 py-1.5 text-[12.5px] text-ink-muted">Add a select, status or checkbox property to group by.</p> : null}

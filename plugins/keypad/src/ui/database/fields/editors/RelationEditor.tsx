@@ -1,3 +1,4 @@
+import { IconButton, MenuItem, PopoverSearch, Stack, Text } from "@twodb/blocks";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
@@ -42,28 +43,26 @@ export function RelationEditor({
 
   return (
     <div className="w-[300px]">
-      <div className="border-b border-outline p-2">
-        <input
-          autoFocus
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && q.trim() && !data?.hits.length && void create()}
-          placeholder="Search for a page…"
-          className="h-7 w-full rounded-md bg-ink/[0.04] px-2 text-[13px] outline-none placeholder:text-ink-muted"
-        />
-      </div>
+      <PopoverSearch
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && q.trim() && !data?.hits.length && void create()}
+        placeholder="Search for a page…"
+      />
       {selected.length ? (
         <div className="border-b border-outline p-1">
           {selected.map((id) => {
             const r = ref(id);
             return (
-              <div key={id} className="flex items-center gap-2 rounded-md px-2 py-1 text-[13px] hover:bg-ink/[0.04]">
+              <Stack key={id} direction="row" align="center" gap="sm" inset="bar">
                 <RecordIcon icon={r?.icon} kind="page" size={14} />
-                <span className="min-w-0 flex-1 truncate">{r?.title || "Untitled"}</span>
-                <button type="button" onClick={() => onChange(selected.filter((x) => x !== id))} className="text-ink-muted hover:text-ink" aria-label="Unlink">
+                <Text as="span" variant="body" grow truncate>
+                  {r?.title || "Untitled"}
+                </Text>
+                <IconButton size="sm" label="Unlink" onClick={() => onChange(selected.filter((x) => x !== id))}>
                   <X size={13} />
-                </button>
-              </div>
+                </IconButton>
+              </Stack>
             );
           })}
         </div>
@@ -72,20 +71,14 @@ export function RelationEditor({
         {(data?.hits ?? [])
           .filter((h) => !selected.includes(h.id))
           .map((h) => (
-            <button
-              key={h.id}
-              type="button"
-              onClick={() => toggle(h)}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-ink/[0.06]"
-            >
-              <RecordIcon icon={h.icon} kind="page" size={14} />
-              <span className="min-w-0 flex-1 truncate">{h.title || "Untitled"}</span>
-            </button>
+            <MenuItem key={h.id} icon={<RecordIcon icon={h.icon} kind="page" size={14} />} onClick={() => toggle(h)}>
+              {h.title || "Untitled"}
+            </MenuItem>
           ))}
         {q.trim() ? (
-          <button type="button" onClick={() => void create()} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-ink/[0.06]">
-            <Plus size={14} className="text-ink-muted" /> New page “{q.trim()}”
-          </button>
+          <MenuItem icon={<Plus size={14} />} onClick={() => void create()}>
+            New page “{q.trim()}”
+          </MenuItem>
         ) : null}
         {!target ? <div className="px-2 py-1.5 text-[13px] text-ink-muted">Relation has no target database</div> : null}
       </div>

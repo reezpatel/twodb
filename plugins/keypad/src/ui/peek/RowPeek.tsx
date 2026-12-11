@@ -1,9 +1,9 @@
+import { IconButton } from "@twodb/blocks";
 import { Maximize2, X, Loader2 } from "lucide-react";
 import { Dialog as D } from "radix-ui";
 import { useRecord } from "../lib/queries.js";
 import { usePeek } from "../lib/usePeek.js";
 import { DocEditor } from "../doc/DocEditor.js";
-import { IconButton } from "../ui/IconButton.js";
 import { DatabasePage } from "../database/DatabasePage.js";
 
 /** AFFiNE peek view: a centered modal showing a row/page without leaving the current page. */
@@ -20,10 +20,10 @@ export function RowPeek() {
         >
           <D.Title className="sr-only">{data?.title || "Page"}</D.Title>
           <div className="flex h-11 shrink-0 items-center justify-end gap-1 border-b border-outline/70 px-3">
-            <IconButton title="Open as full page" onClick={() => peekId && openFull(peekId)}>
+            <IconButton label="Open as full page" onClick={() => peekId && openFull(peekId)}>
               <Maximize2 size={15} />
             </IconButton>
-            <IconButton title="Close" onClick={closePeek}>
+            <IconButton label="Close" onClick={closePeek}>
               <X size={16} />
             </IconButton>
           </div>

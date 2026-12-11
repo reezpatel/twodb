@@ -1,8 +1,8 @@
+import { Checkbox, Input, MenuItem, MenuLabel, MenuSeparator, Select } from "@twodb/blocks";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, EyeOff, Filter, Trash2 } from "lucide-react";
 import type { Field, FieldConfig, UserFieldType } from "../../../shared/model.js";
 import { useGarden } from "../../lib/queries.js";
-import { MenuButton, MenuLabel, MenuSeparator } from "../../ui/MenuButton.js";
 import { FieldIcon, TYPE_MENU, typeLabel } from "./fieldMeta.js";
 import { OptionsConfig } from "./config/OptionsConfig.js";
 import { RollupConfig } from "./config/RollupConfig.js";
@@ -27,15 +27,15 @@ export function FieldMenu({ field, fields, actions, locked }: { field: Field; fi
   if (pane === "type")
     return (
       <div className="w-[230px] p-1">
-        <MenuButton icon={<ChevronLeft size={14} />} onClick={() => setPane("main")}>
+        <MenuItem icon={<ChevronLeft size={14} />} onClick={() => setPane("main")}>
           Change type
-        </MenuButton>
+        </MenuItem>
         <MenuSeparator />
         {TYPE_MENU.map((g) => (
           <div key={g.group}>
             <MenuLabel>{g.group}</MenuLabel>
             {g.types.map((t) => (
-              <MenuButton
+              <MenuItem
                 key={t}
                 icon={<FieldIcon type={t} />}
                 active={t === field.type}
@@ -50,7 +50,7 @@ export function FieldMenu({ field, fields, actions, locked }: { field: Field; fi
                 }}
               >
                 {typeLabel(t)}
-              </MenuButton>
+              </MenuItem>
             ))}
           </div>
         ))}
@@ -74,17 +74,17 @@ export function FieldMenu({ field, fields, actions, locked }: { field: Field; fi
         <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-outline">
           <FieldIcon type={field.type} />
         </span>
-        <input
+        <Input
+          size="sm"
           autoFocus={!system}
           disabled={system && field.id !== "title"}
           defaultValue={field.name}
           onBlur={(e) => !system && e.target.value.trim() && e.target.value.trim() !== field.name && save({ name: e.target.value.trim() })}
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          className="h-7 min-w-0 flex-1 rounded-md border border-outline bg-paper px-2 text-[13px] outline-none focus:border-ion-deep disabled:opacity-70"
         />
       </div>
       {!system && !locked ? (
-        <MenuButton
+        <MenuItem
           icon={<FieldIcon type={field.type} />}
           trailing={
             <span className="inline-flex items-center gap-0.5">
@@ -94,7 +94,7 @@ export function FieldMenu({ field, fields, actions, locked }: { field: Field; fi
           onClick={() => setPane("type")}
         >
           Type
-        </MenuButton>
+        </MenuItem>
       ) : (
         <div className="px-2 py-1 text-[12px] text-ink-muted">{typeLabel(field.type)} · built-in</div>
       )}
@@ -104,26 +104,25 @@ export function FieldMenu({ field, fields, actions, locked }: { field: Field; fi
       ) : null}
       {!locked && field.type === "number" ? (
         <div className="px-2 py-1">
-          <select
+          <Select
+            size="sm"
             value={field.config.number?.format ?? "number"}
             onChange={(e) => save({ config: { ...field.config, number: { ...field.config.number, format: e.target.value as "number" } } })}
-            className="h-7 w-full rounded-md border border-outline bg-paper px-1.5 text-[13px] outline-none"
           >
             <option value="number">Number</option>
             <option value="integer">Integer</option>
             <option value="percent">Percent</option>
             <option value="currency">Currency</option>
-          </select>
+          </Select>
         </div>
       ) : null}
       {!locked && field.type === "date" ? (
         <label className="flex items-center justify-between px-2 py-1.5 text-[13px]">
           Include time
-          <input
-            type="checkbox"
+          <Checkbox
             checked={!!field.config.date?.includeTime}
-            onChange={(e) => save({ config: { ...field.config, date: { includeTime: e.target.checked } } })}
-            className="accent-[var(--ion-deep)]"
+            onCheckedChange={(c) => save({ config: { ...field.config, date: { includeTime: c === true } } })}
+            className="size-4"
           />
         </label>
       ) : null}
@@ -132,11 +131,10 @@ export function FieldMenu({ field, fields, actions, locked }: { field: Field; fi
           {field.config.relation?.reverseFieldId ? "Two-way relation" : "One-way relation"}
           <label className="mt-1 flex items-center justify-between text-[13px] text-ink">
             Limit to one page
-            <input
-              type="checkbox"
+            <Checkbox
               checked={!!field.config.relation?.limitOne}
-              onChange={(e) => save({ config: { ...field.config, relation: { ...field.config.relation!, limitOne: e.target.checked } } })}
-              className="accent-[var(--ion-deep)]"
+              onCheckedChange={(c) => save({ config: { ...field.config, relation: { ...field.config.relation!, limitOne: c === true } } })}
+              className="size-4"
             />
           </label>
         </div>
@@ -147,29 +145,29 @@ export function FieldMenu({ field, fields, actions, locked }: { field: Field; fi
       {actions?.onSort || actions?.onFilter || actions?.onHide ? <MenuSeparator /> : null}
       {actions?.onSort ? (
         <>
-          <MenuButton icon={<ArrowUp size={14} />} onClick={() => (actions.onSort!("asc"), actions.onClose?.())}>
+          <MenuItem icon={<ArrowUp size={14} />} onClick={() => (actions.onSort!("asc"), actions.onClose?.())}>
             Sort ascending
-          </MenuButton>
-          <MenuButton icon={<ArrowDown size={14} />} onClick={() => (actions.onSort!("desc"), actions.onClose?.())}>
+          </MenuItem>
+          <MenuItem icon={<ArrowDown size={14} />} onClick={() => (actions.onSort!("desc"), actions.onClose?.())}>
             Sort descending
-          </MenuButton>
+          </MenuItem>
         </>
       ) : null}
       {actions?.onFilter ? (
-        <MenuButton icon={<Filter size={14} />} onClick={() => (actions.onFilter!(), actions.onClose?.())}>
+        <MenuItem icon={<Filter size={14} />} onClick={() => (actions.onFilter!(), actions.onClose?.())}>
           Filter
-        </MenuButton>
+        </MenuItem>
       ) : null}
       {actions?.onHide && field.id !== "title" ? (
-        <MenuButton icon={<EyeOff size={14} />} onClick={() => (actions.onHide!(), actions.onClose?.())}>
+        <MenuItem icon={<EyeOff size={14} />} onClick={() => (actions.onHide!(), actions.onClose?.())}>
           Hide in view
-        </MenuButton>
+        </MenuItem>
       ) : null}
       {!system && !locked ? (
         <>
           <MenuSeparator />
-          <MenuButton
-            danger
+          <MenuItem
+            tone="danger"
             icon={<Trash2 size={14} />}
             onClick={() => {
               if (window.confirm(`Delete property “${field.name}”? Its values are removed from every page.`)) {
@@ -179,7 +177,7 @@ export function FieldMenu({ field, fields, actions, locked }: { field: Field; fi
             }}
           >
             Delete property
-          </MenuButton>
+          </MenuItem>
         </>
       ) : null}
     </div>

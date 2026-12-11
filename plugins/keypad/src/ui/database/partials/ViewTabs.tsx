@@ -1,11 +1,8 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { VIEW_TYPES } from "../../../shared/model.js";
-import { cn } from "@twodb/blocks";
+import { Button, IconButton, MenuItem, MenuLabel, PopoverMenu, cn } from "@twodb/blocks";
 import type { DatabaseViewModel } from "../hooks/useDatabaseView.js";
-import { Popover } from "../../ui/Popover.js";
-import { MenuButton, MenuLabel } from "../../ui/MenuButton.js";
-import { IconButton } from "../../ui/IconButton.js";
 import { VIEW_META } from "./viewIcons.js";
 
 export function ViewTabs({ m }: { m: DatabaseViewModel }) {
@@ -16,27 +13,17 @@ export function ViewTabs({ m }: { m: DatabaseViewModel }) {
         const { Icon } = VIEW_META[v.type];
         const active = v.id === m.view?.id;
         return (
-          <button
-            key={v.id}
-            type="button"
-            onClick={() => m.selectView(v.id)}
-            className={cn(
-              "relative flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13.5px] transition-colors",
-              active
-                ? "text-ink after:absolute after:inset-x-2 after:-bottom-[5px] after:h-[2px] after:rounded-full after:bg-ink"
-                : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink",
-            )}
-          >
+          <Button key={v.id} type="button" variant={active ? "tabActive" : "tab"} size="xs" className="h-8 shrink-0 gap-1.5 rounded-md px-2 text-[13.5px]" onClick={() => m.selectView(v.id)}>
             <Icon size={15} strokeWidth={1.7} />
             <span className={cn("max-w-[160px] truncate", active && "font-medium")}>{v.name}</span>
-          </button>
+          </Button>
         );
       })}
-      <Popover
+      <PopoverMenu
         open={adding}
         onOpenChange={setAdding}
         trigger={
-          <IconButton title="Add view" aria-label="Add view">
+          <IconButton label="Add view">
             <Plus size={15} />
           </IconButton>
         }
@@ -46,7 +33,7 @@ export function ViewTabs({ m }: { m: DatabaseViewModel }) {
           {VIEW_TYPES.map((t) => {
             const { Icon, label } = VIEW_META[t];
             return (
-              <MenuButton
+              <MenuItem
                 key={t}
                 icon={<Icon size={15} />}
                 onClick={() => {
@@ -55,11 +42,11 @@ export function ViewTabs({ m }: { m: DatabaseViewModel }) {
                 }}
               >
                 {label}
-              </MenuButton>
+              </MenuItem>
             );
           })}
         </div>
-      </Popover>
+      </PopoverMenu>
     </div>
   );
 }

@@ -1,6 +1,6 @@
+import { Button, PopoverMenu } from "@twodb/blocks";
 import { useRef, useState } from "react";
 import type { Field } from "../../../shared/model.js";
-import { Popover } from "../../ui/Popover.js";
 import { FieldIcon } from "../fields/fieldMeta.js";
 import { FieldMenu, type FieldMenuActions } from "../fields/FieldMenu.js";
 
@@ -41,11 +41,11 @@ export function TableHeaderCell({
 
   return (
     <div className="relative shrink-0 border-r border-outline/70 last:border-r-0" style={{ width: w }}>
-      <Popover
+      <PopoverMenu
         open={open}
         onOpenChange={setOpen}
         trigger={
-          <button type="button" className="flex h-[34px] w-full items-center gap-1.5 px-2 text-left text-[13px] text-ink-muted hover:bg-ink/[0.04]">
+          <Button type="button" variant="quiet" size="sm" width="full" align="start" className="h-[34px] gap-1.5 rounded-none px-2 text-[13px] font-normal">
             <FieldIcon type={field.type} size={13} />
             <span className="truncate">{field.name}</span>
             {field.error ? (
@@ -53,11 +53,11 @@ export function TableHeaderCell({
                 !
               </span>
             ) : null}
-          </button>
+          </Button>
         }
       >
         <FieldMenu field={field} fields={fields} actions={{ ...actions, onClose: () => setOpen(false) }} />
-      </Popover>
+      </PopoverMenu>
       <div onMouseDown={onDown} className="absolute -right-[3px] top-0 z-10 h-full w-[6px] cursor-col-resize hover:bg-ion-deep/40" />
     </div>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { CornerDownLeft, Plus, Search } from "lucide-react";
-import { Dialog, DialogContent, DialogTitle, cn } from "@twodb/blocks";
+import { Badge, Button, Dialog, DialogContent, DialogTitle, Input, MenuLabel, cn } from "@twodb/blocks";
 import { useGarden } from "../lib/queries.js";
 import { useApi, useKeypad, useNavigate } from "../lib/keypad-context.js";
 import { RecordIcon } from "../ui/RecordIcon.js";
@@ -50,7 +50,9 @@ export function QuickSearch({ open, onOpenChange }: { open: boolean; onOpenChang
         <DialogTitle className="sr-only">Search</DialogTitle>
         <div className="flex items-center gap-2 border-b border-outline px-4">
           <Search size={16} className="text-ink-muted" />
-          <input
+          <Input
+            size="lg"
+            appearance="bare"
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -60,19 +62,23 @@ export function QuickSearch({ open, onOpenChange }: { open: boolean; onOpenChang
               if (e.key === "Enter") (e.preventDefault(), void choose(active));
             }}
             placeholder="Search docs or type to create…"
-            className="h-12 flex-1 bg-transparent text-[15px] outline-none placeholder:text-ink-muted"
+            className="h-12 flex-1 rounded-none px-0 text-[15px]"
           />
         </div>
         <div className="max-h-[420px] overflow-y-auto p-1.5">
-          {!q && hits.length ? <div className="px-2 pb-1 pt-1 text-[11.5px] font-semibold text-ink-muted">Recent</div> : null}
+          {!q && hits.length ? <MenuLabel>Recent</MenuLabel> : null}
           {items.map((it, i) =>
             it.kind === "hit" ? (
-              <button
+              <Button
                 key={it.h.id}
                 type="button"
+                variant="ghost"
+                size="xs"
+                width="full"
+                align="start"
                 onMouseEnter={() => setActive(i)}
                 onClick={() => void choose(i)}
-                className={cn("flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-left", i === active && "bg-ink/[0.06]")}
+                className={cn("h-auto items-start gap-2.5 rounded-md px-2.5 py-2 text-left font-normal hover:bg-transparent", i === active && "bg-ink/[0.06]")}
               >
                 <RecordIcon icon={it.h.icon} kind={it.h.kind} size={16} className="mt-0.5" />
                 <span className="min-w-0 flex-1">
@@ -80,24 +86,28 @@ export function QuickSearch({ open, onOpenChange }: { open: boolean; onOpenChang
                     <span className="truncate text-[14px] font-medium">{it.h.title || "Untitled"}</span>
                     {it.h.parentTitle ? <span className="truncate text-[12px] text-ink-muted">in {it.h.parentTitle}</span> : null}
                     {spaces.length > 1 && it.h.spaceId ? (
-                      <span className="shrink-0 rounded bg-ink/[0.06] px-1 text-[11px] text-ink-muted">{spaceName(it.h.spaceId)}</span>
+                      <Badge className="rounded border-transparent bg-ink/[0.06] px-1 text-[11px] font-normal">{spaceName(it.h.spaceId)}</Badge>
                     ) : null}
                   </span>
                   {it.h.snippet ? <span className="block truncate text-[12.5px] text-ink-muted">{it.h.snippet}</span> : null}
                 </span>
                 {i === active ? <CornerDownLeft size={13} className="mt-1 text-ink-muted" /> : null}
-              </button>
+              </Button>
             ) : (
-              <button
+              <Button
                 key="create"
                 type="button"
+                variant="ghost"
+                size="xs"
+                width="full"
+                align="start"
                 onMouseEnter={() => setActive(i)}
                 onClick={() => void choose(i)}
-                className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[14px]", i === active && "bg-ink/[0.06]")}
+                className={cn("gap-2.5 rounded-md px-2.5 py-2 text-left text-[14px] font-normal hover:bg-transparent", i === active && "bg-ink/[0.06]")}
               >
                 <Plus size={16} className="text-ink-muted" /> New page “{q.trim()}”
                 {spaces.length > 1 ? <span className="text-[12px] text-ink-muted">in {spaceName(activeSpaceId)}</span> : null}
-              </button>
+              </Button>
             ),
           )}
           {q && !hits.length ? <div className="px-3 py-2 text-[13px] text-ink-muted">No matches</div> : null}

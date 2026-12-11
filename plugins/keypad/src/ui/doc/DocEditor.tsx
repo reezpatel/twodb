@@ -1,13 +1,11 @@
 import { useRef } from "react";
 import { ImageIcon, RotateCcw, Smile, Trash2 } from "lucide-react";
 import { BlockEditor, type Editor } from "@twodb/editor";
-import { Dialog, DialogContent, DialogTitle } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogTitle, EmojiPicker, PopoverMenu, randomEmoji } from "@twodb/blocks";
 import type { RecordDetail } from "../../shared/model.js";
 import { cn } from "@twodb/blocks";
 import { useGarden } from "../lib/queries.js";
 import { useApi, useAssetUrlFetcher, useNavigate } from "../lib/keypad-context.js";
-import { Popover } from "../ui/Popover.js";
-import { EmojiPicker, randomEmoji } from "../ui/EmojiPicker.js";
 import { useDocEditor } from "./hooks/useDocEditor.js";
 import { PageCover, COVER_PRESETS } from "./partials/PageCover.js";
 import { installImageNodeView } from "./image-node.js";
@@ -52,20 +50,24 @@ export function DocEditor({ record, mode = "page" }: { record: RecordDetail; mod
       {trashed ? (
         <div className="flex items-center justify-center gap-3 bg-pin/90 px-4 py-2 text-[13px] font-medium text-paper">
           This page is in Trash.
-          <button
+          <Button
             type="button"
+            variant="overlay"
+            size="xs"
             onClick={() => void garden.restore(record.id)}
-            className="flex items-center gap-1 rounded-md border border-paper/60 px-2 py-0.5 hover:bg-paper/10"
+            className="gap-1 rounded-md border-paper/60 px-2 py-0.5 hover:bg-paper/10"
           >
             <RotateCcw size={13} /> Restore
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="overlay"
+            size="xs"
             onClick={() => window.confirm("Delete permanently? This cannot be undone.") && void garden.deleteForever(record.id).then(() => navigate("/trash"))}
-            className="flex items-center gap-1 rounded-md border border-paper/60 px-2 py-0.5 hover:bg-paper/10"
+            className="gap-1 rounded-md border-paper/60 px-2 py-0.5 hover:bg-paper/10"
           >
             <Trash2 size={13} /> Delete forever
-          </button>
+          </Button>
         </div>
       ) : null}
       {record.cover ? <PageCover cover={record.cover} editable={editable} onChange={(c) => setDecor({ cover: c })} onUpload={uploadCover} /> : null}
@@ -73,39 +75,45 @@ export function DocEditor({ record, mode = "page" }: { record: RecordDetail; mod
       <div className={cn("mx-auto w-full px-6 sm:px-16", full ? "max-w-none" : mode === "peek" ? "max-w-[860px]" : "max-w-[880px]")}>
         <div className={cn("group/head", record.cover ? (record.icon ? "-mt-10" : "pt-6") : mode === "peek" ? "pt-8" : "pt-16")}>
           {record.icon ? (
-            <Popover
+            <PopoverMenu
               trigger={
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   disabled={!editable}
-                  className="relative mb-2 flex size-[72px] items-center justify-center rounded-lg text-[60px] leading-none hover:bg-ink/[0.05]"
+                  className="relative mb-2 size-[72px] rounded-lg p-0 text-[60px] font-normal leading-none hover:bg-ink/[0.05] disabled:opacity-100"
                 >
                   {record.icon}
-                </button>
+                </Button>
               }
             >
               <EmojiPicker onPick={(icon) => setDecor({ icon })} onRemove={() => setDecor({ icon: null })} />
-            </Popover>
+            </PopoverMenu>
           ) : null}
           {editable ? (
             <div className="mb-1 flex h-7 gap-1 opacity-0 transition-opacity group-hover/head:opacity-100">
               {!record.icon ? (
-                <button
+                <Button
                   type="button"
+                  variant="quiet"
+                  size="xs"
                   onClick={() => setDecor({ icon: randomEmoji() })}
-                  className="flex items-center gap-1 rounded-md px-1.5 text-[13px] text-ink-muted hover:bg-ink/[0.05]"
+                  className="gap-1 rounded-md px-1.5 text-[13px] hover:bg-ink/[0.05]"
                 >
                   <Smile size={14} /> Add icon
-                </button>
+                </Button>
               ) : null}
               {!record.cover ? (
-                <button
+                <Button
                   type="button"
+                  variant="quiet"
+                  size="xs"
                   onClick={() => setDecor({ cover: COVER_PRESETS[Math.floor(Math.random() * COVER_PRESETS.length)] })}
-                  className="flex items-center gap-1 rounded-md px-1.5 text-[13px] text-ink-muted hover:bg-ink/[0.05]"
+                  className="gap-1 rounded-md px-1.5 text-[13px] hover:bg-ink/[0.05]"
                 >
                   <ImageIcon size={14} /> Add cover
-                </button>
+                </Button>
               ) : null}
             </div>
           ) : null}

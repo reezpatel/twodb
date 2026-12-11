@@ -1,3 +1,4 @@
+import { Button, Textarea } from "@twodb/blocks";
 import { useState } from "react";
 import type { Field, FieldConfig } from "../../../../shared/model.js";
 
@@ -10,38 +11,29 @@ export function FormulaConfig({ field, fields, onSave }: { field: Field; fields:
   const insert = (s: string) => setExpr((e) => (e ? `${e} ${s}` : s));
   return (
     <div className="space-y-2 px-2 py-2">
-      <textarea
+      <Textarea
         value={expr}
         onChange={(e) => setExpr(e.target.value)}
         rows={3}
         spellCheck={false}
+        font="mono"
+        height="auto"
         placeholder='prop("Price") * prop("Qty")'
-        className="w-full resize-y rounded-md border border-outline bg-paper px-2 py-1.5 font-mono text-[12.5px] outline-none focus:border-ion-deep"
       />
       {field.error && !dirty ? <p className="text-[12px] text-destructive">{field.error}</p> : null}
       <div className="flex flex-wrap gap-1">
         {fields
           .filter((f) => f.id !== field.id)
           .map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => insert(`prop("${f.name}")`)}
-              className="rounded bg-ink/[0.05] px-1.5 py-0.5 text-[11.5px] hover:bg-ink/[0.1]"
-            >
+            <Button key={f.id} type="button" variant="soft" size="xs" onClick={() => insert(`prop("${f.name}")`)}>
               {f.name}
-            </button>
+            </Button>
           ))}
       </div>
       <p className="text-[11px] leading-snug text-ink-muted">Functions: {FUNCS}. Operators: + - * / % ^ == != &gt; &lt; and or not.</p>
-      <button
-        type="button"
-        disabled={!dirty}
-        onClick={() => onSave({ ...field.config, formula: { expression: expr } })}
-        className="h-7 w-full rounded-md bg-ink text-[13px] font-semibold text-paper disabled:opacity-40"
-      >
+      <Button type="button" size="sm" width="full" disabled={!dirty} onClick={() => onSave({ ...field.config, formula: { expression: expr } })}>
         Save formula
-      </button>
+      </Button>
     </div>
   );
 }

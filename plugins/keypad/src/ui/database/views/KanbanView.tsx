@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { cn } from "@twodb/blocks";
+import { Button, IconButton, cn } from "@twodb/blocks";
 import type { DatabaseViewModel } from "../hooks/useDatabaseView.js";
 import type { RowGroup } from "../lib/view-utils.js";
 import { RowCard } from "../partials/RowCard.js";
@@ -40,14 +40,14 @@ export function KanbanView({ m }: { m: DatabaseViewModel }) {
           <div className="flex h-8 items-center gap-1.5 px-1">
             {g.option ? <OptionPill option={g.option} /> : <span className="text-[13px] font-medium">{g.label}</span>}
             <span className="text-[12px] text-ink-muted">{g.rows.length}</span>
-            <button
-              type="button"
+            <IconButton
+              label="Add card"
+              size="sm"
               onClick={() => void m.addRow({ [m.groupField!.id]: g.value }, { open: true })}
-              className="ml-auto flex size-6 items-center justify-center rounded text-ink-muted hover:bg-ink/[0.06]"
-              aria-label="Add card"
+              className="ml-auto rounded hover:bg-ink/[0.06]"
             >
               <Plus size={14} />
-            </button>
+            </IconButton>
           </div>
           <div className="flex flex-col gap-1.5">
             {g.rows.map((r) => (
@@ -65,13 +65,16 @@ export function KanbanView({ m }: { m: DatabaseViewModel }) {
                 className={drag?.rowId === r.id ? "opacity-50" : undefined}
               />
             ))}
-            <button
+            <Button
               type="button"
+              variant="quiet"
+              size="xs"
+              align="start"
               onClick={() => void m.addRow({ [m.groupField!.id]: g.value }, { open: true })}
-              className="flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
+              className="h-8 gap-1.5 rounded-md px-2 text-[13px] hover:bg-ink/[0.05]"
             >
               <Plus size={14} /> New
-            </button>
+            </Button>
           </div>
         </div>
       ))}

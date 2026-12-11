@@ -1,11 +1,9 @@
+import { Button, IconButton, MenuItem, PopoverMenu } from "@twodb/blocks";
 import { Database, FileText, PanelLeftClose, Plus, Search, Sprout, Trash2 } from "lucide-react";
 import { useSidebar } from "./hooks/useSidebar.js";
 import { useKeypad } from "../lib/keypad-context.js";
 import { TreeItem } from "./partials/TreeItem.js";
 import { SidebarLink, SidebarSection } from "./partials/SidebarLink.js";
-import { IconButton } from "../ui/IconButton.js";
-import { MenuButton } from "../ui/MenuButton.js";
-import { Popover } from "../ui/Popover.js";
 import { spacePath } from "../lib/host-router.js";
 
 /**
@@ -31,20 +29,23 @@ export function Sidebar({ onSearch, onCollapse }: { onSearch: () => void; onColl
             </span>
           </span>
         </div>
-        <IconButton title="Collapse sidebar" onClick={onCollapse}>
+        <IconButton label="Collapse sidebar" onClick={onCollapse}>
           <PanelLeftClose size={16} />
         </IconButton>
       </div>
 
       <div className="px-2">
-        <button
+        <Button
           type="button"
+          variant="control"
+          size="xs"
+          width="full"
           onClick={onSearch}
-          className="mb-1 flex h-[30px] w-full items-center gap-2 rounded-md border border-outline bg-paper/70 px-2 text-[13px] text-ink-muted hover:bg-paper"
+          className="mb-1 h-[30px] gap-2 rounded-md border-outline bg-paper/70 px-2 text-[13px] font-normal text-ink-muted hover:bg-paper"
         >
           <Search size={14} /> <span className="flex-1 text-left">Search</span>
           <kbd className="font-sans text-[11px]">{mod}K</kbd>
-        </button>
+        </Button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
@@ -54,22 +55,22 @@ export function Sidebar({ onSearch, onCollapse }: { onSearch: () => void; onColl
             title={section.name}
             titleTo={spacePath(section.spaceId)}
             action={
-              <Popover
+              <PopoverMenu
                 trigger={
-                  <IconButton size="sm" title={`New in ${section.name}`}>
+                  <IconButton size="sm" label={`New in ${section.name}`}>
                     <Plus size={14} />
                   </IconButton>
                 }
               >
                 <div className="w-[190px] p-1">
-                  <MenuButton icon={<FileText size={14} />} onClick={() => void s.newDoc(section.spaceId)}>
+                  <MenuItem icon={<FileText size={14} />} onClick={() => void s.newDoc(section.spaceId)}>
                     New page
-                  </MenuButton>
-                  <MenuButton icon={<Database size={14} />} onClick={() => void s.newDatabase(section.spaceId)}>
+                  </MenuItem>
+                  <MenuItem icon={<Database size={14} />} onClick={() => void s.newDatabase(section.spaceId)}>
                     New database
-                  </MenuButton>
+                  </MenuItem>
                 </div>
-              </Popover>
+              </PopoverMenu>
             }
           >
             {section.favorites.length ? (
@@ -95,13 +96,15 @@ export function Sidebar({ onSearch, onCollapse }: { onSearch: () => void; onColl
         <SidebarLink to="/trash" icon={<Trash2 size={15} />}>
           Trash
         </SidebarLink>
-        <button
+        <Button
           type="button"
+          size="compact"
+          width="full"
           onClick={() => void s.newDoc(activeSpaceId)}
-          className="mt-1 flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-ink text-[13px] font-semibold text-paper hover:opacity-90"
+          className="mt-1 h-8 gap-1.5 rounded-md text-[13px] font-semibold hover:opacity-90"
         >
           <Plus size={15} strokeWidth={2.5} /> New doc
-        </button>
+        </Button>
       </div>
     </aside>
   );

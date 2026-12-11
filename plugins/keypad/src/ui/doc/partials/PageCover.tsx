@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { AssetImage, isAssetRef } from "../../lib/assets.js";
 import { useAssetUrlFetcher } from "../../lib/keypad-context.js";
 import { ImageUp, Shuffle, Trash2 } from "lucide-react";
+import { Button } from "@twodb/blocks";
 
 export const COVER_PRESETS = [
   "linear-gradient(120deg, var(--ion) 0%, var(--tritium) 100%)",
@@ -40,14 +41,16 @@ export function PageCover({
             { icon: <ImageUp size={13} />, label: "Upload", run: () => file.current?.click() },
             { icon: <Trash2 size={13} />, label: "Remove", run: () => onChange(null) },
           ].map((b) => (
-            <button
+            <Button
               key={b.label}
               type="button"
+              variant="ghost"
+              size="xs"
               onClick={b.run}
-              className="flex h-7 items-center gap-1 rounded-md bg-paper/90 px-2 text-[12px] font-medium text-ink backdrop-blur hover:bg-paper"
+              className="h-7 gap-1 rounded-md border-transparent bg-paper/90 px-2 text-[12px] font-medium text-ink backdrop-blur hover:bg-paper"
             >
               {b.icon} {b.label}
-            </button>
+            </Button>
           ))}
           <input
             ref={file}

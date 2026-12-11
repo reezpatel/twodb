@@ -1,9 +1,8 @@
+import { Button, EmojiPicker, PopoverMenu, randomEmoji } from "@twodb/blocks";
 import { Smile } from "lucide-react";
 import type { RecordDetail } from "../../shared/model.js";
 import { useGarden } from "../lib/queries.js";
 import { useSearchParams } from "../lib/usePeek.js";
-import { Popover } from "../ui/Popover.js";
-import { EmojiPicker, randomEmoji } from "../ui/EmojiPicker.js";
 import { PageTitle } from "../doc/partials/PageTitle.js";
 import { DatabaseView } from "./DatabaseView.js";
 
@@ -26,26 +25,28 @@ export function DatabasePage({ record }: { record: RecordDetail }) {
         ) : (
           <>
             {record.icon ? (
-              <Popover
+              <PopoverMenu
                 trigger={
-                  <button type="button" className="mb-1 flex size-14 items-center justify-center rounded-lg text-[44px] hover:bg-ink/[0.05]">
+                  <Button type="button" variant="ghost" size="sm" className="mb-1 size-14 rounded-lg p-0 text-[44px] font-normal">
                     {record.icon}
-                  </button>
+                  </Button>
                 }
               >
                 <EmojiPicker
                   onPick={(icon) => void garden.patchRecord(record.id, { icon })}
                   onRemove={() => void garden.patchRecord(record.id, { icon: null })}
                 />
-              </Popover>
+              </PopoverMenu>
             ) : (
-              <button
+              <Button
                 type="button"
+                variant="quiet"
+                size="xs"
                 onClick={() => void garden.patchRecord(record.id, { icon: randomEmoji() })}
-                className="mb-1 flex h-7 items-center gap-1 rounded-md px-1.5 text-[13px] text-ink-muted opacity-0 hover:bg-ink/[0.05] group-hover/head:opacity-100"
+                className="mb-1 opacity-0 group-hover/head:opacity-100"
               >
                 <Smile size={14} /> Add icon
-              </button>
+              </Button>
             )}
             <PageTitle
               value={record.title}

@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import type { Field, RecordRef } from "../../../shared/model.js";
-import { cn } from "@twodb/blocks";
+import { Button, cn } from "@twodb/blocks";
 import { formatDate, formatNumber, optionOf } from "../../lib/format.js";
 import { RecordIcon } from "../../ui/RecordIcon.js";
 import { OptionPill } from "./OptionPill.js";
@@ -98,18 +98,20 @@ export function CellDisplay({ field, value, relations, wrap, onOpenRecord }: Cel
           {(value as string[]).map((id) => {
             const r = relations?.[id];
             return (
-              <button
+              <Button
                 key={id}
                 type="button"
+                variant="link"
+                size="xs"
+                className="max-w-[220px] gap-1 rounded px-0.5 py-0 text-[13px]"
                 onClick={(e) => {
                   e.stopPropagation();
                   onOpenRecord?.(id);
                 }}
-                className="inline-flex max-w-[220px] shrink-0 items-center gap-1 rounded px-0.5 text-[13px] underline decoration-outline underline-offset-2 hover:bg-ink/[0.05]"
               >
                 <RecordIcon icon={r?.icon} kind="page" size={13} />
                 <span className="truncate">{r?.title || "Untitled"}</span>
-              </button>
+              </Button>
             );
           })}
         </span>

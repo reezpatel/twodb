@@ -1,8 +1,8 @@
+import { Button, Checkbox, MenuItem, MenuLabel, MenuSeparator } from "@twodb/blocks";
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import type { Field, UserFieldType } from "../../../shared/model.js";
 import { useGarden } from "../../lib/queries.js";
-import { MenuButton, MenuLabel, MenuSeparator } from "../../ui/MenuButton.js";
 import { FieldIcon, TYPE_MENU, typeLabel } from "./fieldMeta.js";
 import { DatabasePicker } from "./config/DatabasePicker.js";
 
@@ -22,9 +22,9 @@ export function AddFieldMenu({ databaseId, onCreated }: { databaseId: string; on
     return (
       <div>
         <div className="p-1">
-          <MenuButton icon={<ChevronLeft size={14} />} onClick={() => setStep("type")}>
+          <MenuItem icon={<ChevronLeft size={14} />} onClick={() => setStep("type")}>
             Relation to…
-          </MenuButton>
+          </MenuItem>
         </div>
         <DatabasePicker
           databaseId={databaseId}
@@ -44,16 +44,12 @@ export function AddFieldMenu({ databaseId, onCreated }: { databaseId: string; on
         </div>
         <label className="flex items-center justify-between">
           Show on {target.title || "Untitled"} (two-way)
-          <input
-            type="checkbox"
-            checked={twoWay && target.id !== databaseId}
-            disabled={target.id === databaseId}
-            onChange={(e) => setTwoWay(e.target.checked)}
-            className="accent-[var(--ion-deep)]"
-          />
+          <Checkbox checked={twoWay && target.id !== databaseId} disabled={target.id === databaseId} onCheckedChange={(c) => setTwoWay(c === true)} className="size-4" />
         </label>
-        <button
+        <Button
           type="button"
+          size="sm"
+          width="full"
           onClick={() =>
             void create("relation", {
               name: target.title || "Relation",
@@ -61,10 +57,9 @@ export function AddFieldMenu({ databaseId, onCreated }: { databaseId: string; on
               twoWay: twoWay && target.id !== databaseId,
             })
           }
-          className="h-7 w-full rounded-md bg-ink font-semibold text-paper"
         >
           Add relation
-        </button>
+        </Button>
       </div>
     );
 
@@ -75,9 +70,9 @@ export function AddFieldMenu({ databaseId, onCreated }: { databaseId: string; on
           {i > 0 ? <MenuSeparator /> : null}
           <MenuLabel>{g.group}</MenuLabel>
           {g.types.map((t) => (
-            <MenuButton key={t} icon={<FieldIcon type={t} />} onClick={() => (t === "relation" ? setStep("target") : void create(t))}>
+            <MenuItem key={t} icon={<FieldIcon type={t} />} onClick={() => (t === "relation" ? setStep("target") : void create(t))}>
               {typeLabel(t)}
-            </MenuButton>
+            </MenuItem>
           ))}
         </div>
       ))}

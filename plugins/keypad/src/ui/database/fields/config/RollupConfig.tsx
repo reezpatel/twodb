@@ -1,3 +1,4 @@
+import { Select } from "@twodb/blocks";
 import type { Field, FieldConfig, RollupFn } from "../../../../shared/model.js";
 import { ROLLUP_FNS } from "../../../../shared/model.js";
 import { useDatabase } from "../../../lib/queries.js";
@@ -23,8 +24,6 @@ const FN_LABELS: Record<RollupFn, string> = {
   latest: "Latest date",
 };
 
-const sel = "h-7 w-full rounded-md border border-outline bg-paper px-1.5 text-[13px] outline-none focus:border-ion-deep";
-
 export function RollupConfig({ field, fields, onSave }: { field: Field; fields: Field[]; onSave: (config: FieldConfig) => void }) {
   const cfg = field.config.rollup;
   const relations = fields.filter((f) => f.type === "relation");
@@ -45,34 +44,34 @@ export function RollupConfig({ field, fields, onSave }: { field: Field; fields: 
     <div className="space-y-2 px-2 py-2">
       <label className="block text-[11.5px] font-semibold text-ink-muted">
         Relation
-        <select className={sel} value={cfg?.relationFieldId ?? ""} onChange={(e) => save({ relationFieldId: e.target.value, targetFieldId: "title" })}>
+        <Select size="sm" value={cfg?.relationFieldId ?? ""} onChange={(e) => save({ relationFieldId: e.target.value, targetFieldId: "title" })}>
           <option value="">Select…</option>
           {relations.map((r) => (
             <option key={r.id} value={r.id}>
               {r.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="block text-[11.5px] font-semibold text-ink-muted">
         Property
-        <select className={sel} value={cfg?.targetFieldId ?? ""} disabled={!relation} onChange={(e) => save({ targetFieldId: e.target.value })}>
+        <Select size="sm" value={cfg?.targetFieldId ?? ""} disabled={!relation} onChange={(e) => save({ targetFieldId: e.target.value })}>
           {(target.data?.fields ?? []).map((f) => (
             <option key={f.id} value={f.id}>
               {f.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="block text-[11.5px] font-semibold text-ink-muted">
         Calculate
-        <select className={sel} value={cfg?.fn ?? "show_original"} disabled={!relation} onChange={(e) => save({ fn: e.target.value as RollupFn })}>
+        <Select size="sm" value={cfg?.fn ?? "show_original"} disabled={!relation} onChange={(e) => save({ fn: e.target.value as RollupFn })}>
           {ROLLUP_FNS.map((fn) => (
             <option key={fn} value={fn}>
               {FN_LABELS[fn]}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {field.error ? <p className="text-[12px] text-destructive">{field.error}</p> : null}
     </div>

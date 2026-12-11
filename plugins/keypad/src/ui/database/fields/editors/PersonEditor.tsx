@@ -1,3 +1,4 @@
+import { Input, MenuItem } from "@twodb/blocks";
 import { createContext, useContext, useMemo, useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { personSuggestions } from "./person-suggestions.js";
@@ -36,7 +37,8 @@ export function PersonEditor({ value, onChange, fieldId }: { value: unknown; onC
   };
   return (
     <div className="w-[240px] p-1">
-      <input
+      <Input
+        size="sm"
         autoFocus
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
@@ -44,24 +46,22 @@ export function PersonEditor({ value, onChange, fieldId }: { value: unknown; onC
           if (e.key === "Enter") (e.preventDefault(), add(draft));
         }}
         placeholder="Type a name…"
-        className="mb-1 h-7 w-full rounded-md border border-outline bg-paper px-2 text-[13px] outline-none focus:border-ion-deep"
+        className="mb-1"
       />
       {options.map((name) => (
-        <button
+        <MenuItem
           key={name}
-          type="button"
+          icon={<span className="flex size-5 items-center justify-center rounded-full bg-ion/50 text-[10px] font-semibold uppercase text-ink">{name.slice(0, 1)}</span>}
+          trailing={selected.includes(name) ? <Check size={14} /> : undefined}
           onClick={() => toggle(name)}
-          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-ink/[0.06]"
         >
-          <span className="flex size-5 items-center justify-center rounded-full bg-ion/50 text-[10px] font-semibold uppercase">{name.slice(0, 1)}</span>
-          <span className="min-w-0 flex-1 truncate text-left">{name}</span>
-          {selected.includes(name) ? <Check size={14} className="text-ink-muted" /> : null}
-        </button>
+          {name}
+        </MenuItem>
       ))}
       {draft.trim() && !options.includes(draft.trim()) ? (
-        <button type="button" onClick={() => add(draft)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-ink/[0.06]">
-          <Plus size={14} className="text-ink-muted" /> <span className="truncate">Add “{draft.trim()}”</span>
-        </button>
+        <MenuItem icon={<Plus size={14} />} onClick={() => add(draft)}>
+          Add “{draft.trim()}”
+        </MenuItem>
       ) : null}
       {!options.length && !draft.trim() ? <div className="px-2 py-1.5 text-[13px] text-ink-muted">Type a name to assign someone</div> : null}
     </div>

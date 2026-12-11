@@ -1,5 +1,5 @@
 import type { SelectOption } from "../../../shared/model.js";
-import { cn } from "@twodb/blocks";
+import { IconButton, cn } from "@twodb/blocks";
 import { OPTION_BG } from "../../lib/format.js";
 
 export function OptionPill({ option, className, onRemove }: { option: Pick<SelectOption, "name" | "color">; className?: string; onRemove?: () => void }) {
@@ -10,14 +10,9 @@ export function OptionPill({ option, className, onRemove }: { option: Pick<Selec
     >
       <span className="truncate">{option.name}</span>
       {onRemove ? (
-        <button
-          type="button"
-          className="-mr-0.5 text-ink-muted hover:text-ink"
-          onClick={(e) => (e.stopPropagation(), onRemove())}
-          aria-label={`Remove ${option.name}`}
-        >
+        <IconButton size="sm" label={`Remove ${option.name}`} className="-mr-1.5 -my-1 size-4 hover:bg-transparent" onClick={(e) => (e.stopPropagation(), onRemove())}>
           ×
-        </button>
+        </IconButton>
       ) : null}
     </span>
   );

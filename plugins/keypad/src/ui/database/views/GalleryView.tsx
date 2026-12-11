@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import { Button } from "@twodb/blocks";
 import type { Row } from "../../../shared/model.js";
 import type { DatabaseViewModel } from "../hooks/useDatabaseView.js";
 import { RowCard } from "../partials/RowCard.js";
@@ -39,13 +40,15 @@ export function GalleryView({ m }: { m: DatabaseViewModel }) {
           cover={showCover ? <Cover row={r} height={COVER_H[size]} /> : undefined}
         />
       ))}
-      <button
+      <Button
         type="button"
+        variant="dashed"
+        size="xs"
         onClick={() => void m.addRow({}, { open: true })}
-        className="flex min-h-[90px] items-center justify-center gap-1.5 rounded-[9px] border border-dashed border-outline text-[13px] text-ink-muted hover:bg-ink/[0.03] hover:text-ink"
+        className="h-auto min-h-[90px] gap-1.5 rounded-[9px] text-[13px] hover:bg-ink/[0.03]"
       >
         <Plus size={15} /> New page
-      </button>
+      </Button>
     </div>
   );
 }

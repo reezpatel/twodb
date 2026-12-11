@@ -1,7 +1,6 @@
+import { Button, IconButton, Select } from "@twodb/blocks";
 import { Plus, Trash2 } from "lucide-react";
 import type { Field, SortSpec } from "../../../shared/model.js";
-
-const sel = "h-7 min-w-0 rounded-md border border-outline bg-paper px-1.5 text-[13px] outline-none focus:border-ion-deep";
 
 export function SortPopover({ fields, sorts, onSave }: { fields: Field[]; sorts: SortSpec[]; onSave: (s: SortSpec[]) => void }) {
   const set = (i: number, s: SortSpec | null) => onSave(s ? sorts.map((x, j) => (j === i ? s : x)) : sorts.filter((_, j) => j !== i));
@@ -11,30 +10,26 @@ export function SortPopover({ fields, sorts, onSave }: { fields: Field[]; sorts:
       {sorts.length === 0 ? <div className="px-1 py-1.5 text-[13px] text-ink-muted">No sorts applied</div> : null}
       {sorts.map((s, i) => (
         <div key={`${s.fieldId}-${i}`} className="flex items-center gap-1.5 py-1">
-          <select className={`${sel} flex-1`} value={s.fieldId} onChange={(e) => set(i, { ...s, fieldId: e.target.value })}>
+          <Select size="sm" value={s.fieldId} onChange={(e) => set(i, { ...s, fieldId: e.target.value })}>
             {fields.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
               </option>
             ))}
-          </select>
-          <select className={`${sel} w-[120px]`} value={s.direction} onChange={(e) => set(i, { ...s, direction: e.target.value as "asc" | "desc" })}>
+          </Select>
+          <Select size="sm" span="sm" value={s.direction} onChange={(e) => set(i, { ...s, direction: e.target.value as "asc" | "desc" })}>
             <option value="asc">Ascending</option>
             <option value="desc">Descending</option>
-          </select>
-          <button type="button" onClick={() => set(i, null)} className="text-ink-muted hover:text-destructive" aria-label="Remove sort">
+          </Select>
+          <IconButton variant="danger" size="sm" label="Remove sort" onClick={() => set(i, null)}>
             <Trash2 size={14} />
-          </button>
+          </IconButton>
         </div>
       ))}
       {unused.length ? (
-        <button
-          type="button"
-          onClick={() => onSave([...sorts, { fieldId: unused[0].id, direction: "asc" }])}
-          className="mt-1 flex items-center gap-1 rounded-md px-2 py-1 text-[13px] text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
-        >
+        <Button type="button" variant="quiet" size="xs" className="gap-1 rounded-md px-2 py-1 text-[13px]" onClick={() => onSave([...sorts, { fieldId: unused[0].id, direction: "asc" }])}>
           <Plus size={14} /> Add sort
-        </button>
+        </Button>
       ) : null}
     </div>
   );

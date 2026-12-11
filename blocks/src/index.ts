@@ -290,10 +290,6 @@ export { InlineEdit } from "./components/decode/inline-edit";
 // Layer-derived
 
 // Keypad-derived
-export { MenuItem, MenuToggle, MenuSeparator, MenuLabel, menuItemVariants, type MenuItemProps } from "./components/ui/menu/menu";
-export { PopoverMenu, type PopoverMenuProps } from "./components/ui/popover/popover-menu";
-export { PopoverSearch } from "./components/ui/popover/popover-search";
-export { EmojiPicker, randomEmoji } from "./components/keypad/emoji-picker";
 export {
   SessionRow,
   SessionMarkerBadge,
@@ -372,3 +368,9 @@ export {
 
 // Fincal-derived
 } from "./components/fincal/fincal-parts";
+
+// Keypad-derived
+export { MenuItem, MenuToggle, MenuSeparator, MenuLabel, menuItemVariants, type MenuItemProps } from "./components/ui/menu/menu";
+export { PopoverMenu, type PopoverMenuProps } from "./components/ui/popover/popover-menu";
+export { PopoverSearch } from "./components/ui/popover/popover-search";
+export { EmojiPicker, randomEmoji } from "./components/keypad/emoji-picker";

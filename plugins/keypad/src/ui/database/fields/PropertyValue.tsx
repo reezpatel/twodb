@@ -1,7 +1,6 @@
 import { forwardRef, useEffect, useRef, useState, type HTMLAttributes } from "react";
 import type { Field, RecordRef } from "../../../shared/model.js";
-import { cn } from "@twodb/blocks";
-import { Popover } from "../../ui/Popover.js";
+import { Input, PopoverMenu, cn } from "@twodb/blocks";
 import { CellDisplay } from "./CellDisplay.js";
 import { isEditable } from "./fieldMeta.js";
 import { OptionSelect } from "./editors/OptionSelect.js";
@@ -93,9 +92,9 @@ export function PropertyValue({
   })();
 
   return (
-    <Popover open={editing} onOpenChange={setEditing} trigger={<Clickable className={box}>{placeholder ?? display}</Clickable>}>
+    <PopoverMenu open={editing} onOpenChange={setEditing} trigger={<Clickable className={box}>{placeholder ?? display}</Clickable>}>
       {editor}
-    </Popover>
+    </PopoverMenu>
   );
 }
 
@@ -134,8 +133,10 @@ function InlineInput({ field, value, variant, onDone }: { field: Field; value: u
     return onDone(t === (value ?? "") ? undefined : t || null);
   };
   return (
-    <input
+    <Input
       ref={ref}
+      size="xs"
+      appearance="bare"
       autoFocus
       inputMode={field.type === "number" ? "decimal" : undefined}
       value={draft}
@@ -146,10 +147,8 @@ function InlineInput({ field, value, variant, onDone }: { field: Field; value: u
         if (e.key === "Escape") onDone(undefined);
       }}
       className={cn(
-        "w-full min-w-0 bg-paper text-[13.5px] text-ink outline-none",
-        variant === "cell"
-          ? "min-h-[34px] px-2 py-1 shadow-[inset_0_0_0_2px_var(--ion-deep)]"
-          : "min-h-[30px] rounded-md px-2 py-1 shadow-[inset_0_0_0_1.5px_var(--ion-deep)]",
+        "h-auto min-w-0 bg-paper px-2 py-1 text-[13.5px]",
+        variant === "cell" ? "min-h-[34px] rounded-none shadow-[inset_0_0_0_2px_var(--ion-deep)]" : "min-h-[30px] rounded-md shadow-[inset_0_0_0_1.5px_var(--ion-deep)]",
       )}
     />
   );

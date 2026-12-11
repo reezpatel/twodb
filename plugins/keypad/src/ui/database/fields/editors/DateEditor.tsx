@@ -1,3 +1,4 @@
+import { Button, Input } from "@twodb/blocks";
 import type { Field } from "../../../../shared/model.js";
 import { dayKey } from "../../../lib/format.js";
 
@@ -19,27 +20,21 @@ export function DateEditor({ field, value, onChange }: { field: Field; value: un
   };
   return (
     <div className="w-[250px] p-2">
-      <input
-        autoFocus
-        type={withTime ? "datetime-local" : "date"}
-        value={local}
-        onChange={(e) => set(e.target.value)}
-        className="h-8 w-full rounded-md border border-outline bg-paper px-2 text-[13px] outline-none focus:border-ion-deep"
-      />
+      <Input size="sm" autoFocus type={withTime ? "datetime-local" : "date"} value={local} onChange={(e) => set(e.target.value)} />
       <div className="mt-2 flex flex-wrap gap-1">
         {[
           ["Today", 0],
           ["Tomorrow", 1],
           ["Next week", 7],
         ].map(([l, o]) => (
-          <button key={l} type="button" onClick={() => quick(o as number)} className="rounded-md bg-ink/[0.05] px-2 py-1 text-xs hover:bg-ink/[0.1]">
+          <Button key={l} type="button" variant="soft" size="xs" onClick={() => quick(o as number)}>
             {l}
-          </button>
+          </Button>
         ))}
         {d ? (
-          <button type="button" onClick={() => onChange(null)} className="ml-auto rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-ink/[0.06]">
+          <Button type="button" variant="quiet" size="xs" className="ml-auto" onClick={() => onChange(null)}>
             Clear
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>
