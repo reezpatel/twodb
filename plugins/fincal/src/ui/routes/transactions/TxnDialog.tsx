@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Field, Input, SegmentedControl, Select } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useAccounts, useApiMutation, useCategories, useEnvelopes, usePayees } from "../../lib/queries";
 import { del, patch, post } from "../../lib/api";
 import { PAY_METHODS } from "../../lib/meta";
 import { titleCase, todayIso } from "../../lib/format";
-import { errMsg, Field, Segmented, selectCls } from "../../components/Ui";
+import { errMsg } from "../../lib/errMsg";
 import type { Txn, TxnKind } from "../../lib/types";
 
 interface Props {
@@ -78,16 +78,16 @@ export function TxnDialog({ open, onOpenChange, txn, defaults }: Props) {
             save.mutate(undefined, { onError: (er) => setError(errMsg(er)) });
           }}
         >
-          <Segmented
+          <SegmentedControl
             value={kind}
             onChange={(k) => {
               setKind(k);
               setCategoryId("");
             }}
             options={[
-              { id: "expense", label: "Expense" },
-              { id: "income", label: "Income" },
-              { id: "transfer", label: "Transfer / card payment" },
+              { value: "expense", label: "Expense" },
+              { value: "income", label: "Income" },
+              { value: "transfer", label: "Transfer / card payment" },
             ]}
           />
           <div className="flex gap-3">
@@ -100,17 +100,17 @@ export function TxnDialog({ open, onOpenChange, txn, defaults }: Props) {
           </div>
           <div className="flex gap-3">
             <Field label={kind === "transfer" ? "From" : "Account"} className="flex-1">
-              <select className={selectCls} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+              <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             {kind === "transfer" ? (
               <Field label="To" className="flex-1">
-                <select className={selectCls} value={toAccountId} onChange={(e) => setToAccountId(e.target.value)}>
+                <Select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)}>
                   <option value="">Select…</option>
                   {accounts
                     .filter((a) => a.id !== accountId)
@@ -119,18 +119,18 @@ export function TxnDialog({ open, onOpenChange, txn, defaults }: Props) {
                         {a.name}
                       </option>
                     ))}
-                </select>
+                </Select>
               </Field>
             ) : (
               <Field label="Category" className="flex-1">
-                <select className={selectCls} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                   <option value="">Uncategorized</option>
                   {cats.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
             )}
           </div>
@@ -150,27 +150,27 @@ export function TxnDialog({ open, onOpenChange, txn, defaults }: Props) {
                 </datalist>
               </Field>
               <Field label="Method" className="w-40">
-                <select className={selectCls} value={method} onChange={(e) => setMethod(e.target.value)}>
+                <Select value={method} onChange={(e) => setMethod(e.target.value)}>
                   <option value="">—</option>
                   {PAY_METHODS.map((m) => (
                     <option key={m} value={m}>
                       {titleCase(m)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
             </div>
           ) : null}
           {kind === "expense" && envs?.items.length ? (
             <Field label="Spend from envelope">
-              <select className={selectCls} value={envelopeId} onChange={(e) => setEnvelopeId(e.target.value)}>
+              <Select value={envelopeId} onChange={(e) => setEnvelopeId(e.target.value)}>
                 <option value="">None</option>
                 {envs.items.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
           ) : null}
           <div className="flex gap-3">

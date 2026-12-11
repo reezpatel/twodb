@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, ColorDot, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, FincalPillNav, MeterBar, SectionCard, StatCard } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useHoldings } from "../../lib/queries";
 import { assetMeta, GROUP_COLORS } from "../../lib/meta";
 import { dateLabel, pct } from "../../lib/format";
-import { amountCls, EmptyState, Page, PageHeader, Progress, Section, Spinner, Stat, Swatch } from "../../components/Ui";
 import { Donut } from "../../components/Charts";
 import { HoldingDialog } from "./HoldingDialog";
 import { PricesDialog, TradeDialog } from "./TradeDialogs";
@@ -25,7 +24,7 @@ export function InvestmentsPage() {
     for (const c of data?.summary.byClass ?? []) m.set(c.group, (m.get(c.group) ?? 0) + c.value);
     return [...m].map(([name, value]) => ({ name, value, color: GROUP_COLORS[name] ?? "#9ca3af" }));
   }, [data]);
-  if (isLoading || !data) return <Spinner />;
+  if (isLoading || !data) return <FincalLoading />;
   const s = data.summary;
   const items = data.items.filter((h) => group === "all" || assetMeta(h.assetClass).group === group);
   const priced = data.items.filter((h) => assetMeta(h.assetClass).kind === "priced");
@@ -34,8 +33,8 @@ export function InvestmentsPage() {
     .sort((a, b) => a.daysToMaturity! - b.daysToMaturity!);
 
   return (
-    <Page wide>
-      <PageHeader
+    <FincalPageBody width="wide">
+      <FincalPageHeader
         title="Investments"
         subtitle="Stocks, mutual funds, metals, FDs, RDs, PPF/EPF/NPS and more"
         actions={
@@ -56,33 +55,33 @@ export function InvestmentsPage() {
       {!data.items.length ? (
         <EmptyState
           title="No investments yet"
-          hint="Add holdings to see allocation, gains and your total net worth. FDs and RDs are valued automatically from their terms."
+          description="Add holdings to see allocation, gains and your total net worth. FDs and RDs are valued automatically from their terms."
           action={<Button onClick={() => setCreating(true)}>Add your first investment</Button>}
         />
       ) : (
         <>
           <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Current value" value={money(s.value)} />
-            <Stat label="Invested" value={money(s.invested)} />
-            <Stat label="Gain / loss" value={money(s.gain)} tone={s.gain >= 0 ? "good" : "bad"} sub={`${s.gain >= 0 ? "+" : ""}${pct(s.gainPct)} overall`} />
-            <Stat label="Holdings" value={String(data.items.length)} sub={`${groups.length} asset groups`} />
+            <StatCard label="Current value" value={money(s.value)} />
+            <StatCard label="Invested" value={money(s.invested)} />
+            <StatCard label="Gain / loss" value={money(s.gain)} tone={s.gain >= 0 ? "good" : "bad"} sub={`${s.gain >= 0 ? "+" : ""}${pct(s.gainPct)} overall`} />
+            <StatCard label="Holdings" value={String(data.items.length)} sub={`${groups.length} asset groups`} />
           </div>
           <div className="mb-6 grid gap-4 lg:grid-cols-3">
-            <Section title="Allocation">
+            <SectionCard title="Allocation">
               <div className="flex items-center gap-5">
                 <Donut size={140} slices={groups} />
                 <ul className="min-w-0 flex-1 space-y-1.5 text-sm">
                   {groups.map((g) => (
                     <li key={g.name} className="flex items-center gap-2">
-                      <Swatch color={g.color} />
+                      <ColorDot color={g.color} />
                       <span className="flex-1 truncate">{g.name}</span>
                       <span className="tabular-nums text-ink-muted">{pct((g.value / Math.max(1, s.value)) * 100, 0)}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-            </Section>
-            <Section title="Maturing in the next 90 days" className="lg:col-span-2">
+            </SectionCard>
+            <SectionCard title="Maturing in the next 90 days" span="wide">
               {!upcoming.length ? (
                 <p className="text-sm text-ink-muted">No FDs or RDs maturing soon.</p>
               ) : (
@@ -101,19 +100,15 @@ export function InvestmentsPage() {
                   ))}
                 </ul>
               )}
-            </Section>
+            </SectionCard>
           </div>
 
-          <div className="mb-3 flex flex-wrap gap-1.5">
-            {["all", ...groups.map((g) => g.name)].map((g) => (
-              <button
-                key={g}
-                onClick={() => setGroup(g)}
-                className={`rounded-full border px-3 py-1 text-sm ${group === g ? "border-outline bg-stone font-medium" : "border-transparent text-ink-muted hover:bg-paper-grid"}`}
-              >
-                {g === "all" ? "All" : g}
-              </button>
-            ))}
+          <div className="mb-3">
+            <FincalPillNav
+              options={["all", ...groups.map((g) => g.name)].map((g) => ({ value: g, label: g === "all" ? "All" : g }))}
+              value={group}
+              onChange={setGroup}
+            />
           </div>
           <div className="overflow-x-auto rounded-md border border-outline bg-card">
             <table className="w-full min-w-[720px] text-sm">
@@ -161,14 +156,14 @@ export function InvestmentsPage() {
                                 {h.maturityValue ? ` → ${money(h.maturityValue)}` : ""}
                               </div>
                             ) : null}
-                            {h.progress !== null ? <Progress className="mt-1 ml-auto w-24" pct={h.progress * 100} /> : null}
+                            {h.progress !== null ? <MeterBar offset="xs" span="compact" pct={h.progress * 100} /> : null}
                           </>
                         ) : null}
                         {m.kind === "manual" ? "manual value" : null}
                       </td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{money(h.invested)}</td>
                       <td className="px-3 py-2.5 text-right font-medium tabular-nums">{money(h.value)}</td>
-                      <td className={`px-3 py-2.5 text-right tabular-nums ${amountCls(h.gain)}`}>
+                      <td className={`px-3 py-2.5 text-right tabular-nums `}>
                         {h.gain >= 0 ? "+" : ""}
                         {money(h.gain)}
                         <div className="text-xs">{pct(h.gainPct)}</div>
@@ -195,6 +190,6 @@ export function InvestmentsPage() {
       {editing ? <HoldingDialog open onOpenChange={(o) => !o && setEditing(null)} holding={editing} key={editing.id} /> : null}
       {trading ? <TradeDialog holding={trading} onClose={() => setTrading(null)} key={trading.id} /> : null}
       {pricing ? <PricesDialog holdings={priced} onClose={() => setPricing(false)} /> : null}
-    </Page>
+    </FincalPageBody>
   );
 }

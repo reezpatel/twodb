@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Textarea } from "@twodb/blocks";
+import { Button, ColorPalette, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Field, Input, Select, Textarea } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useApiMutation } from "../../lib/queries";
 import { del, patch, post } from "../../lib/api";
 import { PALETTE } from "../../lib/meta";
-import { errMsg, Field, selectCls } from "../../components/Ui";
+import { errMsg } from "../../lib/errMsg";
 import type { Goal } from "../../lib/types";
 
 export function GoalDialog({ open, onOpenChange, goal }: { open: boolean; onOpenChange: (o: boolean) => void; goal?: Goal }) {
@@ -44,12 +44,12 @@ export function GoalDialog({ open, onOpenChange, goal }: { open: boolean; onOpen
               <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Emergency fund, Car, Down payment…" />
             </Field>
             <Field label="Type" className="w-36">
-              <select className={selectCls} value={kind} onChange={(e) => setKind(e.target.value)}>
+              <Select value={kind} onChange={(e) => setKind(e.target.value)}>
                 <option value="savings">Savings</option>
                 <option value="emergency">Emergency</option>
                 <option value="retirement">Retirement</option>
                 <option value="other">Other</option>
-              </select>
+              </Select>
             </Field>
           </div>
           <div className="flex gap-3">
@@ -64,18 +64,7 @@ export function GoalDialog({ open, onOpenChange, goal }: { open: boolean; onOpen
             <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
           <Field label="Colour">
-            <div className="flex flex-wrap gap-2">
-              {PALETTE.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-label={c}
-                  onClick={() => setColor(c)}
-                  className={`size-6 rounded-full ring-offset-2 ${color === c ? "ring-2 ring-ink" : ""}`}
-                  style={{ background: c }}
-                />
-              ))}
-            </div>
+            <ColorPalette colors={PALETTE} value={color} onChange={setColor} />
           </Field>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <DialogFooter>

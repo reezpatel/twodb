@@ -1,9 +1,8 @@
 import { Outlet } from "../../lib/host-router";
-import { NavSidebar, AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, NavSidebarToggle } from "@twodb/blocks";
+import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, NavSidebar, NavSidebarToggle, Select } from "@twodb/blocks";
 import { useShellNav } from "./useShellNav";
 import { useSidebarToggle } from "../../lib/useSidebarToggle";
 import { useSpaces } from "../../lib/queries";
-import { selectCls } from "../../components/Ui";
 import { useRouter, useNavigate } from "../../lib/host-router";
 
 /**
@@ -27,8 +26,8 @@ export function Shell({ children }: { children?: React.ReactNode }) {
           <AppShellHeader className="h-12 gap-3 border-b border-outline px-6 text-sm">
             <NavSidebarToggle open={navOpen} onToggle={toggleNav} aria-label={navOpen ? "Hide navigation" : "Show navigation"} />
             {spaceId ? (
-              <select
-                className={`${selectCls} !w-auto`}
+              <Select
+                span="auto"
                 value={spaceId}
                 onChange={(e) => {
                   localStorage.setItem("fincal.space", e.target.value);
@@ -41,7 +40,7 @@ export function Shell({ children }: { children?: React.ReactNode }) {
                     {s.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             ) : null}
           </AppShellHeader>
           <AppShellContent>{children ?? <Outlet />}</AppShellContent>

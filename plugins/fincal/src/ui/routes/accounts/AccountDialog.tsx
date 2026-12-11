@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Switch } from "@twodb/blocks";
+import { Button, ColorPalette, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Field, Input, Select, Switch } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useApiMutation } from "../../lib/queries";
 import { del, patch, post } from "../../lib/api";
 import { ACCOUNT_TYPES, PALETTE } from "../../lib/meta";
-import { errMsg, Field, selectCls } from "../../components/Ui";
+import { errMsg } from "../../lib/errMsg";
 import type { Account } from "../../lib/types";
 
 export function AccountDialog({ open, onOpenChange, account }: { open: boolean; onOpenChange: (o: boolean) => void; account?: Account }) {
@@ -64,13 +64,13 @@ export function AccountDialog({ open, onOpenChange, account }: { open: boolean; 
               <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="HDFC Savings" />
             </Field>
             <Field label="Type" className="w-44">
-              <select className={selectCls} value={type} onChange={(e) => setType(e.target.value as Account["type"])}>
+              <Select value={type} onChange={(e) => setType(e.target.value as Account["type"])}>
                 {ACCOUNT_TYPES.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
           </div>
           <div className="flex gap-3">
@@ -95,18 +95,7 @@ export function AccountDialog({ open, onOpenChange, account }: { open: boolean; 
             </div>
           ) : null}
           <Field label="Colour">
-            <div className="flex flex-wrap gap-2">
-              {PALETTE.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-label={c}
-                  onClick={() => setColor(c)}
-                  className={`size-6 rounded-full ring-offset-2 ${color === c ? "ring-2 ring-ink" : ""}`}
-                  style={{ background: c }}
-                />
-              ))}
-            </div>
+            <ColorPalette colors={PALETTE} value={color} onChange={setColor} />
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <Switch checked={inNw} onCheckedChange={setInNw} />

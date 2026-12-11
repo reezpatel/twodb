@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { ActivityList, Button, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, MeterBar, SectionCard, StatCard } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useApiMutation, useGoalContributions, useGoals } from "../../lib/queries";
 import { del, post } from "../../lib/api";
 import { dateLabel, pct, titleCase } from "../../lib/format";
 import { AmountDialog } from "../../components/AmountDialog";
-import { EmptyState, Page, PageHeader, Progress, Section, Spinner, Stat } from "../../components/Ui";
 import { GoalDialog } from "./GoalDialog";
 import type { Goal } from "../../lib/types";
 
@@ -16,22 +15,17 @@ function Contributions({ id }: { id: string }) {
   const remove = useApiMutation((cid: string) => del(`/goal-contributions/${cid}`));
   if (!data) return null;
   return (
-    <ul className="mt-3 divide-y divide-outline border-t border-outline text-xs">
-      {data.slice(0, 12).map((c) => (
-        <li key={c.id} className="flex items-center gap-2 py-1.5">
-          <span className="w-16 text-ink-muted">{dateLabel(c.date)}</span>
-          <span className="flex-1 truncate">{c.note || "Contribution"}</span>
-          <span className={`tabular-nums ${c.amount < 0 ? "text-destructive" : "text-success"}`}>
-            {c.amount > 0 ? "+" : ""}
-            {money(c.amount)}
-          </span>
-          <button className="text-ink-muted hover:text-destructive" onClick={() => remove.mutate(c.id)} aria-label="Remove">
-            ×
-          </button>
-        </li>
-      ))}
-      {!data.length ? <li className="py-2 text-ink-muted">No contributions yet.</li> : null}
-    </ul>
+    <ActivityList
+      rows={data.slice(0, 12).map((c) => ({
+        id: c.id,
+        dateLabel: dateLabel(c.date),
+        label: c.note || "Contribution",
+        amount: `${c.amount > 0 ? "+" : ""}${money(c.amount)}`,
+        tone: c.amount < 0 ? "negative" : "positive",
+      }))}
+      emptyLabel="No contributions yet."
+      onRemove={(id) => remove.mutate(id)}
+    />
   );
 }
 
@@ -45,13 +39,13 @@ export function GoalsPage() {
   const contribute = useApiMutation((v: { id: string; amount: number; note: string }) =>
     post(`/goals/${v.id}/contributions`, { amount: v.amount, note: v.note || undefined }),
   );
-  if (isLoading || !goals) return <Spinner />;
+  if (isLoading || !goals) return <FincalLoading />;
   const saved = goals.reduce((s, g) => s + g.saved, 0),
     target = goals.reduce((s, g) => s + g.targetAmount, 0);
 
   return (
-    <Page>
-      <PageHeader
+    <FincalPageBody>
+      <FincalPageHeader
         title="Goals"
         subtitle="Savings goals with target dates — emergency fund, big purchases, retirement top-ups"
         actions={
@@ -63,21 +57,21 @@ export function GoalsPage() {
       />
       {goals.length ? (
         <div className="mb-6 grid gap-3 sm:grid-cols-3">
-          <Stat label="Saved across goals" value={money(saved)} tone="good" />
-          <Stat label="Total targets" value={money(target)} />
-          <Stat label="Overall progress" value={pct(target > 0 ? (saved / target) * 100 : 0, 0)} />
+          <StatCard label="Saved across goals" value={money(saved)} tone="good" />
+          <StatCard label="Total targets" value={money(target)} />
+          <StatCard label="Overall progress" value={pct(target > 0 ? (saved / target) * 100 : 0, 0)} />
         </div>
       ) : null}
       {!goals.length ? (
         <EmptyState
           title="No goals yet"
-          hint="Set a target and (optionally) a date — Fincal works out the monthly saving you need."
+          description="Set a target and (optionally) a date — Fincal works out the monthly saving you need."
           action={<Button onClick={() => setCreating(true)}>Create a goal</Button>}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {goals.map((g) => (
-            <Section key={g.id}>
+            <SectionCard key={g.id}>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
@@ -97,7 +91,7 @@ export function GoalsPage() {
                 <span className="text-2xl font-semibold tabular-nums">{money(g.saved)}</span>
                 <span className="text-sm text-ink-muted">of {money(g.targetAmount)}</span>
               </div>
-              <Progress className="mt-2" pct={g.pct} color={g.color} />
+              <MeterBar offset="md" pct={g.pct} color={g.color} />
               <div className="mt-1 flex justify-between text-xs text-ink-muted">
                 <span>{pct(g.pct, 0)}</span>
                 {g.requiredMonthly !== null && g.saved < g.targetAmount ? (
@@ -115,7 +109,7 @@ export function GoalsPage() {
                 </Button>
               </div>
               {open === g.id ? <Contributions id={g.id} /> : null}
-            </Section>
+            </SectionCard>
           ))}
         </div>
       )}
@@ -132,6 +126,6 @@ export function GoalsPage() {
           onSubmit={(amount, note) => contribute.mutateAsync({ id: adding.id, amount, note })}
         />
       ) : null}
-    </Page>
+    </FincalPageBody>
   );
 }

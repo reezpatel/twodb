@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "../../lib/host-router";
 import { Plus, Wallet } from "lucide-react";
-import { Button, Input } from "@twodb/blocks";
+import { Button, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, Input } from "@twodb/blocks";
 import { useCreateSpace, useSpaces } from "../../lib/queries";
-import { EmptyState, Page, PageHeader, Spinner, errMsg } from "../../components/Ui";
+import { errMsg } from "../../lib/errMsg";
 
 /** Each space is an isolated finance book (e.g. "Personal", "Family", "Business"). Spaces are shared by the whole organisation. */
 export function SpacesPage() {
@@ -33,10 +33,10 @@ export function SpacesPage() {
     }
   }
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <FincalLoading />;
   return (
-    <Page>
-      <PageHeader
+    <FincalPageBody>
+      <FincalPageHeader
         title="Spaces"
         subtitle="Every space is its own isolated set of accounts, budgets, investments and goals. Everyone in the organisation can open every space."
       />
@@ -59,7 +59,7 @@ export function SpacesPage() {
       </form>
       {error ? <p className="mb-4 text-sm text-destructive">{error}</p> : null}
       {!spaces?.length ? (
-        <EmptyState title="No spaces yet" hint="Create a space to start tracking accounts, expenses, budgets and investments." />
+        <EmptyState title="No spaces yet" description="Create a space to start tracking accounts, expenses, budgets and investments." />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {spaces.map((s) => (
@@ -75,6 +75,6 @@ export function SpacesPage() {
           ))}
         </div>
       )}
-    </Page>
+    </FincalPageBody>
   );
 }

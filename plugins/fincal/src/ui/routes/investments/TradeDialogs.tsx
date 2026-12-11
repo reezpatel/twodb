@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, Input } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Field, Input, SegmentedControl } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useApiMutation, useHoldingTrades } from "../../lib/queries";
 import { post } from "../../lib/api";
 import { dateLabel, todayIso } from "../../lib/format";
-import { errMsg, Field, Segmented } from "../../components/Ui";
+import { errMsg } from "../../lib/errMsg";
 import type { Holding } from "../../lib/types";
 
 /** Buy / sell with weighted-average cost, plus the trade history of the holding. */
@@ -39,12 +39,12 @@ export function TradeDialog({ holding, onClose }: { holding: Holding; onClose: (
             run.mutate(undefined, { onError: (er) => setError(errMsg(er)) });
           }}
         >
-          <Segmented
+          <SegmentedControl
             value={side}
             onChange={setSide}
             options={[
-              { id: "buy", label: "Buy / SIP" },
-              { id: "sell", label: "Sell" },
+              { value: "buy", label: "Buy / SIP" },
+              { value: "sell", label: "Sell" },
             ]}
           />
           <div className="flex gap-3">

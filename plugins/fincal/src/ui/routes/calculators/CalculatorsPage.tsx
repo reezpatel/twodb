@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "../../lib/host-router";
 import { Hourglass } from "lucide-react";
-import { Input } from "@twodb/blocks";
+import { Button, Field, FincalPageBody, FincalPageHeader, FincalPillNav, Input, SectionCard, StatCard } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { CALCULATORS, type Calculator, type Stat as CalcStat } from "../../lib/calc";
 import { pct } from "../../lib/format";
-import { Field, Page, PageHeader, Section } from "../../components/Ui";
 import { LineChart } from "../../components/Charts";
 
 function show(s: CalcStat, money: (n: number) => string) {
@@ -28,7 +27,7 @@ function CalcView({ calc }: { calc: Calculator }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-5">
-      <Section className="lg:col-span-2">
+      <SectionCard span="wide">
         <p className="mb-4 text-sm text-ink-muted">{calc.blurb}</p>
         <div className="flex flex-col gap-3">
           {calc.fields.map((f) => (
@@ -37,29 +36,24 @@ function CalcView({ calc }: { calc: Calculator }) {
             </Field>
           ))}
         </div>
-      </Section>
+      </SectionCard>
       <div className="flex flex-col gap-4 lg:col-span-3">
         {!result ? (
-          <Section>
+          <SectionCard>
             <p className="text-sm text-ink-muted">Enter valid, non-negative numbers.</p>
-          </Section>
+          </SectionCard>
         ) : (
           <>
             <div className="grid gap-3 sm:grid-cols-2">
               {result.stats.map((s) => (
-                <div key={s.label} className="rounded-md border border-outline bg-card p-4">
-                  <div className="text-xs font-medium tracking-wide text-ink-muted uppercase">{s.label}</div>
-                  <div className={`mt-1 text-xl font-semibold tabular-nums ${s.tone === "good" ? "text-success" : s.tone === "bad" ? "text-destructive" : ""}`}>
-                    {show(s, money)}
-                  </div>
-                </div>
+                <StatCard key={s.label} label={s.label} value={<span className="text-xl">{show(s, money)}</span>} tone={s.tone} />
               ))}
             </div>
             {result.note ? <p className="text-sm text-ink-muted">{result.note}</p> : null}
             {result.chart ? (
-              <Section title={result.chart.title}>
+              <SectionCard title={result.chart.title}>
                 <LineChart area fmt={compact} labels={result.chart.labels} series={result.chart.series} />
-              </Section>
+              </SectionCard>
             ) : null}
           </>
         )}
@@ -75,27 +69,24 @@ export function CalculatorsPage() {
   const nav = useNavigate();
   const calc = CALCULATORS.find((c) => c.id === calcId) ?? CALCULATORS[0];
   return (
-    <Page wide>
-      <PageHeader title={calc.title} subtitle="Quick what-if — nothing here is saved or touches your data" />
-      <div className="mb-5 flex flex-wrap gap-1.5">
-        {CALCULATORS.map((c) => (
-          <button
-            key={c.id}
-            onClick={() => nav(`/s/${spaceId}/calculators/${c.id}`)}
-            className={`rounded-full border px-3 py-1 text-sm ${c.id === calc.id ? "border-outline bg-stone font-medium" : "border-transparent text-ink-muted hover:bg-paper-grid"}`}
-          >
-            {c.title}
-          </button>
-        ))}
-        <Link
-          to={`/s/${spaceId}/retirement`}
-          className="inline-flex items-center gap-1 rounded-full border border-transparent px-3 py-1 text-sm text-ink-muted hover:bg-paper-grid"
-        >
-          <Hourglass className="size-3.5" />
-          Retirement planner →
-        </Link>
+    <FincalPageBody width="wide">
+      <FincalPageHeader title={calc.title} subtitle="Quick what-if — nothing here is saved or touches your data" />
+      <div className="mb-5">
+        <FincalPillNav
+          options={CALCULATORS.map((c) => ({ value: c.id, label: c.title }))}
+          value={calc.id}
+          onChange={(id) => nav(`/s/${spaceId}/calculators/${id}`)}
+          trailing={
+            <Button asChild variant="ghost" size="xs" className="gap-1 rounded-full border border-transparent px-3 py-1 text-sm text-ink-muted hover:bg-paper-grid">
+              <Link to={`/s/${spaceId}/retirement`}>
+                <Hourglass className="size-3.5" />
+                Retirement planner →
+              </Link>
+            </Button>
+          }
+        />
       </div>
       <CalcView calc={calc} key={calc.id} />
-    </Page>
+    </FincalPageBody>
   );
 }

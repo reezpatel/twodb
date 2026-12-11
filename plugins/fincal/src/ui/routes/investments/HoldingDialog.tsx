@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Switch } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Field, Input, Select, Switch } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useApiMutation } from "../../lib/queries";
 import { del, patch, post } from "../../lib/api";
 import { ASSET_CLASSES, assetMeta } from "../../lib/meta";
-import { errMsg, Field, selectCls } from "../../components/Ui";
+import { errMsg } from "../../lib/errMsg";
 import type { Holding } from "../../lib/types";
 
 const num = (s: string) => (s === "" ? null : Number(s));
@@ -110,13 +110,13 @@ export function HoldingDialog({
         >
           <div className="flex gap-3">
             <Field label="Type" className="w-48">
-              <select className={selectCls} value={assetClass} disabled={!!holding} onChange={(e) => setAssetClass(e.target.value)}>
+              <Select value={assetClass} disabled={!!holding} onChange={(e) => setAssetClass(e.target.value)}>
                 {ASSET_CLASSES.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Name" className="flex-1">
               <Input

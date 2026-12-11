@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Link } from "../../lib/host-router";
 import { Plus } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, MeterBar, SectionCard, StatCard } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useAccounts } from "../../lib/queries";
 import { ACCOUNT_TYPES, accountMeta } from "../../lib/meta";
 import { pct } from "../../lib/format";
-import { EmptyState, Page, PageHeader, Progress, Section, Spinner, Stat } from "../../components/Ui";
 import { AccountDialog } from "./AccountDialog";
 import { TxnDialog } from "../transactions/TxnDialog";
 import type { Account } from "../../lib/types";
@@ -17,15 +16,15 @@ export function AccountsPage() {
   const [editing, setEditing] = useState<Account | null>(null);
   const [creating, setCreating] = useState(false);
   const [paying, setPaying] = useState<Account | null>(null);
-  if (isLoading || !accounts) return <Spinner />;
+  if (isLoading || !accounts) return <FincalLoading />;
 
   const cards = accounts.filter((a) => a.type === "credit_card");
   const liquid = accounts.filter((a) => a.type !== "credit_card").reduce((s, a) => s + a.balance, 0);
   const dues = cards.reduce((s, a) => s + (a.due ?? 0), 0);
 
   return (
-    <Page>
-      <PageHeader
+    <FincalPageBody>
+      <FincalPageHeader
         title="Accounts & cards"
         subtitle="Bank accounts, cash, UPI, wallets and credit cards"
         actions={
@@ -38,21 +37,21 @@ export function AccountsPage() {
       {!accounts.length ? (
         <EmptyState
           title="No accounts yet"
-          hint="Add each place your money lives — bank accounts, cash, UPI apps, wallets and credit cards."
+          description="Add each place your money lives — bank accounts, cash, UPI apps, wallets and credit cards."
           action={<Button onClick={() => setCreating(true)}>Add your first account</Button>}
         />
       ) : (
         <>
           <div className="mb-6 grid gap-3 sm:grid-cols-3">
-            <Stat label="Cash & bank" value={money(liquid)} />
-            <Stat label="Card dues" value={money(dues)} tone={dues > 0 ? "bad" : undefined} />
-            <Stat label="Net liquid" value={money(liquid - dues)} tone={liquid - dues >= 0 ? "good" : "bad"} />
+            <StatCard label="Cash & bank" value={money(liquid)} />
+            <StatCard label="Card dues" value={money(dues)} tone={dues > 0 ? "bad" : undefined} />
+            <StatCard label="Net liquid" value={money(liquid - dues)} tone={liquid - dues >= 0 ? "good" : "bad"} />
           </div>
           {ACCOUNT_TYPES.map((t) => {
             const items = accounts.filter((a) => a.type === t.id);
             if (!items.length) return null;
             return (
-              <Section key={t.id} title={t.label + (items.length > 1 ? "s" : "")} className="mb-4">
+              <SectionCard key={t.id} title={t.label + (items.length > 1 ? "s" : "")} spaced>
                 <ul className="divide-y divide-outline">
                   {items.map((a) => {
                     const Icon = accountMeta(a.type).icon;
@@ -95,7 +94,7 @@ export function AccountsPage() {
                         </div>
                         {a.type === "credit_card" && a.creditLimit ? (
                           <div className="mt-2 pl-11">
-                            <Progress pct={a.utilizationPct ?? 0} over={(a.utilizationPct ?? 0) > 70} />
+                            <MeterBar pct={a.utilizationPct ?? 0} over={(a.utilizationPct ?? 0) > 70} />
                             <div className="mt-1 flex justify-between text-xs text-ink-muted">
                               <span>
                                 {pct(a.utilizationPct, 0)} of {money(a.creditLimit)} used · {money(a.available)} available
@@ -112,7 +111,7 @@ export function AccountsPage() {
                     );
                   })}
                 </ul>
-              </Section>
+              </SectionCard>
             );
           })}
         </>
@@ -127,6 +126,6 @@ export function AccountsPage() {
           key={paying.id}
         />
       ) : null}
-    </Page>
+    </FincalPageBody>
   );
 }

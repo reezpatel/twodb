@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input } from "@twodb/blocks";
+import { Button, ColorDot, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Field, FincalLoading, FincalPageBody, FincalPageHeader, Input, MeterBar, SectionCard, Select, StatCard } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useApiMutation, useLiabilities, useNetWorth, useSettings } from "../../lib/queries";
 import { del, patch, post, put } from "../../lib/api";
 import { LIABILITY_KINDS, GROUP_COLORS } from "../../lib/meta";
 import { dateLabel, monthLabel, pct, titleCase } from "../../lib/format";
-import { errMsg, Field, Page, PageHeader, Progress, Section, selectCls, Spinner, Stat, Swatch } from "../../components/Ui";
+import { errMsg } from "../../lib/errMsg";
 import { Donut, LineChart } from "../../components/Charts";
 import type { Liability } from "../../lib/types";
 
@@ -50,13 +50,13 @@ function LiabilityDialog({ liability, onClose }: { liability?: Liability; onClos
               <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Home loan — SBI" />
             </Field>
             <Field label="Type" className="w-44">
-              <select className={selectCls} value={kind} onChange={(e) => setKind(e.target.value)}>
+              <Select value={kind} onChange={(e) => setKind(e.target.value)}>
                 {LIABILITY_KINDS.map((k) => (
                   <option key={k} value={k}>
                     {titleCase(k)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
           </div>
           <div className="flex gap-3">
@@ -117,15 +117,15 @@ export function NetWorthPage() {
     () => setTarget(null),
   );
   const snap = useApiMutation(() => post("/networth/snapshot", { spaceId }));
-  if (isLoading || !nw) return <Spinner />;
+  if (isLoading || !nw) return <FincalLoading />;
 
   const hist = nw.history;
   const showSnapshots = hist.length >= 2;
   const slices = nw.byGroup.map((g) => ({ ...g, color: GROUP_COLORS[g.name] ?? "#9ca3af" }));
 
   return (
-    <Page wide>
-      <PageHeader
+    <FincalPageBody width="wide">
+      <FincalPageHeader
         title="Net worth"
         subtitle="Everything you own minus everything you owe"
         actions={
@@ -135,15 +135,15 @@ export function NetWorthPage() {
         }
       />
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Net worth" value={money(nw.netWorth)} tone={nw.netWorth >= 0 ? "good" : "bad"} />
-        <Stat label="Assets" value={money(nw.assets)} sub={`${compact(nw.cash)} cash · ${compact(nw.investments)} investments`} />
-        <Stat label="Liabilities" value={money(nw.liabilities)} sub={`${compact(nw.cardDues)} cards · ${compact(nw.loans)} loans`} />
-        <Stat label="Debt ratio" value={pct(nw.assets > 0 ? (nw.liabilities / nw.assets) * 100 : 0, 0)} sub="liabilities ÷ assets" />
+        <StatCard label="Net worth" value={money(nw.netWorth)} tone={nw.netWorth >= 0 ? "good" : "bad"} />
+        <StatCard label="Assets" value={money(nw.assets)} sub={`${compact(nw.cash)} cash · ${compact(nw.investments)} investments`} />
+        <StatCard label="Liabilities" value={money(nw.liabilities)} sub={`${compact(nw.cardDues)} cards · ${compact(nw.loans)} loans`} />
+        <StatCard label="Debt ratio" value={pct(nw.assets > 0 ? (nw.liabilities / nw.assets) * 100 : 0, 0)} sub="liabilities ÷ assets" />
       </div>
 
-      <Section
+      <SectionCard
         title="Progress to target"
-        className="mb-4"
+        spaced
         actions={
           target === null ? (
             <Button variant="ghost" size="sm" onClick={() => setTarget(String(settings?.networthTarget ?? ""))}>
@@ -174,16 +174,16 @@ export function NetWorthPage() {
               </span>
               <span className="text-ink-muted">{pct(nw.progressPct, 0)}</span>
             </div>
-            <Progress pct={nw.progressPct ?? 0} />
+            <MeterBar pct={nw.progressPct ?? 0} />
             <div className="mt-1 text-xs text-ink-muted">{nw.netWorth >= nw.target ? "Target reached 🎉" : `${money(nw.target - nw.netWorth)} to go`}</div>
           </>
         ) : (
           <p className="text-sm text-ink-muted">Set a net-worth target to track your progress.</p>
         )}
-      </Section>
+      </SectionCard>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
-        <Section title={showSnapshots ? "Net worth history" : "Net cash position (last 12 months)"} className="lg:col-span-2">
+        <SectionCard title={showSnapshots ? "Net worth history" : "Net cash position (last 12 months)"} span="wide">
           {showSnapshots ? (
             <LineChart
               area
@@ -211,8 +211,8 @@ export function NetWorthPage() {
           ) : (
             <p className="text-sm text-ink-muted">History appears after a couple of days of use — Fincal saves a snapshot daily.</p>
           )}
-        </Section>
-        <Section title="Asset mix">
+        </SectionCard>
+        <SectionCard title="Asset mix">
           {!slices.length ? (
             <p className="text-sm text-ink-muted">No assets yet.</p>
           ) : (
@@ -230,7 +230,7 @@ export function NetWorthPage() {
               <ul className="w-full space-y-1.5 text-sm">
                 {slices.map((g) => (
                   <li key={g.name} className="flex items-center gap-2">
-                    <Swatch color={g.color} />
+                    <ColorDot color={g.color} />
                     <span className="flex-1">{g.name}</span>
                     <span className="tabular-nums">{money(g.value)}</span>
                   </li>
@@ -238,10 +238,10 @@ export function NetWorthPage() {
               </ul>
             </div>
           )}
-        </Section>
+        </SectionCard>
       </div>
 
-      <Section
+      <SectionCard
         title="Loans & liabilities"
         actions={
           <Button variant="ghost" size="sm" onClick={() => setLoan("new")}>
@@ -265,7 +265,7 @@ export function NetWorthPage() {
                     {l.emi ? ` · EMI ${money(l.emi)}` : ""}
                     {l.endDate ? ` · ends ${dateLabel(l.endDate)}` : ""}
                   </div>
-                  {l.principal > 0 ? <Progress className="mt-1.5 max-w-xs" pct={((l.principal - l.outstanding) / l.principal) * 100} color="#22c55e" /> : null}
+                  {l.principal > 0 ? <MeterBar offset="sm" span="narrow" pct={((l.principal - l.outstanding) / l.principal) * 100} color="#22c55e" /> : null}
                 </div>
                 <div className="text-right">
                   <div className="font-semibold tabular-nums">{money(l.outstanding)}</div>
@@ -278,8 +278,8 @@ export function NetWorthPage() {
             ))}
           </ul>
         )}
-      </Section>
+      </SectionCard>
       {loan ? <LiabilityDialog liability={loan === "new" ? undefined : loan} onClose={() => setLoan(null)} key={loan === "new" ? "new" : loan.id} /> : null}
-    </Page>
+    </FincalPageBody>
   );
 }

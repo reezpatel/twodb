@@ -1,6 +1,6 @@
+import { SectionCard } from "@twodb/blocks";
 import { useSpace } from "../../../lib/space";
 import { contributionAt, type PlanSuccess } from "../../../lib/plan";
-import { Section } from "../../../components/Ui";
 
 /** The monthly saving schedule: one row per step period (age, year, monthly amount, yearly total). */
 export function SavingSchedule({ r, stepRate, stepYears }: { r: PlanSuccess; stepRate: number; stepYears: number }) {
@@ -15,7 +15,7 @@ export function SavingSchedule({ r, stepRate, stepYears }: { r: PlanSuccess; ste
     rows.push({ from, to, monthly, total: monthly * (to - from) });
   }
   return (
-    <Section title="Monthly saving schedule">
+    <SectionCard title="Monthly saving schedule">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[360px] text-sm">
           <thead className="border-b border-outline bg-paper-grid text-xs text-ink-muted">
@@ -45,6 +45,6 @@ export function SavingSchedule({ r, stepRate, stepYears }: { r: PlanSuccess; ste
       <p className="mt-2 text-xs text-ink-muted">
         Saves {compact(r.totalContributed)} in total over {r.yearsToRetire} years.
       </p>
-    </Section>
+    </SectionCard>
   );
 }

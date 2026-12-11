@@ -284,7 +284,7 @@ export { DecodeFileDiff, type DecodeFileDiffProps, type DiffLine, type DiffHunk 
 export { FileTree, type FileTreeItem, type FileTreeProps } from "./components/decode/file-tree";
 export { AgentTrace, formatMs, type AgentTraceProps, type SpanKind, type SpanStatus, type TraceSpan } from "./components/decode/agent-trace";
 export { PlanList, PlanCount, PlanProgress, type PlanListProps, type PlanStep, type PlanStepStatus } from "./components/decode/plan-list";
-export { Orb, mountOrb, type OrbLook, type OrbState, type OrbOptions } from "./components/decode/thinking-orbs";
+export { Orb, mountOrb, VARIANTS as ORB_VARIANTS, type OrbLook, type OrbState, type OrbVariant, type OrbOptions } from "./components/decode/thinking-orbs";
 export { InlineEdit } from "./components/decode/inline-edit";
 
 // Layer-derived
@@ -342,3 +342,33 @@ export { SidebarGroupLabel } from "./components/ui/sidebar-panel/sidebar-panel";
 export { Picker, PopoverBox, PickerTrigger, type PickerOption, type PickerProps } from "./components/tactick/picker";
 export { TimelineBar, TimelineMilestone, TimelineRowLabel, type TimelineBarProps, type TimelineMilestoneProps, type TimelineRowLabelProps } from "./components/tactick/timeline";
 export { ProgressBar, type ProgressBarProps } from "./components/ui/progress/progress";
+
+// Repack-derived
+export { Toaster, type ToasterProps, type ToastData, type ToastTone } from "./components/ui/toaster/toaster";
+export { RepackPage, RepackSpinner, HeaderCrumbs, RepackSectionCard, FormGroup, FormRow, CodeChip, QtyStepper, type HeaderCrumb, type QtyStepperProps } from "./components/repack/repack";
+
+// Fincal-derived
+export {
+  FincalPageBody,
+  FincalPageHeader,
+  FincalLoading,
+  SectionCard,
+  StatCard,
+  MeterBar,
+  ColorDot,
+  AmountText,
+  signTone,
+  ColorPalette,
+  ColorDotInput,
+  MonthNav,
+  FincalPillNav,
+  ActivityList,
+  type FincalPageHeaderProps,
+  type SectionCardProps,
+  type StatCardProps,
+  type MeterBarProps,
+  type FincalPillNavProps,
+  type ActivityRowData,
+
+// Fincal-derived
+} from "./components/fincal/fincal-parts";

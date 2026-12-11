@@ -1,8 +1,7 @@
 import { Download } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, SectionCard } from "@twodb/blocks";
 import { useSpace } from "../../../lib/space";
 import type { PlanSuccess } from "../../../lib/plan";
-import { Section } from "../../../components/Ui";
 import { downloadSheetCsv } from "./PlanStats";
 
 /** Year-by-year sheet. Rows are ages; the last one may be a partial year. */
@@ -10,7 +9,7 @@ export function PlanSheet({ r, currency }: { r: PlanSuccess; currency: string })
   const { money, compact } = useSpace();
   const cell = "px-2 py-1.5 tabular-nums";
   return (
-    <Section
+    <SectionCard
       title="Year by year"
       actions={
         <Button size="sm" variant="ghost" onClick={() => downloadSheetCsv(r, currency)}>
@@ -50,6 +49,6 @@ export function PlanSheet({ r, currency }: { r: PlanSuccess; currency: string })
       <p className="mt-2 text-xs text-ink-muted">
         Contributed / withdrawn / big expenses are totals for the plan year; balance is at year end. “Today's money” deflates by the plan's inflation.
       </p>
-    </Section>
+    </SectionCard>
   );
 }

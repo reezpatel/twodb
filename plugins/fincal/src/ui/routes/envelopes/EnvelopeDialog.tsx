@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input } from "@twodb/blocks";
+import { Button, ColorPalette, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Field, Input } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useApiMutation } from "../../lib/queries";
 import { del, patch, post } from "../../lib/api";
 import { PALETTE } from "../../lib/meta";
-import { errMsg, Field } from "../../components/Ui";
+import { errMsg } from "../../lib/errMsg";
 import type { Envelope } from "../../lib/types";
 
 export function EnvelopeDialog({ open, onOpenChange, envelope }: { open: boolean; onOpenChange: (o: boolean) => void; envelope?: Envelope }) {
@@ -49,18 +49,7 @@ export function EnvelopeDialog({ open, onOpenChange, envelope }: { open: boolean
             </Field>
           </div>
           <Field label="Colour">
-            <div className="flex flex-wrap gap-2">
-              {PALETTE.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-label={c}
-                  onClick={() => setColor(c)}
-                  className={`size-6 rounded-full ring-offset-2 ${color === c ? "ring-2 ring-ink" : ""}`}
-                  style={{ background: c }}
-                />
-              ))}
-            </div>
+            <ColorPalette colors={PALETTE} value={color} onChange={setColor} />
           </Field>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <DialogFooter>

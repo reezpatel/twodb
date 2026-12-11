@@ -1,15 +1,15 @@
+import { ColorDot, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, MeterBar, SectionCard, SegmentedControl, StatCard } from "@twodb/blocks";
 import { useMemo, useState } from "react";
 import { useSpace } from "../../lib/space";
 import { useAnalytics } from "../../lib/queries";
 import { addMonths, dateLabel, monthLabel, pct, thisMonth, titleCase, todayIso, WEEKDAYS } from "../../lib/format";
-import { EmptyState, Page, PageHeader, Section, Segmented, Spinner, Stat, Swatch } from "../../components/Ui";
 import { BarChart, Donut, LineChart } from "../../components/Charts";
 
 const PRESETS = [
-  { id: "6", label: "6 months" },
-  { id: "12", label: "12 months" },
-  { id: "24", label: "24 months" },
-  { id: "ytd", label: "This year" },
+  { value: "6", label: "6 months" },
+  { value: "12", label: "12 months" },
+  { value: "24", label: "24 months" },
+  { value: "ytd", label: "This year" },
 ] as const;
 
 function HBars({ rows, fmt }: { rows: { name: string; value: number; color?: string; sub?: string }[]; fmt: (n: number) => string }) {
@@ -25,9 +25,7 @@ function HBars({ rows, fmt }: { rows: { name: string; value: number; color?: str
             </span>
             <span className="tabular-nums">{fmt(r.value)}</span>
           </div>
-          <div className="mt-0.5 h-1.5 rounded-full bg-paper-grid">
-            <div className="h-full rounded-full" style={{ width: `${(r.value / max) * 100}%`, background: r.color ?? "#6366f1" }} />
-          </div>
+          <MeterBar thickness="sm" offset="xs" pct={(r.value / max) * 100} color={r.color ?? "#6366f1"} />
         </li>
       ))}
     </ul>
@@ -43,7 +41,7 @@ export function AnalyticsPage() {
     return { from, to };
   }, [preset]);
   const { data: a, isLoading } = useAnalytics(spaceId, range.from, range.to);
-  if (isLoading || !a) return <Spinner />;
+  if (isLoading || !a) return <FincalLoading />;
   const empty = a.stats.totalIncome === 0 && a.stats.totalExpense === 0;
   const labels = a.monthly.map((m) => monthLabel(m.month, a.monthly.length > 12));
   const cur = thisMonth();
@@ -56,26 +54,26 @@ export function AnalyticsPage() {
   const wkMax = Math.max(1, ...a.byWeekday.map((d) => d.amount));
 
   return (
-    <Page wide>
-      <PageHeader
+    <FincalPageBody width="wide">
+      <FincalPageHeader
         title="Analytics"
         subtitle={`${dateLabel(a.from)} – ${dateLabel(a.to)}`}
-        actions={<Segmented value={preset as any} onChange={setPreset} options={PRESETS.map((p) => ({ id: p.id, label: p.label })) as any} />}
+        actions={<SegmentedControl value={preset} onChange={setPreset} options={[...PRESETS]} />}
       />
       {empty ? (
-        <EmptyState title="Nothing to analyse yet" hint="Record some income and expenses to see trends, category breakdowns and forecasts." />
+        <EmptyState title="Nothing to analyse yet" description="Record some income and expenses to see trends, category breakdowns and forecasts." />
       ) : (
         <>
           <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Stat label="Income" value={compact(a.stats.totalIncome)} sub={`${compact(a.stats.avgMonthlyIncome)}/mo avg`} tone="good" />
-            <Stat label="Spent" value={compact(a.stats.totalExpense)} sub={`${compact(a.stats.avgMonthlyExpense)}/mo avg`} />
-            <Stat label="Saved" value={compact(a.stats.net)} tone={a.stats.net >= 0 ? "good" : "bad"} />
-            <Stat label="Savings rate" value={pct(a.stats.savingsRate, 0)} tone={(a.stats.savingsRate ?? 0) >= 20 ? "good" : undefined} />
-            <Stat label="Daily spend" value={money(a.stats.avgDailyExpense)} />
+            <StatCard label="Income" value={compact(a.stats.totalIncome)} sub={`${compact(a.stats.avgMonthlyIncome)}/mo avg`} tone="good" />
+            <StatCard label="Spent" value={compact(a.stats.totalExpense)} sub={`${compact(a.stats.avgMonthlyExpense)}/mo avg`} />
+            <StatCard label="Saved" value={compact(a.stats.net)} tone={a.stats.net >= 0 ? "good" : "bad"} />
+            <StatCard label="Savings rate" value={pct(a.stats.savingsRate, 0)} tone={(a.stats.savingsRate ?? 0) >= 20 ? "good" : undefined} />
+            <StatCard label="Daily spend" value={money(a.stats.avgDailyExpense)} />
           </div>
 
           <div className="mb-4 grid gap-4 lg:grid-cols-2">
-            <Section title="Income vs spending">
+            <SectionCard title="Income vs spending">
               <BarChart
                 fmt={compact}
                 labels={labels}
@@ -84,18 +82,18 @@ export function AnalyticsPage() {
                   { name: "Spent", color: "#f97316", values: a.monthly.map((m) => m.expense) },
                 ]}
               />
-            </Section>
-            <Section title="Savings rate by month">
+            </SectionCard>
+            <SectionCard title="Savings rate by month">
               <LineChart
                 fmt={(n) => `${Math.round(n)}%`}
                 labels={labels}
                 series={[{ name: "Savings rate", color: "#6366f1", values: a.monthly.map((m) => m.savingsRate) }]}
               />
-            </Section>
+            </SectionCard>
           </div>
 
           <div className="mb-4 grid gap-4 lg:grid-cols-3">
-            <Section title="Spending by category" className="lg:col-span-2">
+            <SectionCard title="Spending by category" span="wide">
               <div className="flex flex-col items-center gap-6 sm:flex-row">
                 <Donut
                   slices={a.expenseByCategory.slice(0, 10).map((c) => ({ name: c.name, value: c.amount, color: c.color }))}
@@ -109,7 +107,7 @@ export function AnalyticsPage() {
                 <ul className="w-full flex-1 space-y-1.5 text-sm">
                   {a.expenseByCategory.slice(0, 10).map((c) => (
                     <li key={c.name} className="flex items-center gap-2">
-                      <Swatch color={c.color} />
+                      <ColorDot color={c.color} />
                       <span className="flex-1 truncate">{c.name}</span>
                       <span className="text-xs text-ink-muted">{c.count} txns</span>
                       <span className="w-12 text-right tabular-nums text-ink-muted">{pct(c.pct, 0)}</span>
@@ -118,20 +116,20 @@ export function AnalyticsPage() {
                   ))}
                 </ul>
               </div>
-            </Section>
-            <Section title="Income sources">
+            </SectionCard>
+            <SectionCard title="Income sources">
               <HBars fmt={money} rows={a.incomeByCategory.slice(0, 8).map((c) => ({ name: c.name, value: c.amount, color: c.color }))} />
               {!a.incomeByCategory.length ? <p className="text-sm text-ink-muted">No income recorded.</p> : null}
-            </Section>
+            </SectionCard>
           </div>
 
           {a.categoryTrend.length && a.monthly.length > 1 ? (
-            <Section title="Top categories over time" className="mb-4">
+            <SectionCard title="Top categories over time" spaced>
               <LineChart fmt={compact} labels={labels} series={a.categoryTrend.map((c) => ({ name: c.name, color: c.color, values: c.values }))} />
-            </Section>
+            </SectionCard>
           ) : null}
 
-          <Section title="Forecast" className="mb-4">
+          <SectionCard title="Forecast" spaced>
             {a.forecast.length ? (
               <>
                 <LineChart
@@ -164,24 +162,24 @@ export function AnalyticsPage() {
             ) : (
               <p className="text-sm text-ink-muted">Needs at least two completed months of data to project a trend.</p>
             )}
-          </Section>
+          </SectionCard>
 
           <div className="mb-4 grid gap-4 lg:grid-cols-3">
-            <Section title="By payment method">
+            <SectionCard title="By payment method">
               <HBars fmt={money} rows={a.byMethod.map((m) => ({ name: titleCase(m.method), value: m.amount }))} />
               {!a.byMethod.length ? <p className="text-sm text-ink-muted">No expenses.</p> : null}
-            </Section>
-            <Section title="By account">
+            </SectionCard>
+            <SectionCard title="By account">
               <HBars fmt={money} rows={a.byAccount.map((m) => ({ name: m.name, value: m.amount, color: m.color, sub: titleCase(m.type) }))} />
-            </Section>
-            <Section title="Top payees">
+            </SectionCard>
+            <SectionCard title="Top payees">
               <HBars fmt={money} rows={a.topPayees.map((m) => ({ name: m.payee, value: m.amount, sub: `${m.count}×`, color: "#8b5cf6" }))} />
               {!a.topPayees.length ? <p className="text-sm text-ink-muted">Add payees to expenses to see them here.</p> : null}
-            </Section>
+            </SectionCard>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Section title="Spending by weekday">
+            <SectionCard title="Spending by weekday">
               <div className="flex h-32 items-end gap-2">
                 {a.byWeekday.map((d) => (
                   <div key={d.day} className="flex flex-1 flex-col items-center gap-1" title={`${WEEKDAYS[d.day]}: ${money(d.amount)} (${d.count} txns)`}>
@@ -190,8 +188,8 @@ export function AnalyticsPage() {
                   </div>
                 ))}
               </div>
-            </Section>
-            <Section title="Recurring payments">
+            </SectionCard>
+            <SectionCard title="Recurring payments">
               {!a.recurring.length ? (
                 <p className="text-sm text-ink-muted">Payees you pay at a steady amount in 3+ months show up here.</p>
               ) : (
@@ -208,8 +206,8 @@ export function AnalyticsPage() {
                   </li>
                 </ul>
               )}
-            </Section>
-            <Section title="Biggest expenses">
+            </SectionCard>
+            <SectionCard title="Biggest expenses">
               <ul className="space-y-1.5 text-sm">
                 {a.biggest.map((b, i) => (
                   <li key={i} className="flex gap-2">
@@ -219,10 +217,10 @@ export function AnalyticsPage() {
                   </li>
                 ))}
               </ul>
-            </Section>
+            </SectionCard>
           </div>
         </>
       )}
-    </Page>
+    </FincalPageBody>
   );
 }

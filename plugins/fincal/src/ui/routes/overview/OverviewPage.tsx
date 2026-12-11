@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Link } from "../../lib/host-router";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Plus } from "lucide-react";
+import { AmountText, Button, ColorDot, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, MeterBar, MonthNav, SectionCard, StatCard } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useOverview } from "../../lib/queries";
 import { addMonths, dateLabel, monthLong, pct, thisMonth } from "../../lib/format";
 import { accountMeta, GROUP_COLORS } from "../../lib/meta";
-import { amountCls, EmptyState, Page, PageHeader, Progress, Section, Spinner, Stat, Swatch } from "../../components/Ui";
 import { Donut } from "../../components/Charts";
 import { TxnDialog } from "../transactions/TxnDialog";
 
@@ -15,7 +14,7 @@ export function OverviewPage() {
   const [month, setMonth] = useState(thisMonth());
   const [adding, setAdding] = useState(false);
   const { data: o, isLoading } = useOverview(spaceId, month);
-  if (isLoading || !o) return <Spinner />;
+  if (isLoading || !o) return <FincalLoading />;
   const base = `/s/${spaceId}`;
   const isCurrent = month === thisMonth();
   const spendDelta = o.previous.expense > 0 ? ((o.expense - o.previous.expense) / o.previous.expense) * 100 : null;
@@ -23,23 +22,19 @@ export function OverviewPage() {
   const empty = !o.accounts.length;
 
   return (
-    <Page wide>
-      <PageHeader
+    <FincalPageBody width="wide">
+      <FincalPageHeader
         title={spaceName || "Overview"}
         subtitle={monthLong(month)}
         actions={
           <>
-            <div className="flex items-center rounded-md border border-outline">
-              <Button variant="ghost" size="sm" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
-                <ChevronLeft />
-              </Button>
-              <button className="px-2 text-sm" onClick={() => setMonth(thisMonth())}>
-                {isCurrent ? "This month" : "Today"}
-              </button>
-              <Button variant="ghost" size="sm" onClick={() => setMonth(addMonths(month, 1))} disabled={isCurrent} aria-label="Next month">
-                <ChevronRight />
-              </Button>
-            </div>
+            <MonthNav
+              label={isCurrent ? "This month" : "Today"}
+              onPrev={() => setMonth(addMonths(month, -1))}
+              onToday={() => setMonth(thisMonth())}
+              onNext={() => setMonth(addMonths(month, 1))}
+              nextDisabled={isCurrent}
+            />
             <Button size="sm" onClick={() => setAdding(true)} disabled={empty}>
               <Plus />
               Add transaction
@@ -50,7 +45,7 @@ export function OverviewPage() {
       {empty ? (
         <EmptyState
           title="Start by adding an account"
-          hint="Add a bank account, cash wallet, UPI or credit card, then record transactions against it."
+          description="Add a bank account, cash wallet, UPI or credit card, then record transactions against it."
           action={
             <Link to={`${base}/accounts`}>
               <Button>Add account</Button>
@@ -60,25 +55,25 @@ export function OverviewPage() {
       ) : (
         <>
           <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Income" value={money(o.income)} tone="good" />
-            <Stat
+            <StatCard label="Income" value={money(o.income)} tone="good" />
+            <StatCard
               label="Spent"
               value={money(o.expense)}
               sub={spendDelta === null ? undefined : `${spendDelta >= 0 ? "▲" : "▼"} ${Math.abs(spendDelta).toFixed(0)}% vs last month`}
             />
-            <Stat
+            <StatCard
               label="Saved"
               value={money(o.net)}
               tone={o.net >= 0 ? "good" : "bad"}
               sub={o.savingsRate === null ? undefined : `${pct(o.savingsRate, 0)} savings rate`}
             />
-            <Stat label="Net worth" value={money(o.netWorth.netWorth)} sub={`${compact(o.netWorth.assets)} assets · ${compact(o.netWorth.liabilities)} owed`} />
+            <StatCard label="Net worth" value={money(o.netWorth.netWorth)} sub={`${compact(o.netWorth.assets)} assets · ${compact(o.netWorth.liabilities)} owed`} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="flex flex-col gap-4 lg:col-span-2">
               {isCurrent && o.expense > 0 ? (
-                <Section title="Month-end projection">
+                <SectionCard title="Month-end projection">
                   <p className="text-sm">
                     At this pace (day {o.dayOfMonth} of {o.daysInMonth}) you'll spend about <b>{money(o.projectedExpense)}</b>
                     {o.budget.amount > 0 ? (
@@ -89,9 +84,9 @@ export function OverviewPage() {
                     ) : null}
                     .
                   </p>
-                </Section>
+                </SectionCard>
               ) : null}
-              <Section
+              <SectionCard
                 title="Budget"
                 actions={
                   <Link className="text-xs text-ink-muted hover:text-ink" to={`${base}/budgets`}>
@@ -115,11 +110,11 @@ export function OverviewPage() {
                       </span>
                       <span className={overBudget ? "text-destructive" : "text-ink-muted"}>{pct(o.budget.pct, 0)}</span>
                     </div>
-                    <Progress pct={o.budget.pct ?? 0} over={overBudget} />
+                    <MeterBar pct={o.budget.pct ?? 0} over={overBudget} />
                   </>
                 )}
-              </Section>
-              <Section
+              </SectionCard>
+              <SectionCard
                 title="Recent transactions"
                 actions={
                   <Link className="text-xs text-ink-muted hover:text-ink" to={`${base}/transactions`}>
@@ -133,7 +128,7 @@ export function OverviewPage() {
                   <ul className="divide-y divide-outline">
                     {o.recent.map((t) => (
                       <li key={t.id} className="flex items-center gap-3 py-2 text-sm">
-                        <Swatch color={t.categoryColor ?? "#9ca3af"} />
+                        <ColorDot color={t.categoryColor ?? "#9ca3af"} />
                         <div className="min-w-0 flex-1">
                           <div className="truncate">{t.payee || t.categoryName || (t.kind === "transfer" ? "Transfer" : "Transaction")}</div>
                           <div className="truncate text-xs text-ink-muted">
@@ -141,19 +136,19 @@ export function OverviewPage() {
                             {t.kind === "transfer" ? ` → ${t.toAccountName}` : t.categoryName ? ` · ${t.categoryName}` : ""}
                           </div>
                         </div>
-                        <span className={`tabular-nums ${t.kind === "income" ? amountCls(1) : t.kind === "expense" ? "" : "text-ink-muted"}`}>
+                        <AmountText tone={t.kind === "income" ? "positive" : t.kind === "expense" ? "none" : "muted"}>
                           {t.kind === "income" ? "+" : t.kind === "expense" ? "−" : ""}
                           {money(t.amount)}
-                        </span>
+                        </AmountText>
                       </li>
                     ))}
                   </ul>
                 )}
-              </Section>
+              </SectionCard>
             </div>
 
             <div className="flex flex-col gap-4">
-              <Section title="Where it went">
+              <SectionCard title="Where it went">
                 {!o.topCategories.length ? (
                   <p className="text-sm text-ink-muted">No expenses this month.</p>
                 ) : (
@@ -170,7 +165,7 @@ export function OverviewPage() {
                     <ul className="w-full space-y-1.5 text-sm">
                       {o.topCategories.map((c) => (
                         <li key={c.name} className="flex items-center gap-2">
-                          <Swatch color={c.color} />
+                          <ColorDot color={c.color} />
                           <span className="flex-1 truncate">{c.name}</span>
                           <span className="tabular-nums text-ink-muted">{pct(c.pct, 0)}</span>
                           <span className="w-20 text-right tabular-nums">{money(c.amount)}</span>
@@ -179,8 +174,8 @@ export function OverviewPage() {
                     </ul>
                   </div>
                 )}
-              </Section>
-              <Section
+              </SectionCard>
+              <SectionCard
                 title="Accounts"
                 actions={
                   <Link className="text-xs text-ink-muted hover:text-ink" to={`${base}/accounts`}>
@@ -200,9 +195,9 @@ export function OverviewPage() {
                     );
                   })}
                 </ul>
-              </Section>
+              </SectionCard>
               {o.cards.length ? (
-                <Section title="Credit cards">
+                <SectionCard title="Credit cards">
                   <ul className="space-y-3 text-sm">
                     {o.cards.map((c) => (
                       <li key={c.id}>
@@ -210,7 +205,7 @@ export function OverviewPage() {
                           <span>{c.name}</span>
                           <span className="tabular-nums">{money(c.due)} due</span>
                         </div>
-                        {c.limit ? <Progress className="mt-1" pct={c.utilizationPct ?? 0} over={(c.utilizationPct ?? 0) > 70} /> : null}
+                        {c.limit ? <MeterBar offset="xs" pct={c.utilizationPct ?? 0} over={(c.utilizationPct ?? 0) > 70} /> : null}
                         <div className="mt-0.5 text-xs text-ink-muted">
                           {c.utilizationPct !== null ? `${pct(c.utilizationPct, 0)} of limit` : ""}
                           {c.dueDay ? ` · pay by the ${c.dueDay}${ord(c.dueDay)}` : ""}
@@ -218,9 +213,9 @@ export function OverviewPage() {
                       </li>
                     ))}
                   </ul>
-                </Section>
+                </SectionCard>
               ) : null}
-              <Section
+              <SectionCard
                 title="Net worth mix"
                 actions={
                   <Link className="text-xs text-ink-muted hover:text-ink" to={`${base}/networth`}>
@@ -231,20 +226,20 @@ export function OverviewPage() {
                 <ul className="space-y-1.5 text-sm">
                   {o.netWorth.byGroup.map((g) => (
                     <li key={g.name} className="flex items-center gap-2">
-                      <Swatch color={GROUP_COLORS[g.name] ?? "#9ca3af"} />
+                      <ColorDot color={GROUP_COLORS[g.name] ?? "#9ca3af"} />
                       <span className="flex-1">{g.name}</span>
                       <span className="tabular-nums">{money(g.value)}</span>
                     </li>
                   ))}
                   {!o.netWorth.byGroup.length ? <li className="text-ink-muted">No assets yet.</li> : null}
                 </ul>
-              </Section>
+              </SectionCard>
             </div>
           </div>
         </>
       )}
       {adding ? <TxnDialog open onOpenChange={setAdding} /> : null}
-    </Page>
+    </FincalPageBody>
   );
 }
 

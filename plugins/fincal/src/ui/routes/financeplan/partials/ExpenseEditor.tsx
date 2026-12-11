@@ -1,8 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
-import { Button, Input } from "@twodb/blocks";
+import { Button, Input, SectionCard } from "@twodb/blocks";
 import { useSpace } from "../../../lib/space";
 import type { ExpenseDraft } from "../useFinancePlanPage";
-import { Section } from "../../../components/Ui";
 
 type Actions = { add: () => void; remove: (id: string) => void; update: (id: string, patch: Partial<ExpenseDraft>) => void };
 
@@ -10,7 +9,7 @@ type Actions = { add: () => void; remove: (id: string) => void; update: (id: str
 export function ExpenseEditor({ items, actions, retirementIn }: { items: ExpenseDraft[]; actions: Actions; retirementIn: number }) {
   const { money } = useSpace();
   return (
-    <Section
+    <SectionCard
       title="Planned big expenses"
       actions={
         <Button size="sm" variant="ghost" onClick={actions.add}>
@@ -72,6 +71,6 @@ export function ExpenseEditor({ items, actions, retirementIn }: { items: Expense
       ) : (
         <p className="text-sm text-ink-muted">None yet.</p>
       )}
-    </Section>
+    </SectionCard>
   );
 }

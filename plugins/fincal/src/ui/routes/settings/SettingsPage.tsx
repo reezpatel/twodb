@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Button, Input } from "@twodb/blocks";
+import { Button, ColorDotInput, FincalLoading, FincalPageBody, FincalPageHeader, Input, SectionCard, Select } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useApiMutation, useCategories, useSettings } from "../../lib/queries";
 import { del, patch, post, put } from "../../lib/api";
 import { PALETTE } from "../../lib/meta";
-import { errMsg, Page, PageHeader, Section, selectCls, Spinner, Swatch } from "../../components/Ui";
+import { errMsg } from "../../lib/errMsg";
 import type { Category } from "../../lib/types";
 
 const CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD", "CAD", "JPY"];
@@ -22,22 +22,19 @@ function CategoryList({ kind, items }: { kind: "expense" | "income"; items: Cate
   const recolor = useApiMutation((v: { id: string; color: string }) => patch(`/categories/${v.id}`, { color: v.color }));
   const remove = useApiMutation((id: string) => del(`/categories/${id}`));
   return (
-    <Section title={kind === "expense" ? "Expense categories" : "Income categories"}>
+    <SectionCard title={kind === "expense" ? "Expense categories" : "Income categories"}>
       <ul className="mb-3 divide-y divide-outline">
         {items.map((c) => (
           <li key={c.id} className="flex items-center gap-2 py-1.5 text-sm">
-            <label className="relative cursor-pointer">
-              <Swatch color={c.color} size={16} />
-              <input
-                type="color"
-                value={c.color}
-                onChange={(e) => recolor.mutate({ id: c.id, color: e.target.value })}
-                className="absolute inset-0 cursor-pointer opacity-0"
-                aria-label="Colour"
-              />
-            </label>
-            <input
-              className="min-w-0 flex-1 bg-transparent py-1 outline-none focus:underline"
+            <ColorDotInput
+              value={c.color}
+              size={16}
+              onChange={(color) => recolor.mutate({ id: c.id, color })}
+            />
+            <Input
+              appearance="bare"
+              size="compact"
+              className="flex-1 py-1 focus:underline"
               defaultValue={c.name}
               onBlur={(e) => {
                 const v = e.target.value.trim();
@@ -73,7 +70,7 @@ function CategoryList({ kind, items }: { kind: "expense" | "income"; items: Cate
         </Button>
       </form>
       {error ? <p className="mt-2 text-sm text-destructive">{error}</p> : null}
-    </Section>
+    </SectionCard>
   );
 }
 
@@ -82,24 +79,24 @@ export function SettingsPage() {
   const { data: cats = [], isLoading } = useCategories(spaceId);
   const { data: settings } = useSettings(spaceId);
   const setCurrency = useApiMutation((currency: string) => put("/settings", { spaceId, currency }));
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <FincalLoading />;
   return (
-    <Page>
-      <PageHeader title="Settings" subtitle={`Space “${spaceName}”`} />
-      <Section title="Currency" className="mb-4">
+    <FincalPageBody>
+      <FincalPageHeader title="Settings" subtitle={`Space “${spaceName}”`} />
+      <SectionCard title="Currency" spaced>
         <div className="flex items-center gap-3">
-          <select className={`${selectCls} !w-40`} value={settings?.currency ?? "INR"} onChange={(e) => setCurrency.mutate(e.target.value)}>
+          <Select span="md" value={settings?.currency ?? "INR"} onChange={(e) => setCurrency.mutate(e.target.value)}>
             {CURRENCIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
-          </select>
+          </Select>
           <p className="text-sm text-ink-muted">Display currency for this space. Amounts aren't converted.</p>
         </div>
-      </Section>
+      </SectionCard>
       <div className="grid gap-4 lg:grid-cols-2">
         <CategoryList kind="expense" items={cats.filter((c) => c.kind === "expense")} />
         <CategoryList kind="income" items={cats.filter((c) => c.kind === "income")} />
       </div>
-    </Page>
+    </FincalPageBody>
   );
 }

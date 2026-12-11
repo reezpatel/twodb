@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Printer, RotateCcw } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, FincalLoading, FincalPageBody, FincalPageHeader, SectionCard } from "@twodb/blocks";
 import { pct, todayIso } from "../../lib/format";
 import { useSpace } from "../../lib/space";
-import { Page, PageHeader, Section, Spinner } from "../../components/Ui";
 import { useFinancePlanPage } from "./useFinancePlanPage";
 import { ExpenseEditor } from "./partials/ExpenseEditor";
 import { PlanChart } from "./partials/PlanChart";
@@ -45,13 +44,13 @@ export function FinancePlanPage() {
   useEffect(() => {
     if (printing && printHost) requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
   }, [printing, !!printHost]);
-  if (p.loading) return <Spinner />;
+  if (p.loading) return <FincalLoading />;
   const r = p.result?.valid ? p.result : null;
   const retirementIn = Number(p.form.retirementAge) - Number(p.form.currentAge);
 
   return (
-    <Page wide>
-      <PageHeader
+    <FincalPageBody width="wide">
+      <FincalPageHeader
         title="Finance planning"
         subtitle="How much to save every month from today so your corpus funds retirement and leaves behind what you want."
         actions={
@@ -80,11 +79,11 @@ export function FinancePlanPage() {
         </div>
       ) : (
         <div className="mb-6">
-          <Section>
+          <SectionCard>
             <p className={`text-sm ${p.incomplete ? "text-ink-muted" : "text-destructive"}`}>
               {p.incomplete ? "Fill in every field to see the plan." : p.result && !p.result.valid ? p.result.error : "Enter valid numbers to see the plan."}
             </p>
-          </Section>
+          </SectionCard>
         </div>
       )}
       <div className="grid gap-4 lg:grid-cols-5">
@@ -96,7 +95,7 @@ export function FinancePlanPage() {
           {r ? (
             <>
               <PlanChart r={r} />
-              <Section title="Where the retirement corpus goes">
+              <SectionCard title="Where the retirement corpus goes">
                 <div className="flex flex-col gap-3 text-sm">
                   <Row label="Funds your spending" value={r.corpusForSpending} pctOf={r.corpusAtRetirement} color="#6366f1" />
                   <Row label="Left as legacy" value={r.corpusForLegacy} pctOf={r.corpusAtRetirement} color="#22c55e" />
@@ -105,7 +104,7 @@ export function FinancePlanPage() {
                   Of the corpus at retirement, {pct((r.corpusForLegacy / r.corpusAtRetirement) * 100, 0)} is needed just to leave behind. Current savings
                   already cover {pct((Number(p.form.currentSavings) / r.corpusAtRetirement) * 100, 0)} of it.
                 </p>
-              </Section>
+              </SectionCard>
             </>
           ) : null}
         </div>
@@ -120,7 +119,7 @@ export function FinancePlanPage() {
           </div>
         </div>
       ) : null}
-    </Page>
+    </FincalPageBody>
   );
 }
 

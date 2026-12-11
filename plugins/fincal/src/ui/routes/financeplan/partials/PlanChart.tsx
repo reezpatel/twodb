@@ -1,6 +1,6 @@
+import { SectionCard } from "@twodb/blocks";
 import { useSpace } from "../../../lib/space";
 import type { PlanSuccess } from "../../../lib/plan";
-import { Section } from "../../../components/Ui";
 import { LineChart } from "../../../components/Charts";
 
 /** Corpus over the whole plan: solid while saving, dashed once retired. */
@@ -11,7 +11,7 @@ export function PlanChart({ r }: { r: PlanSuccess }) {
   const endAge = r.years[0]!.age + r.endMonth / 12;
   const big = r.events.filter((e) => e.kind === "expense");
   return (
-    <Section title="Corpus by age" className="lg:col-span-2">
+    <SectionCard title="Corpus by age" span="wide">
       <LineChart
         area
         fmt={compact}
@@ -25,6 +25,6 @@ export function PlanChart({ r }: { r: PlanSuccess }) {
         Saving until age {r.years[0]!.age + r.retireMonth / 12} (dashed after), then withdrawals only. The balance lands on the legacy amount at age {endAge}.
         {big.length ? ` Big expenses: ${big.map((e) => `${e.name} at ${e.age}`).join(", ")}.` : ""}
       </p>
-    </Section>
+    </SectionCard>
   );
 }

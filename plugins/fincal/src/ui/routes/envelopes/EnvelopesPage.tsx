@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { ArrowRightLeft, History, Plus, Wallet } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { ActivityList, Button, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, MeterBar, SectionCard, Select, StatCard } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useApiMutation, useEnvelopeHistory, useEnvelopes } from "../../lib/queries";
 import { del, post } from "../../lib/api";
 import { dateLabel, pct } from "../../lib/format";
 import { AmountDialog } from "../../components/AmountDialog";
-import { EmptyState, Page, PageHeader, Progress, Section, selectCls, Spinner, Stat } from "../../components/Ui";
 import { EnvelopeDialog } from "./EnvelopeDialog";
 import type { Envelope } from "../../lib/types";
 
@@ -24,26 +23,18 @@ function History_({ id }: { id: string }) {
     .sort((a, b) => (a.date < b.date ? 1 : -1))
     .slice(0, 15);
   return (
-    <ul className="mt-3 divide-y divide-outline border-t border-outline text-xs">
-      {rows.map((r) => (
-        <li key={r.key} className="flex items-center gap-2 py-1.5">
-          <span className="w-16 text-ink-muted">{dateLabel(r.date)}</span>
-          <span className="flex-1 truncate">{r.label}</span>
-          <span className={`tabular-nums ${r.amount < 0 ? "" : "text-success"}`}>
-            {r.amount > 0 ? "+" : ""}
-            {money(r.amount)}
-          </span>
-          {r.alloc ? (
-            <button className="text-ink-muted hover:text-destructive" onClick={() => remove.mutate(r.key)} aria-label="Remove">
-              ×
-            </button>
-          ) : (
-            <span className="w-2" />
-          )}
-        </li>
-      ))}
-      {!rows.length ? <li className="py-2 text-ink-muted">No activity yet.</li> : null}
-    </ul>
+    <ActivityList
+      rows={rows.map((r) => ({
+        id: r.key,
+        dateLabel: dateLabel(r.date),
+        label: r.label,
+        amount: `${r.amount > 0 ? "+" : ""}${money(r.amount)}`,
+        tone: r.amount < 0 ? "none" : "positive",
+        removable: r.alloc,
+      }))}
+      emptyLabel="No activity yet."
+      onRemove={(id) => remove.mutate(id)}
+    />
   );
 }
 
@@ -55,12 +46,12 @@ export function EnvelopesPage() {
   const [action, setAction] = useState<Action>(null);
   const [open, setOpen] = useState<string | null>(null);
   const fill = useApiMutation(() => post<{ filled: number; total: number }>("/envelopes/fill", { spaceId }));
-  if (isLoading || !data) return <Spinner />;
+  if (isLoading || !data) return <FincalLoading />;
   const hasFill = data.items.some((e) => (e.monthlyFill ?? 0) > 0);
 
   return (
-    <Page>
-      <PageHeader
+    <FincalPageBody>
+      <FincalPageHeader
         title="Envelopes"
         subtitle="Give every rupee a job: set money aside for things you'll need, then tag expenses to spend from an envelope."
         actions={
@@ -85,25 +76,25 @@ export function EnvelopesPage() {
         }
       />
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <Stat label="In envelopes" value={money(data.totalBalance)} />
-        <Stat
+        <StatCard label="In envelopes" value={money(data.totalBalance)} />
+        <StatCard
           label="Unallocated"
           value={money(data.unallocated)}
           tone={data.unallocated < 0 ? "bad" : "good"}
           sub={data.unallocated < 0 ? "More set aside than you have in accounts" : "Spendable money not in any envelope"}
         />
-        <Stat label="Envelopes" value={String(data.items.length)} />
+        <StatCard label="Envelopes" value={String(data.items.length)} />
       </div>
       {!data.items.length ? (
         <EmptyState
           title="No envelopes yet"
-          hint="Create envelopes for goals like Holiday, Insurance premium or Emergency fund."
+          description="Create envelopes for goals like Holiday, Insurance premium or Emergency fund."
           action={<Button onClick={() => setCreating(true)}>Create an envelope</Button>}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {data.items.map((e) => (
-            <Section key={e.id}>
+            <SectionCard key={e.id}>
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="size-3 rounded-full" style={{ background: e.color }} />
@@ -119,7 +110,7 @@ export function EnvelopesPage() {
               </div>
               {e.target ? (
                 <>
-                  <Progress className="mt-3" pct={e.pct ?? 0} color={e.color} />
+                  <MeterBar offset="lg" pct={e.pct ?? 0} color={e.color} />
                   <div className="mt-1 text-xs text-ink-muted">
                     {pct(e.pct, 0)} of {money(e.target)}
                   </div>
@@ -145,7 +136,7 @@ export function EnvelopesPage() {
                 </Button>
               </div>
               {open === e.id ? <History_ id={e.id} /> : null}
-            </Section>
+            </SectionCard>
           ))}
         </div>
       )}
@@ -154,7 +145,7 @@ export function EnvelopesPage() {
       {action ? (
         <MoveDialog action={action} others={data.items.filter((x) => x.id !== action.env.id)} spaceId={spaceId} onClose={() => setAction(null)} />
       ) : null}
-    </Page>
+    </FincalPageBody>
   );
 }
 
@@ -174,7 +165,7 @@ function MoveDialog({ action, others, spaceId, onClose }: { action: NonNullable<
       description={action.kind === "release" ? "Returns money to unallocated." : undefined}
       extra={({ setExtra }) =>
         action.kind === "move" ? (
-          <select className={selectCls} defaultValue="" onChange={(e) => setExtra(e.target.value)}>
+          <Select defaultValue="" onChange={(e) => setExtra(e.target.value)}>
             <option value="" disabled>
               To envelope…
             </option>
@@ -183,7 +174,7 @@ function MoveDialog({ action, others, spaceId, onClose }: { action: NonNullable<
                 {o.name}
               </option>
             ))}
-          </select>
+          </Select>
         ) : null
       }
       onSubmit={(amount, note, to) => {

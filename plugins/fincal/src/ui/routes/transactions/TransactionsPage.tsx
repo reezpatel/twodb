@@ -1,8 +1,7 @@
 import { Download, Plus, Search } from "lucide-react";
-import { Button, Input } from "@twodb/blocks";
+import { AmountText, Button, ColorDot, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, Input, Select } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { dateLabel, titleCase } from "../../lib/format";
-import { amountCls, EmptyState, Page, PageHeader, selectCls, Spinner, Swatch } from "../../components/Ui";
 import { RANGES, useTransactionsPage } from "./useTransactionsPage";
 import { TxnDialog } from "./TxnDialog";
 import type { Txn } from "../../lib/types";
@@ -32,8 +31,8 @@ export function TransactionsPage() {
   };
 
   return (
-    <Page>
-      <PageHeader
+    <FincalPageBody>
+      <FincalPageHeader
         title="Transactions"
         subtitle={data ? `${data.total} transactions · ${money(data.income)} in · ${money(data.expense)} out` : undefined}
         actions={
@@ -54,35 +53,35 @@ export function TransactionsPage() {
           <Search className="absolute top-2.5 left-2.5 size-4 text-ink-muted" />
           <Input className="pl-8" placeholder="Search payee or note" value={p.q} onChange={(e) => p.setQ(e.target.value)} />
         </div>
-        <select className={`${selectCls} !w-auto`} value={p.range} onChange={(e) => p.setRange(e.target.value)}>
+        <Select span="auto" value={p.range} onChange={(e) => p.setRange(e.target.value)}>
           {RANGES.map((r) => (
             <option key={r.id} value={r.id}>
               {r.label}
             </option>
           ))}
-        </select>
-        <select className={`${selectCls} !w-auto`} value={p.accountId} onChange={(e) => p.setAccountId(e.target.value)}>
+        </Select>
+        <Select span="auto" value={p.accountId} onChange={(e) => p.setAccountId(e.target.value)}>
           <option value="">All accounts</option>
           {p.accounts.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
             </option>
           ))}
-        </select>
-        <select className={`${selectCls} !w-auto`} value={p.categoryId} onChange={(e) => p.setCategoryId(e.target.value)}>
+        </Select>
+        <Select span="auto" value={p.categoryId} onChange={(e) => p.setCategoryId(e.target.value)}>
           <option value="">All categories</option>
           {p.categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </select>
-        <select className={`${selectCls} !w-auto`} value={p.kind} onChange={(e) => p.setKind(e.target.value)}>
+        </Select>
+        <Select span="auto" value={p.kind} onChange={(e) => p.setKind(e.target.value)}>
           <option value="">All types</option>
           <option value="expense">Expenses</option>
           <option value="income">Income</option>
           <option value="transfer">Transfers</option>
-        </select>
+        </Select>
         {p.hasFilters ? (
           <Button variant="ghost" size="sm" onClick={p.clear}>
             Clear
@@ -91,11 +90,11 @@ export function TransactionsPage() {
       </div>
 
       {p.txns.isLoading ? (
-        <Spinner />
+        <FincalLoading />
       ) : !data?.items.length ? (
         <EmptyState
           title={p.hasFilters ? "No matching transactions" : "No transactions yet"}
-          hint={p.accounts.length ? "Record an expense, income or transfer." : "Add an account first, then record transactions."}
+          description={p.accounts.length ? "Record an expense, income or transfer." : "Add an account first, then record transactions."}
         />
       ) : (
         <div className="overflow-hidden rounded-md border border-outline bg-card">
@@ -110,8 +109,8 @@ export function TransactionsPage() {
               <ul className="divide-y divide-outline">
                 {items.map((t) => (
                   <li key={t.id}>
-                    <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-paper-grid" onClick={() => p.setEditing(t)}>
-                      <Swatch color={t.kind === "transfer" ? "#64748b" : (t.categoryColor ?? "#9ca3af")} />
+                    <Button variant="ghost" width="full" align="start" className="h-auto gap-3 rounded-none px-4 py-2.5 text-sm font-normal hover:bg-paper-grid" onClick={() => p.setEditing(t)}>
+                      <ColorDot color={t.kind === "transfer" ? "#64748b" : (t.categoryColor ?? "#9ca3af")} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate">
                           {t.payee || t.categoryName || (t.kind === "transfer" ? "Transfer" : "—")}
@@ -132,11 +131,11 @@ export function TransactionsPage() {
                           ))}
                         </div>
                       </div>
-                      <span className={`tabular-nums ${t.kind === "income" ? amountCls(1) : t.kind === "transfer" ? "text-ink-muted" : ""}`}>
+                      <AmountText tone={t.kind === "income" ? "positive" : t.kind === "transfer" ? "muted" : "none"}>
                         {t.kind === "income" ? "+" : t.kind === "expense" ? "−" : ""}
                         {money(t.amount)}
-                      </span>
-                    </button>
+                      </AmountText>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -153,6 +152,6 @@ export function TransactionsPage() {
       ) : null}
       {p.creating ? <TxnDialog open onOpenChange={p.setCreating} /> : null}
       {p.editing ? <TxnDialog open onOpenChange={(o) => !o && p.setEditing(null)} txn={p.editing} /> : null}
-    </Page>
+    </FincalPageBody>
   );
 }

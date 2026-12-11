@@ -1,6 +1,6 @@
+import { StatCard } from "@twodb/blocks";
 import { useSpace } from "../../../lib/space";
 import type { PlanSuccess } from "../../../lib/plan";
-import { Stat } from "../../../components/Ui";
 
 /** CSV of the year-by-year sheet (nominal + real columns). Triggers a download. */
 export function downloadSheetCsv(r: PlanSuccess, currency: string) {
@@ -25,18 +25,18 @@ export function PlanStats({ r, inflation }: { r: PlanSuccess; inflation: number 
   const startAge = r.years[0]!.age;
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Stat label="Save every month from today" value={money(r.monthlySaving)} tone="good" sub={`rising to ${money(r.finalMonthlySaving)}/mo by retirement`} />
-      <Stat
+      <StatCard label="Save every month from today" value={money(r.monthlySaving)} tone="good" sub={`rising to ${money(r.finalMonthlySaving)}/mo by retirement`} />
+      <StatCard
         label="Corpus at retirement"
         value={compact(r.corpusAtRetirement)}
         sub={`${compact(r.realCorpusAtRetirement)} in today's money · age ${startAge + r.yearsToRetire}`}
       />
-      <Stat
+      <StatCard
         label="Monthly spend then"
         value={money(r.monthlySpendAtRetirement)}
         sub={`${money(real(r.monthlySpendAtRetirement, r.yearsToRetire))} in today's money`}
       />
-      <Stat label="Left behind" value={compact(r.legacyAtEnd)} sub={`${compact(real(r.legacyAtEnd, r.endMonth / 12))} in today's money`} />
+      <StatCard label="Left behind" value={compact(r.legacyAtEnd)} sub={`${compact(real(r.legacyAtEnd, r.endMonth / 12))} in today's money`} />
     </div>
   );
 }

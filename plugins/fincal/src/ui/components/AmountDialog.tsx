@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, Input } from "@twodb/blocks";
-import { errMsg, Field } from "./Ui";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Field, Input } from "@twodb/blocks";
+import { errMsg } from "../lib/errMsg";
 
 interface Props {
   open: boolean;
