@@ -13,9 +13,12 @@
     "@effect/platform": "0.97.1",
     "@effect/sql": "0.52.1",
     "@effect/sql-pg": "0.52.1",
+    "@twodb/blocks": "workspace:*",
     "@twodb/plugin-protocol": "workspace:*",
     "@twodb/plugin-sdk": "workspace:*",
+    "clsx": "^2.1.1",
     "effect": "3.22.6",
+    "lucide-react": "^1.29.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "ulid": "^3.0.2"

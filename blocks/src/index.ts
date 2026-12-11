@@ -116,3 +116,9 @@ export {
   type MailComposeValue,
   type MailSettingsFormProps,
 } from "./components/mail/mail-forms";
+
+// Business: calendar
+export { CalendarSidebar, type CalendarSidebarProps, type CalendarSummary } from "./components/calendar/calendar-sidebar";
+export { CalendarLayout, type CalendarLayoutProps } from "./components/calendar/calendar-layout";
+export { EventAgenda, type EventAgendaProps, type AgendaEvent } from "./components/calendar/event-agenda";
+export { EventEditor, type EventEditorProps, type EventDraft } from "./components/calendar/event-editor";

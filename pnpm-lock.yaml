@@ -3654,15 +3654,24 @@ importers:
       '@effect/sql-pg':
         specifier: 0.52.1
         version: 0.52.1(@effect/experimental@0.61.1(@effect/platform@0.97.1(effect@3.22.6))(effect@3.22.6))(@effect/platform@0.97.1(effect@3.22.6))(@effect/sql@0.52.1(@effect/experimental@0.61.1(@effect/platform@0.97.1(effect@3.22.6))(effect@3.22.6))(@effect/platform@0.97.1(effect@3.22.6))(effect@3.22.6))(effect@3.22.6)
+      '@twodb/blocks':
+        specifier: workspace:*
+        version: link:../../blocks
       '@twodb/plugin-protocol':
         specifier: workspace:*
         version: link:../../core/plugin-protocol
       '@twodb/plugin-sdk':
         specifier: workspace:*
         version: link:../../core/plugin-sdk
+      clsx:
+        specifier: ^2.1.1
+        version: 2.1.1
       effect:
         specifier: 3.22.6
         version: 3.22.6
+      lucide-react:
+        specifier: ^1.29.0
+        version: 1.29.0(react@19.2.8)
       react:
         specifier: ^19.2.8
         version: 19.2.8
