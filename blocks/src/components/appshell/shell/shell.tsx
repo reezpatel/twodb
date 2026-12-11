@@ -14,12 +14,17 @@ const appShellVariants = cva("flex min-h-0 w-full flex-col overflow-hidden bg-pa
       /** Fill the viewport minus the console chrome — for plugins mounted straight into the console. */
       viewport: "h-[calc(100dvh-2.5rem)] min-h-[32rem]",
     },
+    frame: {
+      none: "",
+      /** Rounded outlined box, for plugins embedded inside a console page. */
+      card: "rounded-[14px] border border-outline",
+    },
   },
-  defaultVariants: { height: "fill" },
+  defaultVariants: { height: "fill", frame: "none" },
 });
 
-function AppShell({ className, height, ...props }: React.ComponentProps<"div"> & VariantProps<typeof appShellVariants>) {
-  return <div data-slot="app-shell" className={cn(appShellVariants({ height }), className)} {...props} />;
+function AppShell({ className, height, frame, ...props }: React.ComponentProps<"div"> & VariantProps<typeof appShellVariants>) {
+  return <div data-slot="app-shell" className={cn(appShellVariants({ height, frame }), className)} {...props} />;
 }
 
 /**

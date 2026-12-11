@@ -1,5 +1,5 @@
 import { siAnthropic, siClaude, siCline, siDeepseek, siGooglegemini, siKimi, siMinimax, siMistralai, siMoonshotai, siOpenrouter } from "simple-icons";
-import { cn } from "@twodb/blocks";
+import { cn } from "../../lib/utils";
 
 /**
  * Brand mark per provider — ported from the legacy desktop app's

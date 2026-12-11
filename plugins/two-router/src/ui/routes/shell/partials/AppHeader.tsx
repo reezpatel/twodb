@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { MoreVertical, Plus, RefreshCw } from "lucide-react";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@twodb/blocks";
+import { Button, Text, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@twodb/blocks";
 import type { Connection, ProviderSpec } from "../../../lib/router-client.js";
 import type { Space } from "../../connections/hooks/useConnections.js";
 import { ConnectionDialog, type ConnectionFormValues, type OauthRunner, type OauthCompleter } from "./ConnectionDialog.js";
@@ -38,8 +38,14 @@ export function AppHeader(props: AppHeaderProps) {
   return (
     <>
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[15px] font-semibold leading-none text-ink">{props.title}</h1>
-        {props.subtitle ? <p className="mt-1 truncate text-[12px] leading-none text-ink-muted">{props.subtitle}</p> : null}
+        <Text as="h1" variant="heading" truncate>
+          {props.title}
+        </Text>
+        {props.subtitle ? (
+          <Text variant="caption" truncate>
+            {props.subtitle}
+          </Text>
+        ) : null}
       </div>
 
       {props.actions}

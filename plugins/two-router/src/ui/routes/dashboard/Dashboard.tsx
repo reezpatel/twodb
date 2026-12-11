@@ -1,9 +1,19 @@
-import { DraggableWidgetGrid, type WidgetItem } from "@twodb/blocks";
+import {
+  CallsWidget,
+  CostWidget,
+  DraggableWidgetGrid,
+  ErrorsWidget,
+  LatencyWidget,
+  ModelShareWidget,
+  SuccessRateWidget,
+  TokensWidget,
+  ToolCallsWidget,
+  type UsageRow,
+  type WidgetItem,
+} from "@twodb/blocks";
 import { useSharedConnections } from "../../lib/router-context.js";
 import { useAnalytics } from "./hooks/useAnalytics.js";
-import { CallsWidget } from "./partials/CallsWidget.js";
 import { ProviderQuotaWidget } from "./partials/ProviderQuotaWidget.js";
-import { CostWidget, ErrorsWidget, LatencyWidget, ModelsWidget, StatusWidget, TokensWidget, ToolCallsWidget } from "./partials/AnalyticsWidgets.js";
 import type { CachedModel } from "../../lib/router-client.js";
 
 /** Dashboard — REAL analytics (usage_log + llm_quota + llm_model caches):
@@ -19,8 +29,11 @@ export function Dashboard({ scope }: { scope: string | null }) {
   const modelsByConnection = new Map<string, CachedModel[]>();
   for (const [cid, models] of Object.entries(conn.models)) modelsByConnection.set(cid, models);
 
-  const scopedSummary = active ? summary : summary;
-  void scopedSummary;
+  const rows: UsageRow[] = summary.map((r) => ({ ...r, groupId: r.connectionId }));
+  const priceOf = (r: UsageRow) => {
+    const m = modelsByConnection.get(r.groupId)?.find((x) => x.modelId === r.model);
+    return m ? { input: m.costInput, output: m.costOutput } : undefined;
+  };
 
   // Aggregate: just the per-connection quota panel (no grid boxes); a
   // connection's board keeps the full analytics grid.
@@ -59,19 +72,19 @@ export function Dashboard({ scope }: { scope: string | null }) {
             case "provider_quota":
               return <ProviderQuotaWidget scope={scope} />;
             case "calls":
-              return <CallsWidget buckets={buckets} connections={conn.connections} />;
+              return <CallsWidget buckets={buckets} />;
             case "tokens":
-              return <TokensWidget rows={summary} />;
+              return <TokensWidget rows={rows} />;
             case "cost":
-              return <CostWidget rows={summary} modelsByConnection={modelsByConnection} />;
+              return <CostWidget rows={rows} prices={priceOf} />;
             case "status":
-              return <StatusWidget rows={summary} />;
+              return <SuccessRateWidget rows={rows} />;
             case "latency":
-              return <LatencyWidget rows={summary} />;
+              return <LatencyWidget rows={rows} />;
             case "errors":
-              return <ErrorsWidget rows={summary} />;
+              return <ErrorsWidget rows={rows} />;
             case "models":
-              return <ModelsWidget rows={summary} />;
+              return <ModelShareWidget rows={rows} />;
             case "tool_calls":
               return <ToolCallsWidget tools={tools} />;
             default:

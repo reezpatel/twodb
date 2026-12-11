@@ -2335,6 +2335,9 @@ importers:
       react-dom:
         specifier: ^19.2.8
         version: 19.2.8(react@19.2.8)
+      simple-icons:
+        specifier: ^16.33.0
+        version: 16.37.0
       tailwind-merge:
         specifier: ^3.7.0
         version: 3.7.0

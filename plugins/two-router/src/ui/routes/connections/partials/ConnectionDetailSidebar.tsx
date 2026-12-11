@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Coins, RefreshCw, Trash2, XCircle } from "lucide-react";
-import { Badge, Button, Sidebar } from "@twodb/blocks";
+import { Badge, Button, DetailFooter, DetailNote, DetailRow, DetailSection, ModelList, ProviderLogo, QuotaDetailList, Sidebar, Text } from "@twodb/blocks";
 import type { CachedModel, Connection, QuotaSnapshot, UsageTotals } from "../../../lib/router-client.js";
-import { ProviderLogo } from "../../../lib/provider-logo.js";
-import { ModelList } from "./ModelList.js";
+import { toQuotaWindow } from "../../dashboard/partials/ProviderQuotaWidget.js";
 
 export interface ConnectionDetailSidebarProps {
   connection: Connection;
@@ -24,28 +23,6 @@ export interface ConnectionDetailSidebarProps {
   onRemove: () => void;
   /** Sets the connection's default model (used by ModelList rows + the test fallback). */
   onSetDefault: (modelId: string) => void;
-}
-
-/** One detail row — label left, value right. */
-function Detail({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-3 px-4 py-2">
-      <span className="text-[12px] font-semibold tracking-wide text-ink-muted uppercase">{label}</span>
-      <span className="min-w-0 break-all text-right text-[13px] text-ink">{value}</span>
-    </div>
-  );
-}
-
-function Section({ title, action, children, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={className ?? "mt-4"}>
-      <div className="flex shrink-0 items-center justify-between px-4">
-        <p className="text-[12px] font-semibold tracking-wide text-ink-muted uppercase">{title}</p>
-        {action}
-      </div>
-      <div className="mt-1.5 flex min-h-0 flex-1 flex-col">{children}</div>
-    </div>
-  );
 }
 
 /** Live 85vw cap (bounded to 720px so ultra-wide screens don't get silly),
@@ -91,20 +68,21 @@ export function ConnectionDetailSidebar(props: ConnectionDetailSidebarProps) {
         </div>
 
         {props.testResult ? (
-          <p className={`mt-3 flex items-start gap-1.5 px-4 text-[12px] ${props.testResult.ok ? "text-success" : "text-destructive"}`}>
-            {props.testResult.ok ? <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" /> : <XCircle className="mt-0.5 size-3.5 shrink-0" />}
-            <span className="break-all">{props.testResult.detail}</span>
-          </p>
+          <div className="mt-3">
+            <DetailNote tone={props.testResult.ok ? "success" : "danger"} icon={props.testResult.ok ? <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" /> : <XCircle className="mt-0.5 size-3.5 shrink-0" />}>
+              {props.testResult.detail}
+            </DetailNote>
+          </div>
         ) : null}
 
         <div className="mt-4">
-          <Detail label="Base URL" value={<code className="font-mono text-[12px]">{c.baseUrl || "—"}</code>} />
-          <Detail label="Default model" value={c.defaultModel ? <code className="font-mono text-[12px]">{c.defaultModel}</code> : "—"} />
-          <Detail label="Created" value={new Date(c.createdAt).toLocaleDateString()} />
+          <DetailRow label="Base URL" value={<code className="font-mono text-[12px]">{c.baseUrl || "—"}</code>} />
+          <DetailRow label="Default model" value={c.defaultModel ? <code className="font-mono text-[12px]">{c.defaultModel}</code> : "—"} />
+          <DetailRow label="Created" value={new Date(c.createdAt).toLocaleDateString()} />
         </div>
 
         {/* Usage */}
-        <Section title="Usage">
+        <DetailSection title="Usage">
           {props.usage ? (
             <div className="px-4 text-[13px] text-ink-muted">
               <p>{props.usage.requests.toLocaleString()} calls</p>
@@ -116,10 +94,10 @@ export function ConnectionDetailSidebar(props: ConnectionDetailSidebarProps) {
           ) : (
             <p className="px-4 text-[13px] text-ink-muted">No usage recorded yet.</p>
           )}
-        </Section>
+        </DetailSection>
 
         {/* Quotas */}
-        <Section
+        <DetailSection
           title="Quotas"
           action={
             <Button size="sm" variant="ghost" disabled={props.busy} onClick={props.onRefreshQuotas}>
@@ -128,55 +106,19 @@ export function ConnectionDetailSidebar(props: ConnectionDetailSidebarProps) {
           }
         >
           {props.quotas.length > 0 ? (
-            <div className="flex flex-col gap-2 px-4">
-              {props.quotas.map((q) => {
-                // usd-unit quotas with no cap are BALANCES (Kilo's
-                // pay-as-you-go pool) — the stored value is what remains,
-                // not what was used. No meter, no warning tones.
-                if (q.unit === "usd" && q.quotaTotal === null) {
-                  return (
-                    <div key={q.id} className="flex items-center justify-between text-[14px]">
-                      <span className="font-semibold text-ink">{q.quotaType}</span>
-                      <span className="text-ink-muted tabular-nums">${q.quotaUsed.toFixed(2)} left</span>
-                    </div>
-                  );
-                }
-                const ratio = q.quotaTotal ? q.quotaUsed / q.quotaTotal : null;
-                return (
-                  <div key={q.id}>
-                    <div className="flex items-center justify-between text-[14px]">
-                      <span className="font-semibold text-ink">{q.quotaType}</span>
-                      <span className="text-ink-muted tabular-nums">
-                        {q.unit === "percent"
-                          ? `${Math.round(q.quotaUsed)}%`
-                          : q.unit === "usd"
-                            ? `$${q.quotaUsed.toFixed(2)}${q.quotaTotal ? ` / $${q.quotaTotal.toFixed(2)}` : ""}`
-                            : `${q.quotaUsed.toLocaleString()}${q.quotaTotal ? ` / ${q.quotaTotal.toLocaleString()} ${q.unit}` : ` ${q.unit}`}`}
-                      </span>
-                    </div>
-                    {ratio !== null ? (
-                      <div className="mt-1 h-[15px] overflow-hidden rounded-[3px] bg-ink/10 lg:h-[30px]">
-                        <span
-                          className={`block h-full rounded-[3px] ${ratio > 0.85 ? "bg-destructive" : ratio > 0.6 ? "bg-warning" : "bg-info"}`}
-                          style={{ width: `${Math.min(100, ratio * 100)}%` }}
-                        />
-                      </div>
-                    ) : null}
-                    {q.resetAt ? <p className="mt-1 text-[12px] text-ink-muted">resets {new Date(q.resetAt).toLocaleString()}</p> : null}
-                  </div>
-                );
-              })}
+            <div className="px-4">
+              <QuotaDetailList windows={props.quotas.map(toQuotaWindow)} />
             </div>
           ) : (
-            <p className="px-4 text-[13px] text-ink-muted">
+            <Text variant="muted" className="px-4 text-[13px]">
               No quota snapshots — <Coins className="inline size-3" /> refresh fetches them (provider must have a collector).
-            </p>
+            </Text>
           )}
-        </Section>
+        </DetailSection>
 
         {/* Models — occupies the remaining height; its list scrolls inside. */}
-        <Section
-          className="mt-4 flex min-h-0 flex-1 flex-col"
+        <DetailSection
+          layout="fill"
           title="Models"
           action={
             <Button size="sm" variant="ghost" disabled={props.busy} onClick={props.onRefreshModels}>
@@ -185,9 +127,9 @@ export function ConnectionDetailSidebar(props: ConnectionDetailSidebarProps) {
           }
         >
           <ModelList models={props.models} defaultModel={c.defaultModel} onLoad={props.onLoadModels} onSetDefault={props.onSetDefault} />
-        </Section>
+        </DetailSection>
         {/* Footer actions — pinned to the panel's bottom edge. */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-outline bg-paper px-4 py-3">
+        <DetailFooter>
           <Button size="sm" variant="ghost" disabled={props.busy} onClick={props.onTest}>
             Test
           </Button>
@@ -202,7 +144,7 @@ export function ConnectionDetailSidebar(props: ConnectionDetailSidebarProps) {
             <Trash2 className="size-3.5" />
             Delete
           </Button>
-        </div>
+        </DetailFooter>
       </div>
     </Sidebar>
   );

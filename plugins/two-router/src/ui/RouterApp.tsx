@@ -33,9 +33,7 @@ export const connectionPath = (name: string) => `/connections/${encodeURICompone
 export function RouterApp({ context }: { context: ConsolePluginContext }) {
   return (
     <RouterProvider host={context}>
-      <div className="two-router-plugin">
-        <RouterLayout route={parseRouterRoute(context.routePath)} />
-      </div>
+      <RouterLayout route={parseRouterRoute(context.routePath)} />
     </RouterProvider>
   );
 }

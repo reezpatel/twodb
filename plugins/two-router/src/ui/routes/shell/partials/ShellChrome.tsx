@@ -26,7 +26,7 @@ export function ShellChrome(props: ShellChromeProps) {
   ];
 
   return (
-    <AppShell className="two-router-shell">
+    <AppShell height="viewport" frame="card">
       <AppShellBody>
         <NavSidebar
           variant="responsive"

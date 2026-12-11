@@ -1,19 +1,4 @@
-/* Two Router surface. Tailwind utilities (scanned from Blocks + this plugin) and Blocks theme variables
-   are compiled into dist/ui.css by build.mjs; the console shell supplies no utility CSS of its own. */
+/* Two Router: all UI comes from @twodb/blocks; Tailwind scans Blocks + this plugin and compiles to dist/ui.css. */
 @import "@twodb/blocks/styles.css";
 @source "./";
-
-.two-router-plugin {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  /* The Blocks shell is a full-height column: give it a bounded box inside the console page. */
-  height: calc(100dvh - 4rem);
-  min-height: 560px;
-  overflow: hidden;
-  border: 1px solid var(--outline, #ddd5c4);
-  border-radius: 14px;
-  background: var(--paper, #f2efe8);
-  color: var(--ink, #1f1d1a);
-  font-family: var(--font-sans, inherit);
-}
+@source "../../node_modules/@twodb/blocks/src";
