@@ -67,3 +67,17 @@ test("previous release skips tags whose publish workflow did not succeed", () =>
   assert.equal(previousReleaseTag([{ headSha: "published", console: true, plugins: "decode" }], tags), "v1.0.35");
   assert.equal(previousReleaseTag([], tags), undefined);
 });
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { releasePlugins } from "./plugin-release-list.mjs";
+
+test("every release plugin has a valid JSON manifest", async () => {
+  const plugins = await releasePlugins();
+  for (const plugin of plugins) {
+    const manifest = JSON.parse(await readFile(new URL(`../plugins/${plugin}/plugin.json`, import.meta.url), "utf8"));
+    assert.equal(manifest.id, plugin, `${plugin}: manifest id`);
+    assert.equal(typeof manifest.version, "string", `${plugin}: version`);
+  }
+});
+

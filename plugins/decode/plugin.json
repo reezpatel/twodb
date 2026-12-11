@@ -173,7 +173,7 @@
     },
     {
       "method": "sessions.update",
-      "description": "Patch a session: title, archived, marker, prUrl, notes, model, thinkingLevel, plan, viewed (true = mark as seen, clears "waiting").",
+      "description": "Patch a session: title, archived, marker, prUrl, notes, model, thinkingLevel, plan, viewed (true = mark as seen, clears \"waiting\").",
       "example": {
         "id": "<session-id>",
         "title": "New title"
