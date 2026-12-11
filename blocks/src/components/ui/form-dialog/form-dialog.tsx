@@ -22,10 +22,12 @@ export interface FormDialogProps {
   errorExtra?: React.ReactNode;
   /** Hide the primary button (info-only dialogs). */
   hideSubmit?: boolean;
+  /** Left-aligned footer action (e.g. a destructive "Delete"). */
+  footerStart?: React.ReactNode;
 }
 
 /** Modal with a scrolling body, inline error, and Cancel / primary actions. */
-function FormDialog({ open, onOpenChange, title, description, size, children, submitLabel, cancelLabel = "Cancel", onSubmit, busy, submitDisabled, error, errorExtra, hideSubmit }: FormDialogProps) {
+function FormDialog({ open, onOpenChange, title, description, size, children, submitLabel, cancelLabel = "Cancel", onSubmit, busy, submitDisabled, error, errorExtra, hideSubmit, footerStart }: FormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size={size} scroll="body">
@@ -48,6 +50,7 @@ function FormDialog({ open, onOpenChange, title, description, size, children, su
             </Alert>
           ) : null}
           <DialogFooter>
+            {footerStart ? <div className="mr-auto">{footerStart}</div> : null}
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               {cancelLabel}
             </Button>

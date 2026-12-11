@@ -10,7 +10,7 @@ const toggleChipVariants = cva(
         true: "border-ion-deep bg-ion-deep/10 text-ink",
         false: "border-outline text-ink-muted hover:border-ink-muted hover:text-ink",
       },
-      shape: { pill: "rounded-full", box: "rounded-md px-3 py-1.5 font-mono" },
+      shape: { pill: "rounded-full", box: "rounded-md px-3 py-1.5 font-mono", card: "flex flex-col items-start rounded-lg px-3 py-2 text-left" },
     },
     defaultVariants: { active: false, shape: "pill" },
   },

@@ -43,6 +43,6 @@ export const Timeline: Story = {
 export const ColorField: Story = {
   render: () => {
     const [color, setColor] = useState("#6366f1");
-    return <ColorInput value={color} onChange={(event) => setColor(event.target.value)} aria-label="Label color" />;
+    return <ColorInput value={color} onChange={setColor} aria-label="Label color" />;
   },
 };

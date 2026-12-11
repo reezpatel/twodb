@@ -283,7 +283,6 @@ export { FolderTreePanel, type FolderTreePanelProps, type FolderTreeNode, type F
 
 // Layer-derived
 
-// Keypad-derived
 export {
   SessionRow,
   SessionMarkerBadge,
@@ -302,6 +301,7 @@ export {
   type SessionGroupAction,
   type AgentRowData,
   type SidebarFrameProps,
+} from "./components/decode/session-sidebar";
 
 // Twodoo-derived
 export { PriorityFlag, TaskCheck, TaskRow, type TaskPriority, type TaskRowData, type TaskRowProps, type TaskCheckProps } from "./components/twodoo/task-parts";
@@ -377,4 +377,3 @@ export { AgentTrace, formatMs, type AgentTraceProps, type SpanKind, type SpanSta
 export { PlanList, PlanCount, PlanProgress, type PlanListProps, type PlanStep, type PlanStepStatus } from "./components/decode/plan-list";
 export { Orb, mountOrb, VARIANTS as ORB_VARIANTS, type OrbLook, type OrbState, type OrbVariant, type OrbOptions } from "./components/decode/thinking-orbs";
 export { InlineEdit } from "./components/decode/inline-edit";
-} from "./components/decode/session-sidebar";

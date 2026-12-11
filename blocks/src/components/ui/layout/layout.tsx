@@ -45,6 +45,7 @@ const gridVariants = cva("grid", {
       2: "grid-cols-2",
       3: "grid-cols-3",
       4: "grid-cols-4",
+      9: "grid-cols-9",
       "auto-sm": "grid-cols-[repeat(auto-fill,minmax(160px,1fr))]",
       "auto-md": "grid-cols-[repeat(auto-fill,minmax(220px,1fr))]",
       "auto-lg": "grid-cols-[repeat(auto-fill,minmax(320px,1fr))]",

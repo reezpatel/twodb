@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import * as React from "react";
-import { ProgressBar } from "../ui/progress/progress";
 import { HabitCard, type HeatCell } from "./habit-card";
 import { KanbanBoard } from "./kanban";
 import { ListCard } from "./list-card";
@@ -20,7 +19,6 @@ export const Tasks: Story = {
       <TaskRow task={{ id: "1", title: "Write report", done: false, priority: "high", due: "Today 5pm", tags: ["work"], checklist: { done: 1, total: 3 } }} onOpen={noop} onToggle={noop} />
       <TaskRow task={{ id: "2", title: "Pay rent", done: true, priority: "none", tags: [], recurrence: "Every month" }} active onOpen={noop} onToggle={noop} />
       <PriorityFlag priority="urgent" />
-      <ProgressBar value={40} />
     </div>
   ),
 };
