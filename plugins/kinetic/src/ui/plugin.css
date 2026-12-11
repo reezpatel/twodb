@@ -1,15 +1,5 @@
-/* Kinetic plugin surface (ported from the apps/twoloop webapp). Tailwind utilities (scanned from Blocks
-   and this plugin) and the Blocks theme variables are compiled into dist/ui.css by build.mjs. */
+/* Kinetic: all UI comes from @twodb/blocks; Tailwind scans Blocks + this plugin and compiles to dist/ui.css. */
 @import "@twodb/blocks/styles.css";
+@import "@xyflow/react/dist/style.css";
 @source "./";
-
-.kinetic-plugin {
-  box-sizing: border-box;
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  height: calc(100dvh - 4rem);
-  min-height: 560px;
-  font-family: var(--font-sans, inherit);
-  letter-spacing: 0;
-}
+@source "../../node_modules/@twodb/blocks/src";

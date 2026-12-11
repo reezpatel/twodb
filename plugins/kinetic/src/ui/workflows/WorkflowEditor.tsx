@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { addEdge, Background, Controls, MiniMap, ReactFlow, useEdgesState, useNodesState, type Connection, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ArrowLeft, Bot, Braces, GitBranch, Play, Save, Send, Unplug, Workflow as WorkflowIcon } from "lucide-react";
+import { Button, WorkflowCanvasLayout, WorkflowEditorToolbar, WorkflowErrorBar, WorkflowNodeCard, WorkflowSidePanel, WorkflowStepPalette } from "@twodb/blocks";
 import type { Execution, Space, Workflow, WorkflowDefinition, WorkflowNode } from "../lib/kinetic-client";
 import type { EditorMetadata } from "../lib/kinetic-client";
-import { WorkflowNodeCard } from "./WorkflowNodeCard";
 import { NodeConfig } from "./NodeConfig";
 
 const nodeTypes = { workflow: WorkflowNodeCard };
@@ -114,84 +113,29 @@ export function WorkflowEditor({
     setSelectedId(null);
   };
   return (
-    <div className="flex h-dvh flex-col bg-canvas text-ink">
-      <header className="flex min-h-16 items-center gap-3 border-b border-line bg-surface px-4">
-        <button className="rounded-lg p-2 hover:bg-stone" onClick={onBack}>
-          <ArrowLeft className="size-4" />
-        </button>
-        <input className="w-56 bg-transparent text-lg font-semibold outline-none" value={name} onChange={(e) => setName(e.target.value)} />
-        <select className="rounded-lg border border-line bg-surface px-2 py-1 text-xs" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
-          {spaces.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-        <span className="rounded-full bg-stone px-2 py-1 text-xs text-ink-muted">
-          Draft v{workflow.draftVersion}
-          {workflow.publishedVersion ? ` · Published v${workflow.publishedVersion}` : ""}
-        </span>
-        <div className="ml-auto flex gap-2">
-          <button className="rounded-lg border border-line px-3 py-2 text-sm" disabled={busy} onClick={save}>
-            <Save className="mr-1 inline size-4" />
-            Save
-          </button>
-          <button className="rounded-lg border border-line px-3 py-2 text-sm" onClick={publish}>
-            <Send className="mr-1 inline size-4" />
-            Publish
-          </button>
-          <button className="rounded-lg bg-accent px-4 py-2 text-sm text-white" onClick={run}>
-            <Play className="mr-1 inline size-4" />
-            Run
-          </button>
-        </div>
-      </header>
-      {error && <div className="bg-destructive/10 px-4 py-2 text-sm text-destructive">{error}</div>}
-      <div className="flex min-h-0 flex-1">
-        <aside className="w-40 border-r border-line bg-surface p-3">
-          <p className="mb-3 text-xs font-medium uppercase text-ink-muted">Add step</p>
-          <div className="space-y-2">
-            {[
-              ["script", "Script", Braces],
-              ["agent", "Agent", Bot],
-              ["connector", "Connector", Unplug],
-              ["subworkflow", "Subworkflow", GitBranch],
-              ["output", "Output", WorkflowIcon],
-            ].map(([type, label, Icon]: any) => (
-              <button
-                key={type}
-                className="flex w-full items-center gap-2 rounded-lg border border-line px-3 py-2 text-left text-sm hover:bg-stone"
-                onClick={() => addNode(type)}
-              >
-                <Icon className="size-4 text-ink-muted" />
-                {label}
-              </button>
-            ))}
-          </div>
-          <p className="mt-5 text-xs leading-5 text-ink-muted">Drag between handles to connect steps. Select a step to configure its input and output.</p>
-        </aside>
-        <main className="min-w-0 flex-1" onClick={() => setSelectedId(null)}>
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            onNodeClick={(event, n) => {
-              event.stopPropagation();
-              setSelectedId(n.id);
-            }}
-            fitView
-            proOptions={{ hideAttribution: false }}
-          >
-            <Background />
-            <Controls />
-            <MiniMap />
-          </ReactFlow>
-        </main>
-        {selected && (
-          <aside className="w-80 border-l border-line bg-surface" onClick={(e) => e.stopPropagation()}>
+    <WorkflowCanvasLayout
+      toolbar={
+        <WorkflowEditorToolbar
+          name={name}
+          onNameChange={setName}
+          spaces={spaces}
+          spaceId={spaceId}
+          onSpaceChange={setSpaceId}
+          draftVersion={workflow.draftVersion}
+          publishedVersion={workflow.publishedVersion}
+          busy={busy}
+          onBack={onBack}
+          onSave={save}
+          onPublish={publish}
+          onRun={run}
+        />
+      }
+      banner={error ? <WorkflowErrorBar>{error}</WorkflowErrorBar> : null}
+      left={<WorkflowStepPalette onAdd={addNode} />}
+      onCanvasClick={() => setSelectedId(null)}
+      right={
+        selected ? (
+          <WorkflowSidePanel onClick={(e) => e.stopPropagation()}>
             <NodeConfig
               node={selected}
               definition={definition}
@@ -200,13 +144,32 @@ export function WorkflowEditor({
               onChange={(n) => updateDefinition((d) => ({ ...d, nodes: d.nodes.map((x) => (x.id === n.id ? n : x)) }))}
             />
             {selected.type !== "trigger" && (
-              <button className="m-4 text-sm text-destructive" onClick={removeSelected}>
+              <Button variant="ghost" className="m-4" onClick={removeSelected}>
                 Delete step
-              </button>
+              </Button>
             )}
-          </aside>
-        )}
-      </div>
-    </div>
+          </WorkflowSidePanel>
+        ) : null
+      }
+    >
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onNodeClick={(event, n) => {
+          event.stopPropagation();
+          setSelectedId(n.id);
+        }}
+        fitView
+        proOptions={{ hideAttribution: false }}
+      >
+        <Background />
+        <Controls />
+        <MiniMap />
+      </ReactFlow>
+    </WorkflowCanvasLayout>
   );
 }

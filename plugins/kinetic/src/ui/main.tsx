@@ -2,6 +2,7 @@ import type { ConsolePluginContext, ConsolePluginView } from "@twodb/plugin-sdk/
 import { createRoot } from "react-dom/client";
 import { useSyncExternalStore } from "react";
 import { KineticProvider } from "./lib/kinetic-context";
+import { AppShell } from "@twodb/blocks";
 import { KineticApp } from "./KineticApp";
 
 /** React microfrontend lifecycle owned by the console's PluginOutlet. */
@@ -18,9 +19,9 @@ export const KineticConsoleView: ConsolePluginView = {
       const current = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
       return (
         <KineticProvider host={current}>
-          <div className="kinetic-plugin">
+          <AppShell height="viewport">
             <KineticApp />
-          </div>
+          </AppShell>
         </KineticProvider>
       );
     }

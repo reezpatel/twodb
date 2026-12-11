@@ -160,3 +160,29 @@ export {
   type DriveStorageFormValue,
   type DriveStorageDialogProps,
 } from "./components/drive/drive-settings";
+
+// Popover + JSON
+export { Popover, PopoverTrigger, PopoverAnchor, PopoverContent, popoverContentVariants, type PopoverContentProps } from "./components/ui/popover/popover";
+export { JsonEditor, JsonView, type JsonEditorProps } from "./components/ui/json/json-editor";
+export { inputVariants, type InputProps } from "./components/ui/form/input";
+export { textareaVariants, type TextareaProps } from "./components/ui/form/textarea";
+
+// Business: workflow
+export * from "./components/workflow/workflow-types";
+export { RunStatusBadge, WorkflowStateBadge } from "./components/workflow/workflow-status";
+export { WorkflowNodeCard, type WorkflowNodeData } from "./components/workflow/workflow-node-card";
+export { VariablePicker, type VariablePickerProps } from "./components/workflow/variable-picker";
+export { WorkflowList, type WorkflowListItem, type WorkflowListProps } from "./components/workflow/workflow-list";
+export {
+  WorkflowEditorToolbar,
+  WorkflowStepPalette,
+  WorkflowSidePanel,
+  WorkflowErrorBar,
+  type WorkflowEditorToolbarProps,
+} from "./components/workflow/workflow-editor-chrome";
+export { SchemaDesigner, type SchemaDesignerProps, type SchemaNode } from "./components/workflow/schema-designer";
+export { AgentToolsPicker, type AgentToolsPickerProps, type AgentToolOption } from "./components/workflow/agent-tools-picker";
+export { ConnectorParamsForm, type ConnectorParamsFormProps, type ConnectorParamSpec } from "./components/workflow/connector-params-form";
+export { ExecutionToolbar, NodeRunDetail, ExecutionSummary, type ExecutionToolbarProps, type NodeRunDetailProps, type NodeRunTab, type ExecutionSummaryProps } from "./components/workflow/execution-panels";
+export { WorkflowCanvasLayout, type WorkflowCanvasLayoutProps } from "./components/workflow/workflow-editor-layout";
+export { NodeConfigPanel, InfoCard, type NodeConfigPanelProps } from "./components/workflow/node-config-panel";
