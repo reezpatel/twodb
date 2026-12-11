@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Button, Card, CardHeader, CardContent, Input, IconRail, IconRailItem, IconRailSpacer } from "@twodb/blocks";
-import { Bell, BookOpen, Boxes, HardDrive, Settings, RefreshCw, CloudOff, LayoutDashboard, StickyNote } from "lucide-react";
+import { Bell, Settings, RefreshCw, CloudOff, LayoutDashboard } from "lucide-react";
+import { AppsPopover } from "./AppsPopover";
+import { pluginIcon } from "./pluginIcons";
 import "@twodb/blocks/styles.css";
 import { OpenApiPage } from "./OpenApiPage";
 import { SpacesPage } from "./features/spaces/SpacesPage";
@@ -54,6 +56,25 @@ function App() {
   const [signingOut, setSigningOut] = useState(false);
   const [email, setEmail] = useState("");
   const pwa = usePwa();
+  /** Apps starred as favourites are pinned to the rail; the rest live behind the "All apps" icon. Per browser, per user. */
+  const [favorites, setFavorites] = useState<string[] | null>(null);
+  const favKey = session ? `twodb.favoriteApps.${session.user.id}` : "";
+  useEffect(() => {
+    if (!favKey) return;
+    try {
+      const stored = JSON.parse(localStorage.getItem(favKey) ?? "null");
+      setFavorites(Array.isArray(stored) ? stored.filter((id) => typeof id === "string") : null);
+    } catch {
+      setFavorites(null);
+    }
+  }, [favKey]);
+  /** Until the user picks favourites, every app is pinned (the previous behaviour). */
+  const favoriteIds = favorites ?? plugins.map((plugin) => plugin.id);
+  const toggleFavorite = (id: string) => {
+    const next = favoriteIds.includes(id) ? favoriteIds.filter((item) => item !== id) : [...favoriteIds, id];
+    setFavorites(next);
+    if (favKey) localStorage.setItem(favKey, JSON.stringify(next));
+  };
 
   useEffect(() => {
     const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -380,28 +401,27 @@ function App() {
     <div className="console-shell">
       <IconRail aria-label="Console navigation" className="console-rail">
         <IconRailItem icon={LayoutDashboard} label="Home" active={!admin && active === "home"} onClick={navigateHome} />
-        {plugins.map((plugin) => (
-          <IconRailItem
-            key={plugin.id}
-            icon={StickyNote}
-            iconSrc={
-              plugin.ui?.icon ? `/plugin-assets/${encodeURIComponent(plugin.id)}/icon.svg?v=${encodeURIComponent(plugin.assetVersion ?? "")}` : undefined
-            }
-            label={plugin.name}
-            active={!admin && active === plugin.id}
-            onClick={() => {
-              navigatePlugin(plugin, plugin.ui?.route ?? "/");
-            }}
-          />
-        ))}
+        {plugins
+          .filter((plugin) => plugin.ui && favoriteIds.includes(plugin.id))
+          .map((plugin) => (
+            <IconRailItem
+              key={plugin.id}
+              icon={pluginIcon(plugin.id)}
+              label={plugin.name}
+              active={!admin && active === plugin.id}
+              onClick={() => navigatePlugin(plugin, plugin.ui?.route ?? "/")}
+            />
+          ))}
+        <AppsPopover
+          plugins={plugins}
+          favorites={favoriteIds}
+          activeId={admin ? "" : active}
+          onOpen={(plugin) => navigatePlugin(plugin, plugin.ui?.route ?? "/")}
+          onToggleFavorite={toggleFavorite}
+        />
         <IconRailSpacer />
-        <IconRailItem icon={Boxes} label="Spaces" active={!admin && !docs && section === "spaces"} onClick={() => navigateSection("spaces")} />
-        <IconRailItem icon={HardDrive} label="Storage" active={!admin && !docs && section === "storage"} onClick={() => navigateSection("storage")} />
-        <IconRailItem icon={BookOpen} label="API documentation" active={docs} onClick={navigateDocs} />
         <IconRailItem icon={Bell} label="Notifications" badge={notifications.length || undefined} onClick={navigateHome} />
-        {(session.user.isSuperadmin || session.workspaces.some((item) => ["owner", "admin"].includes(item.role))) && (
-          <IconRailItem icon={Settings} label="Administration" active={admin} onClick={() => navigateSettings()} />
-        )}
+        <IconRailItem icon={Settings} label="Settings" active={admin || docs || section !== null} onClick={() => navigateSettings()} />
         <ConsoleUserPopover
           userName={session.user.name}
           workspaceId={workspaceId}
@@ -449,18 +469,7 @@ function App() {
           navigatePlugin={navigatePlugin}
           demo={{ notes, title, body, busy, setTitle, setBody, setSpaceId, createNote }}
         />
-        {docs ? (
-          <OpenApiPage />
-        ) : section === "spaces" ? (
-          <SpacesPage
-            key={workspaceId}
-            workspaceId={workspaceId}
-            canManage={session.workspaces.some((item) => item.workspace_id === workspaceId && ["owner", "admin"].includes(item.role))}
-            onChanged={refreshSpaces}
-          />
-        ) : section === "storage" ? (
-          <StoragePage key={workspaceId} workspaceId={workspaceId} isSuperadmin={session.user.isSuperadmin} locationKey={locationKey} />
-        ) : admin ? (
+        {docs || section || admin ? (
           <PluginSettings
             plugins={plugins}
             plugin={plugins.find((plugin) => plugin.id === settingsPlugin())}
@@ -483,6 +492,23 @@ function App() {
             pwa={pwa}
             onInstallApp={installConsole}
             onApplyUpdate={pwa.applyUpdate}
+            canAdmin={session.user.isSuperadmin || session.workspaces.some((item) => ["owner", "admin"].includes(item.role))}
+            builtin={docs ? "openapi" : section}
+            builtinContent={
+              docs ? (
+                <OpenApiPage />
+              ) : section === "spaces" ? (
+                <SpacesPage
+                  key={workspaceId}
+                  workspaceId={workspaceId}
+                  canManage={session.workspaces.some((item) => item.workspace_id === workspaceId && ["owner", "admin"].includes(item.role))}
+                  onChanged={refreshSpaces}
+                />
+              ) : section === "storage" ? (
+                <StoragePage key={workspaceId} workspaceId={workspaceId} isSuperadmin={session.user.isSuperadmin} locationKey={locationKey} />
+              ) : null
+            }
+            onBuiltin={(page) => (page === "openapi" ? navigateDocs() : navigateSection(page))}
             canManageKeys={session.workspaces.some((item) => item.workspace_id === workspaceId && ["owner", "admin"].includes(item.role))}
             onSection={(section) => {
               const pathname = `/settings/${section}`;

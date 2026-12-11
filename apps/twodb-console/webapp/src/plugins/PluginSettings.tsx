@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { NavSidebar, NavSidebarToggle } from "@twodb/blocks";
-import { KeyRound, Package, Settings2 } from "lucide-react";
+import { BookOpen, Boxes, HardDrive, KeyRound, Package, Settings2 } from "lucide-react";
 import { ApiKeysPage } from "./ApiKeysPage";
 import { PluginInfoPage } from "./PluginInfoPage";
 import { GeneralSettings } from "./GeneralSettings";
@@ -34,6 +34,10 @@ export function PluginSettings({
   pwa,
   onInstallApp,
   onApplyUpdate,
+  canAdmin,
+  builtin,
+  builtinContent,
+  onBuiltin,
 }: {
   plugins: PluginSummary[];
   plugin?: PluginSummary;
@@ -63,8 +67,19 @@ export function PluginSettings({
   pwa: { online: boolean; installed: boolean; canInstall: boolean; updateAvailable: boolean; applyingUpdate: boolean };
   onInstallApp: () => Promise<"accepted" | "dismissed" | "unavailable">;
   onApplyUpdate: () => void;
+  /** Plugin administration (install/restart/…) is limited to owners and admins. */
+  canAdmin: boolean;
+  /** Console pages hosted inside settings: Spaces, Storage and API documentation. */
+  builtin?: "spaces" | "storage" | "openapi" | null;
+  builtinContent?: ReactNode;
+  onBuiltin: (page: "spaces" | "storage" | "openapi") => void;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
+  /** The sidebar only closes after a pick when it is an overlay (narrow screens); on desktop it is docked. */
+  const closeIfOverlay = () => {
+    if (!window.matchMedia("(min-width: 1024px)").matches) setSidebarOpen(false);
+  };
+  const builtinTitle = builtin === "spaces" ? "Spaces" : builtin === "storage" ? "Storage" : builtin === "openapi" ? "API documentation" : "";
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1024px)");
     const update = () => setSidebarOpen(media.matches);
@@ -82,39 +97,41 @@ export function PluginSettings({
         maxWidth={300}
         resizable={false}
         className="settings-sidebar"
-        activeId={section === "general" ? "__general" : section === "api-keys" ? "__api-keys" : plugin?.id}
+        activeId={builtin ? `__${builtin}` : section === "general" ? "__general" : section === "api-keys" ? "__api-keys" : plugin?.id}
         groups={[
           {
             heading: "Workspace",
             items: [
               { id: "__general", title: "General", icon: Settings2 },
               { id: "__api-keys", title: "API keys", icon: KeyRound },
+              { id: "__spaces", title: "Spaces", icon: Boxes },
+              { id: "__storage", title: "Storage", icon: HardDrive },
+              { id: "__openapi", title: "API documentation", icon: BookOpen },
             ],
           },
-          {
-            heading: "Plugins",
-            items: plugins.map((item) => ({
-              id: item.id,
-              title: item.name,
-              icon: Package,
-              badge: item.status !== "active" ? "!" : undefined,
-            })),
-          },
+          ...(canAdmin
+            ? [
+                {
+                  heading: "Plugins",
+                  items: plugins.map((item) => ({
+                    id: item.id,
+                    title: item.name,
+                    icon: Package,
+                    badge: item.status !== "active" ? "!" : undefined,
+                  })),
+                },
+              ]
+            : []),
         ]}
         onSelect={(id) => {
-          if (id === "__general") {
-            onSection("general");
-            setSidebarOpen(false);
-            return;
+          if (id === "__general") onSection("general");
+          else if (id === "__api-keys") onSection("api-keys");
+          else if (id === "__spaces" || id === "__storage" || id === "__openapi") onBuiltin(id.slice(2) as "spaces" | "storage" | "openapi");
+          else {
+            const selected = plugins.find((item) => item.id === id);
+            if (selected) onSelect(selected);
           }
-          if (id === "__api-keys") {
-            onSection("api-keys");
-            setSidebarOpen(false);
-            return;
-          }
-          const selected = plugins.find((item) => item.id === id);
-          if (selected) onSelect(selected);
-          setSidebarOpen(false);
+          closeIfOverlay();
         }}
       />
       <section className="settings-content" aria-label="Plugin settings">
@@ -122,9 +139,11 @@ export function PluginSettings({
           <NavSidebarToggle open={sidebarOpen} onToggle={() => setSidebarOpen((current) => !current)} />
           <span>Settings</span>
           <span aria-hidden>/</span>
-          <strong>{section === "general" ? "General" : section === "api-keys" ? "API keys" : (plugin?.name ?? "Plugins")}</strong>
+          <strong>{builtinTitle || (section === "general" ? "General" : section === "api-keys" ? "API keys" : (plugin?.name ?? "Plugins"))}</strong>
         </div>
-        {section === "general" ? (
+        {builtin ? (
+          builtinContent
+        ) : section === "general" ? (
           <GeneralSettings {...pwa} onInstall={onInstallApp} onApplyUpdate={onApplyUpdate} />
         ) : section === "api-keys" ? (
           <ApiKeysPage workspaceId={workspaceId} spaces={spaces} plugins={plugins} canManage={canManageKeys} />
