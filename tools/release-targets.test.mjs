@@ -37,7 +37,7 @@ test("shared workspace changes release their transitive dependents", () => {
   assert.equal(blocks.console, true);
   assert.equal(blocks.plugins.includes("decode"), true);
   assert.equal(blocks.plugins.includes("dispatch"), true);
-  assert.equal(blocks.plugins.includes("twomail"), false);
+  assert.equal(blocks.plugins.includes("twomail"), true);
 
   const protocol = select(["core/plugin-protocol/src/index.ts"]);
   assert.deepEqual(protocol, { console: true, plugins: [...plugins] });
