@@ -48,5 +48,5 @@ No data migration.
 ## Files
 
 - `src/server/main.ts` bootstrap; `migrations.ts`; `repository.ts`; `handlers.ts` (aggregates `handlers/*.ts`);
-  `runtime/` (agent-loop, session-runner, hub, tools, compaction, memory, skills, mcp…); `clients/` (bridge wrappers);
+  `runtime/` (agent-loop, session-runner, hub, tools, compaction, memory, skills…); `clients/` (bridge wrappers);
   `websocket.ts`. UI: `src/ui/`.

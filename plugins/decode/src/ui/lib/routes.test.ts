@@ -13,8 +13,6 @@ test("matchRoute", () => {
   assert.deepEqual(matchRoute("/"), { name: "home" });
   assert.deepEqual(matchRoute("/s/01abc"), { name: "session", sessionId: "01abc" });
   assert.deepEqual(matchRoute("/agents/a1"), { name: "agent", agentId: "a1" });
-  assert.deepEqual(matchRoute("/skills/s1"), { name: "skill", skillId: "s1" });
-  assert.deepEqual(matchRoute("/mcp/m1"), { name: "mcp", mcpId: "m1" });
   assert.deepEqual(matchRoute("/nope/1/2"), { name: "unknown" });
 });
 

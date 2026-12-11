@@ -162,29 +162,7 @@ export interface AgentInfo {
 
 export type SkillMode = "global" | "agents" | "spaces" | "types";
 
-export type ScopeMode = SkillMode | "directories";
-export type McpTransport = "auto" | "http" | "sse";
-export interface McpScope {
-  mode: ScopeMode;
-  all: boolean;
-  ids: string[];
-}
-export interface McpServerInfo {
-  id: string;
-  name: string;
-  url: string;
-  transport: McpTransport;
-  headers: Record<string, string>;
-  enabled: boolean;
-  scope: McpScope;
-  createdAt: string;
-  updatedAt: string;
-}
-export interface McpImportPreview {
-  drafts: Array<{ name: string; url: string; transport: McpTransport; headers: Record<string, string> }>;
-  skipped: Array<{ name: string; reason: string }>;
-}
-
+export type ScopeMode = SkillMode;
 export interface SkillScope {
   mode: SkillMode;
   /** true = unrestricted on the chosen dimension (ids ignored). */
@@ -448,7 +426,7 @@ export const artisanClient = {
     return rpc("agents.delete", { id });
   },
 
-  // --- memories / mcp / skills ---
+  // --- memories / skills ---
   listMemories(sessionId?: string): Promise<MemoryInfo[]> {
     return rpc("memories.list", sessionId ? { sessionId } : {});
   },
@@ -460,38 +438,6 @@ export const artisanClient = {
   },
   deleteMemory(id: string): Promise<{ ok: boolean }> {
     return rpc("memories.delete", { id });
-  },
-
-  listMcpServers(): Promise<McpServerInfo[]> {
-    return rpc("mcp.list", {});
-  },
-  getMcpServer(id: string): Promise<McpServerInfo> {
-    return rpc("mcp.get", { id });
-  },
-  createMcpServer(input: {
-    name: string;
-    url: string;
-    transport?: McpTransport;
-    headers?: Record<string, string>;
-    enabled?: boolean;
-    scope: McpScope;
-  }): Promise<McpServerInfo> {
-    return rpc("mcp.create", input);
-  },
-  updateMcpServer(
-    id: string,
-    body: Partial<{ name: string; url: string; transport: McpTransport; headers: Record<string, string>; enabled: boolean; scope: McpScope }>,
-  ): Promise<McpServerInfo> {
-    return rpc("mcp.update", { id, ...body });
-  },
-  deleteMcpServer(id: string): Promise<{ ok: boolean }> {
-    return rpc("mcp.delete", { id });
-  },
-  previewMcpImport(json: string): Promise<McpImportPreview> {
-    return rpc("mcp.import.preview.create", { json });
-  },
-  importMcpServers(json: string, scope: McpScope): Promise<{ created: McpServerInfo[]; conflicts: string[]; skipped: McpImportPreview["skipped"] }> {
-    return rpc("mcp.import.create", { json, scope });
   },
 
   listSkills(): Promise<SkillInfo[]> {

@@ -33,13 +33,6 @@
 | PUT    | `/settings/global-instruction`      | `settings.globalInstruction.set` |
 | GET    | `/settings/chat-agent`              | `settings.chatAgent.get`         |
 | PUT    | `/settings/chat-agent`              | `settings.chatAgent.set`         |
-| GET    | `/mcp`                              | `mcp.list`                       |
-| GET    | `/mcp/:id`                          | `mcp.get`                        |
-| POST   | `/mcp`                              | `mcp.create`                     |
-| PATCH  | `/mcp/:id`                          | `mcp.update`                     |
-| DELETE | `/mcp/:id`                          | `mcp.delete`                     |
-| POST   | `/mcp/import/preview`               | `mcp.import.preview.create`      |
-| POST   | `/mcp/import`                       | `mcp.import.create`              |
 | POST   | `/skills`                           | `skills.create`                  |
 | GET    | `/skills`                           | `skills.list`                    |
 | GET    | `/memories`                         | `memories.list`                  |

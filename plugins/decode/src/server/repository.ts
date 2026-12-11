@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { Context, Effect, Layer } from "effect";
 import { HostError, PluginDatabase } from "@twodb/plugin-sdk/server";
 import { ulid } from "ulid";
-import type { McpScope } from "./domain/mcp.js";
 import type { SkillScope } from "./domain/skills.js";
 import type {
   AgentRow,
@@ -10,7 +9,6 @@ import type {
   CheckpointRow,
   DirectoryRow,
   HeadlessRunRow,
-  McpServerRow,
   MemoryRow,
   MessageRow,
   SessionPrRow,
@@ -685,53 +683,6 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  // ----- mcp servers -----------------------------------------------------------------------------------------------
-  const listMcpServers = (workspaceId: string) =>
-    run("list mcp servers", sql<McpServerRow>`select * from mcp_server where workspace_id = ${workspaceId} order by name asc`);
-  const getMcpServer = (workspaceId: string, id: string) =>
-    run("read mcp server", Effect.map(sql<McpServerRow>`select * from mcp_server where workspace_id = ${workspaceId} and id = ${id}`, first));
-  const createMcpServer = (input: {
-    workspaceId: string;
-    name: string;
-    url: string;
-    transport: string;
-    headers: Record<string, string>;
-    enabled: boolean;
-    scope: McpScope;
-  }) => {
-    const s = scopeColumns(input.scope);
-    return run(
-      "create mcp server",
-      Effect.map(
-        sql<McpServerRow>`insert into mcp_server (id, workspace_id, name, url, transport, headers_json, enabled, scope_mode, scope_all, scope_ids_json, created_at, updated_at)
-          values (${newId()}, ${input.workspaceId}, ${input.name}, ${input.url}, ${input.transport}, ${JSON.stringify(input.headers)}, ${input.enabled ? 1 : 0},
-            ${s.scope_mode}, ${s.scope_all}, ${s.scope_ids_json}, ${now()}, ${now()}) returning *`,
-        (rows) => rows[0]!,
-      ),
-    );
-  };
-  const updateMcpServer = (
-    workspaceId: string,
-    id: string,
-    p: Partial<{ name: string; url: string; transport: string; headers: Record<string, string>; enabled: boolean; scope: McpScope }>,
-  ) => {
-    const cols: Record<string, unknown> = { updated_at: now() };
-    if (p.name !== undefined) cols.name = p.name;
-    if (p.url !== undefined) cols.url = p.url;
-    if (p.transport !== undefined) cols.transport = p.transport;
-    if (p.headers !== undefined) cols.headers_json = JSON.stringify(p.headers);
-    if (p.enabled !== undefined) cols.enabled = p.enabled ? 1 : 0;
-    if (p.scope) Object.assign(cols, scopeColumns(p.scope));
-    return run(
-      "update mcp server",
-      Effect.map(sql<McpServerRow>`update mcp_server set ${set(cols)} where workspace_id = ${workspaceId} and id = ${id} returning *`, first),
-    );
-  };
-  const deleteMcpServer = (workspaceId: string, id: string) =>
-    run(
-      "delete mcp server",
-      Effect.map(sql`delete from mcp_server where workspace_id = ${workspaceId} and id = ${id} returning id`, (rows) => rows.length > 0),
-    );
 
   // ----- memories --------------------------------------------------------------------------------------------------
   /** Memories at the given owners (organization always; the rest only when an id is passed). */
@@ -915,12 +866,6 @@ const make = Effect.gen(function* () {
     // settings
     getSetting,
     setSetting,
-    // mcp
-    listMcpServers,
-    getMcpServer,
-    createMcpServer,
-    updateMcpServer,
-    deleteMcpServer,
     // memories
     listMemories,
     listAllMemories,

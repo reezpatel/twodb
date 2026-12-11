@@ -6,9 +6,7 @@ import {
   type AgentInfo,
   type DirectoryInfo,
   type ModelInfo,
-  type McpServerInfo,
   type SessionInfo,
-  type SkillInfo,
   type SpaceInfo,
 } from "./lib/decode-client.js";
 import { WorkspaceProvider, useWorkspaceWs } from "./lib/workspace-ws.js";
@@ -24,12 +22,8 @@ import { SessionScreen } from "./routes/chat/SessionScreen.js";
 import { ChatScreen } from "./routes/chat/ChatScreen.js";
 import { AgentView, type AgentViewProps } from "./routes/agents/AgentView.js";
 import { AgentWizard } from "./routes/agents/partials/AgentWizard.js";
-import { SkillView } from "./routes/skills/SkillView.js";
 import { SettingsDialog } from "./routes/settings/partials/SettingsDialog.js";
 import { useSidebarToggle } from "./routes/shell/hooks/useSidebarToggle.js";
-import { McpView } from "./routes/mcp/McpView.js";
-import { McpDialog } from "./routes/mcp/partials/McpDialog.js";
-import { SkillDialog } from "./routes/skills/partials/SkillDialog.js";
 import { ProviderQuotaProvider } from "./lib/provider-quota.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 
@@ -69,10 +63,6 @@ function Shell() {
   const [directories, setDirectories] = useState<DirectoryInfo[]>([]);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [agentWizard, setAgentWizard] = useState(false);
-  const [skills, setSkills] = useState<SkillInfo[]>([]);
-  const [skillDialog, setSkillDialog] = useState(false);
-  const [mcpServers, setMcpServers] = useState<McpServerInfo[]>([]);
-  const [mcpDialog, setMcpDialog] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [dirDialog, setDirDialog] = useState<{ open: boolean; directory?: DirectoryInfo }>({ open: false });
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
@@ -84,8 +74,6 @@ function Shell() {
       setSpaces(await artisanClient.listSpaces());
       setDirectories(await artisanClient.listRegisteredDirectories());
       setAgents(await artisanClient.listAgents());
-      setSkills(await artisanClient.listSkills());
-      setMcpServers(await artisanClient.listMcpServers());
       setSessionsLoaded(true);
     } catch {
       // offline
@@ -247,25 +235,7 @@ function Shell() {
           tabs.close(s.id);
           await refreshSessions();
         }}
-        skills={skills}
-        activeSkillId={location.pathname.match(/^\/skills\/([^/]+)/)?.[1] ?? null}
-        mcpServers={mcpServers}
-        activeMcpId={location.pathname.match(/^\/mcp\/([^/]+)/)?.[1] ?? null}
         onOpenSettings={() => setSettingsOpen(true)}
-        onNewMcp={() => setMcpDialog(true)}
-        onOpenMcp={(s) => navigate(`/mcp/${s.id}`)}
-        onDeleteMcp={async (s) => {
-          await artisanClient.deleteMcpServer(s.id);
-          if (location.pathname === `/mcp/${s.id}`) navigate("/");
-          await refreshSessions();
-        }}
-        onNewSkill={() => setSkillDialog(true)}
-        onOpenSkill={(s) => navigate(`/skills/${s.id}`)}
-        onDeleteSkill={async (s) => {
-          await artisanClient.deleteSkill(s.id);
-          if (location.pathname === `/skills/${s.id}`) navigate("/");
-          await refreshSessions();
-        }}
         agents={agents}
         onNewAgent={() => setAgentWizard(true)}
         activeAgentId={location.pathname.match(/^\/agents\/([^/]+)/)?.[1] ?? null}
@@ -394,41 +364,14 @@ function Shell() {
               onOpenSession={openSession}
               onChanged={refreshSessions}
             />
-          ) : route.name === "skill" ? (
-            <SkillView skillId={route.skillId} agents={agents} onChanged={refreshSessions} />
-          ) : route.name === "mcp" ? (
-            <McpView serverId={route.mcpId} agents={agents} directories={directories} onChanged={refreshSessions} />
           ) : (
             <RedirectHome navigate={navigate} />
           )}
         </div>
       </div>
-      {settingsOpen ? <SettingsDialog onClose={() => setSettingsOpen(false)} /> : null}
+      {settingsOpen ? <SettingsDialog agents={agents} onClose={() => setSettingsOpen(false)} /> : null}
       {newOpen ? (
         <NewSessionDialog models={catalog.models} runners={catalog.runners} busy={false} onClose={() => setNewOpen(false)} onCreate={createSession} />
-      ) : null}
-      {mcpDialog ? (
-        <McpDialog
-          agents={agents}
-          directories={directories}
-          onClose={() => setMcpDialog(false)}
-          onCreated={async (created) => {
-            setMcpDialog(false);
-            await refreshSessions();
-            navigate(`/mcp/${created[0].id}`);
-          }}
-        />
-      ) : null}
-      {skillDialog ? (
-        <SkillDialog
-          agents={agents}
-          onClose={() => setSkillDialog(false)}
-          onCreated={async (skill) => {
-            setSkillDialog(false);
-            await refreshSessions();
-            navigate(`/skills/${skill.id}`);
-          }}
-        />
       ) : null}
       {agentWizard ? (
         <AgentWizard

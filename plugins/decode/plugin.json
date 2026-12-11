@@ -21,7 +21,7 @@
     "database": true,
     "objectStorage": true,
     "filesystem": "private",
-    "databaseSchemaVersion": 4,
+    "databaseSchemaVersion": 5,
     "rollbackCompatibleWith": 1
   },
   "permissions": {
@@ -360,59 +360,6 @@
       "example": {
         "runner": "<runner>",
         "directory": "/tmp/decode-chat"
-      }
-    },
-    {
-      "method": "mcp.list",
-      "description": "List MCP server definitions.",
-      "example": {}
-    },
-    {
-      "method": "mcp.get",
-      "description": "Get one MCP server.",
-      "example": {
-        "id": "<mcp-id>"
-      }
-    },
-    {
-      "method": "mcp.create",
-      "description": "Register an MCP server.",
-      "example": {
-        "name": "docs",
-        "url": "https://example.com/mcp"
-      }
-    },
-    {
-      "method": "mcp.update",
-      "description": "Patch an MCP server.",
-      "example": {
-        "id": "<mcp-id>",
-        "enabled": false
-      }
-    },
-    {
-      "method": "mcp.delete",
-      "description": "Delete an MCP server.",
-      "example": {
-        "id": "<mcp-id>"
-      }
-    },
-    {
-      "method": "mcp.import.preview.create",
-      "description": "Preview an import of an `mcpServers` JSON blob.",
-      "example": {
-        "json": {
-          "mcpServers": {}
-        }
-      }
-    },
-    {
-      "method": "mcp.import.create",
-      "description": "Import MCP servers from an `mcpServers` JSON blob.",
-      "example": {
-        "json": {
-          "mcpServers": {}
-        }
       }
     },
     {

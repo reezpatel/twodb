@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Plus,
   Bot,
-  BookOpen,
-  Plug,
   Settings,
   LogOut,
   SquareTerminal,
@@ -22,9 +20,7 @@ import {
   artisanClient,
   type AgentInfo,
   type DirectoryInfo,
-  type McpServerInfo,
   type SessionInfo,
-  type SkillInfo,
   type SpaceInfo,
 } from "../../../lib/decode-client.js";
 import { SessionSearchDialog } from "./SessionSearchDialog.js";
@@ -45,16 +41,6 @@ export interface SidebarProps {
   /** Set the row's marker badge ("ip" in-progress, "do" done, "at" attention; null clears). */
   onMarkSession: (session: SessionInfo, marker: string | null) => Promise<void> | void;
   onDeleteSession: (session: SessionInfo) => Promise<void> | void;
-  skills: SkillInfo[];
-  activeSkillId: string | null;
-  onNewSkill: () => void;
-  onOpenSkill: (skill: SkillInfo) => void;
-  onDeleteSkill: (skill: SkillInfo) => Promise<void> | void;
-  mcpServers: McpServerInfo[];
-  activeMcpId: string | null;
-  onNewMcp: () => void;
-  onOpenMcp: (server: McpServerInfo) => void;
-  onDeleteMcp: (server: McpServerInfo) => Promise<void> | void;
   /** Footer: Settings opens the settings dialog; Sign out ends the SSO session. */
   onOpenSettings: () => void;
   onSignOut?: () => void;
@@ -75,13 +61,11 @@ export interface SidebarProps {
   onDeleteAgent: (agent: AgentInfo) => Promise<void> | void;
 }
 
-type SidebarTab = "sessions" | "chat" | "agents" | "skills" | "mcp";
+type SidebarTab = "sessions" | "chat" | "agents";
 const SIDEBAR_TABS: Array<{ id: SidebarTab; label: string; icon: typeof Bot }> = [
   { id: "sessions", label: "Sessions", icon: SquareTerminal },
   { id: "chat", label: "Chat", icon: MessageCircle },
   { id: "agents", label: "Agents", icon: Bot },
-  { id: "skills", label: "Skills", icon: BookOpen },
-  { id: "mcp", label: "MCP", icon: Plug },
 ];
 
 interface DirGroup {
@@ -95,7 +79,7 @@ interface DirGroup {
 export function Sidebar(props: SidebarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [tab, setTabState] = useState<SidebarTab>(() =>
-    ["chat", "agents", "skills", "mcp"].includes(localStorage.getItem("decode.sidebar.tab") ?? "")
+    ["chat", "agents"].includes(localStorage.getItem("decode.sidebar.tab") ?? "")
       ? (localStorage.getItem("decode.sidebar.tab") as SidebarTab)
       : "sessions",
   );
@@ -181,7 +165,7 @@ export function Sidebar(props: SidebarProps) {
         <div className="flex h-full min-h-0 w-full flex-col border-r border-outline/50 bg-card/50 p-3">
           <div className="flex shrink-0 items-center justify-between gap-2 px-1 pb-2">
             <span className="min-w-0 flex-1 truncate px-1.5 font-sans text-[13px] font-medium text-ink">
-              {tab === "agents" ? "Agents" : tab === "skills" ? "Skills" : tab === "mcp" ? "MCP servers" : tab === "chat" ? "Chat" : "Sessions"}
+              {tab === "agents" ? "Agents" : tab === "chat" ? "Chat" : "Sessions"}
             </span>
             {tab === "sessions" ? (
               <>
@@ -207,9 +191,9 @@ export function Sidebar(props: SidebarProps) {
             ) : tab === "chat" ? null : (
               <button
                 type="button"
-                aria-label={tab === "skills" ? "New skill" : tab === "mcp" ? "New MCP server" : "New agent"}
-                title={tab === "skills" ? "New skill" : tab === "mcp" ? "New MCP server" : "New agent"}
-                onClick={tab === "skills" ? props.onNewSkill : tab === "mcp" ? props.onNewMcp : props.onNewAgent}
+                aria-label="New agent"
+                title="New agent"
+                onClick={props.onNewAgent}
                 className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-paper-grid hover:text-ink"
               >
                 <Plus className="size-4" strokeWidth={1.5} />
@@ -239,18 +223,6 @@ export function Sidebar(props: SidebarProps) {
             onClose={() => setSearchOpen(false)}
             onSelect={props.onOpenSession}
           />
-          {tab === "skills" ? (
-            <SkillList
-              skills={props.skills}
-              activeId={props.activeSkillId}
-              onOpen={props.onOpenSkill}
-              onNew={props.onNewSkill}
-              onDelete={props.onDeleteSkill}
-            />
-          ) : null}
-          {tab === "mcp" ? (
-            <McpList servers={props.mcpServers} activeId={props.activeMcpId} onOpen={props.onOpenMcp} onNew={props.onNewMcp} onDelete={props.onDeleteMcp} />
-          ) : null}
           {tab === "agents" ? (
             <AgentList
               agents={props.agents}
@@ -569,137 +541,6 @@ function SessionRow(props: SidebarProps & { session: SessionInfo; active: boolea
           </>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-/** Skills grouped by how they are made available. */
-const SKILL_GROUPS: Array<{ mode: SkillInfo["scope"]["mode"]; label: string }> = [
-  { mode: "global", label: "Global" },
-  { mode: "agents", label: "Agents" },
-  { mode: "spaces", label: "Spaces" },
-  { mode: "types", label: "Agent types" },
-];
-
-function SkillList(props: {
-  skills: SkillInfo[];
-  activeId: string | null;
-  onOpen: (s: SkillInfo) => void;
-  onNew: () => void;
-  onDelete: (s: SkillInfo) => Promise<void> | void;
-}) {
-  const groups = SKILL_GROUPS.map((g) => ({ ...g, list: props.skills.filter((s) => s.scope.mode === g.mode) })).filter((g) => g.list.length > 0);
-  return (
-    <div className="mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {groups.map((g) => (
-        <div key={g.mode} className="flex flex-col gap-0.5">
-          <span className="px-2.5 pb-1 font-sans text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/50">{g.label}</span>
-          {g.list.map((s) => (
-            <div
-              key={s.id}
-              className={`group flex items-center rounded-[8px] pr-1 transition-colors ${props.activeId === s.id ? "bg-stone text-ink" : "text-muted-foreground hover:bg-paper-grid hover:text-ink"}`}
-            >
-              <button
-                type="button"
-                onClick={() => props.onOpen(s)}
-                title={s.description || s.name}
-                className="flex min-w-0 flex-1 items-center py-[7px] pl-2.5 text-left font-sans text-[13px] font-light leading-none"
-              >
-                <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                {g.mode !== "global" ? (
-                  <span className="ml-2 shrink-0 text-[11px] text-muted-foreground/50">{s.scope.all ? "all" : s.scope.ids.length}</span>
-                ) : null}
-              </button>
-              <button
-                type="button"
-                aria-label={`Delete ${s.name}`}
-                title="Delete skill"
-                onClick={() => {
-                  if (confirm(`Delete skill "${s.name}"?`)) void props.onDelete(s);
-                }}
-                className="rounded-sm p-1 opacity-0 transition-opacity hover:bg-stone hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
-      ))}
-      {groups.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-          <p className="text-sm leading-relaxed text-ink-muted">No skills yet. Skills are reusable instructions agents load on demand.</p>
-          <button type="button" className="rounded-md border border-outline px-3 py-1 text-[12px] hover:bg-surface-muted" onClick={props.onNew}>
-            New skill
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-const MCP_GROUPS: Array<{ mode: McpServerInfo["scope"]["mode"]; label: string }> = [
-  { mode: "global", label: "Global" },
-  { mode: "agents", label: "Agents" },
-  { mode: "spaces", label: "Spaces" },
-  { mode: "directories", label: "Directories" },
-  { mode: "types", label: "Agent types" },
-];
-
-/** MCP servers grouped by how they are made available. */
-function McpList(props: {
-  servers: McpServerInfo[];
-  activeId: string | null;
-  onOpen: (s: McpServerInfo) => void;
-  onNew: () => void;
-  onDelete: (s: McpServerInfo) => Promise<void> | void;
-}) {
-  const groups = MCP_GROUPS.map((g) => ({ ...g, list: props.servers.filter((s) => s.scope.mode === g.mode) })).filter((g) => g.list.length > 0);
-  return (
-    <div className="mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {groups.map((g) => (
-        <div key={g.mode} className="flex flex-col gap-0.5">
-          <span className="px-2.5 pb-1 font-sans text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/50">{g.label}</span>
-          {g.list.map((s) => (
-            <div
-              key={s.id}
-              className={`group flex items-center rounded-[8px] pr-1 transition-colors ${props.activeId === s.id ? "bg-stone text-ink" : "text-muted-foreground hover:bg-paper-grid hover:text-ink"}`}
-            >
-              <button
-                type="button"
-                onClick={() => props.onOpen(s)}
-                title={s.url}
-                className="flex min-w-0 flex-1 items-center py-[7px] pl-2.5 text-left font-sans text-[13px] font-light leading-none"
-              >
-                <span className={`min-w-0 flex-1 truncate ${s.enabled ? "" : "opacity-50"}`}>{s.name}</span>
-                {!s.enabled ? (
-                  <span className="ml-2 shrink-0 text-[10px] uppercase text-muted-foreground/50">off</span>
-                ) : g.mode !== "global" ? (
-                  <span className="ml-2 shrink-0 text-[11px] text-muted-foreground/50">{s.scope.all ? "all" : s.scope.ids.length}</span>
-                ) : null}
-              </button>
-              <button
-                type="button"
-                aria-label={`Delete ${s.name}`}
-                title="Delete MCP server"
-                onClick={() => {
-                  if (confirm(`Delete MCP server "${s.name}"?`)) void props.onDelete(s);
-                }}
-                className="rounded-sm p-1 opacity-0 transition-opacity hover:bg-stone hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
-      ))}
-      {groups.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-          <p className="text-sm leading-relaxed text-ink-muted">No MCP servers yet. Register remote tool servers and choose which agents they are for.</p>
-          <button type="button" className="rounded-md border border-outline px-3 py-1 text-[12px] hover:bg-surface-muted" onClick={props.onNew}>
-            New MCP server
-          </button>
-        </div>
-      ) : null}
     </div>
   );
 }

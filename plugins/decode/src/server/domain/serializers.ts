@@ -1,6 +1,5 @@
-import { mcpScopeOf } from "./mcp.js";
 import { scopeOf as skillScopeOf } from "./skills.js";
-import type { AgentRow, CanvasRow, CheckpointRow, DirectoryRow, McpServerRow, MemoryRow, MessageRow, SessionRow, SkillRow } from "./rows.js";
+import type { AgentRow, CanvasRow, CheckpointRow, DirectoryRow, MemoryRow, MessageRow, SessionRow, SkillRow } from "./rows.js";
 
 /** Response shapes — IDENTICAL to the legacy artisan server (the UI relies on them). */
 
@@ -83,18 +82,6 @@ export const memoryOut = (m: MemoryRow) => ({
   sessionId: m.session_id,
   createdAt: m.created_at,
   updatedAt: m.updated_at,
-});
-
-export const mcpOut = (r: McpServerRow) => ({
-  id: r.id,
-  name: r.name,
-  url: r.url,
-  transport: r.transport,
-  headers: parse<Record<string, string>>(r.headers_json, {}),
-  enabled: Number(r.enabled) === 1,
-  scope: mcpScopeOf(r),
-  createdAt: r.created_at,
-  updatedAt: r.updated_at,
 });
 
 export const skillOut = (s: SkillRow, withContent = false) => ({

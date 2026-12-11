@@ -1,6 +1,5 @@
 import { agentHandlers } from "./agents.js";
 import { directoryHandlers } from "./directories.js";
-import { mcpHandlers } from "./mcp.js";
 import { memoryHandlers } from "./memories.js";
 import { sessionHandlers, type CrudHooks } from "./sessions.js";
 import { skillHandlers } from "./skills.js";
@@ -14,7 +13,6 @@ export type { Handler } from "./util.js";
 export const makeCrudHandlers = (hooks: CrudHooks = {}): Record<string, Handler> => ({
   ...sessionHandlers(hooks),
   ...agentHandlers,
-  ...mcpHandlers,
   ...skillHandlers,
   ...memoryHandlers,
   ...directoryHandlers,

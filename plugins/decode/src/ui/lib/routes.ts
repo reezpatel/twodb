@@ -33,8 +33,6 @@ export type Route =
   | { name: "home" }
   | { name: "session"; sessionId: string }
   | { name: "agent"; agentId: string }
-  | { name: "skill"; skillId: string }
-  | { name: "mcp"; mcpId: string }
   | { name: "unknown" };
 
 export function matchRoute(path: string): Route {
@@ -44,8 +42,6 @@ export function matchRoute(path: string): Route {
     const [kind, id] = seg as [string, string];
     if (kind === "s" && /^[a-z0-9]+$/i.test(id)) return { name: "session", sessionId: id };
     if (kind === "agents") return { name: "agent", agentId: id };
-    if (kind === "skills") return { name: "skill", skillId: id };
-    if (kind === "mcp") return { name: "mcp", mcpId: id };
   }
   return { name: "unknown" };
 }

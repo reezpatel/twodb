@@ -83,13 +83,6 @@ export const DecodeMigrations = Migrator.fromRecord({
       workspace_id text not null, key text not null, value text not null, updated_at text not null,
       primary key (workspace_id, key)
     )`;
-    yield* sql`create table if not exists mcp_server (
-      id text primary key, workspace_id text not null, name text not null, url text not null,
-      transport text not null default 'auto', headers_json text not null default '{}', enabled integer not null default 1,
-      scope_mode text not null default 'global', scope_all integer not null default 1, scope_ids_json text not null default '[]',
-      created_at text not null, updated_at text not null
-    )`;
-    yield* sql`create index if not exists mcp_server_workspace_idx on mcp_server (workspace_id)`;
     yield* sql`create table if not exists memory (
       id text primary key, workspace_id text not null, level text not null, directory_id text, agent_id text, session_id text,
       title text not null, content text not null, created_at text not null, updated_at text not null
@@ -140,6 +133,11 @@ export const DecodeMigrations = Migrator.fromRecord({
     const sql = yield* PluginDatabase;
     yield* sql`alter table agent add column if not exists compact_percent integer`;
     yield* sql`alter table agent add column if not exists compact_tokens integer`;
+  }),
+  /** MCP servers are managed by the Toolkit plugin; decode no longer stores its own. */
+  "0005_drop_mcp_server": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    yield* sql`drop table if exists mcp_server`;
   }),
 });
 

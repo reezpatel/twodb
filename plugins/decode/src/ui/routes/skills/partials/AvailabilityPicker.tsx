@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { Checkbox } from "@twodb/blocks";
 import { cn } from "../../../lib/cn.js";
-import type { AgentInfo, DirectoryInfo, ScopeMode, SpaceInfo } from "../../../lib/decode-client.js";
+import type { AgentInfo, ScopeMode, SpaceInfo } from "../../../lib/decode-client.js";
 
 interface ScopeLike {
   mode: ScopeMode;
@@ -13,7 +13,6 @@ const MODES: Array<{ id: ScopeMode; label: string; hint: string }> = [
   { id: "global", label: "Global", hint: "Every agent, in every space." },
   { id: "agents", label: "Agents", hint: "Specific agents, or all agents." },
   { id: "spaces", label: "Spaces", hint: "Agents running in specific spaces, or all spaces." },
-  { id: "directories", label: "Directories", hint: "Sessions in specific directories, or all directories." },
   { id: "types", label: "Agent types", hint: "Every agent of the chosen types, or all types." },
 ];
 
@@ -24,7 +23,7 @@ export function modeLabel(mode: ScopeMode): string {
 }
 
 /** Short human summary, e.g. "3 spaces" / "All agents" / "Global". */
-export function scopeSummary(scope: ScopeLike, ctx?: { agents: AgentInfo[]; spaces: SpaceInfo[]; directories?: DirectoryInfo[] }): string {
+export function scopeSummary(scope: ScopeLike, ctx?: { agents: AgentInfo[]; spaces: SpaceInfo[] }): string {
   if (scope.mode === "global") return "Global";
   const noun = scope.mode === "types" ? "agent types" : scope.mode;
   if (scope.all) return `All ${noun}`;
@@ -33,9 +32,7 @@ export function scopeSummary(scope: ScopeLike, ctx?: { agents: AgentInfo[]; spac
       ? (ctx?.agents.find((a) => a.id === id)?.name ?? id)
       : scope.mode === "spaces"
         ? (ctx?.spaces.find((s) => s.id === id)?.name ?? id)
-        : scope.mode === "directories"
-          ? (ctx?.directories?.find((d) => d.id === id)?.title ?? id)
-          : id.replace(/_/g, " "),
+        : id.replace(/_/g, " "),
   );
   return names.length <= 2 ? names.join(", ") : `${names.length} ${noun}`;
 }
@@ -48,27 +45,21 @@ export function AvailabilityPicker<S extends ScopeLike>({
   onChange,
   agents,
   spaces,
-  directories,
 }: {
   scope: S;
   onChange: (s: S) => void;
   agents: AgentInfo[];
   spaces: SpaceInfo[];
-  /** Passing directories adds the "Directories" mode (MCP servers); skills omit it. */
-  directories?: DirectoryInfo[];
 }) {
-  const modes = MODES.filter((m) => m.id !== "directories" || directories);
   const types = [...new Set([...BUILTIN_TYPES, ...agents.map((a) => a.type)])];
   const options: Array<{ id: string; label: string; sub?: string }> =
     scope.mode === "agents"
       ? agents.map((a) => ({ id: a.id, label: a.name, sub: a.type.replace(/_/g, " ") }))
       : scope.mode === "spaces"
         ? spaces.map((s) => ({ id: s.id, label: s.name }))
-        : scope.mode === "directories"
-          ? (directories ?? []).map((d) => ({ id: d.id, label: d.title, sub: `${d.runner}:${d.path}` }))
-          : scope.mode === "types"
-            ? types.map((t) => ({ id: t, label: t.replace(/_/g, " ") }))
-            : [];
+        : scope.mode === "types"
+          ? types.map((t) => ({ id: t, label: t.replace(/_/g, " ") }))
+          : [];
   const noun = scope.mode === "types" ? "agent types" : scope.mode;
 
   const setMode = (mode: ScopeMode) => onChange({ ...scope, mode, all: true, ids: [] });
@@ -77,7 +68,7 @@ export function AvailabilityPicker<S extends ScopeLike>({
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-1.5">
-        {modes.map((m) => (
+        {MODES.map((m) => (
           <button
             key={m.id}
             type="button"

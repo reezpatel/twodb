@@ -1,15 +1,19 @@
-import { MessageCircle, ScrollText } from "lucide-react";
+import { BookOpen, MessageCircle, ScrollText } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@twodb/blocks";
+import type { AgentInfo } from "../../../lib/decode-client.js";
 import { ChatAgentView } from "../ChatAgentView.js";
 import { GlobalInstructionView } from "../GlobalInstructionView.js";
+import { SkillsSettingsView } from "../SkillsSettingsView.js";
 import { useSettingsNav, type SettingsTabId } from "../hooks/useSettingsNav.js";
 
-const PAGES: Array<{ id: SettingsTabId; label: string; icon: typeof ScrollText }> = [{ id: "instruction", label: "Global instruction", icon: ScrollText },
+const PAGES: Array<{ id: SettingsTabId; label: string; icon: typeof ScrollText }> = [
+  { id: "instruction", label: "Global instruction", icon: ScrollText },
   { id: "chat", label: "Chat", icon: MessageCircle },
+  { id: "skills", label: "Skills", icon: BookOpen },
 ];
 
 /** Settings dialog: its own sidenav on the left, the selected page on the right. Add a page to PAGES + the switch below. */
-export function SettingsDialog({ onClose }: { onClose: () => void }) {
+export function SettingsDialog({ agents, onClose }: { agents: AgentInfo[]; onClose: () => void }) {
   const { tab, setTab } = useSettingsNav();
   return (
     <Dialog
@@ -18,7 +22,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         if (!o) onClose();
       }}
     >
-      <DialogContent className="flex h-[min(680px,88vh)] w-[min(960px,96vw)] max-w-none gap-0 overflow-hidden p-0 sm:max-w-none">
+      <DialogContent className="flex h-[min(820px,92vh)] w-[min(1240px,96vw)] max-w-none gap-0 overflow-hidden p-0 sm:max-w-none">
         <DialogTitle className="sr-only">Settings</DialogTitle>
         <DialogDescription className="sr-only">Workspace and app settings</DialogDescription>
         <nav aria-label="Settings" className="flex w-44 shrink-0 flex-col gap-0.5 border-r border-outline/50 bg-card/50 p-3 sm:w-52">
@@ -36,7 +40,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </nav>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">{tab === "instruction" ? <GlobalInstructionView /> : <ChatAgentView />}</div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">{tab === "instruction" ? <GlobalInstructionView /> : tab === "chat" ? <ChatAgentView /> : <SkillsSettingsView agents={agents} />}</div>
       </DialogContent>
     </Dialog>
   );

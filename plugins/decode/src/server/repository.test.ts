@@ -83,15 +83,10 @@ test("decode repository + CRUD handlers", { skip: !url }, async () => {
     assert.deepEqual(yield* call("settings.awayMode.set", { away: true }), { away: true });
     assert.deepEqual(yield* call("settings.awayMode.get", {}), { away: true });
 
-    // skills / mcp / memories / directories
+    // skills / memories / directories
     const sk = yield* call("skills.create", { name: "k", scope: { mode: "global" } });
     assert.equal(sk.content, "");
     assert.equal((yield* call("skills.list", { sessionId: s.id, content: "1" })).length, 1);
-    const m = yield* call("mcp.create", { name: "srv", url: "https://x.io/mcp" });
-    assert.equal(m.enabled, true);
-    assert.equal((yield* Effect.flip(call("mcp.create", { name: "SRV", url: "https://x.io/mcp" }))).code, "conflict");
-    const imp = yield* call("mcp.import.create", { json: { mcpServers: { srv: { url: "https://a.b" }, two: { url: "https://c.d" } } } });
-    assert.deepEqual([imp.conflicts, imp.created.length], [["srv"], 1]);
     const mem = yield* call("memories.create", { level: "session", sessionId: s.id, title: "T", content: "c" });
     assert.equal(mem.sessionId, s.id);
     assert.equal((yield* call("memories.list", { sessionId: s.id })).length, 1);

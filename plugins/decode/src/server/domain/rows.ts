@@ -207,24 +207,6 @@ export interface MemoryRow {
   updated_at: string;
 }
 
-/** Remote MCP server config (http / sse). Not yet injected into agents. */
-export interface McpServerRow {
-  id: string;
-  workspace_id: string;
-  name: string;
-  url: string;
-  /** auto | http | sse */
-  transport: string;
-  headers_json: string;
-  enabled: number;
-  /** global | agents | spaces | directories | types — see mcp.ts. */
-  scope_mode: string;
-  scope_all: number;
-  scope_ids_json: string;
-  created_at: string;
-  updated_at: string;
-}
-
 /** Workspace-wide key/value settings (e.g. the global instruction). */
 export interface WorkspaceSettingRow {
   workspace_id: string;
