@@ -274,3 +274,65 @@ export { PinCard, PinGrid, type PinCardData, type PinCardProps, type PinGridProp
 export { BookmarkRow, type BookmarkRowData } from "./components/inkeep/bookmark-row";
 export { PinDetail, LinkPreview, type PinDetailData, type PinMedia, type LinkPreviewProps } from "./components/inkeep/pin-detail";
 export { FolderTreePanel, type FolderTreePanelProps, type FolderTreeNode, type FolderSelection, type FolderTreeDnd, type DropZone } from "./components/inkeep/folder-tree";
+
+// Tactick-derived
+export { Picker, PopoverBox, PickerTrigger, type PickerOption, type PickerProps } from "./components/tactick/picker";
+
+// Toodle-derived
+export { ChatSidebar, ChatSidebarAction, ChatSection, ChatEmptyRow, ChatRow, ChatListTabs, ChannelAvatar, DirectAvatar, PresenceDot, type ChatSidebarProps, type ChatListTab, type PresenceStatus } from "./components/toodle/chat-sidebar";
+export { ReplyPreview, AttachmentChip, ReactionChip, NotificationItem, PickerField, type ChatNotificationData } from "./components/toodle/chat-parts";
+
+// Decode-derived
+export { DecodeFileDiff, type DecodeFileDiffProps, type DiffLine, type DiffHunk } from "./components/decode/file-diff";
+export { FileTree, type FileTreeItem, type FileTreeProps } from "./components/decode/file-tree";
+export { AgentTrace, formatMs, type AgentTraceProps, type SpanKind, type SpanStatus, type TraceSpan } from "./components/decode/agent-trace";
+export { PlanList, PlanCount, PlanProgress, type PlanListProps, type PlanStep, type PlanStepStatus } from "./components/decode/plan-list";
+export { Orb, mountOrb, type OrbLook, type OrbState, type OrbOptions } from "./components/decode/thinking-orbs";
+export { InlineEdit } from "./components/decode/inline-edit";
+export { TimelineBar, TimelineMilestone, TimelineRowLabel, type TimelineBarProps, type TimelineMilestoneProps, type TimelineRowLabelProps } from "./components/tactick/timeline";
+
+// Layer-derived
+export { ToolButton, toolButtonVariants, type ToolButtonProps } from "./components/ui/tool-button/tool-button";
+export { PaletteTile, paletteTileVariants, type PaletteTileProps } from "./components/ui/palette-tile/palette-tile";
+export { SearchInput, type SearchInputProps } from "./components/ui/search-input/search-input";
+export { ChoiceCard, choiceCardVariants, type ChoiceCardProps } from "./components/ui/choice-card/choice-card";
+export { SectionToggle, type SectionToggleProps } from "./components/ui/section-toggle/section-toggle";
+export { FloatingPanel, floatingPanelVariants, type FloatingPanelProps } from "./components/ui/floating-panel/floating-panel";
+export { ColorSwatches, DEFAULT_SWATCHES, type ColorSwatchesProps } from "./components/layer/color-swatches";
+export { ZoomControls, type ZoomControlsProps } from "./components/layer/zoom-controls";
+
+// Keypad-derived
+export { MenuItem, MenuToggle, MenuSeparator, MenuLabel, menuItemVariants, type MenuItemProps } from "./components/ui/menu/menu";
+export { PopoverMenu, type PopoverMenuProps } from "./components/ui/popover/popover-menu";
+export { PopoverSearch } from "./components/ui/popover/popover-search";
+export { EmojiPicker, randomEmoji } from "./components/keypad/emoji-picker";
+export {
+  SessionRow,
+  SessionMarkerBadge,
+  SessionStatusBadge,
+  SessionGroup,
+  SidebarHint,
+  SidebarScroll,
+  SidebarEmpty,
+  AgentGroup,
+  SidebarFrame,
+  SESSION_MARKERS,
+  type SessionRowData,
+  type SessionRowProps,
+  type SessionMarkerId,
+  type SessionRunStatus,
+  type SessionGroupAction,
+  type AgentRowData,
+  type SidebarFrameProps,
+} from "./components/decode/session-sidebar";
+
+// Twodoo-derived
+export { ProgressBar, type ProgressBarProps } from "./components/ui/progress/progress";
+export { PriorityFlag, TaskCheck, TaskRow, type TaskPriority, type TaskRowData, type TaskRowProps, type TaskCheckProps } from "./components/twodoo/task-parts";
+export { QuickAddInput, type QuickAddInputProps, type QuickAddChip } from "./components/twodoo/quick-add";
+export { KanbanBoard, type KanbanBoardProps, type KanbanColumnData, type KanbanCardData } from "./components/twodoo/kanban";
+export { TaskMonthGrid, DayTaskList, type TaskMonthGridProps, type MonthCell, type MonthCellItem, type DayTaskItem } from "./components/twodoo/task-month";
+export { HabitCard, type HabitCardProps, type HabitCardData, type HeatCell } from "./components/twodoo/habit-card";
+export { ListCard, type ListCardProps } from "./components/twodoo/list-card";
+export { TaskDetailShell, TaskMetaRow, PriorityPicker, ChecklistEditor, type ChecklistEditorProps, type ChecklistEntry } from "./components/twodoo/task-detail";
+export { SidebarGroupLabel } from "./components/ui/sidebar-panel/sidebar-panel";

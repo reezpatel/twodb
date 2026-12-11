@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AppShell, AppShellBody, AppShellContent, AppShellMain, Button, Input, Stack, Text } from "@twodb/blocks";
 import { useTwoDoo, type ViewKind } from "./lib/twoodoo-context";
 import { Sidebar } from "./partials/Sidebar";
 import { HomePage } from "./partials/HomePage";
@@ -84,43 +85,43 @@ export function TwoDoo() {
         break;
     }
 
+  const isList = app.view.kind === "list";
+  const listId = app.view.kind === "list" ? app.view.listId : "";
+  const isBoard = isList && kanbanLists.has(listId);
+
   return (
-    <div className="twoodoo-plugin flex h-full min-h-0">
-      <Sidebar />
-      <main className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-3 border-b border-outline px-4 py-2">
-          {app.view.kind === "list" && (
-            <button
-              className="rounded-md border border-outline bg-paper px-2 py-1 text-[11px] text-muted-ink hover:border-ion/40 hover:text-ink"
-              onClick={() => {
-                if (kanbanLists.has(app.view.kind === "list" ? app.view.listId : "")) kanbanLists.delete(app.view.kind === "list" ? app.view.listId : "");
-                else if (app.view.kind === "list") kanbanLists.add(app.view.listId);
-                force();
-              }}
-              title="Toggle board/list layout"
-            >
-              {kanbanLists.has(app.view.kind === "list" ? app.view.listId : "") ? "List view" : "Board view"}
-            </button>
-          )}
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tasks…  (Enter to jump)"
-            className="ml-auto w-56 rounded-md border border-outline bg-paper px-2.5 py-1.5 text-xs outline-none focus:border-ion/50"
-          />
-          <span className="text-[11px] text-muted-ink/60">{app.error ? <span className="text-rose-500">{app.error}</span> : ""}</span>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {app.view.kind !== "calendar" && app.view.kind !== "habits" && !searchQuery && (
-            <div className="pt-3">
-              <QuickAddBar defaultListId={quickAddTarget ?? null} />
-            </div>
-          )}
-          {body}
-        </div>
-      </main>
-      {app.activeTask && <TaskDetailPanel task={app.activeTask} onClose={() => app.setActiveTaskId(null)} />}
-    </div>
+    <AppShell height="viewport" className="twoodoo-plugin">
+      <AppShellBody>
+        <Sidebar />
+        <AppShellMain>
+          <Stack as="header" direction="row" align="center" gap="md" inset="bar" divider="bottom">
+            {isList && (
+              <Button
+                variant="secondary"
+                size="sm"
+                title="Toggle board/list layout"
+                onClick={() => {
+                  if (isBoard) kanbanLists.delete(listId);
+                  else kanbanLists.add(listId);
+                  force();
+                }}
+              >
+                {isBoard ? "List view" : "Board view"}
+              </Button>
+            )}
+            <Stack grow direction="row" justify="end" align="center" gap="md">
+              <Input span="md" size="sm" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tasks…  (Enter to jump)" />
+              {app.error ? <Text as="span" variant="danger">{app.error}</Text> : null}
+            </Stack>
+          </Stack>
+          <AppShellContent>
+            {app.view.kind !== "calendar" && app.view.kind !== "habits" && !searchQuery && <QuickAddBar defaultListId={quickAddTarget ?? null} />}
+            {body}
+          </AppShellContent>
+        </AppShellMain>
+        {app.activeTask && <TaskDetailPanel task={app.activeTask} onClose={() => app.setActiveTaskId(null)} />}
+      </AppShellBody>
+    </AppShell>
   );
 }
 
