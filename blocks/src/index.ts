@@ -330,6 +330,7 @@ export { SidebarGroupLabel } from "./components/ui/sidebar-panel/sidebar-panel";
 // Tactick-derived
 export { Picker, PopoverBox, PickerTrigger, type PickerOption, type PickerProps } from "./components/tactick/picker";
 export { TimelineBar, TimelineMilestone, TimelineRowLabel, type TimelineBarProps, type TimelineMilestoneProps, type TimelineRowLabelProps } from "./components/tactick/timeline";
+export { ColorInput, type ColorInputProps } from "./components/ui/form/color-input";
 export { ProgressBar, type ProgressBarProps } from "./components/ui/progress/progress";
 
 // Repack-derived

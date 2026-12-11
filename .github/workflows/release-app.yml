@@ -44,6 +44,7 @@ jobs:
           if [[ -n "$previous" ]]; then args+=(--base "${previous}^{}"); fi
           node tools/release-targets.mjs "${args[@]}"
           node --test tools/release-targets.test.mjs
+          node tools/check-blocks-imports.mjs
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4 # zizmor: ignore[unpinned-uses]
