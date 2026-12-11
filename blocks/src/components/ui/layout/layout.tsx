@@ -1,0 +1,81 @@
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "../../../lib/utils";
+
+type StackTag = "div" | "section" | "header" | "footer" | "nav" | "main" | "aside" | "ul" | "li" | "form" | "fieldset";
+
+const stackVariants = cva("", {
+  variants: {
+    direction: { col: "flex flex-col", row: "flex flex-row" },
+    gap: { none: "gap-0", xs: "gap-1", sm: "gap-2", md: "gap-3", lg: "gap-4", xl: "gap-6" },
+    align: { stretch: "items-stretch", start: "items-start", center: "items-center", end: "items-end", baseline: "items-baseline" },
+    justify: { start: "justify-start", center: "justify-center", end: "justify-end", between: "justify-between" },
+    wrap: { true: "flex-wrap", false: "" },
+    grow: { true: "min-w-0 flex-1", false: "" },
+    scroll: { none: "", y: "min-h-0 overflow-y-auto", hidden: "min-h-0 overflow-hidden" },
+    padding: { none: "", sm: "p-2", md: "p-4", lg: "p-6" },
+    divider: { none: "", top: "border-t border-outline", bottom: "border-b border-outline" },
+    inset: { none: "", bar: "px-4 py-1.5" },
+    fill: { true: "h-full min-h-0", false: "" },
+  },
+  defaultVariants: { direction: "col", gap: "none", align: "stretch", justify: "start", wrap: false, grow: false, scroll: "none", padding: "none", divider: "none", inset: "none", fill: false },
+});
+
+export interface StackProps extends Omit<React.HTMLAttributes<HTMLElement>, "color">, VariantProps<typeof stackVariants> {
+  as?: StackTag;
+}
+
+/** Flex container. Replaces ad-hoc `flex gap-N items-…` class strings. */
+const Stack = React.forwardRef<HTMLElement, StackProps>(function Stack(
+  { as = "div", direction, gap, align, justify, wrap, grow, scroll, padding, divider, inset, fill, className, ...props },
+  ref,
+) {
+  return React.createElement(as, {
+    ref,
+    "data-slot": "stack",
+    className: cn(stackVariants({ direction, gap, align, justify, wrap, grow, scroll, padding, divider, inset, fill }), className),
+    ...props,
+  });
+});
+
+const gridVariants = cva("grid", {
+  variants: {
+    columns: {
+      1: "grid-cols-1",
+      2: "grid-cols-2",
+      3: "grid-cols-3",
+      4: "grid-cols-4",
+      "auto-sm": "grid-cols-[repeat(auto-fill,minmax(160px,1fr))]",
+      "auto-md": "grid-cols-[repeat(auto-fill,minmax(220px,1fr))]",
+      "auto-lg": "grid-cols-[repeat(auto-fill,minmax(320px,1fr))]",
+      "split": "grid-cols-1 md:grid-cols-[minmax(220px,1fr)_minmax(280px,1.5fr)]",
+    },
+    gap: { none: "gap-0", xs: "gap-1", sm: "gap-2", md: "gap-3", lg: "gap-4", xl: "gap-6" },
+    align: { stretch: "items-stretch", start: "items-start", center: "items-center" },
+  },
+  defaultVariants: { columns: 1, gap: "md", align: "stretch" },
+});
+
+export interface GridProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof gridVariants> {}
+
+/** CSS grid with named column presets. */
+function Grid({ columns, gap, align, className, ...props }: GridProps) {
+  return <div data-slot="grid" className={cn(gridVariants({ columns, gap, align }), className)} {...props} />;
+}
+
+const pageVariants = cva("min-w-0 flex-1 overflow-y-auto", {
+  variants: {
+    padding: { none: "", md: "p-4", lg: "p-6" },
+    width: { full: "", narrow: "mx-auto w-full max-w-3xl", wide: "mx-auto w-full max-w-6xl" },
+  },
+  defaultVariants: { padding: "lg", width: "full" },
+});
+
+export interface PageProps extends React.ComponentProps<"main">, VariantProps<typeof pageVariants> {}
+
+/** Scrollable page body with standard padding. */
+function Page({ padding, width, className, ...props }: PageProps) {
+  return <main data-slot="page" className={cn(pageVariants({ padding, width }), className)} {...props} />;
+}
+
+export { Stack, stackVariants, Grid, gridVariants, Page, pageVariants };

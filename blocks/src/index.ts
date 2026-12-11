@@ -122,3 +122,41 @@ export { CalendarSidebar, type CalendarSidebarProps, type CalendarSummary } from
 export { CalendarLayout, type CalendarLayoutProps } from "./components/calendar/calendar-layout";
 export { EventAgenda, type EventAgendaProps, type AgendaEvent } from "./components/calendar/event-agenda";
 export { EventEditor, type EventEditorProps, type EventDraft } from "./components/calendar/event-editor";
+
+// Layout / typography / small primitives
+export { Stack, stackVariants, Grid, gridVariants, Page, pageVariants, type StackProps, type GridProps, type PageProps } from "./components/ui/layout/layout";
+export { Text, textVariants, type TextProps } from "./components/ui/text/text";
+export { IconButton, iconButtonVariants, type IconButtonProps } from "./components/ui/icon-button/icon-button";
+export { SegmentedControl, segmentedVariants, type SegmentedControlProps, type SegmentedOption } from "./components/ui/segmented-control/segmented-control";
+export { EmptyState, emptyStateVariants, type EmptyStateProps } from "./components/ui/empty-state/empty-state";
+export { Breadcrumbs, type BreadcrumbsProps, type Crumb } from "./components/ui/breadcrumbs/breadcrumbs";
+export { PageHeader, type PageHeaderProps } from "./components/ui/page-header/page-header";
+export { formatFileSize, relativeTime } from "./lib/format";
+
+// Business: drive
+export * from "./components/drive/drive-types";
+export { FileGlyph, type FileGlyphProps } from "./components/drive/file-glyph";
+export { DriveSidebar, type DriveSidebarProps, type DriveView } from "./components/drive/drive-sidebar";
+export { DriveFileList, type DriveFileListProps } from "./components/drive/drive-file-list";
+export { DriveFileGrid, type DriveFileGridProps } from "./components/drive/drive-file-grid";
+export { DriveRecentFiles } from "./components/drive/drive-recent-files";
+export { DriveToolbar, type DriveToolbarProps, type DriveViewMode } from "./components/drive/drive-toolbar";
+export {
+  DriveBackendCard,
+  DriveDefaultStorageCard,
+  DriveOverridesCard,
+  DriveAccessKeysCard,
+  DriveBackendDialog,
+  DriveStorageDialog,
+  EMPTY_BACKEND_FORM,
+  type DriveBackendCardProps,
+  type DriveDefaultStorageCardProps,
+  type DriveOverridesCardProps,
+  type DriveAccessKeysCardProps,
+  type DriveAccessKey,
+  type DriveAppOverride,
+  type DriveBackendFormValue,
+  type DriveBackendDialogProps,
+  type DriveStorageFormValue,
+  type DriveStorageDialogProps,
+} from "./components/drive/drive-settings";

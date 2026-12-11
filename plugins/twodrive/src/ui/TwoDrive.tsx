@@ -1,3 +1,4 @@
+import { AppShell, AppShellBody, AppShellMain } from "@twodb/blocks";
 import { useDrive } from "./hooks/useDrive";
 import { DriveSidebar } from "./partials/DriveSidebar";
 import { FilesScene } from "./partials/FilesScene";
@@ -11,15 +12,16 @@ import { SettingsScene } from "./partials/SettingsScene";
  */
 export function TwoDrive() {
   const { view } = useDrive();
-
   return (
-    <div className="twodrive-plugin flex h-full min-h-0">
-      <DriveSidebar />
-      <div className="min-w-0 flex-1 overflow-hidden">
-        {view === "files" && <FilesScene />}
-        {view === "trash" && <TrashScene />}
-        {view === "settings" && <SettingsScene />}
-      </div>
-    </div>
+    <AppShell height="viewport">
+      <AppShellBody>
+        <DriveSidebar />
+        <AppShellMain>
+          {view === "files" && <FilesScene />}
+          {view === "trash" && <TrashScene />}
+          {view === "settings" && <SettingsScene />}
+        </AppShellMain>
+      </AppShellBody>
+    </AppShell>
   );
 }
