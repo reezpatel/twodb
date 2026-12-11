@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "../../lib/host-router";
 import { Hourglass } from "lucide-react";
-import { Button, Field, FincalPageBody, FincalPageHeader, FincalPillNav, Input, SectionCard, StatCard } from "@twodb/blocks";
+import { Button, Field, FincalPageBody, FincalPageHeader, Input, SectionCard, SegmentedControl, StatCard } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { CALCULATORS, type Calculator, type Stat as CalcStat } from "../../lib/calc";
 import { pct } from "../../lib/format";
@@ -72,19 +72,20 @@ export function CalculatorsPage() {
     <FincalPageBody width="wide">
       <FincalPageHeader title={calc.title} subtitle="Quick what-if — nothing here is saved or touches your data" />
       <div className="mb-5">
-        <FincalPillNav
-          options={CALCULATORS.map((c) => ({ value: c.id, label: c.title }))}
-          value={calc.id}
-          onChange={(id) => nav(`/s/${spaceId}/calculators/${id}`)}
-          trailing={
-            <Button asChild variant="ghost" size="xs" className="gap-1 rounded-full border border-transparent px-3 py-1 text-sm text-ink-muted hover:bg-paper-grid">
-              <Link to={`/s/${spaceId}/retirement`}>
-                <Hourglass className="size-3.5" />
-                Retirement planner →
-              </Link>
-            </Button>
-          }
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <SegmentedControl
+            className="flex-wrap"
+            options={CALCULATORS.map((c) => ({ value: c.id, label: c.title }))}
+            value={calc.id}
+            onChange={(id) => nav(`/s/${spaceId}/calculators/${id}`)}
+          />
+          <Button asChild variant="ghost" size="xs" className="gap-1 text-ink-muted">
+            <Link to={`/s/${spaceId}/retirement`}>
+              <Hourglass className="size-3.5" />
+              Retirement planner →
+            </Link>
+          </Button>
+        </div>
       </div>
       <CalcView calc={calc} key={calc.id} />
     </FincalPageBody>

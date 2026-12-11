@@ -16,7 +16,7 @@ export function RowPeek() {
         <D.Overlay className="fixed inset-0 z-40 bg-ink/25 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <D.Content
           aria-describedby={undefined}
-          className="garden-float fixed left-1/2 top-[4vh] z-40 flex h-[92vh] w-[min(1000px,94vw)] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-outline bg-paper outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]"
+          className="fixed left-1/2 top-[4vh] z-40 flex h-[92vh] w-[min(1000px,94vw)] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-outline bg-paper font-sans tracking-normal shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]"
         >
           <D.Title className="sr-only">{data?.title || "Page"}</D.Title>
           <div className="flex h-11 shrink-0 items-center justify-end gap-1 border-b border-outline/70 px-3">

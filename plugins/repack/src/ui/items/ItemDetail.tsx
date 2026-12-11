@@ -1,5 +1,5 @@
 import { StoredImage } from "../ui/StoredImage";
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, IconButton, Input, cn } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, IconButton, Input, ProgressBar, cn } from "@twodb/blocks";
 import {
   Barcode,
   Copy,
@@ -64,7 +64,7 @@ export function ItemDetail({ id }: { id: string }) {
               label={it.favorite ? "Remove star" : "Star"}
               size="sm"
               onClick={h.toggleFavorite}
-              className={it.favorite ? "text-amber-500" : "text-ink-muted/50"}
+              className={it.favorite ? "text-warning" : "text-ink-muted/50"}
             >
               <Star className="size-5" fill={it.favorite ? "currentColor" : "none"} />
             </IconButton>
@@ -219,12 +219,7 @@ export function ItemDetail({ id }: { id: string }) {
             </div>
             {stockPct !== null && (
               <div className="mt-4">
-                <div className="h-2 overflow-hidden rounded-full bg-stone">
-                  <div
-                    className={cn("h-full rounded-full transition-all", it.low ? "bg-destructive" : "bg-emerald-500")}
-                    style={{ width: `${Math.max(3, stockPct)}%` }}
-                  />
-                </div>
+                <ProgressBar value={Math.max(3, stockPct)} size="md" className={cn(it.low && "[&>div]:bg-destructive")} />
                 <div className="mt-1.5 text-xs text-ink-muted">
                   Alert at {formatQty(it.minQuantity!)} {it.unit}
                 </div>

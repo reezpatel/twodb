@@ -1,4 +1,4 @@
-/* TwoThing-specific global styles (theme tokens come from @twodb/blocks). */
+/* Scanner feedback (theme tokens come from @twodb/blocks). */
 
 @keyframes tt-laser {
   0% {
@@ -13,9 +13,6 @@
     opacity: 0.2;
   }
 }
-.tt-laser {
-  animation: tt-laser 1.6s ease-in-out infinite alternate;
-}
 
 @keyframes tt-hit {
   0% {
@@ -26,13 +23,6 @@
     opacity: 0;
     transform: scale(1);
   }
-}
-.tt-hit {
-  animation: tt-hit 0.6s ease-out forwards;
-}
-
-.tt-safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* ---------------------------------------------------------------- printing

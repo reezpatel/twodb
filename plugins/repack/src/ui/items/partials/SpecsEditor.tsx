@@ -15,32 +15,22 @@ export function SpecsEditor({
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="overflow-hidden rounded-md border border-outline bg-paper">
-        {rows.map((r, i) => (
-          <div key={i} className="flex items-center border-b border-outline last:border-b-0">
-            <Input
-              size="compact"
-              appearance="bare"
-              value={r.key}
-              onChange={(e) => onChange(i, { ...r, key: e.target.value })}
-              placeholder="Property"
-              className="h-10 w-[38%] rounded-none border-r border-outline bg-stone/40 px-3 font-semibold"
-            />
-            <Input
-              size="compact"
-              appearance="bare"
-              value={r.value}
-              onChange={(e) => onChange(i, { ...r, value: e.target.value })}
-              placeholder="—"
-              className="h-10 px-3"
-            />
-            <IconButton label="Remove row" size="sm" onClick={() => onRemove(i)} className="mr-1">
-              <X className="size-3.5" />
-            </IconButton>
-          </div>
-        ))}
-      </div>
-      <Button variant="quiet" size="sm" onClick={onAdd}>
+      {rows.map((r, i) => (
+        <div key={i} className="flex gap-2">
+          <Input
+            size="compact"
+            value={r.key}
+            onChange={(e) => onChange(i, { ...r, key: e.target.value })}
+            placeholder="Property"
+            className="w-2/5 font-medium"
+          />
+          <Input size="compact" value={r.value} onChange={(e) => onChange(i, { ...r, value: e.target.value })} placeholder="—" className="flex-1" />
+          <IconButton label="Remove row" size="lg" onClick={() => onRemove(i)}>
+            <X className="size-3.5" />
+          </IconButton>
+        </div>
+      ))}
+      <Button variant="quiet" size="compact" onClick={onAdd}>
         <Plus className="size-3.5" /> Add property
       </Button>
     </div>

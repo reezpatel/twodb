@@ -1,12 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { Layers } from "lucide-react";
-import { Button, TimelineBar, TimelineMilestone, TimelineRowLabel } from "@twodb/blocks";
+import { EmptyState, Button, TimelineBar, TimelineMilestone, TimelineRowLabel } from "@twodb/blocks";
 import { useProjectCtx } from "../../lib/project-context";
 import { useEpics, useMilestones } from "../../lib/queries";
 import { addDays, diffDays, formatDate, parseDate, toIsoDate } from "../../lib/format";
-import { epicStatusMeta } from "../../lib/meta";
-import { EmptyState } from "../../components/Visuals";
+import { epicStatusMeta, STATUS_COLORS } from "../../lib/meta";
 import type { Ticket } from "../../lib/types";
 
 const ZOOMS = { day: 32, week: 14, month: 5 } as const;
@@ -49,7 +48,7 @@ export function TimelineView({ tickets }: { tickets: Ticket[] }) {
         indent: true,
         start: s,
         end: e < s ? s : e,
-        color: status(t.statusId)?.color ?? "#9ca3af",
+        color: status(t.statusId)?.color ?? STATUS_COLORS.neutral,
         to: `/p/${project.key}/t/${t.identifier}`,
         kind: "ticket",
       };
@@ -75,7 +74,7 @@ export function TimelineView({ tickets }: { tickets: Ticket[] }) {
     }
     const loose = dated.filter((t) => !t.epicId || !epics.some((e) => e.id === t.epicId));
     if (loose.length) {
-      rows.push({ id: "__none", label: "No epic", indent: false, start: null, end: null, color: "#9ca3af", to: "", kind: "epic" });
+      rows.push({ id: "__none", label: "No epic", indent: false, start: null, end: null, color: STATUS_COLORS.neutral, to: "", kind: "epic" });
       loose.forEach((t) => rows.push(ticketRow(t)));
     }
     const all = [...rows.flatMap((r) => [r.start, r.end]), ...milestones.flatMap((m) => [parseDate(m.startDate), parseDate(m.endDate)]), new Date()].filter(
@@ -87,7 +86,13 @@ export function TimelineView({ tickets }: { tickets: Ticket[] }) {
   }, [tickets, epics, milestones, status, project.key]);
 
   if (!rows.length && !milestones.length)
-    return <EmptyState title="Nothing to plot yet" hint="Give tickets a start or due date (or epics a start/target date) and they appear here." />;
+    return (
+      <EmptyState
+        className="px-6 py-16"
+        title="Nothing to plot yet"
+        description="Give tickets a start or due date (or epics a start/target date) and they appear here."
+      />
+    );
 
   const days = diffDays(from, to);
   const x = (d: Date) => diffDays(from, d) * dayW;

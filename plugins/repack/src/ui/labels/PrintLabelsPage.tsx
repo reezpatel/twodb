@@ -51,7 +51,7 @@ export function PrintLabelsPage() {
       />
       <PrintStudio labels={labels}>
         {unlabeled.length > 0 && (
-          <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <div className="space-y-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
             <div>
               <b>{unlabeled.length}</b> selected {unlabeled.length === 1 ? "has" : "have"} no label yet.
             </div>

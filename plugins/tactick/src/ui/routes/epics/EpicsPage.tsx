@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Plus } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, EmptyState, PageHeader } from "@twodb/blocks";
 import { EpicDialog } from "./EpicDialog";
-import { EmptyState, ProgressBar, Spinner, Avatar } from "../../components/Visuals";
+import { ProgressBar, Spinner, Avatar } from "../../components/Visuals";
 import { useEpics } from "../../lib/queries";
 import { useProjectCtx } from "../../lib/project-context";
 import { useMembers } from "../../lib/members";
@@ -29,17 +29,21 @@ export function EpicsPage() {
   if (isLoading) return <Spinner />;
   return (
     <div className="mx-auto w-full max-w-5xl px-6 py-6">
-      <div className="mb-4 flex items-center">
-        <h1 className="text-lg font-semibold">Epics</h1>
-        <Button size="sm" className="ml-auto" onClick={() => setCreating(true)}>
-          <Plus />
-          New epic
-        </Button>
-      </div>
+      <PageHeader
+        title="Epics"
+        className="[&_h2]:text-lg"
+        actions={
+          <Button size="sm" onClick={() => setCreating(true)}>
+            <Plus />
+            New epic
+          </Button>
+        }
+      />
       {!epics?.length ? (
         <EmptyState
+          className="px-6 py-16"
           title="No epics yet"
-          hint="Epics group tickets into larger bodies of work and roll up their progress."
+          description="Epics group tickets into larger bodies of work and roll up their progress."
           action={<Button onClick={() => setCreating(true)}>Create an epic</Button>}
         />
       ) : (

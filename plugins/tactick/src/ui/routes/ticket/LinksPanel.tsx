@@ -4,7 +4,7 @@ import { Link2, Plus, X } from "lucide-react";
 import { Button, IconButton, Input, PopoverBox, Select } from "@twodb/blocks";
 import { Section } from "./Section";
 import { StatusIcon } from "../../components/Visuals";
-import { RELATIONS } from "../../lib/meta";
+import { RELATIONS, STATUS_COLORS } from "../../lib/meta";
 import { useSearch } from "../../lib/queries";
 import type { TicketDetail } from "../../lib/types";
 import type { TicketPageApi } from "./useTicketPage";
@@ -35,13 +35,7 @@ function AddLink({ t, api }: { t: TicketDetail; api: TicketPageApi }) {
           </option>
         ))}
       </Select>
-      <Input
-        autoFocus
-        size="sm"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Search ticket or KEY-12…"
-      />
+      <Input autoFocus size="sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ticket or KEY-12…" />
       <div className="max-h-48 overflow-y-auto">
         {(data?.tickets ?? [])
           .filter((x) => x.id !== t.id)
@@ -74,7 +68,7 @@ export function LinksPanel({ t, api }: { t: TicketDetail; api: TicketPageApi }) 
         <div key={l.id} className="group flex items-center gap-2 rounded-sm px-1 py-0.5 text-sm hover:bg-stone">
           <Link2 className="size-3.5 text-ink-muted" />
           <span className="w-24 shrink-0 text-xs text-ink-muted">{label(l.relation, l.direction)}</span>
-          {l.ticket.statusCategory ? <StatusIcon category={l.ticket.statusCategory} color="#9ca3af" /> : null}
+          {l.ticket.statusCategory ? <StatusIcon category={l.ticket.statusCategory} color={STATUS_COLORS.neutral} /> : null}
           <span className="font-mono text-xs text-ink-muted">{l.ticket.identifier}</span>
           <Link to={`/t/${l.ticket.identifier}`} className="min-w-0 flex-1 truncate hover:underline">
             {l.ticket.title}

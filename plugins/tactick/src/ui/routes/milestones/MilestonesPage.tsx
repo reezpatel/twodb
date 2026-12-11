@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Plus } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, EmptyState, PageHeader } from "@twodb/blocks";
 import { MilestoneDialog } from "./MilestoneDialog";
-import { EmptyState, ProgressBar, Spinner } from "../../components/Visuals";
+import { ProgressBar, Spinner } from "../../components/Visuals";
 import { useMilestones } from "../../lib/queries";
 import { useProjectCtx } from "../../lib/project-context";
 import { diffDays, formatDate, parseDate } from "../../lib/format";
@@ -25,17 +25,21 @@ export function MilestonesPage() {
   if (isLoading) return <Spinner />;
   return (
     <div className="mx-auto w-full max-w-5xl px-6 py-6">
-      <div className="mb-4 flex items-center">
-        <h1 className="text-lg font-semibold">Milestones</h1>
-        <Button size="sm" className="ml-auto" onClick={() => setCreating(true)}>
-          <Plus />
-          New milestone
-        </Button>
-      </div>
+      <PageHeader
+        title="Milestones"
+        className="[&_h2]:text-lg"
+        actions={
+          <Button size="sm" onClick={() => setCreating(true)}>
+            <Plus />
+            New milestone
+          </Button>
+        }
+      />
       {!data?.length ? (
         <EmptyState
+          className="px-6 py-16"
           title="No milestones yet"
-          hint="Milestones are time-boxed iterations (sprints) with a start and end date."
+          description="Milestones are time-boxed iterations (sprints) with a start and end date."
           action={<Button onClick={() => setCreating(true)}>Create a milestone</Button>}
         />
       ) : (

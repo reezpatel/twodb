@@ -22,6 +22,7 @@ import { SessionScreen } from "./routes/chat/SessionScreen.js";
 import { ChatScreen } from "./routes/chat/ChatScreen.js";
 import { AgentView, type AgentViewProps } from "./routes/agents/AgentView.js";
 import { AgentWizard } from "./routes/agents/partials/AgentWizard.js";
+import { PluginSurface } from "@twodb/blocks";
 import { SettingsDialog } from "./routes/settings/partials/SettingsDialog.js";
 import { useSidebarToggle } from "./routes/shell/hooks/useSidebarToggle.js";
 import { ProviderQuotaProvider } from "./lib/provider-quota.js";
@@ -33,7 +34,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary.js";
  */
 export function App({ context }: { context: ConsolePluginContext }) {
   return (
-    <div className="decode-plugin">
+    <PluginSurface>
       <DecodeProvider context={context}>
         <WorkspaceProvider>
           <ProviderQuotaProvider>
@@ -44,7 +45,7 @@ export function App({ context }: { context: ConsolePluginContext }) {
           </ProviderQuotaProvider>
         </WorkspaceProvider>
       </DecodeProvider>
-    </div>
+    </PluginSurface>
   );
 }
 

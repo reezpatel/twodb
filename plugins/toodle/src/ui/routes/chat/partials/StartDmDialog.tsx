@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
-import { Button, Input, Label, ToggleChip } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label, ToggleChip } from "@twodb/blocks";
 import { type Bot } from "../../../lib/chat-client";
 import { useChat } from "../../../lib/chat-context";
 import { BotPicker } from "./BotPicker";
@@ -47,20 +46,15 @@ export function StartDmDialog(props: {
     };
   }, [props.open]);
 
-  if (!props.open) return null;
-
   const target = kind === "bot" ? collaboratorId : participantId.trim();
   const start = () => target && props.onStart(target, kind);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={props.onClose}>
-      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-4 shadow-lg" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-sm font-semibold">New direct message</span>
-          <Button variant="ghost" size="sm" aria-label="Close" onClick={props.onClose}>
-            <X size={14} />
-          </Button>
-        </div>
+    <Dialog open={props.open} onOpenChange={(open) => !open && props.onClose()}>
+      <DialogContent size="sm">
+        <DialogHeader>
+          <DialogTitle>New direct message</DialogTitle>
+        </DialogHeader>
         <div className="flex flex-col gap-3">
           <div className="flex gap-2">
             <ToggleChip active={kind === "bot"} onClick={() => setKind("bot")}>
@@ -83,7 +77,11 @@ export function StartDmDialog(props: {
               ) : (
                 <BotPicker id="dm-bot" bots={collaborators} value={collaboratorId} onChange={setCollaboratorId} />
               )}
-              {loadError ? <span className="text-[11px] text-red-500">Couldn't load bots: {loadError}</span> : null}
+              {loadError ? (
+                <span role="alert" className="text-[11px] text-destructive">
+                  Couldn't load bots: {loadError}
+                </span>
+              ) : null}
             </div>
           ) : (
             <div className="flex flex-col gap-1.5">
@@ -100,17 +98,21 @@ export function StartDmDialog(props: {
             </div>
           )}
 
-          {props.error ? <p className="text-xs text-red-500">{props.error}</p> : null}
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={props.onClose}>
-              Cancel
-            </Button>
-            <Button size="sm" disabled={!target} onClick={start}>
-              Open DM
-            </Button>
-          </div>
+          {props.error ? (
+            <p role="alert" className="text-xs text-destructive">
+              {props.error}
+            </p>
+          ) : null}
         </div>
-      </div>
-    </div>
+        <DialogFooter>
+          <Button variant="ghost" size="sm" onClick={props.onClose}>
+            Cancel
+          </Button>
+          <Button size="sm" disabled={!target} onClick={start}>
+            Open DM
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

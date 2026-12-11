@@ -13,7 +13,7 @@ export function Chat() {
   const view = useChatView();
   const { chat } = view;
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
+    <div className="flex h-full w-full overflow-hidden bg-background text-foreground">
       <ChannelSidebar
         lists={view.lists}
         activeListId={view.activeListId}
@@ -108,7 +108,10 @@ export function Chat() {
       />
 
       {chat.status !== "open" ? (
-        <div className="pointer-events-none fixed left-1/2 top-2 z-50 -translate-x-1/2 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs text-amber-600">
+        <div
+          role="status"
+          className="pointer-events-none fixed left-1/2 top-2 z-50 -translate-x-1/2 rounded-full border border-warning/40 bg-warning/10 px-3 py-1 text-xs text-warning"
+        >
           {chat.status === "connecting" ? "connecting…" : "reconnecting…"}
         </div>
       ) : null}

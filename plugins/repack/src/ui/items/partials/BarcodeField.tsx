@@ -7,19 +7,29 @@ export function BarcodeField({
   onAdd,
   onRemove,
   onScan,
+  size = "md",
 }: {
   barcodes: string[];
   onAdd: (b: string) => void;
   onRemove: (b: string) => void;
   onScan: () => void;
+  size?: "compact" | "md";
 }) {
+  const compact = size === "compact";
   return (
     <div className="space-y-2">
       {barcodes.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {barcodes.map((b) => (
-            <span key={b} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-outline bg-paper py-1 pr-1 pl-2 font-mono text-xs">
-              <Barcode className="size-3.5 shrink-0 text-ink-muted" />
+            <span
+              key={b}
+              className={
+                compact
+                  ? "inline-flex max-w-full items-center gap-1.5 rounded-md border border-ink/20 py-0.5 pr-1 pl-2 font-mono text-[11px]"
+                  : "inline-flex max-w-full items-center gap-1.5 rounded-lg border border-outline bg-paper py-1 pr-1 pl-2 font-mono text-xs"
+              }
+            >
+              {!compact ? <Barcode className="size-3.5 shrink-0 text-ink-muted" /> : null}
               <span className="truncate" title={b}>
                 {b}
               </span>
@@ -32,6 +42,7 @@ export function BarcodeField({
       )}
       <div className="flex gap-2">
         <Input
+          size={size}
           font="mono"
           placeholder="Type or scan EAN / UPC / QR, Enter to add"
           onKeyDown={(e) => {
@@ -43,8 +54,8 @@ export function BarcodeField({
           }}
           className="placeholder:font-sans"
         />
-        <Button type="button" variant="outline" onClick={onScan}>
-          <ScanBarcode className="size-4" /> Scan
+        <Button type="button" variant={compact ? "control" : "outline"} size={size} onClick={onScan}>
+          <ScanBarcode className={compact ? "size-3.5" : "size-4"} /> Scan
         </Button>
       </div>
     </div>

@@ -64,7 +64,7 @@ export function ItemCard({
             e.stopPropagation();
             onFavorite();
           }}
-          className={cn("absolute top-2 right-9 size-5", item.favorite ? "text-amber-500" : "text-ink-muted opacity-0 group-hover:opacity-100")}
+          className={cn("absolute top-2 right-9 size-5", item.favorite ? "text-warning" : "text-ink-muted opacity-0 group-hover:opacity-100")}
         >
           <Star className="size-3" fill={item.favorite ? "currentColor" : "none"} />
         </IconButton>

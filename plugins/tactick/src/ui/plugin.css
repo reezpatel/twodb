@@ -1,24 +1,4 @@
-/* Tactick plugin surface (ported from the TwoPlan webapp). Tailwind utilities (scanned from Blocks, the editor
-   and this plugin) and the Blocks theme variables are compiled into dist/ui.css by build.mjs. The console loads
-   Blocks styles itself, but not the editor chrome — hence the styles.css import here. */
 @import "@twodb/blocks/styles.css";
 @import "@twodb/editor/styles.css";
 @source "./";
 @source "../../node_modules/@twodb/editor/src";
-
-.tactick-plugin {
-  box-sizing: border-box;
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  height: calc(100dvh - 4rem);
-  min-height: 560px;
-  font-family: var(--font-sans, inherit);
-  letter-spacing: 0;
-}
-
-.tactick-plugin *,
-.tactick-plugin *::before,
-.tactick-plugin *::after {
-  box-sizing: border-box;
-}

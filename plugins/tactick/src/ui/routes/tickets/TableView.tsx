@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
-import { Button, Checkbox, IconButton } from "@twodb/blocks";
+import { EmptyState, Button, Checkbox, IconButton } from "@twodb/blocks";
 import { TicketRow } from "./TicketRow";
 import { BulkBar } from "./BulkBar";
 import { groupTickets } from "./grouping";
-import { EmptyState } from "../../components/Visuals";
 import { useProjectCtx } from "../../lib/project-context";
 import { useMembers } from "../../lib/members";
 import { useEpics, useMilestones, useApiMutation } from "../../lib/queries";
@@ -29,7 +28,8 @@ export function TableView({ tickets, group, onPatch, onCreateIn }: Props) {
     onSuccess: () => setSelected(new Set()),
   });
 
-  if (!tickets.length) return <EmptyState title="No tickets match" hint="Adjust the filters, or create a ticket with the New ticket button." />;
+  if (!tickets.length)
+    return <EmptyState className="px-6 py-16" title="No tickets match" description="Adjust the filters, or create a ticket with the New ticket button." />;
   const groups = groupTickets(tickets, group, { config, members, epics, milestones });
   const epicById = new Map(epics.map((e) => [e.id, e]));
   const toggle = (id: string, on: boolean) =>

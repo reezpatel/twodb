@@ -16,9 +16,7 @@ function Stat({ label, value, to, tone }: { label: string; value: string; to?: s
   const body = (
     <>
       <dt className="text-[11px] text-ink-muted">{label}</dt>
-      <dd className={cn("mt-0.5 text-[15px] tabular-nums", tone === "danger" ? "text-destructive" : tone === "warn" ? "text-amber-600" : "text-ink")}>
-        {value}
-      </dd>
+      <dd className={cn("mt-0.5 text-[15px] tabular-nums", tone === "danger" ? "text-destructive" : tone === "warn" ? "text-warning" : "text-ink")}>{value}</dd>
     </>
   );
   return to ? (

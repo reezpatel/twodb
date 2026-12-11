@@ -1,4 +1,4 @@
-import { Toaster } from "@twodb/blocks";
+import { PluginSurface, Toaster } from "@twodb/blocks";
 import { dismiss, useToasts } from "./lib/toast";
 import { Frame } from "./shell/Frame";
 import { Routes } from "./shell/Routes";
@@ -11,11 +11,13 @@ import { ScanProvider } from "./scanner/ScanProvider";
 export function App() {
   const toasts = useToasts();
   return (
-    <ScanProvider>
-      <Frame>
-        <Routes />
-      </Frame>
-      <Toaster toasts={toasts} onDismiss={(id) => typeof id === "number" && dismiss(id)} />
-    </ScanProvider>
+    <PluginSurface>
+      <ScanProvider>
+        <Frame>
+          <Routes />
+        </Frame>
+        <Toaster toasts={toasts} onDismiss={(id) => typeof id === "number" && dismiss(id)} />
+      </ScanProvider>
+    </PluginSurface>
   );
 }

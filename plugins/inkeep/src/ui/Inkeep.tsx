@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, IconButton, PageToolbar, SidebarPanel, SidebarRow } from "@twodb/blocks";
+import { Button, IconButton, PageToolbar, PluginSurface, SidebarPanel, SidebarRow } from "@twodb/blocks";
 import { Globe, LayoutGrid, Plus, Settings } from "lucide-react";
 import { useInkeep, type ViewKind } from "./state/InkeepProvider";
 import { useHeader } from "./shell/HeaderContext";
@@ -40,7 +40,7 @@ export function Inkeep() {
   })();
 
   return (
-    <div className="inkeep-plugin flex h-full min-h-0">
+    <PluginSurface className="flex min-h-0">
       <SidebarPanel
         heading="Inkeep"
         action={
@@ -95,6 +95,6 @@ export function Inkeep() {
         />
         <div className="flex min-h-0 flex-1 flex-col">{body}</div>
       </main>
-    </div>
+    </PluginSurface>
   );
 }

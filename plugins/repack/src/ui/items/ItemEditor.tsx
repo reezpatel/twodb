@@ -1,5 +1,5 @@
-import { StoredImage } from "../ui/StoredImage";
 import {
+  Badge,
   Button,
   cn,
   FormGroup as Group,
@@ -19,13 +19,18 @@ import {
   Switch,
   Textarea,
 } from "@twodb/blocks";
-import { Camera, ChevronDown, ChevronsUpDown, CircleCheck, CircleX, Loader2, MapPinOff, Plus, ScanBarcode, ScanLine, Star, Trash2, X } from "lucide-react";
+import { ChevronDown, Plus, Star, Trash2, X } from "lucide-react";
 import { api } from "../lib/api";
-import { ALL_UNITS, CATEGORIES, categoryOf, kindOf } from "../lib/catalog";
+import { ALL_UNITS, CATEGORIES, categoryOf } from "../lib/catalog";
 import { back } from "../lib/router";
 import { PlacePickerDialog } from "../pickers/PlacePickerDialog";
 import { Page, PageHeader, Spinner } from "../ui/Page";
 import { useItemEditor } from "./hooks/useItemEditor";
+import { BarcodeField } from "./partials/BarcodeField";
+import { LabelField } from "./partials/LabelField";
+import { PhotoStrip } from "./partials/PhotoStrip";
+import { PlaceField } from "./partials/PlaceField";
+import { SpecsEditor } from "./partials/SpecsEditor";
 
 export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean }) {
   const h = useItemEditor(id);
@@ -40,7 +45,6 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
 
   const cat = categoryOf(d.category);
   const CatIcon = cat.icon;
-  const PlaceIcon = h.place ? kindOf(h.place.kind).icon : MapPinOff;
   const st = h.labelStatus;
   const units = [...new Set([...cat.units, ...ALL_UNITS])];
 
@@ -50,7 +54,7 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
       variant="control"
       size="compact"
       onClick={() => h.set("favorite", !d.favorite)}
-      className={d.favorite ? "border-amber-500 text-amber-600" : undefined}
+      className={d.favorite ? "border-warning text-warning" : undefined}
     >
       <Star className="size-3.5" fill={d.favorite ? "currentColor" : "none"} /> {d.favorite ? "Starred" : "Star"}
     </Button>
@@ -58,39 +62,14 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
   const fields = (
     <>
       {/* photos: tiles, first is the cover */}
-      <div className="flex flex-wrap gap-3">
-        {d.imageIds.map((imgId, i) => (
-          <div key={imgId} className="group relative size-32 overflow-hidden rounded-[6px] border border-outline bg-stone">
-            <StoredImage id={imgId} alt="" className="size-full object-cover" />
-            {i === 0 ? (
-              <span className="absolute bottom-1.5 left-1.5 rounded-[4px] bg-ink/80 px-1.5 py-0.5 text-[10px] font-medium text-paper">Cover</span>
-            ) : (
-              <IconButton
-                label="Make cover"
-                variant="scrim"
-                size="sm"
-                onClick={() => h.makeCover(imgId)}
-                className="absolute bottom-1.5 left-1.5 opacity-0 transition group-hover:opacity-100"
-              >
-                <Star className="size-3" />
-              </IconButton>
-            )}
-            <IconButton label="Remove photo" variant="scrim" size="sm" onClick={() => h.removePhoto(imgId)} className="absolute top-1.5 right-1.5">
-              <X className="size-3.5" />
-            </IconButton>
-          </div>
-        ))}
-        {Array.from({ length: h.uploading }).map((_, i) => (
-          <div key={`u${i}`} className="grid size-32 place-items-center rounded-[6px] border border-dashed border-outline">
-            <Loader2 className="size-5 animate-spin text-ink-muted" />
-          </div>
-        ))}
-        <label className="flex size-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-ink/25 text-[12px] text-ink-muted transition hover:border-ink/50 hover:bg-stone hover:text-ink">
-          <Camera className="size-5" strokeWidth={1.5} />
-          Add photo
-          <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => e.target.files && void h.addPhotos(e.target.files)} />
-        </label>
-      </div>
+      <PhotoStrip
+        imageIds={d.imageIds}
+        uploading={h.uploading}
+        onAdd={(files) => void h.addPhotos(files)}
+        onRemove={h.removePhoto}
+        onCover={h.makeCover}
+        layout="tiles"
+      />
 
       <Group title="Details">
         <Row label="Name">
@@ -166,33 +145,14 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
 
       <Group title="Location">
         <Row label="Stored in" hint="Where it lives">
-          <div className="flex gap-2">
-            <Button type="button" variant="control" size="compact" align="start" onClick={() => h.setPlaceOpen(true)} className="min-w-0 flex-1">
-              <PlaceIcon className="size-3.5 shrink-0 text-ink-muted" />
-              {h.place ? (
-                <span className="min-w-0 flex-1 truncate">
-                  <span className="text-ink-muted">{h.place.path.slice(0, -1).map((c) => c.name + " › ")}</span>
-                  {h.place.name}
-                </span>
-              ) : (
-                <span className="flex-1 text-ink-muted">Unplaced</span>
-              )}
-              {h.place ? (
-                <X
-                  className="size-3.5 shrink-0 text-ink-muted hover:text-ink"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    h.set("locationId", null);
-                  }}
-                />
-              ) : (
-                <ChevronsUpDown className="size-3.5 shrink-0 text-ink-muted" />
-              )}
-            </Button>
-            <Button type="button" variant="control" size="compact" onClick={() => void h.scanPlace()} title="Scan the box label">
-              <ScanLine className="size-3.5" /> Scan
-            </Button>
-          </div>
+          <PlaceField
+            place={h.place}
+            onOpen={() => h.setPlaceOpen(true)}
+            onScan={() => void h.scanPlace()}
+            onClear={() => h.set("locationId", null)}
+            placeholder="Unplaced"
+            size="compact"
+          />
         </Row>
       </Group>
 
@@ -203,116 +163,35 @@ export function ItemEditor({ id, sheet = false }: { id?: string; sheet?: boolean
           </div>
         </Row>
         <Row label="Code" hint={d.autoCode ? "Generated on save" : "Scan a printed sticker or type one"}>
-          <div className="flex gap-2">
-            <Input
-              size="compact"
-              value={d.code}
-              onChange={(e) => h.set("code", e.target.value)}
-              placeholder={d.autoCode ? "Generated on save" : "e.g. K7Q-M2X"}
-              disabled={d.autoCode}
-              autoCapitalize="characters"
-              autoCorrect="off"
-              spellCheck={false}
-              font="mono"
-              className={cn(
-                "tracking-[0.12em] uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case",
-                st.state === "taken" && "border-destructive",
-                (st.state === "free" || st.state === "mine") && "border-emerald-500/60",
-              )}
-            />
-            <Button type="button" variant="control" size="compact" disabled={d.autoCode} onClick={() => void h.scanLabel()}>
-              <ScanLine className="size-3.5" /> Scan
-            </Button>
-          </div>
-          <div className="flex min-h-4 flex-wrap items-center gap-x-3 text-[12px]" hidden={d.autoCode}>
-            {st.state === "checking" && (
-              <span className="inline-flex items-center gap-1 text-ink-muted">
-                <Loader2 className="size-3 animate-spin" /> Checking…
-              </span>
-            )}
-            {st.state === "free" && (
-              <span className="inline-flex items-center gap-1 text-emerald-600">
-                <CircleCheck className="size-3.5" /> Free label{st.inPool ? " from your printed batch" : ""}
-              </span>
-            )}
-            {st.state === "mine" && (
-              <span className="inline-flex items-center gap-1 text-emerald-600">
-                <CircleCheck className="size-3.5" /> Current label
-              </span>
-            )}
-            {st.state === "taken" && (
-              <span className="inline-flex items-center gap-1 text-destructive">
-                <CircleX className="size-3.5" /> Already on {st.by}
-              </span>
-            )}
-            {st.state === "custom" && <span className="text-ink-muted">Custom code (not a TwoThing label format)</span>}
-          </div>
+          <LabelField
+            code={d.code}
+            status={st}
+            autoCode={d.autoCode}
+            onChange={(v) => h.set("code", v)}
+            onScan={() => void h.scanLabel()}
+            onAuto={(on) => h.set("autoCode", on)}
+            compact
+            autoCodeControl="external"
+          />
         </Row>
         <Row label="Product barcode" hint="Scanning it later finds the item">
-          <div className="flex flex-wrap gap-1.5 empty:hidden">
-            {d.barcodes.map((b) => (
-              <span key={b} className="inline-flex max-w-full items-center gap-1.5 rounded-[6px] border border-ink/20 py-0.5 pr-1 pl-2 font-mono text-[11px]">
-                <span className="truncate" title={b}>
-                  {b}
-                </span>
-                <IconButton label="Remove barcode" size="sm" onClick={() => h.removeBarcode(b)} className="size-5">
-                  <X className="size-3" />
-                </IconButton>
-              </span>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <Input
-              placeholder="Type or scan EAN / UPC / QR, Enter to add"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  h.addBarcode(e.currentTarget.value);
-                  e.currentTarget.value = "";
-                }
-              }}
-              font="mono"
-              className="placeholder:font-sans"
-            />
-            <Button type="button" variant="control" size="compact" onClick={() => void h.scanBarcode()}>
-              <ScanBarcode className="size-3.5" /> Scan
-            </Button>
-          </div>
+          <BarcodeField barcodes={d.barcodes} onAdd={h.addBarcode} onRemove={h.removeBarcode} onScan={() => void h.scanBarcode()} size="compact" />
         </Row>
       </Group>
 
       <Group title="Specs & tags">
         <Row label="Specs">
-          <div className="space-y-1.5">
-            {d.specs.map((r, i) => (
-              <div key={i} className="flex gap-2">
-                <Input
-                  value={r.key}
-                  onChange={(e) => h.setSpec(i, { ...r, key: e.target.value })}
-                  placeholder="Property"
-                  size="compact"
-                  className="w-2/5 font-medium"
-                />
-                <Input size="compact" value={r.value} onChange={(e) => h.setSpec(i, { ...r, value: e.target.value })} placeholder="—" className="flex-1" />
-                <IconButton label="Remove row" size="lg" onClick={() => h.removeSpec(i)}>
-                  <X className="size-3.5" />
-                </IconButton>
-              </div>
-            ))}
-            <Button type="button" variant="quiet" size="compact" onClick={h.addSpec}>
-              <Plus className="size-3.5" /> Add property
-            </Button>
-          </div>
+          <SpecsEditor rows={d.specs} onChange={h.setSpec} onAdd={h.addSpec} onRemove={h.removeSpec} />
         </Row>
         <Row label="Tags">
           <div className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-[6px] border border-ink/20 px-2 py-1 focus-within:border-ink/50">
             {d.tags.map((t) => (
-              <span key={t} className="inline-flex items-center gap-1 rounded-[4px] bg-ink px-2 py-0.5 text-[11px] font-medium text-paper">
+              <Badge key={t} tone="solid" className="gap-1 rounded-sm px-2">
                 {t}
                 <IconButton label={`Remove ${t}`} size="sm" onClick={() => h.removeTag(t)} className="size-4 opacity-60 hover:opacity-100">
                   <X className="size-3" />
                 </IconButton>
-              </span>
+              </Badge>
             ))}
             <Input
               value={h.tagInput}

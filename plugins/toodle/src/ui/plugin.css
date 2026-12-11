@@ -1,21 +1,13 @@
-/* Toodle plugin surface (ported from the apps/twochat webapp). Tailwind utilities (scanned from Blocks
-   and this plugin) and the Blocks theme variables are compiled into dist/ui.css by build.mjs. */
 @import "@twodb/blocks/styles.css";
 @source "./";
 @source "../../node_modules/@twodb/blocks/src";
 
-.toodle-plugin {
-  box-sizing: border-box;
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  height: calc(100dvh - 4rem);
-  min-height: 560px;
-  font-family: var(--font-sans, inherit);
-  letter-spacing: 0;
+@theme inline {
+  --ease-message-action: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-/* Chat full-height canvas inside the console plugin outlet. */
-.toodle-plugin .h-screen {
-  height: 100%;
+@keyframes message-pop {
+  45% {
+    transform: scale(1.25);
+  }
 }

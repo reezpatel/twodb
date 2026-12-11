@@ -1,11 +1,23 @@
 import { useState } from "react";
 import { Link } from "../../lib/host-router";
 import { Plus } from "lucide-react";
-import { AmountText, Button, ColorDot, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, MeterBar, MonthNav, SectionCard, StatCard } from "@twodb/blocks";
+import {
+  AmountText,
+  Button,
+  ColorDot,
+  EmptyState,
+  FincalLoading,
+  FincalPageBody,
+  FincalPageHeader,
+  MeterBar,
+  MonthNav,
+  SectionCard,
+  StatCard,
+} from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useOverview } from "../../lib/queries";
 import { addMonths, dateLabel, monthLong, pct, thisMonth } from "../../lib/format";
-import { accountMeta, GROUP_COLORS } from "../../lib/meta";
+import { accountMeta, CHART_COLORS, GROUP_COLORS } from "../../lib/meta";
 import { Donut } from "../../components/Charts";
 import { TxnDialog } from "../transactions/TxnDialog";
 
@@ -67,7 +79,11 @@ export function OverviewPage() {
               tone={o.net >= 0 ? "good" : "bad"}
               sub={o.savingsRate === null ? undefined : `${pct(o.savingsRate, 0)} savings rate`}
             />
-            <StatCard label="Net worth" value={money(o.netWorth.netWorth)} sub={`${compact(o.netWorth.assets)} assets · ${compact(o.netWorth.liabilities)} owed`} />
+            <StatCard
+              label="Net worth"
+              value={money(o.netWorth.netWorth)}
+              sub={`${compact(o.netWorth.assets)} assets · ${compact(o.netWorth.liabilities)} owed`}
+            />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
@@ -128,7 +144,7 @@ export function OverviewPage() {
                   <ul className="divide-y divide-outline">
                     {o.recent.map((t) => (
                       <li key={t.id} className="flex items-center gap-3 py-2 text-sm">
-                        <ColorDot color={t.categoryColor ?? "#9ca3af"} />
+                        <ColorDot color={t.categoryColor ?? CHART_COLORS.muted} />
                         <div className="min-w-0 flex-1">
                           <div className="truncate">{t.payee || t.categoryName || (t.kind === "transfer" ? "Transfer" : "Transaction")}</div>
                           <div className="truncate text-xs text-ink-muted">
@@ -226,7 +242,7 @@ export function OverviewPage() {
                 <ul className="space-y-1.5 text-sm">
                   {o.netWorth.byGroup.map((g) => (
                     <li key={g.name} className="flex items-center gap-2">
-                      <ColorDot color={GROUP_COLORS[g.name] ?? "#9ca3af"} />
+                      <ColorDot color={GROUP_COLORS[g.name] ?? CHART_COLORS.muted} />
                       <span className="flex-1">{g.name}</span>
                       <span className="tabular-nums">{money(g.value)}</span>
                     </li>

@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Plus, Trash2 } from "lucide-react";
-import { Button, Input, Picker, PickerTrigger, Select } from "@twodb/blocks";
+import { EmptyState, Button, Input, Picker, PickerTrigger, Select } from "@twodb/blocks";
 import { RichTextEditor } from "@twodb/editor";
 import { useQuery } from "@tanstack/react-query";
 import { EpicStatusBadge } from "./EpicsPage";
 import { TicketList } from "../tickets/TicketList";
 import { CreateTicketDialog } from "../tickets/CreateTicketDialog";
 import { AssigneePicker, DateField, PriorityPicker } from "../../components/PropertyPickers";
-import { LabelPill, ProgressBar, Spinner, EmptyState } from "../../components/Visuals";
+import { LabelPill, ProgressBar, Spinner } from "../../components/Visuals";
 import { del, get, patch, put, qs } from "../../lib/api";
 import { useApiMutation, useEpics } from "../../lib/queries";
 import { useProjectCtx } from "../../lib/project-context";
@@ -33,6 +33,7 @@ export function EpicDetailPage() {
   if (!epic)
     return (
       <EmptyState
+        className="px-6 py-16"
         title="Epic not found"
         action={
           <Link className="text-ion-deep underline" to="../epics">
@@ -131,11 +132,7 @@ export function EpicDetailPage() {
           />
         </Row>
         <div className="mt-4 border-t border-outline pt-3">
-          <Button
-            size="sm"
-            variant="danger"
-            onClick={() => confirm("Delete this epic? Its tickets are kept (just unlinked).") && remove.mutate()}
-          >
+          <Button size="sm" variant="danger" onClick={() => confirm("Delete this epic? Its tickets are kept (just unlinked).") && remove.mutate()}>
             <Trash2 />
             Delete epic
           </Button>

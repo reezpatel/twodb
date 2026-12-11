@@ -1,6 +1,6 @@
-import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { ChevronsUpDown, Plus } from "lucide-react";
 import { cn } from "../../../lib/utils";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../ui/dropdown-menu/dropdown-menu";
 
 export interface WorkspaceSwitcherProps {
   workspaces: string[];
@@ -13,8 +13,8 @@ export interface WorkspaceSwitcherProps {
 /** Workspace/team picker shown at the top of a NavSidebar. */
 function WorkspaceSwitcher({ workspaces, value, onChange, plan = "Pro plan", onCreate }: WorkspaceSwitcherProps) {
   return (
-    <DropdownMenuPrimitive.Root>
-      <DropdownMenuPrimitive.Trigger asChild>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
         <button
           type="button"
           data-slot="workspace-switcher-trigger"
@@ -35,43 +35,38 @@ function WorkspaceSwitcher({ workspaces, value, onChange, plan = "Pro plan", onC
           </span>
           <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-ink" strokeWidth={1.5} />
         </button>
-      </DropdownMenuPrimitive.Trigger>
-      <DropdownMenuPrimitive.Portal>
-        <DropdownMenuPrimitive.Content
-          align="start"
-          sideOffset={4}
-          className={cn(
-            "z-50 min-w-[var(--radix-dropdown-menu-trigger-width)] overflow-hidden rounded-[10px] border border-outline bg-popover p-1",
-            "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
-          )}
-        >
-          {workspaces.map((workspace) => (
-            <DropdownMenuPrimitive.Item
-              key={workspace}
-              onSelect={() => onChange?.(workspace)}
-              className={cn(
-                "cursor-pointer rounded-[6px] px-2.5 py-1.5 font-sans text-[13px] outline-none transition-colors",
-                workspace === value ? "bg-paper-grid font-medium text-ink" : "text-muted-foreground hover:bg-paper-grid hover:text-ink",
-              )}
-            >
-              {workspace}
-            </DropdownMenuPrimitive.Item>
-          ))}
-          {onCreate ? (
-            <>
-              <DropdownMenuPrimitive.Separator className="my-1 h-px bg-outline/40" />
-              <DropdownMenuPrimitive.Item
-                onSelect={onCreate}
-                className="flex cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-1.5 font-sans text-[13px] text-muted-foreground outline-none transition-colors hover:bg-paper-grid hover:text-ink"
-              >
-                <Plus className="size-3.5" strokeWidth={2} />
-                Create workspace
-              </DropdownMenuPrimitive.Item>
-            </>
-          ) : null}
-        </DropdownMenuPrimitive.Content>
-      </DropdownMenuPrimitive.Portal>
-    </DropdownMenuPrimitive.Root>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        sideOffset={4}
+        className={cn(
+          "min-w-[var(--radix-dropdown-menu-trigger-width)]",
+          "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+        )}
+      >
+        {workspaces.map((workspace) => (
+          <DropdownMenuItem
+            key={workspace}
+            onSelect={() => onChange?.(workspace)}
+            className={cn(
+              "cursor-pointer px-2.5",
+              workspace === value ? "bg-paper-grid font-medium text-ink" : "text-muted-foreground hover:bg-paper-grid hover:text-ink",
+            )}
+          >
+            {workspace}
+          </DropdownMenuItem>
+        ))}
+        {onCreate ? (
+          <>
+            <DropdownMenuSeparator className="bg-outline/40" />
+            <DropdownMenuItem onSelect={onCreate} className="cursor-pointer px-2.5 text-muted-foreground hover:bg-paper-grid hover:text-ink">
+              <Plus className="size-3.5" strokeWidth={2} />
+              Create workspace
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

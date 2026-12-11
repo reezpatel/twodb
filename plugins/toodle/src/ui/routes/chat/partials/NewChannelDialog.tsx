@@ -1,11 +1,7 @@
 import { useState } from "react";
-import { X } from "lucide-react";
-import { Button, Input, Label } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "@twodb/blocks";
 
-/**
- * New-channel dialog. Presentational.
- */
-
+/** New-channel dialog. Presentational. */
 export interface NewChannelDialogProps {
   open: boolean;
   busy?: boolean;
@@ -17,17 +13,13 @@ export interface NewChannelDialogProps {
 export function NewChannelDialog(props: NewChannelDialogProps) {
   const [name, setName] = useState("");
   const [topic, setTopic] = useState("");
-  if (!props.open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={props.onClose}>
-      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-4 shadow-lg" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-sm font-semibold">New channel</span>
-          <Button variant="ghost" size="sm" aria-label="Close" onClick={props.onClose}>
-            <X size={14} />
-          </Button>
-        </div>
+    <Dialog open={props.open} onOpenChange={(open) => !open && props.onClose()}>
+      <DialogContent size="sm">
+        <DialogHeader>
+          <DialogTitle>New channel</DialogTitle>
+        </DialogHeader>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="new-channel-name">Name</Label>
@@ -46,17 +38,21 @@ export function NewChannelDialog(props: NewChannelDialogProps) {
             <Label htmlFor="new-channel-topic">Topic (optional)</Label>
             <Input id="new-channel-topic" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What's this channel about?" />
           </div>
-          {props.error ? <p className="text-xs text-red-500">{props.error}</p> : null}
-          <div className="flex justify-end gap-2 pt-1">
-            <Button variant="ghost" size="sm" onClick={props.onClose}>
-              Cancel
-            </Button>
-            <Button size="sm" disabled={!name.trim() || props.busy} onClick={() => props.onCreate(name.trim(), topic.trim())}>
-              Create
-            </Button>
-          </div>
+          {props.error ? (
+            <p role="alert" className="text-xs text-destructive">
+              {props.error}
+            </p>
+          ) : null}
         </div>
-      </div>
-    </div>
+        <DialogFooter>
+          <Button variant="ghost" size="sm" onClick={props.onClose}>
+            Cancel
+          </Button>
+          <Button size="sm" disabled={!name.trim() || props.busy} onClick={() => props.onCreate(name.trim(), topic.trim())}>
+            Create
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

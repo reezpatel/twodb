@@ -1,7 +1,7 @@
 import { Button, Field, FincalLoading, FincalPageBody, FincalPageHeader, Input, MeterBar, SectionCard, StatCard } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { pct } from "../../lib/format";
-import { assetMeta } from "../../lib/meta";
+import { assetMeta, CHART_COLORS } from "../../lib/meta";
 import { LineChart } from "../../components/Charts";
 import { FIELDS, useRetirementPage } from "./useRetirementPage";
 
@@ -64,8 +64,8 @@ export function RetirementPage() {
             fmt={compact}
             labels={series.map((x) => String(x.age))}
             series={[
-              { name: "Saving years", color: "#6366f1", values: saving },
-              { name: "Retirement years", color: pr.depletesAtAge ? "#ef4444" : "#22c55e", values: retired },
+              { name: "Saving years", color: CHART_COLORS.primary, values: saving },
+              { name: "Retirement years", color: pr.depletesAtAge ? CHART_COLORS.negative : CHART_COLORS.positive, values: retired },
             ]}
           />
           <p className={`mt-2 text-sm ${pr.depletesAtAge ? "text-destructive" : "text-success"}`}>

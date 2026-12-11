@@ -1,3 +1,4 @@
+import { CHART_COLORS } from "../../lib/meta";
 import { ColorDot, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, MeterBar, SectionCard, SegmentedControl, StatCard } from "@twodb/blocks";
 import { useMemo, useState } from "react";
 import { useSpace } from "../../lib/space";
@@ -25,7 +26,7 @@ function HBars({ rows, fmt }: { rows: { name: string; value: number; color?: str
             </span>
             <span className="tabular-nums">{fmt(r.value)}</span>
           </div>
-          <MeterBar thickness="sm" offset="xs" pct={(r.value / max) * 100} color={r.color ?? "#6366f1"} />
+          <MeterBar thickness="sm" offset="xs" pct={(r.value / max) * 100} color={r.color ?? CHART_COLORS.primary} />
         </li>
       ))}
     </ul>
@@ -78,8 +79,8 @@ export function AnalyticsPage() {
                 fmt={compact}
                 labels={labels}
                 series={[
-                  { name: "Income", color: "#22c55e", values: a.monthly.map((m) => m.income) },
-                  { name: "Spent", color: "#f97316", values: a.monthly.map((m) => m.expense) },
+                  { name: "Income", color: CHART_COLORS.positive, values: a.monthly.map((m) => m.income) },
+                  { name: "Spent", color: CHART_COLORS.warning, values: a.monthly.map((m) => m.expense) },
                 ]}
               />
             </SectionCard>
@@ -87,7 +88,7 @@ export function AnalyticsPage() {
               <LineChart
                 fmt={(n) => `${Math.round(n)}%`}
                 labels={labels}
-                series={[{ name: "Savings rate", color: "#6366f1", values: a.monthly.map((m) => m.savingsRate) }]}
+                series={[{ name: "Savings rate", color: CHART_COLORS.primary, values: a.monthly.map((m) => m.savingsRate) }]}
               />
             </SectionCard>
           </div>
@@ -136,10 +137,10 @@ export function AnalyticsPage() {
                   fmt={compact}
                   labels={fcLabels}
                   series={[
-                    { name: "Spending", color: "#f97316", values: fcActual },
-                    { name: "Spending (forecast)", color: "#f97316", values: fcExpense, dashedFrom: 0 },
-                    { name: "Income", color: "#22c55e", values: fcIncomeAct },
-                    { name: "Income (forecast)", color: "#22c55e", values: fcIncome, dashedFrom: 0 },
+                    { name: "Spending", color: CHART_COLORS.warning, values: fcActual },
+                    { name: "Spending (forecast)", color: CHART_COLORS.warning, values: fcExpense, dashedFrom: 0 },
+                    { name: "Income", color: CHART_COLORS.positive, values: fcIncomeAct },
+                    { name: "Income (forecast)", color: CHART_COLORS.positive, values: fcIncome, dashedFrom: 0 },
                   ]}
                 />
                 <div className="mt-3 grid gap-2 sm:grid-cols-3 text-sm">
@@ -173,7 +174,7 @@ export function AnalyticsPage() {
               <HBars fmt={money} rows={a.byAccount.map((m) => ({ name: m.name, value: m.amount, color: m.color, sub: titleCase(m.type) }))} />
             </SectionCard>
             <SectionCard title="Top payees">
-              <HBars fmt={money} rows={a.topPayees.map((m) => ({ name: m.payee, value: m.amount, sub: `${m.count}×`, color: "#8b5cf6" }))} />
+              <HBars fmt={money} rows={a.topPayees.map((m) => ({ name: m.payee, value: m.amount, sub: `${m.count}×`, color: CHART_COLORS.primary }))} />
               {!a.topPayees.length ? <p className="text-sm text-ink-muted">Add payees to expenses to see them here.</p> : null}
             </SectionCard>
           </div>

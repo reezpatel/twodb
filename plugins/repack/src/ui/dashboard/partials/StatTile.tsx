@@ -8,7 +8,7 @@ export function StatTile({ icon: Icon, label, value, to, tone }: { icon: LucideI
       <div
         className={cn(
           "grid size-9 place-items-center rounded-md",
-          tone === "danger" ? "bg-destructive/12 text-destructive" : tone === "warn" ? "bg-amber-500/12 text-amber-600" : "bg-stone text-ink",
+          tone === "danger" ? "bg-destructive/12 text-destructive" : tone === "warn" ? "bg-warning/12 text-warning" : "bg-stone text-ink",
         )}
       >
         <Icon className="size-4" />

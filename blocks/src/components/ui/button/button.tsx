@@ -18,7 +18,7 @@ const buttonVariants = cva(
         /** Looks like a compact text field (picker triggers). */
         control: "border-ink/20 bg-transparent text-ink hover:bg-stone/50",
         outlineDanger: "border-destructive/40 bg-transparent text-destructive hover:bg-destructive/10",
-        outlineWarning: "border-amber-500 bg-transparent text-amber-600 hover:bg-amber-500/10",
+        outlineWarning: "border-warning/40 bg-transparent text-warning hover:bg-warning/10",
         overlay: "border-white/0 bg-white/10 text-white backdrop-blur hover:bg-white/20",
         light: "border-white bg-white text-black hover:bg-white/90",
         soft: "border-transparent bg-ink/[0.05] text-ink hover:bg-ink/10",

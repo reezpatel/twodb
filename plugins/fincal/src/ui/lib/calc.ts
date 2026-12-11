@@ -1,3 +1,4 @@
+import { CHART_COLORS } from "./meta";
 /** Pure calculators. Each is declarative (fields + run) so one generic page renders all of them. Retirement lives on its own page (server-side projection). */
 export type StatKind = "money" | "pct" | "text" | "num";
 export interface Stat {
@@ -109,8 +110,10 @@ export const CALCULATORS: Calculator[] = [
           title: "Outstanding balance",
           labels: ["Start", ...years(n)],
           series: [
-            { name: "No prepayment", color: "#6366f1", values: base.yearly.slice(0, n + 1) },
-            ...(extra > 0 ? [{ name: "With prepayment", color: "#22c55e", values: Array.from({ length: n + 1 }, (_, i) => pre.yearly[i] ?? 0) }] : []),
+            { name: "No prepayment", color: CHART_COLORS.primary, values: base.yearly.slice(0, n + 1) },
+            ...(extra > 0
+              ? [{ name: "With prepayment", color: CHART_COLORS.positive, values: Array.from({ length: n + 1 }, (_, i) => pre.yearly[i] ?? 0) }]
+              : []),
           ],
         },
       };
@@ -139,8 +142,8 @@ export const CALCULATORS: Calculator[] = [
           title: "Corpus vs invested",
           labels: years(y),
           series: [
-            { name: "Value", color: "#22c55e", values: r.byYear.map((x) => Math.round(x.value)) },
-            { name: "Invested", color: "#9ca3af", values: r.byYear.map((x) => Math.round(x.invested)) },
+            { name: "Value", color: CHART_COLORS.positive, values: r.byYear.map((x) => Math.round(x.value)) },
+            { name: "Invested", color: CHART_COLORS.muted, values: r.byYear.map((x) => Math.round(x.invested)) },
           ],
         },
       };
@@ -167,7 +170,9 @@ export const CALCULATORS: Calculator[] = [
         chart: {
           title: "Growth",
           labels: ["Start", ...years(y)],
-          series: [{ name: "Value", color: "#6366f1", values: Array.from({ length: y + 1 }, (_, i) => Math.round(P * Math.pow(1 + rate / 100, i))) }],
+          series: [
+            { name: "Value", color: CHART_COLORS.primary, values: Array.from({ length: y + 1 }, (_, i) => Math.round(P * Math.pow(1 + rate / 100, i))) },
+          ],
         },
       };
     },
@@ -196,7 +201,7 @@ export const CALCULATORS: Calculator[] = [
           series: [
             {
               name: "Value",
-              color: "#22c55e",
+              color: CHART_COLORS.positive,
               values: Array.from({ length: Math.ceil(y) + 1 }, (_, i) => Math.round(P * Math.pow(1 + rate / 100 / n, n * Math.min(i, y)))),
             },
           ],
@@ -279,7 +284,11 @@ export const CALCULATORS: Calculator[] = [
           stat("Lasts", lasts ? "60+ years" : `${Math.floor(m / 12)}y ${m % 12}m`, "text", lasts ? "good" : "bad"),
           stat("Initial withdrawal rate", ((wd * 12) / corpus) * 100, "pct"),
         ],
-        chart: { title: "Remaining corpus", labels: ["Start", ...years(vals.length - 1)], series: [{ name: "Balance", color: "#6366f1", values: vals }] },
+        chart: {
+          title: "Remaining corpus",
+          labels: ["Start", ...years(vals.length - 1)],
+          series: [{ name: "Balance", color: CHART_COLORS.primary, values: vals }],
+        },
       };
     },
   },
@@ -339,7 +348,9 @@ export const CALCULATORS: Calculator[] = [
       chart: {
         title: "Cost of today's basket",
         labels: ["Now", ...years(y)],
-        series: [{ name: "Cost", color: "#ef4444", values: Array.from({ length: y + 1 }, (_, i) => Math.round(amt * Math.pow(1 + rate / 100, i))) }],
+        series: [
+          { name: "Cost", color: CHART_COLORS.negative, values: Array.from({ length: y + 1 }, (_, i) => Math.round(amt * Math.pow(1 + rate / 100, i))) },
+        ],
       },
     }),
   },
@@ -396,7 +407,7 @@ export const CALCULATORS: Calculator[] = [
       const inv = Math.min(yearly, 150000) * y;
       return {
         stats: [stat("Maturity value", Math.round(bal), "money", "good"), stat("Invested", inv), stat("Interest (tax-free)", Math.round(bal - inv))],
-        chart: { title: "Balance", labels: years(y), series: [{ name: "PPF", color: "#14b8a6", values: vals }] },
+        chart: { title: "Balance", labels: years(y), series: [{ name: "PPF", color: CHART_COLORS.info, values: vals }] },
       };
     },
   },

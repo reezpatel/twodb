@@ -38,13 +38,13 @@ const sizeClasses = {
 };
 type SizeClasses = (typeof sizeClasses)[keyof typeof sizeClasses];
 
-// Mapped onto the twothing theme tokens (ink / outline / ion-deep / destructive) + emerald & amber used elsewhere in the app.
+// Timeline tones map to the shared Blocks semantic palette.
 const dotColors: Record<TimelineColor, string> = {
   primary: "bg-ink",
   secondary: "bg-ink-muted",
-  success: "bg-emerald-500",
+  success: "bg-success",
   danger: "bg-destructive",
-  warning: "bg-amber-500",
+  warning: "bg-warning",
   info: "bg-ion-deep",
   neutral: "bg-ink-muted",
 };
@@ -52,9 +52,9 @@ const dotColors: Record<TimelineColor, string> = {
 const iconColors: Record<TimelineColor, string> = {
   primary: "border-ink/25 bg-ink/10 text-ink",
   secondary: "border-outline bg-paper text-ink-muted",
-  success: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600",
+  success: "border-success/30 bg-success/10 text-success",
   danger: "border-destructive/30 bg-destructive/10 text-destructive",
-  warning: "border-amber-500/30 bg-amber-500/10 text-amber-600",
+  warning: "border-warning/30 bg-warning/10 text-warning",
   info: "border-ion-deep/30 bg-ion-deep/10 text-ion-deep",
   neutral: "border-outline bg-paper text-ink-muted",
 };

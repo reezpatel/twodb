@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { Button } from "@twodb/blocks";
-import { EmptyState, PriorityIcon, Spinner, StatusIcon } from "../../components/Visuals";
+import { EmptyState, Button } from "@twodb/blocks";
+import { PriorityIcon, Spinner, StatusIcon } from "../../components/Visuals";
 import { useMyTickets } from "../../lib/queries";
 import { formatDate, today } from "../../lib/format";
 import { isOpen } from "../../lib/meta";
@@ -29,7 +29,7 @@ export function MyWorkPage() {
       {isLoading ? (
         <Spinner />
       ) : !data?.length ? (
-        <EmptyState title="Nothing here" hint="Open tickets in this scope show up here, across all projects." />
+        <EmptyState className="px-6 py-16" title="Nothing here" description="Open tickets in this scope show up here, across all projects." />
       ) : (
         <div className="overflow-hidden rounded-md border border-outline">
           {data.map((t) => (

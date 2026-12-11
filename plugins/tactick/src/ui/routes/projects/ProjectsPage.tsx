@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Plus } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, EmptyState, PageHeader } from "@twodb/blocks";
 import { useProjects, useSpaces } from "../../lib/queries";
-import { EmptyState, ProgressBar, Spinner } from "../../components/Visuals";
+import { ProgressBar, Spinner } from "../../components/Visuals";
 import { CreateProjectDialog } from "./CreateProjectDialog";
 
 export function ProjectsPage() {
@@ -16,17 +16,21 @@ export function ProjectsPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-6 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Projects</h1>
-        <Button size="sm" onClick={() => setCreating(true)}>
-          <Plus />
-          New project
-        </Button>
-      </div>
+      <PageHeader
+        title="Projects"
+        className="mb-6 [&_h2]:text-xl"
+        actions={
+          <Button size="sm" onClick={() => setCreating(true)}>
+            <Plus />
+            New project
+          </Button>
+        }
+      />
       {!projects?.length ? (
         <EmptyState
+          className="px-6 py-16"
           title="No projects yet"
-          hint="A project holds epics, milestones and tickets, and lives in a space."
+          description="A project holds epics, milestones and tickets, and lives in a space."
           action={<Button onClick={() => setCreating(true)}>Create your first project</Button>}
         />
       ) : null}

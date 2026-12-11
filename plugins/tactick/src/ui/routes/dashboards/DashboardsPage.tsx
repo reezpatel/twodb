@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from "react-router";
 import { LayoutDashboard, Plus, Trash2, X } from "lucide-react";
-import { Button, IconButton, Input, Select } from "@twodb/blocks";
-import { EmptyState, ProgressBar, Spinner } from "../../components/Visuals";
+import { EmptyState, Button, IconButton, Input, Select } from "@twodb/blocks";
+import { ProgressBar, Spinner } from "../../components/Visuals";
 import { del, patch, post } from "../../lib/api";
 import { useApiMutation, useDashboards, useStats, useMilestones } from "../../lib/queries";
 import { useProjectCtx } from "../../lib/project-context";
@@ -140,21 +140,21 @@ function DashboardView({ d }: { d: Dashboard }) {
           aria-label="Dashboard name"
         />
         <span className="ml-auto">
-        <Select size="sm" span="md" value="" onChange={(e) => e.target.value && add(e.target.value)} aria-label="Add widget">
-          <option value="">+ Add widget</option>
-          {WIDGETS.map((w) => (
-            <option key={w.type} value={w.type}>
-              {w.title}
-            </option>
-          ))}
-        </Select>
+          <Select size="sm" span="md" value="" onChange={(e) => e.target.value && add(e.target.value)} aria-label="Add widget">
+            <option value="">+ Add widget</option>
+            {WIDGETS.map((w) => (
+              <option key={w.type} value={w.type}>
+                {w.title}
+              </option>
+            ))}
+          </Select>
         </span>
         <IconButton label="Delete dashboard" variant="danger" onClick={() => confirm("Delete this dashboard?") && remove.mutate()}>
           <Trash2 />
         </IconButton>
       </div>
       {!d.widgets.length ? (
-        <EmptyState title="Empty dashboard" hint="Add widgets from the menu above." />
+        <EmptyState className="px-6 py-16" title="Empty dashboard" description="Add widgets from the menu above." />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {d.widgets.map((w) => (
@@ -218,8 +218,9 @@ export function DashboardsPage() {
           <DashboardView key={current.id} d={current} />
         ) : (
           <EmptyState
+            className="px-6 py-16"
             title="No dashboards yet"
-            hint="Dashboards show live charts of this project's tickets."
+            description="Dashboards show live charts of this project's tickets."
             action={<Button onClick={() => create.mutate()}>Create a dashboard</Button>}
           />
         )}

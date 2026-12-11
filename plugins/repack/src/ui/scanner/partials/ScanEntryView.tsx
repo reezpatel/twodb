@@ -30,9 +30,9 @@ export function ScanEntryView({
         <div
           className={cn(
             "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium",
-            entry.outcome.tone === "ok" && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-            entry.outcome.tone === "warn" && "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-            entry.outcome.tone === "error" && "bg-rose-500/10 text-rose-700 dark:text-rose-300",
+            entry.outcome.tone === "ok" && "bg-success/10 text-success",
+            entry.outcome.tone === "warn" && "bg-warning/10 text-warning",
+            entry.outcome.tone === "error" && "bg-destructive/10 text-destructive",
           )}
         >
           <OutIcon className="size-4 shrink-0" />

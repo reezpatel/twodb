@@ -33,8 +33,15 @@ export function Viewfinder({
           ).map((c) => (
             <span key={c} className={cn("absolute size-10 border-white/90", c)} />
           ))}
-          {status === "scanning" && <span className="tt-laser absolute inset-x-5 h-0.5 rounded-full bg-rose-500 shadow-[0_0_12px_2px_rgba(244,63,94,0.7)]" />}
-          {hitKey > 0 && <span key={hitKey} className="tt-hit absolute inset-0 rounded-md border-4 border-emerald-400" />}
+          {status === "scanning" && (
+            <span className="absolute inset-x-5 top-[12%] h-0.5 animate-[tt-laser_1.6s_ease-in-out_infinite_alternate] rounded-full bg-destructive shadow-[0_0_12px_2px_var(--destructive)] motion-reduce:animate-none" />
+          )}
+          {hitKey > 0 && (
+            <span
+              key={hitKey}
+              className="absolute inset-0 animate-[tt-hit_0.6s_ease-out_forwards] rounded-md border-4 border-success motion-reduce:animate-none"
+            />
+          )}
         </div>
       </div>
       {status !== "scanning" && (

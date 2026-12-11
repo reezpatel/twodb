@@ -37,7 +37,7 @@ export function Frame({ children }: { children: ReactNode }) {
         variant="floating"
         size="fab"
         onClick={f.openScan}
-        className="tt-safe-bottom fixed right-4 bottom-4 z-40 md:right-6 md:bottom-6"
+        className="fixed right-4 bottom-4 z-40 pb-[env(safe-area-inset-bottom)] md:right-6 md:bottom-6"
       >
         <ScanLine className="size-6" />
       </IconButton>

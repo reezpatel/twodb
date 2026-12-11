@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { AtSign, CheckCheck, MessageSquare, UserPlus, ArrowRightLeft, Bell } from "lucide-react";
-import { Button } from "@twodb/blocks";
-import { EmptyState, Spinner } from "../../components/Visuals";
+import { EmptyState, Button } from "@twodb/blocks";
+import { Spinner } from "../../components/Visuals";
 import { post } from "../../lib/api";
 import { useApiMutation, useNotifications } from "../../lib/queries";
 import { timeAgo } from "../../lib/format";
@@ -24,7 +24,11 @@ export function InboxPage() {
         </Button>
       </div>
       {!items.length ? (
-        <EmptyState title="You're all caught up" hint="You're notified when tickets you watch change, when you're assigned, and on new comments." />
+        <EmptyState
+          className="px-6 py-16"
+          title="You're all caught up"
+          description="You're notified when tickets you watch change, when you're assigned, and on new comments."
+        />
       ) : (
         <div className="overflow-hidden rounded-md border border-outline">
           {items.map((n) => {

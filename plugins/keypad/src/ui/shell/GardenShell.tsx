@@ -1,3 +1,4 @@
+import { PluginSurface } from "@twodb/blocks";
 import { useEffect, useState, type ReactNode } from "react";
 import { Sidebar } from "./Sidebar.js";
 import { QuickSearch } from "./QuickSearch.js";
@@ -41,7 +42,7 @@ export function GardenShell({ children }: { children: ReactNode }) {
 
   return (
     <ShellContext.Provider value={{ collapsed, expand: () => setCol(false), openSearch: () => setSearch(true) }}>
-      <div className="keypad-plugin flex h-full min-h-0 overflow-hidden bg-paper text-ink">
+      <PluginSurface className="flex min-h-0 overflow-hidden bg-paper text-ink selection:bg-ion/55">
         {!collapsed ? (
           <div className="relative shrink-0 border-r border-outline" style={{ width }}>
             <Sidebar onSearch={() => setSearch(true)} onCollapse={() => setCol(true)} />
@@ -51,7 +52,7 @@ export function GardenShell({ children }: { children: ReactNode }) {
         <main className="min-w-0 flex-1">{children}</main>
         <RowPeek />
         <QuickSearch open={search} onOpenChange={setSearch} />
-      </div>
+      </PluginSurface>
     </ShellContext.Provider>
   );
 }

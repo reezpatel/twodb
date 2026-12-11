@@ -3,6 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "../ui/button/button";
 import { IconButton } from "../ui/icon-button/icon-button";
+import { SegmentedControl } from "../ui/segmented-control/segmented-control";
 import { cn } from "../../lib/utils";
 
 /* ───────────── Page chrome ───────────── */
@@ -14,7 +15,11 @@ const pageBodyVariants = cva("mx-auto w-full px-6 py-8", {
 
 /** Centered page container for fincal screens. */
 export function FincalPageBody({ width, children }: VariantProps<typeof pageBodyVariants> & { children: React.ReactNode }) {
-  return <div data-slot="fincal-page-body" className={pageBodyVariants({ width })}>{children}</div>;
+  return (
+    <div data-slot="fincal-page-body" className={pageBodyVariants({ width })}>
+      {children}
+    </div>
+  );
 }
 
 export interface FincalPageHeaderProps {
@@ -116,11 +121,18 @@ export interface MeterBarProps extends VariantProps<typeof meterVariants> {
 }
 
 /** Horizontal usage bar with a data-driven fill colour. */
-export function MeterBar({ pct, color = "var(--color-ion-deep, #6366f1)", over = false, offset, span, thickness }: MeterBarProps) {
+export function MeterBar({ pct, color = "var(--ion-deep)", over = false, offset, span, thickness }: MeterBarProps) {
   const v = Math.max(0, Math.min(100, pct));
   return (
-    <div data-slot="meter-bar" role="progressbar" aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100} className={meterVariants({ offset, span, thickness })}>
-      <div className="h-full rounded-full transition-all" style={{ width: `${v}%`, background: over ? "#ef4444" : color }} />
+    <div
+      data-slot="meter-bar"
+      role="progressbar"
+      aria-valuenow={Math.round(v)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      className={meterVariants({ offset, span, thickness })}
+    >
+      <div className="h-full rounded-full transition-all" style={{ width: `${v}%`, background: over ? "var(--destructive)" : color }} />
     </div>
   );
 }
@@ -155,14 +167,32 @@ export function ColorPalette({ colors, value, onChange }: { colors: readonly str
   return (
     <div data-slot="color-palette" className="flex flex-wrap gap-2">
       {colors.map((c) => (
-        <button key={c} type="button" aria-label={c} aria-pressed={value === c} onClick={() => onChange(c)} className={swatchBtn({ selected: value === c })} style={{ background: c }} />
+        <button
+          key={c}
+          type="button"
+          aria-label={c}
+          aria-pressed={value === c}
+          onClick={() => onChange(c)}
+          className={swatchBtn({ selected: value === c })}
+          style={{ background: c }}
+        />
       ))}
     </div>
   );
 }
 
 /** Colour dot that opens the native colour picker. */
-export function ColorDotInput({ value, onChange, size = 16, label = "Colour" }: { value: string; onChange: (c: string) => void; size?: number; label?: string }) {
+export function ColorDotInput({
+  value,
+  onChange,
+  size = 16,
+  label = "Colour",
+}: {
+  value: string;
+  onChange: (c: string) => void;
+  size?: number;
+  label?: string;
+}) {
   return (
     <label data-slot="color-dot-input" className="relative cursor-pointer">
       <ColorDot color={value} size={size} />
@@ -172,7 +202,19 @@ export function ColorDotInput({ value, onChange, size = 16, label = "Colour" }: 
 }
 
 /** "‹ Month ›" stepper with a middle "jump to today" button. */
-export function MonthNav({ label, onPrev, onNext, onToday, nextDisabled }: { label: string; onPrev: () => void; onNext: () => void; onToday: () => void; nextDisabled?: boolean }) {
+export function MonthNav({
+  label,
+  onPrev,
+  onNext,
+  onToday,
+  nextDisabled,
+}: {
+  label: string;
+  onPrev: () => void;
+  onNext: () => void;
+  onToday: () => void;
+  nextDisabled?: boolean;
+}) {
   return (
     <div data-slot="month-nav" className="flex items-center rounded-md border border-outline">
       <Button variant="ghost" size="sm" onClick={onPrev} aria-label="Previous month">
@@ -188,16 +230,6 @@ export function MonthNav({ label, onPrev, onNext, onToday, nextDisabled }: { lab
   );
 }
 
-const pillNavVariants = cva("rounded-full border px-3 py-1 text-sm", {
-  variants: {
-    selected: {
-      true: "border-outline bg-stone font-medium",
-      false: "border-transparent text-ink-muted hover:bg-paper-grid",
-    },
-  },
-  defaultVariants: { selected: false },
-});
-
 export interface FincalPillNavProps {
   options: readonly { value: string; label: React.ReactNode }[];
   value: string;
@@ -205,21 +237,11 @@ export interface FincalPillNavProps {
   trailing?: React.ReactNode;
 }
 
-/** Compact single-select navigation pills used by calculators and asset groups. */
+/** @deprecated Use SegmentedControl directly. Kept for plugin API compatibility. */
 export function FincalPillNav({ options, value, onChange, trailing }: FincalPillNavProps) {
   return (
-    <div data-slot="fincal-pill-nav" className="flex flex-wrap gap-1.5">
-      {options.map((option) => (
-        <Button
-          key={option.value}
-          variant="ghost"
-          className={pillNavVariants({ selected: option.value === value })}
-          aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </Button>
-      ))}
+    <div data-slot="fincal-pill-nav" className="flex flex-wrap items-center gap-1.5">
+      <SegmentedControl className="flex-wrap" options={[...options]} value={value} onChange={onChange} />
       {trailing}
     </div>
   );
@@ -249,7 +271,9 @@ export function ActivityList({ rows, emptyLabel, onRemove }: { rows: ActivityRow
             <span className="w-6" />
           ) : (
             <IconButton label="Remove" variant="ghost" size="sm" className="w-2 hover:bg-transparent hover:text-destructive" onClick={() => onRemove(r.id)}>
-              <span aria-hidden className="text-sm leading-none">×</span>
+              <span aria-hidden className="text-sm leading-none">
+                ×
+              </span>
             </IconButton>
           )}
         </li>

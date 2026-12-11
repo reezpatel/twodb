@@ -1,7 +1,9 @@
+import { STATUS_COLORS } from "../../lib/meta";
+import { EmptyState } from "@twodb/blocks";
 import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { RichTextView } from "@twodb/editor";
-import { StatusIcon, PriorityIcon, EmptyState, Spinner } from "../../components/Visuals";
+import { StatusIcon, PriorityIcon, Spinner } from "../../components/Visuals";
 import { get } from "../../lib/api";
 import { formatDate } from "../../lib/format";
 import type { Status } from "../../lib/types";
@@ -11,7 +13,7 @@ export function PublicSharePage() {
   const { token = "" } = useParams();
   const { data, isLoading, error } = useQuery({ queryKey: ["tp", "public", token], queryFn: () => get<any>(`/public/${token}`), retry: false });
   if (isLoading) return <Spinner />;
-  if (error || !data) return <EmptyState title="This link is no longer available" hint="It may have been revoked." />;
+  if (error || !data) return <EmptyState className="px-6 py-16" title="This link is no longer available" description="It may have been revoked." />;
   const statuses: Status[] = data.statuses;
   const st = (id: string) => statuses.find((s) => s.id === id);
   return (
@@ -26,7 +28,7 @@ export function PublicSharePage() {
             {data.ticket.title}
           </h1>
           <div className="flex items-center gap-3 text-sm">
-            <StatusIcon category={st(data.ticket.statusId)?.category ?? "todo"} color={st(data.ticket.statusId)?.color ?? "#999"} />
+            <StatusIcon category={st(data.ticket.statusId)?.category ?? "todo"} color={st(data.ticket.statusId)?.color ?? STATUS_COLORS.neutral} />
             {st(data.ticket.statusId)?.name}
             <PriorityIcon priority={data.ticket.priority} />
             {data.ticket.dueDate ? <span className="text-ink-muted">Due {formatDate(data.ticket.dueDate)}</span> : null}

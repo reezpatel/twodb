@@ -1,7 +1,8 @@
+import { EmptyState } from "@twodb/blocks";
 import { NavLink, Outlet, useParams } from "react-router";
 import { ProjectProvider } from "../../lib/project-context";
 import { useConfig, useProject } from "../../lib/queries";
-import { EmptyState, Spinner } from "../../components/Visuals";
+import { Spinner } from "../../components/Visuals";
 
 const TABS = [
   ["tickets", "Tickets"],
@@ -18,7 +19,7 @@ export function ProjectLayout() {
   const { data: project, isLoading, error } = useProject(key);
   const { data: config } = useConfig(key);
   if (isLoading) return <Spinner />;
-  if (error || !project) return <EmptyState title="Project not found" hint={`There is no project "${key}" in this workspace.`} />;
+  if (error || !project) return <EmptyState className="px-6 py-16" title="Project not found" description={`There is no project "${key}" in this workspace.`} />;
   if (!config) return <Spinner />;
   return (
     <ProjectProvider project={project} config={config}>

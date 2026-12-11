@@ -56,7 +56,7 @@ export function FilterBar({
         <ToggleChip
           active={!!filters.favorite}
           onClick={() => toggle("favorite")}
-          className={filters.favorite ? "border-amber-500 bg-amber-500 text-white" : undefined}
+          className={filters.favorite ? "border-warning bg-warning text-warning-foreground" : undefined}
         >
           <Star className="mr-1 inline size-3.5" /> Starred
         </ToggleChip>

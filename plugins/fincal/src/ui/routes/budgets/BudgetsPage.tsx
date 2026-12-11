@@ -1,6 +1,20 @@
+import { CHART_COLORS } from "../../lib/meta";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Button, ColorDot, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, Input, MeterBar, MonthNav, SectionCard, Select, StatCard } from "@twodb/blocks";
+import {
+  Button,
+  ColorDot,
+  EmptyState,
+  FincalLoading,
+  FincalPageBody,
+  FincalPageHeader,
+  Input,
+  MeterBar,
+  MonthNav,
+  SectionCard,
+  Select,
+  StatCard,
+} from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useApiMutation, useBudgets, useCategories } from "../../lib/queries";
 import { del, put } from "../../lib/api";
@@ -78,7 +92,12 @@ export function BudgetsPage() {
                       </Button>
                     </form>
                   ) : (
-                    <Button variant="subtle" size="xs" className="tabular-nums hover:underline" onClick={() => setEdit({ id: b.id, categoryId: b.categoryId, value: String(b.amount) })}>
+                    <Button
+                      variant="subtle"
+                      size="xs"
+                      className="tabular-nums hover:underline"
+                      onClick={() => setEdit({ id: b.id, categoryId: b.categoryId, value: String(b.amount) })}
+                    >
                       {money(b.spent)} <span className="text-ink-muted">/ {money(b.amount)}</span>
                     </Button>
                   )}
@@ -86,7 +105,7 @@ export function BudgetsPage() {
                     <Trash2 />
                   </Button>
                 </div>
-                <MeterBar offset="md" pct={b.pct} over={b.pct > 100} color={b.pct > 80 ? "#f59e0b" : b.color} />
+                <MeterBar offset="md" pct={b.pct} over={b.pct > 100} color={b.pct > 80 ? CHART_COLORS.warning : b.color} />
                 <div className={`mt-1 text-xs ${b.remaining < 0 ? "text-destructive" : "text-ink-muted"}`}>
                   {b.remaining >= 0 ? `${money(b.remaining)} left` : `${money(-b.remaining)} over`} · {pct(b.pct, 0)}
                 </div>

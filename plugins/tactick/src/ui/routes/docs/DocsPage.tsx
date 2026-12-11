@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { FileText, Plus, StickyNote, Trash2 } from "lucide-react";
-import { Button, IconButton, Input, Picker, PickerTrigger } from "@twodb/blocks";
+import { EmptyState, Button, IconButton, Input, Picker, PickerTrigger } from "@twodb/blocks";
 import { RichTextEditor } from "@twodb/editor";
 import { useQuery } from "@tanstack/react-query";
-import { EmptyState, Spinner } from "../../components/Visuals";
+import { Spinner } from "../../components/Visuals";
 import { del, get, patch, post, put } from "../../lib/api";
 import { useApiMutation, useDocs, useSearch } from "../../lib/queries";
 import { useProjectCtx } from "../../lib/project-context";
@@ -35,9 +35,7 @@ function TicketLinks({ doc }: { doc: Doc }) {
         searchable
         placeholder="Search tickets…"
         options={(found?.tickets ?? []).map((t) => ({ id: t.id, label: t.title, hint: t.identifier }))}
-        footer={
-          <Input appearance="bare" size="sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type to search…" />
-        }
+        footer={<Input appearance="bare" size="sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type to search…" />}
         trigger={
           <PickerTrigger>
             <Plus className="size-3.5" />
@@ -124,8 +122,9 @@ export function DocsPage() {
           <DocEditor key={current.id} doc={current} />
         ) : (
           <EmptyState
+            className="px-6 py-16"
             title={docs?.length ? "Select a document" : "No docs yet"}
-            hint="Docs hold specs and decisions; notes are quick scratch pads. Both can link to tickets."
+            description="Docs hold specs and decisions; notes are quick scratch pads. Both can link to tickets."
           />
         )}
       </div>

@@ -1,10 +1,27 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { Button, ColorDot, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Field, FincalLoading, FincalPageBody, FincalPageHeader, Input, MeterBar, SectionCard, Select, StatCard } from "@twodb/blocks";
+import {
+  Button,
+  ColorDot,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  FincalLoading,
+  FincalPageBody,
+  FincalPageHeader,
+  Input,
+  MeterBar,
+  SectionCard,
+  Select,
+  StatCard,
+} from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useApiMutation, useLiabilities, useNetWorth, useSettings } from "../../lib/queries";
 import { del, patch, post, put } from "../../lib/api";
-import { LIABILITY_KINDS, GROUP_COLORS } from "../../lib/meta";
+import { CHART_COLORS, GROUP_COLORS, LIABILITY_KINDS } from "../../lib/meta";
 import { dateLabel, monthLabel, pct, titleCase } from "../../lib/format";
 import { errMsg } from "../../lib/errMsg";
 import { Donut, LineChart } from "../../components/Charts";
@@ -121,7 +138,7 @@ export function NetWorthPage() {
 
   const hist = nw.history;
   const showSnapshots = hist.length >= 2;
-  const slices = nw.byGroup.map((g) => ({ ...g, color: GROUP_COLORS[g.name] ?? "#9ca3af" }));
+  const slices = nw.byGroup.map((g) => ({ ...g, color: GROUP_COLORS[g.name] ?? CHART_COLORS.muted }));
 
   return (
     <FincalPageBody width="wide">
@@ -191,9 +208,9 @@ export function NetWorthPage() {
               target={nw.target}
               labels={hist.map((h) => dateLabel(h.date))}
               series={[
-                { name: "Net worth", color: "#6366f1", values: hist.map((h) => h.netWorth) },
-                { name: "Assets", color: "#22c55e", values: hist.map((h) => h.assets) },
-                { name: "Liabilities", color: "#ef4444", values: hist.map((h) => h.liabilities) },
+                { name: "Net worth", color: CHART_COLORS.primary, values: hist.map((h) => h.netWorth) },
+                { name: "Assets", color: CHART_COLORS.positive, values: hist.map((h) => h.assets) },
+                { name: "Liabilities", color: CHART_COLORS.negative, values: hist.map((h) => h.liabilities) },
               ]}
             />
           ) : nw.cashHistory.length >= 2 ? (
@@ -202,7 +219,7 @@ export function NetWorthPage() {
                 area
                 fmt={compact}
                 labels={nw.cashHistory.map((c) => monthLabel(c.month))}
-                series={[{ name: "Bank + cash − card dues", color: "#6366f1", values: nw.cashHistory.map((c) => c.balance) }]}
+                series={[{ name: "Bank + cash − card dues", color: CHART_COLORS.primary, values: nw.cashHistory.map((c) => c.balance) }]}
               />
               <p className="mt-2 text-xs text-ink-muted">
                 Rebuilt from your transactions. A full net-worth line (with investments) builds up as Fincal saves a daily snapshot each time you open the app.
@@ -265,7 +282,9 @@ export function NetWorthPage() {
                     {l.emi ? ` · EMI ${money(l.emi)}` : ""}
                     {l.endDate ? ` · ends ${dateLabel(l.endDate)}` : ""}
                   </div>
-                  {l.principal > 0 ? <MeterBar offset="sm" span="narrow" pct={((l.principal - l.outstanding) / l.principal) * 100} color="#22c55e" /> : null}
+                  {l.principal > 0 ? (
+                    <MeterBar offset="sm" span="narrow" pct={((l.principal - l.outstanding) / l.principal) * 100} color={CHART_COLORS.positive} />
+                  ) : null}
                 </div>
                 <div className="text-right">
                   <div className="font-semibold tabular-nums">{money(l.outstanding)}</div>

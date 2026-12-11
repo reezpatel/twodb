@@ -33,6 +33,16 @@ export const assetMeta = (id: string) => ASSET_CLASSES.find((a) => a.id === id) 
 
 export const LIABILITY_KINDS = ["home_loan", "car_loan", "personal_loan", "education_loan", "credit_card", "other"];
 
+/** Semantic chart colors track the console theme; category palettes below remain explicit user-facing data colors. */
+export const CHART_COLORS = {
+  primary: "var(--ion-deep)",
+  positive: "var(--success)",
+  negative: "var(--destructive)",
+  warning: "var(--warning)",
+  info: "var(--info)",
+  muted: "var(--ink-muted)",
+} as const;
+
 export const PALETTE = ["#6366f1", "#22c55e", "#f97316", "#0ea5e9", "#eab308", "#ec4899", "#ef4444", "#8b5cf6", "#14b8a6", "#64748b", "#a855f7", "#f43f5e"];
 export const GROUP_COLORS: Record<string, string> = {
   "Cash & bank": "#0ea5e9",
@@ -43,5 +53,5 @@ export const GROUP_COLORS: Record<string, string> = {
   "Retirement funds": "#14b8a6",
   Crypto: "#f97316",
   "Real estate": "#ec4899",
-  Other: "#9ca3af",
+  Other: CHART_COLORS.muted,
 };

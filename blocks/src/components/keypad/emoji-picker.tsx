@@ -34,7 +34,7 @@ export function EmojiPicker({ onPick, onRemove }: { onPick: (emoji: string) => v
   const groups = useMemo(() => GROUPS.map((g) => ({ ...g, list: split(g.emojis) })), []);
   const filtered = q ? groups.filter((g) => g.name.toLowerCase().includes(q.toLowerCase())) : groups;
   return (
-    <div className="w-[330px]">
+    <div className="w-full max-w-82.5">
       <Stack direction="row" align="center" gap="sm" padding="sm" divider="bottom">
         <Input size="sm" appearance="soft" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by group…" />
         {onRemove ? (
@@ -43,7 +43,12 @@ export function EmojiPicker({ onPick, onRemove }: { onPick: (emoji: string) => v
           </Button>
         ) : null}
       </Stack>
-      <Stack padding="sm" gap="sm" scroll="y" className="max-h-[300px]">
+      <Stack padding="sm" gap="sm" scroll="y" className="max-h-75">
+        {filtered.length === 0 ? (
+          <Text variant="muted" align="center" className="px-1 py-6">
+            No emoji groups found.
+          </Text>
+        ) : null}
         {filtered.map((g) => (
           <Stack key={g.name} gap="xs">
             <Text variant="label" className="px-1 normal-case tracking-normal">

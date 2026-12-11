@@ -19,3 +19,14 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 export const WithRemove: Story = { args: { onRemove: () => {} } };
+export const NoResults: Story = {
+  render: (args) => (
+    <div className="rounded-lg border border-outline bg-popover shadow-xl">
+      <EmojiPicker {...args} />
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByPlaceholderText("Filter by group…"), "not-a-group");
+    await canvas.findByText("No emoji groups found.");
+  },
+};

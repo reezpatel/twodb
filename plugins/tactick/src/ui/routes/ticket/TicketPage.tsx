@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Archive, ArrowLeft, Copy, MoreHorizontal, Share2, Trash2 } from "lucide-react";
-import { DropdownMenu, IconButton, Input, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@twodb/blocks";
+import { EmptyState, DropdownMenu, IconButton, Input, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@twodb/blocks";
 import { RichTextEditor } from "@twodb/editor";
 import { useTicketPage } from "./useTicketPage";
 import { PropertiesSidebar } from "./PropertiesSidebar";
@@ -12,7 +12,7 @@ import { DevLinksPanel } from "./DevLinksPanel";
 import { AttachmentsPanel } from "./AttachmentsPanel";
 import { DocumentsPanel } from "./DocumentsPanel";
 import { ActivityFeed } from "./ActivityFeed";
-import { EmptyState, Spinner } from "../../components/Visuals";
+import { Spinner } from "../../components/Visuals";
 import { post } from "../../lib/api";
 import { useProjectCtx } from "../../lib/project-context";
 
@@ -45,8 +45,9 @@ export function TicketPage() {
   if (!t)
     return (
       <EmptyState
+        className="px-6 py-16"
         title="Ticket not found"
-        hint={`${ident} doesn't exist or you can't see it.`}
+        description={`${ident} doesn't exist or you can't see it.`}
         action={
           <Link className="text-ion-deep underline" to={`/p/${project.key}/tickets`}>
             Back to tickets
@@ -83,38 +84,40 @@ export function TicketPage() {
           <span>/</span>
           <span className="font-mono">{t.identifier}</span>
           {t.archivedAt ? <span className="rounded-full bg-warning/20 px-2 py-0.5 text-xs text-warning">Archived</span> : null}
-          <span className="ml-auto"><DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton label="Ticket actions">
-                <MoreHorizontal />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() => {
-                  void navigator.clipboard?.writeText(`${location.origin}/tactick/p/${project.key}/t/${t.identifier}`);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
-                }}
-              >
-                <Copy />
-                {copied ? "Copied!" : "Copy link"}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void share()}>
-                <Share2 />
-                Create public link
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => api.archive.mutate(!!t.archivedAt)}>
-                <Archive />
-                {t.archivedAt ? "Restore" : "Archive"}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => confirm(`Delete ${t.identifier}? This cannot be undone.`) && api.remove.mutate()}>
-                <Trash2 />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu></span>
+          <span className="ml-auto">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton label="Ticket actions">
+                  <MoreHorizontal />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={() => {
+                    void navigator.clipboard?.writeText(`${location.origin}/tactick/p/${project.key}/t/${t.identifier}`);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  }}
+                >
+                  <Copy />
+                  {copied ? "Copied!" : "Copy link"}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void share()}>
+                  <Share2 />
+                  Create public link
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => api.archive.mutate(!!t.archivedAt)}>
+                  <Archive />
+                  {t.archivedAt ? "Restore" : "Archive"}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => confirm(`Delete ${t.identifier}? This cannot be undone.`) && api.remove.mutate()}>
+                  <Trash2 />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </span>
         </div>
         <TitleField value={t.title} onSave={(title) => api.update.mutate({ title })} />
         <RichTextEditor

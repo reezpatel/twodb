@@ -1,14 +1,8 @@
-/* Layer plugin surface. Tailwind utilities (scanned from Blocks, the editor and this plugin)
-   and the Blocks theme variables are compiled into dist/ui.css by build.mjs. The console loads Blocks
-   styles itself, but not the editor chrome — hence the block.css import here. */
 @import "@twodb/blocks/styles.css";
 @import "@twodb/editor/block.css";
 @source "./";
 @source "../../../node_modules/@twodb/editor/src";
 
-/* Layer: SVG canvas chrome that Tailwind tokens don't cover. */
-
-/* connection points: hidden until hover/selection/connecting */
 .pa-svg-handle {
   fill: var(--ion-deep);
   stroke: var(--paper);
@@ -22,14 +16,12 @@ g[data-item]:hover .pa-svg-handle,
   opacity: 1;
 }
 
-/* resize grips */
 .pa-svg-grip {
   fill: var(--paper);
   stroke: var(--ion-deep);
   stroke-width: 1.5;
 }
 
-/* marquee select + drag-create rubber band */
 .pa-svg-marquee {
   fill: color-mix(in oklab, var(--ion-deep) 10%, transparent);
   stroke: var(--ion-deep);
@@ -43,7 +35,6 @@ g[data-item]:hover .pa-svg-handle,
   stroke-dasharray: 7 6;
 }
 
-/* an AI edit just landed here */
 @keyframes pa-pulse {
   0% {
     filter: drop-shadow(0 0 0 rgba(79, 99, 173, 0.8));
@@ -56,7 +47,6 @@ g[data-item]:hover .pa-svg-handle,
   animation: pa-pulse 1.4s ease-out 1;
 }
 
-/* text inside SVG never selects; node drag handles own the pointer */
 .pa-svg-text {
   user-select: none;
   -webkit-user-select: none;
@@ -104,7 +94,6 @@ g[data-item].pa-selected .pa-svg-addrow {
   opacity: 1;
 }
 
-/* minimap */
 .pa-minimap {
   display: block;
   cursor: crosshair;
@@ -131,9 +120,6 @@ g[data-item].pa-selected .pa-svg-addrow {
   rx: 2;
 }
 
-/* zoom buttons */
-
-/* rich document editor */
 .pa-doc-editor .twodb-editor-content {
   min-height: calc(100vh - 12rem);
   padding: 1rem 0;
@@ -148,17 +134,4 @@ g[data-item].pa-selected .pa-svg-addrow {
   padding: 0.5rem 2rem;
   background: color-mix(in oklab, var(--paper) 94%, transparent);
   backdrop-filter: blur(8px);
-}
-
-
-/* Bounded by the console page instead of the viewport (the shell owns the app frame). */
-.layer-plugin {
-  box-sizing: border-box;
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  height: calc(100dvh - 4rem);
-  min-height: 560px;
-  font-family: var(--font-sans, inherit);
-  letter-spacing: 0;
 }

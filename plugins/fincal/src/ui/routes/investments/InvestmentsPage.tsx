@@ -1,9 +1,20 @@
 import { useMemo, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
-import { Button, ColorDot, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, FincalPillNav, MeterBar, SectionCard, StatCard } from "@twodb/blocks";
+import {
+  Button,
+  ColorDot,
+  EmptyState,
+  FincalLoading,
+  FincalPageBody,
+  FincalPageHeader,
+  MeterBar,
+  SectionCard,
+  SegmentedControl,
+  StatCard,
+} from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
 import { useHoldings } from "../../lib/queries";
-import { assetMeta, GROUP_COLORS } from "../../lib/meta";
+import { assetMeta, CHART_COLORS, GROUP_COLORS } from "../../lib/meta";
 import { dateLabel, pct } from "../../lib/format";
 import { Donut } from "../../components/Charts";
 import { HoldingDialog } from "./HoldingDialog";
@@ -22,7 +33,7 @@ export function InvestmentsPage() {
   const groups = useMemo(() => {
     const m = new Map<string, number>();
     for (const c of data?.summary.byClass ?? []) m.set(c.group, (m.get(c.group) ?? 0) + c.value);
-    return [...m].map(([name, value]) => ({ name, value, color: GROUP_COLORS[name] ?? "#9ca3af" }));
+    return [...m].map(([name, value]) => ({ name, value, color: GROUP_COLORS[name] ?? CHART_COLORS.muted }));
   }, [data]);
   if (isLoading || !data) return <FincalLoading />;
   const s = data.summary;
@@ -63,7 +74,12 @@ export function InvestmentsPage() {
           <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Current value" value={money(s.value)} />
             <StatCard label="Invested" value={money(s.invested)} />
-            <StatCard label="Gain / loss" value={money(s.gain)} tone={s.gain >= 0 ? "good" : "bad"} sub={`${s.gain >= 0 ? "+" : ""}${pct(s.gainPct)} overall`} />
+            <StatCard
+              label="Gain / loss"
+              value={money(s.gain)}
+              tone={s.gain >= 0 ? "good" : "bad"}
+              sub={`${s.gain >= 0 ? "+" : ""}${pct(s.gainPct)} overall`}
+            />
             <StatCard label="Holdings" value={String(data.items.length)} sub={`${groups.length} asset groups`} />
           </div>
           <div className="mb-6 grid gap-4 lg:grid-cols-3">
@@ -104,7 +120,8 @@ export function InvestmentsPage() {
           </div>
 
           <div className="mb-3">
-            <FincalPillNav
+            <SegmentedControl
+              className="max-w-full flex-wrap"
               options={["all", ...groups.map((g) => g.name)].map((g) => ({ value: g, label: g === "all" ? "All" : g }))}
               value={group}
               onChange={setGroup}

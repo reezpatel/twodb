@@ -1,6 +1,8 @@
 import { cva } from "class-variance-authority";
 import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import * as React from "react";
+import { Button } from "../button/button";
+import { IconButton } from "../icon-button/icon-button";
 
 export type ToastTone = "info" | "success" | "error";
 
@@ -17,7 +19,7 @@ export interface ToasterProps {
 }
 
 const toastIconVariants = cva("size-4 shrink-0", {
-  variants: { tone: { success: "text-emerald-400", error: "text-rose-400", info: "text-sky-300" } },
+  variants: { tone: { success: "text-success", error: "text-destructive", info: "text-info" } },
   defaultVariants: { tone: "info" },
 });
 
@@ -30,26 +32,29 @@ function Toaster({ toasts, onDismiss }: ToasterProps) {
         return (
           <div
             key={t.id}
-            role="status"
-            className="pointer-events-auto flex w-full max-w-md animate-in items-center gap-3 rounded-lg border border-white/10 bg-[#1d1c1a] px-4 py-3 text-sm text-white shadow-2xl fade-in-0 slide-in-from-bottom-4"
+            role={t.tone === "error" ? "alert" : "status"}
+            data-tone={t.tone}
+            className="pointer-events-auto flex w-full max-w-md animate-in items-center gap-3 rounded-lg border border-outline bg-popover px-4 py-3 text-sm text-popover-foreground shadow-xl fade-in-0 slide-in-from-bottom-4"
           >
             <Icon className={toastIconVariants({ tone: t.tone })} />
             <span className="min-w-0 flex-1">{t.message}</span>
             {t.action ? (
-              <button
+              <Button
                 type="button"
-                className="rounded-[6px] px-2 py-1 font-semibold text-amber-300 hover:bg-white/10"
+                variant="ghost"
+                size="xs"
+                className="font-semibold text-warning hover:bg-warning/10 hover:text-warning"
                 onClick={() => {
                   t.action!.run();
                   onDismiss(t.id);
                 }}
               >
                 {t.action.label}
-              </button>
+              </Button>
             ) : null}
-            <button type="button" aria-label="Dismiss" className="rounded-[6px] p-1 text-white/50 hover:bg-white/10 hover:text-white" onClick={() => onDismiss(t.id)}>
-              <X className="size-3.5" />
-            </button>
+            <IconButton label="Dismiss" size="sm" className="-mr-1" onClick={() => onDismiss(t.id)}>
+              <X />
+            </IconButton>
           </div>
         );
       })}

@@ -162,11 +162,11 @@ export function BlockView(props: BlockViewProps) {
       const tone = String(block.state);
       const toneClass =
         tone === "success"
-          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600"
+          ? "border-success/40 bg-success/10 text-success"
           : tone === "warning"
-            ? "border-amber-500/40 bg-amber-500/10 text-amber-600"
+            ? "border-warning/40 bg-warning/10 text-warning"
             : tone === "error"
-              ? "border-red-500/40 bg-red-500/10 text-red-600"
+              ? "border-destructive/40 bg-destructive/10 text-destructive"
               : tone === "loading"
                 ? "border-primary/40 bg-primary/10 text-primary"
                 : "border-border bg-muted text-muted-foreground";
@@ -196,7 +196,7 @@ export function BlockView(props: BlockViewProps) {
           {title ? <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</span> : null}
           {tasks.map((t, i) => (
             <div key={i} className="flex items-center gap-2 text-sm">
-              <span className={t.done ? "text-emerald-600" : "text-muted-foreground"}>{t.done ? "☑" : "☐"}</span>
+              <span className={t.done ? "text-success" : "text-muted-foreground"}>{t.done ? "☑" : "☐"}</span>
               <span className={t.done ? "text-muted-foreground line-through" : ""}>{t.text}</span>
             </div>
           ))}
@@ -207,11 +207,11 @@ export function BlockView(props: BlockViewProps) {
       const tone = String(block.tone ?? "info");
       const toneClass =
         tone === "success"
-          ? "border-emerald-500/40 bg-emerald-500/5"
+          ? "border-success/40 bg-success/5"
           : tone === "warning"
-            ? "border-amber-500/40 bg-amber-500/5"
+            ? "border-warning/40 bg-warning/5"
             : tone === "danger"
-              ? "border-red-500/40 bg-red-500/5"
+              ? "border-destructive/40 bg-destructive/5"
               : "border-primary/40 bg-primary/5";
       return (
         <div className={`rounded-lg border px-3 py-2 ${toneClass}`}>

@@ -1,3 +1,4 @@
+import { CHART_COLORS } from "../lib/meta";
 import { useState } from "react";
 
 /** Dependency-free SVG charts. Values are plain numbers; callers pass a formatter for axis/tooltip text. */
@@ -130,8 +131,8 @@ export function LineChart({
         })}
         {target ? (
           <g>
-            <line x1={padL} x2={W - 12} y1={y(target)} y2={y(target)} stroke="#f59e0b" strokeDasharray="5 4" />
-            <text x={W - 14} y={y(target) - 4} textAnchor="end" fontSize="10" fill="#f59e0b">
+            <line x1={padL} x2={W - 12} y1={y(target)} y2={y(target)} stroke={CHART_COLORS.warning} strokeDasharray="5 4" />
+            <text x={W - 14} y={y(target) - 4} textAnchor="end" fontSize="10" fill={CHART_COLORS.warning}>
               target {fmt(target)}
             </text>
           </g>
@@ -229,7 +230,17 @@ export function Legend({ items, extra }: { items: { name: string; color: string 
   );
 }
 
-export function Sparkline({ values, color = "#6366f1", width = 120, height = 32 }: { values: number[]; color?: string; width?: number; height?: number }) {
+export function Sparkline({
+  values,
+  color = CHART_COLORS.primary,
+  width = 120,
+  height = 32,
+}: {
+  values: number[];
+  color?: string;
+  width?: number;
+  height?: number;
+}) {
   if (values.length < 2) return null;
   const lo = Math.min(...values),
     hi = Math.max(...values),

@@ -1,4 +1,6 @@
 // UI primitives
+export { ThemeCatalog } from "./theme/ThemeCatalog";
+export { NEUTRAL_STEPS } from "./theme/tokens";
 export { cn } from "./lib/utils";
 export { Button, buttonVariants, type ButtonProps } from "./components/ui/button/button";
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "./components/ui/card/card";
@@ -46,7 +48,7 @@ export {
 export { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs/tabs";
 
 // App shell
-export { AppShell, AppShellBody, AppShellMain, AppShellHeader, AppShellContent } from "./components/appshell/shell/shell";
+export { PluginSurface, AppShell, AppShellBody, AppShellMain, AppShellHeader, AppShellContent } from "./components/appshell/shell/shell";
 export { useLargeViewport, isLargeViewport, LARGE_VIEWPORT_QUERY } from "./components/appshell/use-large-viewport";
 export { IconRail, IconRailSpacer, IconRailItem } from "./components/appshell/nav/icon-rail";
 export { NavItem, NavSection, type NavGroupData, type NavItemData } from "./components/appshell/nav/nav-item";
@@ -183,7 +185,15 @@ export {
 export { SchemaDesigner, type SchemaDesignerProps, type SchemaNode } from "./components/workflow/schema-designer";
 export { AgentToolsPicker, type AgentToolsPickerProps, type AgentToolOption } from "./components/workflow/agent-tools-picker";
 export { ConnectorParamsForm, type ConnectorParamsFormProps, type ConnectorParamSpec } from "./components/workflow/connector-params-form";
-export { ExecutionToolbar, NodeRunDetail, ExecutionSummary, type ExecutionToolbarProps, type NodeRunDetailProps, type NodeRunTab, type ExecutionSummaryProps } from "./components/workflow/execution-panels";
+export {
+  ExecutionToolbar,
+  NodeRunDetail,
+  ExecutionSummary,
+  type ExecutionToolbarProps,
+  type NodeRunDetailProps,
+  type NodeRunTab,
+  type ExecutionSummaryProps,
+} from "./components/workflow/execution-panels";
 export { WorkflowCanvasLayout, type WorkflowCanvasLayoutProps } from "./components/workflow/workflow-editor-layout";
 export { NodeConfigPanel, InfoCard, type NodeConfigPanelProps } from "./components/workflow/node-config-panel";
 
@@ -222,8 +232,25 @@ export { DetailRow, DetailSection, DetailNote, DetailFooter, type DetailSectionP
 export { ProviderQuotaBoard, type ProviderQuotaBoardProps, type QuotaBoardConnection } from "./components/router/provider-quota-board";
 
 // Data tables, chips, lists, form dialog
-export { TableCard, TableEmpty, DataTable, DataRow, DataCell, type DataTableProps, type DataTableColumn, type DataRowProps, type DataCellProps } from "./components/ui/data-table/data-table";
-export { ToggleChip, ToggleChipGroup, toggleChipVariants, type ToggleChipProps, type ToggleChipGroupProps, type ToggleChipGroupOption } from "./components/ui/toggle-chip/toggle-chip";
+export {
+  TableCard,
+  TableEmpty,
+  DataTable,
+  DataRow,
+  DataCell,
+  type DataTableProps,
+  type DataTableColumn,
+  type DataRowProps,
+  type DataCellProps,
+} from "./components/ui/data-table/data-table";
+export {
+  ToggleChip,
+  ToggleChipGroup,
+  toggleChipVariants,
+  type ToggleChipProps,
+  type ToggleChipGroupProps,
+  type ToggleChipGroupOption,
+} from "./components/ui/toggle-chip/toggle-chip";
 export { ItemList, ListItem, ExpandableItem, listItemVariants, type ExpandableItemProps } from "./components/ui/list/list";
 export { FormDialog, type FormDialogProps } from "./components/ui/form-dialog/form-dialog";
 
@@ -261,7 +288,17 @@ export { AppHeaderTitle, type AppHeaderTitleProps } from "./components/appshell/
 // Business: dispatch / ops
 export { CommandBlock } from "./components/dispatch/command-block";
 export { TerminalLog, ExecOutput, type TerminalLine, type TerminalLogProps } from "./components/dispatch/terminal-log";
-export { HeroCard, SummaryCard, Panel, RecentList, QuickActions, CapacityNote, type SummaryCardProps, type RecentItem, type QuickAction } from "./components/dispatch/overview";
+export {
+  HeroCard,
+  SummaryCard,
+  Panel,
+  RecentList,
+  QuickActions,
+  CapacityNote,
+  type SummaryCardProps,
+  type RecentItem,
+  type QuickAction,
+} from "./components/dispatch/overview";
 
 // Inkeep-derived primitives + business
 export { TagInput, type TagInputProps } from "./components/ui/tag-input/tag-input";
@@ -273,7 +310,14 @@ export { PageToolbar, type PageToolbarProps } from "./components/ui/page-toolbar
 export { PinCard, PinGrid, type PinCardData, type PinCardProps, type PinGridProps, type PinHero } from "./components/inkeep/pin-card";
 export { BookmarkRow, type BookmarkRowData } from "./components/inkeep/bookmark-row";
 export { PinDetail, LinkPreview, type PinDetailData, type PinMedia, type LinkPreviewProps } from "./components/inkeep/pin-detail";
-export { FolderTreePanel, type FolderTreePanelProps, type FolderTreeNode, type FolderSelection, type FolderTreeDnd, type DropZone } from "./components/inkeep/folder-tree";
+export {
+  FolderTreePanel,
+  type FolderTreePanelProps,
+  type FolderTreeNode,
+  type FolderSelection,
+  type FolderTreeDnd,
+  type DropZone,
+} from "./components/inkeep/folder-tree";
 
 // Tactick-derived
 
@@ -313,7 +357,20 @@ export { ListCard, type ListCardProps } from "./components/twodoo/list-card";
 export { TaskDetailShell, TaskMetaRow, PriorityPicker, ChecklistEditor, type ChecklistEditorProps, type ChecklistEntry } from "./components/twodoo/task-detail";
 
 // Toodle-derived
-export { ChatSidebar, ChatSidebarAction, ChatSection, ChatEmptyRow, ChatRow, ChatListTabs, ChannelAvatar, DirectAvatar, PresenceDot, type ChatSidebarProps, type ChatListTab, type PresenceStatus } from "./components/toodle/chat-sidebar";
+export {
+  ChatSidebar,
+  ChatSidebarAction,
+  ChatSection,
+  ChatEmptyRow,
+  ChatRow,
+  ChatListTabs,
+  ChannelAvatar,
+  DirectAvatar,
+  PresenceDot,
+  type ChatSidebarProps,
+  type ChatListTab,
+  type PresenceStatus,
+} from "./components/toodle/chat-sidebar";
 export { ReplyPreview, AttachmentChip, ReactionChip, NotificationItem, PickerField, type ChatNotificationData } from "./components/toodle/chat-parts";
 
 // Layer-derived
@@ -329,7 +386,14 @@ export { SidebarGroupLabel } from "./components/ui/sidebar-panel/sidebar-panel";
 
 // Tactick-derived
 export { Picker, PopoverBox, PickerTrigger, type PickerOption, type PickerProps } from "./components/tactick/picker";
-export { TimelineBar, TimelineMilestone, TimelineRowLabel, type TimelineBarProps, type TimelineMilestoneProps, type TimelineRowLabelProps } from "./components/tactick/timeline";
+export {
+  TimelineBar,
+  TimelineMilestone,
+  TimelineRowLabel,
+  type TimelineBarProps,
+  type TimelineMilestoneProps,
+  type TimelineRowLabelProps,
+} from "./components/tactick/timeline";
 export { ColorInput, type ColorInputProps } from "./components/ui/form/color-input";
 export { ProgressBar, type ProgressBarProps } from "./components/ui/progress/progress";
 
@@ -358,7 +422,7 @@ export {
   type FincalPillNavProps,
   type ActivityRowData,
 
-// Fincal-derived
+  // Fincal-derived
 } from "./components/fincal/fincal-parts";
 
 // Keypad-derived
@@ -369,7 +433,18 @@ export { EmojiPicker, randomEmoji } from "./components/keypad/emoji-picker";
 
 // Repack-derived
 export { Toaster, type ToasterProps, type ToastData, type ToastTone } from "./components/ui/toaster/toaster";
-export { RepackPage, RepackSpinner, HeaderCrumbs, RepackSectionCard, FormGroup, FormRow, CodeChip, QtyStepper, type HeaderCrumb, type QtyStepperProps } from "./components/repack/repack";
+export {
+  RepackPage,
+  RepackSpinner,
+  HeaderCrumbs,
+  RepackSectionCard,
+  FormGroup,
+  FormRow,
+  CodeChip,
+  QtyStepper,
+  type HeaderCrumb,
+  type QtyStepperProps,
+} from "./components/repack/repack";
 
 // Decode-derived
 export { DecodeFileDiff, type DecodeFileDiffProps, type DiffLine, type DiffHunk } from "./components/decode/file-diff";

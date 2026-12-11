@@ -46,8 +46,8 @@ export function ActivityList({ entries, showTarget, empty = "No activity yet." }
             <span
               className={cn(
                 "mt-0.5 grid size-7 shrink-0 place-items-center rounded-[6px] border",
-                a.action === "quantity" && delta >= 0 && "border-emerald-500/30 bg-emerald-500/10 text-emerald-600",
-                a.action === "quantity" && delta < 0 && "border-amber-500/30 bg-amber-500/10 text-amber-600",
+                a.action === "quantity" && delta >= 0 && "border-success/30 bg-success/10 text-success",
+                a.action === "quantity" && delta < 0 && "border-warning/30 bg-warning/10 text-warning",
                 a.action === "deleted" && "border-destructive/30 bg-destructive/10 text-destructive",
                 a.action !== "quantity" && a.action !== "deleted" && "border-outline bg-paper text-ink-muted",
               )}

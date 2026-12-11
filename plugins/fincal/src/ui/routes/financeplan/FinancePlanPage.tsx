@@ -1,3 +1,4 @@
+import { CHART_COLORS } from "../../lib/meta";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Printer, RotateCcw } from "lucide-react";
@@ -97,8 +98,8 @@ export function FinancePlanPage() {
               <PlanChart r={r} />
               <SectionCard title="Where the retirement corpus goes">
                 <div className="flex flex-col gap-3 text-sm">
-                  <Row label="Funds your spending" value={r.corpusForSpending} pctOf={r.corpusAtRetirement} color="#6366f1" />
-                  <Row label="Left as legacy" value={r.corpusForLegacy} pctOf={r.corpusAtRetirement} color="#22c55e" />
+                  <Row label="Funds your spending" value={r.corpusForSpending} pctOf={r.corpusAtRetirement} color={CHART_COLORS.primary} />
+                  <Row label="Left as legacy" value={r.corpusForLegacy} pctOf={r.corpusAtRetirement} color={CHART_COLORS.positive} />
                 </div>
                 <p className="mt-3 text-xs text-ink-muted">
                   Of the corpus at retirement, {pct((r.corpusForLegacy / r.corpusAtRetirement) * 100, 0)} is needed just to leave behind. Current savings

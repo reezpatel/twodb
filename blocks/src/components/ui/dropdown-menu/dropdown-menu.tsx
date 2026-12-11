@@ -2,6 +2,7 @@ import * as React from "react";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { Check, ChevronRight, Circle } from "lucide-react";
 import { cn } from "../../../lib/utils";
+import { popoverContentVariants } from "../popover/popover";
 
 /** Radix DropdownMenu, re-themed with B+W tokens. */
 
@@ -50,7 +51,7 @@ function DropdownMenuSubContent({ className, ...props }: React.ComponentProps<ty
   return (
     <DropdownMenuPrimitive.SubContent
       data-slot="dropdown-menu-sub-content"
-      className={cn("z-50 min-w-[8rem] overflow-hidden rounded-[10px] border border-outline bg-paper p-1 shadow-lg", className)}
+      className={cn(popoverContentVariants({ size: "auto", padding: "none" }), "min-w-[8rem] overflow-hidden p-1", className)}
       {...props}
     />
   );
@@ -62,7 +63,7 @@ function DropdownMenuContent({ className, sideOffset = 4, ...props }: React.Comp
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
-        className={cn("z-50 min-w-[10rem] overflow-hidden rounded-[10px] border border-outline bg-paper p-1 text-ink shadow-lg", className)}
+        className={cn(popoverContentVariants({ size: "auto", padding: "none" }), "min-w-[10rem] overflow-hidden p-1", className)}
         {...props}
       />
     </DropdownMenuPrimitive.Portal>

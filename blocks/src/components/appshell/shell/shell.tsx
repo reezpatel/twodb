@@ -12,7 +12,7 @@ const appShellVariants = cva("flex min-h-0 w-full flex-col overflow-hidden bg-pa
       /** Fill the parent. */
       fill: "h-full",
       /** Fill the viewport minus the console chrome — for plugins mounted straight into the console. */
-      viewport: "h-[calc(100dvh-2.5rem)] min-h-[32rem]",
+      viewport: "h-[calc(100dvh-4rem)] min-h-[35rem]",
     },
     frame: {
       none: "",
@@ -32,6 +32,11 @@ function AppShell({ className, height, frame, ...props }: React.ComponentProps<"
  * `AppShellMain`, so nav panels stretch the full available height — there is no global
  * header above this row pushing them down.
  */
+/** Plugin root: shared surface sizing, typography and box sizing, without a per-plugin CSS file. */
+function PluginSurface({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="plugin-surface" className={cn("relative box-border h-[calc(100dvh-4rem)] min-h-[35rem] w-full min-w-0 font-sans tracking-normal", className)} {...props} />;
+}
+
 function AppShellBody({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="app-shell-body" className={cn("relative flex min-h-0 flex-1", className)} {...props} />;
 }
@@ -61,4 +66,4 @@ function AppShellContent({ className, ...props }: React.ComponentProps<"main">) 
   return <main data-slot="app-shell-content" className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-paper", className)} {...props} />;
 }
 
-export { AppShell, AppShellBody, AppShellMain, AppShellHeader, AppShellContent };
+export { PluginSurface, AppShell, AppShellBody, AppShellMain, AppShellHeader, AppShellContent };

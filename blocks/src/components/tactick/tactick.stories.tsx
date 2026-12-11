@@ -31,10 +31,14 @@ export const MultiPicker: Story = {
 export const Timeline: Story = {
   render: () => (
     <div className="relative h-24 w-96 border border-outline">
-      <TimelineMilestone left={0} width={160} state="active">Sprint 1</TimelineMilestone>
+      <TimelineMilestone left={0} width={160} state="active">
+        Sprint 1
+      </TimelineMilestone>
       <div className="relative mt-14 flex h-8">
-        <TimelineRowLabel labelWidth={100} indent>Row</TimelineRowLabel>
-        <TimelineBar left={110} width={120} color="#4f7cff" progress={0.4} />
+        <TimelineRowLabel labelWidth={100} indent>
+          Row
+        </TimelineRowLabel>
+        <TimelineBar left={110} width={120} color="var(--ion-deep)" progress={0.4} />
       </div>
     </div>
   ),

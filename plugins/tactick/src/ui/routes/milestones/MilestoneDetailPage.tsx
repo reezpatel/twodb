@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { CheckCircle2, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { Button, Dialog, DialogContent, IconButton, DialogFooter, DialogHeader, DialogTitle, Input, Select } from "@twodb/blocks";
+import { EmptyState, Button, Dialog, DialogContent, IconButton, DialogFooter, DialogHeader, DialogTitle, Input, Select } from "@twodb/blocks";
 import { useQuery } from "@tanstack/react-query";
 import { TicketList } from "../tickets/TicketList";
 import { CreateTicketDialog } from "../tickets/CreateTicketDialog";
-import { EmptyState, ProgressBar, Spinner } from "../../components/Visuals";
+import { ProgressBar, Spinner } from "../../components/Visuals";
 import { del, get, patch, post, qs } from "../../lib/api";
 import { useApiMutation, useMilestones } from "../../lib/queries";
 import { useProjectCtx } from "../../lib/project-context";
@@ -34,6 +34,7 @@ export function MilestoneDetailPage() {
   if (!m)
     return (
       <EmptyState
+        className="px-6 py-16"
         title="Milestone not found"
         action={
           <Link className="text-ion-deep underline" to="../milestones">
@@ -83,7 +84,11 @@ export function MilestoneDetailPage() {
             Complete
           </Button>
         )}
-        <IconButton label="Delete milestone" variant="danger" onClick={() => confirm("Delete this milestone? Its tickets are kept (just unlinked).") && remove.mutate()}>
+        <IconButton
+          label="Delete milestone"
+          variant="danger"
+          onClick={() => confirm("Delete this milestone? Its tickets are kept (just unlinked).") && remove.mutate()}
+        >
           <Trash2 />
         </IconButton>
       </div>

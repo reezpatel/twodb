@@ -38,7 +38,7 @@ export function ItemsTable({ items, selected, onOpen, onSelect, showPlace = true
               <DataCell className="max-w-72">
                 <div className="flex items-center gap-1.5">
                   <span className="truncate font-medium text-ink">{it.name}</span>
-                  {it.favorite && <Star className="size-3 shrink-0 text-amber-500" fill="currentColor" />}
+                  {it.favorite && <Star className="size-3 shrink-0 text-warning" fill="currentColor" />}
                   {it.low && <span className="shrink-0 rounded-[6px] bg-destructive/10 px-1.5 text-[10px] font-semibold text-destructive">LOW</span>}
                 </div>
               </DataCell>

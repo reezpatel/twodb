@@ -34,7 +34,7 @@ export function ItemRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <span className="truncate font-medium">{item.name}</span>
-          {item.favorite && <Star className="size-3 shrink-0 text-amber-500" fill="currentColor" />}
+          {item.favorite && <Star className="size-3 shrink-0 text-warning" fill="currentColor" />}
           {item.low && <span className="shrink-0 rounded-[6px] bg-destructive/10 px-1.5 text-[10px] font-semibold text-destructive">LOW</span>}
         </div>
         <div className="truncate text-xs text-ink-muted">{specLine(item, 4) || item.description || "\u00a0"}</div>

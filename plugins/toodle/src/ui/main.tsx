@@ -1,6 +1,7 @@
 import type { ConsolePluginContext, ConsolePluginView } from "@twodb/plugin-sdk/browser";
 import { createRoot } from "react-dom/client";
 import { useSyncExternalStore } from "react";
+import { PluginSurface } from "@twodb/blocks";
 import { ToodleClient } from "./lib/chat-client";
 import { ChatProvider } from "./lib/chat-context";
 import { Chat } from "./routes/chat/Chat";
@@ -20,11 +21,11 @@ export const ToodleConsoleView: ConsolePluginView = {
       const current = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
       const client = new ToodleClient(current);
       return (
-        <div className="toodle-plugin">
+        <PluginSurface>
           <ChatProvider client={client} myUserId={current.userId} myUserName="you">
             <Chat />
           </ChatProvider>
-        </div>
+        </PluginSurface>
       );
     }
     const root = createRoot(element);

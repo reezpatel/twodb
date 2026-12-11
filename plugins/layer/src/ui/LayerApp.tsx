@@ -1,3 +1,4 @@
+import { PluginSurface } from "@twodb/blocks";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
 import { useHostRoute } from "./lib/host-router";
@@ -36,7 +37,7 @@ function Shell({ path }: { path: string }) {
   const sidebar = { open: s.sidebarOpen, onToggle: s.toggleSidebar };
   const boardId = path.match(/^\/b\/([^/]+)/)?.[1];
   return (
-    <div className="layer-plugin flex h-full min-h-[560px] overflow-hidden bg-paper text-ink">
+    <PluginSurface className="flex overflow-hidden bg-paper text-ink">
       {s.sidebarOpen && (
         <Sidebar
           tab={s.tab}
@@ -56,10 +57,9 @@ function Shell({ path }: { path: string }) {
         {boardId ? <BoardPage boardId={boardId} sidebar={sidebar} /> : <Welcome sidebar={sidebar} onNew={() => s.setCreating(true)} />}
       </div>
       <NewBoardDialog open={s.creating} initialKind={s.tab} groups={s.groups} spaces={s.spaces} onClose={() => s.setCreating(false)} onCreate={s.create} />
-    </div>
+    </PluginSurface>
   );
 }
 
 export { useLayer };
 export type { ReactNode };
-

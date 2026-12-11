@@ -1,3 +1,4 @@
+import { PluginSurface } from "@twodb/blocks";
 import { useEffect } from "react";
 import { useNavigate } from "./lib/host-router";
 import { FincalHostProvider } from "./lib/host";
@@ -36,7 +37,7 @@ export function FincalApp({ context, search }: { context: ConsolePluginContext; 
     <FincalHostProvider context={context}>
       <HostRouter state={state}>
         <NavigateProvider navigate={navigate}>
-          <div className="fincal-plugin">
+          <PluginSurface>
             <Shell>
               {section.spaceId ? (
                 <SpaceProvider key={section.spaceId}>
@@ -48,7 +49,7 @@ export function FincalApp({ context, search }: { context: ConsolePluginContext; 
                 <SpacesPage />
               )}
             </Shell>
-          </div>
+          </PluginSurface>
         </NavigateProvider>
       </HostRouter>
     </FincalHostProvider>

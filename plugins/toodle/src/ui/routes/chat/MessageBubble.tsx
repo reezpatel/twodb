@@ -6,44 +6,6 @@ import { Message, MessageAvatar, MessageContent, MessageFooter, MessageHeader } 
 
 const ACTION_STAGGER_MS = 30;
 
-/**
- * Actions remain mounted and reveal with CSS, so hovering/focusing never
- * changes a message's height or pushes later messages around.
- */
-const ACTION_STYLES = `
-.twochat-message-action {
-  opacity: 0;
-  transform: translateX(var(--twochat-message-slide)) scale(.9);
-  transition:
-    opacity 200ms cubic-bezier(.23, 1, .32, 1),
-    transform 200ms cubic-bezier(.23, 1, .32, 1),
-    background-color 150ms ease,
-    color 150ms ease;
-}
-.twochat-message-action-left { --twochat-message-slide: -6px; }
-.twochat-message-action-right { --twochat-message-slide: 6px; }
-.twochat-message-root:hover .twochat-message-action,
-.twochat-message-root:focus-within .twochat-message-action {
-  opacity: 1;
-  transform: translateX(0) scale(1);
-}
-.twochat-message-pop { animation: twochat-message-pop 250ms cubic-bezier(.23, 1, .32, 1); }
-@keyframes twochat-message-pop {
-  0% { transform: scale(1); }
-  45% { transform: scale(1.25); }
-  100% { transform: scale(1); }
-}
-@media (hover: none) {
-  .twochat-message-action { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .twochat-message-action { transition-duration: 0ms; transition-delay: 0ms !important; transform: none; }
-  .twochat-message-root:hover .twochat-message-action,
-  .twochat-message-root:focus-within .twochat-message-action { transform: none; }
-  .twochat-message-pop { animation: none; }
-}
-`;
-
 export interface MessageBubbleProps {
   avatar?: ReactNode;
   authorName: string;
@@ -88,9 +50,7 @@ export function MessageBubble(props: MessageBubbleProps) {
   ].filter((action): action is NonNullable<typeof action> => action !== null);
 
   return (
-    <Message align={isMine ? "end" : "start"} className={cn("twochat-message-root px-2 py-1", props.className)}>
-      <style dangerouslySetInnerHTML={{ __html: ACTION_STYLES }} />
-
+    <Message align={isMine ? "end" : "start"} className={cn("px-2 py-1", props.className)}>
       {props.avatar ? <MessageAvatar className="mb-7">{props.avatar}</MessageAvatar> : null}
 
       <MessageContent className="gap-1">
@@ -126,12 +86,13 @@ export function MessageBubble(props: MessageBubbleProps) {
                 variant={action.key === "delete" ? "danger" : "ghost"}
                 size="md"
                 onClick={action.onClick}
+                className="ease-message-action motion-safe:scale-90 motion-safe:opacity-0 motion-safe:transition-[opacity,transform,background-color,color] motion-safe:group-hover/message:scale-100 motion-safe:group-hover/message:opacity-100 motion-safe:group-focus-within/message:scale-100 motion-safe:group-focus-within/message:opacity-100 motion-reduce:delay-0!"
                 style={{ transitionDelay: `${index * ACTION_STAGGER_MS}ms` }}
               >
                 <Icon
                   aria-hidden="true"
                   className={cn(
-                    action.key === "copy" && hasCopied && "twochat-message-pop",
+                    action.key === "copy" && hasCopied && "motion-safe:animate-[message-pop_250ms_cubic-bezier(.23,1,.32,1)] motion-reduce:animate-none",
                     action.key === "save" && props.isSaved && "fill-current",
                     action.key === "pin" && props.isPinned && "fill-current",
                   )}

@@ -1,3 +1,4 @@
+import { CHART_COLORS } from "../../lib/meta";
 import { Download, Plus, Search } from "lucide-react";
 import { AmountText, Button, ColorDot, EmptyState, FincalLoading, FincalPageBody, FincalPageHeader, Input, Select } from "@twodb/blocks";
 import { useSpace } from "../../lib/space";
@@ -109,8 +110,14 @@ export function TransactionsPage() {
               <ul className="divide-y divide-outline">
                 {items.map((t) => (
                   <li key={t.id}>
-                    <Button variant="ghost" width="full" align="start" className="h-auto gap-3 rounded-none px-4 py-2.5 text-sm font-normal hover:bg-paper-grid" onClick={() => p.setEditing(t)}>
-                      <ColorDot color={t.kind === "transfer" ? "#64748b" : (t.categoryColor ?? "#9ca3af")} />
+                    <Button
+                      variant="ghost"
+                      width="full"
+                      align="start"
+                      className="h-auto gap-3 rounded-none px-4 py-2.5 text-sm font-normal hover:bg-paper-grid"
+                      onClick={() => p.setEditing(t)}
+                    >
+                      <ColorDot color={t.kind === "transfer" ? CHART_COLORS.muted : (t.categoryColor ?? CHART_COLORS.muted)} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate">
                           {t.payee || t.categoryName || (t.kind === "transfer" ? "Transfer" : "—")}

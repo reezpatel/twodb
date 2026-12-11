@@ -6,7 +6,7 @@ const trackVariants = cva("overflow-hidden rounded-full bg-ink/10", {
   defaultVariants: { size: "sm" },
 });
 const barVariants = cva("h-full rounded-full transition-all", {
-  variants: { tone: { success: "bg-emerald-500", ion: "bg-ion", info: "bg-info" } },
+  variants: { tone: { success: "bg-success", ion: "bg-ion", info: "bg-info" } },
   defaultVariants: { tone: "success" },
 });
 

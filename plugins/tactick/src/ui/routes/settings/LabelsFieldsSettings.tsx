@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Button, IconButton, Input, Select } from "@twodb/blocks";
-import { Group, ColorDot, randomColor, rowCls } from "./parts";
+import { Button, ColorInput, IconButton, Input, Select } from "@twodb/blocks";
+import { Group, randomColor, rowCls } from "./parts";
 import { del, patch, post } from "../../lib/api";
 import { useApiMutation } from "../../lib/queries";
 import { useProjectCtx } from "../../lib/project-context";
@@ -24,13 +24,13 @@ export function LabelsSettings() {
         <div className="flex flex-col gap-1.5">
           {config.labels.map((l) => (
             <div key={l.id} className={rowCls}>
-              <ColorDot value={l.color} onChange={(color) => upd.mutate({ id: l.id, color })} />
+              <ColorInput value={l.color} onChange={(color) => upd.mutate({ id: l.id, color })} />
               <Input
                 appearance="bare"
                 size="sm"
                 key={l.name}
                 defaultValue={l.name}
-                                onBlur={(e) => e.target.value.trim() && e.target.value !== l.name && upd.mutate({ id: l.id, name: e.target.value.trim() })}
+                onBlur={(e) => e.target.value.trim() && e.target.value !== l.name && upd.mutate({ id: l.id, name: e.target.value.trim() })}
                 aria-label="Label name"
               />
               <Select
@@ -125,7 +125,12 @@ function FieldRow({ f, base }: { f: CustomField; base: string }) {
           aria-label="Field name"
         />
         <span className="rounded-full bg-paper-grid px-2 py-0.5 text-xs text-ink-muted">{f.type}</span>
-        <IconButton label={`Delete ${f.name}`} variant="danger" size="sm" onClick={() => confirm(`Delete field “${f.name}” and all its values?`) && remove.mutate()}>
+        <IconButton
+          label={`Delete ${f.name}`}
+          variant="danger"
+          size="sm"
+          onClick={() => confirm(`Delete field “${f.name}” and all its values?`) && remove.mutate()}
+        >
           <Trash2 />
         </IconButton>
       </div>
@@ -133,7 +138,7 @@ function FieldRow({ f, base }: { f: CustomField; base: string }) {
         <div className="flex flex-wrap items-center gap-2">
           {f.options.map((o) => (
             <span key={o.id} className="inline-flex items-center gap-1.5 rounded-full border border-outline px-2 py-0.5 text-xs">
-              <ColorDot value={o.color} onChange={(color) => updOpt.mutate({ id: o.id, color })} />
+              <ColorInput value={o.color} onChange={(color) => updOpt.mutate({ id: o.id, color })} />
               {o.label}
               <IconButton label={`Remove ${o.label}`} variant="danger" size="sm" onClick={() => delOpt.mutate(o.id)}>
                 <Trash2 />

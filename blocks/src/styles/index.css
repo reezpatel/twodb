@@ -34,6 +34,21 @@
   --materials: #f2bf8f;
   --glow: #f6d77a;
   --pin: #c8323f;
+  /* Neutral ramp: 50–500 surfaces/borders; 600–950 foregrounds (11 steps, 10 intervals). */
+  --neutral-50: #f8f6f1;
+  --neutral-100: #f2efe8;
+  --neutral-200: #eeebe2;
+  --neutral-300: #e3dfd5;
+  --neutral-400: #ddd5c4;
+  --neutral-500: #c9bfae;
+  --neutral-600: #6b6b6b;
+  --neutral-700: #5f5b54;
+  --neutral-800: #3a3732;
+  --neutral-900: #1f1d1a;
+  --neutral-950: #141310;
+  --surface: var(--card);
+  --surface-muted: var(--stone);
+  --outline-strong: var(--stone-hatch);
 
   /* Card surface: same as stone in light, overridden to a neutral gray in dark */
   --card: var(--stone);
@@ -89,6 +104,17 @@
   --materials: oklch(0.735 0.046 73.4);
   --glow: oklch(0.819 0.065 53.5);
   --pin: oklch(0.731 0.131 359.7);
+  --neutral-50: oklch(0.92 0.005 300);
+  --neutral-100: oklch(0.833 0.009 301.3);
+  --neutral-200: oklch(0.75 0.012 299.7);
+  --neutral-300: oklch(0.698 0.015 299.7);
+  --neutral-400: oklch(0.55 0.015 299.7);
+  --neutral-500: oklch(0.306 0.005 286.1);
+  --neutral-600: oklch(0.27 0.005 286);
+  --neutral-700: oklch(0.244 0 0);
+  --neutral-800: oklch(0.196 0 0);
+  --neutral-900: oklch(0.178 0 0);
+  --neutral-950: oklch(0.13 0 0);
 
   /* Card surface: legacy card (one step above background) */
   --card: oklch(0.196 0 0);
@@ -136,6 +162,17 @@
     --materials: oklch(0.735 0.046 73.4);
     --glow: oklch(0.819 0.065 53.5);
     --pin: oklch(0.731 0.131 359.7);
+  --neutral-50: oklch(0.92 0.005 300);
+  --neutral-100: oklch(0.833 0.009 301.3);
+  --neutral-200: oklch(0.75 0.012 299.7);
+  --neutral-300: oklch(0.698 0.015 299.7);
+  --neutral-400: oklch(0.55 0.015 299.7);
+  --neutral-500: oklch(0.306 0.005 286.1);
+  --neutral-600: oklch(0.27 0.005 286);
+  --neutral-700: oklch(0.244 0 0);
+  --neutral-800: oklch(0.196 0 0);
+  --neutral-900: oklch(0.178 0 0);
+  --neutral-950: oklch(0.13 0 0);
     --card: oklch(0.196 0 0);
     --popover: oklch(0.196 0 0);
     --destructive: oklch(0.731 0.131 359.7);
@@ -165,6 +202,18 @@
 @theme inline {
   --font-sans: "Outfit Variable", "Outfit", "Helvetica Neue", Arial, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+  --color-neutral-50: var(--neutral-50);
+  --color-neutral-100: var(--neutral-100);
+  --color-neutral-200: var(--neutral-200);
+  --color-neutral-300: var(--neutral-300);
+  --color-neutral-400: var(--neutral-400);
+  --color-neutral-500: var(--neutral-500);
+  --color-neutral-600: var(--neutral-600);
+  --color-neutral-700: var(--neutral-700);
+  --color-neutral-800: var(--neutral-800);
+  --color-neutral-900: var(--neutral-900);
+  --color-neutral-950: var(--neutral-950);
 
   --color-paper: var(--paper);
   --color-paper-grid: var(--paper-grid);

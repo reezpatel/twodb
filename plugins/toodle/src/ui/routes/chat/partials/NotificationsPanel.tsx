@@ -1,5 +1,5 @@
-import { Bell, BellOff, Check } from "lucide-react";
-import { Button, NotificationItem } from "@twodb/blocks";
+import { Bell, Check, X } from "lucide-react";
+import { IconButton, NotificationItem } from "@twodb/blocks";
 import type { Notification } from "../../../lib/chat-client";
 
 /**
@@ -27,13 +27,13 @@ export function NotificationsPanel(props: NotificationsPanelProps) {
         </span>
         <div className="flex items-center gap-1">
           {props.unread > 0 ? (
-            <Button variant="ghost" size="sm" aria-label="Mark all read" onClick={props.onReadAll}>
-              <Check size={14} />
-            </Button>
+            <IconButton label="Mark all read" onClick={props.onReadAll}>
+              <Check />
+            </IconButton>
           ) : null}
-          <Button variant="ghost" size="sm" aria-label="Close notifications" onClick={props.onClose}>
-            <BellOff size={14} />
-          </Button>
+          <IconButton label="Close notifications" onClick={props.onClose}>
+            <X />
+          </IconButton>
         </div>
       </div>
 

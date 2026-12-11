@@ -15,7 +15,7 @@ export function BulkBar({
   onCancel: () => void;
 }) {
   return (
-    <div className="fixed inset-x-3 bottom-24 z-40 md:bottom-6 mx-auto flex max-w-lg animate-in items-center gap-2 rounded-[6px] bg-[#1d1c1a] p-1.5 pl-4 text-sm text-white shadow-2xl slide-in-from-bottom-4 md:bottom-6">
+    <div className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-lg animate-in items-center gap-2 rounded-[6px] border border-outline bg-ink p-1.5 pl-4 text-sm text-paper shadow-2xl slide-in-from-bottom-4 md:bottom-6">
       <span className="font-semibold tabular-nums">{count} selected</span>
       <Button variant="overlay" size="xs" onClick={onAll} className="text-white/60 hover:text-white">
         all

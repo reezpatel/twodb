@@ -44,7 +44,7 @@ const tabsTriggerVariants = cva(
     variants: {
       variant: {
         default: "text-muted-foreground hover:text-ink data-[state=active]:bg-paper data-[state=active]:text-ink",
-        button: "rounded-[8px] text-ink hover:text-ink data-[state=active]:bg-stone-700 data-[state=active]:text-ink",
+        button: "rounded-[8px] text-ink hover:text-ink data-[state=active]:bg-stone data-[state=active]:text-ink",
         line: "-mb-px border-b-2 border-transparent text-muted-foreground hover:text-ink data-[state=active]:border-ion-deep data-[state=active]:text-ink",
       },
       size: {
@@ -78,7 +78,7 @@ type TabsContextType = { variant?: "default" | "button" | "line"; size?: "lg" | 
 const TabsContext = React.createContext<TabsContextType>({ variant: "default", size: "md" });
 
 function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Root>) {
-  return <TabsPrimitive.Root data-slot="tabs" className={cn("", className)} {...props} />;
+  return <TabsPrimitive.Root data-slot="tabs" className={className} {...props} />;
 }
 
 function TabsList({

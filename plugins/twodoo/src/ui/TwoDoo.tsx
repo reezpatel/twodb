@@ -90,7 +90,7 @@ export function TwoDoo() {
   const isBoard = isList && kanbanLists.has(listId);
 
   return (
-    <AppShell height="viewport" className="twoodoo-plugin">
+    <AppShell height="viewport">
       <AppShellBody>
         <Sidebar />
         <AppShellMain>
@@ -111,7 +111,11 @@ export function TwoDoo() {
             )}
             <Stack grow direction="row" justify="end" align="center" gap="md">
               <Input span="md" size="sm" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tasks…  (Enter to jump)" />
-              {app.error ? <Text as="span" variant="danger">{app.error}</Text> : null}
+              {app.error ? (
+                <Text as="span" variant="danger">
+                  {app.error}
+                </Text>
+              ) : null}
             </Stack>
           </Stack>
           <AppShellContent>

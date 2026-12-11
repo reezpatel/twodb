@@ -19,13 +19,13 @@ export function StatusIcon({ category, color, size = 14 }: { category: StatusCat
       {category === "done" ? (
         <>
           <circle cx={c} cy={c} r={7} fill={color} />
-          <path d="M5 8.3l2 2 4-4.2" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M5 8.3l2 2 4-4.2" stroke="var(--paper)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </>
       ) : null}
       {category === "canceled" ? (
         <>
           <circle cx={c} cy={c} r={7} fill={color} />
-          <path d="M5.7 5.7l4.6 4.6M10.3 5.7l-4.6 4.6" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M5.7 5.7l4.6 4.6M10.3 5.7l-4.6 4.6" stroke="var(--paper)" strokeWidth="1.6" strokeLinecap="round" />
         </>
       ) : null}
     </svg>
@@ -114,16 +114,6 @@ export function ProgressBar({ done, inProgress = 0, total, className = "" }: { d
         <div className="bg-success" style={{ width: `${pct(done)}%` }} />
         <div className="bg-warning/70" style={{ width: `${pct(inProgress)}%` }} />
       </div>
-    </div>
-  );
-}
-
-export function EmptyState({ title, hint, action }: { title: string; hint?: string; action?: React.ReactNode }) {
-  return (
-    <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-      <div className="text-[15px] font-medium text-ink">{title}</div>
-      {hint ? <div className="max-w-sm text-sm text-ink-muted">{hint}</div> : null}
-      {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
 }

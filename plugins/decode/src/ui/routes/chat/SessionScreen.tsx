@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GitBranch, Palette, PanelRight, PanelRightClose, PanelRightOpen } from "lucide-react";
-import { useLargeViewport, IconButton } from "@twodb/blocks";
+import { useLargeViewport, IconButton, StatusDot } from "@twodb/blocks";
 import { readSessionUi, sessionUiKey, writeJson } from "../../lib/persist.js";
 import { useResizableWidth } from "../../lib/useResizableWidth.js";
 import { ChatView } from "./ChatView.js";
@@ -146,7 +146,7 @@ export function SessionScreen(props: { sessionId: string; onOpenChild: (sessionI
             className="ml-auto flex items-center gap-1.5 text-[10px] text-ink-muted"
             title={props.connected ? "Connected to the workspace" : "Reconnecting to the workspace"}
           >
-            <span className={`inline-block size-1.5 rounded-full ${props.connected ? "bg-emerald-500" : "bg-red-400"}`} />
+            <StatusDot tone={props.connected ? "ok" : "err"} />
             <span className="hidden sm:inline">{props.connected ? "live" : "reconnecting…"}</span>
           </span>
           <ExpandToggle className="lg:hidden" />

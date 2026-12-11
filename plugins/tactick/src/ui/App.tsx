@@ -1,3 +1,4 @@
+import { PluginSurface } from "@twodb/blocks";
 import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
 import { Navigate, Route, Routes, useParams } from "react-router";
 import { bindApi } from "./lib/api";
@@ -31,7 +32,7 @@ export function App({ context }: { context: ConsolePluginContext }) {
     <TactickHostProvider context={context}>
       <MembersProvider>
         <HostRouter context={context}>
-          <div className="tactick-plugin">
+          <PluginSurface>
             <Routes>
               <Route path="/share/:token" element={<PublicSharePage />} />
               <Route element={<Shell />}>
@@ -56,7 +57,7 @@ export function App({ context }: { context: ConsolePluginContext }) {
                 </Route>
               </Route>
             </Routes>
-          </div>
+          </PluginSurface>
         </HostRouter>
       </MembersProvider>
     </TactickHostProvider>

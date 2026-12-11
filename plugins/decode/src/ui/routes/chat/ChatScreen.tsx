@@ -1,3 +1,4 @@
+import { StatusDot } from "@twodb/blocks";
 import { ChatView } from "./ChatView.js";
 import { AwayToggle } from "./partials/AwayToggle.js";
 import { ExpandToggle } from "./partials/ExpandToggle.js";
@@ -12,7 +13,7 @@ export function ChatScreen(props: { sessionId: string; title?: string; connected
           className="flex items-center gap-1.5 text-[10px] text-ink-muted"
           title={props.connected ? "Connected to the workspace" : "Reconnecting to the workspace"}
         >
-          <span className={`inline-block size-1.5 rounded-full ${props.connected ? "bg-emerald-500" : "bg-red-400"}`} />
+          <StatusDot tone={props.connected ? "ok" : "err"} />
           {props.connected ? "live" : "reconnecting…"}
         </span>
         <AwayToggle />

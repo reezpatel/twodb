@@ -78,7 +78,7 @@ export function MatchCard({ match, h, choosing }: { match: ResolveMatch; h: Matc
 
   return (
     <div className={cn(card, "flex-wrap border-dashed")}>
-      <div className="grid size-14 shrink-0 place-items-center rounded-[6px] bg-emerald-500/10 text-emerald-600">
+      <div className="grid size-14 shrink-0 place-items-center rounded-[6px] bg-info/10 text-info">
         <Sparkles className="size-6" />
       </div>
       <div className="min-w-0 flex-1">
@@ -102,7 +102,7 @@ export function MatchCard({ match, h, choosing }: { match: ResolveMatch; h: Matc
 export function NoMatchCard({ raw, onNewItem, onSearch }: { raw: string; onNewItem: () => void; onSearch: () => void }) {
   return (
     <div className={cn(card, "flex-wrap border-dashed")}>
-      <div className="grid size-14 shrink-0 place-items-center rounded-[6px] bg-amber-500/10 text-amber-600">
+      <div className="grid size-14 shrink-0 place-items-center rounded-[6px] bg-warning/10 text-warning">
         <Barcode className="size-6" />
       </div>
       <div className="min-w-0 flex-1">

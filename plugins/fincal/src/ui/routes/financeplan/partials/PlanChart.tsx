@@ -1,3 +1,4 @@
+import { CHART_COLORS } from "../../../lib/meta";
 import { SectionCard } from "@twodb/blocks";
 import { useSpace } from "../../../lib/space";
 import type { PlanSuccess } from "../../../lib/plan";
@@ -17,8 +18,13 @@ export function PlanChart({ r }: { r: PlanSuccess }) {
         fmt={compact}
         labels={labels}
         series={[
-          { name: "Balance", color: "#6366f1", values: r.years.map((y) => Math.round(y.balance)), dashedFrom: dashedFrom > 0 ? dashedFrom : undefined },
-          { name: "Today's money", color: "#9ca3af", values: r.years.map((y) => Math.round(y.realBalance)) },
+          {
+            name: "Balance",
+            color: CHART_COLORS.primary,
+            values: r.years.map((y) => Math.round(y.balance)),
+            dashedFrom: dashedFrom > 0 ? dashedFrom : undefined,
+          },
+          { name: "Today's money", color: CHART_COLORS.muted, values: r.years.map((y) => Math.round(y.realBalance)) },
         ]}
       />
       <p className="mt-2 text-xs text-ink-muted">

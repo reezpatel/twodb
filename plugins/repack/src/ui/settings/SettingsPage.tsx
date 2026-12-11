@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Download, FileUp } from "lucide-react";
-import { Button, FormGroup as Group, FormRow, Switch, cn } from "@twodb/blocks";
+import { Button, FormGroup as Group, FormRow, Switch } from "@twodb/blocks";
 import { refreshAll } from "../lib/actions";
 import { api, errorMessage } from "../lib/api";
 import { toast } from "../lib/toast";
@@ -78,14 +78,12 @@ export function SettingsPage() {
             label="Import items"
             hint="CSV with a header row. The export file re-imports cleanly."
             control={
-              <label
-                className={cn(
-                  "inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-ink/20 bg-transparent px-3 text-[12px] font-medium transition hover:bg-stone active:scale-[0.98]",
-                )}
-              >
-                <FileUp className="size-3.5" /> {csv ? csv.name : "Choose CSV…"}
-                <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
-              </label>
+              <Button asChild variant="control" size="compact">
+                <label className="min-w-0 cursor-pointer">
+                  <FileUp className="size-3.5" /> <span className="max-w-40 truncate">{csv ? csv.name : "Choose CSV…"}</span>
+                  <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
+                </label>
+              </Button>
             }
           >
             <details className="mt-2 text-[12px] font-light text-ink-muted">

@@ -1,16 +1,2 @@
-/* Inkeep plugin surface (ported from the apps/twopin webapp). Tailwind utilities (scanned from
-   Blocks and this plugin) and the Blocks theme variables are compiled into dist/ui.css by build.mjs. */
 @import "@twodb/blocks/styles.css";
 @source "./";
-
-.inkeep-plugin {
-  box-sizing: border-box;
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  /* bounded by the console page instead of the viewport */
-  height: calc(100dvh - 4rem);
-  min-height: 560px;
-  font-family: var(--font-sans, inherit);
-  letter-spacing: 0;
-}
