@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label } from "@twodb/blocks";
-import { CommandBlock } from "../../../components/CommandBlock.js";
+import { Button, CommandBlock, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Field, FormDialog, Input, Text } from "@twodb/blocks";
 import { useGatewayUrl } from "../../../lib/use-gateway-url.js";
 
 export interface NewTokenDialogProps {
@@ -27,60 +26,36 @@ export function NewTokenDialog(props: NewTokenDialogProps) {
     }
   };
 
-  const command = created ? `two-runner --gateway ${gatewayUrl} --enroll ${created.key} --name my-machine` : "";
+  if (created) {
+    const command = `two-runner --gateway ${gatewayUrl} --enroll ${created.key} --name my-machine`;
+    return (
+      <Dialog open onOpenChange={(open) => !open && props.onClose()}>
+        <DialogContent size="lg">
+          <DialogHeader>
+            <DialogTitle>Enrollment key created</DialogTitle>
+          </DialogHeader>
+          <Text variant="muted">
+            Run this command on each machine to join as <strong className="text-ink">{created.name}</strong>. This secret is shown only once.
+          </Text>
+          <CommandBlock command={command} />
+          <DialogFooter>
+            <Button size="sm" onClick={props.onClose}>
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{created ? "Enrollment key created" : "New enrollment key"}</DialogTitle>
-        </DialogHeader>
-        {created ? (
-          <div className="dispatch-dialog-body">
-            <p className="dispatch-dialog-copy">
-              Run this command on each machine to join as <strong>{created.name}</strong>. This secret is shown only once.
-            </p>
-            <CommandBlock command={command} />
-            <div className="dispatch-dialog-actions">
-              <Button size="sm" variant="primary" onClick={props.onClose}>
-                Done
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="dispatch-dialog-body">
-            <div className="dispatch-field">
-              <Label htmlFor="dispatch-token-name">Name</Label>
-              <Input id="dispatch-token-name" value={name} placeholder="Office machines" onChange={(event) => setName(event.target.value)} />
-            </div>
-            <div className="dispatch-field">
-              <Label htmlFor="dispatch-token-expiry">Expires in days (optional)</Label>
-              <Input
-                id="dispatch-token-expiry"
-                type="number"
-                min="1"
-                max="3650"
-                value={expiresInDays}
-                placeholder="Never expires"
-                onChange={(event) => setExpiresInDays(event.target.value)}
-              />
-            </div>
-            {error ? (
-              <p className="dispatch-error" role="alert">
-                {error}
-              </p>
-            ) : null}
-            <div className="dispatch-dialog-actions">
-              <Button size="sm" variant="ghost" onClick={props.onClose}>
-                Cancel
-              </Button>
-              <Button size="sm" variant="primary" disabled={props.busy} onClick={() => void submit()}>
-                {props.busy ? "Creating…" : "Create key"}
-              </Button>
-            </div>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+    <FormDialog open onOpenChange={(open) => !open && props.onClose()} title="New enrollment key" size="lg" submitLabel={props.busy ? "Creating…" : "Create key"} busy={props.busy} onSubmit={() => void submit()} error={error}>
+      <Field label="Name" htmlFor="dispatch-token-name">
+        <Input id="dispatch-token-name" value={name} placeholder="Office machines" onChange={(event) => setName(event.target.value)} />
+      </Field>
+      <Field label="Expires in days (optional)" htmlFor="dispatch-token-expiry">
+        <Input id="dispatch-token-expiry" type="number" min="1" max="3650" value={expiresInDays} placeholder="Never expires" onChange={(event) => setExpiresInDays(event.target.value)} />
+      </Field>
+    </FormDialog>
   );
 }

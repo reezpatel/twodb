@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, Stack, Text } from "@twodb/blocks";
 import { useSharedDispatch } from "../../lib/dispatch-context.js";
 import { useJobDetail } from "./hooks/useJobDetail.js";
 import { JobDetailPanel } from "./partials/JobDetailPanel.js";
@@ -8,14 +8,16 @@ export function JobDetailView({ id }: { id: string }) {
   const { navigate } = useSharedDispatch();
   const detail = useJobDetail(id);
   return (
-    <section className="dispatch-view" aria-label="Job detail">
-      <div className="dispatch-back-row">
+    <Stack as="section" gap="lg" aria-label="Job detail">
+      <Stack direction="row" gap="md" align="center">
         <Button size="sm" variant="ghost" onClick={() => navigate("/jobs")}>
-          <ArrowLeft className="size-3.5" /> Back to jobs
+          <ArrowLeft /> Back to jobs
         </Button>
-        <code className="dispatch-detail-id">{id}</code>
-      </div>
+        <Text as="code" variant="mono">
+          {id}
+        </Text>
+      </Stack>
       <JobDetailPanel {...detail} />
-    </section>
+    </Stack>
   );
 }

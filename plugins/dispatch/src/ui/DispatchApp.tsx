@@ -53,7 +53,7 @@ function DispatchLayout({ route }: { route: DispatchRoute }) {
             ? "Jobs"
             : "Enrollment keys";
   return (
-    <div className="dispatch-plugin">
+    <>
       <DispatchShell
         runners={runners.runners}
         activeId={activeId}
@@ -71,7 +71,7 @@ function DispatchLayout({ route }: { route: DispatchRoute }) {
         {route.name === "enroll" ? <EnrollTokensView /> : null}
       </DispatchShell>
       {addOpen ? <AddRunnerDialog onClose={() => setAddOpen(false)} onCreate={runners.create} /> : null}
-    </div>
+    </>
   );
 }
 

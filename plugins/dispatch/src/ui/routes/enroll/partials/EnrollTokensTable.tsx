@@ -1,8 +1,6 @@
 import { KeyRound, Trash2 } from "lucide-react";
-import { Button } from "@twodb/blocks";
-import { Badge } from "../../../lib/badge.js";
+import { Badge, Button, DataCell, DataRow, DataTable, TableCard, TableEmpty } from "@twodb/blocks";
 import type { EnrollToken } from "../../../lib/dispatch-client.js";
-import { DataTable, TableCard, TableEmpty, Td, Tr } from "../../../lib/data-table.js";
 import { formatDate, formatRelative } from "../../../lib/format.js";
 
 export interface EnrollTokensTableProps {
@@ -22,28 +20,28 @@ export function EnrollTokensTable(props: EnrollTokensTableProps) {
           {props.tokens.map((t) => {
             const expired = !!t.expiresAt && Date.parse(t.expiresAt) < Date.now();
             return (
-              <Tr key={t.id}>
-                <Td className="font-medium text-ink">
+              <DataRow key={t.id}>
+                <DataCell tone="strong">
                   <span className="flex items-center gap-2.5">
-                    <KeyRound className="size-3.5 text-ink-muted" />
+                    <KeyRound  />
                     {t.name}
                   </span>
-                </Td>
-                <Td>{expired ? <Badge tone="danger">expired</Badge> : <Badge tone="neutral">active</Badge>}</Td>
-                <Td hideOnMobile className="text-ink-muted">
+                </DataCell>
+                <DataCell>{expired ? <Badge tone="danger">expired</Badge> : <Badge tone="neutral">active</Badge>}</DataCell>
+                <DataCell hideOnMobile tone="muted">
                   {t.enrollCount}
-                </Td>
-                <Td hideOnMobile className="text-ink-muted">
+                </DataCell>
+                <DataCell hideOnMobile tone="muted">
                   {formatRelative(t.lastUsedAt)}
-                </Td>
-                <Td className="text-ink-muted">{t.expiresAt ? formatDate(t.expiresAt) : "No expiry"}</Td>
-                <Td className="text-right">
+                </DataCell>
+                <DataCell tone="muted">{t.expiresAt ? formatDate(t.expiresAt) : "No expiry"}</DataCell>
+                <DataCell justify="end">
                   <Button size="sm" variant="ghost" disabled={props.busy} onClick={() => props.onDelete(t)}>
-                    <Trash2 className="size-3.5" />
+                    <Trash2 />
                     Revoke
                   </Button>
-                </Td>
-              </Tr>
+                </DataCell>
+              </DataRow>
             );
           })}
         </DataTable>

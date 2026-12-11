@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Play, Search } from "lucide-react";
-import { Button, Input } from "@twodb/blocks";
+import { Alert, Button, Input, PageHeader, Select, Stack } from "@twodb/blocks";
 import { useSharedDispatch } from "../../lib/dispatch-context.js";
 import { JobsTable } from "./partials/JobsTable.js";
 import { NewJobDialog } from "./partials/NewJobDialog.js";
@@ -23,42 +23,33 @@ export function JobsView() {
   }, [jobs.jobs, runnerFilter, resourceFilter, statusFilter]);
 
   return (
-    <section className="dispatch-view" aria-labelledby="dispatch-jobs-title">
-      <div className="dispatch-view-heading">
-        <div>
-          <h2 id="dispatch-jobs-title" className="dispatch-view-title">
-            Jobs
-          </h2>
-          <p className="dispatch-view-description">Track long-running commands and inspect their output in real time.</p>
+    <section aria-label="Jobs">
+      <PageHeader
+        title="Jobs"
+        description="Track long-running commands and inspect their output in real time."
+        actions={
+          <Button size="sm" onClick={() => setNewOpen(true)}>
+            <Play /> New job
+          </Button>
+        }
+      />
+      <Stack direction="row" gap="sm" wrap className="mb-4" aria-label="Job filters">
+        <div className="relative w-56">
+          <Search aria-hidden className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-muted" />
+          <Input className="pl-8" value={runnerFilter} placeholder="Filter by runner" aria-label="Filter by runner" onChange={(event) => setRunnerFilter(event.target.value)} />
         </div>
-        <Button size="sm" variant="primary" onClick={() => setNewOpen(true)}>
-          <Play className="size-3.5" /> New job
-        </Button>
-      </div>
-      <div className="dispatch-filters" aria-label="Job filters">
-        <div className="dispatch-filter-search">
-          <Search aria-hidden="true" />
-          <Input value={runnerFilter} placeholder="Filter by runner" aria-label="Filter by runner" onChange={(event) => setRunnerFilter(event.target.value)} />
+        <Input span="md" value={resourceFilter} placeholder="Resource ID" aria-label="Filter by resource ID" onChange={(event) => setResourceFilter(event.target.value)} />
+        <div className="w-44">
+          <Select value={statusFilter} aria-label="Filter by status" onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="">All statuses</option>
+            <option value="running">Running</option>
+            <option value="completed">Completed</option>
+            <option value="failed">Failed</option>
+            <option value="terminated">Terminated</option>
+          </Select>
         </div>
-        <Input
-          value={resourceFilter}
-          placeholder="Resource ID"
-          aria-label="Filter by resource ID"
-          onChange={(event) => setResourceFilter(event.target.value)}
-        />
-        <select value={statusFilter} aria-label="Filter by status" className="dispatch-select" onChange={(event) => setStatusFilter(event.target.value)}>
-          <option value="">All statuses</option>
-          <option value="running">Running</option>
-          <option value="completed">Completed</option>
-          <option value="failed">Failed</option>
-          <option value="terminated">Terminated</option>
-        </select>
-      </div>
-      {jobs.error ? (
-        <p className="dispatch-error" role="alert">
-          {jobs.error}
-        </p>
-      ) : null}
+      </Stack>
+      {jobs.error ? <Alert tone="danger" className="mb-4">{jobs.error}</Alert> : null}
       <JobsTable jobs={filteredJobs} onOpen={(id) => navigate(`/jobs/${encodeURIComponent(id)}`)} />
       {newOpen ? (
         <NewJobDialog

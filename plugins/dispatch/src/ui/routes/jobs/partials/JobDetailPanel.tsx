@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowDownToLine, RefreshCw, Square } from "lucide-react";
-import { Button, Input } from "@twodb/blocks";
-import { Badge } from "../../../lib/badge.js";
+import { Alert, Badge, Button, EmptyState, IconButton, Input, Stack, TerminalLog, Text, type BadgeTone } from "@twodb/blocks";
 import type { Job, JobLogLine } from "../../../lib/dispatch-client.js";
 
 export interface JobDetailPanelProps {
@@ -15,29 +14,12 @@ export interface JobDetailPanelProps {
   reload: () => Promise<void>;
 }
 
+const tone = (status: string): BadgeTone => (status === "running" ? "info" : status === "completed" ? "success" : status === "failed" ? "danger" : "neutral");
+
 export function JobDetailPanel(props: JobDetailPanelProps) {
   const [input, setInput] = useState("");
-  const logRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const element = logRef.current;
-    if (!element) return;
-    const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
-    if (nearBottom) element.scrollTop = element.scrollHeight;
-  }, [props.lines.length]);
-
-  if (props.error && !props.job)
-    return (
-      <p className="dispatch-error" role="alert">
-        {props.error}
-      </p>
-    );
-  if (!props.job)
-    return (
-      <div className="dispatch-loading" role="status">
-        <span /> Loading job…
-      </div>
-    );
+  if (props.error && !props.job) return <Alert tone="danger">{props.error}</Alert>;
+  if (!props.job) return <EmptyState title="Loading job…" role="status" />;
 
   const job = props.job;
   const running = job.status === "running";
@@ -48,52 +30,42 @@ export function JobDetailPanel(props: JobDetailPanelProps) {
   };
 
   return (
-    <div className="dispatch-stack">
-      <div className="dispatch-job-summary">
-        <div className="dispatch-job-title">
-          <Badge tone={running ? "info" : job.status === "completed" ? "success" : job.status === "failed" ? "danger" : "neutral"}>{job.status}</Badge>
-          <code>{job.command}</code>
-        </div>
-        <div className="dispatch-job-actions">
-          <Button size="sm" variant="ghost" aria-label="Refresh job" onClick={() => void props.reload()}>
-            <RefreshCw className="size-3.5" />
-          </Button>
-          {running ? (
-            <Button size="sm" variant="danger" disabled={props.busy} onClick={() => void props.terminate()}>
-              <Square className="size-3.5" /> Terminate
-            </Button>
-          ) : null}
-        </div>
-        <p className="dispatch-job-meta">
+    <Stack gap="lg">
+      <Stack gap="sm">
+        <Stack direction="row" gap="md" align="center" justify="between">
+          <Stack direction="row" gap="sm" align="center" grow>
+            <Badge tone={tone(job.status)}>{job.status}</Badge>
+            <Text as="code" variant="mono" truncate>
+              {job.command}
+            </Text>
+          </Stack>
+          <Stack direction="row" gap="sm">
+            <IconButton label="Refresh job" onClick={() => void props.reload()}>
+              <RefreshCw />
+            </IconButton>
+            {running ? (
+              <Button size="sm" variant="danger" disabled={props.busy} onClick={() => void props.terminate()}>
+                <Square /> Terminate
+              </Button>
+            ) : null}
+          </Stack>
+        </Stack>
+        <Text variant="caption">
           {job.runnerName ?? job.runnerId}
           {job.resourceId ? ` · ${job.resourceId}` : ""}
           {job.exitCode !== null ? ` · exit ${job.exitCode}` : ""}
-        </p>
-      </div>
-      {props.error ? (
-        <p className="dispatch-error" role="alert">
-          {props.error}
-        </p>
-      ) : null}
-      <div ref={logRef} className="dispatch-job-log" aria-live="polite" aria-label="Job output">
-        {props.lines.length === 0 ? (
-          <p>Waiting for output…</p>
-        ) : (
-          props.lines.map((line) => (
-            <div key={line.seq} className={line.stream === "stderr" ? "is-stderr" : undefined}>
-              {line.line}
-            </div>
-          ))
-        )}
-        {running ? <span className="dispatch-log-cursor" aria-hidden="true" /> : null}
-      </div>
+        </Text>
+      </Stack>
+      {props.error ? <Alert tone="danger">{props.error}</Alert> : null}
+      <TerminalLog lines={props.lines} running={running} ariaLabel="Job output" />
       {running ? (
-        <div className="dispatch-stdin-form">
+        <Stack direction="row" gap="sm">
           <Input
+            font="mono"
+            size="sm"
             value={input}
             placeholder="Feed stdin (Enter sends a line)"
             aria-label="Job standard input"
-            className="font-mono text-[12px]"
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") send();
@@ -103,15 +75,11 @@ export function JobDetailPanel(props: JobDetailPanelProps) {
             Send
           </Button>
           <Button size="sm" variant="ghost" onClick={() => void props.sendInput({ eof: true })}>
-            <ArrowDownToLine className="size-3.5" /> EOF
+            <ArrowDownToLine /> EOF
           </Button>
-        </div>
+        </Stack>
       ) : null}
-      {props.inputError ? (
-        <p className="dispatch-error" role="alert">
-          {props.inputError}
-        </p>
-      ) : null}
-    </div>
+      {props.inputError ? <Alert tone="danger">{props.inputError}</Alert> : null}
+    </Stack>
   );
 }

@@ -1,6 +1,5 @@
-import { Badge } from "../../../lib/badge.js";
+import { Badge, DataCell, DataRow, DataTable, TableCard, TableEmpty } from "@twodb/blocks";
 import type { Job } from "../../../lib/dispatch-client.js";
-import { DataTable, TableCard, TableEmpty, Td, Tr } from "../../../lib/data-table.js";
 import { formatRelative } from "../../../lib/format.js";
 
 export interface JobsTableProps {
@@ -17,22 +16,22 @@ export function JobsTable(props: JobsTableProps) {
       ) : (
         <DataTable columns={["Command", "Runner", { label: "Resource", mobile: false }, "Status", { label: "Exit", mobile: false }, "Started"]}>
           {props.jobs.map((j) => (
-            <Tr key={j.id} onClick={() => props.onOpen(j.id)}>
-              <Td className="max-w-40 truncate sm:max-w-64 font-mono font-medium text-ink">{j.command}</Td>
-              <Td>{j.runnerName ?? j.runnerId}</Td>
-              <Td hideOnMobile className="text-ink-muted">
+            <DataRow key={j.id} onClick={() => props.onOpen(j.id)}>
+              <DataCell tone="strong" truncate="sm" className="font-mono">{j.command}</DataCell>
+              <DataCell>{j.runnerName ?? j.runnerId}</DataCell>
+              <DataCell hideOnMobile tone="muted">
                 {j.resourceId ?? "—"}
-              </Td>
-              <Td>
+              </DataCell>
+              <DataCell>
                 <Badge tone={j.status === "running" ? "info" : j.status === "completed" ? "success" : j.status === "failed" ? "danger" : "neutral"}>
                   {j.status}
                 </Badge>
-              </Td>
-              <Td hideOnMobile className="font-mono">
+              </DataCell>
+              <DataCell hideOnMobile tone="mono">
                 {j.exitCode ?? "—"}
-              </Td>
-              <Td className="text-ink-muted">{formatRelative(j.startedAt)}</Td>
-            </Tr>
+              </DataCell>
+              <DataCell tone="muted">{formatRelative(j.startedAt)}</DataCell>
+            </DataRow>
           ))}
         </DataTable>
       )}

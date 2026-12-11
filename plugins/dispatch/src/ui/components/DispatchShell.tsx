@@ -5,8 +5,10 @@ import {
   AppShellBody,
   AppShellContent,
   AppShellHeader,
+  AppHeaderTitle,
   AppShellMain,
   Button,
+  Page,
   NavSidebar,
   NavSidebarToggle,
   useLargeViewport,
@@ -41,7 +43,7 @@ export function DispatchShell(props: DispatchShellProps) {
     },
   ];
   return (
-    <AppShell className="dispatch-app-shell">
+    <AppShell height="viewport">
       <AppShellBody>
         <NavSidebar
           variant="responsive"
@@ -61,18 +63,22 @@ export function DispatchShell(props: DispatchShellProps) {
           activeWorkspace="Dispatch"
         />
         <AppShellMain>
-          <AppShellHeader className="h-12 gap-2 border-b border-outline px-4 sm:gap-3 sm:px-6">
+          <AppShellHeader size="lg" inset="wide" bordered>
             <NavSidebarToggle open={open} onToggle={() => setOpen(!open)} aria-label={open ? "Hide navigation" : "Show navigation"} />
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate text-[15px] font-semibold leading-none text-ink">{props.title}</h1>
-            </div>
-            <Button size="sm" variant="primary" onClick={props.onAddRunner} aria-label="Add runner">
-              <Plus className="size-3.5" />
-              <span className="hidden sm:inline">Add runner</span>
-            </Button>
+            <AppHeaderTitle
+              title={props.title}
+              actions={
+                <Button size="sm" onClick={props.onAddRunner} aria-label="Add runner">
+                  <Plus />
+                  <span className="hidden sm:inline">Add runner</span>
+                </Button>
+              }
+            />
           </AppShellHeader>
           <AppShellContent>
-            <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 sm:py-6">{props.children}</div>
+            <Page width="wide" padding="lg">
+              {props.children}
+            </Page>
           </AppShellContent>
         </AppShellMain>
       </AppShellBody>

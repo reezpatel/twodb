@@ -17,6 +17,7 @@
     "@twodb/blocks": "workspace:*",
     "@twodb/plugin-protocol": "workspace:*",
     "@twodb/plugin-sdk": "workspace:*",
+    "clsx": "^2.1.1",
     "effect": "3.22.6",
     "lucide-react": "^1.29.0",
     "react": "^19.2.8",
@@ -31,6 +32,7 @@
     "@types/ws": "^8.5.10",
     "esbuild": "^0.25.12",
     "tsx": "^4.20.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "vite": "^6.3.0"
   }
 }

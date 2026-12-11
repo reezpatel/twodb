@@ -2839,6 +2839,9 @@ importers:
       '@twodb/plugin-sdk':
         specifier: workspace:*
         version: link:../../core/plugin-sdk
+      clsx:
+        specifier: ^2.1.1
+        version: 2.1.1
       effect:
         specifier: 3.22.6
         version: 3.22.6
@@ -2879,6 +2882,9 @@ importers:
       typescript:
         specifier: ^5.8.0
         version: 5.9.3
+      vite:
+        specifier: ^6.3.0
+        version: 6.4.3(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.12)
 
   plugins/fincal:
     dependencies:

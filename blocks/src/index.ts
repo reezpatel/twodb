@@ -257,3 +257,8 @@ export {
 export { InstancePageHeader, type InstancePageHeaderProps, type InstanceSectionTab } from "./components/toolkit/instance-page-chrome";
 export { McpDetail, type McpDetailProps } from "./components/toolkit/mcp-detail";
 export { AppHeaderTitle, type AppHeaderTitleProps } from "./components/appshell/header/app-header-title";
+
+// Business: dispatch / ops
+export { CommandBlock } from "./components/dispatch/command-block";
+export { TerminalLog, ExecOutput, type TerminalLine, type TerminalLogProps } from "./components/dispatch/terminal-log";
+export { HeroCard, SummaryCard, Panel, RecentList, QuickActions, CapacityNote, type SummaryCardProps, type RecentItem, type QuickAction } from "./components/dispatch/overview";
