@@ -1,12 +1,25 @@
 import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../../lib/utils";
 
 /**
  * Root shell container — a full-height column. Put `AppShellBody` as its direct child
  * (plus an optional `StatusBar` after it, spanning the full width at the very bottom).
  */
-function AppShell({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="app-shell" className={cn("flex h-full min-h-0 w-full flex-col overflow-hidden bg-paper text-ink", className)} {...props} />;
+const appShellVariants = cva("flex min-h-0 w-full flex-col overflow-hidden bg-paper text-ink", {
+  variants: {
+    height: {
+      /** Fill the parent. */
+      fill: "h-full",
+      /** Fill the viewport minus the console chrome — for plugins mounted straight into the console. */
+      viewport: "h-[calc(100dvh-2.5rem)] min-h-[32rem]",
+    },
+  },
+  defaultVariants: { height: "fill" },
+});
+
+function AppShell({ className, height, ...props }: React.ComponentProps<"div"> & VariantProps<typeof appShellVariants>) {
+  return <div data-slot="app-shell" className={cn(appShellVariants({ height }), className)} {...props} />;
 }
 
 /**

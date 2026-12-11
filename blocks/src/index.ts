@@ -95,3 +95,24 @@ export {
   type PromptAttachment,
   type PromptInputModel,
 } from "./components/ai-code/prompt-input";
+
+// Form / feedback primitives
+export { Select, selectVariants, type SelectProps } from "./components/ui/select/select";
+export { Field, fieldVariants, type FieldProps } from "./components/ui/field/field";
+export { Alert, alertVariants, type AlertProps } from "./components/ui/alert/alert";
+
+// Business: mail
+export { MailSidebar, type MailSidebarProps, type MailAccountOption, type MailFolderOption } from "./components/mail/mail-sidebar";
+export { MailLayout, type MailLayoutProps } from "./components/mail/mail-layout";
+export { MailMessageList, type MailMessageListProps, type MailMessageSummary } from "./components/mail/mail-message-list";
+export { MailMessageView, type MailMessageViewProps } from "./components/mail/mail-message-view";
+export {
+  MailAccountForm,
+  MailComposeForm,
+  MailSettingsForm,
+  type MailAccountFormProps,
+  type MailAccountFormValue,
+  type MailComposeFormProps,
+  type MailComposeValue,
+  type MailSettingsFormProps,
+} from "./components/mail/mail-forms";

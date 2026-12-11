@@ -16,6 +16,14 @@ const buttonVariants = cva(
         success: "border-success bg-success text-success-foreground hover:bg-success/90",
         warning: "border-warning bg-warning text-warning-foreground hover:bg-warning/90",
       },
+      width: {
+        auto: "",
+        full: "w-full",
+      },
+      align: {
+        center: "",
+        start: "justify-start text-left",
+      },
       size: {
         sm: "h-7 px-4 text-[13px] leading-5 has-[>svg:first-child]:ps-3",
         md: "h-9 px-5 text-[15px] leading-5 has-[>svg:first-child]:ps-4",
@@ -25,6 +33,8 @@ const buttonVariants = cva(
     defaultVariants: {
       variant: "primary",
       size: "md",
+      width: "auto",
+      align: "center",
     },
   },
 );
@@ -33,10 +43,10 @@ export interface ButtonProps extends React.ComponentProps<"button">, VariantProp
   asChild?: boolean;
 }
 
-function Button({ className, variant = "primary", size = "md", asChild = false, ...props }: ButtonProps) {
+function Button({ className, variant = "primary", size = "md", width = "auto", align = "center", asChild = false, ...props }: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button";
 
-  return <Comp data-slot="button" data-variant={variant} data-size={size} className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+  return <Comp data-slot="button" data-variant={variant} data-size={size} className={cn(buttonVariants({ variant, size, width, align, className }))} {...props} />;
 }
 
 export { Button, buttonVariants };

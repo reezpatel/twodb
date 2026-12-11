@@ -3861,18 +3861,27 @@ importers:
       '@effect/sql-pg':
         specifier: 0.52.1
         version: 0.52.1(@effect/experimental@0.61.1(@effect/platform@0.97.1(effect@3.22.6))(effect@3.22.6))(@effect/platform@0.97.1(effect@3.22.6))(@effect/sql@0.52.1(@effect/experimental@0.61.1(@effect/platform@0.97.1(effect@3.22.6))(effect@3.22.6))(@effect/platform@0.97.1(effect@3.22.6))(effect@3.22.6))(effect@3.22.6)
+      '@twodb/blocks':
+        specifier: workspace:*
+        version: link:../../blocks
       '@twodb/plugin-protocol':
         specifier: workspace:*
         version: link:../../core/plugin-protocol
       '@twodb/plugin-sdk':
         specifier: workspace:*
         version: link:../../core/plugin-sdk
+      clsx:
+        specifier: ^2.1.1
+        version: 2.1.1
       effect:
         specifier: 3.22.6
         version: 3.22.6
       imapflow:
         specifier: ^2.11.0
         version: 2.11.0
+      lucide-react:
+        specifier: ^1.29.0
+        version: 1.29.0(react@19.2.8)
       mailparser:
         specifier: ^3.14.3
         version: 3.14.3
@@ -3889,6 +3898,9 @@ importers:
         specifier: ^3.0.2
         version: 3.0.2
     devDependencies:
+      '@tailwindcss/vite':
+        specifier: ^4.3.3
+        version: 4.3.3(vite@6.4.3(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.12))
       '@types/mailparser':
         specifier: ^3.9.0
         version: 3.9.0
@@ -3913,6 +3925,9 @@ importers:
       typescript:
         specifier: ^5.8.0
         version: 5.9.3
+      vite:
+        specifier: ^6.3.0
+        version: 6.4.3(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.12)
 
   tools/cli:
     devDependencies:
