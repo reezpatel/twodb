@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -12,6 +12,7 @@ import { selectReleaseTargets, workspacePackages } from "./release-targets.mjs";
 const plugins = await releasePlugins();
 const packages = await workspacePackages();
 const select = (files) => selectReleaseTargets(files, { plugins, packages });
+import { previousReleaseTag } from "./previous-release-tag.mjs";
 const script = fileURLToPath(new URL("./release-targets.mjs", import.meta.url));
 const exec = promisify(execFile);
 
@@ -59,4 +60,10 @@ test("GitHub output is a comma-separated plugin list usable by the npm publisher
 test("unrelated documentation and deleted-only differences publish nothing", () => {
   assert.deepEqual(select(["README.md"]), { console: false, plugins: [] });
   assert.deepEqual(select([]), { console: false, plugins: [] });
+});
+
+test("previous release skips tags whose publish workflow did not succeed", () => {
+  const tags = [{ tag: "v1.0.38", sha: "new" }, { tag: "v1.0.37", sha: "noop" }, { tag: "v1.0.36", sha: "failed" }, { tag: "v1.0.35", sha: "published" }];
+  assert.equal(previousReleaseTag([{ headSha: "published", console: true, plugins: "decode" }], tags), "v1.0.35");
+  assert.equal(previousReleaseTag([], tags), undefined);
 });

@@ -37,7 +37,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 'HEAD^' || true)"
+          previous="$(for run in $(gh run list --workflow release-app.yml --status success --event push --json databaseId --jq '.[].databaseId' --limit 30); do
+            gh run view "$run" --json headSha,jobs
+          done | jq -s 'map({headSha, console: any(.jobs[].steps[]?; .name == "Build and push twodb-control" and .conclusion == "success"), plugins: any(.jobs[].steps[]?; .name == "Publish changed plugins to GHCR" and .conclusion == "success")})' | node tools/previous-release-tag.mjs)"
           args=(--head "$GITHUB_SHA" --github-output "$GITHUB_OUTPUT" --plugins-file "$GITHUB_WORKSPACE/.release-plugins.txt")
           if [[ -n "$previous" ]]; then args+=(--base "${previous}^{}"); fi
           node tools/release-targets.mjs "${args[@]}"

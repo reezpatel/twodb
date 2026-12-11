@@ -133,8 +133,10 @@ async function main() {
     return;
   }
   const plugins = await releasePlugins();
-  const targets = options.base
-    ? selectReleaseTargets(await changedFiles(options.base, options.head), { plugins, packages: await workspacePackages() })
+  const base = options.base;
+  if (base) console.log(`Previous release: ${base}`);
+  const targets = base
+    ? selectReleaseTargets(await changedFiles(base, options.head), { plugins, packages: await workspacePackages() })
     : { console: true, plugins };
   if (options["github-output"]) {
     await appendFile(options["github-output"], `console=${targets.console}\nplugins=${targets.plugins.join(",")}\n`);
