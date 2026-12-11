@@ -1,3 +1,4 @@
+import { Button, Stack, Text } from "@twodb/blocks";
 import { MarkdownEditor } from "@twodb/editor";
 import { Sparkles } from "lucide-react";
 import { BoardHeader } from "../board/partials/BoardHeader";
@@ -35,12 +36,15 @@ export function BoardDoc({
       />
       {d.conflict && <ConflictBanner onTheirs={d.useTheirs} onMine={d.keepMine} />}
       {d.aiNote && (
-        <div className="flex items-center gap-2 border-b border-outline bg-paper-grid px-4 py-1.5 text-[12px] text-ink-muted">
-          <Sparkles className="size-3.5" /> {d.aiNote}
-          <button type="button" onClick={d.dismissAiNote} className="ml-auto underline">
-            dismiss
-          </button>
-        </div>
+        <Stack direction="row" align="center" gap="sm" inset="bar" divider="bottom">
+          <Sparkles className="size-3.5" />
+          <Text as="span" variant="caption" grow>
+            {d.aiNote}
+          </Text>
+          <Button variant="ghost" size="sm" onClick={d.dismissAiNote}>
+            Dismiss
+          </Button>
+        </Stack>
       )}
       <div className="min-h-0 flex-1 overflow-auto bg-paper">
         <MarkdownEditor

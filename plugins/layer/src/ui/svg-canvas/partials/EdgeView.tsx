@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { Input } from "@twodb/blocks";
 import type { Cardinality, EdgeData, Item } from "../../../shared/model.js";
 import type { ItemMap } from "../../lib/item-store";
 import { useCanvasTheme } from "../../lib/canvas-theme";
@@ -52,10 +53,11 @@ export const EdgeView = memo(function EdgeView({ item, map, selected, onClick }:
               </span>
             )}
             {edit.editing ? (
-              <input
+              <Input
+                appearance="inline"
+                span="auto"
                 autoFocus
                 defaultValue={label}
-                className="pa-svg-editor-input"
                 style={{ width: 110, fontSize: 12 }}
                 onBlur={(e) => edit.onCommit(e.currentTarget.value)}
                 onKeyDown={(e) => {

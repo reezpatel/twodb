@@ -35,12 +35,14 @@ export interface SidebarRowProps extends Omit<React.ComponentProps<"div">, "onCl
   badge?: number | string;
   /** Hover-revealed controls at right. */
   actions?: React.ReactNode;
+  /** Keep `actions` visible even when not hovered (e.g. while their menu is open). */
+  actionsPinned?: boolean;
   onClick?: () => void;
   onDoubleClick?: () => void;
 }
 
 /** Nav row for lists/trees: icon, label, count, hover actions, optional nesting depth and drop highlight. */
-function SidebarRow({ icon, leading, label, badge, actions, active, depth, drop, onClick, onDoubleClick, className, ...props }: SidebarRowProps) {
+function SidebarRow({ icon, leading, label, badge, actions, actionsPinned, active, depth, drop, onClick, onDoubleClick, className, ...props }: SidebarRowProps) {
   const d = Math.min(4, Math.max(0, depth ?? 0)) as 0 | 1 | 2 | 3 | 4;
   return (
     <div data-slot="sidebar-row" data-active={!!active} className={cn(rowVariants({ active, depth: d, drop }), className)} {...props}>
@@ -50,11 +52,16 @@ function SidebarRow({ icon, leading, label, badge, actions, active, depth, drop,
         <span className={cn("truncate text-[13px] leading-none", active ? "font-normal text-ink" : "font-light")}>{label}</span>
       </button>
       <span className="flex shrink-0 items-center gap-0.5">
-        {badge !== undefined && badge !== "" ? <span className={cn("text-[11px] text-ink-muted", actions && "group-hover:hidden")}>{badge}</span> : null}
-        {actions ? <span className="hidden items-center gap-0.5 group-hover:flex">{actions}</span> : null}
+        {badge !== undefined && badge !== "" ? <span className={cn("text-[11px] text-ink-muted", actions && (actionsPinned ? "hidden" : "group-hover:hidden"))}>{badge}</span> : null}
+        {actions ? <span className={cn("items-center gap-0.5", actionsPinned ? "flex" : "hidden group-hover:flex")}>{actions}</span> : null}
       </span>
     </div>
   );
 }
 
-export { SidebarPanel, SidebarRow, rowVariants as sidebarRowVariants };
+/** Small-caps group label inside a SidebarPanel. */
+function SidebarGroupLabel({ children }: { children: React.ReactNode }) {
+  return <div data-slot="sidebar-group-label" className="px-2.5 pt-4 pb-1 font-sans text-[11px] font-semibold tracking-wider text-ink-muted/60 uppercase">{children}</div>;
+}
+
+export { SidebarGroupLabel, SidebarPanel, SidebarRow, rowVariants as sidebarRowVariants };

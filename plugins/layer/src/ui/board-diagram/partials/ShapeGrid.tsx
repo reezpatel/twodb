@@ -1,3 +1,4 @@
+import { ToggleChip } from "@twodb/blocks";
 import { SHAPES, SHAPE_PACKS } from "../../../shared/shapes.js";
 import { useCanvasTheme, visibleStroke } from "../../lib/canvas-theme";
 import { sameSpec, type ArmedSpec } from "../hooks/usePlacement";
@@ -39,14 +40,9 @@ export function ShapeGrid(props: {
     <div className="flex flex-col gap-2">
       <div className={`flex-wrap gap-1 ${packs.length > 1 ? "flex" : "hidden"}`}>
         {packs.map((p) => (
-          <button
-            key={p}
-            type="button"
-            onClick={() => props.onPack(p)}
-            className={`rounded-full border px-2.5 py-0.5 text-[11px] ${props.pack === p ? "border-ink bg-ink text-paper" : "border-outline text-ink-muted hover:bg-paper-grid"}`}
-          >
+          <ToggleChip key={p} active={props.pack === p} onClick={() => props.onPack(p)}>
             {PACK_LABEL[p]}
-          </button>
+          </ToggleChip>
         ))}
       </div>
       <div className="grid grid-cols-3 gap-1">

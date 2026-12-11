@@ -1,3 +1,4 @@
+import { IconButton, SegmentedControl } from "@twodb/blocks";
 import { FileText, Plus, Shapes } from "lucide-react";
 import type { Board, BoardGroup } from "../../../shared/model.js";
 import { useResizableWidth } from "../../lib/useResizableWidth";
@@ -38,35 +39,16 @@ export function Sidebar(props: SidebarProps) {
       <div className="flex h-full min-h-0 w-full flex-col border-r border-outline/50 bg-card/50 p-3">
         <div className="flex shrink-0 items-center justify-between gap-2 px-1 pb-2">
           <span className="min-w-0 flex-1 truncate px-1.5 font-sans text-[13px] font-medium text-ink">{active.title}</span>
-          <button
-            type="button"
-            aria-label={`New ${props.tab === "doc" ? "doc" : "diagram"} board`}
-            title={`New ${props.tab === "doc" ? "doc" : "diagram"} board`}
-            onClick={props.onNew}
-            className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-paper-grid hover:text-ink"
-          >
-            <Plus className="size-4" strokeWidth={1.5} />
-          </button>
+          <IconButton label={`New ${props.tab === "doc" ? "doc" : "diagram"} board`} onClick={props.onNew}>
+            <Plus />
+          </IconButton>
         </div>
-        <div role="tablist" className="mb-2 flex shrink-0 gap-1 rounded-[8px] bg-paper-grid/60 p-0.5">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={props.tab === t.id}
-              aria-label={t.label}
-              title={t.title}
-              onClick={() => props.onTabChange(t.id)}
-              className={`flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[6px] transition-colors ${
-                props.tab === t.id ? "bg-stone text-ink" : "text-muted-foreground hover:text-ink"
-              }`}
-            >
-              <t.icon className="size-4" strokeWidth={1.5} />
-              <span className="text-[12px]">{t.label}</span>
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          aria-label="Board kind"
+          value={props.tab}
+          onChange={props.onTabChange}
+          options={TABS.map((t) => ({ value: t.id, label: t.label, title: t.title, icon: <t.icon className="size-4" strokeWidth={1.5} /> }))}
+        />
         <div className="mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <BoardList
             tab={props.tab}

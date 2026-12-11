@@ -1,8 +1,8 @@
 import { Copy, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import { CARDINALITIES, EDGE_KINDS, type Item, type ItemPatch } from "../../../shared/model.js";
 import { GROUP_STYLES, SHAPES } from "../../../shared/shapes.js";
-import { ColorSwatches } from "./ColorSwatches";
-import { CommitInput, Field, Select } from "./Field";
+import { Button, Checkbox, ColorSwatches, Field, FloatingPanel, IconButton, Text } from "@twodb/blocks";
+import { CommitInput, OptionSelect } from "./FormControls";
 
 const label = (s: string) => s.replace(/_/g, " ");
 
@@ -19,42 +19,38 @@ export function Inspector(props: {
   const d = item.data as Record<string, any>;
   const data = (k: string, v: unknown, l = "Edit") => props.onPatch({ data: { [k]: v === "" ? null : v } }, l);
   return (
-    <aside
-      className={`absolute bottom-3 right-3 top-16 z-10 flex w-64 flex-col gap-3 overflow-auto rounded-md border border-outline bg-popover p-3 shadow-lg ${props.disabled ? "pointer-events-none opacity-60" : ""}`}
-    >
+    <div className="absolute bottom-3 right-3 top-16 z-10 flex w-64 flex-col">
+    <FloatingPanel shape="panel" disabled={props.disabled}>
       <div className="flex items-center justify-between">
-        <span className="text-[13px] font-bold capitalize text-ink">{item.type}</span>
+        <Text as="span" variant="heading" className="capitalize">
+          {item.type}
+        </Text>
         <div className="flex gap-0.5">
-          <button
-            type="button"
-            title={item.locked ? "Unlock" : "Lock"}
-            onClick={() => props.onPatch({ locked: !item.locked }, item.locked ? "Unlock" : "Lock")}
-            className="rounded-full p-1.5 text-ink-muted hover:bg-paper-grid"
-          >
-            {item.locked ? <Lock className="size-4" /> : <LockOpen className="size-4" />}
-          </button>
-          <button type="button" title="Duplicate (Ctrl+D)" onClick={props.onDuplicate} className="rounded-full p-1.5 text-ink-muted hover:bg-paper-grid">
-            <Copy className="size-4" />
-          </button>
-          <button type="button" title="Delete" onClick={props.onDelete} className="rounded-full p-1.5 text-destructive hover:bg-paper-grid">
-            <Trash2 className="size-4" />
-          </button>
+          <IconButton label={item.locked ? "Unlock" : "Lock"} onClick={() => props.onPatch({ locked: !item.locked }, item.locked ? "Unlock" : "Lock")}>
+            {item.locked ? <Lock /> : <LockOpen />}
+          </IconButton>
+          <IconButton label="Duplicate (Ctrl+D)" onClick={props.onDuplicate}>
+            <Copy />
+          </IconButton>
+          <IconButton label="Delete" variant="danger" onClick={props.onDelete}>
+            <Trash2 />
+          </IconButton>
         </div>
       </div>
 
       {item.type === "shape" && (
         <>
-          <Field label="Text">
+          <Field size="sm" label="Text">
             <CommitInput value={d.text ?? ""} onCommit={(v) => data("text", v)} />
           </Field>
-          <Field label="Sub-label">
+          <Field size="sm" label="Sub-label">
             <CommitInput value={d.sublabel ?? ""} onCommit={(v) => data("sublabel", v)} placeholder="e.g. Node.js 22" />
           </Field>
-          <Field label="Icon">
+          <Field size="sm" label="Icon">
             <CommitInput value={d.icon ?? ""} onCommit={(v) => data("icon", v)} placeholder="logos:aws-lambda" />
           </Field>
-          <Field label="Shape">
-            <Select
+          <Field size="sm" label="Shape">
+            <OptionSelect
               value={`${d.pack}:${d.shape}`}
               options={SHAPES.map((s) => [`${s.pack}:${s.id}`, `${s.pack} · ${s.label}`] as [string, string])}
               onChange={(v) => {
@@ -63,22 +59,22 @@ export function Inspector(props: {
               }}
             />
           </Field>
-          <Field label="Fill">
+          <Field size="sm" label="Fill">
             <ColorSwatches value={d.fill} allowClear onPick={(c) => data("fill", c)} />
           </Field>
-          <label className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" checked={!!d.dashed} onChange={(e) => data("dashed", e.target.checked ? true : null)} /> Dashed outline
-          </label>
+          <Field size="sm" layout="inline" label="Dashed outline">
+            <Checkbox checked={!!d.dashed} onCheckedChange={(c) => data("dashed", c === true ? true : null)} />
+          </Field>
         </>
       )}
 
       {item.type === "group" && (
         <>
-          <Field label="Title">
+          <Field size="sm" label="Title">
             <CommitInput value={d.title ?? ""} onCommit={(v) => data("title", v, "Rename group")} />
           </Field>
-          <Field label="Style">
-            <Select
+          <Field size="sm" label="Style">
+            <OptionSelect
               value={d.kind ?? "plain"}
               options={GROUP_STYLES.map((g) => [g.id, `${g.pack.toUpperCase()} · ${g.label}`] as [string, string])}
               onChange={(v) => {
@@ -92,40 +88,36 @@ export function Inspector(props: {
 
       {item.type === "entity" && (
         <>
-          <Field label="Table name">
+          <Field size="sm" label="Table name">
             <CommitInput value={d.name ?? ""} onCommit={(v) => data("name", v, "Rename table")} />
           </Field>
-          <div className="text-[11px] text-ink-muted">Double-click a row to edit it. Drag from a row's dot to another table's row to relate them.</div>
+          <Text variant="tiny">Double-click a row to edit it. Drag from a row's dot to another table's row to relate them.</Text>
         </>
       )}
 
       {item.type === "pool" && (
         <>
-          <Field label="Title">
+          <Field size="sm" label="Title">
             <CommitInput value={d.title ?? ""} onCommit={(v) => data("title", v, "Rename pool")} />
           </Field>
-          <button
-            type="button"
-            onClick={props.onAddLane}
-            className="flex items-center justify-center gap-1 rounded-full border border-outline py-1 text-[12px] hover:bg-paper-grid"
-          >
-            <Plus className="size-3.5" /> Add lane
-          </button>
+          <Button variant="secondary" size="sm" onClick={props.onAddLane}>
+            <Plus /> Add lane
+          </Button>
         </>
       )}
 
       {item.type === "lane" && (
-        <Field label="Lane title">
+        <Field size="sm" label="Lane title">
           <CommitInput value={d.title ?? ""} onCommit={(v) => data("title", v, "Rename lane")} />
         </Field>
       )}
 
       {item.type === "sticky" && (
         <>
-          <Field label="Text">
+          <Field size="sm" label="Text">
             <CommitInput value={d.text ?? ""} onCommit={(v) => data("text", v, "Edit note")} />
           </Field>
-          <Field label="Colour">
+          <Field size="sm" label="Colour">
             <ColorSwatches value={d.color} onPick={(c) => c && data("color", c, "Note colour")} />
           </Field>
         </>
@@ -133,14 +125,14 @@ export function Inspector(props: {
 
       {item.type === "text" && (
         <>
-          <Field label="Text">
+          <Field size="sm" label="Text">
             <CommitInput value={d.text ?? ""} onCommit={(v) => data("text", v)} />
           </Field>
-          <Field label="Size">
+          <Field size="sm" label="Size">
             <CommitInput type="number" value={String(d.fontSize ?? 16)} onCommit={(v) => Number(v) > 0 && data("fontSize", Number(v))} />
           </Field>
-          <Field label="Align">
-            <Select
+          <Field size="sm" label="Align">
+            <OptionSelect
               value={d.align ?? "left"}
               options={[
                 ["left", "Left"],
@@ -155,18 +147,18 @@ export function Inspector(props: {
 
       {item.type === "edge" && (
         <>
-          <Field label="Label">
+          <Field size="sm" label="Label">
             <CommitInput value={d.label ?? ""} onCommit={(v) => data("label", v, "Edit label")} />
           </Field>
-          <Field label="Kind">
-            <Select
+          <Field size="sm" label="Kind">
+            <OptionSelect
               value={d.kind ?? "flow"}
               options={EDGE_KINDS.map((k) => [k, label(k)] as [string, string])}
               onChange={(v) => data("kind", v, "Change link kind")}
             />
           </Field>
-          <Field label="Routing">
-            <Select
+          <Field size="sm" label="Routing">
+            <OptionSelect
               value={d.routing ?? "orthogonal"}
               options={[
                 ["orthogonal", "Right angles"],
@@ -176,7 +168,7 @@ export function Inspector(props: {
               onChange={(v) => data("routing", v)}
             />
           </Field>
-          <Field label="Step number">
+          <Field size="sm" label="Step number">
             <CommitInput
               type="number"
               value={d.step === undefined ? "" : String(d.step)}
@@ -184,8 +176,8 @@ export function Inspector(props: {
               placeholder="none"
             />
           </Field>
-          <Field label="Arrow at end">
-            <Select
+          <Field size="sm" label="Arrow at end">
+            <OptionSelect
               value={d.endCap ?? "arrow"}
               options={[
                 ["arrow", "Arrow"],
@@ -194,8 +186,8 @@ export function Inspector(props: {
               onChange={(v) => data("endCap", v)}
             />
           </Field>
-          <Field label="Arrow at start">
-            <Select
+          <Field size="sm" label="Arrow at start">
+            <OptionSelect
               value={d.startCap ?? "none"}
               options={[
                 ["none", "None"],
@@ -204,20 +196,20 @@ export function Inspector(props: {
               onChange={(v) => data("startCap", v)}
             />
           </Field>
-          <label className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" checked={!!d.dashed} onChange={(e) => data("dashed", e.target.checked ? true : null)} /> Dashed
-          </label>
+          <Field size="sm" layout="inline" label="Dashed">
+            <Checkbox checked={!!d.dashed} onCheckedChange={(c) => data("dashed", c === true ? true : null)} />
+          </Field>
           {(d.kind === "relation" || d.cardinality) && (
             <>
-              <Field label="Cardinality (from side)">
-                <Select
+              <Field size="sm" label="Cardinality (from side)">
+                <OptionSelect
                   value={d.cardinality?.from ?? "zero_or_many"}
                   options={CARDINALITIES.map((c) => [c, label(c)] as [string, string])}
                   onChange={(v) => props.onPatch({ data: { cardinality: { ...(d.cardinality ?? {}), from: v } } }, "Set cardinality")}
                 />
               </Field>
-              <Field label="Cardinality (to side)">
-                <Select
+              <Field size="sm" label="Cardinality (to side)">
+                <OptionSelect
                   value={d.cardinality?.to ?? "one"}
                   options={CARDINALITIES.map((c) => [c, label(c)] as [string, string])}
                   onChange={(v) => props.onPatch({ data: { cardinality: { ...(d.cardinality ?? {}), to: v } } }, "Set cardinality")}
@@ -228,10 +220,11 @@ export function Inspector(props: {
         </>
       )}
       {item.key && (
-        <div className="text-[11px] text-ink-muted">
+        <Text variant="tiny">
           key: <code>{item.key}</code>
-        </div>
+        </Text>
       )}
-    </aside>
+    </FloatingPanel>
+    </div>
   );
 }

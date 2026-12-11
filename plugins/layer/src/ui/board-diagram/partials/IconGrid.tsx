@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { SearchInput, ToggleChip } from "@twodb/blocks";
 import type { IconHit } from "../../lib/layer-client";
 import { layerClient } from "../../lib/layer-client";
 import { PaletteItem } from "./PaletteItem";
@@ -30,26 +30,12 @@ export function IconGrid(props: {
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative">
-        <Search className="absolute left-2 top-2 size-3.5 text-ink-muted" />
-        <input
-          autoFocus
-          value={props.query}
-          onChange={(e) => props.onQuery(e.target.value)}
-          placeholder="Search: lambda, postgres, kafka, bigquery…"
-          className="h-7 w-full rounded-full border border-outline bg-paper pl-7 pr-2 text-[12px] outline-none focus:border-ion-deep"
-        />
-      </div>
+      <SearchInput autoFocus value={props.query} onChange={(e) => props.onQuery(e.target.value)} placeholder="Search: lambda, postgres, kafka, bigquery…" />
       <div className="flex flex-wrap gap-1">
         {SETS.map(([id, label]) => (
-          <button
-            key={label}
-            type="button"
-            onClick={() => props.onSet(id)}
-            className={`rounded-full border px-2 py-0.5 text-[10px] ${props.set === id ? "border-ink bg-ink text-paper" : "border-outline text-ink-muted hover:bg-paper-grid"}`}
-          >
+          <ToggleChip key={label} active={props.set === id} onClick={() => props.onSet(id)}>
             {label}
-          </button>
+          </ToggleChip>
         ))}
       </div>
       {!props.query.trim() && (

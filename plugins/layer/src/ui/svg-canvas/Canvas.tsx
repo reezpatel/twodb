@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, Maximize } from "lucide-react";
+import { FloatingPanel, ZoomControls } from "@twodb/blocks";
 import type { Item } from "../../shared/model.js";
 import { absPosition, sortForFlow, type ItemMap } from "../lib/item-store";
 import { containerAt } from "../lib/containers";
@@ -241,25 +241,23 @@ export function Canvas(props: CanvasProps) {
         </g>
       </svg>
 
-      <div className="absolute bottom-3 left-3 flex flex-col gap-1 rounded-lg border border-outline bg-popover p-1 shadow-lg">
-        <button type="button" aria-label="Zoom in" className="pa-zoombtn" onClick={() => vp.zoomAt({ x: size.width / 2, y: size.height / 2 }, 1.25)}>
-          <Plus className="size-4" />
-        </button>
-        <div className="px-1 text-center text-[11px] text-ink-muted">{Math.round(v.zoom * 100)}%</div>
-        <button type="button" aria-label="Zoom out" className="pa-zoombtn" onClick={() => vp.zoomAt({ x: size.width / 2, y: size.height / 2 }, 0.8)}>
-          <Minus className="size-4" />
-        </button>
-        <button type="button" aria-label="Fit to screen" className="pa-zoombtn" onClick={() => vp.fitView(bounds)}>
-          <Maximize className="size-4" />
-        </button>
+      <div className="absolute bottom-3 left-3">
+        <ZoomControls
+          zoom={v.zoom}
+          onZoomIn={() => vp.zoomAt({ x: size.width / 2, y: size.height / 2 }, 1.25)}
+          onZoomOut={() => vp.zoomAt({ x: size.width / 2, y: size.height / 2 }, 0.8)}
+          onFit={() => vp.fitView(bounds)}
+        />
       </div>
-      <div className="absolute bottom-3 right-3 rounded-lg border border-outline bg-popover shadow-lg">
+      <div className="absolute bottom-3 right-3">
+        <FloatingPanel shape="bare">
         <Minimap
           map={props.items}
           viewport={v}
           viewportSize={size}
           onPan={(center) => vp.set({ x: center.x - size.width / v.zoom / 2, y: center.y - size.height / v.zoom / 2, zoom: v.zoom })}
         />
+        </FloatingPanel>
       </div>
     </div>
   );

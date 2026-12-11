@@ -1,3 +1,4 @@
+import { Button } from "@twodb/blocks";
 import { Check, Eraser, Highlighter, PenLine } from "lucide-react";
 import type { Tool } from "../hooks/useBoardDiagram";
 
@@ -12,16 +13,11 @@ export function DrawFlyout(props: { tool: Tool; onPick(t: "pen" | "highlighter" 
   return (
     <div className="flex flex-col gap-0.5">
       {TOOLS.map(([id, label, Icon]) => (
-        <button
-          key={id}
-          type="button"
-          onClick={() => props.onPick(id)}
-          className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] ${props.tool === id ? "bg-paper-grid font-semibold text-ink" : "text-ink hover:bg-paper-grid"}`}
-        >
-          <Icon className="size-4" />
+        <Button key={id} variant={props.tool === id ? "secondary" : "ghost"} size="sm" width="full" align="start" onClick={() => props.onPick(id)}>
+          <Icon />
           <span className="flex-1">{label}</span>
-          {props.tool === id && <Check className="size-3.5" />}
-        </button>
+          {props.tool === id && <Check />}
+        </Button>
       ))}
     </div>
   );

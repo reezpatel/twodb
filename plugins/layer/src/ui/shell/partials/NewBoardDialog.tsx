@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label, ChoiceCard, Select, Alert } from "@twodb/blocks";
 import type { BoardGroup } from "../../../shared/model.js";
 import type { Space } from "../../lib/layer-client";
 
@@ -52,16 +52,8 @@ export function NewBoardDialog(props: {
   };
 
   const choice = (k: "diagram" | "doc", title: string, hint: string) => (
-    <button
-      type="button"
-      onClick={() => setKind(k)}
-      className={`flex-1 rounded-md border p-3 text-left ${kind === k ? "border-ion-deep bg-paper-grid" : "border-outline bg-paper"}`}
-    >
-      <div className="font-semibold text-ink">{title}</div>
-      <div className="text-xs text-ink-muted">{hint}</div>
-    </button>
+    <ChoiceCard title={title} hint={hint} selected={kind === k} onClick={() => setKind(k)} />
   );
-  const selectCls = "h-9 rounded-md border border-outline bg-paper px-3 text-ink";
 
   return (
     <Dialog open={props.open} onOpenChange={(o) => !o && props.onClose()}>
@@ -70,7 +62,7 @@ export function NewBoardDialog(props: {
           <DialogTitle>New board</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-4">
-          <div className="flex gap-3">
+          <div role="radiogroup" className="flex gap-3">
             {choice("diagram", "Diagram", "Architecture, AWS/GCP, ERD, flowchart, process map")}
             {choice("doc", "Markdown doc", "Markdown with Mermaid diagrams")}
           </div>
@@ -86,14 +78,14 @@ export function NewBoardDialog(props: {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="board-group">Group</Label>
-            <select id="board-group" value={groupId} onChange={(e) => setGroupId(e.target.value)} className={selectCls}>
+            <Select id="board-group" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
               {props.groups.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
                 </option>
               ))}
               <option value={NEW_GROUP}>+ New group…</option>
-            </select>
+            </Select>
           </div>
           {isNewGroup && (
             <div className="flex gap-3 rounded-md border border-dashed border-outline p-3">
@@ -110,18 +102,18 @@ export function NewBoardDialog(props: {
               {props.spaces.length > 0 && (
                 <div className="flex flex-1 flex-col gap-1.5">
                   <Label htmlFor="group-space">Space</Label>
-                  <select id="group-space" value={spaceId} onChange={(e) => setSpaceId(e.target.value)} className={selectCls}>
+                  <Select id="group-space" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
                     {props.spaces.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               )}
             </div>
           )}
-          {error && <div className="text-sm text-destructive">{error}</div>}
+          {error && <Alert tone="danger">{error}</Alert>}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={props.onClose}>

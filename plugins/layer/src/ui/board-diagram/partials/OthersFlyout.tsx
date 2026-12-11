@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { PaletteTile } from "@twodb/blocks";
 import { Image as ImageIcon, Rows3 } from "lucide-react";
 import { sameSpec, type ArmedSpec } from "../hooks/usePlacement";
 import { PaletteItem } from "./PaletteItem";
@@ -17,16 +18,9 @@ export function OthersFlyout(props: { armed: ArmedSpec | null; onArm(spec: Armed
       >
         <Rows3 className="size-6 text-ink-muted" />
       </PaletteItem>
-      <button
-        type="button"
-        onClick={() => file.current?.click()}
-        className="flex flex-col items-center gap-1 rounded-sm border border-transparent p-1.5 hover:border-outline hover:bg-paper-grid"
-      >
-        <div className="flex h-10 items-center">
-          <ImageIcon className="size-6 text-ink-muted" />
-        </div>
-        <span className="text-[10px] text-ink-muted">Image</span>
-      </button>
+      <PaletteTile title="Image" caption="Image" onClick={() => file.current?.click()}>
+        <ImageIcon className="size-6 text-ink-muted" />
+      </PaletteTile>
       <input
         ref={file}
         type="file"

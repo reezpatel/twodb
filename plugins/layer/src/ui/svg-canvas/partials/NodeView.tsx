@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { Textarea } from "@twodb/blocks";
 import type { Item } from "../../../shared/model.js";
 import { getShape, getGroupStyle } from "../../../shared/shapes.js";
 import { layerClient } from "../../lib/layer-client";
@@ -50,10 +51,11 @@ function NodeViewImpl(p: NodeViewProps) {
           centerEditor ? { display: "flex", width: "100%", height: "100%", alignItems: "center", justifyContent: "center" } : { width: "100%", height: "100%" }
         }
       >
-        <textarea
+        <Textarea
+          appearance="inline"
+          height="auto"
           autoFocus
           defaultValue={text}
-          className="pa-svg-editor"
           rows={centerEditor ? Math.min(6, Math.max(1, (text || " ").split("\n").length)) : undefined}
           style={{ fontSize: (item.data as { fontSize?: number }).fontSize ?? 13, ...(centerEditor ? { width: "calc(100% - 8px)", height: "auto" } : {}) }}
           onFocus={(e) => e.currentTarget.select()}

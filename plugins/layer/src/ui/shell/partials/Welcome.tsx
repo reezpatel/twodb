@@ -1,3 +1,4 @@
+import { Button, IconButton } from "@twodb/blocks";
 import { PanelLeftOpen, Plus, Shapes } from "lucide-react";
 
 /** Home screen when no board is open. */
@@ -5,15 +6,11 @@ export function Welcome(props: { onNew(): void; sidebar?: { open: boolean; onTog
   return (
     <div className="relative flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
       {props.sidebar && !props.sidebar.open && (
-        <button
-          type="button"
-          aria-label="Show sidebar"
-          title="Show sidebar (Ctrl+B)"
-          onClick={props.sidebar.onToggle}
-          className="absolute left-3 top-3 rounded-full p-1.5 text-ink-muted hover:bg-paper-grid"
-        >
-          <PanelLeftOpen className="size-4" />
-        </button>
+        <div className="absolute left-3 top-3">
+          <IconButton label="Show sidebar (Ctrl+B)" onClick={props.sidebar.onToggle}>
+            <PanelLeftOpen />
+          </IconButton>
+        </div>
       )}
       <div className="flex size-12 items-center justify-center rounded-full bg-surface-muted text-ink-muted">
         <Shapes className="size-6" />
@@ -24,13 +21,9 @@ export function Welcome(props: { onNew(): void; sidebar?: { open: boolean; onTog
           Diagrams and markdown docs that you and your agents edit together, live. Pick a board from the sidebar, or create a new one.
         </p>
       </div>
-      <button
-        type="button"
-        className="inline-flex items-center gap-1.5 rounded-md border border-outline px-3 py-1.5 text-[13px] hover:bg-surface-muted"
-        onClick={props.onNew}
-      >
-        <Plus className="size-4" /> New board
-      </button>
+      <Button variant="secondary" size="sm" onClick={props.onNew}>
+        <Plus /> New board
+      </Button>
     </div>
   );
 }

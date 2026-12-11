@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { ChevronRight, Plus, Shapes } from "lucide-react";
+import { Button, SectionToggle } from "@twodb/blocks";
+import { Plus, Shapes } from "lucide-react";
 import type { Board, BoardGroup } from "../../../shared/model.js";
 import { BoardRow } from "./BoardRow";
 import type { SidebarTab } from "../hooks/useShell";
@@ -62,11 +63,9 @@ export function BoardList(props: BoardListProps) {
               : "Architecture, AWS/GCP, ERD, flowcharts and process maps — editable by you and your agents."}
           </p>
         </div>
-        <button type="button" className="rounded-md border border-outline px-3 py-1 text-[12px] hover:bg-surface-muted" onClick={props.onNew}>
-          <span className="inline-flex items-center gap-1">
-            <Plus className="size-3.5" /> New {props.tab === "doc" ? "doc" : "diagram"}
-          </span>
-        </button>
+        <Button variant="secondary" size="sm" onClick={props.onNew}>
+          <Plus /> New {props.tab === "doc" ? "doc" : "diagram"}
+        </Button>
       </div>
     );
 
@@ -74,21 +73,12 @@ export function BoardList(props: BoardListProps) {
     <div className="flex flex-col gap-4">
       {sections.map((sec) => (
         <div key={sec.id} className="flex flex-col">
-          <button
-            type="button"
-            className="group/title flex min-w-0 items-center gap-1 px-2.5 pb-1 text-left"
-            aria-expanded={!props.collapsed[sec.id]}
+          <SectionToggle
+            label={sec.label}
+            collapsed={!!props.collapsed[sec.id]}
             onClick={() => props.onToggleSection(sec.id)}
             title={sec.hint ? `${sec.label} · ${sec.hint}` : sec.label}
-          >
-            <span className="min-w-0 truncate font-sans text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/50 transition-colors group-hover/title:text-muted-foreground">
-              {sec.label}
-            </span>
-            <ChevronRight
-              className={`size-3 shrink-0 text-muted-foreground/40 opacity-0 transition-all group-hover/title:opacity-100 ${props.collapsed[sec.id] ? "" : "rotate-90"}`}
-              strokeWidth={2}
-            />
-          </button>
+          />
           {props.collapsed[sec.id] ? null : (
             <div className="flex flex-col gap-0.5">
               {sec.boards.map((b) => (

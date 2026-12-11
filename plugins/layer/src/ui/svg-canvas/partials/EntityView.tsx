@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { Input } from "@twodb/blocks";
 import type { Column, Item } from "../../../shared/model.js";
 import { LAYOUT } from "../../../shared/shapes.js";
 import type { CanvasTheme } from "../../lib/canvas-theme";
@@ -29,10 +30,10 @@ export const EntityView = memo(function EntityView({ item, rect, theme, selected
       />
       {e.editingName ? (
         <foreignObject x={10} y={4} width={rect.width - 20} height={headerH - 8}>
-          <input
+          <Input
+            appearance="inline"
             autoFocus
             defaultValue={d.name ?? ""}
-            className="pa-svg-editor-input"
             style={{ fontSize: 13, fontWeight: 700 }}
             onBlur={(ev) => e.commitName(ev.currentTarget.value)}
             onKeyDown={(ev) => {
@@ -152,7 +153,10 @@ export const EntityView = memo(function EntityView({ item, rect, theme, selected
 function EntityRowEditor({ column, onCommit, onCancel }: { column: Column; onCommit(p: Partial<Column>): void; onCancel(): void }) {
   return (
     <span className="pa-svg-roweditor">
-      <input
+      <Input
+        appearance="inline"
+        size="sm"
+        span="auto"
         autoFocus
         defaultValue={column.name}
         style={{ width: "60%" }}
@@ -162,7 +166,10 @@ function EntityRowEditor({ column, onCommit, onCancel }: { column: Column; onCom
           if (e.key === "Escape") onCancel();
         }}
       />
-      <input
+      <Input
+        appearance="inline"
+        size="sm"
+        span="auto"
         defaultValue={column.type}
         style={{ width: "36%", marginLeft: "4%" }}
         onBlur={(e) => onCommit({ name: (e.currentTarget.previousSibling as HTMLInputElement).value.trim() || column.name, type: e.currentTarget.value })}
