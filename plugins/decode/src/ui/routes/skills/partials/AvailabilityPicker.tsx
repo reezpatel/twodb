@@ -1,6 +1,5 @@
 import { Check } from "lucide-react";
-import { Checkbox } from "@twodb/blocks";
-import { cn } from "../../../lib/cn.js";
+import { Checkbox, ToggleChip } from "@twodb/blocks";
 import type { AgentInfo, ScopeMode, SpaceInfo } from "../../../lib/decode-client.js";
 
 interface ScopeLike {
@@ -69,18 +68,10 @@ export function AvailabilityPicker<S extends ScopeLike>({
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-1.5">
         {MODES.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            onClick={() => setMode(m.id)}
-            className={cn(
-              "flex flex-col rounded-lg px-3 py-2 text-left transition-colors",
-              scope.mode === m.id ? "bg-primary/15" : "bg-surface-muted/40 hover:bg-surface-muted",
-            )}
-          >
+          <ToggleChip key={m.id} shape="card" active={scope.mode === m.id} onClick={() => setMode(m.id)}>
             <span className="text-[13px] font-medium text-ink">{m.label}</span>
             <span className="text-[11px] leading-snug text-ink-muted">{m.hint}</span>
-          </button>
+          </ToggleChip>
         ))}
       </div>
 
@@ -98,20 +89,10 @@ export function AvailabilityPicker<S extends ScopeLike>({
                 {options.map((o) => {
                   const on = scope.ids.includes(o.id);
                   return (
-                    <button
-                      key={o.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => toggle(o.id)}
-                      title={o.sub}
-                      className={cn(
-                        "flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] transition-colors",
-                        on ? "bg-primary/15 text-ink" : "bg-surface-muted text-ink-muted hover:text-ink",
-                      )}
-                    >
-                      {on ? <Check className="size-3" /> : null}
+                    <ToggleChip key={o.id} active={on} onClick={() => toggle(o.id)} title={o.sub}>
+                      {on ? <Check className="mr-1 inline size-3" /> : null}
                       {o.label}
-                    </button>
+                    </ToggleChip>
                   );
                 })}
               </div>

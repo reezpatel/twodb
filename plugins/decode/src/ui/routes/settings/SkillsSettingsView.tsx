@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Plus, Sparkles } from "lucide-react";
+import { AgentGroup, IconButton, SidebarEmpty } from "@twodb/blocks";
 import { artisanClient, type AgentInfo, type SkillInfo } from "../../lib/decode-client.js";
 import { SkillView } from "../skills/SkillView.js";
 import { SkillDialog } from "../skills/partials/SkillDialog.js";
@@ -37,58 +37,30 @@ export function SkillsSettingsView({ agents }: { agents: AgentInfo[] }) {
       <div className="flex w-56 shrink-0 flex-col border-r border-outline/50">
         <div className="flex shrink-0 items-center justify-between px-4 py-3">
           <span className="font-sans text-[13px] font-medium text-ink">Skills</span>
-          <button
-            type="button"
-            aria-label="New skill"
-            title="New skill"
-            onClick={() => setCreating(true)}
-            className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-paper-grid hover:text-ink"
-          >
-            <Plus className="size-4" strokeWidth={1.5} />
-          </button>
+          <IconButton label="New skill" onClick={() => setCreating(true)}>
+            <Plus />
+          </IconButton>
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 pb-3">
           {groups.map((g) => (
-            <div key={g.mode} className="flex flex-col gap-0.5">
-              <span className="px-2.5 pb-1 font-sans text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/50">{g.label}</span>
-              {g.list.map((s) => (
-                <div
-                  key={s.id}
-                  className={`group flex items-center rounded-[8px] pr-1 transition-colors ${activeId === s.id ? "bg-stone text-ink" : "text-muted-foreground hover:bg-paper-grid hover:text-ink"}`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setActiveId(s.id)}
-                    title={s.description || s.name}
-                    className="flex min-w-0 flex-1 items-center py-[7px] pl-2.5 text-left font-sans text-[13px] font-light leading-none"
-                  >
-                    <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${s.name}`}
-                    title="Delete skill"
-                    onClick={async () => {
-                      if (!confirm(`Delete skill "${s.name}"?`)) return;
-                      await artisanClient.deleteSkill(s.id);
-                      if (activeId === s.id) setActiveId(null);
-                      await refresh();
-                    }}
-                    className="rounded-sm p-1 opacity-0 transition-opacity hover:bg-stone hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
+            <AgentGroup
+              key={g.mode}
+              heading={g.label}
+              deleteLabel="Delete skill"
+              agents={g.list.map((s) => ({ id: s.id, name: s.name, description: s.description, deletable: true }))}
+              activeId={activeId}
+              onOpen={setActiveId}
+              onDelete={async (id) => {
+                const s = skills.find((x) => x.id === id);
+                if (!s || !confirm(`Delete skill "${s.name}"?`)) return;
+                await artisanClient.deleteSkill(s.id);
+                if (activeId === s.id) setActiveId(null);
+                await refresh();
+              }}
+            />
           ))}
           {groups.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 px-2 py-8 text-center">
-              <p className="text-sm leading-relaxed text-ink-muted">No skills yet. Skills are reusable instructions agents load on demand.</p>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setCreating(true)}>
-                New skill
-              </Button>
-            </div>
+            <SidebarEmpty icon={<Sparkles />} title="No skills yet" description="Skills are reusable instructions agents load on demand." actionLabel="New skill" onAction={() => setCreating(true)} />
           ) : null}
         </div>
       </div>

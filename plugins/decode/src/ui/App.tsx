@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, Menu, X } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@twodb/blocks";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, IconButton } from "@twodb/blocks";
 import {
   artisanClient,
   type AgentInfo,
@@ -283,28 +283,20 @@ function Shell() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {nav.overlay ? (
           <div className="flex h-11 shrink-0 items-center gap-2 border-b border-outline bg-surface px-2">
-            <button
-              type="button"
-              aria-label="Open navigation"
-              title="Open navigation"
-              className="flex size-8 items-center justify-center rounded-md text-ink-muted hover:bg-surface-muted hover:text-ink"
-              onClick={() => nav.setOpen(true)}
-            >
-              <Menu className="size-5" />
-            </button>
+            <IconButton label="Open navigation" size="md"
+              onClick={() => nav.setOpen(true)}>
+<Menu />
+</IconButton>
             {showTabs ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    data-slot="open-tabs-menu"
-                    aria-label="Open sessions"
-                    className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left text-[13px] font-medium hover:bg-surface-muted"
-                  >
-                    <span className="min-w-0 flex-1 truncate">{tabs.tabs.find((t) => t.sessionId === tabs.active)?.label ?? "Decode"}</span>
-                    <span className="shrink-0 rounded-full bg-surface-muted px-1.5 text-[11px] text-ink-muted">{tabs.tabs.length}</span>
-                    <ChevronDown className="size-3.5 shrink-0 text-ink-muted" />
-                  </button>
+                  <div className="min-w-0 flex-1">
+                    <Button type="button" data-slot="open-tabs-menu" aria-label="Open sessions" variant="ghost" size="compact" width="full" align="start">
+                      <span className="min-w-0 flex-1 truncate">{tabs.tabs.find((t) => t.sessionId === tabs.active)?.label ?? "Decode"}</span>
+                      <span className="shrink-0 rounded-full bg-surface-muted px-1.5 text-[11px] text-ink-muted">{tabs.tabs.length}</span>
+                      <ChevronDown className="size-3.5 shrink-0 text-ink-muted" />
+                    </Button>
+                  </div>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-64">
                   {tabs.tabs.map((t) => (
@@ -317,18 +309,14 @@ function Shell() {
                       }}
                     >
                       <span className="min-w-0 flex-1 truncate">{t.label}</span>
-                      <button
-                        type="button"
-                        aria-label={`Close ${t.label}`}
-                        className="shrink-0 rounded p-0.5 text-ink-muted hover:bg-surface-muted hover:text-ink"
+                      <IconButton label={`Close ${t.label}`} size="sm"
                         onClick={(e) => {
                           e.stopPropagation();
                           e.preventDefault();
                           tabs.close(t.sessionId);
-                        }}
-                      >
-                        <X className="size-3.5" />
-                      </button>
+                        }}>
+<X />
+</IconButton>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -352,16 +340,16 @@ function Shell() {
                 }}
               >
                 <span className="truncate">{t.label}</span>
-                <button
-                  type="button"
-                  className="ml-auto flex size-4 shrink-0 items-center justify-center rounded leading-none opacity-0 hover:bg-surface-muted group-hover:opacity-100"
+                <IconButton
+                  label={`Close ${t.label}`}
+                  size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     tabs.close(t.sessionId);
                   }}
                 >
-                  ×
-                </button>
+                  <X />
+                </IconButton>
               </div>
             ))}
           </div>
@@ -516,9 +504,9 @@ function EmptyState(props: { onNew: () => void }) {
       <p className="max-w-sm text-center text-[12px]">
         Pick a runner directory to start a coding session — every session keeps its own context, tools, and plan.
       </p>
-      <button type="button" className="rounded-md border border-outline px-3 py-1.5 text-[13px] hover:text-ink" onClick={props.onNew}>
+      <Button type="button" variant="outline" size="compact" onClick={props.onNew}>
         New session
-      </button>
+      </Button>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Loader2 } from "lucide-react";
+import { IconButton } from "@twodb/blocks";
 import { cn } from "../../../lib/cn.js";
 
 /** Compact top toolbar (legacy code-header). */
@@ -49,7 +50,6 @@ export function ChatHeaderAction({
   label,
   active = false,
   loading = false,
-  className,
   type = "button",
   ...props
 }: Omit<ComponentProps<"button">, "children"> & {
@@ -59,21 +59,16 @@ export function ChatHeaderAction({
   loading?: boolean;
 }) {
   return (
-    <button
+    <IconButton
       type={type}
-      aria-label={label}
-      title={label}
+      label={label}
+      active={active}
       aria-busy={loading || undefined}
       data-slot="chat-header-action"
       data-active={active || undefined}
-      className={cn(
-        "flex size-7 items-center justify-center rounded-md transition-colors",
-        active ? "text-success" : "text-ink-muted hover:text-ink",
-        className,
-      )}
       {...props}
     >
       {loading ? <Loader2 className="size-3.5 animate-spin" /> : icon}
-    </button>
+    </IconButton>
   );
 }

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Bot, CircleAlert, Cpu, FileText, Pause, Play, Wrench, Zap } from "lucide-react";
-import { cn } from "../../lib/cn.js";
+import { cn } from "../../lib/utils";
+import { IconButton } from "../ui/icon-button/icon-button";
 
 /** What produced the span. Drives the icon and whether the bar uses the accent color. */
 export type SpanKind = "agent" | "model" | "tool" | "io";
@@ -122,7 +123,16 @@ const SpanRow = React.memo(function SpanRow(props: {
       data-state={settled}
       data-selected={selected ? "true" : undefined}
       style={{ "--p": 1 } as React.CSSProperties}
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
       onClick={() => onSelect(span)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect(span);
+        }
+      }}
       className={cn(
         "group/row relative flex h-9 cursor-pointer items-center rounded-md px-2 transition-colors",
         "hover:bg-surface-muted/60 data-[selected=true]:bg-surface-muted data-[state=running]:bg-surface-muted/60",
@@ -400,14 +410,9 @@ export function AgentTrace({
 
       {showTransport ? (
         <div className="flex items-center gap-3 px-2 pt-1">
-          <button
-            type="button"
-            onClick={togglePlay}
-            aria-label={playing ? "Pause replay" : "Replay"}
-            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-muted text-ink transition-colors hover:bg-outline-strong"
-          >
-            {playing ? <Pause className="size-3 fill-current" /> : <Play className="size-3 translate-x-px fill-current" />}
-          </button>
+          <IconButton size="md" variant="outline" onClick={togglePlay} label={playing ? "Pause replay" : "Replay"}>
+            {playing ? <Pause className="fill-current" /> : <Play className="translate-x-px fill-current" />}
+          </IconButton>
           <div
             ref={railRef}
             role="slider"

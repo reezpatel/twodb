@@ -1,3 +1,4 @@
+import { IconButton } from "@twodb/blocks";
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useExpandToggle } from "../hooks/useExpandToggle.js";
 
@@ -6,16 +7,11 @@ export function ExpandToggle({ className = "" }: { className?: string }) {
   const { expanded, toggle } = useExpandToggle();
   const label = expanded ? "Collapse all blocks" : "Expand all blocks";
   return (
-    <button
-      type="button"
+    <IconButton label={label} size="md"
       data-slot="expand-toggle"
-      aria-label={label}
       aria-pressed={expanded}
-      title={`${label} (O)`}
-      onClick={toggle}
-      className={`rounded-md p-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink ${expanded ? "bg-surface-muted text-ink" : ""} ${className}`}
-    >
-      {expanded ? <ChevronsDownUp className="size-4" /> : <ChevronsUpDown className="size-4" />}
-    </button>
+      onClick={toggle}>
+{expanded ? <ChevronsDownUp /> : <ChevronsUpDown />}
+</IconButton>
   );
 }

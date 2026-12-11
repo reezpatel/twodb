@@ -1,22 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import {
-  Plus,
-  Bot,
-  Settings,
-  LogOut,
-  SquareTerminal,
-  MessageCircle,
-  FolderPlus,
-  Pencil,
-  Search,
-  ChevronRight,
-  Archive,
-  Check,
-  MoreHorizontal,
-  Trash2,
-  Minus,
-  Loader2,
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Bot, Settings, LogOut, SquareTerminal, MessageCircle, FolderPlus, Pencil, Search, Archive } from "lucide-react";
+import { AgentGroup, SessionGroup, SessionRow, SidebarEmpty, SidebarFrame, SidebarHint, SidebarRow, SidebarScroll, type SessionGroupAction } from "@twodb/blocks";
 import {
   artisanClient,
   type AgentInfo,
@@ -156,254 +140,119 @@ export function Sidebar(props: SidebarProps) {
 
   if (props.overlay && !props.open) return null;
 
+  const headerActions: SessionGroupAction[] =
+    tab === "sessions"
+      ? [
+          { label: "Add directory", icon: <FolderPlus />, onClick: props.onAddDirectory },
+          { label: "Search sessions", icon: <Search />, onClick: () => setSearchOpen(true) },
+        ]
+      : tab === "chat"
+        ? []
+        : [{ label: "New agent", icon: <Plus />, onClick: props.onNewAgent }];
+
+  const renderRow = (s: SessionInfo) => (
+    <SessionRow
+      key={s.id}
+      session={{ id: s.id, title: s.title, status: s.status, marker: s.marker, archived: !!s.archivedAt }}
+      active={s.id === props.activeSessionId}
+      onOpen={() => props.onOpenSession(s)}
+      onRename={(t) => void props.onRenameSession(s, t)}
+      onMark={(m) => void props.onMarkSession(s, m)}
+      onArchive={(archived) => void props.onArchiveSession(s, archived)}
+      onDelete={() => {
+        if (window.confirm(`Delete "${s.title}"?`)) void props.onDeleteSession(s);
+      }}
+    />
+  );
+
   return (
-    <>
-      {props.overlay ? <div aria-hidden className="fixed inset-0 z-40 bg-black/50" onClick={props.onClose} /> : null}
-      <div
-        className={props.overlay ? "fixed inset-y-0 left-0 z-50 flex min-h-0 bg-paper shadow-xl" : "flex h-full min-h-0 shrink-0"}
-        style={{ width: props.overlay ? "min(85vw, 320px)" : width }}
-      >
-        <div className="flex h-full min-h-0 w-full flex-col border-r border-outline/50 bg-card/50 p-3">
-          <div className="flex shrink-0 items-center justify-between gap-2 px-1 pb-2">
-            <span className="min-w-0 flex-1 truncate px-1.5 font-sans text-[13px] font-medium text-ink">
-              {tab === "agents" ? "Agents" : tab === "chat" ? "Chat" : "Sessions"}
-            </span>
-            {tab === "sessions" ? (
-              <>
-                <button
-                  type="button"
-                  aria-label="Add directory"
-                  title="Add directory"
-                  onClick={props.onAddDirectory}
-                  className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-paper-grid hover:text-ink"
-                >
-                  <FolderPlus className="size-4" strokeWidth={1.5} />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Search sessions"
-                  title="Search sessions"
-                  onClick={() => setSearchOpen(true)}
-                  className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-paper-grid hover:text-ink"
-                >
-                  <Search className="size-4" strokeWidth={1.5} />
-                </button>
-              </>
-            ) : tab === "chat" ? null : (
-              <button
-                type="button"
-                aria-label="New agent"
-                title="New agent"
-                onClick={props.onNewAgent}
-                className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-paper-grid hover:text-ink"
-              >
-                <Plus className="size-4" strokeWidth={1.5} />
-              </button>
-            )}
-          </div>
-          <div role="tablist" className="mb-2 flex shrink-0 gap-1 rounded-[8px] bg-paper-grid/60 p-0.5">
-            {SIDEBAR_TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                aria-label={t.label}
-                title={t.label}
-                onClick={() => setTab(t.id)}
-                className={`flex h-7 flex-1 items-center justify-center rounded-[6px] transition-colors ${tab === t.id ? "bg-stone text-ink" : "text-muted-foreground hover:text-ink"}`}
-              >
-                <t.icon className="size-4" strokeWidth={1.5} />
-              </button>
-            ))}
-          </div>
-          <SessionSearchDialog
-            open={searchOpen}
-            sessions={searchable}
-            agents={props.agents}
-            onClose={() => setSearchOpen(false)}
-            onSelect={props.onOpenSession}
-          />
-          {tab === "agents" ? (
-            <AgentList
-              agents={props.agents}
-              activeId={props.activeAgentId}
-              onEdit={props.onOpenAgent}
-              onNew={props.onNewAgent}
-              onDelete={props.onDeleteAgent}
+    <SidebarFrame
+      title={tab === "agents" ? "Agents" : tab === "chat" ? "Chat" : "Sessions"}
+      actions={headerActions}
+      tabs={SIDEBAR_TABS.map((t) => ({ value: t.id, label: t.label, icon: <t.icon className="size-4" strokeWidth={1.5} /> }))}
+      tab={tab}
+      onTabChange={(t) => setTab(t as SidebarTab)}
+      overlay={props.overlay}
+      width={width}
+      onClose={props.onClose}
+      footer={
+        <>
+          {tab === "sessions" || tab === "chat" ? (
+            <SidebarRow
+              icon={<Archive />}
+              label="Archive"
+              active={archiveMode}
+              badge={archiveMode ? "✓" : undefined}
+              title={archiveMode ? "Showing archived sessions — click to show active" : "Show archived sessions"}
+              onClick={() => setArchiveMode((v) => !v)}
             />
           ) : null}
-          {tab === "chat" ? (
-            <div className="mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {chatGroups.map((g) => (
-                <div key={g.id} className="flex flex-col">
-                  <div className="group/header flex items-center pr-1">
-                    <button
-                      type="button"
-                      className="group/title flex min-w-0 flex-1 items-center gap-1 px-2.5 pb-1 text-left"
-                      aria-expanded={!collapsed[`chat:${g.id}`]}
-                      onClick={() => toggle(`chat:${g.id}`)}
-                      title={g.name}
-                    >
-                      <span className="min-w-0 truncate font-sans text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/50 transition-colors group-hover/title:text-muted-foreground">
-                        {g.name}
-                      </span>
-                      <ChevronRight
-                        className={`size-3 shrink-0 text-muted-foreground/40 opacity-0 transition-all group-hover/title:opacity-100 ${collapsed[`chat:${g.id}`] ? "" : "rotate-90"}`}
-                        strokeWidth={2}
-                      />
-                    </button>
-                    {g.id !== "_other" ? (
-                      <button
-                        type="button"
-                        aria-label={`New chat in ${g.name}`}
-                        title="New chat"
-                        className="rounded-sm p-1 text-muted-foreground opacity-100 transition-opacity hover:bg-paper-grid hover:text-ink md:opacity-0 md:focus-visible:opacity-100 md:group-hover/header:opacity-100"
-                        onClick={() => props.onNewChat(g.id)}
-                      >
-                        <Plus className="size-3.5" />
-                      </button>
-                    ) : null}
-                  </div>
-                  {collapsed[`chat:${g.id}`] ? null : (
-                    <div className="flex flex-col gap-0.5">
-                      {g.chats.map((s) => (
-                        <SessionRow key={s.id} session={s} active={s.id === props.activeSessionId} {...props} />
-                      ))}
-                      {g.chats.length === 0 ? <p className="px-2.5 py-1 text-[11px] text-muted-foreground/60">no chats yet</p> : null}
-                    </div>
-                  )}
-                </div>
-              ))}
-              {chatGroups.length === 0 ? (
-                <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-                  <div className="flex size-10 items-center justify-center rounded-full bg-surface-muted text-ink-muted">
-                    {archiveMode ? <Archive className="size-5" /> : <MessageCircle className="size-5" />}
-                  </div>
-                  <p className="text-sm font-medium tracking-wide">{archiveMode ? "Nothing archived" : "No spaces"}</p>
-                  <p className="text-sm leading-relaxed text-ink-muted">
-                    {archiveMode ? "Chats you archive will appear here" : "Chats live in a space — none is available to you yet."}
-                  </p>
-                </div>
-              ) : null}
-            </div>
+          <SidebarRow icon={<Settings />} label="Settings" title="Settings" onClick={props.onOpenSettings} />
+          {props.onSignOut ? <SidebarRow icon={<LogOut />} label="Sign out" title={props.userName ? `Sign out ${props.userName}` : "Sign out"} onClick={props.onSignOut} /> : null}
+        </>
+      }
+    >
+      <SessionSearchDialog open={searchOpen} sessions={searchable} agents={props.agents} onClose={() => setSearchOpen(false)} onSelect={props.onOpenSession} />
+      {tab === "agents" ? <AgentList agents={props.agents} activeId={props.activeAgentId} onEdit={props.onOpenAgent} onNew={props.onNewAgent} onDelete={props.onDeleteAgent} /> : null}
+      {tab === "chat" ? (
+        <SidebarScroll>
+          {chatGroups.map((g) => (
+            <SessionGroup
+              key={g.id}
+              label={g.name}
+              collapsed={!!collapsed[`chat:${g.id}`]}
+              onToggle={() => toggle(`chat:${g.id}`)}
+              actions={g.id !== "_other" ? [{ label: `New chat in ${g.name}`, title: "New chat", icon: <Plus className="size-3.5" />, onClick: () => props.onNewChat(g.id) }] : undefined}
+            >
+              {g.chats.map(renderRow)}
+              {g.chats.length === 0 ? <SidebarHint>no chats yet</SidebarHint> : null}
+            </SessionGroup>
+          ))}
+          {chatGroups.length === 0 ? (
+            <SidebarEmpty
+              icon={archiveMode ? <Archive /> : <MessageCircle />}
+              title={archiveMode ? "Nothing archived" : "No spaces"}
+              description={archiveMode ? "Chats you archive will appear here" : "Chats live in a space — none is available to you yet."}
+            />
           ) : null}
-          <div
-            className={`mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${tab !== "sessions" ? "hidden" : ""}`}
+        </SidebarScroll>
+      ) : null}
+      <SidebarScroll hidden={tab !== "sessions"}>
+        {groups.map((g) => (
+          <SessionGroup
+            key={g.key}
+            label={g.label}
+            tooltip={`${g.dir?.runner ?? ""}:${g.dir?.path ?? g.label}`}
+            collapsed={!!collapsed[g.key]}
+            onToggle={() => toggle(g.key)}
+            actions={
+              g.dir
+                ? [
+                    { label: `New session in ${g.label}`, title: "New session", icon: <Plus className="size-3.5" />, onClick: () => props.onNewSession(g.dir!) },
+                    { label: `Edit ${g.label}`, title: "Directory settings", icon: <Pencil className="size-3.5" />, onClick: () => props.onEditDirectory(g.dir!) },
+                  ]
+                : undefined
+            }
           >
-            {groups.map((g) => (
-              <div key={g.key} className="flex flex-col">
-                <div className="group/header flex items-center pr-1">
-                  <button
-                    type="button"
-                    className="group/title flex min-w-0 flex-1 items-center gap-1 px-2.5 pb-1 text-left"
-                    aria-expanded={!collapsed[g.key]}
-                    onClick={() => toggle(g.key)}
-                    title={`${g.dir?.runner ?? ""}:${g.dir?.path ?? g.label}`}
-                  >
-                    <span className="min-w-0 truncate font-sans text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/50 transition-colors group-hover/title:text-muted-foreground">
-                      {g.label}
-                    </span>
-                    <ChevronRight
-                      className={`size-3 shrink-0 text-muted-foreground/40 opacity-0 transition-all group-hover/title:opacity-100 ${collapsed[g.key] ? "" : "rotate-90"}`}
-                      strokeWidth={2}
-                    />
-                  </button>
-                  {g.dir ? (
-                    <span className="flex shrink-0 items-center text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 group-hover/header:opacity-100">
-                      <button
-                        type="button"
-                        aria-label={`New session in ${g.label}`}
-                        title="New session"
-                        className="rounded-sm p-1 hover:bg-paper-grid hover:text-ink"
-                        onClick={() => props.onNewSession(g.dir!)}
-                      >
-                        <Plus className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Edit ${g.label}`}
-                        title="Directory settings"
-                        className="rounded-sm p-1 hover:bg-paper-grid hover:text-ink"
-                        onClick={() => props.onEditDirectory(g.dir!)}
-                      >
-                        <Pencil className="size-3.5" />
-                      </button>
-                    </span>
-                  ) : null}
-                </div>
-                {collapsed[g.key] ? null : (
-                  <div className="flex flex-col gap-0.5">
-                    {g.sessions.map((s) => (
-                      <SessionRow key={s.id} session={s} active={s.id === props.activeSessionId} {...props} />
-                    ))}
-                    {g.sessions.length === 0 && !archiveMode ? <p className="px-2.5 py-1 text-[11px] text-muted-foreground/60">no sessions yet</p> : null}
-                  </div>
-                )}
-              </div>
-            ))}
-            {groups.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-                <div className="flex size-10 items-center justify-center rounded-full bg-surface-muted text-ink-muted">
-                  {archiveMode ? <Archive className="size-5" /> : <FolderPlus className="size-5" />}
-                </div>
-                <div className="flex flex-col gap-1">
-                  <p className="text-sm font-medium tracking-wide">{archiveMode ? "Nothing archived" : "No sessions yet"}</p>
-                  <p className="text-sm leading-relaxed text-ink-muted">
-                    {archiveMode ? "Sessions you archive will appear here" : "Add a project directory to start a session with an agent."}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="rounded-md border border-outline px-3 py-1 text-[12px] hover:bg-surface-muted"
-                  onClick={archiveMode ? () => setArchiveMode(false) : props.onAddDirectory}
-                >
-                  {archiveMode ? "Back to sessions" : "Add directory"}
-                </button>
-              </div>
-            ) : null}
-          </div>
-          <div className="mt-auto flex shrink-0 flex-col gap-0.5 border-t border-outline/50 pt-3">
-            {tab === "sessions" || tab === "chat" ? (
-              <NavRow
-                icon={Archive}
-                label="Archive"
-                active={archiveMode}
-                onClick={() => setArchiveMode((v) => !v)}
-                title={archiveMode ? "Showing archived sessions — click to show active" : "Show archived sessions"}
-              >
-                {archiveMode ? <Check className="size-3.5" /> : null}
-              </NavRow>
-            ) : null}
-            <NavRow icon={Settings} label="Settings" onClick={props.onOpenSettings} title="Settings" />
-            {props.onSignOut ? (
-              <NavRow icon={LogOut} label="Sign out" onClick={props.onSignOut} title={props.userName ? `Sign out ${props.userName}` : "Sign out"} />
-            ) : null}
-          </div>
-        </div>
-        {props.overlay ? null : <Handle edge="right" />}
-      </div>
-    </>
+            {g.sessions.map(renderRow)}
+            {g.sessions.length === 0 && !archiveMode ? <SidebarHint>no sessions yet</SidebarHint> : null}
+          </SessionGroup>
+        ))}
+        {groups.length === 0 ? (
+          <SidebarEmpty
+            icon={archiveMode ? <Archive /> : <FolderPlus />}
+            title={archiveMode ? "Nothing archived" : "No sessions yet"}
+            description={archiveMode ? "Sessions you archive will appear here" : "Add a project directory to start a session with an agent."}
+            actionLabel={archiveMode ? "Back to sessions" : "Add directory"}
+            onAction={archiveMode ? () => setArchiveMode(false) : props.onAddDirectory}
+          />
+        ) : null}
+      </SidebarScroll>
+    </SidebarFrame>
   );
 }
 
-/** Marker badges: a tiny colored pill with the 2-letter code on the row, same dot in the menu.
- * Faded backgrounds so they read as markers, not buttons. */
-const MARKERS: Array<{ id: "ip" | "do" | "at" | "re" | "ho"; label: string; hint: string; badge: string; dot: string }> = [
-  { id: "ip", label: "IP", hint: "In progress", badge: "bg-info/15 text-info", dot: "bg-info" },
-  { id: "re", label: "RE", hint: "Review", badge: "bg-ion-deep/15 text-ion-deep", dot: "bg-ion-deep" },
-  { id: "ho", label: "HO", hint: "Hold", badge: "bg-ink-muted/15 text-ink-muted", dot: "bg-ink-muted" },
-  { id: "do", label: "DO", hint: "Done", badge: "bg-success/15 text-success", dot: "bg-success" },
-  { id: "at", label: "AT", hint: "Attention", badge: "bg-warning/15 text-warning", dot: "bg-warning" },
-];
-
-function markerOf(s: SessionInfo) {
-  return MARKERS.find((m) => m.id === s.marker) ?? null;
-}
-
-/** Sidebar order within a group: unmarked first (needs triage), then AT,
- * IP, RE, HO — DO (completed) always sinks to the bottom. Ties keep the
- * session with the latest user message on top (viewing never reorders). */
+/** Sidebar order within a group: unmarked first (needs triage), then AT, IP, RE, HO — DO sinks to the bottom. Ties keep the latest user message on top. */
 const MARKER_RANK = new Map<string, number>([
   ["at", 1],
   ["ip", 2],
@@ -419,150 +268,6 @@ function markerRank(s: SessionInfo): number {
 function byMarkerThenRecency(a: SessionInfo, b: SessionInfo): number {
   const r = markerRank(a) - markerRank(b);
   return r !== 0 ? r : (b.activityAt ?? b.createdAt).localeCompare(a.activityAt ?? a.createdAt);
-}
-
-const STATUS: Record<"attention" | "waiting" | "running", { label: string; hint: string; cls: string }> = {
-  attention: { label: "Needs attention", hint: "The agent is waiting for your answer", cls: "bg-warning/15 text-warning" },
-  waiting: { label: "Waiting", hint: "Finished — you haven't looked at it yet", cls: "bg-ion-deep/15 text-ion-deep" },
-  running: { label: "Running", hint: "The agent is working", cls: "bg-info/15 text-info" },
-};
-
-/** One of: needs attention > waiting > running (the server already picks the highest). */
-function StatusIndicator({ status }: { status: SessionInfo["status"] }) {
-  if (!status) return null;
-  const s = STATUS[status];
-  return (
-    <span title={s.hint} className={`flex shrink-0 items-center gap-1 rounded px-1 py-px text-[9px] font-semibold leading-tight tracking-wide ${s.cls}`}>
-      {status === "running" ? <Loader2 className="size-2.5 animate-spin" aria-hidden /> : <span aria-hidden className="size-1.5 rounded-full bg-current" />}
-      {s.label}
-    </span>
-  );
-}
-
-function SessionRow(props: SidebarProps & { session: SessionInfo; active: boolean }) {
-  const { session: s, active } = props;
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState(s.title);
-  const archived = !!s.archivedAt;
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  const commit = async () => {
-    setEditing(false);
-    const t = title.trim();
-    if (t && t !== s.title) await props.onRenameSession(s, t);
-    else setTitle(s.title);
-  };
-
-  if (editing) {
-    return (
-      <input
-        autoFocus
-        value={title}
-        className="my-0.5 h-7 w-full rounded-md bg-surface-muted px-2 text-[13px] outline-none"
-        onChange={(e) => setTitle(e.target.value)}
-        onBlur={() => void commit()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") void commit();
-          if (e.key === "Escape") {
-            setTitle(s.title);
-            setEditing(false);
-          }
-        }}
-      />
-    );
-  }
-
-  const act = "rounded-sm p-0.5 text-ink-muted/60 hover:bg-surface-muted hover:text-ink";
-  return (
-    <div
-      className={`group flex items-center gap-2 rounded-[8px] pl-2.5 pr-1 font-sans text-[13px] font-light transition-colors ${
-        active ? "bg-stone text-ink" : "text-muted-foreground hover:bg-paper-grid hover:text-ink"
-      }`}
-    >
-      <button
-        type="button"
-        onClick={() => props.onOpenSession(s)}
-        className="flex min-w-0 flex-1 items-center gap-1.5 truncate py-[7px] text-left leading-none"
-        title={s.title}
-      >
-        <span className="min-w-0 flex-1 truncate">{s.title}</span>
-        <StatusIndicator status={s.status} />
-        {markerOf(s) ? (
-          <span title={markerOf(s)!.hint} className={`shrink-0 rounded px-1 py-px text-[9px] font-semibold leading-tight tracking-wide ${markerOf(s)!.badge}`}>
-            {markerOf(s)!.label}
-          </span>
-        ) : null}
-      </button>
-      <div className="relative shrink-0">
-        <button
-          type="button"
-          title="Session options"
-          aria-label="Session options"
-          className={`${act} ${menuOpen ? "" : "opacity-0 group-hover:opacity-100"}`}
-          onClick={() => setMenuOpen((v) => !v)}
-        >
-          <MoreHorizontal className="size-3.5" />
-        </button>
-        {menuOpen ? (
-          <>
-            <div className="fixed inset-0 z-40" onMouseDown={() => setMenuOpen(false)} />
-            <div className="absolute right-0 top-full z-50 mt-1 w-36 rounded-md border border-outline bg-surface p-1 shadow-lg">
-              <MenuItem
-                icon={Pencil}
-                label="Rename"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setTitle(s.title);
-                  setEditing(true);
-                }}
-              />
-              <div className="my-1 border-t border-outline/60" />
-              <span className="px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/50">Marker</span>
-              {MARKERS.map((m) => (
-                <MenuItem
-                  key={m.id}
-                  dotCls={m.dot}
-                  label={`${m.label} — ${m.hint}`}
-                  active={s.marker === m.id}
-                  onClick={() => {
-                    setMenuOpen(false);
-                    void props.onMarkSession(s, s.marker === m.id ? null : m.id);
-                  }}
-                />
-              ))}
-              <MenuItem
-                icon={Minus}
-                label="None"
-                active={!s.marker}
-                onClick={() => {
-                  setMenuOpen(false);
-                  void props.onMarkSession(s, null);
-                }}
-              />
-              <div className="my-1 border-t border-outline/60" />
-              <MenuItem
-                icon={Archive}
-                label={archived ? "Unarchive" : "Archive"}
-                onClick={() => {
-                  setMenuOpen(false);
-                  void props.onArchiveSession(s, !archived);
-                }}
-              />
-              <MenuItem
-                icon={Trash2}
-                label="Delete"
-                danger
-                onClick={() => {
-                  setMenuOpen(false);
-                  if (window.confirm(`Delete "${s.title}"?`)) void props.onDeleteSession(s);
-                }}
-              />
-            </div>
-          </>
-        ) : null}
-      </div>
-    </div>
-  );
 }
 
 /** Agents grouped by type (custom types first, auto-created directory agents last). */
@@ -585,101 +290,33 @@ function AgentList(props: {
       .sort(([a], [b]) => Number(a === "directory") - Number(b === "directory") || a.localeCompare(b))
       .map(([type, list]) => ({ type, list: list.sort((x, y) => x.name.localeCompare(y.name)) }));
   }, [props.agents]);
+  const byId = useMemo(() => new Map(props.agents.map((a) => [a.id, a])), [props.agents]);
 
   return (
-    <div className="mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <SidebarScroll>
       {groups.map((g) => (
-        <div key={g.type} className="flex flex-col gap-0.5">
-          <span className="px-2.5 pb-1 font-sans text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/50">{g.type.replace(/_/g, " ")}</span>
-          {g.list.map((a) => (
-            <div
-              key={a.id}
-              className={`group flex items-center rounded-[8px] pr-1 transition-colors ${props.activeId === a.id ? "bg-stone text-ink" : "text-muted-foreground hover:bg-paper-grid hover:text-ink"}`}
-            >
-              <button
-                type="button"
-                onClick={() => props.onEdit(a)}
-                title={a.description || a.name}
-                className="flex min-w-0 flex-1 items-center py-[7px] pl-2.5 text-left font-sans text-[13px] font-light leading-none"
-              >
-                <span className="min-w-0 flex-1 truncate">{a.name}</span>
-                {a.directory ? (
-                  <span className="ml-2 max-w-[40%] shrink-0 truncate text-[11px] text-muted-foreground/50">
-                    {a.directory.split("/").filter(Boolean).pop()}
-                  </span>
-                ) : null}
-              </button>
-              {a.type !== "directory" ? (
-                <button
-                  type="button"
-                  aria-label={`Delete ${a.name}`}
-                  title="Delete agent"
-                  onClick={() => {
-                    if (confirm(`Delete agent "${a.name}"?`)) void props.onDelete(a);
-                  }}
-                  className="rounded-sm p-1 opacity-0 transition-opacity hover:bg-stone hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              ) : null}
-            </div>
-          ))}
-        </div>
+        <AgentGroup
+          key={g.type}
+          heading={g.type.replace(/_/g, " ")}
+          agents={g.list.map((a) => ({
+            id: a.id,
+            name: a.name,
+            description: a.description,
+            hint: a.directory ? a.directory.split("/").filter(Boolean).pop() : undefined,
+            deletable: a.type !== "directory",
+          }))}
+          activeId={props.activeId}
+          onOpen={(id) => props.onEdit(byId.get(id)!)}
+          onDelete={(id) => {
+            const a = byId.get(id)!;
+            if (confirm(`Delete agent "${a.name}"?`)) void props.onDelete(a);
+          }}
+        />
       ))}
       {groups.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-          <p className="text-sm leading-relaxed text-ink-muted">No agents yet. Directory agents appear after the first session in a directory.</p>
-          <button type="button" className="rounded-md border border-outline px-3 py-1 text-[12px] hover:bg-surface-muted" onClick={props.onNew}>
-            New agent
-          </button>
-        </div>
+        <SidebarEmpty icon={<Bot />} title="No agents yet" description="Directory agents appear after the first session in a directory." actionLabel="New agent" onAction={props.onNew} />
       ) : null}
-    </div>
-  );
-}
-
-function MenuItem(props: { icon?: typeof Bot; label: string; onClick: () => void; danger?: boolean; active?: boolean; iconCls?: string; dotCls?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={props.onClick}
-      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] hover:bg-surface-muted ${props.danger ? "text-red-500" : "text-ink"}`}
-    >
-      {props.dotCls ? (
-        <span className={`size-2.5 shrink-0 rounded-full ${props.dotCls}`} />
-      ) : props.icon ? (
-        <props.icon className={`size-3.5 ${props.iconCls ?? ""}`} />
-      ) : null}
-      <span className="min-w-0 flex-1">{props.label}</span>
-      {props.active ? <Check className="size-3 shrink-0 text-info" /> : null}
-    </button>
-  );
-}
-
-/** Same row anatomy as blocks' NavItem (dispatch sidenav). */
-function NavRow(props: { icon: typeof Bot; label: string; onClick: () => void; active?: boolean; title?: string; shortcut?: string; children?: ReactNode }) {
-  return (
-    <button
-      type="button"
-      title={props.title}
-      onClick={props.onClick}
-      className={`group flex w-full items-center justify-between gap-2 rounded-[8px] py-[7px] pl-2.5 pr-2 text-left outline-none transition-colors ${
-        props.active ? "bg-stone text-ink" : "text-muted-foreground hover:bg-paper-grid hover:text-ink"
-      }`}
-    >
-      <span className="flex min-w-0 items-center gap-2.5">
-        <props.icon className={`size-4 shrink-0 ${props.active ? "text-ink" : "text-muted-foreground/80 group-hover:text-ink/80"}`} strokeWidth={1.5} />
-        <span className="truncate font-sans text-[13px] font-light leading-none">{props.label}</span>
-      </span>
-      <span className="flex shrink-0 items-center gap-1.5">
-        {props.shortcut ? (
-          <kbd className="hidden h-5 items-center rounded-[4px] border border-outline bg-paper px-1.5 font-mono text-[10px] leading-none text-muted-foreground group-hover:inline-flex">
-            {props.shortcut}
-          </kbd>
-        ) : null}
-        {props.children}
-      </span>
-    </button>
+    </SidebarScroll>
   );
 }
 

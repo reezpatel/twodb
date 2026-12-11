@@ -1,5 +1,5 @@
 import { FileCode2, Terminal, Trash2, Sparkles } from "lucide-react";
-import { cn } from "../../../lib/cn.js";
+import { Button } from "@twodb/blocks";
 import { fuzzyScore } from "../../../lib/fuzzy.js";
 
 export interface SlashCommandItem {
@@ -66,20 +66,23 @@ export function SlashPopup(props: {
         return (
           <div key={item.id}>
             {header ? <p className="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">{header}</p> : null}
-            <button
+            <Button
               type="button"
               role="option"
               aria-selected={i === props.activeIndex}
-              className={cn("flex w-full items-center gap-2 px-2.5 py-1.5 text-left", i === props.activeIndex ? "bg-surface-muted" : "")}
+              variant={i === props.activeIndex ? "soft" : "ghost"}
+              size="compact"
+              width="full"
+              align="start"
               onMouseEnter={() => props.onHover(i)}
               onClick={() => props.onPick(i)}
             >
               <Icon className="size-3.5 shrink-0 text-ink-muted" />
               <span className="min-w-0 flex-1">
-                <span className={cn("block truncate text-[12px]", i === props.activeIndex ? "text-ink" : "text-ink")}>/{item.label}</span>
+                <span className="block truncate text-[12px] text-ink">/{item.label}</span>
                 <span className="block truncate text-[10px] text-ink-muted">{item.description}</span>
               </span>
-            </button>
+            </Button>
           </div>
         );
       })}

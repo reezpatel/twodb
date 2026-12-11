@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { cn } from "../../../lib/cn.js";
+import { ToggleChip } from "@twodb/blocks";
 import type { SpaceInfo } from "../../../lib/decode-client.js";
 
 /** Pick one or more spaces (at least one stays selected). Rendered as toggle chips. */
@@ -29,20 +29,10 @@ export function SpaceMultiSelect({
       {all.map((s) => {
         const on = value.includes(s.id);
         return (
-          <button
-            key={s.id}
-            type="button"
-            disabled={disabled}
-            aria-pressed={on}
-            onClick={() => toggle(s.id)}
-            className={cn(
-              "flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] transition-colors disabled:cursor-default",
-              on ? "bg-primary/15 text-ink" : "bg-surface-muted text-ink-muted hover:text-ink",
-            )}
-          >
-            {on ? <Check className="size-3" /> : null}
+          <ToggleChip key={s.id} active={on} disabled={disabled} onClick={() => toggle(s.id)}>
+            {on ? <Check className="mr-1 inline size-3" /> : null}
             {s.name}
-          </button>
+          </ToggleChip>
         );
       })}
     </div>

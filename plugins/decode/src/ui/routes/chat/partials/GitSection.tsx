@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, GitBranch, RefreshCw } from "lucide-react";
 import { cn } from "../../../lib/cn.js";
-import { FileTree } from "../../../components/ui/file-tree.js";
+import { Button, FileTree, IconButton } from "@twodb/blocks";
 import { buildItems } from "../gitTree.js";
 import type { GitInfo } from "../hooks/useSessionSide.js";
 
@@ -28,25 +28,17 @@ export function GitSection(props: { git: GitInfo | null; refreshing: boolean; on
   return (
     <div data-slot="git-section" className="border-b last:border-b-0">
       <div className={cn("flex items-center bg-surface-muted/40", open && "border-b border-outline")}>
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          className="flex min-w-0 flex-1 items-center gap-1.5 px-3 py-2 text-left text-[13px] font-medium hover:bg-surface-muted/70"
-        >
+        <div className="min-w-0 flex-1">
+        <Button type="button" variant="ghost" size="compact" width="full" align="start" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <ChevronDown size={16} className={cn("shrink-0 text-ink-muted transition-transform", !open && "-rotate-90")} />
           <span className="truncate">{title}</span>
           {showTotals ? <Counts additions={git!.additions ?? 0} deletions={git!.deletions ?? 0} className="ml-auto" /> : null}
-        </button>
+        </Button>
+        </div>
         {isRepo ? (
-          <button
-            type="button"
-            title="Refresh"
-            aria-label="Refresh"
-            onClick={props.onRefresh}
-            className="mr-2 flex size-6 items-center justify-center rounded text-ink-muted hover:bg-surface-muted hover:text-ink"
-          >
-            <RefreshCw size={12} className={props.refreshing ? "animate-spin" : undefined} />
-          </button>
+          <IconButton label="Refresh" size="sm" onClick={props.onRefresh}>
+            <RefreshCw className={props.refreshing ? "animate-spin" : undefined} />
+          </IconButton>
         ) : null}
       </div>
       {open ? (
@@ -68,7 +60,7 @@ export function GitSection(props: { git: GitInfo | null; refreshing: boolean; on
                 ) : null}
               </div>
               {files.length === 0 ? <p className="px-3 py-1 text-sm text-ink-muted">No changes — working tree clean.</p> : null}
-              {files.length > 0 ? <FileTree bare title="Changed files" items={items} selectedId={selected} onSelect={setSelected} className="px-1" /> : null}
+              {files.length > 0 ? <FileTree bare title="Changed files" items={items} selectedId={selected} onSelect={setSelected} /> : null}
             </>
           )}
         </div>

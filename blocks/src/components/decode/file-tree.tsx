@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ChevronRight, File, FileCode2, Folder, FolderOpen } from "lucide-react";
-import { cn } from "../../lib/cn.js";
+import { cn } from "../../lib/utils";
 
 export interface FileTreeItem {
   id: string;

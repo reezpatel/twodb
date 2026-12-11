@@ -149,15 +149,12 @@ export function AgentWizard(props: AgentWizardProps) {
                 <Label>Type</Label>
                 <div className="grid gap-1.5">
                   {TYPES.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setType(t.id)}
-                      className={`flex flex-col rounded-lg px-3 py-2 text-left transition-colors ${type === t.id ? "bg-primary/15" : "bg-surface-muted/40 hover:bg-surface-muted"}`}
-                    >
-                      <span className="text-[13px] font-medium text-ink">{t.label}</span>
-                      <span className="text-[11px] text-ink-muted">{t.hint}</span>
-                    </button>
+                    <Button key={t.id} type="button" variant={type === t.id ? "soft" : "ghost"} size="compact" width="full" align="start" onClick={() => setType(t.id)}>
+                      <span className="flex flex-col">
+                        <span className="text-[13px] font-medium text-ink">{t.label}</span>
+                        <span className="text-[11px] text-ink-muted">{t.hint}</span>
+                      </span>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -184,7 +181,7 @@ export function AgentWizard(props: AgentWizardProps) {
           {current === "Runner" ? (
             <div className="flex flex-col gap-3">
               <label className="flex items-start gap-2.5 rounded-lg bg-surface-muted/40 px-3 py-2.5">
-                <Checkbox className="mt-0.5" checked={inheritRunner} onCheckedChange={(v) => setInheritRunner(Boolean(v))} />
+                <span className="mt-0.5"><Checkbox checked={inheritRunner} onCheckedChange={(v) => setInheritRunner(Boolean(v))} /></span>
                 <span>
                   <span className="block text-[13px] font-medium text-ink">Inherit runner and directory</span>
                   <span className="block text-[12px] text-ink-muted">
@@ -216,7 +213,7 @@ export function AgentWizard(props: AgentWizardProps) {
           {current === "Model" ? (
             <div className="flex flex-col gap-4">
               <label className="flex items-start gap-2.5 rounded-lg bg-surface-muted/40 px-3 py-2.5">
-                <Checkbox className="mt-0.5" checked={inheritModel} onCheckedChange={(v) => setInheritModel(Boolean(v))} />
+                <span className="mt-0.5"><Checkbox checked={inheritModel} onCheckedChange={(v) => setInheritModel(Boolean(v))} /></span>
                 <span>
                   <span className="block text-[13px] font-medium text-ink">Use the calling session's model</span>
                   <span className="block text-[12px] text-ink-muted">Uncheck to always use a specific model.</span>

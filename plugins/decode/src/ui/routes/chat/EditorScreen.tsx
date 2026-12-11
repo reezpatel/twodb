@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Code2, Download, MonitorX, Loader2 } from "lucide-react";
 import { rpc } from "../../lib/decode-client.js";
 import { getHost } from "../../lib/host.js";
+import { Button } from "@twodb/blocks";
 
 type EditorState = "starting" | "not_installed" | "installing" | "idle" | "ready" | "unsupported" | "error";
 
@@ -90,13 +91,9 @@ export function EditorScreen(props: { sessionId: string }) {
             The editor runs on the runner as a local <code>code-server</code> process — downloaded as a standalone tarball (~60MB, no admin rights needed) on
             first use.
           </p>
-          <button
-            type="button"
-            onClick={() => void install()}
-            className="flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-[13px] font-medium text-primary-foreground"
-          >
+          <Button type="button" size="compact" onClick={() => void install()}>
             <Download size={13} /> Install on runner
-          </button>
+          </Button>
         </>
       ) : status.state === "installing" || status.state === "idle" || status.state === "starting" ? (
         <>
@@ -114,9 +111,9 @@ export function EditorScreen(props: { sessionId: string }) {
           <p className="text-sm font-medium text-destructive">Editor failed to start</p>
           {status.error ? <p className="max-w-md break-all text-xs text-ink-muted">{status.error}</p> : null}
           {error ? <p className="max-w-sm text-xs text-ink-muted">{error}</p> : null}
-          <button type="button" onClick={() => void refresh()} className="text-[13px] text-info hover:underline">
+          <Button type="button" variant="accent" size="compact" onClick={() => void refresh()}>
             Retry
-          </button>
+          </Button>
         </>
       )}
     </div>

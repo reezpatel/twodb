@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { Orb, type OrbLook } from "../../../components/ui/thinking-orbs.js";
+import { Orb, type OrbLook } from "@twodb/blocks";
 import { cn } from "../../../lib/cn.js";
 
 const COMPACTING: OrbLook = { state: "compacting" };

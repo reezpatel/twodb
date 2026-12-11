@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { Button, IconButton, Textarea } from "@twodb/blocks";
 import { ArrowUp } from "lucide-react";
 import { cn } from "../../../lib/cn.js";
 
@@ -20,10 +21,13 @@ export function ChatComposer({ busy = false, className, ...props }: ComponentPro
 
 export function ChatComposerInput({ className, ...props }: ComponentProps<"textarea">) {
   return (
-    <textarea
+    <Textarea
       data-slot="chat-composer-input"
       rows={1}
-      className={cn("max-h-48 min-h-6 w-full resize-none bg-transparent px-1.5 py-1 text-sm outline-none placeholder:text-ink-muted", className)}
+      appearance="bare"
+      height="auto"
+      resize="none"
+      className={className}
       {...props}
     />
   );
@@ -76,14 +80,14 @@ export function ChatComposerRichInput({ className, tokens, value, ...props }: Co
         )}
         {"\n"}
       </div>
-      <textarea
+      <Textarea
         data-slot="chat-composer-input"
         rows={1}
         value={value}
-        className={cn(
-          "col-start-1 row-start-1 min-h-6 w-full resize-none overflow-hidden whitespace-pre-wrap break-words bg-transparent outline-none placeholder:text-ink-muted",
-          INPUT_BOX,
-        )}
+        appearance="bare"
+        height="auto"
+        resize="none"
+        className="col-start-1 row-start-1 px-1.5 py-1 text-sm leading-5 overflow-hidden whitespace-pre-wrap break-words"
         {...props}
       />
     </div>
@@ -99,36 +103,20 @@ export function ChatComposerSpacer() {
 }
 
 /** Round send button (legacy look). */
-export function ChatComposerSend({ className, ...props }: ComponentProps<"button">) {
+export function ChatComposerSend(props: ComponentProps<"button">) {
   return (
-    <button
-      type="button"
-      data-slot="chat-composer-send"
-      className={cn(
-        "flex size-7 items-center justify-center rounded-full bg-primary md:size-8 text-primary-foreground transition-all hover:opacity-90 disabled:opacity-40",
-        className,
-      )}
-      {...props}
-    >
-      <ArrowUp className="size-3.5 md:size-4" />
-    </button>
+    <IconButton type="button" label="Send message" variant="floating" size="lg" data-slot="chat-composer-send" {...props}>
+      <ArrowUp />
+    </IconButton>
   );
 }
 
 /** Outline "Stop Esc" pill. */
-export function ChatComposerStop({ label = "Stop", keyLabel = "Esc", className, ...props }: ComponentProps<"button"> & { label?: string; keyLabel?: string }) {
+export function ChatComposerStop({ label = "Stop", keyLabel = "Esc", ...props }: ComponentProps<"button"> & { label?: string; keyLabel?: string }) {
   return (
-    <button
-      type="button"
-      data-slot="chat-composer-stop"
-      className={cn(
-        "flex h-7 items-center rounded-full border px-2.5 pr-1.5 text-xs md:h-8 md:px-3 md:pr-2 md:text-sm text-ink transition-colors hover:bg-surface-muted",
-        className,
-      )}
-      {...props}
-    >
+    <Button type="button" variant="outline" size="compact" data-slot="chat-composer-stop" {...props}>
       {label}
       <kbd className="ml-1.5 rounded border border-outline px-1 py-0 font-mono text-[0.65rem] text-ink-muted">{keyLabel}</kbd>
-    </button>
+    </Button>
   );
 }

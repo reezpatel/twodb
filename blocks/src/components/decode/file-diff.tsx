@@ -1,6 +1,8 @@
 import * as React from "react";
 import { Check, ChevronRight, Copy, FileCode2, FileText } from "lucide-react";
-import { cn } from "../../lib/cn.js";
+import { cn } from "../../lib/utils";
+import { Checkbox } from "../ui/form/checkbox";
+import { IconButton } from "../ui/icon-button/icon-button";
 
 export interface DiffLine {
   content: string;
@@ -17,7 +19,7 @@ export interface DiffHunk {
   lines: DiffLine[];
 }
 
-export interface FileDiffProps extends Omit<React.ComponentProps<"figure">, "onCopy"> {
+export interface DecodeFileDiffProps extends Omit<React.ComponentProps<"figure">, "onCopy"> {
   filename: string;
   hunks: DiffHunk[];
   additions?: number;
@@ -96,7 +98,7 @@ function SplitRow({ p, wrap }: { p: SplitPair; wrap: boolean }) {
 }
 
 /** Card-style per-file diff: collapsible header with +/−, copy patch, viewed toggle; hunks with gap markers. */
-export function FileDiff({
+export function DecodeFileDiff({
   filename,
   hunks,
   additions,
@@ -110,7 +112,7 @@ export function FileDiff({
   emptyMessage,
   className,
   ...props
-}: FileDiffProps) {
+}: DecodeFileDiffProps) {
   const bodyId = React.useId();
   const all = React.useMemo(() => hunks.flatMap((h) => h.lines), [hunks]);
   const added = additions ?? all.filter((l) => l.type === "addition").length;
@@ -142,8 +144,6 @@ export function FileDiff({
     setCopied(true);
   };
 
-  const iconButton =
-    "flex size-6 items-center justify-center rounded-md text-ink-muted outline-none transition-colors hover:bg-surface-muted hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/20";
   const isCode = /\.(tsx?|jsx?|json|css|html|py|rs|go|md|sql|sh|ya?ml)$/i.test(filename);
 
   return (
@@ -154,16 +154,15 @@ export function FileDiff({
       {...props}
     >
       <figcaption className="flex h-10 items-center gap-2 pl-1.5 pr-2 text-xs leading-5">
-        <button
-          type="button"
+        <IconButton
+          size="sm"
           aria-controls={bodyId}
           aria-expanded={open}
-          aria-label={open ? `Collapse ${filename}` : `Expand ${filename}`}
-          className={iconButton}
+          label={open ? `Collapse ${filename}` : `Expand ${filename}`}
           onClick={() => setOpen((v) => !v)}
         >
-          <ChevronRight className={cn("size-3.5 transition-transform duration-200", open && "rotate-90")} />
-        </button>
+          <ChevronRight className={cn("transition-transform duration-200", open && "rotate-90")} />
+        </IconButton>
         {isCode ? <FileCode2 aria-hidden="true" className="size-4 shrink-0" /> : <FileText aria-hidden="true" className="size-4 shrink-0" />}
         <span className={cn("min-w-0 truncate font-mono text-ink transition-opacity", isViewed && "opacity-60")} title={filename}>
           {filename}
@@ -171,11 +170,11 @@ export function FileDiff({
         <span className="ml-auto tabular-nums text-success">+{added}</span>
         <span className="tabular-nums text-destructive">−{removed}</span>
         {actions}
-        <button type="button" aria-label={copied ? "Copied" : "Copy patch"} title={copied ? "Copied" : "Copy patch"} className={iconButton} onClick={copy}>
-          {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-        </button>
+        <IconButton size="sm" label={copied ? "Copied" : "Copy patch"} onClick={copy}>
+          {copied ? <Check className="text-success" /> : <Copy />}
+        </IconButton>
         <label className="flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 transition-colors hover:bg-surface-muted">
-          <input type="checkbox" checked={isViewed} onChange={toggleViewed} className="size-3.5 accent-current" />
+          <Checkbox checked={isViewed} onCheckedChange={toggleViewed} />
           Viewed
         </label>
       </figcaption>
@@ -214,4 +213,4 @@ export function FileDiff({
   );
 }
 
-export default FileDiff;
+export default DecodeFileDiff;

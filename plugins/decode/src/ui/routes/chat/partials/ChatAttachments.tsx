@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { FileAudio, FileText, FileVideo, Paperclip, X } from "lucide-react";
 import { rpc } from "../../../lib/decode-client.js";
-import { MessageQueue } from "@twodb/blocks";
+import { Button, IconButton, MessageQueue } from "@twodb/blocks";
 import { cn } from "../../../lib/cn.js";
 import { fuzzyFilter } from "../../../lib/fuzzy.js";
 
@@ -19,14 +19,9 @@ export function AttachmentChips(props: { items: Array<{ path: string; uploaded?:
         >
           <Paperclip className="size-3 shrink-0" />
           <span className="truncate">{item.uploaded ? (item.name ?? item.path.split("/").pop()) : item.path}</span>
-          <button
-            type="button"
-            aria-label={`Remove attachment ${item.path}`}
-            className="shrink-0 text-ink-muted hover:text-destructive"
-            onClick={() => props.onRemove(item.path)}
-          >
-            <X className="size-3" />
-          </button>
+          <IconButton label={`Remove attachment ${item.path}`} variant="danger" size="sm" onClick={() => props.onRemove(item.path)}>
+            <X />
+          </IconButton>
         </span>
       ))}
     </div>
@@ -50,20 +45,20 @@ export function MentionPopup(props: {
       className="absolute bottom-full left-0 z-40 mb-1 max-h-56 w-80 overflow-y-auto rounded-md border border-outline bg-surface shadow-lg"
     >
       {matches.map((f, i) => (
-        <button
+        <Button
           key={f}
           type="button"
           role="option"
           aria-selected={i === props.activeIndex}
-          className={cn(
-            "block w-full truncate px-2.5 py-1 text-left font-mono text-[12px]",
-            i === props.activeIndex ? "bg-surface-muted text-ink" : "text-ink-muted",
-          )}
+          variant={i === props.activeIndex ? "soft" : "ghost"}
+          size="compact"
+          width="full"
+          align="start"
           onMouseEnter={() => props.onHover(i)}
           onClick={() => props.onPick(i)}
         >
-          {f}
-        </button>
+          <code className="truncate">{f}</code>
+        </Button>
       ))}
     </div>
   );
@@ -146,21 +141,16 @@ function AttachmentChip({ sessionId, a }: { sessionId: string; a: SentAttachment
 
   if (isImage && thumb) {
     return (
-      <button type="button" title={title} onClick={() => void open()} className="overflow-hidden rounded-md border border-outline bg-surface">
+      <Button type="button" variant="outline" size="xs" title={title} onClick={() => void open()}>
         <img src={thumb} alt={a.name} className="max-h-24 max-w-40 object-cover" />
-      </button>
+      </Button>
     );
   }
   return (
-    <button
-      type="button"
-      title={title}
-      onClick={() => void open()}
-      className="flex max-w-56 items-center gap-1.5 rounded-md border border-outline bg-surface px-2 py-1 text-left text-[11px] text-ink-muted hover:text-ink"
-    >
-      <Icon className="size-3.5 shrink-0" />
-      <span className="truncate">{a.name}</span>
+    <Button type="button" variant="outline" size="compact" title={title} onClick={() => void open()}>
+      <Icon />
+      <span className="max-w-40 truncate">{a.name}</span>
       {a.size != null ? <span className="shrink-0 opacity-70">{fmtSize(a.size)}</span> : null}
-    </button>
+    </Button>
   );
 }

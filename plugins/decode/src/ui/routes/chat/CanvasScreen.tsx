@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Palette, X } from "lucide-react";
-import { Markdown } from "@twodb/blocks";
+import { Markdown, IconButton, SegmentedControl } from "@twodb/blocks";
 import { rpc } from "../../lib/decode-client.js";
 
 interface CanvasDocument {
@@ -54,31 +54,21 @@ export function CanvasScreen({ sessionId, onClose, hideHeader }: { sessionId: st
           <Palette className="size-4 shrink-0 text-ink-muted" />
           <span className="text-[13px] font-medium">Canvas</span>
           {onClose ? (
-            <button
-              type="button"
-              aria-label="Back to sidebar"
-              title="Back to sidebar"
-              onClick={onClose}
-              className="ml-auto rounded-md p-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
-            >
-              <X className="size-4" />
-            </button>
+            <IconButton label="Back to sidebar" size="md"
+              onClick={onClose}>
+<X />
+</IconButton>
           ) : null}
         </div>
       )}
       {documents.length > 1 ? (
-        <div className="flex shrink-0 flex-wrap gap-1 border-b border-outline px-2 py-1.5">
-          {documents.map((document) => (
-            <button
-              key={document.id}
-              type="button"
-              onClick={() => setSelectedId(document.id)}
-              className={`flex items-center gap-1 rounded-md px-2 py-1 text-[12px] ${selected?.id === document.id ? "bg-surface-muted text-ink" : "text-ink-muted hover:bg-surface-muted/60 hover:text-ink"}`}
-            >
-              <FileText className="size-3.5 shrink-0" />
-              <span className="max-w-40 truncate">{document.title}</span>
-            </button>
-          ))}
+        <div className="shrink-0 overflow-x-auto border-b border-outline px-2 py-1.5">
+          <SegmentedControl
+            aria-label="Canvas documents"
+            value={selected?.id ?? documents[0].id}
+            options={documents.map((document) => ({ value: document.id, label: document.title, icon: <FileText />, title: document.title }))}
+            onChange={setSelectedId}
+          />
         </div>
       ) : null}
       {selected ? (

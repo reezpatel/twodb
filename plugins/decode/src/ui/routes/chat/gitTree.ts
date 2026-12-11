@@ -1,4 +1,4 @@
-import type { FileTreeItem } from "../../components/ui/file-tree.js";
+import type { FileTreeItem } from "@twodb/blocks";
 import type { GitInfo } from "./hooks/useSessionSide.js";
 
 export type GitFile = NonNullable<GitInfo["files"]>[number];

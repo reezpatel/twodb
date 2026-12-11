@@ -280,12 +280,6 @@ export { FolderTreePanel, type FolderTreePanelProps, type FolderTreeNode, type F
 // Toodle-derived
 
 // Decode-derived
-export { DecodeFileDiff, type DecodeFileDiffProps, type DiffLine, type DiffHunk } from "./components/decode/file-diff";
-export { FileTree, type FileTreeItem, type FileTreeProps } from "./components/decode/file-tree";
-export { AgentTrace, formatMs, type AgentTraceProps, type SpanKind, type SpanStatus, type TraceSpan } from "./components/decode/agent-trace";
-export { PlanList, PlanCount, PlanProgress, type PlanListProps, type PlanStep, type PlanStepStatus } from "./components/decode/plan-list";
-export { Orb, mountOrb, VARIANTS as ORB_VARIANTS, type OrbLook, type OrbState, type OrbVariant, type OrbOptions } from "./components/decode/thinking-orbs";
-export { InlineEdit } from "./components/decode/inline-edit";
 
 // Layer-derived
 
@@ -308,7 +302,6 @@ export {
   type SessionGroupAction,
   type AgentRowData,
   type SidebarFrameProps,
-} from "./components/decode/session-sidebar";
 
 // Twodoo-derived
 export { PriorityFlag, TaskCheck, TaskRow, type TaskPriority, type TaskRowData, type TaskRowProps, type TaskCheckProps } from "./components/twodoo/task-parts";
@@ -376,3 +369,12 @@ export { EmojiPicker, randomEmoji } from "./components/keypad/emoji-picker";
 // Repack-derived
 export { Toaster, type ToasterProps, type ToastData, type ToastTone } from "./components/ui/toaster/toaster";
 export { RepackPage, RepackSpinner, HeaderCrumbs, RepackSectionCard, FormGroup, FormRow, CodeChip, QtyStepper, type HeaderCrumb, type QtyStepperProps } from "./components/repack/repack";
+
+// Decode-derived
+export { DecodeFileDiff, type DecodeFileDiffProps, type DiffLine, type DiffHunk } from "./components/decode/file-diff";
+export { FileTree, type FileTreeItem, type FileTreeProps } from "./components/decode/file-tree";
+export { AgentTrace, formatMs, type AgentTraceProps, type SpanKind, type SpanStatus, type TraceSpan } from "./components/decode/agent-trace";
+export { PlanList, PlanCount, PlanProgress, type PlanListProps, type PlanStep, type PlanStepStatus } from "./components/decode/plan-list";
+export { Orb, mountOrb, VARIANTS as ORB_VARIANTS, type OrbLook, type OrbState, type OrbVariant, type OrbOptions } from "./components/decode/thinking-orbs";
+export { InlineEdit } from "./components/decode/inline-edit";
+} from "./components/decode/session-sidebar";

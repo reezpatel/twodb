@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import { rpc } from "../../../lib/decode-client.js";
+import { ToggleChip } from "@twodb/blocks";
 
 /**
  * Away mode (workspace-wide): while on, the agent's ask_user never blocks —
@@ -26,17 +27,13 @@ export function AwayToggle() {
 
   if (away === null) return null;
   return (
-    <button
-      type="button"
+    <ToggleChip
+      active={away}
       onClick={toggle}
-      aria-pressed={away}
       title={away ? "Away mode ON — ask_user auto-answers with the recommended option" : "Away mode — auto-answer ask_user with the recommended option"}
-      className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] transition-colors ${
-        away ? "border-ion-deep/40 bg-ion-deep/15 text-ion-deep" : "border-outline text-ink-muted hover:text-ink"
-      }`}
     >
-      {away ? <Moon className="size-3" /> : <Sun className="size-3" />}
+      {away ? <Moon className="mr-1 inline size-3" /> : <Sun className="mr-1 inline size-3" />}
       away
-    </button>
+    </ToggleChip>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label } from "@twodb/blocks";
+import { Field, FormDialog, Grid, Input, Select, Textarea } from "@twodb/blocks";
 import type { ModelInfo, RunnerInfo } from "../../../lib/decode-client.js";
 
 export interface NewSessionDialogProps {
@@ -44,76 +44,47 @@ export function NewSessionDialog(props: NewSessionDialogProps) {
   };
 
   return (
-    <Dialog
+    <FormDialog
       open
       onOpenChange={(o) => {
         if (!o) props.onClose();
       }}
+      size="lg"
+      title="New session"
+      submitLabel={props.busy ? "Creating…" : "Create session"}
+      busy={props.busy}
+      error={error}
+      onSubmit={() => void submit()}
     >
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>New session</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>Runner</Label>
-              <select
-                value={runner}
-                onChange={(e) => setRunner(e.target.value)}
-                className="h-9 w-full rounded-md border border-outline bg-paper px-2.5 text-[13px]"
-              >
-                {props.runners.map((r) => (
-                  <option key={r.name} value={r.name}>
-                    {r.name} · {r.kind}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Directory (on the runner)</Label>
-              <Input value={directory} placeholder="/home/user/project" className="font-mono text-[12px]" onChange={(e) => setDirectory(e.target.value)} />
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Model</Label>
-            <select
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              className="h-9 w-full rounded-md border border-outline bg-paper px-2.5 font-mono text-[12px]"
-            >
-              {props.models.slice(0, 400).map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.id}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Title (optional — the agent can name it later)</Label>
-            <Input value={title} placeholder="refactor auth" onChange={(e) => setTitle(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Opening message (optional)</Label>
-            <textarea
-              value={message}
-              rows={3}
-              placeholder="What should this session do?"
-              className="w-full resize-none rounded-md border border-outline bg-paper px-2.5 py-2 text-[13px] outline-none"
-              onChange={(e) => setMessage(e.target.value)}
-            />
-          </div>
-          {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
-          <div className="flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={props.onClose}>
-              Cancel
-            </Button>
-            <Button size="sm" variant="primary" disabled={props.busy} onClick={() => void submit()}>
-              {props.busy ? "Creating…" : "Create session"}
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+      <Grid columns={2} gap="md">
+        <Field label="Runner">
+          <Select value={runner} onChange={(e) => setRunner(e.target.value)}>
+            {props.runners.map((r) => (
+              <option key={r.name} value={r.name}>
+                {r.name} · {r.kind}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Directory (on the runner)">
+          <Input value={directory} placeholder="/home/user/project" font="mono" onChange={(e) => setDirectory(e.target.value)} />
+        </Field>
+      </Grid>
+      <Field label="Model">
+        <Select value={model} onChange={(e) => setModel(e.target.value)}>
+          {props.models.slice(0, 400).map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.id}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Title (optional — the agent can name it later)">
+        <Input value={title} placeholder="refactor auth" onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <Field label="Opening message (optional)">
+        <Textarea value={message} rows={3} resize="none" placeholder="What should this session do?" onChange={(e) => setMessage(e.target.value)} />
+      </Field>
+    </FormDialog>
   );
 }

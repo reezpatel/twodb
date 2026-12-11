@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Check, Copy, Loader2, X } from "lucide-react";
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, IconButton, Input } from "@twodb/blocks";
 import { artisanClient, type MemoryInfo } from "../../../lib/decode-client.js";
 import { OvertypeEditor } from "../../../components/ui/overtype-editor.js";
 import { cn } from "../../../lib/cn.js";
@@ -78,30 +78,15 @@ export function MemoryDialog(props: { memory: MemoryInfo; levelLabel: string; on
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-outline pl-4 pr-2">
           <DialogTitle className="sr-only">{memory.title}</DialogTitle>
           <span className="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-[11px] text-ink-muted">{props.levelLabel}</span>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            aria-label="Title"
-            className="h-8 min-w-0 flex-1 bg-transparent text-[14px] font-normal outline-none"
-          />
-          <button
-            type="button"
-            aria-label={copied ? "Copied" : "Copy memory"}
-            title="Copy"
-            onClick={copy}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
-          >
-            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          </button>
-          <button
-            type="button"
-            aria-label="Close"
-            title="Close"
-            onClick={props.onClose}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
-          >
-            <X className="size-4" />
-          </button>
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Title" size="compact" appearance="bare" />
+          <IconButton label={copied ? "Copied" : "Copy memory"} size="sm"
+            onClick={copy}>
+{copied ? <Check /> : <Copy />}
+</IconButton>
+          <IconButton label="Close" size="md"
+            onClick={props.onClose}>
+<X />
+</IconButton>
         </div>
 
         <div ref={editorRef} className="flex min-h-0 flex-1 flex-col">

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GitBranch, Palette, PanelRight, PanelRightClose, PanelRightOpen } from "lucide-react";
-import { useLargeViewport } from "@twodb/blocks";
+import { useLargeViewport, IconButton } from "@twodb/blocks";
 import { readSessionUi, sessionUiKey, writeJson } from "../../lib/persist.js";
 import { useResizableWidth } from "../../lib/useResizableWidth.js";
 import { ChatView } from "./ChatView.js";
@@ -98,18 +98,17 @@ export function SessionScreen(props: { sessionId: string; onOpenChild: (sessionI
             ["git", "Git", GitBranch],
           ] as const
         ).map(([id, label, Icon]) => (
-          <button
+          <IconButton
             key={id}
-            type="button"
             role="tab"
             aria-selected={sidebarView === id}
-            aria-label={label}
-            title={label}
+            label={label}
+            size="lg"
+            active={sidebarView === id}
             onClick={() => setSidebarView(id)}
-            className={`flex size-9 items-center justify-center border-r border-outline transition-colors ${sidebarView === id ? "bg-surface-muted text-ink" : "text-ink-muted hover:bg-surface-muted/60 hover:text-ink"}`}
           >
-            <Icon className="size-4" />
-          </button>
+            <Icon />
+          </IconButton>
         ))}
       </div>
       <div className="min-h-0 flex-1 pb-2.5">
@@ -151,15 +150,10 @@ export function SessionScreen(props: { sessionId: string; onOpenChild: (sessionI
             <span className="hidden sm:inline">{props.connected ? "live" : "reconnecting…"}</span>
           </span>
           <ExpandToggle className="lg:hidden" />
-          <button
-            type="button"
-            aria-label={showSidebar ? "Hide sidebar" : "Show sidebar"}
-            title={showSidebar ? "Hide sidebar" : "Show sidebar"}
-            className="rounded-md p-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
-            onClick={() => setShowSidebar((v) => !v)}
-          >
-            {showSidebar ? <PanelRightClose className="size-4" /> : <PanelRightOpen className="size-4" />}
-          </button>
+          <IconButton label={showSidebar ? "Hide sidebar" : "Show sidebar"} size="md"
+            onClick={() => setShowSidebar((v) => !v)}>
+{showSidebar ? <PanelRightClose /> : <PanelRightOpen />}
+</IconButton>
         </header>
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {tab === "chat" ? <ChatView sessionId={props.sessionId} noHeader /> : null}

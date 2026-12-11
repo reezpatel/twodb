@@ -10,6 +10,7 @@ import {
   Input,
   Label,
   ModelPicker,
+  Select,
   type ModelEntry,
   type ModelProvider,
 } from "@twodb/blocks";
@@ -43,11 +44,12 @@ export function Stepper({ step, onJump, steps = STEPS }: { step: number; onJump:
         const active = i === step;
         return (
           <li key={label} className="flex flex-1 items-center gap-2 last:flex-none">
-            <button
+            <Button
               type="button"
+              variant={active ? "soft" : "quiet"}
+              size="xs"
               disabled={!done}
               onClick={() => onJump(i)}
-              className={cn("flex items-center gap-2 text-[13px] transition-colors", active ? "text-ink" : "text-ink-muted", done && "hover:text-ink")}
             >
               <span
                 className={cn(
@@ -58,7 +60,7 @@ export function Stepper({ step, onJump, steps = STEPS }: { step: number; onJump:
                 {done ? <Check className="size-3" /> : i + 1}
               </span>
               {label}
-            </button>
+            </Button>
             {i < steps.length - 1 ? <span className={cn("h-px flex-1", done ? "bg-success/40" : "bg-outline")} /> : null}
           </li>
         );
@@ -83,15 +85,7 @@ function RunnerRow({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!online}
-      className={cn(
-        "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors disabled:opacity-50",
-        selected ? "bg-primary/15" : "bg-surface-muted/40 hover:bg-surface-muted",
-      )}
-    >
+    <Button type="button" onClick={onClick} disabled={!online} variant={selected ? "soft" : "ghost"} size="compact" width="full" align="start">
       <Icon className="size-4 shrink-0 text-ink-muted" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] font-medium text-ink">{title}</span>
@@ -99,7 +93,7 @@ function RunnerRow({
       </span>
       <span className={cn("size-2 shrink-0 rounded-full", online ? "bg-success" : "bg-ink-muted/30")} />
       <Check className={cn("size-4 shrink-0 text-primary", selected ? "opacity-100" : "opacity-0")} />
-    </button>
+    </Button>
   );
 }
 
@@ -301,12 +295,7 @@ export function DirectoryDialog(props: DirectoryDialogProps) {
                   <Label>Space</Label>
                   <p className="text-[12px] text-ink-muted">Agents, skills and model connections are scoped to a space.</p>
                 </div>
-                <select
-                  value={spaceId}
-                  onChange={(e) => setSpaceId(e.target.value)}
-                  disabled={!spacesLoaded || spaces.length === 0}
-                  className="h-9 min-w-40 rounded-md bg-surface-muted px-2 text-[13px] text-ink outline-none focus:ring-1 focus:ring-outline-strong disabled:opacity-60"
-                >
+                <Select value={spaceId} onChange={(e) => setSpaceId(e.target.value)} disabled={!spacesLoaded || spaces.length === 0} size="compact" span="sm">
                   {!spacesLoaded && !spacesError ? <option value="">Loading Spaces…</option> : null}
                   {spacesError ? <option value="">Unable to load Spaces</option> : null}
                   {spacesLoaded && spaces.length === 0 ? <option value="">No Spaces available</option> : null}
@@ -315,7 +304,7 @@ export function DirectoryDialog(props: DirectoryDialogProps) {
                       {s.name}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {spacesError ? <p className="text-[12px] text-destructive">Unable to load the workspace Spaces. Close and try again.</p> : null}
               </div>
               <div className="flex items-center justify-between gap-3">

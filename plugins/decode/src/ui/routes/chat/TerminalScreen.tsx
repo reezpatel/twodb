@@ -3,6 +3,7 @@ import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { RotateCw, TerminalSquare } from "lucide-react";
 import { artisanClient, hostWsParams, pluginWsUrl } from "../../lib/decode-client.js";
+import { IconButton } from "@twodb/blocks";
 
 const THEME: ITheme = {
   background: "#1a1815",
@@ -146,14 +147,11 @@ export function TerminalScreen(props: { sessionId: string }) {
     <div className="relative flex h-full min-h-0 flex-col p-2">
       <div ref={containerRef} data-slot="terminal-full" className="min-h-0 flex-1 overflow-hidden rounded-lg border border-outline bg-[#1a1815] p-2" />
       {dead ? (
-        <button
-          type="button"
-          title="Restart terminal"
-          onClick={() => setGeneration((g) => g + 1)}
-          className="absolute bottom-4 right-4 flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg"
-        >
-          <RotateCw size={15} />
-        </button>
+        <div className="absolute bottom-4 right-4">
+          <IconButton label="Restart terminal" variant="floating" size="lg" onClick={() => setGeneration((g) => g + 1)}>
+            <RotateCw />
+          </IconButton>
+        </div>
       ) : null}
       <span className="sr-only">
         <TerminalSquare /> terminal

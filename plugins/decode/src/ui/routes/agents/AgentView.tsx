@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, MessageSquarePlus } from "lucide-react";
-import { Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, Input, ModelPicker, type ModelEntry, type ModelProvider } from "@twodb/blocks";
+import { Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, Input, InlineEdit, ModelPicker, Select, Tabs, TabsList, TabsTrigger, type ModelEntry, type ModelProvider } from "@twodb/blocks";
 import { artisanClient, type AgentInfo, type DirectoryInfo, type ModelInfo, type SessionInfo, type SpaceInfo, type ToolInfo } from "../../lib/decode-client.js";
 import { cn } from "../../lib/cn.js";
-import { InlineEdit } from "../../components/ui/inline-edit.js";
 import { OvertypeEditor } from "../../components/ui/overtype-editor.js";
 import { FolderPicker } from "../shell/partials/FolderPicker.js";
 import { SpaceMultiSelect } from "./partials/SpaceMultiSelect.js";
@@ -74,7 +73,6 @@ export function AgentView({ agentId, models, directories, onStartChat, onOpenSes
             required
             disabled={locked}
             onSave={(name) => save({ name })}
-            className="text-[18px] font-semibold"
           />
           <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-muted">{agent.type.replace(/_/g, " ")}</span>
         </div>
@@ -83,24 +81,17 @@ export function AgentView({ agentId, models, directories, onStartChat, onOpenSes
           placeholder="Add a description — shown to callers"
           disabled={locked}
           onSave={(description) => save({ description })}
-          className="mt-0.5 text-[13px] text-ink-muted"
+          textSize="subtitle"
         />
-        <div className="mt-4 flex gap-1">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={cn(
-                "-mb-px border-b-2 px-3 py-2 text-[13px] transition-colors",
-                tab === t.id ? "border-ink text-ink" : "border-transparent text-ink-muted hover:text-ink",
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="-mt-px h-px bg-outline/60" />
+        <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="mt-4">
+          <TabsList variant="line" size="md">
+            {tabs.map((t) => (
+              <TabsTrigger key={t.id} value={t.id}>
+                {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -389,7 +380,7 @@ function ConfigTab({
                     allTools && "cursor-default opacity-70",
                   )}
                 >
-                  <Checkbox className="mt-0.5" checked={on} disabled={allTools} onCheckedChange={() => toggleTool(t.name)} />
+                  <span className="mt-0.5"><Checkbox checked={on} disabled={allTools} onCheckedChange={() => toggleTool(t.name)} /></span>
                   <span className="min-w-0">
                     <span className="block font-mono text-[12px] text-ink">{t.name}</span>
                     <span className="block text-[12px] leading-snug text-ink-muted">{t.description}</span>
@@ -550,17 +541,15 @@ function SessionsTab({
     picking && !pinned ? (
       <div className="mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-surface-muted/40 px-3 py-2.5">
         <span className="text-[12px] text-ink-muted">Run in</span>
-        <select
-          value={dirId}
-          onChange={(e) => setDirId(e.target.value)}
-          className="h-8 min-w-0 flex-1 rounded-md bg-surface-muted px-2 text-[13px] text-ink outline-none focus:ring-1 focus:ring-outline-strong"
-        >
+        <div className="min-w-0 flex-1">
+        <Select value={dirId} onChange={(e) => setDirId(e.target.value)} size="compact">
           {directories.map((d) => (
             <option key={d.id} value={d.id}>
               {d.title} — {d.runner}:{d.path}
             </option>
           ))}
-        </select>
+        </Select>
+        </div>
         <Button size="sm" variant="primary" disabled={busy || !dirId} onClick={() => void start()}>
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : null} Start chat
         </Button>
@@ -590,24 +579,21 @@ function SessionsTab({
         <p className="px-6 py-10 text-center text-[13px] text-ink-muted">No chats with this agent yet. Start one to put it to work.</p>
       ) : (
         sessions.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            onClick={() => onOpen(s)}
-            className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 rounded-md px-3 py-2.5 text-left transition-colors hover:bg-surface-muted"
-          >
-            <span className="min-w-0">
-              <span className={cn("block truncate text-[13px]", s.archivedAt ? "text-ink-muted" : "text-ink")}>{s.title}</span>
-              <span className="block truncate font-mono text-[11px] text-ink-muted">
-                {s.runner}:{s.directory} · {s.model}
+          <Button key={s.id} type="button" variant="ghost" size="compact" width="full" onClick={() => onOpen(s)}>
+            <span className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 text-left">
+              <span className="min-w-0">
+                <span className={cn("block truncate text-[13px]", s.archivedAt ? "text-ink-muted" : "text-ink")}>{s.title}</span>
+                <span className="block truncate font-mono text-[11px] text-ink-muted">
+                  {s.runner}:{s.directory} · {s.model}
+                </span>
+              </span>
+              <span className="text-[11px] text-ink-muted">
+                {s.parentSessionId ? "subagent · " : ""}
+                {s.archivedAt ? "archived · " : ""}
+                {ago(s.updatedAt)}
               </span>
             </span>
-            <span className="text-[11px] text-ink-muted">
-              {s.parentSessionId ? "subagent · " : ""}
-              {s.archivedAt ? "archived · " : ""}
-              {ago(s.updatedAt)}
-            </span>
-          </button>
+          </Button>
         ))
       )}
     </div>

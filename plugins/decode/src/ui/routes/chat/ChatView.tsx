@@ -1,7 +1,7 @@
 import { TOGGLE_EXPAND_EVENT, announceExpandState } from "./hooks/useExpandToggle.js";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles, Scissors, Paperclip, Undo2 } from "lucide-react";
-import { Markdown, ThinkingState } from "@twodb/blocks";
+import { Markdown, ThinkingState, IconButton, Button, Input } from "@twodb/blocks";
 import { toolToNode, thinkingToNode, liveToolToNode, type ToolCallMeta, type ThinkingMeta } from "./trace.js";
 import { useSessionChat, thinkingTimingFor } from "./hooks/useSessionChat.js";
 import { useCatalog } from "../shell/hooks/useCatalog.js";
@@ -435,14 +435,11 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
 
       <ChatThread className="overflow-y-auto" ref={chat.scroller} onScroll={chat.onScroll}>
         {chat.hasMoreMessages || chat.loadingOlder ? (
-          <button
-            type="button"
-            onClick={() => void chat.loadOlder()}
-            disabled={chat.loadingOlder}
-            className="mx-auto block py-2 text-center text-[11px] text-ink-muted hover:text-ink disabled:cursor-default disabled:hover:text-ink-muted"
-          >
-            {chat.loadingOlder ? "Loading earlier messages…" : "Load earlier messages"}
-          </button>
+          <div className="flex justify-center">
+            <Button type="button" variant="quiet" size="xs" onClick={() => void chat.loadOlder()} disabled={chat.loadingOlder}>
+              {chat.loadingOlder ? "Loading earlier messages…" : "Load earlier messages"}
+            </Button>
+          </div>
         ) : null}
         {thread.map((it) => (
           <ChatThreadRow key={it.key}>
@@ -451,16 +448,12 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
                 <UserMarkdown text={it.m.content} />
                 <MessageAttachments sessionId={props.sessionId} items={(it.m.meta?.attachments as SentAttachment[] | undefined) ?? []} />
                 {!chat.running ? (
-                  <button
-                    type="button"
-                    title="Unsend — delete this message and everything after it"
+                  <IconButton label="Unsend — delete this message and everything after it" size="sm"
                     onClick={() => {
                       if (window.confirm("Unsend this message? It and everything after it will be deleted.")) void chat.unsend(it.m.id);
-                    }}
-                    className="absolute right-2 top-1 rounded p-1 text-ink-muted opacity-0 transition-opacity hover:bg-surface-muted hover:text-destructive group-hover/msg:opacity-100"
-                  >
-                    <Undo2 className="size-3.5" />
-                  </button>
+                    }} className="opacity-0 transition-opacity group-hover/msg:opacity-100">
+<Undo2 />
+</IconButton>
                 ) : null}
               </div>
             ) : it.kind === "note" ? (
@@ -522,9 +515,9 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
         {uploadNotice ? (
           <ChatFooterNotice>
             {uploadNotice}{" "}
-            <button type="button" className="underline" onClick={() => setUploadNotice(null)}>
+            <Button type="button" variant="link" size="xs" onClick={() => setUploadNotice(null)}>
               Dismiss
-            </button>
+            </Button>
           </ChatFooterNotice>
         ) : null}
         {chat.error ? <ChatFooterNotice>{chat.error}</ChatFooterNotice> : null}
@@ -605,18 +598,16 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
               }}
             />
             <ChatComposerActions>
-              <input ref={fileInputRef} type="file" multiple hidden onChange={(e) => void onPickFiles(e.target.files)} />
-              <button
-                type="button"
+              <Input ref={fileInputRef} type="file" multiple hidden onChange={(e) => void onPickFiles(e.target.files)} />
+              <IconButton
+                label="Attach files"
                 data-slot="chat-attach"
-                aria-label="Attach files"
-                title="Attach files"
                 disabled={uploading}
-                className="flex size-7 md:size-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink disabled:opacity-40"
+                size="lg"
                 onClick={() => fileInputRef.current?.click()}
               >
-                <Paperclip className="size-3.5 md:size-4" />
-              </button>
+                <Paperclip />
+              </IconButton>
               <ChatComposerSpacer />
               {chat.running ? <ChatComposerStop onClick={() => void chat.abort()} /> : null}
               <ChatComposerSend disabled={!draft.trim() && attachments.length === 0} aria-label={chat.running ? "Queue message" : "Send"} onClick={submit} />
@@ -655,15 +646,11 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
               ]}
             />
             <ChatUsageSpacer />
-            <button
-              type="button"
+            <IconButton label="Open terminal" size="sm"
               data-slot="terminal-toggle"
-              title="Open terminal"
-              className="hidden size-6 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink md:flex"
-              onClick={() => window.dispatchEvent(new CustomEvent("artisan:open-tab", { detail: "terminal" }))}
-            >
-              <SquareDashed className="size-3.5" />
-            </button>
+              onClick={() => window.dispatchEvent(new CustomEvent("artisan:open-tab", { detail: "terminal" }))}>
+<SquareDashed />
+</IconButton>
             {providers.length > 0 && detail ? (
               <ModelPicker
                 providers={providers}

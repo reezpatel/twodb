@@ -5,7 +5,7 @@ import { MemoriesSection } from "./MemoriesSection.js";
 import { ProviderSection } from "./ProviderSection.js";
 import { PrSection } from "./PrSection.js";
 import { NotesSection } from "./NotesSection.js";
-import { PlanList, type PlanStep } from "../../../components/ui/plan-list.js";
+import { PlanList, type PlanStep } from "@twodb/blocks";
 
 export interface SessionSidebarProps {
   sessionId: string;

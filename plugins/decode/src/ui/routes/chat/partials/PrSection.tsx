@@ -1,3 +1,4 @@
+import { IconButton } from "@twodb/blocks";
 import { useCallback, useEffect, useState } from "react";
 import { CircleCheck, CircleDot, ExternalLink, GitMerge, GitPullRequest, Loader2, MessageSquare, X } from "lucide-react";
 import { artisanClient, type PrInfo, type SessionPrLink } from "../../../lib/decode-client.js";
@@ -92,15 +93,10 @@ function PrCard({ sessionId, link }: { sessionId: string; link: SessionPrLink })
             {link.url}
           </a>
         )}
-        <button
-          type="button"
-          aria-label="Remove pull request"
-          title="Remove pull request from this session"
-          onClick={remove}
-          className="shrink-0 rounded p-0.5 text-ink-muted hover:bg-surface-muted hover:text-destructive"
-        >
-          <X className="size-3.5" />
-        </button>
+        <IconButton label="Remove pull request" size="sm"
+          onClick={remove}>
+<X />
+</IconButton>
       </div>
 
       {loading && !pr ? (

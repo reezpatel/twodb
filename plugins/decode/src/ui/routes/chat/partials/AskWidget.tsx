@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Pencil, SkipForward } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, IconButton, Input } from "@twodb/blocks";
 import { cn } from "../../../lib/cn.js";
 
 interface Question {
@@ -109,17 +109,15 @@ export function AskWidget(props: { questions: Question[]; onAnswer: (answers: Ar
             {Array.from({ length: total + 1 }).map((_, i) => {
               const done = i < total && (partsOf(drafts[i]).length > 0 || drafts[i].skipped);
               return (
-                <button
+                <IconButton
                   key={i}
-                  type="button"
-                  aria-label={i === total ? "Review" : `Go to question ${i + 1}`}
+                  label={i === total ? "Review" : `Go to question ${i + 1}`}
+                  size="sm"
+                  active={i === step || done}
                   onClick={() => setStep(i)}
-                  className={cn(
-                    "size-2 rounded-full transition-colors",
-                    i === step ? "bg-info" : done ? "bg-info/50" : "bg-outline",
-                    i === step && "scale-125",
-                  )}
-                />
+                >
+                  <span className={cn("size-2 rounded-full", i === step ? "bg-info" : done ? "bg-info/50" : "bg-outline", i === step && "scale-125")} />
+                </IconButton>
               );
             })}
           </div>
@@ -144,15 +142,10 @@ export function AskWidget(props: { questions: Question[]; onAnswer: (answers: Ar
                     <p className="break-words text-[13px] text-ink">{parts.join(", ")}</p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  title="Edit answer"
-                  aria-label={`Edit answer ${i + 1}`}
-                  onClick={() => setStep(i)}
-                  className="rounded p-1 text-ink-muted opacity-0 transition-opacity hover:bg-surface-muted hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
-                >
-                  <Pencil className="size-3.5" />
-                </button>
+                <IconButton label={`Edit answer ${i + 1}`} size="sm"
+                  onClick={() => setStep(i)} className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100">
+<Pencil />
+</IconButton>
               </div>
             );
           })}
@@ -169,14 +162,15 @@ export function AskWidget(props: { questions: Question[]; onAnswer: (answers: Ar
                 const on = draft.picked.includes(opt);
                 const multi = !!q.allowMultiple;
                 return (
-                  <button
+                  <Button
                     key={opt}
                     type="button"
+                    variant={on ? "info" : "outline"}
+                    size="compact"
+                    width="full"
+                    align="start"
+                    aria-pressed={on}
                     onClick={() => toggleOption(step, opt, multi)}
-                    className={cn(
-                      "flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-[13px] transition-colors",
-                      on ? "border-info bg-info/15 text-ink" : "border-outline text-ink-muted hover:bg-surface-muted/60 hover:text-ink",
-                    )}
                   >
                     <span
                       className={cn(
@@ -188,12 +182,13 @@ export function AskWidget(props: { questions: Question[]; onAnswer: (answers: Ar
                       {on ? <Check className="size-3" /> : null}
                     </span>
                     {opt}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
           ) : null}
-          <input
+          <Input
+            size="compact"
             autoFocus={!q.options?.length}
             value={draft.custom}
             placeholder={q.options?.length ? (q.allowMultiple ? "Add your own answer…" : "Or type your own answer…") : "Type your answer…"}
@@ -204,7 +199,6 @@ export function AskWidget(props: { questions: Question[]; onAnswer: (answers: Ar
                 next();
               }
             }}
-            className="h-8 w-full rounded-md border border-outline bg-paper px-2.5 text-[13px] outline-none placeholder:text-ink-muted focus:border-ink-muted"
           />
           {q.allowMultiple ? <p className="text-[11px] text-ink-muted">Select all that apply.</p> : null}
         </div>

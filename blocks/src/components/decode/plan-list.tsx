@@ -1,5 +1,6 @@
 import * as React from "react";
-import { cn } from "../../lib/cn.js";
+import { cn } from "../../lib/utils";
+import { Button } from "../ui/button/button";
 
 /* ---------------------------------------------------------------------------------------------
  * Plan list — adapted from the chatcn `todo-list` for the artisan sidebar.
@@ -346,17 +347,7 @@ export function PlanList({
   return (
     <div data-slot="plan-list" className={cn("flex min-w-0 flex-col", className)} {...props}>
       {hideHeader ? null : (
-        <button
-          type="button"
-          aria-expanded={open}
-          disabled={!collapsible}
-          onClick={collapsible ? () => setOpen(!open) : undefined}
-          className={cn(
-            "flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-1 text-start transition-colors",
-            collapsible && "cursor-pointer hover:bg-surface-muted/60",
-            !collapsible && "cursor-default",
-          )}
-        >
+        <Button type="button" variant="ghost" size="compact" width="full" align="start" aria-expanded={open} disabled={!collapsible} onClick={collapsible ? () => setOpen(!open) : undefined}>
           <span className="min-w-0 flex-1 text-[12px] leading-tight">{summary}</span>
           {items.length > 0 ? <PlanCount items={items} /> : null}
           {collapsible ? (
@@ -373,7 +364,7 @@ export function PlanList({
               <path d="m6 9.25 4.23 4.23a2.5 2.5 0 0 0 3.54 0L18 9.25" />
             </svg>
           ) : null}
-        </button>
+        </Button>
       )}
 
       {hideProgress ? null : (

@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
+import { Button } from "@twodb/blocks";
 
 interface Props {
   children: ReactNode;
@@ -38,9 +39,9 @@ export class ErrorBoundary extends Component<Props, State> {
           {this.props.name ? `${this.props.name} crashed` : "Something crashed"}
         </div>
         <p className="break-all text-[12px] text-ink-muted">{this.state.error.message}</p>
-        <button type="button" onClick={this.reset} className="rounded-md border border-outline px-2.5 py-1 text-[12px] text-ink hover:bg-surface-muted">
+        <Button type="button" variant="outline" size="compact" onClick={this.reset}>
           Try again
-        </button>
+        </Button>
       </div>
     );
   }

@@ -12,15 +12,13 @@ import {
   GitBranch,
   Rows2,
   RefreshCw,
-  Search,
   WrapText,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/cn.js";
 import { useSessionSide, type GitInfo } from "./hooks/useSessionSide.js";
 import { rpc } from "../../lib/decode-client.js";
-import { FileDiff, type DiffHunk } from "../../components/ui/file-diff.js";
-import { FileTree } from "../../components/ui/file-tree.js";
+import { DecodeFileDiff as FileDiff, type DiffHunk, FileTree, IconButton as BlocksIconButton, SearchInput } from "@twodb/blocks";
 import { buildItems, type GitFile, type Kind } from "./gitTree.js";
 
 const KIND: Record<Kind, { icon: LucideIcon; tone: string; label: string }> = {
@@ -79,20 +77,16 @@ function Counts(props: { additions: number | null; deletions: number | null }) {
 
 function IconButton(props: { label: string; onClick: () => void; active?: boolean; disabled?: boolean; children: React.ReactNode }) {
   return (
-    <button
-      type="button"
-      title={props.label}
-      aria-label={props.label}
+    <BlocksIconButton
+      label={props.label}
+      size="sm"
+      active={props.active}
       aria-pressed={props.active}
       disabled={props.disabled}
       onClick={props.onClick}
-      className={cn(
-        "flex size-6 items-center justify-center rounded text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink disabled:opacity-40",
-        props.active && "bg-surface-muted text-ink",
-      )}
     >
       {props.children}
-    </button>
+    </BlocksIconButton>
   );
 }
 
@@ -196,14 +190,8 @@ export function ChangesScreen(props: { sessionId: string }) {
           </div>
         ) : null}
         {files.length > 6 ? (
-          <div className="relative shrink-0 border-b border-outline px-2 py-1.5">
-            <Search className="pointer-events-none absolute left-4 top-1/2 size-3 -translate-y-1/2 text-ink-muted" />
-            <input
-              value={filter}
-              placeholder="Filter files…"
-              className="h-6 w-full rounded bg-surface-muted pl-6 pr-2 text-[11px] outline-none"
-              onChange={(e) => setFilter(e.target.value)}
-            />
+          <div className="shrink-0 border-b border-outline px-2 py-1.5">
+            <SearchInput value={filter} placeholder="Filter files…" onChange={(e) => setFilter(e.target.value)} />
           </div>
         ) : null}
         <div className="min-h-0 flex-1 overflow-y-auto p-1.5">

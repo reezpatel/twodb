@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
-import { Button } from "@twodb/blocks";
+import { Button, InlineEdit, Tabs, TabsList, TabsTrigger } from "@twodb/blocks";
 import { artisanClient, type AgentInfo, type SkillInfo, type SkillScope, type SpaceInfo } from "../../lib/decode-client.js";
-import { cn } from "../../lib/cn.js";
-import { InlineEdit } from "../../components/ui/inline-edit.js";
 import { OvertypeEditor } from "../../components/ui/overtype-editor.js";
 import { AvailabilityPicker, modeLabel, scopeSummary, scopeValid } from "./partials/AvailabilityPicker.js";
 
@@ -57,7 +55,7 @@ export function SkillView({ skillId, agents, onChanged }: { skillId: string; age
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="shrink-0 px-6 pt-5">
         <div className="flex items-center gap-2">
-          <InlineEdit value={skill.name} placeholder="Skill name" required onSave={(name) => save({ name })} className="text-[18px] font-semibold" />
+          <InlineEdit value={skill.name} placeholder="Skill name" required onSave={(name) => save({ name })} />
           <span className="rounded bg-surface-muted px-1.5 py-0.5 text-[10px] uppercase text-ink-muted" title="Availability">
             {modeLabel(skill.scope.mode)} · {scopeSummary(skill.scope, { agents, spaces })}
           </span>
@@ -66,24 +64,17 @@ export function SkillView({ skillId, agents, onChanged }: { skillId: string; age
           value={skill.description}
           placeholder="Add a description — listed in the agent's prompt, say when to use it"
           onSave={(description) => save({ description })}
-          className="mt-0.5 text-[13px] text-ink-muted"
+          textSize="subtitle"
         />
-        <div className="mt-4 flex gap-1">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={cn(
-                "-mb-px border-b-2 px-3 py-2 text-[13px] transition-colors",
-                tab === t.id ? "border-ink text-ink" : "border-transparent text-ink-muted hover:text-ink",
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="-mt-px h-px bg-outline/60" />
+        <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="mt-4">
+          <TabsList variant="line" size="md">
+            {TABS.map((t) => (
+              <TabsTrigger key={t.id} value={t.id}>
+                {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">

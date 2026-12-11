@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { Button, ToggleChip } from "@twodb/blocks";
 import { artisanClient, type MemoryInfo, type MemoryLevel } from "../../../lib/decode-client.js";
 import { useWorkspaceWs } from "../../../lib/workspace-ws.js";
 import { MemoryDialog } from "./MemoryDialog.js";
@@ -82,13 +83,9 @@ export function MemoriesSection({ sessionId }: { sessionId: string }) {
                 <MemoryPill key={m.id} memory={m} onOpen={() => setOpen(m.id)} />
               ))}
               {gi === groups.length - 1 && total > LIMIT ? (
-                <button
-                  type="button"
-                  onClick={() => setExpanded((e) => !e)}
-                  className="rounded-full px-3.5 py-1.5 text-[13px] text-ink-muted transition-colors hover:text-ink"
-                >
+                <Button type="button" variant="quiet" size="compact" onClick={() => setExpanded((e) => !e)}>
                   {expanded ? "Show less" : `Show ${total - LIMIT} more`}
-                </button>
+                </Button>
               ) : null}
             </div>
           </div>
@@ -114,13 +111,8 @@ export function MemoriesSection({ sessionId }: { sessionId: string }) {
 
 function MemoryPill({ memory, onOpen }: { memory: MemoryInfo; onOpen: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      title={memory.title}
-      className="max-w-full truncate rounded-full bg-[color-mix(in_oklab,var(--paper)_93%,white)] px-3.5 py-1.5 text-[13px] font-light text-ink transition-colors hover:bg-[color-mix(in_oklab,var(--paper)_85%,white)]"
-    >
+    <ToggleChip onClick={onOpen} title={memory.title}>
       {memory.title}
-    </button>
+    </ToggleChip>
   );
 }

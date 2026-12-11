@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, ChevronLeft, ChevronRight, File, Folder, FolderPlus, Loader2 } from "lucide-react";
+import { Button, Checkbox, IconButton, Input } from "@twodb/blocks";
 import { cn } from "../../../lib/cn.js";
 import { artisanClient } from "../../../lib/decode-client.js";
 
@@ -121,35 +122,22 @@ export function FolderPicker({
     }
   };
 
-  const btn =
-    "flex size-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink disabled:pointer-events-none disabled:opacity-30";
-
   return (
     <div className={cn("flex min-h-0 flex-col overflow-hidden rounded-lg bg-surface-muted/40", className)}>
       <div className="flex shrink-0 items-center gap-0.5 px-1.5 py-1.5">
-        <button
-          type="button"
-          className={btn}
-          aria-label="Back"
-          disabled={history.index === 0}
-          onClick={() => setHistory((h) => ({ ...h, index: h.index - 1 }))}
-        >
-          <ChevronLeft className="size-4" />
-        </button>
-        <button
-          type="button"
-          className={btn}
-          aria-label="Forward"
-          disabled={history.index >= history.stack.length - 1}
-          onClick={() => setHistory((h) => ({ ...h, index: h.index + 1 }))}
-        >
-          <ChevronRight className="size-4" />
-        </button>
-        <button type="button" className={btn} aria-label="Up one level" disabled={!here || here === "/"} onClick={() => here && navigate(parentOf(here))}>
-          <ArrowUp className="size-4" />
-        </button>
-        <input
-          className="mx-1 h-7 min-w-0 flex-1 rounded-md bg-paper px-2 font-mono text-[12px] text-ink outline-none placeholder:text-ink-muted/60 focus:ring-1 focus:ring-outline-strong"
+        <IconButton label="Back" disabled={history.index === 0} onClick={() => setHistory((h) => ({ ...h, index: h.index - 1 }))}>
+          <ChevronLeft />
+        </IconButton>
+        <IconButton label="Forward" disabled={history.index >= history.stack.length - 1} onClick={() => setHistory((h) => ({ ...h, index: h.index + 1 }))}>
+          <ChevronRight />
+        </IconButton>
+        <IconButton label="Up one level" disabled={!here || here === "/"} onClick={() => here && navigate(parentOf(here))}>
+          <ArrowUp />
+        </IconButton>
+        <div className="mx-1 min-w-0 flex-1">
+        <Input
+          size="compact"
+          font="mono"
           placeholder="/absolute/path or ~/…"
           value={draft ?? here ?? target}
           onChange={(e) => setDraft(e.target.value)}
@@ -164,19 +152,17 @@ export function FolderPicker({
             if (e.key === "Escape") setDraft(null);
           }}
         />
-        <button
-          type="button"
-          className={btn}
-          title="New folder"
-          aria-label="New folder"
+        </div>
+        <IconButton
+          label="New folder"
           disabled={!here || Boolean(error)}
           onClick={() => {
             setCreating("");
             setCreateError(null);
           }}
         >
-          <FolderPlus className="size-4" />
-        </button>
+          <FolderPlus />
+        </IconButton>
       </div>
 
       <div ref={listRef} tabIndex={0} aria-label="Folders" onKeyDown={onKey} className="min-h-0 flex-1 overflow-y-auto bg-paper/60 p-1 outline-none">
@@ -194,8 +180,10 @@ export function FolderPicker({
             {creating !== null ? (
               <div className="flex items-center gap-2 rounded-md bg-surface-muted px-2 py-1">
                 <Folder className="size-4 shrink-0 text-primary/70" />
-                <input
+                <Input
                   autoFocus
+                  size="compact"
+                  appearance="bare"
                   value={creating}
                   onChange={(e) => setCreating(e.target.value)}
                   onKeyDown={(e) => {
@@ -212,7 +200,6 @@ export function FolderPicker({
                     if (!creating.trim()) setCreating(null);
                   }}
                   placeholder="New folder name"
-                  className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-muted/60"
                 />
                 <span className="text-[11px] text-ink-muted">↵ create</span>
               </div>
@@ -223,23 +210,22 @@ export function FolderPicker({
               const sel = highlight === e.name;
               const Icon = e.dir ? Folder : File;
               return (
-                <button
+                <Button
                   key={e.name}
                   type="button"
                   data-name={e.name}
+                  variant={sel ? "soft" : "ghost"}
+                  size="compact"
+                  width="full"
+                  align="start"
                   disabled={!e.dir}
                   onClick={() => setHighlight(e.name)}
                   onDoubleClick={() => open(e)}
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] outline-none transition-colors",
-                    e.dir ? "text-ink hover:bg-surface-muted" : "cursor-default text-ink-muted/50",
-                    sel && "bg-primary/15 font-medium hover:bg-primary/15",
-                  )}
                 >
                   <Icon className={cn("size-4 shrink-0", e.dir ? "text-primary/70" : "text-ink-muted/50")} />
                   <span className="min-w-0 flex-1 truncate">{e.name}</span>
                   {e.dir ? <ChevronRight className="size-3.5 shrink-0 text-ink-muted/50" /> : null}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -251,7 +237,7 @@ export function FolderPicker({
           Selected: <span className="font-mono text-ink">{chosen ?? "—"}</span>
         </span>
         <label className="flex shrink-0 cursor-pointer items-center gap-1.5">
-          <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} className="size-3 accent-[var(--color-primary)]" />
+          <Checkbox checked={showHidden} onCheckedChange={(checked) => setShowHidden(Boolean(checked))} />
           hidden
         </label>
       </div>

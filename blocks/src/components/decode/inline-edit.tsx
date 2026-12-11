@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Pencil } from "lucide-react";
-import { cn } from "../../lib/cn.js";
+import { Button } from "../ui/button/button";
+import { Input } from "../ui/form/input";
+import { cn } from "../../lib/utils";
+
+const textSizeClass = { title: "text-[18px] font-semibold", subtitle: "mt-0.5 text-[13px] text-ink-muted" } as const;
 
 /** Click-to-edit text. Enter / blur saves, Esc cancels. A required field (`required`) can't be emptied. */
 
@@ -8,14 +12,15 @@ export function InlineEdit({
   value,
   placeholder,
   onSave,
-  className,
+  textSize = "title",
   disabled,
   required,
 }: {
   value: string;
   placeholder: string;
   onSave: (v: string) => Promise<void>;
-  className?: string;
+  /** title: 18px semibold; subtitle: 13px muted. */
+  textSize?: "title" | "subtitle";
   disabled?: boolean;
   required?: boolean;
 }) {
@@ -45,7 +50,7 @@ export function InlineEdit({
 
   if (editing) {
     return (
-      <input
+      <Input
         autoFocus
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
@@ -57,29 +62,27 @@ export function InlineEdit({
             (e.target as HTMLInputElement).blur();
           }
         }}
-        className={cn("w-full min-w-0 rounded-md bg-surface-muted px-1.5 py-0.5 text-ink outline-none focus:ring-1 focus:ring-outline-strong", className)}
+        appearance="bare"
+        size={textSize === "title" ? "title" : "compact"}
       />
     );
   }
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size={textSize === "title" ? "compact" : "xs"}
+      align="start"
       disabled={disabled}
       onClick={() => setEditing(true)}
       title={disabled ? undefined : "Click to edit"}
-      className={cn(
-        "group flex min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left transition-colors",
-        !disabled && "hover:bg-surface-muted",
-        !value && "italic opacity-70",
-        className,
-      )}
     >
-      <span className="min-w-0 truncate">{value || placeholder}</span>
+      <span className={cn("min-w-0 truncate", textSizeClass[textSize], !value && "italic opacity-70")}>{value || placeholder}</span>
       {busy ? (
         <Loader2 className="size-3 shrink-0 animate-spin" />
       ) : !disabled ? (
-        <Pencil className="size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-60" />
+        <Pencil className="size-3 shrink-0 opacity-0 transition-opacity hover:opacity-60" />
       ) : null}
-    </button>
+    </Button>
   );
 }

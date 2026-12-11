@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Loader2, RefreshCw } from "lucide-react";
 import { cn } from "../../lib/cn.js";
 import { artisanClient, type InspectSnapshot, type MessageInfo } from "../../lib/decode-client.js";
-import { AgentTrace, formatMs, type SpanKind, type TraceSpan } from "../../components/ui/agent-trace.js";
+import { AgentTrace, Button, formatMs, type SpanKind, type TraceSpan, IconButton } from "@twodb/blocks";
 
 /* ───────────────────────── data ───────────────────────── */
 
@@ -145,20 +145,15 @@ const oneLine = (s: string, n = 90) => {
 function CopyBtn({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
-    <button
-      type="button"
-      title="Copy"
-      aria-label="Copy"
+    <IconButton label="Copy" size="sm"
       onClick={() => {
         void navigator.clipboard.writeText(text).then(() => {
           setDone(true);
           setTimeout(() => setDone(false), 1200);
         });
-      }}
-      className="rounded p-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
-    >
-      {done ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-    </button>
+      }}>
+{done ? <Check /> : <Copy />}
+</IconButton>
   );
 }
 
@@ -217,16 +212,12 @@ function MessageBlock({ m, defaultOpen }: { m: InspectSnapshot["messages"][numbe
   const body = [m.content ?? "", ...calls.map((c) => `→ ${c.function.name}(${c.function.arguments})`)].filter(Boolean).join("\n\n");
   return (
     <div className="rounded-md bg-surface-muted/40">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-surface-muted/60"
-      >
+      <Button type="button" variant="ghost" size="compact" width="full" align="start" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <ChevronRight className={cn("size-3.5 shrink-0 text-ink-muted transition-transform", open && "rotate-90")} />
         <span className={cn("rounded px-1.5 py-0.5 font-mono text-[10px] uppercase", ROLE_STYLE[m.role] ?? ROLE_STYLE.tool)}>{m.role}</span>
         <span className="min-w-0 flex-1 truncate text-[12px] text-ink-muted">{oneLine(body || "(empty)", 100)}</span>
         <span className="shrink-0 font-mono text-[10px] tabular-nums text-ink-muted">{body.length.toLocaleString()} ch</span>
-      </button>
+      </Button>
       {open ? (
         <div className="relative px-2.5 pb-2.5">
           <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-ink">{body || "(empty)"}</pre>
@@ -284,15 +275,11 @@ function RequestSnapshot({ sessionId, inspectId }: { sessionId: string; inspectI
             <MessageBlock key={i} m={m} defaultOpen={false} />
           ))}
           <div className="rounded-md bg-surface-muted/40">
-            <button
-              type="button"
-              onClick={() => setShowTools((v) => !v)}
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-surface-muted/60"
-            >
+            <Button type="button" variant="ghost" size="compact" width="full" align="start" aria-expanded={showTools} onClick={() => setShowTools((v) => !v)}>
               <ChevronRight className={cn("size-3.5 shrink-0 text-ink-muted transition-transform", showTools && "rotate-90")} />
               <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-muted">tools</span>
               <span className="min-w-0 flex-1 truncate text-[12px] text-ink-muted">{snap.tools.length} tool schemas</span>
-            </button>
+            </Button>
             {showTools ? (
               <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words px-2.5 pb-2.5 font-mono text-[12px] leading-relaxed text-ink">
                 {JSON.stringify(snap.tools, null, 2)}
@@ -425,25 +412,23 @@ function RoundTable({ rounds, onOpen }: { rounds: Round[]; onOpen: (index: numbe
         return (
           <Fragment key={r.message.id}>
             {newTurn && r.prompt ? <div className="mt-4 px-3 pb-1 text-[12px] text-ink-muted">“{oneLine(r.prompt, 140)}”</div> : null}
-            <button
-              type="button"
-              onClick={() => onOpen(r.index)}
-              className={cn("grid w-full items-center gap-3 rounded-md px-3 py-2 text-left text-[13px] transition-colors hover:bg-surface-muted", COLUMNS)}
-            >
-              <span className="font-mono text-[12px] text-ink-muted">{r.index + 1}</span>
-              <span className="min-w-0">
-                <span className="block truncate text-ink">{r.message.content ? oneLine(r.message.content) : names.length ? names.join(", ") : "(empty)"}</span>
-                {r.message.content && names.length ? <span className="block truncate font-mono text-[11px] text-ink-muted">{names.join(", ")}</span> : null}
+            <Button type="button" variant="ghost" size="compact" width="full" onClick={() => onOpen(r.index)}>
+              <span className={cn("grid w-full items-center gap-3 text-left text-[13px]", COLUMNS)}>
+                <span className="font-mono text-[12px] text-ink-muted">{r.index + 1}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-ink">{r.message.content ? oneLine(r.message.content) : names.length ? names.join(", ") : "(empty)"}</span>
+                  {r.message.content && names.length ? <span className="block truncate font-mono text-[11px] text-ink-muted">{names.join(", ")}</span> : null}
+                </span>
+                <span className={cn("text-right font-mono text-[12px] tabular-nums", r.failed ? "text-destructive" : "text-ink-muted")}>
+                  {r.tools.length ? (r.failed ? `${r.tools.length - r.failed}/${r.tools.length}` : r.tools.length) : "–"}
+                </span>
+                <span className="text-right font-mono text-[12px] tabular-nums text-ink-muted">{r.duration > 0 ? formatMs(r.duration) : "–"}</span>
+                <span className="text-right font-mono text-[12px] tabular-nums text-ink-muted">
+                  {fmtTokens(u?.prompt_tokens)} / {fmtTokens(u?.completion_tokens)}
+                </span>
+                <span className="text-right font-mono text-[11px] tabular-nums text-ink-muted">{clock(r.message.createdAt)}</span>
               </span>
-              <span className={cn("text-right font-mono text-[12px] tabular-nums", r.failed ? "text-destructive" : "text-ink-muted")}>
-                {r.tools.length ? (r.failed ? `${r.tools.length - r.failed}/${r.tools.length}` : r.tools.length) : "–"}
-              </span>
-              <span className="text-right font-mono text-[12px] tabular-nums text-ink-muted">{r.duration > 0 ? formatMs(r.duration) : "–"}</span>
-              <span className="text-right font-mono text-[12px] tabular-nums text-ink-muted">
-                {fmtTokens(u?.prompt_tokens)} / {fmtTokens(u?.completion_tokens)}
-              </span>
-              <span className="text-right font-mono text-[11px] tabular-nums text-ink-muted">{clock(r.message.createdAt)}</span>
-            </button>
+            </Button>
           </Fragment>
         );
       })}
@@ -472,34 +457,22 @@ function RoundView({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 px-4 py-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
-        >
+        <Button type="button" variant="quiet" size="compact" onClick={onBack}>
           <ArrowLeft className="size-3.5" /> Rounds
-        </button>
+        </Button>
         <span className="text-[13px] font-medium text-ink">Round {index + 1}</span>
         <span className="text-[12px] text-ink-muted">of {rounds.length}</span>
         <span className="ml-auto flex items-center gap-0.5">
-          <button
-            type="button"
+          <IconButton label="Previous round" size="md"
             disabled={index === 0}
-            onClick={() => onIndex(index - 1)}
-            aria-label="Previous round"
-            className="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink disabled:opacity-30"
-          >
-            <ChevronLeft className="size-4" />
-          </button>
-          <button
-            type="button"
+            onClick={() => onIndex(index - 1)}>
+<ChevronLeft />
+</IconButton>
+          <IconButton label="Next round" size="md"
             disabled={index >= rounds.length - 1}
-            onClick={() => onIndex(index + 1)}
-            aria-label="Next round"
-            className="rounded p-1 text-ink-muted hover:bg-surface-muted hover:text-ink disabled:opacity-30"
-          >
-            <ChevronRight className="size-4" />
-          </button>
+            onClick={() => onIndex(index + 1)}>
+<ChevronRight />
+</IconButton>
         </span>
       </div>
 
@@ -575,15 +548,10 @@ export function InspectorScreen({ sessionId }: { sessionId: string }) {
               {rounds.length} round{rounds.length === 1 ? "" : "s"}
               {running ? " · running" : ""}
             </span>
-            <button
-              type="button"
-              onClick={() => void load()}
-              title="Refresh"
-              aria-label="Refresh"
-              className="ml-auto rounded p-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
-            >
-              <RefreshCw className="size-3.5" />
-            </button>
+            <IconButton label="Refresh" size="sm"
+              onClick={() => void load()}>
+<RefreshCw />
+</IconButton>
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
             {rounds.length === 0 ? (
