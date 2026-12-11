@@ -22,7 +22,17 @@ export const checkpointOut = (c: CheckpointRow) => ({
   createdAt: c.created_at,
 });
 
-export const sessionOut = (s: SessionRow) => ({
+export type SessionStatus = "attention" | "waiting" | "running" | null;
+
+/** Indicator for the sidebar, highest priority first: attention (open ask_user) > waiting (finished reply not yet viewed) > running. */
+export const sessionStatus = (s: SessionRow, live?: { running: boolean; ask: unknown }): SessionStatus => {
+  if (live?.ask) return "attention";
+  if (s.last_reply_at && (!s.last_viewed_at || s.last_reply_at > s.last_viewed_at)) return "waiting";
+  if (live?.running) return "running";
+  return null;
+};
+
+export const sessionOut = (s: SessionRow, live?: { running: boolean; ask: unknown }) => ({
   id: s.id,
   type: s.type,
   title: s.title,
@@ -38,6 +48,8 @@ export const sessionOut = (s: SessionRow) => ({
   marker: s.marker ?? null,
   prUrl: s.pr_url ?? null,
   notes: s.notes ?? null,
+  status: sessionStatus(s, live),
+  activityAt: s.last_user_at ?? s.created_at,
   createdAt: s.created_at,
   updatedAt: s.updated_at,
 });

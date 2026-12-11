@@ -51,6 +51,10 @@ export interface SessionInfo {
   prUrl?: string | null;
   /** User's private notes for the session (never sent to the model). */
   notes?: string | null;
+  /** Sidebar indicator, highest priority first: attention (agent asked you something) > waiting (finished, not yet viewed) > running. */
+  status?: "attention" | "waiting" | "running" | null;
+  /** Last user message; orders the list (viewing a session never moves it). */
+  activityAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -270,6 +274,8 @@ export const artisanClient = {
       marker?: string | null;
       prUrl?: string | null;
       notes?: string | null;
+      /** true = the user has seen the latest reply (clears "waiting"). */
+      viewed?: boolean;
     },
   ): Promise<SessionInfo> {
     return rpc("sessions.update", { id, ...patchBody });

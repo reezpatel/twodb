@@ -21,7 +21,7 @@
     "database": true,
     "objectStorage": true,
     "filesystem": "private",
-    "databaseSchemaVersion": 5,
+    "databaseSchemaVersion": 6,
     "rollbackCompatibleWith": 1
   },
   "permissions": {
@@ -173,7 +173,7 @@
     },
     {
       "method": "sessions.update",
-      "description": "Patch a session: title, archived, marker, prUrl, notes, model, thinkingLevel, plan.",
+      "description": "Patch a session: title, archived, marker, prUrl, notes, model, thinkingLevel, plan, viewed (true = mark as seen, clears "waiting").",
       "example": {
         "id": "<session-id>",
         "title": "New title"

@@ -28,6 +28,8 @@ export type ServerFrameBody =
     }
   | { type: "left" }
   | { type: "message"; message: { id: string; role: string; content: string; meta: unknown; createdAt: string } }
+  /** Sent to every socket of the workspace (not just the room) when a session's run/ask state changes, so the sidebar can refresh. */
+  | { type: "session_activity" }
   | { type: "run_start" }
   | { type: "round_start"; round: number }
   | { type: "thinking_delta"; text: string }
@@ -68,6 +70,20 @@ interface Room {
 export class WorkspaceHub {
   /** workspaceId → sessionId → sockets */
   private rooms = new Map<string, Map<string, Room>>();
+  /** workspaceId → every open socket (joined to a room or not) */
+  private connections = new Map<string, Set<WebSocket>>();
+
+  attach(workspaceId: string, socket: WebSocket): void {
+    let set = this.connections.get(workspaceId);
+    if (!set) this.connections.set(workspaceId, (set = new Set()));
+    set.add(socket);
+  }
+
+  /** Fan a frame out to every socket of a workspace. */
+  broadcastWorkspace(workspaceId: string, sessionId: string, frame: ServerFrameBody): void {
+    const payload = JSON.stringify({ sessionId, ...frame });
+    for (const socket of this.connections.get(workspaceId) ?? []) if (socket.readyState === socket.OPEN) socket.send(payload);
+  }
 
   join(workspaceId: string, sessionId: string, socket: WebSocket): void {
     let ws = this.rooms.get(workspaceId);
@@ -91,6 +107,7 @@ export class WorkspaceHub {
   }
 
   dropSocket(workspaceId: string, socket: WebSocket): void {
+    this.connections.get(workspaceId)?.delete(socket);
     const ws = this.rooms.get(workspaceId);
     if (!ws) return;
     for (const [sessionId, room] of ws) {

@@ -74,6 +74,8 @@ export class SessionRunner {
         queueMicrotask(() => void this.drain(workspaceId, sessionId));
       }
       hub.broadcast(workspaceId, sessionId, frame);
+      if (frame.type === "run_start" || frame.type === "ask_user" || frame.type === "ask_resolved" || frame.type === "done")
+        hub.broadcastWorkspace(workspaceId, sessionId, { type: "session_activity" });
     };
   }
 

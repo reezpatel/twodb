@@ -45,7 +45,7 @@ export const sessionHandlers = (hooks: CrudHooks = {}): Record<string, Handler> 
       const v = optString(body[k]);
       if (v) filter[k] = v;
     }
-    return Effect.map(repo.listSessions(workspaceId, filter), (rows) => rows.map(sessionOut));
+    return Effect.map(repo.listSessions(workspaceId, filter), (rows) => rows.map((r) => sessionOut(r, hooks.live?.(r.id))));
   }),
 
   "sessions.get": handler(({ repo, workspaceId, body }) =>
@@ -80,7 +80,7 @@ export const sessionHandlers = (hooks: CrudHooks = {}): Record<string, Handler> 
       const live = hooks.live?.(id) ?? IDLE;
       const prs = yield* repo.listSessionPrs(workspaceId, id);
       return {
-        ...sessionOut(session),
+        ...sessionOut(session, live),
         plan: parseJson<unknown>(session.plan_json, null),
         running: live.running,
         queue: live.queue,
@@ -129,6 +129,7 @@ export const sessionHandlers = (hooks: CrudHooks = {}): Record<string, Handler> 
           return yield* Effect.fail(invalid("marker must be ip|re|do|at|ho|null"));
         yield* repo.setSessionMarker(workspaceId, id, m);
       }
+      if (body.viewed === true) yield* repo.markSessionViewed(workspaceId, id);
       if (body.prUrl !== undefined) {
         const url = (typeof body.prUrl === "string" ? body.prUrl : "").trim();
         if (url && !PR_URL.test(url)) return yield* Effect.fail(invalid("not a pull request URL"));
@@ -145,7 +146,7 @@ export const sessionHandlers = (hooks: CrudHooks = {}): Record<string, Handler> 
       if (body.plan !== undefined) yield* repo.setSessionPlan(id, (body.plan as Array<{ description: string; status: string }> | null) ?? null);
       const session = yield* repo.getSession(workspaceId, id);
       if (!session) return yield* Effect.fail(notFound());
-      return { ...sessionOut(session), plan: parseJson<unknown>(session.plan_json, null) };
+      return { ...sessionOut(session, hooks.live?.(id)), plan: parseJson<unknown>(session.plan_json, null) };
     }),
   ),
 

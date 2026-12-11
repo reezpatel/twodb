@@ -419,6 +419,7 @@ export async function runAgentLoop(opts: {
 
     // Persist the user message (a subagent run's task is its first user message).
     if (opts.userMessage) {
+      await deps.repo.markUserActivity(session.id);
       await deps.repo.addMessage({
         threadId: thread.id,
         sessionId: session.id,
@@ -668,7 +669,7 @@ export async function runAgentLoop(opts: {
             if (!ctrl.signal.aborted) emit({ type: "status", text: `compaction failed: ${(e as Error).message.slice(0, 160)}` });
           }
         }
-        await deps.repo.touchSession(session.id);
+        await deps.repo.markSessionReply(session.id);
         emit({ type: "done", ok: true, message: content.slice(0, 200) });
         break loop;
       }
@@ -793,7 +794,7 @@ export async function runAgentLoop(opts: {
       }
 
       if (opts.hooks?.shouldStop()) {
-        await deps.repo.touchSession(session.id);
+        await deps.repo.markSessionReply(session.id);
         emit({ type: "done", ok: true, message: "reply sent" });
         break loop;
       }

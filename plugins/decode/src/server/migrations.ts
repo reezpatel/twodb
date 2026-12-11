@@ -134,8 +134,18 @@ export const DecodeMigrations = Migrator.fromRecord({
     yield* sql`alter table agent add column if not exists compact_percent integer`;
     yield* sql`alter table agent add column if not exists compact_tokens integer`;
   }),
+  /** Sidebar order + status: `last_user_at` = when the user last sent a message (the only thing that reorders the list),
+   *  `last_reply_at` = when a run last finished, `last_viewed_at` = when the user last looked at the session (waiting = reply newer than view). */
+  "0005_session_activity": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    yield* sql`alter table session add column if not exists last_user_at text`;
+    yield* sql`alter table session add column if not exists last_reply_at text`;
+    yield* sql`alter table session add column if not exists last_viewed_at text`;
+    // Existing sessions keep their current order and start out as "seen".
+    yield* sql`update session set last_user_at = updated_at, last_viewed_at = ${new Date().toISOString()} where last_user_at is null`;
+  }),
   /** MCP servers are managed by the Toolkit plugin; decode no longer stores its own. */
-  "0005_drop_mcp_server": Effect.gen(function* () {
+  "0006_drop_mcp_server": Effect.gen(function* () {
     const sql = yield* PluginDatabase;
     yield* sql`drop table if exists mcp_server`;
   }),

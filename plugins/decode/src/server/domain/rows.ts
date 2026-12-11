@@ -41,6 +41,12 @@ export interface SessionRow {
   pr_url: string | null;
   /** User's private scratchpad — never part of the model context. */
   notes: string | null;
+  /** Last user message — orders the sidebar (null = created_at). */
+  last_user_at: string | null;
+  /** Last time a run finished. */
+  last_reply_at: string | null;
+  /** Last time the user viewed the session. */
+  last_viewed_at: string | null;
   created_at: string;
   updated_at: string;
 }

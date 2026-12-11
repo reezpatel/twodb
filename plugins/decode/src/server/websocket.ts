@@ -128,6 +128,7 @@ async function workspaceConnection(
   socket.on("message", onMessage);
   for (const raw of early.splice(0)) onMessage(raw);
 
+  rt.hub.attach(workspaceId, socket);
   const drop = () => rt.hub.dropSocket(workspaceId, socket);
   socket.on("close", drop);
   socket.on("error", drop);

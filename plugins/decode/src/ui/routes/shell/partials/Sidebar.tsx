@@ -15,6 +15,7 @@ import {
   MoreHorizontal,
   Trash2,
   Minus,
+  Loader2,
 } from "lucide-react";
 import {
   artisanClient,
@@ -402,7 +403,7 @@ function markerOf(s: SessionInfo) {
 
 /** Sidebar order within a group: unmarked first (needs triage), then AT,
  * IP, RE, HO — DO (completed) always sinks to the bottom. Ties keep the
- * newest session on top. */
+ * session with the latest user message on top (viewing never reorders). */
 const MARKER_RANK = new Map<string, number>([
   ["at", 1],
   ["ip", 2],
@@ -417,7 +418,25 @@ function markerRank(s: SessionInfo): number {
 
 function byMarkerThenRecency(a: SessionInfo, b: SessionInfo): number {
   const r = markerRank(a) - markerRank(b);
-  return r !== 0 ? r : b.updatedAt.localeCompare(a.updatedAt);
+  return r !== 0 ? r : (b.activityAt ?? b.createdAt).localeCompare(a.activityAt ?? a.createdAt);
+}
+
+const STATUS: Record<"attention" | "waiting" | "running", { label: string; hint: string; cls: string }> = {
+  attention: { label: "Needs attention", hint: "The agent is waiting for your answer", cls: "bg-warning/15 text-warning" },
+  waiting: { label: "Waiting", hint: "Finished — you haven't looked at it yet", cls: "bg-ion-deep/15 text-ion-deep" },
+  running: { label: "Running", hint: "The agent is working", cls: "bg-info/15 text-info" },
+};
+
+/** One of: needs attention > waiting > running (the server already picks the highest). */
+function StatusIndicator({ status }: { status: SessionInfo["status"] }) {
+  if (!status) return null;
+  const s = STATUS[status];
+  return (
+    <span title={s.hint} className={`flex shrink-0 items-center gap-1 rounded px-1 py-px text-[9px] font-semibold leading-tight tracking-wide ${s.cls}`}>
+      {status === "running" ? <Loader2 className="size-2.5 animate-spin" aria-hidden /> : <span aria-hidden className="size-1.5 rounded-full bg-current" />}
+      {s.label}
+    </span>
+  );
 }
 
 function SessionRow(props: SidebarProps & { session: SessionInfo; active: boolean }) {
@@ -467,6 +486,7 @@ function SessionRow(props: SidebarProps & { session: SessionInfo; active: boolea
         title={s.title}
       >
         <span className="min-w-0 flex-1 truncate">{s.title}</span>
+        <StatusIndicator status={s.status} />
         {markerOf(s) ? (
           <span title={markerOf(s)!.hint} className={`shrink-0 rounded px-1 py-px text-[9px] font-semibold leading-tight tracking-wide ${markerOf(s)!.badge}`}>
             {markerOf(s)!.label}

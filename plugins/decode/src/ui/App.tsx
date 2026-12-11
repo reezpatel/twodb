@@ -52,7 +52,7 @@ function Shell() {
   const { navigate: hostNavigate, routePath, route } = useDecode();
   const navigate = useCallback((path: string, _opts?: { replace?: boolean }) => hostNavigate(path), [hostNavigate]);
   const location = { pathname: routePath };
-  const { connected } = useWorkspaceWs();
+  const { connected, onFrame } = useWorkspaceWs();
   const catalog = useCatalog();
   const tabs = useTabs();
   const nav = useSidebarToggle("decode.nav-open");
@@ -85,6 +85,40 @@ function Shell() {
     const t = setInterval(() => void refreshSessions(), 15_000);
     return () => clearInterval(t);
   }, [refreshSessions]);
+
+  const activeSessionId = route.name === "session" ? route.sessionId : null;
+  /** Tells the server the user has seen the latest reply (clears "waiting"), then refreshes the list. */
+  const markViewed = useCallback(
+    async (id: string) => {
+      try {
+        await artisanClient.updateSession(id, { viewed: true });
+      } catch {
+        // session gone
+      }
+      await refreshSessions();
+    },
+    [refreshSessions],
+  );
+  // Viewing = the session is open in a visible tab. Opening it, or coming back to the tab, counts.
+  useEffect(() => {
+    if (!activeSessionId) return;
+    const seen = () => {
+      if (document.visibilityState === "visible") void markViewed(activeSessionId);
+    };
+    seen();
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [activeSessionId, markViewed]);
+  // Run / ask state changed somewhere in the workspace: refresh the indicators; a reply to the session being looked at is seen at once.
+  useEffect(
+    () =>
+      onFrame((f) => {
+        if (f.type !== "session_activity") return;
+        if (f.sessionId === activeSessionId && document.visibilityState === "visible") void markViewed(f.sessionId);
+        else void refreshSessions();
+      }),
+    [onFrame, activeSessionId, markViewed, refreshSessions],
+  );
 
   // App-wide O or Cmd/Ctrl+O → expand/collapse all thinking/tool blocks. Bare O is ignored while typing.
   useEffect(() => {

@@ -141,13 +141,13 @@ const make = Effect.gen(function* () {
     if (filter?.parentSessionId) conds.push(sql`parent_session_id = ${filter.parentSessionId}`);
     if (filter?.archived === "only") conds.push(sql`archived_at is not null`);
     else if (filter?.archived !== "include") conds.push(sql`archived_at is null`);
-    return run("list sessions", sql<SessionRow>`select * from session where ${sql.and(conds)} order by updated_at desc`);
+    return run("list sessions", sql<SessionRow>`select * from session where ${sql.and(conds)} order by coalesce(last_user_at, created_at) desc`);
   };
 
   const listSessionsAll = (workspaceId: string, parentSessionId?: string) =>
     run(
       "list sessions",
-      sql<SessionRow>`select * from session where workspace_id = ${workspaceId} ${parentSessionId ? sql`and parent_session_id = ${parentSessionId}` : sql``} order by updated_at desc`,
+      sql<SessionRow>`select * from session where workspace_id = ${workspaceId} ${parentSessionId ? sql`and parent_session_id = ${parentSessionId}` : sql``} order by coalesce(last_user_at, created_at) desc`,
     );
 
   const updateSessionRow = (workspaceId: string, id: string, patch: Record<string, unknown>) =>
@@ -798,6 +798,13 @@ const make = Effect.gen(function* () {
     listSessions,
     listSessionsAll,
     touchSession: (id: string) => run("touch session", Effect.asVoid(sql`update session set updated_at = ${now()} where id = ${id}`)),
+    /** The user sent a message: the one event that moves a session to the top of the list. */
+    markUserActivity: (id: string) =>
+      run("mark user activity", Effect.asVoid(sql`update session set last_user_at = ${now()}, updated_at = ${now()} where id = ${id}`)),
+    /** A run finished: the reply is "waiting" until the user views the session. */
+    markSessionReply: (id: string) =>
+      run("mark session reply", Effect.asVoid(sql`update session set last_reply_at = ${now()}, updated_at = ${now()} where id = ${id}`)),
+    markSessionViewed: (workspaceId: string, id: string) => updateSessionRow(workspaceId, id, { last_viewed_at: now() }),
     renameSession: (workspaceId: string, id: string, title: string) => updateSessionRow(workspaceId, id, { title, updated_at: now() }),
     setSessionThinkingLevel: (workspaceId: string, id: string, level: string | null) =>
       updateSessionRow(workspaceId, id, { thinking_level: level, updated_at: now() }),

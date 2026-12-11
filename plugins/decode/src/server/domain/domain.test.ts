@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { sessionStatus } from "./serializers.js";
 import { normalizeContent, normalizeTitle, titleTaken } from "./memory.js";
 import { scopeOf, skillApplies, validateScope } from "./skills.js";
 import type { AgentRow, SessionRow, SkillRow } from "./rows.js";
@@ -27,4 +28,14 @@ test("memory helpers", () => {
   const all = [{ id: "1", ...place, title: "Hello" }] as never;
   assert.equal(titleTaken(all, place, "hello"), true);
   assert.equal(titleTaken(all, place, "hello", "1"), false);
+});
+
+test("session status priority: attention > waiting > running", () => {
+  const row = (o: Partial<SessionRow>) => ({ last_reply_at: null, last_viewed_at: null, ...o }) as SessionRow;
+  const live = { running: true, ask: { askId: "a" } };
+  assert.equal(sessionStatus(row({ last_reply_at: "2" , last_viewed_at: "1" }), live), "attention");
+  assert.equal(sessionStatus(row({ last_reply_at: "2", last_viewed_at: "1" }), { running: true, ask: null }), "waiting");
+  assert.equal(sessionStatus(row({ last_reply_at: "2", last_viewed_at: "3" }), { running: true, ask: null }), "running");
+  assert.equal(sessionStatus(row({ last_reply_at: "2" }), undefined), "waiting");
+  assert.equal(sessionStatus(row({ last_reply_at: "2", last_viewed_at: "2" }), { running: false, ask: null }), null);
 });
