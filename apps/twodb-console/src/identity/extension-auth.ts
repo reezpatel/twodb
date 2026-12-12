@@ -1,0 +1,113 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import type { ConsoleDatabase } from "../db/schema.js";
+import { randomId } from "../crypto.js";
+
+export const EXTENSION_PLUGIN_ID = "inkeep";
+export const EXTENSION_GRANT_TTL_MS = 10 * 60_000;
+const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+const same = (a: string, b: string) => {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+};
+const string = (value: unknown, max = 300) => (typeof value === "string" && value.length > 0 && value.length <= max ? value : null);
+
+export function extensionRedirectUri(value: unknown, allowed: string[], extensionId?: string): string {
+  const raw = string(value, 1024);
+  if (!raw) throw new ExtensionAuthError("invalid_request", "A redirect URI is required");
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new ExtensionAuthError("invalid_redirect", "Invalid extension redirect URI");
+  }
+  // Chromium identity redirects are HTTPS on chromiumapp.org; allow HTTP only for
+  // explicit loopback development. No wildcards, prefix matching or URL rewriting.
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
+    throw new ExtensionAuthError("invalid_redirect", "Extension redirects must use HTTPS or loopback HTTP");
+  if (url.username || url.password || url.hash) throw new ExtensionAuthError("invalid_redirect", "Invalid extension redirect URI");
+  if (extensionId && raw === `https://${extensionId}.chromiumapp.org/`) return raw;
+  if (!allowed.some((candidate) => same(candidate, raw))) throw new ExtensionAuthError("invalid_redirect", "This extension is not registered on this Console");
+  return raw;
+}
+
+export function pkceChallenge(value: unknown): string {
+  const challenge = string(value, 128);
+  if (!challenge || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) throw new ExtensionAuthError("invalid_request", "An S256 PKCE challenge is required");
+  return challenge;
+}
+
+export class ExtensionAuthError extends Error {
+  constructor(public code: string, message: string, public status = 400) {
+    super(message);
+  }
+}
+
+/** Issues only hashed, short-lived grants and consumes them atomically. No client secret is embedded in the extension. */
+export class ExtensionAuthService {
+  constructor(private readonly db: ConsoleDatabase, private readonly now = () => new Date()) {}
+
+  async authorize(input: { redirectUri: string; codeChallenge: string; workspaceId: string; userId: string; clientName: string }) {
+    const code = randomBytes(32).toString("base64url");
+    const now = this.now();
+    const id = randomId();
+    await this.db.insertInto("extension_auth_grant").values({
+      id,
+      code_hash: hash(code),
+      challenge_hash: hash(input.codeChallenge),
+      redirect_uri: input.redirectUri,
+      workspace_id: input.workspaceId,
+      user_id: input.userId,
+      client_name: input.clientName,
+      created_at: now.toISOString(),
+      expires_at: new Date(now.getTime() + EXTENSION_GRANT_TTL_MS).toISOString(),
+      consumed_at: null,
+    }).execute();
+    await this.db.deleteFrom("extension_auth_grant").where("expires_at", "<", new Date(now.getTime() - 86_400_000).toISOString()).execute();
+    return { code, id };
+  }
+
+  /** Atomically consumes the grant after PKCE verification. A parallel replay cannot issue a second key. */
+  async exchange(input: { code: unknown; codeVerifier: unknown }) {
+    const code = string(input.code, 128);
+    const verifier = string(input.codeVerifier, 128);
+    if (!code || !verifier || !/^[A-Za-z0-9_-]{43,128}$/.test(verifier)) throw new ExtensionAuthError("invalid_grant", "Invalid or expired authorization code");
+    const consumedAt = this.now().toISOString();
+    return this.db.transaction().execute(async (tx) => {
+      const result = await tx.updateTable("extension_auth_grant")
+        .set({ consumed_at: consumedAt })
+        .where("code_hash", "=", hash(code))
+        .where("consumed_at", "is", null)
+        .where("expires_at", ">", consumedAt)
+        .returningAll()
+        .executeTakeFirst();
+      if (!result) throw new ExtensionAuthError("invalid_grant", "Invalid or expired authorization code");
+      // Hash stored challenges too, so a database read never exposes a usable PKCE value.
+      const candidate = createHash("sha256").update(createHash("sha256").update(verifier).digest("base64url")).digest("hex");
+      if (!same(result.challenge_hash, candidate)) throw new ExtensionAuthError("invalid_grant", "Invalid or expired authorization code");
+      const [user, workspace] = await Promise.all([
+        tx.selectFrom("console_user").selectAll().where("id", "=", result.user_id).executeTakeFirst(),
+        tx.selectFrom("workspace").selectAll().where("id", "=", result.workspace_id).executeTakeFirst(),
+      ]);
+      if (!user || !workspace) throw new ExtensionAuthError("invalid_grant", "The authorizing user or workspace no longer exists");
+      return { grant: result, user, workspace };
+    });
+  }
+}
+
+/** Small fixed-window limiter for public grant exchanges and interactive authorization. */
+export class ExtensionAuthRateLimit {
+  private readonly windows = new Map<string, { at: number; count: number }>();
+  constructor(private readonly limit = 30, private readonly windowMs = 15 * 60_000) {}
+  check(key: string): boolean {
+    const now = Date.now();
+    const current = this.windows.get(key);
+    if (!current || now - current.at >= this.windowMs) {
+      this.windows.set(key, { at: now, count: 1 });
+      if (this.windows.size > 1000) for (const [id, item] of this.windows) if (now - item.at >= this.windowMs) this.windows.delete(id);
+      return true;
+    }
+    current.count++;
+    return current.count <= this.limit;
+  }
+}

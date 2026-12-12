@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Button, IconButton, PageToolbar, PluginSurface, SidebarPanel, SidebarRow } from "@twodb/blocks";
-import { Globe, LayoutGrid, Plus, Settings } from "lucide-react";
+import { Globe, LayoutGrid, Plus, Settings, Trash2 } from "lucide-react";
 import { useInkeep, type ViewKind } from "./state/InkeepProvider";
 import { useHeader } from "./shell/HeaderContext";
 import { BoardsPage } from "./boards/BoardsPage";
 import { BookmarksPage } from "./bookmarks/BookmarksPage";
 import { SettingsPage } from "./settings/SettingsPage";
+import { DeletedPage } from "./bookmarks/DeletedPage";
 import type { BookmarkSelection } from "./bookmarks/hooks/useBookmarks";
 
 const BOARD = "board:";
@@ -36,6 +37,8 @@ export function Inkeep() {
         );
       case "settings":
         return <SettingsPage />;
+      case "deleted":
+        return <DeletedPage />;
     }
   })();
 
@@ -60,6 +63,7 @@ export function Inkeep() {
               tp.setView({ kind: "bookmarks" });
             }}
           />
+          <SidebarRow icon={<Trash2 strokeWidth={1.5} />} label="Deleted" active={tp.view.kind === "deleted"} onClick={() => tp.setView({ kind: "deleted" })} />
           <SidebarRow icon={<Settings strokeWidth={1.5} />} label="Settings" active={tp.view.kind === "settings"} onClick={() => tp.setView({ kind: "settings" })} />
         </nav>
 

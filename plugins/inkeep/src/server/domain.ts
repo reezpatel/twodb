@@ -219,6 +219,8 @@ export class UpdateBookmarkInput extends Schema.Class<UpdateBookmarkInput>("Upda
 export class DeleteBookmarkInput extends Schema.Class<DeleteBookmarkInput>("DeleteBookmarkInput")({ id: Id }) {}
 
 export class SyncChangesInput extends Schema.Class<SyncChangesInput>("SyncChangesInput")({
+  // GET query conversion happens at the Console gateway (`?since=123` → 123). Keep the
+  // existing numeric RPC schema so Effect's encode/decode boundary remains symmetric.
   since: Schema.optional(Schema.Number.pipe(Schema.nonNegative())),
 }) {}
 
@@ -275,4 +277,3 @@ export class SyncPurgeInput extends Schema.Class<SyncPurgeInput>("SyncPurgeInput
   bookmarkIds: Schema.optional(IdList),
   folderIds: Schema.optional(IdList),
 }) {}
-

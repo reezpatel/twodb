@@ -8,7 +8,7 @@ import { createInkeepClient, type Board, type InkeepClient, type Pin } from "../
  * data goes through the RPC client.
  */
 
-export type ViewKind = { kind: "all" } | { kind: "board"; boardId: string } | { kind: "bookmarks" } | { kind: "settings" };
+export type ViewKind = { kind: "all" } | { kind: "board"; boardId: string } | { kind: "bookmarks" } | { kind: "settings" } | { kind: "deleted" };
 
 interface InkeepState {
   client: InkeepClient;
@@ -201,4 +201,3 @@ export function InkeepProvider({ host, children }: { host: ConsolePluginContext;
 
   return <InkeepContext.Provider value={value}>{children}</InkeepContext.Provider>;
 }
-

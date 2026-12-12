@@ -31,6 +31,5 @@ export const safe = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   );
 
 /** Decodes RPC input with an effect `Schema`; failures → `invalid_input` (400) with the issue paths. */
-export const decode = <A, I>(schema: Schema.Schema<A, I>, input: unknown) =>
+export const decode = <A, I>(schema: Schema.Schema<A, I, never>, input: unknown) =>
   Schema.decodeUnknown(schema)(input).pipe(Effect.mapError((error) => badRequest("invalid_input", ParseResult.TreeFormatter.formatErrorSync(error))));
-

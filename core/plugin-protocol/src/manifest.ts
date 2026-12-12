@@ -16,6 +16,8 @@ export const HttpRoute = Schema.Struct({
   /** Request body cap in bytes (default 10 MiB, hard maximum 100 MiB). */
   maxBodyBytes: Schema.optional(Schema.Number.pipe(Schema.int(), Schema.positive(), Schema.lessThanOrEqualTo(100 * 1024 * 1024))),
   description: Schema.optionalWith(Schema.String.pipe(Schema.maxLength(300)), { default: () => "" }),
+  /** Declared GET/DELETE query coercion. Unknown fields remain strings; numeric fields reject invalid input. */
+  query: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Literal("string", "number") })),
   /** Optional OpenAPI 3.1 operation fragments. This documents the already-enforced gateway route;
    * it never changes routing or validation. Wildcard parameters remain explicit. */
   openapi: Schema.optional(

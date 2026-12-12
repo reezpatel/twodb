@@ -11,7 +11,7 @@ on:
       - "v*.*.*"
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 jobs:
@@ -67,7 +67,7 @@ jobs:
         run: node tools/check-blocks-imports.mjs
 
       - name: Build shared plugin packages
-        if: steps.targets.outputs.console == 'true' || steps.targets.outputs.plugins != ''
+        if: steps.targets.outputs.console == 'true' || steps.targets.outputs.plugins != '' || steps.targets.outputs.extension == 'true'
         run: pnpm --filter '@twodb/plugin-sdk...' build
 
       - name: Build changed plugins
@@ -114,6 +114,29 @@ jobs:
             fi
             pnpm --dir "plugins/$plugin/.release" publish --access public --no-git-checks
           done < "$GITHUB_WORKSPACE/.release-plugins.txt"
+
+      - name: Build and test Inkeep extension
+        if: steps.targets.outputs.extension == 'true'
+        run: |
+          set -euo pipefail
+          pnpm --filter @twodb/inkeep-extension build
+          pnpm --filter @twodb/inkeep-extension test
+          node extension/package.mjs "$RELEASE_VERSION"
+          first="$(sha256sum "extension/inkeep-extension-${RELEASE_VERSION}.zip")"
+          node extension/package.mjs "$RELEASE_VERSION"
+          second="$(sha256sum "extension/inkeep-extension-${RELEASE_VERSION}.zip")"
+          test "$first" = "$second"
+          printf "%s  %s\n" "${first%% *}" "inkeep-extension-${RELEASE_VERSION}.zip" > "extension/inkeep-extension-${RELEASE_VERSION}.zip.sha256"
+
+      - name: Upload Inkeep extension to GitHub Release
+        if: steps.targets.outputs.extension == 'true'
+        uses: softprops/action-gh-release@v2 # zizmor: ignore[unpinned-uses]
+        with:
+          files: |
+            extension/inkeep-extension-*.zip
+            extension/inkeep-extension-*.zip.sha256
+          tag_name: ${{ github.ref_name }}
+          fail_on_unmatched_files: true
 
       # Plugin-only releases do not build or move the Console image's `latest` tag.
       - name: Set up Docker Buildx

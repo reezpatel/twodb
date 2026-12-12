@@ -1,0 +1,8 @@
+@import "@twodb/blocks/styles.css";
+@source "./";
+
+:root { color-scheme: light dark; background: var(--paper); }
+html, body, #root { min-height: 100%; margin: 0; }
+body { background: var(--paper); }
+body.popup { width: 380px; min-height: 420px; }
+body.options { min-width: 320px; }

@@ -289,10 +289,57 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
         headers: { "x-api-key": apiKey.body.key },
       });
       assert.equal(missing.status, 404, "a pin with no image must 404 (fetch failed for the bad URL)");
+
+      // --- external extension transport: real gateway + API keys --------------------------------
+      const gateway = async (key: string, route: string, body?: unknown, method = body === undefined ? "GET" : "POST") => request(`/apps/${pluginId}${route}`, { token: key, body, method });
+      let feedResponse = await gateway(apiKey.body.key, "/sync/changes?since=0");
+      assert.equal(feedResponse.status, 200, JSON.stringify(feedResponse.body));
+      assert.equal(feedResponse.body.full, true);
+      assert.ok(Array.isArray(feedResponse.body.folders));
+      assert.equal((await gateway(apiKey.body.key, "/sync/changes?since=not-a-number")).status, 400, JSON.stringify((await gateway(apiKey.body.key, "/sync/changes?since=not-a-number")).body));
+      const gatewayId = "sync-http-00000000000000001";
+      const pushed = await gateway(apiKey.body.key, "/sync/push", { ops: [{ op: "createBookmark", id: gatewayId, url: "https://gateway.example/path", folderId: null, title: "HTTP bookmark" }] });
+      assert.deepEqual(pushed.body, { errors: [] });
+      assert.deepEqual((await gateway(apiKey.body.key, "/sync/push", { ops: [{ op: "createBookmark", id: gatewayId, url: "https://gateway.example/path", folderId: null, title: "HTTP bookmark" }] })).body, { errors: [] });
+      const httpBookmarks = await gateway(apiKey.body.key, "/bookmarks");
+      assert.equal(httpBookmarks.body.filter((item: any) => item.id === gatewayId).length, 1);
+      const saved = await gateway(apiKey.body.key, "/bookmarks", { url: "example.invalid/quick-save", title: "Quick save" });
+      assert.equal(saved.status, 200, JSON.stringify(saved.body));
+      assert.equal(saved.body.url, "https://example.invalid/quick-save", "metadata redirect must not rewrite a browser bookmark URL");
+      const httpBoards = await gateway(apiKey.body.key, "/boards");
+      assert.equal(httpBoards.body[0].id, board.id);
+      const httpSettings = await gateway(apiKey.body.key, "/settings");
+      assert.equal(httpSettings.body.defaultBoardId, board.id);
+      const httpPin = await gateway(apiKey.body.key, "/pins", { url: "example.invalid/pin", boardId: board.id, title: "HTTP pin" });
+      assert.equal(httpPin.body.boardId, board.id);
+      assert.ok((await gateway(apiKey.body.key, "/bookmark-folders")).body.some((item: any) => item.systemKind === "deleted"));
+      await gateway(apiKey.body.key, "/sync/push", { ops: [{ op: "deleteBookmark", id: gatewayId }] });
+      assert.equal((await gateway(apiKey.body.key, "/sync/deleted/restore", { bookmarkIds: [gatewayId] })).body.restored, 1);
+      await gateway(apiKey.body.key, "/sync/push", { ops: [{ op: "deleteBookmark", id: gatewayId }] });
+      assert.equal((await gateway(apiKey.body.key, "/sync/deleted/purge", { bookmarkIds: [gatewayId] })).body.purged, 1);
+
+      const wrongPlugin = await request(`/api/workspaces/${workspaceId}/api-keys`, { token, body: { name: "Other plugin only", pluginIds: ["not-inkeep"] } });
+      assert.equal(wrongPlugin.status, 422, "unknown plugins are refused when a key is created");
+      const allPlugins = await request(`/api/workspaces/${workspaceId}/api-keys`, { token, body: { name: "Unrestricted test key" } });
+      assert.equal(allPlugins.status, 200);
+      const missingRoute = await gateway(allPlugins.body.key, "/boards.delete", { id: board.id });
+      assert.equal(missingRoute.status, 404, "the extension surface must not expose generic RPCs");
+      const foreign = await request("/api/workspaces", { token, body: { name: "Foreign workspace" } });
+      assert.equal(foreign.status, 201, JSON.stringify(foreign.body));
+      const foreignWorkspace = foreign.body.workspace.workspace_id as string;
+      assert.notEqual(foreignWorkspace, workspaceId);
+      const foreignKey = await request(`/api/workspaces/${foreignWorkspace}/api-keys`, { token, body: { name: "Foreign workspace key", pluginIds: [pluginId] } });
+      const foreignFeed = await gateway(foreignKey.body.key, "/sync/changes?since=0");
+      assert.equal(foreignFeed.status, 200);
+      assert.ok(!foreignFeed.body.bookmarks.some((item: any) => item.id === gatewayId), "API keys must not cross workspace boundaries");
+      assert.equal((await gateway(apiKey.body.key.replace(/.$/, "x"), "/sync/changes?since=0")).status, 401);
+      const revoked = await request(`/api/workspaces/${workspaceId}/api-keys/${apiKey.body.record.id}`, { token, method: "DELETE" });
+      assert.equal(revoked.status, 200);
+      assert.equal((await gateway(apiKey.body.key, "/sync/changes?since=0")).status, 401, "revoking one browser key stops that browser");
+      assert.equal((await gateway(allPlugins.body.key, "/sync/changes?since=0")).status, 200, "other browser keys remain usable");
     } finally {
       if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
       await cleanupTestWorkDir(workDir);
     }
   });
 });
-

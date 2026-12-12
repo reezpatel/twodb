@@ -16,6 +16,7 @@ COPY editor ./editor
 COPY apps ./apps
 COPY plugins ./plugins
 COPY tools ./tools
+COPY extension/package.json ./extension/package.json
 
 RUN pnpm install --frozen-lockfile --prod=false
 RUN pnpm --filter '@twodb/plugin-sdk...' build \
@@ -37,4 +38,3 @@ ENV NODE_ENV=production
 COPY --from=build /out ./
 EXPOSE 6422
 CMD ["sh", "-c", "exec node_modules/.bin/tsx apps/twodb-console/src/index.ts"]
-

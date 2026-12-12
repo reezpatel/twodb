@@ -50,6 +50,11 @@ describe("plugin manifest policy", () => {
   it("rejects incomplete RPC documentation", () => {
     assert.throws(() => decode({ ...base, rpc: [{ method: "notes.list" }] }));
   });
+  it("declares typed HTTP queries without coercing undeclared parameters", () => {
+    const manifest = decode({ ...base, http: { routes: [{ method: "GET", path: "/sync", rpc: "sync.list", query: { since: "number", cursor: "string" } }] } });
+    assert.deepEqual(manifest.http?.routes[0]?.query, { since: "number", cursor: "string" });
+    assert.throws(() => decode({ ...base, http: { routes: [{ method: "GET", path: "/sync", query: { since: "boolean" } }] } }));
+  });
   it("rejects traversal-shaped plugin ids", () => assert.throws(() => decode({ ...base, id: "../console" })));
 });
 

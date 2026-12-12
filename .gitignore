@@ -37,3 +37,7 @@ apps/two-runner/two-vm-agent
 # moon
 .moon/cache/
 .moon/docker/
+
+# Inkeep browser extension release artifacts (CI uploads these to GitHub Releases)
+extension/*.zip
+extension/*.sha256

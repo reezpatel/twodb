@@ -16,6 +16,7 @@ import { ConsoleSignIn } from "./ConsoleSignIn";
 import { ConsoleUserPopover } from "./ConsoleUserPopover";
 import { registerFirstPasskey, signInWithPasskey, authClient } from "./auth";
 import { clearPluginCaches, usePwa } from "./pwa";
+import { ExtensionAuthorize } from "./ExtensionAuthorize";
 import "./styles.css";
 
 type Session = { user: { id: string; name: string; isSuperadmin: boolean }; workspaces: { workspace_id: string; name: string; role: string }[] };
@@ -397,6 +398,7 @@ function App() {
         }}
       />
     );
+  if (window.location.pathname.replace(/\/+$/, "") === "/authorize/inkeep") return <ExtensionAuthorize session={session} />;
   return (
     <div className="console-shell">
       <IconRail aria-label="Console navigation" className="console-rail">
