@@ -213,4 +213,19 @@ export async function migrate(db: ConsoleDatabase): Promise<void> {
     .addColumn("revoked_at", "text")
     .execute();
   await db.schema.createIndex("api_key_workspace_idx").ifNotExists().on("api_key").columns(["workspace_id", "created_at"]).execute();
+  await db.schema
+    .createTable("extension_auth_grant")
+    .ifNotExists()
+    .addColumn("id", "text", (c) => c.primaryKey())
+    .addColumn("code_hash", "text", (c) => c.notNull().unique())
+    .addColumn("challenge_hash", "text", (c) => c.notNull())
+    .addColumn("redirect_uri", "text", (c) => c.notNull())
+    .addColumn("workspace_id", "text", (c) => c.notNull().references("workspace.id"))
+    .addColumn("user_id", "text", (c) => c.notNull().references("console_user.id"))
+    .addColumn("client_name", "text", (c) => c.notNull())
+    .addColumn("created_at", "text", (c) => c.notNull())
+    .addColumn("expires_at", "text", (c) => c.notNull())
+    .addColumn("consumed_at", "text")
+    .execute();
+  await db.schema.createIndex("extension_auth_grant_expiry_idx").ifNotExists().on("extension_auth_grant").columns(["expires_at"]).execute();
 }

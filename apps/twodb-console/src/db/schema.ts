@@ -112,6 +112,19 @@ export interface ConsoleDb {
     expires_at: string | null;
     revoked_at: string | null;
   };
+  /** Short-lived, single-use PKCE grants for the Inkeep browser extension. Only hashes of codes/challenges are stored. */
+  extension_auth_grant: {
+    id: string;
+    code_hash: string;
+    challenge_hash: string;
+    redirect_uri: string;
+    workspace_id: string;
+    user_id: string;
+    client_name: string;
+    created_at: string;
+    expires_at: string;
+    consumed_at: string | null;
+  };
   audit_event: { id: string; actor_user_id: string | null; plugin_id: string | null; action: string; metadata_json: string; created_at: string };
 }
 
