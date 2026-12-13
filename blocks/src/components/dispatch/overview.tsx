@@ -6,7 +6,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui
 import { StatusDot } from "../analytics/stat-widget";
 
 /** Gradient intro card with title, copy and primary actions. */
-function HeroCard({ eyebrow, title, description, actions }: { eyebrow?: React.ReactNode; title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode }) {
+function HeroCard({
+  eyebrow,
+  title,
+  description,
+  actions,
+}: {
+  eyebrow?: React.ReactNode;
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
   return (
     <section data-slot="hero-card" className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-outline bg-stone p-6">
       <div className="min-w-0 max-w-xl">
@@ -24,7 +34,9 @@ function HeroCard({ eyebrow, title, description, actions }: { eyebrow?: React.Re
 }
 
 const iconVariants = cva("grid size-10 shrink-0 place-items-center rounded-lg [&_svg]:size-5", {
-  variants: { tone: { success: "bg-success/10 text-success", info: "bg-info/10 text-info", warning: "bg-warning/10 text-warning", neutral: "bg-stone text-ink-muted" } },
+  variants: {
+    tone: { success: "bg-success/10 text-success", info: "bg-info/10 text-info", warning: "bg-warning/10 text-warning", neutral: "bg-stone text-ink-muted" },
+  },
   defaultVariants: { tone: "neutral" },
 });
 
@@ -57,7 +69,7 @@ function SummaryCard({ icon, label, value, detail, tone, onClick }: SummaryCardP
 }
 
 /** Titled panel with description and optional header action. */
-function Panel({ title, description, action, children }: { title: string; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
+function DispatchPanel({ title, description, action, children }: { title: string; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <Card data-slot="panel">
       <CardHeader className="flex-row items-start justify-between">
@@ -81,7 +93,19 @@ export interface RecentItem {
 }
 
 /** Clickable list of recent items with status badge; empty state with CTA. */
-function RecentList({ items, onOpen, emptyTitle, emptyText, emptyAction }: { items: RecentItem[]; onOpen: (id: string) => void; emptyTitle: string; emptyText: string; emptyAction?: React.ReactNode }) {
+function RecentList({
+  items,
+  onOpen,
+  emptyTitle,
+  emptyText,
+  emptyAction,
+}: {
+  items: RecentItem[];
+  onOpen: (id: string) => void;
+  emptyTitle: string;
+  emptyText: string;
+  emptyAction?: React.ReactNode;
+}) {
   if (!items.length)
     return (
       <div className="flex flex-col items-center gap-2 py-8 text-center">
@@ -95,7 +119,11 @@ function RecentList({ items, onOpen, emptyTitle, emptyText, emptyAction }: { ite
     <ul className="grid gap-1">
       {items.map((i) => (
         <li key={i.id}>
-          <button type="button" onClick={() => onOpen(i.id)} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none hover:bg-stone focus-visible:outline-2 focus-visible:outline-ion-deep">
+          <button
+            type="button"
+            onClick={() => onOpen(i.id)}
+            className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none hover:bg-stone focus-visible:outline-2 focus-visible:outline-ion-deep"
+          >
             <span className="grid size-8 shrink-0 place-items-center rounded-md bg-stone text-ink-muted">
               <Terminal aria-hidden className="size-4" />
             </span>
@@ -124,7 +152,12 @@ function QuickActions({ actions }: { actions: QuickAction[] }) {
   return (
     <div className="grid gap-2">
       {actions.map((a) => (
-        <button key={a.id} type="button" onClick={a.onClick} className="flex items-center gap-3 rounded-lg border border-outline p-3 text-left outline-none hover:bg-stone focus-visible:outline-2 focus-visible:outline-ion-deep">
+        <button
+          key={a.id}
+          type="button"
+          onClick={a.onClick}
+          className="flex items-center gap-3 rounded-lg border border-outline p-3 text-left outline-none hover:bg-stone focus-visible:outline-2 focus-visible:outline-ion-deep"
+        >
           <span className="grid size-8 place-items-center rounded-md bg-stone text-ink-muted [&_svg]:size-4">{a.icon}</span>
           <div className="min-w-0 flex-1">
             <strong className="block text-sm text-ink">{a.title}</strong>
@@ -146,4 +179,4 @@ function CapacityNote({ ok, children }: { ok: boolean; children: React.ReactNode
   );
 }
 
-export { HeroCard, SummaryCard, Panel, RecentList, QuickActions, CapacityNote };
+export { HeroCard, SummaryCard, DispatchPanel, RecentList, QuickActions, CapacityNote };

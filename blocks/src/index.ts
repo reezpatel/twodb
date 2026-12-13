@@ -324,7 +324,7 @@ export { TerminalLog, ExecOutput, type TerminalLine, type TerminalLogProps } fro
 export {
   HeroCard,
   SummaryCard,
-  Panel as DispatchPanel,
+  DispatchPanel,
   RecentList,
   QuickActions,
   CapacityNote,

@@ -1,9 +1,10 @@
 import { Activity, KeyRound, Play, Plus, Server, Terminal } from "lucide-react";
-import { Alert, Button, CapacityNote, DispatchPanel as Panel, Grid, HeroCard, QuickActions, RecentList, Stack, SummaryCard, type BadgeTone } from "@twodb/blocks";
+import { Alert, Button, CapacityNote, DispatchPanel, Grid, HeroCard, QuickActions, RecentList, Stack, SummaryCard, type BadgeTone } from "@twodb/blocks";
 import { useSharedDispatch } from "../../lib/dispatch-context.js";
 import { formatRelative } from "../../lib/format.js";
 
-const jobTone = (status: string): BadgeTone => (status === "running" ? "info" : status === "completed" ? "success" : status === "failed" ? "danger" : "neutral");
+const jobTone = (status: string): BadgeTone =>
+  status === "running" ? "info" : status === "completed" ? "success" : status === "failed" ? "danger" : "neutral";
 
 export function OverviewView({ onAddRunner }: { onAddRunner: () => void }) {
   const { runners, jobs, navigate } = useSharedDispatch();
@@ -36,11 +37,25 @@ export function OverviewView({ onAddRunner }: { onAddRunner: () => void }) {
       />
       {runners.error || jobs.error ? <Alert tone="danger">{runners.error || jobs.error}</Alert> : null}
       <Grid columns={2}>
-        <SummaryCard icon={<Server />} label="Runners online" value={online} detail={`${runners.runners.length} registered`} tone="success" onClick={() => navigate("/runners")} />
-        <SummaryCard icon={<Activity />} label="Active jobs" value={activeJobs} detail={`${jobs.jobs.length} in recent history`} tone="info" onClick={() => navigate("/jobs")} />
+        <SummaryCard
+          icon={<Server />}
+          label="Runners online"
+          value={online}
+          detail={`${runners.runners.length} registered`}
+          tone="success"
+          onClick={() => navigate("/runners")}
+        />
+        <SummaryCard
+          icon={<Activity />}
+          label="Active jobs"
+          value={activeJobs}
+          detail={`${jobs.jobs.length} in recent history`}
+          tone="info"
+          onClick={() => navigate("/jobs")}
+        />
       </Grid>
       <Grid columns="split" align="start">
-        <Panel
+        <DispatchPanel
           title="Recent jobs"
           description="Latest activity across your runners."
           action={
@@ -60,8 +75,8 @@ export function OverviewView({ onAddRunner }: { onAddRunner: () => void }) {
               </Button>
             }
           />
-        </Panel>
-        <Panel title="Quick actions" description="Common setup and execution tasks.">
+        </DispatchPanel>
+        <DispatchPanel title="Quick actions" description="Common setup and execution tasks.">
           <QuickActions
             actions={[
               { id: "runner", icon: <Plus />, title: "Connect a machine", description: "Create a once-only runner key", onClick: onAddRunner },
@@ -71,7 +86,7 @@ export function OverviewView({ onAddRunner }: { onAddRunner: () => void }) {
           <CapacityNote ok={online > 0}>
             {online ? `${online} runner${online === 1 ? "" : "s"} ready to accept work` : "No runners online — connect a machine to get started"}
           </CapacityNote>
-        </Panel>
+        </DispatchPanel>
       </Grid>
     </Stack>
   );
