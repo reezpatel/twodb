@@ -1,6 +1,6 @@
 import { Button } from "../design-elements/atoms/button/button";
 import { Select } from "../design-elements/atoms/select/select";
-import { Tabs, TabsList, TabsTrigger } from "../ui/tabs/tabs";
+import { Tabs, TabsList, TabsTrigger } from "../design-elements/atoms/tabs/tabs";
 
 export interface ScopeBarOption {
   id: string;

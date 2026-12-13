@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn } from "../../lib/utils";
-import { Alert } from "../ui/alert/alert";
+import { Alert } from "../design-elements/atoms/alert/alert";
 
 export interface MailLayoutProps {
   sidebar: React.ReactNode;

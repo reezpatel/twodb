@@ -1,5 +1,5 @@
 import { GitBranch, Play, Plus, Trash2 } from "lucide-react";
-import { Alert } from "../ui/alert/alert";
+import { Alert } from "../design-elements/atoms/alert/alert";
 import { Button } from "../design-elements/atoms/button/button";
 import { EmptyState } from "../ui/empty-state/empty-state";
 import { IconButton } from "../ui/icon-button/icon-button";

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "../../../lib/utils";
+import { cn } from "../../../../lib/utils";
 
 const tableCardVariants = cva("overflow-hidden rounded-xl border border-outline bg-card", {
   variants: { shadow: { none: "", soft: "shadow-[0_1px_2px_rgba(0,0,0,.025)]" } },

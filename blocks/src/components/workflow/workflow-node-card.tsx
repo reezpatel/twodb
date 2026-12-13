@@ -2,7 +2,7 @@ import { memo } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { Bot, Braces, Clock, GitBranch, Globe, Play, Radio, Unplug, Workflow } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { Badge, type BadgeTone } from "../ui/badge/badge";
+import { Badge, type BadgeTone } from "../design-elements/atoms/badge/badge";
 
 const ICONS: Record<string, typeof Play> = { trigger: Play, script: Braces, agent: Bot, connector: Unplug, subworkflow: GitBranch, output: Workflow };
 const TRIGGER_ICONS: Record<string, typeof Play> = { cron: Clock, webhook: Globe, connector_event: Radio };

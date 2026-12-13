@@ -1,8 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { Badge, type BadgeTone } from "../ui/badge/badge";
+import { Badge, type BadgeTone } from "../design-elements/atoms/badge/badge";
 import { Checkbox } from "../ui/form/checkbox";
-import { DataCell, DataRow, DataTable, TableCard } from "../ui/data-table/data-table";
+import { DataCell, DataRow, DataTable, TableCard } from "../design-elements/atoms/data-table/data-table";
 
 export interface ToolGroupTool {
   key: string;

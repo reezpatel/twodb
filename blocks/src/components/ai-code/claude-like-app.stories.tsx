@@ -22,7 +22,7 @@ import {
 import { SidePanel, SidePanelContent, SidePanelHeader } from "../compounds/panel";
 import { Button } from "../design-elements/atoms/button/button";
 import { X } from "lucide-react";
-import { Chip } from "../ui/chip/chip";
+import { Chip } from "../design-elements/atoms/chip/chip";
 
 const meta = {
   title: "Blocks/AICode/Claude Like App",

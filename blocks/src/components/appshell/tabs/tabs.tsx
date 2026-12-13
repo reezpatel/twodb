@@ -2,7 +2,7 @@ import * as React from "react";
 import { AnimatePresence, Reorder, motion } from "framer-motion";
 import { Plus, X } from "lucide-react";
 import { cn } from "../../../lib/utils";
-import { CHIP_TONES, type ChipTone } from "../../ui/chip/chip";
+import { CHIP_TONES, type ChipTone } from "../../design-elements/atoms/chip/chip";
 
 /** Represents a single tab. `value` is the Radix tab value; `label` is shown on the tab itself. */
 export type TabData = {

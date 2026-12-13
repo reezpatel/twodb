@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Loader2, Play, Plus, Trash2, Wrench } from "lucide-react";
-import { Alert } from "../ui/alert/alert";
-import { Badge } from "../ui/badge/badge";
+import { Alert } from "../design-elements/atoms/alert/alert";
+import { Badge } from "../design-elements/atoms/badge/badge";
 import { Button } from "../design-elements/atoms/button/button";
 import { Field } from "../ui/field/field";
 import { Input } from "../design-elements/atoms/input/input";

@@ -2,7 +2,7 @@ import * as React from "react";
 import { Brain, Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "../ui/dialog/dialog";
-import { Tabs, TabsList, TabsTrigger } from "../ui/tabs/tabs";
+import { Tabs, TabsList, TabsTrigger } from "../design-elements/atoms/tabs/tabs";
 
 export interface ModelEntry {
   /** Short identifier shown in the row, e.g. "opus-4.5", "k3". */

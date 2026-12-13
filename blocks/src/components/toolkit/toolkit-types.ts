@@ -1,4 +1,4 @@
-import type { BadgeTone } from "../ui/badge/badge";
+import type { BadgeTone } from "../design-elements/atoms/badge/badge";
 
 export type ConnectionState = { label: string; tone: BadgeTone; dot: "ok" | "warn" | "err" | "idle" };
 

@@ -1,6 +1,6 @@
 import { Globe, Loader2 } from "lucide-react";
 
-import { Badge } from "../ui/badge/badge";
+import { Badge } from "../design-elements/atoms/badge/badge";
 import { DescriptionList } from "../ui/description-list/description-list";
 
 export type PinMedia = { kind: "image"; src: string; alt: string } | { kind: "video"; src: string };

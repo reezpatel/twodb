@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "../../../lib/utils";
+import { cn } from "../../../../lib/utils";
 
 export const CHIP_ZONES = ["ion", "tritium", "transmute", "materials"] as const;
 export type ChipZone = (typeof CHIP_ZONES)[number];
@@ -22,10 +22,24 @@ const toneDotClass: Record<ChipTone, string> = {
   warning: "bg-warning",
 };
 
+const chipIconVariants = cva("flex shrink-0 items-center justify-center", {
+  variants: { size: { sm: "size-3 [&_svg]:size-3", md: "size-[13px] [&_svg]:size-[13px]" } },
+  defaultVariants: { size: "md" },
+});
+
+const chipDotVariants = cva("shrink-0 rounded-full border border-outline", {
+  variants: { size: { sm: "size-2.5", md: "size-3" } },
+  defaultVariants: { size: "md" },
+});
+
 const chipVariants = cva(
-  "inline-flex shrink-0 items-center gap-2 rounded-full border font-sans text-[15px] font-medium leading-5 pl-3 pr-4 py-1 transition-colors outline-none focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-45",
+  "inline-flex shrink-0 items-center gap-2 rounded-full border font-sans font-light transition-colors outline-none focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-45",
   {
     variants: {
+      size: {
+        sm: "gap-1.5 py-1 pl-2.5 pr-3 text-xs leading-4",
+        md: "gap-2 py-1 pl-3 pr-4 text-[13px] leading-5",
+      },
       selected: {
         true: "border-outline bg-stone text-ink",
         false: "border-stone-hatch bg-paper text-ink-muted hover:bg-paper-grid",
@@ -39,6 +53,7 @@ const chipVariants = cva(
       },
     },
     defaultVariants: {
+      size: "md",
       selected: false,
       tone: "none",
     },
@@ -52,9 +67,11 @@ export interface ChipProps extends React.ComponentProps<"button">, VariantProps<
   tone?: ChipTone | "none";
   /** Show the zone/tone dot. Defaults to true when zone or tone is set. */
   dot?: boolean;
+  /** Leading icon. Replaces the zone/tone dot when given. */
+  icon?: React.ReactNode;
 }
 
-function Chip({ className, zone, tone = "none", selected = false, dot, children, ...props }: ChipProps) {
+function Chip({ className, zone, tone = "none", selected = false, size, dot, icon, children, ...props }: ChipProps) {
   const hasTone = tone !== "none" && tone !== undefined;
   const showDot = dot ?? Boolean(zone || hasTone);
   const dotClass = hasTone ? toneDotClass[tone as ChipTone] : zone ? zoneDotClass[zone] : undefined;
@@ -64,10 +81,14 @@ function Chip({ className, zone, tone = "none", selected = false, dot, children,
       type="button"
       data-slot="chip"
       aria-pressed={hasTone ? undefined : !!selected}
-      className={cn(chipVariants({ selected: hasTone ? false : selected, tone, className }))}
+      className={cn(chipVariants({ selected: hasTone ? false : selected, tone, size, className }))}
       {...props}
     >
-      {showDot && dotClass ? <span aria-hidden className={cn("size-3 shrink-0 rounded-full border border-outline", dotClass)} /> : null}
+      {icon ? (
+        <span aria-hidden className={chipIconVariants({ size })}>
+          {icon}
+        </span>
+      ) : showDot && dotClass ? <span aria-hidden className={cn(chipDotVariants({ size }), dotClass)} /> : null}
       {children}
     </button>
   );

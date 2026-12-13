@@ -3,7 +3,7 @@ import { cva } from "class-variance-authority";
 import * as React from "react";
 import { Button } from "../design-elements/atoms/button/button";
 import { IconButton } from "../ui/icon-button/icon-button";
-import { Badge } from "../ui/badge/badge";
+import { Badge } from "../design-elements/atoms/badge/badge";
 import { ProgressBar } from "../ui/progress/progress";
 
 export interface HeatCell {

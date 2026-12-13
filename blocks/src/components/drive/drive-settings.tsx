@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Database, HardDrive, KeyRound, Loader2, Plus, Star, Trash2 } from "lucide-react";
 import { formatFileSize } from "../../lib/format";
-import { Alert } from "../ui/alert/alert";
+import { Alert } from "../design-elements/atoms/alert/alert";
 import { Button } from "../design-elements/atoms/button/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog/dialog";

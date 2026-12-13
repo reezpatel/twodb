@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@xterm/xterm/css/xterm.css";
 @source "../components";
 /* The shared sign-in screen (RequireTwoDbAuth) lives outside blocks; apps reach it through a node_modules symlink Tailwind does not scan. */
 @source "../../../core/twodb-shared-frontend/src";
@@ -6,6 +7,8 @@
 /* Legacy TwoDB type: Outfit (variable). Loaded here so every app importing
    this stylesheet gets the font with no extra wiring. */
 @import "@fontsource-variable/outfit";
+@import "@fontsource-variable/jetbrains-mono/wght.css";
+@import "@fontsource-variable/jetbrains-mono/wght-italic.css";
 
 /*
  * Isometric Lab theme — see THEME.MD for the full specification.
@@ -64,7 +67,7 @@
   /* Card surface: same as stone in light, overridden to a neutral gray in dark */
   --card: var(--elevation-2);
   /* Popover/menu surface: a touch lighter than stone so floating panels read as raised, not flat */
-  --popover: var(--elevation-5);
+  --popover: var(--elevation-3);
 
   /* User-message bubble tint — light equals the previous `bg-primary/15` (ink @15%). */
   --bubble: color-mix(in oklab, var(--ink) 15%, transparent);
@@ -141,7 +144,7 @@
   /* Card surface: legacy card (one step above background) */
   --card: var(--elevation-2);
   /* Popover/menu surface: legacy popover — same as card */
-  --popover: var(--elevation-5);
+  --popover: var(--elevation-3);
 
   --destructive: oklch(0.731 0.131 359.7);
   --destructive-foreground: oklch(0.187 0 0);
@@ -195,19 +198,19 @@
     --materials: oklch(0.735 0.046 73.4);
     --glow: oklch(0.819 0.065 53.5);
     --pin: oklch(0.731 0.131 359.7);
-  --neutral-50: oklch(0.92 0.005 300);
-  --neutral-100: oklch(0.833 0.009 301.3);
-  --neutral-200: oklch(0.75 0.012 299.7);
-  --neutral-300: oklch(0.698 0.015 299.7);
-  --neutral-400: oklch(0.55 0.015 299.7);
-  --neutral-500: oklch(0.306 0.005 286.1);
-  --neutral-600: oklch(0.27 0.005 286);
-  --neutral-700: oklch(0.244 0 0);
-  --neutral-800: oklch(0.196 0 0);
-  --neutral-900: oklch(0.178 0 0);
-  --neutral-950: oklch(0.13 0 0);
+    --neutral-50: oklch(0.92 0.005 300);
+    --neutral-100: oklch(0.833 0.009 301.3);
+    --neutral-200: oklch(0.75 0.012 299.7);
+    --neutral-300: oklch(0.698 0.015 299.7);
+    --neutral-400: oklch(0.55 0.015 299.7);
+    --neutral-500: oklch(0.306 0.005 286.1);
+    --neutral-600: oklch(0.27 0.005 286);
+    --neutral-700: oklch(0.244 0 0);
+    --neutral-800: oklch(0.196 0 0);
+    --neutral-900: oklch(0.178 0 0);
+    --neutral-950: oklch(0.13 0 0);
     --card: var(--elevation-2);
-    --popover: var(--elevation-5);
+    --popover: var(--elevation-3);
     --destructive: oklch(0.731 0.131 359.7);
     --destructive-foreground: oklch(0.187 0 0);
     --success: oklch(0.749 0.058 156.9);

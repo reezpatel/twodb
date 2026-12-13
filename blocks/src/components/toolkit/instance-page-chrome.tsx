@@ -1,9 +1,9 @@
 import * as React from "react";
 import { Activity, HeartPulse, Play, Settings2, Trash2 } from "lucide-react";
-import { Badge } from "../ui/badge/badge";
+import { Badge } from "../design-elements/atoms/badge/badge";
 import { Button } from "../design-elements/atoms/button/button";
 import { IconButton } from "../ui/icon-button/icon-button";
-import { Tabs, TabsList, TabsTrigger } from "../ui/tabs/tabs";
+import { Tabs, TabsList, TabsTrigger } from "../design-elements/atoms/tabs/tabs";
 import { StatusDot } from "../analytics/stat-widget";
 import type { ConnectionState } from "./toolkit-types";
 

@@ -31,7 +31,7 @@ import { Button } from "../design-elements/atoms/button/button";
 import { PanelLeftClose } from "lucide-react";
 import { Dialog, DialogContent } from "../ui/dialog/dialog";
 import { Input } from "../design-elements/atoms/input/input";
-import { Chip } from "../ui/chip/chip";
+import { Chip } from "../design-elements/atoms/chip/chip";
 
 const RAIL_SECTIONS = [
   { id: "home", icon: LayoutDashboard, label: "Home" },

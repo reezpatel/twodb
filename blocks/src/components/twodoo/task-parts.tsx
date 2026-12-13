@@ -2,7 +2,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { CalendarClock, Check, Repeat, Tag as TagIcon } from "lucide-react";
 import * as React from "react";
 import { cn } from "../../lib/utils";
-import { Badge } from "../ui/badge/badge";
+import { Badge } from "../design-elements/atoms/badge/badge";
 
 export type TaskPriority = "none" | "low" | "medium" | "high" | "urgent";
 

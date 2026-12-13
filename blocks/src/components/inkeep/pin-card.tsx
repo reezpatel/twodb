@@ -1,5 +1,5 @@
 import { Clapperboard, ExternalLink, Globe, Pencil, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
-import { Badge } from "../ui/badge/badge";
+import { Badge } from "../design-elements/atoms/badge/badge";
 import { IconButton } from "../ui/icon-button/icon-button";
 
 export type PinHero = { kind: "image"; src: string; alt: string } | { kind: "video"; src: string } | { kind: "video-placeholder" } | { kind: "none" };

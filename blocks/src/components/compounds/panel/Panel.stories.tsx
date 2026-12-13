@@ -2,7 +2,7 @@ import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { SidePanel, SidePanelHeader, SidePanelContent, SidePanelSection } from "./Panel";
 import { Button } from "../../design-elements/atoms/button/button";
-import { Chip } from "../../ui/chip/chip";
+import { Chip } from "../../design-elements/atoms/chip/chip";
 
 const meta = {
   title: "Design Elements/Compounds/Side Panel",

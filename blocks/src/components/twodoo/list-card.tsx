@@ -1,6 +1,6 @@
 import { ListTodo } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { Badge } from "../ui/badge/badge";
+import { Badge } from "../design-elements/atoms/badge/badge";
 
 export interface ListCardProps {
   name: string;

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "../../../lib/utils";
+import { cn } from "../../../../lib/utils";
 
 export const BADGE_TONES = ["info", "danger", "success", "warning", "neutral", "solid"] as const;
 export type BadgeTone = (typeof BADGE_TONES)[number];
@@ -12,7 +12,7 @@ export type BadgeTone = (typeof BADGE_TONES)[number];
  * labels aren't interactive.
  */
 const badgeVariants = cva(
-  "inline-flex shrink-0 items-center gap-1 rounded-[4px] border px-1.5 py-0.5 font-sans text-[11px] font-medium leading-none transition-colors disabled:pointer-events-none disabled:opacity-45",
+  "inline-flex shrink-0 items-center gap-1 border font-normal leading-none transition-colors disabled:pointer-events-none disabled:opacity-45",
   {
     variants: {
       tone: {
@@ -23,9 +23,20 @@ const badgeVariants = cva(
         warning: "border-warning/25 bg-warning/[0.07] text-warning",
         solid: "border-ink bg-ink text-paper",
       },
+      size: {
+        sm: "h-6 px-2 text-xs",
+        md: "h-7 px-2.5 text-[13px]",
+      },
+      shape: { square: "rounded-[4px]", pill: "rounded-full" },
+      font: { sans: "font-sans", mono: "font-mono" },
+      casing: { normal: "", upper: "uppercase tracking-wide" },
     },
     defaultVariants: {
       tone: "neutral",
+      size: "md",
+      shape: "square",
+      font: "sans",
+      casing: "normal",
     },
   },
 );
@@ -36,11 +47,11 @@ export interface BadgeProps extends Omit<React.ComponentProps<"span">, "children
   children?: React.ReactNode;
 }
 
-function Badge({ className, tone = "neutral", icon, children, ...props }: BadgeProps) {
+function Badge({ className, tone = "neutral", size, shape, font, casing, icon, children, ...props }: BadgeProps) {
   return (
-    <span data-slot="badge" className={cn(badgeVariants({ tone }), className)} {...props}>
+    <span data-slot="badge" className={cn(badgeVariants({ tone, size, shape, font, casing }), className)} {...props}>
       {icon ? (
-        <span aria-hidden className="flex size-3 shrink-0 items-center justify-center [&_svg]:size-3">
+        <span aria-hidden className="flex size-3.5 shrink-0 items-center justify-center [&_svg]:size-3.5">
           {icon}
         </span>
       ) : null}

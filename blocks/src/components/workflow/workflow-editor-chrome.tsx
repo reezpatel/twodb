@@ -1,8 +1,8 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { ArrowLeft, Bot, Braces, GitBranch, Play, Save, Send, Unplug, Workflow as WorkflowIcon } from "lucide-react";
-import { Alert } from "../ui/alert/alert";
-import { Badge } from "../ui/badge/badge";
+import { Alert } from "../design-elements/atoms/alert/alert";
+import { Badge } from "../design-elements/atoms/badge/badge";
 import { Button } from "../design-elements/atoms/button/button";
 import { Input } from "../design-elements/atoms/input/input";
 import { IconButton } from "../ui/icon-button/icon-button";

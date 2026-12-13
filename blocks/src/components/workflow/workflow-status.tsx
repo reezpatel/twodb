@@ -1,5 +1,5 @@
 import { CheckCircle2, CircleDashed, XCircle } from "lucide-react";
-import { Badge, type BadgeTone } from "../ui/badge/badge";
+import { Badge, type BadgeTone } from "../design-elements/atoms/badge/badge";
 
 function toneFor(status: string): BadgeTone {
   if (status === "succeeded") return "success";

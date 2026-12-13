@@ -1,8 +1,8 @@
 import { Pencil, Plus, Settings2, Trash2 } from "lucide-react";
-import { Badge } from "../ui/badge/badge";
+import { Badge } from "../design-elements/atoms/badge/badge";
 import { Button } from "../design-elements/atoms/button/button";
 import { StatusDot } from "../analytics/stat-widget";
-import { DataCell, DataRow, DataTable, TableCard, TableEmpty } from "../ui/data-table/data-table";
+import { DataCell, DataRow, DataTable, TableCard, TableEmpty } from "../design-elements/atoms/data-table/data-table";
 import { agentsLabel, scopeLabel, type ConnectionState, type ScopeValue } from "./toolkit-types";
 
 export interface InstanceRowData {

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn } from "../../lib/utils";
-import { Alert } from "../ui/alert/alert";
+import { Alert } from "../design-elements/atoms/alert/alert";
 import { Field } from "../ui/field/field";
 import { Input } from "../design-elements/atoms/input/input";
 

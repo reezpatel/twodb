@@ -4,11 +4,13 @@ export { ColorCatalog } from "./theme/ColorCatalog";
 export { TypographyCatalog } from "./theme/TypographyCatalog";
 export { NEUTRAL_STEPS } from "./theme/tokens";
 export { cn } from "./lib/utils";
+export { XTerminal, terminalVariants, XTERMINAL_THEME, type XTerminalProps, type TerminalHandle, type Terminal, type ITheme, type ITerminalOptions } from "./components/ui/terminal/terminal";
 export { Button, buttonVariants, type ButtonProps } from "./components/design-elements/atoms/button/button";
+export { MenuButton, type MenuButtonProps, type MenuButtonItem, type MenuButtonAction } from "./components/design-elements/atoms/menu-button/menu-button";
 export { ButtonGroup, buttonGroupVariants, type ButtonGroupProps } from "./components/design-elements/atoms/button-group/button-group";
 export { CodeBlock, codeBlockVariants, type CodeBlockProps, type CodeLanguage } from "./components/design-elements/atoms/code-block/code-block";
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "./components/ui/card/card";
-export { Chip, chipVariants, CHIP_ZONES, CHIP_TONES, type ChipZone, type ChipTone } from "./components/ui/chip/chip";
+export { Chip, chipVariants, CHIP_ZONES, CHIP_TONES, type ChipZone, type ChipTone } from "./components/design-elements/atoms/chip/chip";
 export {
   Dialog,
   DialogTrigger,
@@ -30,7 +32,7 @@ export { Switch } from "./components/ui/form/switch";
 export { Textarea } from "./components/ui/form/textarea";
 export { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell, TableCaption } from "./components/ui/table/table";
 export { Collapsible, CollapsibleTrigger, CollapsibleContent, CollapsibleChevron } from "./components/ui/collapsible/collapsible";
-export { Badge, badgeVariants, type BadgeTone } from "./components/ui/badge/badge";
+export { Badge, badgeVariants, type BadgeTone } from "./components/design-elements/atoms/badge/badge";
 export { DraggableWidgetGrid, type WidgetItem, type WidgetSize } from "./components/ui/widget-grid/widget-grid";
 export {
   DropdownMenu,
@@ -49,7 +51,7 @@ export {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "./components/ui/dropdown-menu/dropdown-menu";
-export { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs/tabs";
+export { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/design-elements/atoms/tabs/tabs";
 
 // App shell
 export { PluginSurface, AppShell, AppShellBody, AppShellMain, AppShellHeader, AppShellContent } from "./components/appshell/shell/shell";
@@ -135,7 +137,7 @@ export {
 } from "./components/design-elements/atoms/select/select";
 export { NativeSelect, nativeSelectVariants, type NativeSelectProps } from "./components/design-elements/atoms/select/native-select";
 export { Field, fieldVariants, type FieldProps } from "./components/ui/field/field";
-export { Alert, alertVariants, type AlertProps } from "./components/ui/alert/alert";
+export { Alert, alertVariants, type AlertProps } from "./components/design-elements/atoms/alert/alert";
 
 // Business: mail
 export { MailLayout, type MailLayoutProps } from "./components/mail/mail-layout";
@@ -275,7 +277,7 @@ export {
   type DataTableColumn,
   type DataRowProps,
   type DataCellProps,
-} from "./components/ui/data-table/data-table";
+} from "./components/design-elements/atoms/data-table/data-table";
 export {
   ToggleChip,
   ToggleChipGroup,
@@ -321,15 +323,20 @@ export { AppHeaderTitle, type AppHeaderTitleProps } from "./components/appshell/
 // Business: dispatch / ops
 export { CommandBlock } from "./components/dispatch/command-block";
 export { TerminalLog, ExecOutput, type TerminalLine, type TerminalLogProps } from "./components/dispatch/terminal-log";
+export { RunnersTable, RunnersPage, type RunnerRowData, type RunnersTableProps, type RunnersPageProps } from "./components/dispatch/runners";
+export { RunnerDetail, type RunnerDetailData, type RunnerDetailProps, type RunnerJobRow } from "./components/dispatch/runner-detail";
 export {
   HeroCard,
   SummaryCard,
+  Sparkline,
   DispatchPanel,
   RecentList,
+  RunnerHealth,
   QuickActions,
   CapacityNote,
   type SummaryCardProps,
   type RecentItem,
+  type RunnerHealthItem,
   type QuickAction,
 } from "./components/dispatch/overview";
 

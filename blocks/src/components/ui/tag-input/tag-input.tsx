@@ -1,6 +1,6 @@
 import { Plus, X } from "lucide-react";
 import * as React from "react";
-import { Badge } from "../badge/badge";
+import { Badge } from "../../design-elements/atoms/badge/badge";
 
 export interface TagInputProps {
   tags: string[];

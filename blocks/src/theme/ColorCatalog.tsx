@@ -17,14 +17,14 @@ const SEMANTIC = [
   ["muted-foreground", "Navigation text", "Neutral muted foreground for navigation chrome."],
 ] as const;
 const ELEVATION_USE: Record<string, string> = {
-  paper: "elevation-1", card: "elevation-2", surface: "elevation-2", "surface-muted": "elevation-3", stone: "elevation-3", popover: "elevation-5",
+  paper: "elevation-1", card: "elevation-2", surface: "elevation-2", "surface-muted": "elevation-3", stone: "elevation-3", popover: "elevation-3",
 };
 const ELEVATIONS = [
   ["bg-elevation-1", 1, "Canvas · paper"],
   ["bg-elevation-2", 2, "Card · surface"],
-  ["bg-elevation-3", 3, "Inset · stone · surface-muted"],
+  ["bg-elevation-3", 3, "Inset · stone · surface-muted · popover"],
   ["bg-elevation-4", 4, "Raised"],
-  ["bg-elevation-5", 5, "Popover · menu"],
+  ["bg-elevation-5", 5, "Raised"],
   ["bg-elevation-6", 6, "Highest"],
 ] as const;
 
