@@ -13,7 +13,7 @@ export async function buildCss() {
   const { build } = await import("vite");
   const tailwindcss = (await import("@tailwindcss/vite")).default;
   const out = path.join(root, "dist/.css");
-  await build({ root, configFile: false, logLevel: "warn", plugins: [tailwindcss()], build: { outDir: out, emptyOutDir: true, cssCodeSplit: false, rollupOptions: { input: path.join(root, "src/css-entry.js"), output: { assetFileNames: "styles[extname]", entryFileNames: "css-entry.js" } } } });
+  await build({ root, configFile: false, logLevel: "warn", plugins: [tailwindcss()], build: { outDir: out, emptyOutDir: true, assetsInlineLimit: 200_000, cssCodeSplit: false, rollupOptions: { input: path.join(root, "src/css-entry.js"), output: { assetFileNames: "styles[extname]", entryFileNames: "css-entry.js" } } } });
   await fs.copyFile(path.join(out, "styles.css"), path.join(root, "dist/styles.css"));
   await fs.rm(out, { recursive: true, force: true });
 }
