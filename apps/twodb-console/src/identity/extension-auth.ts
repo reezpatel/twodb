@@ -12,24 +12,31 @@ const same = (a: string, b: string) => {
 };
 const string = (value: unknown, max = 300) => (typeof value === "string" && value.length > 0 && value.length <= max ? value : null);
 
-export function extensionRedirectUri(value: unknown, allowed: string[], extensionId?: string): string {
-  const raw = string(value, 1024);
+export function extensionRedirectUri(value: unknown): string {
+  const raw = string(value, 2048);
   if (!raw) throw new ExtensionAuthError("invalid_request", "A redirect URI is required");
   let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw new ExtensionAuthError("invalid_redirect", "Invalid extension redirect URI");
-  }
-  // Chromium identity redirects are HTTPS on chromiumapp.org; allow HTTP only for
-  // explicit loopback development. No wildcards, prefix matching or URL rewriting.
+  try { url = new URL(raw); } catch { throw new ExtensionAuthError("invalid_redirect", "Invalid redirect URI"); }
+  // Public native/web clients: any HTTPS callback, or HTTP on a loopback interface.
+  // No client preregistration is needed; user consent binds the exact callback to the grant.
   if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
-    throw new ExtensionAuthError("invalid_redirect", "Extension redirects must use HTTPS or loopback HTTP");
-  if (url.username || url.password || url.hash) throw new ExtensionAuthError("invalid_redirect", "Invalid extension redirect URI");
-  if (extensionId && raw === `https://${extensionId}.chromiumapp.org/`) return raw;
-  if (!allowed.some((candidate) => same(candidate, raw))) throw new ExtensionAuthError("invalid_redirect", "This extension is not registered on this Console");
+    throw new ExtensionAuthError("invalid_redirect", "Use an HTTPS callback, or HTTP on localhost for development");
+  if (url.username || url.password || url.hash) throw new ExtensionAuthError("invalid_redirect", "Redirect credentials and fragments are not allowed");
   return raw;
 }
+
+export function pluginScope(value: unknown): string[] {
+  let ids = value === undefined ? [EXTENSION_PLUGIN_ID] : value;
+  if (typeof value === "string") {
+    if (value.trim().startsWith("[")) {
+      try { ids = JSON.parse(value); } catch { throw new ExtensionAuthError("invalid_scope", "Plugin scope must be a JSON array or comma-separated IDs"); }
+    } else ids = value.split(",");
+  }
+  if (!Array.isArray(ids) || !ids.length || ids.length > 64 || ids.some((id) => typeof id !== "string" || !/^[a-z][a-z0-9-]{0,62}$/.test(id)))
+    throw new ExtensionAuthError("invalid_scope", "Choose at least one installed plugin (at most 64)");
+  return [...new Set(ids as string[])];
+}
+
 
 export function pkceChallenge(value: unknown): string {
   const challenge = string(value, 128);
@@ -47,7 +54,7 @@ export class ExtensionAuthError extends Error {
 export class ExtensionAuthService {
   constructor(private readonly db: ConsoleDatabase, private readonly now = () => new Date()) {}
 
-  async authorize(input: { redirectUri: string; codeChallenge: string; workspaceId: string; userId: string; clientName: string }) {
+  async authorize(input: { redirectUri: string; codeChallenge: string; workspaceId: string; userId: string; clientName: string; pluginIds?: string[] }) {
     const code = randomBytes(32).toString("base64url");
     const now = this.now();
     const id = randomId();
@@ -59,7 +66,7 @@ export class ExtensionAuthService {
       workspace_id: input.workspaceId,
       user_id: input.userId,
       client_name: input.clientName,
-      plugin_ids_json: JSON.stringify([EXTENSION_PLUGIN_ID]),
+      plugin_ids_json: JSON.stringify(input.pluginIds ?? [EXTENSION_PLUGIN_ID]),
       created_at: now.toISOString(),
       expires_at: new Date(now.getTime() + EXTENSION_GRANT_TTL_MS).toISOString(),
       consumed_at: null,

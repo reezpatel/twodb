@@ -17,7 +17,7 @@ export async function extensionBrowserHarness(executablePath: string) {
   const consoleBase = `http://127.0.0.1:${port}`;
   const child = spawn(path.join(root, "apps/twodb-console/node_modules/.bin/tsx"), [path.join(root, "apps/twodb-console/src/index.ts")], {
     cwd: path.join(root, "apps/twodb-console"), detached: true,
-    env: { ...process.env, WORK_DIR: workDir, AUTH_SECRET: `extension-${crypto.randomUUID()}`, DOMAIN: "localhost", CONSOLE_URL: consoleBase, PUBLIC_SCHEME: "http", HOST: "127.0.0.1", PORT: String(port), TWODB_DEV_AUTH: "true", PRE_INSTALL_PLUGIN: staged.source, TWODB_EXTENSION_REDIRECT_URIS: "https://extension.chromiumapp.org/" },
+    env: { ...process.env, WORK_DIR: workDir, AUTH_SECRET: `extension-${crypto.randomUUID()}`, DOMAIN: "localhost", CONSOLE_URL: consoleBase, PUBLIC_SCHEME: "http", HOST: "127.0.0.1", PORT: String(port), TWODB_DEV_AUTH: "true", PRE_INSTALL_PLUGIN: staged.source },
     stdio: ["ignore", "pipe", "pipe"],
   });
   const proxy = (await import("node:http")).createServer(async (req, res) => {
