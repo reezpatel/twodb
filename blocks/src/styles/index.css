@@ -358,3 +358,34 @@ html {
 .il-sheet-plain {
   background-image: none;
 }
+
+/* Grid-only variant (no padding/radius) for full-bleed marketing bands. Fades
+   out toward the bottom so the band hands over softly to the next section. */
+.il-sheet-grid {
+  position: relative;
+  isolation: isolate;
+}
+.il-sheet-grid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--paper-grid) var(--stroke-hair), transparent var(--stroke-hair)),
+    linear-gradient(90deg, var(--paper-grid) var(--stroke-hair), transparent var(--stroke-hair));
+  background-size: var(--space-6) var(--space-6);
+  mask-image: linear-gradient(to bottom, black 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent 100%);
+}
+
+/* Diagonal hatching that marks a cut face / a placeholder surface */
+.il-hatch::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.6;
+  background-image: repeating-linear-gradient(135deg, var(--stone-hatch) 0 1px, transparent 1px 8px);
+}

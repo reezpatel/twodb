@@ -453,3 +453,6 @@ export { AgentTrace, formatMs, type AgentTraceProps, type SpanKind, type SpanSta
 export { PlanList, PlanCount, PlanProgress, type PlanListProps, type PlanStep, type PlanStepStatus } from "./components/decode/plan-list";
 export { Orb, mountOrb, VARIANTS as ORB_VARIANTS, type OrbLook, type OrbState, type OrbVariant, type OrbOptions } from "./components/decode/thinking-orbs";
 export { InlineEdit } from "./components/decode/inline-edit";
+
+// Marketing / landing-site primitives
+export * from "./components/marketing";

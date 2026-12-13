@@ -188,6 +188,19 @@ export class PluginProcesses {
   }
 
   async restoreInstalled() {
+    // The catch-all claim is derived from the installed manifest, so a rollback to a release that no longer declares
+    // `publicHost` releases it and a second claimant cannot be left behind by an older database.
+    const installed = await this.db.selectFrom("installed_plugin").select(["id", "manifest_json", "public_host"]).execute();
+    for (const row of installed) {
+      const declares = Boolean(JSON.parse(row.manifest_json)?.publicHost);
+      const held = Number(row.public_host) === 1;
+      if (declares && !held) {
+        const other = await this.db.selectFrom("installed_plugin").select("id").where("public_host", "=", 1).executeTakeFirst();
+        if (!other) await this.db.updateTable("installed_plugin").set({ public_host: 1 }).where("id", "=", row.id).execute();
+      } else if (!declares && held) {
+        await this.db.updateTable("installed_plugin").set({ public_host: 0 }).where("id", "=", row.id).execute();
+      }
+    }
     const rows = await this.db.selectFrom("installed_plugin").select(["id", "artifact_root", "source"]).execute();
     await Promise.all(
       rows.map(async ({ id }) =>

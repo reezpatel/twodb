@@ -1,0 +1,14 @@
+@import "@twodb/blocks/styles.css";
+@import "@fontsource-variable/jetbrains-mono";
+@source "./";
+
+/* Marketing site is a document, not an app shell: let the page scroll naturally. */
+html,
+body,
+#root {
+  height: auto;
+  min-height: 100%;
+}
+html {
+  scroll-behavior: smooth;
+}

@@ -56,6 +56,14 @@ describe("plugin manifest policy", () => {
     assert.throws(() => decode({ ...base, http: { routes: [{ method: "GET", path: "/sync", query: { since: "boolean" } }] } }));
   });
   it("rejects traversal-shaped plugin ids", () => assert.throws(() => decode({ ...base, id: "../console" })));
+  it("treats the public host claim as an opt-in request with a description", () => {
+    assert.equal(decode(base).publicHost, undefined, "a plugin without the claim never receives public traffic");
+    const claimed = decode({ ...base, publicHost: { mode: "catch-all", description: "Serves published sites." } });
+    assert.equal(claimed.publicHost?.mode, "catch-all");
+    assert.equal(claimed.publicHost?.description, "Serves published sites.");
+    assert.equal(decode({ ...base, publicHost: { mode: "catch-all" } }).publicHost?.description, "");
+    assert.throws(() => decode({ ...base, publicHost: { mode: "everything" } }), "only the catch-all mode exists");
+  });
 });
 
 describe("SpaceFilter", () => {

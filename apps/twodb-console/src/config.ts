@@ -10,6 +10,13 @@ export interface ConsoleConfig {
   domain: string;
   consoleUrl: string;
   publicScheme: "http" | "https";
+  /**
+   * The host that serves the console app and its API. Every other public host belongs to the installed plugin that
+   * holds the catch-all claim. Defaults to `consoleUrl` (which itself defaults to the console hostname).
+   */
+  siteUrl: string;
+  /** Optional wildcard base for built-in pages hostnames (`<slug>.<sitesDomain>`), handed to the catch-all plugin. */
+  sitesDomain?: string;
   gatewayUrl: string;
   passkeyRpId: string;
   postgresAdminUrl: string;
@@ -71,6 +78,8 @@ export const loadConfig = Effect.gen(function* () {
     domain: Config.string("DOMAIN").pipe(Config.withDefault("localhost")),
     passkeyRpId: Config.string("PASSKEY_RP_ID").pipe(Config.withDefault("")),
     consoleUrl: Config.string("CONSOLE_URL").pipe(Config.withDefault("")),
+    siteUrl: Config.string("SITE_URL").pipe(Config.withDefault("")),
+    sitesDomain: Config.string("SITES_DOMAIN").pipe(Config.withDefault("")),
     publicScheme: Config.literal("http", "https")("PUBLIC_SCHEME").pipe(Config.withDefault("https")),
     gatewayUrl: Config.string("TWODB_GATEWAY_PUBLIC_URL").pipe(Config.withDefault("")),
     postgresAdminUrl: Config.string("POSTGRES_ADMIN_URL").pipe(Config.withDefault("postgres://twodb:twodb@localhost:5432/twodb")),
@@ -113,15 +122,35 @@ export const loadConfig = Effect.gen(function* () {
   if (env.requireSignatures && env.trustedSigners.length === 0)
     return yield* Effect.die(new Error("PLUGIN_TRUSTED_SIGNERS is required when signatures are mandatory"));
   if (!local && !env.sandboxExternal) return yield* Effect.die(new Error("PLUGIN_SANDBOX_EXTERNAL cannot be disabled outside localhost"));
+  const consoleUrl = env.consoleUrl || `${scheme}://${local ? `localhost:${env.port}` : `console.${env.domain}`}`;
+  const siteUrl = env.siteUrl || consoleUrl;
+  const sitesDomain = env.sitesDomain.trim().replace(/^\.+/, "").replace(/\.+$/, "").toLowerCase() || undefined;
+  for (const [name, value] of [
+    ["SITE_URL", env.siteUrl],
+    ["SITES_DOMAIN", sitesDomain ?? ""],
+  ] as const) {
+    if (!value) continue;
+    let candidate = value;
+    if (name === "SITE_URL") {
+      try {
+        candidate = new URL(value).hostname;
+      } catch {
+        return yield* Effect.die(new Error("SITE_URL must be an absolute http(s) URL"));
+      }
+    }
+    if (!/^[a-z0-9.-]+$/.test(candidate) || candidate.includes("..")) return yield* Effect.die(new Error(`${name} must be a DNS hostname`));
+  }
   return {
     workDir,
     consoleDir: path.join(workDir, "console"),
     sqliteFile: path.join(workDir, "console", "control-plane.sqlite"),
     domain: env.domain,
     passkeyRpId: env.passkeyRpId || env.domain,
-    consoleUrl: env.consoleUrl || `${scheme}://${local ? `localhost:${env.port}` : `console.${env.domain}`}`,
+    consoleUrl,
     publicScheme: scheme,
-    gatewayUrl: env.gatewayUrl || env.consoleUrl || `${scheme}://${local ? `localhost:${env.port}` : `console.${env.domain}`}`,
+    siteUrl,
+    sitesDomain,
+    gatewayUrl: env.gatewayUrl || consoleUrl,
     postgresAdminUrl: env.postgresAdminUrl,
     s3: {
       endpoint: env.s3Endpoint,

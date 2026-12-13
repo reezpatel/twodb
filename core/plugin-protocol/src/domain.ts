@@ -5,6 +5,16 @@ export const PLUGIN_PROTOCOL_VERSION = 1 as const;
 export const RPC_PATH = "/rpc" as const;
 /** Streaming gateway requests arrive on the plugin socket as `/http/<plugin-relative path>`. */
 export const HTTP_GATEWAY_PREFIX = "/http/" as const;
+/**
+ * Public (unauthenticated) requests arrive on the plugin socket as `/public/<original path>`. Only the installed plugin
+ * that holds the console's catch-all host claim receives these; there is no invocation, because there is no user.
+ */
+export const PUBLIC_GATEWAY_PREFIX = "/public/" as const;
+/** Headers the console sets on a public request so the plugin can serve the right host. Never trusted from the client. */
+export const PublicHeaders = {
+  host: "x-twodb-public-host",
+  proto: "x-twodb-public-proto",
+} as const;
 export const BOOTSTRAP_FD = 3 as const;
 export const BOOTSTRAP_FILE_ENV = "TWODB_PLUGIN_BOOTSTRAP_FILE";
 

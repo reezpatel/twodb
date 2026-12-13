@@ -26,6 +26,8 @@ import {
   PresignedOperation,
   RPC_PATH,
   HTTP_GATEWAY_PREFIX,
+  PUBLIC_GATEWAY_PREFIX,
+  PublicHeaders,
   signInvocationBody,
   SpaceFilter,
   verifyPluginInvocation,
@@ -35,6 +37,22 @@ import {
 } from "@twodb/plugin-protocol";
 import { createSocketStorageStreamClient, isStorageStreamRequest, type SocketStorageStreamHandlers, type StorageStreamDownload } from "./storage-stream.js";
 import { listenSocket } from "./socket-server.js";
+
+/** What a public (anonymous) request gets: the visitor's host and ways to run Effects on the plugin runtime. */
+export interface PublicHttpContext {
+  /** Host the visitor asked for, set by the console — never taken from a client header. */
+  host: string;
+  proto: string;
+  path: string;
+  query: URLSearchParams;
+  /** Runs an Effect that needs no caller (the plugin's own database, its own caches). */
+  run: <A>(effect: Effect.Effect<A, any, any>) => Promise<A>;
+  /**
+   * Runs an Effect as `invocation`. Public traffic has no user, so host capabilities that need a workspace (object
+   * storage) are reached with a plugin-signed invocation the plugin mints itself.
+   */
+  runWith: <A>(invocation: PluginInvocation, effect: Effect.Effect<A, any, any>) => Promise<A>;
+}
 
 export interface StreamUploadOptions {
   readonly expectedSize: number;
@@ -66,6 +84,8 @@ export interface PluginBootstrap {
   dataDir: string;
   tempDir: string;
   database?: { connectionString: string; schema: string };
+  /** Install-wide addressing facts (never secrets): the console's own public URL and the optional pages domain base. */
+  site?: { siteUrl?: string; sitesDomain?: string };
 }
 
 /**
@@ -373,6 +393,12 @@ export interface RunPluginOptions<Handlers extends Record<string, PluginHandler>
     readonly handleUpgrade: (request: http.IncomingMessage, socket: import("node:stream").Duplex, head: Buffer) => void;
     readonly close?: () => void | Promise<void>;
   };
+  /**
+   * Anonymous public HTTP for the plugin that holds the console's catch-all host claim (declared in `plugin.json`
+   * `publicHost`). The console forwards every request whose host is not `SITE_URL` here, unauthenticated and streamed,
+   * with the original host in `ctx.host`. There is no invocation — a visitor is not a user.
+   */
+  readonly publicHttp?: (request: http.IncomingMessage, response: http.ServerResponse, context: PublicHttpContext) => void | Promise<void>;
 }
 
 function authenticationLayer(expectedToken: string) {
@@ -399,6 +425,8 @@ export async function serveSocketRpc(options: {
   upgradeToken?: string;
   /** Streaming gateway requests (`POST /http/<plugin path>`); the caller authenticates token + invocation itself. */
   rawHttp?: (request: http.IncomingMessage, response: http.ServerResponse) => void;
+  /** Anonymous public requests (`/public/<path>`); the caller authenticates the plugin token itself. */
+  publicHttp?: (request: http.IncomingMessage, response: http.ServerResponse) => void;
 }): Promise<{ close(): Promise<void> }> {
   const web = RpcServer.toWebHandler(options.group, {
     layer: options.layer as any,
@@ -414,6 +442,7 @@ export async function serveSocketRpc(options: {
     upgradeToken: options.upgradeToken,
     handle: (request, response) => {
       if (options.rawHttp && request.url?.startsWith(HTTP_GATEWAY_PREFIX)) return options.rawHttp(request, response);
+      if (options.publicHttp && request.url?.startsWith(PUBLIC_GATEWAY_PREFIX)) return options.publicHttp(request, response);
       if (request.url !== RPC_PATH || request.method !== "POST") {
         response.writeHead(404).end();
         return;
@@ -539,6 +568,29 @@ export async function runPlugin<Handlers extends Record<string, PluginHandler>>(
     : undefined;
   const server = await serveSocketRpc({
     rawHttp,
+    publicHttp: options.publicHttp
+      ? (request: http.IncomingMessage, response: http.ServerResponse) => {
+          if (request.headers[AuthHeaders.token] !== bootstrap.token) {
+            response.writeHead(401, { "content-type": "text/plain" }).end("unauthorized");
+            return;
+          }
+          const url = new URL(request.url ?? "/", "http://public");
+          const host = String(request.headers[PublicHeaders.host] ?? "");
+          const proto = String(request.headers[PublicHeaders.proto] ?? "https");
+          // No invocation: a public request has no user. The handler answers as the plugin itself.
+          const run = async <A>(effect: Effect.Effect<A, any, any>): Promise<A> => {
+            const exit = await runtime.runPromiseExit(effect as Effect.Effect<A, any, never>);
+            if (Exit.isSuccess(exit)) return exit.value;
+            throw Cause.squash(exit.cause);
+          };
+          const runWith = async <A>(invocation: PluginInvocation, effect: Effect.Effect<A, any, any>): Promise<A> =>
+            run((effect as Effect.Effect<A, any, never>).pipe(Effect.provideService(CurrentInvocation, invocation)));
+          Promise.resolve(options.publicHttp!(request, response, { host, proto, path: url.pathname, query: url.searchParams, run, runWith })).catch(() => {
+            if (!response.headersSent) response.writeHead(500, { "content-type": "text/plain" });
+            response.end("internal error");
+          });
+        }
+      : undefined,
     socketPath: bootstrap.socketPath,
     group: PluginRpcs,
     layer: Layer.mergeAll(

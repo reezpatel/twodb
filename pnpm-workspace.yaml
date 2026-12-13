@@ -7,6 +7,7 @@ packages:
   - "blocks"
   - "editor"
   - "tools/*"
+  - "site/*"
   - "plugins/demo"
   - "plugins/dispatch"
   - "plugins/two-router"
@@ -24,6 +25,7 @@ packages:
   - "plugins/tactick"
   - "plugins/twoday"
   - "plugins/kinetic"
+  - "plugins/publish"
 
 autoInstallPeers: false
 onlyBuiltDependencies:

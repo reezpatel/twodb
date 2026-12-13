@@ -20,6 +20,8 @@ import { registerBrowserHttp } from "../gateway/browser-http.js";
 import { registerStorageBrowser } from "../gateway/storage-browser.js";
 import { createSpace, deleteSpace, listSpaces, renameSpace } from "../identity/spaces.js";
 import { registerExtensionAuth } from "../identity/extension-auth-routes.js";
+import { registerPublicHost } from "../gateway/public-http.js";
+import { PublicHostTakenError, publicHostHolder } from "../gateway/public-host.js";
 import type { PluginManifest } from "@twodb/plugin-protocol";
 
 /** HTTP status for a typed plugin failure. Explicit codes win; otherwise a non-retryable plugin error is a client error. */
@@ -175,7 +177,11 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     return identity;
   };
 
-  app.get("/healthz", async () => ({ ok: true, service: "twodb-console", protocol: "v1" }));
+  app.get("/healthz", async () => ({ ok: true, service: "twodb-console", protocol: "v1", siteUrl: config.siteUrl, sitesDomain: config.sitesDomain ?? null }));
+
+  // Every host that is not SITE_URL belongs to the installed plugin holding the catch-all claim. Registered before any
+  // route so a published site owns `/`, `/api/...` and every other path on its own host.
+  registerPublicHost(app, { db, processes, siteUrl: config.siteUrl });
   if (config.domain === "localhost" && process.env.TWODB_DEV_AUTH === "true") {
     app.post("/api/dev/bootstrap", async (req, reply) => {
       const address = req.socket.remoteAddress ?? "";
@@ -375,6 +381,8 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
         ui: JSON.parse(row.manifest_json).ui ?? null,
         assetVersion: row.artifact_digest,
       })),
+      /** The plugin serving every host that is not this console's SITE_URL, if one holds the claim. */
+      publicHost: await publicHostHolder(db),
     };
   });
   app.get("/api/notifications", async (req, reply) => {
@@ -406,6 +414,8 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     try {
       return await processes.install(body.source, body.trust);
     } catch (error) {
+      // A plugin asking for the public catch-all while another holds it is a conflict, not a broken artifact.
+      if (error instanceof PublicHostTakenError) return reply.code(409).send({ error: "public_host_taken", message: error.message, holder: error.holder });
       return reply.code(422).send({ error: error instanceof Error ? error.message : "installation_failed" });
     }
   });
@@ -492,6 +502,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
         assetVersion: row.artifact_digest,
         ui: manifest.ui ?? null,
         rpc: Array.isArray(manifest.rpc) ? manifest.rpc : [],
+        publicHost: manifest.publicHost ?? null,
       },
     };
   });

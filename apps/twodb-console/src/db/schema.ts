@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import type { Generated, Kysely } from "kysely";
 
 export interface ConsoleDb {
   console_config: { key: string; value_json: string; updated_at: string };
@@ -34,6 +34,8 @@ export interface ConsoleDb {
     last_exit_code: number | null;
     last_exit_signal: string | null;
     last_started_at: string | null;
+    /** 1 for the one plugin that holds the console's public catch-all claim; enforced by a partial unique index. */
+    public_host: Generated<number>;
   };
   plugin_release: {
     id: string;

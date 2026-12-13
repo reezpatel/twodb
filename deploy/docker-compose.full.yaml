@@ -102,6 +102,11 @@ services:
       TWODB_GATEWAY_PUBLIC_URL: ${TWODB_GATEWAY_PUBLIC_URL:-${PUBLIC_SCHEME:-https}://${ROOT_DOMAIN}}
       # Optional compatibility with an existing legacy gateway.
       TWODB_CONSOLE_URL: ${PUBLIC_SCHEME:-https}://${ROOT_DOMAIN}
+      # The one host that serves the console. Every other host that reaches this port belongs to the
+      # installed plugin holding the catch-all claim (Publish): custom domains and, when set,
+      # <site>.<SITES_DOMAIN>. Publish only this port and preserve the Host header.
+      SITE_URL: ${SITE_URL:-${PUBLIC_SCHEME:-https}://${ROOT_DOMAIN}}
+      SITES_DOMAIN: ${SITES_DOMAIN:-}
     volumes:
       - ${DATA_DIR:-./data}/control:/data/control
     healthcheck:

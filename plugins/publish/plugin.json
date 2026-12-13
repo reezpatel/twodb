@@ -1,0 +1,158 @@
+{
+  "manifestVersion": 1,
+  "id": "publish",
+  "name": "Publish",
+  "version": "1.0.0",
+  "description": "Publish static sites on your own domains. A site belongs to a Space and has versions — one live, the rest for staging or rollback. Add pages or upload a zip; the console serves the result on any host that is not its own.",
+  "trust": "internal",
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/publish",
+    "icon": "./assets/icon.svg"
+  },
+  "publicHost": {
+    "mode": "catch-all",
+    "description": "Serves every host that is not the console's own address: published sites, on custom domains or built-in pages hosts."
+  },
+  "resources": {
+    "database": true,
+    "objectStorage": true,
+    "filesystem": "private",
+    "databaseSchemaVersion": 1,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["spaces.validate", "storage.read", "storage.write", "storage.delete", "storage.share"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [],
+  "http": {
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/sites/*/zip",
+        "maxBodyBytes": 104857600,
+        "description": "Publish a whole site from a zip sent as the raw request body (`content-type: application/zip`). Query: `message`, `activate=false` to stage it."
+      }
+    ]
+  },
+  "rpc": [
+    {
+      "method": "sites.list",
+      "description": "List the sites of a Space, with their hosts and active version.",
+      "example": { "spaceId": "space-id" }
+    },
+    {
+      "method": "sites.create",
+      "description": "Create a site. `slug` is the globally unique built-in hostname label, derived from the name when omitted.",
+      "example": { "spaceId": "space-id", "name": "Landing page", "domains": ["www.example.com"] }
+    },
+    {
+      "method": "sites.get",
+      "description": "One site with its domains, hosts and active version.",
+      "example": { "siteId": "site-id" }
+    },
+    {
+      "method": "sites.rename",
+      "description": "Rename a site (slug and domains are unchanged).",
+      "example": { "siteId": "site-id", "name": "Marketing site" }
+    },
+    {
+      "method": "sites.delete",
+      "description": "Delete a site with all its versions, files and domains. Takes the site offline immediately.",
+      "example": { "siteId": "site-id" }
+    },
+    {
+      "method": "sites.addDomain",
+      "description": "Attach a custom domain. Point its DNS at the console and requests for that host serve the active version.",
+      "example": { "siteId": "site-id", "host": "www.example.com" }
+    },
+    {
+      "method": "sites.removeDomain",
+      "description": "Detach a custom domain from the site.",
+      "example": { "siteId": "site-id", "host": "www.example.com" }
+    },
+    {
+      "method": "versions.list",
+      "description": "Versions of a site, newest first. Exactly one is active; finalized versions are immutable.",
+      "example": { "siteId": "site-id" }
+    },
+    {
+      "method": "versions.create",
+      "description": "Create a draft version, optionally seeded with the files and config of an existing version.",
+      "example": { "siteId": "site-id", "fromVersionId": "version-id", "message": "pricing update" }
+    },
+    {
+      "method": "versions.putFiles",
+      "description": "Write or replace files in a draft version. A file named `twopager.json` at the root sets the serving config instead of being served.",
+      "example": {
+        "siteId": "site-id",
+        "versionId": "version-id",
+        "files": [{ "path": "index.html", "content": "<h1>Hello</h1>" }]
+      }
+    },
+    {
+      "method": "versions.deleteFile",
+      "description": "Remove one file from a draft version.",
+      "example": { "siteId": "site-id", "versionId": "version-id", "path": "old.html" }
+    },
+    {
+      "method": "versions.getFile",
+      "description": "Read one file of any version, as UTF-8 or base64.",
+      "example": { "siteId": "site-id", "versionId": "version-id", "path": "index.html" }
+    },
+    {
+      "method": "versions.setConfig",
+      "description": "Replace a draft version's serving config: spa, cleanUrls, trailingSlash, rewrites, redirects, headers, notFoundPage.",
+      "example": { "siteId": "site-id", "versionId": "version-id", "config": { "cleanUrls": true, "spa": false } }
+    },
+    {
+      "method": "versions.finalize",
+      "description": "Freeze a draft so it becomes immutable. With `activate: true` it goes live immediately.",
+      "example": { "siteId": "site-id", "versionId": "version-id", "activate": true }
+    },
+    {
+      "method": "versions.activate",
+      "description": "Make a finalized version live. This is also how you roll back to an earlier one.",
+      "example": { "siteId": "site-id", "versionId": "version-id" }
+    },
+    {
+      "method": "versions.delete",
+      "description": "Delete a version that is not active. Files no other version uses are removed from storage.",
+      "example": { "siteId": "site-id", "versionId": "version-id" }
+    },
+    {
+      "method": "versions.uploadZip",
+      "description": "Publish a whole site from a zip, given either base64 bytes or a staged `zipKey`. Goes live unless `activate` is false.",
+      "example": { "siteId": "site-id", "zipKey": "zip-uploads/...", "message": "launch" }
+    },
+    {
+      "method": "versions.zipUploadUrl",
+      "description": "Presigned PUT URL for a large zip: upload it straight to storage, then call versions.uploadZip with the returned zipKey.",
+      "example": { "siteId": "site-id" }
+    },
+    {
+      "method": "pages.publish",
+      "description": "One call: copy the live site into a new version, write these pages, publish and activate it.",
+      "example": { "siteId": "site-id", "pages": [{ "path": "pricing/index.html", "content": "<h1>Pricing</h1>" }], "message": "add pricing" }
+    },
+    {
+      "method": "settings.get",
+      "description": "Read the pages domain and the size limits this installation enforces.",
+      "example": {}
+    },
+    {
+      "method": "settings.update",
+      "description": "Change the pages domain or the limits. Console superadmin only.",
+      "admin": "superadmin",
+      "example": { "sitesDomain": "pages.example.com" }
+    }
+  ]
+}

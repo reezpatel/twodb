@@ -114,6 +114,18 @@ export class PluginManifest extends Schema.Class<PluginManifest>("PluginManifest
       routes: Schema.Array(HttpRoute).pipe(Schema.maxItems(64)),
     }),
   ),
+  /**
+   * Request to serve every public host that is not the console's own `SITE_URL`: the plugin becomes the console's
+   * catch-all and receives unauthenticated requests on its private socket under `/public/<path>`. The console grants
+   * this claim to at most one installed plugin; a plugin without the claim never sees public traffic.
+   */
+  publicHost: Schema.optional(
+    Schema.Struct({
+      mode: Schema.Literal("catch-all"),
+      /** Human-readable summary shown in the console when this plugin holds the claim. */
+      description: Schema.optionalWith(Schema.String.pipe(Schema.maxLength(300)), { default: () => "" }),
+    }),
+  ),
   resources: Schema.Struct({
     database: Schema.Boolean,
     objectStorage: Schema.Boolean,

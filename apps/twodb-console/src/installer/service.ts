@@ -6,6 +6,7 @@ import { preparePluginDirectories, resolvePluginSource, resolveInstalledArtifact
 import { decryptSecret, encryptSecret } from "../security/secrets.js";
 import { provisionPluginDatabase } from "../provisioning/postgres.js";
 import { invocationSigningKey } from "@twodb/plugin-protocol";
+import { resolvePublicHostClaim } from "../gateway/public-host.js";
 import type { ConsoleConfig } from "../config.js";
 
 /** The exact build (same version + content digest) is already running; nothing to do. */
@@ -58,6 +59,9 @@ export async function stagePluginInstallation(
   const releaseId = randomId();
   const installationId = existing?.installation_id ?? randomId();
   const desiredState: "running" | "stopped" = input.activate === false ? "stopped" : "running";
+  // The console serves every host that is not SITE_URL from exactly one plugin. A plugin that declares
+  // `publicHost` requests that role; the claim is granted here (or refused, naming the current holder).
+  const holdsPublicHost = await resolvePublicHostClaim(db, manifest.id, manifest.publicHost?.mode === "catch-all");
   const row = {
     id: manifest.id,
     installation_id: installationId,
@@ -86,6 +90,7 @@ export async function stagePluginInstallation(
     last_exit_code: null,
     last_exit_signal: null,
     last_started_at: null,
+    public_host: holdsPublicHost ? 1 : 0,
   };
   await db.transaction().execute(async (trx) => {
     if (existing) await trx.updateTable("installed_plugin").set(row).where("id", "=", manifest.id).execute();
@@ -127,6 +132,9 @@ export async function stagePluginInstallation(
     tempDir: directories.tempDir,
     ...(database ? { database: { connectionString: database.connectionString, schema: database.schema } } : {}),
     limits: { invocationTimeoutMs: config.plugins.invocationTimeoutMs },
+    // Install-wide facts a plugin cannot read from its own environment. The catch-all plugin uses these to build the
+    // pages hosts it serves; every other plugin simply never asks.
+    site: { siteUrl: config.siteUrl, ...(config.sitesDomain ? { sitesDomain: config.sitesDomain } : {}) },
   };
   return {
     pluginId: manifest.id,

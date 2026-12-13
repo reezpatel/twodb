@@ -1,5 +1,6 @@
 import { ConsoleDatabase, type ConsoleDb } from "./schema.js";
 import { Effect, Layer } from "effect";
+import { sql } from "kysely";
 import { randomId, randomToken } from "../crypto.js";
 
 const now = () => new Date().toISOString();
@@ -87,14 +88,17 @@ export async function migrate(db: ConsoleDatabase): Promise<void> {
     ["last_exit_code", (column: any) => column],
     ["last_exit_signal", (column: any) => column],
     ["last_started_at", (column: any) => column],
+    ["public_host", (column: any) => column.notNull().defaultTo(0)],
   ] as const) {
     const table = await db.introspection.getTables().then((tables) => tables.find((item) => item.name === "installed_plugin"));
     if (!table?.columns.some((column) => column.name === name))
       await db.schema
         .alterTable("installed_plugin")
-        .addColumn(name, name === "restart_count" || name === "desired_state" ? (name === "restart_count" ? "integer" : "text") : "text", definition as any)
+        .addColumn(name, name === "restart_count" || name === "public_host" ? "integer" : "text", definition as any)
         .execute();
   }
+  // At most one installed plugin may serve the console's public catch-all hosts.
+  await sql.raw("create unique index if not exists installed_plugin_public_host_idx on installed_plugin (public_host) where public_host = 1").execute(db);
   await db.schema
     .createTable("plugin_release")
     .ifNotExists()
@@ -231,5 +235,8 @@ export async function migrate(db: ConsoleDatabase): Promise<void> {
   await db.schema.createIndex("extension_auth_grant_expiry_idx").ifNotExists().on("extension_auth_grant").columns(["expires_at"]).execute();
   const extensionGrants = await db.introspection.getTables().then((tables) => tables.find((table) => table.name === "extension_auth_grant"));
   if (!extensionGrants?.columns.some((column) => column.name === "plugin_ids_json"))
-    await db.schema.alterTable("extension_auth_grant").addColumn("plugin_ids_json", "text", (column) => column.notNull().defaultTo('["inkeep"]')).execute();
+    await db.schema
+      .alterTable("extension_auth_grant")
+      .addColumn("plugin_ids_json", "text", (column) => column.notNull().defaultTo('["inkeep"]'))
+      .execute();
 }
