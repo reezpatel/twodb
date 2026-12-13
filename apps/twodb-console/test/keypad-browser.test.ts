@@ -104,7 +104,7 @@ describe("Keypad (Two Draw) microfrontend in Chromium", { skip: !enabled }, () =
         await page.getByRole("button", { name: "First time? Register a passkey" }).click();
         await page.locator("input[type=email]").fill("draw-browser@example.com");
         await page.getByRole("button", { name: "Create first passkey" }).click();
-        await page.getByText("Everything in one console", { exact: true }).waitFor({ timeout: 20_000 });
+        await page.locator('nav[data-slot="icon-rail"]').waitFor({ timeout: 20_000 });
 
         // --- the plugin mounts inside the console shell with its own styles --------------------------------
         await page.goto(`http://localhost:${port}${route}`, { waitUntil: "networkidle" });

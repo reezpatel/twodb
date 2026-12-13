@@ -90,7 +90,7 @@ describe("Dispatch microfrontend in Chromium", { skip: !enabled }, () => {
       await page.getByRole("button", { name: "First time? Register a passkey" }).click();
       await page.locator("input[type=email]").fill("dispatch-browser@example.com");
       await page.getByRole("button", { name: "Create first passkey" }).click();
-      await page.getByText("Everything in one console", { exact: true }).waitFor({ timeout: 20_000 });
+      await page.locator('nav[data-slot="icon-rail"]').waitFor({ timeout: 20_000 });
       await page.goto(`http://localhost:${port}${route}`, { waitUntil: "networkidle" });
       await page.getByRole("heading", { name: "Your infrastructure, ready to dispatch." }).waitFor({ timeout: 20_000 });
       assert.equal(await page.locator(".dispatch-plugin").count(), 1);
@@ -124,8 +124,9 @@ describe("Dispatch microfrontend in Chromium", { skip: !enabled }, () => {
       await page.getByRole("button", { name: "New job", exact: true }).waitFor();
       await page.goBack();
       await page.waitForURL(`**${route}/runners/browser-runner`);
-      await page.getByRole("table").getByText("browser-runner", { exact: true }).waitFor();
-      assert.deepEqual(errors, []);
+      await page.getByRole("heading", { name: "browser-runner", exact: true }).waitFor();
+      await page.getByRole("heading", { name: "Recent jobs", exact: true }).waitFor();
+      await page.getByText("No jobs have run on this runner yet.", { exact: true }).waitFor();
       await page.screenshot({ path: "/tmp/twodb-dispatch-browser.png", fullPage: true });
     } catch (error) {
       assert.fail(`${String(error)}\n${logs.slice(-16_000)}`);

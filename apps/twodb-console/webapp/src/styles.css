@@ -40,11 +40,17 @@ body {
   border-radius: 8px;
   background: #fff;
 }
-.content-grid,
-.welcome {
+.content-grid {
   padding: 32px;
   max-width: 1000px;
   margin: auto;
+}
+.welcome {
+  min-height: 100vh;
+  display: flex;
+}
+.add-app-form {
+  margin-top: 32px;
 }
 .install-row {
   display: flex;
@@ -99,33 +105,6 @@ body {
 .notes small {
   color: #7b8276;
 }
-.plugin-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 16px;
-  margin: 24px 0;
-}
-.plugin-cards button {
-  background: #fff;
-  border: 1px solid #dfe3dc;
-  border-radius: 16px;
-  padding: 24px;
-  text-align: left;
-  cursor: pointer;
-  display: grid;
-  gap: 10px;
-}
-.plugin-cards button > span {
-  background: #e5eee4;
-  border-radius: 12px;
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-}
-.plugin-cards small {
-  color: #7b8276;
-}
 .error-banner {
   padding: 12px 32px;
   background: #fff0ec;
@@ -142,8 +121,7 @@ body {
   color: #b33d2e;
 }
 @media (max-width: 640px) {
-  .content-grid,
-  .welcome {
+  .content-grid {
     padding: 18px;
   }
 }

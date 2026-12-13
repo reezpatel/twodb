@@ -94,14 +94,19 @@ describe("Spaces + Storage browser in Chromium", { skip: !enabled }, () => {
       await page.getByRole("button", { name: "First time? Register a passkey" }).click();
       await page.locator("input[type=email]").fill("ui-admin@example.com");
       await page.getByRole("button", { name: "Create first passkey" }).click();
-      await page.getByText("Everything in one console", { exact: true }).waitFor({ timeout: 20_000 });
+      await page.locator('nav[data-slot="icon-rail"]').waitFor({ timeout: 20_000 });
       const session = (await page.evaluate(async () => (await fetch("/api/session")).json())) as { workspaces: { workspace_id: string }[] };
       const workspaceId = session.workspaces[0].workspace_id;
       // API calls from the test itself reuse the browser's session cookie.
       const api = async (pathname: string, init: { method?: string; body?: unknown } = {}) => {
         const response = await page.evaluate(
           async ([path, method, body]) => {
-            const r = await fetch(path, { method, credentials: "include", headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+            const r = await fetch(path, {
+              method,
+              credentials: "include",
+              headers: body ? { "content-type": "application/json" } : undefined,
+              body: body ? JSON.stringify(body) : undefined,
+            });
             return { status: r.status, text: await r.text() };
           },
           [pathname, init.method ?? "GET", init.body ?? null] as const,
@@ -131,7 +136,10 @@ describe("Spaces + Storage browser in Chromium", { skip: !enabled }, () => {
       const researchId = listed.body.spaces.find((space: any) => space.name === "Research").id;
       const key = await api(`/api/workspaces/${workspaceId}/api-keys`, { method: "POST", body: { name: "research", spaceIds: [researchId] } });
       assert.equal(key.status, 200);
-      await page.getByRole("button", { name: "Refresh" }).click().catch(() => undefined);
+      await page
+        .getByRole("button", { name: "Refresh" })
+        .click()
+        .catch(() => undefined);
       await page.reload({ waitUntil: "networkidle" });
       await page.getByRole("cell", { name: /1 API key/ }).waitFor();
 
@@ -146,7 +154,13 @@ describe("Spaces + Storage browser in Chromium", { skip: !enabled }, () => {
       assert.equal(await page.getByRole("cell", { name: "Research", exact: true }).count(), 0);
 
       // Two-click delete; default has no actions.
-      assert.equal(await page.getByRole("row", { name: /default/ }).getByRole("button", { name: "Delete" }).count(), 0);
+      assert.equal(
+        await page
+          .getByRole("row", { name: /default/ })
+          .getByRole("button", { name: "Delete" })
+          .count(),
+        0,
+      );
       await page.getByRole("row", { name: /Lab/ }).getByRole("button", { name: "Delete" }).click();
       await page.getByRole("alert").filter({ hasText: "Delete Lab?" }).waitFor();
       await page.getByRole("alert").getByRole("button", { name: "Delete", exact: true }).click();
@@ -190,10 +204,10 @@ describe("Spaces + Storage browser in Chromium", { skip: !enabled }, () => {
       await page.getByRole("alert").getByRole("button", { name: "Delete", exact: true }).click();
       await page.getByRole("cell", { name: "notes.txt", exact: true }).waitFor({ state: "detached" });
       const remaining = await s3.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: `workspace/${workspaceId}/plugin/demo/` }));
-      assert.deepEqual(
-        remaining.Contents?.map((entry) => entry.Key).sort(),
-        [`workspace/${workspaceId}/plugin/demo/logo.svg`, `workspace/${workspaceId}/plugin/demo/seed.txt`],
-      );
+      assert.deepEqual(remaining.Contents?.map((entry) => entry.Key).sort(), [
+        `workspace/${workspaceId}/plugin/demo/logo.svg`,
+        `workspace/${workspaceId}/plugin/demo/seed.txt`,
+      ]);
 
       // --- Storage: whole bucket (superadmin) ------------------------------------------------------
       await page.getByRole("radio", { name: "Whole bucket" }).click();
@@ -226,5 +240,3 @@ describe("Spaces + Storage browser in Chromium", { skip: !enabled }, () => {
     }
   });
 });
-
-

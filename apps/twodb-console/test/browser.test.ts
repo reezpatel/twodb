@@ -84,7 +84,7 @@ describe("real Chromium console auth and microfrontend", { skip: !enabled }, () 
       await page.getByRole("button", { name: "First time? Register a passkey" }).click();
       await page.locator("input[type=email]").fill("browser-admin@example.com");
       await page.getByRole("button", { name: "Create first passkey" }).click();
-      await page.getByText("Everything in one console", { exact: true }).waitFor({ timeout: 20_000 });
+      await page.locator('nav[data-slot="icon-rail"]').waitFor({ timeout: 20_000 });
       const rail = page.locator('nav[data-slot="icon-rail"]');
       await rail.waitFor();
       assert.equal(await rail.getAttribute("aria-label"), "Console navigation");
@@ -188,7 +188,7 @@ describe("real Chromium console auth and microfrontend", { skip: !enabled }, () 
       );
       assert.equal(await page.evaluate(async () => (await fetch("/api/session")).status), 401);
       await page.getByRole("button", { name: "Sign in with passkey" }).click();
-      await page.getByText("Everything in one console", { exact: true }).waitFor({ timeout: 20_000 });
+      await page.locator('nav[data-slot="icon-rail"]').waitFor({ timeout: 20_000 });
       const stored = await page.evaluate(() => ({ ...localStorage }));
       assert.ok(Object.keys(stored).every((key) => key.startsWith("twodb.spaceIds.")));
       assert.ok(Object.values(stored).every((value) => value === "[]"));
@@ -204,7 +204,7 @@ describe("real Chromium console auth and microfrontend", { skip: !enabled }, () 
       );
       assert.equal(secondRegistration, 403);
       await page.getByRole("button", { name: "Sign in with passkey" }).click();
-      await page.getByText("Everything in one console", { exact: true }).waitFor({ timeout: 20_000 });
+      await page.locator('nav[data-slot="icon-rail"]').waitFor({ timeout: 20_000 });
       await page.getByRole("button", { name: "User and workspace", exact: true }).click();
       assert.equal(await page.getByText("browser-admin@example.com", { exact: true }).count(), 1);
       await page.keyboard.press("Escape");

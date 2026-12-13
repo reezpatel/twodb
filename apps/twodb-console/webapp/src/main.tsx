@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Button, Card, CardHeader, CardContent, Input, IconRail, IconRailItem, IconRailSpacer } from "@twodb/blocks";
-import { Bell, Settings, RefreshCw, CloudOff, LayoutDashboard } from "lucide-react";
+import { Button, EmptyState, IconRail, IconRailItem, IconRailSpacer } from "@twodb/blocks";
+import { PackagePlus, Settings, RefreshCw, CloudOff, LayoutDashboard } from "lucide-react";
 import { AppsPopover } from "./AppsPopover";
 import { pluginIcon } from "./pluginIcons";
 import "@twodb/blocks/styles.css";
@@ -52,7 +52,6 @@ function App() {
   /** First selected space id, kept for the demo form's single-space picker. */
   const spaceId = spaceIds[0] ?? "";
   const setSpaceId = (id: string) => setSpaceIds(id ? [id] : []);
-  const [notifications, setNotifications] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [email, setEmail] = useState("");
@@ -125,12 +124,8 @@ function App() {
       .catch(() => setError("Console is unavailable"));
   }, []);
   const refresh = async () => {
-    const [p, n] = await Promise.all([
-      fetch("/api/plugins", { credentials: "include" }).then((r) => r.json()),
-      fetch("/api/notifications", { credentials: "include" }).then((r) => r.json()),
-    ]);
+    const p = await fetch("/api/plugins", { credentials: "include" }).then((r) => r.json());
     setPlugins(p.plugins ?? []);
-    setNotifications(n.notifications ?? []);
   };
   useEffect(() => {
     if (session) void refresh();
@@ -211,8 +206,8 @@ function App() {
     setActive("openapi");
     setLocationKey("/openapi");
   };
-  const navigateSettings = (pluginId?: string) => {
-    const pathname = pluginId ? `/settings/plugins/${encodeURIComponent(pluginId)}` : "/settings/general";
+  const navigateSettings = (pluginId?: string, view: "plugin" | "install" = "plugin") => {
+    const pathname = view === "install" ? "/settings/install" : pluginId ? `/settings/plugins/${encodeURIComponent(pluginId)}` : "/settings/general";
     window.history.pushState({}, "", pathname);
     setDocs(false);
     setSection(null);
@@ -355,7 +350,6 @@ function App() {
     setSpaces([]);
     setSpaceIds([]);
     setNotes([]);
-    setNotifications([]);
     setSigningOut(false);
   };
 
@@ -399,58 +393,61 @@ function App() {
       />
     );
   if (window.location.pathname.replace(/\/+$/, "") === "/authorize") return <ExtensionAuthorize session={session} />;
+  const canManageApps = session.user.isSuperadmin || session.workspaces.some((item) => ["owner", "admin"].includes(item.role));
+  const hasApps = plugins.length > 0;
   return (
     <div className="console-shell">
-      <IconRail aria-label="Console navigation" className="console-rail">
-        <IconRailItem icon={LayoutDashboard} label="Home" active={!admin && active === "home"} onClick={navigateHome} />
-        {plugins
-          .filter((plugin) => plugin.ui && favoriteIds.includes(plugin.id))
-          .map((plugin) => (
-            <IconRailItem
-              key={plugin.id}
-              icon={pluginIcon(plugin.id)}
-              label={plugin.name}
-              active={!admin && active === plugin.id}
-              onClick={() => navigatePlugin(plugin, plugin.ui?.route ?? "/")}
-            />
-          ))}
-        <AppsPopover
-          plugins={plugins}
-          favorites={favoriteIds}
-          activeId={admin ? "" : active}
-          onOpen={(plugin) => navigatePlugin(plugin, plugin.ui?.route ?? "/")}
-          onToggleFavorite={toggleFavorite}
-        />
-        <IconRailSpacer />
-        <IconRailItem icon={Bell} label="Notifications" badge={notifications.length || undefined} onClick={navigateHome} />
-        <IconRailItem icon={Settings} label="Settings" active={admin || docs || section !== null} onClick={() => navigateSettings()} />
-        <ConsoleUserPopover
-          userName={session.user.name}
-          workspaceId={workspaceId}
-          workspaces={session.workspaces}
-          spaces={spaces}
-          spaceIds={spaceIds}
-          onSpaceChange={setSpaceIds}
-          canInstall={pwa.canInstall}
-          signingOut={signingOut}
-          onWorkspaceChange={setWorkspaceId}
-          onInstall={() => void installConsole()}
-          onSignOut={() => void signOut()}
-          onCreateWorkspace={async (name) => {
-            const response = await fetch("/api/workspaces", {
-              method: "POST",
-              credentials: "include",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ name }),
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error ?? "Unable to create workspace");
-            const workspace = data.workspace;
-            setSession((current) => (current ? { ...current, workspaces: [...current.workspaces, workspace] } : current));
-            setWorkspaceId(workspace.workspace_id);
-          }}
-        />
-      </IconRail>
+      {hasApps && (
+        <IconRail aria-label="Console navigation" className="console-rail">
+          <IconRailItem icon={LayoutDashboard} label="Home" active={!admin && active === "home"} onClick={navigateHome} />
+          {plugins
+            .filter((plugin) => plugin.ui && favoriteIds.includes(plugin.id))
+            .map((plugin) => (
+              <IconRailItem
+                key={plugin.id}
+                icon={pluginIcon(plugin.id)}
+                label={plugin.name}
+                active={!admin && active === plugin.id}
+                onClick={() => navigatePlugin(plugin, plugin.ui?.route ?? "/")}
+              />
+            ))}
+          <AppsPopover
+            plugins={plugins}
+            favorites={favoriteIds}
+            activeId={admin ? "" : active}
+            onOpen={(plugin) => navigatePlugin(plugin, plugin.ui?.route ?? "/")}
+            onToggleFavorite={toggleFavorite}
+          />
+          <IconRailSpacer />
+          <IconRailItem icon={Settings} label="Settings" active={admin || docs || section !== null} onClick={() => navigateSettings()} />
+          <ConsoleUserPopover
+            userName={session.user.name}
+            workspaceId={workspaceId}
+            workspaces={session.workspaces}
+            spaces={spaces}
+            spaceIds={spaceIds}
+            onSpaceChange={setSpaceIds}
+            canInstall={pwa.canInstall}
+            signingOut={signingOut}
+            onWorkspaceChange={setWorkspaceId}
+            onInstall={() => void installConsole()}
+            onSignOut={() => void signOut()}
+            onCreateWorkspace={async (name) => {
+              const response = await fetch("/api/workspaces", {
+                method: "POST",
+                credentials: "include",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ name }),
+              });
+              const data = await response.json();
+              if (!response.ok) throw new Error(data.error ?? "Unable to create workspace");
+              const workspace = data.workspace;
+              setSession((current) => (current ? { ...current, workspaces: [...current.workspaces, workspace] } : current));
+              setWorkspaceId(workspace.workspace_id);
+            }}
+          />
+        </IconRail>
+      )}
       <main className="main">
         {pwaStatus}
         {error && (
@@ -484,7 +481,9 @@ function App() {
             call={invokeRpc}
             onSourceChange={setSource}
             onSelect={(plugin) => navigateSettings(plugin.id)}
-            section={["general", "api-keys"].includes(window.location.pathname.split("/")[2] ?? "") ? window.location.pathname.split("/")[2] : undefined}
+            section={
+              ["general", "api-keys", "install"].includes(window.location.pathname.split("/")[2] ?? "") ? window.location.pathname.split("/")[2] : undefined
+            }
             workspaceId={workspaceId}
             spaces={spaces}
             workspaces={session.workspaces}
@@ -494,7 +493,7 @@ function App() {
             pwa={pwa}
             onInstallApp={installConsole}
             onApplyUpdate={pwa.applyUpdate}
-            canAdmin={session.user.isSuperadmin || session.workspaces.some((item) => ["owner", "admin"].includes(item.role))}
+            canAdmin={canManageApps}
             builtin={docs ? "openapi" : section}
             builtinContent={
               docs ? (
@@ -589,27 +588,23 @@ function App() {
             }}
           />
         ) : (
+          !hasApps &&
           !plugins.some((plugin) => plugin.id === active && plugin.ui) && (
             <section className="welcome">
-              <h2>Everything in one console</h2>
-              <p>Select a plugin from the sidebar to get started.</p>
-              <div className="plugin-cards">
-                {plugins.map((p) => (
-                  <button key={p.id} onClick={() => navigatePlugin(p, p.ui?.route ?? "/")}>
-                    <span>{p.name.slice(0, 1)}</span>
-                    <strong>{p.name}</strong>
-                    <small>
-                      {p.version} · {p.status}
-                    </small>
-                  </button>
-                ))}
-              </div>
-              <h3>Notifications</h3>
-              {notifications.slice(0, 5).map((n) => (
-                <p key={n.id}>
-                  <strong>{n.title}</strong> — {n.body}
-                </p>
-              ))}
+              <EmptyState
+                size="fill"
+                icon={<PackagePlus />}
+                title="No apps configured"
+                description={canManageApps ? "Add an app to get started." : "No apps have been configured for this workspace."}
+                action={
+                  canManageApps ? (
+                    <Button onClick={() => navigateSettings(undefined, "install")}>
+                      <PackagePlus />
+                      Add app
+                    </Button>
+                  ) : undefined
+                }
+              />
             </section>
           )
         )}

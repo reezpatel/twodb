@@ -17,8 +17,14 @@ async function expectItems(page: import("playwright-core").Page, count: number, 
     .waitForFunction((n) => document.querySelectorAll(".layer-plugin g[data-item]").length === n, count, { timeout: 20_000 })
     .catch(async (error: Error) => {
       const seen = await page.locator(".layer-plugin g[data-item]").evaluateAll((els) => els.map((e) => e.getAttribute("data-item")));
-      const toasts = await page.locator(".layer-plugin").getByText(/AI:|error|offline|reconnect/i).allTextContents().catch(() => [] as string[]);
-      throw new Error(`${message}: ${error.message}; items=${seen.length} ${seen.slice(0, 8).join(",")}; toasts=${toasts.join("|")}; logs=${logs.slice(-2500)}`);
+      const toasts = await page
+        .locator(".layer-plugin")
+        .getByText(/AI:|error|offline|reconnect/i)
+        .allTextContents()
+        .catch(() => [] as string[]);
+      throw new Error(
+        `${message}: ${error.message}; items=${seen.length} ${seen.slice(0, 8).join(",")}; toasts=${toasts.join("|")}; logs=${logs.slice(-2500)}`,
+      );
     });
   assert.equal(await page.locator(".layer-plugin g[data-item]").count(), count, message);
 }
@@ -100,7 +106,7 @@ describe("Layer (Paintress) microfrontend in Chromium", { skip: !enabled }, () =
       await page.getByRole("button", { name: "First time? Register a passkey" }).click();
       await page.locator("input[type=email]").fill("layer-browser@example.com");
       await page.getByRole("button", { name: "Create first passkey" }).click();
-      await page.getByText("Everything in one console", { exact: true }).waitFor({ timeout: 20_000 });
+      await page.locator('nav[data-slot="icon-rail"]').waitFor({ timeout: 20_000 });
 
       // --- the plugin mounts inside the console shell with its own stylesheet -------------------------------
       await page.goto(`http://localhost:${port}${route}`, { waitUntil: "networkidle" });
@@ -143,7 +149,12 @@ describe("Layer (Paintress) microfrontend in Chromium", { skip: !enabled }, () =
       const drawn = await page.locator(".layer-plugin g[data-item]").count();
       assert.equal(drawn, 1, "one rectangle on the board");
       // the sidebar count follows the board list refresh (15s poll or immediate refresh after create)
-      const status = await page.locator(".layer-plugin").getByText(/^(Saved|Live|Connected|Open)/).first().textContent().catch(() => null);
+      const status = await page
+        .locator(".layer-plugin")
+        .getByText(/^(Saved|Live|Connected|Open)/)
+        .first()
+        .textContent()
+        .catch(() => null);
       assert.ok(status !== undefined, "socket status is rendered in the header");
 
       // --- reload: the rectangle comes back from the server (persisted, not just optimistic) --------------------
@@ -153,7 +164,9 @@ describe("Layer (Paintress) microfrontend in Chromium", { skip: !enabled }, () =
       assert.equal(uiRequests, 2, "one module load per full page load, none for in-app navigation");
 
       // --- an agent builds a diagram through the REST API → it lands live in the open browser ---------------------
-      const workspaceId = await page.evaluate(async () => ((await fetch("/api/session", { credentials: "include" }).then((r) => r.json())) as any).workspaces[0].workspace_id);
+      const workspaceId = await page.evaluate(
+        async () => ((await fetch("/api/session", { credentials: "include" }).then((r) => r.json())) as any).workspaces[0].workspace_id,
+      );
       assert.ok(workspaceId);
       // mint an API key through the console's own endpoint (the page's cookie session)
       const keyResponse = await page.evaluate(async (workspaceId) => {
@@ -193,7 +206,10 @@ describe("Layer (Paintress) microfrontend in Chromium", { skip: !enabled }, () =
       await page.locator(".layer-plugin").getByText("AI: three-tier", { exact: false }).first().waitFor({ timeout: 10_000 });
       // the icon images resolve through the gateway (cookie session on the console origin)
       const icons = await page.locator(".layer-plugin image").evaluateAll((imgs) => imgs.map((i) => (i as SVGImageElement).href.baseVal));
-      assert.ok(icons.some((href) => href.includes(`/apps/${staged.pluginId}/icons/logos/aws-lambda`)), `icons: ${icons.join(",")}`);
+      assert.ok(
+        icons.some((href) => href.includes(`/apps/${staged.pluginId}/icons/logos/aws-lambda`)),
+        `icons: ${icons.join(",")}`,
+      );
 
       // --- Ctrl+Z undoes the agent's batch (the history recorded it) → back to just the rectangle ------------------
       await page.mouse.click(cx, cy + 200); // focus the canvas area (not on a node)
@@ -221,4 +237,3 @@ describe("Layer (Paintress) microfrontend in Chromium", { skip: !enabled }, () =
     }
   });
 });
-

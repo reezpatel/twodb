@@ -79,7 +79,7 @@ describe("TwoMail microfrontend in Chromium", { skip: !enabled }, () => {
       await page.getByRole("button", { name: "First time? Register a passkey" }).click();
       await page.locator("input[type=email]").fill("twomail-browser@example.com");
       await page.getByRole("button", { name: "Create first passkey" }).click();
-      await page.getByText("Everything in one console", { exact: true }).waitFor({ timeout: 20_000 });
+      await page.locator('nav[data-slot="icon-rail"]').waitFor({ timeout: 20_000 });
 
       await page.goto(`http://localhost:${port}/${staged.pluginId}`, { waitUntil: "networkidle" });
       await page.locator(".mail-app").waitFor({ timeout: 20_000 });

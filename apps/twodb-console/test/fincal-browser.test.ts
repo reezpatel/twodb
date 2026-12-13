@@ -99,7 +99,7 @@ describe("Fincal microfrontend in Chromium", { skip: !enabled }, () => {
       await page.getByRole("button", { name: "First time? Register a passkey" }).click();
       await page.locator("input[type=email]").fill("fincal-browser@example.com");
       await page.getByRole("button", { name: "Create first passkey" }).click();
-      await page.getByText("Everything in one console", { exact: true }).waitFor({ timeout: 20_000 });
+      await page.locator('nav[data-slot="icon-rail"]').waitFor({ timeout: 20_000 });
 
       // --- the plugin mounts inside the console shell with its own styles --------------------------------
       await page.goto(`http://localhost:${port}${route}`, { waitUntil: "networkidle" });
@@ -201,11 +201,9 @@ describe("Fincal microfrontend in Chromium", { skip: !enabled }, () => {
       const spaceButtons = nav.locator('[data-slot="nav-item"] > button').filter({ hasText: /^(default|Personal)$/ });
       assert.equal(await spaceButtons.count(), 2, "one section per Space (the Space row toggles its children)");
       // sections of the active Space
-      const personalSections = nav
-        .locator('[data-slot="nav-item"] > button')
-        .filter({
-          hasText: /^(Overview|Transactions|Accounts & cards|Budgets|Envelopes|Goals|Investments|Net worth|Retirement|Analytics|Calculators|Settings)$/,
-        });
+      const personalSections = nav.locator('[data-slot="nav-item"] > button').filter({
+        hasText: /^(Overview|Transactions|Accounts & cards|Budgets|Envelopes|Goals|Investments|Net worth|Retirement|Analytics|Calculators|Settings)$/,
+      });
       // both Space sections are expanded (a Space stays open once it has been the active one); 12 sections each
       assert.equal(await personalSections.count(), 24, "12 sections per Space, two Spaces");
       assert.equal(

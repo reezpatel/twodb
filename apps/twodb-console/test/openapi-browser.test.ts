@@ -112,7 +112,7 @@ describe("OpenAPI console documentation", { skip: !enabled }, () => {
       await page.getByRole("button", { name: "First time? Register a passkey" }).click();
       await page.locator("input[type=email]").fill("openapi-admin@example.com");
       await page.getByRole("button", { name: "Create first passkey" }).click();
-      await page.getByText("Everything in one console", { exact: true }).waitFor({ timeout: 20_000 });
+      await page.locator('nav[data-slot="icon-rail"]').waitFor({ timeout: 20_000 });
       await page.getByRole("button", { name: "API documentation", exact: true }).click();
       await page.waitForURL(/\/openapi$/);
       assert.match(page.url(), /\/openapi$/);

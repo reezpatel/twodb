@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Sidebar, type SidebarSectionData } from "@twodb/blocks";
-import { BookOpen, Boxes, HardDrive, KeyRound, Package, PanelLeft, PanelLeftClose, Settings2 } from "lucide-react";
+import { BookOpen, Boxes, HardDrive, KeyRound, Package, PackagePlus, PanelLeft, PanelLeftClose, Settings2 } from "lucide-react";
 import { ApiKeysPage } from "./ApiKeysPage";
+import { PluginInstallPage } from "./PluginInstallPage";
 import { PluginInfoPage } from "./PluginInfoPage";
 import { GeneralSettings } from "./GeneralSettings";
 import type { PluginSummary, RpcInvoker } from "./types";
@@ -98,7 +99,17 @@ export function PluginSettings({
         maxWidth={300}
         resizable={false}
         className="settings-sidebar"
-        activeId={builtin ? `__${builtin}` : section === "general" ? "__general" : section === "api-keys" ? "__api-keys" : plugin?.id}
+        activeId={
+          builtin
+            ? `__${builtin}`
+            : section === "general"
+              ? "__general"
+              : section === "api-keys"
+                ? "__api-keys"
+                : section === "install"
+                  ? "__install"
+                  : plugin?.id
+        }
         sections={
           [
             {
@@ -110,6 +121,7 @@ export function PluginSettings({
                 { id: "__spaces", label: "Spaces", icon: <Boxes /> },
                 { id: "__storage", label: "Storage", icon: <HardDrive /> },
                 { id: "__openapi", label: "API documentation", icon: <BookOpen /> },
+                ...(canAdmin ? [{ id: "__install", label: "Add app", icon: <PackagePlus /> }] : []),
               ],
             },
             ...(canAdmin
@@ -131,6 +143,7 @@ export function PluginSettings({
         onSelect={({ id }) => {
           if (id === "__general") onSection("general");
           else if (id === "__api-keys") onSection("api-keys");
+          else if (id === "__install") onSection("install");
           else if (id === "__spaces" || id === "__storage" || id === "__openapi") onBuiltin(id.slice(2) as "spaces" | "storage" | "openapi");
           else {
             const selected = plugins.find((item) => item.id === id);
@@ -151,7 +164,10 @@ export function PluginSettings({
           </Button>
           <span>Settings</span>
           <span aria-hidden>/</span>
-          <strong>{builtinTitle || (section === "general" ? "General" : section === "api-keys" ? "API keys" : (plugin?.name ?? "Plugins"))}</strong>
+          <strong>
+            {builtinTitle ||
+              (section === "general" ? "General" : section === "api-keys" ? "API keys" : section === "install" ? "Add app" : (plugin?.name ?? "Plugins"))}
+          </strong>
         </div>
         {builtin ? (
           builtinContent
@@ -159,6 +175,8 @@ export function PluginSettings({
           <GeneralSettings {...pwa} onInstall={onInstallApp} onApplyUpdate={onApplyUpdate} />
         ) : section === "api-keys" ? (
           <ApiKeysPage workspaceId={workspaceId} spaces={spaces} plugins={plugins} canManage={canManageKeys} />
+        ) : section === "install" ? (
+          <PluginInstallPage source={source} installing={installing} onSourceChange={onSourceChange} onInstall={onInstall} />
         ) : plugin ? (
           <PluginInfoPage
             key={plugin.id}
