@@ -1,13 +1,41 @@
-import { useEffect, useMemo, useState } from "react";
-import { Plus, Bot, Settings, LogOut, SquareTerminal, MessageCircle, FolderPlus, Pencil, Search, Archive } from "lucide-react";
-import { AgentGroup, SessionGroup, SessionRow, SidebarEmpty, SidebarFrame, SidebarHint, SidebarRow, SidebarScroll, type SessionGroupAction } from "@twodb/blocks";
+import { useMemo, useState } from "react";
 import {
-  artisanClient,
-  type AgentInfo,
-  type DirectoryInfo,
-  type SessionInfo,
-  type SpaceInfo,
-} from "../../../lib/decode-client.js";
+  Archive,
+  Bot,
+  Check,
+  FolderPlus,
+  LogOut,
+  MessageCircle,
+  Minus,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  Settings,
+  SquareTerminal,
+  Trash2,
+} from "lucide-react";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  IconButton,
+  Input,
+  SESSION_MARKERS,
+  SessionMarkerBadge,
+  SessionStatusBadge,
+  Sidebar as BlocksSidebar,
+  SidebarEmpty,
+  SidebarRow,
+  type SidebarAction,
+  type SidebarItem,
+  type SidebarSectionData,
+} from "@twodb/blocks";
+import { artisanClient, type AgentInfo, type DirectoryInfo, type SessionInfo, type SpaceInfo } from "../../../lib/decode-client.js";
 import { SessionSearchDialog } from "./SessionSearchDialog.js";
 import { useResizableWidth } from "../../../lib/useResizableWidth.js";
 
@@ -60,17 +88,129 @@ interface DirGroup {
   sessions: SessionInfo[];
 }
 
+const MARKER_TONE = { ip: "bg-info", re: "bg-ion-deep", ho: "bg-ink-muted", do: "bg-success", at: "bg-warning" } as const;
+
+/** Decode's combined session menu needs custom actions; SidebarRow supplies shared selection and row styling. */
+function SessionNavigationRow({
+  session,
+  active,
+  onOpen,
+  onRename,
+  onMark,
+  onArchive,
+  onDelete,
+}: {
+  session: SessionInfo;
+  active: boolean;
+  onOpen: () => void;
+  onRename: (title: string) => void;
+  onMark: (marker: string | null) => void;
+  onArchive: (archived: boolean) => void;
+  onDelete: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(session.title);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const marker = SESSION_MARKERS.find((entry) => entry.id === session.marker);
+
+  const startRename = () => {
+    setDraft(session.title);
+    setEditing(true);
+  };
+  const commitRename = () => {
+    setEditing(false);
+    const title = draft.trim();
+    if (title && title !== session.title) onRename(title);
+    else setDraft(session.title);
+  };
+
+  if (editing) {
+    return (
+      <Input
+        aria-label={`Rename ${session.title}`}
+        autoFocus
+        size="sm"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commitRename}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") commitRename();
+          if (event.key === "Escape") {
+            setDraft(session.title);
+            setEditing(false);
+          }
+        }}
+      />
+    );
+  }
+
+  return (
+    <SidebarRow
+      id={session.id}
+      label={session.title}
+      title={session.title}
+      variant="status"
+      active={active}
+      leading={
+        session.status ? (
+          <span className="ps-2.5">
+            <SessionStatusBadge status={session.status} />
+          </span>
+        ) : undefined
+      }
+      meta={marker ? <SessionMarkerBadge marker={marker.id} /> : undefined}
+      onSelect={onOpen}
+      onDoubleClick={startRename}
+      actionsPinned={menuOpen}
+      actions={
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+          <DropdownMenuTrigger asChild>
+            <IconButton label="Session options" size="sm" active={menuOpen}>
+              <MoreHorizontal />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44" onCloseAutoFocus={(event) => event.preventDefault()}>
+            <DropdownMenuItem onSelect={startRename}>
+              <Pencil /> Rename
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Marker</DropdownMenuLabel>
+            {SESSION_MARKERS.map((entry) => (
+              <DropdownMenuItem key={entry.id} onSelect={() => onMark(session.marker === entry.id ? null : entry.id)}>
+                <span className={`size-2.5 shrink-0 rounded-full ${MARKER_TONE[entry.id]}`} />
+                <span className="flex-1">
+                  {entry.label} — {entry.hint}
+                </span>
+                {session.marker === entry.id ? <Check className="size-3 text-info" /> : null}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuItem onSelect={() => onMark(null)}>
+              <Minus /> <span className="flex-1">None</span>
+              {!session.marker ? <Check className="size-3 text-info" /> : null}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onArchive(!session.archivedAt)}>
+              <Archive /> {session.archivedAt ? "Unarchive" : "Archive"}
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+              <Trash2 /> Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      }
+    />
+  );
+}
+
 /** Left sidebar: registered directories as sections, each with a `+` to start a session. */
 export function Sidebar(props: SidebarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [tab, setTabState] = useState<SidebarTab>(() =>
-    ["chat", "agents"].includes(localStorage.getItem("decode.sidebar.tab") ?? "")
-      ? (localStorage.getItem("decode.sidebar.tab") as SidebarTab)
-      : "sessions",
+    ["chat", "agents"].includes(localStorage.getItem("decode.sidebar.tab") ?? "") ? (localStorage.getItem("decode.sidebar.tab") as SidebarTab) : "sessions",
   );
-  const setTab = (t: SidebarTab) => {
-    setTabState(t);
-    localStorage.setItem("decode.sidebar.tab", t);
+  const setTab = (value: SidebarTab) => {
+    setTabState(value);
+    localStorage.setItem("decode.sidebar.tab", value);
   };
   const [archiveMode, setArchiveMode] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
@@ -81,34 +221,34 @@ export function Sidebar(props: SidebarProps) {
     }
   });
   const toggle = (key: string) =>
-    setCollapsed((c) => {
-      const next = { ...c, [key]: !c[key] };
+    setCollapsed((current) => {
+      const next = { ...current, [key]: !current[key] };
       localStorage.setItem("decode.sidebar.collapsed", JSON.stringify(next));
       return next;
     });
-  const { width, Handle } = useResizableWidth("decode.sidebar.left", 256, 180, 480);
+  const { width, setWidth } = useResizableWidth("decode.sidebar.left", 256, 180, 480);
 
   // Sessions run by the directory agent only — sessions with a custom agent live on that agent's Sessions tab.
-  const directorySessions = useMemo(() => props.sessions.filter((s) => !s.agentId), [props.sessions]);
+  const directorySessions = useMemo(() => props.sessions.filter((session) => !session.agentId), [props.sessions]);
 
   const groups = useMemo<DirGroup[]>(() => {
-    const filtered = directorySessions.filter((s) => !!s.archivedAt === archiveMode);
+    const filtered = directorySessions.filter((session) => !!session.archivedAt === archiveMode);
 
     // Bucket sessions under their registered directory (by runner:path); unmatched → legacy.
-    const byPath = new Map(props.directories.map((d) => [`${d.runner}:${d.path}`, d]));
+    const byPath = new Map(props.directories.map((directory) => [`${directory.runner}:${directory.path}`, directory]));
     const buckets = new Map<string, SessionInfo[]>();
-    for (const s of filtered) {
-      const key = `${s.runner}:${s.directory}`;
+    for (const session of filtered) {
+      const key = `${session.runner}:${session.directory}`;
       const list = buckets.get(key) ?? [];
-      list.push(s);
+      list.push(session);
       buckets.set(key, list);
     }
     const out: DirGroup[] = [];
-    for (const d of props.directories) {
-      const key = `${d.runner}:${d.path}`;
+    for (const directory of props.directories) {
+      const key = `${directory.runner}:${directory.path}`;
       const sessions = buckets.get(key) ?? [];
       if (sessions.length === 0) continue; // hide empty directories
-      out.push({ dir: d, key, label: d.title, sessions: [...sessions].sort(byMarkerThenRecency) });
+      out.push({ dir: directory, key, label: directory.title, sessions: [...sessions].sort(byMarkerThenRecency) });
     }
     // Sessions with no registered directory (legacy / ad-hoc paths).
     for (const [key, sessions] of buckets) {
@@ -119,28 +259,23 @@ export function Sidebar(props: SidebarProps) {
     return out;
   }, [directorySessions, props.directories, archiveMode]);
   // Search covers every session, including those with custom agents.
-  const searchable = useMemo(() => [...props.sessions, ...props.chats].filter((s) => !s.archivedAt), [props.sessions, props.chats]);
+  const searchable = useMemo(() => [...props.sessions, ...props.chats].filter((session) => !session.archivedAt), [props.sessions, props.chats]);
   const chatGroups = useMemo(() => {
-    const shown = props.chats.filter((s) => !!s.archivedAt === archiveMode);
-    const known = new Set(props.spaces.map((sp) => sp.id));
-    const groups = props.spaces.map((sp) => ({ id: sp.id, name: sp.name, chats: shown.filter((c) => c.spaceId === sp.id).sort(byMarkerThenRecency) }));
-    const orphans = shown.filter((c) => !known.has(c.spaceId)).sort(byMarkerThenRecency); // chats whose space is no longer visible
-    if (orphans.length) groups.push({ id: "_other", name: "Other", chats: orphans });
-    return archiveMode ? groups.filter((g) => g.chats.length > 0) : groups;
+    const shown = props.chats.filter((session) => !!session.archivedAt === archiveMode);
+    const known = new Set(props.spaces.map((space) => space.id));
+    const result = props.spaces.map((space) => ({
+      id: space.id,
+      name: space.name,
+      chats: shown.filter((chat) => chat.spaceId === space.id).sort(byMarkerThenRecency),
+    }));
+    const orphans = shown.filter((chat) => !known.has(chat.spaceId)).sort(byMarkerThenRecency); // chats whose space is no longer visible
+    if (orphans.length) result.push({ id: "_other", name: "Other", chats: orphans });
+    return archiveMode ? result.filter((group) => group.chats.length > 0) : result;
   }, [props.chats, props.spaces, archiveMode]);
-
-  useEffect(() => {
-    if (!props.overlay || !props.open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") props.onClose?.();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [props.overlay, props.open, props.onClose]);
 
   if (props.overlay && !props.open) return null;
 
-  const headerActions: SessionGroupAction[] =
+  const headerActions: SidebarAction[] =
     tab === "sessions"
       ? [
           { label: "Add directory", icon: <FolderPlus />, onClick: props.onAddDirectory },
@@ -150,105 +285,142 @@ export function Sidebar(props: SidebarProps) {
         ? []
         : [{ label: "New agent", icon: <Plus />, onClick: props.onNewAgent }];
 
-  const renderRow = (s: SessionInfo) => (
-    <SessionRow
-      key={s.id}
-      session={{ id: s.id, title: s.title, status: s.status, marker: s.marker, archived: !!s.archivedAt }}
-      active={s.id === props.activeSessionId}
-      onOpen={() => props.onOpenSession(s)}
-      onRename={(t) => void props.onRenameSession(s, t)}
-      onMark={(m) => void props.onMarkSession(s, m)}
-      onArchive={(archived) => void props.onArchiveSession(s, archived)}
-      onDelete={() => {
-        if (window.confirm(`Delete "${s.title}"?`)) void props.onDeleteSession(s);
-      }}
-    />
-  );
+  const renderRows = (sessions: SessionInfo[]) =>
+    sessions.map((session) => (
+      <SessionNavigationRow
+        key={session.id}
+        session={session}
+        active={session.id === props.activeSessionId}
+        onOpen={() => props.onOpenSession(session)}
+        onRename={(title) => void props.onRenameSession(session, title)}
+        onMark={(marker) => void props.onMarkSession(session, marker)}
+        onArchive={(archived) => void props.onArchiveSession(session, archived)}
+        onDelete={() => {
+          if (window.confirm(`Delete "${session.title}"?`)) void props.onDeleteSession(session);
+        }}
+      />
+    ));
+
+  const sessionSections: SidebarSectionData[] = groups.map((group) => ({
+    id: group.key,
+    label: group.label,
+    collapsible: true,
+    expanded: !collapsed[group.key],
+    onExpandedChange: () => toggle(group.key),
+    actions: group.dir
+      ? [
+          { label: `New session in ${group.label}`, icon: <Plus className="size-3.5" />, onClick: () => props.onNewSession(group.dir!) },
+          { label: `Edit ${group.label}`, icon: <Pencil className="size-3.5" />, onClick: () => props.onEditDirectory(group.dir!) },
+        ]
+      : undefined,
+    children: renderRows(group.sessions),
+    empty: !archiveMode ? "no sessions yet" : undefined,
+  }));
+  const chatSections: SidebarSectionData[] = chatGroups.map((group) => ({
+    id: `chat:${group.id}`,
+    label: group.name,
+    collapsible: true,
+    expanded: !collapsed[`chat:${group.id}`],
+    onExpandedChange: () => toggle(`chat:${group.id}`),
+    actions:
+      group.id !== "_other"
+        ? [{ label: `New chat in ${group.name}`, icon: <Plus className="size-3.5" />, onClick: () => props.onNewChat(group.id) }]
+        : undefined,
+    children: renderRows(group.chats),
+    empty: "no chats yet",
+  }));
+
+  const sections = tab === "agents" ? agentSections(props) : tab === "chat" ? chatSections : sessionSections;
+  const empty =
+    tab === "agents" ? (
+      <SidebarEmpty
+        icon={<Bot />}
+        title="No agents yet"
+        description="Directory agents appear after the first session in a directory."
+        action={
+          <Button size="sm" variant="secondary" onClick={props.onNewAgent}>
+            New agent
+          </Button>
+        }
+      />
+    ) : tab === "chat" ? (
+      <SidebarEmpty
+        icon={archiveMode ? <Archive /> : <MessageCircle />}
+        title={archiveMode ? "Nothing archived" : "No spaces"}
+        description={archiveMode ? "Chats you archive will appear here" : "Chats live in a space — none is available to you yet."}
+      />
+    ) : (
+      <SidebarEmpty
+        icon={archiveMode ? <Archive /> : <FolderPlus />}
+        title={archiveMode ? "Nothing archived" : "No sessions yet"}
+        description={archiveMode ? "Sessions you archive will appear here" : "Add a project directory to start a session with an agent."}
+        action={
+          <Button size="sm" variant="secondary" onClick={archiveMode ? () => setArchiveMode(false) : props.onAddDirectory}>
+            {archiveMode ? "Back to sessions" : "Add directory"}
+          </Button>
+        }
+      />
+    );
+
+  const footerItems: SidebarItem[] = [
+    ...(tab === "sessions" || tab === "chat"
+      ? [
+          {
+            id: "archive",
+            icon: <Archive />,
+            label: "Archive",
+            active: archiveMode,
+            badge: archiveMode ? "✓" : undefined,
+            rowProps: { title: archiveMode ? "Showing archived sessions — click to show active" : "Show archived sessions" },
+            onSelect: () => setArchiveMode((value) => !value),
+          },
+        ]
+      : []),
+    { id: "settings", icon: <Settings />, label: "Settings", rowProps: { title: "Settings" }, onSelect: props.onOpenSettings },
+    ...(props.onSignOut
+      ? [
+          {
+            id: "sign-out",
+            icon: <LogOut />,
+            label: "Sign out",
+            rowProps: { title: props.userName ? `Sign out ${props.userName}` : "Sign out" },
+            onSelect: props.onSignOut,
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <SidebarFrame
-      title={tab === "agents" ? "Agents" : tab === "chat" ? "Chat" : "Sessions"}
-      actions={headerActions}
-      tabs={SIDEBAR_TABS.map((t) => ({ value: t.id, label: t.label, icon: <t.icon className="size-4" strokeWidth={1.5} /> }))}
-      tab={tab}
-      onTabChange={(t) => setTab(t as SidebarTab)}
-      overlay={props.overlay}
-      width={width}
-      onClose={props.onClose}
-      footer={
-        <>
-          {tab === "sessions" || tab === "chat" ? (
-            <SidebarRow
-              icon={<Archive />}
-              label="Archive"
-              active={archiveMode}
-              badge={archiveMode ? "✓" : undefined}
-              title={archiveMode ? "Showing archived sessions — click to show active" : "Show archived sessions"}
-              onClick={() => setArchiveMode((v) => !v)}
-            />
-          ) : null}
-          <SidebarRow icon={<Settings />} label="Settings" title="Settings" onClick={props.onOpenSettings} />
-          {props.onSignOut ? <SidebarRow icon={<LogOut />} label="Sign out" title={props.userName ? `Sign out ${props.userName}` : "Sign out"} onClick={props.onSignOut} /> : null}
-        </>
-      }
-    >
+    <>
+      <BlocksSidebar
+        title={tab === "agents" ? "Agents" : tab === "chat" ? "Chat" : "Sessions"}
+        actions={headerActions}
+        tabs={SIDEBAR_TABS.map((entry) => ({
+          value: entry.id,
+          label: entry.label,
+          title: entry.label,
+          icon: <entry.icon className="size-4" strokeWidth={1.5} />,
+        }))}
+        activeTab={tab}
+        onTabChange={(value) => setTab(value as SidebarTab)}
+        iconOnlyTabs
+        sections={sections}
+        activeId={props.activeSessionId ?? props.activeAgentId}
+        footerItems={footerItems}
+        empty={empty}
+        contentClassName="gap-4"
+        mode={props.overlay ? "overlay" : "push"}
+        open={props.open ?? true}
+        onOpenChange={(open) => {
+          if (!open) props.onClose?.();
+        }}
+        width={width}
+        onWidthChange={setWidth}
+        minWidth={180}
+        maxWidth={480}
+      />
       <SessionSearchDialog open={searchOpen} sessions={searchable} agents={props.agents} onClose={() => setSearchOpen(false)} onSelect={props.onOpenSession} />
-      {tab === "agents" ? <AgentList agents={props.agents} activeId={props.activeAgentId} onEdit={props.onOpenAgent} onNew={props.onNewAgent} onDelete={props.onDeleteAgent} /> : null}
-      {tab === "chat" ? (
-        <SidebarScroll>
-          {chatGroups.map((g) => (
-            <SessionGroup
-              key={g.id}
-              label={g.name}
-              collapsed={!!collapsed[`chat:${g.id}`]}
-              onToggle={() => toggle(`chat:${g.id}`)}
-              actions={g.id !== "_other" ? [{ label: `New chat in ${g.name}`, title: "New chat", icon: <Plus className="size-3.5" />, onClick: () => props.onNewChat(g.id) }] : undefined}
-            >
-              {g.chats.map(renderRow)}
-              {g.chats.length === 0 ? <SidebarHint>no chats yet</SidebarHint> : null}
-            </SessionGroup>
-          ))}
-          {chatGroups.length === 0 ? (
-            <SidebarEmpty
-              icon={archiveMode ? <Archive /> : <MessageCircle />}
-              title={archiveMode ? "Nothing archived" : "No spaces"}
-              description={archiveMode ? "Chats you archive will appear here" : "Chats live in a space — none is available to you yet."}
-            />
-          ) : null}
-        </SidebarScroll>
-      ) : null}
-      <SidebarScroll hidden={tab !== "sessions"}>
-        {groups.map((g) => (
-          <SessionGroup
-            key={g.key}
-            label={g.label}
-            tooltip={`${g.dir?.runner ?? ""}:${g.dir?.path ?? g.label}`}
-            collapsed={!!collapsed[g.key]}
-            onToggle={() => toggle(g.key)}
-            actions={
-              g.dir
-                ? [
-                    { label: `New session in ${g.label}`, title: "New session", icon: <Plus className="size-3.5" />, onClick: () => props.onNewSession(g.dir!) },
-                    { label: `Edit ${g.label}`, title: "Directory settings", icon: <Pencil className="size-3.5" />, onClick: () => props.onEditDirectory(g.dir!) },
-                  ]
-                : undefined
-            }
-          >
-            {g.sessions.map(renderRow)}
-            {g.sessions.length === 0 && !archiveMode ? <SidebarHint>no sessions yet</SidebarHint> : null}
-          </SessionGroup>
-        ))}
-        {groups.length === 0 ? (
-          <SidebarEmpty
-            icon={archiveMode ? <Archive /> : <FolderPlus />}
-            title={archiveMode ? "Nothing archived" : "No sessions yet"}
-            description={archiveMode ? "Sessions you archive will appear here" : "Add a project directory to start a session with an agent."}
-            actionLabel={archiveMode ? "Back to sessions" : "Add directory"}
-            onAction={archiveMode ? () => setArchiveMode(false) : props.onAddDirectory}
-          />
-        ) : null}
-      </SidebarScroll>
-    </SidebarFrame>
+    </>
   );
 }
 
@@ -261,63 +433,54 @@ const MARKER_RANK = new Map<string, number>([
   ["do", 5],
 ]);
 
-function markerRank(s: SessionInfo): number {
-  return MARKER_RANK.get(String(s.marker)) ?? 0;
+function markerRank(session: SessionInfo): number {
+  return MARKER_RANK.get(String(session.marker)) ?? 0;
 }
 
 function byMarkerThenRecency(a: SessionInfo, b: SessionInfo): number {
-  const r = markerRank(a) - markerRank(b);
-  return r !== 0 ? r : (b.activityAt ?? b.createdAt).localeCompare(a.activityAt ?? a.createdAt);
+  const rank = markerRank(a) - markerRank(b);
+  return rank !== 0 ? rank : (b.activityAt ?? b.createdAt).localeCompare(a.activityAt ?? a.createdAt);
 }
 
 /** Agents grouped by type (custom types first, auto-created directory agents last). */
-function AgentList(props: {
-  agents: AgentInfo[];
-  activeId: string | null;
-  onEdit: (a: AgentInfo) => void;
-  onNew: () => void;
-  onDelete: (a: AgentInfo) => Promise<void> | void;
-}) {
-  const groups = useMemo(() => {
-    const by = new Map<string, AgentInfo[]>();
-    for (const a of props.agents) {
-      if (a.type === "llm_chat") continue; // the shared chat agent lives in Settings → Chat
-      const list = by.get(a.type) ?? [];
-      list.push(a);
-      by.set(a.type, list);
-    }
-    return [...by.entries()]
-      .sort(([a], [b]) => Number(a === "directory") - Number(b === "directory") || a.localeCompare(b))
-      .map(([type, list]) => ({ type, list: list.sort((x, y) => x.name.localeCompare(y.name)) }));
-  }, [props.agents]);
-  const byId = useMemo(() => new Map(props.agents.map((a) => [a.id, a])), [props.agents]);
-
-  return (
-    <SidebarScroll>
-      {groups.map((g) => (
-        <AgentGroup
-          key={g.type}
-          heading={g.type.replace(/_/g, " ")}
-          agents={g.list.map((a) => ({
-            id: a.id,
-            name: a.name,
-            description: a.description,
-            hint: a.directory ? a.directory.split("/").filter(Boolean).pop() : undefined,
-            deletable: a.type !== "directory",
-          }))}
-          activeId={props.activeId}
-          onOpen={(id) => props.onEdit(byId.get(id)!)}
-          onDelete={(id) => {
-            const a = byId.get(id)!;
-            if (confirm(`Delete agent "${a.name}"?`)) void props.onDelete(a);
-          }}
-        />
-      ))}
-      {groups.length === 0 ? (
-        <SidebarEmpty icon={<Bot />} title="No agents yet" description="Directory agents appear after the first session in a directory." actionLabel="New agent" onAction={props.onNew} />
-      ) : null}
-    </SidebarScroll>
-  );
+function agentSections(props: Pick<SidebarProps, "agents" | "activeAgentId" | "onOpenAgent" | "onDeleteAgent">): SidebarSectionData[] {
+  const byType = new Map<string, AgentInfo[]>();
+  for (const agent of props.agents) {
+    if (agent.type === "llm_chat") continue; // the shared chat agent lives in Settings → Chat
+    const list = byType.get(agent.type) ?? [];
+    list.push(agent);
+    byType.set(agent.type, list);
+  }
+  return [...byType.entries()]
+    .sort(([a], [b]) => Number(a === "directory") - Number(b === "directory") || a.localeCompare(b))
+    .map(([type, list]) => ({
+      id: type,
+      label: type.replace(/_/g, " "),
+      items: list
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((agent): SidebarItem => ({
+          id: agent.id,
+          label: agent.name,
+          rowProps: { title: agent.description || agent.name },
+          trailing: agent.directory ? (
+            <span className="max-w-[40%] truncate text-[11px] text-ink-muted/50">{agent.directory.split("/").filter(Boolean).pop()}</span>
+          ) : undefined,
+          active: agent.id === props.activeAgentId,
+          onSelect: () => props.onOpenAgent(agent),
+          actions:
+            agent.type !== "directory" ? (
+              <IconButton
+                label="Delete agent"
+                size="sm"
+                onClick={() => {
+                  if (confirm(`Delete agent "${agent.name}"?`)) void props.onDeleteAgent(agent);
+                }}
+              >
+                <Trash2 />
+              </IconButton>
+            ) : undefined,
+        })),
+    }));
 }
 
 // Re-export for convenience (used by App to refresh alongside sessions).

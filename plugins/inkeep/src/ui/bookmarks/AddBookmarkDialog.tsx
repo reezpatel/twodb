@@ -62,15 +62,8 @@ export function AddBookmarkDialog({ open, onOpenChange, folders, defaultFolderId
             <Select id="bm-folder"
               
               value={folderId}
-              onChange={(e) => setFolderId(e.target.value)}
-            >
-              <option value="">Unfiled</option>
-              {folders.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </Select>
+              onValueChange={(v) => setFolderId(v)}
+             options={[{ value: "", label: "Unfiled" }, ...folders.map((f) => ({ value: f.id, label: f.name }))]} />
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter>

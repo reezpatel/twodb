@@ -121,14 +121,7 @@ export function BudgetsPage() {
               if (catId && Number(amount) >= 0) setBudget.mutate({ categoryId: catId, amount: Number(amount) });
             }}
           >
-            <Select span="lg" value={catId} onChange={(e) => setCatId(e.target.value)}>
-              <option value="">Add category…</option>
-              {available.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
+            <Select span="lg" value={catId} onValueChange={(v) => setCatId(v)} options={[{ value: "", label: "Add category…" }, ...available.map((c) => ({ value: c.id, label: c.name }))]} />
             <Input className="w-36" type="number" min="0" placeholder="Monthly amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
             <Button type="submit" disabled={!catId || !amount}>
               <Plus />

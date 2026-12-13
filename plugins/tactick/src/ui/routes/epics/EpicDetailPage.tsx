@@ -87,13 +87,7 @@ export function EpicDetailPage() {
       </div>
       <aside className="flex w-80 shrink-0 flex-col gap-2 border-l border-outline p-4 text-sm">
         <Row label="Status">
-          <Select size="sm" span="sm" value={epic.status} onChange={(e) => upd.mutate({ status: e.target.value as EpicStatus })}>
-            {EPIC_STATUSES.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </Select>
+          <Select size="sm" span="sm" value={epic.status} onValueChange={(v) => upd.mutate({ status: v as EpicStatus })} options={EPIC_STATUSES.map((s) => ({ value: s.id, label: s.label }))} />
           <EpicStatusBadge status={epic.status} />
         </Row>
         <Row label="Owner">

@@ -39,13 +39,7 @@ export function NewJobDialog(props: NewJobDialogProps) {
       error={error}
     >
       <Field label="Runner" htmlFor="job-runner">
-        <Select id="job-runner" value={runnerId} onChange={(e) => setRunnerId(e.target.value)}>
-          {online.map((r) => (
-            <option key={r.id} value={r.name}>
-              {r.name}
-            </option>
-          ))}
-        </Select>
+        <Select id="job-runner" value={runnerId} onValueChange={(v) => setRunnerId(v)} options={online.map((r) => ({ value: r.name, label: r.name }))} />
       </Field>
       <Field label="Resource ID (optional)" htmlFor="job-resource">
         <Input id="job-resource" value={resourceId} placeholder="batch-7" onChange={(e) => setResourceId(e.target.value)} />

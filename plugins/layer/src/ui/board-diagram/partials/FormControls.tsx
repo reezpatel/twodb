@@ -17,12 +17,11 @@ export function CommitInput(props: { value: string; onCommit(v: string): void; p
 
 export function OptionSelect(props: { value: string; options: [string, string][]; onChange(v: string): void }) {
   return (
-    <Select size="sm" value={props.value} onChange={(e) => props.onChange(e.target.value)}>
-      {props.options.map(([v, l]) => (
-        <option key={v} value={v}>
-          {l}
-        </option>
-      ))}
-    </Select>
+    <Select
+      size="sm"
+      value={props.value}
+      onValueChange={(v) => props.onChange(v)}
+      options={props.options.map(([v, l]) => ({ value: v, label: l }))}
+    />
   );
 }

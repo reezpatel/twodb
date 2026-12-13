@@ -28,13 +28,7 @@ function AddLink({ t, api }: { t: TicketDetail; api: TicketPageApi }) {
         </Button>
       }
     >
-      <Select size="sm" value={relation} onChange={(e) => setRelation(e.target.value)}>
-        {RELATIONS.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.label}
-          </option>
-        ))}
-      </Select>
+      <Select size="sm" value={relation} onValueChange={(v) => setRelation(v)} options={RELATIONS.map((r) => ({ value: r.id, label: r.label }))} />
       <Input autoFocus size="sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ticket or KEY-12…" />
       <div className="max-h-48 overflow-y-auto">
         {(data?.tickets ?? [])

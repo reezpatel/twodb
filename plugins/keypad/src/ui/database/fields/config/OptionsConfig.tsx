@@ -45,11 +45,7 @@ export function OptionsConfig({ field, onSave }: { field: Field; onSave: (option
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
           />
           {field.type === "status" ? (
-            <Select size="sm" span="auto" value={o.group ?? "todo"} onChange={(e) => update(o.id, { group: e.target.value as SelectOption["group"] })}>
-              <option value="todo">To-do</option>
-              <option value="in_progress">In progress</option>
-              <option value="complete">Complete</option>
-            </Select>
+            <Select size="sm" span="auto" value={o.group ?? "todo"} onValueChange={(v) => update(o.id, { group: v as SelectOption["group"] })} options={[{ value: "todo", label: "To-do" }, { value: "in_progress", label: "In progress" }, { value: "complete", label: "Complete" }]} />
           ) : null}
           <IconButton variant="danger" size="sm" label="Delete option" className="opacity-0 group-hover:opacity-100" onClick={() => onSave(options.filter((x) => x.id !== o.id))}>
             <Trash2 size={13} />

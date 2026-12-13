@@ -44,34 +44,15 @@ export function RollupConfig({ field, fields, onSave }: { field: Field; fields: 
     <div className="space-y-2 px-2 py-2">
       <label className="block text-[11.5px] font-semibold text-ink-muted">
         Relation
-        <Select size="sm" value={cfg?.relationFieldId ?? ""} onChange={(e) => save({ relationFieldId: e.target.value, targetFieldId: "title" })}>
-          <option value="">Select…</option>
-          {relations.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </Select>
+        <Select size="sm" value={cfg?.relationFieldId ?? ""} onValueChange={(v) => save({ relationFieldId: v, targetFieldId: "title" })} options={[{ value: "", label: "Select…" }, ...relations.map((r) => ({ value: r.id, label: r.name }))]} />
       </label>
       <label className="block text-[11.5px] font-semibold text-ink-muted">
         Property
-        <Select size="sm" value={cfg?.targetFieldId ?? ""} disabled={!relation} onChange={(e) => save({ targetFieldId: e.target.value })}>
-          {(target.data?.fields ?? []).map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name}
-            </option>
-          ))}
-        </Select>
+        <Select size="sm" value={cfg?.targetFieldId ?? ""} disabled={!relation} onValueChange={(v) => save({ targetFieldId: v })} options={[...(target.data?.fields ?? []).map((f) => ({ value: f.id, label: f.name }))]} />
       </label>
       <label className="block text-[11.5px] font-semibold text-ink-muted">
         Calculate
-        <Select size="sm" value={cfg?.fn ?? "show_original"} disabled={!relation} onChange={(e) => save({ fn: e.target.value as RollupFn })}>
-          {ROLLUP_FNS.map((fn) => (
-            <option key={fn} value={fn}>
-              {FN_LABELS[fn]}
-            </option>
-          ))}
-        </Select>
+        <Select size="sm" value={cfg?.fn ?? "show_original"} disabled={!relation} onValueChange={(v) => save({ fn: v as RollupFn })} options={[...ROLLUP_FNS.map((fn) => ({ value: fn, label: FN_LABELS[fn] }))]} />
       </label>
       {field.error ? <p className="text-[12px] text-destructive">{field.error}</p> : null}
     </div>

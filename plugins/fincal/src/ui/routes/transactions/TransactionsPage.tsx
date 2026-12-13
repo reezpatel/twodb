@@ -54,35 +54,10 @@ export function TransactionsPage() {
           <Search className="absolute top-2.5 left-2.5 size-4 text-ink-muted" />
           <Input className="pl-8" placeholder="Search payee or note" value={p.q} onChange={(e) => p.setQ(e.target.value)} />
         </div>
-        <Select span="auto" value={p.range} onChange={(e) => p.setRange(e.target.value)}>
-          {RANGES.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.label}
-            </option>
-          ))}
-        </Select>
-        <Select span="auto" value={p.accountId} onChange={(e) => p.setAccountId(e.target.value)}>
-          <option value="">All accounts</option>
-          {p.accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </Select>
-        <Select span="auto" value={p.categoryId} onChange={(e) => p.setCategoryId(e.target.value)}>
-          <option value="">All categories</option>
-          {p.categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-        <Select span="auto" value={p.kind} onChange={(e) => p.setKind(e.target.value)}>
-          <option value="">All types</option>
-          <option value="expense">Expenses</option>
-          <option value="income">Income</option>
-          <option value="transfer">Transfers</option>
-        </Select>
+        <Select span="auto" value={p.range} onValueChange={(v) => p.setRange(v)} options={[...RANGES.map((r) => ({ value: r.id, label: r.label }))]} />
+        <Select span="auto" value={p.accountId} onValueChange={(v) => p.setAccountId(v)} options={[{ value: "", label: "All accounts" }, ...p.accounts.map((a) => ({ value: a.id, label: a.name }))]} />
+        <Select span="auto" value={p.categoryId} onValueChange={(v) => p.setCategoryId(v)} options={[{ value: "", label: "All categories" }, ...p.categories.map((c) => ({ value: c.id, label: c.name }))]} />
+        <Select span="auto" value={p.kind} onValueChange={(v) => p.setKind(v)} options={[{ value: "", label: "All types" }, { value: "expense", label: "Expenses" }, { value: "income", label: "Income" }, { value: "transfer", label: "Transfers" }]} />
         {p.hasFilters ? (
           <Button variant="ghost" size="sm" onClick={p.clear}>
             Clear

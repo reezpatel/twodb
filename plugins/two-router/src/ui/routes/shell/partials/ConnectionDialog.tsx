@@ -174,13 +174,13 @@ export function ConnectionDialog({
         <Stack gap="md">
           {mode === "add" ? (
             <Field label="Provider" htmlFor="conn-provider">
-              <Select id="conn-provider" size="sm" value={providerId} onChange={(e) => setProviderId(e.target.value)}>
-                {providers.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </Select>
+              <Select
+                id="conn-provider"
+                size="sm"
+                value={providerId}
+                onValueChange={(v) => setProviderId(v)}
+                options={providers.map((p) => ({ value: p.id, label: p.label }))}
+              />
             </Field>
           ) : (
             <Text variant="muted">

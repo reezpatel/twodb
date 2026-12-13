@@ -165,16 +165,7 @@ function MoveDialog({ action, others, spaceId, onClose }: { action: NonNullable<
       description={action.kind === "release" ? "Returns money to unallocated." : undefined}
       extra={({ setExtra }) =>
         action.kind === "move" ? (
-          <Select defaultValue="" onChange={(e) => setExtra(e.target.value)}>
-            <option value="" disabled>
-              To envelope…
-            </option>
-            {others.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </Select>
+          <Select defaultValue="" onValueChange={(v) => setExtra(v)} options={[{ value: "", label: "To envelope…", disabled: true }, ...others.map((o) => ({ value: o.id, label: o.name }))]} />
         ) : null
       }
       onSubmit={(amount, note, to) => {

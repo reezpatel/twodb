@@ -1,15 +1,5 @@
 import { Bell, MessageCircle, Plus } from "lucide-react";
-import {
-  ChannelAvatar,
-  ChatEmptyRow,
-  ChatListTabs,
-  ChatRow,
-  ChatSection,
-  ChatSidebar,
-  ChatSidebarAction,
-  DirectAvatar,
-  type PresenceStatus,
-} from "@twodb/blocks";
+import { ChannelAvatar, ChatListTabs, DirectAvatar, Sidebar, type SidebarItem, type PresenceStatus } from "@twodb/blocks";
 import type { Channel, ConversationList, Member } from "../../../lib/chat-client";
 
 /** Searchable conversation index for the selected isolated list group. */
@@ -43,19 +33,43 @@ export function ChannelSidebar(props: ChannelSidebarProps) {
   const groups = props.conversations.filter((conversation) => conversation.kind === "channel" && matches(conversation));
   const dms = props.conversations.filter((conversation) => conversation.kind === "dm" && matches(conversation));
   const activeListName = props.lists.find((list) => list.id === props.activeListId)?.name ?? "Chats";
+  const conversationItems: SidebarItem[] = groups.map((conversation) => ({
+    id: conversation.id,
+    media: <ChannelAvatar avatarUrl={conversation.avatarUrl} readOnly={conversation.isReadOnly} />,
+    label: conversation.name,
+    description: props.previews[conversation.id] ?? conversation.topic ?? "Conversation",
+    badge: conversation.unreadCount || undefined,
+    variant: "detailed",
+    onSelect: () => props.onSelect(conversation.id),
+  }));
+  const directItems: SidebarItem[] = dms.map((conversation) => {
+    const other = conversation.members.find((member) => !(member.type === "user" && member.userId === props.myUserId));
+    return {
+      id: conversation.id,
+      media: <ToodleDirectAvatar member={other} online={props.online} readOnly={conversation.isReadOnly} />,
+      label: props.channelTitle(conversation),
+      description: props.previews[conversation.id] ?? "Direct message",
+      badge: conversation.unreadCount || undefined,
+      variant: "detailed",
+      onSelect: () => props.onSelect(conversation.id),
+    };
+  });
 
   return (
-    <ChatSidebar
+    <Sidebar
       title={activeListName}
-      search={props.search}
-      onSearchChange={props.onSearchChange}
-      actions={
-        <>
-          <ChatSidebarAction label="Start a new direct message" icon={<Plus />} onClick={props.onStartDm} />
-          <ChatSidebarAction label="Open notifications" icon={<Bell />} dot={props.unreadNotifications > 0} onClick={props.onOpenNotifications} />
-        </>
-      }
-      tabs={
+      search={{ value: props.search, onChange: props.onSearchChange, placeholder: "Search conversations" }}
+      actions={[
+        { id: "new-dm", label: "Start a new direct message", icon: <Plus />, onClick: props.onStartDm },
+        {
+          id: "notifications",
+          label: "Open notifications",
+          icon: <Bell />,
+          dot: props.unreadNotifications > 0,
+          onClick: props.onOpenNotifications,
+        },
+      ]}
+      toolbar={
         <ChatListTabs
           tabs={props.lists.map((list) => ({ id: list.id, name: list.name, isDefault: list.isDefault, unread: list.unreadCount }))}
           activeId={props.activeListId}
@@ -64,48 +78,28 @@ export function ChannelSidebar(props: ChannelSidebarProps) {
           defaultIcon={<MessageCircle className="size-4 shrink-0" strokeWidth={1.5} />}
         />
       }
-    >
-        <ChatSection label="Conversations" onAdd={props.onCreateChannel} addLabel="Create conversation">
-          {groups.length ? (
-            groups.map((conversation) => (
-              <ChatRow
-                key={conversation.id}
-                active={conversation.id === props.activeChannelId}
-                avatar={<ChannelAvatar avatarUrl={conversation.avatarUrl} readOnly={conversation.isReadOnly} />}
-                label={conversation.name}
-                preview={props.previews[conversation.id] ?? conversation.topic ?? "Conversation"}
-                unread={conversation.unreadCount}
-                onClick={() => props.onSelect(conversation.id)}
-              />
-            ))
-          ) : (
-            <ChatEmptyRow>{query ? "No conversations found." : "No conversations in this list."}</ChatEmptyRow>
-          )}
-        </ChatSection>
-
-        {dms.length || !query ? (
-          <ChatSection label="Direct messages" onAdd={props.onStartDm} addLabel="Start direct message">
-            {dms.length ? (
-              dms.map((conversation) => {
-                const other = conversation.members.find((member) => !(member.type === "user" && member.userId === props.myUserId));
-                return (
-                  <ChatRow
-                    key={conversation.id}
-                    active={conversation.id === props.activeChannelId}
-                    avatar={<ToodleDirectAvatar member={other} online={props.online} readOnly={conversation.isReadOnly} />}
-                    label={props.channelTitle(conversation)}
-                    preview={props.previews[conversation.id] ?? "Direct message"}
-                    unread={conversation.unreadCount}
-                    onClick={() => props.onSelect(conversation.id)}
-                  />
-                );
-              })
-            ) : (
-              <ChatEmptyRow>No direct messages in this list.</ChatEmptyRow>
-            )}
-          </ChatSection>
-        ) : null}
-    </ChatSidebar>
+      activeId={props.activeChannelId}
+      sections={[
+        {
+          id: "conversations",
+          label: "Conversations",
+          actions: [{ id: "create-conversation", label: "Create conversation", icon: <Plus />, onClick: props.onCreateChannel }],
+          items: conversationItems,
+          empty: query ? "No conversations found." : "No conversations in this list.",
+        },
+        ...(dms.length || !query
+          ? [
+              {
+                id: "direct-messages",
+                label: "Direct messages",
+                actions: [{ id: "start-dm", label: "Start direct message", icon: <Plus />, onClick: props.onStartDm }],
+                items: directItems,
+                empty: "No direct messages in this list.",
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }
 

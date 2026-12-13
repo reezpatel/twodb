@@ -1,5 +1,6 @@
 import { Outlet } from "../../lib/host-router";
-import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, NavSidebar, NavSidebarToggle, Select } from "@twodb/blocks";
+import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, Button, Select, Sidebar } from "@twodb/blocks";
+import { PanelLeft, PanelLeftClose } from "lucide-react";
 import { useShellNav } from "./useShellNav";
 import { useSidebarToggle } from "../../lib/useSidebarToggle";
 import { useSpaces } from "../../lib/queries";
@@ -10,7 +11,7 @@ import { useRouter, useNavigate } from "../../lib/host-router";
  * Space picker. Identity, theme and sign-out belong to the console, so they are not repeated here.
  */
 export function Shell({ children }: { children?: React.ReactNode }) {
-  const { groups, activeId, onSelect } = useShellNav();
+  const { sections, activeId, onSelect } = useShellNav();
   const nav = useNavigate();
   const { pathname } = useRouter();
   const { data: spaces = [] } = useSpaces();
@@ -21,26 +22,23 @@ export function Shell({ children }: { children?: React.ReactNode }) {
   return (
     <AppShell>
       <AppShellBody>
-        <NavSidebar open={navOpen} groups={groups} activeId={activeId} activeWorkspace="Fincal" workspaces={[]} onSelect={onSelect} />
+        <Sidebar title="Fincal" open={navOpen} sections={sections} activeId={activeId} onSelect={(item) => onSelect(item.id)} />
         <AppShellMain>
           <AppShellHeader className="h-12 gap-3 border-b border-outline px-6 text-sm">
-            <NavSidebarToggle open={navOpen} onToggle={toggleNav} aria-label={navOpen ? "Hide navigation" : "Show navigation"} />
+            <Button type="button" variant="ghost" size="iconSm" onClick={toggleNav} aria-label={navOpen ? "Hide navigation" : "Show navigation"}>
+              {navOpen ? <PanelLeftClose aria-hidden /> : <PanelLeft aria-hidden />}
+            </Button>
             {spaceId ? (
               <Select
                 span="auto"
                 value={spaceId}
-                onChange={(e) => {
-                  localStorage.setItem("fincal.space", e.target.value);
-                  nav(`/s/${e.target.value}/${section}`);
+                onValueChange={(v) => {
+                  localStorage.setItem("fincal.space", v);
+                  nav(`/s/${v}/${section}`);
                 }}
                 aria-label="Space"
-              >
-                {spaces.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
+                options={spaces.map((s) => ({ value: s.id, label: s.name }))}
+              />
             ) : null}
           </AppShellHeader>
           <AppShellContent>{children ?? <Outlet />}</AppShellContent>

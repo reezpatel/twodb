@@ -40,13 +40,15 @@ export function JobsView() {
         </div>
         <Input span="md" value={resourceFilter} placeholder="Resource ID" aria-label="Filter by resource ID" onChange={(event) => setResourceFilter(event.target.value)} />
         <div className="w-44">
-          <Select value={statusFilter} aria-label="Filter by status" onChange={(event) => setStatusFilter(event.target.value)}>
-            <option value="">All statuses</option>
-            <option value="running">Running</option>
-            <option value="completed">Completed</option>
-            <option value="failed">Failed</option>
-            <option value="terminated">Terminated</option>
-          </Select>
+          <Select value={statusFilter} aria-label="Filter by status" onValueChange={(v) => setStatusFilter(v)}
+            options={[
+              { value: "", label: "All statuses" },
+              { value: "running", label: "Running" },
+              { value: "completed", label: "Completed" },
+              { value: "failed", label: "Failed" },
+              { value: "terminated", label: "Terminated" },
+            ]}
+          />
         </div>
       </Stack>
       {jobs.error ? <Alert tone="danger" className="mb-4">{jobs.error}</Alert> : null}

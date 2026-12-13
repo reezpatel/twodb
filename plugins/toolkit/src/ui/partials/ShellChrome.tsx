@@ -1,6 +1,6 @@
-import { Download, LogOut, Plug, Server, TerminalSquare, Wrench } from "lucide-react";
+import { Download, LogOut, PanelLeft, PanelLeftClose, Plug, Server, TerminalSquare, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
-import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, NavSidebar, NavSidebarToggle, type NavGroupData } from "@twodb/blocks";
+import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, Button, Sidebar, type SidebarSectionData } from "@twodb/blocks";
 import type { ConnectorInstance, McpServer } from "../lib/toolkit-client.js";
 
 export interface ShellChromeProps {
@@ -23,45 +23,49 @@ export interface ShellChromeProps {
 /** Dumb chrome — responsive nav (docked on lg+, sheet below) + the shared app header. Overview pages, one entry per
  * connector instance and per MCP server; Install + Sign out live in the footer. */
 export function ShellChrome(props: ShellChromeProps) {
-  const groups: NavGroupData[] = [
+  const sections: SidebarSectionData[] = [
     {
-      heading: "Overview",
+      id: "overview",
+      label: "Overview",
       items: [
-        { id: "connectors", title: "Connectors", icon: Plug },
-        { id: "mcp", title: "MCP servers", icon: Server },
-        { id: "twodb", title: "TwoDB tools", icon: TerminalSquare },
+        { id: "connectors", label: "Connectors", icon: <Plug /> },
+        { id: "mcp", label: "MCP servers", icon: <Server /> },
+        { id: "twodb", label: "TwoDB tools", icon: <TerminalSquare /> },
       ],
     },
     ...(props.instances.length > 0
-      ? [{ heading: "Instances", items: props.instances.map((i) => ({ id: `instance:${i.id}`, title: i.name, icon: Plug })) }]
+      ? [{ id: "instances", label: "Instances", items: props.instances.map((i) => ({ id: `instance:${i.id}`, label: i.name, icon: <Plug /> })) }]
       : []),
-    ...(props.mcpServers.length > 0 ? [{ heading: "MCP", items: props.mcpServers.map((s) => ({ id: `mcp:${s.id}`, title: s.name, icon: Wrench })) }] : []),
+    ...(props.mcpServers.length > 0
+      ? [{ id: "mcp-instances", label: "MCP", items: props.mcpServers.map((s) => ({ id: `mcp:${s.id}`, label: s.name, icon: <Wrench /> })) }]
+      : []),
   ];
 
   return (
     <AppShell height="viewport">
       <AppShellBody>
-        <NavSidebar
+        <Sidebar
+          title={props.userName || "Toolkit"}
           variant="responsive"
           open={props.navOpen}
           onOpenChange={props.onNavOpenChange}
-          groups={groups}
+          sections={sections}
           footerItems={[
-            ...(props.canInstall ? [{ id: "install", title: "Install app", icon: Download }] : []),
-            ...(props.onSignOut ? [{ id: "logout", title: "Sign out", icon: LogOut }] : []),
+            ...(props.canInstall ? [{ id: "install", label: "Install app", icon: <Download /> }] : []),
+            ...(props.onSignOut ? [{ id: "logout", label: "Sign out", icon: <LogOut /> }] : []),
           ]}
           activeId={props.activeId}
-          onSelect={(id) => {
-            if (id === "logout") return props.onSignOut?.();
-            if (id === "install") return props.onInstall?.();
-            props.onSelect(id);
+          onSelect={(item) => {
+            if (item.id === "logout") return props.onSignOut?.();
+            if (item.id === "install") return props.onInstall?.();
+            props.onSelect(item.id);
           }}
-          workspaces={[]}
-          activeWorkspace={props.userName || "Toolkit"}
         />
         <AppShellMain>
           <AppShellHeader size="lg" inset="wide" bordered>
-            <NavSidebarToggle open={props.navOpen} onToggle={props.onToggleNav} aria-label={props.navOpen ? "Hide navigation" : "Show navigation"} />
+            <Button type="button" variant="ghost" size="iconSm" onClick={props.onToggleNav} aria-label={props.navOpen ? "Hide navigation" : "Show navigation"}>
+              {props.navOpen ? <PanelLeftClose aria-hidden /> : <PanelLeft aria-hidden />}
+            </Button>
             {props.header}
           </AppShellHeader>
           <AppShellContent>{props.children}</AppShellContent>

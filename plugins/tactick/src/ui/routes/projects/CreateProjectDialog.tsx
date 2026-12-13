@@ -95,17 +95,12 @@ export function CreateProjectDialog({ open, onOpenChange, defaultSpaceId }: { op
             {spaces.length ? (
               <Select
                 value={spaceId || spaces[0]?.id}
-                onChange={(e) => {
-                  setSpaceId(e.target.value);
+                onValueChange={(v) => {
+                  setSpaceId(v);
                   setNewSpace("");
                 }}
-              >
-                {spaces.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
+                options={spaces.map((s) => ({ value: s.id, label: s.name }))}
+              />
             ) : null}
             <Input
               className="mt-2"
@@ -117,14 +112,11 @@ export function CreateProjectDialog({ open, onOpenChange, defaultSpaceId }: { op
           {templates.length ? (
             <div>
               <Label>Start from template</Label>
-              <Select value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
-                <option value="">Default workflow</option>
-                {templates.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </Select>
+              <Select
+                value={templateId}
+                onValueChange={(v) => setTemplateId(v)}
+                options={[{ value: "", label: "Default workflow" }, ...templates.map((t) => ({ value: t.id, label: t.name }))]}
+              />
             </div>
           ) : null}
           {error ? <p className="text-sm text-destructive">{error}</p> : null}

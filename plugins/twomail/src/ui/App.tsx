@@ -1,11 +1,19 @@
-import { AppShell, Button, MailAccountForm, MailComposeForm, MailLayout, MailMessageList, MailMessageView, MailSettingsForm, MailSidebar } from "@twodb/blocks";
+import {
+  AppShell,
+  Button,
+  Field,
+  MailAccountForm,
+  MailComposeForm,
+  MailLayout,
+  MailMessageList,
+  MailMessageView,
+  MailSettingsForm,
+  Select,
+  Sidebar,
+} from "@twodb/blocks";
 import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
+import { Inbox, Send, Settings, UserPlus } from "lucide-react";
 import { useMail } from "./hooks/useMail";
-
-const FOLDERS = [
-  { id: "inbox", label: "Inbox" },
-  { id: "sent", label: "Sent / delivery status" },
-] as const;
 
 export function App({ host }: { host: ConsolePluginContext }) {
   const m = useMail(host);
@@ -14,18 +22,29 @@ export function App({ host }: { host: ConsolePluginContext }) {
     <AppShell height="viewport">
       <MailLayout
         sidebar={
-          <MailSidebar
+          <Sidebar
             title="TwoMail"
-            tagline="Your mail, in one place."
-            accounts={m.accounts}
-            accountId={m.accountId}
-            onAccountChange={m.selectAccount}
-            folders={[...FOLDERS]}
-            folder={m.folder}
-            onFolderChange={m.setFolder}
-            onConnect={() => m.setShowSetup(true)}
-            onSettings={m.openSettings}
-            disabled={m.busy}
+            toolbar={
+              <Field label="Account">
+                <Select
+                  aria-label="Account"
+                  disabled={m.busy}
+                  value={m.accountId}
+                  onValueChange={m.selectAccount}
+                  placeholder="Select an account"
+                  options={m.accounts.map((account) => ({ value: account.id, label: account.name }))}
+                />
+              </Field>
+            }
+            items={[
+              { id: "inbox", label: "Inbox", icon: <Inbox />, active: m.folder === "inbox", onSelect: () => m.setFolder("inbox") },
+              { id: "sent", label: "Sent / delivery status", icon: <Send />, active: m.folder === "sent", onSelect: () => m.setFolder("sent") },
+            ]}
+            activeId={m.folder}
+            footerItems={[
+              { id: "connect", label: "Connect account", icon: <UserPlus />, disabled: m.busy, onSelect: () => m.setShowSetup(true) },
+              { id: "settings", label: "Settings", icon: <Settings />, disabled: m.busy, onSelect: m.openSettings },
+            ]}
           />
         }
         title={title}

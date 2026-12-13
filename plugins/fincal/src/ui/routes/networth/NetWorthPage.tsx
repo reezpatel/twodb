@@ -67,13 +67,7 @@ function LiabilityDialog({ liability, onClose }: { liability?: Liability; onClos
               <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Home loan — SBI" />
             </Field>
             <Field label="Type" className="w-44">
-              <Select value={kind} onChange={(e) => setKind(e.target.value)}>
-                {LIABILITY_KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {titleCase(k)}
-                  </option>
-                ))}
-              </Select>
+              <Select value={kind} onValueChange={(v) => setKind(v)} options={[...LIABILITY_KINDS.map((k) => ({ value: k, label: titleCase(k) }))]} />
             </Field>
           </div>
           <div className="flex gap-3">

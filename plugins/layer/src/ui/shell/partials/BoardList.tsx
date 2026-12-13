@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Button, SectionToggle } from "@twodb/blocks";
+import { Button, SidebarSection } from "@twodb/blocks";
 import { Plus, Shapes } from "lucide-react";
 import type { Board, BoardGroup } from "../../../shared/model.js";
 import { BoardRow } from "./BoardRow";
@@ -72,28 +72,24 @@ export function BoardList(props: BoardListProps) {
   return (
     <div className="flex flex-col gap-4">
       {sections.map((sec) => (
-        <div key={sec.id} className="flex flex-col">
-          <SectionToggle
-            label={sec.label}
-            collapsed={!!props.collapsed[sec.id]}
-            onClick={() => props.onToggleSection(sec.id)}
-            title={sec.hint ? `${sec.label} · ${sec.hint}` : sec.label}
-          />
-          {props.collapsed[sec.id] ? null : (
-            <div className="flex flex-col gap-0.5">
-              {sec.boards.map((b) => (
-                <BoardRow
-                  key={b.id}
-                  board={b}
-                  active={b.id === props.activeBoardId}
-                  onOpen={props.onOpen}
-                  onRename={props.onRename}
-                  onDelete={props.onDelete}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+        <SidebarSection
+          key={sec.id}
+          id={sec.id}
+          label={
+            <span title={sec.hint ? `${sec.label} · ${sec.hint}` : sec.label} className="block truncate">
+              {sec.label}
+            </span>
+          }
+          collapsible
+          expanded={!props.collapsed[sec.id]}
+          onExpandedChange={() => props.onToggleSection(sec.id)}
+        >
+          <div className="flex flex-col gap-0.5">
+            {sec.boards.map((b) => (
+              <BoardRow key={b.id} board={b} active={b.id === props.activeBoardId} onOpen={props.onOpen} onRename={props.onRename} onDelete={props.onDelete} />
+            ))}
+          </div>
+        </SidebarSection>
       ))}
     </div>
   );

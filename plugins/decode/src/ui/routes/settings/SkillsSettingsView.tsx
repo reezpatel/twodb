@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Sparkles } from "lucide-react";
-import { AgentGroup, IconButton, SidebarEmpty } from "@twodb/blocks";
+import { Plus, Sparkles, Trash2 } from "lucide-react";
+import { Button, IconButton, Sidebar, SidebarEmpty, type SidebarSectionData } from "@twodb/blocks";
 import { artisanClient, type AgentInfo, type SkillInfo } from "../../lib/decode-client.js";
 import { SkillView } from "../skills/SkillView.js";
 import { SkillDialog } from "../skills/partials/SkillDialog.js";
@@ -29,41 +29,63 @@ export function SkillsSettingsView({ agents }: { agents: AgentInfo[] }) {
     void refresh();
   }, [refresh]);
 
-  const groups = GROUPS.map((g) => ({ ...g, list: skills.filter((s) => s.scope.mode === g.mode) })).filter((g) => g.list.length > 0);
-  const selected = skills.find((s) => s.id === activeId) ?? null;
+  const groups = GROUPS.map((group) => ({ ...group, list: skills.filter((skill) => skill.scope.mode === group.mode) })).filter(
+    (group) => group.list.length > 0,
+  );
+  const selected = skills.find((skill) => skill.id === activeId) ?? null;
+  const sections: SidebarSectionData[] = groups.map((group) => ({
+    id: group.mode,
+    label: group.label,
+    items: group.list.map((skill) => ({
+      id: skill.id,
+      label: skill.name,
+      description: skill.description,
+      rowProps: { title: skill.description || skill.name },
+      active: activeId === skill.id,
+      onSelect: () => setActiveId(skill.id),
+      actions: (
+        <IconButton
+          label="Delete skill"
+          size="sm"
+          onClick={async () => {
+            if (!confirm(`Delete skill "${skill.name}"?`)) return;
+            await artisanClient.deleteSkill(skill.id);
+            if (activeId === skill.id) setActiveId(null);
+            await refresh();
+          }}
+        >
+          <Trash2 />
+        </IconButton>
+      ),
+    })),
+  }));
 
   return (
     <div className="flex min-h-0 flex-1">
-      <div className="flex w-56 shrink-0 flex-col border-r border-outline/50">
-        <div className="flex shrink-0 items-center justify-between px-4 py-3">
-          <span className="font-sans text-[13px] font-medium text-ink">Skills</span>
-          <IconButton label="New skill" onClick={() => setCreating(true)}>
-            <Plus />
-          </IconButton>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 pb-3">
-          {groups.map((g) => (
-            <AgentGroup
-              key={g.mode}
-              heading={g.label}
-              deleteLabel="Delete skill"
-              agents={g.list.map((s) => ({ id: s.id, name: s.name, description: s.description, deletable: true }))}
-              activeId={activeId}
-              onOpen={setActiveId}
-              onDelete={async (id) => {
-                const s = skills.find((x) => x.id === id);
-                if (!s || !confirm(`Delete skill "${s.name}"?`)) return;
-                await artisanClient.deleteSkill(s.id);
-                if (activeId === s.id) setActiveId(null);
-                await refresh();
-              }}
-            />
-          ))}
-          {groups.length === 0 ? (
-            <SidebarEmpty icon={<Sparkles />} title="No skills yet" description="Skills are reusable instructions agents load on demand." actionLabel="New skill" onAction={() => setCreating(true)} />
-          ) : null}
-        </div>
-      </div>
+      <Sidebar
+        title="Skills"
+        actions={[{ label: "New skill", icon: <Plus />, onClick: () => setCreating(true) }]}
+        sections={sections}
+        activeId={activeId}
+        className="w-56"
+        defaultWidth={224}
+        minWidth={224}
+        maxWidth={224}
+        resizable={false}
+        contentClassName="gap-4"
+        empty={
+          <SidebarEmpty
+            icon={<Sparkles />}
+            title="No skills yet"
+            description="Skills are reusable instructions agents load on demand."
+            action={
+              <Button size="sm" variant="secondary" onClick={() => setCreating(true)}>
+                New skill
+              </Button>
+            }
+          />
+        }
+      />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
         {selected ? (
           <SkillView key={selected.id} skillId={selected.id} agents={agents} onChanged={refresh} />

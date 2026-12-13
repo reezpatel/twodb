@@ -36,15 +36,8 @@ export function ViewSettings({ m, onClose }: { m: DatabaseViewModel; onClose: ()
           <Select
             size="sm"
             value={view.config.calendar?.dateFieldId ?? ""}
-            onChange={(e) => void m.updateConfig({ calendar: { dateFieldId: e.target.value || null } })}
-          >
-            <option value="">Select a date property…</option>
-            {dateFields.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </Select>
+            onValueChange={(v) => void m.updateConfig({ calendar: { dateFieldId: v || null } })}
+           options={[{ value: "", label: "Select a date property…" }, ...dateFields.map((f) => ({ value: f.id, label: f.name }))]} />
         </div>
       ) : null}
       {view.type === "gallery" ? (
@@ -53,20 +46,13 @@ export function ViewSettings({ m, onClose }: { m: DatabaseViewModel; onClose: ()
           <Select
             size="sm"
             value={view.config.gallery?.cover ?? "page"}
-            onChange={(e) => void m.updateConfig({ gallery: { ...view.config.gallery, cover: e.target.value as "page" | "none" } })}
-          >
-            <option value="page">Page cover / content</option>
-            <option value="none">None</option>
-          </Select>
+            onValueChange={(v) => void m.updateConfig({ gallery: { ...view.config.gallery, cover: v as "page" | "none" } })}
+           options={[{ value: "page", label: "Page cover / content" }, { value: "none", label: "None" }]} />
           <Select
             size="sm"
             value={view.config.gallery?.size ?? "medium"}
-            onChange={(e) => void m.updateConfig({ gallery: { ...view.config.gallery, size: e.target.value as "medium" } })}
-          >
-            <option value="small">Small cards</option>
-            <option value="medium">Medium cards</option>
-            <option value="large">Large cards</option>
-          </Select>
+            onValueChange={(v) => void m.updateConfig({ gallery: { ...view.config.gallery, size: v as "medium" } })}
+           options={[{ value: "small", label: "Small cards" }, { value: "medium", label: "Medium cards" }, { value: "large", label: "Large cards" }]} />
         </div>
       ) : null}
       {view.type === "table" ? (

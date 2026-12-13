@@ -1,6 +1,6 @@
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { LayoutDashboard, Plus, Trash2, X } from "lucide-react";
-import { EmptyState, Button, IconButton, Input, Select } from "@twodb/blocks";
+import { EmptyState, Button, IconButton, Input, Select, Sidebar } from "@twodb/blocks";
 import { ProgressBar, Spinner } from "../../components/Visuals";
 import { del, patch, post } from "../../lib/api";
 import { useApiMutation, useDashboards, useStats, useMilestones } from "../../lib/queries";
@@ -140,14 +140,14 @@ function DashboardView({ d }: { d: Dashboard }) {
           aria-label="Dashboard name"
         />
         <span className="ml-auto">
-          <Select size="sm" span="md" value="" onChange={(e) => e.target.value && add(e.target.value)} aria-label="Add widget">
-            <option value="">+ Add widget</option>
-            {WIDGETS.map((w) => (
-              <option key={w.type} value={w.type}>
-                {w.title}
-              </option>
-            ))}
-          </Select>
+          <Select
+            size="sm"
+            span="md"
+            value=""
+            onValueChange={(v) => v && add(v)}
+            aria-label="Add widget"
+            options={[{ value: "", label: "+ Add widget" }, ...WIDGETS.map((w) => ({ value: w.type, label: w.title }))]}
+          />
         </span>
         <IconButton label="Delete dashboard" variant="danger" onClick={() => confirm("Delete this dashboard?") && remove.mutate()}>
           <Trash2 />
@@ -197,22 +197,25 @@ export function DashboardsPage() {
   const current = data?.find((d) => d.id === id) ?? (!id ? data?.[0] : undefined);
   return (
     <div className="flex min-h-0 flex-1">
-      <aside className="flex w-56 shrink-0 flex-col gap-1 border-r border-outline p-3">
-        <Button size="sm" variant="secondary" onClick={() => create.mutate()}>
-          <Plus />
-          New dashboard
-        </Button>
-        {(data ?? []).map((d) => (
-          <Link
-            key={d.id}
-            to={d.id}
-            className={`flex items-center gap-2 truncate rounded-sm px-2 py-1.5 text-sm ${d.id === current?.id ? "bg-stone" : "hover:bg-stone"}`}
-          >
-            <LayoutDashboard className="size-4 shrink-0 text-ink-muted" />
-            {d.name}
-          </Link>
-        ))}
-      </aside>
+      <Sidebar
+        title="Dashboards"
+        defaultWidth={224}
+        resizable={false}
+        toolbar={
+          <Button size="sm" variant="secondary" width="full" onClick={() => create.mutate()}>
+            <Plus />
+            New dashboard
+          </Button>
+        }
+        items={(data ?? []).map((d) => ({
+          id: d.id,
+          label: d.name,
+          icon: <LayoutDashboard />,
+        }))}
+        activeId={current?.id}
+        onSelect={(d) => nav(d.id)}
+        empty={null}
+      />
       <div className="min-w-0 flex-1 overflow-y-auto">
         {current ? (
           <DashboardView key={current.id} d={current} />

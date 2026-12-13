@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, IconButton, PageToolbar, PluginSurface, SidebarPanel, SidebarRow } from "@twodb/blocks";
+import { Button, PageToolbar, PluginSurface, Sidebar, type SidebarItem } from "@twodb/blocks";
 import { Globe, LayoutGrid, Plus, Settings, Trash2 } from "lucide-react";
 import { useInkeep, type ViewKind } from "./state/InkeepProvider";
 import { useHeader } from "./shell/HeaderContext";
@@ -17,7 +17,7 @@ export function Inkeep() {
   const header = useHeader();
   const [bookmarksView, setBookmarksView] = useState<ViewKind>({ kind: "bookmarks" });
   const bookmarksSelection: BookmarkSelection =
-    bookmarksView.kind === "bookmarks" ? (bookmarksView as { selection?: BookmarkSelection }).selection ?? "all" : "all";
+    bookmarksView.kind === "bookmarks" ? ((bookmarksView as { selection?: BookmarkSelection }).selection ?? "all") : "all";
 
   useEffect(() => {
     document.querySelector(".inkeep-scroll")?.scrollTo({ top: 0 });
@@ -42,47 +42,46 @@ export function Inkeep() {
     }
   })();
 
+  const activeId = tp.view.kind === "board" ? `${BOARD}${tp.view.boardId}` : tp.view.kind;
+  const navigationItems: SidebarItem[] = [
+    { id: "all", icon: <Globe strokeWidth={1.5} />, label: "All pins", onSelect: () => tp.setView({ kind: "all" }) },
+    {
+      id: "bookmarks",
+      icon: <LayoutGrid strokeWidth={1.5} />,
+      label: "Bookmarks",
+      onSelect: () => {
+        setBookmarksView({ kind: "bookmarks" });
+        tp.setView({ kind: "bookmarks" });
+      },
+    },
+    { id: "deleted", icon: <Trash2 strokeWidth={1.5} />, label: "Deleted", onSelect: () => tp.setView({ kind: "deleted" }) },
+    { id: "settings", icon: <Settings strokeWidth={1.5} />, label: "Settings", onSelect: () => tp.setView({ kind: "settings" }) },
+  ];
+
   return (
     <PluginSurface className="flex min-h-0">
-      <SidebarPanel
-        heading="Inkeep"
-        action={
-          <IconButton label="New board" size="sm" onClick={() => tp.setCreateBoardOpen(true)}>
-            <Plus />
-          </IconButton>
-        }
-      >
-        <nav className="flex flex-col gap-0.5">
-          <SidebarRow icon={<Globe strokeWidth={1.5} />} label="All pins" active={tp.view.kind === "all"} onClick={() => tp.setView({ kind: "all" })} />
-          <SidebarRow
-            icon={<LayoutGrid strokeWidth={1.5} />}
-            label="Bookmarks"
-            active={tp.view.kind === "bookmarks"}
-            onClick={() => {
-              setBookmarksView({ kind: "bookmarks" });
-              tp.setView({ kind: "bookmarks" });
-            }}
-          />
-          <SidebarRow icon={<Trash2 strokeWidth={1.5} />} label="Deleted" active={tp.view.kind === "deleted"} onClick={() => tp.setView({ kind: "deleted" })} />
-          <SidebarRow icon={<Settings strokeWidth={1.5} />} label="Settings" active={tp.view.kind === "settings"} onClick={() => tp.setView({ kind: "settings" })} />
-        </nav>
-
-        <div className="mt-4 mb-2 px-2.5 font-sans text-[11px] font-semibold tracking-wider text-ink-muted/60 uppercase">Boards</div>
-        <nav className="flex flex-col gap-0.5">
-          {tp.boards.map((b) => (
-            <SidebarRow
-              key={b.id}
-              icon={<LayoutGrid strokeWidth={1.5} />}
-              label={b.name}
-              badge={b.pinCount || undefined}
-              active={tp.view.kind === "board" && tp.view.boardId === b.id}
-              onClick={() => tp.setView({ kind: "board", boardId: b.id })}
-            />
-          ))}
-          {tp.boardsLoading && <p className="px-2.5 py-1 text-xs text-ink-muted">Loading…</p>}
-          {tp.boardsError && <p className="px-2.5 py-1 text-xs text-destructive">{tp.boardsError}</p>}
-        </nav>
-      </SidebarPanel>
+      <Sidebar
+        title="Inkeep"
+        actions={[{ id: "new-board", label: "New board", icon: <Plus />, onClick: () => tp.setCreateBoardOpen(true) }]}
+        items={navigationItems}
+        activeId={activeId}
+        sections={[
+          {
+            id: "boards",
+            label: "Boards",
+            loading: tp.boardsLoading,
+            error: tp.boardsError,
+            empty: "No boards yet",
+            items: tp.boards.map((board) => ({
+              id: `${BOARD}${board.id}`,
+              icon: <LayoutGrid strokeWidth={1.5} />,
+              label: board.name,
+              badge: board.pinCount || undefined,
+              onSelect: () => tp.setView({ kind: "board", boardId: board.id }),
+            })),
+          },
+        ]}
+      />
 
       <main className="inkeep-scroll flex min-w-0 flex-1 flex-col overflow-y-auto">
         <PageToolbar

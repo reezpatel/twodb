@@ -107,13 +107,8 @@ export function FieldMenu({ field, fields, actions, locked }: { field: Field; fi
           <Select
             size="sm"
             value={field.config.number?.format ?? "number"}
-            onChange={(e) => save({ config: { ...field.config, number: { ...field.config.number, format: e.target.value as "number" } } })}
-          >
-            <option value="number">Number</option>
-            <option value="integer">Integer</option>
-            <option value="percent">Percent</option>
-            <option value="currency">Currency</option>
-          </Select>
+            onValueChange={(v) => save({ config: { ...field.config, number: { ...field.config.number, format: v as "number" } } })}
+           options={[{ value: "number", label: "Number" }, { value: "integer", label: "Integer" }, { value: "percent", label: "Percent" }, { value: "currency", label: "Currency" }]} />
         </div>
       ) : null}
       {!locked && field.type === "date" ? (

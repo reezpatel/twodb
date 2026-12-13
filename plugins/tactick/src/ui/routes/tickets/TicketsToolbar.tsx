@@ -106,14 +106,9 @@ export function TicketsToolbar({ state, views, total, update, clear, applyView, 
               size="sm"
               span="md"
               value={state.group ?? ""}
-              onChange={(e) => update({ group: e.target.value || "none" }, { keepView: true })}
-            >
-              {GROUPS.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.id ? `Group: ${g.label}` : g.label}
-                </option>
-              ))}
-            </Select>
+              onValueChange={(v) => update({ group: v || "none" }, { keepView: true })}
+              options={GROUPS.map((g) => ({ value: g.id, label: g.id ? `Group: ${g.label}` : g.label }))}
+            />
           ) : null}
           {state.layout !== "board" ? (
             <Select
@@ -121,28 +116,19 @@ export function TicketsToolbar({ state, views, total, update, clear, applyView, 
               size="sm"
               span="lg"
               value={`${state.sort}:${state.dir}`}
-              onChange={(e) => {
-                const [s, d] = e.target.value.split(":");
+              onValueChange={(v) => {
+                const [s, d] = v.split(":");
                 update({ sort: s === "position" ? null : s, dir: d === "asc" ? null : d }, { keepView: true });
               }}
-            >
-              {SORTS.flatMap(([id, label]) =>
+              options={SORTS.flatMap(([id, label]) =>
                 id === "position"
-                  ? [
-                      <option key={id} value="position:asc">
-                        Sort: {label}
-                      </option>,
-                    ]
+                  ? [{ value: "position:asc", label: `Sort: ${label}` }]
                   : [
-                      <option key={id + "a"} value={`${id}:asc`}>
-                        Sort: {label} ↑
-                      </option>,
-                      <option key={id + "d"} value={`${id}:desc`}>
-                        Sort: {label} ↓
-                      </option>,
+                      { value: `${id}:asc`, label: `Sort: ${label} ↑` },
+                      { value: `${id}:desc`, label: `Sort: ${label} ↓` },
                     ],
               )}
-            </Select>
+            />
           ) : null}
           <label className="flex items-center gap-1.5 text-xs text-ink-muted">
             <Checkbox checked={getParam("subtasks") === "1"} onCheckedChange={(v) => update({ subtasks: v === true ? "1" : null })} />

@@ -1,5 +1,5 @@
-import { LayoutDashboard, Plug } from "lucide-react";
-import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, NavSidebar, NavSidebarToggle, type NavGroupData } from "@twodb/blocks";
+import { LayoutDashboard, PanelLeft, PanelLeftClose, Plug } from "lucide-react";
+import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, Button, Sidebar, type SidebarSectionData } from "@twodb/blocks";
 import type { ReactNode } from "react";
 import type { Connection } from "../../../lib/router-client.js";
 
@@ -20,28 +20,31 @@ export interface ShellChromeProps {
 /** Dumb chrome — nav (Dashboard + one entry per connection) and the shared header. The console owns
  * identity, workspace switching, sign-out and install, so none of that lives here. */
 export function ShellChrome(props: ShellChromeProps) {
-  const groups: NavGroupData[] = [
-    { heading: "Overview", items: [{ id: "dashboard", title: "Dashboard", icon: LayoutDashboard }] },
-    { heading: "Connections", items: props.connections.map((c) => ({ id: c.name, title: c.name, icon: Plug })) },
+  const sections: SidebarSectionData[] = [
+    { id: "overview", label: "Overview", items: [{ id: "dashboard", label: "Dashboard", icon: <LayoutDashboard /> }] },
+    { id: "connections", label: "Connections", items: props.connections.map((c) => ({ id: c.name, label: c.name, icon: <Plug /> })) },
   ];
 
   return (
     <AppShell height="viewport" frame="card">
       <AppShellBody>
-        <NavSidebar
+        <Sidebar
+          title="TwoRouter"
           variant="responsive"
           open={props.navOpen}
           onOpenChange={props.onNavOpenChange}
           defaultWidth={240}
           minWidth={200}
           maxWidth={360}
-          groups={groups}
+          sections={sections}
           activeId={props.activeId}
-          onSelect={props.onSelect}
+          onSelect={(item) => props.onSelect(item.id)}
         />
         <AppShellMain>
           <AppShellHeader className="h-14 gap-2 border-b border-outline px-4 sm:gap-3 sm:px-6">
-            <NavSidebarToggle open={props.navOpen} onToggle={props.onToggleNav} aria-label={props.navOpen ? "Hide navigation" : "Show navigation"} />
+            <Button type="button" variant="ghost" size="iconSm" onClick={props.onToggleNav} aria-label={props.navOpen ? "Hide navigation" : "Show navigation"}>
+              {props.navOpen ? <PanelLeftClose aria-hidden /> : <PanelLeft aria-hidden />}
+            </Button>
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">{props.header}</div>
           </AppShellHeader>
           <AppShellContent>{props.children}</AppShellContent>

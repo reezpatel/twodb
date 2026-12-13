@@ -44,12 +44,7 @@ export function GoalDialog({ open, onOpenChange, goal }: { open: boolean; onOpen
               <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Emergency fund, Car, Down payment…" />
             </Field>
             <Field label="Type" className="w-36">
-              <Select value={kind} onChange={(e) => setKind(e.target.value)}>
-                <option value="savings">Savings</option>
-                <option value="emergency">Emergency</option>
-                <option value="retirement">Retirement</option>
-                <option value="other">Other</option>
-              </Select>
+              <Select value={kind} onValueChange={(v) => setKind(v)} options={[{ value: "savings", label: "Savings" }, { value: "emergency", label: "Emergency" }, { value: "retirement", label: "Retirement" }, { value: "other", label: "Other" }]} />
             </Field>
           </div>
           <div className="flex gap-3">

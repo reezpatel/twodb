@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Circle, Loader2, Plus } from "lucide-react";
-import { Button, Input, Select } from "@twodb/ui";
+import { Button, Input, Select, Sidebar, type SidebarItem } from "@twodb/blocks";
 import type { CodeSession } from "../../../shared/api";
 import { nodeRepo } from "../../lib/api";
 import { codeSidenavStyles as sidenavStyles } from "./sidenav.style";
@@ -27,7 +27,7 @@ function StatusIcon({ status }: { status: "running" | "done" | "idle" }) {
   );
 }
 
-function NewSessionDialog({ onDone }: { onDone: (session: CodeSession) => void }) {
+function NewSessionDialog({ onDone }: { onDone: (session: CodeSession | null) => void }) {
   const [title, setTitle] = useState("");
   const [folder, setFolder] = useState("");
   const [nodeId, setNodeId] = useState("");
@@ -73,27 +73,25 @@ function NewSessionDialog({ onDone }: { onDone: (session: CodeSession) => void }
   };
 
   return (
-    <div className="code-sidenav__dialog">
-      <div className="code-sidenav__dialog-body">
-        <Input placeholder="Session title" value={title} onChange={(event) => setTitle(event.target.value)} autoFocus />
-        <Select
-          aria-label="Machine"
-          placeholder="machine"
-          options={[
-            { value: "", label: online.length === 0 ? "No online machines" : "Select machine" },
-            ...online.map((node) => ({ value: node.id, label: node.name })),
-          ]}
-          value={nodeId}
-          onValueChange={setNodeId}
-        />
-        <Input placeholder="Folder on machine — e.g. ~/projects/app" value={folder} onChange={(event) => setFolder(event.target.value)} />
-        {error ? <p className="code-sidenav__dialog-error">{error}</p> : null}
-      </div>
-      <div className="code-sidenav__dialog-actions">
+    <div className="grid gap-2 rounded-sm border border-outline bg-paper p-2">
+      <Input placeholder="Session title" value={title} onChange={(event) => setTitle(event.target.value)} autoFocus />
+      <Select
+        aria-label="Machine"
+        placeholder="machine"
+        options={[
+          { value: "", label: online.length === 0 ? "No online machines" : "Select machine" },
+          ...online.map((node) => ({ value: node.id, label: node.name })),
+        ]}
+        value={nodeId}
+        onValueChange={setNodeId}
+      />
+      <Input placeholder="Folder on machine — e.g. ~/projects/app" value={folder} onChange={(event) => setFolder(event.target.value)} />
+      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+      <div className="flex gap-2">
         <Button size="sm" disabled={title.trim().length === 0 || folder.trim().length === 0 || nodeId === "" || pending} onClick={() => void create()}>
           {pending ? "Creating…" : "Create"}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => onDone(null as unknown as CodeSession)}>
+        <Button size="sm" variant="ghost" onClick={() => onDone(null)}>
           Cancel
         </Button>
       </div>
@@ -115,46 +113,41 @@ export function Sidenav({
   onCreate: (session: CodeSession | null) => void;
 }) {
   const [creating, setCreating] = useState(false);
+  const items: SidebarItem[] = sessions.map((session) => ({
+    id: session.id,
+    label: session.title,
+    description: session.folder,
+    leading: <StatusIcon status={runningIds.has(session.id) ? "running" : "idle"} />,
+    variant: "detailed",
+    onSelect: () => onSelect(session.id),
+  }));
 
   return (
-    <aside className="code-sidenav">
+    <div className="code-sidenav">
       <style jsx>{sidenavStyles}</style>
-      <header className="code-sidenav__header">
-        <span className="code-sidenav__heading">Sessions</span>
-        <button type="button" className="code-sidenav__new" aria-label="New session" onClick={() => setCreating(true)}>
-          <Plus size={15} aria-hidden="true" />
-        </button>
-      </header>
-
-      {creating ? (
-        <NewSessionDialog
-          onDone={(session) => {
-            setCreating(false);
-            if (session) onCreate(session);
-          }}
-        />
-      ) : null}
-
-      <nav className="code-sidenav__list">
-        {sessions.length === 0 ? (
-          <p className="code-sidenav__empty">No sessions yet — create one with +.</p>
-        ) : (
-          sessions.map((session) => (
-            <button
-              key={session.id}
-              type="button"
-              className={`code-sidenav__item${session.id === selectedId ? " is-selected" : ""}`}
-              onClick={() => onSelect(session.id)}
-            >
-              <StatusIcon status={runningIds.has(session.id) ? "running" : "idle"} />
-              <span className="code-sidenav__item-main">
-                <span className="code-sidenav__item-title">{session.title}</span>
-                <span className="code-sidenav__item-sub">{session.folder}</span>
-              </span>
-            </button>
-          ))
-        )}
-      </nav>
-    </aside>
+      <Sidebar
+        title="Files and sessions"
+        aria-label="Code workbench navigation"
+        actions={[{ id: "new-session", label: "New session", icon: <Plus size={15} />, onClick: () => setCreating(true) }]}
+        toolbar={
+          creating ? (
+            <NewSessionDialog
+              onDone={(session) => {
+                setCreating(false);
+                if (session) onCreate(session);
+              }}
+            />
+          ) : null
+        }
+        items={items}
+        activeId={selectedId}
+        empty="No sessions yet — create one with +."
+        className="w-full border-r-0 bg-transparent"
+        defaultWidth={240}
+        minWidth={180}
+        maxWidth={400}
+        resizable={false}
+      />
+    </div>
   );
 }

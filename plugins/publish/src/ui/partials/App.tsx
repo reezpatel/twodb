@@ -14,9 +14,6 @@ import {
   PageHeader,
   Select,
   Sidebar,
-  SidebarContent,
-  SidebarHeader,
-  SidebarSection,
   Stack,
   Table,
   TableBody,
@@ -56,49 +53,40 @@ export function App({ host }: { host: ConsolePluginContext }) {
   return (
     <AppShell height="viewport">
       <AppShellBody>
-        <Sidebar>
-          <SidebarHeader>
-            <Stack gap="sm" padding="sm">
-              <Text variant="heading">Publish</Text>
-              <Select value={state.spaceId} onChange={(e) => state.selectSpace(e.target.value)} size="sm" aria-label="Space">
-                {state.spaces.map((space) => (
-                  <option key={space.id} value={space.id}>
-                    {space.name}
-                  </option>
-                ))}
-              </Select>
-            </Stack>
-          </SidebarHeader>
-          <SidebarContent>
-            <SidebarSection title="Sites">
-              <Stack gap="none">
-                {state.sites.map((site) => (
-                  <Button
-                    key={site.id}
-                    variant={site.id === state.siteId ? "selected" : "ghost"}
-                    align="start"
-                    width="full"
-                    size="sm"
-                    onClick={() => state.selectSite(site.id)}
-                  >
-                    <Globe aria-hidden />
-                    <Stack gap="none" grow>
-                      <Text variant="body" truncate>
-                        {site.name}
-                      </Text>
-                      <Text variant="tiny" truncate>
-                        {site.hosts[0] ?? "no address yet"}
-                      </Text>
-                    </Stack>
-                  </Button>
-                ))}
-                <Button variant="dashed" size="sm" align="start" width="full" onClick={() => setNewSite(true)}>
-                  <Plus aria-hidden /> New site
-                </Button>
-              </Stack>
-            </SidebarSection>
-          </SidebarContent>
-        </Sidebar>
+        <Sidebar
+          title="Publish"
+          toolbar={
+            <Select
+              value={state.spaceId}
+              onValueChange={(value) => state.selectSpace(value)}
+              size="sm"
+              aria-label="Space"
+              options={state.spaces.map((space) => ({ value: space.id, label: space.name }))}
+            />
+          }
+          sections={[
+            {
+              id: "sites",
+              label: "Sites",
+              actions: [{ id: "new-site", label: "New site", icon: <Plus />, onClick: () => setNewSite(true) }],
+              items: state.sites.map((site) => ({
+                id: site.id,
+                label: site.name,
+                description: site.hosts[0] ?? "no address yet",
+                icon: <Globe aria-hidden />,
+                variant: "detailed",
+                onSelect: () => state.selectSite(site.id),
+              })),
+              empty: "No sites yet",
+            },
+          ]}
+          activeId={state.siteId}
+          footer={
+            <Button variant="dashed" size="sm" align="start" width="full" onClick={() => setNewSite(true)}>
+              <Plus aria-hidden /> New site
+            </Button>
+          }
+        />
 
         <AppShellMain>
           <AppShellHeader size="lg" bordered inset="wide">

@@ -46,13 +46,7 @@ export function EpicDialog({ open, onOpenChange, onCreated }: { open: boolean; o
           <div className="flex flex-wrap items-center gap-1">
             <div>
               <Label className="sr-only">Status</Label>
-              <Select size="sm" span="sm" value={status} onChange={(e) => setStatus(e.target.value as EpicStatus)}>
-                {EPIC_STATUSES.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </Select>
+              <Select size="sm" span="sm" value={status} onValueChange={(v) => setStatus(v as EpicStatus)} options={EPIC_STATUSES.map((s) => ({ value: s.id, label: s.label }))} />
             </div>
             <PriorityPicker value={priority} onChange={setPriority} />
             <AssigneePicker value={owner} onChange={setOwner} />

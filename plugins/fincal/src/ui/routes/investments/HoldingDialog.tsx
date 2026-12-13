@@ -110,13 +110,7 @@ export function HoldingDialog({
         >
           <div className="flex gap-3">
             <Field label="Type" className="w-48">
-              <Select value={assetClass} disabled={!!holding} onChange={(e) => setAssetClass(e.target.value)}>
-                {ASSET_CLASSES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </Select>
+              <Select value={assetClass} disabled={!!holding} onValueChange={(v) => setAssetClass(v)} options={[...ASSET_CLASSES.map((c) => ({ value: c.id, label: c.label }))]} />
             </Field>
             <Field label="Name" className="flex-1">
               <Input

@@ -1,6 +1,18 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Coins, RefreshCw, Trash2, XCircle } from "lucide-react";
-import { Badge, Button, DetailFooter, DetailNote, DetailRow, DetailSection, ModelList, ProviderLogo, QuotaDetailList, Sidebar, Text } from "@twodb/blocks";
+import {
+  Badge,
+  Button,
+  DetailFooter,
+  DetailNote,
+  DetailRow,
+  DetailSection,
+  ModelList,
+  ProviderLogo,
+  QuotaDetailList,
+  SidePanel as Panel,
+  Text,
+} from "@twodb/blocks";
 import type { CachedModel, Connection, QuotaSnapshot, UsageTotals } from "../../../lib/router-client.js";
 import { toQuotaWindow } from "../../dashboard/partials/ProviderQuotaWidget.js";
 
@@ -26,7 +38,7 @@ export interface ConnectionDetailSidebarProps {
 }
 
 /** Live 85vw cap (bounded to 720px so ultra-wide screens don't get silly),
- * tracked on resize — the Sidebar clamps both the initial width and drag
+ * tracked on resize — the Panel clamps both the initial width and drag
  * against it. */
 function useMaxWidth(): number {
   const [max, setMax] = useState(() => (typeof window === "undefined" ? 720 : Math.min(720, Math.round(window.innerWidth * 0.85))));
@@ -45,7 +57,7 @@ export function ConnectionDetailSidebar(props: ConnectionDetailSidebarProps) {
   const c = props.connection;
   const maxWidth = useMaxWidth();
   return (
-    <Sidebar
+    <Panel
       side="right"
       variant="responsive"
       open={props.open}
@@ -69,7 +81,10 @@ export function ConnectionDetailSidebar(props: ConnectionDetailSidebarProps) {
 
         {props.testResult ? (
           <div className="mt-3">
-            <DetailNote tone={props.testResult.ok ? "success" : "danger"} icon={props.testResult.ok ? <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" /> : <XCircle className="mt-0.5 size-3.5 shrink-0" />}>
+            <DetailNote
+              tone={props.testResult.ok ? "success" : "danger"}
+              icon={props.testResult.ok ? <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" /> : <XCircle className="mt-0.5 size-3.5 shrink-0" />}
+            >
               {props.testResult.detail}
             </DetailNote>
           </div>
@@ -146,6 +161,6 @@ export function ConnectionDetailSidebar(props: ConnectionDetailSidebarProps) {
           </Button>
         </DetailFooter>
       </div>
-    </Sidebar>
+    </Panel>
   );
 }

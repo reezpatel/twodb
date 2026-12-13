@@ -107,15 +107,9 @@ export function CreateTicketDialog({ open, onOpenChange, defaults = {} }: { open
               size="sm"
               span="lg"
               value={f.templateId}
-              onChange={(e) => set("templateId", e.target.value)}
-            >
-              <option value="">No template</option>
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  Template: {t.name}
-                </option>
-              ))}
-            </Select>
+              onValueChange={(v) => set("templateId", v)}
+              options={[{ value: "", label: "No template" }, ...templates.map((t) => ({ value: t.id, label: `Template: ${t.name}` }))]}
+            />
           ) : null}
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <DialogFooter className="items-center sm:justify-between">

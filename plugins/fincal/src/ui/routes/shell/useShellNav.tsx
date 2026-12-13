@@ -15,7 +15,7 @@ import {
   Settings,
   Wallet,
 } from "lucide-react";
-import type { NavGroupData } from "@twodb/blocks";
+import type { SidebarItem, SidebarSectionData } from "@twodb/blocks";
 import { useSpaces } from "../../lib/queries";
 import { CALCULATORS } from "../../lib/calc";
 
@@ -46,20 +46,23 @@ export function useShellNav() {
   const { pathname } = useLocation();
   const { data: spaces = [] } = useSpaces();
 
-  const groups = useMemo<NavGroupData[]>(
+  const sections = useMemo<SidebarSectionData[]>(
     () => [
-      { heading: "Fincal", items: [{ id: "/", title: "All spaces", icon: Wallet }] },
+      { id: "fincal", label: "Fincal", items: [{ id: "/", label: "All spaces", icon: <Wallet /> }] },
       {
-        heading: "Spaces",
-        items: spaces.map((s) => ({
+        id: "spaces",
+        label: "Spaces",
+        items: spaces.map((s): SidebarItem => ({
           id: `/s/${s.id}`,
-          title: s.name,
-          icon: Wallet,
-          children: SECTIONS.map((x) => ({
+          label: s.name,
+          icon: <Wallet />,
+          children: SECTIONS.map((x): SidebarItem => ({
             id: `/s/${s.id}/${x.path}`,
-            title: x.title,
-            icon: x.icon,
-            ...(x.path === "calculators" ? { children: CALCULATOR_CHILDREN.map((c) => ({ id: `/s/${s.id}/calculators/${c.path}`, title: c.title })) } : {}),
+            label: x.title,
+            icon: <x.icon />,
+            ...(x.path === "calculators"
+              ? { children: CALCULATOR_CHILDREN.map((c): SidebarItem => ({ id: `/s/${s.id}/calculators/${c.path}`, label: c.title })) }
+              : {}),
           })),
         })),
       },
@@ -69,15 +72,15 @@ export function useShellNav() {
 
   // Every route id in the tree, any depth.
   const ids: string[] = [];
-  const walk = (items: { id: string; children?: { id: string; children?: unknown[] }[] }[]) => {
-    for (const i of items) {
-      ids.push(i.id);
-      if (i.children) walk(i.children as typeof items);
+  const walk = (items: SidebarItem[]) => {
+    for (const item of items) {
+      ids.push(item.id);
+      if (item.children) walk(item.children);
     }
   };
-  for (const g of groups) walk(g.items);
+  for (const section of sections) walk(section.items ?? []);
   const activeId = ids
     .filter((id) => (id === "/" ? pathname === "/" : pathname === id || pathname.startsWith(id + "/")))
     .sort((a, b) => b.length - a.length)[0];
-  return { groups, activeId, onSelect: (id: string) => nav(id) };
+  return { sections, activeId, onSelect: (id: string) => nav(id) };
 }

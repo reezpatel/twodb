@@ -21,14 +21,7 @@ type Instance = { id: string; name: string; templateId: string };
 function ConnectorSelect({ instances, value, onChange }: { instances: Instance[]; value: string | undefined; onChange: (v: string) => void }) {
   return (
     <Field label="Connector instance" size="sm">
-      <Select value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
-        <option value="">Select instance…</option>
-        {instances.map((i) => (
-          <option key={i.id} value={i.id}>
-            {i.name} · {i.templateId}
-          </option>
-        ))}
-      </Select>
+      <Select value={value ?? ""} onValueChange={(v) => onChange(v)} options={[{ value: "", label: "Select instance…" }, ...instances.map((i) => ({ value: i.id, label: `${i.name} · ${i.templateId}` }))]} />
     </Field>
   );
 }
@@ -81,12 +74,7 @@ export function NodeConfig({
       {node.type === "trigger" && (
         <>
           <Field label="Trigger" size="sm">
-            <Select value={node.config.kind} onChange={(e) => config("kind", e.target.value)}>
-              <option value="manual">Manual</option>
-              <option value="cron">Cron</option>
-              <option value="webhook">Webhook</option>
-              <option value="connector_event">Connector event queue</option>
-            </Select>
+            <Select value={node.config.kind} onValueChange={(v) => config("kind", v)} options={[{ value: "manual", label: "Manual" }, { value: "cron", label: "Cron" }, { value: "webhook", label: "Webhook" }, { value: "connector_event", label: "Connector event queue" }]} />
           </Field>
           {node.config.kind === "cron" && (
             <>
@@ -131,14 +119,7 @@ export function NodeConfig({
       {node.type === "agent" && (
         <>
           <Field label="Custom agent" size="sm">
-            <Select value={node.config.agentId ?? ""} onChange={(e) => config("agentId", e.target.value)}>
-              <option value="">Select agent…</option>
-              {agents.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} · {a.type}
-                </option>
-              ))}
-            </Select>
+            <Select value={node.config.agentId ?? ""} onValueChange={(v) => config("agentId", v)} options={[{ value: "", label: "Select agent…" }, ...agents.map((a) => ({ value: a.id, label: `${a.name} · ${a.type}` }))]} />
           </Field>
           <Field label="Prompt" size="sm" action={<VariablePicker variables={variables} formatPath={asPromptRef} onPick={insertPromptVariable} />}>
             <Textarea
@@ -175,14 +156,7 @@ export function NodeConfig({
             onChange={(v) => onChange({ ...node, config: { ...node.config, instanceId: v, command: "" } })}
           />
           <Field label="Tool" size="sm">
-            <Select value={node.config.command ?? ""} onChange={(e) => config("command", e.target.value)}>
-              <option value="">Select tool…</option>
-              {((instance?.commands ?? []) as { name: string }[]).map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
+            <Select value={node.config.command ?? ""} onValueChange={(v) => config("command", v)} options={[{ value: "", label: "Select tool…" }, ...((instance?.commands ?? []) as { name: string }[]).map((c) => ({ value: c.name, label: c.name }))]} />
           </Field>
           <ConnectorParamsForm
             params={command?.params ?? (command ? {} : undefined)}
@@ -197,16 +171,7 @@ export function NodeConfig({
       {node.type === "subworkflow" && (
         <>
           <Field label="Published workflow" size="sm">
-            <Select value={node.config.workflowId ?? ""} onChange={(e) => config("workflowId", e.target.value)}>
-              <option value="">Select workflow…</option>
-              {workflows
-                .filter((w) => w.publishedVersion)
-                .map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name} · v{w.publishedVersion}
-                  </option>
-                ))}
-            </Select>
+            <Select value={node.config.workflowId ?? ""} onValueChange={(v) => config("workflowId", v)} options={[{ value: "", label: "Select workflow…" }, ...workflows.filter((w) => w.publishedVersion).map((w) => ({ value: w.id, label: `${w.name} · v${w.publishedVersion}` }))]} />
           </Field>
           <Field label="Input mapping" size="sm" hint={<>JSON; references like {"{{ $nodes.trigger.output.payload }}"}</>}>
             <JsonEditor height="sm" value={node.config.input ?? {}} onChange={(v) => config("input", v)} />

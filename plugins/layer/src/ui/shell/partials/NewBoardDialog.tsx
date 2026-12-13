@@ -78,14 +78,12 @@ export function NewBoardDialog(props: {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="board-group">Group</Label>
-            <Select id="board-group" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-              {props.groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-              <option value={NEW_GROUP}>+ New group…</option>
-            </Select>
+            <Select
+              id="board-group"
+              value={groupId}
+              onValueChange={(v) => setGroupId(v)}
+              options={[...props.groups.map((g) => ({ value: g.id, label: g.name })), { value: NEW_GROUP, label: "+ New group…" }]}
+            />
           </div>
           {isNewGroup && (
             <div className="flex gap-3 rounded-md border border-dashed border-outline p-3">
@@ -102,13 +100,12 @@ export function NewBoardDialog(props: {
               {props.spaces.length > 0 && (
                 <div className="flex flex-1 flex-col gap-1.5">
                   <Label htmlFor="group-space">Space</Label>
-                  <Select id="group-space" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
-                    {props.spaces.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </Select>
+                  <Select
+                    id="group-space"
+                    value={spaceId}
+                    onValueChange={(v) => setSpaceId(v)}
+                    options={props.spaces.map((s) => ({ value: s.id, label: s.name }))}
+                  />
                 </div>
               )}
             </div>

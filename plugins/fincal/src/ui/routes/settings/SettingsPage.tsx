@@ -85,11 +85,7 @@ export function SettingsPage() {
       <FincalPageHeader title="Settings" subtitle={`Space “${spaceName}”`} />
       <SectionCard title="Currency" spaced>
         <div className="flex items-center gap-3">
-          <Select span="md" value={settings?.currency ?? "INR"} onChange={(e) => setCurrency.mutate(e.target.value)}>
-            {CURRENCIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </Select>
+          <Select span="md" value={settings?.currency ?? "INR"} onValueChange={(v) => setCurrency.mutate(v)} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
           <p className="text-sm text-ink-muted">Display currency for this space. Amounts aren't converted.</p>
         </div>
       </SectionCard>

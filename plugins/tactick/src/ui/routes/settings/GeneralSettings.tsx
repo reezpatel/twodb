@@ -51,13 +51,7 @@ export function GeneralSettings() {
             </div>
             <div className="flex-1">
               <Label>Space</Label>
-              <Select value={project.spaceId} onChange={(e) => upd.mutate({ spaceId: e.target.value })}>
-                {spaces.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
+              <Select value={project.spaceId} onValueChange={(v) => upd.mutate({ spaceId: v })} options={spaces.map((s) => ({ value: s.id, label: s.name }))} />
             </div>
           </div>
           <p className="text-xs text-ink-muted">The key is part of every ticket identifier ({project.key}-1, …) and can't be changed.</p>

@@ -10,13 +10,12 @@ export function BotPicker(props: { id: string; bots: Bot[]; value: string; onCha
       icon={selected?.avatarEmoji ? <span className="text-sm leading-none">{selected.avatarEmoji}</span> : <BotIcon size={14} />}
       description={selected?.description ?? undefined}
     >
-      <Select id={props.id} value={props.value} onChange={(event) => props.onChange(event.target.value)}>
-        {props.bots.map((bot) => (
-          <option key={bot.id} value={bot.id}>
-            {bot.name}
-          </option>
-        ))}
-      </Select>
+      <Select
+        id={props.id}
+        value={props.value}
+        onValueChange={(v) => props.onChange(v)}
+        options={props.bots.map((bot) => ({ value: bot.id, label: bot.name }))}
+      />
     </PickerField>
   );
 }

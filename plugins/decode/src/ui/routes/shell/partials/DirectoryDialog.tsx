@@ -295,16 +295,17 @@ export function DirectoryDialog(props: DirectoryDialogProps) {
                   <Label>Space</Label>
                   <p className="text-[12px] text-ink-muted">Agents, skills and model connections are scoped to a space.</p>
                 </div>
-                <Select value={spaceId} onChange={(e) => setSpaceId(e.target.value)} disabled={!spacesLoaded || spaces.length === 0} size="compact" span="sm">
-                  {!spacesLoaded && !spacesError ? <option value="">Loading Spaces…</option> : null}
-                  {spacesError ? <option value="">Unable to load Spaces</option> : null}
-                  {spacesLoaded && spaces.length === 0 ? <option value="">No Spaces available</option> : null}
-                  {spaces.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </Select>
+                <Select value={spaceId} onValueChange={(v) => setSpaceId(v)}
+                  disabled={!spacesLoaded || spaces.length === 0}
+                  size="compact"
+                  span="sm"
+                  options={[
+                    ...(!spacesLoaded && !spacesError ? [{ value: "", label: "Loading Spaces…" }] : []),
+                    ...(spacesError ? [{ value: "", label: "Unable to load Spaces" }] : []),
+                    ...(spacesLoaded && spaces.length === 0 ? [{ value: "", label: "No Spaces available" }] : []),
+                    ...spaces.map((s) => ({ value: s.id, label: s.name })),
+                  ]}
+                />
                 {spacesError ? <p className="text-[12px] text-destructive">Unable to load the workspace Spaces. Close and try again.</p> : null}
               </div>
               <div className="flex items-center justify-between gap-3">

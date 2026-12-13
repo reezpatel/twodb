@@ -1,6 +1,16 @@
 import { useState } from "react";
-import { CalendarRange, ChevronRight, Flame, Hash, House, Inbox, Layers, ListTodo, MoreHorizontal, Pencil, Plus, Sun, Sunrise, Trash2 } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, IconButton, Input, SidebarGroupLabel, SidebarPanel, SidebarRow } from "@twodb/blocks";
+import { CalendarRange, Flame, Hash, House, Inbox, Layers, ListTodo, MoreHorizontal, Pencil, Plus, Sun, Sunrise, Trash2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  IconButton,
+  Input,
+  Sidebar as BlocksSidebar,
+  SidebarRow,
+  SidebarSection,
+} from "@twodb/blocks";
 import { useTwoDoo, type ViewKind } from "../lib/twoodoo-context";
 import type { TaskList } from "../lib/twoodoo-client";
 
@@ -35,63 +45,69 @@ export function Sidebar() {
   const listsBySpace = groupListsBySpace(app.lists, app.spaces);
 
   return (
-    <SidebarPanel heading="TwoDoo">
-      <SidebarRow icon={<House />} label="Home" active={app.view.kind === "home"} onClick={() => app.setView({ kind: "home" })} />
+    <BlocksSidebar title="TwoDoo">
+      <SidebarSection>
+        <SidebarRow icon={<House />} label="Home" active={app.view.kind === "home"} onSelect={() => app.setView({ kind: "home" })} />
+      </SidebarSection>
 
-      <SidebarGroupLabel>Smart Lists</SidebarGroupLabel>
-      {SMART_ITEMS.map(({ key, label, icon: Icon }) => (
-        <SidebarRow
-          key={key}
-          icon={<Icon />}
-          label={label}
-          badge={app.counts ? app.counts[key] : undefined}
-          active={isSmartActive(key)}
-          onClick={() => app.setView({ kind: "smart", smart: key })}
-        />
-      ))}
+      <SidebarSection label="Smart Lists">
+        {SMART_ITEMS.map(({ key, label, icon: Icon }) => (
+          <SidebarRow
+            key={key}
+            icon={<Icon />}
+            label={label}
+            badge={app.counts ? app.counts[key] : undefined}
+            active={isSmartActive(key)}
+            onSelect={() => app.setView({ kind: "smart", smart: key })}
+          />
+        ))}
+      </SidebarSection>
 
-      <SidebarGroupLabel>Views</SidebarGroupLabel>
-      <SidebarRow icon={<CalendarRange />} label="Calendar" active={app.view.kind === "calendar"} onClick={() => app.setView({ kind: "calendar" })} />
-      <SidebarRow icon={<Flame />} label="Habits" active={app.view.kind === "habits"} onClick={() => app.setView({ kind: "habits" })} />
+      <SidebarSection label="Views">
+        <SidebarRow icon={<CalendarRange />} label="Calendar" active={app.view.kind === "calendar"} onSelect={() => app.setView({ kind: "calendar" })} />
+        <SidebarRow icon={<Flame />} label="Habits" active={app.view.kind === "habits"} onSelect={() => app.setView({ kind: "habits" })} />
+      </SidebarSection>
 
-      {app.tags.length > 0 && (
-        <>
-          <SidebarGroupLabel>Tags</SidebarGroupLabel>
+      {app.tags.length > 0 ? (
+        <SidebarSection label="Tags">
           {app.tags.slice(0, 12).map((tag) => (
             <SidebarRow
               key={tag.id}
               icon={<Hash />}
               label={tag.name}
               active={app.view.kind === "tag" && app.view.tagId === tag.id}
-              onClick={() => app.setView({ kind: "tag", tagId: tag.id })}
+              onSelect={() => app.setView({ kind: "tag", tagId: tag.id })}
             />
           ))}
-        </>
-      )}
+        </SidebarSection>
+      ) : null}
 
-      <SidebarGroupLabel>Spaces</SidebarGroupLabel>
-      {app.spaces.map((space) => {
-        const isOpen = !collapsedSpaces.has(space.id);
-        const spaceLists = listsBySpace.get(space.id) ?? [];
-        return (
-          <div key={space.id}>
-            <SidebarRow
-              leading={<ChevronRight className={isOpen && spaceLists.length > 0 ? "size-3.5 rotate-90 transition-transform" : "size-3.5 transition-transform"} />}
-              label={space.name}
-              onClick={() => toggleCollapse(space.id)}
-            />
-            {isOpen && (
-              <>
-                {spaceLists.map((list) => (
-                  <ListRow key={list.id} list={list} />
-                ))}
-                <AddListRow spaceId={space.id} />
-              </>
-            )}
-          </div>
-        );
-      })}
-    </SidebarPanel>
+      <SidebarSection label="Spaces">
+        {app.spaces.map((space) => {
+          const isOpen = !collapsedSpaces.has(space.id);
+          const spaceLists = listsBySpace.get(space.id) ?? [];
+          return (
+            <div key={space.id}>
+              <SidebarRow
+                label={space.name}
+                expanded={isOpen}
+                hasChildren={spaceLists.length > 0}
+                onToggle={() => toggleCollapse(space.id)}
+                onSelect={() => toggleCollapse(space.id)}
+              />
+              {isOpen ? (
+                <>
+                  {spaceLists.map((list) => (
+                    <ListRow key={list.id} list={list} />
+                  ))}
+                  <AddListRow spaceId={space.id} />
+                </>
+              ) : null}
+            </div>
+          );
+        })}
+      </SidebarSection>
+    </BlocksSidebar>
   );
 }
 
@@ -140,7 +156,7 @@ function ListRow(props: { list: TaskList }) {
       label={list.name}
       badge={list.openCount > 0 ? list.openCount : undefined}
       active={active}
-      onClick={() => app.setView({ kind: "list", listId: list.id } as ViewKind)}
+      onSelect={() => app.setView({ kind: "list", listId: list.id } as ViewKind)}
       actions={
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -166,7 +182,7 @@ function AddListRow(props: { spaceId: string }) {
   const app = useTwoDoo();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  if (!open) return <SidebarRow depth={1} icon={<Plus />} label="New list" onClick={() => setOpen(true)} />;
+  if (!open) return <SidebarRow depth={1} icon={<Plus />} label="New list" onSelect={() => setOpen(true)} />;
   return (
     <Input
       autoFocus

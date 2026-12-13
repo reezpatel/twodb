@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Cpu, KeyRound, LayoutDashboard, Plus, ScrollText, Server } from "lucide-react";
+import { Cpu, KeyRound, LayoutDashboard, PanelLeft, PanelLeftClose, Plus, ScrollText, Server } from "lucide-react";
 import {
   AppShell,
   AppShellBody,
@@ -9,10 +9,9 @@ import {
   AppShellMain,
   Button,
   Page,
-  NavSidebar,
-  NavSidebarToggle,
+  Sidebar,
   useLargeViewport,
-  type NavGroupData,
+  type SidebarSectionData,
 } from "@twodb/blocks";
 import type { Runner } from "../lib/dispatch-client.js";
 
@@ -32,39 +31,41 @@ export function DispatchShell(props: DispatchShellProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const open = isLarge ? dockedOpen : sheetOpen;
   const setOpen = (next: boolean) => (isLarge ? setDockedOpen(next) : setSheetOpen(next));
-  const groups: NavGroupData[] = [
-    { heading: "Overview", items: [{ id: "overview", title: "Overview", icon: LayoutDashboard }] },
+  const sections: SidebarSectionData[] = [
+    { id: "overview", label: "Overview", items: [{ id: "overview", label: "Overview", icon: <LayoutDashboard /> }] },
     {
-      heading: "Runners",
+      id: "runners",
+      label: "Runners",
       items: [
-        { id: "runners", title: "All runners", icon: Server },
-        ...props.runners.map((runner) => ({ id: `runners:${runner.name}`, title: runner.name, icon: Cpu })),
+        { id: "runners", label: "All runners", icon: <Server /> },
+        ...props.runners.map((runner) => ({ id: `runners:${runner.name}`, label: runner.name, icon: <Cpu /> })),
       ],
     },
   ];
   return (
     <AppShell height="viewport">
       <AppShellBody>
-        <NavSidebar
+        <Sidebar
+          title="Dispatch"
           variant="responsive"
           open={open}
           onOpenChange={setOpen}
-          groups={groups}
+          sections={sections}
           footerItems={[
-            { id: "jobs", title: "Jobs", icon: ScrollText },
-            { id: "enroll", title: "Enrollment keys", icon: KeyRound },
+            { id: "jobs", label: "Jobs", icon: <ScrollText /> },
+            { id: "enroll", label: "Enrollment keys", icon: <KeyRound /> },
           ]}
           activeId={props.activeId}
-          onSelect={(id) => {
-            props.onSelect(id);
+          onSelect={(item) => {
+            props.onSelect(item.id);
             if (!isLarge) setSheetOpen(false);
           }}
-          workspaces={[]}
-          activeWorkspace="Dispatch"
         />
         <AppShellMain>
           <AppShellHeader size="lg" inset="wide" bordered>
-            <NavSidebarToggle open={open} onToggle={() => setOpen(!open)} aria-label={open ? "Hide navigation" : "Show navigation"} />
+            <Button type="button" variant="ghost" size="iconSm" onClick={() => setOpen(!open)} aria-label={open ? "Hide navigation" : "Show navigation"}>
+              {open ? <PanelLeftClose aria-hidden /> : <PanelLeft aria-hidden />}
+            </Button>
             <AppHeaderTitle
               title={props.title}
               actions={

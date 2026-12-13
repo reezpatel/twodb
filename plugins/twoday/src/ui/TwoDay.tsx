@@ -1,4 +1,4 @@
-import { AppShell, Button, CalendarLayout, CalendarSidebar, EventAgenda, EventEditor } from "@twodb/blocks";
+import { AppShell, Button, CalendarLayout, EventAgenda, EventEditor, Field, Input, Select, Sidebar } from "@twodb/blocks";
 import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
 import { useMemo } from "react";
 import { useCalendar } from "./hooks/useCalendar";
@@ -15,19 +15,40 @@ export function TwoDay({ host }: { host: ConsolePluginContext }) {
     <AppShell height="viewport">
       <CalendarLayout
         sidebar={
-          <CalendarSidebar
+          <Sidebar
             title="TwoDay"
-            tagline="Make room for your day."
-            calendars={c.calendars}
-            calendarId={c.calendarId}
-            onSelect={c.selectCalendar}
-            spaces={c.spaces}
-            spaceId={c.spaceId}
-            onSpaceChange={c.setSpaceId}
-            name={c.name}
-            onNameChange={c.setName}
-            onCreate={() => void c.createCalendar()}
-            busy={c.busy}
+            toolbar={
+              <form
+                className="grid gap-2 rounded-sm border border-outline p-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void c.createCalendar();
+                }}
+              >
+                <h2 className="text-xs font-medium text-ink">New calendar</h2>
+                <Field label="Space">
+                  <Select required value={c.spaceId} onValueChange={c.setSpaceId} options={c.spaces.map((space) => ({ value: space.id, label: space.name }))} />
+                </Field>
+                <Field label="Name">
+                  <Input required maxLength={200} value={c.name} onChange={(event) => c.setName(event.target.value)} />
+                </Field>
+                <Button type="submit" variant="secondary" size="sm" disabled={c.busy || !c.spaceId}>
+                  Create calendar
+                </Button>
+              </form>
+            }
+            items={c.calendars.map((calendar) => ({
+              id: calendar.id,
+              label: calendar.name,
+              icon: (
+                <span aria-hidden style={calendar.color ? { color: calendar.color } : undefined}>
+                  ●
+                </span>
+              ),
+              onSelect: () => c.selectCalendar(calendar.id),
+            }))}
+            activeId={c.calendarId}
+            empty="No calendars yet"
           />
         }
         title={c.calendars.find((cal) => cal.id === c.calendarId)?.name ?? "Calendar"}

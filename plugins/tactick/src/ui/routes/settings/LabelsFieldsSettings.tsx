@@ -37,16 +37,10 @@ export function LabelsSettings() {
                 size="sm"
                 span="sm"
                 value={l.groupId ?? ""}
-                onChange={(e) => upd.mutate({ id: l.id, groupId: e.target.value || null })}
+                onValueChange={(v) => upd.mutate({ id: l.id, groupId: v || null })}
                 aria-label="Group"
-              >
-                <option value="">No group</option>
-                {config.labelGroups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </Select>
+                options={[{ value: "", label: "No group" }, ...config.labelGroups.map((g) => ({ value: g.id, label: g.name }))]}
+              />
               <IconButton label={`Delete ${l.name}`} variant="danger" size="sm" onClick={() => remove.mutate(l.id)}>
                 <Trash2 />
               </IconButton>
@@ -61,14 +55,7 @@ export function LabelsSettings() {
           }}
         >
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New label" span="md" />
-          <Select value={group} onChange={(e) => setGroup(e.target.value)} span="md">
-            <option value="">No group</option>
-            {config.labelGroups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </Select>
+          <Select value={group} onValueChange={(v) => setGroup(v)} span="md" options={[{ value: "", label: "No group" }, ...config.labelGroups.map((g) => ({ value: g.id, label: g.name }))]} />
           <Button type="submit" size="sm" disabled={!name.trim()}>
             <Plus />
             Add
@@ -180,11 +167,7 @@ export function FieldsSettings() {
         }}
       >
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New field name" span="md" />
-        <Select value={type} onChange={(e) => setType(e.target.value as FieldType)} span="sm">
-          {["text", "number", "date", "select", "checkbox", "url"].map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </Select>
+        <Select value={type} onValueChange={(v) => setType(v as FieldType)} span="sm" options={["text", "number", "date", "select", "checkbox", "url"].map((t) => ({ value: t, label: t }))} />
         <Button type="submit" size="sm" disabled={!name.trim()}>
           <Plus />
           Add

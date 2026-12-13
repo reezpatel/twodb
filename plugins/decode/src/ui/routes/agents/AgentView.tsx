@@ -542,13 +542,7 @@ function SessionsTab({
       <div className="mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-surface-muted/40 px-3 py-2.5">
         <span className="text-[12px] text-ink-muted">Run in</span>
         <div className="min-w-0 flex-1">
-        <Select value={dirId} onChange={(e) => setDirId(e.target.value)} size="compact">
-          {directories.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.title} — {d.runner}:{d.path}
-            </option>
-          ))}
-        </Select>
+        <Select value={dirId} onValueChange={(v) => setDirId(v)} size="compact" options={directories.map((d) => ({ value: d.id, label: `${d.title} — ${d.runner}:${d.path}` }))} />
         </div>
         <Button size="sm" variant="primary" disabled={busy || !dirId} onClick={() => void start()}>
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : null} Start chat

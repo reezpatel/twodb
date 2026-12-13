@@ -87,11 +87,8 @@ function GroupEditor({
               <Select
                 size="sm"
                 value={group.conjunction}
-                onChange={(e) => onChange({ ...group, conjunction: e.target.value as "and" | "or" })}
-              >
-                <option value="and">and</option>
-                <option value="or">or</option>
-              </Select>
+                onValueChange={(v) => onChange({ ...group, conjunction: v as "and" | "or" })}
+               options={[{ value: "and", label: "and" }, { value: "or", label: "or" }]} />
             ) : (
               group.conjunction
             )}
@@ -134,21 +131,9 @@ function ConditionRow({ cond, fields, onChange }: { cond: FilterCondition; field
         <span className="pointer-events-none absolute left-1.5 top-1.5">
           <FieldIcon type={field.type} size={13} />
         </span>
-        <Select size="sm" className="ps-6" value={field.id} onChange={(e) => onChange(newCondition(fields.find((f) => f.id === e.target.value)!))}>
-          {fields.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name}
-            </option>
-          ))}
-        </Select>
+        <Select size="sm" className="ps-6" value={field.id} onValueChange={(v) => onChange(newCondition(fields.find((f) => f.id === v)!))} options={[...fields.map((f) => ({ value: f.id, label: f.name }))]} />
       </div>
-      <Select size="sm" span="md" value={cond.operator} onChange={(e) => onChange({ ...cond, operator: e.target.value as FilterOperator })}>
-        {ops.map((o) => (
-          <option key={o} value={o}>
-            {OPERATOR_LABELS[o]}
-          </option>
-        ))}
-      </Select>
+      <Select size="sm" span="md" value={cond.operator} onValueChange={(v) => onChange({ ...cond, operator: v as FilterOperator })} options={[...ops.map((o) => ({ value: o, label: OPERATOR_LABELS[o] }))]} />
       <div className="min-w-0 flex-1">
         <FilterValueInput key={`${field.id}-${cond.operator}`} field={field} cond={cond} onChange={(value) => onChange({ ...cond, value })} />
       </div>

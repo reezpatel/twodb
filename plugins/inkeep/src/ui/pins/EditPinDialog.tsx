@@ -64,14 +64,8 @@ export function EditPinDialog(props: EditPinDialogProps) {
             <Select id="edit-pin-board"
               
               value={state.boardId}
-              onChange={(e) => state.setBoardId(e.target.value)}
-            >
-              {props.boards.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </Select>
+              onValueChange={(v) => state.setBoardId(v)}
+             options={[...props.boards.map((b) => ({ value: b.id, label: b.name }))]} />
           </div>
 
           {state.error && <p className="text-sm text-destructive">{state.error}</p>}

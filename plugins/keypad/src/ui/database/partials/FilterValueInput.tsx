@@ -61,15 +61,8 @@ export function FilterValueInput({ field, cond, onChange }: { field: Field; cond
         <Select
           size="sm"
           value={relative ? v : "exact"}
-          onChange={(e) => onChange(e.target.value === "exact" ? new Date().toISOString().slice(0, 10) : e.target.value)}
-        >
-          {RELATIVE.map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-          <option value="exact">Exact date</option>
-        </Select>
+          onValueChange={(v) => onChange(v === "exact" ? new Date().toISOString().slice(0, 10) : v)}
+         options={[...RELATIVE.map(([k, l]) => ({ value: k, label: l })), { value: "exact", label: "Exact date" }]} />
         {!relative ? <Input size="sm" type="date" value={v.slice(0, 10)} onChange={(e) => onChange(e.target.value)} /> : null}
       </div>
     );

@@ -100,37 +100,15 @@ export function TxnDialog({ open, onOpenChange, txn, defaults }: Props) {
           </div>
           <div className="flex gap-3">
             <Field label={kind === "transfer" ? "From" : "Account"} className="flex-1">
-              <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </Select>
+              <Select value={accountId} onValueChange={(v) => setAccountId(v)} options={[...accounts.map((a) => ({ value: a.id, label: a.name }))]} />
             </Field>
             {kind === "transfer" ? (
               <Field label="To" className="flex-1">
-                <Select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)}>
-                  <option value="">Select…</option>
-                  {accounts
-                    .filter((a) => a.id !== accountId)
-                    .map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                </Select>
+                <Select value={toAccountId} onValueChange={(v) => setToAccountId(v)} options={[{ value: "", label: "Select…" }, ...accounts.filter((a) => a.id !== accountId).map((a) => ({ value: a.id, label: a.name }))]} />
               </Field>
             ) : (
               <Field label="Category" className="flex-1">
-                <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                  <option value="">Uncategorized</option>
-                  {cats.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </Select>
+                <Select value={categoryId} onValueChange={(v) => setCategoryId(v)} options={[{ value: "", label: "Uncategorized" }, ...cats.map((c) => ({ value: c.id, label: c.name }))]} />
               </Field>
             )}
           </div>
@@ -150,27 +128,13 @@ export function TxnDialog({ open, onOpenChange, txn, defaults }: Props) {
                 </datalist>
               </Field>
               <Field label="Method" className="w-40">
-                <Select value={method} onChange={(e) => setMethod(e.target.value)}>
-                  <option value="">—</option>
-                  {PAY_METHODS.map((m) => (
-                    <option key={m} value={m}>
-                      {titleCase(m)}
-                    </option>
-                  ))}
-                </Select>
+                <Select value={method} onValueChange={(v) => setMethod(v)} options={[{ value: "", label: "—" }, ...PAY_METHODS.map((m) => ({ value: m, label: titleCase(m) }))]} />
               </Field>
             </div>
           ) : null}
           {kind === "expense" && envs?.items.length ? (
             <Field label="Spend from envelope">
-              <Select value={envelopeId} onChange={(e) => setEnvelopeId(e.target.value)}>
-                <option value="">None</option>
-                {envs.items.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </Select>
+              <Select value={envelopeId} onValueChange={(v) => setEnvelopeId(v)} options={[{ value: "", label: "None" }, ...envs.items.map((e) => ({ value: e.id, label: e.name }))]} />
             </Field>
           ) : null}
           <div className="flex gap-3">

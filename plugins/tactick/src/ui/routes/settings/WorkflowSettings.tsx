@@ -40,13 +40,7 @@ export function StatusesSettings() {
               onBlur={(e) => e.target.value.trim() && e.target.value !== s.name && upd.mutate({ id: s.id, name: e.target.value.trim() })}
               aria-label="Status name"
             />
-            <Select size="sm" span="sm" value={s.category} onChange={(e) => upd.mutate({ id: s.id, category: e.target.value })} aria-label="Category">
-              {CATEGORIES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </Select>
+            <Select size="sm" span="sm" value={s.category} onValueChange={(v) => upd.mutate({ id: s.id, category: v })} aria-label="Category" options={CATEGORIES.map((c) => ({ value: c.id, label: c.label }))} />
             <IconButton label="Move up" size="sm" disabled={i === 0} onClick={() => move(i, -1)}>
               <ArrowUp />
             </IconButton>
@@ -76,13 +70,7 @@ export function StatusesSettings() {
         }}
       >
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New status name" span="md" />
-        <Select value={category} onChange={(e) => setCategory(e.target.value as StatusCategory)} span="md">
-          {CATEGORIES.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </Select>
+        <Select value={category} onValueChange={(v) => setCategory(v as StatusCategory)} span="md" options={CATEGORIES.map((c) => ({ value: c.id, label: c.label }))} />
         <Button type="submit" size="sm" disabled={!name.trim()}>
           <Plus />
           Add
@@ -114,11 +102,7 @@ export function TypesSettings() {
               onBlur={(e) => e.target.value.trim() && e.target.value !== t.name && upd.mutate({ id: t.id, name: e.target.value.trim() })}
               aria-label="Type name"
             />
-            <Select size="sm" span="sm" value={t.icon} onChange={(e) => upd.mutate({ id: t.id, icon: e.target.value })} aria-label="Icon">
-              {TYPE_ICON_NAMES.map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </Select>
+            <Select size="sm" span="sm" value={t.icon} onValueChange={(v) => upd.mutate({ id: t.id, icon: v })} aria-label="Icon" options={TYPE_ICON_NAMES.map((n) => ({ value: n, label: n }))} />
             <IconButton label={`Delete ${t.name}`} variant="danger" size="sm" onClick={() => remove.mutate(t.id)}>
               <Trash2 />
             </IconButton>

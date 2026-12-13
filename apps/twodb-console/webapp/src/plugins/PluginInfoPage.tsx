@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, ChevronRight, Download, Package, Play, RefreshCw, Square, SquareTerminal } from "lucide-react";
-import { Badge, Button, NavItem, Textarea } from "@twodb/blocks";
+import { Badge, Button, Textarea } from "@twodb/blocks";
 import type { PluginDetails, PluginRpcMethod, PluginSummary, RpcInvoker } from "./types";
 
 export function PluginInfoPage({

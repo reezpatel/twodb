@@ -37,7 +37,7 @@ export function BoardRow(props: BoardRowProps) {
       label={props.board.name}
       title={props.board.name}
       active={props.active}
-      onClick={() => props.onOpen(props.board)}
+      onSelect={() => props.onOpen(props.board)}
       actionsPinned={r.menuOpen}
       actions={
         <DropdownMenu open={r.menuOpen} onOpenChange={r.setMenuOpen}>

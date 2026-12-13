@@ -90,16 +90,18 @@ export function InstanceDialog({
         return (
           <Field key={f.key} label={label} size="sm" hint={hint} error={opt?.error}>
             {f.type === "select" ? (
-              <Select value={values[f.key] ?? ""} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
-                <option value="">{opt ? "Select…" : "Loading…"}</option>
-                {/* keep a saved value visible even when its runner is currently offline */}
-                {values[f.key] && !opt?.items.some((o) => o.value === values[f.key]) ? <option value={values[f.key]}>{values[f.key]} (offline)</option> : null}
-                {opt?.items.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </Select>
+              <Select
+                value={values[f.key] ?? ""}
+                onValueChange={(v) => setValues({ ...values, [f.key]: v })}
+                options={[
+                  { value: "", label: opt ? "Select…" : "Loading…" },
+                  // keep a saved value visible even when its runner is currently offline
+                  ...(values[f.key] && !opt?.items.some((o) => o.value === values[f.key])
+                    ? [{ value: values[f.key]!, label: `${values[f.key]} (offline)` }]
+                    : []),
+                  ...(opt?.items.map((o) => ({ value: o.value, label: o.label })) ?? []),
+                ]}
+              />
             ) : (
               <Input
                 type={f.secret ? "password" : "text"}

@@ -28,16 +28,9 @@ export function SettingsPage() {
             >
               <Select 
                 value={state.defaultBoardId ?? ""}
-                onChange={(e) => state.setDefaultBoardId(e.target.value || null)}
+                onValueChange={(v) => state.setDefaultBoardId(v || null)}
                 disabled={state.saving}
-              >
-                <option value="">First board (default)</option>
-                {boards.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </Select>
+               options={[{ value: "", label: "First board (default)" }, ...boards.map((b) => ({ value: b.id, label: b.name }))]} />
               {state.error && <p className="text-sm text-destructive">{state.error}</p>}
               {state.saved && <p className="text-sm text-ink-muted">Saved.</p>}
               <div>

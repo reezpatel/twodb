@@ -1,17 +1,15 @@
 import { useEffect, useState } from "react";
 import { Outlet, useNavigate } from "react-router";
-import { Moon, Search, Sun } from "lucide-react";
-import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, NavSidebar, NavSidebarToggle } from "@twodb/blocks";
+import { Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
+import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, Button, Sidebar } from "@twodb/blocks";
 import { useShellNav } from "./useShellNav";
 import { CommandPalette } from "./CommandPalette";
 import { getTheme, setTheme } from "../../lib/theme";
-import { useTactickHost } from "../../lib/host";
 import { useSidebarToggle } from "./useSidebarToggle";
 
 export function Shell() {
-  const { groups, activeId, onSelect } = useShellNav();
+  const { sections, activeId, onSelect } = useShellNav();
   const nav = useNavigate();
-  const host = useTactickHost();
   const [palette, setPalette] = useState(false);
   const { open: navOpen, toggle: toggleNav } = useSidebarToggle("twoplan.nav-open");
   const [dark, setDark] = useState(() => (getTheme() === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : getTheme() === "dark"));
@@ -36,21 +34,29 @@ export function Shell() {
   return (
     <AppShell>
       <AppShellBody>
-        <NavSidebar
+        <Sidebar
+          title="Tactick"
           open={navOpen}
-          groups={[{ items: [{ id: "__search", title: "Search", icon: Search, shortcut: "⌘K" }] }, ...groups]}
+          sections={[{ id: "search", items: [{ id: "__search", label: "Search", icon: <Search />, shortcut: "⌘K" }] }, ...sections]}
           footerItems={[
-            { id: "__theme", title: dark ? "Light mode" : "Dark mode", icon: dark ? Sun : Moon },
-            { id: "__signout", title: "Sign out" },
+            { id: "__theme", label: dark ? "Light mode" : "Dark mode", icon: dark ? <Sun /> : <Moon /> },
+            { id: "__signout", label: "Sign out" },
           ]}
           activeId={activeId}
-          activeWorkspace={host.context.userId}
-          workspaces={[]}
-          onSelect={(id) => (id === "__search" ? setPalette(true) : id === "__theme" ? toggleTheme() : id === "__signout" ? onSelect("/") : onSelect(id))}
+          onSelect={({ id }) => (id === "__search" ? setPalette(true) : id === "__theme" ? toggleTheme() : id === "__signout" ? onSelect("/") : onSelect(id))}
         />
         <AppShellMain>
           <AppShellHeader size="lg" inset="wide" weight="normal" bordered>
-            <NavSidebarToggle open={navOpen} onToggle={toggleNav} aria-label={navOpen ? "Hide navigation" : "Show navigation"} />
+            <Button
+              type="button"
+              variant="ghost"
+              size="iconSm"
+              title={navOpen ? "Hide navigation" : "Show navigation"}
+              onClick={toggleNav}
+              aria-label={navOpen ? "Hide navigation" : "Show navigation"}
+            >
+              {navOpen ? <PanelLeftClose className="size-[18px]" strokeWidth={1.5} /> : <PanelLeftOpen className="size-[18px]" strokeWidth={1.5} />}
+            </Button>
           </AppShellHeader>
           <AppShellContent>
             <Outlet />

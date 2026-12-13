@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
-import { AppShellHeader, Button, IconButton, Input, NavSidebarToggle } from "@twodb/blocks";
-import { Plus, Search, X } from "lucide-react";
+import { AppShellHeader, Button, IconButton, Input } from "@twodb/blocks";
+import { PanelLeft, PanelLeftClose, Plus, Search, X } from "lucide-react";
 import { Link } from "../../lib/router";
 
 export function TopBar({
@@ -20,7 +20,9 @@ export function TopBar({
 }) {
   return (
     <AppShellHeader className="h-14 gap-2 border-b border-outline px-4 sm:gap-3 sm:px-6">
-      <NavSidebarToggle open={navOpen} onToggle={onToggleNav} aria-label={navOpen ? "Hide navigation" : "Show navigation"} />
+      <Button type="button" variant="ghost" size="iconSm" onClick={onToggleNav} aria-label={navOpen ? "Hide navigation" : "Show navigation"}>
+        {navOpen ? <PanelLeftClose aria-hidden /> : <PanelLeft aria-hidden />}
+      </Button>
       <div id="tt-header-title" className="min-w-0 flex-1" />
       <form
         className="group relative ml-auto flex w-full max-w-sm items-center"

@@ -31,21 +31,18 @@ function AddDevLink({ api }: { api: TicketPageApi }) {
           setTitle("");
         }}
       >
-        <Input
-          autoFocus
-          size="sm"
-          required
-          type="url"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://github.com/org/repo/pull/12"
-        />
+        <Input autoFocus size="sm" required type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/org/repo/pull/12" />
         <Input size="sm" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (optional)" />
-        <Select size="sm" value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="pull_request">Pull request</option>
-          <option value="branch">Branch</option>
-          <option value="commit">Commit</option>
-        </Select>
+        <Select
+          size="sm"
+          value={kind}
+          onValueChange={(v) => setKind(v)}
+          options={[
+            { value: "pull_request", label: "Pull request" },
+            { value: "branch", label: "Branch" },
+            { value: "commit", label: "Commit" },
+          ]}
+        />
         <Button type="submit" size="sm">
           Add
         </Button>
@@ -66,23 +63,27 @@ export function DevLinksPanel({ t, api }: { t: TicketDetail; api: TicketPageApi 
               {d.title}
             </a>
             {d.ciState ? <span className={`size-2 rounded-full ${CI_CLS[d.ciState]}`} title={`CI ${d.ciState}`} /> : null}
-            <Select size="sm" span="xs" aria-label="State" value={d.state} onChange={(e) => api.dev.update.mutate({ id: d.id, state: e.target.value })}>
-              {["open", "draft", "merged", "closed"].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </Select>
+            <Select
+              size="sm"
+              span="xs"
+              aria-label="State"
+              value={d.state}
+              onValueChange={(v) => api.dev.update.mutate({ id: d.id, state: v })}
+              options={["open", "draft", "merged", "closed"].map((s) => ({ value: s, label: s }))}
+            />
             <Select
               size="sm"
               span="sm"
               value={d.ciState ?? ""}
-              onChange={(e) => api.dev.update.mutate({ id: d.id, ciState: e.target.value || null })}
+              onValueChange={(v) => api.dev.update.mutate({ id: d.id, ciState: v || null })}
               aria-label="CI status"
-            >
-              <option value="">no CI</option>
-              <option value="pending">CI pending</option>
-              <option value="success">CI passing</option>
-              <option value="failure">CI failing</option>
-            </Select>
+              options={[
+                { value: "", label: "no CI" },
+                { value: "pending", label: "CI pending" },
+                { value: "success", label: "CI passing" },
+                { value: "failure", label: "CI failing" },
+              ]}
+            />
             <IconButton label="Remove" variant="danger" size="sm" onClick={() => api.dev.remove.mutate(d.id)}>
               <X />
             </IconButton>

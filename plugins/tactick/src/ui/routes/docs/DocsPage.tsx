@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { FileText, Plus, StickyNote, Trash2 } from "lucide-react";
-import { EmptyState, Button, IconButton, Input, Picker, PickerTrigger } from "@twodb/blocks";
+import { EmptyState, Button, IconButton, Input, Picker, PickerTrigger, Sidebar } from "@twodb/blocks";
 import { RichTextEditor } from "@twodb/editor";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "../../components/Visuals";
@@ -95,28 +95,31 @@ export function DocsPage() {
   const current = docs?.find((d) => d.id === id);
   return (
     <div className="flex min-h-0 flex-1">
-      <aside className="flex w-64 shrink-0 flex-col gap-1 overflow-y-auto border-r border-outline p-3">
-        <div className="mb-1 flex gap-1">
-          <Button size="sm" variant="secondary" width="full" onClick={() => create.mutate("doc")}>
-            <FileText />
-            Doc
-          </Button>
-          <Button size="sm" variant="secondary" width="full" onClick={() => create.mutate("note")}>
-            <StickyNote />
-            Note
-          </Button>
-        </div>
-        {(docs ?? []).map((d) => (
-          <Link
-            key={d.id}
-            to={d.id}
-            className={`flex items-center gap-2 truncate rounded-sm px-2 py-1.5 text-sm ${d.id === id ? "bg-stone" : "hover:bg-stone"}`}
-          >
-            {d.kind === "note" ? <StickyNote className="size-4 shrink-0 text-ink-muted" /> : <FileText className="size-4 shrink-0 text-ink-muted" />}
-            <span className="truncate">{d.title}</span>
-          </Link>
-        ))}
-      </aside>
+      <Sidebar
+        title="Documents"
+        defaultWidth={256}
+        resizable={false}
+        toolbar={
+          <div className="flex gap-1">
+            <Button size="sm" variant="secondary" width="full" onClick={() => create.mutate("doc")}>
+              <FileText />
+              Doc
+            </Button>
+            <Button size="sm" variant="secondary" width="full" onClick={() => create.mutate("note")}>
+              <StickyNote />
+              Note
+            </Button>
+          </div>
+        }
+        items={(docs ?? []).map((d) => ({
+          id: d.id,
+          label: d.title,
+          icon: d.kind === "note" ? <StickyNote /> : <FileText />,
+        }))}
+        activeId={id}
+        onSelect={(d) => nav(d.id)}
+        empty={null}
+      />
       <div className="min-w-0 flex-1 overflow-y-auto">
         {current ? (
           <DocEditor key={current.id} doc={current} />

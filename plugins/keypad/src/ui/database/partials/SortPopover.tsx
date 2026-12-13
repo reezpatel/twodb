@@ -10,17 +10,8 @@ export function SortPopover({ fields, sorts, onSave }: { fields: Field[]; sorts:
       {sorts.length === 0 ? <div className="px-1 py-1.5 text-[13px] text-ink-muted">No sorts applied</div> : null}
       {sorts.map((s, i) => (
         <div key={`${s.fieldId}-${i}`} className="flex items-center gap-1.5 py-1">
-          <Select size="sm" value={s.fieldId} onChange={(e) => set(i, { ...s, fieldId: e.target.value })}>
-            {fields.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </Select>
-          <Select size="sm" span="sm" value={s.direction} onChange={(e) => set(i, { ...s, direction: e.target.value as "asc" | "desc" })}>
-            <option value="asc">Ascending</option>
-            <option value="desc">Descending</option>
-          </Select>
+          <Select size="sm" value={s.fieldId} onValueChange={(v) => set(i, { ...s, fieldId: v })} options={[...fields.map((f) => ({ value: f.id, label: f.name }))]} />
+          <Select size="sm" span="sm" value={s.direction} onValueChange={(v) => set(i, { ...s, direction: v as "asc" | "desc" })} options={[{ value: "asc", label: "Ascending" }, { value: "desc", label: "Descending" }]} />
           <IconButton variant="danger" size="sm" label="Remove sort" onClick={() => set(i, null)}>
             <Trash2 size={14} />
           </IconButton>

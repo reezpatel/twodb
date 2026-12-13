@@ -148,15 +148,15 @@ export function MilestoneDetailPage() {
             <DialogTitle>Complete “{m.name}”</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-ink-muted">{open} ticket(s) are not finished. What should happen to them?</p>
-          <Select value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
-            <option value="">Keep them in this milestone</option>
-            <option value="__none">Move to no milestone (backlog)</option>
-            {others.map((o) => (
-              <option key={o.id} value={o.id}>
-                Move to {o.name}
-              </option>
-            ))}
-          </Select>
+          <Select
+            value={moveTo}
+            onValueChange={(v) => setMoveTo(v)}
+            options={[
+              { value: "", label: "Keep them in this milestone" },
+              { value: "__none", label: "Move to no milestone (backlog)" },
+              ...others.map((o) => ({ value: o.id, label: `Move to ${o.name}` })),
+            ]}
+          />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setCompleting(false)}>
               Cancel

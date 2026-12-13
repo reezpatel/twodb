@@ -58,26 +58,14 @@ export function NewSessionDialog(props: NewSessionDialogProps) {
     >
       <Grid columns={2} gap="md">
         <Field label="Runner">
-          <Select value={runner} onChange={(e) => setRunner(e.target.value)}>
-            {props.runners.map((r) => (
-              <option key={r.name} value={r.name}>
-                {r.name} · {r.kind}
-              </option>
-            ))}
-          </Select>
+          <Select value={runner} onValueChange={(v) => setRunner(v)} options={props.runners.map((r) => ({ value: r.name, label: `${r.name} · ${r.kind}` }))} />
         </Field>
         <Field label="Directory (on the runner)">
           <Input value={directory} placeholder="/home/user/project" font="mono" onChange={(e) => setDirectory(e.target.value)} />
         </Field>
       </Grid>
       <Field label="Model">
-        <Select value={model} onChange={(e) => setModel(e.target.value)}>
-          {props.models.slice(0, 400).map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.id}
-            </option>
-          ))}
-        </Select>
+        <Select value={model} onValueChange={(v) => setModel(v)} options={props.models.slice(0, 400).map((m) => ({ value: m.id, label: m.id }))} />
       </Field>
       <Field label="Title (optional — the agent can name it later)">
         <Input value={title} placeholder="refactor auth" onChange={(e) => setTitle(e.target.value)} />

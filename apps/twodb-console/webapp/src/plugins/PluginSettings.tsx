@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { NavSidebar, NavSidebarToggle } from "@twodb/blocks";
-import { BookOpen, Boxes, HardDrive, KeyRound, Package, Settings2 } from "lucide-react";
+import { Button, Sidebar, type SidebarSectionData } from "@twodb/blocks";
+import { BookOpen, Boxes, HardDrive, KeyRound, Package, PanelLeft, PanelLeftClose, Settings2 } from "lucide-react";
 import { ApiKeysPage } from "./ApiKeysPage";
 import { PluginInfoPage } from "./PluginInfoPage";
 import { GeneralSettings } from "./GeneralSettings";
@@ -88,7 +88,8 @@ export function PluginSettings({
   }, []);
   return (
     <div className="settings-layout">
-      <NavSidebar
+      <Sidebar
+        title="Settings"
         variant="responsive"
         open={sidebarOpen}
         onOpenChange={setSidebarOpen}
@@ -98,32 +99,36 @@ export function PluginSettings({
         resizable={false}
         className="settings-sidebar"
         activeId={builtin ? `__${builtin}` : section === "general" ? "__general" : section === "api-keys" ? "__api-keys" : plugin?.id}
-        groups={[
-          {
-            heading: "Workspace",
-            items: [
-              { id: "__general", title: "General", icon: Settings2 },
-              { id: "__api-keys", title: "API keys", icon: KeyRound },
-              { id: "__spaces", title: "Spaces", icon: Boxes },
-              { id: "__storage", title: "Storage", icon: HardDrive },
-              { id: "__openapi", title: "API documentation", icon: BookOpen },
-            ],
-          },
-          ...(canAdmin
-            ? [
-                {
-                  heading: "Plugins",
-                  items: plugins.map((item) => ({
-                    id: item.id,
-                    title: item.name,
-                    icon: Package,
-                    badge: item.status !== "active" ? "!" : undefined,
-                  })),
-                },
-              ]
-            : []),
-        ]}
-        onSelect={(id) => {
+        sections={
+          [
+            {
+              id: "workspace",
+              label: "Workspace",
+              items: [
+                { id: "__general", label: "General", icon: <Settings2 /> },
+                { id: "__api-keys", label: "API keys", icon: <KeyRound /> },
+                { id: "__spaces", label: "Spaces", icon: <Boxes /> },
+                { id: "__storage", label: "Storage", icon: <HardDrive /> },
+                { id: "__openapi", label: "API documentation", icon: <BookOpen /> },
+              ],
+            },
+            ...(canAdmin
+              ? [
+                  {
+                    id: "plugins",
+                    label: "Plugins",
+                    items: plugins.map((item) => ({
+                      id: item.id,
+                      label: item.name,
+                      icon: <Package />,
+                      badge: item.status !== "active" ? "!" : undefined,
+                    })),
+                  },
+                ]
+              : []),
+          ] satisfies SidebarSectionData[]
+        }
+        onSelect={({ id }) => {
           if (id === "__general") onSection("general");
           else if (id === "__api-keys") onSection("api-keys");
           else if (id === "__spaces" || id === "__storage" || id === "__openapi") onBuiltin(id.slice(2) as "spaces" | "storage" | "openapi");
@@ -136,7 +141,14 @@ export function PluginSettings({
       />
       <section className="settings-content" aria-label="Plugin settings">
         <div className="settings-mobile-nav">
-          <NavSidebarToggle open={sidebarOpen} onToggle={() => setSidebarOpen((current) => !current)} />
+          <Button
+            variant="ghost"
+            size="iconSm"
+            aria-label={sidebarOpen ? "Hide navigation" : "Show navigation"}
+            onClick={() => setSidebarOpen((current) => !current)}
+          >
+            {sidebarOpen ? <PanelLeftClose /> : <PanelLeft />}
+          </Button>
           <span>Settings</span>
           <span aria-hidden>/</span>
           <strong>{builtinTitle || (section === "general" ? "General" : section === "api-keys" ? "API keys" : (plugin?.name ?? "Plugins"))}</strong>

@@ -1,5 +1,5 @@
 import { Activity, KeyRound, Play, Plus, Server, Terminal } from "lucide-react";
-import { Alert, Button, CapacityNote, Grid, HeroCard, Panel, QuickActions, RecentList, Stack, SummaryCard, type BadgeTone } from "@twodb/blocks";
+import { Alert, Button, CapacityNote, DispatchPanel as Panel, Grid, HeroCard, QuickActions, RecentList, Stack, SummaryCard, type BadgeTone } from "@twodb/blocks";
 import { useSharedDispatch } from "../../lib/dispatch-context.js";
 import { formatRelative } from "../../lib/format.js";
 

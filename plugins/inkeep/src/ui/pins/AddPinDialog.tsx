@@ -85,14 +85,8 @@ export function AddPinDialog(props: AddPinDialogProps) {
             <Select id="pin-board"
               
               value={state.boardId}
-              onChange={(e) => state.setBoardId(e.target.value)}
-            >
-              {props.boards.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </Select>
+              onValueChange={(v) => state.setBoardId(v)}
+             options={[...props.boards.map((b) => ({ value: b.id, label: b.name }))]} />
           </div>
 
           <div className="grid gap-1.5">

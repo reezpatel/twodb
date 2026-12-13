@@ -25,29 +25,21 @@ export function GardenShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const startResize = (e: React.MouseEvent) => {
-    e.preventDefault();
-    const x0 = e.clientX;
-    const w0 = width;
-    const move = (ev: MouseEvent) => setWidth(Math.max(200, Math.min(480, w0 + ev.clientX - x0)));
-    const up = (ev: MouseEvent) => {
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", up);
-      localStorage.setItem(WIDTH_KEY, String(Math.max(200, Math.min(480, w0 + ev.clientX - x0))));
-    };
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
-  };
   const setCol = (c: boolean) => (localStorage.setItem("garden.sidebarCollapsed", c ? "1" : "0"), setCollapsed(c));
 
   return (
     <ShellContext.Provider value={{ collapsed, expand: () => setCol(false), openSearch: () => setSearch(true) }}>
       <PluginSurface className="flex min-h-0 overflow-hidden bg-paper text-ink selection:bg-ion/55">
         {!collapsed ? (
-          <div className="relative shrink-0 border-r border-outline" style={{ width }}>
-            <Sidebar onSearch={() => setSearch(true)} onCollapse={() => setCol(true)} />
-            <div onMouseDown={startResize} className="absolute -right-[3px] top-0 z-10 h-full w-[6px] cursor-col-resize hover:bg-ion-deep/30" />
-          </div>
+          <Sidebar
+            onSearch={() => setSearch(true)}
+            onCollapse={() => setCol(true)}
+            width={width}
+            onWidthChange={(next) => {
+              setWidth(next);
+              localStorage.setItem(WIDTH_KEY, String(next));
+            }}
+          />
         ) : null}
         <main className="min-w-0 flex-1">{children}</main>
         <RowPeek />

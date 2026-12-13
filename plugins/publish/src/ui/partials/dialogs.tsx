@@ -268,23 +268,35 @@ export function ConfigDialog({ state, open, onOpenChange }: { state: PublishStat
         <Stack gap="lg">
           <Stack direction="row" gap="lg" wrap>
             <Field label="Single-page app" hint="Unmatched paths serve index.html.">
-              <Select value={spa ? "yes" : "no"} onChange={(e) => setSpa(e.target.value === "yes")}>
-                <option value="no">No</option>
-                <option value="yes">Yes</option>
-              </Select>
+              <Select
+                value={spa ? "yes" : "no"}
+                onValueChange={(v) => setSpa(v === "yes")}
+                options={[
+                  { value: "no", label: "No" },
+                  { value: "yes", label: "Yes" },
+                ]}
+              />
             </Field>
             <Field label="Clean URLs" hint="/about serves about.html.">
-              <Select value={cleanUrls ? "yes" : "no"} onChange={(e) => setCleanUrls(e.target.value === "yes")}>
-                <option value="no">No</option>
-                <option value="yes">Yes</option>
-              </Select>
+              <Select
+                value={cleanUrls ? "yes" : "no"}
+                onValueChange={(v) => setCleanUrls(v === "yes")}
+                options={[
+                  { value: "no", label: "No" },
+                  { value: "yes", label: "Yes" },
+                ]}
+              />
             </Field>
             <Field label="Trailing slash">
-              <Select value={trailing} onChange={(e) => setTrailing(e.target.value)}>
-                <option value="both">Both work</option>
-                <option value="slash">Redirect to slash</option>
-                <option value="noslash">Redirect away from slash</option>
-              </Select>
+              <Select
+                value={trailing}
+                onValueChange={(v) => setTrailing(v)}
+                options={[
+                  { value: "both", label: "Both work" },
+                  { value: "slash", label: "Redirect to slash" },
+                  { value: "noslash", label: "Redirect away from slash" },
+                ]}
+              />
             </Field>
           </Stack>
           <Field label="Rules" hint="JSON: rewrites, redirects, headers, notFoundPage. Sources are globs (** , * , ? , {a,b} , :name).">

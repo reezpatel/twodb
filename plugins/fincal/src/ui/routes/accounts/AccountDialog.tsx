@@ -64,13 +64,7 @@ export function AccountDialog({ open, onOpenChange, account }: { open: boolean; 
               <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="HDFC Savings" />
             </Field>
             <Field label="Type" className="w-44">
-              <Select value={type} onChange={(e) => setType(e.target.value as Account["type"])}>
-                {ACCOUNT_TYPES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
+              <Select value={type} onValueChange={(v) => setType(v as Account["type"])} options={[...ACCOUNT_TYPES.map((t) => ({ value: t.id, label: t.label }))]} />
             </Field>
           </div>
           <div className="flex gap-3">
