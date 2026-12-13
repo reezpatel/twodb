@@ -39,7 +39,7 @@ describe("Inkeep extension authorization browser flow", { skip: !enabled }, () =
       const errors: string[] = []; page.on("pageerror", (error) => errors.push(String(error)));
       const verifier = "A".repeat(43);
       const challenge = (await import("node:crypto")).createHash("sha256").update(verifier).digest("base64url");
-      const url = new URL(`${base}/authorize/inkeep`); url.searchParams.set("redirect_uri", "https://extension.chromiumapp.org/"); url.searchParams.set("code_challenge", challenge); url.searchParams.set("name", "Browser test");
+      const url = new URL(`${base}/authorize`); url.searchParams.set("redirect_uri", "https://extension.chromiumapp.org/"); url.searchParams.set("code_challenge", challenge); url.searchParams.set("name", "Browser test");
       await page.setExtraHTTPHeaders({ authorization: `Bearer ${identity.accessToken}` });
       await page.goto(url.toString());
       await page.getByRole("heading", { name: "Connect Browser test" }).waitFor();

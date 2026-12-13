@@ -9,7 +9,7 @@ export async function pkcePair() {
 }
 
 export function authorizationUrl(base: string, input: { challenge: string; redirectUri: string; name: string }) {
-  const url = new URL("/authorize/inkeep", `${normalizeBase(base)}/`);
+  const url = new URL("/authorize", `${normalizeBase(base)}/`);
   url.searchParams.set("code_challenge", input.challenge);
   url.searchParams.set("redirect_uri", input.redirectUri);
   url.searchParams.set("name", input.name.slice(0, 100));

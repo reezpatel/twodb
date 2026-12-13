@@ -6,9 +6,14 @@ import { pkcePair } from "../src/auth/console.js";
 describe("Inkeep extension Console auth", () => {
   it("constructs the consent URL with PKCE and an exact extension redirect", () => {
     const url = new URL(authorizationUrl("https://console.example", { challenge: "a".repeat(43), redirectUri: "https://extension.chromiumapp.org/", name: "Chrome" }));
-    assert.equal(url.pathname, "/authorize/inkeep");
+    assert.equal(url.pathname, "/authorize");
     assert.equal(url.searchParams.get("code_challenge"), "a".repeat(43));
     assert.equal(url.searchParams.get("redirect_uri"), "https://extension.chromiumapp.org/");
+  });
+  it("does not construct a plugin-specific authorization path", () => {
+    const url = new URL(authorizationUrl("https://console.example", { challenge: "a".repeat(43), redirectUri: "https://extension.chromiumapp.org/", name: "Chrome" }));
+    assert.equal(url.pathname, "/authorize");
+    assert.equal(url.searchParams.get("pluginIds"), null, "server preserves the Inkeep default scope for this client");
   });
   it("accepts only the expected redirect and returns its code", () => {
     const redirect = "https://extension.chromiumapp.org/";
