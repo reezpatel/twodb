@@ -40,4 +40,19 @@ export async function packageExtension(root = import.meta.dirname, version = pro
   console.log(`${file} (${bytes.length} bytes; ${files.length} files)`);
   return file;
 }
+export async function verifyDeterministicPackage(root = import.meta.dirname, version = process.env.RELEASE_VERSION) {
+  if (!version) throw new Error("RELEASE_VERSION is required for reproducibility verification");
+  const { build } = await import("./build.mjs");
+  const { createHash } = await import("node:crypto");
+  process.env.RELEASE_VERSION = version;
+  await build();
+  const firstPath = await packageExtension(root, version);
+  const first = createHash("sha256").update(await fs.readFile(firstPath)).digest("hex");
+  await build();
+  const secondPath = await packageExtension(root, version);
+  const second = createHash("sha256").update(await fs.readFile(secondPath)).digest("hex");
+  if (first !== second) throw new Error("Extension ZIP is not reproducible");
+  await fs.writeFile(`${firstPath}.sha256`, `${second}  ${path.basename(secondPath)}\n`);
+  console.log(`Verified reproducible extension ZIP: ${second}`);
+}
 if (process.argv[1] && path.resolve(process.argv[1]) === path.join(import.meta.dirname, "package.mjs")) await packageExtension();

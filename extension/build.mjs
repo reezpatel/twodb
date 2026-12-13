@@ -4,6 +4,9 @@ import path from "node:path";
 
 export const root = import.meta.dirname;
 export const manifest = JSON.parse(await fs.readFile(path.join(root, "manifest.json"), "utf8"));
+// Release builds may inject the current tag so the source package can remain stable
+// between runtime changes; CI passes RELEASE_VERSION only when publishing.
+if (process.env.RELEASE_VERSION) manifest.version = process.env.RELEASE_VERSION;
 const common = { bundle: true, packages: "bundle", format: "esm", platform: "browser", target: "chrome110", jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, sourcemap: false, minify: false, logLevel: "info" };
 
 export async function buildCss() {

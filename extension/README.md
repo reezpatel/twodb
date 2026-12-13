@@ -14,7 +14,7 @@ pnpm --filter @twodb/inkeep-extension test
 node extension/package.mjs
 ```
 
-Load `extension/dist/` through `chrome://extensions` → **Developer mode** → **Load unpacked**, or unzip the generated `extension/inkeep-extension-<version>.zip` and load its contents. Release ZIPs contain only runtime files and are reproducible: sorted entries, normalized modes, fixed timestamps, and deterministic icons. Each GitHub Release includes a `.zip.sha256` checksum.
+Load `extension/dist/` through `chrome://extensions` → **Developer mode** → **Load unpacked**, or unzip the generated `extension/inkeep-extension-<version>.zip` and load its contents. Release ZIPs contain only runtime files and are reproducible: sorted entries, normalized modes, fixed timestamps, and deterministic icons. Release builds inject `RELEASE_VERSION` into the generated MV3 manifest, so a changed public-client endpoint or dependency can release a matching ZIP without editing the source manifest version. Each GitHub Release includes a `.zip.sha256` checksum.
 
 ## Configure Console
 
