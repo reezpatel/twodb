@@ -1,4 +1,4 @@
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 
 export const DEFAULT_SWATCHES = ["#ffffff", "#fde68a", "#fecaca", "#fed7aa", "#bbf7d0", "#bfdbfe", "#ddd6fe", "#fbcfe8", "#e2e8f0"];
 

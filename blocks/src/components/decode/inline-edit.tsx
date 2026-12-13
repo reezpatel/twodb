@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Pencil } from "lucide-react";
-import { Button } from "../ui/button/button";
-import { Input } from "../ui/form/input";
+import { Button } from "../design-elements/atoms/button/button";
+import { Input } from "../design-elements/atoms/input/input";
 import { cn } from "../../lib/utils";
 
 const textSizeClass = { title: "text-[18px] font-semibold", subtitle: "mt-0.5 text-[13px] text-ink-muted" } as const;

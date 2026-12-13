@@ -11,7 +11,7 @@ export function isLargeViewport(): boolean {
 
 /**
  * Re-renders when the viewport crosses the lg breakpoint, so shell panels
- * (Sidebar, NavSidebar) can swap between docked (push) and floating
+ * Responsive panels (SidePanel / Sidebar) can swap between docked (push) and floating
  * (overlay/sheet) behavior without remounting.
  */
 export function useLargeViewport(): boolean {

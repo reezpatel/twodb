@@ -1,8 +1,12 @@
 // UI primitives
 export { ThemeCatalog } from "./theme/ThemeCatalog";
+export { ColorCatalog } from "./theme/ColorCatalog";
+export { TypographyCatalog } from "./theme/TypographyCatalog";
 export { NEUTRAL_STEPS } from "./theme/tokens";
 export { cn } from "./lib/utils";
-export { Button, buttonVariants, type ButtonProps } from "./components/ui/button/button";
+export { Button, buttonVariants, type ButtonProps } from "./components/design-elements/atoms/button/button";
+export { ButtonGroup, buttonGroupVariants, type ButtonGroupProps } from "./components/design-elements/atoms/button-group/button-group";
+export { CodeBlock, codeBlockVariants, type CodeBlockProps, type CodeLanguage } from "./components/design-elements/atoms/code-block/code-block";
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "./components/ui/card/card";
 export { Chip, chipVariants, CHIP_ZONES, CHIP_TONES, type ChipZone, type ChipTone } from "./components/ui/chip/chip";
 export {
@@ -19,7 +23,7 @@ export {
 } from "./components/ui/dialog/dialog";
 export { Checkbox } from "./components/ui/form/checkbox";
 export { SpacePicker, type SpaceOption, type SpacePickerProps } from "./components/ui/space-picker/space-picker";
-export { Input } from "./components/ui/form/input";
+export { Input } from "./components/design-elements/atoms/input/input";
 export { Label } from "./components/ui/form/label";
 export { RadioGroup, RadioGroupItem } from "./components/ui/form/radio-group";
 export { Switch } from "./components/ui/form/switch";
@@ -51,11 +55,34 @@ export { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs/t
 export { PluginSurface, AppShell, AppShellBody, AppShellMain, AppShellHeader, AppShellContent } from "./components/appshell/shell/shell";
 export { useLargeViewport, isLargeViewport, LARGE_VIEWPORT_QUERY } from "./components/appshell/use-large-viewport";
 export { IconRail, IconRailSpacer, IconRailItem } from "./components/appshell/nav/icon-rail";
-export { NavItem, NavSection, type NavGroupData, type NavItemData } from "./components/appshell/nav/nav-item";
-export { NavSidebar } from "./components/appshell/nav/nav-sidebar";
-export { NavSidebarToggle } from "./components/appshell/nav/nav-sidebar-toggle";
-export { WorkspaceSwitcher } from "./components/appshell/nav/workspace-switcher";
-export { Sidebar, SidebarHeader, SidebarContent, SidebarSection } from "./components/appshell/sidebar/sidebar";
+export { SidePanel, SidePanelHeader, SidePanelContent, SidePanelSection, type SidePanelProps } from "./components/compounds/panel";
+export {
+  Sidebar,
+  SidebarActions,
+  SidebarEmpty,
+  SidebarHeader,
+  SidebarHint,
+  SidebarItemList,
+  SidebarRow,
+  SidebarSearch,
+  SidebarSection,
+  SidebarTabs,
+  sidebarRowVariants,
+  type SidebarAction,
+  type SidebarDropPosition,
+  type SidebarHeaderProps,
+  type SidebarItem,
+  type SidebarItemListProps,
+  type SidebarItemVariant,
+  type SidebarProps,
+  type SidebarRowProps,
+  type SidebarSearchConfig,
+  type SidebarSectionData,
+  type SidebarSectionProps,
+  type SidebarStatusProps,
+  type SidebarTab,
+  type SidebarTabsProps,
+} from "./components/compounds/sidebar";
 export { StatusBar, StatusBarGroup, StatusBarItem, statusBarVariants } from "./components/appshell/status-bar/status-bar";
 // Chrome-like tab strip (closable/reorderable) — aliased to avoid clashing with ui Tabs.
 export { Tabs as TabStrip, type TabData, type TabsProps as TabStripProps } from "./components/appshell/tabs/tabs";
@@ -65,7 +92,7 @@ export {
   AgentWorkflow,
   ThinkingState,
   NestedReasoningBlock,
-  CodeBlock,
+  CodeBlock as AgentCodeBlock,
   TerminalCommand,
   FileDiff,
   StreamingText,
@@ -78,7 +105,6 @@ export {
 } from "./components/ai-code/ai-agent-response";
 export type { TraceNode, TraceNodeType, DetailLine, ToolDefinition, AgentPhase, DiffRow } from "./components/ai-code/ai-agent-response";
 export { FolderTree, type FolderNode, type FolderTreeProps } from "./components/ai-code/folder-tree";
-export { CanvasSidebar, type CanvasSidebarProps } from "./components/ai-code/canvas-sidebar";
 export { ThinkingBlock, type ThinkingBlockProps } from "./components/ai-code/thinking-block";
 export { ModelPicker, type ModelPickerProps, type ModelProvider, type ModelEntry } from "./components/ai-code/model-picker";
 export { MessageQueue, type MessageQueueProps, type QueuedMessage } from "./components/ai-code/message-queue";
@@ -99,12 +125,19 @@ export {
 } from "./components/ai-code/prompt-input";
 
 // Form / feedback primitives
-export { Select, selectVariants, type SelectProps } from "./components/ui/select/select";
+export {
+  Select,
+  selectVariants,
+  type SelectProps,
+  type SelectOption,
+  type SelectGroup,
+  type SelectItems,
+} from "./components/design-elements/atoms/select/select";
+export { NativeSelect, nativeSelectVariants, type NativeSelectProps } from "./components/design-elements/atoms/select/native-select";
 export { Field, fieldVariants, type FieldProps } from "./components/ui/field/field";
 export { Alert, alertVariants, type AlertProps } from "./components/ui/alert/alert";
 
 // Business: mail
-export { MailSidebar, type MailSidebarProps, type MailAccountOption, type MailFolderOption } from "./components/mail/mail-sidebar";
 export { MailLayout, type MailLayoutProps } from "./components/mail/mail-layout";
 export { MailMessageList, type MailMessageListProps, type MailMessageSummary } from "./components/mail/mail-message-list";
 export { MailMessageView, type MailMessageViewProps } from "./components/mail/mail-message-view";
@@ -120,7 +153,7 @@ export {
 } from "./components/mail/mail-forms";
 
 // Business: calendar
-export { CalendarSidebar, type CalendarSidebarProps, type CalendarSummary } from "./components/calendar/calendar-sidebar";
+export type { CalendarSummary } from "./components/calendar/calendar-types";
 export { CalendarLayout, type CalendarLayoutProps } from "./components/calendar/calendar-layout";
 export { EventAgenda, type EventAgendaProps, type AgendaEvent } from "./components/calendar/event-agenda";
 export { EventEditor, type EventEditorProps, type EventDraft } from "./components/calendar/event-editor";
@@ -138,7 +171,7 @@ export { formatFileSize, relativeTime } from "./lib/format";
 // Business: drive
 export * from "./components/drive/drive-types";
 export { FileGlyph, type FileGlyphProps } from "./components/drive/file-glyph";
-export { DriveSidebar, type DriveSidebarProps, type DriveView } from "./components/drive/drive-sidebar";
+export type { DriveView } from "./components/drive/drive-types";
 export { DriveFileList, type DriveFileListProps } from "./components/drive/drive-file-list";
 export { DriveFileGrid, type DriveFileGridProps } from "./components/drive/drive-file-grid";
 export { DriveRecentFiles } from "./components/drive/drive-recent-files";
@@ -166,7 +199,7 @@ export {
 // Popover + JSON
 export { Popover, PopoverTrigger, PopoverAnchor, PopoverContent, popoverContentVariants, type PopoverContentProps } from "./components/ui/popover/popover";
 export { JsonEditor, JsonView, type JsonEditorProps } from "./components/ui/json/json-editor";
-export { inputVariants, type InputProps } from "./components/ui/form/input";
+export { inputVariants, type InputProps } from "./components/design-elements/atoms/input/input";
 export { textareaVariants, type TextareaProps } from "./components/ui/form/textarea";
 
 // Business: workflow
@@ -291,7 +324,7 @@ export { TerminalLog, ExecOutput, type TerminalLine, type TerminalLogProps } fro
 export {
   HeroCard,
   SummaryCard,
-  Panel,
+  Panel as DispatchPanel,
   RecentList,
   QuickActions,
   CapacityNote,
@@ -305,7 +338,6 @@ export { TagInput, type TagInputProps } from "./components/ui/tag-input/tag-inpu
 export { FilterChipBar, type FilterChipBarProps, type FilterChipOption } from "./components/ui/filter-chips/filter-chips";
 export { FileDropzone, type FileDropzoneProps } from "./components/ui/file-dropzone/file-dropzone";
 export { DescriptionList, type DescriptionItem } from "./components/ui/description-list/description-list";
-export { SidebarPanel, SidebarRow, sidebarRowVariants, type SidebarRowProps } from "./components/ui/sidebar-panel/sidebar-panel";
 export { PageToolbar, type PageToolbarProps } from "./components/ui/page-toolbar/page-toolbar";
 export { PinCard, PinGrid, type PinCardData, type PinCardProps, type PinGridProps, type PinHero } from "./components/inkeep/pin-card";
 export { BookmarkRow, type BookmarkRowData } from "./components/inkeep/bookmark-row";
@@ -328,24 +360,13 @@ export {
 // Layer-derived
 
 export {
-  SessionRow,
   SessionMarkerBadge,
   SessionStatusBadge,
-  SessionGroup,
-  SidebarHint,
-  SidebarScroll,
-  SidebarEmpty,
-  AgentGroup,
-  SidebarFrame,
   SESSION_MARKERS,
-  type SessionRowData,
-  type SessionRowProps,
   type SessionMarkerId,
   type SessionRunStatus,
-  type SessionGroupAction,
-  type AgentRowData,
-  type SidebarFrameProps,
-} from "./components/decode/session-sidebar";
+  type SessionMarkerDef,
+} from "./components/decode/session-badges";
 
 // Twodoo-derived
 export { PriorityFlag, TaskCheck, TaskRow, type TaskPriority, type TaskRowData, type TaskRowProps, type TaskCheckProps } from "./components/twodoo/task-parts";
@@ -357,20 +378,7 @@ export { ListCard, type ListCardProps } from "./components/twodoo/list-card";
 export { TaskDetailShell, TaskMetaRow, PriorityPicker, ChecklistEditor, type ChecklistEditorProps, type ChecklistEntry } from "./components/twodoo/task-detail";
 
 // Toodle-derived
-export {
-  ChatSidebar,
-  ChatSidebarAction,
-  ChatSection,
-  ChatEmptyRow,
-  ChatRow,
-  ChatListTabs,
-  ChannelAvatar,
-  DirectAvatar,
-  PresenceDot,
-  type ChatSidebarProps,
-  type ChatListTab,
-  type PresenceStatus,
-} from "./components/toodle/chat-sidebar";
+export { ChatListTabs, ChannelAvatar, DirectAvatar, PresenceDot, type ChatListTab, type PresenceStatus } from "./components/toodle/chat-navigation-parts";
 export { ReplyPreview, AttachmentChip, ReactionChip, NotificationItem, PickerField, type ChatNotificationData } from "./components/toodle/chat-parts";
 
 // Layer-derived
@@ -382,7 +390,6 @@ export { SectionToggle, type SectionToggleProps } from "./components/ui/section-
 export { FloatingPanel, floatingPanelVariants, type FloatingPanelProps } from "./components/ui/floating-panel/floating-panel";
 export { ColorSwatches, DEFAULT_SWATCHES, type ColorSwatchesProps } from "./components/layer/color-swatches";
 export { ZoomControls, type ZoomControlsProps } from "./components/layer/zoom-controls";
-export { SidebarGroupLabel } from "./components/ui/sidebar-panel/sidebar-panel";
 
 // Tactick-derived
 export { Picker, PopoverBox, PickerTrigger, type PickerOption, type PickerProps } from "./components/tactick/picker";
@@ -451,7 +458,15 @@ export { DecodeFileDiff, type DecodeFileDiffProps, type DiffLine, type DiffHunk 
 export { FileTree, type FileTreeItem, type FileTreeProps } from "./components/decode/file-tree";
 export { AgentTrace, formatMs, type AgentTraceProps, type SpanKind, type SpanStatus, type TraceSpan } from "./components/decode/agent-trace";
 export { PlanList, PlanCount, PlanProgress, type PlanListProps, type PlanStep, type PlanStepStatus } from "./components/decode/plan-list";
-export { Orb, mountOrb, VARIANTS as ORB_VARIANTS, type OrbLook, type OrbState, type OrbVariant, type OrbOptions } from "./components/decode/thinking-orbs";
+export {
+  Orb,
+  mountOrb,
+  VARIANTS as ORB_VARIANTS,
+  type OrbLook,
+  type OrbState,
+  type OrbVariant,
+  type OrbOptions,
+} from "./components/design-elements/atoms/thinking-orb/thinking-orb";
 export { InlineEdit } from "./components/decode/inline-edit";
 
 // Marketing / landing-site primitives

@@ -1,9 +1,9 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../../lib/utils";
-import { Input } from "../form/input";
+import { Input } from "../../design-elements/atoms/input/input";
 import { Label } from "../form/label";
-import { Select } from "../select/select";
+import { Select } from "../../design-elements/atoms/select/select";
 import { Textarea } from "../form/textarea";
 
 const fieldVariants = cva("grid", {

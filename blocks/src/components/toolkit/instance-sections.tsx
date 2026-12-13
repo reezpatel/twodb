@@ -2,15 +2,15 @@ import * as React from "react";
 import { Loader2, Play, Plus, Trash2, Wrench } from "lucide-react";
 import { Alert } from "../ui/alert/alert";
 import { Badge } from "../ui/badge/badge";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { Field } from "../ui/field/field";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 import { Switch } from "../ui/form/switch";
 import { Label } from "../ui/form/label";
 import { IconButton } from "../ui/icon-button/icon-button";
 import { JsonView } from "../ui/json/json-editor";
 import { ExpandableItem, ItemList, ListItem } from "../ui/list/list";
-import { Select } from "../ui/select/select";
+import { Select } from "../design-elements/atoms/select/select";
 import { StatusDot } from "../analytics/stat-widget";
 
 /* ---------- Tools ---------- */
@@ -98,14 +98,7 @@ function InstanceToolsList({ tools, onRun }: InstanceToolsListProps) {
                       }
                     >
                       {spec.type === "enum" && spec.options ? (
-                        <Select size="sm" value={params[key] ?? ""} onChange={(e) => setParams({ ...params, [key]: e.target.value })}>
-                          <option value="">—</option>
-                          {spec.options.map((o) => (
-                            <option key={o} value={o}>
-                              {o}
-                            </option>
-                          ))}
-                        </Select>
+                        <Select size="sm" value={params[key] ?? ""} onValueChange={(v) => setParams({ ...params, [key]: v })} options={[{ value: "", label: "—" }, ...spec.options.map((o) => ({ value: o, label: o }))]} />
                       ) : (
                         <Input size="sm" font="mono" value={params[key] ?? ""} placeholder={spec.type} onChange={(e) => setParams({ ...params, [key]: e.target.value })} />
                       )}

@@ -56,7 +56,9 @@ under `partials/`, it belongs in a hook instead.
 ## What already lives here (carried forward from the old monolith)
 
 - `components/ui/*` — button, card, chip, dialog, form controls, tabs
-- `components/appshell/*` — shell, icon rail, nav sidebar, tabs, status bar —
+- `components/appshell/*` — shell, icon rail, tabs, status bar —
+- `components/compounds/sidebar/*` — the only plugin left-navigation compound
+- `components/compounds/panel/*` — generic left/right inspector panel frame —
   this is the base the ecosystem's tabs/pane runtime (`core-runtime/shell`)
   builds on top of.
 - `components/ai-code/*` — carried as-is for now; apps that don't need it

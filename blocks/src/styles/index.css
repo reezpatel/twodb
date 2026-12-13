@@ -18,15 +18,26 @@
 
 :root,
 [data-theme="light"] {
-  --paper: #f2efe8;
-  --paper-grid: #e3dfd5;
-  --stone: #eeebe2;
-  --stone-hatch: #c9bfae;
-  --ink: #1f1d1a;
-  --ink-muted: #5f5b54;
+  --paper: var(--elevation-1);
+  /* Elevation ramp: 1 = base canvas, 6 = highest raised surface */
+  --elevation-1: #e4e4e7;
+  --elevation-2: #ebebee;
+  --elevation-3: #f2f2f4;
+  --elevation-4: #f7f7f8;
+  --elevation-5: #fbfbfb;
+  --elevation-6: #ffffff;
+
+  --paper-grid: var(--neutral-300);
+  --stone: var(--elevation-3);
+  --stone-hatch: var(--neutral-400);
+  --ink: var(--neutral-900);
+  --ink-muted: var(--neutral-600);
+  /* Disabled controls */
+  --disabled: var(--neutral-200);
+  --disabled-foreground: var(--neutral-400);
   /* Neutral (no warm tint) muted text — used for sidebar/nav chrome instead of ink-muted */
-  --muted-foreground: #6b6b6b;
-  --outline: #ddd5c4;
+  --muted-foreground: var(--neutral-600);
+  --outline: var(--neutral-300);
   --ion: #a9c1e8;
   --ion-deep: #4f63ad;
   --tritium: #a8d8b9;
@@ -35,25 +46,25 @@
   --glow: #f6d77a;
   --pin: #c8323f;
   /* Neutral ramp: 50–500 surfaces/borders; 600–950 foregrounds (11 steps, 10 intervals). */
-  --neutral-50: #f8f6f1;
-  --neutral-100: #f2efe8;
-  --neutral-200: #eeebe2;
-  --neutral-300: #e3dfd5;
-  --neutral-400: #ddd5c4;
-  --neutral-500: #c9bfae;
-  --neutral-600: #6b6b6b;
-  --neutral-700: #5f5b54;
-  --neutral-800: #3a3732;
-  --neutral-900: #1f1d1a;
-  --neutral-950: #141310;
-  --surface: var(--card);
-  --surface-muted: var(--stone);
+  --neutral-50: #fafafa;
+  --neutral-100: #f4f4f5;
+  --neutral-200: #e4e4e7;
+  --neutral-300: #d4d4d8;
+  --neutral-400: #a1a1aa;
+  --neutral-500: #71717a;
+  --neutral-600: #52525b;
+  --neutral-700: #3f3f46;
+  --neutral-800: #27272a;
+  --neutral-900: #18181b;
+  --neutral-950: #09090b;
+  --surface: var(--elevation-2);
+  --surface-muted: var(--elevation-3);
   --outline-strong: var(--stone-hatch);
 
   /* Card surface: same as stone in light, overridden to a neutral gray in dark */
-  --card: var(--stone);
+  --card: var(--elevation-2);
   /* Popover/menu surface: a touch lighter than stone so floating panels read as raised, not flat */
-  --popover: #f8f6f1;
+  --popover: var(--elevation-5);
 
   /* User-message bubble tint — light equals the previous `bg-primary/15` (ink @15%). */
   --bubble: color-mix(in oklab, var(--ink) 15%, transparent);
@@ -87,12 +98,23 @@
    * lavender-tinted foreground, and the Oldworld accent family
    * (lavender/magenta/orange/green/blue/red) instead of warm tints.
    */
-  --paper: oklch(0.178 0 0);
+  --paper: var(--elevation-1);
+  /* Elevation ramp: 1 = base canvas, 6 = highest raised surface */
+  --elevation-1: oklch(0.178 0 0);
+  --elevation-2: oklch(0.196 0 0);
+  --elevation-3: oklch(0.244 0 0);
+  --elevation-4: oklch(0.27 0.003 286);
+  --elevation-5: oklch(0.306 0.005 286.1);
+  --elevation-6: oklch(0.34 0.006 286.1);
+
   --paper-grid: oklch(0.27 0.005 286);
-  --stone: oklch(0.244 0 0);
+  --stone: var(--elevation-3);
   --stone-hatch: oklch(0.306 0.005 286.1);
   --ink: oklch(0.833 0.009 301.3);
   --ink-muted: oklch(0.698 0.015 299.7);
+  /* Disabled controls */
+  --disabled: oklch(0.244 0 0);
+  --disabled-foreground: oklch(0.45 0.01 290);
   /* Neutral muted text for sidebar/nav chrome */
   --muted-foreground: oklch(0.698 0.015 299.7);
   --outline: oklch(0.27 0.005 286);
@@ -117,9 +139,9 @@
   --neutral-950: oklch(0.13 0 0);
 
   /* Card surface: legacy card (one step above background) */
-  --card: oklch(0.196 0 0);
+  --card: var(--elevation-2);
   /* Popover/menu surface: legacy popover — same as card */
-  --popover: oklch(0.196 0 0);
+  --popover: var(--elevation-5);
 
   --destructive: oklch(0.731 0.131 359.7);
   --destructive-foreground: oklch(0.187 0 0);
@@ -138,8 +160,8 @@
    *   outline-strong = legacy secondary                 (oklch .306)
    *   bubble         = legacy `bg-primary/15` (lavender primary @15%)
    */
-  --surface: oklch(0.196 0 0);
-  --surface-muted: oklch(0.244 0 0);
+  --surface: var(--elevation-2);
+  --surface-muted: var(--elevation-3);
   --outline-strong: oklch(0.306 0.005 286.1);
   --bubble: color-mix(in oklab, oklch(0.734 0.067 295.7) 15%, transparent);
 }
@@ -147,12 +169,23 @@
 /* Follow the OS when no explicit theme is set */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: oklch(0.178 0 0);
+    --paper: var(--elevation-1);
+    /* Elevation ramp: 1 = base canvas, 6 = highest raised surface */
+    --elevation-1: oklch(0.178 0 0);
+    --elevation-2: oklch(0.196 0 0);
+    --elevation-3: oklch(0.244 0 0);
+    --elevation-4: oklch(0.27 0.003 286);
+    --elevation-5: oklch(0.306 0.005 286.1);
+    --elevation-6: oklch(0.34 0.006 286.1);
+
     --paper-grid: oklch(0.27 0.005 286);
-    --stone: oklch(0.244 0 0);
+    --stone: var(--elevation-3);
     --stone-hatch: oklch(0.306 0.005 286.1);
     --ink: oklch(0.833 0.009 301.3);
     --ink-muted: oklch(0.698 0.015 299.7);
+    /* Disabled controls */
+    --disabled: oklch(0.244 0 0);
+    --disabled-foreground: oklch(0.45 0.01 290);
     --muted-foreground: oklch(0.698 0.015 299.7);
     --outline: oklch(0.27 0.005 286);
     --ion: oklch(0.66 0.05 300.5);
@@ -173,8 +206,8 @@
   --neutral-800: oklch(0.196 0 0);
   --neutral-900: oklch(0.178 0 0);
   --neutral-950: oklch(0.13 0 0);
-    --card: oklch(0.196 0 0);
-    --popover: oklch(0.196 0 0);
+    --card: var(--elevation-2);
+    --popover: var(--elevation-5);
     --destructive: oklch(0.731 0.131 359.7);
     --destructive-foreground: oklch(0.187 0 0);
     --success: oklch(0.749 0.058 156.9);
@@ -192,8 +225,8 @@
      *   outline-strong = legacy secondary                 (oklch .306)
      *   bubble         = legacy `bg-primary/15` (lavender primary @15%)
      */
-    --surface: oklch(0.196 0 0);
-    --surface-muted: oklch(0.244 0 0);
+    --surface: var(--elevation-2);
+    --surface-muted: var(--elevation-3);
     --outline-strong: oklch(0.306 0.005 286.1);
     --bubble: color-mix(in oklab, oklch(0.734 0.067 295.7) 15%, transparent);
   }
@@ -243,6 +276,14 @@
   /* semantic aliases so existing utility names keep working */
   --color-background: var(--paper);
   --color-foreground: var(--ink);
+  --color-elevation-1: var(--elevation-1);
+  --color-elevation-2: var(--elevation-2);
+  --color-elevation-3: var(--elevation-3);
+  --color-elevation-4: var(--elevation-4);
+  --color-elevation-5: var(--elevation-5);
+  --color-elevation-6: var(--elevation-6);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--ink);
   --color-popover: var(--popover);

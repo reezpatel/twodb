@@ -1,4 +1,4 @@
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { Text } from "../ui/text/text";
 
 export interface McpDetailProps {

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "./card";
-import { Button } from "../button/button";
+import { Button } from "../../design-elements/atoms/button/button";
 
 const meta = {
   title: "Blocks/UI/Card",

@@ -1,11 +1,12 @@
 import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { MailAccountForm, MailComposeForm, MailSettingsForm, type MailAccountFormValue, type MailComposeValue } from "./mail-forms";
 import { MailLayout } from "./mail-layout";
 import { MailMessageList, type MailMessageSummary } from "./mail-message-list";
 import { MailMessageView } from "./mail-message-view";
-import { MailSidebar } from "./mail-sidebar";
+import { Sidebar } from "../compounds/sidebar";
+import { NativeSelect } from "../design-elements/atoms/select/native-select";
 
 const meta = {
   title: "Blocks/Business/Mail",
@@ -19,19 +20,26 @@ const messages: MailMessageSummary[] = [
   { id: "2", subject: "", sender: "noreply@example.com", date: "2025-05-02T08:30:00Z", status: "received" },
 ];
 
-function Sidebar({ folder, setFolder }: { folder: "inbox" | "sent"; setFolder: (f: "inbox" | "sent") => void }) {
+function MailNav({ folder, setFolder }: { folder: "inbox" | "sent"; setFolder: (f: "inbox" | "sent") => void }) {
   return (
-    <MailSidebar
+    <Sidebar
       title="TwoMail"
-      tagline="Your mail, in one place."
-      accounts={[{ id: "a", name: "Work" }, { id: "b", name: "Personal" }]}
-      accountId="a"
-      onAccountChange={() => {}}
-      folders={[{ id: "inbox", label: "Inbox" }, { id: "sent", label: "Sent / delivery status" }]}
-      folder={folder}
-      onFolderChange={setFolder}
-      onConnect={() => {}}
-      onSettings={() => {}}
+      toolbar={
+        <NativeSelect aria-label="Account" size="sm" defaultValue="a">
+          <option value="a">Work</option>
+          <option value="b">Personal</option>
+        </NativeSelect>
+      }
+      items={[
+        { id: "inbox", label: "Inbox" },
+        { id: "sent", label: "Sent / delivery status" },
+      ]}
+      activeId={folder}
+      onSelect={(item) => setFolder(item.id as "inbox" | "sent")}
+      footerItems={[
+        { id: "connect", label: "Connect account" },
+        { id: "settings", label: "Settings" },
+      ]}
     />
   );
 }
@@ -44,13 +52,24 @@ export const Inbox: Story = {
     return (
       <div className="h-[560px]">
         <MailLayout
-          sidebar={<Sidebar folder={folder} setFolder={setFolder} />}
+          sidebar={<MailNav folder={folder} setFolder={setFolder} />}
           title="Inbox"
-          actions={<><Button variant="secondary">Sync inbox</Button><Button>Compose</Button></>}
+          actions={
+            <>
+              <Button variant="secondary">Sync inbox</Button>
+              <Button>Compose</Button>
+            </>
+          }
         >
           <div className="grid gap-6 md:grid-cols-[1fr_1.5fr]">
             <MailMessageList messages={messages} selectedId={sel} onSelect={setSel} footer="Latest 100 stored messages shown." />
-            <MailMessageView subject={m.subject} sender={m.sender} recipient="me@example.com" status={m.status} text={"Hello,\n\nPlease find the report attached."} />
+            <MailMessageView
+              subject={m.subject}
+              sender={m.sender}
+              recipient="me@example.com"
+              status={m.status}
+              text={"Hello,\n\nPlease find the report attached."}
+            />
           </div>
         </MailLayout>
       </div>
@@ -61,7 +80,7 @@ export const Inbox: Story = {
 export const Empty: Story = {
   render: () => (
     <div className="h-[400px]">
-      <MailLayout sidebar={<Sidebar folder="inbox" setFolder={() => {}} />} title="Inbox" notice="Inbox synced.">
+      <MailLayout sidebar={<MailNav folder="inbox" setFolder={() => {}} />} title="Inbox" notice="Inbox synced.">
         <MailMessageList messages={[]} onSelect={() => {}} emptyText="No messages. Connect an account and sync its inbox." />
       </MailLayout>
     </div>
@@ -71,7 +90,7 @@ export const Empty: Story = {
 export const Loading: Story = {
   render: () => (
     <div className="h-[300px]">
-      <MailLayout sidebar={<Sidebar folder="inbox" setFolder={() => {}} />} title="Inbox" error="IMAP login failed.">
+      <MailLayout sidebar={<MailNav folder="inbox" setFolder={() => {}} />} title="Inbox" error="IMAP login failed.">
         <MailMessageList messages={[]} loading onSelect={() => {}} />
       </MailLayout>
     </div>
@@ -80,7 +99,17 @@ export const Loading: Story = {
 
 export const AccountForm: Story = {
   render: () => {
-    const [v, setV] = React.useState<MailAccountFormValue>({ spaceId: "s1", name: "", address: "", username: "", password: "", imapHost: "", smtpHost: "", smtpSecure: true, smtpPort: 465 });
+    const [v, setV] = React.useState<MailAccountFormValue>({
+      spaceId: "s1",
+      name: "",
+      address: "",
+      username: "",
+      password: "",
+      imapHost: "",
+      smtpHost: "",
+      smtpSecure: true,
+      smtpPort: 465,
+    });
     return (
       <div className="p-6">
         <MailAccountForm value={v} onChange={setV} spaces={[{ id: "s1", name: "Personal" }]} onSubmit={() => {}} onClose={() => {}} />

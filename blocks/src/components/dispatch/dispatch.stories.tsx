@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { KeyRound, Play, Plus, Server, Activity } from "lucide-react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { Grid, Stack } from "../ui/layout/layout";
 import { CommandBlock } from "./command-block";
 import { CapacityNote, HeroCard, Panel, QuickActions, RecentList, SummaryCard } from "./overview";

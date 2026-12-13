@@ -24,13 +24,13 @@ import {
 import { AppShell, AppShellBody, AppShellMain, AppShellHeader, AppShellContent } from "./shell/shell";
 import { StatusBar, StatusBarGroup, StatusBarItem } from "./status-bar/status-bar";
 import { Tabs, type TabData } from "./tabs/tabs";
-import { Sidebar, SidebarHeader, SidebarContent, SidebarSection } from "./sidebar/sidebar";
+import { SidePanel, SidePanelHeader, SidePanelContent, SidePanelSection } from "../compounds/panel";
 import { IconRail, IconRailItem, IconRailSpacer } from "./nav/icon-rail";
-import { NavSidebar } from "./nav/nav-sidebar";
-import { NavSidebarToggle } from "./nav/nav-sidebar-toggle";
-import type { NavGroupData, NavItemData } from "./nav/nav-item";
+import { Sidebar, type SidebarItem, type SidebarSectionData } from "../compounds/sidebar";
+import { Button } from "../design-elements/atoms/button/button";
+import { PanelLeftClose } from "lucide-react";
 import { Dialog, DialogContent } from "../ui/dialog/dialog";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 import { Chip } from "../ui/chip/chip";
 
 const RAIL_SECTIONS = [
@@ -39,54 +39,56 @@ const RAIL_SECTIONS = [
   { id: "analytics", icon: Activity, label: "Analytics" },
 ];
 
-const NAV_GROUPS: NavGroupData[] = [
+const NAV_GROUPS: SidebarSectionData[] = [
   {
-    heading: "Workspace",
+    id: "workspace",
+    label: "Workspace",
     items: [
       {
         id: "projects",
-        title: "Projects",
-        icon: FolderKanban,
+        label: "Projects",
+        icon: <FolderKanban />,
         children: [
-          { id: "p-active", title: "Active", icon: Hash },
-          { id: "p-archived", title: "Archived", icon: Hash },
+          { id: "p-active", label: "Active", icon: <Hash /> },
+          { id: "p-archived", label: "Archived", icon: <Hash /> },
         ],
       },
-      { id: "calendar", title: "Calendar", icon: Calendar },
+      { id: "calendar", label: "Calendar", icon: <Calendar /> },
       {
         id: "team",
-        title: "Team",
-        icon: Users,
+        label: "Team",
+        icon: <Users />,
         children: [
-          { id: "t-design", title: "Designers", icon: Hash },
-          { id: "t-eng", title: "Engineering", icon: Hash },
-          { id: "t-product", title: "Product", icon: Hash },
+          { id: "t-design", label: "Designers", icon: <Hash /> },
+          { id: "t-eng", label: "Engineering", icon: <Hash /> },
+          { id: "t-product", label: "Product", icon: <Hash /> },
         ],
       },
       {
         id: "customers",
-        title: "Customers",
-        icon: Globe,
+        label: "Customers",
+        icon: <Globe />,
         children: [
-          { id: "c-enterprise", title: "Enterprise", icon: Hash },
-          { id: "c-smb", title: "SMB", icon: Hash },
+          { id: "c-enterprise", label: "Enterprise", icon: <Hash /> },
+          { id: "c-smb", label: "SMB", icon: <Hash /> },
         ],
       },
-      { id: "finance", title: "Finance", icon: CreditCard },
+      { id: "finance", label: "Finance", icon: <CreditCard /> },
     ],
   },
   {
-    heading: "Developers",
+    id: "developers",
+    label: "Developers",
     items: [
-      { id: "api", title: "API keys", icon: Terminal },
-      { id: "webhooks", title: "Webhooks", icon: Blocks },
+      { id: "api", label: "API keys", icon: <Terminal /> },
+      { id: "webhooks", label: "Webhooks", icon: <Blocks /> },
     ],
   },
 ];
 
-const FOOTER_ITEMS: NavItemData[] = [
-  { id: "settings", title: "Settings", icon: Settings, shortcut: "⌘," },
-  { id: "logout", title: "Log out", icon: LogOut },
+const FOOTER_ITEMS: SidebarItem[] = [
+  { id: "settings", label: "Settings", icon: <Settings />, shortcut: "⌘," },
+  { id: "logout", label: "Log out", icon: <LogOut /> },
 ];
 
 const meta = {
@@ -108,7 +110,7 @@ export const Default: Story = {
     const [railActive, setRailActive] = React.useState("home");
     const [navOpen, setNavOpen] = React.useState(true);
     const [activeId, setActiveId] = React.useState("calendar");
-    const [workspace, setWorkspace] = React.useState("Acme Corp");
+    const workspace = "Acme Corp";
     const [searchOpen, setSearchOpen] = React.useState(false);
     const [tabs, setTabs] = React.useState<TabData[]>([
       { value: "reactor", label: "reactor.ts", attention: "warning", icon: FileCode2 },
@@ -158,16 +160,13 @@ export const Default: Story = {
             <IconRailItem icon={Settings} label="Settings" />
           </IconRail>
 
-          <NavSidebar
+          <Sidebar
+            title="Workspace"
             open={navOpen}
-            workspaces={["Acme Corp", "Personal Workspace", "Client Sandbox"]}
-            activeWorkspace={workspace}
-            onWorkspaceChange={setWorkspace}
-            onCreateWorkspace={() => {}}
-            groups={NAV_GROUPS}
+            sections={NAV_GROUPS}
             footerItems={FOOTER_ITEMS}
             activeId={activeId}
-            onSelect={handleSelect}
+            onSelect={(item) => handleSelect(item.id)}
           />
 
           <AppShellMain>
@@ -175,7 +174,9 @@ export const Default: Story = {
               <div className="flex h-full flex-col">
                 <AppShellHeader className="justify-between">
                   <div className="flex items-center gap-2">
-                    <NavSidebarToggle open={navOpen} onToggle={() => setNavOpen((o) => !o)} />
+                    <Button variant="ghost" size="iconSm" aria-label="Toggle navigation" onClick={() => setNavOpen((o) => !o)}>
+                      <PanelLeftClose />
+                    </Button>
                     <span className="text-ink-muted font-normal">{workspace}</span>
                     <span className="text-ink-muted">/</span>
                     <span className="capitalize">{activeId.replace(/-/g, " ")}</span>
@@ -207,19 +208,19 @@ export const Default: Story = {
             </Tabs>
           </AppShellMain>
 
-          <Sidebar side="right">
-            <SidebarHeader>Legend</SidebarHeader>
-            <SidebarContent>
-              <SidebarSection title="Zones">
+          <SidePanel side="right">
+            <SidePanelHeader>Legend</SidePanelHeader>
+            <SidePanelContent>
+              <SidePanelSection title="Zones">
                 <Chip zone="ion" selected>
                   Ion beam
                 </Chip>
                 <Chip zone="tritium">Tritium target</Chip>
                 <Chip zone="transmute">Transmutation</Chip>
                 <Chip zone="materials">Materials testing</Chip>
-              </SidebarSection>
-            </SidebarContent>
-          </Sidebar>
+              </SidePanelSection>
+            </SidePanelContent>
+          </SidePanel>
         </AppShellBody>
 
         <StatusBar tone="neutral">

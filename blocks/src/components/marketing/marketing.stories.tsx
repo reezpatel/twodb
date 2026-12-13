@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { NotebookPen, Bookmark, HardDrive, Mic, Code2 } from "lucide-react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { Section, Container } from "./section";
 import { Eyebrow, Display, Lede, SectionHeading } from "./typography";
 import { Placeholder } from "./placeholder";

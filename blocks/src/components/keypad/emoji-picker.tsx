@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { Button } from "../ui/button/button";
-import { Input } from "../ui/form/input";
+import { Button } from "../design-elements/atoms/button/button";
+import { Input } from "../design-elements/atoms/input/input";
 import { Grid, Stack } from "../ui/layout/layout";
 import { Text } from "../ui/text/text";
 

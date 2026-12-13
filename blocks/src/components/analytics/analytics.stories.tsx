@@ -8,7 +8,7 @@ import { ProviderLogo } from "../router/provider-logo";
 import { ProviderQuotaBoard } from "../router/provider-quota-board";
 import { ModelList } from "../router/model-list";
 import { DetailFooter, DetailNote, DetailRow, DetailSection } from "../router/detail-panel";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { CheckboxList } from "../ui/form/checkbox-list";
 import * as React from "react";
 

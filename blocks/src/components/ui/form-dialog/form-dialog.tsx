@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { Alert } from "../alert/alert";
-import { Button } from "../button/button";
+import { Button } from "../../design-elements/atoms/button/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../dialog/dialog";
 
 export interface FormDialogProps {

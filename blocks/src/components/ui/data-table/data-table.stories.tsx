@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Badge } from "../badge/badge";
-import { Button } from "../button/button";
+import { Button } from "../../design-elements/atoms/button/button";
 import { DataCell, DataRow, DataTable, TableCard, TableEmpty } from "./data-table";
 
 const meta = { title: "Blocks/UI/DataTable", parameters: { layout: "padded" } } satisfies Meta;

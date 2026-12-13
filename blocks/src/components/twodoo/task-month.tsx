@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cva } from "class-variance-authority";
 import { cn } from "../../lib/utils";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { IconButton } from "../ui/icon-button/icon-button";
 import type { TaskPriority } from "./task-parts";
 

@@ -1,7 +1,7 @@
 import { Braces, ChevronDown, Search } from "lucide-react";
 import * as React from "react";
-import { Button } from "../ui/button/button";
-import { Input } from "../ui/form/input";
+import { Button } from "../design-elements/atoms/button/button";
+import { Input } from "../design-elements/atoms/input/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover/popover";
 import type { VariableOption } from "./workflow-types";
 

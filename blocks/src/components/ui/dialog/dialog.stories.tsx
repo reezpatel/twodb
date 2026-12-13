@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription } from "./dialog";
-import { Button } from "../button/button";
+import { Button } from "../../design-elements/atoms/button/button";
 import { Label } from "../form/label";
-import { Input } from "../form/input";
+import { Input } from "../../design-elements/atoms/input/input";
 
 const meta = {
   title: "Blocks/UI/Dialog",

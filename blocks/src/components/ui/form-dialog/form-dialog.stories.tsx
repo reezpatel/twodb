@@ -1,8 +1,8 @@
 import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button } from "../button/button";
+import { Button } from "../../design-elements/atoms/button/button";
 import { Field } from "../field/field";
-import { Input } from "../form/input";
+import { Input } from "../../design-elements/atoms/input/input";
 import { FormDialog } from "./form-dialog";
 
 const meta = { title: "Blocks/UI/FormDialog", parameters: { layout: "centered" } } satisfies Meta;

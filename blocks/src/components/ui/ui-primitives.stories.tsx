@@ -2,7 +2,7 @@ import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Inbox, Trash2, Plus } from "lucide-react";
 import { Breadcrumbs } from "./breadcrumbs/breadcrumbs";
-import { Button } from "./button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { EmptyState } from "./empty-state/empty-state";
 import { IconButton } from "./icon-button/icon-button";
 import { Grid, Page, Stack } from "./layout/layout";

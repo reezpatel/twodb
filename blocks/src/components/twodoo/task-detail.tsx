@@ -3,7 +3,7 @@ import * as React from "react";
 import { cn } from "../../lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu/dropdown-menu";
 import { IconButton } from "../ui/icon-button/icon-button";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 import { PriorityFlag, TaskCheck, type TaskPriority } from "./task-parts";
 
 /** Right-hand detail panel frame: header (leading + close) and scrolling body. */

@@ -19,7 +19,9 @@ import {
   PromptInputHint,
   type PromptInputModel,
 } from "./prompt-input";
-import { CanvasSidebar } from "./canvas-sidebar";
+import { SidePanel, SidePanelContent, SidePanelHeader } from "../compounds/panel";
+import { Button } from "../design-elements/atoms/button/button";
+import { X } from "lucide-react";
 import { Chip } from "../ui/chip/chip";
 
 const meta = {
@@ -229,22 +231,30 @@ export const Default: Story = {
           </AppShellMain>
 
           {/* Right: canvas */}
-          <CanvasSidebar open={canvasOpen} onClose={() => setCanvasOpen(false)} title={selectedFile?.split("/").pop() ?? "Preview"} width={360}>
-            {selectedFile ? (
-              <div className="rounded-[8px] border border-outline bg-stone p-4">
-                <div className="font-mono text-[11px] text-muted-foreground">{selectedFile}</div>
-                <div className="mt-3 rounded-[6px] bg-ink p-3 font-mono text-[12px] leading-relaxed text-paper/90">
-                  {selectedFile.endsWith(".tsx")
-                    ? `export function ${selectedFile.split("/").pop()?.replace(".tsx", "")}() {\n  return (\n    <div>...</div>\n  );\n}`
-                    : selectedFile.endsWith(".css")
-                      ? `:root {\n  --paper: #f2efe8;\n}`
-                      : `# ${selectedFile.split("/").pop()}`}
+          <SidePanel side="right" open={canvasOpen} width={360} resizable={false}>
+            <SidePanelHeader>
+              <span className="min-w-0 flex-1 truncate">{selectedFile?.split("/").pop() ?? "Preview"}</span>
+              <Button variant="ghost" size="iconSm" aria-label="Close panel" onClick={() => setCanvasOpen(false)}>
+                <X />
+              </Button>
+            </SidePanelHeader>
+            <SidePanelContent>
+              {selectedFile ? (
+                <div className="rounded-[8px] border border-outline bg-stone p-4">
+                  <div className="font-mono text-[11px] text-muted-foreground">{selectedFile}</div>
+                  <div className="mt-3 rounded-[6px] bg-ink p-3 font-mono text-[12px] leading-relaxed text-paper/90">
+                    {selectedFile.endsWith(".tsx")
+                      ? `export function ${selectedFile.split("/").pop()?.replace(".tsx", "")}() {\n  return (\n    <div>...</div>\n  );\n}`
+                      : selectedFile.endsWith(".css")
+                        ? `:root {\n  --paper: #f2efe8;\n}`
+                        : `# ${selectedFile.split("/").pop()}`}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <p className="text-ink-muted">Select a file on the left to preview it here.</p>
-            )}
-          </CanvasSidebar>
+              ) : (
+                <p className="text-ink-muted">Select a file on the left to preview it here.</p>
+              )}
+            </SidePanelContent>
+          </SidePanel>
         </AppShellBody>
 
         <StatusBar tone="neutral">

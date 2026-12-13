@@ -1,6 +1,6 @@
 import { Check, Copy } from "lucide-react";
 import * as React from "react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 
 /** Readable, copyable shell command. */
 function CommandBlock({ command, copyLabel = "Copy command" }: { command: string; copyLabel?: string }) {

@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 import { cn } from "../../../lib/utils";
-import { Input, type InputProps } from "../form/input";
+import { Input, type InputProps } from "../../design-elements/atoms/input/input";
 
 export interface SearchInputProps extends Omit<InputProps, "type"> {}
 

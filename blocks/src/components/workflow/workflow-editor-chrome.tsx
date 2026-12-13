@@ -3,11 +3,12 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { ArrowLeft, Bot, Braces, GitBranch, Play, Save, Send, Unplug, Workflow as WorkflowIcon } from "lucide-react";
 import { Alert } from "../ui/alert/alert";
 import { Badge } from "../ui/badge/badge";
-import { Button } from "../ui/button/button";
-import { Input } from "../ui/form/input";
+import { Button } from "../design-elements/atoms/button/button";
+import { Input } from "../design-elements/atoms/input/input";
 import { IconButton } from "../ui/icon-button/icon-button";
 import { Stack } from "../ui/layout/layout";
-import { Select } from "../ui/select/select";
+import { Select } from "../design-elements/atoms/select/select";
+import { Sidebar } from "../compounds/sidebar";
 import type { WorkflowNodeKind } from "./workflow-types";
 
 /* ---------- Editor toolbar ---------- */
@@ -27,21 +28,36 @@ export interface WorkflowEditorToolbarProps {
   onRun: () => void;
 }
 
-function WorkflowEditorToolbar({ name, onNameChange, spaces, spaceId, onSpaceChange, draftVersion, publishedVersion, busy, onBack, onSave, onPublish, onRun }: WorkflowEditorToolbarProps) {
+function WorkflowEditorToolbar({
+  name,
+  onNameChange,
+  spaces,
+  spaceId,
+  onSpaceChange,
+  draftVersion,
+  publishedVersion,
+  busy,
+  onBack,
+  onSave,
+  onPublish,
+  onRun,
+}: WorkflowEditorToolbarProps) {
   return (
     <Stack as="header" direction="row" gap="md" align="center" divider="bottom" padding="md" className="min-h-16">
       <IconButton label="Back" onClick={onBack}>
         <ArrowLeft />
       </IconButton>
-      <Input appearance="bare" size="lg" span="md" className="font-semibold" value={name} onChange={(e) => onNameChange(e.target.value)} aria-label="Workflow name" />
+      <Input
+        appearance="bare"
+        size="lg"
+        span="md"
+        className="font-semibold"
+        value={name}
+        onChange={(e) => onNameChange(e.target.value)}
+        aria-label="Workflow name"
+      />
       <div className="w-40">
-        <Select size="sm" aria-label="Space" value={spaceId} onChange={(e) => onSpaceChange(e.target.value)}>
-          {spaces.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </Select>
+        <Select size="sm" aria-label="Space" value={spaceId} onValueChange={onSpaceChange} options={spaces.map((s) => ({ value: s.id, label: s.name }))} />
       </div>
       <Badge>
         Draft v{draftVersion}
@@ -74,17 +90,14 @@ const STEP_TYPES: { type: Exclude<WorkflowNodeKind, "trigger">; label: string; i
 
 function WorkflowStepPalette({ onAdd }: { onAdd: (type: Exclude<WorkflowNodeKind, "trigger">) => void }) {
   return (
-    <aside className="w-40 shrink-0 border-r border-outline bg-paper p-3">
-      <p className="mb-3 font-sans text-xs font-medium uppercase text-ink-muted">Add step</p>
-      <div className="grid gap-2">
-        {STEP_TYPES.map(({ type, label, icon: Icon }) => (
-          <Button key={type} variant="secondary" width="full" align="start" onClick={() => onAdd(type)}>
-            <Icon className="text-ink-muted" /> {label}
-          </Button>
-        ))}
-      </div>
-      <p className="mt-5 text-xs leading-5 text-ink-muted">Drag between handles to connect steps. Select a step to configure its input and output.</p>
-    </aside>
+    <Sidebar
+      title="Add step"
+      defaultWidth={160}
+      minWidth={160}
+      maxWidth={240}
+      items={STEP_TYPES.map(({ type, label, icon: Icon }) => ({ id: type, label, icon: <Icon />, onSelect: () => onAdd(type) }))}
+      footer={<p className="px-1 text-xs leading-5 text-ink-muted">Drag between handles to connect steps. Select a step to configure its input and output.</p>}
+    />
   );
 }
 
@@ -100,7 +113,11 @@ function WorkflowSidePanel({ width, ...props }: React.ComponentProps<"aside"> & 
 }
 
 function WorkflowErrorBar({ children }: { children: React.ReactNode }) {
-  return <Alert tone="danger" className="rounded-none border-x-0">{children}</Alert>;
+  return (
+    <Alert tone="danger" className="rounded-none border-x-0">
+      {children}
+    </Alert>
+  );
 }
 
 export { WorkflowEditorToolbar, WorkflowStepPalette, WorkflowSidePanel, WorkflowErrorBar };

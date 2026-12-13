@@ -3,7 +3,7 @@ import { AnimatePresence, Reorder, useDragControls, useReducedMotion } from "fra
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { ArrowUpToLine, CornerUpRight, GripVertical, MoreHorizontal, Trash2 } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 
 export interface QueuedMessage {
   id: string;

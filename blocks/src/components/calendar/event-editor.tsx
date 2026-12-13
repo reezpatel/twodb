@@ -1,9 +1,9 @@
 import * as React from "react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card/card";
 import { Field } from "../ui/field/field";
 import { Checkbox } from "../ui/form/checkbox";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 import { Label } from "../ui/form/label";
 import { Textarea } from "../ui/form/textarea";
 

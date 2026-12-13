@@ -2,7 +2,7 @@ import * as React from "react";
 import { ChevronsUpDown, Layers, Minus } from "lucide-react";
 import { cn } from "../../../lib/utils";
 import { Badge } from "../badge/badge";
-import { Button } from "../button/button";
+import { Button } from "../../design-elements/atoms/button/button";
 import { Checkbox } from "../form/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover/popover";
 

@@ -1,12 +1,12 @@
 import { Braces, ListPlus, Plus, Trash2 } from "lucide-react";
 import * as React from "react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { Checkbox } from "../ui/form/checkbox";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 import { Label } from "../ui/form/label";
 import { IconButton } from "../ui/icon-button/icon-button";
 import { JsonEditor } from "../ui/json/json-editor";
-import { Select } from "../ui/select/select";
+import { Select } from "../design-elements/atoms/select/select";
 
 /** Minimal JSON-schema shape the designer edits. */
 export interface SchemaNode {
@@ -30,13 +30,7 @@ const TYPES = [
 function TypeSelect({ value, onChange, withNull = true }: { value: string; onChange: (v: string) => void; withNull?: boolean }) {
   return (
     <div className="w-28">
-      <Select size="sm" value={value} onChange={(e) => onChange(e.target.value)}>
-        {TYPES.filter(([v]) => (withNull ? true : v !== "null" && v !== "array")).map(([v, label]) => (
-          <option key={v} value={v}>
-            {label}
-          </option>
-        ))}
-      </Select>
+      <Select size="sm" value={value} onValueChange={onChange} options={TYPES.filter(([v]) => (withNull ? true : v !== "null" && v !== "array")).map(([v, label]) => ({ value: v, label }))} />
     </div>
   );
 }

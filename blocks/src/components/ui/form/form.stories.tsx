@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Input } from "./input";
+import { Input } from "../../design-elements/atoms/input/input";
 import { Textarea } from "./textarea";
 import { Label } from "./label";
 import { Checkbox } from "./checkbox";
 import { RadioGroup, RadioGroupItem } from "./radio-group";
 import { Switch } from "./switch";
-import { Button } from "../button/button";
+import { Button } from "../../design-elements/atoms/button/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../card/card";
 
 const meta = {

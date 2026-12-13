@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { StatWidget } from "../analytics/stat-widget";
 import { QuotaConnectionEntry, type QuotaWindow } from "../analytics/quota-list";
 

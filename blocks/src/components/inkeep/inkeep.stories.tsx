@@ -1,13 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Plus } from "lucide-react";
 import * as React from "react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { DescriptionList } from "../ui/description-list/description-list";
 import { FileDropzone } from "../ui/file-dropzone/file-dropzone";
 import { FilterChipBar } from "../ui/filter-chips/filter-chips";
-import { IconButton } from "../ui/icon-button/icon-button";
 import { PageToolbar } from "../ui/page-toolbar/page-toolbar";
-import { SidebarPanel, SidebarRow } from "../ui/sidebar-panel/sidebar-panel";
+import { Sidebar as NavigationSidebar, SidebarRow } from "../compounds/sidebar";
 import { TagInput } from "../ui/tag-input/tag-input";
 import { BookmarkRow } from "./bookmark-row";
 import { FolderTreePanel, type FolderTreeNode } from "./folder-tree";
@@ -20,20 +19,66 @@ type Story = StoryObj<typeof meta>;
 
 const noop = () => {};
 const pins: PinCardData[] = [
-  { id: "1", title: "A great article", description: "Long-form piece about building tools.", tags: ["design", "tools"], hero: { kind: "none" }, href: "https://example.com", hostLabel: "example.com" },
-  { id: "2", title: "Demo reel", tags: [], hero: { kind: "video-placeholder" }, href: "https://video.example", hostLabel: "video.example", note: "Watch later" },
+  {
+    id: "1",
+    title: "A great article",
+    description: "Long-form piece about building tools.",
+    tags: ["design", "tools"],
+    hero: { kind: "none" },
+    href: "https://example.com",
+    hostLabel: "example.com",
+  },
+  {
+    id: "2",
+    title: "Demo reel",
+    tags: [],
+    hero: { kind: "video-placeholder" },
+    href: "https://video.example",
+    hostLabel: "video.example",
+    note: "Watch later",
+  },
   { id: "3", title: "Broken link", tags: [], hero: { kind: "none" }, hostLabel: "gone.example", failed: true, failedReason: "404" },
 ];
 
 export const Pins: Story = { render: () => <PinGrid pins={pins} emptyTitle="Nothing pinned" onOpen={noop} onEdit={noop} onDelete={noop} onRefresh={noop} /> };
-export const PinsEmpty: Story = { render: () => <PinGrid pins={[]} emptyTitle="Nothing pinned here yet." emptyAction={<Button size="sm">Pin your first link</Button>} onOpen={noop} onEdit={noop} onDelete={noop} /> };
+export const PinsEmpty: Story = {
+  render: () => (
+    <PinGrid
+      pins={[]}
+      emptyTitle="Nothing pinned here yet."
+      emptyAction={<Button size="sm">Pin your first link</Button>}
+      onOpen={noop}
+      onEdit={noop}
+      onDelete={noop}
+    />
+  ),
+};
 
 export const Bookmark: Story = {
-  render: () => <div className="max-w-xl"><BookmarkRow bookmark={{ id: "b", title: "Example", url: "https://example.com", hostLabel: "example.com" }} onEdit={noop} onDelete={noop} /></div>,
+  render: () => (
+    <div className="max-w-xl">
+      <BookmarkRow bookmark={{ id: "b", title: "Example", url: "https://example.com", hostLabel: "example.com" }} onEdit={noop} onDelete={noop} />
+    </div>
+  ),
 };
 
 export const Detail: Story = {
-  render: () => <div className="max-w-lg"><PinDetail pin={{ title: "A great article", description: "Summary text.", note: "remember", url: "https://example.com", site: "Example", status: "ready", tags: ["a", "b"], addedAt: "Jan 1, 2025" }} /></div>,
+  render: () => (
+    <div className="max-w-lg">
+      <PinDetail
+        pin={{
+          title: "A great article",
+          description: "Summary text.",
+          note: "remember",
+          url: "https://example.com",
+          site: "Example",
+          status: "ready",
+          tags: ["a", "b"],
+          addedAt: "Jan 1, 2025",
+        }}
+      />
+    </div>
+  ),
 };
 
 export const Preview: Story = {
@@ -53,7 +98,14 @@ export const Tags: Story = {
     return (
       <div className="grid max-w-md gap-4">
         <TagInput tags={tags} onChange={setTags} suggestions={["two", "three"]} />
-        <FilterChipBar options={[{ value: "a", label: "#a", count: 3 }, { value: "b", label: "#b", count: 1 }]} value={f} onChange={setF} />
+        <FilterChipBar
+          options={[
+            { value: "a", label: "#a", count: 3 },
+            { value: "b", label: "#b", count: 1 },
+          ]}
+          value={f}
+          onChange={setF}
+        />
       </div>
     );
   },
@@ -62,15 +114,46 @@ export const Tags: Story = {
 export const Dropzone: Story = {
   render: function Render() {
     const [file, setFile] = React.useState<File | null>(null);
-    return <div className="max-w-sm"><FileDropzone file={file} onFile={setFile} accept="image/*" prompt="Click to choose an image" /></div>;
+    return (
+      <div className="max-w-sm">
+        <FileDropzone file={file} onFile={setFile} accept="image/*" prompt="Click to choose an image" />
+      </div>
+    );
   },
 };
 
-export const Description: Story = { render: () => <div className="max-w-sm"><DescriptionList items={[{ label: "Site", value: "example.com" }, { label: "Status", value: "ready" }]} /></div> };
+export const Description: Story = {
+  render: () => (
+    <div className="max-w-sm">
+      <DescriptionList
+        items={[
+          { label: "Site", value: "example.com" },
+          { label: "Status", value: "ready" },
+        ]}
+      />
+    </div>
+  ),
+};
 
-export const Toolbar: Story = { render: () => <PageToolbar sticky={false} title="All pins" subtitle="12 pins" actions={<Button size="sm"><Plus /> Add pin</Button>} /> };
+export const Toolbar: Story = {
+  render: () => (
+    <PageToolbar
+      sticky={false}
+      title="All pins"
+      subtitle="12 pins"
+      actions={
+        <Button size="sm">
+          <Plus /> Add pin
+        </Button>
+      }
+    />
+  ),
+};
 
-const tree: FolderTreeNode[] = [{ id: "f1", name: "Reading", count: 4, children: [{ id: "f2", name: "Later", count: 2, children: [] }] }, { id: "f3", name: "Work", count: 1, children: [] }];
+const tree: FolderTreeNode[] = [
+  { id: "f1", name: "Reading", count: 4, children: [{ id: "f2", name: "Later", count: 2, children: [] }] },
+  { id: "f3", name: "Work", count: 1, children: [] },
+];
 export const Folders: Story = {
   render: () => (
     <div className="flex h-96">
@@ -82,10 +165,10 @@ export const Folders: Story = {
 export const Sidebar: Story = {
   render: () => (
     <div className="flex h-64">
-      <SidebarPanel heading="Boards" action={<IconButton label="New" size="sm"><Plus /></IconButton>}>
-        <SidebarRow label="Inspiration" badge={4} active />
-        <SidebarRow label="Reading" badge={2} />
-      </SidebarPanel>
+      <NavigationSidebar title="Boards" actions={[{ label: "New", icon: <Plus />, onClick: () => {} }]}>
+        <SidebarRow label="Inspiration" badge={4} active onSelect={() => {}} />
+        <SidebarRow label="Reading" badge={2} onSelect={() => {}} />
+      </NavigationSidebar>
     </div>
   ),
 };

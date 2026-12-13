@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { IconButton } from "../ui/icon-button/icon-button";
 import { SegmentedControl } from "../ui/segmented-control/segmented-control";
 import { cn } from "../../lib/utils";

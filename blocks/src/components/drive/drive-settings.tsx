@@ -2,16 +2,16 @@ import * as React from "react";
 import { Database, HardDrive, KeyRound, Loader2, Plus, Star, Trash2 } from "lucide-react";
 import { formatFileSize } from "../../lib/format";
 import { Alert } from "../ui/alert/alert";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog/dialog";
 import { Field } from "../ui/field/field";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 import { Label } from "../ui/form/label";
 import { Switch } from "../ui/form/switch";
 import { IconButton } from "../ui/icon-button/icon-button";
 import { SegmentedControl } from "../ui/segmented-control/segmented-control";
-import { Select } from "../ui/select/select";
+import { Select } from "../design-elements/atoms/select/select";
 import type { DriveBackend, DriveBackendType, DriveStorage } from "./drive-types";
 
 /* ---------- Backend card ---------- */
@@ -84,14 +84,12 @@ function DriveDefaultStorageCard({ storages, defaultStorage, onChange }: DriveDe
       </CardHeader>
       <CardContent className="flex items-center gap-3">
         <div className="w-64">
-          <Select aria-label="Default storage" value={defaultStorage?.id ?? ""} onChange={(e) => onChange(e.target.value || null)}>
-            <option value="">— none (apps can't insert) —</option>
-            {storages.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
+          <Select
+            aria-label="Default storage"
+            value={defaultStorage?.id ?? ""}
+            onValueChange={(v) => onChange(v || null)}
+            options={[{ value: "", label: "— none (apps can't insert) —" }, ...storages.map((s) => ({ value: s.id, label: s.name }))]}
+          />
         </div>
         {defaultStorage ? (
           <span className="text-xs text-ink-muted">
@@ -117,11 +115,7 @@ export interface DriveOverridesCardProps {
 
 function DriveOverridesCard({ overrides, storages, onSet }: DriveOverridesCardProps) {
   const [newAppId, setNewAppId] = React.useState("");
-  const options = storages.map((s) => (
-    <option key={s.id} value={s.id}>
-      {s.name}
-    </option>
-  ));
+  const options = storages.map((s) => ({ value: s.id, label: s.name }));
   return (
     <Card className="mb-4">
       <CardHeader>
@@ -133,10 +127,7 @@ function DriveOverridesCard({ overrides, storages, onSet }: DriveOverridesCardPr
           <div key={o.id} className="flex items-center gap-2 text-sm">
             <code className="w-32 shrink-0 truncate font-mono text-xs">{o.appId}</code>
             <div className="flex-1">
-              <Select aria-label={`Storage for ${o.appId}`} value={o.virtualStorageId} onChange={(e) => onSet(o.appId, e.target.value || null)}>
-                <option value="">— use default —</option>
-                {options}
-              </Select>
+              <Select aria-label={`Storage for ${o.appId}`} value={o.virtualStorageId} onValueChange={(v) => onSet(o.appId, v || null)} options={[{ value: "", label: "— use default —" }, ...options]} />
             </div>
             <IconButton label="Remove override" variant="danger" onClick={() => onSet(o.appId, null)}>
               <Trash2 />
@@ -150,16 +141,14 @@ function DriveOverridesCard({ overrides, storages, onSet }: DriveOverridesCardPr
             <Select
               aria-label="Point at virtual storage"
               value=""
-              onChange={(e) => {
-                if (newAppId.trim() && e.target.value) {
-                  onSet(newAppId.trim().toLowerCase(), e.target.value);
+              onValueChange={(v) => {
+                if (newAppId.trim() && v) {
+                  onSet(newAppId.trim().toLowerCase(), v);
                   setNewAppId("");
                 }
               }}
-            >
-              <option value="">Point at virtual storage…</option>
-              {options}
-            </Select>
+              options={[{ value: "", label: "Point at virtual storage…" }, ...options]}
+            />
           </div>
         </div>
       </CardContent>
@@ -385,14 +374,7 @@ function DriveStorageDialog({ open, onOpenChange, backends, busy, error, onSubmi
             <Input id="vs-name" placeholder="e.g. personal-drive" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
           <Field label="Backend" htmlFor="vs-backend">
-            <Select id="vs-backend" value={backendId} onChange={(e) => setBackendId(e.target.value)}>
-              <option value="">Select backend…</option>
-              {backends.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.type})
-                </option>
-              ))}
-            </Select>
+            <Select id="vs-backend" value={backendId} onValueChange={setBackendId} options={[{ value: "", label: "Select backend…" }, ...backends.map((b) => ({ value: b.id, label: `${b.name} (${b.type})` }))]} />
           </Field>
           <div className="flex items-center gap-2">
             <Switch id="vs-default" checked={setAsDefault} onCheckedChange={setSetAsDefault} />

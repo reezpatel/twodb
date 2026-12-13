@@ -28,13 +28,19 @@ function AppShell({ className, height, frame, ...props }: React.ComponentProps<"
 }
 
 /**
- * The main row: side navigation (IconRail / NavSidebar / Sidebar) sits here alongside
+ * The main row: the nav rail (IconRail), compound Sidebar and SidePanel sit here alongside
  * `AppShellMain`, so nav panels stretch the full available height — there is no global
  * header above this row pushing them down.
  */
 /** Plugin root: shared surface sizing, typography and box sizing, without a per-plugin CSS file. */
 function PluginSurface({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="plugin-surface" className={cn("relative box-border h-[calc(100dvh-4rem)] min-h-[35rem] w-full min-w-0 font-sans tracking-normal", className)} {...props} />;
+  return (
+    <div
+      data-slot="plugin-surface"
+      className={cn("relative box-border h-[calc(100dvh-4rem)] min-h-[35rem] w-full min-w-0 font-sans tracking-normal", className)}
+      {...props}
+    />
+  );
 }
 
 function AppShellBody({ className, ...props }: React.ComponentProps<"div">) {

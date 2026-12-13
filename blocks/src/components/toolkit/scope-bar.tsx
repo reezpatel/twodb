@@ -1,5 +1,5 @@
-import { Button } from "../ui/button/button";
-import { Select } from "../ui/select/select";
+import { Button } from "../design-elements/atoms/button/button";
+import { Select } from "../design-elements/atoms/select/select";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs/tabs";
 
 export interface ScopeBarOption {
@@ -37,15 +37,12 @@ function ScopeBar(p: ScopeBarProps) {
         </TabsList>
       </Tabs>
       <div className="min-w-0 flex-1 sm:max-w-sm">
-        <Select aria-label={p.scopeType === "space" ? "Space" : "Agent"} value={p.scopeId ?? ""} onChange={(e) => p.onScopeId(e.target.value || null)}>
-          <option value="">{p.scopeType === "space" ? "Choose a space…" : "Choose an agent…"}</option>
-          {p.options.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-              {o.enabled ? ` · ${o.enabled} enabled` : ""}
-            </option>
-          ))}
-        </Select>
+        <Select aria-label={p.scopeType === "space" ? "Space" : "Agent"} value={p.scopeId ?? ""} onValueChange={(v) => p.onScopeId(v || null)}
+          options={[
+            { value: "", label: p.scopeType === "space" ? "Choose a space…" : "Choose an agent…" },
+            ...p.options.map((o) => ({ value: o.id, label: `${o.name}${o.enabled ? ` · ${o.enabled} enabled` : ""}` })),
+          ]}
+        />
       </div>
       <div className="flex items-center gap-2 sm:ml-auto">
         {p.dirty ? <span className="text-[12px] text-warning">Unsaved changes</span> : null}

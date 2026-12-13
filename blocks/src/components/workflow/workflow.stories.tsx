@@ -2,7 +2,7 @@ import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Background, Controls, ReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { AgentToolsPicker } from "./agent-tools-picker";
 import { ConnectorParamsForm } from "./connector-params-form";
 import { ExecutionSummary, ExecutionToolbar, NodeRunDetail, type NodeRunTab } from "./execution-panels";

@@ -1,9 +1,9 @@
 import { ChevronRight, Folder, FolderOpen, FolderPlus, Inbox, Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import * as React from "react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { IconButton } from "../ui/icon-button/icon-button";
-import { Input } from "../ui/form/input";
-import { SidebarPanel, SidebarRow } from "../ui/sidebar-panel/sidebar-panel";
+import { Input } from "../design-elements/atoms/input/input";
+import { Sidebar, SidebarRow } from "../compounds/sidebar";
 import { cn } from "../../lib/utils";
 
 export interface FolderTreeNode {
@@ -34,7 +34,25 @@ export interface FolderTreePanelProps {
   dnd?: FolderTreeDnd;
 }
 
-function NameForm({ value, onChange, onSubmit, onCancel, placeholder, busy, depth, submitLabel }: { value: string; onChange: (v: string) => void; onSubmit: () => void; onCancel: () => void; placeholder: string; busy?: boolean; depth: number; submitLabel?: string }) {
+function NameForm({
+  value,
+  onChange,
+  onSubmit,
+  onCancel,
+  placeholder,
+  busy,
+  depth,
+  submitLabel,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onSubmit: () => void;
+  onCancel: () => void;
+  placeholder: string;
+  busy?: boolean;
+  depth: number;
+  submitLabel?: string;
+}) {
   return (
     <form
       className="flex gap-1 py-1 pr-1"
@@ -44,7 +62,15 @@ function NameForm({ value, onChange, onSubmit, onCancel, placeholder, busy, dept
         onSubmit();
       }}
     >
-      <Input autoFocus size="sm" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} disabled={busy} onKeyDown={(e) => e.key === "Escape" && onCancel()} />
+      <Input
+        autoFocus
+        size="sm"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        disabled={busy}
+        onKeyDown={(e) => e.key === "Escape" && onCancel()}
+      />
       {submitLabel ? (
         <Button type="submit" size="sm" disabled={!value.trim() || busy}>
           {submitLabel}
@@ -54,7 +80,21 @@ function NameForm({ value, onChange, onSubmit, onCancel, placeholder, busy, dept
   );
 }
 
-function Node({ node, depth, p, adding, startAdding, addForm }: { node: FolderTreeNode; depth: number; p: FolderTreePanelProps; adding: string | null; startAdding: (parent: string | null) => void; addForm: React.ReactNode }) {
+function Node({
+  node,
+  depth,
+  p,
+  adding,
+  startAdding,
+  addForm,
+}: {
+  node: FolderTreeNode;
+  depth: number;
+  p: FolderTreePanelProps;
+  adding: string | null;
+  startAdding: (parent: string | null) => void;
+  addForm: React.ReactNode;
+}) {
   const [editing, setEditing] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(false);
   const [name, setName] = React.useState(node.name);
@@ -85,10 +125,10 @@ function Node({ node, depth, p, adding, startAdding, addForm }: { node: FolderTr
         label={node.name}
         icon={<Icon strokeWidth={1.5} />}
         active={active}
-        depth={depth as 0 | 1 | 2 | 3 | 4}
+        depth={depth}
         drop={drop === "inside" ? "inside" : "none"}
         badge={node.count || undefined}
-        onClick={() => p.onSelect(node.id)}
+        onSelect={() => p.onSelect(node.id)}
         onDoubleClick={() => setEditing(true)}
         leading={
           node.children.length > 0 ? (
@@ -123,7 +163,7 @@ function Node({ node, depth, p, adding, startAdding, addForm }: { node: FolderTr
             </IconButton>
           </>
         }
-        {...(p.dnd?.bind(node.id) ?? {})}
+        rowProps={p.dnd?.bind(node.id)}
       />
       {adding === node.id ? <div>{addForm}</div> : null}
       {!collapsed && node.children.length > 0
@@ -160,27 +200,29 @@ function FolderTreePanel(p: FolderTreePanelProps) {
     }
   };
   const addForm = (depth: number) => (
-    <NameForm depth={depth} value={name} onChange={setName} placeholder={adding ? "Subfolder name" : "Folder name"} busy={busy} submitLabel="Add" onSubmit={() => void submit()} onCancel={() => setAdding(undefined)} />
+    <NameForm
+      depth={depth}
+      value={name}
+      onChange={setName}
+      placeholder={adding ? "Subfolder name" : "Folder name"}
+      busy={busy}
+      submitLabel="Add"
+      onSubmit={() => void submit()}
+      onCancel={() => setAdding(undefined)}
+    />
   );
   return (
-    <SidebarPanel
-      heading="Folders"
-      action={
-        <IconButton label="New folder" size="sm" onClick={() => (adding === null ? setAdding(undefined) : startAdding(null))}>
-          <Plus />
-        </IconButton>
-      }
-    >
+    <Sidebar title="Folders" actions={[{ label: "New folder", icon: <Plus />, onClick: () => (adding === null ? setAdding(undefined) : startAdding(null)) }]}>
       {adding === null ? addForm(0) : null}
       <div className="flex flex-col gap-0.5">
-        <SidebarRow label="All" icon={<Layers strokeWidth={1.5} />} active={p.selection === "all"} badge={p.totalCount} onClick={() => p.onSelect("all")} />
-        <SidebarRow label="Unfiled" icon={<Inbox strokeWidth={1.5} />} active={p.selection === "unfiled"} onClick={() => p.onSelect("unfiled")} />
+        <SidebarRow label="All" icon={<Layers strokeWidth={1.5} />} active={p.selection === "all"} badge={p.totalCount} onSelect={() => p.onSelect("all")} />
+        <SidebarRow label="Unfiled" icon={<Inbox strokeWidth={1.5} />} active={p.selection === "unfiled"} onSelect={() => p.onSelect("unfiled")} />
         {p.tree.map((n) => (
           <Node key={n.id} node={n} depth={0} p={p} adding={adding ?? null} startAdding={startAdding} addForm={addForm(1)} />
         ))}
       </div>
       {!p.loading && p.tree.length === 0 ? <p className="px-2.5 py-2 text-[13px] text-ink-muted">No folders yet — click + to create one.</p> : null}
-    </SidebarPanel>
+    </Sidebar>
   );
 }
 

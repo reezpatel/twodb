@@ -1,10 +1,10 @@
 import * as React from "react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card/card";
 import { Field } from "../ui/field/field";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 import { Textarea } from "../ui/form/textarea";
-import { Select } from "../ui/select/select";
+import { Select } from "../design-elements/atoms/select/select";
 
 function FormCard({
   title,
@@ -94,13 +94,7 @@ function MailAccountForm<V extends MailAccountFormValue>({ value, onChange, spac
       }
     >
       <Field label="Space">
-        <Select required value={value.spaceId} onChange={(e) => onChange({ ...value, spaceId: e.target.value })}>
-          {spaces.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </Select>
+        <Select required value={value.spaceId} onValueChange={(v) => onChange({ ...value, spaceId: v })} options={spaces.map((s) => ({ value: s.id, label: s.name }))} />
       </Field>
       {ACCOUNT_FIELDS.map(([key, label]) => (
         <Field key={key} label={label}>
@@ -116,11 +110,9 @@ function MailAccountForm<V extends MailAccountFormValue>({ value, onChange, spac
       <Field label="SMTP mode">
         <Select
           value={value.smtpSecure ? "465" : "587"}
-          onChange={(e) => onChange({ ...value, smtpSecure: e.target.value === "465", smtpPort: Number(e.target.value) })}
-        >
-          <option value="465">TLS · port 465</option>
-          <option value="587">Required STARTTLS · port 587</option>
-        </Select>
+          onValueChange={(v) => onChange({ ...value, smtpSecure: v === "465", smtpPort: Number(v) })}
+          options={[{ value: "465", label: "TLS · port 465" }, { value: "587", label: "Required STARTTLS · port 587" }]}
+        />
       </Field>
     </FormCard>
   );

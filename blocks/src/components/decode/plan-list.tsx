@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn } from "../../lib/utils";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 
 /* ---------------------------------------------------------------------------------------------
  * Plan list — adapted from the chatcn `todo-list` for the artisan sidebar.

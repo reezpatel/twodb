@@ -51,3 +51,5 @@ export const DRIVE_KIND_LABEL: Record<DriveFileKind, string> = {
   sheet: "Spreadsheet",
   image: "Image",
 };
+
+export type DriveView = "files" | "trash" | "settings";

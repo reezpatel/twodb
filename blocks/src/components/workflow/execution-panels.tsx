@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ArrowLeft, Ban, RotateCcw } from "lucide-react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { IconButton } from "../ui/icon-button/icon-button";
 import { JsonView } from "../ui/json/json-editor";
 import { Stack } from "../ui/layout/layout";

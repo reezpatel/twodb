@@ -1,5 +1,5 @@
 import { LayoutGrid, List, Loader2, Search } from "lucide-react";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 import { SegmentedControl } from "../ui/segmented-control/segmented-control";
 
 export type DriveViewMode = "list" | "grid";

@@ -2,7 +2,7 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Menu, X } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { Container } from "./section";
 
 /* ---------- Wordmark ---------- */

@@ -1,8 +1,8 @@
 import { Check, Search } from "lucide-react";
 import * as React from "react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { Checkbox } from "../ui/form/checkbox";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 
 export interface AgentToolOption {
   name: string;

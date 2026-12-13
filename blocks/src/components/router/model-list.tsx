@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Brain, Check, Search, Sparkles, X } from "lucide-react";
 import { cva } from "class-variance-authority";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 
 export interface ModelListItem {
   modelId: string;

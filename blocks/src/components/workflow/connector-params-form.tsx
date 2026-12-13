@@ -1,10 +1,10 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import * as React from "react";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { Field } from "../ui/field/field";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 import { JsonEditor } from "../ui/json/json-editor";
-import { Select } from "../ui/select/select";
+import { Select } from "../design-elements/atoms/select/select";
 import { VariablePicker } from "./variable-picker";
 import type { VariableOption } from "./workflow-types";
 
@@ -87,12 +87,9 @@ function ConnectorParamsForm({ params, commandName, variables, value, onChange }
                 <Select
                   id={listId}
                   value={String(current ?? "")}
-                  onChange={(e) => onChange({ ...value, [key]: e.target.value === "true" ? true : e.target.value === "false" ? false : e.target.value })}
-                >
-                  <option value="">—</option>
-                  <option value="true">true</option>
-                  <option value="false">false</option>
-                </Select>
+                  onValueChange={(v) => onChange({ ...value, [key]: v === "true" ? true : v === "false" ? false : v })}
+                  options={[{ value: "", label: "—" }, { value: "true", label: "true" }, { value: "false", label: "false" }]}
+                />
               ) : (
                 <Input
                   id={listId}

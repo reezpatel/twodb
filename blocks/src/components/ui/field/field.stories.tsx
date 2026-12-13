@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Input } from "../form/input";
-import { Select } from "../select/select";
+import { Input } from "../../design-elements/atoms/input/input";
+import { Select } from "../../design-elements/atoms/select/select";
 import { Field } from "./field";
 
 const meta = {
@@ -30,9 +30,7 @@ export const WithSelect: Story = {
   render: (args) => (
     <div className="w-96">
       <Field {...args} label="SMTP mode">
-        <Select>
-          <option>TLS · port 465</option>
-        </Select>
+        <Select options={[{ value: "465", label: "TLS · port 465" }]} defaultValue="465" />
       </Field>
     </div>
   ),

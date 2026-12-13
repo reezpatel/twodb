@@ -2,7 +2,7 @@ import { CornerDownLeft, Plus } from "lucide-react";
 import * as React from "react";
 import { Badge, type BadgeTone } from "../ui/badge/badge";
 import { IconButton } from "../ui/icon-button/icon-button";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 import { cn } from "../../lib/utils";
 
 export interface QuickAddChip {

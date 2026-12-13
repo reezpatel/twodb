@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Activity, HeartPulse, Play, Settings2, Trash2 } from "lucide-react";
 import { Badge } from "../ui/badge/badge";
-import { Button } from "../ui/button/button";
+import { Button } from "../design-elements/atoms/button/button";
 import { IconButton } from "../ui/icon-button/icon-button";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs/tabs";
 import { StatusDot } from "../analytics/stat-widget";

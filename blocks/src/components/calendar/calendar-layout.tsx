@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "../../lib/utils";
 import { Alert } from "../ui/alert/alert";
 import { Field } from "../ui/field/field";
-import { Input } from "../ui/form/input";
+import { Input } from "../design-elements/atoms/input/input";
 
 export interface CalendarLayoutProps {
   sidebar: React.ReactNode;
