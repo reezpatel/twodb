@@ -337,6 +337,10 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
       assert.equal(revoked.status, 200);
       assert.equal((await gateway(apiKey.body.key, "/sync/changes?since=0")).status, 401, "revoking one browser key stops that browser");
       assert.equal((await gateway(allPlugins.body.key, "/sync/changes?since=0")).status, 200, "other browser keys remain usable");
+      await invoke("sync.push", { ops: [{ op: "deleteBookmark", id: bookmark2.id }] });
+      const emptied = await invoke("sync.purge", {});
+      assert.ok(emptied.purged >= 1);
+      assert.ok(!(await invoke("bookmarks.list")).some((item: any) => item.id === bookmark2.id), "empty Deleted purges bookmarks, not only folders");
     } finally {
       if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
       await cleanupTestWorkDir(workDir);

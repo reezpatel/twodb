@@ -28,7 +28,7 @@ describe("Inkeep Deleted Console UI", { skip: !enabled }, () => {
       assert.ok(identity, logs.slice(-8000));
       const invoke = async (method: string, payload: unknown) => {
         const response = await fetch(`${base}/api/plugins/${staged.pluginId}/${method}`, { method: "POST", headers: { authorization: `Bearer ${identity.accessToken}`, "content-type": "application/json" }, body: JSON.stringify({ workspaceId: identity.workspaceId, spaceIds: [identity.spaceId], allSpaces: false, payload }) });
-        assert.equal(response.status, 200, await response.text()); return (await response.json()).value;
+        const body = await response.json(); assert.equal(response.status, 200, JSON.stringify(body)); return body.value;
       };
       const first = await invoke("bookmarks.create", { url: "deleted-one.invalid", title: "Deleted one" });
       const second = await invoke("bookmarks.create", { url: "deleted-two.invalid", title: "Deleted two" });
@@ -48,6 +48,7 @@ describe("Inkeep Deleted Console UI", { skip: !enabled }, () => {
       const restored = await invoke("bookmarks.list", {});
       assert.ok(restored.some((bookmark: any) => bookmark.id === first.id));
       await page.getByRole("button", { name: "Empty Deleted" }).click();
+      await page.getByRole("heading", { name: "Empty Deleted permanently?" }).waitFor();
       await page.getByRole("dialog").getByRole("button", { name: "Delete permanently" }).click();
       await page.getByText("Deleted is empty.").waitFor();
       const remaining = await invoke("bookmarks.list", {});

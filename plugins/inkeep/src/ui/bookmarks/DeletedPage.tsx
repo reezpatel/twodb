@@ -43,9 +43,9 @@ export function DeletedPage() {
     catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { setBusy(false); }
   };
-  const purge = async () => {
+  const purge = async (all: boolean) => {
     setBusy(true); setError("");
-    try { await client.purgeDeleted(confirmation === "all" ? {} : { bookmarkIds: ids("bookmark"), folderIds: ids("folder") }); setConfirmation(null); await reload(); }
+    try { await client.purgeDeleted(all ? undefined : { bookmarkIds: ids("bookmark"), folderIds: ids("folder") }); setConfirmation(null); await reload(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { setBusy(false); }
   };
@@ -54,6 +54,6 @@ export function DeletedPage() {
     {error && <Alert tone="danger">{error}</Alert>}
     <div className="flex flex-wrap gap-2"><Button disabled={!selected.size || busy} onClick={() => void restore()}><RotateCcw />Restore selected</Button><Button variant="outline" disabled={!selected.size || busy} onClick={() => setConfirmation("selected")}><Trash2 />Delete selected forever</Button><Button variant="danger" disabled={!rows.length || busy} onClick={() => setConfirmation("all")}>Empty Deleted</Button></div>
     <TableCard>{loading && !rows.length ? <TableEmpty>Loading deleted items…</TableEmpty> : rows.length ? <DataTable minWidth="sm" columns={["", "Title", "Type", "Created"]}>{rows.map((row) => <DataRow key={`${row.kind}:${row.id}`} selected={selected.has(row.id)}><DataCell cellWidth="icon"><input type="checkbox" aria-label={`Select ${row.title}`} checked={selected.has(row.id)} onChange={() => setSelected((current) => { const next = new Set(current); if (next.has(row.id)) next.delete(row.id); else next.add(row.id); return next; })} /></DataCell><DataCell tone="strong" truncate="md"><span title={row.url ?? row.title}>{row.title}</span></DataCell><DataCell tone="muted">{row.kind === "folder" ? "Folder and contents" : "Bookmark"}</DataCell><DataCell tone="muted">{new Date(row.createdAt).toLocaleDateString()}</DataCell></DataRow>)}</DataTable> : <TableEmpty>Deleted is empty.</TableEmpty>}</TableCard>
-    <FormDialog open={confirmation !== null} onOpenChange={(open) => { if (!busy && !open) setConfirmation(null); }} title={confirmation === "all" ? "Empty Deleted permanently?" : "Delete selected items permanently?"} description={confirmation === "all" ? `All ${rows.length} listed items and their contents will be permanently removed from this workspace.` : `${selected.size} selected items will be permanently removed. Browsers remove their matching copies on a later reconciliation.`} submitLabel="Delete permanently" busy={busy} onSubmit={() => void purge()}><Alert tone="warning">This cannot be undone.</Alert></FormDialog>
+    <FormDialog open={confirmation !== null} onOpenChange={(open) => { if (!busy && !open) setConfirmation(null); }} title={confirmation === "all" ? "Empty Deleted permanently?" : "Delete selected items permanently?"} description={confirmation === "all" ? `All ${rows.length} listed items and their contents will be permanently removed from this workspace.` : `${selected.size} selected items will be permanently removed. Browsers remove their matching copies on a later reconciliation.`} submitLabel="Delete permanently" busy={busy} onSubmit={() => void purge(confirmation === "all")}><Alert tone="warning">This cannot be undone.</Alert></FormDialog>
   </div>;
 }
