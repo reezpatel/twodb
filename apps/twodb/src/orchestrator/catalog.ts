@@ -7,7 +7,8 @@
  *
  * Port allocation (everything lives in the 64XX/65XX band):
  * - TwoDB (control plane + gateway): 6400.
- * - Installable apps: 6401+ sequentially. Reserved for future apps: 6419–6499.
+ * - Installable apps: 6401+ sequentially. Dispatch retains reserved port 6408
+ *   for its plugin runner protocol; 6419–6499 are reserved for future apps.
  * - Dev webapps (Vite): twodb 6500, scaffold webapps 6501+ sequentially.
  * - Storybooks: shared blocks 6520, app webapps 6521+.
  */
@@ -30,7 +31,6 @@ export const APP_CATALOG: CatalogEntry[] = [
   { slug: "twochat", name: "TwoChat", pkgName: "@twodb/app-twochat", containerPort: 6405, hostPort: 6405 },
   { slug: "twodrive", name: "TwoDrive", pkgName: "@twodb/app-twodrive", containerPort: 6406, hostPort: 6406 },
   { slug: "artisan", name: "Artisan", pkgName: "@twodb/app-artisan", containerPort: 6407, hostPort: 6407 },
-  { slug: "dispatch", name: "Dispatch", pkgName: "@twodb/app-dispatch", containerPort: 6408, hostPort: 6408 },
   { slug: "tworing", name: "TwoRing", pkgName: "@twodb/app-tworing", containerPort: 6409, hostPort: 6409 },
   { slug: "garden", name: "Garden", pkgName: "@twodb/app-garden", containerPort: 6410, hostPort: 6410 },
   { slug: "twothing", name: "TwoThing", pkgName: "@twodb/app-twothing", containerPort: 6411, hostPort: 6411 },
