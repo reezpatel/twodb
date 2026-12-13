@@ -19,6 +19,7 @@ import { registerPluginGateway } from "../gateway/http.js";
 import { registerBrowserHttp } from "../gateway/browser-http.js";
 import { registerStorageBrowser } from "../gateway/storage-browser.js";
 import { createSpace, deleteSpace, listSpaces, renameSpace } from "../identity/spaces.js";
+import { registerExtensionAuth } from "../identity/extension-auth-routes.js";
 import type { PluginManifest } from "@twodb/plugin-protocol";
 
 /** HTTP status for a typed plugin failure. Explicit codes win; otherwise a non-retryable plugin error is a client error. */
@@ -323,19 +324,11 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     const identity = await workspaceAdmin(req, reply, workspaceId);
     if (!identity) return;
     if (!(await apiKeys.revoke(workspaceId, id))) return reply.code(404).send({ error: "not_found" });
-    await db
-      .insertInto("audit_event")
-      .values({
-        id: randomId(),
-        actor_user_id: identity.user.id,
-        plugin_id: null,
-        action: "api_key.revoked",
-        metadata_json: JSON.stringify({ workspaceId, id }),
-        created_at: new Date().toISOString(),
-      })
-      .execute();
+    await audit(identity.user.id, "api_key.revoked", { workspaceId, id });
     return { ok: true };
   });
+
+  await registerExtensionAuth(app, { db, apiKeys, user, workspaceAdmin });
 
   // --- Secure store key management (superadmin) ----------------------------------------------------------------------
   app.get("/api/admin/keyring", async (req, reply) => {

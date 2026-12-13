@@ -320,8 +320,14 @@ export const purgeDeleted = (
         purged += removable.length;
       }
     }
-    // empty-body call = empty the whole Deleted folder
+    // empty-body call = empty the whole Deleted folder. Bookmarks must go before
+    // folders: otherwise only the folders disappear and their bookmarks remain.
     if (!input.bookmarkIds?.length && !input.folderIds?.length) {
+      const deadBookmarks = yield* sql<{ id: string }>`select id from bookmark where workspace_id = ${scope.workspaceId} and folder_id in ${inList([...dead])}`;
+      if (deadBookmarks.length) {
+        yield* sql`delete from bookmark where workspace_id = ${scope.workspaceId} and id in ${inList(deadBookmarks.map((row) => row.id))}`;
+        purged += deadBookmarks.length;
+      }
       const deadFolders = [...dead].filter((id) => id !== deletedId);
       if (deadFolders.length) {
         yield* sql`delete from bookmark_folder where workspace_id = ${scope.workspaceId} and id in ${inList(deadFolders)}`;

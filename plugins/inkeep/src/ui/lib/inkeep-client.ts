@@ -164,8 +164,9 @@ export function createInkeepClient(context: ConsolePluginContext) {
     updateBookmark: (id: string, patch: { folderId?: string | null; url?: string; title?: string | null; description?: string | null }) =>
       call<Bookmark>("bookmarks.update", { id, ...patch }),
     deleteBookmark: (id: string) => call<{ ok: true }>("bookmarks.delete", { id }),
+    restoreDeleted: (input: { bookmarkIds?: string[]; folderIds?: string[] }) => call<{ restored: number }>("sync.restore", input),
+    purgeDeleted: (input: { bookmarkIds?: string[]; folderIds?: string[] } = {}) => call<{ purged: number }>("sync.purge", input),
   };
 }
 
 export type InkeepClient = ReturnType<typeof createInkeepClient>;
-

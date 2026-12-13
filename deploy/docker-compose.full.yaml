@@ -102,6 +102,8 @@ services:
       TWODB_GATEWAY_PUBLIC_URL: ${TWODB_GATEWAY_PUBLIC_URL:-${PUBLIC_SCHEME:-https}://${ROOT_DOMAIN}}
       # Optional compatibility with an existing legacy gateway.
       TWODB_CONSOLE_URL: ${PUBLIC_SCHEME:-https}://${ROOT_DOMAIN}
+      TWODB_EXTENSION_ID: ${TWODB_EXTENSION_ID:-}
+      TWODB_EXTENSION_REDIRECT_URIS: ${TWODB_EXTENSION_REDIRECT_URIS:-}
     volumes:
       - ${DATA_DIR:-./data}/control:/data/control
     healthcheck:

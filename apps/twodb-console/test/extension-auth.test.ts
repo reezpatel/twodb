@@ -1,0 +1,75 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import { createSqliteDb } from "@twodb/core-data/db";
+import { migrate } from "../src/db/store.js";
+import type { ConsoleDatabase, ConsoleDb } from "../src/db/schema.js";
+import { createWorkspace } from "../src/identity/workspaces.js";
+import { ExtensionAuthService, ExtensionAuthError, extensionRedirectUri, pkceChallenge, ExtensionAuthRateLimit } from "../src/identity/extension-auth.js";
+
+async function setup(run: (db: ConsoleDatabase, workspaceId: string, userId: string) => Promise<void>) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "twodb-extension-auth-"));
+  const db = createSqliteDb<ConsoleDb>({ file: path.join(dir, "console.sqlite") });
+  try {
+    await migrate(db);
+    const userId = "extension-owner";
+    await db.insertInto("console_user").values({ id: userId, name: "Owner", is_superadmin: 0, created_at: new Date().toISOString() }).execute();
+    const created = await createWorkspace(db, userId, "Bookmarks");
+    assert.ok(created.body.workspace);
+    await run(db, created.body.workspace.workspace_id, userId);
+  } finally {
+    await db.destroy();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
+describe("Console extension PKCE", () => {
+  it("requires an exact allowlisted HTTPS or loopback redirect and S256 challenge", () => {
+    const uri = "https://abcdefghijklmnop.chromiumapp.org/";
+    assert.equal(extensionRedirectUri(uri, [uri]), uri);
+    for (const candidate of [`${uri}other`, "https://other.chromiumapp.org/", "https://evil.example/", "javascript:alert(1)"])
+      assert.throws(() => extensionRedirectUri(candidate, [uri]), (error: unknown) => error instanceof ExtensionAuthError && error.code === "invalid_redirect");
+    assert.equal(extensionRedirectUri("http://localhost:3000/callback", ["http://localhost:3000/callback"]), "http://localhost:3000/callback");
+    assert.equal(pkceChallenge(randomBytes(32).toString("base64url")).length, 43);
+    assert.throws(() => pkceChallenge("plain"));
+  });
+
+  it("stores only hashes and consumes a correct grant exactly once", async () => {
+    await setup(async (db, workspaceId, userId) => {
+      const service = new ExtensionAuthService(db);
+      const verifier = randomBytes(32).toString("base64url");
+      const challenge = createHash("sha256").update(verifier).digest("base64url");
+      const granted = await service.authorize({ redirectUri: "https://extension.chromiumapp.org/", codeChallenge: challenge, workspaceId, userId, clientName: "Chrome" });
+      const row = await db.selectFrom("extension_auth_grant").selectAll().executeTakeFirstOrThrow();
+      assert.ok(!row.code_hash.includes(granted.code));
+      assert.ok(!row.challenge_hash.includes(challenge));
+      const exchanged = await service.exchange({ code: granted.code, codeVerifier: verifier });
+      assert.equal(exchanged.workspace.id, workspaceId);
+      await assert.rejects(service.exchange({ code: granted.code, codeVerifier: verifier }), /Invalid or expired/);
+    });
+  });
+
+  it("rejects a wrong verifier and expired grants", async () => {
+    await setup(async (db, workspaceId, userId) => {
+      let time = new Date("2026-01-01T00:00:00.000Z");
+      const service = new ExtensionAuthService(db, () => time);
+      const verifier = randomBytes(32).toString("base64url");
+      const challenge = createHash("sha256").update(verifier).digest("base64url");
+      const wrong = await service.authorize({ redirectUri: "https://extension.chromiumapp.org/", codeChallenge: challenge, workspaceId, userId, clientName: "Chrome" });
+      await assert.rejects(service.exchange({ code: wrong.code, codeVerifier: randomBytes(32).toString("base64url") }), /Invalid or expired/);
+      const expired = await service.authorize({ redirectUri: "https://extension.chromiumapp.org/", codeChallenge: challenge, workspaceId, userId, clientName: "Chrome" });
+      time = new Date(time.getTime() + 11 * 60_000);
+      await assert.rejects(service.exchange({ code: expired.code, codeVerifier: verifier }), /Invalid or expired/);
+    });
+  });
+
+  it("limits repeated public exchanges", () => {
+    const limiter = new ExtensionAuthRateLimit(2, 1000);
+    assert.equal(limiter.check("ip"), true);
+    assert.equal(limiter.check("ip"), true);
+    assert.equal(limiter.check("ip"), false);
+  });
+});

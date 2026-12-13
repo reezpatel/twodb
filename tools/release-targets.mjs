@@ -64,7 +64,7 @@ export async function workspacePackages(directory = root) {
  * Root package/lock changes conservatively select every artifact.
  */
 export function selectReleaseTargets(changedPaths, { plugins, packages }) {
-  const all = () => ({ console: true, plugins: [...plugins] });
+  const all = () => ({ console: true, plugins: [...plugins], extension: true });
   if (changedPaths.some((file) => ALL_PACKAGE_INPUTS.has(file))) return all();
 
   const byName = new Map(packages.map((pkg) => [pkg.name, pkg]));
@@ -80,7 +80,9 @@ export function selectReleaseTargets(changedPaths, { plugins, packages }) {
   const affected = new Set();
   const queue = [];
   let consoleInput = false;
+  let extensionInput = false;
   for (const file of changedPaths) {
+    if (file.startsWith("extension/")) extensionInput = true;
     if (CONSOLE_FILES.has(file) || CONSOLE_DIRECTORIES.some((directory) => file.startsWith(directory))) consoleInput = true;
     if (file === "tools/release-plugins.txt" || file.startsWith("tools/prepare-plugin-package.")) return all();
     const owner = byDirectory.find((pkg) => file === pkg.directory || file.startsWith(`${pkg.directory}/`));
@@ -100,6 +102,7 @@ export function selectReleaseTargets(changedPaths, { plugins, packages }) {
   return {
     console: consoleInput || [...CONSOLE_PACKAGES].some((name) => affected.has(name)),
     plugins: plugins.filter((plugin) => affected.has(byName.get(`@twodb/plugin-${plugin}`)?.name)),
+    extension: extensionInput || affected.has("@twodb/inkeep-extension"),
   };
 }
 
@@ -137,15 +140,16 @@ async function main() {
   if (base) console.log(`Previous release: ${base}`);
   const targets = base
     ? selectReleaseTargets(await changedFiles(base, options.head), { plugins, packages: await workspacePackages() })
-    : { console: true, plugins };
+    : { console: true, plugins, extension: true };
   if (options["github-output"]) {
-    await appendFile(options["github-output"], `console=${targets.console}\nplugins=${targets.plugins.join(",")}\n`);
+    await appendFile(options["github-output"], `console=${targets.console}\nplugins=${targets.plugins.join(",")}\nextension=${targets.extension}\n`);
   }
   if (options["plugins-file"]) {
     await writeFile(options["plugins-file"], targets.plugins.length ? `${targets.plugins.join("\n")}\n` : "");
   }
   console.log(`Console: ${targets.console ? "changed" : "unchanged"}`);
   console.log(`Plugins: ${targets.plugins.length ? targets.plugins.join(", ") : "none"}`);
+  console.log(`Extension: ${targets.extension ? "changed" : "unchanged"}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

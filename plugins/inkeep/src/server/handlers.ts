@@ -419,7 +419,9 @@ export const handlers = {
         }
         const bookmark = yield* repo.createBookmarkRow(sql, sc, {
           folderId: body.folderId ?? null,
-          url: meta?.finalUrl ?? url,
+          // The bookmark URL is user data, not the metadata fetcher's redirect result.
+          // Keeping `url` here prevents quick-save + sync from rewriting the browser URL.
+          url,
           title: body.title?.trim() || meta?.title || null,
           description: body.description?.trim() || meta?.description || null,
           faviconKey,
@@ -444,7 +446,7 @@ export const handlers = {
           if (!url) return yield* badRequest("invalid_input", "url cannot be empty");
           if (url !== existing.url) {
             const meta = yield* fetchMetadataOption(url);
-            urlPatch = { url: meta?.finalUrl ?? url };
+            urlPatch = { url };
             if (meta?.favicon && meta.faviconContentType) {
               const key = repo.assetKey(sc.workspaceId, "bookmark-favicon", `bmk-${ulid()}`);
               yield* client.storage.put(key, meta.favicon, meta.faviconContentType);
@@ -525,4 +527,3 @@ export const handlers = {
 };
 
 export type InkeepHandlers = typeof handlers;
-

@@ -45,7 +45,7 @@ describe("console Spaces + storage browser", { skip: !enabled }, () => {
           ...(token ? { authorization: `Bearer ${token}` } : {}),
           ...(init.raw ? { "content-type": init.type ?? "application/octet-stream" } : init.body !== undefined ? { "content-type": "application/json" } : {}),
         },
-        body: init.raw ? init.raw : init.body !== undefined ? JSON.stringify(init.body) : undefined,
+        body: init.raw ? new Uint8Array(init.raw) : init.body !== undefined ? JSON.stringify(init.body) : undefined,
       });
       const text = await response.text();
       let body: any = text;
@@ -261,4 +261,3 @@ describe("console Spaces + storage browser", { skip: !enabled }, () => {
     }
   });
 });
-

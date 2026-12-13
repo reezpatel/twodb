@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Inkeep Bookmark Sync",
+  "version": "1.0.41",
+  "description": "Two-way browser bookmark sync and quick save for Inkeep.",
+  "permissions": [
+    "bookmarks",
+    "storage",
+    "identity",
+    "alarms",
+    "tabs"
+  ],
+  "host_permissions": [],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Inkeep",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png",
+      "48": "icon-48.png",
+      "128": "icon-128.png"
+    }
+  },
+  "options_page": "options.html",
+  "minimum_chrome_version": "110",
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ]
+}

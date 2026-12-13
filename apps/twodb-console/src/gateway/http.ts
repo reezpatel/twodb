@@ -156,12 +156,24 @@ export async function registerPluginGateway(
           }
         }
       }
+      // The route manifest explicitly declares query types; no generic string-to-number guessing.
+      if (route.query && (req.method === "GET" || req.method === "DELETE") && typeof payload === "object" && payload !== null) {
+        for (const [key, type] of Object.entries(route.query)) {
+          const value = (payload as Record<string, unknown>)[key];
+          if (type === "number" && value !== undefined) {
+            if (typeof value !== "string" || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value) || !Number.isFinite(Number(value)) || !Number.isSafeInteger(Number(value)))
+              return reply.code(400).send(errorBody("invalid_input", `Query parameter ${key} must be a non-negative safe number`));
+            (payload as Record<string, unknown>)[key] = Number(value);
+          }
+        }
+      }
       // Wildcard route values are the plugin's path params; they take precedence over body/query
       // fields so a client cannot smuggle a different id than the routed one.
       const pathParams = httpPathParams(route.path, path);
       if (Object.keys(pathParams).length) payload = { ...(typeof payload === "object" && payload !== null ? payload : {}), ...pathParams };
       try {
         const value = await Effect.runPromise(registry.invoke(pluginId, invocation, route.rpc!, payload));
+        reply.header("cache-control", "no-store");
         if (route.response === "envelope") {
           const envelope = value as { status?: number; contentType?: string; body?: unknown };
           return reply
