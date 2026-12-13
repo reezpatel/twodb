@@ -58,6 +58,10 @@
 | GET    | `/sessions/:id/diff`                | `sessions.diff.list`             |
 | POST   | `/sessions/:id/git/commit`          | `sessions.git.commit.create`     |
 | GET    | `/sessions/:id/jobs`                | `sessions.jobs.list`             |
+| GET    | `/sessions/:id/jobs/:jobId`         | `sessions.jobs.get`              |
+| GET    | `/sessions/:id/jobs/:jobId/logs`    | `sessions.jobs.logs`             |
+| POST   | `/sessions/:id/jobs/:jobId/terminate` | `sessions.jobs.terminate`      |
+| POST   | `/sessions/:id/jobs/:jobId/resend`  | `sessions.jobs.resend`           |
 | GET    | `/sessions/:id/children`            | `sessions.children.list`         |
 | GET    | `/sessions/:id/files`               | `sessions.files.list`            |
 | GET    | `/files/read`                       | `files.read`                     |

@@ -126,6 +126,7 @@ export function SessionScreen(props: { sessionId: string; onOpenChild: (sessionI
             plan={side.plan}
             children={side.children}
             jobs={side.jobs}
+            onJobsChanged={side.pollJobs}
             onOpenChild={(id) => {
               if (!isLarge) setShowSidebar(false);
               props.onOpenChild(id);

@@ -70,21 +70,22 @@ export function useSessionSide(sessionId: string) {
     }
   }, [sessionId]);
 
+  const pollJobs = useCallback(() => {
+    rpc<JobRow[]>("sessions.jobs.list", { id: sessionId })
+      .then(setJobs)
+      .catch(() => {});
+  }, [sessionId]);
+
   useEffect(() => {
     void refresh();
     const t = setInterval(() => void refresh(), 15_000);
-    const pollJobs = () => {
-      rpc<JobRow[]>("sessions.jobs.list", { id: sessionId })
-        .then(setJobs)
-        .catch(() => {});
-    };
     pollJobs();
     const tJobs = setInterval(pollJobs, 6_000);
     return () => {
       clearInterval(t);
       clearInterval(tJobs);
     };
-  }, [refresh, sessionId]);
+  }, [refresh, sessionId, pollJobs]);
 
   // Live updates: apply the plan (and other session frames) the moment the agent
   // emits them — the 15s poll alone leaves the sidebar stale mid-run.
@@ -155,7 +156,7 @@ export function useSessionSide(sessionId: string) {
     [refresh],
   );
 
-  return { git, children, checkpoints, plan, model, jobs, busy, refresh, commit, createCheckpoint, restoreCheckpoint, deleteCheckpoint };
+  return { git, children, checkpoints, plan, model, jobs, busy, refresh, pollJobs, commit, createCheckpoint, restoreCheckpoint, deleteCheckpoint };
 }
 
 /** Load/save session files (editor tab). */

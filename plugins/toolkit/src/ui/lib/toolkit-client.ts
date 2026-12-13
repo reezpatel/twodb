@@ -149,8 +149,21 @@ export function createToolkitClient(context: ConsolePluginContext) {
   const call = <T>(method: string, payload?: unknown) => context.call<T>(method, payload);
 
   return {
-    // Spaces are the selected space ids of the host shell — the control plane list is host-owned.
-    listSpaces: async (): Promise<{ spaces: Space[] }> => ({ spaces: context.spaceIds.map((id) => ({ id, name: id })) }),
+    /**
+     * Every Space of the workspace, from the console's own `/api/spaces` (same origin, cookie session).
+     * `context.spaceIds` is only the console's current *view filter* — empty when the shell shows all
+     * Spaces — so it can never be the picker's source. Falls back to it only if the console is unreachable.
+     */
+    listSpaces: async (): Promise<{ spaces: Space[] }> => {
+      try {
+        const response = await fetch(`/api/spaces?workspaceId=${encodeURIComponent(context.workspaceId)}`, { credentials: "include" });
+        if (!response.ok) throw new Error(`spaces_unavailable_${response.status}`);
+        const body = (await response.json()) as { spaces?: Array<{ id: string; name: string }> };
+        return { spaces: (body.spaces ?? []).map((s) => ({ id: s.id, name: s.name })) };
+      } catch {
+        return { spaces: context.spaceIds.map((id) => ({ id, name: id })) };
+      }
+    },
     listAgents: async (): Promise<AgentInfo[]> => {
       try {
         const body = await call<{ agents?: AgentInfo[] } | AgentInfo[]>("agents.list", {});

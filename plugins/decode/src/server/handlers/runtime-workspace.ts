@@ -1,11 +1,47 @@
 import { Effect } from "effect";
-import { fail, invalid, notFound, conflict, tp, rh, requireSession, shellQuote } from "./runtime-util.js";
+import { fail, invalid, notFound, conflict, tp, rh, requireSession, shellQuote, type RuntimeCtx } from "./runtime-util.js";
 import { checkpointOut } from "../domain/serializers.js";
 import { newId } from "../repository.js";
 import { snapshotDirectory } from "../runtime/checkpoints.js";
+import type { SessionRow } from "../domain/rows.js";
 import type { Handler } from "./util.js";
 
 const dispatchFailure = (e: { message: string }) => fail("runner_unavailable", e.message, true);
+
+/** A job row as the UI sees it. */
+const jobOut = (j: {
+  id: string;
+  runnerId: string;
+  resourceId: string | null;
+  command: string;
+  status: string;
+  exitCode: number | null;
+  startedAt?: string;
+  endedAt?: string | null;
+}) => ({
+  id: j.id,
+  runnerId: j.runnerId,
+  command: j.command,
+  status: j.status,
+  exitCode: j.exitCode,
+  startedAt: j.startedAt ?? null,
+  endedAt: j.endedAt ?? null,
+});
+
+/**
+ * Load a job and prove it belongs to this session (dispatch stamps `resourceId` = session id on
+ * job_start). Anything else — another session's job, or a job dispatch no longer knows — is a 404.
+ */
+const ownedJob = (ctx: RuntimeCtx, session: SessionRow) =>
+  Effect.gen(function* () {
+    const jobId = typeof ctx.body.jobId === "string" ? ctx.body.jobId : "";
+    if (!jobId) return yield* Effect.fail(invalid("jobId required"));
+    const job = yield* tp(() => ctx.c.dispatch.getJob(jobId)).pipe(
+      Effect.catchAll((e) => Effect.fail(e.code === "runner_unavailable" ? e : notFound("job not found"))),
+    );
+    if (job.resourceId !== session.id) return yield* Effect.fail(notFound("job not found"));
+    return job;
+  });
 
 /** Git / files / console / jobs / children / checkpoints / PR handlers — all run commands on the session's runner via dispatch. */
 export const runtimeWorkspaceHandlers: Record<string, Handler> = {
@@ -229,6 +265,51 @@ export const runtimeWorkspaceHandlers: Record<string, Handler> = {
       const session = yield* requireSession(ctx);
       const jobs = yield* tp(() => ctx.c.dispatch.listJobs(session.runner, session.id)).pipe(Effect.mapError(dispatchFailure));
       return jobs.map((j) => ({ id: j.id, command: j.command, status: j.status, exitCode: j.exitCode, startedAt: j.startedAt, endedAt: j.endedAt }));
+    }),
+  ),
+
+  /** One job of this session: the full command, status and timing (the sidebar only keeps a preview). */
+  "sessions.jobs.get": rh((ctx) =>
+    Effect.gen(function* () {
+      const session = yield* requireSession(ctx);
+      const job = yield* ownedJob(ctx, session);
+      return { job: jobOut(job) };
+    }),
+  ),
+
+  /** Buffered job output; `afterSeq` follows a running job incrementally. */
+  "sessions.jobs.logs": rh((ctx) =>
+    Effect.gen(function* () {
+      const session = yield* requireSession(ctx);
+      const job = yield* ownedJob(ctx, session);
+      const afterSeq = Number.isFinite(ctx.body.afterSeq) ? Math.max(0, Number(ctx.body.afterSeq)) : 0;
+      const res = yield* tp(() => ctx.c.dispatch.jobLogs(job.id, afterSeq)).pipe(Effect.mapError(dispatchFailure));
+      return { lines: res.lines };
+    }),
+  ),
+
+  /** SIGTERM a running job of this session. */
+  "sessions.jobs.terminate": rh((ctx) =>
+    Effect.gen(function* () {
+      const session = yield* requireSession(ctx);
+      const job = yield* ownedJob(ctx, session);
+      if (job.status !== "running") return { ok: false as const, job: jobOut(job), error: "job is not running" };
+      yield* tp(() => ctx.c.dispatch.terminateJob(job.id)).pipe(Effect.mapError(dispatchFailure));
+      return { ok: true as const, job: jobOut({ ...job, status: "terminated" as const, endedAt: new Date().toISOString() }) };
+    }),
+  ),
+
+  /**
+   * Start the same command again as a NEW job (a clone — the original keeps its logs), stamped with
+   * this session's id so the agent's job tools can see it too.
+   */
+  "sessions.jobs.resend": rh((ctx) =>
+    Effect.gen(function* () {
+      const session = yield* requireSession(ctx);
+      const job = yield* ownedJob(ctx, session);
+      const command = typeof ctx.body.command === "string" && ctx.body.command.trim() ? ctx.body.command : job.command;
+      const created = yield* tp(() => ctx.c.dispatch.createJob(session.runner, command, session.directory, session.id)).pipe(Effect.mapError(dispatchFailure));
+      return { job: jobOut(created) };
     }),
   ),
 

@@ -96,6 +96,23 @@ export interface PrCheckInfo {
   conclusion: string;
 }
 
+/** One background job of a session (dispatch job, scoped by the session's resourceId). */
+export interface SessionJob {
+  id: string;
+  runnerId: string;
+  command: string;
+  status: string;
+  exitCode: number | null;
+  startedAt: string | null;
+  endedAt: string | null;
+}
+
+export interface JobLogLine {
+  seq: number;
+  stream: string;
+  line: string;
+}
+
 export interface PrInfo {
   number: number;
   title: string;
@@ -333,6 +350,25 @@ export const artisanClient = {
   /** Live pull-request info (gh on the session's runner); null when no PR linked. */
   getSessionPr(id: string, url?: string): Promise<{ pr: PrInfo | null; error?: string }> {
     return rpc("sessions.pr.get", { id, ...(url ? { url } : {}) });
+  },
+
+  // --- background jobs (one job of this session; the sidebar keeps only a preview) ---
+  getJob(id: string, jobId: string): Promise<{ job: SessionJob }> {
+    return rpc("sessions.jobs.get", { id, jobId });
+  },
+
+  /** Job output; `afterSeq` returns only newer lines (used to follow a running job). */
+  jobLogs(id: string, jobId: string, options?: { afterSeq?: number }): Promise<{ lines: JobLogLine[] }> {
+    return rpc("sessions.jobs.logs", { id, jobId, ...(options?.afterSeq ? { afterSeq: options.afterSeq } : {}) });
+  },
+
+  terminateJob(id: string, jobId: string): Promise<{ ok: boolean; job: SessionJob; error?: string }> {
+    return rpc("sessions.jobs.terminate", { id, jobId });
+  },
+
+  /** Start a NEW job with the same command (a clone — this job's output is untouched). */
+  resendJob(id: string, jobId: string): Promise<{ job: SessionJob }> {
+    return rpc("sessions.jobs.resend", { id, jobId });
   },
 
   /** Unlink one pull request from the session. */
