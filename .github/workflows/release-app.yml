@@ -193,8 +193,9 @@ jobs:
           cache-to: type=gha,mode=max,scope=twodb-control
 
       # Keep only the current release tagged. `:latest` and `:X.Y.Z` were just pushed above and both
-      # point at the new digest; every *older* version tag is deleted from GHCR so no stale tag can
-      # be pulled (a stale `:latest` previously left deployed DBs missing newer migrations).
+      # point at the new digest. Delete only *tagged* records carrying an older semver tag — never
+      # untagged records (build-cache/attestation manifests share blobs with `latest`; deleting them
+      # lets GHCR garbage-collect the live image's blobs -> "manifest unknown").
       - name: Prune old twodb-control tags
         if: steps.targets.outputs.console == 'true'
         shell: bash
@@ -205,14 +206,18 @@ jobs:
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           echo "Pruning twodb-control tags older than ${RELEASE_VERSION} for ${owner}."
           gh api --paginate "/users/${owner}/packages/container/twodb-control/versions?per_page=100" \
-            --jq '.[] | select(.metadata.container.tags != null) | [.id, (.metadata.container.tags | join(","))] | @tsv' |
+            --jq '.[] | [.id, ((.metadata.container.tags // []) | join(","))] | @tsv' |
           while IFS=$'\t' read -r id tags; do
-            keep=false
+            # Never touch untagged manifests ("" tags) — they may share blobs with the live image.
+            [[ -z "$tags" ]] && continue
             IFS=',' read -ra tag_arr <<< "$tags"
+            # Only delete records whose tags are ALL old semver versions (no "latest", no current).
+            old=false
             for t in "${tag_arr[@]}"; do
-              if [[ "$t" == "latest" || "$t" == "$RELEASE_VERSION" ]]; then keep=true; break; fi
+              if [[ "$t" == "latest" || "$t" == "$RELEASE_VERSION" ]]; then old=false; break; fi
+              if [[ "$t" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then old=true; fi
             done
-            if [[ "$keep" == false ]]; then
+            if [[ "$old" == true ]]; then
               echo "Deleting old version id=$id tags=$tags"
               gh api --method DELETE "/users/${owner}/packages/container/twodb-control/versions/${id}"
             fi
