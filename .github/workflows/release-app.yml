@@ -46,6 +46,13 @@ jobs:
           if [[ -n "$previous" ]]; then args+=(--base "${previous}^{}"); fi
           node tools/release-targets.mjs "${args[@]}"
           node --test tools/release-targets.test.mjs
+          # Migrations are id-keyed and append-only; a renamed/reordered/inserted key makes deployed
+          # databases silently skip it. Compare against the previous successful release when there is one.
+          if [[ -n "$previous" ]]; then
+            node tools/check-migrations.mjs --base "${previous}^{}"
+          else
+            node tools/check-migrations.mjs
+          fi
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4 # zizmor: ignore[unpinned-uses]
