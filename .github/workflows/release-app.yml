@@ -121,8 +121,10 @@ jobs:
           set -euo pipefail
           pnpm --filter @twodb/inkeep-extension build
           pnpm --filter @twodb/inkeep-extension test
+          RELEASE_VERSION="$RELEASE_VERSION" node extension/build.mjs
           node extension/package.mjs "$RELEASE_VERSION"
           first="$(sha256sum "extension/inkeep-extension-${RELEASE_VERSION}.zip")"
+          RELEASE_VERSION="$RELEASE_VERSION" node extension/build.mjs
           node extension/package.mjs "$RELEASE_VERSION"
           second="$(sha256sum "extension/inkeep-extension-${RELEASE_VERSION}.zip")"
           test "$first" = "$second"
