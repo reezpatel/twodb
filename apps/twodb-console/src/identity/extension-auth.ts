@@ -59,6 +59,7 @@ export class ExtensionAuthService {
       workspace_id: input.workspaceId,
       user_id: input.userId,
       client_name: input.clientName,
+      plugin_ids_json: JSON.stringify([EXTENSION_PLUGIN_ID]),
       created_at: now.toISOString(),
       expires_at: new Date(now.getTime() + EXTENSION_GRANT_TTL_MS).toISOString(),
       consumed_at: null,

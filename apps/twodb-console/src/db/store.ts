@@ -223,9 +223,13 @@ export async function migrate(db: ConsoleDatabase): Promise<void> {
     .addColumn("workspace_id", "text", (c) => c.notNull().references("workspace.id"))
     .addColumn("user_id", "text", (c) => c.notNull().references("console_user.id"))
     .addColumn("client_name", "text", (c) => c.notNull())
+    .addColumn("plugin_ids_json", "text", (c) => c.notNull().defaultTo('["inkeep"]'))
     .addColumn("created_at", "text", (c) => c.notNull())
     .addColumn("expires_at", "text", (c) => c.notNull())
     .addColumn("consumed_at", "text")
     .execute();
   await db.schema.createIndex("extension_auth_grant_expiry_idx").ifNotExists().on("extension_auth_grant").columns(["expires_at"]).execute();
+  const extensionGrants = await db.introspection.getTables().then((tables) => tables.find((table) => table.name === "extension_auth_grant"));
+  if (!extensionGrants?.columns.some((column) => column.name === "plugin_ids_json"))
+    await db.schema.alterTable("extension_auth_grant").addColumn("plugin_ids_json", "text", (column) => column.notNull().defaultTo('["inkeep"]')).execute();
 }

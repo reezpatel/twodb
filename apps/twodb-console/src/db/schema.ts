@@ -121,6 +121,8 @@ export interface ConsoleDb {
     workspace_id: string;
     user_id: string;
     client_name: string;
+    /** Requested, consent-bound installed plugin ids; never changed by the exchange caller. */
+    plugin_ids_json: string;
     created_at: string;
     expires_at: string;
     consumed_at: string | null;
