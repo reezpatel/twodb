@@ -40,11 +40,19 @@ async function buildCss() {
     build: {
       outDir: out,
       emptyOutDir: true,
+      assetsInlineLimit: 200_000,
       cssCodeSplit: false,
-      rollupOptions: { input: path.join(root, "src/ui/css-entry.js"), output: { assetFileNames: "ui[extname]", entryFileNames: "css-entry.js" } },
+      rollupOptions: {
+        input: path.join(root, "src/ui/css-entry.js"),
+        output: { assetFileNames: "assets/[name]-[hash][extname]", entryFileNames: "css-entry.js" },
+      },
     },
   });
-  await fs.copyFile(path.join(out, "ui.css"), path.join(root, "dist/ui.css"));
+  const assets = await fs.readdir(path.join(out, "assets"));
+  const css = assets.find((file) => file.endsWith(".css"));
+  if (!css) throw new Error("Plugin CSS build produced no stylesheet");
+  await fs.copyFile(path.join(out, "assets", css), path.join(root, "dist/ui.css"));
+  await fs.rm(path.join(root, "dist/assets"), { recursive: true, force: true });
   await fs.rm(out, { recursive: true, force: true });
 }
 
