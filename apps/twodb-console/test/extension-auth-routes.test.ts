@@ -12,7 +12,7 @@ import { createWorkspace } from "../src/identity/workspaces.js";
 import { registerExtensionAuth } from "../src/identity/extension-auth-routes.js";
 
 describe("extension authorization HTTP routes", () => {
-  it("enforces admin consent, redirect allowlist, single-use exchange and Inkeep scope", async () => {
+  it("accepts public-client redirects, enforces consent, single-use exchange and default scope", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "twodb-extension-routes-"));
     const db = createSqliteDb<ConsoleDb>({ file: path.join(dir, "db.sqlite") });
     const original = process.env.TWODB_EXTENSION_REDIRECT_URIS;
@@ -33,26 +33,26 @@ describe("extension authorization HTTP routes", () => {
       apiKeys: { create: async (input: any) => { keys.push(input); return { key: "twodb_sk_test", record: { id: "key-1" } }; } } as any,
       user: async () => ({ user: { id: "owner" }, memberships: [{ workspace_id: workspaceId, role: "owner" }] }),
       workspaceAdmin: async (_req, _reply, requested) => requested === workspaceId ? { user: { id: "owner" } } : null,
-    });
+    }, "/api/public-client");
     try {
       const verifier = randomBytes(32).toString("base64url");
       const challenge = createHash("sha256").update(verifier).digest("base64url");
-      const authorize = (payload: any) => app.inject({ method: "POST", url: "/api/extension-auth/authorize", payload });
+      const authorize = (payload: any) => app.inject({ method: "POST", url: "/api/public-client/authorize", payload });
       const denied = await authorize({ redirectUri: "https://evil.example/", codeChallenge: challenge, workspaceId, clientName: "Chrome" });
-      assert.equal(denied.statusCode, 400);
-      assert.equal(denied.json().error, "invalid_redirect");
+      assert.equal(denied.statusCode, 200, "arbitrary HTTPS callbacks are allowed");
       const granted = await authorize({ redirectUri: redirect, codeChallenge: challenge, workspaceId, clientName: "Chrome" });
       assert.equal(granted.statusCode, 200);
-      const code = new URL(granted.json().redirectUri).searchParams.get("code")!;
+      const code = new URL(denied.json().redirectUri).searchParams.get("code")!;
+      assert.ok(code);
       const exchange = { code, codeVerifier: verifier };
-      const first = await app.inject({ method: "POST", url: "/api/extension-auth/exchange", payload: exchange });
+      const first = await app.inject({ method: "POST", url: "/api/public-client/exchange", payload: exchange });
       assert.equal(first.statusCode, 200);
       assert.equal(first.headers["cache-control"], "no-store");
       assert.deepEqual(keys[0].pluginIds, ["inkeep"]);
       assert.deepEqual(keys[0].spaceIds, undefined);
-      assert.equal((await app.inject({ method: "POST", url: "/api/extension-auth/exchange", payload: exchange })).statusCode, 400);
+      assert.equal((await app.inject({ method: "POST", url: "/api/public-client/exchange", payload: exchange })).statusCode, 400);
       assert.equal(keys.length, 1);
-      assert.equal((await app.inject({ method: "POST", url: "/api/extension-auth/authorize", payload: { redirectUri: redirect, codeChallenge: challenge, workspaceId: "other", clientName: "Chrome" } })).statusCode, 200);
+      assert.equal((await app.inject({ method: "POST", url: "/api/public-client/authorize", payload: { redirectUri: redirect, codeChallenge: challenge, workspaceId: "other", clientName: "Chrome" } })).statusCode, 200);
       assert.equal(keys.length, 1, "test stub denies foreign workspace before issuing grant");
     } finally {
       await app.close(); await db.destroy(); await fs.rm(dir, { recursive: true, force: true });

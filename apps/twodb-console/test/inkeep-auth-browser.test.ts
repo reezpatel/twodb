@@ -11,7 +11,7 @@ import { cleanupTestWorkDir } from "./test-utils.js";
 const enabled = process.env.TWODB_BROWSER_TEST === "true";
 const executablePath = process.env.CHROMIUM_PATH;
 describe("Inkeep extension authorization browser flow", { skip: !enabled }, () => {
-  it("renders consent and blocks an unregistered extension before authorization", { timeout: 120_000 }, async () => {
+  it("renders consent and validates a third-party callback and installed scope", { timeout: 120_000 }, async () => {
     assert.ok(executablePath);
     const root = path.resolve(import.meta.dirname, "../../..");
     const workDir = await fs.mkdtemp("/tmp/twodb-inkeep-auth-browser-");
@@ -42,11 +42,11 @@ describe("Inkeep extension authorization browser flow", { skip: !enabled }, () =
       const url = new URL(`${base}/authorize/inkeep`); url.searchParams.set("redirect_uri", "https://extension.chromiumapp.org/"); url.searchParams.set("code_challenge", challenge); url.searchParams.set("name", "Browser test");
       await page.setExtraHTTPHeaders({ authorization: `Bearer ${identity.accessToken}` });
       await page.goto(url.toString());
-      await page.getByRole("heading", { name: "Connect Inkeep to Chrome" }).waitFor();
+      await page.getByRole("heading", { name: "Connect Browser test" }).waitFor();
       await page.route("https://extension.chromiumapp.org/**", async (route) => { await route.fulfill({ status: 200, contentType: "text/plain", body: "Chrome identity captured the redirect" }); });
+      await page.getByText("One or more requested plugins are not installed").waitFor();
       await page.getByRole("button", { name: "Allow connection" }).waitFor();
       assert.equal(await page.getByRole("button", { name: "Allow connection" }).isDisabled(), true);
-      await page.getByText("Install Inkeep before connecting the extension").waitFor();
       assert.deepEqual(errors, []);
       await page.screenshot({ path: "/tmp/inkeep-authorize-browser.png" });
     } finally {

@@ -2,9 +2,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { ConsoleDatabase } from "../db/schema.js";
 import { ApiKeyService } from "../gateway/api-keys.js";
 import { randomId } from "../crypto.js";
-import { ExtensionAuthError, ExtensionAuthRateLimit, ExtensionAuthService, extensionRedirectUri, pkceChallenge } from "../identity/extension-auth.js";
+import { ExtensionAuthError, ExtensionAuthRateLimit, ExtensionAuthService, extensionRedirectUri, pkceChallenge, pluginScope } from "../identity/extension-auth.js";
 
-/** Routes for the root `extension/` Chrome client. The browser never receives a Console session cookie. */
+/** Routes for public native/web clients and the root `extension/` Chrome client. The browser never receives a Console session cookie. */
 export async function registerExtensionAuth(
   app: FastifyInstance,
   deps: {
@@ -13,11 +13,10 @@ export async function registerExtensionAuth(
     user: (req: FastifyRequest, reply: FastifyReply) => Promise<any>;
     workspaceAdmin: (req: FastifyRequest, reply: FastifyReply, workspaceId: string | undefined) => Promise<any>;
   },
+  prefix = "/api/extension-auth",
 ) {
   const service = new ExtensionAuthService(deps.db);
   const limiter = new ExtensionAuthRateLimit();
-  const allowed = () => (process.env.TWODB_EXTENSION_REDIRECT_URIS ?? "").split(",").map((value) => value.trim()).filter(Boolean);
-  const extensionId = () => { const id = process.env.TWODB_EXTENSION_ID?.trim(); return id && /^[a-p]{32}$/.test(id) ? id : undefined; };
   const json = (req: FastifyRequest): Record<string, unknown> => {
     try { const value = typeof req.body === "string" || Buffer.isBuffer(req.body) ? JSON.parse(String(req.body || "{}")) : req.body; return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
     catch { throw new ExtensionAuthError("invalid_request", "Request body must be a JSON object"); }
@@ -28,16 +27,16 @@ export async function registerExtensionAuth(
     return reply.code(auth.status).header("cache-control", "no-store").send({ error: auth.code, error_description: auth.message });
   };
 
-  app.get("/api/extension-auth/config", async (_req, reply) => {
-    return reply.header("cache-control", "no-store").send({ redirectUris: allowed(), pluginId: "inkeep", adminRequired: true });
+  app.get(`${prefix}/config`, async (_req, reply) => {
+    return reply.header("cache-control", "no-store").send({ publicClients: true, protocols: ["https:", "http:loopback"], pkce: "S256", adminRequired: true });
   });
 
-  app.get("/api/extension-auth/workspaces", async (req, reply) => {
+  app.get(`${prefix}/workspaces`, async (req, reply) => {
     if (!limiter.check(`list:${req.ip}`)) return reply.code(429).send({ error: "rate_limited" });
     const identity = await deps.user(req, reply);
     if (!identity) return;
     try {
-      extensionRedirectUri(query(req).redirect_uri, allowed(), extensionId());
+      extensionRedirectUri(query(req).redirect_uri);
       pkceChallenge(query(req).code_challenge);
       const workspaces = identity.memberships.filter((membership: any) => ["owner", "admin"].includes(membership.role));
       return { workspaces, adminRequired: true };
@@ -46,43 +45,49 @@ export async function registerExtensionAuth(
     }
   });
 
-  app.get("/api/extension-auth/validate", async (req, reply) => {
+  const scopes = async (value: unknown) => {
+    const pluginIds = pluginScope(value);
+    const installed = await deps.db.selectFrom("installed_plugin").select(["id", "name"]).where("id", "in", pluginIds).execute();
+    if (installed.length !== pluginIds.length) throw new ExtensionAuthError("plugin_not_installed", "Install every requested plugin before connecting the app", 409);
+    return pluginIds;
+  };
+
+  app.get(`${prefix}/validate`, async (req, reply) => {
     if (!limiter.check(`validate:${req.ip}`)) return reply.code(429).send({ error: "rate_limited" });
     const identity = await deps.user(req, reply);
     if (!identity) return;
     try {
-      const redirectUri = extensionRedirectUri(query(req).redirect_uri, allowed(), extensionId());
+      const redirectUri = extensionRedirectUri(query(req).redirect_uri);
       pkceChallenge(query(req).code_challenge);
-      const installed = await deps.db.selectFrom("installed_plugin").select("id").where("id", "=", "inkeep").executeTakeFirst();
-      if (!installed) throw new ExtensionAuthError("inkeep_not_installed", "Install Inkeep before connecting the extension", 409);
-      return reply.header("cache-control", "no-store").send({ ok: true, redirectUri });
+      const pluginIds = await scopes(query(req).pluginIds);
+      return reply.header("cache-control", "no-store").send({ ok: true, redirectUri, pluginIds });
     } catch (error) { return sendError(reply, error); }
   });
 
-  app.post("/api/extension-auth/authorize", async (req, reply) => {
+  app.post(`${prefix}/authorize`, async (req, reply) => {
     if (!limiter.check(`authorize:${req.ip}`)) return reply.code(429).header("retry-after", "900").send({ error: "rate_limited" });
-    const body = json(req);
-    const identity = await deps.workspaceAdmin(req, reply, typeof body.workspaceId === "string" ? body.workspaceId : undefined);
-    if (!identity) return;
     try {
-      const redirectUri = extensionRedirectUri(body.redirectUri, allowed(), extensionId());
+      const body = json(req);
+      const identity = await deps.workspaceAdmin(req, reply, typeof body.workspaceId === "string" ? body.workspaceId : undefined);
+      if (!identity) return;
+      const redirectUri = extensionRedirectUri(body.redirectUri);
       const codeChallenge = pkceChallenge(body.codeChallenge);
+      const pluginIds = await scopes(body.pluginIds);
       const clientName = typeof body.clientName === "string" ? body.clientName.trim().slice(0, 100) : "";
-      if (!clientName) throw new ExtensionAuthError("invalid_request", "A device name is required");
-      const granted = await service.authorize({ redirectUri, codeChallenge, workspaceId: String(body.workspaceId), userId: identity.user.id, clientName });
+      if (!clientName) throw new ExtensionAuthError("invalid_request", "An application name is required");
+      const granted = await service.authorize({ redirectUri, codeChallenge, workspaceId: String(body.workspaceId), userId: identity.user.id, clientName, pluginIds });
       await deps.db.insertInto("audit_event").values({
-        id: randomId(), actor_user_id: identity.user.id, plugin_id: "inkeep", action: "extension.authorization.created",
-        metadata_json: JSON.stringify({ workspaceId: body.workspaceId, grantId: granted.id, clientName }), created_at: new Date().toISOString(),
+        id: randomId(), actor_user_id: identity.user.id, plugin_id: null, action: "public_client.authorization.created",
+        metadata_json: JSON.stringify({ workspaceId: body.workspaceId, grantId: granted.id, clientName, pluginIds }), created_at: new Date().toISOString(),
       }).execute();
       const redirect = new URL(redirectUri);
       redirect.searchParams.set("code", granted.code);
+      if (typeof body.state === "string" && body.state) redirect.searchParams.set("state", body.state);
       return reply.header("cache-control", "no-store").send({ redirectUri: redirect.toString() });
-    } catch (error) {
-      return sendError(reply, error);
-    }
+    } catch (error) { return sendError(reply, error); }
   });
 
-  app.post("/api/extension-auth/exchange", async (req, reply) => {
+  app.post(`${prefix}/exchange`, async (req, reply) => {
     if (!limiter.check(`exchange:${req.ip}`)) return reply.code(429).header("retry-after", "900").send({ error: "rate_limited" });
     let consumed: Awaited<ReturnType<ExtensionAuthService["exchange"]>> | undefined;
     try {
@@ -91,18 +96,19 @@ export async function registerExtensionAuth(
       const membership = await deps.db.selectFrom("workspace_member").select("role").where("workspace_id", "=", consumed.grant.workspace_id).where("user_id", "=", consumed.grant.user_id).executeTakeFirst();
       if (!membership || !["owner", "admin"].includes(membership.role)) {
         await deps.db.insertInto("audit_event").values({
-          id: randomId(), actor_user_id: consumed.grant.user_id, plugin_id: "inkeep", action: "extension.authorization.denied",
+          id: randomId(), actor_user_id: consumed.grant.user_id, plugin_id: null, action: "public_client.authorization.denied",
           metadata_json: JSON.stringify({ workspaceId: consumed.grant.workspace_id, grantId: consumed.grant.id, reason: "membership_revoked" }), created_at: new Date().toISOString(),
         }).execute();
         throw new ExtensionAuthError("access_denied", "Workspace owner or administrator access is required", 403);
       }
-      const created = await deps.apiKeys.create({ workspaceId: consumed.grant.workspace_id, name: consumed.grant.client_name, createdBy: consumed.grant.user_id, pluginIds: ["inkeep"] });
+      const created = await deps.apiKeys.create({ workspaceId: consumed.grant.workspace_id, name: consumed.grant.client_name, createdBy: consumed.grant.user_id, pluginIds: pluginScope(JSON.parse(consumed.grant.plugin_ids_json)) });
       await deps.db.insertInto("audit_event").values({
-        id: randomId(), actor_user_id: consumed.grant.user_id, plugin_id: "inkeep", action: "extension.authorization.exchanged",
+        id: randomId(), actor_user_id: consumed.grant.user_id, plugin_id: null, action: "public_client.authorization.exchanged",
         metadata_json: JSON.stringify({ workspaceId: consumed.grant.workspace_id, grantId: consumed.grant.id, apiKeyId: created.record.id }), created_at: new Date().toISOString(),
       }).execute();
       return reply.header("cache-control", "no-store").header("pragma", "no-cache").send({
         apiKey: created.key,
+        pluginIds: created.record.pluginIds,
         workspace: { id: consumed.workspace.id, name: consumed.workspace.name },
         user: { id: consumed.user.id, name: consumed.user.name },
       });
@@ -111,6 +117,4 @@ export async function registerExtensionAuth(
       return sendError(reply, error);
     }
   });
-
-
 }

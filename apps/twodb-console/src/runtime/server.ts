@@ -329,6 +329,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
   });
 
   await registerExtensionAuth(app, { db, apiKeys, user, workspaceAdmin });
+  await registerExtensionAuth(app, { db, apiKeys, user, workspaceAdmin }, "/api/public-client");
 
   // --- Secure store key management (superadmin) ----------------------------------------------------------------------
   app.get("/api/admin/keyring", async (req, reply) => {

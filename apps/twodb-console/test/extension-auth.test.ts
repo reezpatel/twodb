@@ -8,7 +8,7 @@ import { createSqliteDb } from "@twodb/core-data/db";
 import { migrate } from "../src/db/store.js";
 import type { ConsoleDatabase, ConsoleDb } from "../src/db/schema.js";
 import { createWorkspace } from "../src/identity/workspaces.js";
-import { ExtensionAuthService, ExtensionAuthError, extensionRedirectUri, pkceChallenge, ExtensionAuthRateLimit } from "../src/identity/extension-auth.js";
+import { ExtensionAuthService, ExtensionAuthError, extensionRedirectUri, pkceChallenge, ExtensionAuthRateLimit, pluginScope } from "../src/identity/extension-auth.js";
 
 async function setup(run: (db: ConsoleDatabase, workspaceId: string, userId: string) => Promise<void>) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "twodb-extension-auth-"));
@@ -27,12 +27,14 @@ async function setup(run: (db: ConsoleDatabase, workspaceId: string, userId: str
 }
 
 describe("Console extension PKCE", () => {
-  it("requires an exact allowlisted HTTPS or loopback redirect and S256 challenge", () => {
-    const uri = "https://abcdefghijklmnop.chromiumapp.org/";
-    assert.equal(extensionRedirectUri(uri, [uri]), uri);
-    for (const candidate of [`${uri}other`, "https://other.chromiumapp.org/", "https://evil.example/", "javascript:alert(1)"])
-      assert.throws(() => extensionRedirectUri(candidate, [uri]), (error: unknown) => error instanceof ExtensionAuthError && error.code === "invalid_redirect");
-    assert.equal(extensionRedirectUri("http://localhost:3000/callback", ["http://localhost:3000/callback"]), "http://localhost:3000/callback");
+  it("accepts any HTTPS or loopback public-client callback and rejects unsafe redirects", () => {
+    const uri = "https://any-third-party.example/oauth/callback";
+    assert.equal(extensionRedirectUri(uri), uri);
+    assert.equal(extensionRedirectUri("https://abcdefabcdefabcdefabcdefabcdefab.chromiumapp.org/"), "https://abcdefabcdefabcdefabcdefabcdefab.chromiumapp.org/");
+    assert.equal(extensionRedirectUri("http://localhost:3000/callback"), "http://localhost:3000/callback");
+    assert.equal(extensionRedirectUri("http://127.0.0.1:5000/callback"), "http://127.0.0.1:5000/callback");
+    for (const candidate of ["http://app.example/callback", "javascript:alert(1)", "file:///tmp/callback", "https://user:pass@app.example/callback", "https://app.example/callback#secret"])
+      assert.throws(() => extensionRedirectUri(candidate), (error: unknown) => error instanceof ExtensionAuthError && error.code === "invalid_redirect");
     assert.equal(pkceChallenge(randomBytes(32).toString("base64url")).length, 43);
     assert.throws(() => pkceChallenge("plain"));
   });
@@ -64,6 +66,14 @@ describe("Console extension PKCE", () => {
       time = new Date(time.getTime() + 11 * 60_000);
       await assert.rejects(service.exchange({ code: expired.code, codeVerifier: verifier }), /Invalid or expired/);
     });
+  });
+
+  it("validates consent-bound plugin scope", () => {
+    assert.deepEqual(pluginScope(undefined), ["inkeep"]);
+    assert.deepEqual(pluginScope('["toolkit","two-router"]'), ["toolkit", "two-router"]);
+    assert.deepEqual(pluginScope("toolkit,two-router,toolkit"), ["toolkit", "two-router"]);
+    assert.throws(() => pluginScope([]));
+    assert.throws(() => pluginScope(["../admin"]));
   });
 
   it("limits repeated public exchanges", () => {

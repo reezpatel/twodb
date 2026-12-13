@@ -18,27 +18,9 @@ Load `extension/dist/` through `chrome://extensions` → **Developer mode** → 
 
 ## Configure Console
 
-### Production / stable extension identity
+### Public-client registration
 
-Set the Console environment variable to the installed extension ID (32 lowercase letters, `a`–`p`):
-
-```dotenv
-TWODB_EXTENSION_ID=abcdefghijklmnopabcdefghijklmnop
-```
-
-Chrome's identity callback is then:
-
-```text
-https://<extension-id>.chromiumapp.org/
-```
-
-For development or preview builds with different IDs, set an explicit comma-separated callback allowlist instead:
-
-```dotenv
-TWODB_EXTENSION_REDIRECT_URIS=https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/
-```
-
-`TWODB_EXTENSION_ID` and the callback allowlist can be used together. Never use wildcard redirect matching. The extension requests host access only for the Console URL entered by the user.
+No extension ID, client secret, redirect allowlist, or Console environment variable is required. Inkeep is a public client using PKCE (S256). Any Chromium identity redirect (`https://<extension-id>.chromiumapp.org/`) or loopback development callback is accepted, and the consent page displays the callback and workspace before approval.
 
 ### Connect a browser
 

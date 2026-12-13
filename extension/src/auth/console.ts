@@ -28,7 +28,7 @@ export function authorizationCode(done: string | undefined | null, expectedRedir
 }
 
 export async function exchangeCode(base: string, code: string, verifier: string): Promise<Omit<Config, "base" | "machine">> {
-  const res = await fetch(`${normalizeBase(base)}/api/extension-auth/exchange`, {
+  const res = await fetch(`${normalizeBase(base)}/api/public-client/exchange`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, codeVerifier: verifier }),
   });
   const body = await res.json().catch(() => ({}));

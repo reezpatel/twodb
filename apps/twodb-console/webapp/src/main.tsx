@@ -398,7 +398,7 @@ function App() {
         }}
       />
     );
-  if (window.location.pathname.replace(/\/+$/, "") === "/authorize/inkeep") return <ExtensionAuthorize session={session} />;
+  if (["/authorize", "/authorize/inkeep"].includes(window.location.pathname.replace(/\/+$/, ""))) return <ExtensionAuthorize session={session} />;
   return (
     <div className="console-shell">
       <IconRail aria-label="Console navigation" className="console-rail">
