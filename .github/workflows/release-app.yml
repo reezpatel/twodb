@@ -191,3 +191,29 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=twodb-control
           cache-to: type=gha,mode=max,scope=twodb-control
+
+      # Keep only the current release tagged. `:latest` and `:X.Y.Z` were just pushed above and both
+      # point at the new digest; every *older* version tag is deleted from GHCR so no stale tag can
+      # be pulled (a stale `:latest` previously left deployed DBs missing newer migrations).
+      - name: Prune old twodb-control tags
+        if: steps.targets.outputs.console == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "Pruning twodb-control tags older than ${RELEASE_VERSION} for ${owner}."
+          gh api --paginate "/users/${owner}/packages/container/twodb-control/versions?per_page=100" \
+            --jq '.[] | select(.metadata.container.tags != null) | [.id, (.metadata.container.tags | join(","))] | @tsv' |
+          while IFS=$'\t' read -r id tags; do
+            keep=false
+            IFS=',' read -ra tag_arr <<< "$tags"
+            for t in "${tag_arr[@]}"; do
+              if [[ "$t" == "latest" || "$t" == "$RELEASE_VERSION" ]]; then keep=true; break; fi
+            done
+            if [[ "$keep" == false ]]; then
+              echo "Deleting old version id=$id tags=$tags"
+              gh api --method DELETE "/users/${owner}/packages/container/twodb-control/versions/${id}"
+            fi
+          done
