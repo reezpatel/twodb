@@ -23,7 +23,7 @@ https://console.example/authorize?
 - `pluginIds` is a comma-separated list of installed plugin IDs. It defaults to `inkeep` for backward compatibility. Users can remove unwanted plugins before approving, but cannot add uninstalled plugins.
 - `workspaceId` optionally preselects a workspace where the user is owner/admin.
 - `state` is returned unchanged and should be validated by the application to prevent login CSRF.
-- `/authorize/inkeep` remains an Inkeep-oriented compatibility path. Third-party apps should use `/authorize`.
+- All public clients, including the Inkeep extension, use `/authorize`. There is no plugin-specific authorization path.
 
 Console displays the application name, exact callback, workspace, and plugin selection. The user must explicitly approve the grant.
 

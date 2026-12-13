@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
@@ -27,4 +28,10 @@ describe("console local development configuration", () => {
     await assert.rejects(config({ DOMAIN: "localhost", PRE_INSTALL_PLUGIN: "default" }), /no longer supports/);
     assert.throws(() => expandPreinstallSources("npm-default"), /no longer supports/);
   });
+});
+
+it("maps only the generic public-client consent page", async () => {
+  const source = await readFile(new URL("../webapp/src/main.tsx", import.meta.url), "utf8");
+  assert.ok(source.includes('"/authorize") return <ExtensionAuthorize'));
+  assert.ok(!source.includes('"/authorize/inkeep"'));
 });
