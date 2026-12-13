@@ -1,5 +1,6 @@
 # TwoDB control plane: console, Effect plugin runtime, and gateway compatibility.
 # Build from the repository root; no legacy app images or Docker socket required.
+# Publishing rebuilds this image and moves :latest to the current code.
 FROM node:22-slim AS build
 
 ARG TWODB_VERSION=0.0.0
