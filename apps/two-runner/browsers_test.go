@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParsePortRange(t *testing.T) {
@@ -242,6 +243,58 @@ func TestEnsureRejectsBadSpaceBeforeDoingAnything(t *testing.T) {
 	m := newBrowserManager(browserOptions{Dir: t.TempDir(), Ports: portRange{9300, 9310}})
 	if _, err := m.ensure(context.Background(), []string{"ok", "../etc"}); err == nil || !strings.Contains(err.Error(), "invalid space id") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestEnsureReturnsPlaceholdersAndRecordsDesiredState(t *testing.T) {
+	orig := lookPath
+	// Everything "installed", so ensure proceeds to the background converge; install then fails fast (no network needed).
+	lookPath = func(string) (string, error) { return "/bin/true", nil }
+	t.Cleanup(func() { lookPath = orig })
+	novnc := t.TempDir()
+	if err := os.WriteFile(filepath.Join(novnc, "vnc.html"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TWO_RUNNER_NOVNC_DIR", novnc)
+	bin := filepath.Join(t.TempDir(), "chromium")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m := newBrowserManager(browserOptions{Dir: t.TempDir(), Ports: portRange{9300, 9310}, BrowserBin: bin, MCPVersion: "0.0.0", ExtURL: "http://127.0.0.1:1/none"})
+	list, err := m.ensure(context.Background(), []string{"b", "a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 || list[0].Space != "a" || list[1].Space != "b" {
+		t.Fatalf("expected sorted placeholders, got %+v", list)
+	}
+	// The unreachable extension URL makes the converge fail; every desired space then reports the install error.
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		l := m.list()
+		if l[0].State == browserError && strings.Contains(l[0].Error, "Browser MCP extension") {
+			if l[1].State != browserError {
+				t.Fatalf("both spaces should report the install error: %+v", l)
+			}
+			// Stopping a space removes it from the desired set.
+			m.stop("a", false)
+			if got := m.list(); len(got) != 1 || got[0].Space != "b" {
+				t.Fatalf("stopped space should disappear: %+v", got)
+			}
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("install failure never surfaced: %+v", m.list())
+}
+
+func TestEnsureWithNoSpacesNeedsNoPrerequisites(t *testing.T) {
+	orig := lookPath
+	lookPath = func(string) (string, error) { return "", os.ErrNotExist }
+	t.Cleanup(func() { lookPath = orig })
+	m := newBrowserManager(browserOptions{Dir: t.TempDir(), Ports: portRange{9300, 9310}})
+	if list, err := m.ensure(context.Background(), nil); err != nil || len(list) != 0 {
+		t.Fatalf("clearing all spaces must work on a host with nothing installed: %v %v", list, err)
 	}
 }
 

@@ -60,18 +60,45 @@ func callInstance(t *testing.T, port int, commands string) (bool, string) {
 	return out.OK, out.Text + out.Error
 }
 
+// converged waits until every wanted space is running (or fails the test on error / timeout).
+func converged(t *testing.T, m *browserManager, want int) []BrowserInstance {
+	t.Helper()
+	deadline := time.Now().Add(4 * time.Minute)
+	for {
+		list := m.list()
+		ready := 0
+		for _, in := range list {
+			if in.State == browserError {
+				t.Fatalf("%s failed: %s", in.Space, in.Error)
+			}
+			if in.State == browserRunning {
+				ready++
+			}
+		}
+		if ready == want && len(list) == want {
+			return list
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("not converged to %d running instances: %+v", want, list)
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+}
+
 func TestBrowsersEndToEnd(t *testing.T) {
 	m := itManager(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	defer cancel()
 
+	// ensure returns at once with placeholders; the work happens in the background.
 	list, err := m.ensure(ctx, []string{"space_a", "space_b"})
 	if err != nil {
 		t.Fatalf("ensure: %v", err)
 	}
-	if len(list) != 2 {
-		t.Fatalf("want 2 instances, got %+v", list)
+	if len(list) != 2 || list[0].State != browserStarting {
+		t.Fatalf("ensure should return two starting placeholders at once, got %+v", list)
 	}
+	list = converged(t, m, 2)
 	ports := map[int]string{}
 	for _, in := range list {
 		if in.State != browserRunning || !in.Paired {
@@ -112,9 +139,12 @@ func TestBrowsersEndToEnd(t *testing.T) {
 
 	// Removing a space from the desired set stops it but keeps the other, on the same ports.
 	before := m.saved["space_a"]
-	list, err = m.ensure(ctx, []string{"space_a"})
-	if err != nil || len(list) != 1 || list[0].Space != "space_a" {
-		t.Fatalf("converge to one space: %+v %v", list, err)
+	if _, err = m.ensure(ctx, []string{"space_a"}); err != nil {
+		t.Fatal(err)
+	}
+	list = converged(t, m, 1)
+	if list[0].Space != "space_a" {
+		t.Fatalf("converge to one space: %+v", list)
 	}
 	if list[0].HTTPPort != before.HTTPPort {
 		t.Fatal("a kept space must keep its ports")
@@ -125,10 +155,10 @@ func TestBrowsersEndToEnd(t *testing.T) {
 
 	// Restart the whole instance: the profile keeps the pairing, so no Allow is needed the second time.
 	m.stop("space_a", false)
-	list, err = m.ensure(ctx, []string{"space_a"})
-	if err != nil || list[0].State != browserRunning {
-		t.Fatalf("restart: %+v %v", list, err)
+	if _, err = m.ensure(ctx, []string{"space_a"}); err != nil {
+		t.Fatal(err)
 	}
+	list = converged(t, m, 1)
 	if ok, text := callInstance(t, list[0].HTTPPort, "goto https://example.com"); !ok {
 		t.Fatalf("after restart: %q", text)
 	}

@@ -78,19 +78,24 @@ type browserProc struct {
 }
 
 type browserManager struct {
-	opts     browserOptions
-	node     string
-	mu       sync.Mutex
-	ports    *portAllocator
-	procs    map[string]*browserProc
-	saved    map[string]BrowserInstance // port assignments remembered for stopped spaces
-	extID    string
-	extDir   string
-	mcpEntry string
+	opts    browserOptions
+	node    string
+	mu      sync.Mutex
+	ports   *portAllocator
+	procs   map[string]*browserProc
+	saved   map[string]BrowserInstance // port assignments remembered for stopped spaces
+	desired map[string]bool            // spaces the last browserEnsure asked for
+	errs    map[string]string          // spaces whose start failed before an instance existed
+	// installErr is set when installing the extension / MCP server failed.
+	installErr string
+	convergeMu sync.Mutex // one converge at a time
+	extID      string
+	extDir     string
+	mcpEntry   string
 }
 
 func newBrowserManager(opts browserOptions) *browserManager {
-	return &browserManager{opts: opts, ports: newPortAllocator(opts.Ports), procs: map[string]*browserProc{}, saved: map[string]BrowserInstance{}}
+	return &browserManager{opts: opts, ports: newPortAllocator(opts.Ports), procs: map[string]*browserProc{}, saved: map[string]BrowserInstance{}, desired: map[string]bool{}, errs: map[string]string{}}
 }
 
 func (m *browserManager) statePath() string { return filepath.Join(m.opts.Dir, "browsers.json") }
@@ -194,28 +199,65 @@ func (m *browserManager) install(ctx context.Context) error {
 	return nil
 }
 
-// ensure converges to exactly the desired spaces.
-func (m *browserManager) ensure(ctx context.Context, spaces []string) ([]BrowserInstance, error) {
-	seen := map[string]bool{}
+// ensure records the desired set of spaces, validates what can be validated synchronously (space ids, host prerequisites), and
+// starts converging in the background. It returns at once: installing the extension and starting up to 8 browsers takes far
+// longer than a Dispatch call may, so callers poll browserStatus / browserList for progress.
+func (m *browserManager) ensure(_ context.Context, spaces []string) ([]BrowserInstance, error) {
+	want := map[string]bool{}
 	for _, s := range spaces {
 		if !spaceIDRe.MatchString(s) {
 			return nil, fmt.Errorf("invalid space id %q", s)
 		}
-		seen[s] = true
+		want[s] = true
 	}
-	if missing := m.prerequisites(); len(missing) > 0 {
-		return nil, &prereqError{missing}
+	if len(want) > 0 {
+		if missing := m.prerequisites(); len(missing) > 0 {
+			return nil, &prereqError{missing}
+		}
 	}
-	if len(spaces) > 0 {
+	m.mu.Lock()
+	m.desired = want
+	m.installErr = ""
+	for s := range m.errs {
+		if !want[s] {
+			delete(m.errs, s)
+		}
+	}
+	m.mu.Unlock()
+	go m.converge()
+	return m.list(), nil
+}
+
+// converge brings the running instances in line with the desired set. Safe to call repeatedly; calls are serialised and each
+// one reads the latest desired set, so a burst of ensures ends in the right state.
+func (m *browserManager) converge() {
+	m.convergeMu.Lock()
+	defer m.convergeMu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
+	defer cancel()
+
+	m.mu.Lock()
+	want := make([]string, 0, len(m.desired))
+	for s := range m.desired {
+		want = append(want, s)
+	}
+	m.mu.Unlock()
+	sort.Strings(want)
+
+	if len(want) > 0 {
 		if err := m.install(ctx); err != nil {
-			return nil, err
+			log.Printf("browsers: install: %v", err)
+			m.mu.Lock()
+			m.installErr = err.Error()
+			m.mu.Unlock()
+			return
 		}
 	}
 	// Stop what is no longer wanted.
 	m.mu.Lock()
 	var stale []string
 	for s := range m.procs {
-		if !seen[s] {
+		if !m.desired[s] {
 			stale = append(stale, s)
 		}
 	}
@@ -223,20 +265,27 @@ func (m *browserManager) ensure(ctx context.Context, spaces []string) ([]Browser
 	for _, s := range stale {
 		m.stop(s, false)
 	}
-	// Start what is missing; instances are started one at a time (each start allocates ports).
-	var firstErr error
-	for _, s := range spaces {
+	// Start what is missing, one at a time (each start allocates ports).
+	for _, s := range want {
 		m.mu.Lock()
+		still := m.desired[s]
 		p := m.procs[s]
 		m.mu.Unlock()
-		if p != nil && p.inst.State != browserError && p.inst.State != browserStopped {
+		if !still || (p != nil && p.inst.State != browserError && p.inst.State != browserStopped) {
 			continue
 		}
-		if err := m.start(ctx, s); err != nil && firstErr == nil {
-			firstErr = err
+		if err := m.start(ctx, s); err != nil {
+			m.mu.Lock()
+			if _, live := m.procs[s]; !live {
+				m.errs[s] = err.Error()
+			}
+			m.mu.Unlock()
+		} else {
+			m.mu.Lock()
+			delete(m.errs, s)
+			m.mu.Unlock()
 		}
 	}
-	return m.list(), firstErr
 }
 
 type prereqError struct{ missing []string }
@@ -481,8 +530,12 @@ func (m *browserManager) teardown(p *browserProc) {
 // stop stops one instance; its port assignment is kept so the space comes back on the same ports.
 func (m *browserManager) stop(space string, wipe bool) {
 	m.mu.Lock()
+	delete(m.desired, space)
+	m.mu.Unlock()
+	m.mu.Lock()
 	p := m.procs[space]
 	delete(m.procs, space)
+	delete(m.errs, space)
 	inst, saved := m.saved[space]
 	m.mu.Unlock()
 	if p != nil {
@@ -504,8 +557,27 @@ func (m *browserManager) list() []BrowserInstance {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]BrowserInstance, 0, len(m.procs))
-	for _, p := range m.procs {
-		out = append(out, p.inst)
+	for s, p := range m.procs {
+		if m.desired[s] || p.inst.State != browserStopped {
+			out = append(out, p.inst)
+		}
+	}
+	// Desired spaces that have no instance yet: installing, waiting their turn, or failed before they could start.
+	for s := range m.desired {
+		if _, live := m.procs[s]; live {
+			continue
+		}
+		in := BrowserInstance{Space: s, OS: runtime.GOOS, State: browserStarting}
+		if saved, ok := m.saved[s]; ok {
+			in = saved
+			in.State = browserStarting
+		}
+		if m.installErr != "" {
+			in.State, in.Error = browserError, m.installErr
+		} else if e := m.errs[s]; e != "" {
+			in.State, in.Error = browserError, e
+		}
+		out = append(out, in)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Space < out[j].Space })
 	return out
@@ -541,8 +613,7 @@ func (r *runner) doBrowser(f frame) {
 		reply(frame{"error": "this runner was started without --browsers"})
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
+	ctx := context.Background()
 	m := r.browsers
 	switch f.str("type") {
 	case "browserEnsure":
@@ -568,14 +639,13 @@ func (r *runner) doBrowser(f frame) {
 		m.stop(f.str("space"), f.str("type") == "browserWipe" || f["wipe"] == true)
 		reply(frame{"instances": m.list()})
 	case "browserStatus":
-		if p, ok := m.get(f.str("space")); ok {
-			m.mu.Lock()
-			in := p.inst
-			m.mu.Unlock()
-			reply(frame{"instances": []BrowserInstance{in}})
-			return
+		var one []BrowserInstance
+		for _, in := range m.list() {
+			if in.Space == f.str("space") {
+				one = append(one, in)
+			}
 		}
-		reply(frame{"instances": []BrowserInstance{}})
+		reply(frame{"instances": append([]BrowserInstance{}, one...)})
 	default: // browserList
 		reply(frame{"instances": m.list()})
 	}
