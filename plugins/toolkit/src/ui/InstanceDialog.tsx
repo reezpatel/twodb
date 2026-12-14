@@ -1,8 +1,19 @@
 import { useEffect, useState } from "react";
-import { AgentAccessPicker, Checkbox, Field, FormDialog, Input, Label, ScopePicker, Select, Switch } from "@twodb/blocks";
+import { AgentAccessPicker, Checkbox, Field, FormDialog, Input, Label, ScopePicker, Select, Switch, ToggleChipGroup } from "@twodb/blocks";
 import { type ConnectorInstance, type ConnectorTemplate, type FieldOption, type Scope } from "./lib/toolkit-client.js";
 import { useToolkit } from "./lib/toolkit-context.js";
 import type { ToolkitData } from "./hooks/useToolkitData.js";
+
+/** A multiselect field is stored as a JSON array string; anything unparseable reads as "nothing selected". */
+export function parseMultiValue(raw: string | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Configure (create) or edit a connector instance. Health-checks on save. */
 export function InstanceDialog({
@@ -36,7 +47,7 @@ export function InstanceDialog({
   const [options, setOptions] = useState<Record<string, { items: FieldOption[]; error?: string } | undefined>>({});
   useEffect(() => {
     for (const f of template.fields) {
-      if (f.type !== "select") continue;
+      if (f.type !== "select" && !(f.type === "multiselect" && f.source === "options")) continue;
       toolkitClient
         .fieldOptions(template.id, f.key)
         .then((items) => setOptions((o) => ({ ...o, [f.key]: { items } })))
@@ -89,7 +100,13 @@ export function InstanceDialog({
         const hint = f.help ?? (opt && !opt.error && opt.items.length === 0 ? (f.emptyHelp ?? "No options available.") : undefined);
         return (
           <Field key={f.key} label={label} size="sm" hint={hint} error={opt?.error}>
-            {f.type === "select" ? (
+            {f.type === "multiselect" ? (
+              <ToggleChipGroup
+                options={(f.source === "spaces" ? data.spaces.map((s) => ({ value: s.id, label: s.name })) : (opt?.items ?? [])).map((o) => ({ id: o.value, label: o.label }))}
+                value={parseMultiValue(values[f.key])}
+                onChange={(ids) => setValues({ ...values, [f.key]: JSON.stringify(ids) })}
+              />
+            ) : f.type === "select" ? (
               <Select
                 value={values[f.key] ?? ""}
                 onValueChange={(v) => setValues({ ...values, [f.key]: v })}
