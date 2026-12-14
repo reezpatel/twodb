@@ -1,8 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-// noVNC ships untyped ES modules.
-// @ts-expect-error
-import RFB from "@novnc/novnc";
+// noVNC ships untyped ES modules and touches `window` on load, so it is imported on demand (never during SSR or Node tests).
 
 const remoteDesktopVariants = cva("relative min-h-0 min-w-0 overflow-hidden rounded-lg border border-outline bg-[#1a1815]", {
   variants: {
@@ -77,14 +75,22 @@ function RemoteDesktop({ url, password, size, onStatus, className }: RemoteDeskt
     const target = ref.current;
     if (!target) return;
     statusRef.current?.("connecting");
-    const rfb = new RFB(target, new Base64Channel(url), { credentials: { password: password ?? "" } });
-    rfb.scaleViewport = true;
-    rfb.resizeSession = false;
-    rfb.addEventListener("connect", () => statusRef.current?.("connected"));
-    rfb.addEventListener("disconnect", () => statusRef.current?.("disconnected"));
+    let disposed = false;
+    let rfb: { disconnect: () => void } | undefined;
+    // @ts-expect-error untyped module
+    void import("@novnc/novnc").then(({ default: RFB }) => {
+      if (disposed) return;
+      const client = new RFB(target, new Base64Channel(url), { credentials: { password: password ?? "" } });
+      client.scaleViewport = true;
+      client.resizeSession = false;
+      client.addEventListener("connect", () => statusRef.current?.("connected"));
+      client.addEventListener("disconnect", () => statusRef.current?.("disconnected"));
+      rfb = client;
+    });
     return () => {
+      disposed = true;
       try {
-        rfb.disconnect();
+        rfb?.disconnect();
       } catch {
         // already closed
       }
