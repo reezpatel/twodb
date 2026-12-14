@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseMermaid, unwrapFence } from "./mermaid-parse";
 import { layoutFlowchart, layoutSequence, textSize } from "./mermaid-layout";
+import { SIZE_MAX_HEIGHT, clampZoom, fitZoom, overflows, scaledBox, zoomBy } from "./mermaid-zoom";
 
 test("flowchart: nodes, shapes, edges, labels and subgraphs", () => {
   const chart = parseMermaid(`flowchart LR
@@ -175,3 +176,53 @@ test("a node without a label shows its id; quoted labels drop their quotes", () 
   assert.equal(byId.get("B")?.label, "quoted label");
 });
 
+
+test("zoom clamps to the allowed range and never collapses on bad input", () => {
+  assert.equal(clampZoom(1), 1);
+  assert.equal(clampZoom(100), 4, "capped at 400%");
+  assert.equal(clampZoom(0.01), 0.25, "floored at 25%");
+  assert.equal(clampZoom(Number.NaN), 1);
+  assert.equal(clampZoom(Number.POSITIVE_INFINITY), 1);
+  assert.equal(zoomBy(1, 1.25), 1.25);
+  assert.equal(zoomBy(4, 1.25), 4, "stays at the cap");
+  assert.equal(zoomBy(0.25, 0.8), 0.25, "stays at the floor");
+});
+
+test("fit zoom shows the whole diagram, but never magnifies past 100%", () => {
+  // A wide diagram in a small frame: scaled down to fit with padding on both sides.
+  const fit = fitZoom({ width: 400, height: 300 }, { width: 800, height: 200 }, 12);
+  assert.ok(Math.abs(fit - (400 - 24) / 800) < 1e-9);
+  // A tiny diagram stays at 100% — never blown up.
+  assert.equal(fitZoom({ width: 400, height: 300 }, { width: 40, height: 20 }, 12), 1);
+  // Tall diagrams are limited by height.
+  const tall = fitZoom({ width: 400, height: 300 }, { width: 100, height: 600 }, 12);
+  assert.ok(Math.abs(tall - (300 - 24) / 600) < 1e-9);
+  // A diagram too big to fit even at the floor stops at 25% rather than shrinking out of sight.
+  assert.equal(fitZoom({ width: 400, height: 300 }, { width: 100, height: 1200 }, 12), 0.25);
+  // Unknown measurements leave the zoom alone instead of collapsing the view.
+  assert.equal(fitZoom({ width: 0, height: 0 }, { width: 800, height: 600 }), 1);
+  assert.equal(fitZoom({ width: 400, height: 300 }, { width: 0, height: 0 }), 1);
+});
+
+test("scaled box and overflow follow the zoom factor", () => {
+  assert.deepEqual(scaledBox({ width: 300, height: 200 }, 2), { width: 600, height: 400 });
+  assert.deepEqual(scaledBox({ width: 301, height: 199 }, 0.5), { width: 151, height: 100 });
+  assert.equal(overflows({ width: 400, height: 300 }, { width: 300, height: 200 }), false);
+  assert.equal(overflows({ width: 400, height: 300 }, { width: 500, height: 200 }), true);
+  assert.equal(overflows({ width: 0, height: 0 }, { width: 500, height: 200 }), false, "unmeasured frame → no auto-fit");
+});
+
+test("fit is idempotent: pressing it twice lands on the same zoom (no ratcheting down)", () => {
+  // The frame's usable height is its size cap, not the already-shrunk content — so a second fit
+  // must return the same number rather than shrinking again.
+  const cap = SIZE_MAX_HEIGHT.md!;
+  const box = { width: 600, height: cap };
+  const content = { width: 900, height: 1200 };
+  const first = fitZoom(box, content, 12);
+  const second = fitZoom(box, content, 12);
+  assert.equal(first, second);
+  assert.ok(first > 0.25 && first < 1, "a big diagram shrinks but stays above the floor");
+  // size caps line up with the frames the component uses (rem × 16).
+  assert.deepEqual([SIZE_MAX_HEIGHT.sm, SIZE_MAX_HEIGHT.md, SIZE_MAX_HEIGHT.lg], [256, 384, 576]);
+  assert.equal(SIZE_MAX_HEIGHT.full, Number.POSITIVE_INFINITY);
+});

@@ -49,6 +49,8 @@ export const Misc: Story = {
         <ChoiceCard title="Doc" hint="Markdown" />
       </div>
       <ZoomControls zoom={1} onZoomIn={noop} onZoomOut={noop} onFit={noop} />
+      <ZoomControls zoom={1} onZoomIn={noop} onZoomOut={noop} onFit={noop} onReset={noop} canZoomIn={false} />
+      <ZoomControls zoom={2.5} onZoomIn={noop} onZoomOut={noop} onFit={noop} onReset={noop} onToggleFullscreen={noop} fullscreen />
     </div>
   ),
 };
