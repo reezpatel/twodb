@@ -63,6 +63,8 @@ type BrowserInstance struct {
 	DaemonPort int    `json:"daemonPort"`
 	HTTPPort   int    `json:"httpPort"`
 	Error      string `json:"error,omitempty"`
+	// ViewerPass is the VNC password of a live Linux instance. Reported by list/status only, never persisted.
+	ViewerPass string `json:"viewerPass,omitempty"`
 }
 
 // browserProc is the live, in-memory side of an instance.
@@ -589,7 +591,9 @@ func (m *browserManager) list() []BrowserInstance {
 	out := make([]BrowserInstance, 0, len(m.procs))
 	for s, p := range m.procs {
 		if m.desired[s] || p.inst.State != browserStopped {
-			out = append(out, p.inst)
+			in := p.inst
+			in.ViewerPass = p.vncPass
+			out = append(out, in)
 		}
 	}
 	// Desired spaces that have no instance yet: installing, waiting their turn, or failed before they could start.

@@ -326,6 +326,8 @@ export {
   type InstanceSettingsFormProps,
 } from "./components/toolkit/instance-sections";
 export { InstancePageHeader, type InstancePageHeaderProps, type InstanceSectionTab } from "./components/toolkit/instance-page-chrome";
+export { BrowserSpaces, type BrowserSpacesProps, type BrowserSpaceRow } from "./components/toolkit/browser-spaces";
+export { RemoteDesktop, remoteDesktopVariants, type RemoteDesktopProps } from "./components/ui/remote-desktop/remote-desktop";
 export { McpDetail, type McpDetailProps } from "./components/toolkit/mcp-detail";
 export { AppHeaderTitle, type AppHeaderTitleProps } from "./components/appshell/header/app-header-title";
 

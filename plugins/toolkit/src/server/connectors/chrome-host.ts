@@ -54,6 +54,7 @@ interface RunnerInstance {
   vncPort?: number;
   noVncPort?: number;
   httpPort?: number;
+  viewerPass?: string;
 }
 
 function resolve(config: Record<string, string>): { runner: string; spaces: string[] } {
@@ -185,7 +186,11 @@ export const chromeHostTemplate: ConnectorTemplate = {
       params: { commands: { type: "string", description: "One or more Browser MCP commands (see the browser tool reference)", required: true } },
     },
     { name: "status", description: "State of the browsers on this runner (starting, running, needs_pairing, error).", params: {} },
-    { name: "restart", description: "Restart this Space's browser.", params: {} },
+    {
+      name: "restart",
+      description: "Restart this Space's browser.",
+      params: { space: { type: "string", description: "Space id (only needed outside an agent, e.g. from the webapp)" } },
+    },
   ],
   broadcasts: [],
 
@@ -227,14 +232,22 @@ export const chromeHostTemplate: ConnectorTemplate = {
       const instances = instancesOf(await dispatch(host, "browser.list", { runnerId: runner })).filter((i) => spaces.includes(i.space));
       const summary = summarise(spaces, instances);
       await rt.setStatus(summary.status ?? "ok", summary.message ?? null);
-      return { runner, instances: instances.map(publicView) };
+      // The webapp (no caller) gets everything it needs to open the viewer. An agent sees only its own Space and no viewer
+      // credentials: the VNC password lets a person drive that Space's browser.
+      if (rt.caller) {
+        const mine = rt.caller.spaceIds.filter((s) => spaces.includes(s));
+        return { runner, instances: instances.filter((i) => mine.includes(i.space)).map((i) => publicView(i)) };
+      }
+      return { runner, instances: instances.map((i) => publicView(i, runner)) };
     }
 
-    const space = spaceForCaller(rt.caller?.spaceIds, spaces);
+    // The webapp has no caller Space: it names the Space itself (an operator acting on the connector they configured).
+    const requested = String(params.space ?? "").trim();
+    const space = rt.caller ? spaceForCaller(rt.caller.spaceIds, spaces) : spaces.includes(requested) ? requested : spaceForCaller(undefined, spaces);
 
     if (command === "restart") {
       await dispatch(host, "browser.stop", { runnerId: runner, space });
-      return { runner, instances: instancesOf(await ensure(host, runner, spaces)).map(publicView) };
+      return { runner, instances: instancesOf(await ensure(host, runner, spaces)).map((i) => publicView(i)) };
     }
 
     if (command === "browser") {
@@ -253,7 +266,17 @@ export const chromeHostTemplate: ConnectorTemplate = {
 };
 
 /** What leaves Toolkit about an instance: no ports (they are runner-internal). */
-function publicView(i: RunnerInstance) {
-  return { space: i.space, os: i.os, state: i.state, paired: Boolean(i.paired), error: i.error ?? null, viewer: i.os === "linux" ? "novnc" : "screen-sharing" };
+function publicView(i: RunnerInstance, viewerRunner?: string) {
+  const linux = i.os === "linux";
+  return {
+    space: i.space,
+    os: i.os,
+    state: i.state,
+    paired: Boolean(i.paired),
+    error: i.error ?? null,
+    viewer: linux ? "novnc" : "screen-sharing",
+    // Linux: the Dispatch proxy-ws target for noVNC. Only given to the webapp, see `status`.
+    ...(viewerRunner && linux && i.noVncPort && i.viewerPass ? { novnc: { runner: viewerRunner, port: i.noVncPort, password: i.viewerPass } } : {}),
+  };
 }
 
