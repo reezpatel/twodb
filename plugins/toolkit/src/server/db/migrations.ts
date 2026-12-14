@@ -65,6 +65,16 @@ export const ToolkitMigrations = Migrator.fromRecord({
       primary key (workspace_id, scope_type, scope_id)
     )`;
   }),
+  "0002_remove_browserless_reddit": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    // The browserless and reddit connectors were replaced by chrome-host. Drop their instances and per-instance rows.
+    const gone = sql`select id from connector_instance where template_id in ('browserless', 'reddit')`;
+    yield* sql`delete from event_queue_item where queue_id in (select id from event_queue where instance_id in (${gone}))`;
+    yield* sql`delete from event_queue where instance_id in (${gone})`;
+    yield* sql`delete from broadcast where instance_id in (${gone})`;
+    yield* sql`delete from connector_state where instance_id in (${gone})`;
+    yield* sql`delete from connector_instance where template_id in ('browserless', 'reddit')`;
+  }),
 });
 
 export function runMigrations() {
