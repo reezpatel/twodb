@@ -25,6 +25,8 @@ export type ServerFrameBody =
       running: boolean;
       queue: Array<{ id: string; content: string }>;
       ask: { askId: string; questions: Array<{ question: string; options?: string[]; allowMultiple?: boolean }> } | null;
+      /** A compaction is in flight: the session looks busy even though no run is going. */
+      compacting: boolean;
     }
   | { type: "left" }
   | { type: "message"; message: { id: string; role: string; content: string; meta: unknown; createdAt: string } }
@@ -55,6 +57,8 @@ export type ServerFrameBody =
       };
     }
   | { type: "compaction_done"; summary: string }
+  /** Compaction started / ended (manual /compact or the loop's auto-compaction). */
+  | { type: "compacting"; compacting: boolean }
   | { type: "new_thread" }
   | { type: "session_renamed"; title: string }
   | { type: "pr"; prs: Array<{ id: string; url: string }> }

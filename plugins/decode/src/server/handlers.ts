@@ -14,7 +14,7 @@ import { collabHandlers, withBotSync } from "./handlers/collab.js";
 const crud = makeCrudHandlers({
   live: (sessionId) => {
     const snap = runtimeRef.current?.runner.snapshot(sessionId);
-    return snap ? { running: snap.running, queue: snap.queue, ask: snap.ask } : { running: false, queue: [], ask: null };
+    return snap ? { running: snap.running, queue: snap.queue, ask: snap.ask, compacting: snap.compacting } : { running: false, queue: [], ask: null, compacting: false };
   },
   beforeDeleteSession: (session) => {
     const rt = runtimeRef.current;

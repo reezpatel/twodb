@@ -85,6 +85,9 @@ export function useSessionChat(sessionId: string) {
   const syncedRef = useRef(false);
   const activeIdRef = useRef(sessionId);
   activeIdRef.current = sessionId;
+  /** A /compact call is in flight but the server has not broadcast its flag yet: a snapshot taken in that window
+   *  must not switch the indicator off again. */
+  const compactPendingRef = useRef(false);
   /** Last time any stream frame (delta / tool / run_start) arrived: proves the run is alive when a snapshot says idle. */
   const lastStreamAtRef = useRef(0);
   const aliveRecently = () => Date.now() - lastStreamAtRef.current < STREAM_ALIVE_MS;
@@ -147,6 +150,7 @@ export function useSessionChat(sessionId: string) {
       setUsage(d.usage);
       // A snapshot may lag the stream (child sessions): never flip a live run to idle while frames are arriving.
       setRunning(d.running || aliveRecently());
+      setCompacting(d.compacting || compactPendingRef.current);
       setQueue(d.queue);
       if (d.ask) setAsk(d.ask);
       syncedRef.current = true;
@@ -162,6 +166,7 @@ export function useSessionChat(sessionId: string) {
     setDetail(null);
     setUsage(null);
     setRunning(false);
+    setCompacting(false);
     setThinking("");
     resetThinking();
     batcher.clear();
@@ -223,6 +228,8 @@ export function useSessionChat(sessionId: string) {
           // Authoritative when present; a missing flag (older server) leaves the current value alone. A run that is
           // visibly streaming right now outranks an idle snapshot.
           if (typeof frame.running === "boolean") setRunning(frame.running || aliveRecently());
+          // The compaction flag is the server's (a compaction started by another tab / before a switch is still live).
+          if (typeof frame.compacting === "boolean") setCompacting(frame.compacting);
           setQueue((frame.queue as QueueItemInfo[]) ?? []);
           const serverAsk = (frame.ask as AskInfo | null) ?? null;
           if (serverAsk) setAsk(serverAsk);
@@ -298,8 +305,13 @@ export function useSessionChat(sessionId: string) {
           setUsage(frame.usage as UsageInfo);
           break;
         case "status":
+          // The compaction flag itself arrives as a `compacting` frame from the server.
           if (/compacting/i.test(String(frame.text ?? ""))) setCompacting(true);
           else setStatus(String(frame.text ?? ""));
+          break;
+        case "compacting":
+          setCompacting(Boolean(frame.compacting));
+          if (frame.compacting) setStatus(null);
           break;
         case "new_thread":
           void refresh();
@@ -432,12 +444,17 @@ export function useSessionChat(sessionId: string) {
     void refresh();
   }, [sessionId, refresh]);
 
+  /** /compact. The busy flag is set optimistically here (the RPC is a long call) and owned by the server from the
+   *  `compacting` frame on — so it survives switching session and coming back. */
   const compact = useCallback(async () => {
     setCompacting(true);
+    compactPendingRef.current = true;
     try {
       await artisanClient.compact(sessionId);
+    } catch (e) {
+      setError((e as Error).message);
     } finally {
-      setCompacting(false);
+      compactPendingRef.current = false;
     }
     void refresh();
   }, [sessionId, refresh]);

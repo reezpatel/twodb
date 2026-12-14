@@ -82,6 +82,8 @@ function harness(
   };
   const hub: any = {
     broadcast: (_w: string, sessionId: string, frame: any) => opts.frames?.push({ sessionId, frame }),
+    // Workspace-wide frames (session_activity) have no room of their own.
+    broadcastWorkspace: (_w: string, _sessionId: string, _frame: any) => {},
     roomSize: () => 0,
   };
   const deps: any = { repo, effectRepo: {}, fx: async () => [], tworoute, hub, dispatch: {}, toolkit: null };

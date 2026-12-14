@@ -4,6 +4,7 @@ import { Sparkles, Scissors, Paperclip, Undo2 } from "lucide-react";
 import { Markdown, ThinkingState, IconButton, Button, Input } from "@twodb/blocks";
 import { toolToNode, thinkingToNode, liveToolToNode, type ToolCallMeta, type ThinkingMeta } from "./trace.js";
 import { useSessionChat, thinkingTimingFor } from "./hooks/useSessionChat.js";
+import { useComposerDraft, useComposerHistory } from "./hooks/useComposerDraft.js";
 import { useCatalog } from "../shell/hooks/useCatalog.js";
 import { ChatShell, ChatThread, ChatThreadRow, ChatThreadHeader } from "./partials/ChatShell.js";
 import { ChatHeader, ChatHeaderTitle, ChatHeaderStatus, ChatHeaderActions, ChatHeaderAction } from "./partials/ChatHeader.js";
@@ -166,7 +167,17 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
   const chat = useSessionChat(props.sessionId);
   const { connected } = useWorkspaceWs();
   const catalog = useCatalog();
-  const [draft, setDraft] = useState("");
+  // Unsent text is kept per session in sessionStorage: switching session (or reloading) brings it back.
+  const [draft, setDraft] = useComposerDraft(props.sessionId);
+  const draftRef = useRef<HTMLTextAreaElement | null>(null);
+  const history = useComposerHistory(props.sessionId, (text) => {
+    setDraft(text);
+    // Caret at the end, so the next ↓ still has "no line below" and keeps walking the history.
+    requestAnimationFrame(() => {
+      const el = draftRef.current;
+      if (el) el.setSelectionRange(text.length, text.length);
+    });
+  });
   const [tokPerSec, setTokPerSec] = useState<number | null>(null);
   /** Cmd/Ctrl+O → 1 = expand all, 0 = collapse all, null = manual per-block. */
   const [expandAll, setExpandAll] = useState<null | 1 | 0>(null);
@@ -175,6 +186,8 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
   const [mentionIndex, setMentionIndex] = useState(0);
   const files = useDirectoryFiles(props.sessionId);
   const detail = chat.detail;
+  /** Seed the recall history once per session from the transcript, so ↑ works on a first visit too. */
+  const seededHistoryRef = useRef(false);
   const [attachments, setAttachments] = useState<Array<{ path: string; uploaded?: boolean; name?: string; pdf?: UploadedAttachment }>>([]);
   const [skillContent, setSkillContent] = useState<Record<string, string>>({});
   const [slashIndex, setSlashIndex] = useState(0);
@@ -185,10 +198,26 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
   const slashCommands = useSlashCommands(skills);
 
   useEffect(() => {
-    setDraft("");
+    // The draft is restored per session by useComposerDraft — never cleared here.
     setAttachments([]);
     setSkillContent({});
+    seededHistoryRef.current = false;
+    history.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.sessionId]);
+
+  useEffect(() => {
+    if (seededHistoryRef.current || chat.messages.length === 0) return;
+    seededHistoryRef.current = true;
+    // What the user typed, not the expansion: drop the attachment/skill blocks appended on send.
+    history.seed(
+      chat.messages
+        .filter((m) => m.role === "user" && !m.meta?.system)
+        .map((m) => m.content.split("\n\n--- ")[0] ?? "")
+        .filter((t) => t.trim().length > 0 && !t.includes("<skill ")),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chat.messages.length]);
 
   // Trailing `@query` (null when the composer isn't mentioning).
   const mentionQuery = (() => {
@@ -209,7 +238,7 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
   const pickMention = (index: number) => {
     const path = mentionMatches[index];
     if (!path) return;
-    setDraft((d) => d.replace(/(^|\s)@\S*$/, `$1@${path} `));
+    setDraft(draft.replace(/(^|\s)@\S*$/, `$1@${path} `));
     setMentionIndex(0);
   };
 
@@ -217,7 +246,7 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
   const pickSlash = (index: number) => {
     const item = slashMatches[index];
     if (!item) return;
-    setDraft((d) => d.replace(/(^|\s)\/\S*$/, `$1/${item.label} `));
+    setDraft(draft.replace(/(^|\s)\/\S*$/, `$1/${item.label} `));
     setSlashIndex(0);
   };
 
@@ -282,6 +311,7 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
     const cmd = /^\/(compact|clear|new)(?:\s|$)/.exec(text);
     if (cmd) {
       setDraft("");
+      history.push(text);
       if (cmd[1] === "compact") void chat.compact();
       else if (cmd[1] === "clear") void chat.clearThread();
       else void chat.newThread();
@@ -316,6 +346,7 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
           }),
       );
       const body = blocks.length ? `${text}\n\n${blocks.join("\n\n")}` : text;
+      history.push(text);
       setDraft("");
       setAttachments([]);
       setUploadNotice(null);
@@ -534,7 +565,7 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
             />
           </ErrorBoundary>
         ) : (
-          <ChatComposer busy={chat.running}>
+          <ChatComposer busy={chat.running || chat.compacting}>
             <MentionPopup
               query={mentionQuery ?? "\u0000"}
               files={mentionQuery === null ? [] : files}
@@ -551,6 +582,7 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
             />
             <AttachmentChips items={attachments} onRemove={(p) => setAttachments((prev) => prev.filter((x) => x.path !== p))} />
             <ChatComposerRichInput
+              ref={draftRef}
               tokens={tokens}
               value={draft}
               placeholder={detail ? `Message ${detail.title}…  (@ file, / command)` : "Message…"}
@@ -590,6 +622,22 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
                   pickMention(mentionIndex);
                   return;
                 }
+                // Terminal-style recall: ↑ with no line above the caret loads the previous message,
+                // ↓ with no line below loads the next one (and finally the draft you were typing).
+                if (e.key === "ArrowUp" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && mentionMatches.length === 0 && slashMatches.length === 0) {
+                  const el = e.currentTarget;
+                  if (history.prev(el.value, el.selectionStart)) {
+                    e.preventDefault();
+                    return;
+                  }
+                }
+                if (e.key === "ArrowDown" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && mentionMatches.length === 0 && slashMatches.length === 0) {
+                  const el = e.currentTarget;
+                  if (history.next(el.value, el.selectionEnd)) {
+                    e.preventDefault();
+                    return;
+                  }
+                }
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   submit();
@@ -610,7 +658,11 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
               </IconButton>
               <ChatComposerSpacer />
               {chat.running ? <ChatComposerStop onClick={() => void chat.abort()} /> : null}
-              <ChatComposerSend disabled={!draft.trim() && attachments.length === 0} aria-label={chat.running ? "Queue message" : "Send"} onClick={submit} />
+              <ChatComposerSend
+                disabled={!draft.trim() && attachments.length === 0}
+                aria-label={chat.running || chat.compacting ? "Queue message" : "Send"}
+                onClick={submit}
+              />
             </ChatComposerActions>
           </ChatComposer>
         )}

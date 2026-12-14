@@ -294,12 +294,18 @@ export const runtimeSessionHandlers: Record<string, Handler> = {
     Effect.gen(function* () {
       const session = yield* requireSession(ctx);
       if (!ctx.rt.runner.isIdle(session.id)) return yield* Effect.fail(conflict("session running"));
-      const msgs = yield* ctx.repo.listSessionMessages(session.id);
-      const input = buildCompactionInput([...msgs]);
-      const summary = yield* tp(() => runCompaction(ctx.rt.depsFor(ctx.workspaceId, session.space_id), session, session.model, input));
-      const markerThread = yield* ctx.repo.currentThread(session.id);
-      if (markerThread)
-        yield* ctx.repo.addMessage({ threadId: markerThread.id, sessionId: session.id, role: "compaction", content: summary, meta: { trigger: "manual" } });
+      // The compaction flag lives on the runner, not in the requesting client: every viewer (and a client that
+      // switches session and comes back) sees it, and messages typed meanwhile are queued instead of starting a run.
+      ctx.rt.runner.setCompacting(ctx.workspaceId, session.id, true);
+      const summary = yield* Effect.gen(function* () {
+        const msgs = yield* ctx.repo.listSessionMessages(session.id);
+        const input = buildCompactionInput([...msgs]);
+        const out = yield* tp(() => runCompaction(ctx.rt.depsFor(ctx.workspaceId, session.space_id), session, session.model, input));
+        const markerThread = yield* ctx.repo.currentThread(session.id);
+        if (markerThread)
+          yield* ctx.repo.addMessage({ threadId: markerThread.id, sessionId: session.id, role: "compaction", content: out, meta: { trigger: "manual" } });
+        return out;
+      }).pipe(Effect.ensuring(Effect.sync(() => ctx.rt.runner.setCompacting(ctx.workspaceId, session.id, false))));
       ctx.rt.hub.broadcast(ctx.workspaceId, session.id, { type: "compaction_done", summary });
       return { ok: true, summary };
     }),

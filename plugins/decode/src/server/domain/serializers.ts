@@ -24,11 +24,12 @@ export const checkpointOut = (c: CheckpointRow) => ({
 
 export type SessionStatus = "attention" | "waiting" | "running" | null;
 
-/** Indicator for the sidebar, highest priority first: attention (open ask_user) > waiting (finished reply not yet viewed) > running. */
-export const sessionStatus = (s: SessionRow, live?: { running: boolean; ask: unknown }): SessionStatus => {
+/** Indicator for the sidebar, highest priority first: attention (open ask_user) > waiting (finished reply not yet viewed) > running.
+ *  A compaction counts as running: the session is busy even though no run is in flight. */
+export const sessionStatus = (s: SessionRow, live?: { running: boolean; ask: unknown; compacting?: boolean }): SessionStatus => {
   if (live?.ask) return "attention";
   if (s.last_reply_at && (!s.last_viewed_at || s.last_reply_at > s.last_viewed_at)) return "waiting";
-  if (live?.running) return "running";
+  if (live?.running || live?.compacting) return "running";
   return null;
 };
 

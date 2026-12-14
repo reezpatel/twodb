@@ -125,3 +125,54 @@ test("invalid completion input fails immediately instead of becoming a provider 
   }, /Invalid Two Router input/);
   assert.equal(attempts, 1);
 });
+
+test("compaction holds the session: queued messages wait for it and dispatch after it ends", async () => {
+  const hub = new WorkspaceHub();
+  const sock = fakeSocket();
+  hub.join("w", "s1", sock);
+  const drained: string[] = [];
+  const runner = new SessionRunner({ repo: {} as any, depsFor: () => ({ hub }) as any });
+  // Nothing running, but compacting: a message must queue, not start a run.
+  (runner as any).drain = async () => drained.push("drain");
+  runner.setCompacting("w", "s1", true);
+  assert.equal(runner.isIdle("s1"), false);
+  const res = await runner.enqueue("w", "s1", "typed during compaction");
+  assert.deepEqual(res, { queued: true });
+  assert.equal(drained.length, 0);
+  assert.equal(runner.listQueue("s1").length, 1);
+  assert.equal(runner.isCompacting("s1"), true);
+  // Every viewer is told, not just the tab that started it.
+  const frames = sock.sent.map((s: string) => JSON.parse(s));
+  assert.ok(frames.some((f: any) => f.type === "compacting" && f.compacting === true));
+  // End of the compaction drains the queue.
+  runner.setCompacting("w", "s1", false);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(drained.length, 1);
+  assert.equal(runner.isCompacting("s1"), false);
+});
+
+test("a compaction survives a viewer leaving: snapshot reports it to the next joiner", () => {
+  const hub = new WorkspaceHub();
+  const runner = new SessionRunner({ repo: {} as any, depsFor: () => ({ hub }) as any });
+  runner.setCompacting("w", "s1", true);
+  assert.equal(runner.snapshot("s1").compacting, true);
+  // Rejoining (a client that switched session and came back) sees it in the state frame.
+  const sock = fakeSocket();
+  hub.join("w", "s1", sock);
+  const state = { sessionId: "s1", type: "state", ...runner.snapshot("s1") };
+  assert.equal(state.compacting, true);
+  assert.equal(runner.snapshot("other").compacting, false);
+});
+
+test("abort clears the compaction flag and 'send now' never interrupts a compaction", async () => {
+  const hub = new WorkspaceHub();
+  const runner = new SessionRunner({ repo: {} as any, depsFor: () => ({ hub }) as any });
+  const drained: string[] = [];
+  (runner as any).drain = async () => drained.push("drain");
+  runner.setCompacting("w", "s1", true);
+  await runner.enqueue("w", "s1", "queued");
+  await runner.sendNow("w", "s1");
+  assert.equal(drained.length, 0, "compaction is not aborted by send-now");
+  runner.abort("w", "s1");
+  assert.equal(runner.isCompacting("s1"), false);
+});

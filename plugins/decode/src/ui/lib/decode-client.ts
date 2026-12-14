@@ -149,6 +149,8 @@ export interface SessionDetail extends SessionInfo {
   thinkingLevel?: string | null;
   plan: Array<{ description: string; status: string }> | null;
   running: boolean;
+  /** A compaction is in flight (manual /compact or auto-compaction) — busy without a run. */
+  compacting: boolean;
   /** Server-side steering queue — survives client disconnects. */
   queue: QueueItemInfo[];
   /** A live ask_user question, present even when it opened while this client was away. */

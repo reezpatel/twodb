@@ -14,11 +14,13 @@ export interface LiveState {
   running: boolean;
   queue: unknown[];
   ask: unknown;
+  /** A compaction is in flight (no run, but the session is busy). */
+  compacting?: boolean;
 }
 
 /** Hooks the runtime (B) supplies to complete handlers that touch live state. All optional. */
 export interface CrudHooks {
-  /** Snapshot of run/queue/ask for `sessions.get` (default: idle). */
+  /** Snapshot of run/queue/ask/compaction for `sessions.get` (default: idle). */
   live?: (sessionId: string) => LiveState;
   /** Called before `sessions.delete`; fail (e.g. `conflict("session running")`) to refuse; may clear the queue. */
   beforeDeleteSession?: (session: SessionRow) => Effect.Effect<void, HostError>;
@@ -28,7 +30,7 @@ export interface CrudHooks {
   onPrsChanged?: (workspaceId: string, sessionId: string, prs: Array<{ id: string; url: string }>) => Effect.Effect<void, never>;
 }
 
-const IDLE: LiveState = { running: false, queue: [], ask: null };
+const IDLE: LiveState = { running: false, queue: [], ask: null, compacting: false };
 const PR_URL = /^https?:\/\/[\w.-]+\/[^/]+\/[^/]+\/pull\/\d+/;
 
 export const sessionHandlers = (hooks: CrudHooks = {}): Record<string, Handler> => ({
@@ -85,6 +87,7 @@ export const sessionHandlers = (hooks: CrudHooks = {}): Record<string, Handler> 
         running: live.running,
         queue: live.queue,
         ask: live.ask,
+        compacting: live.compacting ?? false,
         prs: prsOut(prs),
         usage,
         messages: tail.messages.map(messageOut),
