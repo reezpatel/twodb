@@ -1,0 +1,144 @@
+//go:build integration && linux
+
+package main
+
+// End-to-end test of the browsers capability against a real Chromium, Xvfb, Browser MCP and the Chrome Web Store.
+// Run on a host that has them:
+//
+//	TWO_RUNNER_IT_CHROMIUM=$(command -v chromium) go test -tags integration -run TestBrowsers -v -timeout 10m ./...
+//
+// It needs network access (the Web Store CRX and the npm registry) and node/npm, Xvfb, openbox, x11vnc, websockify and a noVNC dir on PATH.
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+func itManager(t *testing.T) *browserManager {
+	t.Helper()
+	bin := os.Getenv("TWO_RUNNER_IT_CHROMIUM")
+	if bin == "" {
+		t.Skip("set TWO_RUNNER_IT_CHROMIUM to a Chromium binary")
+	}
+	base := 9650
+	if v := os.Getenv("TWO_RUNNER_IT_PORT_BASE"); v != "" {
+		if n, err := parsePortRange(v); err == nil {
+			base = n.lo
+		}
+	}
+	m := newBrowserManager(browserOptions{
+		Dir:        t.TempDir(),
+		Ports:      portRange{base, base + 49},
+		BrowserBin: bin,
+		MCPVersion: "2.5.0",
+		ExtURL:     "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=140.0.0.0&acceptformat=crx2,crx3&x=id%3Dbjfgambnhccakkhmkepdoekmckoijdlc%26uc",
+	})
+	t.Cleanup(m.shutdown)
+	return m
+}
+
+func callInstance(t *testing.T, port int, commands string) (bool, string) {
+	t.Helper()
+	body, _ := json.Marshal(map[string]string{"commands": commands})
+	res, err := http.Post("http://127.0.0.1:"+itoa(port)+"/browser", "application/json", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var out struct {
+		OK    bool   `json:"ok"`
+		Text  string `json:"text"`
+		Error string `json:"error"`
+	}
+	_ = json.NewDecoder(res.Body).Decode(&out)
+	return out.OK, out.Text + out.Error
+}
+
+func TestBrowsersEndToEnd(t *testing.T) {
+	m := itManager(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
+	defer cancel()
+
+	list, err := m.ensure(ctx, []string{"space_a", "space_b"})
+	if err != nil {
+		t.Fatalf("ensure: %v", err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("want 2 instances, got %+v", list)
+	}
+	ports := map[int]string{}
+	for _, in := range list {
+		if in.State != browserRunning || !in.Paired {
+			t.Fatalf("%s should be running and paired with no human click: %+v", in.Space, in)
+		}
+		for _, p := range []int{in.CDPPort, in.DaemonPort, in.HTTPPort, in.VNCPort, in.NoVNCPort} {
+			if other, dup := ports[p]; dup {
+				t.Fatalf("port %d used by both %s and %s", p, other, in.Space)
+			}
+			ports[p] = in.Space
+		}
+	}
+
+	// Drive each instance through its HTTP API.
+	for _, in := range list {
+		ok, text := callInstance(t, in.HTTPPort, "goto https://example.com")
+		if !ok || !strings.Contains(text, "Example Domain") {
+			t.Fatalf("%s goto: ok=%v %q", in.Space, ok, text)
+		}
+	}
+
+	// The noVNC page is served for each instance.
+	for _, in := range list {
+		res, err := http.Get("http://127.0.0.1:" + itoa(in.NoVNCPort) + "/vnc.html")
+		if err != nil || res.StatusCode != 200 {
+			t.Fatalf("%s noVNC: %v %v", in.Space, err, res)
+		}
+		res.Body.Close()
+	}
+
+	// Isolation: one daemon per space, so each sees exactly one browser (b1) and never another space's.
+	for _, in := range list {
+		ok, text := callInstance(t, in.HTTPPort, "browser list")
+		if !ok || !strings.Contains(text, "b1") || strings.Contains(text, "b2") {
+			t.Fatalf("%s must see only its own browser: ok=%v %q", in.Space, ok, text)
+		}
+	}
+
+	// Removing a space from the desired set stops it but keeps the other, on the same ports.
+	before := m.saved["space_a"]
+	list, err = m.ensure(ctx, []string{"space_a"})
+	if err != nil || len(list) != 1 || list[0].Space != "space_a" {
+		t.Fatalf("converge to one space: %+v %v", list, err)
+	}
+	if list[0].HTTPPort != before.HTTPPort {
+		t.Fatal("a kept space must keep its ports")
+	}
+	if !portFree(m.saved["space_b"].HTTPPort) {
+		t.Fatal("the removed space must have released its API port")
+	}
+
+	// Restart the whole instance: the profile keeps the pairing, so no Allow is needed the second time.
+	m.stop("space_a", false)
+	list, err = m.ensure(ctx, []string{"space_a"})
+	if err != nil || list[0].State != browserRunning {
+		t.Fatalf("restart: %+v %v", list, err)
+	}
+	if ok, text := callInstance(t, list[0].HTTPPort, "goto https://example.com"); !ok {
+		t.Fatalf("after restart: %q", text)
+	}
+
+	// Wipe removes the profile and forgets the ports.
+	m.stop("space_a", true)
+	if _, ok := m.saved["space_a"]; ok {
+		t.Fatal("wipe must forget the space")
+	}
+	if _, err := os.Stat(m.opts.Dir + "/spaces/space_a"); err == nil {
+		t.Fatal("wipe must delete the profile directory")
+	}
+}

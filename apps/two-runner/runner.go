@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -69,6 +70,9 @@ type runner struct {
 	pipelines    []pipelineManifest
 	gpu          string
 	pipelineSem  chan struct{}
+
+	// browsers capability (browsers.go); nil when --browsers is off.
+	browsers *browserManager
 }
 
 // connect dials the gateway's WS passthrough and serves frames until the
@@ -111,11 +115,20 @@ func (r *runner) connect() error {
 	if r.pipelinesOn {
 		// Re-read each connect so pipelines dropped into the dir show up without a restart.
 		r.pipelines = loadPipelines(r.pipelinesDir)
-		meta["capabilities"] = []string{"ai-pipelines"}
 		meta["pipelines"] = r.pipelines
 		if r.gpu != "" {
 			meta["gpu"] = r.gpu
 		}
+	}
+	caps := []string{}
+	if r.pipelinesOn {
+		caps = append(caps, "ai-pipelines")
+	}
+	if r.browsers != nil {
+		caps = append(caps, "browsers")
+	}
+	if len(caps) > 0 {
+		meta["capabilities"] = caps
 	}
 	if err := r.send(frame{
 		"type": "hello",
@@ -224,8 +237,8 @@ func (r *runner) dispatchResult(f frame) {
 	}
 }
 
-func runtimeOS() string   { return "linux" }
-func runtimeArch() string { return "amd64" }
+func runtimeOS() string   { return runtime.GOOS }
+func runtimeArch() string { return runtime.GOARCH }
 
 // handle dispatches one incoming frame.
 func (r *runner) handle(f frame) {
@@ -253,6 +266,9 @@ func (r *runner) handle(f frame) {
 		r.doTermResize(f)
 	case "termClose":
 		r.doTermClose(f)
+
+	case "browserEnsure", "browserStop", "browserList", "browserStatus", "browserWipe":
+		r.doBrowser(f)
 
 	case "proxyHttp":
 		r.doProxyHttp(f)

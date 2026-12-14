@@ -64,6 +64,10 @@ func main() {
 	name := flag.String("name", envOr("", "TWO_RUNNER_NAME"), "friendly runner name, defaults to the hostname (env TWO_RUNNER_NAME)")
 	pipelinesOn := flag.Bool("pipelines", envOr("", "TWO_RUNNER_PIPELINES") == "true", "enable the ai-pipelines capability: run the bundled AI pipelines (ffmpeg, whisper, OCR...) for Dispatch/Toolkit (env TWO_RUNNER_PIPELINES=true)")
 	pipelinesDir := flag.String("pipelines-dir", envOr("", "TWO_RUNNER_PIPELINES_DIR"), "directory of pipelines to serve; default: the bundled ones extracted to <state>/pipelines (env TWO_RUNNER_PIPELINES_DIR)")
+	browsersOn := flag.Bool("browsers", envOr("", "TWO_RUNNER_BROWSERS") == "true", "enable the browsers capability: one headed Chromium per TwoDB space, driven through Browser MCP (env TWO_RUNNER_BROWSERS=true)")
+	browserPorts := flag.String("browser-ports", envOr("9300-9399", "TWO_RUNNER_BROWSER_PORTS"), "loopback port range for browser instances (env TWO_RUNNER_BROWSER_PORTS)")
+	browserBin := flag.String("browser-bin", envOr("", "TWO_RUNNER_BROWSER_BIN"), "Chromium binary for browser instances; default: chromium on PATH. Branded Chrome 137+ cannot load the extension (env TWO_RUNNER_BROWSER_BIN)")
+	browserMCPVersion := flag.String("browser-mcp-version", envOr("2.5.0", "TWO_RUNNER_BROWSER_MCP_VERSION"), "@browsermcp/mcp version to install (env TWO_RUNNER_BROWSER_MCP_VERSION)")
 	stateDir := flag.String("state", envOr("", "TWO_RUNNER_STATE"), "state dir: runner key and runtime state (default ~/.two-runner) (env TWO_RUNNER_STATE)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
@@ -147,6 +151,26 @@ func main() {
 		log.Printf("ai-pipelines enabled: %d pipelines in %s (gpu: %q)", len(loadPipelines(pdir)), pdir, r.gpu)
 	}
 
+	if *browsersOn {
+		rng, err := parsePortRange(*browserPorts)
+		if err != nil {
+			log.Fatalf("two-runner: --browser-ports: %v", err)
+		}
+		bin := *browserBin
+		if bin == "" {
+			bin = defaultBrowserBin()
+		}
+		r.browsers = newBrowserManager(browserOptions{
+			Dir:        dir + "/browsers",
+			Ports:      rng,
+			BrowserBin: bin,
+			MCPVersion: *browserMCPVersion,
+			ExtURL:     fmt.Sprintf(crxURLFmt, browserMCPStoreID),
+		})
+		r.browsers.load()
+		log.Printf("browsers enabled: ports %s, browser %q", *browserPorts, bin)
+	}
+
 	interrupt := make(chan os.Signal, 1)
 	signal.Notify(interrupt, os.Interrupt, syscall.SIGTERM)
 
@@ -159,6 +183,9 @@ func main() {
 		case <-interrupt:
 			log.Println("shutting down")
 			r.shutdownAll()
+			if r.browsers != nil {
+				r.browsers.shutdown()
+			}
 			return
 		case <-time.After(5 * time.Second):
 		}
