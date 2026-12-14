@@ -56,7 +56,10 @@ const authenticateInvocation = (request: http.IncomingMessage, invocationKey: st
   try {
     const encoded = request.headers[AuthHeaders.invocation];
     if (typeof encoded !== "string") return null;
-    return verifyPluginInvocation(JSON.parse(encoded), invocationKey, "dispatch");
+    // Current Console sends raw JSON; accept base64url from older Console
+    // versions so noVNC and terminal upgrades work during a rolling upgrade.
+    const text = encoded.trim().startsWith("{") ? encoded : Buffer.from(encoded, "base64url").toString("utf8");
+    return verifyPluginInvocation(JSON.parse(text), invocationKey, "dispatch");
   } catch {
     return null;
   }
@@ -242,6 +245,7 @@ async function runnerFrame(
       return;
     }
     case "result":
+    case "proxyWsOpenResult":
       hub.resolve(String(frame.callId), frame as any);
       return;
     case "output": {
