@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "../../lib/utils";
+import { Mermaid } from "../ui/mermaid/mermaid";
 import {
   ChevronDown,
   ChevronRight,
@@ -702,7 +703,7 @@ function renderInline(text: string, small = false): React.ReactNode[] {
 type MdBlock =
   | { kind: "p"; text: string }
   | { kind: "h"; level: number; text: string }
-  | { kind: "code"; text: string }
+  | { kind: "code"; text: string; lang?: string }
   | { kind: "quote"; text: string }
   | { kind: "ul"; items: string[] }
   | { kind: "ol"; items: string[] }
@@ -732,9 +733,10 @@ function parseBlocks(src: string): MdBlock[] {
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
-    const fence = line.match(/^```[^`]*$/);
+    const fence = line.match(/^```([^`]*)$/);
     if (fence) {
       flush();
+      const lang = fence[1].trim().split(/\s+/)[0]?.toLowerCase() || undefined;
       const buf: string[] = [];
       i++;
       while (i < lines.length && !/^```/.test(lines[i])) {
@@ -742,7 +744,7 @@ function parseBlocks(src: string): MdBlock[] {
         i++;
       }
       i++;
-      blocks.push({ kind: "code", text: buf.join("\n") });
+      blocks.push({ kind: "code", text: buf.join("\n"), ...(lang ? { lang } : {}) });
       continue;
     }
     const h = line.match(/^(#{1,6})\s+(.*)$/);
@@ -862,7 +864,12 @@ export function Markdown({ text, className }: { text: string; className?: string
               </div>
             );
           case "code":
-            return <CodeBlock key={i} code={b.text} className="bg-stone/40" />;
+            // A ```mermaid fence is a diagram, not source: draw it (falls back to the source when unsupported).
+            return b.lang === "mermaid" ? (
+              <Mermaid key={i} source={b.text} size="full" className="bg-paper" />
+            ) : (
+              <CodeBlock key={i} code={b.text} className="bg-stone/40" />
+            );
           case "quote":
             return (
               <blockquote key={i} className="border-l-2 border-outline pl-3 text-muted-foreground">

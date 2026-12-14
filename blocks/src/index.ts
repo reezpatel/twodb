@@ -489,3 +489,7 @@ export { InlineEdit } from "./components/decode/inline-edit";
 
 // Marketing / landing-site primitives
 export * from "./components/marketing";
+
+// Mermaid diagrams (flowchart / sequenceDiagram, parsed and drawn in-house — no mermaid bundle)
+export { Mermaid, type MermaidProps } from "./components/ui/mermaid/mermaid";
+export { parseMermaid, unwrapFence, MERMAID_FENCES, type MermaidDiagram, type Flowchart, type SequenceDiagram } from "./components/ui/mermaid/mermaid-parse";

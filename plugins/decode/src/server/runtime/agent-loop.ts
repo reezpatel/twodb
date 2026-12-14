@@ -56,6 +56,11 @@ export interface ToolSpec {
   description: string;
   parameters: Record<string, unknown>;
   execute: (args: Record<string, unknown>, ctx: ToolContext) => Promise<string>;
+  /**
+   * The result is a document the agent must see whole (a canvas): it goes to the model uncapped, because any cut
+   * silently loses the end of what the agent is about to rewrite. Everything else stays capped.
+   */
+  verbatimResult?: boolean;
 }
 
 /** Tools that need no session context (pure). */
@@ -743,7 +748,7 @@ export async function runAgentLoop(opts: {
           const out = await Promise.race([running, aborted]);
           toolResults.set(tc.id, { output: out.slice(0, 8_000), ok: true, durationMs: Date.now() - (toolStartedAt.get(tc.id) ?? Date.now()) });
           emit({ type: "tool_result", id: tc.id, name: tc.name, output: out.slice(0, 4_000), ok: true });
-          messages.push({ role: "tool", tool_call_id: tc.id, content: capToolResult(out) });
+          messages.push({ role: "tool", tool_call_id: tc.id, content: tool.verbatimResult ? out : capToolResult(out) });
         } catch (err) {
           if (err instanceof ToolAborted) {
             stoppedByUser = true;
