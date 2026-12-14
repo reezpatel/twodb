@@ -85,7 +85,7 @@ test("directory agent: session-level doc boards in group <runner>-<directory>; s
   await h.run("update_canvas", { title: "Other", content: "x" });
   assert.equal(h.rows.length, 2);
   assert.equal(h.fl.boards.get("b1")!.markdown, "# v2");
-  assert.match(await h.run("read_canvas", { title: "Plan" }), /# Plan\n\n# v2/);
+  assert.equal(await h.run("read_canvas", { title: "Plan" }), "# v2");
   assert.match(await h.run("list_canvases", {}), /- Plan/);
   assert.equal(await h.run("delete_canvas", { title: "Plan" }), "canvas deleted: Plan");
   assert.equal(h.fl.boards.get("b1")!.deleted, true);
