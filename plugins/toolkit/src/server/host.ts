@@ -103,6 +103,9 @@ export const ToolkitHostLive = Layer.effect(
       return {
         workspaceId,
         instanceId,
+        ...(invocation.actor.spaceFilter.kind === "selected" ? { spaceIds: [...invocation.actor.spaceFilter.ids] } : {}),
+        cachedCommands: () => commandCache.get(instanceId)?.commands,
+        invalidateCommands: () => commandCache.delete(instanceId),
         runs,
         bridge: (target, method, payload, opts) => withDeadline(scoped(client.bridge(target, method, payload)), opts?.timeoutMs ?? 60_000, `${target} ${method}`),
         presign,

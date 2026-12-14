@@ -3,7 +3,9 @@ package main
 // The per-instance HTTP API (decision D-29). Toolkit reaches it through Dispatch's proxy.http (the runner proxies to
 // 127.0.0.1:<httpPort>), so it only ever listens on loopback. It owns the instance's MCP stdio client:
 //
-//	POST /browser  {"commands":"goto https://example.com"}  ->  {"ok":true,"text":"..."} | {"ok":false,"error":"..."}
+//	GET  /mcp/tools                                       ->  {"tools":[{name,description,inputSchema}]}
+//	POST /mcp/call  {"name":"browser_goto","arguments":{"url":"https://example.com"}}
+//	                                                        ->  {"ok":true,"text":"..."} | {"ok":false,"error":"..."}
 //	GET  /status                                           ->  BrowserInstance
 
 import (
@@ -14,7 +16,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"strings"
 	"time"
 )
 
@@ -30,17 +31,29 @@ func startInstanceAPI(m *browserManager, p *browserProc) (*instanceAPI, error) {
 		m.mu.Unlock()
 		writeJSON(w, http.StatusOK, in)
 	})
-	mux.HandleFunc("/browser", func(w http.ResponseWriter, req *http.Request) {
+	mux.HandleFunc("/mcp/tools", func(w http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodGet {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "GET only"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"tools": p.tools.get()})
+	})
+	mux.HandleFunc("/mcp/call", func(w http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodPost {
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "POST only"})
 			return
 		}
 		var body struct {
-			Commands string `json:"commands"`
+			Name      string         `json:"name"`
+			Arguments map[string]any `json:"arguments"`
 		}
 		raw, _ := io.ReadAll(io.LimitReader(req.Body, 1<<20))
-		if err := json.Unmarshal(raw, &body); err != nil || strings.TrimSpace(body.Commands) == "" {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "body must be {\"commands\": \"...\"}"})
+		if err := json.Unmarshal(raw, &body); err != nil || body.Name == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": `body must be {"name":"browser_...","arguments":{...}}`})
+			return
+		}
+		if !browserToolName.MatchString(body.Name) {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid browser tool name"})
 			return
 		}
 		m.mu.Lock()
@@ -57,7 +70,7 @@ func startInstanceAPI(m *browserManager, p *browserProc) (*instanceAPI, error) {
 		// One tool call at a time per instance: the browser is a single shared session.
 		p.runMu.Lock()
 		defer p.runMu.Unlock()
-		text, err := p.mcp.browser(req.Context(), body.Commands)
+		text, err := p.mcp.mcpCall(req.Context(), body.Name, body.Arguments)
 		if err != nil {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error(), "text": text})
 			return

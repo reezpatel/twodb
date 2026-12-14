@@ -138,61 +138,77 @@ test("deleting an instance converges the runner to no Spaces", async () => {
   assert.deepEqual(f.calls[0]!.payload, { runnerId: "divine", spaces: [] });
 });
 
-test("browser: runs the commands in the caller's Space only, through proxy.http with a finite timeout", async () => {
+test("typed browser tools: discover MCP schemas and add status/restart", async () => {
+  const f = fake((c) => {
+    if (c.method === "browser.status") return { instances: [inst("a", "running", { httpPort: 9320 })] };
+    if (c.method === "proxy.http")
+      return proxyReply({
+        tools: [
+          { name: "browser_goto", description: "Open a URL", inputSchema: { type: "object", properties: { url: { type: "string", description: "URL" } }, required: ["url"] } },
+          { name: "browser_snapshot", inputSchema: { type: "object", properties: { depth: { type: "number", description: "Depth" }, i: { type: "boolean", description: "Interactive" } } } },
+        ],
+      });
+    return assert.fail(c.method);
+  });
+  const commands = await chromeHostTemplate.resolveCommands!(cfg(["a"]), f.host);
+  assert.deepEqual(commands.map((c) => c.name), ["status", "restart", "browser_goto", "browser_snapshot"]);
+  assert.equal(commands.some((c) => c.name === "browser"), false);
+  assert.deepEqual(commands.find((c) => c.name === "browser_goto")?.params.url, { type: "string", description: "URL", required: true });
+  assert.equal(commands.find((c) => c.name === "browser_snapshot")?.params.depth?.type, "number");
+  assert.equal(commands.find((c) => c.name === "browser_snapshot")?.params.i?.type, "boolean");
+  const proxy = f.calls.find((c) => c.method === "proxy.http")!;
+  assert.equal(proxy.payload.path, "/mcp/tools");
+  assert.equal(proxy.payload.method, "GET");
+});
+
+test("typed browser tools: starting browsers retain control tools until discovery is ready", async () => {
+  const f = fake(() => ({ instances: [inst("a", "starting")] }));
+  const commands = await chromeHostTemplate.resolveCommands!(cfg(["a"]), f.host);
+  assert.deepEqual(commands.map((c) => c.name), ["status", "restart"]);
+  (f.host as any).cachedCommands = () => [{ name: "browser_snapshot", description: "cached", params: {} }];
+  const cached = await chromeHostTemplate.resolveCommands!(cfg(["a"]), f.host);
+  assert.deepEqual(cached.map((c) => c.name), ["browser_snapshot"]);
+});
+
+test("typed browser call: routes name and arguments to the caller's Space with a finite timeout", async () => {
   const f = fake((c) => {
     if (c.method === "browser.status") return { instances: [inst("b", "running", { httpPort: 9320 })] };
     if (c.method === "proxy.http") return proxyReply({ ok: true, text: "✓ goto https://example.com" });
     return assert.fail(c.method);
   });
-  const out = (await chromeHostTemplate.execute("browser", { commands: "goto https://example.com" }, runtime(f, cfg(["a", "b"]), ["b"]))) as { text: string };
+  const out = (await chromeHostTemplate.execute("browser_goto", { url: "https://example.com" }, runtime(f, cfg(["a", "b"]), ["b"]))) as { text: string };
   assert.equal(out.text, "✓ goto https://example.com");
-  const status = f.calls.find((c) => c.method === "browser.status")!;
-  assert.deepEqual(status.payload, { runnerId: "divine", space: "b" });
+  assert.deepEqual(f.calls.find((c) => c.method === "browser.status")!.payload, { runnerId: "divine", space: "b" });
   const proxy = f.calls.find((c) => c.method === "proxy.http")!;
-  assert.equal(proxy.payload.name, "divine");
   assert.equal(proxy.payload.port, 9320, "the port of the CALLER's Space, never another's");
-  assert.equal(proxy.payload.method, "POST");
-  assert.equal(proxy.payload.path, "/browser");
+  assert.equal(proxy.payload.path, "/mcp/call");
   assert.equal(proxy.payload.timeoutMs, BROWSER_CALL_TIMEOUT_MS);
-  assert.ok(proxy.payload.timeoutMs > 0, "never 0: that would hold a Dispatch request open forever");
-  assert.deepEqual(JSON.parse(Buffer.from(proxy.payload.bodyBase64, "base64").toString()), { commands: "goto https://example.com" });
-  assert.ok((proxy.opts?.timeoutMs ?? 0) > BROWSER_CALL_TIMEOUT_MS, "the bridge deadline must outlive the proxy deadline");
+  assert.deepEqual(JSON.parse(Buffer.from(proxy.payload.bodyBase64, "base64").toString()), { name: "browser_goto", arguments: { url: "https://example.com" } });
+  assert.ok((proxy.opts?.timeoutMs ?? 0) > BROWSER_CALL_TIMEOUT_MS);
 });
 
-test("browser: a caller whose Space is not hosted here is refused without touching Dispatch", async () => {
+test("typed browser call: caller Space restrictions still apply", async () => {
   const f = fake(() => assert.fail("must not reach Dispatch"));
-  await assert.rejects(chromeHostTemplate.execute("browser", { commands: "tab list" }, runtime(f, cfg(["a"]), ["other"])), (e: any) => e.status === 403);
-  await assert.rejects(chromeHostTemplate.execute("browser", { commands: "tab list" }, runtime(f, cfg(["a"]))), (e: any) => e.status === 400);
-  await assert.rejects(chromeHostTemplate.execute("browser", { commands: "tab list" }, runtime(f, cfg(["a", "b"]), ["a", "b"])), (e: any) => e.status === 400);
+  await assert.rejects(chromeHostTemplate.execute("browser_snapshot", {}, runtime(f, cfg(["a"]), ["other"])), (e: any) => e.status === 403);
+  await assert.rejects(chromeHostTemplate.execute("browser_snapshot", {}, runtime(f, cfg(["a"]))), (e: any) => e.status === 400);
+  await assert.rejects(chromeHostTemplate.execute("browser_snapshot", {}, runtime(f, cfg(["a", "b"]), ["a", "b"])), (e: any) => e.status === 400);
   assert.equal(f.calls.length, 0);
 });
 
-test("browser: requires commands", async () => {
-  const f = fake(() => assert.fail("no call expected"));
-  await assert.rejects(chromeHostTemplate.execute("browser", { commands: "  " }, runtime(f, cfg(["a"]), ["a"])), /commands is required/);
-});
-
-test("browser: a browser that is not running or not paired is reported, not called", async () => {
+test("typed browser call: not running, unpaired and runner errors are surfaced", async () => {
   const notReady = (state: string) => fake((c) => (c.method === "browser.status" ? { instances: [inst("a", state, { error: "why" })] } : assert.fail("must not proxy")));
-  await assert.rejects(chromeHostTemplate.execute("browser", { commands: "x" }, runtime(notReady("needs_pairing"), cfg(["a"]), ["a"])), ActionRequiredError);
-  await assert.rejects(chromeHostTemplate.execute("browser", { commands: "x" }, runtime(notReady("pairing_mismatch"), cfg(["a"]), ["a"])), ActionRequiredError);
-  await assert.rejects(chromeHostTemplate.execute("browser", { commands: "x" }, runtime(notReady("starting"), cfg(["a"]), ["a"])), (e: any) => e.status === 409);
-  await assert.rejects(chromeHostTemplate.execute("browser", { commands: "x" }, runtime(notReady("error"), cfg(["a"]), ["a"])), /error: why/);
-  const missing = fake(() => ({ instances: [] }));
-  await assert.rejects(chromeHostTemplate.execute("browser", { commands: "x" }, runtime(missing, cfg(["a"]), ["a"])), (e: any) => e.status === 409);
+  await assert.rejects(chromeHostTemplate.execute("browser_snapshot", {}, runtime(notReady("needs_pairing"), cfg(["a"]), ["a"])), ActionRequiredError);
+  await assert.rejects(chromeHostTemplate.execute("browser_snapshot", {}, runtime(notReady("pairing_mismatch"), cfg(["a"]), ["a"])), ActionRequiredError);
+  await assert.rejects(chromeHostTemplate.execute("browser_snapshot", {}, runtime(notReady("starting"), cfg(["a"]), ["a"])), (e: any) => e.status === 409);
+  await assert.rejects(chromeHostTemplate.execute("browser_snapshot", {}, runtime(notReady("error"), cfg(["a"]), ["a"])), /error: why/);
+  const failure = fake((c) => (c.method === "browser.status" ? { instances: [inst("a", "running", { httpPort: 9320 })] } : proxyReply({ ok: false, error: "Nothing matches #x" })));
+  await assert.rejects(chromeHostTemplate.execute("browser_click", { target: "#x" }, runtime(failure, cfg(["a"]), ["a"])), (e: any) => e.status === 400 && /Nothing matches/.test(e.message));
 });
 
-test("browser: runner-side failures come back as errors with the runner's message", async () => {
-  const withProxy = (reply: unknown) => fake((c) => (c.method === "browser.status" ? { instances: [inst("a", "running")] } : reply));
-  await assert.rejects(
-    chromeHostTemplate.execute("browser", { commands: "click #x" }, runtime(withProxy(proxyReply({ ok: false, error: "Nothing matches #x" })), cfg(["a"]), ["a"])),
-    (e: any) => e.status === 400 && /Nothing matches/.test(e.message),
-  );
-  await assert.rejects(chromeHostTemplate.execute("browser", { commands: "x" }, runtime(withProxy(proxyReply({ ok: false, error: "not ready" }, 409)), cfg(["a"]), ["a"])), (e: any) => e.status === 409);
-  await assert.rejects(
-    chromeHostTemplate.execute("browser", { commands: "x" }, runtime(withProxy({ status: 502, bodyBase64: Buffer.from("<html>bad gateway</html>").toString("base64") }), cfg(["a"]), ["a"])),
-    (e: any) => e.status === 502 && /unreadable/.test(e.message),
-  );
+test("generic browser command is removed", async () => {
+  const f = fake(() => assert.fail("must not reach Dispatch"));
+  await assert.rejects(chromeHostTemplate.execute("browser", { commands: "goto https://example.com" }, runtime(f, cfg(["a"]), ["a"])), (e: any) => e.status === 404);
+  assert.equal(chromeHostTemplate.commands.some((c) => c.name === "browser"), false);
 });
 
 test("status is read-only (browser.list, never browser.ensure) and hides runner ports", async () => {
@@ -237,6 +253,8 @@ test("template shape: a multiselect fed by Spaces, and a required runner", () =>
   assert.equal(spaces.type, "multiselect");
   assert.equal(spaces.source, "spaces");
   assert.equal(chromeHostTemplate.fields.find((f) => f.key === "runner")!.type, "select");
-  assert.ok(chromeHostTemplate.commands.some((c) => c.name === "browser" && c.params.commands?.required));
+  assert.ok(chromeHostTemplate.commands.some((c) => c.name === "status"));
+  assert.equal(chromeHostTemplate.commands.some((c) => c.name === "browser"), false);
+  assert.equal(typeof chromeHostTemplate.resolveCommands, "function");
 });
 

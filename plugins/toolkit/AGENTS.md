@@ -30,6 +30,9 @@ src/ui/                console microfrontend (bundled → dist/ui.js + dist/ui.c
   instead of a local key.
 - **Cross-app**: `callApp(app, path)` → `host.bridge(target, method)` over `bridge.invoke`
   (delegation-gated). `chrome-host`/`ai-runner`/`doc-converter` reach Dispatch runners this way.
+  `chrome-host` resolves the runner's typed Browser MCP catalog into `<instance>_browser_*` tools
+  (for example `browser_goto`, `browser_click`, `browser_snapshot`, and compound `browser_tab_*` /
+  `browser_get_*` operations). The old free-form `<instance>_browser` command is not exposed.
 - **Storage presign**: `/registry/s3/presign` → `PluginClient.storage.presignGet/Put` (plugin-scoped
   keyspace), used by the ai-runner pipeline runs.
 - **Broadcasts**: pg_notify + `core-async` → the console **event bus** (`events.publish` on
