@@ -22,6 +22,7 @@ import { createSpace, deleteSpace, listSpaces, renameSpace } from "../identity/s
 import { registerExtensionAuth } from "../identity/extension-auth-routes.js";
 import { registerPublicHost } from "../gateway/public-http.js";
 import { PublicHostTakenError, publicHostHolder } from "../gateway/public-host.js";
+import { listPackageUpgrades, upgradePackages } from "../installer/upgrades.js";
 import type { PluginManifest } from "@twodb/plugin-protocol";
 
 /** HTTP status for a typed plugin failure. Explicit codes win; otherwise a non-retryable plugin error is a client error. */
@@ -170,7 +171,8 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
   };
   const superadmin = async (req: any, reply: any) => {
     const identity = await user(req, reply);
-    if (!identity?.user.is_superadmin) {
+    if (!identity) return null;
+    if (!identity.user.is_superadmin) {
       await reply.code(403).send({ error: "superadmin_required" });
       return null;
     }
@@ -402,6 +404,36 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
       .where("user_id", "=", identity.user.id)
       .execute();
     return { ok: true };
+  });
+  let upgradeBatch: Promise<Awaited<ReturnType<typeof upgradePackages>>> | null = null;
+
+  app.get("/api/admin/plugins/upgrades", async (req, reply) => {
+    if (!(await superadmin(req, reply))) return;
+    return listPackageUpgrades(db, config);
+  });
+  app.post("/api/admin/plugins/upgrades", async (req, reply) => {
+    const identity = await superadmin(req, reply);
+    if (!identity) return;
+    if (upgradeBatch) return reply.code(409).send({ error: "upgrade_in_progress", message: "A package upgrade batch is already running" });
+    upgradeBatch = upgradePackages(db, config, (source, trust) => processes.install(source, trust));
+    let result: Awaited<typeof upgradeBatch>;
+    try {
+      result = await upgradeBatch;
+    } finally {
+      upgradeBatch = null;
+    }
+    await db
+      .insertInto("audit_event")
+      .values({
+        id: randomId(),
+        actor_user_id: identity.user.id,
+        plugin_id: null,
+        action: "plugin.upgrade_all",
+        metadata_json: JSON.stringify(result),
+        created_at: new Date().toISOString(),
+      })
+      .execute();
+    return result;
   });
   app.post("/api/admin/plugins/install", async (req, reply) => {
     const identity = await superadmin(req, reply);

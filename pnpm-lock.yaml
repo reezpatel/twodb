@@ -1049,6 +1049,9 @@ importers:
       pg:
         specifier: ^8.23.0
         version: 8.23.0
+      semver:
+        specifier: 7.8.5
+        version: 7.8.5
       ulid:
         specifier: ^3.0.2
         version: 3.0.2
@@ -1059,6 +1062,9 @@ importers:
       '@types/pg':
         specifier: ^8.21.0
         version: 8.21.0
+      '@types/semver':
+        specifier: 7.7.1
+        version: 7.7.1
       '@types/ws':
         specifier: ^8.5.10
         version: 8.18.2
@@ -6898,6 +6904,9 @@ packages:
   '@types/sdp-transform@2.15.0':
     resolution: {integrity: sha512-ikIFF0EaYt/2XetIYYVeMj6SB52oVXFasJUXDzWHgzNJS5ep2Pbsu7f8f3Za+dEie8HQtt3Zr9mHYBpWT0XgxQ==}
 
+  '@types/semver@7.7.1':
+    resolution: {integrity: sha512-FmgJfu+MOcQ370SD0ev7EI8TlCAfKYU+B4m5T3yXc1CiRN94g/SZPtsCkk506aUDtlMnFZvasDwHHUcZUEaYuA==}
+
   '@types/stylis@4.2.7':
     resolution: {integrity: sha512-VgDNokpBoKF+wrdvhAAfS55OMQpL6QRglwTwNC3kIgBrzZxA4WsFj+2eLfEA/uMUDzBcEhYmjSbwQakn/i3ajA==}
 
@@ -12201,6 +12210,8 @@ snapshots:
   '@types/resolve@1.20.2': {}
 
   '@types/sdp-transform@2.15.0': {}
+
+  '@types/semver@7.7.1': {}
 
   '@types/stylis@4.2.7': {}
 

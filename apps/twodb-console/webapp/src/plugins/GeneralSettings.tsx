@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, CloudOff, Download, Loader2, RefreshCw } from "lucide-react";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@twodb/blocks";
+import { PackageUpgradesSettings } from "./PackageUpgradesSettings";
 
 export function GeneralSettings({
   online,
@@ -10,6 +11,8 @@ export function GeneralSettings({
   applyingUpdate,
   onInstall,
   onApplyUpdate,
+  canAdmin,
+  onPackagesChanged,
 }: {
   online: boolean;
   installed: boolean;
@@ -18,6 +21,8 @@ export function GeneralSettings({
   applyingUpdate: boolean;
   onInstall: () => Promise<"accepted" | "dismissed" | "unavailable">;
   onApplyUpdate: () => void;
+  canAdmin: boolean;
+  onPackagesChanged: () => Promise<void>;
 }) {
   const [installing, setInstalling] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -85,6 +90,7 @@ export function GeneralSettings({
           )}
         </CardContent>
       </Card>
+      {canAdmin && <PackageUpgradesSettings online={online} onChanged={onPackagesChanged} />}
     </div>
   );
 }

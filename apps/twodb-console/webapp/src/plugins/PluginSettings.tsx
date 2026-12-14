@@ -35,6 +35,7 @@ export function PluginSettings({
   pwa,
   onInstallApp,
   onApplyUpdate,
+  onPackagesChanged,
   canAdmin,
   builtin,
   builtinContent,
@@ -68,6 +69,7 @@ export function PluginSettings({
   pwa: { online: boolean; installed: boolean; canInstall: boolean; updateAvailable: boolean; applyingUpdate: boolean };
   onInstallApp: () => Promise<"accepted" | "dismissed" | "unavailable">;
   onApplyUpdate: () => void;
+  onPackagesChanged: () => Promise<void>;
   /** Plugin administration (install/restart/…) is limited to owners and admins. */
   canAdmin: boolean;
   /** Console pages hosted inside settings: Spaces, Storage and API documentation. */
@@ -172,7 +174,7 @@ export function PluginSettings({
         {builtin ? (
           builtinContent
         ) : section === "general" ? (
-          <GeneralSettings {...pwa} onInstall={onInstallApp} onApplyUpdate={onApplyUpdate} />
+          <GeneralSettings {...pwa} onInstall={onInstallApp} onApplyUpdate={onApplyUpdate} canAdmin={canAdmin} onPackagesChanged={onPackagesChanged} />
         ) : section === "api-keys" ? (
           <ApiKeysPage workspaceId={workspaceId} spaces={spaces} plugins={plugins} canManage={canManageKeys} />
         ) : section === "install" ? (

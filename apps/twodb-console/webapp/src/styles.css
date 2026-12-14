@@ -702,9 +702,124 @@ body {
   display: none;
 }
 
-/* General console installation settings. */
+/* General console installation and package update settings. */
+.general-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
 .general-settings-card {
-  margin-top: 28px;
+  margin-top: 8px;
+}
+.package-upgrades-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.package-upgrades-heading > div {
+  min-width: 0;
+}
+.package-upgrades-heading [data-slot="card-description"] {
+  margin-top: 4px;
+}
+.package-upgrades-heading button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+}
+.package-upgrades-heading + [data-slot="card-content"] > * + * {
+  margin-top: 14px;
+}
+.package-upgrade-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.package-upgrade-item > div {
+  min-width: 0;
+}
+.package-upgrade-item strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+.package-upgrade-item p {
+  margin: 2px 0 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.package-version-change {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+  font-size: 12px;
+}
+.package-version-change > strong {
+  color: var(--success, #34513b);
+}
+.package-upgrade-checked,
+.package-upgrade-progress {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.package-upgrade-progress {
+  font-size: 12px;
+}
+.package-upgrade-result {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--outline) 60%, transparent);
+}
+.package-upgrade-result strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+.package-upgrade-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.package-upgrade-result-description {
+  min-width: 0;
+}
+.package-upgrade-result-description > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.package-upgrade-result-description > div > span {
+  font-size: 12px;
+}
+.package-upgrade-result p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.package-upgrade-result [data-slot="badge"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.package-upgrade-safety {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.package-upgrades-heading + [data-slot="card-content"] + [data-slot="card-footer"] {
+  border-top: 1px solid color-mix(in srgb, var(--outline) 60%, transparent);
+  padding-top: 16px;
 }
 .twodb-settings-icon {
   width: 48px;
@@ -757,8 +872,13 @@ body {
 }
 @media (max-width: 640px) {
   .general-install-row,
-  .general-update-row {
+  .general-update-row,
+  .package-upgrades-heading,
+  .package-upgrade-item {
     align-items: flex-start;
     flex-direction: column;
+  }
+  .package-upgrade-item {
+    gap: 8px;
   }
 }

@@ -493,6 +493,7 @@ function App() {
             pwa={pwa}
             onInstallApp={installConsole}
             onApplyUpdate={pwa.applyUpdate}
+            onPackagesChanged={refresh}
             canAdmin={canManageApps}
             builtin={docs ? "openapi" : section}
             builtinContent={

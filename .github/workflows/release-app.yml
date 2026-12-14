@@ -172,6 +172,7 @@ jobs:
             image="ghcr.io/${owner}/twodb-plugin-${plugin}"
             printf 'FROM scratch\nCOPY .release/ /package/\n' | docker buildx build --provenance=false --sbom=false \
               --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+              --label "org.opencontainers.image.version=${RELEASE_VERSION}" \
               -f - -t "${image}:${RELEASE_VERSION}" -t "${image}:latest" --push "plugins/$plugin"
           done < "$GITHUB_WORKSPACE/.release-plugins.txt"
 
