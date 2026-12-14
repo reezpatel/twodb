@@ -9,7 +9,7 @@
  */
 import { randomBytes } from "node:crypto";
 import type { ConnectorTemplate, ConnectorHost, ConnectorRuntime, HealthResult } from "./types.js";
-import { runnerExec } from "./browserless.js";
+import { runnerExec as sharedRunnerExec } from "./runner-exec.js";
 
 const DEFAULT_IMAGE = "gotenberg/gotenberg:8";
 const DEFAULT_PORT = "3310";
@@ -25,6 +25,10 @@ export class DocConverterError extends Error {
     super(message);
   }
 }
+
+/** Run a shell command on the runner, reporting failures as DocConverterError. */
+const runnerExec = (host: ConnectorHost | undefined, runner: string, command: string, env: Record<string, string> = {}, timeoutMs = 60_000) =>
+  sharedRunnerExec(host, runner, command, env, timeoutMs, DocConverterError);
 
 interface Resolved {
   runner: string;

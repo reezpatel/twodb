@@ -12,6 +12,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import type { ConnectorTemplate, ConnectorHost, ConnectorRuntime, HealthResult } from "./types.js";
+import { runnerExec as sharedRunnerExec } from "./runner-exec.js";
 
 const DEFAULT_IMAGE = "ghcr.io/browserless/chromium";
 const DEFAULT_PORT = "3300";
@@ -29,36 +30,16 @@ export class BrowserlessError extends Error {
   }
 }
 
-export interface RunnerExecResult {
-  exitCode: number;
-  stdout: string;
-  stderr: string;
-}
+export type { RunnerExecResult } from "./runner-exec.js";
 
-/** Run a shell command on a Dispatch runner. Secrets travel in `env`, never in the command text. */
-export async function runnerExec(
+/** Run a shell command on a Dispatch runner, reporting failures as BrowserlessError. */
+export const runnerExec = (
   host: ConnectorHost | undefined,
   runner: string,
   command: string,
   env: Record<string, string> = {},
   timeoutMs = 60_000,
-): Promise<RunnerExecResult> {
-  if (!host) throw new BrowserlessError("platform not connected", 503);
-  try {
-    const res = (await host.bridge(
-      "dispatch",
-      "exec.run",
-      { runnerId: runner, command, env, timeoutMs: Math.min(timeoutMs, 25_000) },
-      { timeoutMs: timeoutMs + 15_000 },
-    )) as { exitCode?: unknown; stdout?: unknown; stderr?: unknown };
-    return { exitCode: Number(res?.exitCode ?? -1), stdout: String(res?.stdout ?? ""), stderr: String(res?.stderr ?? "") };
-  } catch (err) {
-    const code = (err as { code?: string } | null)?.code;
-    if (code === "runner_offline") throw new BrowserlessError(`runner "${runner}" is offline`, 409);
-    if (err instanceof BrowserlessError) throw err;
-    throw new BrowserlessError(`dispatch exec failed: ${(err as Error)?.message ?? String(err)}`, 502);
-  }
-}
+) => sharedRunnerExec(host, runner, command, env, timeoutMs, BrowserlessError);
 
 // ------------------------------------------------------------------ config ---
 
