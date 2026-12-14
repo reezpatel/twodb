@@ -75,3 +75,8 @@
 | GET    | `/runners`                          | `runners.list`                   |
 | GET    | `/runners/:runner/fs`               | `runners.fs.list`                |
 | POST   | `/runners/:runner/fs/mkdir`         | `runners.fs.mkdir.create`        |
+
+`sessions.compact.create` runs the compaction server-side and holds the session while it runs: `sessions.get`,
+`snapshot()` and the WS `state` frame carry `compacting`, a WS `compacting {compacting}` frame is broadcast when it
+starts and ends, and messages sent meanwhile are queued (`sessions.messages.create` → `{queued:true}`) — they dispatch
+as one turn when the compaction ends. `sessions.queue.send.create` does not interrupt a compaction.

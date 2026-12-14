@@ -433,14 +433,25 @@ export function useSessionChat(sessionId: string) {
     [sessionId, socket],
   );
 
+  // /new and /clear are refused while the session is busy (a run, or a compaction holding it) — say so, don't throw.
   const newThread = useCallback(async () => {
-    await artisanClient.newThread(sessionId);
+    try {
+      await artisanClient.newThread(sessionId);
+    } catch (e) {
+      setError((e as Error).message);
+      return;
+    }
     void refresh();
   }, [sessionId, refresh]);
 
   /** /clear — drop prior context by starting a fresh thread (same as /new). */
   const clearThread = useCallback(async () => {
-    await artisanClient.newThread(sessionId);
+    try {
+      await artisanClient.newThread(sessionId);
+    } catch (e) {
+      setError((e as Error).message);
+      return;
+    }
     void refresh();
   }, [sessionId, refresh]);
 

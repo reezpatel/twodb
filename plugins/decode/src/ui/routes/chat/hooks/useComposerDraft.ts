@@ -102,20 +102,17 @@ export function useComposerDraft(sessionId: string): [string, (next: string) => 
   /** Session the current draft belongs to: a session change must load, not save. */
   const ownerRef = useRef(sessionId);
   if (ownerRef.current !== sessionId) {
+    // Render-phase switch (ChatView is keyed by session, so this is only a safety net): show the new session's own
+    // message before it is painted, never the previous one's.
     ownerRef.current = sessionId;
-    setDraft(readDraft(sessionId));
+    const stored = readDraft(sessionId);
+    if (stored !== draft) setDraft(stored);
   }
-  const update = useCallback(
-    (next: string) => {
-      setDraft(next);
-      writeDraft(sessionId, next);
-    },
-    [sessionId],
-  );
-  // Keep the store in sync when the draft is replaced without going through `update` (history recall, send).
+  // One writer: every draft (typed, recalled, cleared on send) is persisted here.
   useEffect(() => {
     writeDraft(sessionId, draft);
   }, [sessionId, draft]);
+  const update = useCallback((next: string) => setDraft(next), []);
   return [draft, update];
 }
 

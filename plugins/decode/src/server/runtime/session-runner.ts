@@ -1,6 +1,6 @@
 import type { PromiseRepo } from "./repo.js";
 import { runAgentLoop, abortSession, isSessionRunning, type RunDeps } from "./agent-loop.js";
-import type { ServerFrameBody } from "./hub.js";
+import type { ServerFrameBody, WorkspaceHub } from "./hub.js";
 
 /**
  * Server-side session runtime: message queue, active run and pending
@@ -78,8 +78,12 @@ export class SessionRunner {
       hub.broadcast(workspaceId, sessionId, frame);
       // Auto-compaction announces itself through the status line; the flag lives here (not in the client) so it is
       // still true for a viewer that joins mid-compaction and false for one that joins after it.
-      if (frame.type === "status") this.setCompacting(workspaceId, sessionId, /compacting/i.test(String(frame.text ?? "")));
-      else if (frame.type === "compaction_done" || frame.type === "done") this.setCompacting(workspaceId, sessionId, false);
+      if (frame.type === "status") {
+        const text = String(frame.text ?? "");
+        // "compacting context…" / "compaction failed: …" are the only two compaction statuses the loop emits.
+        if (/compacting/i.test(text)) this.setCompacting(workspaceId, sessionId, true, hub);
+        else if (/^compaction failed/i.test(text)) this.setCompacting(workspaceId, sessionId, false, hub);
+      } else if (frame.type === "compaction_done" || frame.type === "done") this.setCompacting(workspaceId, sessionId, false, hub);
       if (frame.type === "run_start" || frame.type === "ask_user" || frame.type === "ask_resolved" || frame.type === "done")
         hub.broadcastWorkspace(workspaceId, sessionId, { type: "session_activity" });
     };
@@ -103,11 +107,11 @@ export class SessionRunner {
    * now are queued and dispatched the moment it ends — and every viewer is told, so the indicator follows the session
    * rather than the browser tab that started it.
    */
-  setCompacting(workspaceId: string, sessionId: string, on: boolean): void {
+  setCompacting(workspaceId: string, sessionId: string, on: boolean, hub?: WorkspaceHub): void {
     const r = this.runtime(sessionId);
     if (r.compacting === on) return;
     r.compacting = on;
-    const hub = this.ctx.depsFor(workspaceId).hub;
+    hub ??= this.ctx.depsFor(workspaceId).hub;
     hub.broadcast(workspaceId, sessionId, { type: "compacting", compacting: on });
     hub.broadcastWorkspace(workspaceId, sessionId, { type: "session_activity" });
     // Messages typed while the compaction ran were queued, not sent: dispatch them now.
