@@ -50,8 +50,13 @@ export interface ConnectorField {
   /** Hint shown under the field (e.g. where to create the API key). */
   help?: string;
   /** "select" fields are filled from a server-side option source (see GET /connector-templates/:id/fields/:key/options). */
-  type?: "text" | "select";
-  /** Shown under a select that has no options (e.g. "No Browserless connector yet — create one first."). */
+  type?: "text" | "select" | "multiselect";
+  /**
+   * Where a `multiselect` gets its options. "spaces": the workspace's Spaces, which only the UI knows (the console serves them);
+   * the server treats the chosen ids as opaque. "options": the template's fieldOptions(), like a `select`.
+   */
+  source?: "spaces" | "options";
+  /** Shown under a select that has no options (e.g. "No runner connector yet — create one first."). */
   emptyHelp?: string;
 }
 
@@ -85,6 +90,11 @@ export interface ConnectorRuntime {
   setStatus(status: InstanceStatus, message?: string | null): Promise<void>;
   /** Platform services (absent in unit tests / dev-direct without a control plane). */
   host?: ConnectorHost;
+  /**
+   * Who is calling, when the call comes from an agent: the agent id and the Spaces it is acting in (tools.invoke's `spaceIds`).
+   * Caller-supplied, like Toolkit's own access lists (the console is the trust boundary). Absent for the webapp and the poller.
+   */
+  caller?: { agentId: string; spaceIds: string[] };
 }
 
 /**
@@ -100,14 +110,12 @@ export interface ConnectorHost {
   bridge(target: string, method: string, payload: unknown, opts?: { timeoutMs?: number }): Promise<unknown>;
   /** Presigned URLs for keys in the install's object storage. */
   presign(ops: Array<{ method: "GET" | "PUT"; key: string; expiresIn?: number; contentType?: string }>): Promise<Array<{ key: string; url: string }>>;
-  /** Instance-scoped secret (e.g. a browserless token), generated once by the host on first use. */
-  ensureSecret(name: string, bytes?: number): Promise<string>;
   /** Run registry: output prefixes + upload bookkeeping for pipeline runs. */
   runs: import("../runs.js").RunRegistry;
   /** Enabled-or-not instances of a template in this workspace (for `select` fields that reference another connector). */
   listInstances(templateId: string): Promise<Array<{ id: string; name: string; enabled: boolean; status: string | null }>>;
-  /** Run a command on another instance of this workspace (e.g. Reddit → Browserless run_script). Throws what the command throws. */
-  invokeInstance(instanceId: string, command: string, params?: Record<string, unknown>): Promise<unknown>;
+  /** Like listInstances, with each instance's decrypted config (for cross-instance validation, e.g. "one runner per space"). */
+  listInstancesWithConfig(templateId: string): Promise<Array<{ id: string; name: string; enabled: boolean; config: Record<string, string> }>>;
 }
 
 export interface ConnectorTemplate {
@@ -133,10 +141,12 @@ export interface ConnectorTemplate {
   healthCheck(config: Record<string, string>, host?: ConnectorHost): Promise<void | HealthResult>;
   /** Fill in generated values (e.g. a random token) on create/update, before the config is stored. `host` supplies host-managed secrets. */
   prepareConfig?(config: Record<string, string>, host?: ConnectorHost): Record<string, string> | Promise<Record<string, string>>;
-  /** Options for a `select` field, given the other config values entered so far. */
+  /** Options for a `select` / `multiselect` (source "options") field. */
   fieldOptions?(fieldKey: string, host: ConnectorHost): Promise<Array<{ value: string; label: string }>>;
   /** Per-instance commands (e.g. the pipelines a chosen runner advertises). Replaces `commands` when it resolves. */
   resolveCommands?(config: Record<string, string>, host: ConnectorHost): Promise<ConnectorCommand[]>;
+  /** Called after an instance is deleted, with its last config, so the template can release what it provisioned. Best effort: failures never block the delete. */
+  onDelete?(config: Record<string, string>, host: ConnectorHost): Promise<void>;
   /** Execute a command. Return any JSON value — that IS the output. */
   execute(command: string, params: Record<string, unknown>, rt: ConnectorRuntime): Promise<unknown>;
   /** One poll tick — diff/emit broadcasts. */

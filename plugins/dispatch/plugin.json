@@ -173,13 +173,57 @@
     },
     {
       "method": "proxy.http",
-      "description": "Proxy an HTTP request through a runner to a port on its host.",
+      "description": "Proxy an HTTP request through a runner to a port on its host. The response is buffered; timeoutMs (default 25000, max 3600000) bounds the wait, and 0 waits until the runner finishes or disconnects.",
       "example": {
         "name": "my-runner",
         "port": 8080,
         "method": "GET",
         "path": "/",
-        "headers": {}
+        "headers": {},
+        "timeoutMs": 25000
+      }
+    },
+    {
+      "method": "browser.ensure",
+      "description": "Converge a runner's per-space Chromium instances to exactly this set of spaces. Returns at once with starting placeholders; the runner installs and starts browsers in the background, so poll browser.list or browser.status. Requires a runner started with --browsers.",
+      "example": {
+        "runnerId": "my-runner",
+        "spaces": [
+          "space-a",
+          "space-b"
+        ]
+      }
+    },
+    {
+      "method": "browser.list",
+      "description": "List the browser instances of a runner started with --browsers (state, pairing, ports).",
+      "example": {
+        "runnerId": "my-runner"
+      }
+    },
+    {
+      "method": "browser.status",
+      "description": "Get one space's browser instance on a runner (state: starting, running, needs_pairing, pairing_mismatch, error).",
+      "example": {
+        "runnerId": "my-runner",
+        "space": "space-a"
+      }
+    },
+    {
+      "method": "browser.stop",
+      "description": "Stop one space's browser instance. Its profile and ports are kept unless wipe is true.",
+      "example": {
+        "runnerId": "my-runner",
+        "space": "space-a",
+        "wipe": false
+      }
+    },
+    {
+      "method": "browser.wipe",
+      "description": "Stop one space's browser instance and delete its profile and port assignment.",
+      "example": {
+        "runnerId": "my-runner",
+        "space": "space-a"
       }
     }
   ],

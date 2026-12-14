@@ -30,7 +30,12 @@ export interface ToolkitHostService {
   hostFor(workspaceId: string, instanceId: string, invocation: PluginInvocation): ConnectorHost;
   /** Per-instance commands (e.g. the pipelines a runner advertises) with a short cache; static commands on failure. */
   commandsFor(row: ConnectorInstanceRow, template: ConnectorTemplate, invocation: PluginInvocation, config?: Record<string, string>): Effect.Effect<ConnectorCommand[]>;
-  makeRuntime(row: ConnectorInstanceRow, decryptedConfig: Record<string, string>, invocation: PluginInvocation): ConnectorRuntime;
+  makeRuntime(
+    row: ConnectorInstanceRow,
+    decryptedConfig: Record<string, string>,
+    invocation: PluginInvocation,
+    caller?: ConnectorRuntime["caller"],
+  ): ConnectorRuntime;
   /** Execute a template command, mapping ActionRequiredError → status action_required. */
   runCommand(
     row: ConnectorInstanceRow,
@@ -38,6 +43,7 @@ export interface ToolkitHostService {
     command: string,
     params: Record<string, unknown>,
     invocation: PluginInvocation,
+    caller?: ConnectorRuntime["caller"],
   ): Effect.Effect<unknown, unknown>;
   /** Run a template health check and translate the outcome to a stored status. Never fails. */
   evaluateHealth(
@@ -47,14 +53,6 @@ export interface ToolkitHostService {
     config: Record<string, string>,
     invocation: PluginInvocation,
   ): Effect.Effect<{ status: InstanceStatus; message: string | null }>;
-  /** Execute a command on another instance of this workspace (e.g. Reddit → Browserless run_script). */
-  invokeOnInstance(
-    workspaceId: string,
-    targetId: string,
-    command: string,
-    params: Record<string, unknown>,
-    invocation: PluginInvocation,
-  ): Effect.Effect<unknown, unknown>;
 }
 
 interface PresignOp {
@@ -108,7 +106,6 @@ export const ToolkitHostLive = Layer.effect(
         runs,
         bridge: (target, method, payload, opts) => withDeadline(scoped(client.bridge(target, method, payload)), opts?.timeoutMs ?? 60_000, `${target} ${method}`),
         presign,
-        ensureSecret: (name, bytes = 32) => scoped(client.secrets.ensure(`connector.${instanceId}.${name.replace(/[^a-zA-Z0-9._-]+/g, ".")}`, bytes)),
         listInstances: (templateId) =>
           scoped(
             repo.instances.list(workspaceId).pipe(
@@ -119,7 +116,18 @@ export const ToolkitHostLive = Layer.effect(
               ),
             ),
           ),
-        invokeInstance: (targetId, command, params = {}) => scoped(service.invokeOnInstance(workspaceId, targetId, command, params, invocation)),
+        listInstancesWithConfig: (templateId) =>
+          scoped(
+            Effect.gen(function* () {
+              const rows = (yield* repo.instances.list(workspaceId)).filter((r) => r.template_id === templateId);
+              const out: Array<{ id: string; name: string; enabled: boolean; config: Record<string, string> }> = [];
+              for (const r of rows) {
+                const live = yield* repo.instances.getLive(workspaceId, r.id);
+                out.push({ id: r.id, name: r.name, enabled: Boolean(r.enabled), config: live?.config ?? {} });
+              }
+              return out;
+            }),
+          ),
       };
     };
 
@@ -146,11 +154,12 @@ export const ToolkitHostLive = Layer.effect(
         return commands;
       });
 
-    const makeRuntime: ToolkitHostService["makeRuntime"] = (row, decryptedConfig, invocation) => {
+    const makeRuntime: ToolkitHostService["makeRuntime"] = (row, decryptedConfig, invocation, caller) => {
       const scoped = scopedRun(invocation);
       return {
         host: makeHost(row.workspace_id, row.id, invocation),
         config: decryptedConfig,
+        ...(caller ? { caller } : {}),
         getState: async <T = unknown>() => {
           const s = await scoped(repo.state.get(row.id));
           if (!s) return null as T | null;
@@ -167,11 +176,11 @@ export const ToolkitHostLive = Layer.effect(
       } satisfies ConnectorRuntime;
     };
 
-    const runCommand: ToolkitHostService["runCommand"] = (row, config, command, params, invocation) =>
+    const runCommand: ToolkitHostService["runCommand"] = (row, config, command, params, invocation, caller) =>
       Effect.gen(function* () {
         const template = getTemplate(row.template_id);
         if (!template) return yield* toolkitError("unknown_template", `Unknown connector template "${row.template_id}"`);
-        const rt = makeRuntime(row, config, invocation);
+        const rt = makeRuntime(row, config, invocation, caller);
         try {
           const output = yield* Effect.tryPromise({
             try: () => template.execute(command, params, rt),
@@ -204,15 +213,7 @@ export const ToolkitHostLive = Layer.effect(
         ),
       );
 
-    const invokeOnInstance: ToolkitHostService["invokeOnInstance"] = (workspaceId, targetId, command, params, invocation) =>
-      Effect.gen(function* () {
-        const live = yield* repo.instances.getLive(workspaceId, targetId);
-        if (!live) return yield* toolkitError("not_found", `connector instance ${targetId} no longer exists`);
-        if (!live.row.enabled) return yield* toolkitError("conflict", `connector "${live.row.name}" is disabled`);
-        return yield* runCommand(live.row, live.config, command, params, invocation);
-      });
-
-    const service: ToolkitHostService = { runs, hostFor: makeHost, commandsFor, makeRuntime, runCommand, evaluateHealth, invokeOnInstance };
+    const service: ToolkitHostService = { runs, hostFor: makeHost, commandsFor, makeRuntime, runCommand, evaluateHealth };
     return service;
   }),
 );

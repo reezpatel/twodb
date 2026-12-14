@@ -341,7 +341,8 @@ export const handlers = {
         const body = yield* decode(D.FieldOptionsInput, input);
         const template = getTemplate(body.templateId);
         const field = template?.fields.find((f) => f.key === body.key);
-        if (!template || !field || field.type !== "select" || !template.fieldOptions) return yield* toolkitError("not_found", "no such select field");
+        const optionsField = field && (field.type === "select" || (field.type === "multiselect" && field.source === "options"));
+        if (!template || !field || !optionsField || !template.fieldOptions) return yield* toolkitError("not_found", "no such select field");
         const host = yield* ToolkitHost;
         const invocation = yield* CurrentInvocation;
         const ws = yield* workspace;
@@ -500,8 +501,19 @@ export const handlers = {
         const body = yield* decode(D.IdInput, input);
         const ws = yield* workspace;
         const repo = yield* ToolkitRepository;
-        if (!(yield* repo.instances.get(ws, idOf(body)))) return yield* toolkitError("not_found", "not found");
+        const existing = yield* repo.instances.getLive(ws, idOf(body));
+        if (!existing) return yield* toolkitError("not_found", "not found");
         yield* repo.instances.remove(ws, idOf(body));
+        // Let the template release what it provisioned (e.g. stop browsers on a runner). Best effort: the row is already gone.
+        const template = getTemplate(existing.row.template_id);
+        if (template?.onDelete) {
+          const host = yield* ToolkitHost;
+          const invocation = yield* CurrentInvocation;
+          yield* Effect.tryPromise({
+            try: () => template.onDelete!(existing.config, host.hostFor(ws, existing.row.id, invocation)),
+            catch: (error) => error,
+          }).pipe(Effect.tapError((error) => Effect.logWarning(`onDelete failed for ${existing.row.name}`, error)), Effect.ignore);
+        }
         return { ok: true };
       }),
     ),
@@ -687,7 +699,7 @@ export const handlers = {
 
         const live = yield* repo.instances.getLive(ws, instanceRow.id);
         if (!live) return yield* toolkitError("not_found", "instance not found");
-        const output = yield* host.runCommand(live.row, live.config, command, params, invocation);
+        const output = yield* host.runCommand(live.row, live.config, command, params, invocation, agent ?? undefined);
         return { output };
       }),
     ),

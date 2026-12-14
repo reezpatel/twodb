@@ -65,7 +65,8 @@ export interface ConnectorField {
   optional?: boolean;
   placeholder?: string;
   help?: string;
-  type?: "text" | "select";
+  type?: "text" | "select" | "multiselect";
+  source?: "spaces" | "options";
   emptyHelp?: string;
 }
 

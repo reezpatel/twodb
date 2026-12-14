@@ -1,6 +1,6 @@
 /**
  * Document converter connector (Gotenberg = LibreOffice behind an HTTP API). One instance = one Gotenberg container
- * managed on one Dispatch runner, bound to 127.0.0.1 there. Like Browserless, toolkit never talks to the container
+ * managed on one Dispatch runner, bound to 127.0.0.1 there. Toolkit never talks to the container
  * directly: every docker / curl call runs ON the runner through Dispatch `/exec`.
  *
  * `convert` moves files by S3 path only. Toolkit presigns a GET for the input key and a PUT for the output key; the
@@ -9,7 +9,7 @@
  */
 import { randomBytes } from "node:crypto";
 import type { ConnectorTemplate, ConnectorHost, ConnectorRuntime, HealthResult } from "./types.js";
-import { runnerExec } from "./browserless.js";
+import { runnerExec as sharedRunnerExec } from "./runner-exec.js";
 
 const DEFAULT_IMAGE = "gotenberg/gotenberg:8";
 const DEFAULT_PORT = "3310";
@@ -25,6 +25,10 @@ export class DocConverterError extends Error {
     super(message);
   }
 }
+
+/** Run a shell command on the runner, reporting failures as DocConverterError. */
+const runnerExec = (host: ConnectorHost | undefined, runner: string, command: string, env: Record<string, string> = {}, timeoutMs = 60_000) =>
+  sharedRunnerExec(host, runner, command, env, timeoutMs, DocConverterError);
 
 interface Resolved {
   runner: string;

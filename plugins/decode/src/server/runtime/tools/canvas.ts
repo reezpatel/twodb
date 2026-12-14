@@ -67,12 +67,15 @@ export function canvasTools(): ToolSpec[] {
     },
     {
       name: "read_canvas",
-      description: "Reads the full Markdown content of one Canvas document by title.",
+      description:
+        "Reads the full Markdown content of one Canvas document by title, exactly as stored — never truncated, so the whole document is in hand before you rewrite it with update_canvas.",
       parameters: {
         type: "object",
         properties: { title: { type: "string", description: "Exact document title (from list_canvases)." } },
         required: ["title"],
       },
+      // A canvas can be long and the agent usually edits all of it: cutting the tail would silently corrupt an update.
+      verbatimResult: true,
       async execute(args, ctx) {
         const layer = layerOf(ctx);
         const title = String(args.title ?? "").trim();
@@ -80,7 +83,7 @@ export function canvasTools(): ToolSpec[] {
         const row = await ctx.repo.findCanvas(ctx.session.workspace_id, canvasOwner(ctx.session, ctx.agent), title);
         if (!row) return `no canvas document titled "${title}"`;
         const doc = await layer.getDoc(row.resource_id);
-        return `# ${row.title}\n\n${doc.markdown}`;
+        return doc.markdown;
       },
     },
     {

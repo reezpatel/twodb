@@ -115,6 +115,10 @@ export class PipelineRunInput extends Schema.Class<PipelineRunInput>("PipelineRu
   assets: Schema.optional(Metadata),
 }) {}
 
+/** Upper bound for a finite proxy timeout (1 hour). Use 0 for "no limit". */
+export const PROXY_TIMEOUT_MAX_MS = 3_600_000;
+export const PROXY_TIMEOUT_DEFAULT_MS = 25_000;
+
 export class ProxyHttpInput extends Schema.Class<ProxyHttpInput>("ProxyHttpInput")({
   name: Schema.String.pipe(Schema.minLength(1)),
   port: Schema.Number.pipe(Schema.int(), Schema.greaterThanOrEqualTo(1), Schema.lessThanOrEqualTo(65_535)),
@@ -122,4 +126,23 @@ export class ProxyHttpInput extends Schema.Class<ProxyHttpInput>("ProxyHttpInput
   path: Schema.optionalWith(Schema.String, { default: () => "/" }),
   headers: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.String })),
   bodyBase64: Schema.optional(Schema.String),
+  /** How long to wait for the whole response. Default 25 000 ms; `0` waits until the runner finishes or disconnects. */
+  timeoutMs: Schema.optional(Schema.Number.pipe(Schema.int(), Schema.greaterThanOrEqualTo(0), Schema.lessThanOrEqualTo(PROXY_TIMEOUT_MAX_MS))),
+}) {}
+
+const BrowserSpaceId = Schema.String.pipe(Schema.pattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/));
+
+export class BrowserEnsureInput extends Schema.Class<BrowserEnsureInput>("BrowserEnsureInput")({
+  runnerId: Schema.String.pipe(Schema.minLength(1)),
+  spaces: Schema.Array(BrowserSpaceId).pipe(Schema.maxItems(32)),
+}) {}
+
+export class BrowserSpaceInput extends Schema.Class<BrowserSpaceInput>("BrowserSpaceInput")({
+  runnerId: Schema.String.pipe(Schema.minLength(1)),
+  space: BrowserSpaceId,
+  wipe: Schema.optional(Schema.Boolean),
+}) {}
+
+export class BrowserListInput extends Schema.Class<BrowserListInput>("BrowserListInput")({
+  runnerId: Schema.String.pipe(Schema.minLength(1)),
 }) {}

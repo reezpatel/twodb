@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, Loader2, Radio, Wrench } from "lucide-react";
+import { Activity, Globe, Loader2, Radio, Wrench } from "lucide-react";
 import {
   AgentAccessPicker,
+  Alert,
   BroadcastsFeed,
+  BrowserSpaces,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  RemoteDesktop,
+  type BrowserSpaceRow,
   EmptyState,
   InstancePageHeader,
   InstanceSettingsForm,
@@ -19,7 +27,7 @@ import { useToolkit } from "./lib/toolkit-context.js";
 import { instanceStatus } from "./lib/instance-status.js";
 import type { ToolkitData } from "./hooks/useToolkitData.js";
 
-type Section = "tools" | "settings" | "events" | "queues";
+type Section = "tools" | "settings" | "events" | "queues" | "browsers";
 const SECTIONS: InstanceSectionTab<Section>[] = [
   { id: "tools", label: "Tools", icon: <Wrench /> },
   { id: "events", label: "Broadcasts", icon: <Radio /> },
@@ -46,6 +54,7 @@ export function InstancePage({ data, instance, onEdit, onDelete }: { data: Toolk
   }, [instance.id, instance.updatedAt, toolkitClient]);
 
   const st = instanceStatus(instance);
+  const sections = instance.templateId === "chrome-host" ? [{ id: "browsers" as const, label: "Browsers", icon: <Globe /> }, ...SECTIONS] : SECTIONS;
   return (
     <Stack fill>
       <InstancePageHeader
@@ -55,7 +64,7 @@ export function InstancePage({ data, instance, onEdit, onDelete }: { data: Toolk
         healthError={instance.healthError}
         healthNeedsAction={instance.healthStatus === "action_required"}
         pollEverySeconds={full?.template.pollIntervalMs ? Math.round(full.template.pollIntervalMs / 1000) : null}
-        sections={SECTIONS}
+        sections={sections}
         section={section}
         onSection={setSection}
         onEdit={onEdit}
@@ -71,6 +80,8 @@ export function InstancePage({ data, instance, onEdit, onDelete }: { data: Toolk
           <EmptyState size="fill" icon={<Loader2 className="animate-spin" />} title="Loading…" />
         ) : section === "tools" ? (
           <InstanceToolsList tools={full.tools} onRun={async (tool, params) => (await toolkitClient.invokeTool(tool.id, params)).output} />
+        ) : section === "browsers" ? (
+          <BrowsersSection data={data} instance={instance} />
         ) : section === "events" ? (
           <EventsSection instance={instance} />
         ) : section === "queues" ? (
@@ -79,6 +90,88 @@ export function InstancePage({ data, instance, onEdit, onDelete }: { data: Toolk
           <SettingsSection data={data} instance={instance} full={full} />
         )}
       </Page>
+    </Stack>
+  );
+}
+
+// --- browsers (chrome-host) ----------------------------------------------------
+
+interface BrowserStatusRow {
+  space: string;
+  state: string;
+  error: string | null;
+  viewer: "novnc" | "screen-sharing";
+  novnc?: { runner: string; port: number; password: string };
+}
+
+/** The wss URL of a Linux browser's noVNC relay through Dispatch (cookie-authenticated by the console). */
+function viewerUrl(context: { workspaceId: string; spaceIds: string[] }, v: NonNullable<BrowserStatusRow["novnc"]>): string {
+  const proto = window.location.protocol === "https:" ? "wss" : "ws";
+  const q = new URLSearchParams({ workspaceId: context.workspaceId, spaceIds: context.spaceIds.join(","), port: String(v.port), path: "/websockify" });
+  return `${proto}://${window.location.host}/api/plugin-ws/dispatch/runners/${encodeURIComponent(v.runner)}/proxy-ws?${q}`;
+}
+
+function BrowsersSection({ data, instance }: { data: ToolkitData; instance: ConnectorInstance }) {
+  const { client: toolkitClient, context } = useToolkit();
+  const [rows, setRows] = useState<BrowserStatusRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<BrowserStatusRow | null>(null);
+  const [vnc, setVnc] = useState<string>("");
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const out = (await toolkitClient.invokeTool(`${instance.id}.status`, {})).output as { instances?: BrowserStatusRow[] };
+      setRows(out.instances ?? []);
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+      setRows((r) => r ?? []);
+    }
+  }, [instance.id, toolkitClient]);
+
+  useEffect(() => {
+    void load();
+    const t = setInterval(() => void load(), 5000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  const names = new Map(data.spaces.map((s) => [s.id, s.name]));
+  const view: BrowserSpaceRow[] = (rows ?? []).map((r) => ({ space: r.space, name: names.get(r.space), state: r.state, error: r.error, viewer: r.viewer }));
+
+  return (
+    <Stack>
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      {rows === null ? (
+        <EmptyState size="fill" icon={<Loader2 className="animate-spin" />} title="Loading…" />
+      ) : (
+        <BrowserSpaces
+          rows={view}
+          busySpace={busy}
+          onOpenViewer={(row) => {
+            const found = rows.find((r) => r.space === row.space);
+            if (!found?.novnc) return;
+            setVnc(viewerUrl(context, found.novnc));
+            setViewing(found);
+          }}
+          onRestart={(row) => {
+            setBusy(row.space);
+            void toolkitClient
+              .invokeTool(`${instance.id}.restart`, { space: row.space })
+              .then(load)
+              .catch((e: Error) => setError(e.message))
+              .finally(() => setBusy(null));
+          }}
+        />
+      )}
+      <Dialog open={viewing !== null} onOpenChange={(o) => !o && setViewing(null)}>
+        <DialogContent size="xl">
+          <DialogHeader>
+            <DialogTitle>{viewing ? (names.get(viewing.space) ?? viewing.space) : ""}</DialogTitle>
+          </DialogHeader>
+          {viewing?.novnc ? <RemoteDesktop url={vnc} password={viewing.novnc.password} size="lg" /> : null}
+        </DialogContent>
+      </Dialog>
     </Stack>
   );
 }

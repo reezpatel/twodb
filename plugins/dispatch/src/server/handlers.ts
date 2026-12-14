@@ -67,6 +67,22 @@ const send = (hub: import("./hub.js").RunnerHub, runner: RunnerSocket, frame: Re
     catch: (error) => dispatchError("runner_operation_failed", error instanceof Error ? error.message : "Runner operation failed", true),
   });
 
+/** The runner (by name, like exec.run's runnerId) must be online AND advertise the "browsers" capability (--browsers). */
+const browserRunner = (workspaceId: string, runnerName: string) =>
+  Effect.gen(function* () {
+    const hub = yield* DispatchHub;
+    const runner = hub.online(workspaceId, runnerName);
+    if (!runner) return yield* dispatchError("runner_offline", `Runner “${runnerName}” is not online`);
+    const row = yield* (yield* DispatchRepository).runnerById(workspaceId, runner.runnerId);
+    const meta = jsonMeta(row?.meta_json ?? "{}") as { capabilities?: unknown };
+    if (!Array.isArray(meta.capabilities) || !meta.capabilities.includes("browsers"))
+      return yield* dispatchError("browsers_unavailable", `Runner “${runnerName}” was not started with --browsers`);
+    return runner;
+  });
+
+/** Runner reply -> RPC output. A runner-side error (missing prerequisites, bad input) is surfaced as a HostError. */
+const browserOut = (result: Record<string, unknown>) => ({ instances: Array.isArray(result.instances) ? result.instances : [] });
+
 export const handlers = {
   "runners.list": (input: unknown) =>
     safe(
@@ -305,6 +321,7 @@ export const handlers = {
         let status = 502;
         let headers: Record<string, string> = {};
         let done = false;
+        let failure: string | null = null;
         const unsubscribe = hub.subscribe(callId, (frame) => {
           if (frame.type === "proxyHttpResponse") {
             status = Number(frame.status) || 502;
@@ -312,10 +329,14 @@ export const handlers = {
           }
           if (frame.type === "proxyHttpChunk") chunks.push(Buffer.from(String(frame.dataBase64 ?? ""), "base64"));
           if (frame.type === "proxyHttpEnd") done = true;
+          // hub.failRunner publishes this when the runner's socket drops mid-request.
+          if (frame.type === "error") failure = String(frame.error ?? "Runner disconnected");
         });
+        const timeoutMs = body.timeoutMs ?? D.PROXY_TIMEOUT_DEFAULT_MS;
         const result = yield* Effect.tryPromise({
           try: async () => {
             try {
+              // The runner acks at once (before streaming), so this deadline only covers the hand-off.
               await hub.send(
                 runner,
                 {
@@ -327,20 +348,71 @@ export const handlers = {
                   headers: body.headers ?? {},
                   bodyBase64: body.bodyBase64 ?? "",
                 },
-                { timeoutMs: 28_000 },
+                { timeoutMs: Math.min(28_000, timeoutMs === 0 ? 28_000 : timeoutMs + 3_000) },
               );
-              const until = Date.now() + 25_000;
-              while (!done && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 25));
+              // timeoutMs 0 means no limit: keep waiting until the runner finishes or its socket drops.
+              const until = timeoutMs === 0 ? Number.POSITIVE_INFINITY : Date.now() + timeoutMs;
+              // hub.failRunner only reaches requests still awaiting their ack; this one was acked, so also notice the runner
+              // dropping from the hub (same socket, not a reconnect) - otherwise timeoutMs 0 would wait forever.
+              while (!done && failure === null && Date.now() < until) {
+                if (hub.online(runner.workspaceId, runner.name)?.socket !== runner.socket) failure = "Runner disconnected";
+                else await new Promise((resolve) => setTimeout(resolve, 25));
+              }
+              if (failure !== null) throw new Error(failure);
               if (!done) throw new Error("Runner proxy response timed out");
               return { status, headers, bodyBase64: Buffer.concat(chunks).toString("base64") };
             } finally {
               unsubscribe();
             }
           },
-          catch: () => dispatchError("proxy_failed", "Runner HTTP proxy failed", true),
+          catch: (error) => dispatchError("proxy_failed", error instanceof Error && error.message ? `Runner HTTP proxy failed: ${error.message}` : "Runner HTTP proxy failed", true),
         });
-        void result;
-        return yield* Effect.succeed(result);
+        return result;
+      }),
+    ),
+
+  // ======================================================== Browsers ====
+  // The runner's "browsers" capability (apps/two-runner/browsers.go): one headed Chromium per space. ensure is asynchronous on the
+  // runner (it installs and starts browsers in the background), so callers poll browser.list / browser.status.
+  "browser.ensure": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.BrowserEnsureInput, input);
+        const runner = yield* browserRunner(yield* workspace, body.runnerId);
+        const result = yield* send(yield* DispatchHub, runner, { type: "browserEnsure", spaces: [...new Set(body.spaces)] }, 20_000);
+        return browserOut(result);
+      }),
+    ),
+  "browser.list": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.BrowserListInput, input);
+        const runner = yield* browserRunner(yield* workspace, body.runnerId);
+        return browserOut(yield* send(yield* DispatchHub, runner, { type: "browserList" }, 15_000));
+      }),
+    ),
+  "browser.status": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.BrowserSpaceInput, input);
+        const runner = yield* browserRunner(yield* workspace, body.runnerId);
+        return browserOut(yield* send(yield* DispatchHub, runner, { type: "browserStatus", space: body.space }, 15_000));
+      }),
+    ),
+  "browser.stop": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.BrowserSpaceInput, input);
+        const runner = yield* browserRunner(yield* workspace, body.runnerId);
+        return browserOut(yield* send(yield* DispatchHub, runner, { type: "browserStop", space: body.space, wipe: body.wipe === true }, 20_000));
+      }),
+    ),
+  "browser.wipe": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.BrowserSpaceInput, input);
+        const runner = yield* browserRunner(yield* workspace, body.runnerId);
+        return browserOut(yield* send(yield* DispatchHub, runner, { type: "browserWipe", space: body.space }, 20_000));
       }),
     ),
 };
