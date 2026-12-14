@@ -21,6 +21,10 @@ Every option also has an environment variable: `TWO_RUNNER_GATEWAY`, `_NAME`, `_
 and `_STATE`. Prefer the `*_FILE` forms so secrets stay out of process listings and the Nix store.
 Other flags: `--name` (default hostname), `--pipelines`, `--pipelines-dir`, `--state` (default `~/.two-runner`), `--version`.
 
+## Per-Space browsers
+
+With `--browsers`, each selected TwoDB Space gets a persistent Chromium-compatible browser and Browser MCP daemon. The loopback instance API exposes typed MCP metadata at `GET /mcp/tools` and invokes a named tool with `POST /mcp/call` (`{"name":"browser_goto","arguments":{"url":"https://example.com"}}`). Toolkit turns these into `<instance>_browser_*` agent tools; the aggregate free-form `browser` command is not part of that API. Linux includes an Xvfb/openbox desktop and loopback-only noVNC takeover; macOS uses the logged-in GUI session.
+
 ## Nix / NixOS
 
 ```nix

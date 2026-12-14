@@ -43,10 +43,10 @@ func itManager(t *testing.T) *browserManager {
 	return m
 }
 
-func callInstance(t *testing.T, port int, commands string) (bool, string) {
+func callInstance(t *testing.T, port int, name string, args map[string]any) (bool, string) {
 	t.Helper()
-	body, _ := json.Marshal(map[string]string{"commands": commands})
-	res, err := http.Post("http://127.0.0.1:"+itoa(port)+"/browser", "application/json", bytes.NewReader(body))
+	body, _ := json.Marshal(map[string]any{"name": name, "arguments": args})
+	res, err := http.Post("http://127.0.0.1:"+itoa(port)+"/mcp/call", "application/json", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,9 +114,39 @@ func TestBrowsersEndToEnd(t *testing.T) {
 
 	// Drive each instance through its HTTP API.
 	for _, in := range list {
-		ok, text := callInstance(t, in.HTTPPort, "goto https://example.com")
+		ok, text := callInstance(t, in.HTTPPort, "browser_goto", map[string]any{"url": "https://example.com"})
 		if !ok || !strings.Contains(text, "Example Domain") {
 			t.Fatalf("%s goto: ok=%v %q", in.Space, ok, text)
+		}
+	}
+
+	// Typed MCP metadata and compound command calls work without the generic browser command tool.
+	for _, in := range list {
+		res, err := http.Get("http://127.0.0.1:" + itoa(in.HTTPPort) + "/mcp/tools")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var listed struct {
+			Tools []browserToolSpec `json:"tools"`
+		}
+		_ = json.NewDecoder(res.Body).Decode(&listed)
+		res.Body.Close()
+		if len(listed.Tools) < 20 {
+			t.Fatalf("typed MCP catalog: got %d tools", len(listed.Tools))
+		}
+		for _, tool := range listed.Tools {
+			if tool.Name == "browser" {
+				t.Fatal("aggregate browser tool must not be advertised")
+			}
+		}
+		// Browser MCP's extension currently omits example.com's h1 from the
+		// accessibility tree. Read page text/title, which are supported by the
+		// installed server; selector behavior is covered by serialization tests.
+		if ok, text := callInstance(t, in.HTTPPort, "browser_get_text", nil); !ok || !strings.Contains(text, "documentation examples") {
+			t.Fatalf("%s typed get_text: ok=%v %q", in.Space, ok, text)
+		}
+		if ok, text := callInstance(t, in.HTTPPort, "browser_get_title", nil); !ok || !strings.Contains(text, "Example Domain") {
+			t.Fatalf("%s typed get_title: ok=%v %q", in.Space, ok, text)
 		}
 	}
 
@@ -131,7 +161,7 @@ func TestBrowsersEndToEnd(t *testing.T) {
 
 	// Isolation: one daemon per space, so each sees exactly one browser (b1) and never another space's.
 	for _, in := range list {
-		ok, text := callInstance(t, in.HTTPPort, "browser list")
+		ok, text := callInstance(t, in.HTTPPort, "browser_profiles_list", nil)
 		if !ok || !strings.Contains(text, "b1") || strings.Contains(text, "b2") {
 			t.Fatalf("%s must see only its own browser: ok=%v %q", in.Space, ok, text)
 		}
@@ -159,7 +189,7 @@ func TestBrowsersEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	list = converged(t, m, 1)
-	if ok, text := callInstance(t, list[0].HTTPPort, "goto https://example.com"); !ok {
+	if ok, text := callInstance(t, list[0].HTTPPort, "browser_goto", map[string]any{"url": "https://example.com"}); !ok {
 		t.Fatalf("after restart: %q", text)
 	}
 

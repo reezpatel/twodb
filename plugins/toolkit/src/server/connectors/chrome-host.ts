@@ -5,13 +5,14 @@
  *
  *  - Saving the instance tells the runner to converge to the chosen Spaces (browser.ensure). The runner installs and starts
  *    browsers in the background; `status` shows progress.
- *  - `browser` runs Browser MCP command lines in the caller's Space. The Space comes from the agent's Spaces (tools.invoke
- *    `spaceIds`): the caller must be in exactly one Space this instance hosts. Toolkit's access lists are caller-supplied, so
- *    this is as strong as the console that calls Toolkit (accepted, see the CRPD risk R-1).
+ *  - The runner's MCP catalog becomes typed `<instance>_browser_*` tools. The Space comes from the agent's Spaces
+ *    (tools.invoke `spaceIds`): the caller must be in exactly one Space this instance hosts. Toolkit's access lists are
+ *    caller-supplied, so this is as strong as the console that calls Toolkit (accepted, see the CRPD risk R-1).
  *  - Calls reach the browser through Dispatch `proxy.http` to the instance's loopback API on the runner.
  *  - A Space lives on at most one runner: saving a Space already hosted by another chrome-host instance is rejected.
  */
-import { ActionRequiredError, type ConnectorTemplate, type ConnectorHost, type ConnectorRuntime, type HealthResult } from "./types.js";
+import { ActionRequiredError, type ConnectorCommand, type ConnectorTemplate, type ConnectorHost, type ConnectorRuntime, type HealthResult } from "./types.js";
+import { mcpParamsOf } from "../mcp-client.js";
 
 export class ChromeHostError extends Error {
   constructor(
@@ -127,32 +128,57 @@ export function spaceForCaller(callerSpaces: string[] | undefined, hosted: strin
   return inHere[0]!;
 }
 
-async function callBrowser(host: ConnectorHost | undefined, runner: string, inst: RunnerInstance, commands: string): Promise<string> {
+interface McpToolSpec {
+  name: string;
+  description?: string;
+  inputSchema?: Record<string, unknown>;
+}
+
+async function readyInstance(host: ConnectorHost | undefined, runner: string, space: string): Promise<RunnerInstance> {
+  const inst = instancesOf(await dispatch(host, "browser.status", { runnerId: runner, space })).find((i) => i.space === space);
+  if (!inst) throw new ChromeHostError("the browser for this Space is not running; save the connector again to start it", 409);
+  if (inst.state === "needs_pairing" || inst.state === "pairing_mismatch")
+    throw new ActionRequiredError(`the browser for this Space is not paired (${inst.state})${inst.error ? `: ${inst.error}` : ""}`);
+  if (inst.state !== "running") throw new ChromeHostError(`the browser for this Space is ${inst.state}${inst.error ? `: ${inst.error}` : ""}`, 409);
   if (!inst.httpPort) throw new ChromeHostError("the browser for this Space is not ready yet", 409);
+  return inst;
+}
+
+async function browserApi(host: ConnectorHost | undefined, runner: string, inst: RunnerInstance, method: "GET" | "POST", path: "/mcp/tools" | "/mcp/call", body?: unknown): Promise<unknown> {
   const res = (await dispatch(
     host,
     "proxy.http",
     {
       name: runner,
       port: inst.httpPort,
-      method: "POST",
-      path: "/browser",
-      headers: { "content-type": "application/json" },
-      bodyBase64: Buffer.from(JSON.stringify({ commands })).toString("base64"),
-      timeoutMs: BROWSER_CALL_TIMEOUT_MS,
+      method,
+      path,
+      ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, bodyBase64: Buffer.from(JSON.stringify(body)).toString("base64") }),
+      timeoutMs: method === "POST" ? BROWSER_CALL_TIMEOUT_MS : 30_000,
     },
-    BROWSER_CALL_TIMEOUT_MS + 15_000,
+    method === "POST" ? BROWSER_CALL_TIMEOUT_MS + 15_000 : 45_000,
   )) as { status?: number; bodyBase64?: string };
-  let body: { ok?: boolean; text?: string; error?: string; state?: string } = {};
+  let parsed: { ok?: boolean; text?: string; error?: string; state?: string; tools?: McpToolSpec[] } = {};
   try {
-    body = JSON.parse(Buffer.from(String(res?.bodyBase64 ?? ""), "base64").toString("utf8"));
+    parsed = JSON.parse(Buffer.from(String(res?.bodyBase64 ?? ""), "base64").toString("utf8"));
   } catch {
     throw new ChromeHostError(`the runner answered with an unreadable response (HTTP ${res?.status ?? "?"})`, 502);
   }
-  if (res?.status === 409) throw new ChromeHostError(body.error ?? "the browser is not ready", 409);
-  if (!body.ok) throw new ChromeHostError(body.error || "the browser call failed", res?.status && res.status >= 500 ? 502 : 400);
-  return String(body.text ?? "");
+  if (res?.status === 409) throw new ChromeHostError(parsed.error ?? "the browser is not ready", 409);
+  if (!res?.status || res.status >= 400) throw new ChromeHostError(parsed.error || "the runner browser API failed", res?.status && res.status >= 500 ? 502 : 400);
+  return parsed;
 }
+
+function browserCommands(tools: McpToolSpec[]): ConnectorCommand[] {
+  return tools
+    .filter((tool) => /^browser_[a-z][a-z0-9_]*$/.test(tool.name))
+    .map((tool) => ({ name: tool.name, description: tool.description ?? `Browser MCP ${tool.name}.`, params: mcpParamsOf(tool.inputSchema) }));
+}
+
+const CONTROL_COMMANDS: ConnectorCommand[] = [
+  { name: "status", description: "State of the browsers on this runner (starting, running, needs_pairing, error).", params: {} },
+  { name: "restart", description: "Restart this Space's browser.", params: { space: { type: "string", description: "Space id (only needed outside an agent, e.g. from the webapp)" } } },
+];
 
 export const chromeHostTemplate: ConnectorTemplate = {
   id: "chrome-host",
@@ -178,20 +204,7 @@ export const chromeHostTemplate: ConnectorTemplate = {
       help: "One browser is created per selected Space. A Space can be hosted by only one runner.",
     },
   ],
-  commands: [
-    {
-      name: "browser",
-      description:
-        'Run Browser MCP command lines in this Space\'s browser, e.g. "goto https://example.com" then "snapshot -i". Acts in the Space the agent is working in.',
-      params: { commands: { type: "string", description: "One or more Browser MCP commands (see the browser tool reference)", required: true } },
-    },
-    { name: "status", description: "State of the browsers on this runner (starting, running, needs_pairing, error).", params: {} },
-    {
-      name: "restart",
-      description: "Restart this Space's browser.",
-      params: { space: { type: "string", description: "Space id (only needed outside an agent, e.g. from the webapp)" } },
-    },
-  ],
+  commands: CONTROL_COMMANDS,
   broadcasts: [],
 
   async fieldOptions(key, host) {
@@ -211,10 +224,28 @@ export const chromeHostTemplate: ConnectorTemplate = {
     if (!host) return { status: "ok" };
     const clash = await conflictingSpaces(host, host.instanceId, spaces);
     if (clash.length) throw new ChromeHostError(`a Space can be hosted by only one runner; already hosted: ${clash.join(", ")}`, 409);
+    host?.invalidateCommands?.();
     const instances = await ensure(host, runner, spaces);
     const result = summarise(spaces, instances);
     if (result.status === "action_required") throw new ActionRequiredError(result.message ?? "pairing needed");
     return result;
+  },
+
+  async resolveCommands(config, host) {
+    const { runner, spaces } = resolve(config);
+    if (spaces.length === 0) return CONTROL_COMMANDS;
+    const space = spaces.find((candidate) => host.spaceIds?.includes(candidate)) ?? spaces[0]!;
+    try {
+      const inst = await readyInstance(host, runner, space);
+      const result = (await browserApi(host, runner, inst, "GET", "/mcp/tools")) as { tools?: McpToolSpec[] };
+      return [...CONTROL_COMMANDS, ...browserCommands(result.tools ?? [])];
+    } catch (error) {
+      // While a fresh browser is starting, do not erase the last discovered
+      // tool list. The host's command cache retains it; a new instance starts
+      // with status/restart and acquires MCP tools once the browser is ready.
+      if (error instanceof ChromeHostError && error.status === 409) return host.cachedCommands?.() ?? CONTROL_COMMANDS;
+      throw error;
+    }
   },
 
   async onDelete(config, host) {
@@ -246,19 +277,16 @@ export const chromeHostTemplate: ConnectorTemplate = {
     const space = rt.caller ? spaceForCaller(rt.caller.spaceIds, spaces) : spaces.includes(requested) ? requested : spaceForCaller(undefined, spaces);
 
     if (command === "restart") {
+      host?.invalidateCommands?.();
       await dispatch(host, "browser.stop", { runnerId: runner, space });
       return { runner, instances: instancesOf(await ensure(host, runner, spaces)).map((i) => publicView(i)) };
     }
 
-    if (command === "browser") {
-      const commands = String(params.commands ?? "").trim();
-      if (!commands) throw new ChromeHostError("commands is required", 400);
-      const inst = instancesOf(await dispatch(host, "browser.status", { runnerId: runner, space })).find((i) => i.space === space);
-      if (!inst) throw new ChromeHostError("the browser for this Space is not running; save the connector again to start it", 409);
-      if (inst.state === "needs_pairing" || inst.state === "pairing_mismatch")
-        throw new ActionRequiredError(`the browser for this Space is not paired (${inst.state})${inst.error ? `: ${inst.error}` : ""}`);
-      if (inst.state !== "running") throw new ChromeHostError(`the browser for this Space is ${inst.state}${inst.error ? `: ${inst.error}` : ""}`, 409);
-      return { text: await callBrowser(host, runner, inst, commands) };
+    if (command.startsWith("browser_")) {
+      const inst = await readyInstance(host, runner, space);
+      const result = (await browserApi(host, runner, inst, "POST", "/mcp/call", { name: command, arguments: params })) as { ok?: boolean; text?: string; error?: string };
+      if (!result.ok) throw new ChromeHostError(result.error || "the browser call failed", 400);
+      return { text: String(result.text ?? "") };
     }
 
     throw new ChromeHostError(`unknown chrome-host command "${command}"`, 404);

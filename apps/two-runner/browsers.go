@@ -77,6 +77,7 @@ type browserProc struct {
 	cancel  context.CancelFunc
 	vncPass string
 	runMu   sync.Mutex // serialises browser tool calls on one instance
+	tools   browserToolCache
 }
 
 type browserManager struct {

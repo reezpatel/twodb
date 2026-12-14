@@ -77,7 +77,7 @@ function paramOf(prop: Record<string, unknown>, required: boolean): ToolParam {
 }
 
 /** Flatten an MCP inputSchema into our params map (top-level properties only). */
-function paramsOf(schema: Record<string, unknown> | undefined): Record<string, ToolParam> {
+export function mcpParamsOf(schema: Record<string, unknown> | undefined): Record<string, ToolParam> {
   const out: Record<string, ToolParam> = {};
   if (!schema || typeof schema !== "object") return out;
   const props = (schema.properties ?? {}) as Record<string, Record<string, unknown>>;
@@ -230,7 +230,7 @@ function toListed(row: McpServerRowLike, spec: McpToolSpec): McpListedTool {
   return {
     name: mcpToolName(row.name, spec.name),
     description: spec.description ?? "",
-    params: paramsOf(spec.inputSchema),
+    params: mcpParamsOf(spec.inputSchema),
   };
 }
 

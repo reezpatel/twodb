@@ -106,6 +106,8 @@ export interface ConnectorRuntime {
 export interface ConnectorHost {
   workspaceId: string;
   instanceId: string;
+  /** Spaces visible to the current invocation; used only to choose a representative browser for tool discovery. */
+  spaceIds?: string[];
   /** Invoke an RPC method on another plugin as toolkit inside this workspace (console bridge + delegation). */
   bridge(target: string, method: string, payload: unknown, opts?: { timeoutMs?: number }): Promise<unknown>;
   /** Presigned URLs for keys in the install's object storage. */
@@ -114,6 +116,10 @@ export interface ConnectorHost {
   runs: import("../runs.js").RunRegistry;
   /** Enabled-or-not instances of a template in this workspace (for `select` fields that reference another connector). */
   listInstances(templateId: string): Promise<Array<{ id: string; name: string; enabled: boolean; status: string | null }>>;
+  /** Last successfully discovered dynamic tools, retained across temporary browser startup failures. */
+  cachedCommands?(): ConnectorCommand[] | undefined;
+  /** Forget discovered dynamic tools after a restart or configuration change. */
+  invalidateCommands?(): void;
   /** Like listInstances, with each instance's decrypted config (for cross-instance validation, e.g. "one runner per space"). */
   listInstancesWithConfig(templateId: string): Promise<Array<{ id: string; name: string; enabled: boolean; config: Record<string, string> }>>;
 }
