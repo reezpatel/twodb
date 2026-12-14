@@ -327,10 +327,11 @@ func asPrereq(err error, target **prereqError) bool {
 	return ok
 }
 
-func TestManagerPersistsPortsAndReusesThem(t *testing.T) {
+func TestManagerPersistsPortsAndDesiredSetAndReusesThem(t *testing.T) {
 	dir := t.TempDir()
 	m := newBrowserManager(browserOptions{Dir: dir, Ports: portRange{9300, 9399}})
-	m.saved["a"] = BrowserInstance{Space: "a", CDPPort: 9300, DaemonPort: 9301, HTTPPort: 9302}
+	m.saved["a"] = BrowserInstance{Space: "a", CDPPort: 9300, DaemonPort: 9301, HTTPPort: 9302, State: browserRunning, Paired: true}
+	m.desired["a"], m.desired["zz"] = true, true
 	m.mu.Lock()
 	m.persist()
 	m.mu.Unlock()
@@ -341,6 +342,12 @@ func TestManagerPersistsPortsAndReusesThem(t *testing.T) {
 	if !ok || got.DaemonPort != 9301 {
 		t.Fatalf("saved state not restored: %+v", got)
 	}
+	if got.State != "" || got.Paired {
+		t.Fatalf("live state must not be persisted (it would be stale after a restart): %+v", got)
+	}
+	if !m2.desired["a"] || !m2.desired["zz"] || len(m2.desired) != 2 {
+		t.Fatalf("desired set not restored: %v", m2.desired)
+	}
 	// Its ports are reserved, so a new space cannot be handed one of them.
 	p, err := m2.ports.take()
 	if err != nil || p == 9300 || p == 9301 || p == 9302 {
@@ -348,6 +355,32 @@ func TestManagerPersistsPortsAndReusesThem(t *testing.T) {
 	}
 	if st, err := os.Stat(m2.statePath()); err != nil || st.Mode().Perm() != 0o600 {
 		t.Fatalf("state file should be 0600: %v %v", st, err)
+	}
+}
+
+func TestLoadIgnoresCorruptOrHostileState(t *testing.T) {
+	dir := t.TempDir()
+	m := newBrowserManager(browserOptions{Dir: dir, Ports: portRange{9300, 9399}})
+	if err := os.WriteFile(m.statePath(), []byte("not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m.load() // must not panic
+	// A tampered state file must not smuggle a path-like space id into a directory name.
+	if err := os.WriteFile(m.statePath(), []byte(`{"desired":["ok","../../etc"],"instances":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m.load()
+	if !m.desired["ok"] || m.desired["../../etc"] {
+		t.Fatalf("desired = %v", m.desired)
+	}
+}
+
+func TestResumeWithNothingWantedDoesNothing(t *testing.T) {
+	m := newBrowserManager(browserOptions{Dir: t.TempDir(), Ports: portRange{9300, 9399}})
+	m.resume() // no desired spaces: must not start a converge (which would need prerequisites)
+	time.Sleep(50 * time.Millisecond)
+	if len(m.list()) != 0 {
+		t.Fatal("nothing should be listed")
 	}
 }
 

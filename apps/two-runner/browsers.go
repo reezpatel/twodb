@@ -100,29 +100,57 @@ func newBrowserManager(opts browserOptions) *browserManager {
 
 func (m *browserManager) statePath() string { return filepath.Join(m.opts.Dir, "browsers.json") }
 
+// browsersState is the on-disk state: which spaces are wanted (so a restarted runner brings them back without waiting for
+// Toolkit) and the port assignment of every space ever started (so a space keeps its ports).
+type browsersState struct {
+	Desired   []string          `json:"desired"`
+	Instances []BrowserInstance `json:"instances"`
+}
+
 func (m *browserManager) load() {
 	b, err := os.ReadFile(m.statePath())
 	if err != nil {
 		return
 	}
-	var list []BrowserInstance
-	if json.Unmarshal(b, &list) != nil {
+	var st browsersState
+	if json.Unmarshal(b, &st) != nil {
 		return
 	}
-	for _, in := range list {
+	for _, in := range st.Instances {
 		m.saved[in.Space] = in
 		m.ports.reserve(in.CDPPort, in.DaemonPort, in.HTTPPort, in.VNCPort, in.NoVNCPort)
 	}
+	for _, sp := range st.Desired {
+		if spaceIDRe.MatchString(sp) {
+			m.desired[sp] = true
+		}
+	}
 }
 
-// persist writes port assignments (not live state) so a space keeps its ports across restarts. Caller holds m.mu.
-func (m *browserManager) persist() {
-	list := make([]BrowserInstance, 0, len(m.saved))
-	for _, in := range m.saved {
-		list = append(list, in)
+// resume restarts the spaces that were wanted before the runner stopped. Called once at startup.
+func (m *browserManager) resume() {
+	m.mu.Lock()
+	n := len(m.desired)
+	m.mu.Unlock()
+	if n > 0 {
+		log.Printf("browsers: resuming %d space(s) from the previous run", n)
+		go m.converge()
 	}
-	sort.Slice(list, func(i, j int) bool { return list[i].Space < list[j].Space })
-	b, _ := json.MarshalIndent(list, "", "  ")
+}
+
+// persist writes the desired set and port assignments (not live state). Caller holds m.mu.
+func (m *browserManager) persist() {
+	st := browsersState{Desired: make([]string, 0, len(m.desired)), Instances: make([]BrowserInstance, 0, len(m.saved))}
+	for sp := range m.desired {
+		st.Desired = append(st.Desired, sp)
+	}
+	sort.Strings(st.Desired)
+	for _, in := range m.saved {
+		in.State, in.Paired, in.Error = "", false, ""
+		st.Instances = append(st.Instances, in)
+	}
+	sort.Slice(st.Instances, func(i, j int) bool { return st.Instances[i].Space < st.Instances[j].Space })
+	b, _ := json.MarshalIndent(st, "", "  ")
 	_ = os.MkdirAll(m.opts.Dir, 0o700)
 	if err := os.WriteFile(m.statePath(), b, 0o600); err != nil {
 		log.Printf("browsers: persisting state: %v", err)
@@ -223,6 +251,7 @@ func (m *browserManager) ensure(_ context.Context, spaces []string) ([]BrowserIn
 			delete(m.errs, s)
 		}
 	}
+	m.persist()
 	m.mu.Unlock()
 	go m.converge()
 	return m.list(), nil
@@ -531,6 +560,7 @@ func (m *browserManager) teardown(p *browserProc) {
 func (m *browserManager) stop(space string, wipe bool) {
 	m.mu.Lock()
 	delete(m.desired, space)
+	m.persist()
 	m.mu.Unlock()
 	m.mu.Lock()
 	p := m.procs[space]

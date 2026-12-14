@@ -168,6 +168,7 @@ func main() {
 			ExtURL:     fmt.Sprintf(crxURLFmt, browserMCPStoreID),
 		})
 		r.browsers.load()
+		r.browsers.resume()
 		log.Printf("browsers enabled: ports %s, browser %q", *browserPorts, bin)
 	}
 
