@@ -6,6 +6,17 @@ export interface RunnerMeta {
   hostname?: string;
   version?: string;
   pid?: number;
+  system?: {
+    hostname?: string;
+    os?: string;
+    platform?: string;
+    version?: string;
+    reportedAt?: string;
+    network?: { receiveBytesPerSecond?: number; transmitBytesPerSecond?: number };
+    cpu?: { cores?: number; model?: string; usedPercent?: number };
+    memory?: { totalBytes?: number; usedBytes?: number; usedPercent?: number };
+    disks?: Array<{ name: string; mountpoint?: string; totalBytes: number; usedBytes: number; usedPercent: number }>;
+  };
   [key: string]: unknown;
 }
 

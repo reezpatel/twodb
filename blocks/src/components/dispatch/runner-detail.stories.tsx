@@ -12,8 +12,31 @@ const MUSE: RunnerDetailData = {
   pid: 18342,
   lastSeen: "Just now",
   registered: "Sep 2, 2026",
+  system: {
+    hostname: "muse.lan.nb",
+    os: "linux",
+    platform: "nixos",
+    version: "26.05",
+    reportedAt: "Sep 2, 2026, 10:42 AM",
+    network: { receiveBytesPerSecond: 18.4 * 1024 ** 2, transmitBytesPerSecond: 3.6 * 1024 ** 2 },
+    cpu: { cores: 16, model: "AMD Ryzen 9 7950X", usedPercent: 24.5 },
+    memory: { totalBytes: 64 * 1024 ** 3, usedBytes: 20 * 1024 ** 3, usedPercent: 31.3 },
+    disks: [
+      { name: "/dev/nvme0n1p2", mountpoint: "/", totalBytes: 2 * 1024 ** 4, usedBytes: 1.2 * 1024 ** 4, usedPercent: 60 },
+      { name: "/dev/sda1", mountpoint: "/mnt/archive", totalBytes: 8 * 1024 ** 4, usedBytes: 3.2 * 1024 ** 4, usedPercent: 40 },
+    ],
+  },
 };
-const OFFLINE: RunnerDetailData = { ...MUSE, name: "ci-1", status: "offline", hostname: "ci-1.lan.nb", platform: "linux/arm64", agent: "0.3.9", pid: undefined, lastSeen: "Yesterday" };
+const OFFLINE: RunnerDetailData = {
+  ...MUSE,
+  name: "ci-1",
+  status: "offline",
+  hostname: "ci-1.lan.nb",
+  platform: "linux/arm64",
+  agent: "0.3.9",
+  pid: undefined,
+  lastSeen: "Yesterday",
+};
 const FRESH: RunnerDetailData = { name: "fresh", status: "offline", lastSeen: "Never connected" };
 
 const JOBS: RunnerJobRow[] = [
@@ -78,7 +101,14 @@ export const RunnerDetailPage: Story = {
         </RunnerDetail>
       </Case>
       <Case title="With error">
-        <RunnerDetail runner={MUSE} name="muse" jobs={JOBS.slice(0, 2)} error="Couldn't refresh this runner. Showing the last known state." onExec={noop} onRemove={noop} />
+        <RunnerDetail
+          runner={MUSE}
+          name="muse"
+          jobs={JOBS.slice(0, 2)}
+          error="Couldn't refresh this runner. Showing the last known state."
+          onExec={noop}
+          onRemove={noop}
+        />
       </Case>
       <Case title="Not found">
         <RunnerDetail runner={null} name="ghost" />

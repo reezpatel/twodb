@@ -42,6 +42,7 @@ export function RunnersView({ name, onAddRunner }: RunnersViewProps) {
           pid: typeof selected.meta.pid === "number" ? selected.meta.pid : undefined,
           lastSeen: selected.lastSeenAt ? formatRelative(selected.lastSeenAt) : "Never connected",
           registered: formatDate(selected.createdAt),
+          system: selected.meta.system,
         }
       : null;
     const recentJobs: RunnerJobRow[] = jobs.jobs.map((job) => ({

@@ -386,7 +386,7 @@
             pname = "two-runner";
             version = twoRunnerVersion;
             src = twoRunnerSrc;
-            vendorHash = "sha256-MHi11CN4xvaJ9Tx0Ij/ZppYQAYL0lZ3xbC/4F7D5zvw=";
+            vendorHash = "sha256-7AdPCC6oMgn08gkQ1l3SiE22h8h6vud0sizqSNFh8Ss=";
             subPackages = [ "." ];
             env.CGO_ENABLED = "0";
             ldflags = [ "-s" "-w" "-X main.version=${twoRunnerVersion}" ];

@@ -125,6 +125,25 @@ func (r *runner) connect() error {
 	}); err != nil {
 		return err
 	}
+	if err := r.send(frame{"type": "stats", "stats": collectHostStats()}); err != nil {
+		return err
+	}
+	telemetryDone := make(chan struct{})
+	defer close(telemetryDone)
+	go func() {
+		ticker := time.NewTicker(15 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				if err := r.send(frame{"type": "stats", "stats": collectHostStats()}); err != nil {
+					return
+				}
+			case <-telemetryDone:
+				return
+			}
+		}
+	}()
 
 	for {
 		_, raw, err := conn.ReadMessage()

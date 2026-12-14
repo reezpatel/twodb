@@ -4,7 +4,16 @@ export { ColorCatalog } from "./theme/ColorCatalog";
 export { TypographyCatalog } from "./theme/TypographyCatalog";
 export { NEUTRAL_STEPS } from "./theme/tokens";
 export { cn } from "./lib/utils";
-export { XTerminal, terminalVariants, XTERMINAL_THEME, type XTerminalProps, type TerminalHandle, type Terminal, type ITheme, type ITerminalOptions } from "./components/ui/terminal/terminal";
+export {
+  XTerminal,
+  terminalVariants,
+  XTERMINAL_THEME,
+  type XTerminalProps,
+  type TerminalHandle,
+  type Terminal,
+  type ITheme,
+  type ITerminalOptions,
+} from "./components/ui/terminal/terminal";
 export { Button, buttonVariants, type ButtonProps } from "./components/design-elements/atoms/button/button";
 export { MenuButton, type MenuButtonProps, type MenuButtonItem, type MenuButtonAction } from "./components/design-elements/atoms/menu-button/menu-button";
 export { ButtonGroup, buttonGroupVariants, type ButtonGroupProps } from "./components/design-elements/atoms/button-group/button-group";
@@ -168,7 +177,7 @@ export { SegmentedControl, segmentedVariants, type SegmentedControlProps, type S
 export { EmptyState, emptyStateVariants, type EmptyStateProps } from "./components/ui/empty-state/empty-state";
 export { Breadcrumbs, type BreadcrumbsProps, type Crumb } from "./components/ui/breadcrumbs/breadcrumbs";
 export { PageHeader, type PageHeaderProps } from "./components/ui/page-header/page-header";
-export { formatFileSize, relativeTime } from "./lib/format";
+export { formatFileSize, formatDataRate, relativeTime } from "./lib/format";
 
 // Business: drive
 export * from "./components/drive/drive-types";
@@ -324,7 +333,7 @@ export { AppHeaderTitle, type AppHeaderTitleProps } from "./components/appshell/
 export { CommandBlock } from "./components/dispatch/command-block";
 export { TerminalLog, ExecOutput, type TerminalLine, type TerminalLogProps } from "./components/dispatch/terminal-log";
 export { RunnersTable, RunnersPage, type RunnerRowData, type RunnersTableProps, type RunnersPageProps } from "./components/dispatch/runners";
-export { RunnerDetail, type RunnerDetailData, type RunnerDetailProps, type RunnerJobRow } from "./components/dispatch/runner-detail";
+export { RunnerDetail, type RunnerDetailData, type RunnerDetailProps, type RunnerJobRow, type RunnerSystemStats } from "./components/dispatch/runner-detail";
 export {
   HeroCard,
   SummaryCard,

@@ -117,6 +117,48 @@ describe("Dispatch runner WebSocket authentication handshake", () => {
     assert.equal(terminal[0].error, "Runner disconnected");
   });
 
+  it("stores the latest host stats without discarding runner capabilities", async (t) => {
+    const patches: any[] = [];
+    const { ws, received } = await socketProbe(t, {
+      repository: {
+        runnerById: () => Effect.succeed({ ...runner, meta_json: JSON.stringify({ capabilities: ["ai-pipelines"] }) }),
+        updateRunner: (_id: string, patch: any) => Effect.sync(() => patches.push(patch)),
+      },
+    });
+    t.after(() => ws.terminate());
+    const deadline = Date.now() + 1000;
+    while (!received.some((frame) => frame.type === "helloAck") && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+    ws.send(
+      JSON.stringify({
+        type: "stats",
+        stats: {
+          hostname: "muse.lan",
+          os: "linux",
+          platform: "nixos",
+          version: "26.05",
+          cpu: { cores: 16, model: "Test CPU", usedPercent: 24.5 },
+          memory: { totalBytes: 32000, usedBytes: 8000, usedPercent: 25 },
+          network: { receiveBytesPerSecond: 1500000, transmitBytesPerSecond: 250000 },
+          disks: [{ name: "/dev/nvme0n1p2", mountpoint: "/", totalBytes: 100000, usedBytes: 40000, usedPercent: 40 }],
+        },
+      }),
+    );
+    const savedDeadline = Date.now() + 1000;
+    while (!patches.some((patch) => patch.meta_json && JSON.parse(patch.meta_json).system) && Date.now() < savedDeadline)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    const savedPatch = patches.find((patch) => patch.meta_json && JSON.parse(patch.meta_json).system);
+    const saved = savedPatch ? JSON.parse(savedPatch.meta_json) : undefined;
+    assert.ok(saved);
+    assert.deepEqual(saved.capabilities, ["ai-pipelines"]);
+    assert.equal(saved.system.cpu.usedPercent, 24.5);
+    assert.equal(saved.system.memory.totalBytes, 32000);
+    assert.equal(saved.system.network.receiveBytesPerSecond, 1500000);
+    assert.equal(saved.system.network.transmitBytesPerSecond, 250000);
+    assert.equal(saved.system.disks[0].mountpoint, "/");
+    assert.ok(savedPatch?.last_seen_at);
+    assert.ok(saved.system.reportedAt);
+  });
+
   it("persists a final done frame before processing an immediate close", async (t) => {
     const frames: any[] = [];
     const { ws, received } = await socketProbe(t, {

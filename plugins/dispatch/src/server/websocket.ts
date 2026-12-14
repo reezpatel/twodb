@@ -156,6 +156,49 @@ function firstHello(ws: WebSocket, early: unknown[]): Promise<Record<string, any
 }
 const validMeta = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
+const finite = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
+const text = (value: unknown) => (typeof value === "string" ? value.slice(0, 512) : undefined);
+
+/** Latest host report from the authenticated runner. Kept in metadata; no new storage schema. */
+function systemStats(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const source = value as Record<string, any>;
+  const cpu = validMeta(source.cpu);
+  const memory = validMeta(source.memory);
+  const network = validMeta(source.network);
+  const cores = finite(cpu.cores);
+  const cpuUsed = finite(cpu.usedPercent);
+  const totalMemory = finite(memory.totalBytes);
+  const usedMemory = finite(memory.usedBytes);
+  const disks = Array.isArray(source.disks)
+    ? source.disks.slice(0, 64).flatMap((disk: unknown) => {
+        const item = validMeta(disk);
+        const totalBytes = finite(item.totalBytes);
+        if (!totalBytes) return [];
+        return [
+          {
+            name: text(item.name) ?? "Disk",
+            mountpoint: text(item.mountpoint),
+            totalBytes,
+            usedBytes: finite(item.usedBytes) ?? 0,
+            usedPercent: finite(item.usedPercent) ?? 0,
+          },
+        ];
+      })
+    : [];
+  return {
+    hostname: text(source.hostname),
+    os: text(source.os),
+    platform: text(source.platform),
+    version: text(source.version),
+    cpu: { cores, model: text(cpu.model), usedPercent: cpuUsed },
+    memory: { totalBytes: totalMemory, usedBytes: usedMemory, usedPercent: finite(memory.usedPercent) },
+    network: { receiveBytesPerSecond: finite(network.receiveBytesPerSecond), transmitBytesPerSecond: finite(network.transmitBytesPerSecond) },
+    disks,
+    reportedAt: now(),
+  };
+}
+
 async function runnerFrame(
   ws: WebSocket,
   runner: RunnerRow,
@@ -180,15 +223,24 @@ async function runnerFrame(
       const live = hub.online(runner.workspace_id, runner.name);
       hub.register({ runnerId: runner.id, workspaceId: runner.workspace_id, name: runner.name, socket: ws, lastSeen: Date.now() });
       if (live && live.socket !== ws) live.socket.close(4000, "reconnected");
-      await run(repo.updateRunner(runner.id, { status: "online", last_seen_at: now(), meta_json: JSON.stringify(validMeta(frame.meta)) })).catch(
-        () => undefined,
-      );
+      const current = await run(repo.runnerById(runner.workspace_id, runner.id)).catch(() => runner);
+      const meta = { ...(current ? validMeta(JSON.parse(current.meta_json)) : {}), ...validMeta(frame.meta) };
+      runner.meta_json = JSON.stringify(meta);
+      await run(repo.updateRunner(runner.id, { status: "online", last_seen_at: now(), meta_json: runner.meta_json })).catch(() => undefined);
       send({ type: "helloAck", name: runner.name, workspaceId: runner.workspace_id, ...(runnerKey ? { runnerKey } : {}) });
       runnerKey = null;
       return;
     }
     case "pong":
       return;
+    case "stats": {
+      const stats = systemStats(frame.stats);
+      if (!stats) return;
+      const meta = { ...validMeta(JSON.parse(runner.meta_json)), system: stats };
+      runner.meta_json = JSON.stringify(meta);
+      await run(repo.updateRunner(runner.id, { last_seen_at: now(), meta_json: runner.meta_json })).catch(() => undefined);
+      return;
+    }
     case "result":
       hub.resolve(String(frame.callId), frame as any);
       return;
