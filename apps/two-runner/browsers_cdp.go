@@ -224,8 +224,23 @@ func (c *cdpClient) seedRelayPort(ctx context.Context, extID string, port int) e
 	if err != nil {
 		return err
 	}
-	_, err = c.evaluate(ctx, sid, fmt.Sprintf("chrome.storage.local.set({ relayPort: %d }).then(() => true)", port))
-	return err
+	// A freshly created worker target can briefly exist before its extension
+	// API bindings are installed (seen with Helium). Re-evaluate in the same
+	// worker instead of forcing the user to restart a failed browser.
+	for {
+		_, err = c.evaluate(ctx, sid, fmt.Sprintf("chrome.storage.local.set({ relayPort: %d }).then(() => true)", port))
+		if err == nil {
+			return nil
+		}
+		if !strings.Contains(err.Error(), "chrome is not defined") {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("extension API did not initialize: %w", err)
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
 }
 
 // popupSession opens the extension popup page in a new tab and attaches to it. The caller closes the target with closeTarget.

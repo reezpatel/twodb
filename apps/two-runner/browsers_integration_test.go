@@ -168,7 +168,19 @@ func TestBrowsersEndToEnd(t *testing.T) {
 	if _, ok := m.saved["space_a"]; ok {
 		t.Fatal("wipe must forget the space")
 	}
-	if _, err := os.Stat(m.opts.Dir + "/spaces/space_a"); err == nil {
-		t.Fatal("wipe must delete the profile directory")
+	// Helium can still have exiting child processes with cwd or files in the
+	// profile when stop returns. Wipe is asynchronous in that case; wait for
+	// RemoveAll to finish rather than turning normal process teardown into a
+	// flaky integration failure.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		_, err := os.Stat(m.opts.Dir + "/spaces/space_a")
+		if os.IsNotExist(err) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("wipe must delete the profile directory: %v", err)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }

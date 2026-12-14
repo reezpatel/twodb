@@ -1,3 +1,4 @@
+import { AuthHeaders, signInvocationBody } from "@twodb/plugin-protocol";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as http from "node:http";
@@ -17,6 +18,21 @@ const runner: RunnerRow = {
   last_seen_at: null,
   created_at: new Date().toISOString(),
 };
+
+function browserInvocation() {
+  const body = {
+    invocationId: "test-invocation",
+    caller: { kind: "host", pluginId: null },
+    actor: { kind: "automation", userId: null, workspaceId: runner.workspace_id, spaceFilter: { kind: "all", ids: [] }, authzVersion: "1" },
+    delegationId: null,
+    capabilities: [],
+    deadline: new Date(Date.now() + 60_000).toISOString(),
+    traceId: "test-trace",
+    targetPluginId: "dispatch",
+  };
+  const key = Buffer.from("test-invocation-key", "base64url");
+  return Buffer.from(JSON.stringify({ ...body, proof: signInvocationBody(body, key) })).toString("base64url");
+}
 
 async function socketProbe(
   t: { after: (fn: () => void | Promise<void>) => void },
@@ -60,7 +76,7 @@ async function socketProbe(
   });
   // Real runners send this immediately, normally before the auth query returns.
   ws.send(JSON.stringify({ type: "hello", name: "divine", kind: "host", meta: { os: "linux" } }));
-  return { ws, received, closed };
+  return { ws, received, closed, port: address.port };
 }
 
 describe("Dispatch runner WebSocket authentication handshake", () => {
@@ -193,5 +209,77 @@ describe("Dispatch runner WebSocket authentication handshake", () => {
         runnerKey: "twodbrun_test-key",
       },
     );
+  });
+});
+
+describe("Dispatch browser WebSocket relays", () => {
+  it("resolves the runner's open acknowledgement and relays binary VNC data", async (t) => {
+    const { ws, received, port } = await socketProbe(t);
+    t.after(() => ws.terminate());
+    const deadline = Date.now() + 1000;
+    while (!received.some((frame) => frame.type === "helloAck") && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+
+    ws.on("message", (raw) => {
+      const frame = JSON.parse(String(raw));
+      if (frame.type === "proxyWsOpen") {
+        ws.send(JSON.stringify({ type: "proxyWsOpenResult", callId: frame.callId, ok: true }));
+        // VNC's server greeting can arrive before Dispatch subscribes to the
+        // stream; the runner normally delivers it after the open result.
+        setTimeout(() => ws.send(JSON.stringify({ type: "proxyWsData", callId: frame.callId, dataBase64: "UkZCIDAwMy4wMDgK" })), 10);
+      }
+      if (frame.type === "proxyWsWrite") {
+        assert.equal(frame.dataBase64, "dGVzdC1jbGllbnQ=");
+        ws.send(JSON.stringify({ type: "proxyWsClose", callId: frame.callId }));
+      }
+    });
+    const browser = new WebSocket(`ws://127.0.0.1:${port}/runners/divine/proxy-ws?port=9309&path=%2Fwebsockify`, {
+      headers: { [AuthHeaders.invocation]: browserInvocation() },
+    });
+    t.after(() => browser.terminate());
+    const greeting = await new Promise<string>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("proxy open was not acknowledged")), 1000);
+      browser.once("message", (raw) => {
+        clearTimeout(timeout);
+        resolve(String(raw));
+      });
+      browser.once("error", reject);
+    });
+    assert.equal(greeting, "UkZCIDAwMy4wMDgK");
+    browser.send("dGVzdC1jbGllbnQ=");
+    await new Promise<number>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("client data was not relayed")), 1000);
+      browser.once("close", (code) => {
+        clearTimeout(timeout);
+        resolve(code);
+      });
+      browser.once("error", reject);
+    });
+    const open = received.find((frame) => frame.type === "proxyWsOpen");
+    assert.equal(open.port, 9309);
+    assert.equal(open.path, "/websockify");
+  });
+
+  it("closes promptly when the runner rejects the upstream connection", async (t) => {
+    const { ws, received, port } = await socketProbe(t);
+    t.after(() => ws.terminate());
+    const deadline = Date.now() + 1000;
+    while (!received.some((frame) => frame.type === "helloAck") && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+    ws.on("message", (raw) => {
+      const frame = JSON.parse(String(raw));
+      if (frame.type === "proxyWsOpen") ws.send(JSON.stringify({ type: "proxyWsOpenResult", callId: frame.callId, error: "connection refused" }));
+    });
+    const browser = new WebSocket(`ws://127.0.0.1:${port}/runners/divine/proxy-ws?port=9309&path=%2Fwebsockify`, {
+      headers: { [AuthHeaders.invocation]: browserInvocation() },
+    });
+    t.after(() => browser.terminate());
+    const closed = await new Promise<[number, string]>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("runner error was not propagated")), 1000);
+      browser.once("close", (code, reason) => {
+        clearTimeout(timeout);
+        resolve([code, String(reason)]);
+      });
+      browser.once("error", reject);
+    });
+    assert.deepEqual(closed, [1011, "connection refused"]);
   });
 });
