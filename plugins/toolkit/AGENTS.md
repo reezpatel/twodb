@@ -17,7 +17,7 @@ src/server/            Effect plugin server (bundled → dist/server.js)
   poller.ts            15s Effect fiber; per-template intervals, self-signed background invocations
   twodb-catalog.ts     fixed TwoDB tool catalog from installed plugin manifests (console registry bridge)
   twodb-tools.ts       deriveTools/buildCall/isAllowed over plugin RPC surface
-  connectors/          code-owned templates (plane, ai-runner, browserless, reddit, doc-converter)
+  connectors/          code-owned templates (plane, ai-runner, doc-converter, chrome-host)
 src/ui/                console microfrontend (bundled → dist/ui.js + dist/ui.css)
 ```
 
@@ -27,9 +27,9 @@ src/ui/                console microfrontend (bundled → dist/ui.js + dist/ui.c
   `Migrator` instead of `applySchema`. Tables identical (`mcp_server`, `connector_instance`,
   `event_queue`, `event_queue_item`, `broadcast`, `connector_state`, `twodb_tool_access`).
 - **Secrets**: connector secret fields are AES-GCM encrypted by the **host** (`PluginClient.crypto`)
-  instead of a local key; browserless API tokens live in the host secret store (`secrets.ensure`).
+  instead of a local key.
 - **Cross-app**: `callApp(app, path)` → `host.bridge(target, method)` over `bridge.invoke`
-  (delegation-gated). `browserless`/`ai-runner`/`doc-converter` reach Dispatch runners this way.
+  (delegation-gated). `chrome-host`/`ai-runner`/`doc-converter` reach Dispatch runners this way.
 - **Storage presign**: `/registry/s3/presign` → `PluginClient.storage.presignGet/Put` (plugin-scoped
   keyspace), used by the ai-runner pipeline runs.
 - **Broadcasts**: pg_notify + `core-async` → the console **event bus** (`events.publish` on

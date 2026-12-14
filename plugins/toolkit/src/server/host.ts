@@ -53,14 +53,6 @@ export interface ToolkitHostService {
     config: Record<string, string>,
     invocation: PluginInvocation,
   ): Effect.Effect<{ status: InstanceStatus; message: string | null }>;
-  /** Execute a command on another instance of this workspace (e.g. Reddit → Browserless run_script). */
-  invokeOnInstance(
-    workspaceId: string,
-    targetId: string,
-    command: string,
-    params: Record<string, unknown>,
-    invocation: PluginInvocation,
-  ): Effect.Effect<unknown, unknown>;
 }
 
 interface PresignOp {
@@ -114,7 +106,6 @@ export const ToolkitHostLive = Layer.effect(
         runs,
         bridge: (target, method, payload, opts) => withDeadline(scoped(client.bridge(target, method, payload)), opts?.timeoutMs ?? 60_000, `${target} ${method}`),
         presign,
-        ensureSecret: (name, bytes = 32) => scoped(client.secrets.ensure(`connector.${instanceId}.${name.replace(/[^a-zA-Z0-9._-]+/g, ".")}`, bytes)),
         listInstances: (templateId) =>
           scoped(
             repo.instances.list(workspaceId).pipe(
@@ -137,7 +128,6 @@ export const ToolkitHostLive = Layer.effect(
               return out;
             }),
           ),
-        invokeInstance: (targetId, command, params = {}) => scoped(service.invokeOnInstance(workspaceId, targetId, command, params, invocation)),
       };
     };
 
@@ -223,15 +213,7 @@ export const ToolkitHostLive = Layer.effect(
         ),
       );
 
-    const invokeOnInstance: ToolkitHostService["invokeOnInstance"] = (workspaceId, targetId, command, params, invocation) =>
-      Effect.gen(function* () {
-        const live = yield* repo.instances.getLive(workspaceId, targetId);
-        if (!live) return yield* toolkitError("not_found", `connector instance ${targetId} no longer exists`);
-        if (!live.row.enabled) return yield* toolkitError("conflict", `connector "${live.row.name}" is disabled`);
-        return yield* runCommand(live.row, live.config, command, params, invocation);
-      });
-
-    const service: ToolkitHostService = { runs, hostFor: makeHost, commandsFor, makeRuntime, runCommand, evaluateHealth, invokeOnInstance };
+    const service: ToolkitHostService = { runs, hostFor: makeHost, commandsFor, makeRuntime, runCommand, evaluateHealth };
     return service;
   }),
 );

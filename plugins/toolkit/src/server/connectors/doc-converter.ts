@@ -1,6 +1,6 @@
 /**
  * Document converter connector (Gotenberg = LibreOffice behind an HTTP API). One instance = one Gotenberg container
- * managed on one Dispatch runner, bound to 127.0.0.1 there. Like Browserless, toolkit never talks to the container
+ * managed on one Dispatch runner, bound to 127.0.0.1 there. Toolkit never talks to the container
  * directly: every docker / curl call runs ON the runner through Dispatch `/exec`.
  *
  * `convert` moves files by S3 path only. Toolkit presigns a GET for the input key and a PUT for the output key; the
