@@ -25,9 +25,19 @@ export interface WorkflowDefinition {
   viewport?: any;
 }
 
+export interface Folder {
+  id: string;
+  spaceId: string;
+  parentId: string | null;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Workflow {
   id: string;
   spaceId: string;
+  folderId: string | null;
   name: string;
   description: string | null;
   enabled: boolean;
@@ -144,7 +154,11 @@ export function createKineticClient(context: ConsolePluginContext) {
   return {
     workflows: () => call<Workflow[]>("workflows.list", {}),
     workflow: (id: string) => call<Workflow>("workflows.get", { id }),
-    create: (input: { name: string; spaceId: string; definition: WorkflowDefinition; description?: string }) => call<Workflow>("workflows.create", input),
+    folders: () => call<Folder[]>("folders.list", {}),
+    createFolder: (input: { name: string; spaceId: string; parentId?: string | null }) => call<Folder>("folders.create", input),
+    updateFolder: (id: string, input: { name?: string; parentId?: string | null }) => call<Folder>("folders.update", { id, ...input }),
+    removeFolder: (id: string) => call<{ ok: boolean }>("folders.delete", { id }),
+    create: (input: { name: string; spaceId: string; folderId?: string | null; definition: WorkflowDefinition; description?: string }) => call<Workflow>("workflows.create", input),
     update: (id: string, input: Record<string, unknown>) => call<Workflow>("workflows.update", { id, ...input }),
     remove: (id: string) => call<{ ok: boolean }>("workflows.delete", { id }),
     publish: (id: string) => call<Workflow>("workflows.publish", { id }),

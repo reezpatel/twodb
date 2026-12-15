@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { addEdge, Background, Controls, MiniMap, ReactFlow, useEdgesState, useNodesState, type Connection, type Edge, type Node } from "@xyflow/react";
+import { addEdge, Background, Controls, MiniMap, ReactFlow, useEdgesState, useNodesState, type Connection, type Edge, type Node, type ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Button, WorkflowCanvasLayout, WorkflowEditorToolbar, WorkflowErrorBar, WorkflowNodeCard, WorkflowSidePanel, WorkflowStepPalette } from "@twodb/blocks";
+import { Button, STEP_DRAG_TYPE, WorkflowCanvasLayout, WorkflowEditorToolbar, WorkflowErrorBar, WorkflowNodeCard, WorkflowSidePanel, WorkflowStepPalette } from "@twodb/blocks";
 import type { Execution, Space, Workflow, WorkflowDefinition, WorkflowNode } from "../lib/kinetic-client";
 import type { EditorMetadata } from "../lib/kinetic-client";
 import { NodeConfig } from "./NodeConfig";
+import { WorkflowTabs } from "./WorkflowTabs";
+import { paths } from "../lib/routes";
+
+/** Square node edge (px) — keep in sync with `size-28` in WorkflowNodeCard; used to centre a dropped node on the cursor. */
+const NODE_SIZE = 112;
+const DEFAULT_VIEWPORT = { minZoom: 0.25, maxZoom: 1.5, fitMaxZoom: 0.8 };
 
 const nodeTypes = { workflow: WorkflowNodeCard };
 
@@ -16,6 +22,7 @@ export function WorkflowEditor({
   onBack,
   onChange,
   onExecution,
+  navigate,
   client,
 }: {
   workflow: Workflow;
@@ -25,6 +32,7 @@ export function WorkflowEditor({
   onBack: () => void;
   onChange: (w: Workflow) => void;
   onExecution: (e: Execution) => void;
+  navigate: (path: string) => void;
   client: import("../lib/kinetic-client").KineticClient;
 }) {
   const [definition, setDefinition] = useState<WorkflowDefinition>(workflow.definition),
@@ -43,7 +51,10 @@ export function WorkflowEditor({
     if (metadata) return;
     void client
       .metadata()
-      .then((m) => setMetadataState(m))
+      .then((m) => {
+        setMetadataState(m);
+        if (m.errors?.length) setError("Couldn't load connectors/agents: " + m.errors.join("; "));
+      })
       .catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client]);
@@ -58,7 +69,8 @@ export function WorkflowEditor({
     },
     [setEdges],
   );
-  const addNode = (type: WorkflowNode["type"]) => {
+  const [flow, setFlow] = useState<ReactFlowInstance | null>(null);
+  const addNode = (type: WorkflowNode["type"], at?: { x: number; y: number }) => {
     const id = crypto.randomUUID(),
       key = `${type}_${definition.nodes.length}`;
     const defaults: any = {
@@ -68,9 +80,21 @@ export function WorkflowEditor({
       subworkflow: { workflowId: "", input: {} },
       output: {},
     };
-    const n: WorkflowNode = { id, key, name: `New ${type}`, type, position: { x: 360, y: 100 + definition.nodes.length * 80 }, config: defaults[type] ?? {} };
+    const n: WorkflowNode = { id, key, name: `New ${type}`, type, position: at ?? { x: 360, y: 100 + definition.nodes.length * 80 }, config: defaults[type] ?? {} };
     updateDefinition((d) => ({ ...d, nodes: [...d.nodes, n] }));
     setSelectedId(id);
+  };
+  const onDrop = (event: React.DragEvent) => {
+    const type = event.dataTransfer.getData(STEP_DRAG_TYPE) as WorkflowNode["type"];
+    if (!type || !flow) return;
+    event.preventDefault();
+    const p = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    addNode(type, { x: Math.round(p.x - NODE_SIZE / 2), y: Math.round(p.y - NODE_SIZE / 2) });
+  };
+  const onDragOver = (event: React.DragEvent) => {
+    if (!event.dataTransfer.types.includes(STEP_DRAG_TYPE)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
   };
   const save = async () => {
     setBusy(true);
@@ -130,8 +154,9 @@ export function WorkflowEditor({
           onRun={run}
         />
       }
+      tabs={<WorkflowTabs workflowId={workflow.id} active="editor" navigate={navigate} />}
       banner={error ? <WorkflowErrorBar>{error}</WorkflowErrorBar> : null}
-      left={<WorkflowStepPalette onAdd={addNode} />}
+      left={<WorkflowStepPalette />}
       onCanvasClick={() => setSelectedId(null)}
       right={
         selected ? (
@@ -163,7 +188,13 @@ export function WorkflowEditor({
           event.stopPropagation();
           setSelectedId(n.id);
         }}
+        onInit={setFlow}
+        onDrop={onDrop}
+        onDragOver={onDragOver}
+        minZoom={DEFAULT_VIEWPORT.minZoom}
+        maxZoom={DEFAULT_VIEWPORT.maxZoom}
         fitView
+        fitViewOptions={{ maxZoom: DEFAULT_VIEWPORT.fitMaxZoom, padding: 0.4 }}
         proOptions={{ hideAttribution: false }}
       >
         <Background />

@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { Background, Controls, ReactFlow, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -11,11 +12,14 @@ export function ExecutionView({
   onBack,
   onOpenExecution,
   client,
+  tabs,
 }: {
   initial: Execution;
   onBack: () => void;
   onOpenExecution: (e: Execution) => void;
   client: import("../lib/kinetic-client").KineticClient;
+  /** Editor | Executions switcher (the execution is shown under the Executions tab). */
+  tabs?: React.ReactNode;
 }) {
   const [execution, setExecution] = useState(initial),
     [selectedId, setSelectedId] = useState<string | null>(null),
@@ -49,6 +53,7 @@ export function ExecutionView({
   const active = ["queued", "running", "waiting"].includes(execution.status);
   return (
     <WorkflowCanvasLayout
+      tabs={tabs}
       toolbar={
         <ExecutionToolbar
           shortId={execution.id.slice(-8)}
@@ -115,7 +120,10 @@ export function ExecutionView({
           setSelectedId(n.id);
           setTab("output");
         }}
+        minZoom={0.25}
+        maxZoom={1.5}
         fitView
+        fitViewOptions={{ maxZoom: 0.8, padding: 0.4 }}
       >
         <Background />
         <Controls />
