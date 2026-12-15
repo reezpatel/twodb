@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { ulid } from "ulid";
 import { PluginDatabase, type PluginDatabase as SqlClient } from "@twodb/plugin-sdk/server";
 import { frag, inList, type Fragment } from "./fragment.js";
-import type { Execution, NodeExecution, Workflow, WorkflowDefinition } from "./domain.js";
+import type { Execution, Folder, NodeExecution, Workflow, WorkflowDefinition } from "./domain.js";
 import type { Scope } from "./errors.js";
 
 export type Db = SqlClient;
@@ -13,6 +13,7 @@ export interface WorkflowRow {
   id: string;
   workspace_id: string;
   space_id: string;
+  folder_id: string | null;
   name: string;
   description: string | null;
   enabled: boolean;
@@ -88,6 +89,7 @@ export function workflowOut(w: WorkflowRow, definition: WorkflowDefinition): Wor
   return {
     id: w.id,
     spaceId: w.space_id,
+    folderId: w.folder_id ?? null,
     name: w.name,
     description: w.description,
     enabled: Boolean(w.enabled),
@@ -177,6 +179,7 @@ export const workflows = {
       name: string;
       description?: string;
       spaceId: string;
+      folderId?: string | null;
       enabled?: boolean;
       definition: WorkflowDefinition;
       inputSchema?: unknown;
@@ -187,8 +190,8 @@ export const workflows = {
       const id = newId(),
         stamp = now(),
         definition = { ...input.definition, version: 1 };
-      yield* sql`insert into workflow (id, workspace_id, space_id, name, description, enabled, draft_version, input_schema_json, output_schema_json, created_at, updated_at)
-        values (${id}, ${scope.workspaceId}, ${input.spaceId}, ${input.name}, ${input.description ?? null}, ${input.enabled !== false}, 1, ${input.inputSchema === undefined ? null : json(input.inputSchema)}, ${input.outputSchema === undefined ? null : json(input.outputSchema)}, ${stamp}, ${stamp})`;
+      yield* sql`insert into workflow (id, workspace_id, space_id, folder_id, name, description, enabled, draft_version, input_schema_json, output_schema_json, created_at, updated_at)
+        values (${id}, ${scope.workspaceId}, ${input.spaceId}, ${input.folderId ?? null}, ${input.name}, ${input.description ?? null}, ${input.enabled !== false}, 1, ${input.inputSchema === undefined ? null : json(input.inputSchema)}, ${input.outputSchema === undefined ? null : json(input.outputSchema)}, ${stamp}, ${stamp})`;
       yield* sql`insert into workflow_version (id, workflow_id, workspace_id, version, definition_json, created_at)
         values (${newId()}, ${id}, ${scope.workspaceId}, 1, ${json(definition)}, ${stamp})`;
       const row = yield* sql<WorkflowRow>`select * from workflow where id = ${id} limit 1`;
@@ -203,6 +206,7 @@ export const workflows = {
       name?: string;
       description?: string;
       spaceId?: string;
+      folderId?: string | null;
       enabled?: boolean;
       definition?: WorkflowDefinition;
       inputSchema?: unknown;
@@ -220,6 +224,7 @@ export const workflows = {
         name = ${patch.name ?? row.name},
         description = ${patch.description === undefined ? row.description : patch.description},
         space_id = ${patch.spaceId ?? row.space_id},
+        folder_id = ${patch.folderId === undefined ? (patch.spaceId && patch.spaceId !== row.space_id ? null : row.folder_id) : patch.folderId},
         enabled = ${patch.enabled === undefined ? row.enabled : patch.enabled},
         draft_version = ${version},
         input_schema_json = ${patch.inputSchema === undefined ? row.input_schema_json : json(patch.inputSchema)},
@@ -248,6 +253,61 @@ export const workflows = {
       const row = yield* sql<{ id: string }>`delete from workflow where id = ${id} and ${spaceScope(scope)} returning id`;
       return row.length > 0;
     });
+  },
+};
+
+export interface FolderRow {
+  id: string;
+  workspace_id: string;
+  space_id: string;
+  parent_id: string | null;
+  name: string;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+export const folderOut = (f: FolderRow): Folder => ({
+  id: f.id,
+  spaceId: f.space_id,
+  parentId: f.parent_id,
+  name: f.name,
+  createdAt: iso(f.created_at)!,
+  updatedAt: iso(f.updated_at)!,
+});
+
+export const folders = {
+  list(sql: Db, scope: Scope): Effect.Effect<Folder[], unknown> {
+    return Effect.map(sql<FolderRow>`select * from workflow_folder where ${spaceScope(scope)} order by name asc`, (rows) => rows.map(folderOut));
+  },
+  get(sql: Db, scope: Scope, id: string): Effect.Effect<FolderRow | null, unknown> {
+    return Effect.map(sql<FolderRow>`select * from workflow_folder where id = ${id} and ${spaceScope(scope)} limit 1`, (rows) => rows[0] ?? null);
+  },
+  create(sql: Db, scope: Scope, input: { name: string; spaceId: string; parentId?: string | null }): Effect.Effect<Folder, unknown> {
+    return Effect.gen(function* () {
+      const id = newId(),
+        stamp = now();
+      yield* sql`insert into workflow_folder (id, workspace_id, space_id, parent_id, name, created_at, updated_at)
+        values (${id}, ${scope.workspaceId}, ${input.spaceId}, ${input.parentId ?? null}, ${input.name}, ${stamp}, ${stamp})`;
+      const row = yield* sql<FolderRow>`select * from workflow_folder where id = ${id} limit 1`;
+      return folderOut(row[0]!);
+    });
+  },
+  update(sql: Db, scope: Scope, id: string, patch: { name?: string; parentId?: string | null }): Effect.Effect<Folder | null, unknown> {
+    return Effect.gen(function* () {
+      const current = yield* sql<FolderRow>`select * from workflow_folder where id = ${id} and ${spaceScope(scope)} limit 1`;
+      const row = current[0];
+      if (!row) return null;
+      const next = yield* sql<FolderRow>`update workflow_folder set
+        name = ${patch.name ?? row.name},
+        parent_id = ${patch.parentId === undefined ? row.parent_id : patch.parentId},
+        updated_at = ${now()}
+        where id = ${id} returning *`;
+      return folderOut(next[0]!);
+    });
+  },
+  /** Child folders cascade; workflows inside fall back to the Space root (folder_id set null). */
+  delete(sql: Db, scope: Scope, id: string): Effect.Effect<boolean, unknown> {
+    return Effect.map(sql<{ id: string }>`delete from workflow_folder where id = ${id} and ${spaceScope(scope)} returning id`, (rows) => rows.length > 0);
   },
 };
 

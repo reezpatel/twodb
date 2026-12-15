@@ -4,7 +4,8 @@ import { PluginDatabase } from "@twodb/plugin-sdk/server";
 import { runMigrations } from "./migrations.js";
 import { handlers } from "./handlers.js";
 import { kineticHttp } from "./http.js";
-import { startEngine, getEngine } from "./engine.js";
+import { startEngine } from "./engine.js";
+import { disposeHostClient, initHostClient } from "./clients.js";
 
 const bootstrap = await readPluginBootstrap();
 if (!bootstrap.invocationKey) throw new Error("Kinetic requires the host invocation verification key");
@@ -16,6 +17,7 @@ await Effect.runPromise(Effect.scoped(runMigrations().pipe(Effect.provide(databa
 // handlers use, so SQL and engine work share one pool.
 const runtime = ManagedRuntime.make(Layer.provideMerge(Layer.empty, database) as unknown as Layer.Layer<never, never, never>);
 const sql = (await runtime.runPromise(PluginDatabase as unknown as Effect.Effect<Sql, never, never>)) as Sql;
+initHostClient(bootstrap);
 const engine = await startEngine(sql, bootstrap);
 
 await runPlugin({
@@ -29,6 +31,7 @@ await runPlugin({
     },
     close: async () => {
       engine.stop();
+      await disposeHostClient();
       await runtime.dispose();
     },
   },

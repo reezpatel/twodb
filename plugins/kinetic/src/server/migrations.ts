@@ -93,6 +93,21 @@ export const KineticMigrations = Migrator.fromRecord({
     )`;
     yield* sql`insert into poller_heartbeat (id) values (1) on conflict (id) do nothing`;
   }),
+
+  "0002_folders": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    yield* sql`create table if not exists workflow_folder (
+      id text primary key,
+      workspace_id text not null,
+      space_id text not null,
+      parent_id text references workflow_folder(id) on delete cascade,
+      name text not null,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    )`;
+    yield* sql`create index if not exists workflow_folder_scope_idx on workflow_folder (workspace_id, space_id)`;
+    yield* sql`alter table workflow add column if not exists folder_id text references workflow_folder(id) on delete set null`;
+  }),
 });
 
 export function runMigrations() {

@@ -10,7 +10,70 @@ import * as clients from "./clients.js";
 const json = (v: unknown) => JSON.stringify(v ?? null);
 const parse = (v: string | null) => (v ? JSON.parse(v) : null);
 
+/** A folder reference must exist, be visible to the actor and live in the target Space. */
+const requireFolder = (sql: repo.Db, folderId: string | null | undefined, spaceId: string) =>
+  Effect.gen(function* () {
+    if (!folderId) return;
+    const sc = yield* scope;
+    const folder = yield* repo.folders.get(sql, sc, folderId);
+    if (!folder || folder.space_id !== spaceId) return yield* fail("invalid_folder", "Folder not found in this Space");
+  });
+
 export const handlers = {
+  // --- folders ---
+
+  "folders.list": () =>
+    safe(
+      Effect.gen(function* () {
+        const sql = yield* PluginDatabase;
+        return yield* repo.folders.list(sql, yield* scope);
+      }),
+    ),
+
+  "folders.create": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.FolderCreateInput, input);
+        yield* requireSpace(body.spaceId);
+        const sql = yield* PluginDatabase;
+        yield* requireFolder(sql, body.parentId, body.spaceId);
+        return yield* repo.folders.create(sql, yield* scope, { name: body.name.trim(), spaceId: body.spaceId, parentId: body.parentId });
+      }),
+    ),
+
+  "folders.update": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.FolderUpdateInput, input);
+        const sc = yield* scope;
+        const sql = yield* PluginDatabase;
+        const current = yield* repo.folders.get(sql, sc, body.id);
+        if (!current) return yield* notFound();
+        if (body.parentId) {
+          yield* requireFolder(sql, body.parentId, current.space_id);
+          // Refuse to move a folder into itself or one of its descendants.
+          const all = yield* repo.folders.list(sql, sc);
+          const byId = new Map(all.map((f) => [f.id, f]));
+          for (let cursor: string | null = body.parentId; cursor; cursor = byId.get(cursor)?.parentId ?? null)
+            if (cursor === body.id) return yield* fail("invalid_folder", "A folder cannot be moved into itself");
+        }
+        const updated = yield* repo.folders.update(sql, sc, body.id, { name: body.name?.trim(), parentId: body.parentId });
+        if (!updated) return yield* notFound();
+        return updated;
+      }),
+    ),
+
+  "folders.delete": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.IdInput, input);
+        const sql = yield* PluginDatabase;
+        const deleted = yield* repo.folders.delete(sql, yield* scope, body.id);
+        if (!deleted) return yield* notFound();
+        return { ok: true };
+      }),
+    ),
+
   // --- workflows ---
 
   "workflows.list": (input: unknown) =>
@@ -41,10 +104,12 @@ export const handlers = {
         const errors = validateDefinition(body.definition as D.WorkflowDefinition);
         if (errors.length) return yield* fail("invalid_definition", errors.join("; "));
         const sql = yield* PluginDatabase;
+        yield* requireFolder(sql, body.folderId, body.spaceId);
         return yield* repo.workflows.create(sql, yield* scope, {
           name: body.name.trim(),
           description: body.description,
           spaceId: body.spaceId,
+          folderId: body.folderId,
           enabled: body.enabled,
           definition: body.definition as D.WorkflowDefinition,
           inputSchema: body.inputSchema,
@@ -64,10 +129,16 @@ export const handlers = {
           if (errors.length) return yield* fail("invalid_definition", errors.join("; "));
         }
         const sql = yield* PluginDatabase;
+        if (body.folderId) {
+          const existing = yield* repo.workflows.get(sql, sc, body.id);
+          if (!existing) return yield* notFound();
+          yield* requireFolder(sql, body.folderId, body.spaceId ?? existing.spaceId);
+        }
         const updated = yield* repo.workflows.update(sql, sc, body.id, {
           name: body.name?.trim(),
           description: body.description,
           spaceId: body.spaceId,
+          folderId: body.folderId,
           enabled: body.enabled,
           definition: body.definition as D.WorkflowDefinition | undefined,
           inputSchema: body.inputSchema,

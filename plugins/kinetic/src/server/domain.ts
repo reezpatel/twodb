@@ -39,6 +39,7 @@ export interface WorkflowDefinition {
 export interface Workflow {
   id: string;
   spaceId: string;
+  folderId: string | null;
   name: string;
   description: string | null;
   enabled: boolean;
@@ -47,6 +48,15 @@ export interface Workflow {
   definition: WorkflowDefinition;
   inputSchema: unknown;
   outputSchema: unknown;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Folder {
+  id: string;
+  spaceId: string;
+  parentId: string | null;
+  name: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -172,6 +182,7 @@ export const WorkflowCreateInput = Schema.Struct({
   name: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(200)),
   description: Schema.optional(Schema.String),
   spaceId: Schema.String.pipe(Schema.minLength(1)),
+  folderId: Schema.optional(Schema.NullOr(Schema.String)),
   enabled: Schema.optional(Schema.Boolean),
   definition: DefinitionInput,
   inputSchema: Schema.optional(jsonValue),
@@ -183,10 +194,23 @@ export const WorkflowUpdateInput = Schema.Struct({
   name: Schema.optional(Schema.String.pipe(Schema.minLength(1), Schema.maxLength(200))),
   description: Schema.optional(Schema.String),
   spaceId: Schema.optional(Schema.String),
+  folderId: Schema.optional(Schema.NullOr(Schema.String)),
   enabled: Schema.optional(Schema.Boolean),
   definition: Schema.optional(DefinitionInput),
   inputSchema: Schema.optional(jsonValue),
   outputSchema: Schema.optional(jsonValue),
+});
+
+export const FolderCreateInput = Schema.Struct({
+  name: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(200)),
+  spaceId: Schema.String.pipe(Schema.minLength(1)),
+  parentId: Schema.optional(Schema.NullOr(Schema.String)),
+});
+
+export const FolderUpdateInput = Schema.Struct({
+  id: Schema.String.pipe(Schema.minLength(1)),
+  name: Schema.optional(Schema.String.pipe(Schema.minLength(1), Schema.maxLength(200))),
+  parentId: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
 export const IdInput = Schema.Struct({ id: Schema.String.pipe(Schema.minLength(1)) });

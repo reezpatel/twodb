@@ -1,5 +1,5 @@
-import { Effect } from "effect";
-import { CurrentInvocation, PluginClient } from "@twodb/plugin-sdk/server";
+import { Effect, ManagedRuntime } from "effect";
+import { CurrentInvocation, PluginClient, pluginClientLayer, type PluginBootstrap } from "@twodb/plugin-sdk/server";
 import type { PluginInvocation } from "@twodb/plugin-protocol";
 import { HostError } from "@twodb/plugin-protocol";
 import type { AgentInfo, ConnectorCommandSpec, ConnectorInstanceInfo, EditorMetadata, NodeResult, ToolInfo } from "./domain.js";
@@ -7,9 +7,23 @@ import type { AgentInfo, ConnectorCommandSpec, ConnectorInstanceInfo, EditorMeta
 /** Bridge call as a typed Effect (kinetic's delegations: toolkit, decode, dispatch). */
 const bridge = (target: string, method: string, payload: unknown) => Effect.flatMap(PluginClient, (client) => client.bridge(target, method, payload));
 
-/** Run a bridged effect under a specific invocation (background engine work). */
+/** Host-capability runtime (`PluginClient`) shared by every bridged call; started once from main.ts. */
+let hostRuntime: ManagedRuntime.ManagedRuntime<PluginClient, never> | null = null;
+
+export function initHostClient(bootstrap: PluginBootstrap): void {
+  hostRuntime ??= ManagedRuntime.make(pluginClientLayer(bootstrap));
+}
+
+export function disposeHostClient(): Promise<void> {
+  const runtime = hostRuntime;
+  hostRuntime = null;
+  return runtime ? runtime.dispose() : Promise.resolve();
+}
+
+/** Run a bridged effect under a specific invocation (background engine work and handlers alike). */
 export function bridgedWith<A>(target: string, method: string, payload: unknown, invocation: PluginInvocation): Promise<A> {
-  return Effect.runPromise(bridge(target, method, payload).pipe(Effect.provideService(CurrentInvocation, invocation)) as Effect.Effect<A, HostError>);
+  if (!hostRuntime) return Promise.reject(new Error("Kinetic host client not initialised"));
+  return hostRuntime.runPromise(bridge(target, method, payload).pipe(Effect.provideService(CurrentInvocation, invocation))) as Promise<A>;
 }
 
 const asMessage = (error: unknown) => {
@@ -124,7 +138,14 @@ interface ToolkitInstance {
   templateId: string;
   name: string;
   enabled: boolean;
-  tools?: Array<{ id: string; name: string; description: string; params?: Record<string, unknown> }>;
+}
+
+interface ToolkitTool {
+  id: string;
+  instanceId: string;
+  name: string;
+  description: string;
+  params?: Record<string, unknown>;
 }
 
 interface DecodeAgent {
@@ -147,10 +168,15 @@ interface DecodeTool {
 export async function editorMetadata(invocation: PluginInvocation, spaceId: string | null): Promise<EditorMetadata> {
   const errors: string[] = [];
   const spaceArgs = spaceId ? { spaceIds: [spaceId] } : {};
-  const [instances, agents, tools] = await Promise.all([
+  const [instances, connectorTools, agents, tools] = await Promise.all([
     bridgedWith<ToolkitInstance[]>("toolkit", "instances.list", {}, invocation).catch((error) => {
       errors.push(`toolkit: ${asMessage(error)}`);
       return [] as ToolkitInstance[];
+    }),
+    // `instances.list` carries no commands; `tools.list` is the catalogue (id = `<instanceId>.<command>`).
+    bridgedWith<ToolkitTool[]>("toolkit", "tools.list", {}, invocation).catch((error) => {
+      errors.push(`toolkit tools: ${asMessage(error)}`);
+      return [] as ToolkitTool[];
     }),
     bridgedWith<DecodeAgent[]>("decode", "agents.list", { ...(spaceId ? { spaceId } : {}) }, invocation).catch((error) => {
       errors.push(`decode: ${asMessage(error)}`);
@@ -166,11 +192,13 @@ export async function editorMetadata(invocation: PluginInvocation, spaceId: stri
     templateId: instance.templateId,
     name: instance.name,
     enabled: instance.enabled,
-    commands: (instance.tools ?? []).map((tool) => ({
-      name: (tool.id ?? tool.name).split(".")[1] ?? tool.name,
-      description: tool.description,
-      params: (tool.params ?? {}) as Record<string, { type: string; description?: string; required?: boolean; options?: string[] }>,
-    })),
+    commands: (connectorTools ?? [])
+      .filter((tool) => tool.instanceId === instance.id)
+      .map((tool) => ({
+        name: tool.id.startsWith(`${instance.id}.`) ? tool.id.slice(instance.id.length + 1) : tool.name,
+        description: tool.description,
+        params: (tool.params ?? {}) as Record<string, { type: string; description?: string; required?: boolean; options?: string[] }>,
+      })),
   }));
   return { instances: out, agents: agents ?? [], tools: tools ?? [], errors };
 }

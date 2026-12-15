@@ -50,6 +50,34 @@
   ],
   "rpc": [
     {
+      "method": "folders.list",
+      "description": "List workflow folders of the workspace (flat; nest via parentId).",
+      "example": {}
+    },
+    {
+      "method": "folders.create",
+      "description": "Create a folder in a Space, optionally nested under parentId.",
+      "example": {
+        "name": "Billing",
+        "spaceId": "<space-id>"
+      }
+    },
+    {
+      "method": "folders.update",
+      "description": "Rename a folder or move it (parentId; null = Space root).",
+      "example": {
+        "id": "<folder-id>",
+        "name": "Renamed"
+      }
+    },
+    {
+      "method": "folders.delete",
+      "description": "Delete a folder and its sub-folders; contained workflows move to the Space root.",
+      "example": {
+        "id": "<folder-id>"
+      }
+    },
+    {
       "method": "workflows.list",
       "description": "List workflows of the workspace (newest first) with their draft definitions.",
       "example": {}
