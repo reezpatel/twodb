@@ -73,13 +73,27 @@ function SidebarTreeItem({
         actions={item.actions}
         actionsPinned={item.actionsPinned}
         onRename={item.onRename ? (label) => item.onRename?.(label, item) : undefined}
+        autoEdit={item.autoEdit}
+        onEditEnd={item.onEditEnd}
+        onDelete={item.onDelete ? () => item.onDelete?.(item) : undefined}
         drop={item.dropPosition}
         title={typeof item.label === "string" ? item.label : undefined}
         rowProps={item.rowProps}
       />
-      {hasChildren && isExpanded ? (
-        <div>
-          <SidebarItemList items={item.children ?? []} activeId={activeId} onSelect={onSelect} depth={depth + 1} />
+      {hasChildren ? (
+        // Children stay mounted so the 0fr → 1fr grid-row transition can animate height; `inert` keeps them out of tab order while closed.
+        <div
+          data-slot="business-sidebar-children"
+          data-state={isExpanded ? "open" : "closed"}
+          inert={!isExpanded}
+          className={cn(
+            "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+            isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+          )}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <SidebarItemList items={item.children ?? []} activeId={activeId} onSelect={onSelect} depth={depth + 1} />
+          </div>
         </div>
       ) : null}
     </div>

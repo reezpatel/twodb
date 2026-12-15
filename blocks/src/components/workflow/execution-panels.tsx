@@ -1,9 +1,11 @@
 import * as React from "react";
-import { ArrowLeft, Ban, RotateCcw } from "lucide-react";
+import { ArrowLeft, Ban, Play, RotateCcw } from "lucide-react";
 import { Button } from "../design-elements/atoms/button/button";
 import { IconButton } from "../ui/icon-button/icon-button";
 import { JsonView } from "../ui/json/json-editor";
 import { Stack } from "../ui/layout/layout";
+import { EmptyState } from "../ui/empty-state/empty-state";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table/table";
 import { SegmentedControl } from "../ui/segmented-control/segmented-control";
 import { RunStatusBadge } from "./workflow-status";
 
@@ -116,4 +118,66 @@ function ExecutionSummary({ trigger, variables, output, footer }: ExecutionSumma
   );
 }
 
-export { ExecutionToolbar, NodeRunDetail, ExecutionSummary };
+export interface ExecutionListItem {
+  id: string;
+  status: string;
+  version: number;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  /** Human trigger label, e.g. "manual" or "webhook". */
+  trigger?: string;
+}
+
+export interface ExecutionListProps {
+  executions: ExecutionListItem[];
+  loading?: boolean;
+  activeId?: string | null;
+  onOpen: (id: string) => void;
+}
+
+function duration(start: string | null, end: string | null): string {
+  if (!start) return "—";
+  const ms = (end ? new Date(end).getTime() : Date.now()) - new Date(start).getTime();
+  if (ms < 1000) return `${Math.max(ms, 0)} ms`;
+  const s = ms / 1000;
+  return s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
+}
+
+/** Run history of one workflow: newest first, click a row to open it. */
+function ExecutionList({ executions, loading, activeId, onOpen }: ExecutionListProps) {
+  if (loading && !executions.length) return <p className="p-6 text-sm text-ink-muted">Loading executions…</p>;
+  if (!executions.length) return <EmptyState icon={<Play />} title="No executions yet" description="Run the workflow to see its history here." size="fill" />;
+  return (
+    <div className="overflow-y-auto p-4">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Execution</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Trigger</TableHead>
+            <TableHead>Version</TableHead>
+            <TableHead>Started</TableHead>
+            <TableHead className="text-right">Duration</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {executions.map((run) => (
+            <TableRow key={run.id} data-state={run.id === activeId ? "selected" : undefined} className="cursor-pointer" onClick={() => onOpen(run.id)}>
+              <TableCell className="font-mono text-xs">{run.id.slice(-8)}</TableCell>
+              <TableCell>
+                <RunStatusBadge status={run.status} />
+              </TableCell>
+              <TableCell className="capitalize text-ink-muted">{run.trigger ?? "—"}</TableCell>
+              <TableCell className="text-ink-muted">v{run.version}</TableCell>
+              <TableCell className="text-ink-muted">{new Date(run.startedAt ?? run.createdAt).toLocaleString()}</TableCell>
+              <TableCell className="text-right text-ink-muted">{duration(run.startedAt, run.finishedAt)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+export { ExecutionToolbar, NodeRunDetail, ExecutionSummary, ExecutionList };

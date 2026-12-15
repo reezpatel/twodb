@@ -66,6 +66,10 @@ export interface SidebarRowProps extends VariantProps<typeof sidebarRowVariants>
   actions?: ReactNode;
   actionsPinned?: boolean;
   onRename?: (label: string) => void;
+  /** Mount with the inline rename editor already open (e.g. a freshly created row). */
+  autoEdit?: boolean;
+  /** Fires when the inline editor closes, whether committed or cancelled. */
+  onEditEnd?: () => void;
   onDelete?: () => void;
   renameLabel?: string;
   itemLabel?: string;
@@ -120,6 +124,8 @@ function SidebarRow({
   actions,
   actionsPinned = false,
   onRename,
+  autoEdit = false,
+  onEditEnd,
   onDelete,
   renameLabel = "Rename",
   itemLabel,
@@ -128,7 +134,12 @@ function SidebarRow({
   rowProps,
 }: SidebarRowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editingState, setEditingState] = useState(autoEdit);
+  const editing = editingState;
+  const setEditing = (next: boolean) => {
+    setEditingState(next);
+    if (!next) onEditEnd?.();
+  };
   const [draft, setDraft] = useState(typeof label === "string" ? label : "");
   const accessibleLabel = itemLabel ?? (typeof label === "string" ? label : "sidebar item");
   const inputId = useId();
@@ -196,6 +207,7 @@ function SidebarRow({
         <Input
           id={inputId}
           autoFocus
+          onFocus={(event) => event.currentTarget.select()}
           size="sm"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}

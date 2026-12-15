@@ -222,6 +222,7 @@ export { WorkflowList, type WorkflowListItem, type WorkflowListProps } from "./c
 export {
   WorkflowEditorToolbar,
   WorkflowStepPalette,
+  STEP_DRAG_TYPE,
   WorkflowSidePanel,
   WorkflowErrorBar,
   type WorkflowEditorToolbarProps,
@@ -237,6 +238,9 @@ export {
   type NodeRunDetailProps,
   type NodeRunTab,
   type ExecutionSummaryProps,
+  ExecutionList,
+  type ExecutionListItem,
+  type ExecutionListProps,
 } from "./components/workflow/execution-panels";
 export { WorkflowCanvasLayout, type WorkflowCanvasLayoutProps } from "./components/workflow/workflow-editor-layout";
 export { NodeConfigPanel, InfoCard, type NodeConfigPanelProps } from "./components/workflow/node-config-panel";

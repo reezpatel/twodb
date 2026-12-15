@@ -26,6 +26,8 @@ export interface WorkflowEditorToolbarProps {
   onSave: () => void;
   onPublish: () => void;
   onRun: () => void;
+  /** Name/space are shown but not editable and the Save / Publish / Run actions are hidden (history view). */
+  readOnly?: boolean;
 }
 
 function WorkflowEditorToolbar({
@@ -41,6 +43,7 @@ function WorkflowEditorToolbar({
   onSave,
   onPublish,
   onRun,
+  readOnly = false,
 }: WorkflowEditorToolbarProps) {
   return (
     <Stack as="header" direction="row" gap="md" align="center" divider="bottom" padding="md" className="min-h-16">
@@ -54,26 +57,29 @@ function WorkflowEditorToolbar({
         className="font-semibold"
         value={name}
         onChange={(e) => onNameChange(e.target.value)}
+        readOnly={readOnly}
         aria-label="Workflow name"
       />
       <div className="w-40">
-        <Select size="sm" aria-label="Space" value={spaceId} onValueChange={onSpaceChange} options={spaces.map((s) => ({ value: s.id, label: s.name }))} />
+        <Select size="sm" aria-label="Space" disabled={readOnly} value={spaceId} onValueChange={onSpaceChange} options={spaces.map((s) => ({ value: s.id, label: s.name }))} />
       </div>
       <Badge>
         Draft v{draftVersion}
         {publishedVersion ? ` · Published v${publishedVersion}` : ""}
       </Badge>
-      <Stack direction="row" gap="sm" className="ml-auto">
-        <Button variant="secondary" disabled={busy} onClick={onSave}>
-          <Save /> Save
-        </Button>
-        <Button variant="secondary" onClick={onPublish}>
-          <Send /> Publish
-        </Button>
-        <Button onClick={onRun}>
-          <Play /> Run
-        </Button>
-      </Stack>
+      {readOnly ? null : (
+        <Stack direction="row" gap="sm" className="ml-auto">
+          <Button variant="secondary" disabled={busy} onClick={onSave}>
+            <Save /> Save
+          </Button>
+          <Button variant="secondary" onClick={onPublish}>
+            <Send /> Publish
+          </Button>
+          <Button onClick={onRun}>
+            <Play /> Run
+          </Button>
+        </Stack>
+      )}
     </Stack>
   );
 }
@@ -88,15 +94,33 @@ const STEP_TYPES: { type: Exclude<WorkflowNodeKind, "trigger">; label: string; i
   { type: "output", label: "Output", icon: WorkflowIcon },
 ];
 
-function WorkflowStepPalette({ onAdd }: { onAdd: (type: Exclude<WorkflowNodeKind, "trigger">) => void }) {
+/** MIME type carried by a palette drag; the canvas reads it on drop. */
+const STEP_DRAG_TYPE = "application/x-workflow-step";
+
+/** Palette of step types. Drag one onto the canvas to place it; `onAdd` additionally enables click-to-add. */
+function WorkflowStepPalette({ onAdd }: { onAdd?: (type: Exclude<WorkflowNodeKind, "trigger">) => void }) {
   return (
     <Sidebar
       title="Add step"
       defaultWidth={160}
       minWidth={160}
       maxWidth={240}
-      items={STEP_TYPES.map(({ type, label, icon: Icon }) => ({ id: type, label, icon: <Icon />, onSelect: () => onAdd(type) }))}
-      footer={<p className="px-1 text-xs leading-5 text-ink-muted">Drag between handles to connect steps. Select a step to configure its input and output.</p>}
+      items={STEP_TYPES.map(({ type, label, icon: Icon }) => ({
+        id: type,
+        label,
+        icon: <Icon />,
+        onSelect: onAdd ? () => onAdd(type) : undefined,
+        rowProps: {
+          draggable: true,
+          title: `Drag ${label} onto the canvas`,
+          className: "cursor-grab active:cursor-grabbing",
+          onDragStart: (event: React.DragEvent) => {
+            event.dataTransfer.setData(STEP_DRAG_TYPE, type);
+            event.dataTransfer.effectAllowed = "copy";
+          },
+        },
+      }))}
+      footer={<p className="px-1 text-xs leading-5 text-ink-muted">Drag a step onto the canvas, then drag between handles to connect steps. Select a step to configure it.</p>}
     />
   );
 }
@@ -120,4 +144,4 @@ function WorkflowErrorBar({ children }: { children: React.ReactNode }) {
   );
 }
 
-export { WorkflowEditorToolbar, WorkflowStepPalette, WorkflowSidePanel, WorkflowErrorBar };
+export { STEP_DRAG_TYPE, WorkflowEditorToolbar, WorkflowStepPalette, WorkflowSidePanel, WorkflowErrorBar };

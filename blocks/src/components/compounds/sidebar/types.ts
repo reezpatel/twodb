@@ -50,6 +50,11 @@ export interface SidebarItem {
   actionsPinned?: boolean;
   /** Enables the row's built-in inline rename editor. */
   onRename?: (label: string, item: SidebarItem) => void;
+  /** Open the inline rename editor on mount. */
+  autoEdit?: boolean;
+  onEditEnd?: () => void;
+  /** Adds Delete to the row's built-in menu (alongside Rename when `onRename` is set). */
+  onDelete?: (item: SidebarItem) => void;
   renameLabel?: string;
   dropPosition?: SidebarDropPosition;
   /** Drag/drop and other integration props are forwarded to the row container. */
