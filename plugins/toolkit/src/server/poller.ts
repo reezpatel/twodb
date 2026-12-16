@@ -44,7 +44,7 @@ export function startPoller(
           ),
           Effect.tapError((error) =>
             Effect.zipRight(
-              Effect.logWarning(`poller: instance ${live.row.name} failed`, error),
+              Effect.logWarning(`poller: ${template.id} instance ${live.row.name} failed: ${(error as Error)?.message ?? String(error)}`),
               repo.instances.setHealth(live.row.workspace_id, instanceId, "error", (error as Error)?.message ?? String(error)).pipe(Effect.ignore),
             ),
           ),
@@ -75,11 +75,16 @@ export function startPoller(
       for (const row of rows) {
         if (inFlight.has(row.id)) continue;
         const template = getTemplate(row.template_id);
-        if (template?.recheckIntervalMs && row.health_status === "action_required") {
+        if (template?.recheckIntervalMs && row.health_status === "action_required" && !template.pollWhenActionRequired) {
           const checkedAt = row.health_checked_at ? new Date(row.health_checked_at).getTime() : 0;
           if (nowMs - checkedAt >= template.recheckIntervalMs) {
             inFlight.add(row.id);
-            work.push(Effect.ensuring(recheckOne(row.id), Effect.sync(() => inFlight.delete(row.id))));
+            work.push(
+              Effect.ensuring(
+                recheckOne(row.id),
+                Effect.sync(() => inFlight.delete(row.id)),
+              ),
+            );
           }
           continue;
         }
@@ -87,7 +92,12 @@ export function startPoller(
         if (nowMs - (lastRun.get(row.id) ?? 0) < template.pollIntervalMs) continue;
         lastRun.set(row.id, nowMs);
         inFlight.add(row.id);
-        work.push(Effect.ensuring(runOne(row.id), Effect.sync(() => inFlight.delete(row.id))));
+        work.push(
+          Effect.ensuring(
+            runOne(row.id),
+            Effect.sync(() => inFlight.delete(row.id)),
+          ),
+        );
       }
       if (work.length) yield* Effect.all(work, { concurrency: 4 });
     });
@@ -104,4 +114,3 @@ export function startPoller(
     return yield* Effect.forkDaemon(loop);
   });
 }
-

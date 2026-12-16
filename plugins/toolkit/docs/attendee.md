@@ -7,13 +7,20 @@ all bot API calls go through Dispatch's runner proxy.
 ## Configuration
 
 1. Select an online runner with a working **Docker or Podman** daemon. The ephemeral
-   bot launcher needs the Docker-compatible API socket, not just the CLI.
+   bot launcher needs the Docker-compatible API socket, not just the CLI. The runner
+   also needs `ss` and `curl` for loopback preflight/readiness checks.
 2. Choose **TwoDB managed recording storage** or **external S3-compatible storage**.
 3. Optionally configure the API/PostgreSQL/Redis loopback ports, concurrent bot limit,
    bot memory and maximum uptime, and a Deepgram API key. Transcription can be disabled
    per bot when no provider key is configured.
 4. Save the instance and invoke its `start` tool. Provisioning is a Dispatch job; poll
    `get_status` until it is running. Saving does not implicitly migrate a storage backend.
+   Saving also does not contact the Attendee API: an unprovisioned instance reports
+   `action_required` rather than treating the missing API as a 502.
+5. Use distinct, unused loopback ports for each Attendee instance and any other local
+   PostgreSQL/Redis installation. External S3 buckets must already exist and be reachable
+   with the configured recording-scoped credentials; the connector does not create them.
+   The selected Attendee image must be pullable or already present on the runner.
 
 Managed storage is issued by Console per workspace and connector instance. Its derived
 S3 credentials cannot access another instance's prefix or the master bucket. Deleting the
@@ -30,9 +37,15 @@ scope path.
 
 - PostgreSQL data and generated project/API/encryption secrets persist across updates.
 - The pinned Attendee application tree is extracted from the selected image for the
-  stock ephemeral launcher to mount into each isolated bot container.
+  stock ephemeral launcher to mount into each isolated bot container. It is kept
+  separate from the `0600` credential file and read-only in application services.
 - The private API uses Gunicorn on `127.0.0.1`; scheduled-bot processing, background
-  worker and ephemeral launcher run as separate services.
+  worker and ephemeral launcher run as separate services. Static files use a writable
+  temporary directory. Only the launcher gets the Docker-compatible socket; on rootless
+  Podman it uses container-root mapped to the runner's unprivileged user namespace.
+- Service arguments are fingerprinted along with configuration so port or runtime
+  changes restart affected services. Volumes and reconciliations are idempotent on
+  both Docker and Podman.
 - Bot memory defaults to 2 GiB, CPU quota to one CPU, concurrency to two and maximum
   runtime to four hours.
 - `stop` stops application services but retains the project database and recordings.

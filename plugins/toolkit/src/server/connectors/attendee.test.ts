@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { attendeeRequest, AttendeeError, publicBot, publicPage } from "./attendee-api.js";
 import { attendeeTemplate, resolveAttendee, ATTENDEE_IMAGE } from "./attendee.js";
 import { attendeeEnsureScript, attendeeStatusScript, deploymentEnv } from "./attendee-provision.js";
-import type { ConnectorHost, ConnectorRuntime } from "./types.js";
+import { ActionRequiredError, type ConnectorHost, type ConnectorRuntime } from "./types.js";
 import type { AttendeePollState } from "./attendee-poller.js";
 
 const config = () =>
@@ -76,7 +76,7 @@ void describe("Attendee connector", () => {
       if (method === "proxy.http") return { status: 201, bodyBase64: Buffer.from(JSON.stringify(bot)).toString("base64") };
       return {};
     });
-    const rt = { config: config(), host: h.value } as ConnectorRuntime;
+    const rt = { config: config(), host: h.value, getState: async () => ({ provisionedAt: "2026-01-01T00:00:00Z" }) } as ConnectorRuntime;
     await assert.rejects(
       attendeeTemplate.execute("create_bot", { meetingUrl: bot.meeting_url, botName: "Recorder" }, rt),
       (error) => error instanceof AttendeeError && error.status === 409,
@@ -98,7 +98,11 @@ void describe("Attendee connector", () => {
   void it("checks scheduled state before deletion", async () => {
     const h = host(() => ({ status: 200, bodyBase64: Buffer.from(JSON.stringify({ ...bot, state: "ended" })).toString("base64") }));
     await assert.rejects(
-      attendeeTemplate.execute("delete_scheduled_bot", { botId: "bot_a" }, { config: config(), host: h.value } as ConnectorRuntime),
+      attendeeTemplate.execute("delete_scheduled_bot", { botId: "bot_a" }, {
+        config: config(),
+        host: h.value,
+        getState: async () => ({ provisionedAt: "2026-01-01T00:00:00Z" }),
+      } as ConnectorRuntime),
       /Only a scheduled bot/,
     );
     assert.equal(h.calls.length, 1);
@@ -107,7 +111,30 @@ void describe("Attendee connector", () => {
   void it("rejects malformed IDs and external storage URLs before contacting a runner", () => {
     assert.throws(() => resolveAttendee({ ...config(), externalBucket: "" }), /External storage needs/);
     const bad = { ...config(), externalEndpoint: "https://key:secret@s3.example" };
-    assert.throws(() => resolveAttendee(bad), /External storage endpoint/);
+    assert.throws(() => resolveAttendee({ ...config(), dbPort: "18080" }), /ports must be distinct/);
+  });
+
+  void it("requires start before API tools and reports missing services without an API call", async () => {
+    const h = host((method) => {
+      assert.equal(method, "exec.run");
+      return { stdout: JSON.stringify({ state: "partial", runtime: "podman", services: "api:missing" }), exitCode: 0 };
+    });
+    const rt = {
+      config: config(),
+      host: h.value,
+      getState: async () => null,
+      setState: async () => {},
+      setStatus: async () => {},
+    } as unknown as ConnectorRuntime;
+    await assert.rejects(attendeeTemplate.execute("list_bots", {}, rt), (error) => error instanceof ActionRequiredError && error.status === 409);
+    const status = (await attendeeTemplate.execute("get_status", {}, rt)) as any;
+    assert.equal(status.deployment.state, "partial");
+    assert.equal(status.project.reachable, false);
+    assert.equal(status.action, "Run attendee_start to provision this Attendee deployment");
+    assert.deepEqual(
+      h.calls.map((call) => call.method),
+      ["exec.run"],
+    );
   });
 
   void it("maps API failures without dumping a request body or secret", async () => {
@@ -179,6 +206,10 @@ void describe("Attendee connector", () => {
     assert.match(attendeeEnsureScript, /BOT_MAX_EXECUTION_SECONDS/);
     assert.match(attendeeEnsureScript, /bot_launcher_vm/);
     assert.doesNotMatch(attendeeEnsureScript, /0\.0\.0\.0/);
+    assert.match(attendeeEnsureScript, /LAUNCHER_USER=root/);
+    assert.match(attendeeEnsureScript, /--user \"\$LAUNCHER_USER\"/);
+    assert.match(attendeeEnsureScript, /volume inspect/);
+    assert.match(attendeeEnsureScript, /loopback port \$candidate is already in use/);
     assert.ok(attendeeStatusScript.includes("state=partial"));
     const env = deploymentEnv(resolveAttendee(config()));
     assert.equal(env.ATTENDEE_S3_BUCKET, "recordings");
