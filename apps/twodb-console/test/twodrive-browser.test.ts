@@ -17,15 +17,14 @@ const byLabel = (page: Page, label: string) => page.getByLabel(label, { exact: t
 
 describe("TwoDrive microfrontend in Chromium", { skip: !enabled }, () => {
   it(
-    "mounts the built UI, adds a local backend + virtual storage, uploads, renames, trashes, restores and creates an access key",
+    "mounts the built UI with automatic Console storage, adds a virtual drive, uploads, renames, trashes, restores and creates an access key",
     { timeout: 240_000 },
     async () => {
       const executablePath = process.env.CHROMIUM_PATH;
       assert.ok(executablePath, "Set CHROMIUM_PATH");
       const root = path.resolve(import.meta.dirname, "../../..");
       const workDir = await fs.mkdtemp("/tmp/twodb-twodrive-browser-");
-      const localRoot = path.join(workDir, "local-backend");
-      await fs.mkdir(localRoot, { recursive: true });
+
       const port = await new Promise<number>((resolve, reject) => {
         const server = net.createServer();
         server.once("error", reject);
@@ -83,7 +82,16 @@ describe("TwoDrive microfrontend in Chromium", { skip: !enabled }, () => {
         browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
         const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
         const errors: string[] = [];
-        page.on("pageerror", (error) => errors.push(String(error)));
+        page.on("pageerror", (error) => {
+          errors.push(String(error));
+          console.error("TwoDrive browser page error:", String(error));
+        });
+        page.on("response", (response) => {
+          if (response.status() >= 400) console.error("TwoDrive browser response:", response.status(), response.url());
+        });
+        page.on("console", (message) => {
+          if (message.type() === "error") console.error("TwoDrive browser console:", message.text());
+        });
         const cdp = await page.context().newCDPSession(page);
         await cdp.send("WebAuthn.enable");
         await cdp.send("WebAuthn.addVirtualAuthenticator", {
@@ -97,42 +105,71 @@ describe("TwoDrive microfrontend in Chromium", { skip: !enabled }, () => {
 
         // --- the plugin mounts inside the console shell with its own styles --------------------------------
         await page.goto(`http://localhost:${port}${route}`, { waitUntil: "networkidle" });
-        await page.locator(".twodrive-plugin").waitFor({ timeout: 20_000 });
+        await page
+          .locator(".plugin-outlet")
+          .waitFor({ timeout: 20_000 })
+          .catch(async (error) => {
+            console.error("TwoDrive mount diagnostics:", { url: page.url(), body: await page.locator("body").innerText(), logs: logs.slice(-10000) });
+            await page.screenshot({ path: "/tmp/twodrive-storage-mount-failure.png", fullPage: true });
+            throw error;
+          });
         assert.equal(await page.locator(`link[data-twodb-plugin="${staged.pluginId}"]`).count(), 1);
-        await page.getByText("No backends yet — add an S3 bucket or local path in Settings.").waitFor({ timeout: 10_000 });
-        await page.getByText("No virtual storage selected").waitFor({ timeout: 10_000 });
-        const pluginBox = await page.locator(".twodrive-plugin").boundingBox();
+        await page
+          .locator(".plugin-outlet aside")
+          .getByRole("button", { name: /Console storage/ })
+          .waitFor({ timeout: 20_000 });
+        await page.getByText("Console storage", { exact: true }).first().waitFor({ timeout: 10_000 });
+        await page.getByLabel("Default for app files", { exact: true }).waitFor({ timeout: 10_000 });
+        const pluginBox = await page.locator(".plugin-outlet").boundingBox();
         assert.ok(pluginBox && pluginBox.width > 1000 && pluginBox.height > 500, "the plugin fills the console main area");
 
-        // --- settings: add a local backend through the dialog -----------------------------------------------
-        await page.locator(".twodrive-plugin").getByRole("button", { name: "Manage storage" }).click();
-        await page.getByRole("button", { name: "Backend", exact: true }).click();
-        await page.getByRole("dialog").waitFor({ timeout: 5_000 });
-        await byLabel(page, "Name").fill("Browser Disk");
-        await page.getByRole("dialog").getByRole("button", { name: "Local path" }).click();
-        await byLabel(page, "Root path").fill(localRoot);
-        await page.getByRole("button", { name: "Test & save" }).click();
-        await page.getByRole("dialog").waitFor({ state: "detached", timeout: 15_000 });
-        await page.getByText("browser disk", { exact: true }).first().waitFor({ timeout: 10_000 });
+        // --- settings: Console S3 is automatic, with no backend configuration ------------------------------
+        await page.locator(".plugin-outlet").getByRole("button", { name: "Manage storage" }).click();
+        await page.getByText("Console-managed storage", { exact: true }).waitFor();
+        assert.equal(await page.getByRole("button", { name: "Backend", exact: true }).count(), 0);
 
-        // --- a virtual storage, set as the default for app files ------------------------------------------
+        // --- another virtual storage needs only a name -----------------------------------------------------
         await page.getByRole("button", { name: "Virtual storage" }).click();
         await page.getByRole("dialog").waitFor({ timeout: 5_000 });
         await byLabel(page, "Name").fill("Drive");
-        await page.getByLabel("Backend", { exact: true }).selectOption({ label: "browser disk (local)" });
-        await page.getByRole("switch").click();
-        await page.getByRole("button", { name: "Create", exact: true }).click();
+        assert.equal(await page.getByLabel("Backend", { exact: true }).count(), 0);
+        await page.getByRole("button", { name: "Create storage", exact: true }).click();
         await page.getByRole("dialog").waitFor({ state: "detached", timeout: 15_000 });
-        await page.locator(".twodrive-plugin aside").getByRole("button", { name: /Drive/ }).waitFor({ timeout: 10_000 });
-        assert.equal(await page.locator(".twodrive-plugin aside svg.fill-amber-400").count(), 1, "the default star shows in the sidebar");
+        await page.locator(".plugin-outlet aside").getByRole("button", { name: /Drive/ }).waitFor({ timeout: 10_000 });
+        assert.equal(await page.getByLabel("Default for app files", { exact: true }).count(), 1, "Console storage remains the default");
 
         // --- explorer: upload a file, it appears; rename it ------------------------------------------------------
-        await page.locator(".twodrive-plugin aside").getByRole("button", { name: /Drive/ }).click();
+        await page.locator(".plugin-outlet aside").getByRole("button", { name: /Drive/ }).click();
         await page.getByText("Empty folder — upload a file or create one with an app.").waitFor({ timeout: 10_000 });
         await page.locator("input[type=file]").setInputFiles({ name: "hello.txt", mimeType: "text/plain", buffer: Buffer.from("hello from chromium") });
         await page.getByRole("status").filter({ hasText: "Uploaded 1 file(s)" }).waitFor({ timeout: 15_000 });
         await page.getByRole("cell", { name: "hello.txt", exact: true }).waitFor({ timeout: 10_000 });
-        assert.equal(await fs.readFile(path.join(localRoot, "drive/hello.txt"), "utf8"), "hello from chromium", "the upload reached the backend");
+        const downloaded = await page.evaluate(async () => {
+          const session = await fetch("/api/session", { credentials: "include" }).then((response) => response.json());
+          const tree = await fetch(`/api/plugins/${location.pathname.split("/")[1]}/backends.list`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ workspaceId: session.workspaces[0].workspace_id, spaceIds: [], allSpaces: true, payload: {} }),
+          }).then((response) => response.json());
+          const storage = tree.value.storages.find((item: { name: string }) => item.name === "Drive");
+          const backend = tree.value.backends.find((item: { id: string }) => item.id === storage.backendId);
+          if (backend.config.provider !== "console") throw new Error("New virtual storage did not use Console-managed S3");
+          const response = await fetch(`/api/plugins/${location.pathname.split("/")[1]}/entries.download`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              workspaceId: session.workspaces[0].workspace_id,
+              spaceIds: [],
+              allSpaces: true,
+              payload: { storageId: storage.id, path: "hello.txt" },
+            }),
+          });
+          if (!response.ok) throw new Error("Unable to download the uploaded file from Console-managed storage");
+          return (await response.json()).value.contentBase64;
+        });
+        assert.equal(Buffer.from(downloaded, "base64").toString(), "hello from chromium", "the upload reached Console-managed S3");
         page.once("dialog", (d) => d.accept("renamed.txt"));
         await page.getByRole("button", { name: "Rename" }).click();
         await page.getByRole("cell", { name: "renamed.txt", exact: true }).waitFor({ timeout: 10_000 });
@@ -144,15 +181,15 @@ describe("TwoDrive microfrontend in Chromium", { skip: !enabled }, () => {
         page.once("dialog", (d) => d.accept());
         await page.getByRole("row").filter({ hasText: "renamed.txt" }).getByRole("button", { name: "Delete", exact: true }).click();
         await page.getByRole("cell", { name: "renamed.txt", exact: true }).waitFor({ state: "detached", timeout: 10_000 });
-        await page.locator(".twodrive-plugin aside").getByRole("button", { name: "Trash" }).click();
+        await page.locator(".plugin-outlet aside").getByRole("button", { name: "Trash" }).click();
         await page.getByRole("heading", { name: "Trash — Drive" }).waitFor({ timeout: 10_000 });
         await page.getByRole("button", { name: "Restore" }).click();
         await page.getByText("Trash is empty.").waitFor({ timeout: 10_000 });
-        await page.locator(".twodrive-plugin aside").getByRole("button", { name: /Drive/ }).click();
+        await page.locator(".plugin-outlet aside").getByRole("button", { name: /Drive/ }).click();
         await page.getByRole("cell", { name: "renamed.txt", exact: true }).waitFor({ timeout: 10_000 });
 
         // --- settings: access key for the S3 surface -------------------------------------------------------------
-        await page.locator(".twodrive-plugin aside").getByRole("button", { name: "Settings" }).click();
+        await page.locator(".plugin-outlet aside").getByRole("button", { name: "Settings" }).click();
         await page.getByRole("heading", { name: /Access keys — Drive/ }).waitFor({ timeout: 10_000 });
         await page.getByPlaceholder("Label, e.g. rclone").fill("browser");
         await page.getByRole("button", { name: "New key" }).click();

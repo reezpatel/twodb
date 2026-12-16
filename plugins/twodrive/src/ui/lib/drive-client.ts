@@ -109,7 +109,7 @@ export function createDriveClient(context: ConsolePluginContext) {
       call<BackendDto>("backends.update", { id, ...patch }),
     deleteBackend: (id: string) => call<{ ok: boolean }>("backends.delete", { id }),
     testBackend: (id: string) => call<{ ok: boolean; error?: string }>("backends.test", { id }),
-    createStorage: (input: { name: string; backendId: string; prefix?: string; setAsDefault?: boolean }) => call<VirtualStorageDto>("storages.create", input),
+    createStorage: (input: { name: string; backendId?: string; prefix?: string; setAsDefault?: boolean }) => call<VirtualStorageDto>("storages.create", input),
     updateStorage: (id: string, patch: { name?: string; setAsDefault?: boolean }) => call<VirtualStorageDto>("storages.update", { id, ...patch }),
     deleteStorage: (id: string, hardDelete: boolean) => call<{ ok: boolean }>("storages.delete", { id, hardDelete }),
     setDefaultStorage: (id: string | null) => call<{ id: string | null }>("storages.setDefault", { id }),

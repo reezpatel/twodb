@@ -109,7 +109,8 @@ export class IdInput extends Schema.Class<IdInput>("IdInput")({ id: Id }) {}
 
 export class CreateStorageInput extends Schema.Class<CreateStorageInput>("CreateStorageInput")({
   name: Name,
-  backendId: Id,
+  /** Omit to use Console-managed storage; retained for API compatibility. */
+  backendId: Schema.optional(Id),
   prefix: Schema.optional(Schema.String),
   setAsDefault: Schema.optionalWith(Schema.Boolean, { default: () => false }),
 }) {}

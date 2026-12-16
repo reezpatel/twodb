@@ -48,7 +48,11 @@ function Thumbnail({ storageId, path, alt }: { storageId: string; path: string; 
       cancelled = true;
     };
   }, [client, storageId, path]);
-  return content ? <img src={thumbnailUrl(content)} alt={alt} className="h-12 w-12 rounded object-cover" loading="lazy" /> : <FileImage className="size-8 text-warning" aria-hidden />;
+  return content ? (
+    <img src={thumbnailUrl(content)} alt={alt} className="h-12 w-12 rounded object-cover" loading="lazy" />
+  ) : (
+    <FileImage className="size-8 text-warning" aria-hidden />
+  );
 }
 
 /** The main explorer scene — breadcrumbs, type tabs, search, list/grid views, recent files, uploads, per-row actions. */
@@ -106,7 +110,7 @@ export function FilesScene() {
         size="fill"
         icon={<FolderOpen />}
         title="No virtual storage selected"
-        description="Create a backend + virtual storage in Settings, then pick it in the sidebar."
+        description="Your Console-managed storage is being prepared. It will appear here automatically."
       />
     );
   }
@@ -119,12 +123,7 @@ export function FilesScene() {
     <Stack fill>
       <Page>
         <PageHeader
-          eyebrow={
-            <Breadcrumbs
-              root="Files"
-              items={crumbs.map((label, i) => ({ label, onClick: () => (i === 0 ? openFolder("") : navigateTo(i)) }))}
-            />
-          }
+          eyebrow={<Breadcrumbs root="Files" items={crumbs.map((label, i) => ({ label, onClick: () => (i === 0 ? openFolder("") : navigateTo(i)) }))} />}
           title={crumbs[crumbs.length - 1]}
           actions={
             <>
@@ -145,8 +144,16 @@ export function FilesScene() {
             </>
           }
         />
-        {toast ? <Text variant="caption" role="status" className="mb-3">{toast}</Text> : null}
-        {entriesError ? <Alert tone="danger" className="mb-3">{entriesError}</Alert> : null}
+        {toast ? (
+          <Text variant="caption" role="status" className="mb-3">
+            {toast}
+          </Text>
+        ) : null}
+        {entriesError ? (
+          <Alert tone="danger" className="mb-3">
+            {entriesError}
+          </Alert>
+        ) : null}
 
         {path === "" && recent.length > 0 && !searchActive ? <DriveRecentFiles entries={recent} /> : null}
 
@@ -206,7 +213,7 @@ export function FilesScene() {
         )}
 
         {selectedEntries.length > 0 ? (
-          <Stack direction="row" gap="sm" align="center" >
+          <Stack direction="row" gap="sm" align="center">
             <Button
               variant="secondary"
               size="sm"

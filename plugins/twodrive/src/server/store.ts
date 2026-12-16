@@ -10,6 +10,7 @@ import * as repo from "./repository.js";
 import { Secrets } from "./secrets.js";
 import { joinPath, normalizePath, pathSegments, previewTypeFor, guessMime, type StorageDriver } from "./storage/driver.js";
 import { driverFor } from "./storage/registry.js";
+import { ensureConsoleStorage } from "./console-storage.js";
 
 // The store: every operation resolves a virtual storage, maps its prefix onto the backend driver, and keeps
 // `entry` (the central table — the source of truth) in sync. Folder rows are tracked eagerly (ancestor chain),
@@ -65,7 +66,8 @@ export const resolveAppStorage = (
 ): Effect.Effect<{ resolved: Resolved; appFolder: string }, HostError | SqlError, DriverServices> =>
   Effect.gen(function* () {
     const override = yield* repo.getOverride(sql, workspaceId, appId);
-    const vsId = override?.virtual_storage_id ?? (yield* repo.getDefaultStorageId(sql, workspaceId));
+    const vsId =
+      override?.virtual_storage_id ?? (yield* repo.getDefaultStorageId(sql, workspaceId)) ?? (yield* ensureConsoleStorage(sql, workspaceId)).storageId;
     if (!vsId) return yield* fail("no_default_storage", "no default virtual storage is set and the app has no override");
     const resolved = yield* resolveStorage(sql, workspaceId, vsId).pipe(
       Effect.catchAll(() => fail("no_default_storage", "the configured virtual storage is unavailable")),

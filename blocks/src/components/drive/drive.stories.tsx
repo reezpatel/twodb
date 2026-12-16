@@ -11,7 +11,8 @@ import { Sidebar, type SidebarSectionData } from "../compounds/sidebar";
 import { Database, FolderOpen, HardDrive, Settings as SettingsIcon, Star, Trash2 } from "lucide-react";
 import { formatFileSize } from "../../lib/format";
 import { DriveToolbar, type DriveViewMode } from "./drive-toolbar";
-import { DriveAccessKeysCard, DriveBackendCard, DriveBackendDialog, DriveDefaultStorageCard, DriveOverridesCard, DriveStorageDialog } from "./drive-settings";
+import { DriveAccessKeysCard, DriveBackendCard, DriveDefaultStorageCard, DriveOverridesCard } from "./drive-settings";
+import { DriveConsoleStorageDialog } from "./drive-console-storage-dialog";
 import type { DriveBackend, DriveEntry } from "./drive-types";
 
 const meta = { title: "Blocks/Business/Drive", parameters: { layout: "fullscreen" } } satisfies Meta;
@@ -31,7 +32,7 @@ const backends: DriveBackend[] = [
     name: "minio-main",
     type: "s3",
     enabled: true,
-    summary: "twodb · http://localhost:9000",
+    summary: "Console-managed object storage",
     storages: [
       { id: "s1", name: "personal", isDefault: true, used: 5_000_000, files: 12, folders: 3 },
       { id: "s2", name: "shared", isDefault: false, used: 120_000 },
@@ -165,21 +166,17 @@ export const EmptyList: Story = {
 
 export const Settings: Story = {
   render: () => {
-    const [b, setB] = React.useState(false);
     const [s, setS] = React.useState(false);
     const storages = backends.flatMap((x) => x.storages);
     return (
       <div className="max-w-3xl p-6">
         <PageHeader
           title="Storage settings"
-          description="Backends hold bytes; virtual storages are the browsable drives carved out of them."
+          description="Console-managed storage provides the bucket automatically; virtual storages are separate browsable drives."
           actions={
             <>
               <Button variant="secondary" size="sm" onClick={() => setS(true)}>
                 Virtual storage
-              </Button>
-              <Button size="sm" onClick={() => setB(true)}>
-                Backend
               </Button>
             </>
           }
@@ -198,8 +195,7 @@ export const Settings: Story = {
           onCreate={async () => ({ accessKeyId: "AKIA999", secretAccessKey: "secret" })}
           onRevoke={() => {}}
         />
-        <DriveBackendDialog open={b} onOpenChange={setB} onSubmit={async () => true} />
-        <DriveStorageDialog open={s} onOpenChange={setS} backends={backends} onSubmit={async () => true} />
+        <DriveConsoleStorageDialog open={s} onOpenChange={setS} onSubmit={async () => true} />
       </div>
     );
   },

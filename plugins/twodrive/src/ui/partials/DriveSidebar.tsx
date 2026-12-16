@@ -44,7 +44,7 @@ export function DriveSidebar() {
       sections={sections}
       loading={treeLoading}
       error={treeError}
-      empty="No backends yet — add an S3 bucket or local path in Settings."
+      empty="Console-managed storage is being prepared."
       activeId={view === "files" ? activeStorageId : view}
       footerItems={[
         { id: "trash", label: "Trash", icon: <Trash2 />, active: view === "trash", onSelect: () => selectView("trash") },

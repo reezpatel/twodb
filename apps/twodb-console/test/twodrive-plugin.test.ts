@@ -129,6 +129,19 @@ describe("TwoDrive Effect plugin", { skip: !enabled }, () => {
           assert.equal(response.body.code, code, `${method}: ${JSON.stringify(response.body)}`);
         };
 
+        // A fresh workspace needs no backend configuration. Console-managed
+        // object storage and its default drive are provisioned on first use.
+        const initial = (await Promise.all(Array.from({ length: 4 }, () => invoke("backends.list"))))[0];
+        assert.equal(initial.backends.length, 1);
+        assert.equal(initial.backends[0].name, "console-default-storage");
+        assert.equal(initial.backends[0].type, "s3");
+        assert.deepEqual(initial.backends[0].config, { provider: "console" });
+        assert.equal(initial.storages.length, 1);
+        assert.equal(initial.storages[0].name, "Console storage");
+        assert.equal(initial.storages[0].isDefault, true);
+        assert.deepEqual(await invoke("backends.list"), initial, "automatic provisioning is idempotent");
+        const defaultDrive = initial.storages[0];
+
         // --- backends: local + Console-managed S3, secret-free config, name uniqueness --------------------
         await failsWith("backends.create", { name: "Empty path", type: "local", config: {} }, "invalid_input", 400);
         const local = await invoke("backends.create", { name: "Local Disk", type: "local", config: { rootPath: localRoot } });
@@ -156,13 +169,28 @@ describe("TwoDrive Effect plugin", { skip: !enabled }, () => {
         const drive = await invoke("storages.create", { name: "Drive", backendId: local.id, setAsDefault: true });
         assert.equal(drive.isDefault, true);
         assert.equal(drive.prefix, "drive");
-        const cloud = await invoke("storages.create", { name: "Cloud", backendId: s3.id });
+        const cloud = await invoke("storages.create", { name: "Cloud" });
+        assert.equal(cloud.backendId, initial.backends[0].id, "new drives default to Console-managed storage");
+        const secondCloud = await invoke("storages.create", { name: "Another cloud", backendId: initial.backends[0].id });
+        assert.equal(secondCloud.backendId, initial.backends[0].id);
         assert.equal(cloud.isDefault, false);
+        const secondDrive = await invoke("storages.create", { name: "Second drive", backendId: s3.id, setAsDefault: true });
+        assert.equal(secondDrive.isDefault, true);
+        const restoredDefault = await invoke("storages.setDefault", { id: defaultDrive.id });
+        assert.equal(restoredDefault.id, defaultDrive.id);
+        await invoke("storages.delete", { id: secondCloud.id });
         await failsWith("storages.create", { name: "Other", backendId: local.id, prefix: "drive" }, "name_taken", 409);
         const tree = await invoke("backends.list");
-        assert.equal(tree.backends.length, 2);
-        assert.equal(tree.storages.length, 2);
-        assert.equal(tree.storages.find((s: any) => s.id === drive.id).isDefault, true);
+        assert.equal(tree.backends.length, 3);
+        assert.equal(tree.storages.length, 4);
+        assert.equal(tree.storages.find((s: any) => s.id === defaultDrive.id).isDefault, true);
+        await invoke("storages.setDefault", { id: secondDrive.id });
+        assert.equal(
+          (await invoke("backends.list")).storages.find((s: any) => s.id === secondDrive.id).isDefault,
+          true,
+          "an existing user-selected default is preserved",
+        );
+        await invoke("storages.setDefault", { id: defaultDrive.id });
 
         // --- folders + files on the local backend ------------------------------------------------------------
         const folder = await invoke("folders.create", { storageId: drive.id, path: "docs/2026" });
@@ -247,7 +275,7 @@ describe("TwoDrive Effect plugin", { skip: !enabled }, () => {
           contentType: "application/octet-stream",
         });
         assert.equal(cloudFile.size, Buffer.byteLength(consoleFileContent));
-        const consoleObjectKey = `workspace/${workspaceId}/plugin/${pluginId}/backends/${s3.id}/cloud/bin.dat`;
+        const consoleObjectKey = `workspace/${workspaceId}/plugin/${pluginId}/backends/${cloud.backendId}/cloud/bin.dat`;
         const storedObject = await consoleS3.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET ?? "twodb", Key: consoleObjectKey }));
         assert.equal(await storedObject.Body?.transformToString(), consoleFileContent, "TwoDrive uses the console-provided bucket and scoped prefix");
         assert.equal(
@@ -264,7 +292,7 @@ describe("TwoDrive Effect plugin", { skip: !enabled }, () => {
 
         // --- app folders: default storage, per-app override, no default ----------------------------------------
         const resolved = await invoke("appFiles.resolve", { appId: "TwoMail" });
-        assert.equal(resolved.storageId, drive.id);
+        assert.equal(resolved.storageId, defaultDrive.id);
         assert.equal(resolved.folder, "twomail");
         await invoke("appFiles.put", { appId: "twomail", path: "attachments/a.txt", contentBase64: b64("mail attachment"), contentType: "text/plain" });
         assert.equal(
@@ -282,7 +310,8 @@ describe("TwoDrive Effect plugin", { skip: !enabled }, () => {
         assert.equal((await invoke("overrides.list")).overrides[0].appId, "twomail");
         await invoke("overrides.set", { appId: "twomail", storageId: null });
         await invoke("storages.setDefault", { id: null });
-        await failsWith("appFiles.resolve", { appId: "twomail" }, "no_default_storage", 409);
+        const fallback = await invoke("appFiles.resolve", { appId: "twomail" });
+        assert.equal(fallback.storageId, defaultDrive.id, "app files use the Console-managed default without a separate setup step");
         await invoke("storages.setDefault", { id: drive.id });
 
         // --- access keys + the S3-compatible surface over the API-key gateway ----------------------------------
@@ -336,6 +365,9 @@ describe("TwoDrive Effect plugin", { skip: !enabled }, () => {
         // --- storage + backend deletion rules --------------------------------------------------------------------
         await failsWith("backends.delete", { id: local.id }, "in_use", 409);
         await invoke("storages.delete", { id: cloud.id, hardDelete: true });
+        await invoke("storages.delete", { id: secondDrive.id });
+        await invoke("storages.delete", { id: drive.id });
+        await invoke("storages.setDefault", { id: defaultDrive.id });
         await assert.rejects(
           consoleS3.send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET ?? "twodb", Key: consoleObjectKey })),
           "hard delete uses console object storage",
@@ -343,7 +375,14 @@ describe("TwoDrive Effect plugin", { skip: !enabled }, () => {
         consoleS3.destroy();
         assert.equal((await invoke("backends.list")).storages.length, 1);
         await invoke("backends.delete", { id: s3.id });
-        assert.equal((await invoke("backends.list")).backends.length, 1);
+        const afterCleanup = await invoke("backends.list");
+        assert.equal(afterCleanup.backends.length, 2, "Console storage and the unused local backend remain");
+        assert.equal(
+          afterCleanup.backends.some((backend: any) => backend.id === initial.backends[0].id),
+          true,
+        );
+        assert.equal(afterCleanup.storages.length, 1);
+        assert.equal(afterCleanup.storages[0].id, defaultDrive.id);
       } finally {
         if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
         await cleanupTestWorkDir(workDir);
