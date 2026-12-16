@@ -1,18 +1,14 @@
 import { runSync } from "./sync/engine.js";
 import { chromeStore } from "./sync/chrome-store.js";
 import { remoteApi, ApiError, validateConnection } from "./api/client.js";
-import { signIn } from "./auth/console.js";
 import { getAutoSync, getConfig, getLastBase, getState, saveBackup, setAutoSync, setConfig, setLastBase, setState } from "./storage.js";
 import { emptyState, type Config, type SyncState } from "./sync/types.js";
+import { exchangeCode, hasConsolePermission } from "./auth/console.js";
+import { machineName } from "./machine.js";
 
 let running: Promise<void> | null = null;
 let rerun = false;
 let suppress = 0;
-
-export function machineName(userAgent = navigator.userAgent): string {
-  const os = /Mac/.test(userAgent) ? "Mac" : /Windows/.test(userAgent) ? "Windows" : /Linux/.test(userAgent) ? "Linux" : /CrOS/.test(userAgent) ? "ChromeOS" : "Device";
-  return `${os}-${Math.random().toString(36).slice(2, 6)}`;
-}
 
 async function setBadge(text: string) {
   await chrome.action.setBadgeText({ text });
@@ -73,10 +69,15 @@ export function registerLifecycle() {
   });
 }
 
-export async function handleMessage(message: { type: string; base?: string; value?: boolean; workspaceId?: string; apiKey?: string; workspaceName?: string }) {
-  if (message.type === "signIn") {
-    if (!message.base) throw new Error("Console URL is required");
-    const config = await signIn(message.base, machineName());
+export async function handleMessage(message: { type: string; base?: string; value?: boolean; workspaceId?: string; apiKey?: string; workspaceName?: string; authorization?: { base?: string; machine?: string; code?: string; codeVerifier?: string } }) {
+  if (message.type === "finishSignIn") {
+    const authorization = message.authorization;
+    if (!authorization?.base || !authorization.machine || !authorization.code || !authorization.codeVerifier) throw new Error("Console authorization result is required");
+    const base = authorization.base;
+    // The extension page cannot request this before launchWebAuthFlow without losing
+    // its gesture. Ask for it in a separate click only after Console has authorized.
+    if (!(await hasConsolePermission(base))) return { ok: false, error: "permission_required", needsPermission: true };
+    const config: Config = { base, machine: authorization.machine, ...(await exchangeCode(base, authorization.code, authorization.codeVerifier)) };
     await validateConnection(config);
     await setConfig(config);
     await setState(emptyState());

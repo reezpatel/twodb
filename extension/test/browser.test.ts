@@ -6,6 +6,35 @@ import { extensionBrowserHarness } from "./browser-harness.js";
 const enabled = process.env.TWODB_BROWSER_TEST === "true";
 const executablePath = process.env.CHROMIUM_PATH;
 describe("Inkeep Chrome MV3 extension", { skip: !enabled }, () => {
+  it("opens Console identity directly from Continue to Console", { timeout: 120_000 }, async () => {
+    assert.ok(executablePath);
+    const harness = await extensionBrowserHarness(executablePath, { connect: false });
+    try {
+      const { context, base, openPage } = harness;
+      const popup = await openPage("popup");
+      await popup.getByRole("textbox", { name: "Console URL" }).fill(base);
+      const identityPage = await new Promise<import("playwright-core").Page>(async (resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("Continue to Console did not open Chrome identity UI")), 10_000);
+        const opened = (page: import("playwright-core").Page) => {
+          const url = new URL(page.url());
+          if (url.origin !== new URL(base).origin || url.pathname !== "/authorize") return;
+          clearTimeout(timer);
+          context.off("page", opened);
+          resolve(page);
+        };
+        context.on("page", opened);
+        try { await popup.getByRole("button", { name: "Continue to Console" }).click({ timeout: 5_000 }); }
+        catch (error) { clearTimeout(timer); context.off("page", opened); reject(error); }
+      });
+      await identityPage.waitForLoadState("domcontentloaded");
+      assert.equal(new URL(identityPage.url()).pathname, "/authorize");
+      assert.equal(new URL(identityPage.url()).searchParams.get("redirect_uri"), `https://${harness.extensionId}.chromiumapp.org/`);
+      assert.match(new URL(identityPage.url()).searchParams.get("code_challenge")!, /^[A-Za-z0-9_-]{43}$/);
+      assert.equal(await popup.getByText(/This function must be called during a user gesture/i).count(), 0);
+      await popup.screenshot({ path: "/tmp/inkeep-extension-console-sign-in.png" });
+    } finally { await harness.close(); }
+  });
+
   it("loads the packaged UI, syncs, saves and survives worker restart", { timeout: 120_000 }, async () => {
     assert.ok(executablePath);
     const harness = await extensionBrowserHarness(executablePath);

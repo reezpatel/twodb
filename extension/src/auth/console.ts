@@ -2,10 +2,22 @@ import { normalizeBase } from "../api/client.js";
 import type { Config } from "../sync/types.js";
 
 export type Identity = Pick<typeof chrome.identity, "getRedirectURL" | "launchWebAuthFlow">;
+export type ExtensionPermissions = Pick<typeof chrome.permissions, "contains" | "request">;
+
 const b64url = (value: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+/** Generate the verifier before the click so the identity launch needs no asynchronous setup. */
+export function pkceVerifier(): string {
+  return b64url(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+export async function pkceChallenge(verifier: string): Promise<string> {
+  return b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+}
+
 export async function pkcePair() {
-  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
-  return { verifier, challenge: b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))) };
+  const verifier = pkceVerifier();
+  return { verifier, challenge: await pkceChallenge(verifier) };
 }
 
 export function authorizationUrl(base: string, input: { challenge: string; redirectUri: string; name: string }) {
@@ -27,6 +39,7 @@ export function authorizationCode(done: string | undefined | null, expectedRedir
   return code;
 }
 
+/** Runs in the worker: extension pages have no CORS access to this endpoint. */
 export async function exchangeCode(base: string, code: string, verifier: string): Promise<Omit<Config, "base" | "machine">> {
   const res = await fetch(`${normalizeBase(base)}/api/public-client/exchange`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, codeVerifier: verifier }),
@@ -36,21 +49,59 @@ export async function exchangeCode(base: string, code: string, verifier: string)
   return { apiKey: body.apiKey, workspaceId: body.workspace.id, workspaceName: body.workspace.name, userName: body.user.name };
 }
 
-/** Chrome identity opens only the Console; the resulting scoped key is returned through S256 PKCE. */
-export async function ensureConsolePermission(base: string): Promise<void> {
-  const origin = `${new URL(normalizeBase(base)).origin}/*`;
-  if (!(await chrome.permissions.contains({ origins: [origin] }))) {
-    const granted = await chrome.permissions.request({ origins: [origin] });
-    if (!granted) throw new Error("Inkeep needs access to your Console URL to sync bookmarks");
-  }
+export async function hasConsolePermission(base: string, permissions: Pick<typeof chrome.permissions, "contains"> = chrome.permissions): Promise<boolean> {
+  return permissions.contains({ origins: [consoleOrigin(base)] });
 }
 
-export async function signIn(base: string, machine: string, identity: Identity = chrome.identity): Promise<Config> {
-  base = normalizeBase(base);
-  await ensureConsolePermission(base);
-  const { verifier, challenge } = await pkcePair();
+/** A permission prompt consumes a gesture too, so this has its own explicit button. */
+export async function allowConsoleAccess(base: string, permissions: ExtensionPermissions = chrome.permissions): Promise<void> {
+  const origin = consoleOrigin(base);
+  // Start both operations before awaiting either: request() must see this click's gesture.
+  const current = permissions.contains({ origins: [origin] });
+  const requested = permissions.request({ origins: [origin] });
+  const [alreadyGranted, requestedGranted] = await Promise.allSettled([current, requested]);
+  if ((alreadyGranted.status === "fulfilled" && alreadyGranted.value) || (requestedGranted.status === "fulfilled" && requestedGranted.value)) return;
+  if (requestedGranted.status === "rejected") throw requestedGranted.reason;
+  if (alreadyGranted.status === "rejected") throw alreadyGranted.reason;
+  throw new Error("Inkeep needs access to your Console URL to sync bookmarks");
+}
+
+export function consoleOrigin(base: string): string {
+  return `${new URL(normalizeBase(base)).origin}/*`;
+}
+
+export interface ConsoleAuthorization {
+  base: string;
+  machine: string;
+  code: string;
+  codeVerifier: string;
+}
+
+export interface PreparedSignIn {
+  /**
+   * The identity call is deliberately outside the returned promise's continuations.
+   * Call this method synchronously in the button's click/submit event handler.
+   */
+  launch(identity?: Identity): Promise<ConsoleAuthorization>;
+}
+
+/** Prepare during UI initialization or field editing, never in the sign-in event handler. */
+export async function prepareSignIn(base: string, machine: string, identity: Pick<Identity, "getRedirectURL"> = chrome.identity): Promise<PreparedSignIn> {
+  const normalized = normalizeBase(base);
   const redirectUri = identity.getRedirectURL();
-  const done = await identity.launchWebAuthFlow({ url: authorizationUrl(base, { challenge, redirectUri, name: `inkeep-extension@${machine}` }), interactive: true });
-  const code = authorizationCode(done, redirectUri);
-  return { base, machine, ...(await exchangeCode(base, code, verifier)) };
+  const { verifier, challenge } = await pkcePair();
+  const url = authorizationUrl(normalized, { challenge, redirectUri, name: `inkeep-extension@${machine}` });
+  return {
+    launch(launcher: Identity = chrome.identity): Promise<ConsoleAuthorization> {
+      // Do not add an await, worker message, permission request, or other async work here.
+      // Chrome checks this call against the original trusted user gesture.
+      const flow = launcher.launchWebAuthFlow({ url, interactive: true });
+      return flow.then((done) => ({
+        base: normalized,
+        machine,
+        code: authorizationCode(done, redirectUri),
+        codeVerifier: verifier,
+      }));
+    },
+  };
 }
