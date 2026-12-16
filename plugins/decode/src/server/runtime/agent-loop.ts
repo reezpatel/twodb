@@ -924,6 +924,13 @@ async function buildContext(
     systemParts.push(
       `You also have a Linux machine (runner ${session.runner}, working directory ${session.directory}) reachable through your tools. Reach for tools only when the task needs a machine: running code, reading or writing files, fetching data. Paths are relative to the working directory.`,
     );
+  } else if (session.type === "zia") {
+    systemParts.push(
+      "You are Zia, the workspace's resident assistant. You talk with the people of this space in one long-running conversation. Answer directly when you can; use your tools when the task needs them.",
+    );
+    systemParts.push(
+      `You have access to every tool configured in this workspace (MCP servers, connectors and TwoDB apps) through list_tools / search_tool / describe_tool / call_tool and the TwoDB app tools, regardless of space. You also have a Linux machine (runner ${session.runner}, working directory ${session.directory}).`,
+    );
   } else {
     systemParts.push("You are an expert coding agent operating on a remote machine via tools.");
     systemParts.push(`Working directory: ${session.directory} on runner ${session.runner}. Use relative paths from there.`);

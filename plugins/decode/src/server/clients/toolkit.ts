@@ -41,27 +41,34 @@ export interface ToolkitAgent {
   description: string | null;
 }
 
-const spaces = (spaceId: string | null) => (spaceId ? { spaceIds: [spaceId] } : {});
+/** An agent as seen by toolkit. Zia agents are `unrestricted`: toolkit skips the agent/space allow-lists for them. */
+export type AgentRef = string | { id: string; unrestricted?: boolean };
+export const agentRef = (agent: { id: string; type: string }): AgentRef => (agent.type === "zia" ? { id: agent.id, unrestricted: true } : agent.id);
+
+const who = (agent: AgentRef, spaceId: string | null) =>
+  typeof agent === "string"
+    ? { agentId: agent, ...(spaceId ? { spaceIds: [spaceId] } : {}) }
+    : { agentId: agent.id, ...(agent.unrestricted ? { unrestricted: true } : spaceId ? { spaceIds: [spaceId] } : {}) };
 
 export function createToolkitClient(bridge: Bridge) {
   const call = <T>(method: string, payload: unknown) => bridge("toolkit", method, payload) as Promise<T>;
   return {
     /** Tools visible to THIS agent in THIS space (toolkit filters). */
-    listTools: (_workspaceId: string, agentId: string, spaceId: string | null) => call<ToolkitTool[]>("tools.list", { agentId, ...spaces(spaceId) }),
+    listTools: (_workspaceId: string, agent: AgentRef, spaceId: string | null) => call<ToolkitTool[]>("tools.list", who(agent, spaceId)),
 
     /** Call a tool by its agent-facing NAME. Toolkit validates params + access. */
-    async invokeTool(_workspaceId: string, agentId: string, spaceId: string | null, toolName: string, params: Record<string, unknown>): Promise<unknown> {
-      return (await call<{ output: unknown }>("tools.invoke", { toolId: toolName, params, agentId, ...spaces(spaceId) })).output;
+    async invokeTool(_workspaceId: string, agent: AgentRef, spaceId: string | null, toolName: string, params: Record<string, unknown>): Promise<unknown> {
+      return (await call<{ output: unknown }>("tools.invoke", { toolId: toolName, params, ...who(agent, spaceId) })).output;
     },
 
-    twodbApps: (_w: string, agentId: string, spaceId: string | null) =>
-      call<Array<{ slug: string; name: string; tools: number }>>("twodb.apps", { agentId, ...spaces(spaceId) }),
-    twodbAppTools: (_w: string, agentId: string, spaceId: string | null, app: string) =>
-      call<Array<{ name: string; method: string; description: string }>>("twodb.appTools", { app, agentId, ...spaces(spaceId) }),
-    twodbAppTool: (_w: string, agentId: string, spaceId: string | null, app: string, tool: string) =>
-      call<TwodbTool>("twodb.appTool", { app, tool, agentId, ...spaces(spaceId) }),
-    async twodbInvoke(_w: string, agentId: string, spaceId: string | null, app: string, tool: string, params: Record<string, unknown>): Promise<unknown> {
-      return (await call<{ output: unknown }>("twodb.invoke", { app, tool, agentId, params, ...spaces(spaceId) })).output;
+    twodbApps: (_w: string, agent: AgentRef, spaceId: string | null) =>
+      call<Array<{ slug: string; name: string; tools: number }>>("twodb.apps", who(agent, spaceId)),
+    twodbAppTools: (_w: string, agent: AgentRef, spaceId: string | null, app: string) =>
+      call<Array<{ name: string; method: string; description: string }>>("twodb.appTools", { app, ...who(agent, spaceId) }),
+    twodbAppTool: (_w: string, agent: AgentRef, spaceId: string | null, app: string, tool: string) =>
+      call<TwodbTool>("twodb.appTool", { app, tool, ...who(agent, spaceId) }),
+    async twodbInvoke(_w: string, agent: AgentRef, spaceId: string | null, app: string, tool: string, params: Record<string, unknown>): Promise<unknown> {
+      return (await call<{ output: unknown }>("twodb.invoke", { app, tool, ...who(agent, spaceId), params })).output;
     },
 
     /** Enabled, healthy instances of a connector template (e.g. "doc-converter") in the workspace. */
