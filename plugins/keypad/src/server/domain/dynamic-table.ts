@@ -61,6 +61,15 @@ export const createDynamicTable = (client: SqlClient, databaseId: string) =>
       record_id uuid primary key references database_record(id) on delete cascade
     )`);
 
+/**
+ * Serializes database creation with structural writes to database_record.
+ * SHARE ROW EXCLUSIVE conflicts with itself and with the ROW EXCLUSIVE lock taken by inserts,
+ * updates and deletes. Acquiring it before inserting the database row gives concurrent foreign-key
+ * DDL and record writes a consistent lock order, preventing deadlocks. Reacquiring it in the same
+ * transaction is harmless.
+ */
+export const lockDatabaseStructure = (client: SqlClient) => client`lock table database_record in share row exclusive mode`;
+
 export const dropDynamicTable = (client: SqlClient, databaseId: string) => client.unsafe(`drop table if exists ${tableSql(databaseId)}`);
 
 export function addColumn(client: SqlClient, databaseId: string, fieldId: string, type: FieldType) {

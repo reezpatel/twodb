@@ -19,7 +19,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch {
     /* non-JSON */
   }
-  if (!response.ok) throw new ApiError(response.status, typeof body?.error === "string" ? body.error : "request_failed", body?.message ?? body?.error ?? `Request failed (${response.status})`);
+  if (!response.ok)
+    throw new ApiError(
+      response.status,
+      typeof body?.error === "string" ? body.error : "request_failed",
+      body?.message ?? body?.error ?? `Request failed (${response.status})`,
+    );
   return body as T;
 }
 
@@ -110,3 +115,21 @@ export const storageApi = {
   },
 };
 
+// --- Shell preferences ---------------------------------------------------------------------------------------
+
+export type ShellPreferenceKey = "sidebar.favoriteApps";
+
+/** Response for a preference the user has never set: `value` is `null` rather than an empty list, so the shell can tell
+ *  "no choice yet" (show every app) apart from "chose none" (show nothing). */
+export interface ShellPreference<T> {
+  key: ShellPreferenceKey;
+  workspaceId: string;
+  value: T | null;
+}
+
+export const preferencesApi = {
+  get: <T>(workspaceId: string, key: ShellPreferenceKey) =>
+    request<ShellPreference<T>>(`/api/preferences/${key}?workspaceId=${encodeURIComponent(workspaceId)}`),
+  set: <T>(workspaceId: string, key: ShellPreferenceKey, value: T) =>
+    request<ShellPreference<T>>(`/api/preferences/${key}`, json("PUT", { workspaceId, value })),
+};

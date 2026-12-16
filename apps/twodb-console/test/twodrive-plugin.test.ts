@@ -4,6 +4,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as net from "node:net";
 import * as path from "node:path";
+import { GetObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { cleanupTestWorkDir } from "./test-utils.js";
 import { stagePluginForTest } from "./stage-plugin.js";
 
@@ -128,36 +129,28 @@ describe("TwoDrive Effect plugin", { skip: !enabled }, () => {
           assert.equal(response.body.code, code, `${method}: ${JSON.stringify(response.body)}`);
         };
 
-        // --- backends: local + S3, secrets never echoed, name uniqueness ------------------------------------
+        // --- backends: local + Console-managed S3, secret-free config, name uniqueness --------------------
+        await failsWith("backends.create", { name: "Empty path", type: "local", config: {} }, "invalid_input", 400);
         const local = await invoke("backends.create", { name: "Local Disk", type: "local", config: { rootPath: localRoot } });
         assert.equal(local.name, "local disk");
         assert.equal(local.type, "local");
         const s3 = await invoke("backends.create", {
-          name: "rustfs",
+          name: "console-s3",
           type: "s3",
-          config: {
-            endpoint: "http://localhost:9000",
-            region: "us-east-1",
-            bucket: "twodb",
-            accessKeyId: "twodb",
-            secretAccessKey: "twodb-secret",
-            forcePathStyle: true,
-          },
+          config: { endpoint: "http://unused.example", bucket: "unused", accessKeyId: "unused", secretAccessKey: "must-not-be-persisted" },
         });
         assert.equal(s3.type, "s3");
-        assert.equal(JSON.stringify(s3).includes("twodb-secret"), false, "the backend secret must never be returned");
+        assert.deepEqual(s3.config, { provider: "console" }, "S3 provisioning belongs to the console, not TwoDrive credentials");
+        assert.equal(JSON.stringify(s3).includes("must-not-be-persisted"), false, "S3 credentials are neither used nor returned");
         assert.equal((await invoke("backends.test", { id: s3.id })).ok, true);
-        await failsWith("backends.create", { name: "rustfs", type: "local", config: { rootPath: localRoot } }, "name_taken", 409);
-        const unreachable = await request(`/api/plugins/${pluginId}/backends.create`, {
-          token,
-          body: {
-            workspaceId,
-            spaceIds: [spaceId],
-            payload: { name: "dead", type: "s3", config: { endpoint: "http://localhost:1", bucket: "x", accessKeyId: "a", secretAccessKey: "b" } },
-          },
+        await failsWith("backends.create", { name: "console-s3", type: "local", config: { rootPath: localRoot } }, "name_taken", 409);
+        await failsWith("backends.update", { id: s3.id, config: { endpoint: "http://localhost:1" } }, "invalid_input", 400);
+        const consoleS3 = new S3Client({
+          endpoint: process.env.S3_ENDPOINT ?? "http://localhost:9000",
+          region: "us-east-1",
+          forcePathStyle: true,
+          credentials: { accessKeyId: "twodb", secretAccessKey: "twodb-secret" },
         });
-        assert.equal(unreachable.status, 400, JSON.stringify(unreachable.body));
-        assert.equal(unreachable.body.code, "backend_unreachable");
 
         // --- virtual storages: default for app files, prefix uniqueness --------------------------------------
         const drive = await invoke("storages.create", { name: "Drive", backendId: local.id, setAsDefault: true });
@@ -245,17 +238,21 @@ describe("TwoDrive Effect plugin", { skip: !enabled }, () => {
         );
         assert.equal((await invoke("entries.recent", { storageId: drive.id })).entries[0].previewType, "pdf");
 
-        // --- S3 backend round trip (real object storage) --------------------------------------------------------
+        // --- Console-managed S3 backend round trip (real object storage) ----------------------------------
+        const consoleFileContent = "from console";
         const cloudFile = await invoke("entries.upload", {
           storageId: cloud.id,
           path: "bin.dat",
-          contentBase64: b64("from rustfs"),
+          contentBase64: b64(consoleFileContent),
           contentType: "application/octet-stream",
         });
-        assert.equal(cloudFile.size, 11);
+        assert.equal(cloudFile.size, Buffer.byteLength(consoleFileContent));
+        const consoleObjectKey = `workspace/${workspaceId}/plugin/${pluginId}/backends/${s3.id}/cloud/bin.dat`;
+        const storedObject = await consoleS3.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET ?? "twodb", Key: consoleObjectKey }));
+        assert.equal(await storedObject.Body?.transformToString(), consoleFileContent, "TwoDrive uses the console-provided bucket and scoped prefix");
         assert.equal(
           Buffer.from((await invoke("entries.download", { storageId: cloud.id, path: "bin.dat" })).contentBase64, "base64").toString(),
-          "from rustfs",
+          consoleFileContent,
         );
 
         // --- shares ---------------------------------------------------------------------------------------------
@@ -339,6 +336,11 @@ describe("TwoDrive Effect plugin", { skip: !enabled }, () => {
         // --- storage + backend deletion rules --------------------------------------------------------------------
         await failsWith("backends.delete", { id: local.id }, "in_use", 409);
         await invoke("storages.delete", { id: cloud.id, hardDelete: true });
+        await assert.rejects(
+          consoleS3.send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET ?? "twodb", Key: consoleObjectKey })),
+          "hard delete uses console object storage",
+        );
+        consoleS3.destroy();
         assert.equal((await invoke("backends.list")).storages.length, 1);
         await invoke("backends.delete", { id: s3.id });
         assert.equal((await invoke("backends.list")).backends.length, 1);

@@ -26,6 +26,7 @@ import {
   deleteRow,
   ensureRow,
   isUuid,
+  lockDatabaseStructure,
   relationAdd,
   relationRemove,
   tableRef,
@@ -268,6 +269,8 @@ export const createDatabaseRecord = (
   spec: { parentId: string | null; title: string; inline?: boolean; isDefault?: boolean; icon?: string | null; spaceId: string },
 ) =>
   Effect.gen(function* () {
+    // Must be the first statement of the surrounding transaction (see lockDatabaseStructure).
+    yield* lockDatabaseStructure(sql);
     const id = crypto.randomUUID();
     const t = now();
     const position = yield* nextPosition(sql, scope, spec.spaceId, spec.parentId);
@@ -306,13 +309,21 @@ export const defaultDatabaseId = (sql: Db, scope: Scope, spaceId: string) =>
   Effect.gen(function* () {
     const existing = yield* findDefaultDatabase(sql, scope, spaceId);
     if (existing) return existing;
-    yield* sql.withTransaction(createDatabaseRecord(sql, scope, { parentId: null, title: "Notes", isDefault: true, spaceId })).pipe(
-      // Lost a creation race to a concurrent request? The unique index guarantees exactly one; re-read.
-      Effect.catchAll(() => Effect.void),
-    );
-    const again = yield* findDefaultDatabase(sql, scope, spaceId);
-    if (!again) return yield* Effect.dieMessage("keypad: default database missing after create");
-    return again;
+    return yield* sql
+      .withTransaction(
+        Effect.gen(function* () {
+          // Lock before checking or writing so a racing creator cannot commit between the two.
+          yield* lockDatabaseStructure(sql);
+          const raced = yield* findDefaultDatabase(sql, scope, spaceId);
+          if (raced) return raced;
+          return yield* createDatabaseRecord(sql, scope, { parentId: null, title: "Notes", isDefault: true, spaceId });
+        }),
+      )
+      .pipe(
+        // Another writer may still race a non-cooperating operation. Only then re-read; preserve the real
+        // creation error if no default database exists rather than replacing it with a generic defect.
+        Effect.catchAll((error) => Effect.flatMap(findDefaultDatabase(sql, scope, spaceId), (again) => (again ? Effect.succeed(again) : Effect.fail(error)))),
+      );
   });
 
 // ---------------------------------------------------------------------------
