@@ -59,8 +59,12 @@ const STATUS_404 = new Set([
   "event_not_found",
   "icon_not_found",
   "item_not_found",
+  // engage: account-owned resources
+  "folder_not_found",
+  "message_not_found",
+  "contact_not_found",
 ]);
-const STATUS_409_EXTRA = ["in_use", "conflict", "no_default_storage", "version_conflict"];
+const STATUS_409_EXTRA = ["in_use", "conflict", "no_default_storage", "version_conflict", "folder_name_conflict", "contact_email_conflict"];
 const STATUS_400 = new Set([
   "invalid_input",
   "unsupported_media_type",

@@ -167,6 +167,9 @@ export {
 export type { CalendarSummary } from "./components/calendar/calendar-types";
 export { CalendarLayout, type CalendarLayoutProps } from "./components/calendar/calendar-layout";
 export { EventAgenda, type EventAgendaProps, type AgendaEvent } from "./components/calendar/event-agenda";
+export { EventDetail, type EventDetailProps } from "./components/calendar/event-detail";
+export { ContactList, type ContactListProps, type ContactSummary } from "./components/contacts/contact-list";
+export { ContactEditor, type ContactEditorProps, type ContactDraft } from "./components/contacts/contact-editor";
 export { EventEditor, type EventEditorProps, type EventDraft } from "./components/calendar/event-editor";
 
 // Layout / typography / small primitives
