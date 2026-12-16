@@ -25,6 +25,7 @@ packages:
   - "plugins/tactick"
   - "plugins/kinetic"
   - "plugins/publish"
+  - "plugins/membrain"
 
 autoInstallPeers: false
 peerDependencyRules:
