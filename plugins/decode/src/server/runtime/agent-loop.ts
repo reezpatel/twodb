@@ -20,7 +20,11 @@ import type { LayerClient } from "../clients/layer.js";
 import { canvasTools } from "./tools/canvas.js";
 import { estimateTokens, outputBudget } from "./output-budget.js";
 
-export const MAX_DEPTH = 3;
+/**
+ * How deep subagents may nest: a top-level session is depth 0, its direct children depth 1, and so on.
+ * A session at this depth may still run and delegate nothing further.
+ */
+export const MAX_DEPTH = 7;
 
 /** Everything a tool execution gets. */
 export interface ToolContext {
