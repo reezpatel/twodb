@@ -196,20 +196,14 @@ export {
   DriveDefaultStorageCard,
   DriveOverridesCard,
   DriveAccessKeysCard,
-  DriveBackendDialog,
-  DriveStorageDialog,
-  EMPTY_BACKEND_FORM,
   type DriveBackendCardProps,
   type DriveDefaultStorageCardProps,
   type DriveOverridesCardProps,
   type DriveAccessKeysCardProps,
   type DriveAccessKey,
   type DriveAppOverride,
-  type DriveBackendFormValue,
-  type DriveBackendDialogProps,
-  type DriveStorageFormValue,
-  type DriveStorageDialogProps,
 } from "./components/drive/drive-settings";
+export { DriveConsoleStorageDialog, type DriveConsoleStorageDialogProps } from "./components/drive/drive-console-storage-dialog";
 
 // Popover + JSON
 export { Popover, PopoverTrigger, PopoverAnchor, PopoverContent, popoverContentVariants, type PopoverContentProps } from "./components/ui/popover/popover";

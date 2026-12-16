@@ -1,18 +1,13 @@
 import * as React from "react";
-import { Database, HardDrive, KeyRound, Loader2, Plus, Star, Trash2 } from "lucide-react";
+import { Database, HardDrive, KeyRound, Plus, Star, Trash2 } from "lucide-react";
 import { formatFileSize } from "../../lib/format";
 import { Alert } from "../design-elements/atoms/alert/alert";
 import { Button } from "../design-elements/atoms/button/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog/dialog";
-import { Field } from "../ui/field/field";
 import { Input } from "../design-elements/atoms/input/input";
-import { Label } from "../ui/form/label";
-import { Switch } from "../ui/form/switch";
 import { IconButton } from "../ui/icon-button/icon-button";
-import { SegmentedControl } from "../ui/segmented-control/segmented-control";
 import { Select } from "../design-elements/atoms/select/select";
-import type { DriveBackend, DriveBackendType, DriveStorage } from "./drive-types";
+import type { DriveBackend, DriveStorage } from "./drive-types";
 
 /* ---------- Backend card ---------- */
 
@@ -236,133 +231,4 @@ function DriveAccessKeysCard({ storageName, endpointHint, keys, loading, onCreat
   );
 }
 
-/* ---------- Dialogs ---------- */
-
-export interface DriveBackendFormValue {
-  name: string;
-  type: DriveBackendType;
-  rootPath: string;
-}
-
-export const EMPTY_BACKEND_FORM: DriveBackendFormValue = {
-  name: "",
-  type: "s3",
-  rootPath: "",
-};
-
-export interface DriveBackendDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  busy?: boolean;
-  error?: string | null;
-  /** Resolves true when saved (dialog resets & closes). */
-  onSubmit: (value: DriveBackendFormValue) => Promise<boolean>;
-}
-
-function DriveBackendDialog({ open, onOpenChange, busy, error, onSubmit }: DriveBackendDialogProps) {
-  const [v, setV] = React.useState(EMPTY_BACKEND_FORM);
-  const set = <K extends keyof DriveBackendFormValue>(k: K, val: DriveBackendFormValue[K]) => setV((p) => ({ ...p, [k]: val }));
-  const submit = async () => {
-    if (!v.name.trim() || (v.type === "local" && !v.rootPath.trim())) return;
-    if (await onSubmit(v)) {
-      setV(EMPTY_BACKEND_FORM);
-      onOpenChange(false);
-    }
-  };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Add storage backend</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {error ? <Alert tone="danger">{error}</Alert> : null}
-          <Field label="Name" htmlFor="backend-name">
-            <Input id="backend-name" placeholder="e.g. workspace-files" value={v.name} onChange={(e) => set("name", e.target.value)} />
-          </Field>
-          <Field label="Type">
-            <SegmentedControl
-              size="md"
-              value={v.type}
-              onChange={(t) => set("type", t)}
-              options={[
-                { value: "s3", label: "S3 bucket", icon: <Database className="size-3.5" /> },
-                { value: "local", label: "Local path", icon: <HardDrive className="size-3.5" /> },
-              ]}
-            />
-          </Field>
-          {v.type === "s3" ? (
-            <Alert tone="info">Console will provide an S3 bucket for this workspace. No endpoint or credentials are needed.</Alert>
-          ) : (
-            <Field label="Root path" htmlFor="local-root" hint="The server must be able to read/write this directory.">
-              <Input id="local-root" placeholder="/var/lib/twodb/drive" value={v.rootPath} onChange={(e) => set("rootPath", e.target.value)} />
-            </Field>
-          )}
-          <Button onClick={() => void submit()} disabled={busy || !v.name.trim() || (v.type === "local" && !v.rootPath.trim())}>
-            {busy ? <Loader2 className="animate-spin" /> : null} Test & save
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export interface DriveStorageFormValue {
-  name: string;
-  backendId: string;
-  setAsDefault: boolean;
-}
-
-export interface DriveStorageDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  backends: { id: string; name: string; type: string }[];
-  busy?: boolean;
-  error?: string | null;
-  onSubmit: (value: DriveStorageFormValue) => Promise<boolean>;
-}
-
-function DriveStorageDialog({ open, onOpenChange, backends, busy, error, onSubmit }: DriveStorageDialogProps) {
-  const [name, setName] = React.useState("");
-  const [backendId, setBackendId] = React.useState("");
-  const [setAsDefault, setSetAsDefault] = React.useState(false);
-  const submit = async () => {
-    if (!name.trim() || !backendId) return;
-    if (await onSubmit({ name: name.trim(), backendId, setAsDefault })) {
-      setName("");
-      onOpenChange(false);
-    }
-  };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>New virtual storage</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {error ? <Alert tone="danger">{error}</Alert> : null}
-          <Field label="Name" htmlFor="vs-name">
-            <Input id="vs-name" placeholder="e.g. personal-drive" value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
-          <Field label="Backend" htmlFor="vs-backend">
-            <Select
-              id="vs-backend"
-              value={backendId}
-              onValueChange={setBackendId}
-              options={[{ value: "", label: "Select backend…" }, ...backends.map((b) => ({ value: b.id, label: `${b.name} (${b.type})` }))]}
-            />
-          </Field>
-          <div className="flex items-center gap-2">
-            <Switch id="vs-default" checked={setAsDefault} onCheckedChange={setSetAsDefault} />
-            <Label htmlFor="vs-default">Use as default for app files</Label>
-          </div>
-          <Button onClick={() => void submit()} disabled={busy || !name.trim() || !backendId}>
-            {busy ? <Loader2 className="animate-spin" /> : null} Create
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export { DriveBackendCard, DriveDefaultStorageCard, DriveOverridesCard, DriveAccessKeysCard, DriveBackendDialog, DriveStorageDialog };
+export { DriveBackendCard, DriveDefaultStorageCard, DriveOverridesCard, DriveAccessKeysCard };

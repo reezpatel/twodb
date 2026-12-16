@@ -191,6 +191,18 @@ export const prefixTakenBy = (sql: Db, backendId: string, prefix: string) =>
 export const insertStorage = (sql: Db, workspaceId: string, input: { id: string; backendId: string; name: string; prefix: string }) =>
   sql`insert into virtual_storage (id, workspace_id, backend_id, name, prefix) values (${input.id}, ${workspaceId}, ${input.backendId}, ${input.name}, ${input.prefix})`;
 
+export const insertConsoleBackend = (
+  sql: Db,
+  workspaceId: string,
+  input: { id: string; name: string; type: BackendType; config: Record<string, unknown>; enabled: boolean },
+) =>
+  sql`insert into backend (id, workspace_id, name, type, config, enabled)
+    values (${input.id}, ${workspaceId}, ${input.name}, ${input.type}, ${JSON.stringify(input.config)}::jsonb, ${input.enabled})
+    on conflict (id) do nothing`;
+
+export const insertConsoleStorage = (sql: Db, workspaceId: string, input: { id: string; backendId: string; name: string; prefix: string }) =>
+  sql`insert into virtual_storage (id, workspace_id, backend_id, name, prefix) values (${input.id}, ${workspaceId}, ${input.backendId}, ${input.name}, ${input.prefix}) on conflict (id) do nothing`;
+
 export const renameStorage = (sql: Db, workspaceId: string, id: string, name: string) =>
   sql`update virtual_storage set name = ${name}, updated_at = ${new Date()} where workspace_id = ${workspaceId} and id = ${id}`;
 

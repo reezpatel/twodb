@@ -46,7 +46,7 @@ export function useStorages() {
   const [error, setError] = useState<string | null>(null);
 
   const create = useCallback(
-    async (input: { name: string; backendId: string; setAsDefault?: boolean }) => {
+    async (input: { name: string; backendId?: string; setAsDefault?: boolean }) => {
       setBusy(true);
       setError(null);
       try {

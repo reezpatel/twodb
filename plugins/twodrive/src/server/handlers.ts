@@ -11,6 +11,7 @@ import * as repo from "./repository.js";
 import { PluginId, scope } from "./scope.js";
 import { randomSecret, sha256Hex } from "./secrets.js";
 import * as store from "./store.js";
+import { ensureConsoleStorage } from "./console-storage.js";
 import { DEFAULT_APP_SENTINEL } from "./domain.js";
 import { joinPath, normalizePath } from "./storage/driver.js";
 import { consoleS3Config, decryptConfig, driverFor, encryptConfig, invalidateDriver, isConsoleS3Config } from "./storage/registry.js";
@@ -68,6 +69,7 @@ export const handlers = {
       Effect.gen(function* () {
         const sql = yield* PluginDatabase;
         const { workspaceId } = yield* scope;
+        yield* ensureConsoleStorage(sql, workspaceId);
         const backends = yield* repo.listBackends(sql, workspaceId);
         const storages = yield* repo.listStorages(sql, workspaceId);
         const defaultId = yield* repo.getDefaultStorageId(sql, workspaceId);
@@ -206,7 +208,9 @@ export const handlers = {
         const body = yield* decode(D.CreateStorageInput, input);
         const name = body.name.trim();
         if (!name) return yield* badRequest("invalid_input", "name is required");
-        const backend = yield* repo.getBackend(sql, workspaceId, body.backendId);
+        // Without a backend id, new drives use Console-managed storage.
+        const backendId = body.backendId || (yield* ensureConsoleStorage(sql, workspaceId)).backendId;
+        const backend = yield* repo.getBackend(sql, workspaceId, backendId);
         if (!backend || !backend.enabled) return yield* badRequest("invalid_input", "backend not found or disabled");
         if (yield* repo.storageNameTaken(sql, workspaceId, name)) return yield* fail("name_taken", "a virtual storage with that name already exists");
         const prefix = body.prefix ? yield* normalizePath(body.prefix) : name.toLowerCase().replace(/[^a-z0-9-_]+/g, "-");
