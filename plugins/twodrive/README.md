@@ -1,12 +1,13 @@
 # TwoDrive plugin
 
-Drive/file explorer over storage backends (S3-compatible or local) for the TwoDB v3 console. Port of
+Drive/file explorer over Console-managed S3 object storage or local paths for the TwoDB v3 console. Port of
 `apps/twodrive` (reference-only now).
 
 ## What it does
 
-- **Backends**: register any number of storage backends — S3-compatible (AWS/MinIO/RustFS/R2) or local
-  filesystem paths. Tested before saving; secrets encrypted at rest by the host (envelope encryption).
+- **Backends**: choose Console-managed S3 or a local filesystem path. S3 requests the plugin's workspace-scoped
+  object storage from Console, so no bucket, endpoint or credentials are entered or stored by TwoDrive. Local
+  paths retain their explicit configuration. Backends are tested before saving.
 - **Virtual storages**: soft "buckets" carved out of a backend (a prefix). Each is its own sidebar entry and
   browsable like a drive.
 - **Explorer**: upload/download, mkdir, rename, move, copy, search, recent, list/grid views, image thumbnails.
@@ -16,6 +17,19 @@ Drive/file explorer over storage backends (S3-compatible or local) for the TwoDB
   storage** (or a per-app override). No default + no override → `no_default_storage`.
 - **S3-compatible surface**: per-virtual-storage access keys with **simplified auth**
   (`x-amz-access-key-id` + `x-amz-secret`, or `Authorization: AWS id:secret`) — NOT SigV4.
+
+## S3 provisioning and legacy backends
+
+New S3 backends use `PluginClient.storage`, like Decode, Publish and other plugins. Console owns the S3 bucket and
+credentials and scopes requests to `workspace/<workspaceId>/plugin/twodrive/`; TwoDrive adds `backends/<backendId>/`
+to keep multiple S3 backends isolated. The manifest declares `resources.objectStorage: true` and the
+`storage.read`, `storage.write` and `storage.delete` capabilities.
+
+Existing manually configured S3 backends continue to use their original bucket and host-encrypted credentials, so
+upgrading does not redirect or move files. Renaming or enabling one does not migrate it. An explicit
+`backends.update` with `config: {provider: "console"}` switches future reads and writes to Console-managed storage;
+it does **not** copy objects from the old bucket. The legacy path can be removed once existing backends have been
+migrated deliberately.
 
 ## Surfaces
 
@@ -37,8 +51,8 @@ are machine links rather than public web links.
 - `src/server/domain.ts` — wire DTOs + Effect `Schema` inputs
 - `src/server/migrations.ts` — 6 tables: backend, virtual_storage, entry (source of truth), app_override,
   access_key, share_link
-- `src/server/storage/` — Effect storage drivers (S3 via `@aws-sdk/client-s3`, local FS), config validation,
-  driver cache, host-encrypted secrets
+- `src/server/storage/` — Effect storage drivers (Console object storage via `PluginClient.storage`, local FS),
+  config validation, driver cache, plus compatibility for legacy external-S3 configurations
 - `src/server/store.ts` — entry tracking + all file operations
 - `src/server/repository.ts` — SQL for every table
 - `src/server/handlers.ts` — the 36 RPC methods

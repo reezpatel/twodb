@@ -13,6 +13,7 @@
     "@aws-sdk/client-s3": "^3.1149.0",
     "@aws-sdk/s3-request-presigner": "^3.1149.0",
     "@effect/platform": "0.97.1",
+    "@effect/platform-node": "0.97.1",
     "@effect/rpc": "0.76.2",
     "@effect/sql": "0.52.1",
     "@effect/sql-pg": "0.52.1",

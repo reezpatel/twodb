@@ -59,7 +59,12 @@ export function SettingsScene() {
     name: b.name,
     type: b.type,
     enabled: b.enabled,
-    summary: b.type === "s3" ? `${String(b.config.bucket ?? "")} · ${String(b.config.endpoint ?? "")}` : String(b.config.rootPath ?? ""),
+    summary:
+      b.type === "s3"
+        ? b.config.provider === "console"
+          ? "Console-managed object storage"
+          : `${String(b.config.bucket ?? "")} · ${String(b.config.endpoint ?? "")} (legacy)`
+        : String(b.config.rootPath ?? ""),
     storages: storages.filter((s) => s.backendId === b.id).map(toBlocksStorage),
   }));
 
@@ -79,7 +84,11 @@ export function SettingsScene() {
           </>
         }
       />
-      {treeError ? <Alert tone="danger" className="mb-4">{treeError}</Alert> : null}
+      {treeError ? (
+        <Alert tone="danger" className="mb-4">
+          {treeError}
+        </Alert>
+      ) : null}
 
       <DriveDefaultStorageCard storages={blocksStorages} defaultStorage={defaultStorage} onChange={(id) => void storagesApi.setDefault(id)} />
       <DriveOverridesCard overrides={overrides} storages={blocksStorages} onSet={(appId, id) => void setOverride(appId, id)} />
@@ -118,10 +127,7 @@ export function SettingsScene() {
           backendsApi.create({
             name: v.name.trim().toLowerCase(),
             type: v.type,
-            config:
-              v.type === "s3"
-                ? { endpoint: v.endpoint, region: v.region, bucket: v.bucket, accessKeyId: v.accessKeyId, secretAccessKey: v.secretAccessKey, forcePathStyle: v.forcePathStyle }
-                : { rootPath: v.rootPath },
+            config: v.type === "s3" ? {} : { rootPath: v.rootPath },
           })
         }
       />

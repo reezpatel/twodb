@@ -11,7 +11,7 @@ export interface Backend {
   name: string;
   type: BackendType;
   enabled: boolean;
-  /** Non-secret config echoed back for the edit form (endpoint, bucket, region, forcePathStyle / rootPath). */
+  /** Non-secret config: {provider:"console"} for S3, {rootPath} for local, or legacy external-S3 metadata. */
   config: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
@@ -101,7 +101,7 @@ export class UpdateBackendInput extends Schema.Class<UpdateBackendInput>("Update
   id: Id,
   name: Schema.optional(Name),
   enabled: Schema.optional(Schema.Boolean),
-  /** Partial config merged onto the stored one; an empty `secretAccessKey` keeps the stored secret. */
+  /** Local config is merged; {provider:"console"} migrates legacy S3. An empty legacy secret keeps the stored one. */
   config: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Unknown })),
 }) {}
 

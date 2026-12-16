@@ -14,7 +14,9 @@ the twodrive webapp running as a `ConsolePluginView`; the backend is Effect.
   (ancestor chain); a trashed folder keeps every descendant row with its original path for restore.
 - Paths are normalized with `normalizePath` (Effect — it fails with `invalid_path` on `.`/`..`/backslashes).
   Virtual-storage prefixes are applied by the store (`backendKey`), never by a driver.
-- Backend secrets (S3 `secretAccessKey`) are encrypted with the **host's** envelope encryption
+- New S3 backends use Console-managed object storage (`PluginClient.storage`, capabilities `storage.read`,
+  `storage.write`, `storage.delete`) under `backends/<backendId>/`; never ask for or persist Console credentials.
+  Legacy external-S3 `secretAccessKey` values remain encrypted with the **host's** envelope encryption
   (`PluginClient.crypto`, capability `secrets.plugin`) bound to `backend:<id>`; see `src/server/secrets.ts` and
   `storage/registry.ts`. Never return `config.secretAccessKey`; `rowToBackend` strips it.
 - Fail with `HostError` codes from `src/server/errors.ts` (`badRequest`, `fail`, `notFound`, `safe`). The console maps

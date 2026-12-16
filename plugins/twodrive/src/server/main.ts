@@ -14,7 +14,7 @@ await Effect.runPromise(Effect.scoped(Effect.provide(runMigrations(), database) 
 
 await runPlugin({
   definition: { id: "twodrive", version: "1.0.0", handlers },
-  // Backend secrets use the host's envelope encryption (`secrets.plugin` capability).
+  // Only legacy external-S3 secrets need host envelope encryption; managed S3 uses PluginClient.storage.
   layer: Layer.mergeAll(database, secretsLayer, pluginIdLayer(bootstrap.pluginId)),
   http: twodriveHttp,
 });

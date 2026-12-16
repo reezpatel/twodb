@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { ulid } from "ulid";
 import { Effect } from "effect";
-import type { PluginDatabase as SqlClient } from "@twodb/plugin-sdk/server";
+import { CurrentInvocation, PluginClient, type PluginDatabase as SqlClient } from "@twodb/plugin-sdk/server";
 import type { SqlError } from "@effect/sql/SqlError";
 import type { HostError } from "@twodb/plugin-protocol";
 import { DEFAULT_APP_SENTINEL, type Entry, type EntryType, type PreviewType } from "./domain.js";
@@ -22,7 +22,7 @@ export interface Resolved {
 }
 
 /** Virtual storage by id or name, with its (enabled) backend's driver. */
-export const resolveStorage = (sql: SqlClient, workspaceId: string, ref: string): Effect.Effect<Resolved, HostError | SqlError, Secrets> =>
+export const resolveStorage = (sql: SqlClient, workspaceId: string, ref: string): Effect.Effect<Resolved, HostError | SqlError, DriverServices> =>
   Effect.gen(function* () {
     const rows =
       yield* sql`select vs.*, b.id as b_id, b.workspace_id as b_workspace_id, b.name as b_name, b.type as b_type, b.config as b_config, b.enabled as b_enabled,
@@ -62,7 +62,7 @@ export const resolveAppStorage = (
   sql: SqlClient,
   workspaceId: string,
   appId: string,
-): Effect.Effect<{ resolved: Resolved; appFolder: string }, HostError | SqlError, Secrets> =>
+): Effect.Effect<{ resolved: Resolved; appFolder: string }, HostError | SqlError, DriverServices> =>
   Effect.gen(function* () {
     const override = yield* repo.getOverride(sql, workspaceId, appId);
     const vsId = override?.virtual_storage_id ?? (yield* repo.getDefaultStorageId(sql, workspaceId));
@@ -76,6 +76,8 @@ export const resolveAppStorage = (
 
 /** Backend-absolute key for an entry path inside a virtual storage. */
 export const backendKey = (vs: { prefix: string }, path: string): string => joinPath(vs.prefix, path);
+
+export type DriverServices = Secrets | PluginClient | CurrentInvocation;
 
 // --- entry tracking ------------------------------------------------------------------------------------------
 
@@ -160,7 +162,7 @@ export const putFile = (
   path: string,
   data: Buffer,
   opts: PutOptions = {},
-): Effect.Effect<Entry, HostError | SqlError, Secrets> =>
+): Effect.Effect<Entry, HostError | SqlError, DriverServices> =>
   Effect.gen(function* () {
     const clean = yield* normalizePath(path);
     if (!clean) return yield* fail("invalid_path", "file path required");
@@ -184,7 +186,7 @@ export const getFile = (
   resolved: Resolved,
   path: string,
   opts: { includeTrashed?: boolean } = {},
-): Effect.Effect<FileBody, HostError | SqlError, Secrets> =>
+): Effect.Effect<FileBody, HostError | SqlError, DriverServices> =>
   Effect.gen(function* () {
     const clean = yield* normalizePath(path);
     const entry = yield* getEntry(sql, resolved.vs.id, clean);
@@ -194,7 +196,12 @@ export const getFile = (
     return { entry, body: res.body, contentType: res.contentType ?? entry.mimeType ?? "application/octet-stream" };
   });
 
-export const createFolder = (sql: SqlClient, workspaceId: string, resolved: Resolved, path: string): Effect.Effect<Entry, HostError | SqlError, Secrets> =>
+export const createFolder = (
+  sql: SqlClient,
+  workspaceId: string,
+  resolved: Resolved,
+  path: string,
+): Effect.Effect<Entry, HostError | SqlError, DriverServices> =>
   Effect.gen(function* () {
     const clean = yield* normalizePath(path);
     if (!clean) return yield* fail("invalid_path", "folder path required");
@@ -207,7 +214,7 @@ export const createFolder = (sql: SqlClient, workspaceId: string, resolved: Reso
   });
 
 /** Soft-deletes an entry; a folder takes its descendants with it (each row keeps its original path). */
-export const trashEntry = (sql: SqlClient, resolved: Resolved, path: string): Effect.Effect<void, HostError | SqlError, Secrets> =>
+export const trashEntry = (sql: SqlClient, resolved: Resolved, path: string): Effect.Effect<void, HostError | SqlError, DriverServices> =>
   Effect.gen(function* () {
     const clean = yield* normalizePath(path);
     const entry = yield* getEntry(sql, resolved.vs.id, clean);
@@ -219,7 +226,7 @@ export const trashEntry = (sql: SqlClient, resolved: Resolved, path: string): Ef
     yield* sql`update entry set deleted_at = ${now}, original_path = ${entry.path} where id = ${entry.id}`;
   });
 
-export const restoreEntry = (sql: SqlClient, vsId: string, entryId: string): Effect.Effect<void, HostError | SqlError, Secrets> =>
+export const restoreEntry = (sql: SqlClient, vsId: string, entryId: string): Effect.Effect<void, HostError | SqlError, DriverServices> =>
   Effect.gen(function* () {
     const entry = yield* getEntryById(sql, entryId);
     if (!entry || !entry.deleted) return yield* notFound("entry");
@@ -235,7 +242,7 @@ export const restoreEntry = (sql: SqlClient, vsId: string, entryId: string): Eff
   });
 
 /** Hard-deletes an entry (trashed or not) from table + backend. */
-export const purgeEntry = (sql: SqlClient, resolved: Resolved, path: string): Effect.Effect<number, HostError | SqlError, Secrets> =>
+export const purgeEntry = (sql: SqlClient, resolved: Resolved, path: string): Effect.Effect<number, HostError | SqlError, DriverServices> =>
   Effect.gen(function* () {
     const clean = yield* normalizePath(path);
     const entry = yield* getEntry(sql, resolved.vs.id, clean);
@@ -252,7 +259,7 @@ export const purgeEntry = (sql: SqlClient, resolved: Resolved, path: string): Ef
     return count;
   });
 
-export const emptyTrash = (sql: SqlClient, resolved: Resolved): Effect.Effect<number, HostError | SqlError, Secrets> =>
+export const emptyTrash = (sql: SqlClient, resolved: Resolved): Effect.Effect<number, HostError | SqlError, DriverServices> =>
   Effect.gen(function* () {
     const rows = yield* sql`select path, original_path from entry where virtual_storage_id = ${resolved.vs.id} and deleted_at is not null`;
     let count = 0;
@@ -272,7 +279,7 @@ export const moveEntry = (
   resolved: Resolved,
   from: string,
   to: string,
-): Effect.Effect<void, HostError | SqlError, Secrets> =>
+): Effect.Effect<void, HostError | SqlError, DriverServices> =>
   Effect.gen(function* () {
     const fromClean = yield* normalizePath(from);
     const toClean = yield* normalizePath(to);
@@ -311,7 +318,7 @@ export const copyEntry = (
   resolved: Resolved,
   from: string,
   to: string,
-): Effect.Effect<void, HostError | SqlError, Secrets> =>
+): Effect.Effect<void, HostError | SqlError, DriverServices> =>
   Effect.gen(function* () {
     const fromClean = yield* normalizePath(from);
     const toClean = yield* normalizePath(to);
@@ -342,7 +349,7 @@ export const renameEntry = (
   resolved: Resolved,
   path: string,
   newName: string,
-): Effect.Effect<void, HostError | SqlError, Secrets> => {
+): Effect.Effect<void, HostError | SqlError, DriverServices> => {
   const dest = joinPath(normalizePathSync(path).split("/").slice(0, -1).join("/"), newName);
   return moveEntry(sql, workspaceId, resolved, path, dest);
 };

@@ -3,7 +3,7 @@
   "id": "twodrive",
   "name": "TwoDrive",
   "version": "1.0.0",
-  "description": "File explorer over storage backends (S3-compatible or local): virtual storages, folders, trash, share links, app file folders and an S3-compatible surface",
+  "description": "File explorer over Console-managed S3 object storage or local paths: virtual storages, folders, trash, share links, app file folders and an S3-compatible surface",
   "trust": "internal",
   "protocol": {
     "major": 1,
@@ -17,14 +17,14 @@
   },
   "resources": {
     "database": true,
-    "objectStorage": false,
+    "objectStorage": true,
     "filesystem": "private",
     "databaseSchemaVersion": 1,
     "rollbackCompatibleWith": 1
   },
   "permissions": {
     "mode": "declared",
-    "requests": ["secrets.plugin"],
+    "requests": ["secrets.plugin", "storage.read", "storage.write", "storage.delete"],
     "publishes": [],
     "subscribes": []
   },
@@ -37,21 +37,16 @@
     },
     {
       "method": "backends.create",
-      "description": "Register a storage backend. type s3 → config {endpoint, region, bucket, accessKeyId, secretAccessKey, forcePathStyle}; type local → config {rootPath}. Tested before saving; the secret is encrypted by the host.",
+      "description": "Register a storage backend. type s3 requests workspace-scoped object storage from the console (no bucket or credentials needed); type local uses config {rootPath}. Tested before saving.",
       "example": {
-        "name": "minio-main",
+        "name": "workspace-files",
         "type": "s3",
-        "config": {
-          "endpoint": "http://localhost:9000",
-          "bucket": "twodb",
-          "accessKeyId": "twodb",
-          "secretAccessKey": "twodb-secret"
-        }
+        "config": {}
       }
     },
     {
       "method": "backends.update",
-      "description": "Rename / enable / reconfigure a backend (an empty secretAccessKey keeps the stored one).",
+      "description": "Rename / enable a backend or patch a local path. Legacy S3 credentials remain supported; config {provider:\"console\"} explicitly migrates a legacy S3 backend to console object storage.",
       "example": {
         "id": "backend-id",
         "enabled": false

@@ -78,8 +78,8 @@ function DriveDefaultStorageCard({ storages, defaultStorage, onChange }: DriveDe
           <Star className="size-[15px]" /> Default storage for app files
         </CardTitle>
         <CardDescription>
-          Apps that insert files via the app-file API get a dedicated folder inside this virtual storage. Without a default (and without a per-app override below), those calls fail with{" "}
-          <code className="text-[11px]">no_default_storage</code>.
+          Apps that insert files via the app-file API get a dedicated folder inside this virtual storage. Without a default (and without a per-app override
+          below), those calls fail with <code className="text-[11px]">no_default_storage</code>.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex items-center gap-3">
@@ -127,7 +127,12 @@ function DriveOverridesCard({ overrides, storages, onSet }: DriveOverridesCardPr
           <div key={o.id} className="flex items-center gap-2 text-sm">
             <code className="w-32 shrink-0 truncate font-mono text-xs">{o.appId}</code>
             <div className="flex-1">
-              <Select aria-label={`Storage for ${o.appId}`} value={o.virtualStorageId} onValueChange={(v) => onSet(o.appId, v || null)} options={[{ value: "", label: "— use default —" }, ...options]} />
+              <Select
+                aria-label={`Storage for ${o.appId}`}
+                value={o.virtualStorageId}
+                onValueChange={(v) => onSet(o.appId, v || null)}
+                options={[{ value: "", label: "— use default —" }, ...options]}
+              />
             </div>
             <IconButton label="Remove override" variant="danger" onClick={() => onSet(o.appId, null)}>
               <Trash2 />
@@ -236,24 +241,12 @@ function DriveAccessKeysCard({ storageName, endpointHint, keys, loading, onCreat
 export interface DriveBackendFormValue {
   name: string;
   type: DriveBackendType;
-  endpoint: string;
-  region: string;
-  bucket: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-  forcePathStyle: boolean;
   rootPath: string;
 }
 
 export const EMPTY_BACKEND_FORM: DriveBackendFormValue = {
   name: "",
   type: "s3",
-  endpoint: "",
-  region: "us-east-1",
-  bucket: "",
-  accessKeyId: "",
-  secretAccessKey: "",
-  forcePathStyle: true,
   rootPath: "",
 };
 
@@ -270,7 +263,7 @@ function DriveBackendDialog({ open, onOpenChange, busy, error, onSubmit }: Drive
   const [v, setV] = React.useState(EMPTY_BACKEND_FORM);
   const set = <K extends keyof DriveBackendFormValue>(k: K, val: DriveBackendFormValue[K]) => setV((p) => ({ ...p, [k]: val }));
   const submit = async () => {
-    if (!v.name.trim()) return;
+    if (!v.name.trim() || (v.type === "local" && !v.rootPath.trim())) return;
     if (await onSubmit(v)) {
       setV(EMPTY_BACKEND_FORM);
       onOpenChange(false);
@@ -285,7 +278,7 @@ function DriveBackendDialog({ open, onOpenChange, busy, error, onSubmit }: Drive
         <div className="flex flex-col gap-4">
           {error ? <Alert tone="danger">{error}</Alert> : null}
           <Field label="Name" htmlFor="backend-name">
-            <Input id="backend-name" placeholder="e.g. minio-main" value={v.name} onChange={(e) => set("name", e.target.value)} />
+            <Input id="backend-name" placeholder="e.g. workspace-files" value={v.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
           <Field label="Type">
             <SegmentedControl
@@ -299,35 +292,13 @@ function DriveBackendDialog({ open, onOpenChange, busy, error, onSubmit }: Drive
             />
           </Field>
           {v.type === "s3" ? (
-            <>
-              <Field label="Endpoint" htmlFor="s3-endpoint">
-                <Input id="s3-endpoint" placeholder="http://localhost:9000" value={v.endpoint} onChange={(e) => set("endpoint", e.target.value)} />
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Bucket" htmlFor="s3-bucket">
-                  <Input id="s3-bucket" placeholder="twodb" value={v.bucket} onChange={(e) => set("bucket", e.target.value)} />
-                </Field>
-                <Field label="Region" htmlFor="s3-region">
-                  <Input id="s3-region" placeholder="us-east-1" value={v.region} onChange={(e) => set("region", e.target.value)} />
-                </Field>
-              </div>
-              <Field label="Access key ID" htmlFor="s3-key">
-                <Input id="s3-key" value={v.accessKeyId} onChange={(e) => set("accessKeyId", e.target.value)} />
-              </Field>
-              <Field label="Secret access key" htmlFor="s3-secret">
-                <Input id="s3-secret" type="password" value={v.secretAccessKey} onChange={(e) => set("secretAccessKey", e.target.value)} />
-              </Field>
-              <div className="flex items-center gap-2">
-                <Switch id="s3-path-style" checked={v.forcePathStyle} onCheckedChange={(c) => set("forcePathStyle", c)} />
-                <Label htmlFor="s3-path-style">Force path style</Label>
-              </div>
-            </>
+            <Alert tone="info">Console will provide an S3 bucket for this workspace. No endpoint or credentials are needed.</Alert>
           ) : (
             <Field label="Root path" htmlFor="local-root" hint="The server must be able to read/write this directory.">
               <Input id="local-root" placeholder="/var/lib/twodb/drive" value={v.rootPath} onChange={(e) => set("rootPath", e.target.value)} />
             </Field>
           )}
-          <Button onClick={() => void submit()} disabled={busy || !v.name.trim()}>
+          <Button onClick={() => void submit()} disabled={busy || !v.name.trim() || (v.type === "local" && !v.rootPath.trim())}>
             {busy ? <Loader2 className="animate-spin" /> : null} Test & save
           </Button>
         </div>
@@ -374,7 +345,12 @@ function DriveStorageDialog({ open, onOpenChange, backends, busy, error, onSubmi
             <Input id="vs-name" placeholder="e.g. personal-drive" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
           <Field label="Backend" htmlFor="vs-backend">
-            <Select id="vs-backend" value={backendId} onValueChange={setBackendId} options={[{ value: "", label: "Select backend…" }, ...backends.map((b) => ({ value: b.id, label: `${b.name} (${b.type})` }))]} />
+            <Select
+              id="vs-backend"
+              value={backendId}
+              onValueChange={setBackendId}
+              options={[{ value: "", label: "Select backend…" }, ...backends.map((b) => ({ value: b.id, label: `${b.name} (${b.type})` }))]}
+            />
           </Field>
           <div className="flex items-center gap-2">
             <Switch id="vs-default" checked={setAsDefault} onCheckedChange={setSetAsDefault} />

@@ -13,7 +13,7 @@ import { randomSecret, sha256Hex } from "./secrets.js";
 import * as store from "./store.js";
 import { DEFAULT_APP_SENTINEL } from "./domain.js";
 import { joinPath, normalizePath } from "./storage/driver.js";
-import { decryptConfig, driverFor, encryptConfig, invalidateDriver } from "./storage/registry.js";
+import { consoleS3Config, decryptConfig, driverFor, encryptConfig, invalidateDriver, isConsoleS3Config } from "./storage/registry.js";
 
 const ok = { ok: true as const };
 type Db = repo.Db;
@@ -46,8 +46,8 @@ const appFolderId = (appId: string) =>
 const MAX_RPC_FILE_BYTES = 32 * 1024 * 1024;
 
 /** Validates a raw config and (unless skipped) probes the backend; the caller disposes the driver. */
-const validateAndTest = (type: "s3" | "local", config: Record<string, unknown>, skipTest: boolean) =>
-  Effect.flatMap(driverFromRawConfig(type, config), (built) =>
+const validateAndTest = (type: "s3" | "local", config: Record<string, unknown>, skipTest: boolean, backendId?: string) =>
+  Effect.flatMap(driverFromRawConfig(type, config, backendId), (built) =>
     skipTest
       ? Effect.succeed(built)
       : Effect.as(
@@ -86,11 +86,12 @@ export const handlers = {
         const name = body.name.trim().toLowerCase();
         if (!name) return yield* badRequest("invalid_input", "name is required");
         if (yield* repo.backendNameTaken(sql, workspaceId, name)) return yield* fail("name_taken", "a backend with that name already exists");
-        // Validate + optionally test before storing anything (the secret is encrypted only after it works).
-        const built = yield* validateAndTest(body.type, body.config, body.skipTest);
-        yield* Effect.sync(() => built.destroy());
+        // S3 is provisioned by the console for this workspace. Local paths retain their explicit config.
         const id = ulid();
-        const encrypted = yield* encryptConfig(body.config, id);
+        const config = body.type === "s3" ? consoleS3Config(id) : body.config;
+        const built = yield* validateAndTest(body.type, config, body.skipTest, id);
+        yield* Effect.sync(() => built.destroy());
+        const encrypted = yield* encryptConfig(config, id);
         yield* repo.insertBackend(sql, workspaceId, { id, name, type: body.type, config: encrypted, enabled: body.enabled });
         const row = yield* repo.getBackend(sql, workspaceId, id);
         if (!row) return yield* fail("twodrive_failed", "backend was not stored");
@@ -115,23 +116,45 @@ export const handlers = {
           patch.name = name;
         }
         if (body.enabled !== undefined) patch.enabled = body.enabled;
-        if (body.config !== undefined) {
-          // Partial config edit: non-secret fields are merged as-is. A new (non-empty) secretAccessKey replaces the
-          // stored one; otherwise the stored encrypted secret is kept verbatim. The result is tested with a
-          // plaintext view before it is saved.
-          const next: Record<string, unknown> = { ...existing.config };
-          for (const [key, value] of Object.entries(body.config)) if (key !== "secretAccessKey") next[key] = value;
-          const newSecret = typeof body.config.secretAccessKey === "string" ? body.config.secretAccessKey.trim() : "";
-          const plaintext: Record<string, unknown> = { ...next };
-          if (newSecret) plaintext.secretAccessKey = newSecret;
-          else plaintext.secretAccessKey = yield* decryptConfig(existing.config, existing.id).pipe(Effect.map((c) => String(c.secretAccessKey ?? "")));
-          const built = yield* validateAndTest(existing.type, plaintext, false);
-          yield* Effect.sync(() => built.destroy());
-          if (newSecret) {
-            const encrypted = yield* encryptConfig(plaintext, existing.id);
-            next.secretAccessKey = encrypted.secretAccessKey;
+        const configPatch = body.config;
+        if (configPatch !== undefined) {
+          if (existing.type === "s3") {
+            const legacyKeys = ["endpoint", "region", "bucket", "accessKeyId", "secretAccessKey", "forcePathStyle"];
+            const hasLegacyFields = legacyKeys.some((key) => key in configPatch);
+            const migrateToConsole = configPatch.provider === "console";
+            if (migrateToConsole && hasLegacyFields) return yield* badRequest("invalid_input", "console s3 does not accept connection credentials");
+            if (configPatch.provider !== undefined && !migrateToConsole) return yield* badRequest("invalid_input", "invalid s3 provider");
+            if (migrateToConsole || isConsoleS3Config(existing.config)) {
+              if (isConsoleS3Config(existing.config) && hasLegacyFields)
+                return yield* badRequest("invalid_input", "console-managed s3 has no editable connection config");
+              const config = consoleS3Config(existing.id);
+              const built = yield* validateAndTest("s3", config, false, existing.id);
+              yield* Effect.sync(() => built.destroy());
+              patch.config = config;
+            } else {
+              // Legacy S3 remains external unless {provider:"console"} explicitly requests migration.
+              const next: Record<string, unknown> = { ...existing.config };
+              for (const [key, value] of Object.entries(configPatch)) if (key !== "secretAccessKey") next[key] = value;
+              const newSecret = typeof configPatch.secretAccessKey === "string" ? configPatch.secretAccessKey.trim() : "";
+              const plaintext: Record<string, unknown> = { ...next };
+              if (newSecret) plaintext.secretAccessKey = newSecret;
+              else plaintext.secretAccessKey = yield* decryptConfig(existing.config, existing.id).pipe(Effect.map((c) => String(c.secretAccessKey ?? "")));
+              const built = yield* validateAndTest("s3", plaintext, false, existing.id);
+              yield* Effect.sync(() => built.destroy());
+              if (newSecret) {
+                const encrypted = yield* encryptConfig(plaintext, existing.id);
+                next.secretAccessKey = encrypted.secretAccessKey;
+              }
+              patch.config = next;
+            }
+          } else {
+            // Local paths keep their existing partial-update and pre-save reachability check.
+            const next: Record<string, unknown> = { ...existing.config };
+            for (const [key, value] of Object.entries(configPatch)) next[key] = value;
+            const built = yield* validateAndTest("local", next, false, existing.id);
+            yield* Effect.sync(() => built.destroy());
+            patch.config = next;
           }
-          patch.config = next;
         }
         yield* invalidateDriver(existing.id);
         const updated = yield* repo.updateBackendRow(sql, workspaceId, body.id, patch);
