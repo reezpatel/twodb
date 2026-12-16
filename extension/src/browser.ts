@@ -3,6 +3,7 @@ import type { Config, SyncState } from "./sync/types.js";
 export interface BackgroundStatus {
   ok: boolean;
   error?: string;
+  needsPermission?: boolean;
   running?: boolean;
   config?: Config | null;
   state?: SyncState;

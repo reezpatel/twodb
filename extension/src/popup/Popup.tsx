@@ -5,31 +5,91 @@ import type { Config } from "../sync/types.js";
 import type { BoardDto, BookmarkFolderDto } from "../api/contracts.js";
 import { inkeepApi } from "../api/client.js";
 import { lastSync, openConsole, send, syncSummary, type BackgroundStatus } from "../browser.js";
+import { allowConsoleAccess, hasConsolePermission, prepareSignIn, type ConsoleAuthorization, type Identity, type PreparedSignIn } from "../auth/console.js";
+import { machineName } from "../machine.js";
 
-export function ConnectForm({ initialBase = "", onConnected }: { initialBase?: string; onConnected: () => void }) {
+export interface ConnectFormProps {
+  initialBase?: string;
+  onConnected: () => void;
+  /** Test and browser integration seam; defaults to the real Chrome identity API. */
+  identity?: Identity;
+  sendMessage?: typeof send;
+  permissions?: Pick<typeof chrome.permissions, "contains" | "request">;
+}
+
+export function ConnectForm({ initialBase = "", onConnected, identity = globalThis.chrome?.identity, sendMessage = send, permissions = globalThis.chrome?.permissions }: ConnectFormProps) {
   const [base, setBase] = useState(initialBase);
-  const [busy, setBusy] = useState<"sso" | "manual" | null>(null);
+  const [busy, setBusy] = useState<"sso" | "manual" | "permission" | null>(null);
   const [error, setError] = useState("");
   const [manual, setManual] = useState(false);
+  const [prepared, setPrepared] = useState<PreparedSignIn | null>(null);
+  const [pendingAuthorization, setPendingAuthorization] = useState<ConsoleAuthorization | null>(null);
   const [workspaceId, setWorkspaceId] = useState("");
   const [workspaceName, setWorkspaceName] = useState("");
   const [apiKey, setApiKey] = useState("");
+  const machine = useState(() => machineName())[0];
+
+  useEffect(() => {
+    let active = true;
+    setPrepared(null);
+    setPendingAuthorization(null);
+    if (!base.trim() || manual) return () => { active = false; };
+    // Digesting PKCE and reading the redirect happen before the click, not in it.
+    void prepareSignIn(base, machine, identity).then((next) => { if (active) setPrepared(next); }).catch((cause) => {
+      if (active) { setPrepared(null); setError(cause instanceof Error ? cause.message : String(cause)); }
+    });
+    return () => { active = false; };
+  }, [base, machine, identity, manual]);
+
+  const finish = async (authorization: ConsoleAuthorization) => {
+    const result = await sendMessage({ type: "finishSignIn", authorization });
+    if (result.needsPermission) { setPendingAuthorization(authorization); return; }
+    if (!result.ok) throw new Error(result.error ?? "Unable to connect");
+    if (result.state?.lastError) throw new Error(result.state.lastError);
+    setPendingAuthorization(null);
+    setApiKey("");
+    onConnected();
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const mode = manual ? "manual" : "sso";
     setBusy(mode);
     setError("");
     try {
-      const result = await send(manual ? { type: "connectManual", base, apiKey, workspaceId, workspaceName } : { type: "signIn", base });
-      if (!result.ok) throw new Error(result.error ?? "Unable to connect");
-      if (result.state?.lastError) throw new Error(result.state.lastError);
-      setApiKey("");
-      onConnected();
+      if (manual) {
+        const result = await sendMessage({ type: "connectManual", base, apiKey, workspaceId, workspaceName });
+        if (!result.ok) throw new Error(result.error ?? "Unable to connect");
+        if (result.state?.lastError) throw new Error(result.state.lastError);
+        setApiKey("");
+        onConnected();
+        return;
+      }
+      if (!prepared) throw new Error("Preparing Console sign-in. Please try again.");
+      // The authorization result is single-use. Prepare a fresh PKCE pair if this
+      // attempt is cancelled or fails before the worker saves the connection.
+      setPrepared(null);
+      void prepareSignIn(base, machine, identity).then(setPrepared).catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
+      // This is the first asynchronous boundary, after launchWebAuthFlow was invoked.
+      const authorization = await prepared.launch(identity);
+      await finish(authorization);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy(null);
     }
+  };
+
+  const allowAccess = async () => {
+    if (!pendingAuthorization) return;
+    setBusy("permission");
+    setError("");
+    try {
+      await allowConsoleAccess(base, permissions);
+      await finish(pendingAuthorization);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally { setBusy(null); }
   };
   return (
     <form className="flex flex-col gap-3" onSubmit={submit}>
@@ -62,9 +122,10 @@ export function ConnectForm({ initialBase = "", onConnected }: { initialBase?: s
         </>
       )}
       {error && <Alert tone="danger">{error}</Alert>}
-      <Button type="submit" disabled={busy !== null}>
-        {busy ? "Connecting…" : manual ? "Validate and connect" : "Continue to Console"}
-      </Button>
+      {pendingAuthorization && !manual && <Alert tone="info">Console authorization succeeded. Allow this extension to reach your Console, then connection and initial sync will finish.</Alert>}
+      {pendingAuthorization && !manual
+        ? <Button type="button" onClick={() => void allowAccess()} loading={busy === "permission"}>Allow access</Button>
+        : <Button type="submit" loading={busy !== null}>{manual ? "Validate and connect" : "Continue to Console"}</Button>}
     </form>
   );
 }

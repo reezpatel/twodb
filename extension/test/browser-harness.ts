@@ -9,7 +9,7 @@ import { cleanupTestWorkDir } from "../../apps/twodb-console/test/test-utils.js"
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Real unpacked extension + real Console; no live plugin id is provisioned. */
-export async function extensionBrowserHarness(executablePath: string) {
+export async function extensionBrowserHarness(executablePath: string, harnessOptions: { connect?: boolean } = {}) {
   const root = path.resolve(import.meta.dirname, "../..");
   const workDir = await fs.mkdtemp("/tmp/twodb-inkeep-extension-browser-");
   const staged = await stagePluginForTest(root, workDir, "plugins/inkeep", "Inkeep (extension browser)");
@@ -37,7 +37,7 @@ export async function extensionBrowserHarness(executablePath: string) {
   const extensionDist = path.join(workDir, "extension");
   await fs.cp(path.join(root, "extension/dist"), extensionDist, { recursive: true });
   const extensionManifest = JSON.parse(await fs.readFile(path.join(extensionDist, "manifest.json"), "utf8"));
-  extensionManifest.host_permissions = [`${base}/*`];
+  extensionManifest.host_permissions = [`${base}/*`, `${consoleBase}/*`];
   await fs.writeFile(path.join(extensionDist, "manifest.json"), JSON.stringify(extensionManifest));
   const activePage = (await import("node:http")).createServer((_req, res) => { res.setHeader("content-type", "text/html"); res.end("<title>Quick save test</title>https://quick-save.example"); });
   await new Promise<void>((resolve) => activePage.listen(0, "127.0.0.1", resolve));
@@ -62,12 +62,12 @@ export async function extensionBrowserHarness(executablePath: string) {
     let [worker] = context.serviceWorkers();
     if (!worker) worker = await context.waitForEvent("serviceworker");
     const extensionId = new URL(worker.url()).host;
-    await worker.evaluate(async ({ base, key, workspaceId }) => {
+    if (harnessOptions.connect !== false) await worker.evaluate(async ({ base, key, workspaceId }) => {
       await chrome.storage.local.set({ config: { base, apiKey: key, workspaceId, workspaceName: "Browser test", userName: "Owner", machine: "Chrome-test" }, autoSync: false });
     }, { base, key: apiKey, workspaceId: identity.workspaceId });
     const openPage = async (name: string) => {
       const page = await context!.newPage();
-await page.goto(`chrome-extension://${extensionId}/${name}.html`);
+      await page.goto(`chrome-extension://${extensionId}/${name}.html`);
 
       return page;
     };

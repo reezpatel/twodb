@@ -27,7 +27,8 @@ No extension ID, client secret, redirect allowlist, or Console environment varia
 1. Ensure Inkeep is installed in Console.
 2. Enter the full HTTPS Console URL in the extension popup.
 3. Choose **Sign in with Console** and approve the workspace connection.
-4. Workspace owners/admins can authorize a browser. The exchange issues a revocable key restricted to `inkeep`; no Console session or passkey is shared with the extension.
+4. If Chrome has not granted access to that Console origin, click **Allow access** when prompted. This is a separate gesture: Chrome requires **Continue to Console** to open the identity window before any asynchronous work. The one-time authorization code is kept until permission is granted, so approval does not need to be repeated.
+5. Workspace owners/admins can authorize a browser. The worker exchanges the PKCE code, validates and stores the connection, then runs initial sync. The exchange issues a revocable key restricted to `inkeep`; no Console session or passkey is shared with the extension.
 
 Manual fallback: choose **API key**, then enter the Console URL, workspace ID, and a workspace API key restricted to Inkeep. Manual keys are validated with read-only sync/settings calls before sync is enabled. Use a separate key per browser so it can be revoked independently.
 
