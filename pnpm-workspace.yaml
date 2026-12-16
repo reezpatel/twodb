@@ -21,6 +21,7 @@ packages:
   - "plugins/inkeep"
   - "plugins/toodle"
   - "plugins/twomail"
+  - "plugins/engage"
   - "plugins/twodrive"
   - "plugins/tactick"
   - "plugins/twoday"

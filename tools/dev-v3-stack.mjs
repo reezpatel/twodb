@@ -23,6 +23,7 @@ const preinstall =
     path.join(root, "plugins/decode"),
     path.join(root, "plugins/layer"),
     path.join(root, "plugins/twomail"),
+    path.join(root, "plugins/engage"),
     path.join(root, "plugins/fincal"),
     path.join(root, "plugins/tactick"),
     path.join(root, "plugins/kinetic"),
