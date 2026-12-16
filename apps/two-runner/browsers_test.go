@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -165,6 +166,58 @@ func TestInstallExtensionDownloadsOnceAndIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestInstallProtonPassVerifiesSignedPackageAndCachesIt(t *testing.T) {
+	var hits int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits++
+		_, _ = w.Write(crx3(makeZip(t, map[string]string{
+			"manifest.json": `{"name":"Proton Pass: Free Password Manager","version":"1.46.0","manifest_version":3,"key":"signed-public-key","background":{"service_worker":"background.js"}}`,
+			"background.js": "chrome.runtime.onInstalled.addListener(() => {})",
+		}), []byte("signature")))
+	}))
+	defer srv.Close()
+	oldURL := protonPassDownloadURL
+	protonPassDownloadURL = func() string { return srv.URL }
+	t.Cleanup(func() { protonPassDownloadURL = oldURL })
+	dir := t.TempDir()
+	got, err := installProtonPass(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(got) != protonPassStoreID {
+		t.Fatalf("unexpected install path %q", got)
+	}
+	if got != filepath.Join(dir, "ext", protonPassStoreID) {
+		t.Fatalf("install path = %q", got)
+	}
+	if _, err := installProtonPass(t.Context(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if hits != 1 {
+		t.Fatalf("Proton Pass should be downloaded once, got %d requests", hits)
+	}
+	var manifest struct {
+		Name string `json:"name"`
+	}
+	raw, err := os.ReadFile(filepath.Join(got, "manifest.json"))
+	if err != nil || json.Unmarshal(raw, &manifest) != nil || !strings.Contains(manifest.Name, "Proton Pass") {
+		t.Fatalf("invalid installed manifest: %v %s", err, raw)
+	}
+}
+
+func TestInstallProtonPassRejectsWrongOrUnsignedPackage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(crx3(makeZip(t, map[string]string{"manifest.json": `{"name":"Unrelated","version":"1"}`}), nil))
+	}))
+	defer srv.Close()
+	oldURL := protonPassDownloadURL
+	protonPassDownloadURL = func() string { return srv.URL }
+	t.Cleanup(func() { protonPassDownloadURL = oldURL })
+	if _, err := installProtonPass(t.Context(), t.TempDir()); err == nil || !strings.Contains(err.Error(), "signed Proton Pass") {
+		t.Fatalf("got %v", err)
+	}
+}
+
 func TestInstallExtensionFailsCleanly(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "no", 500) }))
 	defer srv.Close()
@@ -272,7 +325,7 @@ func TestEnsureReturnsPlaceholdersAndRecordsDesiredState(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		l := m.list()
-		if l[0].State == browserError && strings.Contains(l[0].Error, "Browser MCP extension") {
+		if l[0].State == browserError && strings.Contains(l[0].Error, "downloading the extension") {
 			if l[1].State != browserError {
 				t.Fatalf("both spaces should report the install error: %+v", l)
 			}
