@@ -63,8 +63,11 @@ const NOT_FOUND = new Set([
   "goal_contribution_not_found",
   "holding_not_found",
   "liability_not_found",
+  "folder_not_found",
+  "message_not_found",
+  "contact_not_found",
 ]);
-const CONFLICT = new Set(["name_taken", "in_use", "conflict"]);
+const CONFLICT = new Set(["name_taken", "in_use", "conflict", "folder_name_conflict", "contact_email_conflict"]);
 const statusFor = (code: string) =>
   NOT_FOUND.has(code)
     ? 404
@@ -161,7 +164,12 @@ export async function registerPluginGateway(
         for (const [key, type] of Object.entries(route.query)) {
           const value = (payload as Record<string, unknown>)[key];
           if (type === "number" && value !== undefined) {
-            if (typeof value !== "string" || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value) || !Number.isFinite(Number(value)) || !Number.isSafeInteger(Number(value)))
+            if (
+              typeof value !== "string" ||
+              !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value) ||
+              !Number.isFinite(Number(value)) ||
+              !Number.isSafeInteger(Number(value))
+            )
               return reply.code(400).send(errorBody("invalid_input", `Query parameter ${key} must be a non-negative safe number`));
             (payload as Record<string, unknown>)[key] = Number(value);
           }
