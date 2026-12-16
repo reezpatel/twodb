@@ -5,6 +5,7 @@ import { runtimeRef } from "./runtime/services.js";
 import { runtimeSessionHandlers } from "./handlers/runtime-sessions.js";
 import { runtimeWorkspaceHandlers } from "./handlers/runtime-workspace.js";
 import { runtimeInfraHandlers } from "./handlers/runtime-infra.js";
+import { ziaHandlers } from "./handlers/zia.js";
 import { collabHandlers, withBotSync } from "./handlers/collab.js";
 
 /**
@@ -29,6 +30,7 @@ const crud = makeCrudHandlers({
 export const handlers: Record<string, Handler> = {
   ...withBotSync(crud),
   ...collabHandlers,
+  ...ziaHandlers,
   ...runtimeSessionHandlers,
   ...runtimeWorkspaceHandlers,
   ...runtimeInfraHandlers,

@@ -99,6 +99,7 @@ const INVOKABLE_BY: Record<string, string[]> = {
   sub_agent: ["sub_agent"],
   persona: ["sub_agent", "persona"],
   collaborator: ["sub_agent", "persona", "collaborator"],
+  zia: ["sub_agent", "persona", "collaborator"],
 };
 
 export function invokableTypesFor(callerType: string): string[] {

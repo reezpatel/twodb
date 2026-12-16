@@ -23,6 +23,7 @@ export const newId = (): string => ulid().toLowerCase();
 export const now = (): string => new Date().toISOString();
 
 export const CHAT_DIRECTORY = "/tmp/decode-chat";
+export const ZIA_DIRECTORY = "/tmp/decode-zia";
 
 export function parseJson<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
@@ -405,6 +406,26 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
+
+  /** The workspace's single primary Zia agent (type "zia"): one definition shared by every space's Zia session. */
+  const getOrCreateZiaAgent = (workspaceId: string): Effect.Effect<AgentRow, HostError> =>
+    run(
+      "read zia agent",
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const existing = (yield* sql<AgentRow>`select * from agent where workspace_id = ${workspaceId} and type = 'zia' limit 1`)[0];
+          if (existing) return existing;
+          const rows =
+            yield* sql<AgentRow>`insert into agent (id, workspace_id, space_id, space_ids_json, type, name, description, instruction, model, tools_json, skill_tags_json, tags_json, runner, directory, created_at, updated_at)
+            values (${newId()}, ${workspaceId}, '*', '[]', 'zia', 'Zia', 'Primary Zia agent (one session per space)', '', ${null}, '[]', '["default"]', '["zia"]', ${null}, ${ZIA_DIRECTORY}, ${now()}, ${now()}) returning *`;
+          return rows[0]!;
+        }),
+      ),
+    );
+
+  /** The one Zia session of a space, if it exists. */
+  const getZiaSession = (workspaceId: string, spaceId: string) =>
+    run("read zia session", Effect.map(sql<SessionRow>`select * from session where workspace_id = ${workspaceId} and space_id = ${spaceId} and type = 'zia' limit 1`, (rows) => rows[0]));
 
   /** The agent that runs a session: its own agent, the chat agent (llm_chat) or the directory agent. */
   const agentForSession = (session: SessionRow): Effect.Effect<AgentRow | undefined, HostError> =>
@@ -811,6 +832,7 @@ const make = Effect.gen(function* () {
     setSessionArchived: (workspaceId: string, id: string, archived: boolean) => updateSessionRow(workspaceId, id, { archived_at: archived ? now() : null }),
     setSessionMarker: (workspaceId: string, id: string, marker: string | null) => updateSessionRow(workspaceId, id, { marker, updated_at: now() }),
     setSessionPr: (workspaceId: string, id: string, prUrl: string | null) => updateSessionRow(workspaceId, id, { pr_url: prUrl, updated_at: now() }),
+    updateSessionRow,
     setSessionNotes: (workspaceId: string, id: string, notes: string | null) => updateSessionRow(workspaceId, id, { notes, updated_at: now() }),
     setSessionModel: (workspaceId: string, id: string, model: string) => updateSessionRow(workspaceId, id, { model, updated_at: now() }),
     setSessionPlan: (id: string, plan: Array<{ description: string; status: string }> | null) =>
@@ -845,6 +867,8 @@ const make = Effect.gen(function* () {
     listAgents,
     getOrCreateDirectoryAgent,
     getOrCreateChatAgent,
+    getOrCreateZiaAgent,
+    getZiaSession,
     agentForSession,
     updateAgent,
     deleteAgent,

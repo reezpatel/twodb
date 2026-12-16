@@ -21,7 +21,7 @@
     "database": true,
     "objectStorage": true,
     "filesystem": "private",
-    "databaseSchemaVersion": 6,
+    "databaseSchemaVersion": 7,
     "rollbackCompatibleWith": 1
   },
   "permissions": {
@@ -73,7 +73,10 @@
         "agentId": "<agent-id>",
         "channelId": "<channel-id>",
         "mode": "direct",
-        "trigger": { "type": "message", "messageId": "<message-id>" },
+        "trigger": {
+          "type": "message",
+          "messageId": "<message-id>"
+        },
         "snapshot": [],
         "participants": []
       }
@@ -81,17 +84,24 @@
     {
       "method": "collab.cancel",
       "description": "Stop a collaborator run (queued → cancelled; running → aborted, status line shows Stopped).",
-      "example": { "runId": "<run-id>" }
+      "example": {
+        "runId": "<run-id>"
+      }
     },
     {
       "method": "collab.rollback",
       "description": "Roll a collaborator conversation back to just before the run's trigger: later chat messages are hidden in Toodle, the session is rewound and (restoreFiles) the git checkpoint restored.",
-      "example": { "runId": "<run-id>", "restoreFiles": false }
+      "example": {
+        "runId": "<run-id>",
+        "restoreFiles": false
+      }
     },
     {
       "method": "collab.runs.list",
       "description": "Collaborator runs (newest first), optionally for one channel.",
-      "example": { "channelId": "<channel-id>" }
+      "example": {
+        "channelId": "<channel-id>"
+      }
     },
     {
       "method": "collab.bots.sync",
@@ -100,7 +110,7 @@
     },
     {
       "method": "headlessRuns.create",
-      "description": "Start a headless (workflow) agent run; returns the run (status queued\u2192running\u2192succeeded|failed). The agent must have runner, directory and model.",
+      "description": "Start a headless (workflow) agent run; returns the run (status queued→running→succeeded|failed). The agent must have runner, directory and model.",
       "example": {
         "agentId": "<agent-id>",
         "spaceId": "<space-id>",
@@ -214,7 +224,7 @@
     },
     {
       "method": "attachments.finalize",
-      "description": "After the PUT: sniff type, enforce size/model support, convert Office\u2192PDF via Toolkit's doc-converter; returns the UploadedAttachment.",
+      "description": "After the PUT: sniff type, enforce size/model support, convert Office→PDF via Toolkit's doc-converter; returns the UploadedAttachment.",
       "example": {
         "sessionId": "<session-id>",
         "key": "<key>",
@@ -287,7 +297,7 @@
     },
     {
       "method": "agents.create",
-      "description": "Create an agent (directory/persona/sub_agent\u2026).",
+      "description": "Create an agent (directory/persona/sub_agent…).",
       "example": {
         "name": "reviewer",
         "type": "persona"
@@ -581,7 +591,7 @@
     },
     {
       "method": "sessions.console.create",
-      "description": "Run a shell command in the session directory (\u2264120s, buffered).",
+      "description": "Run a shell command in the session directory (≤120s, buffered).",
       "example": {
         "id": "<session-id>",
         "command": "ls"
@@ -632,6 +642,27 @@
       "example": {
         "runner": "my-runner",
         "path": "/home/me/new"
+      }
+    },
+    {
+      "method": "zia.config.get",
+      "description": "The workspace's primary Zia agent (instruction, model, runner, directory) — shared by every space's Zia session; created on first read.",
+      "example": {}
+    },
+    {
+      "method": "zia.config.set",
+      "description": "Update the primary Zia agent (instruction/model/runner/directory). Applies to all spaces from the next run; existing sessions keep their runner/model.",
+      "example": {
+        "model": "my-openai/gpt-5.2",
+        "runner": "my-runner",
+        "directory": "/home/me/zia"
+      }
+    },
+    {
+      "method": "zia.session.ensure",
+      "description": "Get (or create) the one Zia session of a space. A space never has more than one.",
+      "example": {
+        "spaceId": "<space-id>"
       }
     }
   ]

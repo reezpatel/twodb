@@ -149,6 +149,11 @@ export const DecodeMigrations = Migrator.fromRecord({
     const sql = yield* PluginDatabase;
     yield* sql`drop table if exists mcp_server`;
   }),
+  /** Zia: exactly one session of type 'zia' per (workspace, space). */
+  "0007_zia_session_unique": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    yield* sql`create unique index if not exists session_zia_space_idx on session (workspace_id, space_id) where type = 'zia'`;
+  }),
 });
 
 export function runMigrations() {

@@ -1,5 +1,5 @@
 import type { ToolContext, ToolSpec } from "../agent-loop.js";
-import type { ToolkitTool } from "../../clients/toolkit.js";
+import { agentRef, type ToolkitTool } from "../../clients/toolkit.js";
 
 type ToolkitParam = ToolkitTool["params"][string];
 
@@ -18,7 +18,7 @@ function toolLine(t: ToolkitTool): string {
 }
 
 async function visibleTools(ctx: ToolContext): Promise<ToolkitTool[]> {
-  const tools = await ctx.toolkit.listTools(ctx.session.workspace_id, ctx.agent.id, ctx.session.space_id).catch((err: Error) => {
+  const tools = await ctx.toolkit.listTools(ctx.session.workspace_id, agentRef(ctx.agent), ctx.session.space_id).catch((err: Error) => {
     throw new Error(`toolkit unavailable: ${err.message}`);
   });
   return tools;
@@ -106,7 +106,7 @@ export function toolkitTools(): ToolSpec[] {
         const params = (args.params ?? {}) as Record<string, unknown>;
         if (params === null || typeof params !== "object" || Array.isArray(params)) return fail("params must be an object");
         try {
-          const out = await ctx.toolkit.invokeTool(ctx.session.workspace_id, ctx.agent.id, ctx.session.space_id, name, params);
+          const out = await ctx.toolkit.invokeTool(ctx.session.workspace_id, agentRef(ctx.agent), ctx.session.space_id, name, params);
           const text = JSON.stringify(out, null, 2);
           return text === undefined ? "null" : text;
         } catch (err) {
@@ -136,7 +136,7 @@ function twodbAppTools(): ToolSpec[] {
       parameters: { type: "object", properties: {} },
       async execute(_args, ctx) {
         try {
-          const apps = await ctx.toolkit.twodbApps(ctx.session.workspace_id, ctx.agent.id, ctx.session.space_id);
+          const apps = await ctx.toolkit.twodbApps(ctx.session.workspace_id, agentRef(ctx.agent), ctx.session.space_id);
           if (apps.length === 0) return "no TwoDB tools are enabled for you in this space (an admin enables them in Toolkit → TwoDB tools)";
           return apps.map((a) => `- ${a.slug}: ${a.name} (${a.tools} tool${a.tools === 1 ? "" : "s"})`).join("\n");
         } catch (err) {
@@ -152,7 +152,7 @@ function twodbAppTools(): ToolSpec[] {
         const app = str(args.app);
         if (!app) return fail("app is required");
         try {
-          const tools = await ctx.toolkit.twodbAppTools(ctx.session.workspace_id, ctx.agent.id, ctx.session.space_id, app);
+          const tools = await ctx.toolkit.twodbAppTools(ctx.session.workspace_id, agentRef(ctx.agent), ctx.session.space_id, app);
           if (tools.length === 0) return `no tools of "${app}" are enabled for you — call get_apps`;
           return tools.map((t) => `- ${t.name} [${t.method}]: ${t.description}`).join("\n");
         } catch (err) {
@@ -174,7 +174,7 @@ function twodbAppTools(): ToolSpec[] {
         const tool = str(args.tool);
         if (!tool) return fail("tool is required");
         try {
-          const t = await ctx.toolkit.twodbAppTool(ctx.session.workspace_id, ctx.agent.id, ctx.session.space_id, app, tool);
+          const t = await ctx.toolkit.twodbAppTool(ctx.session.workspace_id, agentRef(ctx.agent), ctx.session.space_id, app, tool);
           const lines = t.params.map(
             (p) =>
               `  ${p.name} (${[p.type, p.required ? "required" : "optional", ...(p.options?.length ? [`one of: ${p.options.join(", ")}`] : [])].join(", ")})${p.description ? `: ${p.description}` : ""}`,
@@ -207,7 +207,7 @@ function twodbAppTools(): ToolSpec[] {
         const params = (args.params ?? {}) as Record<string, unknown>;
         if (params === null || typeof params !== "object" || Array.isArray(params)) return fail("params must be an object");
         try {
-          return text(await ctx.toolkit.twodbInvoke(ctx.session.workspace_id, ctx.agent.id, ctx.session.space_id, app, tool, params));
+          return text(await ctx.toolkit.twodbInvoke(ctx.session.workspace_id, agentRef(ctx.agent), ctx.session.space_id, app, tool, params));
         } catch (err) {
           return fail((err as Error).message);
         }
