@@ -223,8 +223,8 @@ start worker --network host --memory 1g --env-file "$envfile" --entrypoint celer
 start launcher --network host --memory 512m --env-file "$envfile" -e DOCKER_HOST -v "$appdir:/attendee:ro" \${LAUNCHER_USER:+--user "$LAUNCHER_USER"} \${DOCKER_GROUP:+--group-add "$DOCKER_GROUP"} -e ATTENDEE_MAX_BOTS -e ATTENDEE_MAX_UPTIME -e ATTENDEE_DEEPGRAM_KEY -e ATTENDEE_API_KEY -v "$DOCKER_SOCKET:$DOCKER_SOCKET" "$ATTENDEE_IMAGE" celery -A attendee worker -l INFO --concurrency=1 -Q bot_launcher_vm
 # The launcher may run as root inside a user-namespaced Podman container; this is
 # still the unprivileged runner user on the host, with access to that user's socket.
-# Fail before accepting bots if
-# the launcher cannot create isolated containers (not merely when the CLI works on host).
+# Fail before accepting bots if the launcher cannot create isolated containers
+# (not merely when the CLI works on host).
 $C exec "$prefix-launcher" python -c 'import docker; docker.from_env().ping()' || fail 'Attendee launcher cannot access the Docker-compatible API; check socket group permissions'
 start scheduler --network host --memory 512m --env-file "$envfile" --entrypoint python -v "$appdir:/attendee:ro" "$ATTENDEE_IMAGE" manage.py run_scheduler --interval 60
 for i in $(seq 1 120); do
