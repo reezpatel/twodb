@@ -1,0 +1,65 @@
+import { Effect } from "effect";
+import { CurrentInvocation, HostError, PluginClient } from "@twodb/plugin-sdk/server";
+
+/**
+ * Membrain is a thin chat surface: Zia (agent type "zia") and its one-session-per-space live in Decode.
+ * Every handler bridges to decode under the caller's invocation (delegation membrain → decode).
+ */
+const error = (code: string, message: string) => new HostError({ code, message, retryable: false });
+const asBody = (input: unknown): Record<string, unknown> => (input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {});
+
+const decode = (method: string, payload: unknown) =>
+  Effect.flatMap(PluginClient, (client) => client.bridge("decode", method, payload)).pipe(
+    Effect.mapError((e) => (e instanceof HostError ? e : error("decode_failed", `decode ${method} failed`))),
+  );
+
+/** The space Zia belongs to: explicit input, else the first selected Space of the caller. */
+const spaceOf = (body: Record<string, unknown>) =>
+  Effect.map(CurrentInvocation, (inv) => {
+    if (typeof body.spaceId === "string" && body.spaceId) return body.spaceId;
+    const filter = inv.actor.spaceFilter;
+    return filter.kind === "all" ? undefined : filter.ids[0];
+  });
+
+const ensureSession = (body: Record<string, unknown>) =>
+  Effect.gen(function* () {
+    const spaceId = yield* spaceOf(body);
+    return (yield* decode("zia.session.ensure", spaceId ? { spaceId } : {})) as { id: string };
+  });
+
+export const handlers = {
+  "zia.get": (input: unknown) =>
+    Effect.gen(function* () {
+      const session = yield* ensureSession(asBody(input));
+      return yield* decode("sessions.get", { id: session.id });
+    }),
+
+  "zia.send": (input: unknown) =>
+    Effect.gen(function* () {
+      const body = asBody(input);
+      if (typeof body.message !== "string" || !body.message.trim()) return yield* Effect.fail(error("invalid_input", "message is required"));
+      const session = yield* ensureSession(body);
+      return yield* decode("sessions.messages.create", { id: session.id, message: body.message });
+    }),
+
+  "zia.stop": (input: unknown) =>
+    Effect.gen(function* () {
+      const session = yield* ensureSession(asBody(input));
+      return yield* decode("sessions.abort", { id: session.id });
+    }),
+
+  "settings.get": (_input: unknown) => decode("zia.config.get", {}),
+
+  "settings.set": (input: unknown) => {
+    const b = asBody(input);
+    const patch: Record<string, unknown> = {};
+    for (const key of ["instruction", "model", "runner", "directory"]) if (b[key] !== undefined) patch[key] = b[key];
+    return decode("zia.config.set", patch);
+  },
+
+  "options.get": (_input: unknown) =>
+    Effect.gen(function* () {
+      const [models, runners] = yield* Effect.all([decode("models.list", {}), decode("runners.list", {})]);
+      return { models, runners };
+    }),
+};
