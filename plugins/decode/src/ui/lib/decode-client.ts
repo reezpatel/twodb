@@ -220,6 +220,8 @@ export interface ModelInfo {
   provider: string;
   connection: string;
   contextWindow: number | null;
+  /** Provider's per-request output cap (null = unknown). */
+  maxOutputTokens?: number | null;
   thinking?: boolean;
   thinkingLevel?: string[];
   inputModalities?: string[];

@@ -4,8 +4,6 @@ import { Button } from "@twodb/blocks";
 import { artisanClient } from "../../lib/decode-client.js";
 import { OvertypeEditor } from "../../components/ui/overtype-editor.js";
 
-const MAX = 20_000;
-
 /** Workspace-wide base instruction, added to every agent's system prompt (e.g. "never use emoji"). */
 export function GlobalInstructionView() {
   const [saved, setSaved] = useState<string | null>(null);
@@ -26,7 +24,7 @@ export function GlobalInstructionView() {
 
   const dirty = saved !== null && text !== saved;
   const save = async () => {
-    if (!dirty || busy || text.length > MAX) return;
+    if (!dirty || busy) return;
     setBusy(true);
     setErr(null);
     try {
@@ -61,12 +59,10 @@ export function GlobalInstructionView() {
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-6 pb-5">
         <div className="flex items-center gap-3">
-          <span className={`font-mono text-[11px] ${text.length > MAX ? "text-destructive" : "text-ink-muted"}`}>
-            {text.length.toLocaleString()} / {MAX.toLocaleString()} chars
-          </span>
+          <span className="font-mono text-[11px] text-ink-muted">{text.length.toLocaleString()} chars</span>
           <span className="flex-1" />
           {err ? <span className="text-[12px] text-destructive">{err}</span> : null}
-          <Button size="sm" variant="primary" disabled={!dirty || busy || text.length > MAX} onClick={() => void save()}>
+          <Button size="sm" variant="primary" disabled={!dirty || busy} onClick={() => void save()}>
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : null} {dirty ? "Save" : "Saved"}
           </Button>
         </div>
