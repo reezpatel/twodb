@@ -26,6 +26,7 @@ packages:
   - "plugins/twoday"
   - "plugins/kinetic"
   - "plugins/publish"
+  - "plugins/membrain"
 
 autoInstallPeers: false
 peerDependencyRules:
