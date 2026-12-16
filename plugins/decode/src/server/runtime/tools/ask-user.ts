@@ -33,7 +33,8 @@ export function askUserTool(): ToolSpec {
       }
       const res = await ctx.askUser(questions);
       if (res.cancelled) return "the user cancelled this question — proceed with your best judgment";
-      if (!res.answers) return "no answer received (no viewer) — proceed with your best judgment";
+      // Only reachable when the wait was resolved without answers (the run was stopped).
+      if (!res.answers) return "the question was not answered — proceed with your best judgment";
       // An empty string / empty list means the user skipped that question.
       const fmt = (a: string | string[] | undefined): string => {
         const parts = (Array.isArray(a) ? a : [a ?? ""]).map((x) => x.trim()).filter(Boolean);
