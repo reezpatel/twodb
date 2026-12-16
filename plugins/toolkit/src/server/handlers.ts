@@ -16,6 +16,10 @@ import * as D from "./domain.js";
 
 const MASK = "••••••••";
 
+/** Zia agents (run by the decode plugin) see every tool of the workspace; nobody else may ask for that. */
+const isUnrestricted = (body: { unrestricted?: boolean }) =>
+  Effect.map(CurrentInvocation, (inv) => body.unrestricted === true && inv.caller.kind === "plugin" && inv.caller.pluginId === "decode");
+
 const decode = <A, I>(schema: Schema.Schema<A, I>, input: unknown) =>
   Schema.decodeUnknown(schema)(input ?? {}).pipe(Effect.mapError(() => toolkitError("invalid_input", "Invalid Toolkit input")));
 
@@ -576,6 +580,7 @@ export const handlers = {
     safe(
       Effect.gen(function* () {
         const body = yield* decode(D.ToolsListInput, input ?? {});
+        const unrestricted = yield* isUnrestricted(body);
         const ws = yield* workspace;
         const repo = yield* ToolkitRepository;
         const host = yield* ToolkitHost;
@@ -617,7 +622,7 @@ export const handlers = {
 
         let tools = [...connectors, ...mcp];
         if (body.templateId) tools = tools.filter((t) => t.templateId === body.templateId);
-        if (body.agentId) {
+        if (body.agentId && !unrestricted) {
           tools = tools.filter((t) => agentCanUse(t.agentIds, body.agentId));
           const spaceIds = body.spaceIds ?? [];
           if (spaceIds.length > 0) tools = tools.filter((t) => t.spaceAll || t.spaceIds.some((id) => spaceIds.includes(id)));
@@ -635,7 +640,8 @@ export const handlers = {
         const host = yield* ToolkitHost;
         const invocation = yield* CurrentInvocation;
         const params = (body.params ?? {}) as Record<string, unknown>;
-        const agent = body.agentId ? { agentId: body.agentId, spaceIds: body.spaceIds ?? [] } : null;
+        const unrestricted = yield* isUnrestricted(body);
+        const agent = body.agentId && !unrestricted ? { agentId: body.agentId, spaceIds: body.spaceIds ?? [] } : null;
 
         /** Enforce the owner's agent + space access lists when an agent context is present. */
         const checkAccess = (agentIdsJson: string, scopeAll: boolean | number, scopeIdsJson: string, toolId: string) => {
@@ -986,12 +992,13 @@ function queueLeaseAction(input: unknown, action: "ack" | "nack" | "heartbeat") 
 }
 
 /** Agent-facing guard: loads the catalog and narrows it to what is enabled for the agent or the call's spaces. */
-const twodbForAgent = (input: { agentId: string; spaceIds?: readonly string[] }) =>
+const twodbForAgent = (input: { agentId: string; spaceIds?: readonly string[]; unrestricted?: boolean }) =>
   Effect.gen(function* () {
     const ws = yield* workspace;
     const repo = yield* ToolkitRepository;
     const catalog = yield* TwodbCatalog;
     const all = yield* catalog.load();
+    if (yield* isUnrestricted(input)) return { tools: all };
     const agentTools = yield* repo.twodbAccess.get(ws, "agent", input.agentId);
     const spaceTools: string[][] = [];
     for (const id of input.spaceIds ?? []) spaceTools.push(yield* repo.twodbAccess.get(ws, "space", id));

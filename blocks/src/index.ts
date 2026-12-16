@@ -117,6 +117,7 @@ export {
 export type { TraceNode, TraceNodeType, DetailLine, ToolDefinition, AgentPhase, DiffRow } from "./components/ai-code/ai-agent-response";
 export { FolderTree, type FolderNode, type FolderTreeProps } from "./components/ai-code/folder-tree";
 export { ThinkingBlock, type ThinkingBlockProps } from "./components/ai-code/thinking-block";
+export { ChatThread, chatThreadVariants, ChatBubble, chatBubbleVariants, type ChatThreadProps, type ChatBubbleProps } from "./components/membrain/chat-thread";
 export { ModelPicker, type ModelPickerProps, type ModelProvider, type ModelEntry } from "./components/ai-code/model-picker";
 export { MessageQueue, type MessageQueueProps, type QueuedMessage } from "./components/ai-code/message-queue";
 export {

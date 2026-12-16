@@ -65,12 +65,16 @@ export const InstanceUpdateInput = Schema.Struct({
 });
 
 export const ToolsListInput = Schema.Struct({
+  /** Honoured only for the decode plugin (zia agents): skip agent + space allow-lists. */
+  unrestricted: Schema.optional(Schema.Boolean),
   templateId: Schema.optional(Schema.String),
   agentId: Schema.optional(Schema.String),
   spaceIds: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
 });
 
 export const ToolsInvokeInput = Schema.Struct({
+  /** Honoured only for the decode plugin (zia agents): skip agent + space allow-lists. */
+  unrestricted: Schema.optional(Schema.Boolean),
   toolId: Schema.String.pipe(Schema.minLength(1)),
   params: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Unknown })),
   agentId: Schema.optional(Schema.String),
@@ -120,11 +124,15 @@ export const QueuePeekInput = Schema.Struct({
 });
 
 export const TwodbAgentInput = Schema.Struct({
+  /** Honoured only for the decode plugin (zia agents): skip agent + space allow-lists. */
+  unrestricted: Schema.optional(Schema.Boolean),
   agentId: Schema.String.pipe(Schema.minLength(1)),
   spaceIds: Schema.optional(Schema.mutable(Schema.Array(Schema.String))),
 });
 
 export const TwodbAppToolsInput = Schema.Struct({
+  /** Honoured only for the decode plugin (zia agents): skip agent + space allow-lists. */
+  unrestricted: Schema.optional(Schema.Boolean),
   app: Schema.optional(Schema.String),
   param: Schema.optional(Schema.String),
   agentId: Schema.String.pipe(Schema.minLength(1)),
@@ -132,6 +140,8 @@ export const TwodbAppToolsInput = Schema.Struct({
 });
 
 export const TwodbAppToolInput = Schema.Struct({
+  /** Honoured only for the decode plugin (zia agents): skip agent + space allow-lists. */
+  unrestricted: Schema.optional(Schema.Boolean),
   app: Schema.optional(Schema.String),
   tool: Schema.optional(Schema.String),
   param: Schema.optional(Schema.String),
@@ -141,6 +151,8 @@ export const TwodbAppToolInput = Schema.Struct({
 });
 
 export const TwodbInvokeInput = Schema.Struct({
+  /** Honoured only for the decode plugin (zia agents): skip agent + space allow-lists. */
+  unrestricted: Schema.optional(Schema.Boolean),
   app: Schema.optional(Schema.String),
   tool: Schema.optional(Schema.String),
   param: Schema.optional(Schema.String),
