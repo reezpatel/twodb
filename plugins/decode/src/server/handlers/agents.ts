@@ -5,7 +5,6 @@ import { resolveSpace } from "../scope.js";
 import { handler, idOf, optString, type Body, type Handler } from "./util.js";
 
 const strings = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.map(String) : undefined);
-const MAX_INSTRUCTION = 20_000;
 
 /** Validates the optional auto-compaction thresholds (`null` clears one). */
 const compactionPatch = (b: Body) =>
@@ -113,7 +112,6 @@ export const agentHandlers: Record<string, Handler> = {
   "settings.globalInstruction.set": handler(({ repo, workspaceId, body }) =>
     Effect.gen(function* () {
       if (typeof body.content !== "string") return yield* Effect.fail(invalid("content must be a string"));
-      if (body.content.length > MAX_INSTRUCTION) return yield* Effect.fail(invalid(`too long (max ${MAX_INSTRUCTION} characters)`));
       const s = yield* repo.setSetting(workspaceId, "global_instruction", body.content);
       return { content: s.value, updatedAt: s.updatedAt };
     }),
@@ -124,8 +122,6 @@ export const agentHandlers: Record<string, Handler> = {
   "settings.chatAgent.set": handler(({ repo, workspaceId, body }) =>
     Effect.gen(function* () {
       if (body.instruction !== undefined && typeof body.instruction !== "string") return yield* Effect.fail(invalid("instruction must be a string"));
-      if (typeof body.instruction === "string" && body.instruction.length > MAX_INSTRUCTION)
-        return yield* Effect.fail(invalid(`too long (max ${MAX_INSTRUCTION} characters)`));
       for (const k of ["model", "runner", "directory"] as const)
         if (body[k] !== undefined && body[k] !== null && typeof body[k] !== "string") return yield* Effect.fail(invalid(`${k} must be a string or null`));
       const compaction = yield* compactionPatch(body);

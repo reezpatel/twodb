@@ -18,6 +18,7 @@ import type { ToolkitClient } from "../clients/toolkit.js";
 import { memoryPrompt, sessionMemories } from "../domain/memory.js";
 import type { LayerClient } from "../clients/layer.js";
 import { canvasTools } from "./tools/canvas.js";
+import { estimateTokens, outputBudget } from "./output-budget.js";
 
 /** Invocation matrix — caller agent type (null = main session) → allowed target types. */
 const INVOKABLE_BY: Record<string, string[]> = {
@@ -450,10 +451,12 @@ export async function runAgentLoop(opts: {
     // History: prior threads' summaries + current thread messages.
     const messages = await buildContext(deps, session, agent, visible, thread, systemExtra);
 
-    // max_tokens = the model's own context capacity so reasoning models (e.g. glm)
-    // never starve the answer out of the budget. Capped to keep a single turn sane.
+    // max_tokens = the model's own output budget (see output-budget.ts), recomputed per round: the history grows,
+    // so the room left for the answer shrinks.
     const modelInfo = await deps.tworoute.getModel(model).catch(() => undefined);
-    const maxTokens = Math.min(modelInfo?.contextWindow ?? 8192, 32_768);
+    const outputCap = modelInfo?.maxOutputTokens ?? null;
+    const contextWindow = modelInfo?.contextWindow ?? null;
+    const promptTokens = (ms: ChatMessage[]) => estimateTokens(ms.reduce((n, m) => n + contentChars(m.content), 0) + JSON.stringify(visible).length);
 
     let round = 0;
     // Set by the compact_context tool; honoured once the round's tool calls are done.
@@ -499,6 +502,8 @@ export async function runAgentLoop(opts: {
       // Inspector timing: when the model call began, first token, and end.
       const modelStartedAt = Date.now();
       let firstTokenAt: number | null = null;
+      // Per round: the history has grown, so the room left for the answer shrinks.
+      const maxTokens = outputBudget({ outputCap, contextWindow, promptTokens: promptTokens(messages) });
       const request = {
         model,
         effort: session.thinking_level ?? null,
@@ -516,7 +521,7 @@ export async function runAgentLoop(opts: {
           signal: ctrl.signal,
           effort: session.thinking_level ?? null,
           // Reasoning models (e.g. glm) spend budget on reasoning_content and can return
-          // empty content when it runs out — size to the model's context capacity.
+          // empty content when it runs out — sized to what this model can actually emit.
           maxTokens,
           onRetry: (info) =>
             emit({

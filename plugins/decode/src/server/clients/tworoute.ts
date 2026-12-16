@@ -13,6 +13,8 @@ export interface ModelInfo {
   provider: string;
   connection: string;
   contextWindow: number | null;
+  /** The provider's per-request output cap (null = unknown). */
+  maxOutputTokens?: number | null;
   /** Supports extended thinking. */
   thinking?: boolean;
   /** Thinking levels the model supports (low|medium|high|max). */
@@ -123,7 +125,16 @@ export function createTworouteClient(bridge: Bridge, cacheKey = "default") {
     const hit = MODEL_CACHE.get(cacheKey);
     if (hit && Date.now() - hit.at < 60_000) return hit.models;
     const body = await call<{
-      data?: Array<{ id: string; owned_by?: string; context_window?: number; thinking?: boolean; thinking_level?: string[]; input_modalities?: string[] }>;
+      data?: Array<{
+        id: string;
+        owned_by?: string;
+        context_window?: number;
+        /** Per-request output cap from the model catalogue (TwoRouter's `limit_output`). */
+        max_output_tokens?: number | null;
+        thinking?: boolean;
+        thinking_level?: string[];
+        input_modalities?: string[];
+      }>;
     }>("models.openai", {});
     const models = (body.data ?? []).map((m): ModelInfo => {
       const [conn, ...rest] = m.id.split("/");
@@ -133,6 +144,7 @@ export function createTworouteClient(bridge: Bridge, cacheKey = "default") {
         provider: m.owned_by ?? "",
         connection: conn!,
         contextWindow: m.context_window ?? null,
+        maxOutputTokens: m.max_output_tokens ?? null,
         thinking: Boolean(m.thinking),
         thinkingLevel: m.thinking_level ?? [],
         inputModalities: m.input_modalities ?? [],

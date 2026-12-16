@@ -1,6 +1,7 @@
 import type { RunDeps } from "./agent-loop.js";
 import type { SessionRow } from "../domain/rows.js";
 import type { ChatMessage } from "../clients/tworoute.js";
+import { estimateTokens, outputBudget } from "./output-budget.js";
 
 /**
  * Compaction: summarize the conversation into the thread's summary row,
@@ -27,7 +28,9 @@ export async function runCompaction(deps: RunDeps, session: SessionRow, model: s
       lines.push(`[${m.role}] ${m.content ?? ""}`);
     }
   }
-  const transcript = lines.join("\n").slice(0, 200_000);
+  // No cap: the summarizer sees the whole conversation. Truncating here silently dropped the most recent work —
+  // exactly the part a continuing agent needs — because the oldest lines come first.
+  const transcript = lines.join("\n");
 
   const prompt: ChatMessage[] = [
     {
@@ -41,8 +44,12 @@ export async function runCompaction(deps: RunDeps, session: SessionRow, model: s
     { role: "user", content: transcript },
   ];
 
+  // The summary itself is the whole point of the call, so give it the model's full output budget.
+  const info = await deps.tworoute.getModel(model).catch(() => undefined);
+  const maxTokens = outputBudget({ outputCap: info?.maxOutputTokens ?? null, contextWindow: info?.contextWindow ?? null, promptTokens: estimateTokens(transcript.length) });
+
   let summary = "";
-  for await (const chunk of deps.tworoute.streamChat({ model, messages: prompt, signal })) {
+  for await (const chunk of deps.tworoute.streamChat({ model, messages: prompt, signal, maxTokens })) {
     if (chunk.delta?.content) summary += chunk.delta.content;
   }
 
