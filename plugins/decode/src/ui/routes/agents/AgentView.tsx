@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, MessageSquarePlus } from "lucide-react";
-import { Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, Input, InlineEdit, ModelPicker, Select, Tabs, TabsList, TabsTrigger, type ModelEntry, type ModelProvider } from "@twodb/blocks";
+import { AgentConfigForm, Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, InlineEdit, Select, Tabs, TabsList, TabsTrigger } from "@twodb/blocks";
 import { artisanClient, type AgentInfo, type DirectoryInfo, type ModelInfo, type SessionInfo, type SpaceInfo, type ToolInfo } from "../../lib/decode-client.js";
 import { cn } from "../../lib/cn.js";
 import { OvertypeEditor } from "../../components/ui/overtype-editor.js";
@@ -156,6 +156,7 @@ function InstructionTab({ agent, onSave }: { agent: AgentInfo; onSave: (v: strin
 
 /* ───────────── config ───────────── */
 
+/** Decode binding for the shared agent config form (blocks): supplies the catalogues and persistence. */
 function ConfigTab({
   agent,
   models,
@@ -175,23 +176,6 @@ function ConfigTab({
 }) {
   const [catalog, setCatalog] = useState<ToolInfo[] | null>(null);
   const [spaces, setSpaces] = useState<SpaceInfo[]>([]);
-  const [tools, setTools] = useState<string[]>(agent.tools);
-  const [model, setModel] = useState<string | null>(agent.model);
-  const [runner, setRunner] = useState<string | null>(agent.runner);
-  const [directory, setDirectory] = useState<string | null>(agent.directory);
-  const [spaceIds, setSpaceIds] = useState<string[]>(agent.spaceIds?.length ? agent.spaceIds : [agent.spaceId]);
-  const [compactPercent, setCompactPercent] = useState<string>(agent.compactPercent ? String(agent.compactPercent) : "");
-  const [compactTokens, setCompactTokens] = useState<string>(agent.compactTokens ? String(agent.compactTokens) : "");
-  const pct = compactPercent.trim() === "" ? null : Number(compactPercent);
-  const tok = compactTokens.trim() === "" ? null : Number(compactTokens);
-  const pctOk = pct === null || (Number.isInteger(pct) && pct >= 1 && pct <= 100);
-  const tokOk = tok === null || (Number.isInteger(tok) && tok >= 1000);
-  const fixed = agent.type === "directory";
-  const [pinOpen, setPinOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [flash, setFlash] = useState(false);
-
   useEffect(() => {
     artisanClient
       .listTools()
@@ -202,257 +186,27 @@ function ConfigTab({
       .then(setSpaces)
       .catch(() => setSpaces([]));
   }, []);
-
-  const allNames = useMemo(() => (catalog ?? []).map((t) => t.name), [catalog]);
-  const allTools = tools.length === 0;
-  const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
-  const dirty =
-    !sameSet(tools, agent.tools) ||
-    model !== agent.model ||
-    runner !== agent.runner ||
-    directory !== agent.directory ||
-    pct !== (agent.compactPercent ?? null) ||
-    tok !== (agent.compactTokens ?? null) ||
-    !sameSet([...spaceIds].sort(), [...(agent.spaceIds?.length ? agent.spaceIds : [agent.spaceId])].sort());
-
-  const providers = useMemo<ModelProvider[]>(() => {
-    const byConn = new Map<string, ModelEntry[]>();
-    for (const m of models) {
-      const list = byConn.get(m.connection) ?? [];
-      list.push({
-        id: m.id,
-        label: m.name,
-        context: m.contextWindow ? `${Math.round(m.contextWindow / 1000)}k` : undefined,
-        triggerLabel: m.id,
-        thinking: m.thinking,
-      });
-      byConn.set(m.connection, list);
-    }
-    return [...byConn.entries()].map(([n, ms]) => ({ id: n, title: n, models: ms }));
-  }, [models]);
-
-  const toggleTool = (name: string) => setTools((cur) => (cur.includes(name) ? cur.filter((x) => x !== name) : [...cur, name]));
-
-  const save = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
-      const compaction = { compactPercent: pct, compactTokens: tok };
-      await onSave(fixed ? { tools, model, spaceIds, ...compaction } : { tools, model, runner, directory, spaceIds, ...compaction });
-      setFlash(true);
-      setTimeout(() => setFlash(false), 1500);
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const row = "flex items-center justify-between gap-4 py-3";
-  const pinned = Boolean(runner);
+  const fixed = agent.type === "directory";
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-5">
-      <div className="flex items-center gap-3">
-        <p className="flex-1 text-[12px] text-ink-muted">Changes apply to the next run of this agent.</p>
-        {err ? <span className="text-[12px] text-destructive">{err}</span> : null}
-        <Button size="sm" variant="primary" disabled={!dirty || busy || !pctOk || !tokOk} onClick={() => void save()}>
-          {busy ? <Loader2 className="size-3.5 animate-spin" /> : flash ? <Check className="size-3.5" /> : null} {flash ? "Saved" : "Save changes"}
-        </Button>
-      </div>
-
-      <section>
-        <h3 className="mb-1 text-[11px] font-medium uppercase tracking-wide text-ink-muted">Model & runtime</h3>
-        <div className="divide-y divide-outline/40">
-          <div className={row}>
-            <div>
-              <div className="text-[13px] text-ink">Model</div>
-              <div className="text-[12px] text-ink-muted">{model ? "Always uses this model." : "Uses the calling session's model."}</div>
-            </div>
-            <div className="flex items-center gap-3">
-              <label className="flex items-center gap-1.5 text-[12px] text-ink-muted">
-                <Checkbox checked={model === null} onCheckedChange={(v) => setModel(v ? null : (models[0]?.id ?? null))} /> inherit
-              </label>
-              {model !== null && providers.length > 0 ? <ModelPicker providers={providers} value={model} onChange={setModel} /> : null}
-            </div>
-          </div>
-
-          {
-            <div className={row}>
-              <div className="min-w-0">
-                <div className="text-[13px] text-ink">Runner & directory</div>
-                <div className="truncate font-mono text-[12px] text-ink-muted">
-                  {pinned ? `${runner}:${directory ?? "—"}` : "Inherited from the calling session."}
-                </div>
-              </div>
-              {fixed ? (
-                <span className="shrink-0 text-[12px] text-ink-muted">fixed for directory agents</span>
-              ) : (
-                <div className="flex shrink-0 items-center gap-2">
-                  {pinned ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setRunner(null);
-                        setDirectory(null);
-                      }}
-                    >
-                      Inherit
-                    </Button>
-                  ) : null}
-                  <Button size="sm" variant="secondary" onClick={() => setPinOpen(true)}>
-                    {pinned ? "Change…" : "Pin…"}
-                  </Button>
-                </div>
-              )}
-            </div>
-          }
-
-          {
-            <div className={row}>
-              <div className="shrink-0">
-                <div className="text-[13px] text-ink">Spaces</div>
-                <div className="text-[12px] text-ink-muted">Visible in every space you select.</div>
-              </div>
-              <SpaceMultiSelect spaces={spaces} value={spaceIds} onChange={setSpaceIds} />
-            </div>
-          }
-        </div>
-      </section>
-
-      <section>
-        <h3 className="mb-1 text-[11px] font-medium uppercase tracking-wide text-ink-muted">Auto compaction</h3>
-        <p className="mb-1 text-[12px] text-ink-muted">
-          After a round completes (tool calls done, run stopped), the conversation is summarized if the context is over either limit. Leave both empty to use the
-          default (context window minus a safety margin). The agent can also compact on its own with the compact_context tool.
-        </p>
-        <div className="divide-y divide-outline/40">
-          <div className={row}>
-            <div>
-              <div className="text-[13px] text-ink">Percent of context window</div>
-              <div className="text-[12px] text-ink-muted">1–100, e.g. 70</div>
-            </div>
-            <Input
-              className="w-28"
-              inputMode="numeric"
-              placeholder="off"
-              aria-invalid={!pctOk}
-              value={compactPercent}
-              onChange={(e) => setCompactPercent(e.target.value.replace(/[^0-9]/g, ""))}
-            />
-          </div>
-          <div className={row}>
-            <div>
-              <div className="text-[13px] text-ink">Tokens</div>
-              <div className="text-[12px] text-ink-muted">Absolute context size, at least 1000, e.g. 100000</div>
-            </div>
-            <Input
-              className="w-28"
-              inputMode="numeric"
-              placeholder="off"
-              aria-invalid={!tokOk}
-              value={compactTokens}
-              onChange={(e) => setCompactTokens(e.target.value.replace(/[^0-9]/g, ""))}
-            />
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <div className="mb-1 flex items-center gap-3">
-          <h3 className="flex-1 text-[11px] font-medium uppercase tracking-wide text-ink-muted">Tools</h3>
-          <label className="flex items-center gap-1.5 text-[12px] text-ink-muted">
-            <Checkbox checked={allTools} onCheckedChange={(v) => setTools(v ? [] : allNames)} /> all tools
-          </label>
-        </div>
-        <p className="mb-2 text-[12px] text-ink-muted">
-          {allTools ? "This agent can use every tool." : `This agent can use ${tools.length} of ${allNames.length} tools.`}
-        </p>
-        {!catalog ? <Loader2 className="size-4 animate-spin text-ink-muted" /> : null}
-        <ul className="grid gap-px">
-          {(catalog ?? []).map((t) => {
-            const on = allTools || tools.includes(t.name);
-            return (
-              <li key={t.name}>
-                <label
-                  className={cn(
-                    "flex cursor-pointer items-start gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-muted/60",
-                    allTools && "cursor-default opacity-70",
-                  )}
-                >
-                  <span className="mt-0.5"><Checkbox checked={on} disabled={allTools} onCheckedChange={() => toggleTool(t.name)} /></span>
-                  <span className="min-w-0">
-                    <span className="block font-mono text-[12px] text-ink">{t.name}</span>
-                    <span className="block text-[12px] leading-snug text-ink-muted">{t.description}</span>
-                  </span>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {pinOpen ? (
-        <PinDialog
-          initialRunner={runner ?? ""}
-          onClose={() => setPinOpen(false)}
-          onPick={(r, d) => {
-            setRunner(r);
-            setDirectory(d);
-            setPinOpen(false);
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function PinDialog({ initialRunner, onPick, onClose }: { initialRunner: string; onPick: (runner: string, dir: string) => void; onClose: () => void }) {
-  const [step, setStep] = useState(0);
-  const [runner, setRunner] = useState(initialRunner);
-  const [path, setPath] = useState<string | null>(null);
-  const onPickPath = useCallback((p: string | null) => setPath(p), []);
-  return (
-    <Dialog
-      open
-      onOpenChange={(o) => {
-        if (!o) onClose();
+    <AgentConfigForm
+      value={{
+        tools: agent.tools,
+        model: agent.model,
+        runner: agent.runner,
+        directory: agent.directory,
+        spaceIds: agent.spaceIds?.length ? agent.spaceIds : [agent.spaceId],
+        compactPercent: agent.compactPercent ?? null,
+        compactTokens: agent.compactTokens ?? null,
       }}
-    >
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Pin runner & directory</DialogTitle>
-        </DialogHeader>
-        <Stepper step={step} steps={["Runner", "Directory"]} onJump={setStep} />
-        <div className="min-h-[22rem] py-1">
-          {step === 0 ? (
-            <RunnerStep
-              runner={runner}
-              onSelect={(r) => {
-                if (r !== runner) setPath(null);
-                setRunner(r);
-              }}
-            />
-          ) : (
-            <FolderPicker key={runner} runner={runner} startPath="~" onChange={onPickPath} className="h-[20rem]" />
-          )}
-        </div>
-        <div className="flex justify-between">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          {step === 0 ? (
-            <Button disabled={!runner} onClick={() => setStep(1)}>
-              Next
-            </Button>
-          ) : (
-            <Button disabled={!path} onClick={() => path && onPick(runner, path)}>
-              Use this folder
-            </Button>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+      fixed={fixed}
+      models={models}
+      toolCatalog={catalog}
+      spaces={spaces}
+      loadRunners={() => artisanClient.listRunners()}
+      listDir={(runner, path) => artisanClient.listRunnerDir(runner, path)}
+      makeDir={(runner, path) => artisanClient.makeRunnerDir(runner, path)}
+      onSave={(v) => onSave(fixed ? { tools: v.tools, model: v.model, spaceIds: v.spaceIds, compactPercent: v.compactPercent, compactTokens: v.compactTokens } : v)}
+    />
   );
 }
 

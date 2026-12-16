@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { CurrentInvocation, PluginDatabase } from "@twodb/plugin-sdk/server";
 import { decode, fail, notFound, requireSpace, safe, scope } from "./errors.js";
 import * as D from "./domain.js";
@@ -18,6 +18,9 @@ const requireFolder = (sql: repo.Db, folderId: string | null | undefined, spaceI
     const folder = yield* repo.folders.get(sql, sc, folderId);
     if (!folder || folder.space_id !== spaceId) return yield* fail("invalid_folder", "Folder not found in this Space");
   });
+
+/** Run a bridge call; any failure surfaces as a retryable `kinetic_failed` with the downstream message. */
+const bridged = <A>(run: () => Promise<A>) => Effect.tryPromise({ try: run, catch: (error) => fail("kinetic_failed", error instanceof Error ? error.message : String(error), true) });
 
 export const handlers = {
   // --- folders ---
@@ -271,6 +274,94 @@ export const handlers = {
           catch: (error) => fail("kinetic_failed", error instanceof Error ? error.message : String(error), true),
         });
         return repo.executionOut(created);
+      }),
+    ),
+
+  // --- automation agents (decode agents of type "automation", managed from the Agent node dialog) ---
+
+  "agents.get": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.IdInput, input);
+        const invocation = yield* CurrentInvocation;
+        return yield* bridged(() => clients.decodeAgents.get(invocation, body.id));
+      }),
+    ),
+
+  "agents.create": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.AgentCreateInput, input);
+        for (const id of body.spaceIds ?? []) yield* requireSpace(id);
+        const invocation = yield* CurrentInvocation;
+        return yield* bridged(() => clients.decodeAgents.create(invocation, { name: body.name.trim(), description: body.description, spaceIds: body.spaceIds ? [...body.spaceIds] : undefined }));
+      }),
+    ),
+
+  "agents.update": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const { id, ...patch } = yield* decode(D.AgentUpdateInput, input);
+        for (const spaceId of patch.spaceIds ?? []) yield* requireSpace(spaceId);
+        const invocation = yield* CurrentInvocation;
+        // Only automation agents are editable from Kinetic; everything else belongs to Decode.
+        const current = yield* bridged(() => clients.decodeAgents.get(invocation, id));
+        if (current.type !== clients.AUTOMATION_TYPE) return yield* fail("agent_not_editable", "Only automation agents can be edited from Kinetic");
+        return yield* bridged(() => clients.decodeAgents.update(invocation, id, patch));
+      }),
+    ),
+
+  "agents.catalog": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        yield* decode(D.ExecutionsListInput, input ?? {});
+        const invocation = yield* CurrentInvocation;
+        const [models, tools, runners] = yield* bridged(() =>
+          Promise.all([
+            clients.decodeAgents.models(invocation).catch(() => []),
+            clients.decodeAgents.tools(invocation).catch(() => []),
+            clients.decodeAgents.runners(invocation).catch(() => []),
+          ]),
+        );
+        return { models, tools, runners };
+      }),
+    ),
+
+  "agents.fs.list": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.RunnerFsInput, input);
+        const invocation = yield* CurrentInvocation;
+        return yield* bridged(() => clients.decodeAgents.fsList(invocation, body.runner, body.path));
+      }),
+    ),
+
+  "agents.fs.mkdir": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.RunnerFsInput, input);
+        const invocation = yield* CurrentInvocation;
+        return yield* bridged(() => clients.decodeAgents.fsMkdir(invocation, body.runner, body.path));
+      }),
+    ),
+
+  "agents.access.get": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.AgentAccessInput.pipe(Schema.pick("agentId")), input);
+        const invocation = yield* CurrentInvocation;
+        return yield* bridged(() => clients.agentAccess(invocation, body.agentId));
+      }),
+    ),
+
+  "agents.access.set": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.AgentAccessInput, input);
+        const invocation = yield* CurrentInvocation;
+        const agent = yield* bridged(() => clients.decodeAgents.get(invocation, body.agentId));
+        if (agent.type !== clients.AUTOMATION_TYPE) return yield* fail("agent_not_editable", "Only automation agents can be edited from Kinetic");
+        return yield* bridged(() => clients.setAgentAccess(invocation, body.agentId, { connectors: body.connectors, twodbTools: body.twodbTools }));
       }),
     ),
 

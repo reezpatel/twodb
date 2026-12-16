@@ -15,7 +15,7 @@ const MODES: Array<{ id: ScopeMode; label: string; hint: string }> = [
   { id: "types", label: "Agent types", hint: "Every agent of the chosen types, or all types." },
 ];
 
-const BUILTIN_TYPES = ["directory", "sub_agent", "persona", "collaborator"];
+const BUILTIN_TYPES = ["directory", "sub_agent", "persona", "collaborator", "automation"];
 
 export function modeLabel(mode: ScopeMode): string {
   return MODES.find((m) => m.id === mode)?.label ?? mode;

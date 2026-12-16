@@ -6,6 +6,7 @@ import type { Execution, Space, Workflow, WorkflowDefinition, WorkflowNode } fro
 import type { EditorMetadata } from "../lib/kinetic-client";
 import { NodeConfig } from "./NodeConfig";
 import { WorkflowTabs } from "./WorkflowTabs";
+import { AgentDialog } from "./AgentDialog";
 import { paths } from "../lib/routes";
 
 /** Square node edge (px) — keep in sync with `size-28` in WorkflowNodeCard; used to centre a dropped node on the cursor. */
@@ -58,8 +59,18 @@ export function WorkflowEditor({
       .catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client]);
+  const [agentDialogId, setAgentDialogId] = useState<string | null>(null);
   const [metadataState, setMetadataState] = useState<EditorMetadata | null>(metadata);
   const currentMetadata = metadataState ?? metadata;
+  /** Re-read agents/connectors (after an agent was created or renamed) without losing the rest of the metadata. */
+  const refreshMetadata = useCallback(
+    () =>
+      client
+        .metadata()
+        .then(setMetadataState)
+        .catch((e) => setError(e.message)),
+    [client],
+  );
   const selected = definition.nodes.find((n) => n.id === selectedId);
   const updateDefinition = (fn: (d: WorkflowDefinition) => WorkflowDefinition) => setDefinition((d) => fn(d));
   const onConnect = useCallback(
@@ -167,6 +178,18 @@ export function WorkflowEditor({
               workflows={workflows}
               metadata={currentMetadata}
               onChange={(n) => updateDefinition((d) => ({ ...d, nodes: d.nodes.map((x) => (x.id === n.id ? n : x)) }))}
+              onConfigureAgent={setAgentDialogId}
+              onCreateAgent={async () => {
+                try {
+                  // Created with a placeholder name; the dialog opens with the name editable inline.
+                  const agent = await client.createAgent({ name: "New automation agent", spaceIds: [spaceId] });
+                  await refreshMetadata();
+                  updateDefinition((d) => ({ ...d, nodes: d.nodes.map((x) => (x.id === selected.id ? { ...x, config: { ...x.config, agentId: agent.id } } : x)) }));
+                  setAgentDialogId(agent.id);
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              }}
             />
             {selected.type !== "trigger" && (
               <Button variant="ghost" className="m-4" onClick={removeSelected}>
@@ -177,6 +200,9 @@ export function WorkflowEditor({
         ) : null
       }
     >
+      {agentDialogId ? (
+        <AgentDialog agentId={agentDialogId} client={client} spaces={spaces} onClose={() => setAgentDialogId(null)} onChanged={() => void refreshMetadata()} />
+      ) : null}
       <ReactFlow
         nodes={nodes}
         edges={edges}

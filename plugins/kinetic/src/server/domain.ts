@@ -213,6 +213,39 @@ export const FolderUpdateInput = Schema.Struct({
   parentId: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
+export const AgentCreateInput = Schema.Struct({
+  name: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(200)),
+  description: Schema.optional(Schema.String),
+  spaceIds: Schema.optional(Schema.Array(Schema.String)),
+});
+
+export const AgentUpdateInput = Schema.Struct({
+  id: Schema.String.pipe(Schema.minLength(1)),
+  name: Schema.optional(Schema.String.pipe(Schema.minLength(1), Schema.maxLength(200))),
+  description: Schema.optional(Schema.String),
+  instruction: Schema.optional(Schema.String),
+  model: Schema.optional(Schema.NullOr(Schema.String)),
+  tools: Schema.optional(Schema.Array(Schema.String)),
+  runner: Schema.optional(Schema.NullOr(Schema.String)),
+  directory: Schema.optional(Schema.NullOr(Schema.String)),
+  spaceIds: Schema.optional(Schema.Array(Schema.String)),
+  compactPercent: Schema.optional(Schema.NullOr(Schema.Number)),
+  compactTokens: Schema.optional(Schema.NullOr(Schema.Number)),
+});
+
+export const RunnerFsInput = Schema.Struct({
+  runner: Schema.String.pipe(Schema.minLength(1)),
+  path: Schema.String,
+});
+
+export const AgentAccessInput = Schema.Struct({
+  agentId: Schema.String.pipe(Schema.minLength(1)),
+  /** Connector instance id → may this agent use it? (the rest of the instance's agent list is preserved). */
+  connectors: Schema.optional(Schema.Record({ key: Schema.String, value: Schema.Boolean })),
+  /** TwoDB tool keys (`<app>/<tool>`) the agent may call; replaces the list when present. */
+  twodbTools: Schema.optional(Schema.Array(Schema.String)),
+});
+
 export const IdInput = Schema.Struct({ id: Schema.String.pipe(Schema.minLength(1)) });
 export const WorkflowRunInput = Schema.Struct({
   id: Schema.String.pipe(Schema.minLength(1)),

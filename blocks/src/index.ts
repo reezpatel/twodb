@@ -490,6 +490,18 @@ export {
   type OrbOptions,
 } from "./components/design-elements/atoms/thinking-orb/thinking-orb";
 export { InlineEdit } from "./components/decode/inline-edit";
+export { FolderPicker, type FolderEntry } from "./components/decode/folder-picker";
+export {
+  AgentConfigForm,
+  SpaceChips,
+  RunnerDirectoryDialog,
+  type AgentConfigFormProps,
+  type AgentConfigValue,
+  type AgentConfigModel,
+  type AgentConfigTool,
+  type AgentConfigRunner,
+  type AgentConfigSpace,
+} from "./components/decode/agent-config-form";
 
 // Marketing / landing-site primitives
 export * from "./components/marketing";

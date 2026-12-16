@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import {
   AgentToolsPicker,
+  Button,
   ConnectorParamsForm,
   Field,
   InfoCard,
@@ -43,7 +44,13 @@ export function NodeConfig({
   workflows,
   metadata,
   onChange,
+  onConfigureAgent,
+  onCreateAgent,
 }: {
+  /** Opens the agent dialog for an existing agent. */
+  onConfigureAgent?: (agentId: string) => void;
+  /** Creates a new automation agent, resolves to its id (and the node then points at it). */
+  onCreateAgent?: () => Promise<void> | void;
   node: WorkflowNode;
   definition: any;
   workflows: Workflow[];
@@ -118,9 +125,30 @@ export function NodeConfig({
 
       {node.type === "agent" && (
         <>
-          <Field label="Custom agent" size="sm">
-            <Select value={node.config.agentId ?? ""} onValueChange={(v) => config("agentId", v)} options={[{ value: "", label: "Select agent…" }, ...agents.map((a) => ({ value: a.id, label: `${a.name} · ${a.type}` }))]} />
+          <Field label="Agent" size="sm">
+            <Select
+              searchable
+              value={node.config.agentId ?? ""}
+              onValueChange={(v) => config("agentId", v)}
+              options={[
+                { value: "", label: "Select agent…" },
+                ...(agents.some((a) => a.type === "automation")
+                  ? [
+                      { label: "Automation", options: agents.filter((a) => a.type === "automation").map((a) => ({ value: a.id, label: a.name, description: a.description ?? undefined })) },
+                      { label: "Other agents", options: agents.filter((a) => a.type !== "automation").map((a) => ({ value: a.id, label: `${a.name} · ${a.type}` })) },
+                    ]
+                  : agents.map((a) => ({ value: a.id, label: `${a.name} · ${a.type}` }))),
+              ]}
+            />
           </Field>
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" disabled={!node.config.agentId} onClick={() => node.config.agentId && onConfigureAgent?.(node.config.agentId)}>
+              Configure agent
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => void onCreateAgent?.()}>
+              New automation agent
+            </Button>
+          </div>
           <Field label="Prompt" size="sm" action={<VariablePicker variables={variables} formatPath={asPromptRef} onPick={insertPromptVariable} />}>
             <Textarea
               ref={promptRef}

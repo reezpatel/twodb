@@ -168,6 +168,68 @@
       }
     },
     {
+      "method": "agents.get",
+      "description": "Get a decode agent (instruction, model, runner, tools).",
+      "example": {
+        "id": "<agent-id>"
+      }
+    },
+    {
+      "method": "agents.create",
+      "description": "Create a decode agent of type automation.",
+      "example": {
+        "name": "Triager",
+        "description": "Sorts incoming issues"
+      }
+    },
+    {
+      "method": "agents.update",
+      "description": "Update an automation agent (instruction, model, runner/directory, tools, spaces, compaction).",
+      "example": {
+        "id": "<agent-id>",
+        "instruction": "You triage issues."
+      }
+    },
+    {
+      "method": "agents.catalog",
+      "description": "Models, built-in tools and online runners for the agent editor.",
+      "example": {}
+    },
+    {
+      "method": "agents.fs.list",
+      "description": "List a directory on a runner (folder picker).",
+      "example": {
+        "runner": "<runner>",
+        "path": "~"
+      }
+    },
+    {
+      "method": "agents.fs.mkdir",
+      "description": "Create a directory on a runner.",
+      "example": {
+        "runner": "<runner>",
+        "path": "/home/me/work"
+      }
+    },
+    {
+      "method": "agents.access.get",
+      "description": "Connector instances and TwoDB tools an agent may use.",
+      "example": {
+        "agentId": "<agent-id>"
+      }
+    },
+    {
+      "method": "agents.access.set",
+      "description": "Allow or deny connector instances and set the TwoDB tool allow-list for an automation agent.",
+      "example": {
+        "agentId": "<agent-id>",
+        "connectors": {
+          "<instance-id>": true
+        },
+        "twodbTools": ["dispatch/runners.list"]
+      }
+    },
+    {
       "method": "editor.metadata",
       "description": "Editor metadata: toolkit connector instances (with commands) and decode agents/tools.",
       "example": {}

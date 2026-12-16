@@ -200,7 +200,10 @@ export async function editorMetadata(invocation: PluginInvocation, spaceId: stri
         params: (tool.params ?? {}) as Record<string, { type: string; description?: string; required?: boolean; options?: string[] }>,
       })),
   }));
-  return { instances: out, agents: agents ?? [], tools: tools ?? [], errors };
+  // Automation agents first (they're built for workflows), then the rest by name; the shared chat agent is never a workflow step.
+  const rank = (a: DecodeAgent) => (a.type === AUTOMATION_TYPE ? 0 : 1);
+  const sorted = [...(agents ?? [])].filter((a) => a.type !== "llm_chat").sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  return { instances: out, agents: sorted, tools: tools ?? [], errors };
 }
 
 // --- connector-event trigger: toolkit queues ---
@@ -252,3 +255,95 @@ export async function nackQueueItem(invocation: PluginInvocation, instanceId: st
 }
 
 export type { NodeResult };
+
+// --- automation agents: decode agent CRUD + toolkit access, proxied for the in-editor agent dialog ---
+
+export const AUTOMATION_TYPE = "automation";
+
+const decodeCall = <A>(method: string, payload: unknown, invocation: PluginInvocation) =>
+  bridgedWith<A>("decode", method, payload, invocation).catch((error) => {
+    throw new Error(`Decode answered: ${asMessage(error)}`);
+  });
+const toolkitCall = <A>(method: string, payload: unknown, invocation: PluginInvocation) =>
+  bridgedWith<A>("toolkit", method, payload, invocation).catch((error) => {
+    throw new Error(`Toolkit answered: ${asMessage(error)}`);
+  });
+
+export const decodeAgents = {
+  get: (inv: PluginInvocation, id: string) => decodeCall<DecodeAgentFull>("agents.get", { id }, inv),
+  create: (inv: PluginInvocation, input: { name: string; description?: string; spaceIds?: string[] }) =>
+    decodeCall<DecodeAgentFull>("agents.create", { ...input, type: AUTOMATION_TYPE, tools: [] }, inv),
+  update: (inv: PluginInvocation, id: string, patch: Record<string, unknown>) => decodeCall<DecodeAgentFull>("agents.update", { id, ...patch }, inv),
+  models: (inv: PluginInvocation) => decodeCall<unknown[]>("models.list", {}, inv),
+  tools: (inv: PluginInvocation) => decodeCall<unknown[]>("tools.list", {}, inv),
+  runners: (inv: PluginInvocation) => decodeCall<unknown[]>("runners.list", {}, inv),
+  fsList: (inv: PluginInvocation, runner: string, path: string) => decodeCall<unknown>("runners.fs.list", { runner, path }, inv),
+  fsMkdir: (inv: PluginInvocation, runner: string, path: string) => decodeCall<unknown>("runners.fs.mkdir.create", { runner, path }, inv),
+};
+
+export interface DecodeAgentFull extends DecodeAgent {
+  instruction?: string;
+  spaceId: string;
+  spaceIds: string[];
+  compactPercent?: number | null;
+  compactTokens?: number | null;
+}
+
+export interface AgentAccess {
+  connectors: Array<{ id: string; name: string; templateId: string; enabled: boolean; allowed: boolean; commands: Array<{ name: string; description: string }> }>;
+  twodb: { catalog: unknown[]; enabled: string[] };
+  errors: string[];
+}
+
+/**
+ * What an agent may use in Toolkit. Connector access is stored per instance as `agentIds` (empty = every agent), so
+ * `allowed` is "list is empty or contains the agent". TwoDB tools are an explicit per-agent allow-list.
+ */
+export async function agentAccess(inv: PluginInvocation, agentId: string): Promise<AgentAccess> {
+  const errors: string[] = [];
+  const [instances, tools, catalog, access] = await Promise.all([
+    toolkitCall<Array<ToolkitInstance & { agentIds?: string[] }>>("instances.list", {}, inv).catch((e) => (errors.push(String(e.message)), [])),
+    toolkitCall<ToolkitTool[]>("tools.list", {}, inv).catch((e) => (errors.push(String(e.message)), [] as ToolkitTool[])),
+    toolkitCall<unknown[]>("twodb.tools", {}, inv).catch((e) => (errors.push(String(e.message)), [])),
+    toolkitCall<{ tools: string[] }>("twodb.access.get", { scopeType: "agent", scopeId: agentId }, inv).catch((e) => (errors.push(String(e.message)), { tools: [] })),
+  ]);
+  return {
+    connectors: instances.map((i) => ({
+      id: i.id,
+      name: i.name,
+      templateId: i.templateId,
+      enabled: i.enabled,
+      allowed: !i.agentIds?.length || i.agentIds.includes(agentId),
+      commands: tools.filter((t) => t.instanceId === i.id).map((t) => ({ name: t.id.slice(i.id.length + 1), description: t.description })),
+    })),
+    twodb: { catalog, enabled: access.tools },
+    errors,
+  };
+}
+
+/** Apply connector toggles + the TwoDB allow-list for one agent. Returns the refreshed access. */
+export async function setAgentAccess(
+  inv: PluginInvocation,
+  agentId: string,
+  input: { connectors?: Record<string, boolean>; twodbTools?: readonly string[] },
+): Promise<AgentAccess> {
+  if (input.connectors && Object.keys(input.connectors).length) {
+    const instances = await toolkitCall<Array<{ id: string; agentIds?: string[] }>>("instances.list", {}, inv);
+    // Switching an "everyone" instance off for one agent means listing everyone else explicitly.
+    let everyone: string[] | null = null;
+    for (const [instanceId, allow] of Object.entries(input.connectors)) {
+      const instance = instances.find((i) => i.id === instanceId);
+      if (!instance) continue;
+      const current = instance.agentIds ?? [];
+      let next: string[];
+      if (allow) next = current.length === 0 || current.includes(agentId) ? current : [...current, agentId];
+      else if (current.length === 0) {
+        everyone ??= (await decodeCall<Array<{ id: string }>>("agents.list", {}, inv)).map((a) => a.id);
+        next = everyone.filter((id) => id !== agentId);
+      } else next = current.filter((id) => id !== agentId);
+      if (JSON.stringify(next) !== JSON.stringify(current)) await toolkitCall("instances.update", { id: instanceId, agentIds: next }, inv);
+    }
+  }
+  if (input.twodbTools) await toolkitCall("twodb.access.set", { scopeType: "agent", scopeId: agentId, tools: [...input.twodbTools] }, inv);
+  return agentAccess(inv, agentId);
+}

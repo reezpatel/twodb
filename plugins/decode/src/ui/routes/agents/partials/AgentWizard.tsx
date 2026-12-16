@@ -22,6 +22,7 @@ const TYPES: Array<{ id: string; label: string; hint: string }> = [
   { id: "sub_agent", label: "Sub-agent", hint: "Invoked by a running session to do a focused task." },
   { id: "persona", label: "Persona", hint: "A standing assistant you can start sessions with." },
   { id: "collaborator", label: "Collaborator", hint: "Works alongside you and other agents." },
+  { id: "automation", label: "Automation", hint: "Runs unattended as a step in a Kinetic workflow." },
 ];
 
 export interface AgentWizardProps {
