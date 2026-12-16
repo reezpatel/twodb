@@ -40,7 +40,7 @@ const STATUS_404 = new Set([
   "no_connection",
   // fincal: one code per ledger table
   "account_not_found",
-  // twoday: events and calendars
+  // calendar events
   "event_not_found",
   "calendar_not_found",
   "category_not_found",
@@ -59,8 +59,11 @@ const STATUS_404 = new Set([
   "event_not_found",
   "icon_not_found",
   "item_not_found",
+  "folder_not_found",
+  "message_not_found",
+  "contact_not_found",
 ]);
-const STATUS_409_EXTRA = ["in_use", "conflict", "no_default_storage", "version_conflict"];
+const STATUS_409_EXTRA = ["in_use", "conflict", "no_default_storage", "version_conflict", "folder_name_conflict", "contact_email_conflict"];
 const STATUS_400 = new Set([
   "invalid_input",
   "unsupported_media_type",
@@ -677,7 +680,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     }
     if (rpc?.admin === "superadmin" && !identity.user.is_superadmin)
       return reply.code(403).send({ error: "superadmin_required", message: "Console superadmin required" });
-    const auditPolicyUpdate = pluginId === "twomail" && method === "settings.update" ? identity.user.id : null;
+    const auditPolicyUpdate = pluginId === "engage" && method === "settings.update" ? identity.user.id : null;
     try {
       const value = await processes.invoke(
         pluginId,
@@ -685,7 +688,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
         method,
         body.payload ?? {},
       );
-      if (auditPolicyUpdate) await audit(auditPolicyUpdate, "twomail.policy.updated", { workspaceId: body.workspaceId });
+      if (auditPolicyUpdate) await audit(auditPolicyUpdate, `${pluginId}.policy.updated`, { workspaceId: body.workspaceId });
       return { value };
     } catch (error) {
       // Plugin RPCs fail with typed HostErrors (`{ code, message }`): keep the code as the error and map it to an HTTP

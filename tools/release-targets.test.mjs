@@ -38,7 +38,7 @@ test("shared workspace changes release their transitive dependents", () => {
   assert.equal(blocks.console, true);
   assert.equal(blocks.plugins.includes("decode"), true);
   assert.equal(blocks.plugins.includes("dispatch"), true);
-  assert.equal(blocks.plugins.includes("twomail"), true);
+  assert.equal(blocks.plugins.includes("engage"), true);
 
   const protocol = select(["core/plugin-protocol/src/index.ts"]);
   assert.deepEqual(protocol, { console: true, plugins: [...plugins], extension: false });
@@ -67,7 +67,12 @@ test("unrelated documentation and deleted-only differences publish nothing", () 
 });
 
 test("previous release skips tags whose publish workflow did not succeed", () => {
-  const tags = [{ tag: "v1.0.38", sha: "new" }, { tag: "v1.0.37", sha: "noop" }, { tag: "v1.0.36", sha: "failed" }, { tag: "v1.0.35", sha: "published" }];
+  const tags = [
+    { tag: "v1.0.38", sha: "new" },
+    { tag: "v1.0.37", sha: "noop" },
+    { tag: "v1.0.36", sha: "failed" },
+    { tag: "v1.0.35", sha: "published" },
+  ];
   assert.equal(previousReleaseTag([{ headSha: "published", console: true, plugins: "decode" }], tags), "v1.0.35");
   assert.equal(previousReleaseTag([], tags), undefined);
 });

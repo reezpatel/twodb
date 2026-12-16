@@ -34,10 +34,9 @@ const icons: Record<string, LucideIcon> = {
   tactick: CheckSquare,
   toodle: Timer,
   toolkit: Wrench,
-  twoday: CalendarDays,
+  engage: Mail,
   twodoo: Braces,
   twodrive: FolderOpen,
-  twomail: Mail,
   "two-router": Route,
 };
 

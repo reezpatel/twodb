@@ -1,4 +1,0 @@
-/* TwoDay: all UI comes from @twodb/blocks; Tailwind scans Blocks + this plugin and compiles to dist/ui.css. */
-@import "@twodb/blocks/styles.css";
-@source "./";
-@source "../../node_modules/@twodb/blocks/src";
