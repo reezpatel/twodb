@@ -28,7 +28,6 @@ const INVOKABLE_BY: Record<string, string[]> = {
 };
 
 export const MAX_DEPTH = 3;
-export const MAX_ROUNDS = 120;
 
 /** Everything a tool execution gets. */
 export interface ToolContext {
@@ -466,7 +465,9 @@ export async function runAgentLoop(opts: {
     const toolResults = new Map<string, { output: string; ok: boolean; durationMs: number }>();
     const toolStartedAt = new Map<string, number>();
 
-    loop: while (round < MAX_ROUNDS) {
+    // No round cap: a run continues until the model stops asking for tools, the user stops it, or it fails.
+    // Every round emits frames and persists its assistant row, so a long run stays observable and resumable.
+    loop: while (true) {
       round += 1;
       emit({ type: "round_start", round });
 
@@ -818,8 +819,6 @@ export async function runAgentLoop(opts: {
         }
       }
     }
-
-    if (round >= MAX_ROUNDS) emit({ type: "done", ok: false, message: "round limit reached" });
   } catch (err) {
     // Provider error (quota, unreachable) or abort: always tell the room the
     // run ended — otherwise the UI shows "thinking" forever and queued
