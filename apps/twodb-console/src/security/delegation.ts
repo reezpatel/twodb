@@ -67,7 +67,7 @@ export async function authorizeDelegation(
   if (invocation.actor.kind === "system")
     throw new HostError({ code: "delegation_forbidden", message: "System readiness cannot be delegated", retryable: false });
   if (!canUseCapability(source, "bridge.invoke")) throw new HostError({ code: "bridge_forbidden", message: "Caller lacks bridge.invoke", retryable: false });
-  const targetRow = await db.selectFrom("installed_plugin").selectAll().where("id", "=", target).executeTakeFirst();
+  const targetRow = await db.selectFrom("installed_plugin").selectAll().where("id", "=", target).where("status", "!=", "uninstalled").executeTakeFirst();
   if (!targetRow || targetRow.status !== "active")
     throw new HostError({ code: "bridge_target_unavailable", message: "Target plugin is unavailable", retryable: true });
   const targetManifest = new PluginManifest({ ...JSON.parse(targetRow.manifest_json), trust: targetRow.trust });

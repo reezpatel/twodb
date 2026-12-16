@@ -286,7 +286,12 @@ export class RuntimeRegistry {
   private approvedManifest(pluginId: string, generation: number): Effect.Effect<PluginManifest, HostError> {
     return Effect.tryPromise({
       try: async () => {
-        const row = await this.db.selectFrom("installed_plugin").select(["manifest_json", "trust"]).where("id", "=", pluginId).executeTakeFirst();
+        const row = await this.db
+          .selectFrom("installed_plugin")
+          .select(["manifest_json", "trust"])
+          .where("id", "=", pluginId)
+          .where("status", "!=", "uninstalled")
+          .executeTakeFirst();
         const release = await this.db
           .selectFrom("plugin_release")
           .select(["manifest_json"])
@@ -359,7 +364,7 @@ export class RuntimeRegistry {
     return Effect.gen(this, function* () {
       if (method === "registry.installed") {
         const rows = yield* Effect.tryPromise({
-          try: () => this.db.selectFrom("installed_plugin").select(["id", "manifest_json", "trust", "status"]).execute(),
+          try: () => this.db.selectFrom("installed_plugin").select(["id", "manifest_json", "trust", "status"]).where("status", "!=", "uninstalled").execute(),
           catch: () => new HostError({ code: "registry_unavailable", message: "Plugin registry is unavailable", retryable: true }),
         });
         return rows
@@ -431,7 +436,7 @@ export class RuntimeRegistry {
     payload: unknown,
     requestedGeneration?: number,
   ): Promise<unknown> {
-    const row = await this.db.selectFrom("installed_plugin").selectAll().where("id", "=", pluginId).executeTakeFirst();
+    const row = await this.db.selectFrom("installed_plugin").selectAll().where("id", "=", pluginId).where("status", "!=", "uninstalled").executeTakeFirst();
     const generation = requestedGeneration ?? this.activeGenerations.get(pluginId) ?? row?.active_generation;
     if (!row || !generation) throw new Error("Plugin is not active");
     if (this.draining.has(this.bridgeKey(pluginId, generation)) && method !== "host.health") throw new Error("Plugin generation is draining");

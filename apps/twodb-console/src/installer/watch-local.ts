@@ -45,9 +45,9 @@ export class LocalPluginWatcher {
 
   private async refreshTargets() {
     if (this.closed) return;
-    const rows = await this.db.selectFrom("installed_plugin").select(["id", "source", "trust", "desired_state"]).execute();
+    const rows = await this.db.selectFrom("installed_plugin").select(["id", "source", "trust", "desired_state", "status"]).execute();
     for (const row of rows) {
-      if (row.desired_state === "stopped" || /^(?:npm:|github:|https?:)/.test(row.source) || this.targets.has(row.id)) continue;
+      if (row.desired_state === "stopped" || row.status === "uninstalled" || /^(?:npm:|github:|https?:)/.test(row.source) || this.targets.has(row.id)) continue;
       const source = await fs.realpath(row.source).catch(() => undefined);
       if (!source || !path.isAbsolute(source)) continue;
       const manifest = JSON.parse(await fs.readFile(path.join(source, "package.json"), "utf8").catch(() => "{}"));

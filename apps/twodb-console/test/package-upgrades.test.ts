@@ -140,6 +140,8 @@ describe("package upgrade discovery", () => {
     await add("downgrade", "npm:downgrade@latest", "2.0.0");
     await add("local", "/plugins/local");
     await add("unavailable", "npm:unavailable@latest");
+    await add("removed", "npm:removed@latest");
+    await db.updateTable("installed_plugin").set({ status: "uninstalled", desired_state: "stopped" }).where("id", "=", "removed").execute();
     t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
       const name = String(input).split("/").pop()!;
       if (name === "unavailable") return Response.json({ error: "missing" }, { status: 404 });
@@ -153,6 +155,11 @@ describe("package upgrade discovery", () => {
     );
     assert.equal(result.issues.length, 1);
     assert.equal(result.issues[0]!.id, "unavailable");
+    assert.equal(
+      result.upgrades.some((item) => item.id === "removed"),
+      false,
+      "removed plugins are not offered for upgrade",
+    );
   });
 });
 
@@ -282,5 +289,40 @@ describe("package upgrade admin routes", () => {
     const audit = await db.selectFrom("audit_event").selectAll().where("action", "=", "plugin.upgrade_all").executeTakeFirstOrThrow();
     assert.equal(audit.actor_user_id, identity.userId);
     assert.equal(JSON.parse(audit.metadata_json).results[0].version, "1.1.0");
+  });
+
+  it("requires a plugin administrator and reports unknown or already removed plugins", async (t) => {
+    const { db, add } = await fixture(t);
+    await add("demo", "npm:demo@latest");
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "twodb-remove-route-work-"));
+    t.after(async () => fs.rm(directory, { recursive: true, force: true }));
+    const cfg = await Effect.runPromise(
+      loadConfig.pipe(
+        Effect.withConfigProvider(
+          ConfigProvider.fromMap(new Map(Object.entries({ WORK_DIR: directory, AUTH_SECRET: `remove-route-test-${crypto.randomUUID()}` }))),
+        ),
+      ),
+    );
+    await migrateConsoleAuth(db, cfg);
+    const identity = await seedLocalIdentity(db);
+    const auth = createConsoleAuth(db, cfg);
+    const context = await auth.$context;
+    const session = await context.internalAdapter.createSession(identity.userId, false, { expiresAt: new Date(Date.now() + 60_000) });
+    const { app, processes } = await buildConsoleServer(cfg, db);
+    t.after(async () => app.close());
+    const remove = t.mock.method(processes, "remove", async () => ({ status: "uninstalled", alreadyRemoved: false }));
+    const headers = { authorization: `Bearer ${session.token}` };
+    assert.equal((await app.inject({ method: "DELETE", url: "/api/admin/plugins/demo" })).statusCode, 401);
+    await db.updateTable("console_user").set({ is_superadmin: 0 }).where("id", "=", identity.userId).execute();
+    await db.updateTable("workspace_member").set({ role: "member" }).where("user_id", "=", identity.userId).execute();
+    assert.equal((await app.inject({ method: "DELETE", url: "/api/admin/plugins/demo", headers })).statusCode, 403);
+    assert.equal(remove.mock.callCount(), 0);
+    await db.updateTable("console_user").set({ is_superadmin: 1 }).where("id", "=", identity.userId).execute();
+    assert.equal((await app.inject({ method: "DELETE", url: "/api/admin/plugins/not-installed", headers })).statusCode, 404);
+    assert.equal((await app.inject({ method: "DELETE", url: "/api/admin/plugins/demo", headers })).statusCode, 200);
+    assert.equal(remove.mock.calls[0]!.arguments[0], "demo");
+    assert.equal(remove.mock.calls[0]!.arguments[1], identity.userId);
+    await db.updateTable("installed_plugin").set({ status: "uninstalled" }).where("id", "=", "demo").execute();
+    assert.equal((await app.inject({ method: "DELETE", url: "/api/admin/plugins/demo", headers })).statusCode, 404);
   });
 });
