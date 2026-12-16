@@ -42,7 +42,14 @@ export async function stagePluginInstallation(
   const directories = await preparePluginDirectories(config.workDir, manifest.id);
   const existing = await db.selectFrom("installed_plugin").selectAll().where("id", "=", manifest.id).executeTakeFirst();
   // `force` (Reinstall) installs the identical build again as a new generation, e.g. to recover a wedged release.
-  if (!input.force && existing?.version === manifest.version && existing.artifact_digest === resolved.digest && existing.status !== "failed")
+  // An uninstalled record retains data, secrets and releases, but is never treated as an installed plugin.
+  if (
+    !input.force &&
+    existing?.status !== "uninstalled" &&
+    existing?.version === manifest.version &&
+    existing.artifact_digest === resolved.digest &&
+    existing.status !== "failed"
+  )
     throw new AlreadyInstalledError();
   let database: { schema: string; role: string; connectionString: string; dataKey: string } | null = null;
   if (manifest.resources.database) {

@@ -16,6 +16,7 @@ export async function publicHostHolder(db: ConsoleDatabase) {
     .selectFrom("installed_plugin")
     .select(["id", "name", "version", "status", "desired_state", "manifest_json"])
     .where("public_host", "=", 1)
+    .where("status", "!=", "uninstalled")
     .executeTakeFirst();
   if (!row) return null;
   let description = "";

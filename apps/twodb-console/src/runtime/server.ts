@@ -230,9 +230,17 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     return reply.code(result.status).send(result.body);
   });
   const jsonBody = (req: any) => (typeof req.body === "string" || Buffer.isBuffer(req.body) ? JSON.parse(String(req.body || "{}")) : (req.body ?? {})) as any;
+  const pluginAdmin = async (req: any, reply: any) => {
+    const identity = await user(req, reply);
+    if (!identity) return null;
+    if (identity.user.is_superadmin || identity.memberships.some((item: any) => ["owner", "admin"].includes(item.role))) return identity;
+    await reply.code(403).send({ error: "plugin_admin_required" });
+    return null;
+  };
   const workspaceAdmin = async (req: any, reply: any, workspaceId: string | undefined) => {
     const identity = await user(req, reply);
     if (!identity) return null;
+    if (identity.user.is_superadmin) return identity;
     const membership = identity.memberships.find((item) => item.workspace_id === workspaceId);
     if (!membership || !["owner", "admin"].includes(membership.role)) {
       await reply.code(403).send({ error: "workspace_admin_required" });
@@ -384,7 +392,11 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
   app.get("/api/plugins", async (req, reply) => {
     const identity = await user(req, reply);
     if (!identity) return;
-    const rows = await db.selectFrom("installed_plugin").select(["id", "name", "version", "status", "trust", "manifest_json", "artifact_digest"]).execute();
+    const rows = await db
+      .selectFrom("installed_plugin")
+      .select(["id", "name", "version", "status", "trust", "manifest_json", "artifact_digest"])
+      .where("status", "!=", "uninstalled")
+      .execute();
     return {
       plugins: rows.map((row) => ({
         id: row.id,
@@ -448,7 +460,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     return result;
   });
   app.post("/api/admin/plugins/install", async (req, reply) => {
-    const identity = await superadmin(req, reply);
+    const identity = await pluginAdmin(req, reply);
     if (!identity) return;
     const body = (typeof req.body === "string" || Buffer.isBuffer(req.body) ? JSON.parse(String(req.body || "{}")) : (req.body ?? {})) as {
       source?: string;
@@ -468,7 +480,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
   // reinstall rolls back to the running release.
   app.post("/api/admin/plugins/:id/reinstall", async (req, reply) => {
     try {
-      const identity = await superadmin(req, reply);
+      const identity = await pluginAdmin(req, reply);
       if (!identity) return;
       const id = (req.params as any).id as string;
       const row = await db.selectFrom("installed_plugin").select(["source", "trust"]).where("id", "=", id).executeTakeFirst();
@@ -494,7 +506,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     }
   });
   app.post("/api/admin/plugins/:id/start", async (req, reply) => {
-    const identity = await superadmin(req, reply);
+    const identity = await pluginAdmin(req, reply);
     if (!identity) return;
     const id = (req.params as any).id;
     if (!(await db.selectFrom("installed_plugin").select("id").where("id", "=", id).executeTakeFirst()))
@@ -506,7 +518,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     }
   });
   app.post("/api/admin/plugins/:id/stop", async (req, reply) => {
-    const identity = await superadmin(req, reply);
+    const identity = await pluginAdmin(req, reply);
     if (!identity) return;
     const id = (req.params as any).id;
     if (!(await db.selectFrom("installed_plugin").select("id").where("id", "=", id).executeTakeFirst()))
@@ -518,20 +530,36 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     }
   });
   app.post("/api/admin/plugins/:id/restart", async (req, reply) => {
-    const identity = await superadmin(req, reply);
+    const identity = await pluginAdmin(req, reply);
     if (!identity) return;
     const id = (req.params as any).id;
     await processes.stop(id);
     await processes.start(id);
     return { ok: true };
   });
+  app.delete("/api/admin/plugins/:id", async (req, reply) => {
+    const identity = await pluginAdmin(req, reply);
+    if (!identity) return;
+    const id = (req.params as any).id as string;
+    const plugin = await db.selectFrom("installed_plugin").select("status").where("id", "=", id).executeTakeFirst();
+    if (!plugin || plugin.status === "uninstalled") return reply.code(404).send({ error: "plugin_not_found" });
+    try {
+      await processes.remove(id, identity.user.id);
+      return { ok: true };
+    } catch (error) {
+      req.log.error({ err: error }, "Plugin removal failed");
+      return reply.code(409).send({ error: "remove_failed", message: error instanceof Error ? error.message : "Unable to remove plugin" });
+    }
+  });
+
   app.get("/api/admin/plugins/:id", async (req, reply) => {
-    const identity = await superadmin(req, reply);
+    const identity = await pluginAdmin(req, reply);
     if (!identity) return;
     const row = await db
       .selectFrom("installed_plugin")
       .select(["id", "name", "version", "status", "trust", "manifest_json", "artifact_digest"])
       .where("id", "=", (req.params as any).id)
+      .where("status", "!=", "uninstalled")
       .executeTakeFirst();
     if (!row) return reply.code(404).send({ error: "plugin_not_found" });
     const manifest = JSON.parse(row.manifest_json);
@@ -635,7 +663,12 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     if ((req.params as any).id === "dispatch" && (req.params as any).method === "config.get") return { value: { gatewayUrl: config.gatewayUrl } };
     const pluginId = (req.params as any).id as string;
     const method = (req.params as any).method as string;
-    const installed = await db.selectFrom("installed_plugin").select("manifest_json").where("id", "=", pluginId).executeTakeFirst();
+    const installed = await db
+      .selectFrom("installed_plugin")
+      .select("manifest_json")
+      .where("id", "=", pluginId)
+      .where("status", "!=", "uninstalled")
+      .executeTakeFirst();
     let rpc: PluginManifest["rpc"][number] | undefined;
     try {
       rpc = installed ? (JSON.parse(installed.manifest_json) as PluginManifest).rpc.find((entry) => entry.method === method) : undefined;
@@ -676,6 +709,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
         .selectFrom("installed_plugin")
         .selectAll()
         .where("id", "=", (req.params as any).id)
+        .where("status", "!=", "uninstalled")
         .executeTakeFirst();
       if (!row) return reply.code(404).send({ error: "not_found" });
       const { resolveInstalledArtifact } = await import("../installer/local.js");
@@ -725,7 +759,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
   app.get("/api/openapi.json", async (req, reply) => {
     const identity = await user(req, reply);
     if (!identity) return;
-    const rows = await db.selectFrom("installed_plugin").select(["manifest_json"]).execute();
+    const rows = await db.selectFrom("installed_plugin").select(["manifest_json"]).where("status", "!=", "uninstalled").execute();
     const manifests = rows.map((row) => JSON.parse(row.manifest_json)).filter((manifest) => manifest.http?.routes?.length);
     const { generateCombinedOpenApi } = await import("../gateway/openapi.js");
     const forwardedProtocol = String(req.headers["x-forwarded-proto"] ?? "")

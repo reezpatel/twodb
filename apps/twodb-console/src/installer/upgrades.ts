@@ -19,7 +19,12 @@ export interface PackageCheckIssue {
 
 /** Reads only registry metadata. An unavailable registry never hides the other packages' releases. */
 export async function listPackageUpgrades(db: ConsoleDatabase, config: ConsoleConfig, registry: PackageRegistry = npmPackageRegistry(config)) {
-  const rows = await db.selectFrom("installed_plugin").select(["id", "name", "version", "source"]).orderBy("name", "asc").execute();
+  const rows = await db
+    .selectFrom("installed_plugin")
+    .select(["id", "name", "version", "source"])
+    .where("status", "!=", "uninstalled")
+    .orderBy("name", "asc")
+    .execute();
   const checked = await Promise.all(
     rows.map(async (plugin) => {
       const target = upgradeableSource(plugin.source);

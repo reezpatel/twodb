@@ -70,6 +70,9 @@ describe("boot-time plugin sync", () => {
     await db.updateTable("installed_plugin").set({ status: "stopped", desired_state: "stopped" }).where("id", "=", "known").execute();
     await preinstallMissing(db, ["plugins/known"], async (source) => (calls.push(source), result("known")));
     assert.equal(calls.length, 2, "boot does not fetch or activate a deliberately stopped configured plugin");
+    await db.updateTable("installed_plugin").set({ status: "uninstalled", desired_state: "stopped" }).where("id", "=", "known").execute();
+    await preinstallMissing(db, ["plugins/known"], async (source) => (calls.push(source), result("known")));
+    assert.equal(calls.length, 2, "boot does not reinstall a deliberately removed configured plugin");
     await close();
   });
 

@@ -43,7 +43,7 @@ export function registerPublicHost(app: FastifyInstance, deps: { db: ConsoleData
 
   const holder = async (): Promise<string | null> => {
     if (cached && Date.now() - cached.at < HOLDER_TTL_MS) return cached.holder;
-    const row = await deps.db.selectFrom("installed_plugin").select("id").where("public_host", "=", 1).executeTakeFirst();
+    const row = await deps.db.selectFrom("installed_plugin").select("id").where("public_host", "=", 1).where("status", "!=", "uninstalled").executeTakeFirst();
     const id = row?.id ?? null;
     // A stopped holder is still the holder: it answers nothing, and another plugin must not silently take its hosts.
     cached = { at: Date.now(), holder: id };
