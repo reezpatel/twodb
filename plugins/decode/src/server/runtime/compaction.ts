@@ -9,12 +9,6 @@ import { estimateTokens, fitTranscript, outputBudget, summaryOutputBudget } from
  * context. Repeated compactions rewrite the summary (summary + kept tail).
  */
 
-const KEEP_RECENT_MESSAGES = 6;
-
-export interface CompactionResult {
-  summary: string;
-}
-
 export async function runCompaction(deps: RunDeps, session: SessionRow, model: string, messages: ChatMessage[], signal?: AbortSignal): Promise<string> {
   // Serialize the conversation for the summarizer.
   const lines: string[] = [];

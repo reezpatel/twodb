@@ -20,14 +20,6 @@ import type { LayerClient } from "../clients/layer.js";
 import { canvasTools } from "./tools/canvas.js";
 import { estimateTokens, outputBudget } from "./output-budget.js";
 
-/** Invocation matrix — caller agent type (null = main session) → allowed target types. */
-const INVOKABLE_BY: Record<string, string[]> = {
-  main: ["sub_agent", "persona", "collaborator"],
-  sub_agent: ["sub_agent"],
-  persona: ["sub_agent", "persona"],
-  collaborator: ["sub_agent", "persona", "collaborator"],
-};
-
 export const MAX_DEPTH = 3;
 
 /** Everything a tool execution gets. */

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { FileAudio, FileText, FileVideo, Paperclip, X } from "lucide-react";
 import { rpc } from "../../../lib/decode-client.js";
 import { Button, IconButton, MessageQueue } from "@twodb/blocks";
-import { cn } from "../../../lib/cn.js";
 import { fuzzyFilter } from "../../../lib/fuzzy.js";
 
 /** Attached-file chips above the composer (legacy code-chat-attachments).
