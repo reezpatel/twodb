@@ -94,6 +94,7 @@ type browserManager struct {
 	convergeMu sync.Mutex // one converge at a time
 	extID      string
 	extDir     string
+	protonDir  string
 	mcpEntry   string
 }
 
@@ -208,6 +209,16 @@ func (m *browserManager) install(ctx context.Context) error {
 	}
 	m.extDir = abs
 	m.extID = unpackedExtensionID(abs)
+
+	// Proton Pass is provisioned with the browser, not dependent on Helium's
+	// interactive services settings. A temporary store/network failure should
+	// not take down Browser MCP; a later restart retries the installation.
+	protonDir, err := installProtonPass(ctx, m.opts.Dir)
+	if err != nil {
+		log.Printf("browsers: optional Proton Pass install: %v", err)
+	} else {
+		m.protonDir = protonDir
+	}
 
 	mcpDir := filepath.Join(m.opts.Dir, "mcp", m.opts.MCPVersion)
 	entry := filepath.Join(mcpDir, "node_modules", "@browsermcp", "mcp", "dist", "index.js")
@@ -421,12 +432,13 @@ func (m *browserManager) launch(ctx, pctx context.Context, p *browserProc) error
 		p.vncPass = disp.password
 	}
 
+	extensionPaths := m.extensionPaths()
 	args := []string{
 		"--user-data-dir=" + profile,
 		"--remote-debugging-port=" + fmt.Sprint(p.inst.CDPPort),
 		"--remote-allow-origins=*",
-		"--disable-extensions-except=" + m.extDir,
-		"--load-extension=" + m.extDir,
+		"--disable-extensions-except=" + extensionPaths,
+		"--load-extension=" + extensionPaths,
 		"--no-first-run", "--no-default-browser-check", "--password-store=basic", "--use-mock-keychain",
 		"--window-size=1280,900", "about:blank",
 	}
@@ -700,4 +712,12 @@ func defaultBrowserBin() string {
 		}
 	}
 	return ""
+}
+
+func (m *browserManager) extensionPaths() string {
+	paths := []string{m.extDir}
+	if m.protonDir != "" {
+		paths = append(paths, m.protonDir)
+	}
+	return strings.Join(paths, string(os.PathListSeparator))
 }

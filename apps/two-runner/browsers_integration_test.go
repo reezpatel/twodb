@@ -13,8 +13,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -232,4 +234,66 @@ func TestBrowsersEndToEnd(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+}
+
+// Proton Pass is a normal preinstalled extension, independent of Browser MCP's
+// daemon/pairing lifecycle. This verifies the downloaded signed package loads
+// with the standard Web Store identity in a real managed Helium profile.
+func TestProtonPassLoadsInHelium(t *testing.T) {
+	bin := os.Getenv("TWO_RUNNER_IT_CHROMIUM")
+	if bin == "" || !strings.Contains(strings.ToLower(bin), "helium") {
+		t.Skip("set TWO_RUNNER_IT_CHROMIUM to a Helium binary")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	dir := t.TempDir()
+	protonDir, err := installProtonPass(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	disp, err := startDisplay("proton_it", &BrowserInstance{VNCPort: 0, NoVNCPort: 0}, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer disp.stop()
+	profile := filepath.Join(dir, "profile")
+	if err := prepareHeliumProfile(profile); err != nil {
+		t.Fatal(err)
+	}
+	port, err := freePortForTest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bin,
+		"--user-data-dir="+profile,
+		"--remote-debugging-port="+itoa(port),
+		"--remote-allow-origins=*",
+		"--load-extension="+protonDir,
+		"--disable-extensions-except="+protonDir,
+		"--no-first-run", "--no-default-browser-check", "--password-store=basic", "--use-mock-keychain",
+		"--window-size=1280,900", "about:blank",
+	)
+	cmd.Env = append(spawnEnv(), disp.env...)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Process.Kill(); _, _ = cmd.Process.Wait() }()
+	m := &browserManager{}
+	cdp, err := m.dialCDPRetry(ctx, port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cdp.Close()
+	if _, err := cdp.extensionWorker(ctx, protonPassStoreID); err != nil {
+		t.Fatalf("Proton Pass service worker was not loaded: %v", err)
+	}
+}
+
+func freePortForTest() (int, error) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, err
+	}
+	defer ln.Close()
+	return ln.Addr().(*net.TCPAddr).Port, nil
 }
