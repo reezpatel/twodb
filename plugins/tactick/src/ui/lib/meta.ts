@@ -1,4 +1,4 @@
-import type { Priority, StatusCategory, EpicStatus } from "./types";
+import type { Priority, StatusCategory } from "./types";
 
 /** Fixed status semantics use theme tokens; PALETTE remains explicit for saved, user-selected colors. */
 export const STATUS_COLORS = {
@@ -25,15 +25,6 @@ export const CATEGORIES: { id: StatusCategory; label: string }[] = [
   { id: "canceled", label: "Canceled" },
 ];
 export const isOpen = (c: StatusCategory | undefined) => c === "backlog" || c === "todo" || c === "in_progress";
-
-export const EPIC_STATUSES: { id: EpicStatus; label: string; color: string }[] = [
-  { id: "proposed", label: "Proposed", color: STATUS_COLORS.neutral },
-  { id: "planned", label: "Planned", color: STATUS_COLORS.info },
-  { id: "active", label: "Active", color: STATUS_COLORS.active },
-  { id: "completed", label: "Completed", color: STATUS_COLORS.success },
-  { id: "canceled", label: "Canceled", color: STATUS_COLORS.danger },
-];
-export const epicStatusMeta = (s: EpicStatus) => EPIC_STATUSES.find((x) => x.id === s)!;
 
 export const RELATIONS = [
   { id: "blocks", label: "Blocks", inverse: "Blocked by" },

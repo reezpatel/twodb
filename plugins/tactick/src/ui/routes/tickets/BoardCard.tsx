@@ -1,14 +1,14 @@
 import { Link } from "react-router";
-import { CalendarDays, Layers, ListTree } from "lucide-react";
+import { CalendarDays, ListTree } from "lucide-react";
 import { Avatar, LabelPill, PriorityIcon, TypeIcon } from "../../components/Visuals";
-import { useProjectCtx } from "../../lib/project-context";
+import { useBoardCtx } from "../../lib/board-context";
 import { useMembers } from "../../lib/members";
 import { formatDate, today } from "../../lib/format";
 import { isOpen } from "../../lib/meta";
 import type { Ticket } from "../../lib/types";
 
-export function BoardCard({ ticket: t, epicTitle, dragging }: { ticket: Ticket; epicTitle?: string; dragging?: boolean }) {
-  const { project, type, label, status } = useProjectCtx();
+export function BoardCard({ ticket: t, dragging }: { ticket: Ticket; dragging?: boolean }) {
+  const { board, type, label, status } = useBoardCtx();
   const { byId } = useMembers();
   const ty = type(t.typeId);
   const assignee = byId(t.assigneeUserId);
@@ -25,7 +25,7 @@ export function BoardCard({ ticket: t, epicTitle, dragging }: { ticket: Ticket; 
         </span>
       </div>
       <Link
-        to={`/p/${project.key}/t/${t.identifier}`}
+        to={`/b/${board.prefix}/t/${t.identifier}`}
         onPointerDown={(e) => e.stopPropagation()}
         draggable={false}
         className="line-clamp-3 leading-snug font-medium hover:underline"
@@ -51,12 +51,6 @@ export function BoardCard({ ticket: t, epicTitle, dragging }: { ticket: Ticket; 
           <span className="inline-flex items-center gap-1">
             <ListTree className="size-3.5" />
             {t.subtaskDoneCount}/{t.subtaskCount}
-          </span>
-        ) : null}
-        {epicTitle ? (
-          <span className="inline-flex min-w-0 items-center gap-1">
-            <Layers className="size-3.5 shrink-0" />
-            <span className="truncate">{epicTitle}</span>
           </span>
         ) : null}
         {assignee ? (

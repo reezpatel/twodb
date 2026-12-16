@@ -3,7 +3,7 @@ import { Button, Input, Label, Select, Switch } from "@twodb/blocks";
 import { Group } from "./parts";
 import { del, patch, post } from "../../lib/api";
 import { useApiMutation, useSpaces } from "../../lib/queries";
-import { useProjectCtx } from "../../lib/project-context";
+import { useBoardCtx } from "../../lib/board-context";
 
 function Toggle({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -18,12 +18,12 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint: strin
 }
 
 export function GeneralSettings() {
-  const { project } = useProjectCtx();
+  const { board } = useBoardCtx();
   const nav = useNavigate();
   const { data: spaces = [] } = useSpaces();
-  const upd = useApiMutation((b: Record<string, unknown>) => patch(`/projects/${project.key}`, b));
-  const archive = useApiMutation((restore: boolean) => post(`/projects/${project.key}/archive`, { restore }));
-  const remove = useApiMutation(() => del(`/projects/${project.key}`), { onSuccess: () => nav("/") });
+  const upd = useApiMutation((b: Record<string, unknown>) => patch(`/boards/${board.prefix}`, b));
+  const archive = useApiMutation((restore: boolean) => post(`/boards/${board.prefix}/archive`, { restore }));
+  const remove = useApiMutation(() => del(`/boards/${board.prefix}`), { onSuccess: () => nav("/") });
   return (
     <>
       <Group title="General">
@@ -31,68 +31,68 @@ export function GeneralSettings() {
           <div>
             <Label>Name</Label>
             <Input
-              key={project.name}
-              defaultValue={project.name}
-              onBlur={(e) => e.target.value.trim() && e.target.value !== project.name && upd.mutate({ name: e.target.value.trim() })}
+              key={board.name}
+              defaultValue={board.name}
+              onBlur={(e) => e.target.value.trim() && e.target.value !== board.name && upd.mutate({ name: e.target.value.trim() })}
             />
           </div>
           <div>
             <Label>Description</Label>
             <Input
-              key={project.description}
-              defaultValue={project.description}
-              onBlur={(e) => e.target.value !== project.description && upd.mutate({ description: e.target.value })}
+              key={board.description}
+              defaultValue={board.description}
+              onBlur={(e) => e.target.value !== board.description && upd.mutate({ description: e.target.value })}
             />
           </div>
           <div className="flex gap-3">
             <div className="w-28">
-              <Label>Key</Label>
-              <Input value={project.key} disabled />
+              <Label>Ticket prefix</Label>
+              <Input value={board.prefix} disabled />
             </div>
             <div className="flex-1">
               <Label>Space</Label>
-              <Select value={project.spaceId} onValueChange={(v) => upd.mutate({ spaceId: v })} options={spaces.map((s) => ({ value: s.id, label: s.name }))} />
+              <Select value={board.spaceId} onValueChange={(v) => upd.mutate({ spaceId: v })} options={spaces.map((s) => ({ value: s.id, label: s.name }))} />
             </div>
           </div>
-          <p className="text-xs text-ink-muted">The key is part of every ticket identifier ({project.key}-1, …) and can't be changed.</p>
+          <p className="text-xs text-ink-muted">The prefix is part of every ticket identifier ({board.prefix}-1, …) and can't be changed.</p>
         </div>
       </Group>
       <Group title="Features" hint="Turning a feature off only hides it — the data is kept.">
         <div className="flex max-w-xl flex-col gap-4">
-          <Toggle label="Sub-tasks" hint="One level of child tickets." checked={project.subtasksEnabled} onChange={(v) => upd.mutate({ subtasksEnabled: v })} />
+          <Toggle label="Sub-tasks" hint="One level of child tickets." checked={board.subtasksEnabled} onChange={(v) => upd.mutate({ subtasksEnabled: v })} />
           <Toggle
             label="Checklists"
             hint="Lightweight to-do lists inside a ticket."
-            checked={project.checklistsEnabled}
+            checked={board.checklistsEnabled}
             onChange={(v) => upd.mutate({ checklistsEnabled: v })}
           />
           <Toggle
             label="Story points"
-            hint="Estimate tickets in points; rolls up on epics and milestones."
-            checked={project.pointsEstimateEnabled}
+            hint="Estimate tickets in points."
+            checked={board.pointsEstimateEnabled}
             onChange={(v) => upd.mutate({ pointsEstimateEnabled: v })}
           />
           <Toggle
             label="Time estimates"
             hint="Estimate tickets in hours and minutes."
-            checked={project.timeEstimateEnabled}
+            checked={board.timeEstimateEnabled}
             onChange={(v) => upd.mutate({ timeEstimateEnabled: v })}
           />
         </div>
       </Group>
       <Group title="Danger zone">
         <div className="flex gap-2">
-          <Button variant="secondary" size="sm" onClick={() => archive.mutate(!!project.archivedAt)}>
-            {project.archivedAt ? "Restore project" : "Archive project"}
+          <Button variant="secondary" size="sm" onClick={() => archive.mutate(!!board.archivedAt)}>
+            {board.archivedAt ? "Restore board" : "Archive board"}
           </Button>
           <Button
             variant="danger"
             size="sm"
             onClick={() => {
-              if (prompt(`Type ${project.key} to permanently delete this project and all its tickets`) === project.key) remove.mutate();
+              if (prompt(`Type ${board.prefix} to permanently delete this board and all its tickets`) === board.prefix) remove.mutate();
             }}
           >
-            Delete project
+            Delete board
           </Button>
         </div>
       </Group>

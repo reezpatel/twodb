@@ -1,36 +1,24 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Button, Checkbox, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Select } from "@twodb/blocks";
+import { Button, Checkbox, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input } from "@twodb/blocks";
 import { RichTextEditor } from "@twodb/editor";
 import { post } from "../../lib/api";
-import { useApiMutation, useTicketTemplates } from "../../lib/queries";
-import { useProjectCtx } from "../../lib/project-context";
-import {
-  AssigneePicker,
-  DateField,
-  EpicPicker,
-  LabelsPicker,
-  MilestonePicker,
-  PriorityPicker,
-  StatusPicker,
-  TypePicker,
-} from "../../components/PropertyPickers";
+import { useApiMutation } from "../../lib/queries";
+import { useBoardCtx } from "../../lib/board-context";
+import { AssigneePicker, DateField, LabelsPicker, PriorityPicker, StatusPicker, TypePicker } from "../../components/PropertyPickers";
 import type { Priority, Ticket } from "../../lib/types";
 
 export interface TicketDefaults {
   statusId?: string;
-  epicId?: string | null;
-  milestoneId?: string | null;
   parentId?: string | null;
   assigneeUserId?: string | null;
   priority?: Priority | null;
 }
 
-/** Quick-create. Used from the tickets page, epic/milestone pages and as "add sub-task". */
+/** Quick-create from the list, a kanban status, or a parent ticket. */
 export function CreateTicketDialog({ open, onOpenChange, defaults = {} }: { open: boolean; onOpenChange: (o: boolean) => void; defaults?: TicketDefaults }) {
-  const { project, config } = useProjectCtx();
+  const { board, config } = useBoardCtx();
   const nav = useNavigate();
-  const { data: templates = [] } = useTicketTemplates(project.key);
   const firstStatus = config.statuses.find((s) => s.category === "backlog" || s.category === "todo")?.id ?? config.statuses[0]?.id ?? "";
   const blank = () => ({
     title: "",
@@ -39,11 +27,8 @@ export function CreateTicketDialog({ open, onOpenChange, defaults = {} }: { open
     priority: defaults.priority ?? (null as Priority | null),
     assigneeUserId: defaults.assigneeUserId ?? (null as string | null),
     typeId: null as string | null,
-    epicId: defaults.epicId ?? (null as string | null),
-    milestoneId: defaults.milestoneId ?? (null as string | null),
     labelIds: [] as string[],
     dueDate: null as string | null,
-    templateId: "",
   });
   const [f, setF] = useState(blank);
   const [more, setMore] = useState(false);
@@ -55,32 +40,28 @@ export function CreateTicketDialog({ open, onOpenChange, defaults = {} }: { open
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = <K extends keyof ReturnType<typeof blank>>(k: K, v: ReturnType<typeof blank>[K]) => setF((s) => ({ ...s, [k]: v }));
-
   const create = useApiMutation(
     () =>
-      post<Ticket>(`/projects/${project.key}/tickets`, {
+      post<Ticket>(`/boards/${board.prefix}/tickets`, {
         ...f,
-        templateId: f.templateId || undefined,
         parentId: defaults.parentId ?? undefined,
         description: f.description || undefined,
       }),
     {
       onSuccess: (t) => {
-        if (more) {
-          setF({ ...blank(), statusId: f.statusId, epicId: f.epicId, milestoneId: f.milestoneId });
-        } else {
+        if (more) setF({ ...blank(), statusId: f.statusId });
+        else {
           onOpenChange(false);
-          nav(`/p/${project.key}/t/${t.identifier}`);
+          nav(`/b/${board.prefix}/t/${t.identifier}`);
         }
       },
     },
   );
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{defaults.parentId ? "New sub-task" : `New ticket in ${project.key}`}</DialogTitle>
+          <DialogTitle>{defaults.parentId ? "New sub-task" : `New ticket in ${board.prefix}`}</DialogTitle>
         </DialogHeader>
         <form
           className="flex flex-col gap-3"
@@ -90,27 +71,16 @@ export function CreateTicketDialog({ open, onOpenChange, defaults = {} }: { open
             create.mutate(undefined, { onError: (er) => setError((er as Error).message) });
           }}
         >
-          <Input autoFocus value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="Ticket title" />
+          <Input autoFocus value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="Ticket title" required />
           <RichTextEditor value={f.description} onChange={(v) => set("description", v)} placeholder="Add a description…" minimal />
           <div className="flex flex-wrap items-center gap-1">
             <StatusPicker value={f.statusId} onChange={(v) => set("statusId", v)} />
             <PriorityPicker value={f.priority} onChange={(v) => set("priority", v)} />
             <AssigneePicker value={f.assigneeUserId} onChange={(v) => set("assigneeUserId", v)} />
             <TypePicker value={f.typeId} onChange={(v) => set("typeId", v)} />
-            <EpicPicker value={f.epicId} onChange={(v) => set("epicId", v)} />
-            <MilestonePicker value={f.milestoneId} onChange={(v) => set("milestoneId", v)} />
             <LabelsPicker value={f.labelIds} onChange={(v) => set("labelIds", v)} />
             <DateField value={f.dueDate} onChange={(v) => set("dueDate", v)} label="Due date" />
           </div>
-          {templates.length ? (
-            <Select
-              size="sm"
-              span="lg"
-              value={f.templateId}
-              onValueChange={(v) => set("templateId", v)}
-              options={[{ value: "", label: "No template" }, ...templates.map((t) => ({ value: t.id, label: `Template: ${t.name}` }))]}
-            />
-          ) : null}
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <DialogFooter className="items-center sm:justify-between">
             <label className="flex items-center gap-2 text-sm text-ink-muted">
@@ -121,7 +91,7 @@ export function CreateTicketDialog({ open, onOpenChange, defaults = {} }: { open
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={(!f.title.trim() && !f.templateId) || create.isPending}>
+              <Button type="submit" disabled={!f.title.trim() || create.isPending}>
                 Create ticket
               </Button>
             </div>

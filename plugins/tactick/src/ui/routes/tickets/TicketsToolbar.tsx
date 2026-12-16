@@ -1,13 +1,13 @@
-import { useState } from "react";
-import { Bookmark, ChevronDown, GanttChart, KanbanSquare, Plus, Search, Table2 } from "lucide-react";
-import { Button, Checkbox, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Input, SegmentedControl, Select } from "@twodb/blocks";
+import { useEffect, useState } from "react";
+import { GanttChart, KanbanSquare, List, Plus, Search } from "lucide-react";
+import { Button, Checkbox, Input, SegmentedControl, Select } from "@twodb/blocks";
 import { FilterBar } from "./FilterBar";
 import type { TicketsPageState } from "./useTicketsPage";
-import type { GroupBy, Layout, SavedView } from "../../lib/types";
+import type { GroupBy, Layout } from "../../lib/types";
 
-const LAYOUTS: { id: Layout; label: string; icon: typeof Table2 }[] = [
-  { id: "table", label: "List", icon: Table2 },
-  { id: "board", label: "Board", icon: KanbanSquare },
+const LAYOUTS: { id: Layout; label: string; icon: typeof List }[] = [
+  { id: "table", label: "List", icon: List },
+  { id: "board", label: "Kanban", icon: KanbanSquare },
   { id: "timeline", label: "Timeline", icon: GanttChart },
 ];
 const GROUPS: { id: GroupBy | ""; label: string }[] = [
@@ -15,8 +15,6 @@ const GROUPS: { id: GroupBy | ""; label: string }[] = [
   { id: "status", label: "Status" },
   { id: "assignee", label: "Assignee" },
   { id: "priority", label: "Priority" },
-  { id: "epic", label: "Epic" },
-  { id: "milestone", label: "Milestone" },
   { id: "type", label: "Type" },
 ];
 const SORTS = [
@@ -27,60 +25,28 @@ const SORTS = [
   ["priority", "Priority"],
   ["title", "Title"],
 ] as const;
-
 interface Props {
   state: TicketsPageState;
-  views: SavedView[];
   total: number | undefined;
-  update: (c: Record<string, string | null>, o?: { keepView?: boolean }) => void;
+  update: (c: Record<string, string | null>) => void;
   clear: () => void;
-  applyView: (v: SavedView | null) => void;
-  onSaveView: (name: string) => void;
-  onUpdateView: () => void;
   onNew: () => void;
   getParam: (k: string) => string | null;
 }
 
-export function TicketsToolbar({ state, views, total, update, clear, applyView, onSaveView, onUpdateView, onNew, getParam }: Props) {
+export function TicketsToolbar({ state, total, update, clear, onNew, getParam }: Props) {
   const [q, setQ] = useState(state.filters.q ?? "");
-  const current = views.find((v) => v.id === state.viewId);
+  useEffect(() => setQ(state.filters.q ?? ""), [state.filters.q]);
+  const set = (k: string, v: string | null) => update({ [k]: v });
   return (
     <div className="flex shrink-0 flex-col gap-2 border-b border-outline px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <SegmentedControl
           size="md"
           value={state.layout}
-          onChange={(id) => update({ layout: id === "table" ? null : id, group: null }, { keepView: true })}
+          onChange={(id) => update({ layout: id === "table" ? null : id, group: null })}
           options={LAYOUTS.map(({ id, label, icon: I }) => ({ value: id, label, icon: <I className="size-4" /> }))}
         />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="ghost">
-              <Bookmark />
-              {current?.name ?? "Views"}
-              <ChevronDown />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuItem onSelect={() => applyView(null)}>All tickets (default)</DropdownMenuItem>
-            {views.length ? <DropdownMenuSeparator /> : null}
-            {views.map((v) => (
-              <DropdownMenuItem key={v.id} onSelect={() => applyView(v)}>
-                {v.name}
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-            {current ? <DropdownMenuItem onSelect={onUpdateView}>Update “{current.name}” with current filters</DropdownMenuItem> : null}
-            <DropdownMenuItem
-              onSelect={() => {
-                const n = prompt("Name this view");
-                if (n?.trim()) onSaveView(n.trim());
-              }}
-            >
-              Save current as new view…
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
         <form
           className="relative"
           onSubmit={(e) => {
@@ -91,57 +57,53 @@ export function TicketsToolbar({ state, views, total, update, clear, applyView, 
           <Search className="absolute top-1/2 left-2.5 z-10 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             size="sm"
-            span="md"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            onBlur={() => q !== (state.filters.q ?? "") && update({ q: q.trim() || null })}
-            placeholder="Search title or KEY-12"
-            className="pl-8"
+            onBlur={() => update({ q: q.trim() || null })}
+            placeholder="Search title or identifier"
+            className="w-56 pl-8"
+            aria-label="Search tickets"
           />
         </form>
-        <div className="ml-auto flex items-center gap-2">
-          {state.layout === "table" ? (
-            <Select
-              aria-label="Group by"
-              size="sm"
-              span="md"
-              value={state.group ?? ""}
-              onValueChange={(v) => update({ group: v || "none" }, { keepView: true })}
-              options={GROUPS.map((g) => ({ value: g.id, label: g.id ? `Group: ${g.label}` : g.label }))}
-            />
-          ) : null}
-          {state.layout !== "board" ? (
-            <Select
-              aria-label="Sort"
-              size="sm"
-              span="lg"
-              value={`${state.sort}:${state.dir}`}
-              onValueChange={(v) => {
-                const [s, d] = v.split(":");
-                update({ sort: s === "position" ? null : s, dir: d === "asc" ? null : d }, { keepView: true });
-              }}
-              options={SORTS.flatMap(([id, label]) =>
-                id === "position"
-                  ? [{ value: "position:asc", label: `Sort: ${label}` }]
-                  : [
-                      { value: `${id}:asc`, label: `Sort: ${label} ↑` },
-                      { value: `${id}:desc`, label: `Sort: ${label} ↓` },
-                    ],
-              )}
-            />
-          ) : null}
-          <label className="flex items-center gap-1.5 text-xs text-ink-muted">
-            <Checkbox checked={getParam("subtasks") === "1"} onCheckedChange={(v) => update({ subtasks: v === true ? "1" : null })} />
-            Sub-tasks
-          </label>
-          <span className="text-xs text-ink-muted">{total ?? "…"} tickets</span>
-          <Button size="sm" onClick={onNew}>
-            <Plus />
-            New ticket
-          </Button>
-        </div>
+        <span className="text-xs text-ink-muted">{total ?? 0} tickets</span>
+        <span className="ml-auto" />
+        {state.layout === "table" ? (
+          <Select
+            size="sm"
+            span="sm"
+            value={state.group ?? ""}
+            onValueChange={(v) => set("group", v || "none")}
+            options={GROUPS.map((g) => ({ value: g.id, label: `Group: ${g.label.replace("No grouping", "None")}` }))}
+            aria-label="Group tickets"
+          />
+        ) : null}
+        <Select
+          size="sm"
+          span="sm"
+          value={state.sort}
+          onValueChange={(v) => set("sort", v)}
+          options={SORTS.map(([id, label]) => ({ value: id, label: `Sort: ${label}` }))}
+          aria-label="Sort tickets"
+        />
+        <Button size="sm" variant="ghost" onClick={() => set("dir", state.dir === "asc" ? "desc" : "asc")} title="Toggle sort direction">
+          {state.dir === "asc" ? "↑" : "↓"}
+        </Button>
+        <Button size="sm" onClick={onNew}>
+          <Plus />
+          New ticket
+        </Button>
       </div>
-      <FilterBar get={getParam} set={(k, v) => update({ [k]: v })} clear={clear} activeCount={state.activeFilterCount} />
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterBar get={getParam} set={set} clear={clear} activeCount={state.activeFilterCount} />
+        <label className="flex items-center gap-1.5 text-xs text-ink-muted">
+          <Checkbox checked={getParam("archived") === "1"} onCheckedChange={(v) => set("archived", v ? "1" : null)} />
+          Archived
+        </label>
+        <label className="flex items-center gap-1.5 text-xs text-ink-muted">
+          <Checkbox checked={getParam("subtasks") === "1"} onCheckedChange={(v) => set("subtasks", v ? "1" : null)} />
+          Include subtasks
+        </label>
+      </div>
     </div>
   );
 }

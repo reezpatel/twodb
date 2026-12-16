@@ -1,49 +1,36 @@
-import { useEffect, useState } from "react";
-import { Outlet, useNavigate } from "react-router";
-import { Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
+import { useState } from "react";
+import { Outlet } from "react-router";
+import { Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun } from "lucide-react";
 import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, Button, Sidebar } from "@twodb/blocks";
 import { useShellNav } from "./useShellNav";
-import { CommandPalette } from "./CommandPalette";
+import { CreateBoardDialog } from "../boards/CreateBoardDialog";
 import { getTheme, setTheme } from "../../lib/theme";
 import { useSidebarToggle } from "./useSidebarToggle";
 
 export function Shell() {
   const { sections, activeId, onSelect } = useShellNav();
-  const nav = useNavigate();
-  const [palette, setPalette] = useState(false);
-  const { open: navOpen, toggle: toggleNav } = useSidebarToggle("twoplan.nav-open");
+  const [creating, setCreating] = useState(false);
+  const { open: navOpen, toggle: toggleNav } = useSidebarToggle("tactick.nav-open");
   const [dark, setDark] = useState(() => (getTheme() === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : getTheme() === "dark"));
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setPalette((p) => !p);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   const toggleTheme = () => {
     const next = dark ? "light" : "dark";
     setTheme(next);
     setDark(!dark);
   };
-
   return (
     <AppShell>
       <AppShellBody>
         <Sidebar
           title="Tactick"
           open={navOpen}
-          sections={[{ id: "search", items: [{ id: "__search", label: "Search", icon: <Search />, shortcut: "⌘K" }] }, ...sections]}
-          footerItems={[
-            { id: "__theme", label: dark ? "Light mode" : "Dark mode", icon: dark ? <Sun /> : <Moon /> },
-            { id: "__signout", label: "Sign out" },
+          sections={[
+            { id: "boards", label: "Workspace", items: [{ id: "/", label: "All boards", icon: <span className="font-mono text-xs">#</span> }] },
+            ...sections,
+            { id: "create", items: [{ id: "__create", label: "Create board", icon: <Plus /> }] },
           ]}
+          footerItems={[{ id: "__theme", label: dark ? "Light mode" : "Dark mode", icon: dark ? <Sun /> : <Moon /> }]}
           activeId={activeId}
-          onSelect={({ id }) => (id === "__search" ? setPalette(true) : id === "__theme" ? toggleTheme() : id === "__signout" ? onSelect("/") : onSelect(id))}
+          onSelect={({ id }) => (id === "__create" ? setCreating(true) : id === "__theme" ? toggleTheme() : onSelect(id))}
         />
         <AppShellMain>
           <AppShellHeader size="lg" inset="wide" weight="normal" bordered>
@@ -63,14 +50,7 @@ export function Shell() {
           </AppShellContent>
         </AppShellMain>
       </AppShellBody>
-      <CommandPalette
-        open={palette}
-        onOpenChange={setPalette}
-        onGo={(path) => {
-          setPalette(false);
-          nav(path);
-        }}
-      />
+      <CreateBoardDialog open={creating} onOpenChange={setCreating} />
     </AppShell>
   );
 }

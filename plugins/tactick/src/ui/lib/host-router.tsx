@@ -81,4 +81,3 @@ export function HostRouter({ context, children }: { context: ConsolePluginContex
     </Router>
   );
 }
-

@@ -1,14 +1,23 @@
 # Tactick
 
-Project management as a TwoDB console plugin: **Space → Project (KEY) → epics / milestones / tickets**. Ported from
-`apps/twoplan` (reference-only), UX modeled on [itsaplan](https://github.com/croffasia/itsaplan) (AGPL-3.0).
+Simple ticket boards for a TwoDB console workspace: **Space → Board → Tickets**.
 
-- Backend: Effect + `@effect/sql-pg`, schema `plugin_tactick`, run through `@twodb/plugin-sdk`.
-- UI: the TwoPlan webapp as a `ConsolePluginView` (`/tactick`), talking to the backend via `context.call` and the
-  console's session-authenticated `/api/spaces` + `/api/members`.
-- Views: list (grouped), board (drag & drop), timeline; saved views and filters live in the URL.
-- Also: sub-tasks, checklists, links, attachments (S3), custom fields, estimates, watchers/inbox, docs/notes,
-  dashboards, ticket + project templates, CSV/Linear import, CSV/JSON export, public share links, git dev links.
+- Create a board with only a **Space**, **board name**, and **ticket prefix**. Tickets use per-board identifiers such as `ENG-1`.
+- Every board has list, kanban, and timeline views, with URL-persisted search and filters for status/category, assignee, priority, type, labels, due dates, archived state, and subtasks.
+- Tickets retain descriptions, status, type, priority, assignee, labels, estimates, start/due dates, subtasks, checklists, links, comments/activity, attachments, development links, watchers, and custom fields.
+- Board settings cover general properties, workflow statuses, ticket types, labels, and custom fields.
+- No projects, epics, milestones, docs, dashboards, saved views, inbox, import/export, or public sharing.
 
-Local: `pnpm local:v3-stack` (preinstalls tactick), or build just this plugin with
-`pnpm --filter @twodb/plugin-tactick build`.
+The backend is Effect + `@effect/sql-pg` through `@twodb/plugin-sdk`. The console owns identity and Spaces; the plugin communicates over `context.call`.
+
+## Local verification
+
+```sh
+pnpm --filter @twodb/plugin-tactick lint
+pnpm --filter @twodb/plugin-tactick build
+pnpm --filter @twodb/plugin-tactick test
+TWODB_INTEGRATION=true pnpm --filter @twodb/twodb-console exec tsx --test test/tactick-boards-plugin.test.ts
+# Also run with TWODB_INTEGRATION=true to include the schema-reset test.
+```
+
+Use `pnpm local:v3-stack` for the development stack. The board migration intentionally resets previous Tactick data; no legacy rows are migrated.

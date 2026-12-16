@@ -6,26 +6,13 @@ import { HostRouter } from "./lib/host-router";
 import { TactickHostProvider } from "./lib/host";
 import { MembersProvider } from "./lib/members";
 import { Shell } from "./routes/shell/Shell";
-import { ProjectsPage } from "./routes/projects/ProjectsPage";
-import { ProjectLayout } from "./routes/project/ProjectLayout";
+import { BoardsPage } from "./routes/boards/BoardsPage";
+import { BoardLayout } from "./routes/board/BoardLayout";
 import { TicketsPage } from "./routes/tickets/TicketsPage";
 import { TicketPage } from "./routes/ticket/TicketPage";
-import { EpicsPage } from "./routes/epics/EpicsPage";
-import { EpicDetailPage } from "./routes/epics/EpicDetailPage";
-import { MilestonesPage } from "./routes/milestones/MilestonesPage";
-import { MilestoneDetailPage } from "./routes/milestones/MilestoneDetailPage";
-import { DocsPage } from "./routes/docs/DocsPage";
-import { DashboardsPage } from "./routes/dashboards/DashboardsPage";
 import { SettingsPage } from "./routes/settings/SettingsPage";
-import { InboxPage } from "./routes/inbox/InboxPage";
-import { MyWorkPage } from "./routes/inbox/MyWorkPage";
-import { PublicSharePage } from "./routes/share/PublicSharePage";
 
-/**
- * Tactick as a console microfrontend. Same route tree as the standalone TwoPlan webapp, but the console owns the
- * URL, identity and theme. The path arrives through `context.routePath` (via HostRouter); every data call is a
- * plugin RPC through `context.call`.
- */
+/** Small, board-only route tree. The console owns identity, theme and the URL. */
 export function App({ context }: { context: ConsolePluginContext }) {
   bindApi(context);
   return (
@@ -34,24 +21,13 @@ export function App({ context }: { context: ConsolePluginContext }) {
         <HostRouter context={context}>
           <PluginSurface>
             <Routes>
-              <Route path="/share/:token" element={<PublicSharePage />} />
               <Route element={<Shell />}>
-                <Route index element={<ProjectsPage />} />
-                <Route path="my" element={<MyWorkPage />} />
-                <Route path="inbox" element={<InboxPage />} />
+                <Route index element={<BoardsPage />} />
                 <Route path="t/:ident" element={<TicketRedirect />} />
-                <Route path="p/:key" element={<ProjectLayout />}>
-                  <Route index element={<Navigate to="tickets" replace />} />
-                  <Route path="tickets" element={<TicketsPage />} />
+                <Route path="b/:prefix" element={<BoardLayout />}>
+                  <Route index element={<TicketsPage />} />
+                  <Route path="tickets" element={<Navigate to=".." replace />} />
                   <Route path="t/:ident" element={<TicketPage />} />
-                  <Route path="epics" element={<EpicsPage />} />
-                  <Route path="epics/:id" element={<EpicDetailPage />} />
-                  <Route path="milestones" element={<MilestonesPage />} />
-                  <Route path="milestones/:id" element={<MilestoneDetailPage />} />
-                  <Route path="docs" element={<DocsPage />} />
-                  <Route path="docs/:id" element={<DocsPage />} />
-                  <Route path="dashboards" element={<DashboardsPage />} />
-                  <Route path="dashboards/:id" element={<DashboardsPage />} />
                   <Route path="settings" element={<SettingsPage />} />
                   <Route path="settings/:section" element={<SettingsPage />} />
                 </Route>
@@ -64,8 +40,8 @@ export function App({ context }: { context: ConsolePluginContext }) {
   );
 }
 
-/** /t/PLAN-12 -> /p/PLAN/t/PLAN-12 (so the project context loads). */
+/** Stable short ticket links resolve to their board context. */
 function TicketRedirect() {
   const { ident = "" } = useParams();
-  return <Navigate to={`/p/${ident.split("-")[0]}/t/${ident}`} replace />;
+  return <Navigate to={`/b/${ident.split("-")[0]}/t/${ident}`} replace />;
 }

@@ -1,6 +1,4 @@
-// Thin client over Tactick's RPCs — the same get/post/patch/put/del surface the standalone webapp used against
-// its REST API, so the pages are unchanged. Each legacy (method, path, body) call is translated to one plugin
-// RPC (plugin.json) and executed by the console host (`context.call`), which owns identity and Space scoping.
+// RPC transport. The console owns identity and Space scoping.
 import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
 
 export class ApiError extends Error {
@@ -30,28 +28,26 @@ async function rpc<T>(method: string, payload: unknown): Promise<T> {
   }
 }
 
-/** Legacy REST route → RPC method. Item routes carry the id in the path; it moves into the payload. */
+/** Small internal path adapter: UI paths map to explicit plugin RPC methods. */
 const ROUTES: Record<string, Record<string, string>> = {
-  "/projects": { GET: "projects.list", POST: "projects.create" },
-  "/projects/*": { GET: "projects.get", PATCH: "projects.update", DELETE: "projects.delete" },
-  "/projects/*/archive": { POST: "projects.archive" },
-  "/projects/*/stats": { GET: "projects.stats" },
-  "/projects/*/config": { GET: "config.get" },
-  "/projects/*/statuses": { POST: "statuses.create" },
-  "/projects/*/statuses/*": { PATCH: "statuses.update", DELETE: "statuses.delete" },
-  "/projects/*/ticket-types": { POST: "ticketTypes.create" },
-  "/projects/*/ticket-types/*": { PATCH: "ticketTypes.update", DELETE: "ticketTypes.delete" },
-  "/projects/*/label-groups": { POST: "labelGroups.create" },
-  "/projects/*/label-groups/*": { PATCH: "labelGroups.update", DELETE: "labelGroups.delete" },
-  "/projects/*/labels": { POST: "labels.create" },
-  "/projects/*/labels/*": { PATCH: "labels.update", DELETE: "labels.delete" },
-  "/projects/*/custom-fields": { POST: "customFields.create" },
-  "/projects/*/custom-fields/*": { PATCH: "customFields.update", DELETE: "customFields.delete" },
-  "/projects/*/custom-fields/*/options": { GET: "customFieldOptions.list", POST: "customFieldOptions.create" },
-  "/projects/*/custom-fields/*/options/*": { PATCH: "customFieldOptions.update", DELETE: "customFieldOptions.delete" },
-
-  "/projects/*/tickets": { GET: "tickets.list", POST: "tickets.create" },
-  "/projects/*/tickets/bulk": { POST: "tickets.bulkUpdate" },
+  "/boards": { GET: "boards.list", POST: "boards.create" },
+  "/boards/*": { GET: "boards.get", PATCH: "boards.update", DELETE: "boards.delete" },
+  "/boards/*/archive": { POST: "boards.archive" },
+  "/boards/*/config": { GET: "config.get" },
+  "/boards/*/statuses": { POST: "statuses.create" },
+  "/boards/*/statuses/*": { PATCH: "statuses.update", DELETE: "statuses.delete" },
+  "/boards/*/ticket-types": { POST: "ticketTypes.create" },
+  "/boards/*/ticket-types/*": { PATCH: "ticketTypes.update", DELETE: "ticketTypes.delete" },
+  "/boards/*/label-groups": { POST: "labelGroups.create" },
+  "/boards/*/label-groups/*": { PATCH: "labelGroups.update", DELETE: "labelGroups.delete" },
+  "/boards/*/labels": { POST: "labels.create" },
+  "/boards/*/labels/*": { PATCH: "labels.update", DELETE: "labels.delete" },
+  "/boards/*/custom-fields": { POST: "customFields.create" },
+  "/boards/*/custom-fields/*": { PATCH: "customFields.update", DELETE: "customFields.delete" },
+  "/boards/*/custom-fields/*/options": { POST: "customFieldOptions.create" },
+  "/boards/*/custom-fields/*/options/*": { PATCH: "customFieldOptions.update", DELETE: "customFieldOptions.delete" },
+  "/boards/*/tickets": { GET: "tickets.list", POST: "tickets.create" },
+  "/boards/*/tickets/bulk": { POST: "tickets.bulkUpdate" },
   "/tickets/*": { GET: "tickets.get", PATCH: "tickets.update", DELETE: "tickets.delete" },
   "/tickets/*/archive": { POST: "tickets.archive" },
   "/tickets/*/comments": { POST: "comments.create" },
@@ -69,47 +65,8 @@ const ROUTES: Record<string, Record<string, string>> = {
   "/tickets/*/dev-links/*": { PATCH: "devLinks.update", DELETE: "devLinks.delete" },
   "/tickets/*/attachments": { POST: "attachments.upload" },
   "/tickets/*/attachments/*": { GET: "attachments.download", DELETE: "attachments.delete" },
-  "/tickets/*/documents": { GET: "documentTickets.list" },
-
-  "/projects/*/epics": { GET: "epics.list", POST: "epics.create" },
-  "/projects/*/epics/*": { GET: "epics.get", PATCH: "epics.update", DELETE: "epics.delete" },
-  "/projects/*/epics/*/labels": { PUT: "epics.setLabels" },
-  "/projects/*/milestones": { GET: "milestones.list", POST: "milestones.create" },
-  "/projects/*/milestones/*": { GET: "milestones.get", PATCH: "milestones.update", DELETE: "milestones.delete" },
-  "/projects/*/milestones/*/complete": { POST: "milestones.complete" },
-  "/projects/*/timeline": { GET: "timeline.get" },
-
-  "/projects/*/views": { GET: "views.list", POST: "views.create" },
-  "/projects/*/views/*": { PATCH: "views.update", DELETE: "views.delete" },
-  "/projects/*/documents": { GET: "documents.list", POST: "documents.create" },
-  "/projects/*/documents/*": { PATCH: "documents.update", DELETE: "documents.delete" },
-  "/projects/*/documents/*/tickets": { PUT: "documentTickets.set", GET: "documentTickets.get" },
-  "/projects/*/dashboards": { GET: "dashboards.list", POST: "dashboards.create" },
-  "/projects/*/dashboards/*": { PATCH: "dashboards.update", DELETE: "dashboards.delete" },
-  "/projects/*/ticket-templates": { GET: "ticketTemplates.list", POST: "ticketTemplates.create" },
-  "/projects/*/ticket-templates/*": { PATCH: "ticketTemplates.update", DELETE: "ticketTemplates.delete" },
-  "/projects/*/share": { GET: "shares.list", POST: "shares.create" },
-  "/projects/*/share/*": { DELETE: "shares.revoke" },
-  "/public/*": { GET: "shares.get" },
-
-  "/project-templates": { GET: "projectTemplates.list" },
-  "/projects/*/save-as-template": { POST: "projectTemplates.save" },
-  "/project-templates/*": { DELETE: "projectTemplates.delete" },
-
-  "/notifications": { GET: "notifications.list" },
-  "/notifications/read": { POST: "notifications.markRead" },
-  "/my/tickets": { GET: "my.tickets" },
-  "/search": { GET: "search.query" },
-  "/preferences/*": { GET: "preferences.get", PUT: "preferences.set" },
-
-  "/projects/*/import/csv": { POST: "import.csv" },
-  "/projects/*/import/linear": { POST: "import.linear" },
-  "/projects/*/export": { GET: "export.tickets" },
 };
-
-// Longest-pattern-first so a 3-segment pattern beats a 2-segment one.
 const patterns = Object.keys(ROUTES).sort((a, b) => b.length - a.length);
-
 function resolve(method: string, path: string): { method: string; params: Record<string, string> } {
   const clean = path.split("?")[0];
   const segments = clean.split("/").filter(Boolean);
@@ -132,37 +89,33 @@ function resolve(method: string, path: string): { method: string; params: Record
   }
   throw new ApiError(0, "unknown_route", `${method} ${clean}`);
 }
-
-/** Map path params (in positional order) to their named keys for the target RPC. */
 const PARAM_KEYS: Record<string, string[]> = {
-  "projects.get": ["projectId"],
-  "projects.update": ["projectId"],
-  "projects.delete": ["projectId"],
-  "projects.archive": ["projectId"],
-  "projects.stats": ["projectId"],
-  "config.get": ["projectId"],
-  "statuses.create": ["projectId"],
-  "statuses.update": ["projectId", "id"],
-  "statuses.delete": ["projectId", "id"],
-  "ticketTypes.create": ["projectId"],
-  "ticketTypes.update": ["projectId", "id"],
-  "ticketTypes.delete": ["projectId", "id"],
-  "labelGroups.create": ["projectId"],
-  "labelGroups.update": ["projectId", "id"],
-  "labelGroups.delete": ["projectId", "id"],
-  "labels.create": ["projectId"],
-  "labels.update": ["projectId", "id"],
-  "labels.delete": ["projectId", "id"],
-  "customFields.create": ["projectId"],
-  "customFields.update": ["projectId", "id"],
-  "customFields.delete": ["projectId", "id"],
-  "customFieldOptions.list": ["projectId", "fieldId"],
-  "customFieldOptions.create": ["projectId", "fieldId"],
-  "customFieldOptions.update": ["projectId", "fieldId", "id"],
-  "customFieldOptions.delete": ["projectId", "fieldId", "id"],
-  "tickets.list": ["projectId"],
-  "tickets.create": ["projectId"],
-  "tickets.bulkUpdate": ["projectId"],
+  "boards.get": ["boardId"],
+  "boards.update": ["boardId"],
+  "boards.delete": ["boardId"],
+  "boards.archive": ["boardId"],
+  "config.get": ["boardId"],
+  "statuses.create": ["boardId"],
+  "statuses.update": ["boardId", "id"],
+  "statuses.delete": ["boardId", "id"],
+  "ticketTypes.create": ["boardId"],
+  "ticketTypes.update": ["boardId", "id"],
+  "ticketTypes.delete": ["boardId", "id"],
+  "labelGroups.create": ["boardId"],
+  "labelGroups.update": ["boardId", "id"],
+  "labelGroups.delete": ["boardId", "id"],
+  "labels.create": ["boardId"],
+  "labels.update": ["boardId", "id"],
+  "labels.delete": ["boardId", "id"],
+  "customFields.create": ["boardId"],
+  "customFields.update": ["boardId", "id"],
+  "customFields.delete": ["boardId", "id"],
+  "customFieldOptions.create": ["boardId", "fieldId"],
+  "customFieldOptions.update": ["boardId", "fieldId", "id"],
+  "customFieldOptions.delete": ["boardId", "fieldId", "id"],
+  "tickets.list": ["boardId"],
+  "tickets.create": ["boardId"],
+  "tickets.bulkUpdate": ["boardId"],
   "tickets.get": ["ticketId"],
   "tickets.update": ["ticketId"],
   "tickets.delete": ["ticketId"],
@@ -187,49 +140,6 @@ const PARAM_KEYS: Record<string, string[]> = {
   "attachments.upload": ["ticketId"],
   "attachments.download": ["ticketId", "id"],
   "attachments.delete": ["ticketId", "id"],
-  "documentTickets.list": ["ticketId"],
-  "epics.list": ["projectId"],
-  "epics.create": ["projectId"],
-  "epics.get": ["projectId", "id"],
-  "epics.update": ["projectId", "id"],
-  "epics.delete": ["projectId", "id"],
-  "epics.setLabels": ["projectId", "id"],
-  "milestones.list": ["projectId"],
-  "milestones.create": ["projectId"],
-  "milestones.get": ["projectId", "id"],
-  "milestones.update": ["projectId", "id"],
-  "milestones.delete": ["projectId", "id"],
-  "milestones.complete": ["projectId", "id"],
-  "timeline.get": ["projectId"],
-  "views.list": ["projectId"],
-  "views.create": ["projectId"],
-  "views.update": ["projectId", "id"],
-  "views.delete": ["projectId", "id"],
-  "documents.list": ["projectId"],
-  "documents.create": ["projectId"],
-  "documents.update": ["projectId", "id"],
-  "documents.delete": ["projectId", "id"],
-  "documentTickets.set": ["projectId", "id"],
-  "documentTickets.get": ["projectId", "id"],
-  "dashboards.list": ["projectId"],
-  "dashboards.create": ["projectId"],
-  "dashboards.update": ["projectId", "id"],
-  "dashboards.delete": ["projectId", "id"],
-  "ticketTemplates.list": ["projectId"],
-  "ticketTemplates.create": ["projectId"],
-  "ticketTemplates.update": ["projectId", "id"],
-  "ticketTemplates.delete": ["projectId", "id"],
-  "shares.list": ["projectId"],
-  "shares.create": ["projectId"],
-  "shares.revoke": ["projectId", "id"],
-  "shares.get": ["token"],
-  "projectTemplates.save": ["projectId"],
-  "projectTemplates.delete": ["id"],
-  "preferences.get": ["key"],
-  "preferences.set": ["key"],
-  "import.csv": ["projectId"],
-  "import.linear": ["projectId"],
-  "export.tickets": ["projectId"],
 };
 
 function namedParams(method: string, params: Record<string, string>, body: Record<string, unknown>): Record<string, unknown> {
@@ -292,9 +202,4 @@ export async function uploadAttachment(ticketId: string, file: File) {
 export async function attachmentUrl(ticketId: string, id: string): Promise<string> {
   const res = await get<{ dataBase64: string; contentType: string }>(`/tickets/${ticketId}/attachments/${id}`);
   return `data:${res.contentType};base64,${res.dataBase64}`;
-}
-
-/** Export comes back as a text payload (CSV/JSON) rather than a direct file download. */
-export async function exportTickets(projectKey: string, format: "csv" | "json"): Promise<{ data: string; contentType: string; fileName: string }> {
-  return get<{ data: string; contentType: string; fileName: string }>(`/projects/${projectKey}/export${qs({ format })}`);
 }

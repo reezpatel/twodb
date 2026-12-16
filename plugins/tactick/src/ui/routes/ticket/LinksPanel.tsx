@@ -5,7 +5,8 @@ import { Button, IconButton, Input, PopoverBox, Select } from "@twodb/blocks";
 import { Section } from "./Section";
 import { StatusIcon } from "../../components/Visuals";
 import { RELATIONS, STATUS_COLORS } from "../../lib/meta";
-import { useSearch } from "../../lib/queries";
+import { useTickets } from "../../lib/queries";
+import { useBoardCtx } from "../../lib/board-context";
 import type { TicketDetail } from "../../lib/types";
 import type { TicketPageApi } from "./useTicketPage";
 
@@ -17,7 +18,8 @@ const label = (relation: string, direction: string) => {
 function AddLink({ t, api }: { t: TicketDetail; api: TicketPageApi }) {
   const [relation, setRelation] = useState<string>("relates_to");
   const [q, setQ] = useState("");
-  const { data } = useSearch(q);
+  const { board } = useBoardCtx();
+  const { data } = useTickets(board.prefix, { q: q || undefined, limit: 50, sort: "updatedAt", dir: "desc" });
   return (
     <PopoverBox
       size="lg"
@@ -29,9 +31,9 @@ function AddLink({ t, api }: { t: TicketDetail; api: TicketPageApi }) {
       }
     >
       <Select size="sm" value={relation} onValueChange={(v) => setRelation(v)} options={RELATIONS.map((r) => ({ value: r.id, label: r.label }))} />
-      <Input autoFocus size="sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ticket or KEY-12…" />
+      <Input autoFocus size="sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ticket or ENG-12…" />
       <div className="max-h-48 overflow-y-auto">
-        {(data?.tickets ?? [])
+        {(data?.items ?? [])
           .filter((x) => x.id !== t.id)
           .map((x) => (
             <Button
@@ -58,20 +60,22 @@ function AddLink({ t, api }: { t: TicketDetail; api: TicketPageApi }) {
 export function LinksPanel({ t, api }: { t: TicketDetail; api: TicketPageApi }) {
   return (
     <Section title="Linked tickets" count={t.links.length} action={<AddLink t={t} api={api} />}>
-      {t.links.map((l) => (
-        <div key={l.id} className="group flex items-center gap-2 rounded-sm px-1 py-0.5 text-sm hover:bg-stone">
-          <Link2 className="size-3.5 text-ink-muted" />
-          <span className="w-24 shrink-0 text-xs text-ink-muted">{label(l.relation, l.direction)}</span>
-          {l.ticket.statusCategory ? <StatusIcon category={l.ticket.statusCategory} color={STATUS_COLORS.neutral} /> : null}
-          <span className="font-mono text-xs text-ink-muted">{l.ticket.identifier}</span>
-          <Link to={`/t/${l.ticket.identifier}`} className="min-w-0 flex-1 truncate hover:underline">
-            {l.ticket.title}
-          </Link>
-          <IconButton label="Remove link" variant="danger" size="sm" onClick={() => api.links.remove.mutate(l.id)}>
-            <X />
-          </IconButton>
-        </div>
-      ))}
+      {t.links.map((l) =>
+        l.ticket ? (
+          <div key={l.id} className="group flex items-center gap-2 rounded-sm px-1 py-0.5 text-sm hover:bg-stone">
+            <Link2 className="size-3.5 text-ink-muted" />
+            <span className="w-24 shrink-0 text-xs text-ink-muted">{label(l.relation, l.direction)}</span>
+            {l.ticket.statusCategory ? <StatusIcon category={l.ticket.statusCategory} color={STATUS_COLORS.neutral} /> : null}
+            <span className="font-mono text-xs text-ink-muted">{l.ticket.identifier}</span>
+            <Link to={`/t/${l.ticket.identifier}`} className="min-w-0 flex-1 truncate hover:underline">
+              {l.ticket.title}
+            </Link>
+            <IconButton label="Remove link" variant="danger" size="sm" onClick={() => api.links.remove.mutate(l.id)}>
+              <X />
+            </IconButton>
+          </div>
+        ) : null,
+      )}
     </Section>
   );
 }

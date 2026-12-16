@@ -1,10 +1,10 @@
 import { ListFilter, X } from "lucide-react";
 import { Badge, Button, Picker } from "@twodb/blocks";
 import { Avatar, PriorityIcon, StatusIcon, TypeIcon } from "../../components/Visuals";
-import { useProjectCtx } from "../../lib/project-context";
+import { useBoardCtx } from "../../lib/board-context";
 import { useMembers } from "../../lib/members";
-import { useEpics, useMilestones } from "../../lib/queries";
-import { PRIORITIES } from "../../lib/meta";
+import { CATEGORIES, PRIORITIES } from "../../lib/meta";
+import { DateField } from "../../components/PropertyPickers";
 
 interface Props {
   get: (k: string) => string | null;
@@ -12,9 +12,7 @@ interface Props {
   clear: () => void;
   activeCount: number;
 }
-
 const csv = (s: string | null) => (s ? s.split(",") : []);
-
 function FilterButton({ label, count, ...rest }: { label: string; count: number } & React.ComponentProps<"button">) {
   return (
     <Button type="button" {...rest} variant={count ? "secondary" : "dashed"} size="field">
@@ -24,13 +22,10 @@ function FilterButton({ label, count, ...rest }: { label: string; count: number 
   );
 }
 
-/** One multi-select per dimension; values live in the URL as comma-separated ids. */
+/** Multi-select filters use OR within a dimension and AND between dimensions. */
 export function FilterBar({ get, set, clear, activeCount }: Props) {
-  const { config } = useProjectCtx();
+  const { config } = useBoardCtx();
   const { members } = useMembers();
-  const { data: epics = [] } = useEpics(useProjectCtx().project.key);
-  const { data: milestones = [] } = useMilestones(useProjectCtx().project.key);
-
   const multi = (param: string, label: string, options: { id: string; label: string; icon?: React.ReactNode }[]) => (
     <Picker
       multiple
@@ -41,7 +36,6 @@ export function FilterBar({ get, set, clear, activeCount }: Props) {
       trigger={<FilterButton label={label} count={csv(get(param)).length} />}
     />
   );
-
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <ListFilter className="size-4 text-ink-muted" />
@@ -49,6 +43,11 @@ export function FilterBar({ get, set, clear, activeCount }: Props) {
         "status",
         "Status",
         config.statuses.map((s) => ({ id: s.id, label: s.name, icon: <StatusIcon category={s.category} color={s.color} /> })),
+      )}
+      {multi(
+        "category",
+        "Category",
+        CATEGORIES.map((c) => ({ id: c.id, label: c.label })),
       )}
       {multi("assignee", "Assignee", [
         { id: "none", label: "Unassigned" },
@@ -58,13 +57,10 @@ export function FilterBar({ get, set, clear, activeCount }: Props) {
         { id: "none", label: "No priority", icon: <PriorityIcon priority={null} /> },
         ...PRIORITIES.map((p) => ({ id: p.id, label: p.label, icon: <PriorityIcon priority={p.id} /> })),
       ])}
-      {multi(
-        "type",
-        "Type",
-        config.ticketTypes.map((t) => ({ id: t.id, label: t.name, icon: <TypeIcon icon={t.icon} color={t.color} /> })),
-      )}
-      {multi("epic", "Epic", [{ id: "none", label: "No epic" }, ...epics.map((e) => ({ id: e.id, label: e.title }))])}
-      {multi("milestone", "Milestone", [{ id: "none", label: "No milestone" }, ...milestones.map((m) => ({ id: m.id, label: m.name }))])}
+      {multi("type", "Type", [
+        { id: "none", label: "No type" },
+        ...config.ticketTypes.map((t) => ({ id: t.id, label: t.name, icon: <TypeIcon icon={t.icon} color={t.color} /> })),
+      ])}
       {config.labels.length
         ? multi(
             "label",
@@ -72,12 +68,19 @@ export function FilterBar({ get, set, clear, activeCount }: Props) {
             config.labels.map((l) => ({ id: l.id, label: l.name, icon: <span className="size-2.5 rounded-full" style={{ background: l.color }} /> })),
           )
         : null}
+      <span className={getParamClass(get("dueAfter"))}>
+        <DateField value={get("dueAfter")} onChange={(v) => set("dueAfter", v)} label="Due after" />
+      </span>
+      <span className={getParamClass(get("dueBefore"))}>
+        <DateField value={get("dueBefore")} onChange={(v) => set("dueBefore", v)} label="Due before" />
+      </span>
       {activeCount ? (
         <Button type="button" variant="muted" size="xs" onClick={clear}>
           <X className="size-3" />
-          Clear
+          Clear filters
         </Button>
       ) : null}
     </div>
   );
 }
+const getParamClass = (value: string | null) => (value ? "rounded-sm ring-1 ring-ion-deep" : "");

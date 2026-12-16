@@ -1,9 +1,8 @@
-import { CalendarDays, Flag, Layers, Milestone as MilestoneIcon, Tag, UserRound, X } from "lucide-react";
+import { CalendarDays, Flag, Tag, UserRound, X } from "lucide-react";
 import { Input, Picker, PickerTrigger, PopoverBox, Button } from "@twodb/blocks";
 import { Avatar, LabelPill, PriorityIcon, StatusIcon, TypeIcon } from "./Visuals";
-import { useProjectCtx } from "../lib/project-context";
+import { useBoardCtx } from "../lib/board-context";
 import { useMembers } from "../lib/members";
-import { useEpics, useMilestones } from "../lib/queries";
 import { PRIORITIES, priorityMeta } from "../lib/meta";
 import { formatDate, today } from "../lib/format";
 import type { Priority } from "../lib/types";
@@ -17,7 +16,7 @@ interface P<V> {
 }
 
 export function StatusPicker({ value, onChange, compact, disabled }: P<string>) {
-  const { config, status } = useProjectCtx();
+  const { config, status } = useBoardCtx();
   const s = status(value);
   return (
     <Picker
@@ -78,7 +77,7 @@ export function AssigneePicker({ value, onChange, compact, disabled }: P<string 
 }
 
 export function TypePicker({ value, onChange, compact, disabled }: P<string | null>) {
-  const { config, type } = useProjectCtx();
+  const { config, type } = useBoardCtx();
   const t = type(value);
   return (
     <Picker
@@ -97,54 +96,8 @@ export function TypePicker({ value, onChange, compact, disabled }: P<string | nu
   );
 }
 
-export function EpicPicker({ value, onChange, compact, disabled }: P<string | null>) {
-  const { project } = useProjectCtx();
-  const { data: epics = [] } = useEpics(project.key);
-  const e = epics.find((x) => x.id === value);
-  return (
-    <Picker
-      disabled={disabled}
-      searchable
-      value={value}
-      onChange={onChange}
-      clearLabel="No epic"
-      placeholder="Find epic…"
-      options={epics.map((x) => ({ id: x.id, label: x.title }))}
-      trigger={
-        <PickerTrigger title={e?.title ?? "No epic"}>
-          <Layers className={`size-4 ${e ? "text-ion-deep" : muted}`} />
-          {compact ? null : <span className={e ? "truncate" : muted}>{e?.title ?? "No epic"}</span>}
-        </PickerTrigger>
-      }
-    />
-  );
-}
-
-export function MilestonePicker({ value, onChange, compact, disabled }: P<string | null>) {
-  const { project } = useProjectCtx();
-  const { data: ms = [] } = useMilestones(project.key);
-  const m = ms.find((x) => x.id === value);
-  return (
-    <Picker
-      disabled={disabled}
-      searchable
-      value={value}
-      onChange={onChange}
-      clearLabel="No milestone"
-      placeholder="Find milestone…"
-      options={ms.map((x) => ({ id: x.id, label: x.name, hint: `${formatDate(x.startDate)} – ${formatDate(x.endDate)}` }))}
-      trigger={
-        <PickerTrigger title={m?.name ?? "No milestone"}>
-          <MilestoneIcon className={`size-4 ${m ? "text-ion-deep" : muted}`} />
-          {compact ? null : <span className={m ? "truncate" : muted}>{m?.name ?? "No milestone"}</span>}
-        </PickerTrigger>
-      }
-    />
-  );
-}
-
 export function LabelsPicker({ value, onChange, compact, disabled }: P<string[]>) {
-  const { config, label } = useProjectCtx();
+  const { config, label } = useBoardCtx();
   const sel = value.map(label).filter(Boolean) as { id: string; name: string; color: string }[];
   const groups = new Map(config.labelGroups.map((g) => [g.id, g.name]));
   return (

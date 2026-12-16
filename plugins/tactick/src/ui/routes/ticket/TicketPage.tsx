@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Archive, ArrowLeft, Copy, MoreHorizontal, Share2, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, Copy, MoreHorizontal, Trash2 } from "lucide-react";
 import { EmptyState, DropdownMenu, IconButton, Input, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@twodb/blocks";
 import { RichTextEditor } from "@twodb/editor";
 import { useTicketPage } from "./useTicketPage";
@@ -10,11 +10,10 @@ import { ChecklistsPanel } from "./ChecklistsPanel";
 import { LinksPanel } from "./LinksPanel";
 import { DevLinksPanel } from "./DevLinksPanel";
 import { AttachmentsPanel } from "./AttachmentsPanel";
-import { DocumentsPanel } from "./DocumentsPanel";
 import { ActivityFeed } from "./ActivityFeed";
 import { Spinner } from "../../components/Visuals";
 import { post } from "../../lib/api";
-import { useProjectCtx } from "../../lib/project-context";
+import { useBoardCtx } from "../../lib/board-context";
 
 function TitleField({ value, onSave }: { value: string; onSave: (v: string) => void }) {
   return (
@@ -37,7 +36,7 @@ function TitleField({ value, onSave }: { value: string; onSave: (v: string) => v
 export function TicketPage() {
   const { ident = "" } = useParams();
   const nav = useNavigate();
-  const { project } = useProjectCtx();
+  const { board } = useBoardCtx();
   const api = useTicketPage(ident);
   const [copied, setCopied] = useState(false);
   const t = api.ticket.data;
@@ -49,19 +48,12 @@ export function TicketPage() {
         title="Ticket not found"
         description={`${ident} doesn't exist or you can't see it.`}
         action={
-          <Link className="text-ion-deep underline" to={`/p/${project.key}/tickets`}>
+          <Link className="text-ion-deep underline" to={`/b/${board.prefix}`}>
             Back to tickets
           </Link>
         }
       />
     );
-
-  const share = async () => {
-    const link = await post<{ token: string }>(`/projects/${project.key}/share`, { ticketId: t.id });
-    const url = `${location.origin}/tactick/share/${link.token}`;
-    await navigator.clipboard?.writeText(url).catch(() => {});
-    alert(`Public read-only link copied:\n${url}`);
-  };
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -70,13 +62,13 @@ export function TicketPage() {
           <IconButton label="Back" onClick={() => nav(-1)}>
             <ArrowLeft />
           </IconButton>
-          <Link to={`/p/${project.key}/tickets`} className="hover:underline">
-            {project.name}
+          <Link to={`/b/${board.prefix}`} className="hover:underline">
+            {board.name}
           </Link>
           {t.parent ? (
             <>
               <span>/</span>
-              <Link to={`/p/${project.key}/t/${t.parent.identifier}`} className="hover:underline">
+              <Link to={`/b/${board.prefix}/t/${t.parent.identifier}`} className="hover:underline">
                 {t.parent.identifier}
               </Link>
             </>
@@ -94,17 +86,13 @@ export function TicketPage() {
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
                   onSelect={() => {
-                    void navigator.clipboard?.writeText(`${location.origin}/tactick/p/${project.key}/t/${t.identifier}`);
+                    void navigator.clipboard?.writeText(`${location.origin}/tactick/b/${board.prefix}/t/${t.identifier}`);
                     setCopied(true);
                     setTimeout(() => setCopied(false), 1500);
                   }}
                 >
                   <Copy />
                   {copied ? "Copied!" : "Copy link"}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void share()}>
-                  <Share2 />
-                  Create public link
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => api.archive.mutate(!!t.archivedAt)}>
                   <Archive />
@@ -133,7 +121,6 @@ export function TicketPage() {
         <LinksPanel t={t} api={api} />
         <DevLinksPanel t={t} api={api} />
         <AttachmentsPanel t={t} api={api} />
-        <DocumentsPanel t={t} />
         <ActivityFeed t={t} api={api} />
       </div>
       <PropertiesSidebar t={t} api={api} />

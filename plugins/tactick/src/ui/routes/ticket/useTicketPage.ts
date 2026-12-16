@@ -1,12 +1,12 @@
 import { useNavigate } from "react-router";
 import { del, patch, post, put, uploadAttachment, attachmentUrl } from "../../lib/api";
 import { useActivity, useApiMutation, useTicket } from "../../lib/queries";
-import { useProjectCtx } from "../../lib/project-context";
+import { useBoardCtx } from "../../lib/board-context";
 import { useMembers } from "../../lib/members";
 
 /** Holding hook for the ticket detail page: the ticket, its feed and every mutation the panels need. */
 export function useTicketPage(ident: string) {
-  const { project } = useProjectCtx();
+  const { board } = useBoardCtx();
   const nav = useNavigate();
   const { me } = useMembers();
   const ticket = useTicket(ident);
@@ -18,7 +18,7 @@ export function useTicketPage(ident: string) {
   const editComment = useApiMutation((v: { id: string; body: string }) => patch(`/tickets/${id}/comments/${v.id}`, { body: v.body }));
   const removeComment = useApiMutation((cid: string) => del(`/tickets/${id}/comments/${cid}`));
   const archive = useApiMutation((restore: boolean) => post(`/tickets/${id}/archive`, { restore }));
-  const remove = useApiMutation(() => del(`/tickets/${id}`), { onSuccess: () => nav(`/p/${project.key}/tickets`) });
+  const remove = useApiMutation(() => del(`/tickets/${id}`), { onSuccess: () => nav(`/b/${board.prefix}`) });
   const watch = useApiMutation((watching: boolean) => put(`/tickets/${id}/watch`, { watching }));
   const setField = useApiMutation((v: { fieldId: string; value: unknown }) => put(`/tickets/${id}/fields/${v.fieldId}`, { value: v.value }));
 

@@ -1,27 +1,23 @@
-// Shared DTOs: the camelCase shapes the UI consumes, identical to the legacy TwoPlan API.
-// Output DTOs are plain TS interfaces (rows are mapped at the repository edge); inputs are
-// effect `Schema` in src/server/handlers.ts.
+// Public data shapes shared by the Effect server and the console UI.
 
 export type StatusCategory = "backlog" | "todo" | "in_progress" | "done" | "canceled";
 export type Priority = "urgent" | "high" | "medium" | "low";
-export type EpicStatus = "proposed" | "planned" | "active" | "completed" | "canceled";
 export type LinkRelation = "blocks" | "relates_to" | "duplicates";
 export type FieldType = "text" | "number" | "date" | "select" | "checkbox" | "url";
 
 export const STATUS_CATEGORIES = ["backlog", "todo", "in_progress", "done", "canceled"] as const;
 export const PRIORITIES = ["urgent", "high", "medium", "low"] as const;
-export const EPIC_STATUSES = ["proposed", "planned", "active", "completed", "canceled"] as const;
 export const LINK_RELATIONS = ["blocks", "relates_to", "duplicates"] as const;
 export const FIELD_TYPES = ["text", "number", "date", "select", "checkbox", "url"] as const;
 
-export interface Project {
+export interface Board {
   id: string;
   workspaceId: string;
   spaceId: string;
-  key: string;
+  /** Immutable, unique ticket prefix, e.g. ENG in ENG-42. */
+  prefix: string;
   name: string;
   description: string;
-  icon: string | null;
   pointsEstimateEnabled: boolean;
   timeEstimateEnabled: boolean;
   subtasksEnabled: boolean;
@@ -32,9 +28,10 @@ export interface Project {
   ticketCount?: number;
   openTicketCount?: number;
 }
+
 export interface Status {
   id: string;
-  projectId: string;
+  boardId: string;
   name: string;
   color: string;
   category: StatusCategory;
@@ -42,7 +39,7 @@ export interface Status {
 }
 export interface TicketType {
   id: string;
-  projectId: string;
+  boardId: string;
   name: string;
   icon: string;
   color: string;
@@ -50,13 +47,13 @@ export interface TicketType {
 }
 export interface LabelGroup {
   id: string;
-  projectId: string;
+  boardId: string;
   name: string;
   position: number;
 }
 export interface Label {
   id: string;
-  projectId: string;
+  boardId: string;
   groupId: string | null;
   name: string;
   color: string;
@@ -70,13 +67,13 @@ export interface FieldOption {
 }
 export interface CustomField {
   id: string;
-  projectId: string;
+  boardId: string;
   name: string;
   type: FieldType;
   position: number;
-  options?: FieldOption[];
+  options: FieldOption[];
 }
-export interface ProjectConfig {
+export interface BoardConfig {
   statuses: Status[];
   ticketTypes: TicketType[];
   labelGroups: LabelGroup[];
@@ -84,51 +81,12 @@ export interface ProjectConfig {
   customFields: CustomField[];
 }
 
-export interface Progress {
-  total: number;
-  done: number;
-  canceled: number;
-  inProgress: number;
-  points: number;
-  donePoints: number;
-}
-export interface Epic {
-  id: string;
-  projectId: string;
-  title: string;
-  description: string;
-  status: EpicStatus;
-  ownerUserId: string | null;
-  priority: Priority | null;
-  startDate: string | null;
-  targetDate: string | null;
-  position: number;
-  progress?: Progress;
-  labelIds?: string[];
-  createdAt: string;
-  updatedAt: string;
-}
-export interface Milestone {
-  id: string;
-  projectId: string;
-  name: string;
-  goal: string;
-  startDate: string;
-  endDate: string;
-  completedAt: string | null;
-  progress?: Progress;
-  state?: "upcoming" | "active" | "completed";
-  createdAt: string;
-  updatedAt: string;
-}
 export interface Ticket {
   id: string;
-  projectId: string;
+  boardId: string;
   identifier: string;
   sequenceNumber: number;
   typeId: string | null;
-  epicId: string | null;
-  milestoneId: string | null;
   statusId: string;
   parentId: string | null;
   assigneeUserId: string | null;
@@ -208,7 +166,7 @@ export interface Activity {
   createdAt: string;
 }
 export interface TicketDetail extends Ticket {
-  projectKey: string;
+  boardPrefix: string;
   parent: TicketRef | null;
   subtasks: Ticket[];
   links: { id: string; relation: LinkRelation; direction: "outgoing" | "incoming"; ticket: TicketRef | null }[];
@@ -220,14 +178,13 @@ export interface TicketDetail extends Ticket {
   comments: Comment[];
 }
 
+/** Comma-separated values in a filter mean OR; different dimensions are ANDed. */
 export interface TicketFilters {
   statusId?: string;
   statusCategory?: string;
   assigneeUserId?: string;
   priority?: string;
   typeId?: string;
-  epicId?: string;
-  milestoneId?: string;
   labelId?: string;
   parentId?: string;
   q?: string;
@@ -236,75 +193,4 @@ export interface TicketFilters {
   archived?: boolean;
 }
 export type Layout = "table" | "board" | "timeline";
-export type GroupBy = "status" | "assignee" | "priority" | "epic" | "milestone" | "type";
-export interface SavedView {
-  id: string;
-  projectId: string;
-  name: string;
-  layout: Layout;
-  filters: TicketFilters;
-  sortBy: string;
-  sortDir: "asc" | "desc";
-  groupBy: GroupBy | null;
-  ownerUserId: string | null;
-  shared: boolean;
-  position: number;
-  createdAt: string;
-  updatedAt: string;
-}
-export interface Doc {
-  id: string;
-  projectId: string;
-  kind: "doc" | "note";
-  parentId: string | null;
-  title: string;
-  content: string;
-  createdBy: string | null;
-  position: number;
-  createdAt: string;
-  updatedAt: string;
-}
-export interface Widget {
-  id: string;
-  type: string;
-  title?: string;
-  size?: "sm" | "md" | "lg";
-}
-export interface Dashboard {
-  id: string;
-  projectId: string;
-  name: string;
-  widgets: Widget[];
-  position: number;
-  createdAt: string;
-  updatedAt: string;
-}
-export interface TicketTemplate {
-  id: string;
-  projectId: string;
-  name: string;
-  title: string;
-  description: string;
-  typeId: string | null;
-  priority: Priority | null;
-  labelIds: string[];
-  checklist: { title: string; items: string[] }[];
-  position: number;
-  createdAt: string;
-}
-export interface Notification {
-  id: string;
-  kind: string;
-  message: string;
-  readAt: string | null;
-  createdAt: string;
-  ticketIdentifier: string | null;
-  actorUserId: string | null;
-}
-export interface ProjectTemplate {
-  id: string;
-  workspaceId: string;
-  name: string;
-  description: string;
-  createdAt: string;
-}
+export type GroupBy = "status" | "assignee" | "priority" | "type";

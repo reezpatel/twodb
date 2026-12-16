@@ -4,9 +4,9 @@ import { EmptyState, Button, Checkbox, IconButton } from "@twodb/blocks";
 import { TicketRow } from "./TicketRow";
 import { BulkBar } from "./BulkBar";
 import { groupTickets } from "./grouping";
-import { useProjectCtx } from "../../lib/project-context";
+import { useBoardCtx } from "../../lib/board-context";
 import { useMembers } from "../../lib/members";
-import { useEpics, useMilestones, useApiMutation } from "../../lib/queries";
+import { useApiMutation } from "../../lib/queries";
 import { post } from "../../lib/api";
 import type { GroupBy, Ticket } from "../../lib/types";
 
@@ -18,20 +18,17 @@ interface Props {
 }
 
 export function TableView({ tickets, group, onPatch, onCreateIn }: Props) {
-  const { project, config } = useProjectCtx();
+  const { board, config } = useBoardCtx();
   const { members } = useMembers();
-  const { data: epics = [] } = useEpics(project.key);
-  const { data: milestones = [] } = useMilestones(project.key);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const bulk = useApiMutation((b: Record<string, unknown>) => post(`/projects/${project.key}/tickets/bulk`, { ticketIds: [...selected], ...b }), {
+  const bulk = useApiMutation((b: Record<string, unknown>) => post(`/boards/${board.prefix}/tickets/bulk`, { ticketIds: [...selected], ...b }), {
     onSuccess: () => setSelected(new Set()),
   });
 
   if (!tickets.length)
     return <EmptyState className="px-6 py-16" title="No tickets match" description="Adjust the filters, or create a ticket with the New ticket button." />;
-  const groups = groupTickets(tickets, group, { config, members, epics, milestones });
-  const epicById = new Map(epics.map((e) => [e.id, e]));
+  const groups = groupTickets(tickets, group, { config, members });
   const toggle = (id: string, on: boolean) =>
     setSelected((s) => {
       const n = new Set(s);
@@ -83,18 +80,7 @@ export function TableView({ tickets, group, onPatch, onCreateIn }: Props) {
                 </span>
               ) : null}
             </div>
-            {open
-              ? g.tickets.map((t) => (
-                  <TicketRow
-                    key={t.id}
-                    ticket={t}
-                    selected={selected.has(t.id)}
-                    onSelect={toggle}
-                    onPatch={onPatch}
-                    epic={t.epicId ? epicById.get(t.epicId) : undefined}
-                  />
-                ))
-              : null}
+            {open ? g.tickets.map((t) => <TicketRow key={t.id} ticket={t} selected={selected.has(t.id)} onSelect={toggle} onPatch={onPatch} />) : null}
           </section>
         );
       })}

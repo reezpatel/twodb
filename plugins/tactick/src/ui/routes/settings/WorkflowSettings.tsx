@@ -5,13 +5,13 @@ import { Group, randomColor, rowCls } from "./parts";
 import { StatusIcon, TypeIcon, TYPE_ICON_NAMES } from "../../components/Visuals";
 import { del, patch, post } from "../../lib/api";
 import { useApiMutation } from "../../lib/queries";
-import { useProjectCtx } from "../../lib/project-context";
+import { useBoardCtx } from "../../lib/board-context";
 import { CATEGORIES } from "../../lib/meta";
 import type { StatusCategory } from "../../lib/types";
 
 export function StatusesSettings() {
-  const { project, config } = useProjectCtx();
-  const base = `/projects/${project.key}/statuses`;
+  const { board, config } = useBoardCtx();
+  const base = `/boards/${board.prefix}/statuses`;
   const [name, setName] = useState("");
   const [category, setCategory] = useState<StatusCategory>("todo");
   const [err, setErr] = useState("");
@@ -40,7 +40,14 @@ export function StatusesSettings() {
               onBlur={(e) => e.target.value.trim() && e.target.value !== s.name && upd.mutate({ id: s.id, name: e.target.value.trim() })}
               aria-label="Status name"
             />
-            <Select size="sm" span="sm" value={s.category} onValueChange={(v) => upd.mutate({ id: s.id, category: v })} aria-label="Category" options={CATEGORIES.map((c) => ({ value: c.id, label: c.label }))} />
+            <Select
+              size="sm"
+              span="sm"
+              value={s.category}
+              onValueChange={(v) => upd.mutate({ id: s.id, category: v })}
+              aria-label="Category"
+              options={CATEGORIES.map((c) => ({ value: c.id, label: c.label }))}
+            />
             <IconButton label="Move up" size="sm" disabled={i === 0} onClick={() => move(i, -1)}>
               <ArrowUp />
             </IconButton>
@@ -70,7 +77,12 @@ export function StatusesSettings() {
         }}
       >
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New status name" span="md" />
-        <Select value={category} onValueChange={(v) => setCategory(v as StatusCategory)} span="md" options={CATEGORIES.map((c) => ({ value: c.id, label: c.label }))} />
+        <Select
+          value={category}
+          onValueChange={(v) => setCategory(v as StatusCategory)}
+          span="md"
+          options={CATEGORIES.map((c) => ({ value: c.id, label: c.label }))}
+        />
         <Button type="submit" size="sm" disabled={!name.trim()}>
           <Plus />
           Add
@@ -81,8 +93,8 @@ export function StatusesSettings() {
 }
 
 export function TypesSettings() {
-  const { project, config } = useProjectCtx();
-  const base = `/projects/${project.key}/ticket-types`;
+  const { board, config } = useBoardCtx();
+  const base = `/boards/${board.prefix}/ticket-types`;
   const [name, setName] = useState("");
   const add = useApiMutation(() => post(base, { name, color: randomColor() }), { onSuccess: () => setName("") });
   const upd = useApiMutation((v: { id: string } & Record<string, unknown>) => patch(`${base}/${v.id}`, v));
@@ -102,7 +114,14 @@ export function TypesSettings() {
               onBlur={(e) => e.target.value.trim() && e.target.value !== t.name && upd.mutate({ id: t.id, name: e.target.value.trim() })}
               aria-label="Type name"
             />
-            <Select size="sm" span="sm" value={t.icon} onValueChange={(v) => upd.mutate({ id: t.id, icon: v })} aria-label="Icon" options={TYPE_ICON_NAMES.map((n) => ({ value: n, label: n }))} />
+            <Select
+              size="sm"
+              span="sm"
+              value={t.icon}
+              onValueChange={(v) => upd.mutate({ id: t.id, icon: v })}
+              aria-label="Icon"
+              options={TYPE_ICON_NAMES.map((n) => ({ value: n, label: n }))}
+            />
             <IconButton label={`Delete ${t.name}`} variant="danger" size="sm" onClick={() => remove.mutate(t.id)}>
               <Trash2 />
             </IconButton>

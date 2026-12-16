@@ -5,8 +5,8 @@ import type { PluginInvocation } from "@twodb/plugin-protocol";
 /**
  * Workspace + Space scoping derived from the verified invocation the console signed — never from the payload.
  *
- * Tactick access is workspace-level: every member sees every Space and project (there are no per-project roles).
- * A project carries its `space_id`; every query filters by `workspace_id` (and, where the caller narrowed, the
+ * Tactick access is workspace-level: every member sees every Space and board (there are no per-board roles).
+ * A board carries its `space_id`; every query filters by `workspace_id` (and, where the caller narrowed, the
  * allowed Spaces).
  */
 export interface Scope {

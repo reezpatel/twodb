@@ -19,13 +19,9 @@ export function TicketsPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <TicketsToolbar
         state={p.state}
-        views={p.views}
         total={p.tickets.data?.total}
         update={p.update}
         clear={p.clearFilters}
-        applyView={p.applyView}
-        onSaveView={(n) => p.saveView.mutate(n)}
-        onUpdateView={() => p.updateView.mutate()}
         onNew={() => setCreate({ open: true, defaults: {} })}
         getParam={(k) => sp.get(k)}
       />

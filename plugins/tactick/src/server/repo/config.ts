@@ -1,23 +1,23 @@
 import { Effect } from "effect";
 import { ulid } from "ulid";
 import { badRequest, conflict, notFound } from "../errors.js";
-import { assertInProject, resolveProject, type Db, type ProjectRow } from "./shared.js";
+import { assertInBoard, resolveBoard, type Db, type BoardRow } from "./shared.js";
 import { snake, toApi, toApiList } from "../rows.js";
-import type { CustomField, Label, LabelGroup, ProjectConfig, Status, TicketType } from "../../shared/model.js";
+import type { CustomField, Label, LabelGroup, BoardConfig, Status, TicketType } from "../../shared/model.js";
 
-// ── project config (one call for the UI) ─────────────────────────────────────────────────────────────────
+// ── board config (one call for the UI) ─────────────────────────────────────────────────────────────────
 
-export function getProjectConfig(sql: Db, project: ProjectRow): Effect.Effect<ProjectConfig, any, any> {
+export function getBoardConfig(sql: Db, board: BoardRow): Effect.Effect<BoardConfig, any, any> {
   return Effect.gen(function* () {
     const [statuses, ticketTypes, labelGroups, labels, fields] = yield* Effect.all([
-      sql`select * from status where project_id = ${project.id} order by position`,
-      sql`select * from ticket_type where project_id = ${project.id} order by position`,
-      sql`select * from label_group where project_id = ${project.id} order by position`,
-      sql`select * from label where project_id = ${project.id} order by name`,
-      sql`select * from custom_field where project_id = ${project.id} order by position`,
+      sql`select * from status where board_id = ${board.id} order by position`,
+      sql`select * from ticket_type where board_id = ${board.id} order by position`,
+      sql`select * from label_group where board_id = ${board.id} order by position`,
+      sql`select * from label where board_id = ${board.id} order by name`,
+      sql`select * from custom_field where board_id = ${board.id} order by position`,
     ]);
     const options = fields.length
-      ? yield* sql`select * from custom_field_option where field_id in (select id from custom_field where project_id = ${project.id}) order by position`
+      ? yield* sql`select * from custom_field_option where field_id in (select id from custom_field where board_id = ${board.id}) order by position`
       : [];
     return {
       statuses: toApiList<Status>(statuses),
@@ -32,7 +32,7 @@ export function getProjectConfig(sql: Db, project: ProjectRow): Effect.Effect<Pr
   });
 }
 
-// ── generic project-scoped CRUD ───────────────────────────────────────────────────────────────────────────
+// ── generic board-scoped CRUD ───────────────────────────────────────────────────────────────────────────
 
 export interface CrudTable {
   table: string;
@@ -43,7 +43,7 @@ export interface CrudTable {
   columns: readonly string[];
   /** jsonb columns that must be JSON.stringify'd on write. */
   json?: readonly string[];
-  /** Foreign keys that must belong to the same project: camelCase column -> table. */
+  /** Foreign keys that must belong to the same board: camelCase column -> table. */
   fks?: Record<string, string>;
   /** Extra columns inserted on create. */
   onCreate?: (scope: { userId: string | null }) => Record<string, unknown>;
@@ -57,26 +57,26 @@ const toColumns = (input: Record<string, unknown>, columns: readonly string[], j
   return out;
 };
 
-export const projectCrud = (o: CrudTable) => {
+export const boardCrud = (o: CrudTable) => {
   const posCol = o.position === undefined ? "position" : o.position;
   const order = o.orderBy ?? posCol ?? "created_at";
-  const checkFks = (sql: Db, projectId: string, input: Record<string, unknown>) =>
-    Effect.forEach(Object.entries(o.fks ?? {}), ([col, table]) => assertInProject(sql, table, input[col] as string | null | undefined, projectId, col), {
+  const checkFks = (sql: Db, boardId: string, input: Record<string, unknown>) =>
+    Effect.forEach(Object.entries(o.fks ?? {}), ([col, table]) => assertInBoard(sql, table, input[col] as string | null | undefined, boardId, col), {
       discard: true,
     });
 
-  const list = (sql: Db, project: ProjectRow) =>
+  const list = (sql: Db, board: BoardRow) =>
     Effect.map(
-      sql`select * from ${sql(o.table)} where project_id = ${project.id} order by ${sql.literal(/^[a-z_]+$/.test(order) ? order : "created_at")}`,
+      sql`select * from ${sql(o.table)} where board_id = ${board.id} order by ${sql.literal(/^[a-z_]+$/.test(order) ? order : "created_at")}`,
       (rows) => toApiList(rows),
     );
 
-  const create = (sql: Db, project: ProjectRow, input: Record<string, unknown>, userId: string | null) =>
+  const create = (sql: Db, board: BoardRow, input: Record<string, unknown>, userId: string | null) =>
     Effect.gen(function* () {
-      yield* checkFks(sql, project.id, input);
+      yield* checkFks(sql, board.id, input);
       const values: Record<string, unknown> = {
         id: ulid(),
-        project_id: project.id,
+        board_id: board.id,
         ...toColumns(input, o.columns, o.json),
         ...(o.onCreate?.({ userId }) ?? {}),
       };
@@ -84,17 +84,17 @@ export const projectCrud = (o: CrudTable) => {
       return toApi(row[0]);
     });
 
-  const update = (sql: Db, project: ProjectRow, id: string, input: Record<string, unknown>) =>
+  const update = (sql: Db, board: BoardRow, id: string, input: Record<string, unknown>) =>
     Effect.gen(function* () {
-      yield* checkFks(sql, project.id, input);
+      yield* checkFks(sql, board.id, input);
       const set = toColumns(input, o.columns, o.json);
-      const rows = yield* sql`update ${sql(o.table)} set ${sql.update(set)} where id = ${id} and project_id = ${project.id} returning *`;
+      const rows = yield* sql`update ${sql(o.table)} set ${sql.update(set)} where id = ${id} and board_id = ${board.id} returning *`;
       if (!rows.length) return yield* notFound(o.singular);
       return toApi(rows[0]);
     });
 
-  const remove = (sql: Db, project: ProjectRow, id: string) =>
-    Effect.flatMap(sql`select 1 from ${sql(o.table)} where id = ${id} and project_id = ${project.id} limit 1`, (rows) =>
+  const remove = (sql: Db, board: BoardRow, id: string) =>
+    Effect.flatMap(sql`select 1 from ${sql(o.table)} where id = ${id} and board_id = ${board.id} limit 1`, (rows) =>
       rows.length
         ? (sql`delete from ${sql(o.table)} where id = ${id}`.pipe(Effect.as({ ok: true as const })) as Effect.Effect<{ ok: true }, any, any>)
         : notFound(o.singular),
@@ -103,4 +103,4 @@ export const projectCrud = (o: CrudTable) => {
   return { list, create, update, remove };
 };
 
-export { assertInProject, badRequest, conflict, notFound, resolveProject };
+export { assertInBoard, badRequest, conflict, notFound, resolveBoard };

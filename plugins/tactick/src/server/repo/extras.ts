@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import type { Scope } from "../scope.js";
 import { ulid } from "ulid";
 import { badRequest, conflict, notFound } from "../errors.js";
-import { addWatcher, identifier, logActivity, notifyWatchers, resolveTicket, type Db } from "./shared.js";
+import { addWatcher, identifier, logActivity, resolveTicket, type Db } from "./shared.js";
 import { toApi, toApiList } from "../rows.js";
 import type { Attachment, Checklist, Comment, DevLink } from "../../shared/model.js";
 import { PluginClient } from "@twodb/plugin-sdk/server";
@@ -17,7 +17,6 @@ export const createComment = (sql: Db, scope: Scope, ticketId: string, body: str
     const row = yield* sql`insert into ticket_comment ${sql.insert({ id: ulid(), ticket_id: t.id, user_id: scope.userId, body })} returning *`;
     yield* addWatcher(sql, t.id, scope.userId);
     yield* logActivity(sql, scope, t.id, "commented");
-    yield* notifyWatchers(sql, scope, t.id, "comment", `New comment on ${identifier(t)}: ${t.title}`);
     return toApi(row[0]);
   });
 
@@ -147,7 +146,7 @@ export const deleteLink = (sql: Db, scope: Scope, ticketId: string, id: string) 
 export const setFieldValue = (sql: Db, scope: Scope, ticketId: string, fieldId: string, value: unknown) =>
   Effect.gen(function* () {
     const t = yield* resolveTicket(sql, scope, ticketId);
-    const f = yield* sql`select * from custom_field where id = ${fieldId} and project_id = ${t.project_id} limit 1`;
+    const f = yield* sql`select * from custom_field where id = ${fieldId} and board_id = ${t.board_id} limit 1`;
     if (!f[0]) return yield* notFound("custom_field");
     const field = f[0] as any;
     if (value !== null) {
@@ -227,7 +226,7 @@ export const uploadAttachment = (
     if (buf.length > MAX_ATTACHMENT_BYTES) return yield* badRequest("file too large", "file_too_large");
     const id = ulid();
     const fileName = input.fileName.replace(/[\\/]/g, "_").trim() || "file";
-    const key = `attachments/${t.project_id}/${t.id}/${id}`;
+    const key = `attachments/${t.board_id}/${t.id}/${id}`;
     yield* PluginClient.pipe(Effect.flatMap((client) => client.storage.put(key, new Uint8Array(buf), input.contentType)));
     const row = yield* sql`insert into ticket_attachment ${sql.insert({
       id,

@@ -1,16 +1,7 @@
 import { Eye, EyeOff } from "lucide-react";
 import { Button, Checkbox, Input, Picker, PickerTrigger } from "@twodb/blocks";
-import {
-  AssigneePicker,
-  DateField,
-  EpicPicker,
-  LabelsPicker,
-  MilestonePicker,
-  PriorityPicker,
-  StatusPicker,
-  TypePicker,
-} from "../../components/PropertyPickers";
-import { useProjectCtx } from "../../lib/project-context";
+import { AssigneePicker, DateField, LabelsPicker, PriorityPicker, StatusPicker, TypePicker } from "../../components/PropertyPickers";
+import { useBoardCtx } from "../../lib/board-context";
 import { formatMinutes, parseMinutes, timeAgo } from "../../lib/format";
 import type { CustomField, TicketDetail } from "../../lib/types";
 import type { TicketPageApi } from "./useTicketPage";
@@ -82,7 +73,7 @@ function CustomFieldControl({ field, value, onChange }: { field: CustomField; va
 }
 
 export function PropertiesSidebar({ t, api }: { t: TicketDetail; api: TicketPageApi }) {
-  const { project, config } = useProjectCtx();
+  const { board, config } = useBoardCtx();
   const set = (body: Record<string, unknown>) => api.update.mutate(body);
   const watching = !!api.me && t.watcherUserIds.includes(api.me);
   return (
@@ -103,19 +94,13 @@ export function PropertiesSidebar({ t, api }: { t: TicketDetail; api: TicketPage
         <LabelsPicker value={t.labelIds} onChange={(v) => set({ labelIds: v })} />
       </Row>
       <div className="my-2 border-t border-outline" />
-      <Row label="Epic">
-        <EpicPicker value={t.epicId} onChange={(v) => set({ epicId: v })} />
-      </Row>
-      <Row label="Milestone">
-        <MilestonePicker value={t.milestoneId} onChange={(v) => set({ milestoneId: v })} />
-      </Row>
       <Row label="Start date">
         <DateField value={t.startDate} onChange={(v) => set({ startDate: v })} label="Set start" />
       </Row>
       <Row label="Due date">
         <DateField value={t.dueDate} onChange={(v) => set({ dueDate: v })} label="Set due" />
       </Row>
-      {project.pointsEstimateEnabled ? (
+      {board.pointsEstimateEnabled ? (
         <Row label="Points">
           <Input
             type="number"
@@ -132,7 +117,7 @@ export function PropertiesSidebar({ t, api }: { t: TicketDetail; api: TicketPage
           />
         </Row>
       ) : null}
-      {project.timeEstimateEnabled ? (
+      {board.timeEstimateEnabled ? (
         <Row label="Estimate">
           <Input
             key={String(t.estimateMinutes)}

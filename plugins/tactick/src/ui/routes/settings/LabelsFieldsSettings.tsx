@@ -4,12 +4,12 @@ import { Button, ColorInput, IconButton, Input, Select } from "@twodb/blocks";
 import { Group, randomColor, rowCls } from "./parts";
 import { del, patch, post } from "../../lib/api";
 import { useApiMutation } from "../../lib/queries";
-import { useProjectCtx } from "../../lib/project-context";
+import { useBoardCtx } from "../../lib/board-context";
 import type { CustomField, FieldType } from "../../lib/types";
 
 export function LabelsSettings() {
-  const { project, config } = useProjectCtx();
-  const base = `/projects/${project.key}`;
+  const { board, config } = useBoardCtx();
+  const base = `/boards/${board.prefix}`;
   const [name, setName] = useState(""),
     [group, setGroup] = useState(""),
     [gname, setGname] = useState("");
@@ -55,7 +55,12 @@ export function LabelsSettings() {
           }}
         >
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New label" span="md" />
-          <Select value={group} onValueChange={(v) => setGroup(v)} span="md" options={[{ value: "", label: "No group" }, ...config.labelGroups.map((g) => ({ value: g.id, label: g.name }))]} />
+          <Select
+            value={group}
+            onValueChange={(v) => setGroup(v)}
+            span="md"
+            options={[{ value: "", label: "No group" }, ...config.labelGroups.map((g) => ({ value: g.id, label: g.name }))]}
+          />
           <Button type="submit" size="sm" disabled={!name.trim()}>
             <Plus />
             Add
@@ -147,8 +152,8 @@ function FieldRow({ f, base }: { f: CustomField; base: string }) {
 }
 
 export function FieldsSettings() {
-  const { project, config } = useProjectCtx();
-  const base = `/projects/${project.key}`;
+  const { board, config } = useBoardCtx();
+  const base = `/boards/${board.prefix}`;
   const [name, setName] = useState(""),
     [type, setType] = useState<FieldType>("text");
   const add = useApiMutation(() => post(`${base}/custom-fields`, { name, type }), { onSuccess: () => setName("") });
@@ -167,7 +172,12 @@ export function FieldsSettings() {
         }}
       >
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New field name" span="md" />
-        <Select value={type} onValueChange={(v) => setType(v as FieldType)} span="sm" options={["text", "number", "date", "select", "checkbox", "url"].map((t) => ({ value: t, label: t }))} />
+        <Select
+          value={type}
+          onValueChange={(v) => setType(v as FieldType)}
+          span="sm"
+          options={["text", "number", "date", "select", "checkbox", "url"].map((t) => ({ value: t, label: t }))}
+        />
         <Button type="submit" size="sm" disabled={!name.trim()}>
           <Plus />
           Add

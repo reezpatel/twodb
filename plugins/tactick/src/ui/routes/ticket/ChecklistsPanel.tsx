@@ -3,7 +3,7 @@ import { Plus, Trash2, X } from "lucide-react";
 import { Button, Checkbox, IconButton, Input } from "@twodb/blocks";
 import { Section } from "./Section";
 import { ProgressBar } from "../../components/Visuals";
-import { useProjectCtx } from "../../lib/project-context";
+import { useBoardCtx } from "../../lib/board-context";
 import type { Checklist, TicketDetail } from "../../lib/types";
 import type { TicketPageApi } from "./useTicketPage";
 
@@ -67,9 +67,9 @@ function ChecklistCard({ c, api }: { c: Checklist; api: TicketPageApi }) {
 }
 
 export function ChecklistsPanel({ t, api }: { t: TicketDetail; api: TicketPageApi }) {
-  const { project } = useProjectCtx();
+  const { board } = useBoardCtx();
   const [adding, setAdding] = useState(false);
-  if (!project.checklistsEnabled) return null;
+  if (!board.checklistsEnabled) return null;
   return (
     <Section
       title="Checklists"

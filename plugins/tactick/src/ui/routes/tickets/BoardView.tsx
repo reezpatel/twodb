@@ -17,8 +17,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { Plus } from "lucide-react";
 import { BoardCard } from "./BoardCard";
 import { StatusIcon } from "../../components/Visuals";
-import { useProjectCtx } from "../../lib/project-context";
-import { useEpics } from "../../lib/queries";
+import { useBoardCtx } from "../../lib/board-context";
 import type { Status, Ticket } from "../../lib/types";
 
 type Cols = Record<string, string[]>;
@@ -28,28 +27,16 @@ const build = (statuses: Status[], tickets: Ticket[]): Cols => {
   return c;
 };
 
-function SortableCard({ ticket, epicTitle }: { ticket: Ticket; epicTitle?: string }) {
+function SortableCard({ ticket }: { ticket: Ticket }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: ticket.id });
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.35 : 1 }} {...attributes} {...listeners}>
-      <BoardCard ticket={ticket} epicTitle={epicTitle} />
+      <BoardCard ticket={ticket} />
     </div>
   );
 }
 
-function Column({
-  status,
-  ids,
-  byId,
-  epicTitle,
-  onCreate,
-}: {
-  status: Status;
-  ids: string[];
-  byId: Map<string, Ticket>;
-  epicTitle: (t: Ticket) => string | undefined;
-  onCreate: () => void;
-}) {
+function Column({ status, ids, byId, onCreate }: { status: Status; ids: string[]; byId: Map<string, Ticket>; onCreate: () => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: status.id });
   return (
     <div className="flex w-72 shrink-0 flex-col rounded-md bg-stone/70">
@@ -67,7 +54,7 @@ function Column({
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
           {ids.map((id) => {
             const t = byId.get(id);
-            return t ? <SortableCard key={id} ticket={t} epicTitle={epicTitle(t)} /> : null;
+            return t ? <SortableCard key={id} ticket={t} /> : null;
           })}
         </SortableContext>
       </div>
@@ -82,8 +69,7 @@ interface Props {
 }
 
 export function BoardView({ tickets, onMove, onCreateIn }: Props) {
-  const { project, config } = useProjectCtx();
-  const { data: epics = [] } = useEpics(project.key);
+  const { config } = useBoardCtx();
   const byId = useMemo(() => new Map(tickets.map((t) => [t.id, t])), [tickets]);
   const [cols, setCols] = useState<Cols>(() => build(config.statuses, tickets));
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -92,7 +78,6 @@ export function BoardView({ tickets, onMove, onCreateIn }: Props) {
   }, [tickets, config.statuses, activeId]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const containerOf = (id: string) => (id in cols ? id : Object.keys(cols).find((k) => cols[k].includes(id)));
-  const epicTitle = (t: Ticket) => epics.find((e) => e.id === t.epicId)?.title;
 
   const onDragOver = ({ active, over }: DragOverEvent) => {
     if (!over) return;
@@ -140,10 +125,10 @@ export function BoardView({ tickets, onMove, onCreateIn }: Props) {
     >
       <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
         {config.statuses.map((s) => (
-          <Column key={s.id} status={s} ids={cols[s.id] ?? []} byId={byId} epicTitle={epicTitle} onCreate={() => onCreateIn(s.id)} />
+          <Column key={s.id} status={s} ids={cols[s.id] ?? []} byId={byId} onCreate={() => onCreateIn(s.id)} />
         ))}
       </div>
-      <DragOverlay>{active ? <BoardCard ticket={active} epicTitle={epicTitle(active)} dragging /> : null}</DragOverlay>
+      <DragOverlay>{active ? <BoardCard ticket={active} dragging /> : null}</DragOverlay>
     </DndContext>
   );
 }
