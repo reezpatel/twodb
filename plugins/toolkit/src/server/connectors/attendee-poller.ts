@@ -20,6 +20,8 @@ export interface AttendeePollState {
   events: string[];
   botCursor: string | null;
   health: string;
+  /** Successful start jobs distinguish an initialized project from a newly configured instance. */
+  provisionedAt?: string;
   provisioning?: { jobId: string; startedAt: string };
 }
 
@@ -102,6 +104,17 @@ async function participantEvents(
 export async function pollAttendee(rt: ConnectorRuntime, state: AttendeePollState, request?: PollRequest): Promise<void> {
   const host = rt.host;
   if (!host) return;
+  const provisioned = Boolean(state.provisioning || state.provisionedAt);
+  if (!provisioned || state.health === "stopped") {
+    if (!provisioned) {
+      if (state.health !== "start_required") {
+        state.health = "start_required";
+        await rt.setState(state);
+      }
+      await rt.setStatus("action_required", "Run attendee_start to provision the private Attendee deployment");
+    }
+    return;
+  }
   const config: PollConfig = {
     runner: rt.config.runner,
     port: Number(rt.config.port || 18080),
@@ -131,6 +144,7 @@ export async function pollAttendee(rt: ConnectorRuntime, state: AttendeePollStat
       throw new AttendeeError("Attendee provisioning failed; inspect the Dispatch job without printing its environment", 502);
     }
     delete state.provisioning;
+    state.provisionedAt = state.provisionedAt ?? new Date().toISOString();
     await rt.setState(state);
   }
   // Refresh the current first page every tick and resume the bounded historical scan.

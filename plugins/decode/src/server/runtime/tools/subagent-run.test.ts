@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { executeSubagentTool } from "./execute.js";
 import type { ToolContext } from "../agent-loop.js";
-import { abortSession, isSessionRunning } from "../agent-loop.js";
+import { MAX_DEPTH, abortSession, isSessionRunning } from "../agent-loop.js";
 import { SessionRunner } from "../session-runner.js";
 
 /** In-memory stand-in for the repo bits a subagent run touches; records what the model would receive. */
@@ -188,4 +188,16 @@ test("abortSession on the child id stops the subagent and emits done{ok:false} t
   const done = frames.filter((f) => f.sessionId === "child" && f.frame.type === "done").at(-1);
   assert.equal(done?.frame.ok, false);
   assert.equal(abortSession("child"), false);
+});
+
+test("subagent nesting stops at MAX_DEPTH: a session at the cap cannot spawn, one below it can", async () => {
+  // depth 0 is the top-level session, so depth 7 is the seventh level of children.
+  const atCap = harness();
+  atCap.ctx.session.depth = MAX_DEPTH;
+  // A refused spawn is reported as a tool result, not thrown — the model sees it and can adapt.
+  assert.match(await executeSubagentTool({ prompt: "Go deeper." }, atCap.ctx), new RegExp(`depth cap \\(${MAX_DEPTH}\\)`));
+
+  const belowCap = harness();
+  belowCap.ctx.session.depth = MAX_DEPTH - 1;
+  assert.equal(await executeSubagentTool({ prompt: "One more level." }, belowCap.ctx), "all done");
 });

@@ -1,7 +1,6 @@
 /** Decode API client — every call is `context.call(method, payload)` through the console host
  *  (see METHODS.md). The host context is bound once by main.tsx via `bindHost`. */
 
-import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
 import { callHost, getHost } from "./host.js";
 
 /** The server refused an upload. `code`: unsupported_type | too_large | model_unsupported | no_converter | conversion_failed. */
@@ -220,6 +219,8 @@ export interface ModelInfo {
   provider: string;
   connection: string;
   contextWindow: number | null;
+  /** Provider's per-request output cap (null = unknown). */
+  maxOutputTokens?: number | null;
   thinking?: boolean;
   thinkingLevel?: string[];
   inputModalities?: string[];

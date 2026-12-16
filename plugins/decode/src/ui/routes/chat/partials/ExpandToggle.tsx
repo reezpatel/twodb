@@ -10,6 +10,7 @@ export function ExpandToggle({ className = "" }: { className?: string }) {
     <IconButton label={label} size="md"
       data-slot="expand-toggle"
       aria-pressed={expanded}
+      className={className}
       onClick={toggle}>
 {expanded ? <ChevronsDownUp /> : <ChevronsUpDown />}
 </IconButton>

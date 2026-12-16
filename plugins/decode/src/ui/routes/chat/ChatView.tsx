@@ -7,7 +7,7 @@ import { useSessionChat, thinkingTimingFor } from "./hooks/useSessionChat.js";
 import { useComposerDraft, useComposerHistory } from "./hooks/useComposerDraft.js";
 import { useCatalog } from "../shell/hooks/useCatalog.js";
 import { ChatShell, ChatThread, ChatThreadRow, ChatThreadHeader } from "./partials/ChatShell.js";
-import { ChatHeader, ChatHeaderTitle, ChatHeaderStatus, ChatHeaderActions, ChatHeaderAction } from "./partials/ChatHeader.js";
+import { ChatHeader, ChatHeaderTitle, ChatHeaderActions, ChatHeaderAction } from "./partials/ChatHeader.js";
 import { ChatFooter, ChatFooterNotice, ChatReconnecting, ChatStatusBar } from "./partials/ChatFooter.js";
 import { AttachmentChips, MentionPopup, MessageAttachments, QueuePills, type SentAttachment } from "./partials/ChatAttachments.js";
 import { fuzzyFilter } from "../../lib/fuzzy.js";
@@ -354,8 +354,6 @@ export function ChatView(props: { sessionId: string; noHeader?: boolean }) {
       void chat.send(body, pdfs);
     })();
   };
-
-  const plan = detail?.plan ?? null;
 
   // Tool calls already saved on a message render there (in order, with that round);
   // the live block only shows calls the transcript hasn't caught up with yet.

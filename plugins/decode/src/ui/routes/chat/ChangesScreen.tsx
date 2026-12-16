@@ -8,7 +8,6 @@ import {
   FilePen,
   FilePlus,
   FileQuestion,
-  Folder,
   GitBranch,
   Rows2,
   RefreshCw,
@@ -16,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/cn.js";
-import { useSessionSide, type GitInfo } from "./hooks/useSessionSide.js";
+import { useSessionSide } from "./hooks/useSessionSide.js";
 import { rpc } from "../../lib/decode-client.js";
 import { DecodeFileDiff as FileDiff, type DiffHunk, FileTree, IconButton as BlocksIconButton, SearchInput } from "@twodb/blocks";
 import { buildItems, type GitFile, type Kind } from "./gitTree.js";
