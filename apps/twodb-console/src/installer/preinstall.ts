@@ -19,7 +19,15 @@ type Install = (source: string) => Promise<{ plugin: { id: string; version: stri
 export async function preinstallMissing(db: ConsoleDatabase, sources: readonly string[], install: Install, log: (line: string) => void = console.log) {
   const existing: string[] = [];
   for (const source of sources) {
-    const installed = await db.selectFrom("installed_plugin").select(["id", "desired_state"]).where("source", "=", canonicalSource(source)).executeTakeFirst();
+    const installed = await db
+      .selectFrom("installed_plugin")
+      .select(["id", "desired_state", "status"])
+      .where("source", "=", canonicalSource(source))
+      .executeTakeFirst();
+    if (installed?.status === "uninstalled") {
+      log(`[console] skipped removed ${source}; use Add app to reinstall it`);
+      continue;
+    }
     if (installed) {
       if (installed.desired_state === "stopped") continue;
       existing.push(source);

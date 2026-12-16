@@ -14,6 +14,7 @@ export function PluginSettings({
   installing,
   restarting,
   reinstalling,
+  removing,
   lifecycleAction,
   busy,
   call,
@@ -21,6 +22,7 @@ export function PluginSettings({
   onInstall,
   onRestart,
   onReinstall,
+  onRemove,
   onLifecycle,
   onSelect,
   section,
@@ -47,6 +49,7 @@ export function PluginSettings({
   installing: boolean;
   restarting: boolean;
   reinstalling: boolean;
+  removing: boolean;
   lifecycleAction: "start" | "stop" | null;
   busy: boolean;
   call: RpcInvoker;
@@ -54,6 +57,7 @@ export function PluginSettings({
   onInstall: () => Promise<boolean>;
   onRestart: (plugin: PluginSummary) => Promise<void>;
   onReinstall: (plugin: PluginSummary) => Promise<void>;
+  onRemove: (plugin: PluginSummary) => Promise<void>;
   onLifecycle: (plugin: PluginSummary, action: "start" | "stop") => Promise<void>;
   onSelect: (plugin: PluginSummary) => void;
   /** "api-keys" shows the workspace API keys page instead of a plugin. */
@@ -192,6 +196,7 @@ export function PluginSettings({
             installing={installing}
             restarting={restarting}
             reinstalling={reinstalling}
+            removing={removing}
             lifecycleAction={lifecycleAction}
             busy={busy}
             call={call}
@@ -199,6 +204,7 @@ export function PluginSettings({
             onInstall={onInstall}
             onRestart={onRestart}
             onReinstall={onReinstall}
+            onRemove={onRemove}
             onLifecycle={onLifecycle}
             onWorkspaceChange={onWorkspaceChange}
           />

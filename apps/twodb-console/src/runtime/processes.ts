@@ -9,6 +9,7 @@ import type { ConsoleDatabase } from "../db/schema.js";
 import { RuntimeRegistry } from "./registry.js";
 import { activateStagedPlugin, stagePluginInstallation, writePluginBootstrap, type StagedInstallation } from "../installer/service.js";
 import { resolveInstalledArtifact } from "../installer/local.js";
+import { releasePublicHostClaim } from "../gateway/public-host.js";
 import { InvocationSigner, requestContext, validateMembership } from "../security/invocation.js";
 import { spawnPlugin } from "../sandbox/launch.js";
 import type { ConsoleConfig } from "../config.js";
@@ -190,7 +191,11 @@ export class PluginProcesses {
   async restoreInstalled() {
     // The catch-all claim is derived from the installed manifest, so a rollback to a release that no longer declares
     // `publicHost` releases it and a second claimant cannot be left behind by an older database.
-    const installed = await this.db.selectFrom("installed_plugin").select(["id", "manifest_json", "public_host"]).execute();
+    const installed = await this.db
+      .selectFrom("installed_plugin")
+      .select(["id", "manifest_json", "public_host"])
+      .where("status", "!=", "uninstalled")
+      .execute();
     for (const row of installed) {
       const declares = Boolean(JSON.parse(row.manifest_json)?.publicHost);
       const held = Number(row.public_host) === 1;
@@ -201,7 +206,7 @@ export class PluginProcesses {
         await this.db.updateTable("installed_plugin").set({ public_host: 0 }).where("id", "=", row.id).execute();
       }
     }
-    const rows = await this.db.selectFrom("installed_plugin").select(["id", "artifact_root", "source"]).execute();
+    const rows = await this.db.selectFrom("installed_plugin").select(["id", "artifact_root", "source"]).where("status", "!=", "uninstalled").execute();
     await Promise.all(
       rows.map(async ({ id }) =>
         this.serial(id, async () => {
@@ -223,6 +228,63 @@ export class PluginProcesses {
         }),
       ),
     );
+  }
+
+  async remove(pluginId: string, actorUserId?: string) {
+    return this.serial(pluginId, async () => {
+      const row = await this.db.selectFrom("installed_plugin").selectAll().where("id", "=", pluginId).executeTakeFirst();
+      if (!row) throw new Error("Plugin is not installed");
+      if (row.status === "uninstalled") return { status: row.status, alreadyRemoved: true };
+
+      // Release the claim before draining traffic. While shutdown is in progress,
+      // no uninstalled plugin is eligible to claim or serve the public host.
+      await releasePublicHostClaim(this.db, pluginId);
+      await this.markUninstalled(pluginId);
+      try {
+        await this.stopRestartTimer(pluginId);
+        await this.drainOtherGenerations(pluginId, Number.NEGATIVE_INFINITY);
+        const state = this.running.get(this.workerKey(pluginId, row.active_generation));
+        if (state) {
+          state.stopping = true;
+          await this.registry.drainGeneration(pluginId, state.generation);
+          await this.terminate(state);
+          this.running.delete(this.workerKey(state.pluginId, state.generation));
+        }
+        await this.registry.stopBridge(pluginId);
+        await this.audit(pluginId, "plugin.uninstalled", { generation: row.active_generation, actorUserId });
+        // Data, secrets and releases deliberately remain. Reinstalling the same
+        // plugin ID reattaches its database and workspace configuration.
+        return { status: "uninstalled", alreadyRemoved: false };
+      } catch (error) {
+        // Never leave a half-uninstalled plugin hidden after a failed shutdown.
+        // Stop did not restore it automatically, so activate the recorded release.
+        await this.db
+          .updateTable("installed_plugin")
+          .set({
+            status: row.status === "stopped" ? "stopped" : "active",
+            desired_state: row.desired_state,
+            restart_count: row.restart_count,
+            updated_at: new Date().toISOString(),
+          })
+          .where("id", "=", pluginId)
+          .where("status", "=", "uninstalled")
+          .execute();
+        await this.startInternal(pluginId, row.artifact_root ?? row.source, row.active_generation);
+        this.registry.activate(pluginId, row.active_generation);
+        await this.drainOtherGenerations(pluginId, row.active_generation);
+        if (row.public_host) await this.db.updateTable("installed_plugin").set({ public_host: 1 }).where("id", "=", pluginId).execute();
+        throw error;
+      }
+    });
+  }
+
+  /** Persist removal before shutdown so an unexpected process death cannot resurrect the worker on boot. */
+  private async markUninstalled(pluginId: string) {
+    await this.db
+      .updateTable("installed_plugin")
+      .set({ status: "uninstalled", desired_state: "stopped", restart_count: 0, public_host: 0, updated_at: new Date().toISOString() })
+      .where("id", "=", pluginId)
+      .execute();
   }
 
   async start(pluginId: string) {
@@ -464,7 +526,7 @@ export class PluginProcesses {
   }
 
   private async requirePlugin(id: string) {
-    const row = await this.db.selectFrom("installed_plugin").selectAll().where("id", "=", id).executeTakeFirst();
+    const row = await this.db.selectFrom("installed_plugin").selectAll().where("id", "=", id).where("status", "!=", "uninstalled").executeTakeFirst();
     if (!row) throw new Error("Plugin is not installed");
     return row;
   }

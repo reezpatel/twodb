@@ -40,6 +40,7 @@ function App() {
   const [installing, setInstalling] = useState(false);
   const [restartingId, setRestartingId] = useState("");
   const [reinstallingId, setReinstallingId] = useState("");
+  const [removingId, setRemovingId] = useState("");
   const [lifecycleAction, setLifecycleAction] = useState<"start" | "stop" | null>(null);
   const [workspaceId, setWorkspaceId] = useState("");
   const [notes, setNotes] = useState<any[]>([]);
@@ -519,6 +520,7 @@ function App() {
             installing={installing}
             restarting={Boolean(restartingId)}
             reinstalling={Boolean(reinstallingId)}
+            removing={Boolean(removingId)}
             lifecycleAction={lifecycleAction}
             busy={busy}
             call={invokeRpc}
@@ -585,6 +587,24 @@ function App() {
                 return false;
               } finally {
                 setInstalling(false);
+              }
+            }}
+            onRemove={async (plugin) => {
+              setRemovingId(plugin.id);
+              setError("");
+              try {
+                const response = await fetch(`/api/admin/plugins/${encodeURIComponent(plugin.id)}`, { method: "DELETE", credentials: "include" });
+                const body = await response.json();
+                if (!response.ok) throw new Error(body.message ?? body.error ?? "Unable to remove plugin");
+                setMountedPlugins((current) => current.filter((id) => id !== plugin.id));
+                setFavorites((current) => current?.filter((id) => id !== plugin.id) ?? null);
+                await refresh();
+                navigateSettings();
+              } catch (cause) {
+                setError(cause instanceof Error ? cause.message : "Unable to remove plugin");
+                throw cause;
+              } finally {
+                setRemovingId("");
               }
             }}
             onReinstall={async (plugin) => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, ChevronRight, Download, Package, Play, RefreshCw, Square, SquareTerminal } from "lucide-react";
-import { Badge, Button, Textarea } from "@twodb/blocks";
+import { AlertCircle, CheckCircle2, ChevronRight, Download, Package, Play, RefreshCw, Square, SquareTerminal, Trash2 } from "lucide-react";
+import { Badge, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Textarea } from "@twodb/blocks";
 import type { PluginDetails, PluginRpcMethod, PluginSummary, RpcInvoker } from "./types";
 
 export function PluginInfoPage({
@@ -14,6 +14,7 @@ export function PluginInfoPage({
   installing,
   restarting,
   reinstalling,
+  removing,
   lifecycleAction,
   busy,
   call,
@@ -21,6 +22,7 @@ export function PluginInfoPage({
   onInstall,
   onRestart,
   onReinstall,
+  onRemove,
   onLifecycle,
   onWorkspaceChange,
 }: {
@@ -34,6 +36,7 @@ export function PluginInfoPage({
   installing: boolean;
   restarting: boolean;
   reinstalling: boolean;
+  removing: boolean;
   lifecycleAction: "start" | "stop" | null;
   busy: boolean;
   call: RpcInvoker;
@@ -41,6 +44,7 @@ export function PluginInfoPage({
   onInstall: () => Promise<boolean>;
   onRestart: (plugin: PluginSummary) => Promise<void>;
   onReinstall: (plugin: PluginSummary) => Promise<void>;
+  onRemove: (plugin: PluginSummary) => Promise<void>;
   onLifecycle: (plugin: PluginSummary, action: "start" | "stop") => Promise<void>;
   onWorkspaceChange: (workspaceId: string) => void;
 }) {
@@ -48,6 +52,8 @@ export function PluginInfoPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showInstall, setShowInstall] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removeError, setRemoveError] = useState("");
   const [openMethod, setOpenMethod] = useState("");
   const [spaceSelection, setSpaceSelection] = useState("all");
   const loadGeneration = useRef(0);
@@ -81,7 +87,7 @@ export function PluginInfoPage({
   const contextReady =
     Boolean(workspaceId) && spacesReady && (spaceSelection === "all" || spaceSelection === "none" || spaces.some((space) => space.id === spaceSelection));
 
-  const actionsBusy = restarting || reinstalling || installing || busy || Boolean(lifecycleAction);
+  const actionsBusy = restarting || reinstalling || installing || busy || Boolean(lifecycleAction) || removing;
   const isRunning = !["stopped", "failed", "quarantined"].includes(plugin.status);
   const startStop = isRunning ? "stop" : "start";
 
@@ -147,8 +153,57 @@ export function PluginInfoPage({
             <Download size={14} className={reinstalling ? "spin" : undefined} />
             {reinstalling ? "Reinstalling…" : "Reinstall"}
           </Button>
+          <Button
+            variant="outlineDanger"
+            aria-label={`Remove ${plugin.name}`}
+            title="Remove plugin"
+            disabled={actionsBusy}
+            onClick={() => {
+              setRemoveError("");
+              setConfirmRemove(true);
+            }}
+          >
+            <Trash2 size={14} />
+            Remove
+          </Button>
         </div>
       </header>
+
+      <Dialog open={confirmRemove} onOpenChange={(open) => !removing && setConfirmRemove(open)}>
+        <DialogContent size="sm" showClose={!removing}>
+          <DialogHeader>
+            <DialogTitle>Remove {plugin.name}?</DialogTitle>
+            <DialogDescription>
+              This stops the plugin and removes it from the console. Its data and secrets are preserved and will be available if you install the same plugin
+              again.
+            </DialogDescription>
+          </DialogHeader>
+          {removeError ? <DialogDescription role="alert">{removeError}</DialogDescription> : null}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="secondary" disabled={removing}>
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button
+              variant="danger"
+              disabled={removing}
+              onClick={async () => {
+                setRemoveError("");
+                try {
+                  await onRemove(plugin);
+                  setConfirmRemove(false);
+                } catch (cause) {
+                  setRemoveError(cause instanceof Error ? cause.message : "Unable to remove plugin");
+                }
+              }}
+            >
+              <Trash2 size={14} />
+              {removing ? "Removing…" : "Remove plugin"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <dl className="plugin-metadata" aria-label="Plugin metadata">
         <div>

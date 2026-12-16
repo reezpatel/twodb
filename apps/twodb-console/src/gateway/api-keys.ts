@@ -60,7 +60,7 @@ export class ApiKeyService {
     }
     const pluginIds = [...new Set(input.pluginIds ?? [])];
     if (pluginIds.length) {
-      const valid = await this.db.selectFrom("installed_plugin").select("id").where("id", "in", pluginIds).execute();
+      const valid = await this.db.selectFrom("installed_plugin").select("id").where("id", "in", pluginIds).where("status", "!=", "uninstalled").execute();
       if (valid.length !== pluginIds.length) throw new Error("unknown plugin");
     }
     const secret = `${API_KEY_PREFIX}${randomBytes(32).toString("base64url")}`;

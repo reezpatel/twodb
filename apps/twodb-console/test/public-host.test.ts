@@ -98,6 +98,9 @@ describe("public host claim", () => {
     await releasePublicHostClaim(db, "publish");
     assert.equal(await publicHostHolder(db), null);
     assert.equal(await resolvePublicHostClaim(db, "other", true), true);
+    await plugin(db, "second", true, "Second");
+    await db.updateTable("installed_plugin").set({ status: "uninstalled" }).where("id", "=", "second").execute();
+    assert.equal(await publicHostHolder(db), null, "an uninstalled holder is never advertised");
   });
 
   it("reports the holder, including its declared description", async (t) => {
