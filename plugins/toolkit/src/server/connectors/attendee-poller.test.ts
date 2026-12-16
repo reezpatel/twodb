@@ -3,7 +3,15 @@ import assert from "node:assert/strict";
 import { pollAttendee, type AttendeePollState, type PollRequest } from "./attendee-poller.js";
 import type { ConnectorRuntime } from "./types.js";
 
-const state = (): AttendeePollState => ({ version: 1, bots: {}, participants: {}, events: [], botCursor: null, health: "unknown" });
+const state = (): AttendeePollState => ({
+  version: 1,
+  bots: {},
+  participants: {},
+  events: [],
+  botCursor: null,
+  health: "unknown",
+  provisionedAt: "2026-01-01T00:00:00Z",
+});
 const bot = (overrides: Record<string, unknown> = {}) => ({
   id: "bot_test",
   meeting_url: "https://meet.example/join?password=secret",
@@ -14,8 +22,9 @@ const bot = (overrides: Record<string, unknown> = {}) => ({
   events: [{ type: "join", sub_type: null, created_at: "2026-01-01T00:00:00Z" }],
   ...overrides,
 });
-function runtime(initial = state()) {
+function runtime(initial = state(), overrides: Partial<ConnectorRuntime> = {}) {
   const events: Array<{ event: string; payload: any }> = [];
+  const statuses: string[] = [];
   let saved = structuredClone(initial);
   const rt = {
     config: { runner: "private", port: "18080", apiKey: "api-secret", storageMode: "managed" },
@@ -27,12 +36,40 @@ function runtime(initial = state()) {
     emit: async (event: string, payload: unknown) => {
       events.push({ event, payload });
     },
-    setStatus: async () => {},
+    setStatus: async (status: string, message?: string | null) => {
+      statuses.push(`${status}:${message ?? ""}`);
+    },
+    ...overrides,
   } as unknown as ConnectorRuntime;
-  return { rt, events, saved: () => saved };
+  return { rt, events, statuses, saved: () => saved };
 }
 
 void describe("Attendee metadata poller", () => {
+  void it("does not contact an unprovisioned API and resumes after start completes", async () => {
+    const initial = state();
+    delete initial.provisionedAt;
+    const { rt, statuses } = runtime(initial, {
+      host: {
+        bridge: async (_target: string, method: string) => {
+          assert.equal(method, "jobs.get");
+          return { status: "completed", exitCode: 0 };
+        },
+      } as unknown as ConnectorRuntime["host"],
+    });
+    const request: PollRequest = async () => {
+      assert.ok(rt.getState && (await rt.getState<AttendeePollState>())?.provisionedAt);
+      return { results: [], next: null };
+    };
+    await pollAttendee(rt, initial, request);
+    assert.equal(statuses[0], "action_required:Run attendee_start to provision the private Attendee deployment");
+    assert.equal(initial.health, "start_required");
+    initial.provisioning = { jobId: "job-1", startedAt: new Date().toISOString() };
+    await pollAttendee(rt, initial, request);
+    assert.ok(initial.provisionedAt);
+    assert.equal(initial.provisioning, undefined);
+    assert.equal(statuses.at(-1), "running:");
+  });
+
   void it("emits safe lifecycle/artifact metadata and join/leave events", async () => {
     const { rt, events } = runtime();
     const request: PollRequest = async (_config, path) => {

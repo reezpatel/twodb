@@ -95,6 +95,9 @@ printf 'stopped\n'
 export const attendeeEnsureScript = `
 set -eu
 fail() { printf 'ERR %s\n' "$1" >&2; exit 1; }
+if [ "$ATTENDEE_PORT" = "$ATTENDEE_DB_PORT" ] || [ "$ATTENDEE_PORT" = "$ATTENDEE_REDIS_PORT" ] || [ "$ATTENDEE_DB_PORT" = "$ATTENDEE_REDIS_PORT" ]; then
+  fail 'Attendee API, PostgreSQL, and Redis ports must be distinct'
+fi
 [ -n "$ATTENDEE_S3_ENDPOINT" ] || fail 'recording storage is not configured'
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   C=docker
@@ -104,7 +107,9 @@ if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   DOCKER_GROUP=$(stat -c '%g' "$DOCKER_SOCKET")
 elif command -v podman >/dev/null 2>&1 && podman info >/dev/null 2>&1; then
   C=podman
+  LAUNCHER_USER=root
   # Attendee's launcher uses the Docker SDK; rootless Podman supplies a compatible socket.
+  # Root in this user-namespaced container is still the unprivileged runner user on the host.
   DOCKER_SOCKET="/run/user/$(id -u)/podman/podman.sock"
   podman system service --time=0 "unix://$DOCKER_SOCKET" >/dev/null 2>&1 &
   for i in $(seq 1 30); do [ -S "$DOCKER_SOCKET" ] && break; sleep 1; done
@@ -115,11 +120,27 @@ else
 fi
 prefix="twodb-attendee-$ATTENDEE_KEY"
 volume="$prefix-data"
-appdir="$HOME/.twodb/attendee-$ATTENDEE_KEY/app"
-mkdir -p "$HOME/.twodb/attendee-$ATTENDEE_KEY"
-chmod 700 "$HOME/.twodb/attendee-$ATTENDEE_KEY"
-envfile="$HOME/.twodb/attendee-$ATTENDEE_KEY/private.env"
-old_umask=$(umask); umask 077
+appdir="$HOME/.twodb/attendee-$ATTENDEE_KEY-app"
+deployment_root="$HOME/.twodb/attendee-$ATTENDEE_KEY"
+envfile="$deployment_root/private.env"
+# A fresh deployment must not share loopback services. Once this instance owns
+# any service, the start() reconciliation below decides what may be replaced.
+fresh=false
+if [ ! -f "$deployment_root/provisioned" ] && [ -z "$($C ps -aq --filter "name=^\${prefix}-" --format '{{.Names}}')" ]; then
+  fresh=true
+fi
+if [ "$fresh" = true ]; then
+  for candidate in "$ATTENDEE_PORT" "$ATTENDEE_DB_PORT" "$ATTENDEE_REDIS_PORT"; do
+    ss -H -ltn "sport = :$candidate" | grep -q . && fail "Attendee loopback port $candidate is already in use"
+  done
+fi
+mkdir -p "$deployment_root"
+chmod 700 "$deployment_root"
+# This is public source extracted from the image, not credentials. Rootless
+# Podman's image application uid maps to a subuid, so it needs traverse/read access.
+mkdir -p "$appdir"
+chmod 755 "$HOME/.twodb" "$appdir"
+umask 077
 {
   printf 'DJANGO_SECRET_KEY=%s\n' "$ATTENDEE_DJANGO_SECRET"
   printf 'CREDENTIALS_ENCRYPTION_KEY=%s\n' "$ATTENDEE_ENCRYPTION_KEY"
@@ -132,6 +153,7 @@ old_umask=$(umask); umask 077
   printf 'AWS_RECORDING_STORAGE_BUCKET_NAME=%s\n' "$ATTENDEE_S3_BUCKET"
   printf 'LAUNCH_BOT_METHOD=docker-compose-multi-host\n'
   printf 'BOT_CONTAINER_IMAGE=%s\n' "$ATTENDEE_IMAGE"
+  printf 'BOT_LAUNCHER_USER=%s\n' "\${LAUNCHER_USER:-app}"
   printf 'BOT_MAX_SIMULTANEOUS_BOTS=%s\n' "$ATTENDEE_MAX_BOTS"
   printf 'CONCURRENT_BOTS_LIMIT=%s\n' "$ATTENDEE_MAX_BOTS"
   printf 'BOT_MAX_EXECUTION_SECONDS=%s\n' "$ATTENDEE_MAX_UPTIME"
@@ -139,10 +161,10 @@ old_umask=$(umask); umask 077
   printf 'BOT_CPU_QUOTA=100000\nBOT_CPU_PERIOD=100000\n'
   printf 'BOT_HOST_CODE_PATH=%s\nBOT_CONTAINER_AUTO_REMOVE=true\n' "$appdir"
   printf 'DOCKER_HOST=%s\n' "$DOCKER_HOST"
+  printf 'PULSE_SERVER=\n'
   printf 'DISABLE_SIGNUP=true\nDEBUG=false\nDJANGO_SETTINGS_MODULE=attendee.settings.production\nSITE_DOMAIN=localhost\nDJANGO_SSL_REQUIRE=false\nPOSTGRES_SSL_REQUIRE=false\nDISABLE_EMAIL=true\nALLOWED_HOSTS=127.0.0.1,localhost\n'
 } > "$envfile.tmp"
 mv "$envfile.tmp" "$envfile"
-umask "$old_umask"
 # The stock ephemeral launcher bind-mounts its source tree into each bot. Materialize
 # the exact pinned image's application tree; an empty host directory would break bots.
 mkdir -p "$appdir"
@@ -152,6 +174,7 @@ if [ ! -f "$appdir/.twodb-image" ] || [ "$(cat "$appdir/.twodb-image")" != "$ima
   mkdir -p "$appdir.next"
   rm -rf "$appdir.next"
   mkdir -p "$appdir.next"
+  chmod 755 "$appdir.next"
   source_id=$($C create --entrypoint /bin/true "$ATTENDEE_IMAGE")
   trap '$C rm -f "$source_id" >/dev/null 2>&1 || true' EXIT
   $C cp "$source_id:/attendee/." "$appdir.next/" || fail 'could not extract the Attendee application tree'
@@ -163,17 +186,17 @@ if [ ! -f "$appdir/.twodb-image" ] || [ "$(cat "$appdir/.twodb-image")" != "$ima
   mv "$appdir.next" "$appdir"
   rm -rf "$appdir.old"
 fi
-$C volume create "$volume" >/dev/null
+$C volume inspect "$volume" >/dev/null 2>&1 || $C volume create "$volume" >/dev/null
 start() {
   part=$1; shift
   name="$prefix-$part"
   state=$($C inspect -f '{{.State.Status}}' "$name" 2>/dev/null || printf missing)
-  current=$(cat "$HOME/.twodb/attendee-$ATTENDEE_KEY/$part.environment" 2>/dev/null || true)
-  desired=$(sha256sum "$envfile" "$appdir/.twodb-image" | sha256sum | cut -d " " -f 1)
-  if [ "$state" = running ] && { [ "$part" = postgres ] || [ "$part" = redis ] || [ "$current" = "$desired" ]; }; then return; fi
+  current=$(cat "$deployment_root/$part.environment" 2>/dev/null || true)
+  desired=$({ sha256sum "$envfile" "$appdir/.twodb-image"; printf '%s\n' "$part $*"; } | sha256sum | cut -d " " -f 1)
+  if [ "$state" = running ] && [ "$current" = "$desired" ]; then return; fi
   $C rm -f "$name" >/dev/null 2>&1 || true
   $C run -d --name "$name" --restart unless-stopped "$@" >/dev/null || fail "could not start $part"
-  printf '%s' "$desired" > "$HOME/.twodb/attendee-$ATTENDEE_KEY/$part.environment"
+  printf '%s' "$desired" > "$deployment_root/$part.environment"
 }
 if [ "$($C inspect -f '{{.State.Status}}' "$prefix-api" 2>/dev/null || printf missing)" != running ] && curl -fsS --max-time 1 "http://127.0.0.1:$ATTENDEE_PORT/api/v1/bots" >/dev/null 2>&1; then
   fail "Attendee API port $ATTENDEE_PORT is already in use"
@@ -184,7 +207,7 @@ for i in $(seq 1 60); do $C exec "$prefix-postgres" pg_isready -U attendee -p "$
 $C exec "$prefix-postgres" pg_isready -U attendee -p "$ATTENDEE_DB_PORT" >/dev/null 2>&1 || fail 'PostgreSQL did not become ready'
 # Initialization must succeed before the API starts. It stores only the project API key hash.
 for i in $(seq 1 3); do
-  if $C run --rm --name "$prefix-init" --network host --env-file "$envfile" -e ATTENDEE_API_KEY -e ATTENDEE_MAX_BOTS -e ATTENDEE_DEEPGRAM_KEY -e ATTENDEE_INIT_CODE "$ATTENDEE_IMAGE" bash -c 'python manage.py migrate --noinput && python manage.py collectstatic --noinput >/dev/null && printf "%s" "$ATTENDEE_INIT_CODE" | python manage.py shell'; then
+  if $C run --rm --name "$prefix-init" --network host --env-file "$envfile" -e ATTENDEE_API_KEY -e ATTENDEE_MAX_BOTS -e ATTENDEE_DEEPGRAM_KEY -e ATTENDEE_INIT_CODE --entrypoint bash "$ATTENDEE_IMAGE" -c 'python manage.py migrate --noinput && python manage.py collectstatic --noinput >/dev/null && printf "%s" "$ATTENDEE_INIT_CODE" | python manage.py shell'; then
     initialized=true
     break
   fi
@@ -195,16 +218,16 @@ done
 if ! $C run --rm --name "$prefix-s3check" --network host --env-file "$envfile" "$ATTENDEE_IMAGE" python -c 'import boto3,os; boto3.client("s3").list_objects_v2(Bucket=os.environ["AWS_RECORDING_STORAGE_BUCKET_NAME"],MaxKeys=1)'; then
   fail 'Attendee could not access its configured recording storage'
 fi
-start api --network host --memory 1g --env-file "$envfile" -v "$appdir:/attendee:ro" "$ATTENDEE_IMAGE" bash -c 'python manage.py collectstatic --noinput >/dev/null; exec gunicorn attendee.wsgi:application --bind 127.0.0.1:'"$ATTENDEE_PORT"' --workers 2 --threads 2 --timeout 120 --access-logfile -'
-start worker --network host --memory 1g --env-file "$envfile" -v "$appdir:/attendee:ro" "$ATTENDEE_IMAGE" celery -A attendee worker -l INFO --concurrency=1 -Q celery
-start launcher --network host --memory 512m --env-file "$envfile" -v "$appdir:/attendee:ro" \${DOCKER_GROUP:+--group-add "$DOCKER_GROUP"} -e ATTENDEE_MAX_BOTS -e ATTENDEE_MAX_UPTIME -e ATTENDEE_DEEPGRAM_KEY -e ATTENDEE_API_KEY -v "$DOCKER_SOCKET:$DOCKER_SOCKET" "$ATTENDEE_IMAGE" celery -A attendee worker -l INFO --concurrency=1 -Q bot_launcher_vm
+start api --network host --memory 1g --env-file "$envfile" -e PULSE_SERVER= -e STATIC_ROOT=/tmp/attendee-staticfiles --entrypoint bash -v "$appdir:/attendee:ro" "$ATTENDEE_IMAGE" -c 'mkdir -p "$STATIC_ROOT"; python manage.py collectstatic --noinput >/dev/null; exec gunicorn attendee.wsgi:application --bind 127.0.0.1:'"$ATTENDEE_PORT"' --workers 2 --threads 2 --timeout 120 --access-logfile -'
+start worker --network host --memory 1g --env-file "$envfile" --entrypoint celery -v "$appdir:/attendee:ro" "$ATTENDEE_IMAGE" -A attendee worker -l INFO --concurrency=1 -Q celery
+start launcher --network host --memory 512m --env-file "$envfile" -e DOCKER_HOST -v "$appdir:/attendee:ro" \${LAUNCHER_USER:+--user "$LAUNCHER_USER"} \${DOCKER_GROUP:+--group-add "$DOCKER_GROUP"} -e ATTENDEE_MAX_BOTS -e ATTENDEE_MAX_UPTIME -e ATTENDEE_DEEPGRAM_KEY -e ATTENDEE_API_KEY -v "$DOCKER_SOCKET:$DOCKER_SOCKET" "$ATTENDEE_IMAGE" celery -A attendee worker -l INFO --concurrency=1 -Q bot_launcher_vm
 # The Docker SDK runs as Attendee's non-root app user. Fail before accepting bots if
 # the launcher cannot create isolated containers (not merely when the CLI works on host).
 $C exec "$prefix-launcher" python -c 'import docker; docker.from_env().ping()' || fail 'Attendee launcher cannot access the Docker-compatible API; check socket group permissions'
-start scheduler --network host --memory 512m --env-file "$envfile" -v "$appdir:/attendee:ro" "$ATTENDEE_IMAGE" python manage.py run_scheduler --interval 60
+start scheduler --network host --memory 512m --env-file "$envfile" --entrypoint python -v "$appdir:/attendee:ro" "$ATTENDEE_IMAGE" manage.py run_scheduler --interval 60
 for i in $(seq 1 120); do
   code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Token $ATTENDEE_API_KEY" "http://127.0.0.1:$ATTENDEE_PORT/api/v1/bots" || true)
-  [ "$code" = 200 ] && { printf '{"state":"running","runtime":"%s"}\n' "$C"; exit 0; }
+  [ "$code" = 200 ] && { : > "$deployment_root/provisioned"; printf '{"state":"running","runtime":"%s"}\n' "$C"; exit 0; }
   sleep 1
 done
 fail 'Attendee API did not become ready within 120 seconds'

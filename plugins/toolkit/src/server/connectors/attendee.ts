@@ -1,5 +1,13 @@
 import { randomBytes } from "node:crypto";
-import type { ConnectorCommand, ConnectorField, ConnectorHost, ConnectorTemplate, ConnectorRuntime, HealthResult } from "./types.js";
+import {
+  ActionRequiredError,
+  type ConnectorCommand,
+  type ConnectorField,
+  type ConnectorHost,
+  type ConnectorTemplate,
+  type ConnectorRuntime,
+  type HealthResult,
+} from "./types.js";
 import { attendeeRequest, AttendeeError, botId, dateParam, meetingUrl, objectParam, publicBot, publicPage, query } from "./attendee-api.js";
 import { attendeeEnsureScript, attendeeStatusScript, attendeeStopScript, deploymentEnv, type AttendeeDeployment } from "./attendee-provision.js";
 import { pollAttendee, type AttendeePollState } from "./attendee-poller.js";
@@ -37,12 +45,16 @@ export function resolveAttendee(
   if (!/^[a-zA-Z0-9][\w./:@-]*$/.test(image)) throw new AttendeeError("Invalid Attendee image", 400);
   const botMemory = config.botMemory?.trim() || "2g";
   if (!/^[1-9]\d*(?:[kmg])?$/i.test(botMemory)) throw new AttendeeError("botMemory must be a container memory limit such as 2g", 400);
+  const port = numberConfig(config, "port", DEFAULT_PORT, 1024, 65535);
+  const dbPort = numberConfig(config, "dbPort", 55433, 1024, 65535);
+  const redisPort = numberConfig(config, "redisPort", 56379, 1024, 65535);
+  if (new Set([port, dbPort, redisPort]).size !== 3) throw new AttendeeError("API, PostgreSQL, and Redis ports must be distinct", 400);
   return {
     runner,
     key: instanceKey,
-    port: numberConfig(config, "port", DEFAULT_PORT, 1024, 65535),
-    dbPort: numberConfig(config, "dbPort", 55433, 1024, 65535),
-    redisPort: numberConfig(config, "redisPort", 56379, 1024, 65535),
+    port,
+    dbPort,
+    redisPort,
     image,
     maxBots: numberConfig(config, "maxBots", DEFAULT_MAX_BOTS, 1, 32),
     maxUptimeSeconds: numberConfig(config, "maxUptimeSeconds", 4 * 3600, 60, 24 * 3600),
@@ -295,6 +307,7 @@ export const attendeeTemplate: ConnectorTemplate = {
     { event: "attendee.connector.health_changed", description: "Deployment/storage health metadata" },
   ],
   pollIntervalMs: 15_000,
+  pollWhenActionRequired: true,
   recheckIntervalMs: 60_000,
 
   prepareConfig(config) {
@@ -375,6 +388,10 @@ export const attendeeTemplate: ConnectorTemplate = {
   async execute(command, params, rt: ConnectorRuntime) {
     const host = rt.host;
     if (!host) throw new AttendeeError("Platform not connected", 503);
+    if (command !== "start" && command !== "stop" && command !== "get_status") {
+      const state = await rt.getState<AttendeePollState>();
+      if (!state?.provisioning && !state?.provisionedAt) throw new ActionRequiredError("Run attendee_start to provision the private Attendee deployment");
+    }
     if (command === "start") {
       if (rt.config.storageMode === "external" && (rt.config.managedEndpoint || rt.config.managedAccessKeyId))
         throw new AttendeeError("Changing storage backend requires a new Attendee instance; recording access is not migrated implicitly", 409);
@@ -384,6 +401,7 @@ export const attendeeTemplate: ConnectorTemplate = {
       const { jobId, deployment } = await startDeployment(config, host);
       const state = (await rt.getState<AttendeePollState>()) ?? { version: 1, bots: {}, participants: {}, events: [], botCursor: null, health: "unknown" };
       state.provisioning = { jobId, startedAt: new Date().toISOString() };
+      state.health = "provisioning";
       await rt.setState(state);
       await rt.setStatus("action_required", "Attendee provisioning is running on the selected runner");
       return {
@@ -398,6 +416,11 @@ export const attendeeTemplate: ConnectorTemplate = {
     const r = resolveAttendee(rt.config);
     if (command === "stop") {
       await host.bridge("dispatch", "exec.run", { runnerId: r.runner, command: attendeeStopScript, env: { ATTENDEE_KEY: r.key }, timeoutMs: 25_000 });
+      const state = await rt.getState<AttendeePollState>();
+      if (state) {
+        state.health = "stopped";
+        await rt.setState(state);
+      }
       await rt.setStatus("stopped", null);
       return { state: "stopped", runner: r.runner };
     }
@@ -408,13 +431,13 @@ export const attendeeTemplate: ConnectorTemplate = {
         env: { ATTENDEE_KEY: r.key },
         timeoutMs: 25_000,
       });
-      const bots = await attendeeRequest(host, r.runner, r.port, r.apiKey, { path: "/api/v1/bots" });
       let deploymentState: { state?: string; runtime?: string; services?: string } = {};
       try {
         deploymentState = JSON.parse(String((deployment as any)?.stdout ?? "{}"));
       } catch {
         /* sanitized below */
       }
+      const bots = deploymentState.state !== "running" ? null : await attendeeRequest(host, r.runner, r.port, r.apiKey, { path: "/api/v1/bots" });
       return {
         deployment: {
           state: deploymentState.state ?? "unknown",
@@ -422,7 +445,8 @@ export const attendeeTemplate: ConnectorTemplate = {
           services: deploymentState.services ?? "unknown",
           exitCode: Number((deployment as any)?.exitCode ?? -1),
         },
-        project: { reachable: true },
+        project: { reachable: deploymentState.state === "running" },
+        ...(deploymentState.state !== "running" ? { action: "Run attendee_start to provision this Attendee deployment" } : {}),
         storage: r.storage,
         activeBots: Array.isArray((bots as any)?.results)
           ? (bots as any).results.filter((bot: any) => !["ended", "fatal_error", "data_deleted"].includes(bot.state)).length

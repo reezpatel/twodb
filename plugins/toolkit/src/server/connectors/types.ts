@@ -138,6 +138,8 @@ export interface ConnectorTemplate {
   broadcasts: BroadcastEventSpec[];
   /** Poll period while enabled (0/null = no background activity). */
   pollIntervalMs?: number;
+  /** Keep poll() running in action_required (for asynchronous provisioning). It must gate work until ready. */
+  pollWhenActionRequired?: boolean;
   /**
    * While an instance is `action_required`, re-run healthCheck this often so it recovers by itself once the human has
    * acted (e.g. logged in). Healthy instances are not re-checked. 0/undefined = never.
