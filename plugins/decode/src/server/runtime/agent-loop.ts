@@ -720,11 +720,10 @@ export async function runAgentLoop(opts: {
               compactRequested = true;
             },
             askUser: async (questions) => {
-              if (!session.interactive || deps.hub.roomSize(session.workspace_id, session.id) === 0) {
-                return { cancelled: false };
-              }
-              // Away mode: nobody is watching — auto-answer with the first
-              // option (or "Use your best judgment" when there are no options).
+              // Headless sessions (subagents, workflow steps) have nobody to ask: they proceed on their own.
+              if (!session.interactive) return { cancelled: false };
+              // Away mode: the user is deliberately not watching — answer with the first option
+              // (or "Use your best judgment" when there are no options).
               const away = (await deps.repo.getSetting(session.workspace_id, "away_mode"))?.value === "1";
               if (away) {
                 return {
@@ -732,11 +731,14 @@ export async function runAgentLoop(opts: {
                   answers: questions.map((q) => [q.options?.[0] ?? "Use your best judgment"]),
                 };
               }
+              // Ask, and WAIT — no viewer attached is not a reason to skip the question. The ask is held on the
+              // runner (see SessionRunner.wrapEmit), so it survives a disconnect: a client that joins later gets it
+              // in the `state` frame and answers it then.
               emit({ type: "ask_user", askId: tc.id, questions });
               // Broadcast the resolution too: every viewer (including ones
               // that joined while the question was open) clears the widget,
               // and the runtime state resets for future joins.
-              const result = await waitForAnswer(session.id, tc.id);
+              const result = await waitForAnswer(session.id, tc.id, ctrl.signal);
               emit({ type: "ask_resolved" });
               return result;
             },
@@ -1022,26 +1024,44 @@ function safeParse(raw: string): Record<string, unknown> {
 
 // --- ask_user bridge ---------------------------------------------------------
 
-const pendingAsks = new Map<string, { resolve: (r: { cancelled: boolean; answers?: Array<string | string[]> }) => void }>();
+type AskOutcome = { cancelled: boolean; answers?: Array<string | string[]> };
+const pendingAsks = new Map<string, { resolve: (r: AskOutcome) => void }>();
 
-function waitForAnswer(sessionId: string, askId: string): Promise<{ cancelled: boolean; answers?: Array<string | string[]> }> {
+const askKey = (sessionId: string, askId: string) => `${sessionId}:${askId}`;
+
+/**
+ * Hold the run until someone answers. A question can now wait indefinitely (no viewer attached is no longer a
+ * reason to skip it), so the wait must also end when the run is stopped — otherwise the entry leaks and the run is
+ * only freed by the abort race, leaving this promise pending forever.
+ */
+function waitForAnswer(sessionId: string, askId: string, signal?: AbortSignal): Promise<AskOutcome> {
   return new Promise((resolve) => {
-    pendingAsks.set(`${sessionId}:${askId}`, { resolve });
+    const key = askKey(sessionId, askId);
+    const settle = (outcome: AskOutcome) => {
+      pendingAsks.delete(key);
+      signal?.removeEventListener("abort", onAbort);
+      resolve(outcome);
+    };
+    const onAbort = () => settle({ cancelled: true });
+    if (signal?.aborted) return settle({ cancelled: true });
+    signal?.addEventListener("abort", onAbort, { once: true });
+    pendingAsks.set(key, { resolve: settle });
   });
 }
 
 export function resolveAsk(sessionId: string, askId: string, answers: Array<string | string[]>): boolean {
-  const entry = pendingAsks.get(`${sessionId}:${askId}`);
+  const entry = pendingAsks.get(askKey(sessionId, askId));
   if (!entry) return false;
-  pendingAsks.delete(`${sessionId}:${askId}`);
+  pendingAsks.delete(askKey(sessionId, askId));
   entry.resolve({ cancelled: false, answers });
   return true;
 }
 
 export function cancelAsk(sessionId: string, askId: string): boolean {
-  const entry = pendingAsks.get(`${sessionId}:${askId}`);
+  const entry = pendingAsks.get(askKey(sessionId, askId));
   if (!entry) return false;
-  pendingAsks.delete(`${sessionId}:${askId}`);
+  pendingAsks.delete(askKey(sessionId, askId));
   entry.resolve({ cancelled: true });
   return true;
 }
+
