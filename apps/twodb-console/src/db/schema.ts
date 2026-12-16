@@ -130,6 +130,9 @@ export interface ConsoleDb {
     consumed_at: string | null;
   };
   audit_event: { id: string; actor_user_id: string | null; plugin_id: string | null; action: string; metadata_json: string; created_at: string };
+  /** Console shell preferences (e.g. sidebar favourites), owned by the console itself rather than a plugin.
+   *  Scoped to a user inside a workspace so they follow the user across devices. */
+  console_preference: { user_id: string; workspace_id: string; key: string; value_json: string; updated_at: string };
 }
 
 export type ConsoleDatabase = Kysely<ConsoleDb>;
