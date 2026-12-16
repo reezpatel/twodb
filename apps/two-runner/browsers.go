@@ -404,6 +404,12 @@ func (m *browserManager) launch(ctx, pctx context.Context, p *browserProc) error
 		}
 	}
 
+	if isHeliumBinary(m.opts.BrowserBin) {
+		if err := prepareHeliumProfile(profile); err != nil {
+			return err
+		}
+	}
+
 	env := spawnEnv()
 	disp, err := startDisplay(space, &p.inst, dir)
 	if err != nil {

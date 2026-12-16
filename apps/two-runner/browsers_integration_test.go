@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -99,6 +100,24 @@ func TestBrowsersEndToEnd(t *testing.T) {
 		t.Fatalf("ensure should return two starting placeholders at once, got %+v", list)
 	}
 	list = converged(t, m, 2)
+	if strings.Contains(strings.ToLower(os.Getenv("TWO_RUNNER_IT_CHROMIUM")), "helium") {
+		// Verify the real profile (not only the preferences file) permits the
+		// Helium extension proxy used by Chrome Web Store installs.
+		raw, err := os.ReadFile(filepath.Join(m.opts.Dir, "spaces", "space_a", "profile", "Default", "Preferences"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var prefs map[string]any
+		if err := json.Unmarshal(raw, &prefs); err != nil {
+			t.Fatal(err)
+		}
+		services := prefs["helium"].(map[string]any)["services"].(map[string]any)
+		for _, key := range []string{"enabled", "user_consented", "ext_proxy"} {
+			if services[key] != true {
+				t.Fatalf("Helium extension services preference %s = %#v", key, services[key])
+			}
+		}
+	}
 	ports := map[int]string{}
 	for _, in := range list {
 		if in.State != browserRunning || !in.Paired {
