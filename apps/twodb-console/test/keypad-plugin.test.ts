@@ -119,6 +119,25 @@ describe("Keypad (Two Draw) Effect plugin", { skip: !enabled }, () => {
         assert.ok(ids.includes(spaceId), `tree.get must include the actor's Space (got ${ids.join(",")})`);
         return result.spaces.find((t: any) => t.spaceId === spaceId);
       };
+      // Fresh Spaces initialize different Notes databases concurrently. Their dynamic-table foreign keys
+      // must not deadlock against database_record writes (previously surfaced as a misleading 502).
+      const parallelSpaces = await Promise.all(
+        Array.from({ length: 16 }, async (_, index) => {
+          const response = await request("/api/spaces", { method: "POST", token, body: { workspaceId, name: `Parallel ${index}` } });
+          assert.equal(response.status, 201, JSON.stringify(response.body));
+          return response.body.space.id as string;
+        }),
+      );
+      const parallelTrees = await invoke("tree.get", { spaceIds: parallelSpaces }, parallelSpaces);
+      const parallelDefaultIds = parallelTrees.spaces.map((t: any) => t.defaultDatabaseId);
+      assert.equal(new Set(parallelDefaultIds).size, parallelSpaces.length, "every Space gets its own default database");
+      const retriedTrees = await invoke("tree.get", { spaceIds: parallelSpaces }, parallelSpaces);
+      assert.deepEqual(
+        retriedTrees.spaces.map((t: any) => t.defaultDatabaseId),
+        parallelDefaultIds,
+        "the initialized default databases remain stable",
+      );
+
       const tree = await treeOf();
       assert.equal(tree.nodes.length, 0);
       assert.match(tree.defaultDatabaseId, /^[0-9a-f-]{36}$/);
@@ -397,7 +416,12 @@ describe("Keypad (Two Draw) Effect plugin", { skip: !enabled }, () => {
       const allTrees = await all("tree.get", {});
       assert.equal(allTrees.status, 200, JSON.stringify(allTrees.body));
       const allIds = allTrees.body.value.spaces.map((t: any) => t.spaceId).sort();
-      assert.deepEqual(allIds, [spaceId, otherSpace].sort(), "all-Space access lists every Space with data");
+      assert.deepEqual(
+        allIds.filter((id: string) => id === spaceId || id === otherSpace),
+        [spaceId, otherSpace].sort(),
+        "all-Space access includes both original Spaces alongside the concurrent-test Spaces",
+      );
+      assert.equal(allIds.length, parallelSpaces.length + 2, "every initialized Space appears exactly once");
       const otherSection = allTrees.body.value.spaces.find((t: any) => t.spaceId === otherSpace);
       // `nodes` = roots + favourites + direct children of pages (sidebar expansion); roots are the null-parent ones
       assert.deepEqual(
