@@ -24,6 +24,7 @@ import { authorizeDelegation, auditDelegation } from "../security/delegation.js"
 import { EventBus } from "../events/bus.js";
 import { SecretStore } from "../keyring/secret-store.js";
 import type { Keyring } from "../keyring/keyring.js";
+import type { RecordingStorageService } from "../storage/recording-storage.js";
 
 /** Effect FiberFailures wrap the useful target error. Keep only its message and
  * type, never an invocation payload, signature, or command body. */
@@ -68,6 +69,7 @@ export class RuntimeRegistry {
     private readonly signer: InvocationSigner,
     private readonly secretsDir: string,
     keyring?: Keyring,
+    private readonly recordingStorage?: RecordingStorageService,
   ) {
     this.secrets = keyring ? new SecretStore(db, keyring) : undefined;
     this.events = new EventBus(db, signer, (pluginId, invocation, method, payload) => this.invoke(pluginId, invocation, method, payload));
@@ -119,6 +121,22 @@ export class RuntimeRegistry {
             this.storage.presign(invocation, approved, "get", key, expiresInSeconds, ""),
           ),
         ).pipe(Effect.map((value) => ({ value }))),
+      "storage.recordingIssue": ({ instanceId }) =>
+        Effect.flatMap(CurrentInvocation, (invocation) => {
+          if (!this.recordingStorage)
+            return Effect.fail(new HostError({ code: "storage_unavailable", message: "Recording storage is unavailable", retryable: true }));
+          return this.recordingStorage.issue(invocation, instanceId);
+        }).pipe(Effect.map((value) => ({ value }))),
+      "storage.recordingRevoke": ({ instanceId }) =>
+        Effect.flatMap(CurrentInvocation, (invocation) => {
+          if (!this.recordingStorage)
+            return Effect.fail(new HostError({ code: "storage_unavailable", message: "Recording storage is unavailable", retryable: true }));
+          return Effect.tryPromise({
+            try: () => this.recordingStorage!.revoke(invocation, instanceId),
+            catch: (error) =>
+              error instanceof HostError ? error : new HostError({ code: "storage_failed", message: "Could not revoke recording storage", retryable: true }),
+          });
+        }).pipe(Effect.map((revoked) => ({ value: { revoked } }))),
       "preferences.get": ({ scope, key }) =>
         Effect.flatMap(CurrentInvocation, (invocation) =>
           Effect.flatMap(this.approvedManifest(pluginId, generation), (approved) => preferences.get(invocation, approved, scope, key)),

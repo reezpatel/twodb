@@ -26,6 +26,7 @@
     "mode": "allow-all-internal",
     "requests": [
       "storage.presign",
+      "storage.recording",
       "events.publish",
       "bridge.invoke",
       "bridge.receive",

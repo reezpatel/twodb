@@ -35,6 +35,9 @@ src/ui/                console microfrontend (bundled → dist/ui.js + dist/ui.c
   `browser_get_*` operations). The old free-form `<instance>_browser` command is not exposed.
 - **Storage presign**: `/registry/s3/presign` → `PluginClient.storage.presignGet/Put` (plugin-scoped
   keyspace), used by the ai-runner pipeline runs.
+- **Recording storage**: Console `storage.recordingIssue`/`storage.recordingRevoke` → per-instance
+  SigV4 S3 endpoint/credentials for Attendee. Scoped prefix under Toolkit storage, streaming multipart,
+  range/presigned GET, revocation without exposing master bucket credentials; see `docs/attendee.md`.
 - **Broadcasts**: pg_notify + `core-async` → the console **event bus** (`events.publish` on
   `toolkit.connector.event`, durable queues unchanged) + in-process SSE via `BroadcastHub`.
 - **Poller**: `setInterval` → an Effect fiber; background ticks use a plugin-signed invocation
@@ -59,4 +62,3 @@ decode), `events.list`, `queues.*`, `twodb.*` (catalog + access allow-lists + ag
 - `pnpm test` → node:test suites (connectors + runs)
 - Local dev: add `plugins/toolkit` to `PRE_INSTALL_PLUGIN` in the v3 stack; the watch rebuilds and
   hot-reloads it.
-

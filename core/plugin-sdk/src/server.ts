@@ -165,6 +165,11 @@ export interface PluginClientService {
     validate(spaceId: string): Effect.Effect<boolean, HostError, CurrentInvocation>;
   };
   bridge(target: string, method: string, payload: unknown): Effect.Effect<unknown, HostError, CurrentInvocation>;
+  /** Issue per-Attendee-instance S3-compatible credentials backed by Toolkit's object-storage prefix. */
+  readonly recordingStorage: {
+    issue(instanceId: string): Effect.Effect<import("@twodb/plugin-protocol").RecordingStorageScope, HostError, CurrentInvocation>;
+    revoke(instanceId: string): Effect.Effect<{ revoked: boolean }, HostError, CurrentInvocation>;
+  };
   /**
    * Host-managed secure store. Plugin-scoped secrets need no invocation (usable at boot and in background jobs);
    * workspace-scoped secrets belong to the invoking workspace. Requires `secrets.plugin` / `secrets.workspace`.
@@ -279,6 +284,10 @@ function makePluginClient(bootstrap: PluginBootstrap) {
       },
       bridge: (target, method, payload) =>
         call((invocation) => Effect.map(client.bridge.invoke({ invocation, target, method, payload }), (result) => result.value)),
+      recordingStorage: {
+        issue: (instanceId) => call((invocation) => Effect.map(client.storage.recordingIssue({ invocation, instanceId }), (r) => r.value)),
+        revoke: (instanceId) => call((invocation) => Effect.map(client.storage.recordingRevoke({ invocation, instanceId }), (r) => r.value)),
+      },
       secrets: {
         get: (name) => boot(Effect.map(client.secrets.pluginGet({ name }), (r) => r.value.secret)),
         set: (name, value) => boot(Effect.map(client.secrets.pluginSet({ name, value }), () => undefined)),

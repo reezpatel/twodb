@@ -21,6 +21,7 @@ export interface ConsoleConfig {
   passkeyRpId: string;
   postgresAdminUrl: string;
   s3: { endpoint: string; region: string; bucket: string; accessKeyId: string; secretAccessKey: string; forcePathStyle: boolean };
+  recordingStorage: { maxObjectBytes: number };
   port: number;
   host: string;
   authSecret: string;
@@ -89,6 +90,7 @@ export const loadConfig = Effect.gen(function* () {
     s3AccessKeyId: Config.string("S3_ACCESS_KEY_ID").pipe(Config.withDefault("twodb")),
     s3SecretAccessKey: Config.string("S3_SECRET_ACCESS_KEY").pipe(Config.withDefault("twodb-secret")),
     s3ForcePathStyle: Config.boolean("S3_FORCE_PATH_STYLE").pipe(Config.withDefault(true)),
+    recordingMaxObjectBytes: Config.integer("RECORDING_STORAGE_MAX_BYTES").pipe(Config.withDefault(16 * 1024 * 1024 * 1024)),
     port: Config.integer("TWODB_CONSOLE_PORT").pipe(
       Config.orElse(() => Config.integer("PORT")),
       Config.withDefault(6422),
@@ -160,6 +162,7 @@ export const loadConfig = Effect.gen(function* () {
       secretAccessKey: env.s3SecretAccessKey,
       forcePathStyle: env.s3ForcePathStyle,
     },
+    recordingStorage: { maxObjectBytes: Math.max(0, env.recordingMaxObjectBytes) },
     port: env.port,
     host: env.host,
     authSecret: env.authSecret,

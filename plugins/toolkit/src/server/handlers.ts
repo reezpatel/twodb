@@ -406,7 +406,14 @@ export const handlers = {
         const agentIds = parseAgentIds(body.agentIds);
         if ("error" in agentIds) return yield* toolkitError("invalid_input", agentIds.error);
 
-        const row = yield* repo.instances.create({ workspaceId: ws, template, name, config, enabled: body.enabled !== false, scopeAll: scope.all, scopeIds: scope.ids, agentIds });
+        let row = yield* repo.instances.create({ workspaceId: ws, template, name, config, enabled: body.enabled !== false, scopeAll: scope.all, scopeIds: scope.ids, agentIds });
+        if (template.bindInstance) {
+          const bound = yield* Effect.tryPromise({
+            try: async () => (await template.bindInstance!(config, host.hostFor(ws, row.id, invocation))) ?? config,
+            catch: (error) => toolkitError("initialization_failed", (error as Error)?.message ?? String(error), true),
+          });
+          row = (yield* repo.instances.updateConfig(ws, row.id, template, bound)) ?? row;
+        }
         yield* repo.instances.setHealth(ws, row.id, initial.status, initial.message);
         return instanceOut((yield* repo.instances.get(ws, row.id)) ?? row);
       }),
@@ -465,12 +472,19 @@ export const handlers = {
             try: () => runPrepare(template, merged, host.hostFor(ws, idOf(body), invocation)),
             catch: (error) => toolkitError("invalid_input", (error as Error)?.message ?? String(error)),
           });
+          let boundConfig = nextConfig;
+          if (template.bindInstance) {
+            boundConfig = (yield* Effect.tryPromise({
+              try: async () => (await template.bindInstance!(nextConfig, host.hostFor(ws, idOf(body), invocation))) ?? nextConfig,
+              catch: (error) => toolkitError("initialization_failed", (error as Error)?.message ?? String(error), true),
+            }));
+          }
           let next: { status: InstanceStatus; message: string | null } = { status: "ok", message: null };
           if (body.force !== true) {
-            next = yield* host.evaluateHealth(template, ws, idOf(body), nextConfig, invocation);
+            next = yield* host.evaluateHealth(template, ws, idOf(body), boundConfig, invocation);
             if (next.status === "error") return yield* toolkitError("health_check_failed", `health check failed: ${next.message}`, true);
           }
-          yield* repo.instances.updateConfig(ws, idOf(body), template, nextConfig);
+          yield* repo.instances.updateConfig(ws, idOf(body), template, boundConfig);
           yield* repo.instances.setHealth(ws, idOf(body), next.status, next.message);
         }
 

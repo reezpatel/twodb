@@ -94,7 +94,13 @@ export function InstanceDialog({
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Engineering workspace" />
       </Field>
 
-      {template.fields.map((f: ConnectorTemplate["fields"][number]) => {
+      {template.fields.filter((f) => {
+        if (template.id !== "attendee") return true;
+        if (["instanceKey", "apiKey", "djangoSecret", "encryptionKey", "postgresPassword", "managedEndpoint", "managedRegion", "managedAccessKeyId", "managedSecretAccessKey"].includes(f.key)) return false;
+        if (f.key.startsWith("external")) return values.storageMode === "external";
+        if (f.key === "runnerStorageEndpoint") return values.storageMode !== "external";
+        return true;
+      }).map((f: ConnectorTemplate["fields"][number]) => {
         const opt = options[f.key];
         const label = `${f.label}${f.required !== false && !f.optional ? " *" : ""}${f.secret ? " (secret)" : ""}`;
         const hint = f.help ?? (opt && !opt.error && opt.items.length === 0 ? (f.emptyHelp ?? "No options available.") : undefined);
