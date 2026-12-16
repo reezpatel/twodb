@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Button, EmptyState, IconRail, IconRailItem, IconRailSpacer } from "@twodb/blocks";
 import { PackagePlus, Settings, RefreshCw, CloudOff, LayoutDashboard } from "lucide-react";
@@ -15,6 +15,7 @@ import type { PluginSummary as Plugin, RpcInvocationContext } from "./plugins/ty
 import { ConsoleSignIn } from "./ConsoleSignIn";
 import { ConsoleUserPopover } from "./ConsoleUserPopover";
 import { registerFirstPasskey, signInWithPasskey, authClient } from "./auth";
+import { preferencesApi } from "./lib/api";
 import { clearPluginCaches, usePwa } from "./pwa";
 import { ExtensionAuthorize } from "./ExtensionAuthorize";
 import "./styles.css";
@@ -56,24 +57,66 @@ function App() {
   const [signingOut, setSigningOut] = useState(false);
   const [email, setEmail] = useState("");
   const pwa = usePwa();
-  /** Apps starred as favourites are pinned to the rail; the rest live behind the "All apps" icon. Per browser, per user. */
+  /** Apps starred as favourites are pinned to the rail; the rest live behind the "All apps" icon. Stored on the server per
+   *  user + workspace, so it follows the user across devices. `null` = the user has never starred anything (fresh account, or
+   *  the preference failed to load) — every app stays pinned until the first star. */
   const [favorites, setFavorites] = useState<string[] | null>(null);
-  const favKey = session ? `twodb.favoriteApps.${session.user.id}` : "";
-  useEffect(() => {
-    if (!favKey) return;
+  const favUserId = session?.user.id ?? "";
+  /** Identifies the (user, workspace) in-flight requests belong to; a response for an older scope is discarded. */
+  const favScopeRef = useRef("");
+  /** Bumped on every local toggle; a late response from an older request must not overwrite a newer local choice. */
+  const favMutationId = useRef(0);
+  const loadFavorites = useCallback(async () => {
+    if (!favUserId || !workspaceId) return;
+    const scope = favScopeRef.current;
+    const mutation = favMutationId.current;
+    const stale = () => scope !== favScopeRef.current || mutation !== favMutationId.current;
     try {
-      const stored = JSON.parse(localStorage.getItem(favKey) ?? "null");
-      setFavorites(Array.isArray(stored) ? stored.filter((id) => typeof id === "string") : null);
+      const response = await preferencesApi.get<string[]>(workspaceId, "sidebar.favoriteApps");
+      // A toggle happened, or the user/workspace changed while this was in flight: the response no longer applies.
+      if (stale()) return;
+      setFavorites(Array.isArray(response.value) ? response.value.filter((id) => typeof id === "string") : null);
     } catch {
-      setFavorites(null);
+      if (stale()) return;
+      setFavorites(null); // offline / server unavailable: fall back to pinning everything rather than an empty rail
     }
-  }, [favKey]);
+  }, [favUserId, workspaceId]);
+  useEffect(() => {
+    favScopeRef.current = favUserId && workspaceId ? `${favUserId}\u0000${workspaceId}` : "";
+    favMutationId.current += 1; // anything still in flight for the previous user/workspace is now stale
+    setFavorites(null);
+    void loadFavorites();
+  }, [favUserId, workspaceId, loadFavorites]);
+  // Another device may change the list while this tab is in the background; pick that up when the user comes back.
+  useEffect(() => {
+    if (!favUserId || !workspaceId) return;
+    const refetch = () => void loadFavorites();
+    window.addEventListener("focus", refetch);
+    return () => window.removeEventListener("focus", refetch);
+  }, [favUserId, workspaceId, loadFavorites]);
   /** Until the user picks favourites, every app is pinned (the previous behaviour). */
   const favoriteIds = favorites ?? plugins.map((plugin) => plugin.id);
   const toggleFavorite = (id: string) => {
     const next = favoriteIds.includes(id) ? favoriteIds.filter((item) => item !== id) : [...favoriteIds, id];
     setFavorites(next);
-    if (favKey) localStorage.setItem(favKey, JSON.stringify(next));
+    if (!favUserId || !workspaceId) return;
+    const scope = favScopeRef.current;
+    const mutation = ++favMutationId.current;
+    const stale = () => scope !== favScopeRef.current || mutation !== favMutationId.current;
+    preferencesApi
+      .set(workspaceId, "sidebar.favoriteApps", next)
+      .then((response) => {
+        if (stale()) return;
+        // The server echoes what it persisted; that is the source of truth.
+        setFavorites(response.value ?? next);
+      })
+      .catch(() => {
+        if (stale()) return;
+        // Keep the UI honest: re-fetch whatever the server actually has (this also resets to "all pinned" if offline).
+        favMutationId.current += 1;
+        setError("Your sidebar favourites could not be saved. Changes will be lost when you reload.");
+        void loadFavorites();
+      });
   };
 
   useEffect(() => {

@@ -239,4 +239,14 @@ export async function migrate(db: ConsoleDatabase): Promise<void> {
       .alterTable("extension_auth_grant")
       .addColumn("plugin_ids_json", "text", (column) => column.notNull().defaultTo('["inkeep"]'))
       .execute();
+  await db.schema
+    .createTable("console_preference")
+    .ifNotExists()
+    .addColumn("user_id", "text", (c) => c.notNull().references("console_user.id"))
+    .addColumn("workspace_id", "text", (c) => c.notNull().references("workspace.id"))
+    .addColumn("key", "text", (c) => c.notNull())
+    .addColumn("value_json", "text", (c) => c.notNull())
+    .addColumn("updated_at", "text", (c) => c.notNull())
+    .addPrimaryKeyConstraint("console_preference_pk", ["user_id", "workspace_id", "key"])
+    .execute();
 }

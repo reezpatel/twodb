@@ -25,6 +25,7 @@ import { PublicHostTakenError, publicHostHolder } from "../gateway/public-host.j
 import { listPackageUpgrades, upgradePackages } from "../installer/upgrades.js";
 import { RecordingStorageService } from "../storage/recording-storage.js";
 import { registerRecordingStorageGateway } from "../storage/recording-gateway.js";
+import { registerShellPreferences } from "../preferences/routes.js";
 import type { PluginManifest } from "@twodb/plugin-protocol";
 
 /** HTTP status for a typed plugin failure. Explicit codes win; otherwise a non-retryable plugin error is a client error. */
@@ -779,6 +780,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
   await registerPluginGateway(app, { db, keys: apiKeys, signer, processes, registry });
   await registerBrowserHttp(app, { db, auth, signer, processes });
   await registerStorageBrowser(app, { db, config, user });
+  registerShellPreferences(app, { db, user, jsonBody });
   app.addHook("onClose", async () => {
     await localWatcher?.close();
     await processes.close();
