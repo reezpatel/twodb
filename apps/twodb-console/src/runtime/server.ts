@@ -23,6 +23,8 @@ import { registerExtensionAuth } from "../identity/extension-auth-routes.js";
 import { registerPublicHost } from "../gateway/public-http.js";
 import { PublicHostTakenError, publicHostHolder } from "../gateway/public-host.js";
 import { listPackageUpgrades, upgradePackages } from "../installer/upgrades.js";
+import { RecordingStorageService } from "../storage/recording-storage.js";
+import { registerRecordingStorageGateway } from "../storage/recording-gateway.js";
 import type { PluginManifest } from "@twodb/plugin-protocol";
 
 /** HTTP status for a typed plugin failure. Explicit codes win; otherwise a non-retryable plugin error is a client error. */
@@ -93,7 +95,16 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
   const keyring = new Keyring(db, process.env.TWODB_KEYRING_SECRET || config.authSecret);
   await keyring.init();
   const apiKeys = new ApiKeyService(db);
-  const registry = new RuntimeRegistry(config.plugins.invocationTimeoutMs, db, storage, signer, path.join(config.consoleDir, "runtime-secrets"), keyring);
+  const recordingStorage = new RecordingStorageService(db, config, config.authSecret);
+  const registry = new RuntimeRegistry(
+    config.plugins.invocationTimeoutMs,
+    db,
+    storage,
+    signer,
+    path.join(config.consoleDir, "runtime-secrets"),
+    keyring,
+    recordingStorage,
+  );
   const processes = new PluginProcesses(db, registry, signer, config);
   let localWatcher: import("../installer/watch-local.js").LocalPluginWatcher | undefined;
   if (config.pluginWatch.enabled) {
@@ -764,6 +775,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     if (req.method === "GET" && !pathname.startsWith("/api/") && !staticAsset) return reply.type("text/html").send(consoleIndex(config));
     return reply.code(404).type("application/json").header("cache-control", "no-store").send({ error: "not_found" });
   });
+  await registerRecordingStorageGateway(app, { db, config, storage: recordingStorage });
   await registerPluginGateway(app, { db, keys: apiKeys, signer, processes, registry });
   await registerBrowserHttp(app, { db, auth, signer, processes });
   await registerStorageBrowser(app, { db, config, user });

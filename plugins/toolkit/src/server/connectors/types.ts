@@ -114,6 +114,10 @@ export interface ConnectorHost {
   presign(ops: Array<{ method: "GET" | "PUT"; key: string; expiresIn?: number; contentType?: string }>): Promise<Array<{ key: string; url: string }>>;
   /** Run registry: output prefixes + upload bookkeeping for pipeline runs. */
   runs: import("../runs.js").RunRegistry;
+  recordingStorage: {
+    issue(instanceId: string): Promise<import("@twodb/plugin-protocol").RecordingStorageScope>;
+    revoke(instanceId: string): Promise<void>;
+  };
   /** Enabled-or-not instances of a template in this workspace (for `select` fields that reference another connector). */
   listInstances(templateId: string): Promise<Array<{ id: string; name: string; enabled: boolean; status: string | null }>>;
   /** Last successfully discovered dynamic tools, retained across temporary browser startup failures. */
@@ -151,6 +155,8 @@ export interface ConnectorTemplate {
   fieldOptions?(fieldKey: string, host: ConnectorHost): Promise<Array<{ value: string; label: string }>>;
   /** Per-instance commands (e.g. the pipelines a chosen runner advertises). Replaces `commands` when it resolves. */
   resolveCommands?(config: Record<string, string>, host: ConnectorHost): Promise<ConnectorCommand[]>;
+  /** Bind instance-scoped host capabilities after creation and before an update health check. */
+  bindInstance?(config: Record<string, string>, host: ConnectorHost): Promise<Record<string, string> | void>;
   /** Called after an instance is deleted, with its last config, so the template can release what it provisioned. Best effort: failures never block the delete. */
   onDelete?(config: Record<string, string>, host: ConnectorHost): Promise<void>;
   /** Execute a command. Return any JSON value — that IS the output. */

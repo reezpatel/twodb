@@ -109,6 +109,10 @@ export const ToolkitHostLive = Layer.effect(
         runs,
         bridge: (target, method, payload, opts) => withDeadline(scoped(client.bridge(target, method, payload)), opts?.timeoutMs ?? 60_000, `${target} ${method}`),
         presign,
+        recordingStorage: {
+          issue: (instanceId) => scoped(client.recordingStorage.issue(instanceId)),
+          revoke: (instanceId) => scoped(client.recordingStorage.revoke(instanceId)).then(() => undefined),
+        },
         listInstances: (templateId) =>
           scoped(
             repo.instances.list(workspaceId).pipe(
@@ -173,7 +177,13 @@ export const ToolkitHostLive = Layer.effect(
           }
         },
         setState: (state) => scoped(repo.state.set(row.workspace_id, row.id, JSON.stringify(state ?? null))),
-        emit: (event, payload) => scoped(hub.publish(row.workspace_id, row.id, event, payload).pipe(Effect.provideService(CurrentInvocation, invocation))),
+        emit: (event, payload) =>
+          scoped(
+            hub.publish(row.workspace_id, row.id, event, payload, { requireDurable: row.template_id === "attendee" }).pipe(
+              Effect.provideService(CurrentInvocation, invocation),
+              Effect.mapError((error) => Object.assign(new Error("Attendee event could not be committed to its durable queue"), { cause: error })),
+            ),
+          ),
         log: (message) => console.log(`[toolkit] connector ${row.name}: ${message}`),
         setStatus: (status, message = null) => scoped(repo.instances.setHealth(row.workspace_id, row.id, status, message)),
       } satisfies ConnectorRuntime;

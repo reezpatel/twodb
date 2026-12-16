@@ -138,6 +138,24 @@ export class PluginEvent extends Schema.Class<PluginEvent>("PluginEvent")({
   payload: Schema.Unknown,
 }) {}
 
+export class RecordingStorageScope extends Schema.Class<RecordingStorageScope>("RecordingStorageScope")({
+  scopeId: Schema.String,
+  endpoint: Schema.String,
+  bucket: Schema.String,
+  region: Schema.String,
+  accessKeyId: Schema.String,
+  secretAccessKey: Schema.String,
+  forcePathStyle: Schema.Boolean,
+}) {}
+export class RecordingStorageIssueRequest extends Schema.Class<RecordingStorageIssueRequest>("RecordingStorageIssueRequest")({
+  invocation: PluginInvocation,
+  instanceId: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(128)),
+}) {}
+export class RecordingStorageRevokeRequest extends Schema.Class<RecordingStorageRevokeRequest>("RecordingStorageRevokeRequest")({
+  invocation: PluginInvocation,
+  instanceId: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(128)),
+}) {}
+
 const InvocationHostRpcs = RpcGroup.make(
   Rpc.make("host.health", { payload: HealthRequest, success: HealthStatus, error: HostError }),
   Rpc.make("storage.put", { payload: StoragePutRequest, success: Schema.Struct({ value: ObjectMetadata }), error: HostError }),
@@ -150,6 +168,12 @@ const InvocationHostRpcs = RpcGroup.make(
   Rpc.make("storage.delete", { payload: StorageKeyRequest, success: Schema.Struct({ value: Schema.Struct({ deleted: Schema.Boolean }) }), error: HostError }),
   Rpc.make("storage.presignPut", { payload: StoragePresignPutRequest, success: Schema.Struct({ value: PresignedOperation }), error: HostError }),
   Rpc.make("storage.presignGet", { payload: StoragePresignGetRequest, success: Schema.Struct({ value: PresignedOperation }), error: HostError }),
+  Rpc.make("storage.recordingIssue", { payload: RecordingStorageIssueRequest, success: Schema.Struct({ value: RecordingStorageScope }), error: HostError }),
+  Rpc.make("storage.recordingRevoke", {
+    payload: RecordingStorageRevokeRequest,
+    success: Schema.Struct({ value: Schema.Struct({ revoked: Schema.Boolean }) }),
+    error: HostError,
+  }),
   Rpc.make("preferences.get", {
     payload: PreferenceGetRequest,
     success: Schema.Struct({ value: Schema.Struct({ preference: Schema.NullOr(PreferenceValue) }) }),
