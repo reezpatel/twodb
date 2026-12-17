@@ -62,15 +62,21 @@ Screenshots: a normal app cannot capture another app's pixels. With the **access
 
 ## Setup
 
+On NixOS (divine) the SDK/NDK live in the read-only nix store and session vars are injected by
+PAM, so non-login shells (agents, CI) don't see them — `scripts/android-env.sh` reads them from the
+running system and sets the NDK cross-compilers + the liblzma path the Tauri CLI needs:
+
 ```sh
-pnpm install
-pnpm --filter @twodb/inkeep-android lint
-pnpm --filter @twodb/inkeep-android build          # web bundle only
-pnpm --filter @twodb/inkeep-android tauri android init   # once: generates src-tauri/gen/android
-scripts/sync-android.sh                            # copy android-src/ into gen/android
-pnpm --filter @twodb/inkeep-android android:build  # APK (needs Android SDK 37 + NDK + Android Rust targets)
-adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+cd apps/inkeep-android
+. ./scripts/android-env.sh                        # ANDROID_HOME / NDK_HOME / CC_<target> / LD_LIBRARY_PATH
+pnpm lint && pnpm build                           # web bundle
+pnpm exec tauri android init --ci                 # once: generates src-tauri/gen/android
+scripts/sync-android.sh                           # copy android-src/ into gen/android
+pnpm exec tauri android build --debug --target aarch64 --apk
+adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
 ```
+Prerequisites (declared in `reezpatel/infra`, module `android` + `runtimes`): SDK platforms 34–37,
+NDK 30.x, build-tools 37, and a Rust toolchain with the four `*-linux-android` targets.
 
 On the phone: open Inkeep → **Sign in with Console** → Settings → **Enable screenshot access** → in **SnapKeyMap**, map a gesture (e.g. *Press & hold*) → **App shortcut…** → *Inkeep* → *Pin screenshot*. Press the key: a toast confirms the board.
 
