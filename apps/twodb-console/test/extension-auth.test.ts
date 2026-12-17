@@ -33,7 +33,23 @@ describe("Console extension PKCE", () => {
     assert.equal(extensionRedirectUri("https://abcdefabcdefabcdefabcdefabcdefab.chromiumapp.org/"), "https://abcdefabcdefabcdefabcdefabcdefab.chromiumapp.org/");
     assert.equal(extensionRedirectUri("http://localhost:3000/callback"), "http://localhost:3000/callback");
     assert.equal(extensionRedirectUri("http://127.0.0.1:5000/callback"), "http://127.0.0.1:5000/callback");
-    for (const candidate of ["http://app.example/callback", "javascript:alert(1)", "file:///tmp/callback", "https://user:pass@app.example/callback", "https://app.example/callback#secret"])
+    // First-party native apps: only the listed scheme AND host, any path.
+    assert.equal(extensionRedirectUri("inkeep://auth"), "inkeep://auth");
+    assert.equal(extensionRedirectUri("inkeep://auth/"), "inkeep://auth/");
+    assert.equal(extensionRedirectUri("inkeep://auth?x=1"), "inkeep://auth?x=1");
+    for (const candidate of [
+      "http://app.example/callback",
+      "javascript:alert(1)",
+      "file:///tmp/callback",
+      "https://user:pass@app.example/callback",
+      "https://app.example/callback#secret",
+      // A listed scheme on a different host, an unlisted custom scheme, and credentials/fragment on a native callback are all refused.
+      "inkeep://evil",
+      "inkeep://auth.evil.example",
+      "otherapp://auth",
+      "inkeep://user:pass@auth",
+      "inkeep://auth#secret",
+    ])
       assert.throws(() => extensionRedirectUri(candidate), (error: unknown) => error instanceof ExtensionAuthError && error.code === "invalid_redirect");
     assert.equal(pkceChallenge(randomBytes(32).toString("base64url")).length, 43);
     assert.throws(() => pkceChallenge("plain"));

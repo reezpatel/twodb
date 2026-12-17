@@ -29,7 +29,7 @@ describe("public third-party client routes", () => {
     await registerExtensionAuth(app, deps);
     await registerExtensionAuth(app, deps, "/api/public-client");
     try {
-      assert.deepEqual((await app.inject({ url: "/api/public-client/config" })).json(), { publicClients: true, protocols: ["https:", "http:loopback"], pkce: "S256", adminRequired: true });
+      assert.deepEqual((await app.inject({ url: "/api/public-client/config" })).json(), { publicClients: true, protocols: ["https:", "http:loopback"], nativeCallbacks: ["inkeep://auth"], pkce: "S256", adminRequired: true });
       const verifier = randomBytes(32).toString("base64url");
       const challenge = createHash("sha256").update(verifier).digest("base64url");
       const redirectUri = "http://127.0.0.1:7777/oauth/callback?existing=1";
@@ -50,6 +50,21 @@ describe("public third-party client routes", () => {
       const unsafe = await app.inject({ method: "POST", url: "/api/public-client/authorize", payload: { redirectUri: "javascript:alert(1)", codeChallenge: challenge, workspaceId, clientName: "Unsafe" } });
       assert.equal(unsafe.statusCode, 400);
       assert.equal(unsafe.json().error, "invalid_redirect");
+      // Native first-party app: the Android client's custom-scheme callback is accepted end to end and
+      // the code the Console redirects with exchanges for a key, while a look-alike host is refused.
+      const nativeVerifier = randomBytes(32).toString("base64url");
+      const native = await app.inject({ method: "POST", url: "/api/public-client/authorize", payload: { redirectUri: "inkeep://auth", codeChallenge: createHash("sha256").update(nativeVerifier).digest("base64url"), workspaceId, clientName: "inkeep-android" } });
+      assert.equal(native.statusCode, 200, native.body);
+      const nativeCallback = new URL(native.json().redirectUri);
+      assert.equal(nativeCallback.protocol, "inkeep:");
+      assert.equal(nativeCallback.host, "auth");
+      assert.ok(nativeCallback.searchParams.get("code"));
+      const nativeExchange = await app.inject({ method: "POST", url: "/api/public-client/exchange", payload: { code: nativeCallback.searchParams.get("code"), codeVerifier: nativeVerifier } });
+      assert.equal(nativeExchange.statusCode, 200, nativeExchange.body);
+      assert.equal(nativeExchange.json().apiKey, "twodb_sk_test");
+      const lookAlike = await app.inject({ method: "POST", url: "/api/public-client/authorize", payload: { redirectUri: "inkeep://auth.evil.example", codeChallenge: challenge, workspaceId, clientName: "Look-alike" } });
+      assert.equal(lookAlike.statusCode, 400);
+      assert.equal(lookAlike.json().error, "invalid_redirect");
     } finally {
       await app.close(); await db.destroy(); await fs.rm(dir, { recursive: true, force: true });
     }

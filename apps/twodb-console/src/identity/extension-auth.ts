@@ -12,14 +12,29 @@ const same = (a: string, b: string) => {
 };
 const string = (value: unknown, max = 300) => (typeof value === "string" && value.length > 0 && value.length <= max ? value : null);
 
+/**
+ * First-party native apps that sign in with the same public-client PKCE flow as the extension. Android
+ * custom-scheme callbacks cannot be HTTPS, so each app is listed explicitly as `scheme://host`; only
+ * that scheme and host are accepted (any path), never an arbitrary custom scheme.
+ */
+export const NATIVE_CLIENT_CALLBACKS: ReadonlyArray<{ scheme: string; host: string }> = Object.freeze([
+  { scheme: "inkeep:", host: "auth" }, // io.twodb.inkeep (Tauri Android app)
+]);
+
+function isNativeClientCallback(url: URL): boolean {
+  return NATIVE_CLIENT_CALLBACKS.some((allowed) => url.protocol === allowed.scheme && url.hostname === allowed.host);
+}
+
 export function extensionRedirectUri(value: unknown): string {
   const raw = string(value, 2048);
   if (!raw) throw new ExtensionAuthError("invalid_request", "A redirect URI is required");
   let url: URL;
   try { url = new URL(raw); } catch { throw new ExtensionAuthError("invalid_redirect", "Invalid redirect URI"); }
-  // Public native/web clients: any HTTPS callback, or HTTP on a loopback interface.
-  // No client preregistration is needed; user consent binds the exact callback to the grant.
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
+  // Public native/web clients: any HTTPS callback, or HTTP on a loopback interface, or an explicitly
+  // listed first-party native-app callback scheme. No client preregistration is needed; user consent
+  // binds the exact callback to the grant.
+  const loopbackHttp = url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (url.protocol !== "https:" && !loopbackHttp && !isNativeClientCallback(url))
     throw new ExtensionAuthError("invalid_redirect", "Use an HTTPS callback, or HTTP on localhost for development");
   if (url.username || url.password || url.hash) throw new ExtensionAuthError("invalid_redirect", "Redirect credentials and fragments are not allowed");
   return raw;

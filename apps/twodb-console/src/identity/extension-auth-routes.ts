@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { ConsoleDatabase } from "../db/schema.js";
 import { ApiKeyService } from "../gateway/api-keys.js";
 import { randomId } from "../crypto.js";
-import { ExtensionAuthError, ExtensionAuthRateLimit, ExtensionAuthService, extensionRedirectUri, pkceChallenge, pluginScope } from "../identity/extension-auth.js";
+import { ExtensionAuthError, ExtensionAuthRateLimit, ExtensionAuthService, extensionRedirectUri, NATIVE_CLIENT_CALLBACKS, pkceChallenge, pluginScope } from "../identity/extension-auth.js";
 
 /** Routes for public native/web clients and the root `extension/` Chrome client. The browser never receives a Console session cookie. */
 export async function registerExtensionAuth(
@@ -28,7 +28,13 @@ export async function registerExtensionAuth(
   };
 
   app.get(`${prefix}/config`, async (_req, reply) => {
-    return reply.header("cache-control", "no-store").send({ publicClients: true, protocols: ["https:", "http:loopback"], pkce: "S256", adminRequired: true });
+    return reply.header("cache-control", "no-store").send({
+      publicClients: true,
+      protocols: ["https:", "http:loopback"],
+      nativeCallbacks: NATIVE_CLIENT_CALLBACKS.map((allowed) => `${allowed.scheme}//${allowed.host}`),
+      pkce: "S256",
+      adminRequired: true,
+    });
   });
 
   app.get(`${prefix}/workspaces`, async (req, reply) => {
