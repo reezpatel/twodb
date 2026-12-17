@@ -11,6 +11,10 @@ import { BoardLayout } from "./routes/board/BoardLayout";
 import { TicketsPage } from "./routes/tickets/TicketsPage";
 import { TicketPage } from "./routes/ticket/TicketPage";
 import { SettingsPage } from "./routes/settings/SettingsPage";
+import { SmartListPage } from "./routes/smart/SmartListPage";
+import { CalendarPage } from "./routes/calendar/CalendarPage";
+import { HabitsPage } from "./routes/habits/HabitsPage";
+import { WorkspaceSettingsPage } from "./routes/workspace/WorkspaceSettingsPage";
 
 /** Small, board-only route tree. The console owns identity, theme and the URL. */
 export function App({ context }: { context: ConsolePluginContext }) {
@@ -23,6 +27,10 @@ export function App({ context }: { context: ConsolePluginContext }) {
             <Routes>
               <Route element={<Shell />}>
                 <Route index element={<BoardsPage />} />
+                <Route path="smart/:smart" element={<SmartListPage />} />
+                <Route path="calendar" element={<CalendarPage />} />
+                <Route path="habits" element={<HabitsPage />} />
+                <Route path="settings" element={<WorkspaceSettingsPage />} />
                 <Route path="t/:ident" element={<TicketRedirect />} />
                 <Route path="b/:prefix" element={<BoardLayout />}>
                   <Route index element={<TicketsPage />} />

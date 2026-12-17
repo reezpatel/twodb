@@ -218,6 +218,49 @@ export const TactickMigrations = Migrator.fromRecord({
     )`;
     yield* sql`create index ticket_dev_link_ticket_idx on ticket_dev_link (ticket_id)`;
   }),
+  // Additive consolidation of TwoDoo workflows. Existing boards remain task boards.
+  "0003_smart_todo_habits": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    yield* sql`alter table board add column mode text not null default 'task' check (mode in ('task','todo'))`;
+    yield* sql`alter table ticket add column recurrence_rule text`;
+    yield* sql`create index ticket_board_due_idx on ticket (board_id, due_date) where archived_at is null`;
+
+    yield* sql`create table space_default_board (
+      workspace_id text not null,
+      space_id text not null,
+      board_id text not null references board(id) on delete cascade,
+      updated_by text,
+      updated_at timestamptz not null default now(),
+      primary key (workspace_id, space_id)
+    )`;
+
+    yield* sql`create table habit (
+      id text primary key,
+      workspace_id text not null,
+      space_id text not null,
+      name text not null,
+      color text,
+      schedule text not null default 'daily' check (schedule in ('daily','weekly','interval','monthly')),
+      interval_days integer,
+      by_weekday integer[],
+      target_count integer not null default 1 check (target_count > 0),
+      goal_streak integer,
+      archived_at timestamptz,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    )`;
+    yield* sql`create index habit_scope_idx on habit (workspace_id, space_id) where archived_at is null`;
+    yield* sql`create table habit_log (
+      id text primary key,
+      workspace_id text not null,
+      habit_id text not null references habit(id) on delete cascade,
+      log_date text not null,
+      count integer not null check (count > 0),
+      created_at timestamptz not null default now(),
+      unique (habit_id, log_date)
+    )`;
+    yield* sql`create index habit_log_date_idx on habit_log (habit_id, log_date)`;
+  }),
 });
 
 export function runMigrations() {

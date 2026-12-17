@@ -111,7 +111,7 @@ describe("Tactick Effect plugin", { skip: !enabled }, () => {
       assert.equal((await raw("boards.create", { spaceId, prefix: "1BAD", name: "Invalid" })).status, 400);
 
       const config = await raw("config.get", { boardId: "ENG" });
-      assert.equal(config.status, 200);
+      assert.equal(config.status, 200, JSON.stringify(config.body));
       assert.ok(config.body.value.statuses.length >= 6);
       assert.ok(config.body.value.ticketTypes.length >= 4);
       const done = config.body.value.statuses.find((s: any) => s.category === "done");
@@ -154,10 +154,67 @@ describe("Tactick Effect plugin", { skip: !enabled }, () => {
       assert.equal(updated.body.value.statusId, done.id);
 
       // A second board has its own independent ticket counter.
+      const todo = await raw("boards.create", { spaceId, prefix: "TODO", name: "Personal", mode: "todo" });
+      assert.equal(todo.status, 200, JSON.stringify(todo.body));
+      assert.equal(todo.body.value.mode, "todo");
+      assert.equal(board.mode, "task");
+      const recurring = await raw("tickets.create", { boardId: "TODO", title: "Water plants", dueDate: "2026-01-12", recurrenceRule: "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO" });
+      assert.equal(recurring.status, 200, JSON.stringify(recurring.body));
+      const completed = await raw("tickets.complete", { ticketId: recurring.body.value.id, done: true });
+      assert.equal(completed.status, 200, JSON.stringify(completed.body));
+      assert.ok(completed.body.value.spawned, JSON.stringify({ recurring: recurring.body, completed: completed.body, logs: logs.slice(-5000) }));
+      assert.equal(completed.body.value.spawned.dueDate, "2026-01-19");
+      assert.equal(completed.body.value.spawned.identifier, "TODO-2");
+      assert.equal((await raw("tickets.complete", { ticketId: recurring.body.value.id, done: true })).body.value.spawned, null);
+
+      const dueToday = await raw("tickets.create", { boardId: "TODO", title: "Due today", dueDate: "2026-01-14" });
+      assert.equal(dueToday.status, 200, JSON.stringify(dueToday.body));
+
+      // Smart lists use due dates and include every accessible board.
+      const smart = await raw("smartTickets.list", { smart: "today", today: "2026-01-14" });
+      assert.equal(smart.status, 200, JSON.stringify(smart.body));
+      assert.equal(smart.body.value.items.some((item: any) => item.identifier === "ENG-1"), false);
+      assert.equal(smart.body.value.items.some((item: any) => item.identifier === "TODO-1"), false);
+      assert.equal(smart.body.value.items.some((item: any) => item.identifier === dueToday.body.value.identifier), true);
+      assert.equal(smart.body.value.items.some((item: any) => item.identifier === "TODO-2"), false);
+      assert.ok(smart.body.value.counts.completed >= 3);
+      const tomorrow = await raw("smartTickets.list", { smart: "tomorrow", today: "2026-01-18" });
+      assert.equal(tomorrow.body.value.items.some((item: any) => item.identifier === "ENG-1"), false);
+      assert.ok(tomorrow.body.value.items.some((item: any) => item.identifier === "TODO-2"));
+      const calendar = await raw("calendar.list", { from: "2026-01-01", to: "2026-01-31" });
+      assert.ok(calendar.body.value.some((item: any) => item.identifier === "ENG-1"));
+      assert.ok(calendar.body.value.every((item: any) => item.dueDate >= "2026-01-01" && item.dueDate <= "2026-01-31"));
+
+      // Workspace-wide per-Space defaults are saved, not used for implicit navigation.
+      assert.equal((await raw("spaceDefaults.set", { spaceId, boardId: todo.body.value.id })).status, 200);
+      assert.deepEqual((await raw("spaceDefaults.list")).body.value, [{ spaceId, boardId: todo.body.value.id }]);
+      assert.equal((await raw("spaceDefaults.set", { spaceId, boardId: null })).status, 200);
+      assert.deepEqual((await raw("spaceDefaults.list")).body.value, [{ spaceId, boardId: null }]);
+
+      // Habits are scoped to the same Space and support check-in/undo.
+      const habit = await raw("habits.create", { spaceId, name: "Read", targetCount: 2 });
+      assert.equal(habit.status, 200, JSON.stringify(habit.body));
+      assert.equal((await raw("habits.log", { id: habit.body.value.id, date: "2026-01-14", delta: 1 })).body.value.count, 1);
+      assert.equal((await raw("habits.log", { id: habit.body.value.id, date: "2026-01-14", delta: 1 })).body.value.count, 2);
+      const habitList = await raw("habits.list");
+      assert.equal(habitList.body.value[0].logs[0].count, 2);
+      assert.equal((await raw("habits.log", { id: habit.body.value.id, date: "2026-01-14", delta: -2 })).body.value, null);
+      assert.equal((await raw("habits.list")).body.value[0].logs.length, 0);
+      assert.equal((await raw("habits.delete", { id: habit.body.value.id })).status, 200);
+      assert.deepEqual((await raw("habits.list")).body.value, []);
+
+      // A second board has its own independent ticket counter.
       const other = await raw("boards.create", { spaceId, prefix: "OPS", name: "Operations" });
       assert.equal(other.status, 200);
       const otherTicket = await raw("tickets.create", { boardId: "OPS", title: "Independent" });
       assert.equal(otherTicket.body.value.identifier, "OPS-1");
+      const restricted = (method: string, payload: unknown = {}) =>
+        request(`/api/plugins/${pluginId}/${method}`, { token, body: { workspaceId, spaceIds: ["not-the-board-space"], allSpaces: false, payload } });
+      assert.equal((await restricted("boards.get", { boardId: "OPS" })).status, 404);
+      assert.equal((await restricted("tickets.get", { ticketId: "OPS-1" })).status, 404);
+      assert.equal((await restricted("tickets.complete", { ticketId: otherTicket.body.value.id })).status, 404);
+      assert.equal((await restricted("smartTickets.list", { smart: "all" })).body.value.items.length, 0);
+      assert.deepEqual((await restricted("boards.list")).body.value, []);
 
       // ── retained ticket details ────────────────────────────────────────────────────────────────
       assert.equal((await raw("checklists.create", { ticketId: "ENG-1", title: "QA" })).status, 200);

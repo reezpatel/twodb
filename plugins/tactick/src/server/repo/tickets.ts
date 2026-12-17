@@ -31,6 +31,7 @@ export interface CreateTicketInput {
   estimateMinutes?: number | null;
   startDate?: string | null;
   dueDate?: string | null;
+  recurrenceRule?: string | null;
   labelIds?: string[];
 }
 
@@ -73,6 +74,7 @@ export function createTicketRow(sql: Db, scope: Scope, board: BoardRow, input: C
           estimate_minutes: input.estimateMinutes ?? null,
           start_date: input.startDate ?? null,
           due_date: input.dueDate ?? null,
+          recurrence_rule: input.recurrenceRule ?? null,
           position: Number(max[0]?.m ?? 0) + 1000,
           created_by: scope.userId,
         })} returning *`;
@@ -99,6 +101,7 @@ export interface TicketPatch {
   estimateMinutes?: number | null;
   startDate?: string | null;
   dueDate?: string | null;
+  recurrenceRule?: string | null;
   position?: number;
   labelIds?: string[];
 }

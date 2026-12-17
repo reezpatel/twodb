@@ -1,8 +1,10 @@
 import { Navigate, useNavigate, useParams } from "react-router";
 import { Sidebar, SidebarRow } from "@twodb/blocks";
 import { GeneralSettings } from "./GeneralSettings";
-import { StatusesSettings, TypesSettings } from "./WorkflowSettings";
 import { LabelsSettings, FieldsSettings } from "./LabelsFieldsSettings";
+import { StatusesSettings, TypesSettings } from "./WorkflowSettings";
+import { TodoGeneralSettings } from "./TodoGeneralSettings";
+import { useBoardCtx } from "../../lib/board-context";
 
 const SECTIONS = [
   ["general", "General", GeneralSettings],
@@ -21,8 +23,10 @@ const SECTIONS = [
 ] as const;
 
 export function SettingsPage() {
+  const { board } = useBoardCtx();
   const { section } = useParams();
   const nav = useNavigate();
+  if (board.mode === "todo") return <div className="mx-auto w-full max-w-2xl px-6 py-6"><TodoGeneralSettings /></div>;
   const current = SECTIONS.find(([id]) => id === section);
   if (!section) return <Navigate to="general" replace />;
   if (!current) return <Navigate to="../general" replace />;

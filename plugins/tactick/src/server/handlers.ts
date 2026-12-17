@@ -2,16 +2,19 @@ import { Effect, Schema } from "effect";
 import { CurrentInvocation, PluginDatabase } from "@twodb/plugin-sdk/server";
 import { ulid } from "ulid";
 import { badRequest, conflict, decode, notFound, safe } from "./errors.js";
-import { scope, scopeOf, validateSpaces } from "./scope.js";
+import { allowsSpace, scope, scopeOf, validateSpaces } from "./scope.js";
 import * as shared from "./repo/shared.js";
 import * as boards from "./repo/boards.js";
 import * as config from "./repo/config.js";
 import * as tickets from "./repo/tickets.js";
 import * as extras from "./repo/extras.js";
+import * as discovery from "./repo/discovery.js";
+import * as habits from "./repo/habits.js";
 
 // Every payload is decoded and all authorization scope comes from CurrentInvocation.
 
 const DateStr = Schema.String.pipe(Schema.pattern(/^\d{4}-\d{2}-\d{2}$/));
+const RecurrenceRule = Schema.String.pipe(Schema.pattern(/^FREQ=(DAILY|WEEKLY|MONTHLY)(;INTERVAL=[1-9][0-9]*)?(;BYDAY=(SU|MO|TU|WE|TH|FR|SA)(,(SU|MO|TU|WE|TH|FR|SA))*)?(;COUNT=[1-9][0-9]*)?(;UNTIL=\d{4}-\d{2}-\d{2})?$/), Schema.maxLength(300));
 const Color = Schema.String.pipe(Schema.pattern(/^#[0-9a-fA-F]{6}$/));
 const Priority = Schema.Literal(...(["urgent", "high", "medium", "low"] as const));
 const StatusCategory = Schema.Literal(...(["backlog", "todo", "in_progress", "done", "canceled"] as const));
@@ -23,6 +26,7 @@ const TicketRef = Schema.Struct({ ticketId: Schema.String.pipe(Schema.minLength(
 const CreateBoardInput = Schema.Struct({
   spaceId: Schema.String.pipe(Schema.minLength(1)),
   prefix: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(10)),
+  mode: Schema.optionalWith(Schema.Literal("task", "todo"), { default: () => "task" as const }),
   name: Schema.String.pipe(Schema.minLength(1)),
   description: Schema.optional(Schema.String),
 });
@@ -103,6 +107,7 @@ const CreateTicketInput = Schema.Struct({
   estimateMinutes: Schema.optional(Schema.NullOr(Schema.Number.pipe(Schema.int()))),
   startDate: Schema.optional(Schema.NullOr(DateStr)),
   dueDate: Schema.optional(Schema.NullOr(DateStr)),
+  recurrenceRule: Schema.optional(Schema.NullOr(RecurrenceRule)),
   labelIds: Schema.optional(Schema.Array(Schema.String)),
 });
 const PatchTicketInput = Schema.Struct({
@@ -118,6 +123,7 @@ const PatchTicketInput = Schema.Struct({
   estimateMinutes: Schema.optional(Schema.NullOr(Schema.Number.pipe(Schema.int()))),
   startDate: Schema.optional(Schema.NullOr(DateStr)),
   dueDate: Schema.optional(Schema.NullOr(DateStr)),
+  recurrenceRule: Schema.optional(Schema.NullOr(RecurrenceRule)),
   position: Schema.optional(Schema.Number),
   labelIds: Schema.optional(Schema.Array(Schema.String)),
 });
@@ -224,6 +230,43 @@ const AttachmentUploadInput = Schema.Struct({
 const AttachmentInput = Schema.Struct({ ticketId: Schema.String.pipe(Schema.minLength(1)), id: Schema.String.pipe(Schema.minLength(1)) });
 
 const ok = { ok: true as const };
+const SpaceIds = Schema.optional(Schema.Array(Schema.String));
+const selectedSpaceIds = (sc: { allSpaces: boolean; spaceIds: string[] }, requested?: readonly string[]): string[] | undefined => {
+  if (requested) return requested.filter((id) => sc.allSpaces || sc.spaceIds.includes(id));
+  return sc.allSpaces ? undefined : sc.spaceIds;
+};
+const SmartListInput = Schema.Struct({
+  smart: Schema.Literal("today", "tomorrow", "week", "month", "all", "completed"),
+  spaceIds: SpaceIds,
+  today: Schema.optional(DateStr),
+});
+const CalendarInput = Schema.Struct({ from: DateStr, to: DateStr, spaceIds: SpaceIds });
+const DefaultBoardInput = Schema.Struct({ spaceId: Schema.String.pipe(Schema.minLength(1)), boardId: Schema.NullOr(Schema.String) });
+const HabitFields = {
+  spaceId: Schema.String.pipe(Schema.minLength(1)),
+  name: Schema.String.pipe(Schema.minLength(1)),
+  color: Schema.optional(Schema.NullOr(Color)),
+  schedule: Schema.optional(Schema.Literal("daily", "weekly", "interval", "monthly")),
+  intervalDays: Schema.optional(Schema.NullOr(Schema.Number.pipe(Schema.int(), Schema.between(1, 365)))),
+  byWeekday: Schema.optional(Schema.NullOr(Schema.Array(Schema.Number.pipe(Schema.int(), Schema.between(0, 6))))),
+  targetCount: Schema.optional(Schema.Number.pipe(Schema.int(), Schema.between(1, 1000))),
+  goalStreak: Schema.optional(Schema.NullOr(Schema.Number.pipe(Schema.int(), Schema.between(1, 10000)))),
+};
+const CreateHabitInput = Schema.Struct(HabitFields);
+const UpdateHabitInput = Schema.Struct({
+  id: Schema.String.pipe(Schema.minLength(1)),
+  name: Schema.optional(Schema.String.pipe(Schema.minLength(1))),
+  color: Schema.optional(Schema.NullOr(Color)),
+  schedule: Schema.optional(Schema.Literal("daily", "weekly", "interval", "monthly")),
+  intervalDays: HabitFields.intervalDays,
+  byWeekday: HabitFields.byWeekday,
+  targetCount: HabitFields.targetCount,
+  goalStreak: HabitFields.goalStreak,
+  archived: Schema.optional(Schema.Boolean),
+});
+const HabitRef = Schema.Struct({ id: Schema.String.pipe(Schema.minLength(1)) });
+const HabitLogInput = Schema.Struct({ id: Schema.String.pipe(Schema.minLength(1)), date: DateStr, delta: Schema.Number.pipe(Schema.int(), Schema.between(-1000, 1000)) });
+const CompleteTicketInput = Schema.Struct({ ticketId: Schema.String.pipe(Schema.minLength(1)), done: Schema.optionalWith(Schema.Boolean, { default: () => true }) });
 const db = PluginDatabase;
 
 /** Resolve a board (by id or prefix) + the actor's scope, for board-scoped handlers. */
@@ -583,6 +626,82 @@ export const handlers = {
     ),
 
   // ── extras ─────────────────────────────────────────────────────────────────────────────────────────────────
+  "tickets.complete": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(CompleteTicketInput, input);
+        const [sql, sc] = yield* Effect.all([db, scope]);
+        return yield* discovery.completeTicket(sql, sc, body.ticketId, body.done);
+      }),
+    ),
+  "smartTickets.list": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(SmartListInput, input);
+        const [sql, sc] = yield* Effect.all([db, scope]);
+        return yield* discovery.smartTickets(sql, sc, body.smart, selectedSpaceIds(sc, body.spaceIds), body.today ? new Date(`${body.today}T12:00:00`) : new Date());
+      }),
+    ),
+  "calendar.list": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(CalendarInput, input);
+        if (body.from > body.to) return yield* badRequest("from must be before to");
+        const [sql, sc] = yield* Effect.all([db, scope]);
+        return yield* discovery.calendarTickets(sql, sc, body.from, body.to, selectedSpaceIds(sc, body.spaceIds));
+      }),
+    ),
+  "spaceDefaults.list": () =>
+    safe(
+      Effect.gen(function* () {
+        return yield* habits.listSpaceDefaults(yield* db, yield* scope);
+      }),
+    ),
+  "spaceDefaults.set": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(DefaultBoardInput, input);
+        return yield* habits.setSpaceDefault(yield* db, yield* scope, body.spaceId, body.boardId);
+      }),
+    ),
+  "habits.list": () =>
+    safe(
+      Effect.gen(function* () {
+        return yield* habits.listHabits(yield* db, yield* scope);
+      }),
+    ),
+  "habits.create": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(CreateHabitInput, input);
+        const valid = yield* validateSpaces([body.spaceId]);
+        const sc = yield* scope;
+        if (!valid.length || !allowsSpace(sc, body.spaceId)) return yield* badRequest("space_forbidden");
+        return yield* habits.createHabit(yield* db, sc, body);
+      }),
+    ),
+  "habits.update": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const { id, ...patch } = yield* decode(UpdateHabitInput, input);
+        return yield* habits.updateHabit(yield* db, yield* scope, id, patch);
+      }),
+    ),
+  "habits.delete": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(HabitRef, input);
+        yield* habits.deleteHabit(yield* db, yield* scope, body.id);
+        return ok;
+      }),
+    ),
+  "habits.log": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(HabitLogInput, input);
+        return yield* habits.logHabit(yield* db, yield* scope, body.id, body.date, body.delta);
+      }),
+    ),
   "comments.create": (input: unknown) =>
     safe(
       Effect.gen(function* () {

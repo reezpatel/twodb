@@ -30,6 +30,12 @@ async function rpc<T>(method: string, payload: unknown): Promise<T> {
 
 /** Small internal path adapter: UI paths map to explicit plugin RPC methods. */
 const ROUTES: Record<string, Record<string, string>> = {
+  "/smart-tickets": { GET: "smartTickets.list" },
+  "/calendar": { GET: "calendar.list" },
+  "/space-defaults": { GET: "spaceDefaults.list", PUT: "spaceDefaults.set" },
+  "/habits": { GET: "habits.list", POST: "habits.create" },
+  "/habits/*": { PATCH: "habits.update", DELETE: "habits.delete" },
+  "/habits/*/log": { POST: "habits.log" },
   "/boards": { GET: "boards.list", POST: "boards.create" },
   "/boards/*": { GET: "boards.get", PATCH: "boards.update", DELETE: "boards.delete" },
   "/boards/*/archive": { POST: "boards.archive" },
@@ -49,6 +55,7 @@ const ROUTES: Record<string, Record<string, string>> = {
   "/boards/*/tickets": { GET: "tickets.list", POST: "tickets.create" },
   "/boards/*/tickets/bulk": { POST: "tickets.bulkUpdate" },
   "/tickets/*": { GET: "tickets.get", PATCH: "tickets.update", DELETE: "tickets.delete" },
+  "/tickets/*/complete": { POST: "tickets.complete" },
   "/tickets/*/archive": { POST: "tickets.archive" },
   "/tickets/*/comments": { POST: "comments.create" },
   "/tickets/*/comments/*": { PATCH: "comments.update", DELETE: "comments.delete" },
@@ -90,6 +97,9 @@ function resolve(method: string, path: string): { method: string; params: Record
   throw new ApiError(0, "unknown_route", `${method} ${clean}`);
 }
 const PARAM_KEYS: Record<string, string[]> = {
+  "habits.update": ["id"],
+  "habits.delete": ["id"],
+  "habits.log": ["id"],
   "boards.get": ["boardId"],
   "boards.update": ["boardId"],
   "boards.delete": ["boardId"],
@@ -180,7 +190,7 @@ export function parseQuery(path: string): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const q = path.split("?")[1];
   if (!q) return out;
-  for (const [k, v] of new URLSearchParams(q)) out[k] = v === "true" ? true : v === "false" ? false : v;
+  for (const [k, v] of new URLSearchParams(q)) out[k] = k === "spaceIds" ? v.split(",").filter(Boolean) : v === "true" ? true : v === "false" ? false : v;
   return out;
 }
 

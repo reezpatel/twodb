@@ -19,12 +19,17 @@
     "database": true,
     "objectStorage": true,
     "filesystem": "private",
-    "databaseSchemaVersion": 2,
+    "databaseSchemaVersion": 3,
     "rollbackCompatibleWith": 2
   },
   "permissions": {
     "mode": "declared",
-    "requests": ["storage.read", "storage.write", "storage.delete", "spaces.validate"],
+    "requests": [
+      "storage.read",
+      "storage.write",
+      "storage.delete",
+      "spaces.validate"
+    ],
     "publishes": [],
     "subscribes": []
   },
@@ -241,6 +246,46 @@
     {
       "method": "attachments.delete",
       "description": "Board-scoped ticket management."
+    },
+    {
+      "method": "tickets.complete",
+      "description": "Complete or reopen a ticket, spawning its next recurring occurrence."
+    },
+    {
+      "method": "smartTickets.list",
+      "description": "List tickets across accessible boards for a built-in smart list."
+    },
+    {
+      "method": "calendar.list",
+      "description": "List tickets by due-date range across accessible boards."
+    },
+    {
+      "method": "spaceDefaults.list",
+      "description": "List the workspace-wide default board for each Space."
+    },
+    {
+      "method": "spaceDefaults.set",
+      "description": "Set or clear a workspace-wide default board for a Space."
+    },
+    {
+      "method": "habits.list",
+      "description": "List habits and check-in streaks in accessible Spaces."
+    },
+    {
+      "method": "habits.create",
+      "description": "Create a habit in an allowed Space."
+    },
+    {
+      "method": "habits.update",
+      "description": "Update or archive a habit."
+    },
+    {
+      "method": "habits.delete",
+      "description": "Delete a habit and its check-ins."
+    },
+    {
+      "method": "habits.log",
+      "description": "Increment or decrement a habit check-in for a date."
     }
   ]
 }

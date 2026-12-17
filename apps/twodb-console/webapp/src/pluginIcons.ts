@@ -1,6 +1,5 @@
 import {
   Boxes,
-  Braces,
   CalendarDays,
   CheckSquare,
   Code2,
@@ -35,7 +34,6 @@ const icons: Record<string, LucideIcon> = {
   toodle: Timer,
   toolkit: Wrench,
   engage: Mail,
-  twodoo: Braces,
   twodrive: FolderOpen,
   "two-router": Route,
 };

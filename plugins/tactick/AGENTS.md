@@ -1,13 +1,15 @@
 # AGENTS.md — Tactick plugin
 
-Tactick is a deliberately simple, board-based ticket plugin: **Space → Board → Tickets**. Do not reintroduce projects, epics, milestones, documents, dashboards, or the legacy TwoPlan shell. Legacy apps remain reference-only and must not be changed.
+Tactick is a deliberately simple, board-based ticket and planning plugin: **Space → Board → Tickets**. It supports full Task boards, reduced Todo boards, cross-board smart lists, calendar, habits and shared per-Space default boards. Do not reintroduce projects, epics, milestones, documents, dashboards, or the legacy TwoPlan shell. Legacy apps remain reference-only and must not be changed.
 
 ## Rules
 
 - Add/change the RPC entry in `plugin.json` and its input `Schema` in `src/server/handlers.ts` before changing a handler.
 - Every handler accepts `input: unknown`, decodes it, and derives identity from `CurrentInvocation`. Never accept workspace IDs or authorization filters from a payload. Access is workspace-level: every member sees every Space and board.
-- Every SQL read/write resolves the board (or ticket) inside `scope.workspaceId` first (`repo/shared.ts` `resolveBoard` / `resolveTicket`); child rows are scoped by `board_id`. Only `board` carries `workspace_id` directly.
-- A board is created with a Space, board name and immutable ticket prefix. Prefixes are unique per workspace, contain 1–10 uppercase letters/numbers and start with a letter. Ticket numbers are allocated atomically per board.
+- Every SQL read/write resolves the board (or ticket) inside `scope.workspaceId` and the invocation's allowed Spaces first (`repo/shared.ts` `resolveBoard` / `resolveTicket`); child rows are scoped by `board_id`. Only `board` carries `workspace_id` directly.
+- A board is created with a Space, immutable mode (`task` or `todo`), board name and immutable ticket prefix. Prefixes are unique per workspace, contain 1–10 uppercase letters/numbers and start with a letter. Ticket numbers are allocated atomically per board.
+- Todo quick-add maps `#tags` to board labels and natural-language dates to due dates. Recurring parent completion is transactional and creates only the next parent occurrence; subtasks do not repeat.
+- Smart lists and calendar are due-date based and query only parent tickets in the caller's selected/allowed Spaces. Default boards are shared per workspace + Space and are saved only—no automatic navigation or quick-add selection.
 - Attachments use `PluginClient.storage` (S3) — metadata in `ticket_attachment`, bytes under `attachments/<boardId>/<ticketId>/<id>`. Never log or return storage keys or a plugin-local encryption key.
 - The UI is a `ConsolePluginView`; its client (`src/ui/lib/api.ts`) maps internal paths to `context.call`. Spaces and members come from the console's session-authenticated `/api/spaces` and `/api/members` (via `lib/host.tsx`) — never a plugin-owned identity store.
 - Use Block components and variants for UI. Do not add custom styling to Block components.
