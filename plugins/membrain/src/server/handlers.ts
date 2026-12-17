@@ -59,9 +59,19 @@ export const handlers = {
     return decode("zia.config.set", patch);
   },
 
+  /** Never fails as a whole: each side reports its own error so one broken source doesn't hide the other. */
   "options.get": (_input: unknown) =>
     Effect.gen(function* () {
-      const [models, runners] = yield* Effect.all([decode("models.list", {}), decode("runners.list", {})]);
-      return { models, runners };
+      const attempt = <A>(method: string) =>
+        decode(method, {}).pipe(
+          Effect.map((value) => ({ ok: true as const, value: value as A })),
+          Effect.catchAll((e) => Effect.succeed({ ok: false as const, error: `${e.code}: ${e.message}` })),
+        );
+      const [models, runners] = yield* Effect.all([attempt<unknown[]>("models.list"), attempt<unknown[]>("runners.list")]);
+      return {
+        models: models.ok ? models.value : [],
+        runners: runners.ok ? runners.value : [],
+        errors: { models: models.ok ? null : models.error, runners: runners.ok ? null : runners.error },
+      };
     }),
 };

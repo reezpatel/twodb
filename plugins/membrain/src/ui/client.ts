@@ -59,7 +59,7 @@ export function createClient(context: ConsolePluginContext, spaceId: string) {
     stop: () => context.call("zia.stop", scope),
     settings: () => context.call<ZiaSettings>("settings.get", {}),
     saveSettings: (patch: Partial<Pick<ZiaSettings, "instruction" | "model" | "runner" | "directory">>) => context.call<ZiaSettings>("settings.set", patch),
-    options: () => context.call<{ models: ModelOption[]; runners: RunnerOption[] }>("options.get", {}),
+    options: () => context.call<{ models: ModelOption[]; runners: RunnerOption[]; errors?: { models: string | null; runners: string | null } }>("options.get", {}),
   };
 }
 export type Client = ReturnType<typeof createClient>;
