@@ -4,6 +4,7 @@ import { sessionClear, sessionGet, sessionSave } from "../lib/auth";
 import { setTransport } from "../lib/client";
 import type { Session } from "../lib/types";
 import type { ToastData, ToastTone } from "@twodb/blocks";
+import { diag } from "../lib/diag";
 
 export type Page = { kind: "boards" } | { kind: "board"; boardId: string; boardName: string } | { kind: "bookmarks"; folderId?: string } | { kind: "settings" };
 
@@ -55,9 +56,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const counter = useRef(0);
 
   useEffect(() => {
+    diag("session: loading");
     sessionGet()
-      .then((s) => setSession(s))
-      .catch(() => setSession(null))
+      .then((s) => {
+        diag(`session: loaded ${s ? `ok (${s.workspaceName})` : "none"}`);
+        setSession(s);
+      })
+      .catch((e) => {
+        diag(`session: error ${String(e)}`);
+        setSession(null);
+      })
       .finally(() => setBooted(true));
   }, []);
 

@@ -32,25 +32,16 @@
       "mobile": [
         {
           "host": "auth",
-          "scheme": "inkeep"
+          "scheme": [
+            "inkeep"
+          ]
         },
         {
           "host": "capture",
-          "scheme": "inkeep"
+          "scheme": [
+            "inkeep"
+          ]
         }
-      ]
-    },
-    "http": {
-      "scope": [
-        "https://*",
-        "http://localhost:*",
-        "http://127.0.0.1:*"
-      ]
-    },
-    "fs": {
-      "scope": [
-        "$CACHE/**",
-        "$APPDATA/**"
       ]
     }
   }

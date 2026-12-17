@@ -11,6 +11,8 @@
 
 mod api;
 mod capture;
+#[cfg(target_os = "android")]
+mod jni_env;
 mod keystore;
 mod native;
 mod session;
@@ -28,6 +30,13 @@ struct PkcePair {
 
 fn b64url(bytes: &[u8]) -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
+}
+
+/// Diagnostics: the WebView reports its boot state so setup problems are visible in logcat.
+#[tauri::command]
+fn diag(message: String) {
+    // Tauri forwards stderr to logcat as RustStdoutStderr — reliable on every device.
+    eprintln!("[webview] {message}");
 }
 
 #[tauri::command]
@@ -70,11 +79,12 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_log::Builder::new().level(log::LevelFilter::Info).build())
         .setup(|app| {
             native::on_ready(app.handle());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![pkce_pair, session_get, session_save, session_clear, capture_pin, native::native_status, native::open_accessibility_settings_cmd, native::start_capture_cmd])
+        .invoke_handler(tauri::generate_handler![diag, pkce_pair, session_get, session_save, session_clear, capture_pin, native::native_status, native::open_accessibility_settings_cmd, native::start_capture_cmd])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

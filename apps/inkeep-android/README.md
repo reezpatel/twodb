@@ -74,6 +74,24 @@ adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/release/app
 
 On the phone: open Inkeep → **Sign in with Console** → Settings → **Enable screenshot access** → in **SnapKeyMap**, map a gesture (e.g. *Press & hold*) → **App shortcut…** → *Inkeep* → *Pin screenshot*. Press the key: a toast confirms the board.
 
+## Known issue: blank WebView on ColorOS 17 (OPPO Find X9 Pro, Android 17 / SDK 37)
+
+The APK builds, installs and launches; the Rust core starts and Tauri plugins initialise, but
+**no WebView is ever attached to the window** (0 `WebView` nodes in the view hierarchy, devtools
+`/json` returns an empty target list, no `onWebViewCreate`). A plain `android.webkit.WebView` in the
+same activity renders fine, so the device WebView is healthy; the failure is inside wry's
+`CreateWebView` path (`wry 0.58.2` / `tauri 2.13.1`): the message is queued on wry's main-looper fd
+callback (`onFirstActivityCreateWry`) and never consumed. Suspected OEM deviation in looper /
+`ProcessLifecycleOwner` dispatch; Tauri's bare template reproduces it identically.
+
+`MainActivity.onWebViewCreate` re-attaches the WebView to `android.R.id.content` defensively (helps
+the related "detached content view" case) but cannot fix a webview that is never created. Next steps
+to try, in order: (1) upgrade `tauri`/`wry` when a newer Android fix lands; (2) run the same APK on an
+emulator / another Android device to confirm the device-specific scope; (3) if still blocked,
+temporarily downgrade the Android target (`targetSdk`) or test with the WebView provider switched.
+Diagnostics: `adb logcat -s InkeepDebug:* RustStdoutStderr:*`, and `adb forward tcp:9222
+localabstract:webview_devtools_remote_<pid>` for `chrome://inspect`.
+
 ## Development notes
 
 - Secrets: the session (API key) is sealed with an `AndroidKeyStore` AES/GCM key via `SessionVault` (Kotlin) and stored through `tauri-plugin-store` as ciphertext. Nothing secret is written in plaintext; `tauri-plugin-store` itself is not encrypted.

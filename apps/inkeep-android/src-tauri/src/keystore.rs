@@ -5,10 +5,10 @@
 //! the Keystore: Rust only ever sees ciphertext. Ciphertext is persisted through `tauri-plugin-store`
 //! (a plain JSON file), which is fine because it is useless without the Keystore key.
 //!
-//! The Keystore calls themselves live in Kotlin (`io.twodb.inkeep.SessionVault`, generated Android
-//! project) so the proper `KeyGenParameterSpec`/`Cipher` API is used idiomatically; Rust goes through
-//! a single static JNI entry point:
-//!   `SessionVault.transform(context, mode: Int, alias: String, input: ByteArray): ByteArray`
+//! The Keystore calls themselves live in Kotlin (`io.twodb.inkeep.SessionVault`) so the proper
+//! `KeyGenParameterSpec`/`Cipher` API is used idiomatically; Rust goes through a single static JNI
+//! method:
+//!   `SessionVault.transform(context, mode, alias, input: ByteArray): ByteArray`
 //!   mode 1 = encrypt (returns IV(12) || ciphertext), mode 2 = decrypt.
 //!
 //! Non-Android targets fall back to plaintext so `cargo check` and desktop dev still work.
@@ -34,39 +34,43 @@ pub struct Sealed {
     pub data: String,
 }
 
+pub const SESSION_ALIAS: &str = "io.twodb.inkeep.session";
+
 #[cfg(target_os = "android")]
 mod platform {
     use super::KeystoreError;
-    use jni::objects::{JObject, JString, JValue};
-    use jni::{attach_current_thread, JNIEnv};
+    use crate::jni_env::load_class;
+    use jni::objects::{JObject, JValue};
+    use jni::sys::jint;
 
     const CLASS: &str = "io/twodb/inkeep/SessionVault";
-    const MODE_ENCRYPT: i32 = 1;
-    const MODE_DECRYPT: i32 = 2;
+    const MODE_ENCRYPT: jint = 1;
+    const MODE_DECRYPT: jint = 2;
 
-    fn transform(mode: i32, alias: &str, input: &[u8]) -> Result<Vec<u8>, KeystoreError> {
+    fn transform(mode: jint, alias: &str, input: &[u8]) -> Result<Vec<u8>, KeystoreError> {
         let jni_err = |e: jni::errors::Error| KeystoreError::Jni(e.to_string());
-        let mut env: JNIEnv = attach_current_thread().map_err(jni_err)?;
-        let class = env.find_class(CLASS).map_err(jni_err)?;
-        let ctx = context(&mut env)?;
+        let vm = crate::jni_env::java_vm().ok_or(KeystoreError::Unavailable)?;
+        let mut env = vm.attach_current_thread().map_err(jni_err)?;
+        let env = &mut *env;
+        let class = load_class(env, CLASS).map_err(jni_err)?;
+        let ctx: JObject = env.call_static_method(&class, "context", "()Landroid/content/Context;", &[]).map_err(jni_err)?.l().map_err(jni_err)?;
         let alias = env.new_string(alias).map_err(jni_err)?;
         let array = env.byte_array_from_slice(input).map_err(jni_err)?;
         let out = env
-            .call_static_method(&class, "transform", "(Landroid/content/Context;ILjava/lang/String;[B)[B", &[JObject::from(ctx).into(), JValue::Int(mode), JObject::from(alias).into(), JObject::from(array).into()])
+            .call_static_method(
+                &class,
+                "transform",
+                "(Landroid/content/Context;ILjava/lang/String;[B)[B",
+                &[JValue::Object(&ctx), JValue::Int(mode), JValue::Object(&alias), JValue::Object(&array)],
+            )
             .map_err(jni_err)?
             .l()
             .map_err(jni_err)?;
-        let len = env.get_array_length(&out).map_err(jni_err)? as usize;
+        let bytes = jni::objects::JByteArray::from(out);
+        let len = env.get_array_length(&bytes).map_err(jni_err)? as usize;
         let mut buf = vec![0i8; len];
-        env.get_byte_array_region(JObject::from(out), 0, &mut buf).map_err(jni_err)?;
+        env.get_byte_array_region(&bytes, 0, &mut buf).map_err(jni_err)?;
         Ok(buf.into_iter().map(|b| b as u8).collect())
-    }
-
-    /// `SessionVault.context()` caches the Application context the Kotlin side registered at startup.
-    fn context(env: &mut JNIEnv) -> Result<JObject<'_>, KeystoreError> {
-        let jni_err = |e: jni::errors::Error| KeystoreError::Jni(e.to_string());
-        let class = env.find_class(CLASS).map_err(jni_err)?;
-        env.call_static_method(&class, "context", "()Landroid/content/Context;", &[]).map_err(jni_err)?.l().map_err(jni_err)
     }
 
     pub fn encrypt(alias: &str, plaintext: &[u8]) -> Result<Vec<u8>, KeystoreError> {
@@ -88,8 +92,6 @@ pub fn encrypt(_alias: &str, plaintext: &[u8]) -> Result<Vec<u8>, KeystoreError>
 pub fn decrypt(_alias: &str, ciphertext: &[u8]) -> Result<Vec<u8>, KeystoreError> {
     Ok(ciphertext.to_vec())
 }
-
-pub const SESSION_ALIAS: &str = "io.twodb.inkeep.session";
 
 pub fn seal(plaintext: &[u8]) -> Result<Sealed, KeystoreError> {
     let packed = encrypt(SESSION_ALIAS, plaintext)?;

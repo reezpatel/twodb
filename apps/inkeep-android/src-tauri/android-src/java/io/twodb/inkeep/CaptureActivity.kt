@@ -2,7 +2,7 @@ package io.twodb.inkeep
 
 import android.Manifest
 import android.app.Activity
-import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
@@ -118,10 +118,10 @@ class CaptureActivity : Activity() {
             finishWithError("Screenshot cancelled")
             return
         }
-        runProjection(data)
+        runProjection(resultCode, data)
     }
 
-    private fun runProjection(data: Intent) {
+    private fun runProjection(resultCode: Int, data: Intent) {
         val metrics = resources.displayMetrics
         val width = max(1, metrics.widthPixels)
         val height = max(1, metrics.heightPixels)
@@ -146,7 +146,7 @@ class CaptureActivity : Activity() {
             }
             stopProjection()
         }, handler)
-        val mp = (getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).getMediaProjection(resultCode, data)
+        val mp = (getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).getMediaProjection(resultCode, data) ?: return finishWithError("Could not start screen capture")
         projection = mp
         virtualDisplay = mp.createVirtualDisplay("inkeep-capture", width, height, density, android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, handler)
     }

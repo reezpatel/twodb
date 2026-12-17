@@ -86,7 +86,13 @@ async fn default_board(client: &Client) -> Result<(String, String), CaptureError
 }
 
 async fn board_name_of(client: &Client, id: &str) -> String {
-    client.boards().await.ok().and_then(|b| b.as_array().cloned().unwrap_or_default()).iter().find(|b| b.get("id").and_then(Value::as_str) == Some(id)).and_then(|b| b.get("name").and_then(Value::as_str)).unwrap_or("").to_string()
+    let Ok(boards) = client.boards().await else { return String::new() };
+    let Some(list) = boards.as_array() else { return String::new() };
+    list.iter()
+        .find(|b| b.get("id").and_then(Value::as_str) == Some(id))
+        .and_then(|b| b.get("name").and_then(Value::as_str))
+        .unwrap_or("")
+        .to_string()
 }
 
 /// `YYYY-MM-DD HH:MM` in local time without pulling in chrono: std has no local formatting, so we use

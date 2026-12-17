@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Inkeep" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-    </style>
-    <!-- Headless activities (capture, share hand-off, shortcut creator): fully translucent, no dim. -->
-    <style name="Theme.Inkeep.Translucent" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <!-- Headless activities (capture, share hand-off, shortcut creator): fully translucent, no dim,
+         no animation, so the user's previous app stays exactly where it was. -->
+    <style name="Theme.Inkeep.Translucent" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>

@@ -17,15 +17,16 @@
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-deep-link": "^2.4.0",
+    "@tauri-apps/plugin-fs": "^2.4.0",
     "@tauri-apps/plugin-http": "^2.10.0",
+    "@tauri-apps/plugin-log": "^2.7.0",
     "@tauri-apps/plugin-opener": "^2.5.0",
     "@tauri-apps/plugin-store": "^2.3.0",
     "@twodb/blocks": "workspace:*",
     "lucide-react": "^1.29.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "ulid": "^3.0.2",
-    "@tauri-apps/plugin-fs": "^2.4.0"
+    "ulid": "^3.0.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

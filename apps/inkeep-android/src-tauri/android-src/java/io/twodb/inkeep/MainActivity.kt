@@ -12,6 +12,8 @@ import androidx.activity.enableEdgeToEdge
 class MainActivity : TauriActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
+        // Debug builds: expose the WebView to chrome://inspect / adb forward for on-device debugging.
+        if (BuildConfig.DEBUG) android.webkit.WebView.setWebContentsDebuggingEnabled(true)
         super.onCreate(savedInstanceState)
         NativeBridge.install(applicationContext)
         SessionVault.install(applicationContext)
@@ -24,6 +26,17 @@ class MainActivity : TauriActivity() {
         intent.getParcelableArrayListExtra<Bundle>(EXTRA_SHARE_PAYLOADS)?.let { pendingShare = it }
         intent.data?.let { emitDeepLink(it.toString()) }
         flushPendingShare()
+    }
+
+    override fun onWebViewCreate(webView: android.webkit.WebView) {
+        // Observed on ColorOS 17 / SDK 37: the content view wry sets can end up detached, leaving an
+        // empty AppCompat `content` frame. Re-attach here; idempotent when the first attach worked.
+        val content = findViewById<android.view.ViewGroup>(android.R.id.content) ?: return
+        if (webView.parent !== content) {
+            (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+            content.removeAllViews()
+            content.addView(webView, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+        }
     }
 
     override fun onResume() {

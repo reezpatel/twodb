@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { listen } from "@tauri-apps/api/event";
+import { diag } from "./lib/diag";
 import { AppProvider, useApp } from "./state/AppProvider";
 import { Toaster } from "@twodb/blocks";
 import { BoardsPage } from "./pages/BoardsPage";
@@ -61,7 +62,11 @@ function Shell() {
     setBootUrl(null);
   }, [bootUrl, setPendingShare]);
 
-  if (!booted) return null;
+  if (!booted) {
+    void diag(`shell: waiting for boot (session=${session ? "set" : "none"})`);
+    return null;
+  }
+  void diag(`shell: booted session=${session ? "yes" : "no"}`);
   if (!session) return <SignInPage />;
 
   return (

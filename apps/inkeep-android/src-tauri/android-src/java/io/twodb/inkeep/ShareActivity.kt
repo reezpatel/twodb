@@ -43,9 +43,10 @@ class ShareActivity : Activity() {
             finish()
             return
         }
+        val bundles = ArrayList<Bundle>(payloads.map { it.toBundle() })
         val target = Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .putExtra(MainActivity.EXTRA_SHARE_PAYLOADS, payloads.map { it.toBundle() })
+            .putParcelableArrayListExtra(MainActivity.EXTRA_SHARE_PAYLOADS, bundles)
         startActivity(target)
         finish()
         overridePendingTransition(0, 0)

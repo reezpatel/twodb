@@ -90,7 +90,7 @@ impl Client {
         self.call(
             reqwest::Method::POST,
             "pins",
-            Some(&Body { board_id, media_base64, content_type, title, note }),
+            Some(&Body { board_id, media_base64, media_content_type: content_type, title, note }),
         )
         .await
     }
