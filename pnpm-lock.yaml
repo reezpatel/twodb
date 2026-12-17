@@ -341,6 +341,9 @@ importers:
       '@tauri-apps/plugin-http':
         specifier: ^2.10.0
         version: 2.10.0
+      '@tauri-apps/plugin-log':
+        specifier: ^2.7.0
+        version: 2.10.2
       '@tauri-apps/plugin-opener':
         specifier: ^2.5.0
         version: 2.7.3
@@ -6633,6 +6636,9 @@ packages:
   '@tauri-apps/plugin-http@2.10.0':
     resolution: {integrity: sha512-lC6LnFUwwfbxKX6Hd+T0AlCozvHdchuleB9Nze/hhtH9ByUplAK/1rgOvxGtbc7yeCaOD8hq9YsdPKItTZJo9g==}
 
+  '@tauri-apps/plugin-log@2.10.2':
+    resolution: {integrity: sha512-Vx6uLv9GIqzrnze3poz1LThP1dFi7PHkOVesVewlT8zhYiVFhF7lQIIGXgjh5qtUUUNTzC9/Cv1DiRcSyxI/Mw==}
+
   '@tauri-apps/plugin-notification@2.8.1':
     resolution: {integrity: sha512-B+OCJv17XCFQxAhe2+fn2bHqQ1fz/hGnYHeT++yv8+q0daOH5o1ghX7MmxWgoGFp7POaNn4UMONclHeZn65mJA==}
 
@@ -11984,6 +11990,10 @@ snapshots:
       '@tauri-apps/api': 2.13.0
 
   '@tauri-apps/plugin-http@2.10.0':
+    dependencies:
+      '@tauri-apps/api': 2.13.0
+
+  '@tauri-apps/plugin-log@2.10.2':
     dependencies:
       '@tauri-apps/api': 2.13.0
 
