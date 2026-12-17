@@ -13,18 +13,20 @@ const decode = (method: string, payload: unknown) =>
     Effect.mapError((e) => (e instanceof HostError ? e : error("decode_failed", `decode ${method} failed`))),
   );
 
-/** The space Zia belongs to: explicit input, else the first selected Space of the caller. */
+/** The space a Zia call is for: required, and it must be inside the caller's selected Spaces. */
 const spaceOf = (body: Record<string, unknown>) =>
-  Effect.map(CurrentInvocation, (inv) => {
-    if (typeof body.spaceId === "string" && body.spaceId) return body.spaceId;
-    const filter = inv.actor.spaceFilter;
-    return filter.kind === "all" ? undefined : filter.ids[0];
+  Effect.gen(function* () {
+    const spaceId = typeof body.spaceId === "string" ? body.spaceId : "";
+    if (!spaceId) return yield* Effect.fail(error("invalid_input", "spaceId is required"));
+    const filter = (yield* CurrentInvocation).actor.spaceFilter;
+    if (filter.kind !== "all" && !filter.ids.includes(spaceId)) return yield* Effect.fail(error("space_forbidden", "Space is not selected"));
+    return spaceId;
   });
 
 const ensureSession = (body: Record<string, unknown>) =>
   Effect.gen(function* () {
     const spaceId = yield* spaceOf(body);
-    return (yield* decode("zia.session.ensure", spaceId ? { spaceId } : {})) as { id: string };
+    return (yield* decode("zia.session.ensure", { spaceId })) as { id: string };
   });
 
 export const handlers = {

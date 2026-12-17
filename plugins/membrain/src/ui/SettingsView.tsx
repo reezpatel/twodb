@@ -17,7 +17,7 @@ export function SettingsView({ client }: { client: Client }) {
         setModels(o.models ?? []);
         setRunners(o.runners ?? []);
       },
-      () => undefined,
+      (e: Error) => setStatus({ tone: "danger", text: `Could not load models/runners: ${e.message}` }),
     );
   }, [client]);
 
