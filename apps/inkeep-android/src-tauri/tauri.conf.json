@@ -1,0 +1,57 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Inkeep",
+  "version": "0.1.0",
+  "identifier": "io.twodb.inkeep",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https: ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/icon.png"
+    ]
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "inkeep"
+        ]
+      },
+      "mobile": [
+        {
+          "host": "auth",
+          "scheme": "inkeep"
+        },
+        {
+          "host": "capture",
+          "scheme": "inkeep"
+        }
+      ]
+    },
+    "http": {
+      "scope": [
+        "https://*",
+        "http://localhost:*",
+        "http://127.0.0.1:*"
+      ]
+    },
+    "fs": {
+      "scope": [
+        "$CACHE/**",
+        "$APPDATA/**"
+      ]
+    }
+  }
+}

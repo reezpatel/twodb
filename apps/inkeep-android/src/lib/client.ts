@@ -1,0 +1,124 @@
+// Gateway client. Every request carries `Authorization: Bearer <apiKey>` against
+// `<base>/apps/inkeep/<path>` (the plugin's `http.routes`). A 401/403 means the key is gone: the
+// session is cleared and the app returns to sign-in. Assets (pin images / favicons) are fetched
+// through the same client and turned into blob URLs — a plain <img src> cannot send the header.
+import { fetch } from "@tauri-apps/plugin-http";
+import { ulid } from "ulid";
+import type { Board, Bookmark, BookmarkFolder, MetadataPreview, Pin, PushOp, PushResult, Session, Settings, SyncChanges } from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export interface Transport {
+  session: Session;
+  onUnauthorized: () => void;
+}
+
+let transport: Transport | null = null;
+export function setTransport(next: Transport | null) {
+  transport = next;
+}
+
+export async function rawFetch(path: string, init: { method?: string; body?: unknown } = {}): Promise<Response> {
+  if (!transport) throw new ApiError(0, "not_signed_in", "Sign in to Inkeep first");
+  const { session, onUnauthorized } = transport;
+  const base = session.base.replace(/\/+$/, "");
+  const method = init.method ?? "GET";
+  const res = await fetch(`${base}/apps/inkeep/${path.replace(/^\/+/, "")}`, {
+    method,
+    headers: { authorization: `Bearer ${session.apiKey}`, ...(init.body !== undefined ? { "content-type": "application/json" } : {}) },
+    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    connectTimeout: 15_000,
+  });
+  if (res.status === 401 || res.status === 403) onUnauthorized();
+  return res;
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await rawFetch(path, { method, body });
+  if (!res.ok) {
+    let code = `http_${res.status}`;
+    let message = res.statusText || "Request failed";
+    try {
+      const j = (await res.json()) as { code?: string; message?: string; error?: string };
+      code = j.code ?? j.error ?? code;
+      message = j.message ?? j.error ?? message;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(res.status, code, message);
+  }
+  return (await res.json()) as T;
+}
+
+/** Fetch a binary asset with the API key and return a blob: URL (revoke when done). */
+export async function assetUrl(path: string): Promise<string | null> {
+  try {
+    const res = await rawFetch(path);
+    if (!res.ok) return null;
+    return URL.createObjectURL(await res.blob());
+  } catch {
+    return null;
+  }
+}
+
+const enc = encodeURIComponent;
+
+export const api = {
+  // boards
+  listBoards: () => call<Board[]>("GET", "boards"),
+  createBoard: (input: { name: string; description?: string }) => call<Board>("POST", "boards", input),
+  updateBoard: (id: string, patch: { name?: string; description?: string | null; spaceId?: string | null }) => call<Board>("PATCH", `boards/${enc(id)}`, patch),
+  deleteBoard: (id: string) => call<{ ok: true }>("DELETE", `boards/${enc(id)}`),
+
+  // pins
+  listPins: (boardId?: string, tag?: string) => call<Pin[]>("GET", `pins?${new URLSearchParams({ ...(boardId ? { boardId } : {}), ...(tag ? { tag } : {}) })}`),
+  getPin: (id: string) => call<Pin>("GET", `pins/${enc(id)}`),
+  createPin: (input: { boardId: string; url?: string | null; note?: string; title?: string; mediaBase64?: string; mediaContentType?: string; tags?: string[] }) => call<Pin>("POST", "pins", input),
+  updatePin: (id: string, patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; url?: string; tags?: string[] }) => call<Pin>("PATCH", `pins/${enc(id)}`, patch),
+  refreshPin: (id: string) => call<Pin>("POST", `pins/${enc(id)}/refresh`),
+  deletePin: (id: string) => call<{ ok: true }>("DELETE", `pins/${enc(id)}`),
+  listTags: () => call<{ tag: string; count: number }[]>("GET", "tags"),
+
+  // settings + share
+  getSettings: () => call<Settings>("GET", "settings"),
+  updateSettings: (defaultBoardId: string | null) => call<Settings>("PATCH", "settings", { defaultBoardId }),
+  shareSave: (input: { url: string; note?: string }) => call<Pin>("POST", "share", input),
+  previewMetadata: async (url: string) => {
+    try {
+      return await call<MetadataPreview>("POST", "metadata/preview", { url });
+    } catch (cause) {
+      const message = cause instanceof ApiError && cause.code !== "fetch_failed" ? cause.message : "Could not fetch that URL";
+      throw new ApiError(400, "fetch_failed", message);
+    }
+  },
+
+  // bookmark folders
+  listBookmarkFolders: () => call<BookmarkFolder[]>("GET", "bookmark-folders"),
+  createBookmarkFolder: (input: { name: string; parentId?: string | null }) => call<BookmarkFolder>("POST", "folders", input),
+  updateBookmarkFolder: (id: string, patch: { name?: string; parentId?: string | null }) => call<BookmarkFolder>("PATCH", `folders/${enc(id)}`, patch),
+  moveBookmarkFolder: (id: string, parentId: string | null, position: number) => call<BookmarkFolder>("POST", `folders/${enc(id)}/move`, { parentId, position }),
+  deleteBookmarkFolder: (id: string) => call<{ ok: true }>("DELETE", `folders/${enc(id)}`),
+
+  // bookmarks
+  listBookmarks: (folderId?: string) => call<Bookmark[]>("GET", `bookmarks${folderId ? `?folderId=${enc(folderId)}` : ""}`),
+  createBookmark: (input: { folderId?: string | null; url: string; title?: string; description?: string }) => call<Bookmark>("POST", "bookmarks", input),
+  updateBookmark: (id: string, patch: { folderId?: string | null; url?: string; title?: string | null; description?: string | null }) => call<Bookmark>("PATCH", `bookmarks/${enc(id)}`, patch),
+  deleteBookmark: (id: string) => call<{ ok: true }>("DELETE", `bookmarks/${enc(id)}`),
+
+  // sync
+  changes: (since: number) => call<SyncChanges>("GET", `sync/changes?since=${Math.max(0, Math.floor(since))}`),
+  push: (ops: PushOp[]) => call<PushResult>("POST", "sync/push", { ops }),
+  restoreDeleted: (input: { bookmarkIds?: string[]; folderIds?: string[] }) => call<{ restored: number }>("POST", "sync/deleted/restore", input),
+  purgeDeleted: (input: { bookmarkIds?: string[]; folderIds?: string[] }) => call<{ purged: number }>("POST", "sync/deleted/purge", input),
+};
+
+export const newId = () => ulid();
+

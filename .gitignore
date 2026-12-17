@@ -41,3 +41,12 @@ apps/two-runner/two-vm-agent
 # Inkeep browser extension release artifacts (CI uploads these to GitHub Releases)
 extension/*.zip
 extension/*.sha256
+
+# Tauri (Android app) build output
+apps/inkeep-android/dist/
+apps/inkeep-android/src-tauri/target/
+apps/inkeep-android/src-tauri/gen/schemas/
+apps/inkeep-android/src-tauri/gen/android/.gradle/
+apps/inkeep-android/src-tauri/gen/android/**/build/
+apps/inkeep-android/src-tauri/gen/android/local.properties
+apps/inkeep-android/src-tauri/gen/android/.idea/

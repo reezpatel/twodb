@@ -1,0 +1,112 @@
+// Global app state: session, navigation, toasts. One holding hook (`useApp`) that pages consume.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { sessionClear, sessionGet, sessionSave } from "../lib/auth";
+import { setTransport } from "../lib/client";
+import type { Session } from "../lib/types";
+import type { ToastData, ToastTone } from "@twodb/blocks";
+
+export type Page = { kind: "boards" } | { kind: "board"; boardId: string; boardName: string } | { kind: "bookmarks"; folderId?: string } | { kind: "settings" };
+
+interface AppState {
+  booted: boolean;
+  session: Session | null;
+  signIn: (session: Session) => Promise<void>;
+  signOut: () => Promise<void>;
+  page: Page;
+  navigate: (page: Page) => void;
+  back: () => void;
+  canGoBack: boolean;
+  toast: (message: ReactNode, tone?: ToastTone, action?: ToastData["action"]) => void;
+  toasts: ToastData[];
+  dismissToast: (id: ToastData["id"]) => void;
+  /** Bumped after a share/capture saved something so lists refresh. */
+  dataVersion: number;
+  bumpData: () => void;
+  /** Pending share payload delivered by the native ShareActivity, consumed once by the shell. */
+  pendingShare: PendingShare | null;
+  setPendingShare: (share: PendingShare | null) => void;
+}
+
+/**
+ * Work handed to the UI by native entry points, consumed once by <ShareReceiver/>:
+ * - `text`  — Android share sheet (url or arbitrary text) → pin on the default board
+ * - `image` — Android share sheet (image) or a finished screenshot → image pin
+ * - `capture` — SnapKeyMap opened `inkeep://capture` → run the native capture flow
+ */
+export interface PendingShare {
+  kind: "text" | "image" | "capture";
+  text?: string;
+  /** Local file path (image), or a `content://` URI the native side already copied to cache. */
+  path?: string;
+  mimeType?: string;
+  /** Destination override (share target board picker); default board when absent. */
+  boardId?: string | null;
+}
+
+const Ctx = createContext<AppState | null>(null);
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [booted, setBooted] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [history, setHistory] = useState<Page[]>([{ kind: "boards" }]);
+  const [toasts, setToasts] = useState<ToastData[]>([]);
+  const [dataVersion, setDataVersion] = useState(0);
+  const [pendingShare, setPendingShare] = useState<PendingShare | null>(null);
+  const counter = useRef(0);
+
+  useEffect(() => {
+    sessionGet()
+      .then((s) => setSession(s))
+      .catch(() => setSession(null))
+      .finally(() => setBooted(true));
+  }, []);
+
+  // Keep the gateway transport in sync with the session; a 401 from anywhere signs the user out.
+  useEffect(() => {
+    setTransport(session ? { session, onUnauthorized: () => void signOut() } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
+
+  const dismissToast = useCallback((id: ToastData["id"]) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+  const toast = useCallback(
+    (message: ReactNode, tone: ToastTone = "info", action?: ToastData["action"]) => {
+      const id = ++counter.current;
+      setToasts((t) => [...t.slice(-2), { id, message, tone, action }]);
+      window.setTimeout(() => dismissToast(id), tone === "error" ? 6000 : 3500);
+    },
+    [dismissToast],
+  );
+
+  const signIn = useCallback(async (next: Session) => {
+    await sessionSave(next);
+    setSession(next);
+    setHistory([{ kind: "boards" }]);
+  }, []);
+
+  const signOut = useCallback(async () => {
+    try {
+      await sessionClear();
+    } finally {
+      setSession(null);
+      setPendingShare(null);
+    }
+  }, []);
+
+  const navigate = useCallback((page: Page) => setHistory((h) => [...h, page]), []);
+  const back = useCallback(() => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h)), []);
+  const bumpData = useCallback(() => setDataVersion((v) => v + 1), []);
+
+  const value = useMemo<AppState>(
+    () => ({ booted, session, signIn, signOut, page: history[history.length - 1]!, navigate, back, canGoBack: history.length > 1, toast, toasts, dismissToast, dataVersion, bumpData, pendingShare, setPendingShare }),
+    [booted, session, signIn, signOut, history, navigate, back, toast, toasts, dismissToast, dataVersion, bumpData, pendingShare],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useApp(): AppState {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useApp must be used inside <AppProvider>");
+  return v;
+}
+
