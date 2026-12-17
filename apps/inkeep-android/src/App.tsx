@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { getCurrent } from "@tauri-apps/plugin-deep-link";
+import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
+import { listen } from "@tauri-apps/api/event";
 import { AppProvider, useApp } from "./state/AppProvider";
 import { Toaster } from "@twodb/blocks";
 import { BoardsPage } from "./pages/BoardsPage";
@@ -29,6 +30,25 @@ function Shell() {
       .then((urls) => setBootUrl(urls?.[0] ?? null))
       .catch(() => setBootUrl(null));
   }, []);
+
+  // Share sheet payloads and capture requests arrive as Tauri events from the native side
+  // (ShareActivity / MainActivity hand-off). Deep links (`inkeep://capture`) arrive via onOpenUrl.
+  useEffect(() => {
+    const stops: Array<() => void> = [];
+    listen<unknown>("inkeep://share", (e) => {
+      const p = e.payload as { kind?: string; text?: string; path?: string; mimeType?: string };
+      if (p?.kind) setPendingShare({ kind: p.kind as "text" | "image", text: p.text ?? undefined, path: p.path ?? undefined, mimeType: p.mimeType ?? undefined });
+    })
+      .then((f) => stops.push(f))
+      .catch(() => undefined);
+    onOpenUrl((urls) => {
+      const hit = urls.find((u) => u.startsWith("inkeep://capture"));
+      if (hit) setPendingShare({ kind: "capture" });
+    })
+      .then((f) => stops.push(f))
+      .catch(() => undefined);
+    return () => stops.forEach((f) => f());
+  }, [setPendingShare]);
 
   useEffect(() => {
     if (!bootUrl) return;

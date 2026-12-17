@@ -1,0 +1,47 @@
+package io.twodb.inkeep
+
+/**
+ * Entry points exported by the Rust core (`src-tauri/src/native.rs`), available once Tauri's setup
+ * hook has run. Kotlin calls [nativeCapturePin] which runs the upload on a Rust async task and
+ * reports back on the main thread via [complete].
+ */
+object RustBridge {
+    @Volatile
+    private var ready = false
+
+    /** Called from Rust when the core (and its AppHandle) is ready. */
+    @JvmStatic
+    fun markReady() {
+        ready = true
+    }
+
+    @JvmStatic
+    fun available(): Boolean = ready
+
+    /**
+     * Implemented in Rust. Blocks are avoided: Rust spawns the upload and returns immediately, then
+     * calls [complete] with the outcome.
+     */
+    @JvmStatic
+    external fun nativeCapturePin(id: Int, path: String, boardId: String?): Unit
+
+    /** Emit a Tauri event to the WebView (used for share payloads and deep links). */
+    @JvmStatic
+    external fun emit(event: String, payloadJson: String): Unit
+
+    private var pending: MutableMap<Int, (Boolean, String) -> Unit> = mutableMapOf()
+    private var nextId = 1
+
+    fun capturePin(path: String, boardId: String?, done: (Boolean, String) -> Unit) {
+        val id = synchronized(pending) { nextId++ }
+        synchronized(pending) { pending[id] = done }
+        nativeCapturePin(id, path, boardId)
+    }
+
+    /** Called from Rust with the result for `id`. */
+    @JvmStatic
+    fun complete(id: Int, ok: Boolean, message: String) {
+        val cb = synchronized(pending) { pending.remove(id) }
+        android.os.Handler(android.os.Looper.getMainLooper()).post { cb?.invoke(ok, message) }
+    }
+}

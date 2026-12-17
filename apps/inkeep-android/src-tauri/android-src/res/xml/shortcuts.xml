@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static launcher shortcuts (long-press the app icon). The same action is also offered to
+     shortcut pickers through ShortcutCreatorActivity, which is what SnapKeyMap uses. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="pin_screenshot"
+        android:shortcutLongLabel="@string/shortcut_pin_screenshot_long"
+        android:shortcutShortLabel="@string/shortcut_pin_screenshot">
+        <intent
+            android:action="io.twodb.inkeep.action.CAPTURE"
+            android:name="io.twodb.inkeep.CaptureActivity"
+            android:targetClass="io.twodb.inkeep.CaptureActivity"
+            android:targetPackage="io.twodb.inkeep" />
+    </shortcut>
+</shortcuts>

@@ -34,7 +34,10 @@ pub struct CaptureOutcome {
 }
 
 pub async fn pin_screenshot(app: tauri::AppHandle, path: String, board_id: Option<String>) -> Result<CaptureOutcome, CaptureError> {
-    let sess = session::load(&app)?;
+    let sess = session::load(&app).map_err(|e| match e {
+        session::SessionError::Missing => CaptureError::NotSignedIn,
+        other => CaptureError::Session(other),
+    })?;
     let client = Client::new(&sess);
 
     // Read + encode before touching the network so an unreadable file fails fast (the UI can retry).

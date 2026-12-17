@@ -70,6 +70,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_fs::init())
+        .setup(|app| {
+            native::on_ready(app.handle());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![pkce_pair, session_get, session_save, session_clear, capture_pin, native::native_status, native::open_accessibility_settings_cmd, native::start_capture_cmd])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
