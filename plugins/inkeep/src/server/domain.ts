@@ -277,3 +277,27 @@ export class SyncPurgeInput extends Schema.Class<SyncPurgeInput>("SyncPurgeInput
   bookmarkIds: Schema.optional(IdList),
   folderIds: Schema.optional(IdList),
 }) {}
+
+// ---------------------------------------------------------------------------
+// HTTP path parameters.
+// ---------------------------------------------------------------------------
+
+/**
+ * Route `/x/<id>`: the gateway injects the wildcard segment as `param` (it is applied last, so it
+ * takes precedence over body/query fields and a client cannot smuggle a different id). RPC callers
+ * (`plugin.invoke`, the console UI) pass `id` directly, so both shapes are accepted and the route
+ * value wins. The mapped object is then validated by the wrapped input schema, so every constraint
+ * of the original input (required fields, lengths, unions) still applies.
+ * Usage: `decode(D.withParam(D.GetPinInput), input)`.
+ */
+export const withParam = <A extends { id: string }, I extends Record<string, unknown>>(
+  schema: Schema.Schema<A, I, never> & { readonly fields: Schema.Struct.Fields },
+): Schema.Schema<A, Record<string, unknown>, never> => {
+  const from = Schema.Struct({ ...schema.fields, id: Schema.optional(Schema.String), param: Schema.optional(Schema.String) });
+  const decodeInner = Schema.decodeUnknownSync(schema);
+  return Schema.transform(from, Schema.Any as Schema.Schema<A>, {
+    strict: false,
+    decode: ({ param, id, ...rest }: Record<string, unknown>) => decodeInner({ ...rest, id: param ?? id } as unknown as I),
+    encode: (a: A) => a as unknown as Record<string, unknown>,
+  }) as unknown as Schema.Schema<A, Record<string, unknown>, never>;
+};

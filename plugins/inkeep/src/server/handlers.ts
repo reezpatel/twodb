@@ -81,7 +81,7 @@ export const handlers = {
   "boards.update": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        const body = yield* decode(D.UpdateBoardInput, input);
+        const body = yield* decode(D.withParam(D.UpdateBoardInput), input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         const spaceId = body.spaceId !== undefined && body.spaceId !== null ? yield* requireSpace(body.spaceId) : body.spaceId;
         if (body.name !== undefined && !body.name.trim()) return yield* badRequest("invalid_input", "name cannot be empty");
@@ -98,7 +98,7 @@ export const handlers = {
   "boards.delete": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        const body = yield* decode(D.DeleteBoardInput, input);
+        const body = yield* decode(D.withParam(D.DeleteBoardInput), input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         if (!(yield* repo.deleteBoard(sql, sc, body.id))) return yield* notFound();
         return ok;
@@ -165,7 +165,7 @@ export const handlers = {
   "pins.get": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        const body = yield* decode(D.GetPinInput, input);
+        const body = yield* decode(D.withParam(D.GetPinInput), input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         const pin = yield* repo.getPin(sql, sc, body.id);
         if (!pin) return yield* notFound();
@@ -176,7 +176,7 @@ export const handlers = {
   "pins.update": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        const body = yield* decode(D.UpdatePinInput, input);
+        const body = yield* decode(D.withParam(D.UpdatePinInput), input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         const existing = yield* repo.getPin(sql, sc, body.id);
         if (!existing) return yield* notFound();
@@ -203,7 +203,7 @@ export const handlers = {
   "pins.refresh": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        const body = yield* decode(D.RefreshPinInput, input);
+        const body = yield* decode(D.withParam(D.RefreshPinInput), input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         const pin = yield* repo.getPin(sql, sc, body.id);
         if (!pin) return yield* notFound();
@@ -216,7 +216,7 @@ export const handlers = {
   "pins.delete": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        const body = yield* decode(D.DeletePinInput, input);
+        const body = yield* decode(D.withParam(D.DeletePinInput), input);
         const [sql, sc, client] = yield* Effect.all([PluginDatabase, scope, PluginClient]);
         const pin = yield* repo.getPin(sql, sc, body.id);
         if (!pin) return yield* notFound();
@@ -320,7 +320,7 @@ export const handlers = {
   "folders.update": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        const body = yield* decode(D.UpdateFolderInput, input);
+        const body = yield* decode(D.withParam(D.UpdateFolderInput), input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         const existing = yield* repo.getFolder(sql, sc, body.id);
         if (!existing || existing.system_kind) return yield* notFound();
@@ -344,7 +344,7 @@ export const handlers = {
   "folders.move": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        const body = yield* decode(D.MoveFolderInput, input);
+        const body = yield* decode(D.withParam(D.MoveFolderInput), input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         const existing = yield* repo.getFolder(sql, sc, body.id);
         if (!existing || existing.system_kind) return yield* notFound();
@@ -365,7 +365,7 @@ export const handlers = {
   "folders.delete": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        const body = yield* decode(D.DeleteFolderInput, input);
+        const body = yield* decode(D.withParam(D.DeleteFolderInput), input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         const existing = yield* repo.getFolder(sql, sc, body.id);
         if (!existing) return yield* notFound();
@@ -434,7 +434,7 @@ export const handlers = {
   "bookmarks.update": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        const body = yield* decode(D.UpdateBookmarkInput, input);
+        const body = yield* decode(D.withParam(D.UpdateBookmarkInput), input);
         const [sql, sc, client] = yield* Effect.all([PluginDatabase, scope, PluginClient]);
         const existing = yield* repo.getBookmark(sql, sc, body.id);
         if (!existing) return yield* notFound();
@@ -471,7 +471,7 @@ export const handlers = {
   "bookmarks.delete": (input: unknown) =>
     safe(
       Effect.gen(function* () {
-        const body = yield* decode(D.DeleteBookmarkInput, input);
+        const body = yield* decode(D.withParam(D.DeleteBookmarkInput), input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         const bm = yield* repo.getBookmark(sql, sc, body.id);
         if (!bm) return yield* notFound();

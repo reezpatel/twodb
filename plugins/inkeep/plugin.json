@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "inkeep",
   "name": "Inkeep",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Pinterest-style pin boards + bookmark manager: save links (metadata fetched and stored server-side), tag, and two-way browser bookmark sync",
   "trust": "internal",
   "protocol": {
@@ -733,6 +733,1684 @@
                 "application/json": {
                   "schema": {
                     "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/boards",
+        "rpc": "boards.create",
+        "description": "Create a board; `spaceId` is optional (workspace-wide when omitted).",
+        "openapi": {
+          "operationId": "createInkeepBoard",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "spaceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The created board.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "spaceId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "pinCount": {
+                        "type": "integer"
+                      },
+                      "createdBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "pinCount",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/boards/*",
+        "rpc": "boards.update",
+        "description": "Rename a board, edit its description, or move it to a Space; only fields present change.",
+        "openapi": {
+          "operationId": "updateInkeepBoard",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "description": "Board id.",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": false,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "spaceId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The updated board.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "spaceId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "pinCount": {
+                        "type": "integer"
+                      },
+                      "createdBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "pinCount",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/boards/*",
+        "rpc": "boards.delete",
+        "description": "Delete a board and all of its pins (cascade).",
+        "openapi": {
+          "operationId": "deleteInkeepBoard",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "description": "Board id.",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Deletion confirmed.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "ok"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/pins",
+        "rpc": "pins.list",
+        "description": "Pins, newest first; `boardId` scopes to one board, `tag` filters by one tag.",
+        "openapi": {
+          "operationId": "listInkeepPins",
+          "parameters": [
+            {
+              "name": "boardId",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "tag",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Pins the caller can see.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "boardId": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "finalUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "siteName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "pending",
+                            "ok",
+                            "error"
+                          ]
+                        },
+                        "fetchError": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "fetchedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hasImage": {
+                          "type": "boolean"
+                        },
+                        "hasFavicon": {
+                          "type": "boolean"
+                        },
+                        "hasMedia": {
+                          "type": "boolean"
+                        },
+                        "mediaContentType": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "heroKind": {
+                          "enum": [
+                            "image",
+                            "video",
+                            "null"
+                          ]
+                        },
+                        "heroContentType": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tags": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "createdBy": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "boardId",
+                        "status",
+                        "tags",
+                        "createdAt"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/pins/*",
+        "rpc": "pins.get",
+        "description": "One pin by id.",
+        "openapi": {
+          "operationId": "getInkeepPin",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "description": "Pin id.",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "The pin.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "boardId": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "finalUrl": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "title": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "siteName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "pending",
+                          "ok",
+                          "error"
+                        ]
+                      },
+                      "fetchError": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "fetchedAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "hasImage": {
+                        "type": "boolean"
+                      },
+                      "hasFavicon": {
+                        "type": "boolean"
+                      },
+                      "hasMedia": {
+                        "type": "boolean"
+                      },
+                      "mediaContentType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "heroKind": {
+                        "enum": [
+                          "image",
+                          "video",
+                          "null"
+                        ]
+                      },
+                      "heroContentType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "tags": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "createdBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "boardId",
+                      "status",
+                      "tags",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/pins/*",
+        "rpc": "pins.update",
+        "description": "Edit a pin: move boards, override title/description, edit the note, change tags; only fields present change.",
+        "openapi": {
+          "operationId": "updateInkeepPin",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "description": "Pin id.",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": false,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "boardId": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The updated pin.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "boardId": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "finalUrl": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "title": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "siteName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "pending",
+                          "ok",
+                          "error"
+                        ]
+                      },
+                      "fetchError": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "fetchedAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "hasImage": {
+                        "type": "boolean"
+                      },
+                      "hasFavicon": {
+                        "type": "boolean"
+                      },
+                      "hasMedia": {
+                        "type": "boolean"
+                      },
+                      "mediaContentType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "heroKind": {
+                        "enum": [
+                          "image",
+                          "video",
+                          "null"
+                        ]
+                      },
+                      "heroContentType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "tags": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "createdBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "boardId",
+                      "status",
+                      "tags",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/pins/*/refresh",
+        "rpc": "pins.refresh",
+        "description": "Re-fetch a pin's metadata from its URL, overwriting title/description/image/favicon.",
+        "openapi": {
+          "operationId": "refreshInkeepPin",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "description": "Pin id.",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "The refreshed pin.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "boardId": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "finalUrl": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "title": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "siteName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "pending",
+                          "ok",
+                          "error"
+                        ]
+                      },
+                      "fetchError": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "fetchedAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "hasImage": {
+                        "type": "boolean"
+                      },
+                      "hasFavicon": {
+                        "type": "boolean"
+                      },
+                      "hasMedia": {
+                        "type": "boolean"
+                      },
+                      "mediaContentType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "heroKind": {
+                        "enum": [
+                          "image",
+                          "video",
+                          "null"
+                        ]
+                      },
+                      "heroContentType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "tags": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "createdBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "boardId",
+                      "status",
+                      "tags",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/pins/*",
+        "rpc": "pins.delete",
+        "description": "Remove a pin and its stored assets.",
+        "openapi": {
+          "operationId": "deleteInkeepPin",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "description": "Pin id.",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Deletion confirmed.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "ok"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/tags",
+        "rpc": "tags.list",
+        "description": "Distinct pin tags with counts, most-used first.",
+        "openapi": {
+          "operationId": "listInkeepTags",
+          "responses": {
+            "200": {
+              "description": "Tags.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tag": {
+                          "type": "string"
+                        },
+                        "count": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "tag",
+                        "count"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/metadata/preview",
+        "rpc": "metadata.preview",
+        "description": "Fetch a URL's metadata WITHOUT saving anything (title, description, site name, inline image/favicon data URIs).",
+        "openapi": {
+          "operationId": "previewInkeepUrl",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Metadata preview.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "const": true
+                      },
+                      "finalUrl": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "siteName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "imageDataUri": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "faviconDataUri": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "finalUrl"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/settings",
+        "rpc": "settings.update",
+        "description": "Set the workspace's default board (where shared links and screenshots land); `null` clears it.",
+        "openapi": {
+          "operationId": "updateInkeepSettings",
+          "requestBody": {
+            "required": false,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "defaultBoardId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The updated settings.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "defaultBoardId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/share",
+        "rpc": "share.save",
+        "description": "Save a shared URL straight into the workspace's configured default board (falls back to the first board, or a lazily-created 'Shared' board).",
+        "openapi": {
+          "operationId": "shareToInkeep",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The created pin; metadata is fetched server-side.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "boardId": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "finalUrl": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "title": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "siteName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "pending",
+                          "ok",
+                          "error"
+                        ]
+                      },
+                      "fetchError": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "fetchedAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "hasImage": {
+                        "type": "boolean"
+                      },
+                      "hasFavicon": {
+                        "type": "boolean"
+                      },
+                      "hasMedia": {
+                        "type": "boolean"
+                      },
+                      "mediaContentType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "heroKind": {
+                        "enum": [
+                          "image",
+                          "video",
+                          "null"
+                        ]
+                      },
+                      "heroContentType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "tags": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "createdBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "boardId",
+                      "status",
+                      "tags",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/folders",
+        "rpc": "folders.create",
+        "description": "Create a bookmark folder; `parentId` nests it under another folder.",
+        "openapi": {
+          "operationId": "createInkeepFolder",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "parentId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The created folder.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "parentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "position": {
+                        "type": "number"
+                      },
+                      "bookmarkCount": {
+                        "type": "integer"
+                      },
+                      "systemKind": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "parentId",
+                      "systemKind"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/folders/*",
+        "rpc": "folders.update",
+        "description": "Rename a folder or move it under a new parent (`parentId`, null = top level).",
+        "openapi": {
+          "operationId": "updateInkeepFolder",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "description": "Folder id.",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": false,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "parentId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The updated folder.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "parentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "position": {
+                        "type": "number"
+                      },
+                      "bookmarkCount": {
+                        "type": "integer"
+                      },
+                      "systemKind": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "parentId",
+                      "systemKind"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/folders/*/move",
+        "rpc": "folders.move",
+        "description": "Move a folder under a new parent and/or to a fractional `position` between its siblings.",
+        "openapi": {
+          "operationId": "moveInkeepFolder",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "description": "Folder id.",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "parentId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "position": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "position"
+                  ]
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The moved folder.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "parentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "position": {
+                        "type": "number"
+                      },
+                      "bookmarkCount": {
+                        "type": "integer"
+                      },
+                      "systemKind": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "parentId",
+                      "systemKind"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/folders/*",
+        "rpc": "folders.delete",
+        "description": "Soft-delete a folder into Deleted; deleting from inside Deleted purges it.",
+        "openapi": {
+          "operationId": "deleteInkeepFolder",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "description": "Folder id.",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Deletion confirmed.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "ok"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/bookmarks/*",
+        "rpc": "bookmarks.update",
+        "description": "Edit a bookmark: move folders, override title/description, or change the URL (re-fetches metadata); only fields present change.",
+        "openapi": {
+          "operationId": "updateInkeepBookmark",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "description": "Bookmark id.",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": false,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "folderId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "The updated bookmark.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "folderId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "url": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "hasFavicon": {
+                        "type": "boolean"
+                      },
+                      "createdBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "url",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/bookmarks/*",
+        "rpc": "bookmarks.delete",
+        "description": "Soft-delete a bookmark into the Deleted folder; deleting from inside Deleted purges it.",
+        "openapi": {
+          "operationId": "deleteInkeepBookmark",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "description": "Bookmark id.",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Deletion confirmed.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "ok"
+                    ]
                   }
                 }
               }
