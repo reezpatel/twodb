@@ -39,13 +39,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- Deep links: inkeep://auth (PKCE callback) and inkeep://capture (SnapKeyMap "Open a link"). -->
+            <!-- Deep link: inkeep://auth (PKCE sign-in callback). inkeep://capture is owned solely by
+                 CaptureActivity so a SnapKeyMap "Open a link" press never shows a chooser. -->
             <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="inkeep" android:host="auth" />
-                <data android:scheme="inkeep" android:host="capture" />
             </intent-filter>
             <!-- Launcher shortcuts (static) exposed to shortcut pickers, incl. SnapKeyMap "App shortcut…". -->
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />

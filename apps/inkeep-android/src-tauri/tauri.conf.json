@@ -10,7 +10,16 @@
     "beforeBuildCommand": "pnpm build"
   },
   "app": {
-    "windows": [],
+    "windows": [
+      {
+        "label": "main",
+        "title": "Inkeep",
+        "width": 420,
+        "height": 900,
+        "resizable": true,
+        "create": true
+      }
+    ],
     "security": {
       "csp": "default-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https: ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'"
     }
@@ -28,21 +37,7 @@
         "schemes": [
           "inkeep"
         ]
-      },
-      "mobile": [
-        {
-          "host": "auth",
-          "scheme": [
-            "inkeep"
-          ]
-        },
-        {
-          "host": "capture",
-          "scheme": [
-            "inkeep"
-          ]
-        }
-      ]
+      }
     }
   }
 }
