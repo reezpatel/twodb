@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { get, qs } from "./api";
+import { get, post, qs } from "./api";
 import { useTactickHost } from "./host";
 import type * as T from "./types";
 
@@ -9,6 +9,10 @@ export const K = {
   board: (prefix: string) => ["tactick", "board", prefix] as const,
   config: (prefix: string) => ["tactick", "config", prefix] as const,
   tickets: (prefix: string, params: unknown) => ["tactick", "tickets", prefix, params] as const,
+  smart: (smart: T.SmartList, spaceIds?: string[]) => ["tactick", "smart", smart, spaceIds ?? []] as const,
+  calendar: (from: string, to: string, spaceIds?: string[]) => ["tactick", "calendar", from, to, spaceIds ?? []] as const,
+  habits: ["tactick", "habits"] as const,
+  defaults: ["tactick", "defaults"] as const,
   ticket: (ident: string) => ["tactick", "ticket", ident] as const,
   activity: (ident: string) => ["tactick", "activity", ident] as const,
 };
@@ -37,6 +41,13 @@ export const useTickets = (prefix: string, q: TicketQuery) =>
     placeholderData: keepPreviousData,
   });
 export const useTicket = (ident: string) => useQuery({ queryKey: K.ticket(ident), queryFn: () => get<T.TicketDetail>(`/tickets/${ident}`) });
+export const useSmartTickets = (smart: T.SmartList, spaceIds?: string[]) =>
+  useQuery({ queryKey: K.smart(smart, spaceIds), queryFn: () => get<T.SmartListResult>(`/smart-tickets${qs({ smart, spaceIds: spaceIds?.join(",") })}`) });
+export const useCalendar = (from: string, to: string, spaceIds?: string[]) =>
+  useQuery({ queryKey: K.calendar(from, to, spaceIds), queryFn: () => get<T.CrossBoardTicket[]>(`/calendar${qs({ from, to, spaceIds: spaceIds?.join(",") })}`) });
+export const useHabits = () => useQuery({ queryKey: K.habits, queryFn: () => get<T.Habit[]>("/habits") });
+export const useSpaceDefaults = () => useQuery({ queryKey: K.defaults, queryFn: () => get<T.SpaceDefaultBoard[]>("/space-defaults") });
+export const completeTicket = (ticketId: string, done: boolean) => post<{ ticket: T.CrossBoardTicket; spawned: T.CrossBoardTicket | null }>(`/tickets/${ticketId}/complete`, { done });
 export const useActivity = (ident: string) => useQuery({ queryKey: K.activity(ident), queryFn: () => get<T.Activity[]>(`/tickets/${ident}/activity`) });
 
 export function useApiMutation<V, R = unknown>(fn: (v: V) => Promise<R>, opts?: { onSuccess?: (r: R, v: V) => void; invalidate?: boolean }) {

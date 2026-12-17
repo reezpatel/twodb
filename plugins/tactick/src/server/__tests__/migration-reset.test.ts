@@ -34,10 +34,12 @@ describe("board schema reset", { skip: !enabled }, () => {
       const migrations = await scoped.query("select migration_id from tactick_migrations order by migration_id");
       assert.deepEqual(
         migrations.rows.map((r) => Number(r.migration_id)),
-        [1, 2],
+        [1, 2, 3],
       );
       assert.equal((await scoped.query("select to_regclass('project') is not null as present")).rows[0].present, false);
       assert.equal((await scoped.query("select to_regclass('board') is not null as present")).rows[0].present, true);
+      for (const table of ["space_default_board", "habit", "habit_log"]) assert.equal((await scoped.query(`select to_regclass('${table}') is not null as present`)).rows[0].present, true);
+      assert.equal((await scoped.query("select mode from board limit 1")).rows.length, 0);
       await scoped.query("insert into board (id, workspace_id, space_id, prefix, name) values ('b1', 'w1', 's1', 'ENG', 'Engineering')");
       await Effect.runPromise(Effect.scoped(runMigrations().pipe(Effect.provide(layer)) as Effect.Effect<unknown, never, never>));
       assert.equal((await scoped.query("select count(*)::int as count from board")).rows[0].count, 1);

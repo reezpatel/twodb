@@ -16,7 +16,6 @@ const preinstall =
     path.join(root, "plugins/two-router"),
     path.join(root, "plugins/keypad"),
     path.join(root, "plugins/toolkit"),
-    path.join(root, "plugins/twodoo"),
     path.join(root, "plugins/engage"),
     path.join(root, "plugins/toodle"),
     path.join(root, "plugins/repack"),

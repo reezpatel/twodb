@@ -13,7 +13,6 @@ packages:
   - "plugins/two-router"
   - "plugins/keypad"
   - "plugins/toolkit"
-  - "plugins/twodoo"
   - "plugins/engage"
   - "plugins/repack"
   - "plugins/fincal"
