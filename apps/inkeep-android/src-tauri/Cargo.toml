@@ -16,11 +16,13 @@ tauri-build = { version = "2", features = [] }
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
 ndk-context = "0.1"
+# `wry::dispatch` / `wry::find_class`: run Kotlin calls on Android's main thread with the live
+# activity, the only place app classes resolve from Rust (see src/jni_env.rs).
+wry = "0.58"
 
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-http = "2"
-tauri-plugin-deep-link = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-store = "2"
 tauri-plugin-fs = "2"

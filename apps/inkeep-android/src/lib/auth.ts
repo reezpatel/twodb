@@ -1,15 +1,17 @@
 // Sign-in: the same public-client PKCE flow the Chrome extension uses (console `/authorize` →
 // consent in the user's browser → redirect back with `code` → `/api/public-client/exchange` → API key).
-// On Android the browser is a Chrome Custom Tab (plugin-opener) and the return trip is the
-// `inkeep://auth` deep link, which the Console now accepts for this app.
+// On Android the browser is a Custom Tab bound to a real browser (NativeBridge.openInBrowser, so the
+// Console PWA cannot intercept it) and the return trip is the `inkeep://auth` deep link, which the
+// Console accepts for this app and MainActivity hands to us through Rust.
 import { invoke } from "@tauri-apps/api/core";
-import { onOpenUrl } from "@tauri-apps/plugin-deep-link";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { listen } from "@tauri-apps/api/event";
 import { fetch } from "@tauri-apps/plugin-http";
 import type { Session } from "./types";
 
 export const DEFAULT_CONSOLE = "https://twodb.unpatch.io";
 export const REDIRECT_URI = "inkeep://auth";
+/** Tauri event the native side emits when MainActivity receives an `inkeep://` intent (warm path). */
+export const DEEP_LINK_EVENT = "inkeep://deep-link";
 
 export function normalizeBase(input: string): string {
   let base = input.trim().replace(/\/+$/, "");
@@ -68,41 +70,64 @@ export function signIn(base: string, deviceName: string): { cancel: () => void; 
   // CSRF binding for the browser round-trip (the console echoes `state` back unchanged).
   const state = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
 
-  const promise = (async () => {
+  const promise = (async (): Promise<Session> => {
     const { verifier, challenge } = await pkcePair();
     const url = authorizationUrl(base, { challenge, name: `inkeep-android@${deviceName}`, state });
 
-    const redirected = new Promise<string>((resolve, reject) => {
-      // Warm path: the app is running, the Custom Tab redirects to `inkeep://auth` and the plugin
-      // emits `deep-link://new-url`. Cold starts are handled by App boot (`getCurrent`) before a
-      // sign-in is even attempted, so this listener is enough here.
-      onOpenUrl((urls) => {
-        const hit = urls.find((u) => u.startsWith(REDIRECT_URI));
-        if (hit) resolve(hit);
-      })
-        .then((stop) => {
-          unlisten = stop;
-        })
-        .catch(reject);
+    // Our MainActivity forwards every `inkeep://…` intent to Rust, which emits it to the WebView as
+    // `inkeep://deep-link` and also parks it for `take_deep_link`. The deep-link *plugin* cannot be
+    // used for this: its Kotlin side drops any URL whose scheme is not in `plugins.deep-link.mobile`,
+    // and we deliberately leave that empty so its build script does not inject intent-filters into
+    // every activity in the manifest.
+    let onRedirected: (url: string) => void = () => undefined;
+    const redirected = new Promise<string>((resolve) => {
+      onRedirected = resolve;
     });
+    const stop = await listen<string>(DEEP_LINK_EVENT, (e) => {
+      if (typeof e.payload === "string" && e.payload.startsWith(REDIRECT_URI)) onRedirected(e.payload);
+    });
+    unlisten = stop;
+    try {
+      // A link parked from an earlier attempt (cancelled after the browser had already redirected,
+      // or a cold start that nothing was waiting for) must not short-circuit this one: the state
+      // check is the arbiter, so anything that is not for *this* attempt is dropped here.
+      const parked = await invoke<string | null>("take_deep_link", { prefix: REDIRECT_URI });
+      if (cancelled) throw new Error("Sign-in was cancelled");
+      const early = parked && new URL(parked).searchParams.get("state") === state ? parked : null;
 
-    await openUrl(url);
-    const done = await redirected;
-    if (cancelled) throw new Error("Sign-in was cancelled");
-    const result = new URL(done);
-    if (result.searchParams.get("state") !== state) throw new Error("Sign-in state did not match; try again");
-    if (result.searchParams.get("error")) throw new Error(result.searchParams.get("error_description") ?? result.searchParams.get("error")!);
-    const code = result.searchParams.get("code");
-    if (!code) throw new Error("Console did not return an authorization code");
-    const exchanged = await exchangeCode(base, code, verifier);
-    return {
-      base: normalizeBase(base),
-      apiKey: exchanged.apiKey,
-      workspaceId: exchanged.workspace.id,
-      workspaceName: exchanged.workspace.name,
-      userName: exchanged.user.name,
-    } satisfies Session;
-  })().finally(() => unlisten?.());
+      let done: string;
+      if (early) {
+        done = early;
+      } else {
+        // Open the Console in a browser Custom Tab bound to a real browser package. A plain
+        // ACTION_VIEW is intercepted by the TwoDB PWA when installed (verified app-links), and the
+        // standalone PWA window cannot hand the `inkeep://auth` redirect back to us.
+        const opened = await invoke<boolean>("open_in_browser_cmd", { url });
+        if (!opened) throw new Error("No browser available to sign in");
+        done = await redirected;
+        // The listener resolved; drain the parked copy so it cannot short-circuit the next attempt.
+        await invoke<string | null>("take_deep_link", { prefix: REDIRECT_URI }).catch(() => null);
+      }
+      if (cancelled) throw new Error("Sign-in was cancelled");
+
+      const result = new URL(done);
+      if (result.searchParams.get("state") !== state) throw new Error("Sign-in state did not match; try again");
+      if (result.searchParams.get("error")) throw new Error(result.searchParams.get("error_description") ?? result.searchParams.get("error")!);
+      const code = result.searchParams.get("code");
+      if (!code) throw new Error("Console did not return an authorization code");
+      const exchanged = await exchangeCode(base, code, verifier);
+      return {
+        base: normalizeBase(base),
+        apiKey: exchanged.apiKey,
+        workspaceId: exchanged.workspace.id,
+        workspaceName: exchanged.workspace.name,
+        userName: exchanged.user.name,
+      } satisfies Session;
+    } finally {
+      unlisten();
+      unlisten = null;
+    }
+  })();
 
   return {
     promise,

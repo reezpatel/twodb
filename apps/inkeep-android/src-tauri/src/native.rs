@@ -5,6 +5,9 @@
 //! - `NativeBridge`    — accessibility status, open settings, start capture (Rust → Kotlin)
 //! - `SessionVault`    — Keystore seal/open (Rust → Kotlin, see `keystore.rs`)
 //! - `RustBridge`      — `markReady()` (Rust → Kotlin) and `nativeCapturePin` (Kotlin → Rust)
+//!
+//! Every Rust → Kotlin call hops to Android's UI thread through `jni_env` (see that module for
+//! why: app classes only resolve there, and sync Tauri commands already run on it).
 //! - `CaptureActivity` — headless screenshot + MediaStore lookup, hands the file path to Rust
 //!
 //! The capture flow must work on a cold start, when the WebView does not exist yet, so the upload
@@ -23,9 +26,10 @@ static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 
 #[cfg(target_os = "android")]
 mod platform {
-    use super::{jint, JObject, JNIEnv, JString};
-    use crate::jni_env::load_class;
     use crate::jni_env::with_env;
+    use super::{jint, JObject, JNIEnv, JString};
+    use crate::jni_env::jni_err;
+    use crate::jni_env::load_class;
     use jni::objects::JValue;
     use jni::sys::{jboolean, JNI_TRUE};
 
@@ -33,61 +37,72 @@ mod platform {
     const RUST: &str = "io/twodb/inkeep/RustBridge";
 
     type JniResult<T> = Result<T, String>;
-    fn jni_err(e: jni::errors::Error) -> String {
-        e.to_string()
-    }
 
-    /// Attaches the current thread for the duration of `f`. The guard borrows the `JavaVM`, so
-    /// both stay alive inside this scope and nothing escapes.
+    // Every call below hops to Android's main thread via `with_env` (see jni_env.rs): that is the
+    // only thread where app classes resolve from Rust, and where Kotlin statics expect to run.
 
-    fn ctx<'local>(env: &mut JNIEnv<'local>) -> JniResult<JObject<'local>> {
-        let class = load_class(env, NATIVE).map_err(jni_err)?;
+    fn ctx<'local>(env: &mut JNIEnv<'local>, activity: &JObject) -> JniResult<JObject<'local>> {
+        let _ = activity;
+        let class = load_class(env, activity, NATIVE).map_err(jni_err)?;
         env.call_static_method(&class, "context", "()Landroid/content/Context;", &[]).map_err(jni_err)?.l().map_err(jni_err)
     }
 
     pub fn mark_ready() -> JniResult<()> {
-        with_env(|env| {
-            let class = load_class(env, RUST).map_err(jni_err)?;
+        with_env(|env, activity| {
+            let class = load_class(env, activity, RUST).map_err(jni_err)?;
             env.call_static_method(&class, "markReady", "()V", &[]).map_err(jni_err)?;
             Ok(())
         })
     }
 
     pub fn complete(id: jint, ok: bool, message: &str) -> JniResult<()> {
-        with_env(|env| {
-            let class = load_class(env, RUST).map_err(jni_err)?;
-            let msg = env.new_string(message).map_err(jni_err)?;
+        let message = message.to_string();
+        with_env(move |env, activity| {
+            let class = load_class(env, activity, RUST).map_err(jni_err)?;
+            let msg = env.new_string(&message).map_err(jni_err)?;
             env.call_static_method(&class, "complete", "(IZLjava/lang/String;)V", &[JValue::Int(id), JValue::Bool(if ok { JNI_TRUE as jboolean } else { 0 }), JValue::Object(&msg)]).map_err(jni_err)?;
             Ok(())
         })
     }
 
     pub fn accessibility_enabled() -> JniResult<bool> {
-        with_env(|env| {
-            let class = load_class(env, NATIVE).map_err(jni_err)?;
+        with_env(|env, activity| {
+            let class = load_class(env, activity, NATIVE).map_err(jni_err)?;
             Ok(env.call_static_method(&class, "accessibilityEnabled", "()Z", &[]).map_err(jni_err)?.z().map_err(jni_err)?)
         })
     }
 
     pub fn open_accessibility_settings() -> JniResult<()> {
-        with_env(|env| {
-            let ctx = ctx(env)?;
-            let class = load_class(env, NATIVE).map_err(jni_err)?;
+        with_env(|env, activity| {
+            let ctx = ctx(env, activity)?;
+            let class = load_class(env, activity, NATIVE).map_err(jni_err)?;
             env.call_static_method(&class, "openAccessibilitySettings", "(Landroid/content/Context;)V", &[JValue::Object(&ctx)]).map_err(jni_err)?;
             Ok(())
         })
     }
 
     pub fn start_capture() -> JniResult<()> {
-        with_env(|env| {
-            let ctx = ctx(env)?;
-            let class = load_class(env, NATIVE).map_err(jni_err)?;
+        with_env(|env, activity| {
+            let ctx = ctx(env, activity)?;
+            let class = load_class(env, activity, NATIVE).map_err(jni_err)?;
             env.call_static_method(&class, "startCapture", "(Landroid/content/Context;)V", &[JValue::Object(&ctx)]).map_err(jni_err)?;
             Ok(())
         })
     }
 
-    /// Reads a Java String argument (`null` → `None`).
+    /// Opens a URL in a browser Custom Tab pinned to a real browser package (see Kotlin
+    /// `NativeBridge.openInBrowser`). Returns `false` when nothing could open it.
+    pub fn open_in_browser(url: &str) -> JniResult<bool> {
+        let url = url.to_string();
+        with_env(move |env, activity| {
+            let class = load_class(env, activity, NATIVE).map_err(jni_err)?;
+            let url = env.new_string(&url).map_err(jni_err)?;
+            Ok(env.call_static_method(&class, "openInBrowser", "(Ljava/lang/String;)Z", &[JValue::Object(&url)]).map_err(jni_err)?.z().map_err(jni_err)?)
+        })
+    }
+
+    /// Reads a Java String argument (`null` → `None`). Only valid on the thread that received `s`
+    /// (i.e. inside a JNI entry point).
     pub fn opt_string(env: &mut JNIEnv, s: &JString) -> Option<String> {
         if s.is_null() {
             return None;
@@ -109,6 +124,10 @@ pub fn open_accessibility_settings() -> Result<(), String> {
 }
 #[cfg(not(target_os = "android"))]
 pub fn start_capture() -> Result<(), String> {
+    Err("not available on this platform")
+}
+#[cfg(not(target_os = "android"))]
+pub fn open_in_browser(_url: &str) -> Result<bool, String> {
     Err("not available on this platform")
 }
 
@@ -134,16 +153,23 @@ pub fn start_capture_cmd() -> Result<(), String> {
     start_capture()
 }
 
+/// Sign-in browser: a Custom Tab bound to a real browser, never the Console PWA/WebAPK.
+#[tauri::command]
+pub fn open_in_browser_cmd(url: String) -> Result<bool, String> {
+    open_in_browser(&url)
+}
+
 /// Called from Tauri's `setup` hook: keep the handle for the Kotlin → Rust capture path and tell
 /// Kotlin the core is ready.
 pub fn on_ready(app: &tauri::AppHandle) {
     let _ = APP.set(app.clone());
-    // Runs on the main thread: cache the app ClassLoader before any worker thread needs a Kotlin
-    // class (see jni_env.rs), then tell Kotlin the core is ready.
+    // Tell Kotlin the core is ready (hops to the Android main thread, see jni_env.rs). Kotlin
+    // then flushes anything an activity parked before Rust was up (deep links, share payloads).
     #[cfg(target_os = "android")]
     {
-        let _ = crate::jni_env::with_env(crate::jni_env::cache_class_loader);
-        let _ = platform::mark_ready();
+        if let Err(e) = platform::mark_ready() {
+            eprintln!("[native] mark_ready failed: {e}");
+        }
     }
 }
 
@@ -176,9 +202,53 @@ pub extern "system" fn Java_io_twodb_inkeep_RustBridge_nativeCapturePin(mut env:
 #[no_mangle]
 pub extern "system" fn Java_io_twodb_inkeep_RustBridge_emit(mut env: JNIEnv, _class: JObject, event: JString, payload: JString) {
     use tauri::Emitter;
-    let Some(app) = APP.get() else { return };
+    let Some(app) = APP.get() else {
+        eprintln!("[native] emit before APP was set");
+        return;
+    };
     let event = platform::opt_string(&mut env, &event).unwrap_or_default();
     let payload = platform::opt_string(&mut env, &payload).unwrap_or_default();
+    if event == "inkeep://deep-link" {
+        record_deep_link(app, payload);
+        return;
+    }
     let _ = app.emit(&event, payload);
+}
+
+/// Last `inkeep://` URL the native side handed over, consumed by the WebView once it is listening.
+/// The deep-link plugin cannot be used here: its Kotlin side drops any URL whose scheme is not in
+/// `plugins.deep-link.mobile` (which we leave empty on purpose — its build script would otherwise
+/// inject intent-filters into every activity), and the WebView may not exist yet when the intent
+/// arrives on a cold start.
+static PENDING_DEEP_LINK: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Records a deep link for the WebView: emitted immediately (warm path, a listener is attached) and
+/// kept so the next `take_deep_link` call — boot, or the moment sign-in starts listening — gets it.
+pub fn record_deep_link(app: &tauri::AppHandle, url: String) {
+    use tauri::Emitter;
+    match PENDING_DEEP_LINK.lock() {
+        Ok(mut slot) => *slot = Some(url.clone()),
+        Err(poisoned) => *poisoned.into_inner() = Some(url.clone()),
+    }
+    let _ = app.emit("inkeep://deep-link", url);
+}
+
+/// Returns and clears the pending deep link if it starts with `prefix` (e.g. `inkeep://auth`);
+/// anything else is left in place for the consumer that wants it (e.g. the capture flow at boot).
+#[tauri::command]
+pub fn take_deep_link(prefix: Option<String>) -> Option<String> {
+    match PENDING_DEEP_LINK.lock() {
+        Ok(mut slot) => match slot.as_deref() {
+            Some(url) if prefix.as_deref().is_none_or(|p| url.starts_with(p)) => slot.take(),
+            _ => None,
+        },
+        Err(poisoned) => {
+            let mut slot = poisoned.into_inner();
+            match slot.as_deref() {
+                Some(url) if prefix.as_deref().is_none_or(|p| url.starts_with(p)) => slot.take(),
+                _ => None,
+            }
+        }
+    }
 }
 

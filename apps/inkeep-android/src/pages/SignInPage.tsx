@@ -18,7 +18,8 @@ export function SignInPage() {
       const session = await attempt.promise;
       await save(session);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Sign-in failed");
+      // Tauri command rejections are plain strings, not Error instances.
+      setError(e instanceof Error ? e.message : typeof e === "string" && e ? e : "Sign-in failed");
     } finally {
       setBusy(false);
     }

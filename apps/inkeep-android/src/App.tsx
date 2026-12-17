@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { diag } from "./lib/diag";
+import { DEEP_LINK_EVENT } from "./lib/auth";
 import { AppProvider, useApp } from "./state/AppProvider";
 import { Toaster } from "@twodb/blocks";
 import { BoardsPage } from "./pages/BoardsPage";
@@ -25,15 +26,18 @@ function Shell() {
   const { booted, session, page, navigate, toasts, dismissToast, setPendingShare } = useApp();
   const [bootUrl, setBootUrl] = useState<string | null>(null);
 
-  // Deep link on cold start (share/capture return, or a stray inkeep:// URL).
+  // `inkeep://capture` on cold start (SnapKeyMap "Open a link"). Only capture links are taken here:
+  // a parked `inkeep://auth` from a sign-in return belongs to the next `signIn()` call, which
+  // picks it up before opening the browser.
   useEffect(() => {
-    getCurrent()
-      .then((urls) => setBootUrl(urls?.[0] ?? null))
+    invoke<string | null>("take_deep_link", { prefix: "inkeep://capture" })
+      .then((url) => setBootUrl(url ?? null))
       .catch(() => setBootUrl(null));
   }, []);
 
-  // Share sheet payloads and capture requests arrive as Tauri events from the native side
-  // (ShareActivity / MainActivity hand-off). Deep links (`inkeep://capture`) arrive via onOpenUrl.
+  // Share sheet payloads arrive as Tauri events from the native side (ShareActivity / MainActivity
+  // hand-off). `inkeep://capture` normally goes straight to CaptureActivity (manifest), but a warm
+  // MainActivity can still receive one if Android resolves it there; route it to the same receiver.
   useEffect(() => {
     const stops: Array<() => void> = [];
     listen<unknown>("inkeep://share", (e) => {
@@ -42,9 +46,8 @@ function Shell() {
     })
       .then((f) => stops.push(f))
       .catch(() => undefined);
-    onOpenUrl((urls) => {
-      const hit = urls.find((u) => u.startsWith("inkeep://capture"));
-      if (hit) setPendingShare({ kind: "capture" });
+    listen<string>(DEEP_LINK_EVENT, (e) => {
+      if (typeof e.payload === "string" && e.payload.startsWith("inkeep://capture")) setPendingShare({ kind: "capture" });
     })
       .then((f) => stops.push(f))
       .catch(() => undefined);

@@ -13,6 +13,10 @@ object RustBridge {
     @JvmStatic
     fun markReady() {
         ready = true
+        // Anything the activities parked while Rust was booting (deep link / share payload on a cold
+        // start) can be delivered now. Rust calls this on the main thread, so this is safe for
+        // `RustBridge.emit`, which only forwards to the Tauri runtime.
+        MainActivity.flushPendingToRust()
     }
 
     @JvmStatic

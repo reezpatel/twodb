@@ -26,6 +26,15 @@ pub enum KeystoreError {
     Base64(#[from] base64::DecodeError),
 }
 
+/// Transport failures from the Android main-thread hop (`jni_env::call_main_thread`) surface as
+/// ordinary JNI errors.
+#[cfg(target_os = "android")]
+impl From<String> for KeystoreError {
+    fn from(e: String) -> Self {
+        KeystoreError::Jni(e)
+    }
+}
+
 /// Wire shape persisted in the plugin-store: base64(IV || ciphertext) plus a format tag so a future
 /// change can migrate instead of failing.
 #[derive(Debug, Serialize, Deserialize)]
@@ -49,28 +58,32 @@ mod platform {
 
     fn transform(mode: jint, alias: &str, input: &[u8]) -> Result<Vec<u8>, KeystoreError> {
         let jni_err = |e: jni::errors::Error| KeystoreError::Jni(e.to_string());
-        let vm = crate::jni_env::java_vm().ok_or(KeystoreError::Unavailable)?;
-        let mut env = vm.attach_current_thread().map_err(jni_err)?;
-        let env = &mut *env;
-        let class = load_class(env, CLASS).map_err(jni_err)?;
-        let ctx: JObject = env.call_static_method(&class, "context", "()Landroid/content/Context;", &[]).map_err(jni_err)?.l().map_err(jni_err)?;
-        let alias = env.new_string(alias).map_err(jni_err)?;
-        let array = env.byte_array_from_slice(input).map_err(jni_err)?;
-        let out = env
-            .call_static_method(
-                &class,
-                "transform",
-                "(Landroid/content/Context;ILjava/lang/String;[B)[B",
-                &[JValue::Object(&ctx), JValue::Int(mode), JValue::Object(&alias), JValue::Object(&array)],
-            )
-            .map_err(jni_err)?
-            .l()
-            .map_err(jni_err)?;
-        let bytes = jni::objects::JByteArray::from(out);
-        let len = env.get_array_length(&bytes).map_err(jni_err)? as usize;
-        let mut buf = vec![0i8; len];
-        env.get_byte_array_region(&bytes, 0, &mut buf).map_err(jni_err)?;
-        Ok(buf.into_iter().map(|b| b as u8).collect())
+        let input = input.to_vec();
+        let alias = alias.to_string();
+        // Keystore work runs on Android's main thread: the calling async task may be a Rust-created
+        // thread where app classes do not resolve (see jni_env.rs). The sealed bytes are plain
+        // `Vec<u8>` so they can travel back over the channel.
+        crate::jni_env::call_main_thread(move |env, activity| {
+            let class = load_class(env, activity, CLASS).map_err(jni_err)?;
+            let ctx: JObject = env.call_static_method(&class, "context", "()Landroid/content/Context;", &[]).map_err(jni_err)?.l().map_err(jni_err)?;
+            let alias = env.new_string(&alias).map_err(jni_err)?;
+            let array = env.byte_array_from_slice(&input).map_err(jni_err)?;
+            let out = env
+                .call_static_method(
+                    &class,
+                    "transform",
+                    "(Landroid/content/Context;ILjava/lang/String;[B)[B",
+                    &[JValue::Object(&ctx), JValue::Int(mode), JValue::Object(&alias), JValue::Object(&array)],
+                )
+                .map_err(jni_err)?
+                .l()
+                .map_err(jni_err)?;
+            let bytes = jni::objects::JByteArray::from(out);
+            let len = env.get_array_length(&bytes).map_err(jni_err)? as usize;
+            let mut buf = vec![0i8; len];
+            env.get_byte_array_region(&bytes, 0, &mut buf).map_err(jni_err)?;
+            Ok(buf.into_iter().map(|b| b as u8).collect())
+        })
     }
 
     pub fn encrypt(alias: &str, plaintext: &[u8]) -> Result<Vec<u8>, KeystoreError> {

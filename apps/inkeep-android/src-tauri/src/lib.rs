@@ -41,10 +41,13 @@ fn diag(message: String) {
 
 #[tauri::command]
 async fn pkce_pair() -> Result<PkcePair, String> {
-    let mut verifier = [0u8; 32];
-    getrandom::getrandom(&mut verifier).map_err(|e| e.to_string())?;
-    let challenge = b64url(&Sha256::digest(verifier));
-    Ok(PkcePair { verifier: b64url(&verifier), challenge })
+    let mut entropy = [0u8; 32];
+    getrandom::getrandom(&mut entropy).map_err(|e| e.to_string())?;
+    // RFC 7636: the challenge is S256(ASCII(verifier)) — the *string* the client sends at exchange
+    // time, not the raw entropy it was derived from (the Console verifies exactly that).
+    let verifier = b64url(&entropy);
+    let challenge = b64url(&Sha256::digest(verifier.as_bytes()));
+    Ok(PkcePair { verifier, challenge })
 }
 
 #[tauri::command]
@@ -75,7 +78,6 @@ async fn capture_pin(app: tauri::AppHandle, path: String, board_id: Option<Strin
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_http::init())
-        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_fs::init())
@@ -84,8 +86,29 @@ pub fn run() {
             native::on_ready(app.handle());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![diag, pkce_pair, session_get, session_save, session_clear, capture_pin, native::native_status, native::open_accessibility_settings_cmd, native::start_capture_cmd])
+        .invoke_handler(tauri::generate_handler![diag, pkce_pair, session_get, session_save, session_clear, capture_pin, native::native_status, native::open_accessibility_settings_cmd, native::start_capture_cmd, native::take_deep_link, native::open_in_browser_cmd])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Mirrors `ExtensionAuthService.exchange` on the Console: the stored challenge must equal
+    /// `sha256(verifier_string)` (RFC 7636 S256 over the ASCII verifier, not the raw entropy).
+    #[test]
+    fn pkce_challenge_is_s256_of_verifier_string() {
+        let verifier = b64url(&[7u8; 32]);
+        let challenge = b64url(&Sha256::digest(verifier.as_bytes()));
+        assert_eq!(verifier.len(), 43);
+        assert_eq!(challenge.len(), 43);
+        assert!(verifier.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'));
+        // Known-answer: the verifier string "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" (0u8).
+        let zero_verifier = b64url(&[0u8; 32]);
+        assert_eq!(zero_verifier, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+        // Oracle: Python `base64url(sha256(verifier_string))` for the all-zero verifier.
+        assert_eq!(b64url(&Sha256::digest(zero_verifier.as_bytes())), "DwBzhbb51LfusnSGBa_hqYSgo7-j8BTQnip4TOnlzRo");
+    }
+}

@@ -79,6 +79,10 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
+    // Custom Tabs pinned to a real browser for sign-in (NativeBridge.openInBrowser) — the Console PWA
+    // otherwise intercepts a plain ACTION_VIEW and cannot return the inkeep://auth redirect.
+    implementation("androidx.browser:browser:1.8.0")
+    implementation("androidx.core:core-ktx:1.9.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")

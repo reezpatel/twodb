@@ -25,6 +25,11 @@ class MainActivity : TauriActivity() {
         NativeBridge.install(applicationContext)
         SessionVault.install(applicationContext)
         pendingShare = intent?.getParcelableArrayListExtra<Bundle>(EXTRA_SHARE_PAYLOADS) ?: pendingShare
+        // Cold start through a deep link (`inkeep://auth` from the sign-in Custom Tab, `inkeep://capture`
+        // from SnapKeyMap). Rust is not up yet, so park it; `RustBridge.markReady` flushes it.
+        intent?.data?.let { pendingDeepLink = it.toString() }
+        if (pendingDeepLink != null) android.util.Log.i("InkeepMain", "cold start via deep link: ${intent?.action}")
+        flushPending()
     }
 
     /**
@@ -46,41 +51,54 @@ class MainActivity : TauriActivity() {
         setIntent(intent)
         intent.getParcelableArrayListExtra<Bundle>(EXTRA_SHARE_PAYLOADS)?.let { pendingShare = it }
         intent.data?.let { emitDeepLink(it.toString()) }
-        flushPendingShare()
+        flushPending()
     }
 
     override fun onResume() {
         super.onResume()
-        flushPendingShare()
+        flushPending()
     }
 
-    private fun flushPendingShare() {
-        val payloads = pendingShare ?: return
-        if (!RustBridge.available()) return // retried on next resume; the core sets up shortly
-        pendingShare = null
-        for (p in payloads) {
-            val kind = p.getString("kind") ?: continue
-            val json = org.json.JSONObject()
-                .put("kind", kind)
-                .put("path", p.getString("path") ?: org.json.JSONObject.NULL)
-                .put("mimeType", p.getString("mimeType") ?: org.json.JSONObject.NULL)
-                .put("text", p.getString("text") ?: org.json.JSONObject.NULL)
-                .toString()
-            RustBridge.emit("inkeep://share", json)
-        }
-    }
+    private fun flushPending() = flushPendingToRust()
 
     private fun emitDeepLink(url: String) {
-        if (RustBridge.available()) RustBridge.emit("inkeep://deep-link", url)
+        if (RustBridge.available()) RustBridge.emit(DEEP_LINK_EVENT, url) else pendingDeepLink = url
     }
 
     companion object {
         const val EXTRA_SHARE_PAYLOADS = "io.twodb.inkeep.extra.SHARE_PAYLOADS"
+        /** Tauri event name; must match `DEEP_LINK_EVENT` in src/lib/auth.ts. */
+        const val DEEP_LINK_EVENT = "inkeep://deep-link"
         /** Must match wry's `WryActivity.ACTIVITY_ID_KEY` (`__wryActivityId`). */
         private const val WRY_ACTIVITY_ID = "__wryActivityId"
-        /** Survives the brief window before the Rust core is ready. */
+        /** Survive the brief window before the Rust core is ready. */
         @Volatile
         var pendingShare: java.util.ArrayList<Bundle>? = null
+        @Volatile
+        var pendingDeepLink: String? = null
+
+        /**
+         * Hands anything parked before the core was ready to Rust. Static on purpose: the deep link
+         * and share payloads live in the process, not the activity, and this is called from
+         * `RustBridge.markReady` (the cold-start `onResume` runs before Tauri's setup hook, so
+         * nothing else would re-run it). Rust parks deep links natively until the WebView listens.
+         */
+        fun flushPendingToRust() {
+            if (!RustBridge.available()) return // retried on the next resume; the core sets up shortly
+            pendingDeepLink?.let { pendingDeepLink = null; RustBridge.emit(DEEP_LINK_EVENT, it) }
+            val payloads = pendingShare ?: return
+            pendingShare = null
+            for (p in payloads) {
+                val kind = p.getString("kind") ?: continue
+                val json = org.json.JSONObject()
+                    .put("kind", kind)
+                    .put("path", p.getString("path") ?: org.json.JSONObject.NULL)
+                    .put("mimeType", p.getString("mimeType") ?: org.json.JSONObject.NULL)
+                    .put("text", p.getString("text") ?: org.json.JSONObject.NULL)
+                    .toString()
+                RustBridge.emit("inkeep://share", json)
+            }
+        }
 
         private val processActivityId = java.util.concurrent.atomic.AtomicInteger(0)
 
