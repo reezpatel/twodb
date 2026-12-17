@@ -5,38 +5,40 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.projection.MediaProjectionManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.MediaStore
-import android.widget.Toast
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
 
 /**
- * Headless entry point for SnapKeyMap: launched by the launcher shortcut ("Pin screenshot") or by
- * the `inkeep://capture` deep link. Takes a screenshot of whatever is on screen, uploads it to the
- * default Inkeep board through the Rust core, shows a toast and finishes — the previous app stays
- * in the foreground.
+ * Entry point for SnapKeyMap: launched by the launcher shortcut ("Pin screenshot") or by the
+ * `inkeep://capture` deep link. Captures what is on screen **silently** and pins it to the default
+ * Inkeep board through the Rust core, while a Mind Space-style overlay lifts the frame off the
+ * screen and docks it into an edge pill (see [CaptureOverlayView]). The user's app stays underneath
+ * the whole time.
  *
  * Screenshot strategy:
- *  1. Accessibility service enabled → `GLOBAL_ACTION_TAKE_SCREENSHOT` (system writes the file; no
- *     prompt, no preview on most OEMs).
- *  2. Otherwise → MediaProjection (one consent dialog per capture, Android 14+).
- * The produced image is then located in MediaStore (newest row under Pictures/Screenshots since the
- * capture started) and copied into app cache so Rust can read it with plugin-fs.
+ *  1. Accessibility service enabled → `AccessibilityService.takeScreenshot` (pixels handed to us
+ *     directly: no flash, no shutter, nothing in the gallery). This is the intended path.
+ *  2. Android 11–13 without the service → MediaProjection single frame (one consent dialog).
+ *     On Android 14+ MediaProjection additionally needs a mediaProjection foreground service and
+ *     shows a persistent "casting" notification, which is the wrong feel for a Snap Key press —
+ *     so there we ask the user to enable the service instead.
  */
 class CaptureActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
-    private var captureStartedAt = 0L
     private var boardId: String? = null
     private var projection: android.media.projection.MediaProjection? = null
     private var imageReader: android.media.ImageReader? = null
     private var virtualDisplay: android.hardware.display.VirtualDisplay? = null
+    private var overlay: CaptureOverlayView? = null
+    private var finished = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,64 +48,46 @@ class CaptureActivity : Activity() {
             boardId = intent.data?.getQueryParameter("boardId") ?: boardId
         }
         NativeBridge.install(applicationContext)
-        captureStartedAt = System.currentTimeMillis()
+        overlay = CaptureOverlayView(this)
+        setContentView(overlay)
 
-        when {
-            InkeepAccessibilityService.takeScreenshot() -> waitForSystemScreenshot()
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> startProjection()
-            else -> finishWithError("Screenshots need Android 10 or newer")
+        if (InkeepAccessibilityService.available()) {
+            captureSilently()
+        } else if (InkeepAccessibilityService.enabledInSettings(this)) {
+            // Bound in Settings but not yet rebound to this process (e.g. right after an install or
+            // a force-stop): give the system a moment before giving up on the silent path.
+            waitForService()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startProjection()
+        } else {
+            finishWithError("Turn on Inkeep screenshot access in Settings → Accessibility")
         }
     }
 
-    // ---- strategy 1: system screenshot via accessibility -------------------------------------------------
-
-    private fun waitForSystemScreenshot() {
-        // SystemUI writes the file asynchronously; poll MediaStore for a row newer than the capture.
-        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED
-        if (needsPermission) {
-            requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_IMAGES), REQ_READ_MEDIA)
-            return
-        }
-        pollForScreenshot(attempt = 0)
+    private fun waitForService() {
+        if (InkeepAccessibilityService.available()) return captureSilently()
+        if (serviceWaitMs >= SERVICE_WAIT_MAX_MS) return finishWithError("Screenshot access is still starting — try again")
+        handler.postDelayed({ serviceWaitMs += 150; waitForService() }, 150)
     }
 
-    private fun pollForScreenshot(attempt: Int) {
-        val uri = newestScreenshotUri()
-        if (uri != null) {
-            copyAndUpload(uri)
-            return
-        }
-        if (attempt >= POLL_ATTEMPTS) {
-            finishWithError("Screenshot not found")
-            return
-        }
-        handler.postDelayed({ pollForScreenshot(attempt + 1) }, POLL_INTERVAL_MS)
-    }
+    private var serviceWaitMs = 0L
 
-    private fun newestScreenshotUri(): Uri? {
-        val projection = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED)
-        // The system screenshot may still be IS_PENDING briefly; accept pending rows too.
-        val selection = "${MediaStore.Images.Media.DATE_ADDED} >= ? AND ${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?"
-        val args = arrayOf((captureStartedAt / 1000).toString(), "Pictures/Screenshots%")
-        return try {
-            contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection, selection, args, "${MediaStore.Images.Media.DATE_ADDED} DESC")?.use { c ->
-                if (c.moveToFirst()) Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c.getLong(0).toString()) else null
+    // ---- strategy 1: silent capture through the accessibility service ---------------------------------
+
+    private fun captureSilently() {
+        InkeepAccessibilityService.captureScreen(this) { file, error ->
+            if (file == null) {
+                // Silent path failed (secure window, system throttle, or the service dropped): on
+                // Android 11–13 the projection consent is an acceptable fallback; on 14+ it would
+                // need a foreground service and a "casting" notice, so report the reason instead.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) startProjection() else finishWithError(error ?: "Screenshot failed")
+                return@captureScreen
             }
-        } catch (_: Exception) {
-            null
+            onCaptured(file)
         }
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_READ_MEDIA) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) pollForScreenshot(0) else startProjection()
-        } else if (requestCode == REQ_PROJECTION_RESULT) {
-            finishWithError("Cancelled")
-        }
-    }
-
-    // ---- strategy 2: MediaProjection fallback -------------------------------------------------------------
+    // ---- strategy 2: MediaProjection (no accessibility service) ------------------------------------------
 
     private fun startProjection() {
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -133,22 +117,30 @@ class CaptureActivity : Activity() {
             try {
                 val file = File(cacheDir, "capture-${System.currentTimeMillis()}.png")
                 FileOutputStream(file).use { out ->
-                    val bitmap = android.graphics.Bitmap.createBitmap(image.width, image.height, android.graphics.Bitmap.Config.ARGB_8888)
+                    val bitmap = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888)
                     bitmap.copyPixelsFromBuffer(image.planes[0].buffer)
-                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                     bitmap.recycle()
                 }
-                upload(file.absolutePath)
+                stopProjection()
+                onCaptured(file)
             } catch (e: Exception) {
+                stopProjection()
                 finishWithError(e.message ?: "Screenshot failed")
             } finally {
                 image.close()
             }
-            stopProjection()
         }, handler)
         val mp = (getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).getMediaProjection(resultCode, data) ?: return finishWithError("Could not start screen capture")
         projection = mp
-        virtualDisplay = mp.createVirtualDisplay("inkeep-capture", width, height, density, android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, handler)
+        virtualDisplay = try {
+            mp.createVirtualDisplay("inkeep-capture", width, height, density, android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, handler)
+        } catch (e: Exception) {
+            // Android 14+ refuses a projection without a mediaProjection foreground service.
+            stopProjection()
+            finishWithError("Turn on Inkeep screenshot access in Settings → Accessibility")
+            return
+        }
     }
 
     private fun stopProjection() {
@@ -160,25 +152,57 @@ class CaptureActivity : Activity() {
         projection = null
     }
 
-    // ---- upload -----------------------------------------------------------------------------------------
+    // ---- overlay + upload ----------------------------------------------------------------------------
 
-    private fun copyAndUpload(uri: Uri) {
-        try {
-            val file = File(cacheDir, "capture-${System.currentTimeMillis()}.png")
-            contentResolver.openInputStream(uri)?.use { input -> FileOutputStream(file).use { output -> input.copyTo(output) } } ?: return finishWithError("Could not read the screenshot")
-            upload(file.absolutePath)
-        } catch (e: Exception) {
-            finishWithError(e.message ?: "Could not read the screenshot")
+    /** Frame on disk: play the lift-off with the frame, upload underneath, dock on completion. */
+    private fun onCaptured(file: File) {
+        val bitmap = decodeForOverlay(file) ?: return finishWithError("Could not read the screenshot")
+        overlay?.start(bitmap)
+        // Lift + hover take ~900ms; dock at the latest shortly after so the pill can report.
+        val minDock = Runnable { dockWhenReady() }
+        handler.postDelayed(minDock, MIN_DOCK_DELAY_MS)
+        CaptureUpload.start(this, file.absolutePath, boardId) { ok, message -> uploadDone(ok, message) }
+    }
+
+    private var uploadResult: Pair<Boolean, String>? = null
+    private var docked = false
+
+    private fun dockWhenReady() {
+        if (finished || docked) return
+        docked = true
+        overlay?.dock {
+            uploadResult?.let { (ok, message) -> showResult(ok, message) }
         }
     }
 
-    /** Hands the file to the Rust core; the result toast is shown from Kotlin so the user gets feedback. */
-    private fun upload(path: String) {
-        CaptureUpload.start(this, path, boardId) { ok, message -> finishWithMessage(if (ok) message else message, ok) }
+    private fun uploadDone(ok: Boolean, message: String) {
+        uploadResult = ok to message
+        if (docked) showResult(ok, message)
     }
 
-    private fun finishWithMessage(message: String, ok: Boolean) {
-        Toast.makeText(this, message, if (ok) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+    private fun showResult(ok: Boolean, message: String) {
+        if (finished) return
+        overlay?.result(ok, message) { finishWithMessage(message, ok, toast = false) }
+    }
+
+    /** Downscaled copy for the overlay: the full-res PNG is for the pin; animating a 1440×3168 bitmap is wasteful. */
+    private fun decodeForOverlay(file: File): Bitmap? {
+        val target = resources.displayMetrics.widthPixels
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= target) sample *= 2
+            BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun finishWithMessage(message: String, ok: Boolean, toast: Boolean = true) {
+        if (finished) return
+        finished = true
+        if (toast) android.widget.Toast.makeText(this, message, if (ok) android.widget.Toast.LENGTH_SHORT else android.widget.Toast.LENGTH_LONG).show()
         setResult(if (ok) RESULT_OK else RESULT_CANCELED)
         finish()
         overridePendingTransition(0, 0)
@@ -194,11 +218,11 @@ class CaptureActivity : Activity() {
 
     companion object {
         const val EXTRA_BOARD_ID = "io.twodb.inkeep.extra.BOARD_ID"
-        private const val REQ_READ_MEDIA = 7101
         private const val REQ_PROJECTION = 7102
-        private const val REQ_PROJECTION_RESULT = 7103
-        private const val POLL_INTERVAL_MS = 250L
-        private const val POLL_ATTEMPTS = 20 // 5 s
+        /** The card hovers for at least this long before docking, whatever the upload does. */
+        private const val MIN_DOCK_DELAY_MS = 900L
+        /** How long to wait for the accessibility service to rebind after an install / force-stop. */
+        private const val SERVICE_WAIT_MAX_MS = 1_500L
 
         /** Builds the intent SnapKeyMap's `OpenShortcut` stores (so the shortcut and the deep link agree). */
         fun intent(context: Context, boardId: String? = null): Intent =

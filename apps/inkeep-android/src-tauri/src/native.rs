@@ -188,10 +188,18 @@ pub extern "system" fn Java_io_twodb_inkeep_RustBridge_nativeCapturePin(mut env:
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let (ok, message) = match capture::pin_screenshot(app, path, board).await {
-            Ok(out) => (true, format!("Pinned to {}", if out.board_name.is_empty() { "Inkeep" } else { &out.board_name })),
+            Ok(out) => {
+                let m = format!("Pinned to {}", if out.board_name.is_empty() { "Inkeep" } else { &out.board_name });
+                eprintln!("[capture] {m}");
+                (true, m)
+            }
             Err(capture::CaptureError::NotSignedIn) => (false, "Sign in to Inkeep first".to_string()),
             Err(capture::CaptureError::Api(crate::api::ApiError::Unauthorized)) => (false, "Sign in to Inkeep first".to_string()),
-            Err(e) => (false, format!("Could not pin screenshot: {e}")),
+            Err(e) => {
+                let m = format!("Could not pin screenshot: {e}");
+                eprintln!("[capture] {m}");
+                (false, m)
+            }
         };
         let _ = platform::complete(id, ok, &message);
     });

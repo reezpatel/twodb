@@ -6,5 +6,5 @@
     <string name="shortcut_pin_screenshot">Pin screenshot</string>
     <string name="shortcut_pin_screenshot_long">Pin screenshot to Inkeep</string>
     <string name="accessibility_service_label">Inkeep screenshot capture</string>
-    <string name="accessibility_service_description">Lets Inkeep take a screenshot when you press your Snap Key (or use the \"Pin screenshot\" shortcut) and save it as a pin. Inkeep never reads your screen content, text or input.</string>
+    <string name="accessibility_service_description">Lets Inkeep take a screenshot when you press your Snap Key (or use the \"Pin screenshot\" shortcut) and save it as a pin — silently, without the system flash or a copy in your gallery. Inkeep never reads your screen content, text or input.</string>
 </resources>

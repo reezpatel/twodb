@@ -93,7 +93,7 @@ export function SettingsPage() {
                 <Badge tone={status.accessibilityEnabled ? "success" : "warning"}>{status.accessibilityEnabled ? "Screenshot access on" : "Screenshot access off"}</Badge>
               </div>
               <p className="text-xs leading-relaxed text-ink-muted">
-                Inkeep needs the accessibility service to take a screenshot of the current screen when your Snap Key triggers it. In SnapKeyMap, map a gesture to{" "}
+                Inkeep needs the accessibility service to capture the screen silently when your Snap Key triggers it — no system flash, nothing saved to your gallery. In SnapKeyMap, map a gesture to{" "}
                 <strong>App shortcut → Inkeep → Pin screenshot</strong> (or <strong>Open a link</strong> with <code>inkeep://capture</code>).
               </p>
               <div className="flex flex-wrap gap-2">
