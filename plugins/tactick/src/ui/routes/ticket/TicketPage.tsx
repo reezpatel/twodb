@@ -12,7 +12,7 @@ import { DevLinksPanel } from "./DevLinksPanel";
 import { AttachmentsPanel } from "./AttachmentsPanel";
 import { ActivityFeed } from "./ActivityFeed";
 import { Spinner } from "../../components/Visuals";
-import { post } from "../../lib/api";
+import { TodoTicketPage } from "./TodoTicketPage";
 import { useBoardCtx } from "../../lib/board-context";
 
 function TitleField({ value, onSave }: { value: string; onSave: (v: string) => void }) {
@@ -34,6 +34,12 @@ function TitleField({ value, onSave }: { value: string; onSave: (v: string) => v
 }
 
 export function TicketPage() {
+  const { ident = "" } = useParams();
+  const { board } = useBoardCtx();
+  return board.mode === "todo" ? <TodoTicketPage ident={ident} /> : <TaskTicketPage />;
+}
+
+function TaskTicketPage() {
   const { ident = "" } = useParams();
   const nav = useNavigate();
   const { board } = useBoardCtx();

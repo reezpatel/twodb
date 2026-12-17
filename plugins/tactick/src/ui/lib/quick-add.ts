@@ -1,4 +1,4 @@
-/** Shared with twodoo-client.ts (kept local — avoids a cross-file import that trips this runner's tsc). */
+/** Natural-language ticket quick-add. */
 export type Priority = "none" | "low" | "medium" | "high" | "urgent";
 
 /**

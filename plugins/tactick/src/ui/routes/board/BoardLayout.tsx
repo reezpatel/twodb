@@ -23,7 +23,7 @@ export function BoardLayout() {
             {board.archivedAt ? <span className="rounded-full bg-warning/20 px-2 py-0.5 text-xs text-warning">Archived</span> : null}
           </Link>
           <NavLink to={`/b/${board.prefix}/settings`} className="ml-auto text-ink-muted hover:text-ink">
-            <IconButton label="Board settings" variant="ghost">
+            <IconButton label={board.mode === "todo" ? "Simplified board settings" : "Board settings"} variant="ghost">
               <Settings />
             </IconButton>
           </NavLink>

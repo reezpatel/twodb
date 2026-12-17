@@ -1,5 +1,7 @@
 // Public data shapes shared by the Effect server and the console UI.
 
+export type BoardMode = "task" | "todo";
+export type SmartList = "today" | "tomorrow" | "week" | "month" | "all" | "completed";
 export type StatusCategory = "backlog" | "todo" | "in_progress" | "done" | "canceled";
 export type Priority = "urgent" | "high" | "medium" | "low";
 export type LinkRelation = "blocks" | "relates_to" | "duplicates";
@@ -14,6 +16,8 @@ export interface Board {
   id: string;
   workspaceId: string;
   spaceId: string;
+  /** Immutable experience; both modes share the same ticket backend. */
+  mode: BoardMode;
   /** Immutable, unique ticket prefix, e.g. ENG in ENG-42. */
   prefix: string;
   name: string;
@@ -27,6 +31,45 @@ export interface Board {
   updatedAt: string;
   ticketCount?: number;
   openTicketCount?: number;
+}
+
+export interface SpaceDefaultBoard {
+  spaceId: string;
+  boardId: string | null;
+}
+export interface CrossBoardTicket extends Ticket {
+  boardPrefix: string;
+  boardName: string;
+  boardMode: BoardMode;
+  spaceId: string;
+  statusCategory: StatusCategory;
+  statusName: string;
+}
+export interface SmartListResult {
+  items: CrossBoardTicket[];
+  counts: Record<SmartList, number>;
+}
+export type HabitSchedule = "daily" | "weekly" | "interval" | "monthly";
+export interface HabitLog {
+  id: string;
+  habitId: string;
+  date: string;
+  count: number;
+}
+export interface Habit {
+  id: string;
+  spaceId: string;
+  name: string;
+  color: string | null;
+  schedule: HabitSchedule;
+  intervalDays: number | null;
+  byWeekday: number[] | null;
+  targetCount: number;
+  goalStreak: number | null;
+  logs: HabitLog[];
+  streak: number;
+  bestStreak: number;
+  totalCheckIns: number;
 }
 
 export interface Status {
@@ -97,6 +140,7 @@ export interface Ticket {
   estimateMinutes: number | null;
   startDate: string | null;
   dueDate: string | null;
+  recurrenceRule: string | null;
   position: number;
   archivedAt: string | null;
   labelIds: string[];
@@ -194,3 +238,11 @@ export interface TicketFilters {
 }
 export type Layout = "table" | "board" | "timeline";
 export type GroupBy = "status" | "assignee" | "priority" | "type";
+
+export interface Member {
+  id: string;
+  name: string;
+  email: string;
+  image: string | null;
+  role: string;
+}

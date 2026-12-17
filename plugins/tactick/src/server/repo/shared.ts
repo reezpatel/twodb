@@ -17,6 +17,7 @@ const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOStrin
 
 export interface BoardRow extends Row {
   id: string;
+  mode: "task" | "todo";
   workspace_id: string;
   space_id: string;
   prefix: string;
@@ -42,7 +43,9 @@ export interface TicketRow extends Row {
 
 export const resolveBoard = (sql: Db, scope: Scope, ref: string): Effect.Effect<BoardRow, any, any> =>
   Effect.flatMap(
-    sql<BoardRow>`select * from board where workspace_id = ${scope.workspaceId} and (id = ${ref} or prefix = ${ref.toUpperCase()}) limit 1`,
+    sql<BoardRow>`select * from board where workspace_id = ${scope.workspaceId}
+      and ${scope.allSpaces ? sql`true` : sql`space_id in ${inList(scope.spaceIds)}`}
+      and (id = ${ref} or prefix = ${ref.toUpperCase()}) limit 1`,
     (rows) => (rows[0] ? Effect.succeed(rows[0]) : notFound("board")),
   );
 
@@ -51,9 +54,9 @@ export const resolveTicket = (sql: Db, scope: Scope, ref: string): Effect.Effect
   const m = IDENT.exec(ref);
   const clause = m ? sql`board.prefix = ${m[1].toUpperCase()} and ticket.sequence_number = ${Number(m[2])}` : sql`ticket.id = ${ref}`;
   return Effect.flatMap(
-    sql<TicketRow>`select ticket.*, board.prefix as board_prefix, board.workspace_id as workspace_id, board.name as board_name
+    sql<TicketRow>`select ticket.*, board.prefix as board_prefix, board.workspace_id as workspace_id, board.space_id as space_id, board.name as board_name
       from ticket join board on board.id = ticket.board_id
-      where board.workspace_id = ${scope.workspaceId} and ${clause} limit 1`,
+      where board.workspace_id = ${scope.workspaceId} and ${scope.allSpaces ? sql`true` : sql`board.space_id in ${inList(scope.spaceIds)}`} and ${clause} limit 1`,
     (rows) => (rows[0] ? Effect.succeed(rows[0]) : notFound("ticket")),
   );
 };
@@ -163,6 +166,7 @@ export const TICKET_PATCH_FIELDS = [
   "estimateMinutes",
   "startDate",
   "dueDate",
+  "recurrenceRule",
   "position",
 ] as const;
 export const FIELD_LABEL: Record<string, string> = {
@@ -177,6 +181,7 @@ export const FIELD_LABEL: Record<string, string> = {
   estimateMinutes: "time estimate",
   startDate: "start date",
   dueDate: "due date",
+  recurrenceRule: "repeat",
 };
 export const logActivity = (sql: Db, scope: Scope, ticketId: string, action: string, field?: string, oldValue?: unknown, newValue?: unknown) =>
   sql`insert into ticket_activity ${sql.insert({

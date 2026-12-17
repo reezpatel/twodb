@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Outlet } from "react-router";
-import { Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun } from "lucide-react";
+import { Moon, PanelLeftClose, PanelLeftOpen, Plus, Settings, Sun } from "lucide-react";
 import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, Button, Sidebar } from "@twodb/blocks";
 import { useShellNav } from "./useShellNav";
 import { CreateBoardDialog } from "../boards/CreateBoardDialog";
@@ -26,7 +26,7 @@ export function Shell() {
           sections={[
             { id: "boards", label: "Workspace", items: [{ id: "/", label: "All boards", icon: <span className="font-mono text-xs">#</span> }] },
             ...sections,
-            { id: "create", items: [{ id: "__create", label: "Create board", icon: <Plus /> }] },
+            { id: "create", items: [{ id: "__create", label: "Create board", icon: <Plus /> }, { id: "/settings", label: "Workspace settings", icon: <Settings /> }] },
           ]}
           footerItems={[{ id: "__theme", label: dark ? "Light mode" : "Dark mode", icon: dark ? <Sun /> : <Moon /> }]}
           activeId={activeId}

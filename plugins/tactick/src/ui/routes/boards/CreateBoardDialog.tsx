@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label, Select } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label, SegmentedControl, Select } from "@twodb/blocks";
 import { post } from "../../lib/api";
 import { useApiMutation, useSpaces } from "../../lib/queries";
 import type { Board } from "../../lib/types";
@@ -19,11 +19,12 @@ export function CreateBoardDialog({ open, onOpenChange, defaultSpaceId }: { open
   const [prefix, setPrefix] = useState("");
   const [prefixTouched, setPrefixTouched] = useState(false);
   const [spaceId, setSpaceId] = useState(defaultSpaceId ?? "");
+  const [mode, setMode] = useState<"task" | "todo">("task");
   const [error, setError] = useState("");
   const selectedSpace = spaceId || spaces[0]?.id || "";
   const validPrefix = /^[A-Z][A-Z0-9]{0,9}$/.test(prefix);
 
-  const create = useApiMutation(() => post<Board>("/boards", { spaceId: selectedSpace, prefix, name: name.trim() }), {
+  const create = useApiMutation(() => post<Board>("/boards", { spaceId: selectedSpace, prefix, mode, name: name.trim() }), {
     onSuccess: (board) => {
       onOpenChange(false);
       setName("");
@@ -48,6 +49,19 @@ export function CreateBoardDialog({ open, onOpenChange, defaultSpaceId }: { open
           }}
         >
           <div>
+            <Label>Board type</Label>
+            <SegmentedControl
+              value={mode}
+              onChange={setMode}
+              aria-label="Board type"
+              options={[
+                { value: "task", label: "Task" },
+                { value: "todo", label: "Todo" },
+              ]}
+            />
+            <p className="mt-1 text-xs text-ink-muted">{mode === "task" ? "Full workflow, properties and views." : "Simple todos, content and sub-tickets."}</p>
+          </div>
+          <div>
             <Label>Space</Label>
             <Select
               value={selectedSpace}
@@ -67,6 +81,7 @@ export function CreateBoardDialog({ open, onOpenChange, defaultSpaceId }: { open
                 if (!prefixTouched) setPrefix(derivePrefix(e.target.value));
               }}
               placeholder="Engineering"
+              aria-label="Board name"
               maxLength={120}
               required
             />
@@ -80,6 +95,7 @@ export function CreateBoardDialog({ open, onOpenChange, defaultSpaceId }: { open
                 setPrefix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
               }}
               placeholder="ENG"
+              aria-label="Ticket prefix"
               maxLength={10}
               aria-describedby="ticket-prefix-hint"
               required

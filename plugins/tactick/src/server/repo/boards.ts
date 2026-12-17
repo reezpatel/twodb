@@ -4,6 +4,7 @@ import { badRequest, conflict } from "../errors.js";
 import type { Scope } from "../scope.js";
 import type { Db, BoardRow } from "./shared.js";
 import { toApi } from "../rows.js";
+import { inList } from "../fragment.js";
 import type { Board } from "../../shared/model.js";
 
 export const DEFAULT_STATUSES = [
@@ -23,6 +24,7 @@ export const DEFAULT_TYPES = [
 export interface CreateBoardInput {
   spaceId: string;
   prefix: string;
+  mode?: "task" | "todo";
   name: string;
   description?: string;
 }
@@ -47,13 +49,15 @@ export const boardToApi = (row: BoardRow): Board => {
 
 export function listBoards(sql: Db, scope: Scope, spaceId: string | undefined, includeArchived: boolean): Effect.Effect<Board[], any, any> {
   return Effect.gen(function* () {
-    const spaceFilter = spaceId ? sql`and b.space_id = ${spaceId}` : sql``;
+    const allowedSpace = scope.allSpaces ? sql`` : sql`and b.space_id in ${inList(scope.spaceIds)}`;
+    const requestedSpace = spaceId && (scope.allSpaces || scope.spaceIds.includes(spaceId)) ? spaceId : undefined;
+    const spaceFilter = requestedSpace ? sql`and b.space_id = ${requestedSpace}` : sql``;
     const rows = yield* sql<BoardRow & { ticket_count: string; open_ticket_count: string }>`
       select b.*,
         (select count(*) from ticket t where t.board_id = b.id) as ticket_count,
         (select count(*) from ticket t join status s on s.id = t.status_id where t.board_id = b.id and t.archived_at is null and s.category in ('backlog','todo','in_progress')) as open_ticket_count
       from board b
-      where b.workspace_id = ${scope.workspaceId} ${spaceFilter} ${includeArchived ? sql`` : sql`and b.archived_at is null`}
+      where b.workspace_id = ${scope.workspaceId} ${allowedSpace} ${spaceFilter} ${includeArchived ? sql`` : sql`and b.archived_at is null`}
       order by b.created_at`;
     return rows.map((r) => ({ ...boardToApi(r), ticketCount: Number(r.ticket_count), openTicketCount: Number(r.open_ticket_count) }));
   });
@@ -71,6 +75,7 @@ export function createBoard(sql: Db, scope: Scope, input: CreateBoardInput): Eff
           id,
           workspace_id: scope.workspaceId,
           space_id: input.spaceId,
+          mode: input.mode ?? "task",
           prefix,
           name: input.name.trim(),
           description: input.description ?? "",
@@ -90,6 +95,10 @@ export function updateBoard(sql: Db, board: BoardRow, patch: Record<string, unkn
     const set: Record<string, unknown> = { updated_at: new Date() };
     for (const key of allowed) if (patch[key] !== undefined) set[key] = patch[key];
     if (typeof set.name === "string") set.name = set.name.trim();
+    if (set.space_id) {
+      const currentDefault = yield* sql`select board_id from space_default_board where workspace_id = ${board.workspace_id} and space_id = ${board.space_id}`;
+      if (currentDefault[0]?.board_id === board.id) yield* sql`delete from space_default_board where workspace_id = ${board.workspace_id} and space_id = ${board.space_id}`;
+    }
     const rows = yield* sql<BoardRow>`update board set ${sql.update(set)} where id = ${board.id} returning *`;
     return boardToApi(rows[0]);
   });
