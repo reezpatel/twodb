@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { authorizationCode, authorizationUrl, exchangeCode, prepareSignIn, allowConsoleAccess } from "../src/auth/console.js";
+import { authorizationCode, authorizationUrl, exchangeCode, prepareSignIn, launchSignIn, allowConsoleAccess } from "../src/auth/console.js";
 import { pkcePair } from "../src/auth/console.js";
 
 describe("Inkeep extension Console auth", () => {
@@ -41,7 +41,7 @@ describe("Inkeep extension Console auth", () => {
     const calls: string[] = [];
     const redirect = "https://extension.chromiumapp.org/";
     const prepared = await prepareSignIn("https://console.example", "Chrome-test", { getRedirectURL: () => redirect });
-    const pending = prepared.launch({
+    const pending = launchSignIn(prepared, {
       getRedirectURL: () => { throw new Error("redirect must be prepared before launch"); },
       launchWebAuthFlow: ({ url, interactive }) => {
         calls.push("identity");

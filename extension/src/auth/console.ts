@@ -53,7 +53,7 @@ export async function hasConsolePermission(base: string, permissions: Pick<typeo
   return permissions.contains({ origins: [consoleOrigin(base)] });
 }
 
-/** A permission prompt consumes a gesture too, so this has its own explicit button. */
+/** Start this from a trusted gesture. If access already exists, request() resolves harmlessly. */
 export async function allowConsoleAccess(base: string, permissions: ExtensionPermissions = chrome.permissions): Promise<void> {
   const origin = consoleOrigin(base);
   // Start both operations before awaiting either: request() must see this click's gesture.
@@ -77,12 +77,13 @@ export interface ConsoleAuthorization {
   codeVerifier: string;
 }
 
+/** Serializable PKCE data prepared before the click and sent to the worker. */
 export interface PreparedSignIn {
-  /**
-   * The identity call is deliberately outside the returned promise's continuations.
-   * Call this method synchronously in the button's click/submit event handler.
-   */
-  launch(identity?: Identity): Promise<ConsoleAuthorization>;
+  base: string;
+  machine: string;
+  redirectUri: string;
+  challenge: string;
+  codeVerifier: string;
 }
 
 /** Prepare during UI initialization or field editing, never in the sign-in event handler. */
@@ -90,18 +91,20 @@ export async function prepareSignIn(base: string, machine: string, identity: Pic
   const normalized = normalizeBase(base);
   const redirectUri = identity.getRedirectURL();
   const { verifier, challenge } = await pkcePair();
-  const url = authorizationUrl(normalized, { challenge, redirectUri, name: `inkeep-extension@${machine}` });
-  return {
-    launch(launcher: Identity = chrome.identity): Promise<ConsoleAuthorization> {
-      // Do not add an await, worker message, permission request, or other async work here.
-      // Chrome checks this call against the original trusted user gesture.
-      const flow = launcher.launchWebAuthFlow({ url, interactive: true });
-      return flow.then((done) => ({
-        base: normalized,
-        machine,
-        code: authorizationCode(done, redirectUri),
-        codeVerifier: verifier,
-      }));
-    },
-  };
+  return { base: normalized, machine, redirectUri, challenge, codeVerifier: verifier };
+}
+
+/**
+ * Runs synchronously up to launchWebAuthFlow in the worker's message event. The worker,
+ * not the disposable popup, owns the OAuth callback and the resulting one-time code.
+ */
+export function launchSignIn(prepared: PreparedSignIn, identity: Identity = chrome.identity): Promise<ConsoleAuthorization> {
+  const url = authorizationUrl(prepared.base, { challenge: prepared.challenge, redirectUri: prepared.redirectUri, name: `inkeep-extension@${prepared.machine}` });
+  const flow = identity.launchWebAuthFlow({ url, interactive: true });
+  return flow.then((done) => ({
+    base: prepared.base,
+    machine: prepared.machine,
+    code: authorizationCode(done, prepared.redirectUri),
+    codeVerifier: prepared.codeVerifier,
+  }));
 }

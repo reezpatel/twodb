@@ -10,17 +10,19 @@ import type { BackgroundStatus } from "../src/browser.js";
 
 const browser = new Window({ url: "chrome-extension://extension-id/options.html" });
 Object.assign(globalThis, {
-  window: browser, document: browser.document, IS_REACT_ACT_ENVIRONMENT: true,
+  React, window: browser, document: browser.document, IS_REACT_ACT_ENVIRONMENT: true,
   Event: browser.Event, MouseEvent: browser.MouseEvent, HTMLInputElement: browser.HTMLInputElement,
 });
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve(); });
 };
+const click = async (element: Element) => act(async () => { element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
 
 describe("Inkeep ConnectForm user gestures", () => {
   let container: HTMLDivElement;
   let root: Root;
+  const identity: Pick<Identity, "getRedirectURL"> = { getRedirectURL: () => "https://extension-id.chromiumapp.org/" };
   beforeEach(() => {
     container = document.createElement("div");
     document.body.append(container);
@@ -31,108 +33,60 @@ describe("Inkeep ConnectForm user gestures", () => {
     container.remove();
   });
 
-
-  it("calls launchWebAuthFlow synchronously before any await or worker message", async () => {
+  it("hands prepared PKCE to the worker synchronously, without an API key or authorization code", async () => {
     const calls: string[] = [];
-    let releaseIdentity!: (url: string) => void;
-    const identity: Identity = {
-      getRedirectURL: () => "https://extension-id.chromiumapp.org/",
-      launchWebAuthFlow: (details) => {
-        calls.push("identity");
-        assert.equal(details.interactive, true);
-        const url = new URL(details.url);
-        assert.equal(url.searchParams.get("redirect_uri"), "https://extension-id.chromiumapp.org/");
-        assert.match(url.searchParams.get("code_challenge")!, /^[A-Za-z0-9_-]{43}$/);
-        return new Promise((resolve) => { releaseIdentity = () => resolve("https://extension-id.chromiumapp.org/?code=single-use"); });
-      },
-    };
     const sendMessage = async (message: Record<string, unknown>): Promise<BackgroundStatus> => {
       calls.push("worker");
-      assert.equal(message.type, "finishSignIn");
-      const authorization = message.authorization as { code: string; codeVerifier: string };
-      assert.equal(authorization.code, "single-use");
-      assert.match(authorization.codeVerifier, /^[A-Za-z0-9_-]{43}$/);
-      assert.equal((message as { apiKey?: unknown }).apiKey, undefined, "API keys are never sent back to the page");
+      assert.equal(message.type, "signIn");
+      const prepared = message.prepared as { redirectUri: string; challenge: string; codeVerifier: string };
+      assert.equal(prepared.redirectUri, "https://extension-id.chromiumapp.org/");
+      assert.match(prepared.challenge, /^[A-Za-z0-9_-]{43}$/);
+      assert.match(prepared.codeVerifier, /^[A-Za-z0-9_-]{43}$/);
+      assert.equal("code" in message, false);
+      assert.equal("apiKey" in message, false);
       return { ok: true };
     };
     await act(async () => root.render(<ConnectForm initialBase="https://console.example" identity={identity} sendMessage={sendMessage} onConnected={() => calls.push("connected")} />));
     await flush();
-    const form = container.querySelector("form")!;
     const button = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Continue to Console")!;
     assert.equal((button as HTMLButtonElement).disabled, false);
-
-    let submit!: Promise<void>;
-    await act(async () => {
-      // Capture the handler's synchronous work before awaiting its returned promise.
-      submit = (async () => {
-        const event = new Event("submit", { bubbles: true, cancelable: true });
-        form.dispatchEvent(event);
-        assert.deepEqual(calls, ["identity"], "identity must run in the original event task");
-        assert.equal(event.defaultPrevented, true);
-      })();
-      await submit;
-    });
-    assert.deepEqual(calls, ["identity"]);
-    await act(async () => releaseIdentity());
+    const event = new Event("submit", { bubbles: true, cancelable: true });
+    container.querySelector("form")!.dispatchEvent(event);
+    assert.deepEqual(calls, ["worker"], "the worker receives the click without an async boundary");
+    assert.equal(event.defaultPrevented, true);
     await flush();
-    assert.deepEqual(calls, ["identity", "worker", "connected"]);
-    assert.equal(container.textContent?.includes("user gesture"), false);
+    assert.deepEqual(calls, ["worker", "connected"]);
   });
 
-  it("requests missing host access in a separate gesture and retries the same authorization", async () => {
-    const calls: string[] = [];
-    const redirect = "https://extension-id.chromiumapp.org/?code=kept-until-permission";
-    const identity: Identity = {
-      getRedirectURL: () => "https://extension-id.chromiumapp.org/",
-      launchWebAuthFlow: async () => { calls.push("identity"); return redirect; },
-    };
-    let hostAccess = false;
-    let authorizationAttempts = 0;
-    const sendMessage = async (message: Record<string, unknown>): Promise<BackgroundStatus> => {
-      if (message.type !== "finishSignIn") return { ok: true };
-      calls.push("worker");
-      authorizationAttempts++;
-      if (!hostAccess) return { ok: false, error: "permission_required", needsPermission: true };
-      assert.equal((message.authorization as { code: string }).code, "kept-until-permission");
-      return { ok: true };
-    };
-    const permissions = {
-      contains: async () => hostAccess,
-      request: async () => { calls.push("permission"); hostAccess = true; return true; },
-    };
-    await act(async () => root.render(<ConnectForm initialBase="https://console.example" identity={identity} sendMessage={sendMessage} permissions={permissions} onConnected={() => calls.push("connected")} />));
-    await flush();
-    await act(async () => { container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
-    await flush();
-    assert.deepEqual(calls, ["identity", "worker"]);
-    assert.equal(authorizationAttempts, 1, "the code is not consumed before permission is checked");
-    const allow = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Allow access")!;
-    await act(async () => { allow.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
-    await flush();
-    assert.deepEqual(calls, ["identity", "worker", "permission", "worker", "connected"]);
-    assert.equal(authorizationAttempts, 2);
-  });
-
-  it("leaves manual API-key permission behavior in its existing worker flow", async () => {
+  it("requests missing access and finishes the worker-persisted grant without returning it to the page", async () => {
     const messages: Record<string, unknown>[] = [];
-    const identity: Identity = {
-      getRedirectURL: () => "https://extension-id.chromiumapp.org/",
-      launchWebAuthFlow: async () => { throw new Error("manual mode must not launch identity"); },
-    };
+    const permissionCalls: string[] = [];
+    await act(async () => root.render(<ConnectForm initialBase="https://console.example" initialPendingAuthorization permissions={{ contains: async () => { permissionCalls.push("contains"); return false; }, request: async () => { permissionCalls.push("request"); return true; } }} identity={identity} sendMessage={async (message) => {
+      messages.push(message);
+      return { ok: true };
+    }} onConnected={() => messages.push({ type: "connected" })} />));
+    await flush();
+    assert.equal(container.querySelectorAll('input[type="password"]').length, 0);
+    const finish = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Finish connection")!;
+    await click(finish);
+    await flush();
+    assert.deepEqual(permissionCalls, ["contains", "request"]);
+    assert.deepEqual(messages.map((message) => message.type), ["finishConsoleSignIn", "connected"]);
+    assert.equal(messages.some((message) => "code" in message || "codeVerifier" in message), false);
+  });
+
+  it("asks only for Console URL and API key, never caller-supplied workspace metadata", async () => {
+    const messages: Record<string, unknown>[] = [];
     await act(async () => root.render(<ConnectForm initialBase="https://console.example" identity={identity} sendMessage={async (message) => { messages.push(message); return { ok: true }; }} onConnected={() => undefined} />));
     await flush();
-    const manual = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "API key")!;
-    await act(async () => { manual.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
-    const inputs = container.querySelectorAll("input");
-    const values = ["https://console.example", "workspace-id", "Workspace", "twodb_sk_test"];
-    for (let i = 0; i < values.length; i++) {
-      const input = inputs[i] as HTMLInputElement;
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      await act(async () => { setter.call(input, values[i]); input.dispatchEvent(new Event("input", { bubbles: true })); });
-    }
-    await act(async () => { container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
-    await flush();
-    assert.equal(messages[0]?.type, "connectManual");
-    assert.equal(messages.some((message) => message.type === "finishSignIn"), false);
+    await click(Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "API key")!);
+    assert.equal(container.querySelectorAll("input").length, 2);
+    assert.equal(container.textContent?.includes("Workspace ID"), false);
+    assert.equal(container.textContent?.includes("Workspace name"), false);
+    const [base, key] = Array.from(container.querySelectorAll("input"));
+    assert.equal((base as HTMLInputElement).type, "url");
+    assert.equal((key as HTMLInputElement).type, "password");
+    assert.equal((key as HTMLInputElement).required, true);
+    assert.deepEqual(messages, [], "changing connection mode must not start OAuth or contact Console");
   });
 });
