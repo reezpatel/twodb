@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Field, Input } from "@twodb/blocks";
 import type { Account, EngageClient } from "../lib/engage-client";
+import { GoogleOAuthSettings } from "./GoogleOAuthSettings";
 
 export function EngageSettings({
   client,
@@ -53,6 +54,7 @@ export function EngageSettings({
   };
   return (
     <div className="grid max-w-3xl gap-6">
+      <GoogleOAuthSettings client={client} />
       <Card>
         <CardHeader>
           <CardTitle>Connect account</CardTitle>

@@ -5,8 +5,16 @@
   "version": "1.0.0",
   "description": "Space-scoped accounts with read-only IMAP/Gmail mail, Google Calendar events, and TwoDB-owned folders and contacts",
   "trust": "internal",
-  "protocol": { "major": 1, "entry": "./dist/server.js" },
-  "ui": { "entry": "./dist/ui.js", "styles": "./dist/ui.css", "route": "/engage", "icon": "./assets/icon.svg" },
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/engage",
+    "icon": "./assets/icon.svg"
+  },
   "resources": {
     "database": true,
     "objectStorage": false,
@@ -32,12 +40,32 @@
       "method": "settings.update",
       "description": "Replace and immediately apply the installation-wide IMAP host allowlist. Console superadmin only.",
       "admin": "superadmin",
-      "example": { "allowedHosts": ["imap.example.com"] }
+      "example": {
+        "allowedHosts": ["imap.example.com"]
+      }
+    },
+    {
+      "method": "settings.googleGet",
+      "description": "Read Google OAuth client ID, redirect URL, and configuration status. Never returns the client secret. Console superadmin only.",
+      "admin": "superadmin",
+      "example": {}
+    },
+    {
+      "method": "settings.googleUpdate",
+      "description": "Save Google OAuth client configuration in Console plugin-scoped encrypted secrets. Console superadmin only.",
+      "admin": "superadmin",
+      "example": {
+        "clientId": "example.apps.googleusercontent.com",
+        "clientSecret": "write-only-secret",
+        "redirectUrl": "https://console.example/engage/oauth/callback"
+      }
     },
     {
       "method": "accounts.list",
       "description": "List accounts in active Spaces, optionally filtered to one active Space. Credentials are never returned.",
-      "example": { "spaceId": "spc_main" }
+      "example": {
+        "spaceId": "spc_main"
+      }
     },
     {
       "method": "accounts.createTwodb",
@@ -46,81 +74,162 @@
         "spaceId": "spc_main",
         "name": "TwoDB Mail",
         "address": "me@example.com",
-        "connection": { "username": "me@example.com", "password": "app-password", "imapHost": "imap.example.com", "imapPort": 993 }
+        "connection": {
+          "username": "me@example.com",
+          "password": "app-password",
+          "imapHost": "imap.example.com",
+          "imapPort": 993
+        }
       }
     },
     {
       "method": "accounts.startGoogleOAuth",
       "description": "Start a short-lived user/workspace/Space-bound Google OAuth flow with state and PKCE.",
-      "example": { "spaceId": "spc_main", "name": "Work Gmail" }
+      "example": {
+        "spaceId": "spc_main",
+        "name": "Work Gmail"
+      }
     },
     {
       "method": "accounts.completeGoogleOAuth",
       "description": "Complete Google OAuth from its callback URL and store encrypted Gmail/Calendar/Contacts tokens. Current provider operations are read-only.",
-      "example": { "state": "opaque-state", "callbackUrl": "https://console.example/engage/oauth/callback?code=...&state=..." }
+      "example": {
+        "state": "opaque-state",
+        "callbackUrl": "https://console.example/engage/oauth/callback?code=...&state=..."
+      }
     },
     {
       "method": "accounts.disconnect",
       "description": "Delete the local account, cached content, local folders/contacts, and encrypted credentials. Does not change the provider.",
-      "example": { "accountId": "acc-id" }
+      "example": {
+        "accountId": "acc-id"
+      }
     },
-    { "method": "folders.list", "description": "List TwoDB-owned folders for a visible account.", "example": { "accountId": "acc-id" } },
+    {
+      "method": "folders.list",
+      "description": "List TwoDB-owned folders for a visible account.",
+      "example": {
+        "accountId": "acc-id"
+      }
+    },
     {
       "method": "folders.create",
       "description": "Create a TwoDB-owned folder. No provider folder or label is created.",
-      "example": { "accountId": "acc-id", "name": "Receipts" }
+      "example": {
+        "accountId": "acc-id",
+        "name": "Receipts"
+      }
     },
     {
       "method": "folders.rename",
       "description": "Rename a local custom folder; system Inbox cannot be renamed.",
-      "example": { "accountId": "acc-id", "folderId": "fld-id", "name": "Bills" }
+      "example": {
+        "accountId": "acc-id",
+        "folderId": "fld-id",
+        "name": "Bills"
+      }
     },
     {
       "method": "folders.delete",
       "description": "Delete a local custom folder and move its messages to Inbox in one transaction.",
-      "example": { "accountId": "acc-id", "folderId": "fld-id" }
+      "example": {
+        "accountId": "acc-id",
+        "folderId": "fld-id"
+      }
     },
     {
       "method": "mail.sync",
       "description": "Synchronize the latest bounded INBOX messages using read-only IMAP or Gmail APIs. Local folder assignments are preserved.",
-      "example": { "accountId": "acc-id" }
+      "example": {
+        "accountId": "acc-id"
+      }
     },
     {
       "method": "messages.list",
       "description": "List cached message summaries by account and TwoDB-owned folder. Bodies are omitted.",
-      "example": { "accountId": "acc-id", "folderId": "fld-id", "limit": 100, "offset": 0 }
+      "example": {
+        "accountId": "acc-id",
+        "folderId": "fld-id",
+        "limit": 100,
+        "offset": 0
+      }
     },
-    { "method": "messages.get", "description": "Read one cached plain-text message body.", "example": { "accountId": "acc-id", "messageId": "msg-id" } },
+    {
+      "method": "messages.get",
+      "description": "Read one cached plain-text message body.",
+      "example": {
+        "accountId": "acc-id",
+        "messageId": "msg-id"
+      }
+    },
     {
       "method": "messages.moveLocal",
       "description": "Move a cached message between local folders in the same account. Never calls the provider.",
-      "example": { "accountId": "acc-id", "messageId": "msg-id", "folderId": "fld-id" }
+      "example": {
+        "accountId": "acc-id",
+        "messageId": "msg-id",
+        "folderId": "fld-id"
+      }
     },
     {
       "method": "calendar.sync",
       "description": "Read Google calendars and cache event instances for a bounded range. No provider mutation.",
-      "example": { "accountId": "acc-id", "from": "2026-03-01", "to": "2026-04-01" }
+      "example": {
+        "accountId": "acc-id",
+        "from": "2026-03-01",
+        "to": "2026-04-01"
+      }
     },
     {
       "method": "events.list",
       "description": "List cached timed/all-day events overlapping a bounded range for a Gmail account.",
-      "example": { "accountId": "acc-id", "from": "2026-03-01", "to": "2026-04-01", "limit": 500, "offset": 0 }
+      "example": {
+        "accountId": "acc-id",
+        "from": "2026-03-01",
+        "to": "2026-04-01",
+        "limit": 500,
+        "offset": 0
+      }
     },
     {
       "method": "contacts.list",
       "description": "List/search TwoDB-owned contacts associated with an account.",
-      "example": { "accountId": "acc-id", "q": "ada", "limit": 100, "offset": 0 }
+      "example": {
+        "accountId": "acc-id",
+        "q": "ada",
+        "limit": 100,
+        "offset": 0
+      }
     },
     {
       "method": "contacts.create",
       "description": "Create a local contact. No provider contact API is called.",
-      "example": { "accountId": "acc-id", "name": "Ada", "email": "ada@example.com", "phone": "", "company": "", "notes": "", "pinned": false }
+      "example": {
+        "accountId": "acc-id",
+        "name": "Ada",
+        "email": "ada@example.com",
+        "phone": "",
+        "company": "",
+        "notes": "",
+        "pinned": false
+      }
     },
     {
       "method": "contacts.update",
       "description": "Partially update a local contact.",
-      "example": { "accountId": "acc-id", "contactId": "con-id", "name": "Ada Lovelace" }
+      "example": {
+        "accountId": "acc-id",
+        "contactId": "con-id",
+        "name": "Ada Lovelace"
+      }
     },
-    { "method": "contacts.delete", "description": "Delete a local contact only.", "example": { "accountId": "acc-id", "contactId": "con-id" } }
+    {
+      "method": "contacts.delete",
+      "description": "Delete a local contact only.",
+      "example": {
+        "accountId": "acc-id",
+        "contactId": "con-id"
+      }
+    }
   ]
 }
