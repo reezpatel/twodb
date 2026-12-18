@@ -18,7 +18,7 @@
  *   await registerWebapp(app, { distDir: path.join(import.meta.dirname, "../webapp/dist") });
  *
  * The gateway reaches an app at `<app base>/api/...` (manifest basePath is `/apps/<slug>/api`) and
- * serves the SPA anonymously from `<app base>/` (see apps/twodb/src/gateway/server.ts).
+ * serves the SPA anonymously from `<app base>/` through the legacy Gateway.
  */
 import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";

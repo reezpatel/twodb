@@ -12,9 +12,8 @@ Runtime data-access primitives shared by every app:
   fail fast with readable errors.
 
 **No provisioning logic lives here.** Creating a new app's Postgres schema
-and role is `apps/twodb`'s job (see its `ENDPOINTS.md` /
-`src/provisioning/`). This package only ever connects to a schema that
-already exists.
+and role is the control plane's job. This package only ever connects to a
+schema that already exists.
 
 ## Usage
 

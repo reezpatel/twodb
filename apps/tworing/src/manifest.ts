@@ -1,7 +1,7 @@
 import { defineAppManifest } from "@twodb/core-platform/manifest";
 
 // Declare this app's endpoints here as the feature set gets built — see
-// apps/twodb/src/manifest.ts or apps/tworoute/src/manifest.ts for a fully
+// apps/twoday/src/manifest.ts for a fully
 // worked example (defineEndpoint + Zod request/response schemas). Run
 // `pnpm gen:docs` after any change to regenerate ENDPOINTS.md/endpoint.json.
 export const manifest = defineAppManifest({

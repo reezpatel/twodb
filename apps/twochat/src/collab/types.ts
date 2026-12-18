@@ -1,4 +1,4 @@
-// Wire contract with Artisan (the other half lives in apps/artisan/src/collab/types.ts).
+// Legacy Artisan wire contract. Keep these identifiers for persisted messages and queue compatibility.
 
 export const RUNTIME_APP = "artisan";
 

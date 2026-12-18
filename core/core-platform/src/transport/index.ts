@@ -2,7 +2,7 @@
 //
 // GATEWAY-INTERNAL ONLY. No app links this directly — every app only ever
 // talks through the Gateway over plain HTTP (see decision log). This module
-// is how the Gateway (apps/twodb) dials a registered app: over a unix
+// is how the legacy Gateway dials a registered app: over a unix
 // domain socket when co-located on the same machine (fastest), or over TCP/
 // HTTP otherwise. The choice is invisible to the app being dialed and to
 // whatever called the Gateway.

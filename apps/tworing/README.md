@@ -10,7 +10,6 @@ Shape: `backend+webapp`
 ## Before building this out
 
 1. Read `AGENTS.md` in this folder.
-2. Look at `apps/twodb` (backend+webapp) or `apps/tworoute` (backend-only)
-   as fully worked examples of the same pipeline.
+2. Look at `apps/twoday` as a worked example of the same pipeline.
 3. Write real `defineEndpoint(...)` entries in `src/manifest.ts`, implement
    them in a fastify server under `src/`, then run `pnpm gen:docs`.

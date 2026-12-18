@@ -26,7 +26,7 @@ by the same call.
   calls to turn request headers into a normalized `AuthContext`, whether the
   caller used a session cookie/bearer token or a workspace API key.
 
-**Only `apps/twodb` runs this.** Every other app receives an already-resolved
+**Only the legacy Gateway runs this.** Every app receives an already-resolved
 `AuthContext` forwarded by the Gateway — they never talk to better-auth or
 the org/workspace/space tables directly.
 
@@ -34,7 +34,7 @@ the org/workspace/space tables directly.
 
 `createDialer()` / `pickTransport()` — how the Gateway reaches a registered
 app: unix domain socket when co-located on the same host (fastest), TCP/HTTP
-otherwise. No app outside `apps/twodb` imports this.
+otherwise. App backends do not import this.
 
 ## `telemetry`
 

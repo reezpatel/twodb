@@ -66,11 +66,9 @@ webapp/src/          boards-list/ · board/ · board-diagram/ (nodes, edges, hoo
 scripts/             smoke.ts (API + WebSocket e2e) · ui-check.mjs (real browser) · dev-shim.ts (UI dev without the control plane)
 ```
 
-## Running it
+## Legacy development
 
 ```bash
-pnpm --filter @twodb/app-twodb provision:dev paintress   # once: schema + role, prints DATABASE_URL
-# put it in the root .env as PAINTRESS_DATABASE_URL=…  (PAINTRESS_PORT=6414 already there)
 pnpm --filter @twodb/app-paintress dev                   # API
 pnpm --filter @twodb/app-paintress-webapp dev            # UI (proxies /api → gateway → /apps/paintress/api)
 ```

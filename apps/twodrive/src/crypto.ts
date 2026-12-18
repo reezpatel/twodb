@@ -1,5 +1,5 @@
 // AES-256-GCM encryption for backend secrets at rest — mirrors
-// apps/tworoute/src/crypto.ts (and apps/twodb's provisioning helper), keyed
+// legacy app secret-encryption helper, keyed
 // off TWODB_DATA_KEY (the stable per-app key TwoDB's orchestrator injects).
 
 import { randomBytes, createCipheriv, createDecipheriv, createHash } from "node:crypto";

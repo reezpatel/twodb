@@ -10,10 +10,10 @@ for implemented features, verification commands, and outstanding legacy integrat
   `ENDPOINTS.md`/`endpoint.json` are generated from. Write the Fastify
   route to match it, not the other way around.
 - This app only ever talks to other apps **through the Gateway**
-  (`apps/twodb`) — never import `@twodb/core-platform/transport` or dial
+  (the legacy Gateway) — never import `@twodb/core-platform/transport` or dial
   another app's URL directly.
 - Identity arrives pre-resolved as `x-twodb-*` headers forwarded by the
-  Gateway (see `apps/tworoute/src/gateway-context.ts` for the read-side
+  Gateway (see `apps/twochat/src/gateway-context.ts` for the read-side
   pattern) — never talk to better-auth or the org/workspace/space tables
   yourself.
 - One Postgres schema, named `twocontacts`, provisioned by TwoDB

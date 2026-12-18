@@ -8,9 +8,9 @@ Read `README.md` first.
   markdown. If an app needs custom doc formatting, extend the generator
   here (so every app benefits), don't hand-roll a second generator.
 - `auth` — the org/workspace/space tables and better-auth engine are owned
-  and run by `apps/twodb` alone. Do not add a second app that imports
+  and run by the legacy Gateway alone. Do not add an app that imports
   `engine.ts`/`schema.ts` directly; other apps consume identity only via
-  the `AuthContext` the Gateway forwards (see `apps/twodb/ENDPOINTS.md` for
+  the `AuthContext` the Gateway forwards (see its generated endpoint docs for
   the header contract).
 - `transport` must never become a dependency of a non-TwoDB app. If you
   find yourself importing this from `apps/twomail` or similar, stop — that

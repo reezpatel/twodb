@@ -62,5 +62,5 @@ under `partials/`, it belongs in a hook instead.
   this is the base the ecosystem's tabs/pane runtime (`core-runtime/shell`)
   builds on top of.
 - `components/ai-code/*` — carried as-is for now; apps that don't need it
-  simply don't import it. Revisit whether it should move to `apps/artisan`
+  simply don't import it. Revisit whether it belongs in a shared package
   once Artisan is built (it's app-specific, not a generic primitive).
