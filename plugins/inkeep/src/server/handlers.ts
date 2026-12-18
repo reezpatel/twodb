@@ -4,6 +4,7 @@ import { allowsSpace, validSpace, scope } from "./scope.js";
 import { badRequest, decode, fail, notFound, safe } from "./errors.js";
 import * as D from "./domain.js";
 import * as repo from "./repository.js";
+import { withAsset, withAssetOf, withAssets } from "./repository.js";
 import { withBookmarkAssetUrl, withBookmarkAssetUrls, withPinAssetUrl, withPinAssetUrls } from "./asset-urls.js";
 import { fetchMetadata, fetchMetadataOption } from "./lib/fetch.js";
 import * as sync from "./sync.js";
@@ -11,6 +12,8 @@ import { ulid } from "ulid";
 
 /** How long a presigned PUT stays valid: large files over slow mobile links must outlive the URL (host caps at 1 h). */
 export const UPLOAD_URL_TTL_SECONDS = 3600;
+/** Most uploaded assets (images/videos) a single pin may hold. */
+export const MAX_PIN_ASSETS = 10;
 /** How long an upload that was never attached to a pin may sit before GC deletes it (reserved or complete). */
 export const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -117,7 +120,8 @@ export const handlers = {
     safe(
       Effect.gen(function* () {
         const body = yield* decode(D.ListPinsInput, input ?? {});
-        const rows = yield* repo.listPinRows(yield* PluginDatabase, yield* scope, body.boardId, body.tag);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        const rows = yield* withAssets(sql, sc, yield* repo.listPinRows(sql, sc, body.boardId, body.tag));
         return yield* withPinAssetUrls(rows, rows.map(repo.toPinDto));
       }),
     ),
@@ -127,25 +131,25 @@ export const handlers = {
       Effect.gen(function* () {
         const body = yield* decode(D.CreatePinInput, input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
-        const viaUpload = !!body.mediaUploadId;
+        const uploadIds = [...new Set(body.mediaUploadIds ?? [])];
+        const viaUpload = uploadIds.length > 0;
         // A text note (no url, no media) is a pin whose body is `note` — the Android share target
         // creates these for shared plain text.
         const noteOnly = !body.url && !viaUpload && !!body.note?.trim();
-        if (!body.url && !viaUpload && !noteOnly) return yield* badRequest("invalid_input", "url, mediaUploadId or note is required");
+        if (!body.url && !viaUpload && !noteOnly) return yield* badRequest("invalid_input", "url, mediaUploadIds or note is required");
+        if (uploadIds.length > MAX_PIN_ASSETS) return yield* badRequest("invalid_input", `a pin holds at most ${MAX_PIN_ASSETS} assets`);
         if (!(yield* repo.getBoard(sql, sc, body.boardId))) return yield* notFound();
 
-        let mediaKey: string | null = null;
-        let mediaType: string | null = null;
-        if (viaUpload) {
-          // Attach a direct upload. The bytes never pass through this plugin — they went straight to object storage
-          // on a presigned PUT — so the object itself is the only proof it finished: it must exist with the
-          // promised size. Marking the upload `attached` makes it immune to GC; the pin row owns it from here on.
-          const upload = yield* repo.getUpload(sql, sc, body.mediaUploadId!);
-          if (!upload) return yield* notFound("upload", "unknown or expired upload");
+        // Attach direct uploads in order. The bytes never pass through this plugin — they went straight to
+        // object storage on presigned PUTs — so each object itself is the only proof it finished: it must exist
+        // with the promised size. Everything is checked BEFORE any row is written, so a bad id leaves no pin.
+        const newAssets: repo.NewPinAsset[] = [];
+        for (const uploadId of uploadIds) {
+          const upload = yield* repo.getUpload(sql, sc, uploadId);
+          if (!upload) return yield* badRequest("invalid_input", `unknown or expired upload: ${uploadId}`);
           if (upload.status === "attached") return yield* badRequest("invalid_input", "upload already used");
           yield* verifyUploadedObject(upload);
-          mediaKey = upload.key;
-          mediaType = upload.content_type;
+          newAssets.push({ uploadId: upload.id, key: upload.key, contentType: upload.content_type, size: Number(upload.size) });
         }
 
         const url = body.url ? normalizeUrl(body.url) : null;
@@ -153,21 +157,21 @@ export const handlers = {
           boardId: body.boardId,
           url,
           note: body.note?.trim() || null,
-          mediaKey,
-          mediaContentType: mediaType,
+          assets: newAssets,
           title: body.title?.trim() || null,
           tags: body.tags ? [...body.tags] : undefined,
         });
-        if (viaUpload) yield* repo.attachUpload(sql, body.mediaUploadId!, pin.id);
+        // The pin owns the uploads from here on: immune to GC, and `upload.pin_id` points back.
+        for (const asset of newAssets) yield* repo.attachUpload(sql, asset.uploadId, pin.id);
         if (!url) {
           // media-only or note-only pin: no fetch lifecycle
-          const fetched = yield* repo.markPinFetched(sql, pin.id).pipe(Effect.flatMap(() => repo.getPin(sql, sc, pin.id)));
-          const row = fetched ?? pin;
+          yield* repo.markPinFetched(sql, pin.id);
+          const row = yield* withAssetOf(sql, sc, (yield* repo.getPin(sql, sc, pin.id)) ?? pin);
           return yield* withPinAssetUrl(row, repo.toPinDto(row));
         }
-        const fetched = yield* fetchAndApply(sql, sc.workspaceId, pin.id, url, false);
-        const row = fetched ?? pin;
-        return yield* withPinAssetUrl(row, repo.toPinDto(row));
+        const fetched = (yield* fetchAndApply(sql, sc.workspaceId, pin.id, url, false)) ?? pin;
+        const full = yield* withAssetOf(sql, sc, fetched);
+        return yield* withPinAssetUrl(full, repo.toPinDto(full));
       }),
     ),
 
@@ -223,7 +227,7 @@ export const handlers = {
       Effect.gen(function* () {
         const body = yield* decode(D.withParam(D.GetPinInput), input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
-        const pin = yield* repo.getPin(sql, sc, body.id);
+        const pin = yield* withAsset(sql, sc, yield* repo.getPin(sql, sc, body.id));
         if (!pin) return yield* notFound();
         return yield* withPinAssetUrl(pin, repo.toPinDto(pin));
       }),
@@ -248,11 +252,8 @@ export const handlers = {
           ...(body.tags !== undefined ? { tags: [...body.tags] } : {}),
         });
         if (!updated) return yield* notFound();
-        if (urlChanged && url) {
-          const fetched = yield* fetchAndApply(sql, sc.workspaceId, body.id, url, true);
-          return yield* withPinAssetUrl(fetched ?? updated, repo.toPinDto(fetched ?? updated));
-        }
-        return yield* withPinAssetUrl(updated, repo.toPinDto(updated));
+        const row = yield* withAssetOf(sql, sc, urlChanged && url ? ((yield* fetchAndApply(sql, sc.workspaceId, body.id, url, true)) ?? updated) : updated);
+        return yield* withPinAssetUrl(row, repo.toPinDto(row));
       }),
     ),
 
@@ -261,11 +262,12 @@ export const handlers = {
       Effect.gen(function* () {
         const body = yield* decode(D.withParam(D.RefreshPinInput), input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
-        const pin = yield* repo.getPin(sql, sc, body.id);
-        if (!pin) return yield* notFound();
-        if (!pin.url) return yield* badRequest("invalid_input", "pin has no url to refresh");
-        const fetched = yield* fetchAndApply(sql, sc.workspaceId, pin.id, pin.url, true);
-        return yield* withPinAssetUrl(fetched ?? pin, repo.toPinDto(fetched ?? pin));
+        const existing = yield* repo.getPin(sql, sc, body.id);
+        if (!existing) return yield* notFound();
+        if (!existing.url) return yield* badRequest("invalid_input", "pin has no url to refresh");
+        const fetched = yield* fetchAndApply(sql, sc.workspaceId, existing.id, existing.url, true);
+        const row = yield* withAssetOf(sql, sc, fetched ?? existing);
+        return yield* withPinAssetUrl(row, repo.toPinDto(row));
       }),
     ),
 
@@ -274,11 +276,11 @@ export const handlers = {
       Effect.gen(function* () {
         const body = yield* decode(D.withParam(D.DeletePinInput), input);
         const [sql, sc, client] = yield* Effect.all([PluginDatabase, scope, PluginClient]);
-        const pin = yield* repo.getPin(sql, sc, body.id);
+        const pin = yield* withAsset(sql, sc, yield* repo.getPin(sql, sc, body.id));
         if (!pin) return yield* notFound();
         // assets live in plugin object storage; best-effort cleanup, rows cascade regardless
-        const keys = [pin.image_key, pin.favicon_key, pin.media_key].filter((k): k is string => k != null);
-        yield* Effect.forEach(keys, (key) => Effect.ignore(client.storage.delete(key)), { concurrency: 3 });
+        const keys = [pin.image_key, pin.favicon_key, pin.media_key, ...pin.assets.map((a) => a.key)].filter((k): k is string => k != null);
+        yield* Effect.forEach([...new Set(keys)], (key) => Effect.ignore(client.storage.delete(key)), { concurrency: 3 });
         yield* repo.deletePin(sql, sc, body.id);
         return ok;
       }),
@@ -329,7 +331,8 @@ export const handlers = {
         }
         const pin = yield* repo.createPin(sql, sc, { boardId, url, note: body.note?.trim() || null, title: undefined });
         const fetched = yield* fetchAndApply(sql, sc.workspaceId, pin.id, url, false);
-        return yield* withPinAssetUrl(fetched ?? pin, repo.toPinDto(fetched ?? pin));
+        const row = yield* withAssetOf(sql, sc, fetched ?? pin);
+        return yield* withPinAssetUrl(row, repo.toPinDto(row));
       }),
     ),
 

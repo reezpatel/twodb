@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "inkeep",
   "name": "Inkeep",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Pinterest-style pin boards + bookmark manager: save links (metadata fetched and stored server-side), tag, and two-way browser bookmark sync",
   "trust": "internal",
   "protocol": {
@@ -75,7 +75,7 @@
     },
     {
       "method": "pins.create",
-      "description": "Pin a link to a board (metadata is fetched server-side; the preview image and favicon are stored in plugin object storage so clients never hotlink), attach a finished direct upload (`mediaUploadId`), or save a text note. A missing scheme is assumed https.",
+      "description": "Pin a link to a board (metadata is fetched server-side; the preview image and favicon are stored in plugin object storage so clients never hotlink), attach up to 10 finished direct uploads (`mediaUploadIds`), or save a text note. A missing scheme is assumed https.",
       "example": {
         "boardId": "board-id",
         "url": "example.com/article",
@@ -816,7 +816,7 @@
         "method": "POST",
         "path": "/pins",
         "rpc": "pins.create",
-        "description": "Create a pin: a link (`url`), a finished direct upload (`mediaUploadId` from `POST /uploads`), or a text note (`note` only).",
+        "description": "Create a pin: a link (`url`), up to 10 finished direct uploads (`mediaUploadIds` from `POST /uploads`, shown as a carousel), or a text note (`note` only).",
         "openapi": {
           "operationId": "createInkeepPin",
           "requestBody": {
@@ -851,12 +851,17 @@
                         "type": "string"
                       }
                     },
-                    "mediaUploadId": {
-                      "type": "string",
-                      "description": "A finished direct upload from POST /uploads; the server verifies the object exists before attaching."
+                    "mediaUploadIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "maxItems": 10,
+                      "description": "Finished direct uploads from POST /uploads, in display order; each object is verified before attaching."
                     }
                   },
-                  "description": "Exactly one of `url`, `mediaUploadId`, or `note`."
+                  "description": "Exactly one of `url`, `mediaUploadIds`, or `note`."
                 }
               }
             }
@@ -1234,6 +1239,45 @@
                         },
                         "createdAt": {
                           "type": "string"
+                        },
+                        "assets": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "contentType",
+                              "kind",
+                              "size",
+                              "url"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "contentType": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "image",
+                                  "video"
+                                ]
+                              },
+                              "size": {
+                                "type": "integer",
+                                "description": "bytes"
+                              },
+                              "url": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "Presigned GET (15 min). Null when the object cannot be signed."
+                              }
+                            }
+                          }
                         }
                       },
                       "required": [
@@ -1380,6 +1424,45 @@
                       },
                       "createdAt": {
                         "type": "string"
+                      },
+                      "assets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "contentType",
+                            "kind",
+                            "size",
+                            "url"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "contentType": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "image",
+                                "video"
+                              ]
+                            },
+                            "size": {
+                              "type": "integer",
+                              "description": "bytes"
+                            },
+                            "url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Presigned GET (15 min). Null when the object cannot be signed."
+                            }
+                          }
+                        }
                       }
                     },
                     "required": [
@@ -1567,6 +1650,45 @@
                       },
                       "createdAt": {
                         "type": "string"
+                      },
+                      "assets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "contentType",
+                            "kind",
+                            "size",
+                            "url"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "contentType": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "image",
+                                "video"
+                              ]
+                            },
+                            "size": {
+                              "type": "integer",
+                              "description": "bytes"
+                            },
+                            "url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Presigned GET (15 min). Null when the object cannot be signed."
+                            }
+                          }
+                        }
                       }
                     },
                     "required": [
@@ -1712,6 +1834,45 @@
                       },
                       "createdAt": {
                         "type": "string"
+                      },
+                      "assets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "contentType",
+                            "kind",
+                            "size",
+                            "url"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "contentType": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "image",
+                                "video"
+                              ]
+                            },
+                            "size": {
+                              "type": "integer",
+                              "description": "bytes"
+                            },
+                            "url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Presigned GET (15 min). Null when the object cannot be signed."
+                            }
+                          }
+                        }
                       }
                     },
                     "required": [
@@ -2071,6 +2232,45 @@
                       },
                       "createdAt": {
                         "type": "string"
+                      },
+                      "assets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "contentType",
+                            "kind",
+                            "size",
+                            "url"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "contentType": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "image",
+                                "video"
+                              ]
+                            },
+                            "size": {
+                              "type": "integer",
+                              "description": "bytes"
+                            },
+                            "url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Presigned GET (15 min). Null when the object cannot be signed."
+                            }
+                          }
+                        }
                       }
                     },
                     "required": [

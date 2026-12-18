@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { ulid } from "ulid";
 import { PluginDatabase, type PluginDatabase as SqlClient } from "@twodb/plugin-sdk/server";
+import type { PgClient } from "@effect/sql-pg/PgClient";
 import type { SqlError } from "@effect/sql/SqlError";
 import type { Board, Bookmark, BookmarkFolder, Pin, PinStatus } from "./domain.js";
 import { frag, inList, raw } from "./domain/fragment.js";
@@ -45,6 +46,22 @@ export interface PinRow {
   tags: string[] | null;
   created_by: string | null;
   created_at: Date | string;
+  /** Ordered uploaded assets (images incl. GIF, videos). `media_key` mirrors assets[0] for the legacy column. */
+  assets: PinAssetRow[];
+}
+
+/** What `select *`/`returning *` from `pin` yields: no asset rows yet. */
+export type PinTableRow = Omit<PinRow, "assets">;
+
+export interface PinAssetRow {
+  id: string;
+  pin_id: string;
+  upload_id: string | null;
+  key: string;
+  content_type: string;
+  /** pg returns bigint as text — always go through Number(). */
+  size: string | number;
+  position: number;
 }
 
 export interface BookmarkFolderRow {
@@ -110,6 +127,9 @@ function cleanTags(tags: string[] | undefined): string[] {
 
 const tagsJson = (tags: string[] | undefined) => JSON.stringify(cleanTags(tags));
 
+/** Uploaded media is either a still image (incl. GIF) or a video — the two the upload route accepts. */
+export const assetKind = (contentType: string): "image" | "video" => (contentType.toLowerCase().startsWith("video/") ? "video" : "image");
+
 const pinDto = (r: PinRow): Pin => ({
   id: r.id,
   boardId: r.board_id,
@@ -124,12 +144,13 @@ const pinDto = (r: PinRow): Pin => ({
   fetchedAt: iso(r.fetched_at),
   hasImage: r.image_key != null,
   hasFavicon: r.favicon_key != null,
-  hasMedia: r.media_key != null,
-  mediaContentType: r.media_content_type,
+  hasMedia: r.assets.length > 0,
+  mediaContentType: r.assets[0]?.content_type ?? null,
   // Presigned GET URLs are filled in by `withAssetUrls` at the handler boundary (needs the invocation).
   mediaUrl: null,
   imageUrl: null,
   faviconUrl: null,
+  assets: r.assets.map((a) => ({ id: a.id, contentType: a.content_type, kind: assetKind(a.content_type), size: Number(a.size), url: null })),
   heroKind: (r.hero_kind as "image" | "video" | null) ?? null,
   heroContentType: r.hero_content_type,
   tags: Array.isArray(r.tags) ? r.tags : [],
@@ -226,45 +247,112 @@ export const deleteBoard = (sql: Db, scope: Scope, id: string): Effect.Effect<bo
 
 // --- pins --------------------------------------------------------------------
 
-export const listPinRows = (sql: Db, scope: Scope, boardId?: string, tag?: string): Effect.Effect<readonly PinRow[], SqlError> =>
-  sql<PinRow>`
+export const listPinRows = (sql: Db, scope: Scope, boardId?: string, tag?: string): Effect.Effect<readonly PinTableRow[], SqlError> =>
+  sql<PinTableRow>`
     select * from pin
     where workspace_id = ${scope.workspaceId}
     ${boardId ? frag`and board_id = ${boardId}` : raw("")}
     ${tag ? frag`and tags @> ${JSON.stringify([tag])}::jsonb` : raw("")}
     order by created_at desc`;
 
-export const listPins = (sql: Db, scope: Scope, boardId?: string, tag?: string): Effect.Effect<Pin[], SqlError> =>
-  Effect.map(listPinRows(sql, scope, boardId, tag), (rows) => rows.map(pinDto));
-
-export const getPin = (sql: Db, scope: Scope, id: string): Effect.Effect<PinRow | null, SqlError> =>
+export const getPin = (sql: Db, scope: Scope, id: string): Effect.Effect<PinTableRow | null, SqlError> =>
   Effect.map(
-    sql<PinRow>`select * from pin where workspace_id = ${scope.workspaceId} and id = ${id} limit 1`,
+    sql<PinTableRow>`select * from pin where workspace_id = ${scope.workspaceId} and id = ${id} limit 1`,
     (rows) => rows[0] ?? null,
   );
+
+/** One asset to attach at creation: a verified upload (key/type/size come from the upload row). */
+export interface NewPinAsset {
+  uploadId: string;
+  key: string;
+  contentType: string;
+  size: number;
+}
 
 export interface CreatePinInputRow {
   boardId: string;
   url?: string | null;
   note?: string | null;
-  mediaKey?: string | null;
-  mediaContentType?: string | null;
+  /** Assets in display order. `pin.media_key` is set from the first one (legacy single-asset column). */
+  assets?: NewPinAsset[];
   title?: string | null;
   description?: string | null;
   siteName?: string | null;
   tags?: string[];
 }
 
-export const createPin = (sql: Db, scope: Scope, input: CreatePinInputRow): Effect.Effect<PinRow, SqlError> =>
-  Effect.map(
-    sql<PinRow>`
-      insert into pin (id, workspace_id, board_id, url, note, status, title, description, site_name, media_key, media_content_type, tags, created_by)
-      values (${newId("pin")}, ${scope.workspaceId}, ${input.boardId}, ${input.url ?? null}, ${input.note ?? null},
-              'pending', ${input.title ?? null}, ${input.description ?? null}, ${input.siteName ?? null},
-              ${input.mediaKey ?? null}, ${input.mediaContentType ?? null}, ${tagsJson(input.tags)}::jsonb, ${scope.actor})
-      returning *`,
-    (rows) => rows[0]!,
+export const createPin = (sql: PgClient, scope: Scope, input: CreatePinInputRow): Effect.Effect<PinTableRow, SqlError, PgClient> =>
+  Effect.gen(function* () {
+    const assets = input.assets ?? [];
+    // Pin + asset rows go in together so a pin never exists without (or with half of) its assets.
+    // `withTransaction` provides the transactional client through the same PgClient tag every handler
+    // already provides (`PluginDatabase`), so the callback requires nothing new at runtime.
+    return yield* sql.withTransaction(
+      Effect.gen(function* () {
+        const tx: Db = yield* PluginDatabase;
+        const pin = (
+          yield* tx<PinTableRow>`
+            insert into pin (id, workspace_id, board_id, url, note, status, title, description, site_name, media_key, media_content_type, tags, created_by)
+            values (${newId("pin")}, ${scope.workspaceId}, ${input.boardId}, ${input.url ?? null}, ${input.note ?? null},
+                    'pending', ${input.title ?? null}, ${input.description ?? null}, ${input.siteName ?? null},
+                    ${assets[0]?.key ?? null}, ${assets[0]?.contentType ?? null}, ${tagsJson(input.tags)}::jsonb, ${scope.actor})
+            returning *`
+        )[0]!;
+        yield* insertPinAssets(tx, scope, pin.id, assets);
+        return pin;
+      }),
+    );
+  });
+
+/** Writes the ordered asset rows for a freshly created pin (ids are deterministic per pin+position). */
+const insertPinAssets = (tx: Db, scope: Scope, pinId: string, assets: NewPinAsset[]) =>
+  Effect.forEach(assets, (asset, position) =>
+    tx`insert into pin_asset (id, workspace_id, pin_id, upload_id, key, content_type, size, position)
+        values (${"pa_" + newId("a")}, ${scope.workspaceId}, ${pinId}, ${asset.uploadId}, ${asset.key}, ${asset.contentType}, ${asset.size}, ${position})`,
   );
+
+/** All asset rows for the given pins, ordered by position — one query, grouped by pin id. */
+export const pinAssetsByPin = (sql: Db, scope: Scope, pinIds: string[]): Effect.Effect<Map<string, PinAssetRow[]>, SqlError> =>
+  Effect.map(
+    sql<PinAssetRow & { size: string }>`
+      select id, pin_id, upload_id, key, content_type, size, position from pin_asset
+      where workspace_id = ${scope.workspaceId} and pin_id in ${inList(pinIds)}
+      order by pin_id, position`,
+    (rows) => {
+      const byPin = new Map<string, PinAssetRow[]>();
+      for (const row of rows) {
+        const list = byPin.get(row.pin_id) ?? [];
+        list.push({ ...row, size: Number(row.size) });
+        byPin.set(row.pin_id, list);
+      }
+      return byPin;
+    },
+  );
+
+/** Decorates bare pin rows with their ordered asset rows (one query for the whole page). */
+export const withAssets = (sql: Db, scope: Scope, rows: readonly PinTableRow[]): Effect.Effect<PinRow[], SqlError> =>
+  Effect.map(
+    rows.length ? pinAssetsByPin(sql, scope, rows.map((r) => r.id)) : Effect.succeed(new Map<string, PinAssetRow[]>()),
+    (byPin) => rows.map((row) => ({ ...row, assets: byPin.get(row.id) ?? [] })),
+  );
+
+export const withAsset = (sql: Db, scope: Scope, row: PinTableRow | null): Effect.Effect<PinRow | null, SqlError> =>
+  Effect.map(withAssets(sql, scope, row ? [row] : []), (rows) => rows[0] ?? null);
+
+/** `withAsset` for a row known to exist (the caller already handled the null case). */
+export const withAssetOf = (sql: Db, scope: Scope, row: PinTableRow): Effect.Effect<PinRow, SqlError> =>
+  Effect.map(withAssets(sql, scope, [row]), (rows) => rows[0]!);
+
+/** Attaches assets to an existing pin, appending after the current last position. */
+export const appendPinAssets = (sql: Db, scope: Scope, pinId: string, assets: NewPinAsset[]): Effect.Effect<void, SqlError> =>
+  Effect.gen(function* () {
+    const last = yield* sql<{ position: number }>`select coalesce(max(position), -1) as position from pin_asset where pin_id = ${pinId}`;
+    const base = Number(last[0]?.position ?? -1) + 1;
+    yield* Effect.forEach(assets, (asset, i) =>
+      sql`insert into pin_asset (id, workspace_id, pin_id, upload_id, key, content_type, size, position)
+          values (${"pa_" + newId("a")}, ${scope.workspaceId}, ${pinId}, ${asset.uploadId}, ${asset.key}, ${asset.contentType}, ${asset.size}, ${base + i})`,
+    );
+  });
 
 // ---- direct uploads -------------------------------------------------------------------------------------
 
@@ -304,9 +392,9 @@ export const updatePinRow = (
   scope: Scope,
   id: string,
   patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; url?: string; tags?: string[] },
-): Effect.Effect<PinRow | null, SqlError> =>
+): Effect.Effect<PinTableRow | null, SqlError> =>
   Effect.map(
-    sql<PinRow>`
+    sql<PinTableRow>`
       update pin set
         board_id = coalesce(${patch.boardId ?? null}, board_id),
         title = case when ${patch.title !== undefined} then ${patch.title ?? null} else title end,
@@ -326,16 +414,16 @@ export const applyFetch = (
   workspaceId: string,
   id: string,
   result: ({ ok: true; overwriteText: boolean } & LinkMetadata) | { ok: false; error: string },
-): Effect.Effect<PinRow | null, SqlError> =>
+): Effect.Effect<PinTableRow | null, SqlError> =>
   Effect.gen(function* () {
     if (!result.ok) {
-      return yield* sql<PinRow>`
+      return yield* sql<PinTableRow>`
         update pin set status = 'error', fetch_error = ${result.error}, fetched_at = ${now()}
         where id = ${id}
         returning *`.pipe(Effect.map((rows) => rows[0] ?? null));
     }
     const imageKey = result.image ? pinAssetKey(workspaceId, "image", id) : null;
-    return yield* sql<PinRow>`
+    return yield* sql<PinTableRow>`
       update pin set
         status = 'ok',
         fetch_error = null,
@@ -364,9 +452,9 @@ export const setPinMedia = (
   id: string,
   mediaKey: string | null,
   contentType: string | null,
-): Effect.Effect<PinRow | null, SqlError> =>
+): Effect.Effect<PinTableRow | null, SqlError> =>
   Effect.map(
-    sql<PinRow>`
+    sql<PinTableRow>`
       update pin set media_key = ${mediaKey}, media_content_type = ${contentType}
       where workspace_id = ${scope.workspaceId} and id = ${id}
       returning *`,

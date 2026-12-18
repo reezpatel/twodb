@@ -10,7 +10,7 @@ import type { BookmarkRow, PinRow } from "./repository.js";
 
 /** Presigned attachment URLs are valid for 15 minutes (the host caps at 1 h); clients refresh on data reload. */
 export const ASSET_URL_TTL_SECONDS = 900;
-/** Upper bound on simultaneous presign RPCs while decorating one page. */
+/** Upper bound on simultaneous presign RPCs while decorating one page (pin assets count towards this). */
 const PRESIGN_CONCURRENCY = 8;
 
 type Requirements = CurrentInvocation | PluginClient;
@@ -25,12 +25,16 @@ const presignGet = (key: string) =>
     }),
   );
 
-/** One presign job: the storage key and the DTO field to set once signed. */
+/** One presign job: the storage key and the callback once signed. */
 type Job = { key: string; set: (url: string) => void };
 
 const jobsForPin = (row: PinRow, out: Pin): Job[] => {
   const jobs: Job[] = [];
-  if (row.media_key && row.media_content_type) jobs.push({ key: row.media_key, set: (url) => void (out.mediaUrl = url) });
+  // Uploaded assets, in order. `mediaUrl` mirrors the first one for single-asset clients.
+  row.assets.forEach((asset, index) => {
+    if (asset.key) jobs.push({ key: asset.key, set: (url) => void (out.assets[index] && (out.assets[index]!.url = url)) });
+  });
+  if (row.assets[0]?.key) jobs.push({ key: row.assets[0].key, set: (url) => void (out.mediaUrl = url) });
   if (row.image_key && row.image_content_type) jobs.push({ key: row.image_key, set: (url) => void (out.imageUrl = url) });
   if (row.favicon_key && row.favicon_content_type) jobs.push({ key: row.favicon_key, set: (url) => void (out.faviconUrl = url) });
   return jobs;

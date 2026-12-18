@@ -15,6 +15,16 @@ export interface Board {
   createdAt: string;
 }
 
+/** One uploaded asset of a pin (image incl. GIF, or video) with its short-lived presigned GET. */
+export interface PinAsset {
+  id: string;
+  contentType: string;
+  kind: "image" | "video";
+  size: number;
+  /** Null when the asset has no object to sign or presigning failed — clients skip it. */
+  url: string | null;
+}
+
 export interface Pin {
   id: string;
   boardId: string;
@@ -38,6 +48,8 @@ export interface Pin {
   mediaUrl: string | null;
   imageUrl: string | null;
   faviconUrl: string | null;
+  /** Every uploaded asset in display order; `mediaUrl`/`mediaContentType` mirror `assets[0]`. */
+  assets: PinAsset[];
   heroKind: "image" | "video" | null;
   heroContentType: string | null;
   tags: string[];
@@ -151,8 +163,8 @@ export class CreatePinInput extends Schema.Class<CreatePinInput>("CreatePinInput
   url: Schema.optional(NullableString),
   note: Schema.optional(Schema.String),
   title: Schema.optional(Schema.String),
-  /** A finished direct-to-storage upload (see `uploads.create`); the server verifies the object before attaching. */
-  mediaUploadId: Schema.optional(Schema.String),
+  /** Finished direct-to-storage uploads (see `uploads.create`), in display order; each object is verified before attaching. */
+  mediaUploadIds: Schema.optional(Schema.Array(Schema.String)),
   tags: Schema.optional(StringArray),
 }) {}
 

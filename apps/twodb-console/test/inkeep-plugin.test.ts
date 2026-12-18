@@ -285,7 +285,7 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
       assert.equal(reservation.body.size, uploadBytes.length);
 
       // Attaching before the PUT lands must fail — a reservation is not proof the object exists.
-      const premature = await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadId: reservation.body.uploadId, title: "premature" });
+      const premature = await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadIds: [reservation.body.uploadId], title: "premature" });
       // Plugin-thrown typed failures must keep their code through the API-key gateway (a 5xx here would make
       // the Android outbox retry a request that can never succeed).
       assert.equal(premature.status, 400, JSON.stringify(premature.body));
@@ -298,7 +298,7 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
       const put = await fetch(reservation.body.uploadUrl, { method: "PUT", headers: reservation.body.headers, body: uploadBytes });
       assert.equal(put.status, 200, `presigned PUT: ${put.status} ${await put.text().catch(() => "")}`);
 
-      const mediaPin = (await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadId: reservation.body.uploadId, title: "Direct pin" })).body;
+      const mediaPin = (await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadIds: [reservation.body.uploadId], title: "Direct pin" })).body;
       assert.equal(mediaPin.hasMedia, true);
       assert.equal(mediaPin.mediaContentType, "image/png");
       assert.match(mediaPin.mediaUrl, /^https?:\/\//, "pin DTO carries a presigned GET url");
@@ -308,7 +308,7 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
       assert.equal(Buffer.from(await direct.arrayBuffer()).toString(), uploadBytes.toString(), "presigned GET returns exactly what was PUT");
 
       // The reused upload is refused, and the listing is decorated with URLs too.
-      assert.equal((await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadId: reservation.body.uploadId })).status, 400);
+      assert.equal((await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadIds: [reservation.body.uploadId] })).status, 400);
       const listed = await gateway(apiKey.body.key, `/pins?boardId=${encodeURIComponent(board.id)}`);
       const listedDirect = (listed.body as any[]).find((p) => p.id === mediaPin.id);
       assert.ok(listedDirect.mediaUrl, "pins.list carries mediaUrl for media pins");
@@ -323,6 +323,56 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
         assert.equal(img.status, 200, `presigned image GET: ${img.status}`);
         assert.ok(Number(img.headers.get("content-length")) > 0);
       }
+      // The single-asset pin above reads as exactly one asset, and the legacy fields mirror it.
+      assert.equal(listedDirect.assets.length, 1, "a single-upload pin has one asset");
+      assert.equal(listedDirect.assets[0].kind, "image");
+      assert.equal(listedDirect.assets[0].contentType, "image/png");
+      assert.equal(listedDirect.assets[0].url, listedDirect.mediaUrl, "mediaUrl mirrors assets[0]");
+
+      // --- multi-asset pin: N reservations → one pin with an ordered carousel --------------------
+      const reserveAndPut = async (contentType: string, bytes: Buffer) => {
+        const r = await gateway(apiKey.body.key, "/uploads", { contentType, size: bytes.length });
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        const put = await fetch(r.body.uploadUrl, { method: "PUT", headers: r.body.headers, body: bytes as unknown as BodyInit });
+        assert.equal(put.status, 200, `presigned PUT: ${put.status}`);
+        return r.body.uploadId as string;
+      };
+      const blob = (tag: string) => Buffer.from(`asset-${tag}-${crypto.randomUUID()}`);
+      const ids = [
+        await reserveAndPut("image/png", blob("a")),
+        await reserveAndPut("video/mp4", blob("b")),
+        await reserveAndPut("image/gif", blob("c")),
+      ];
+      // A bad id anywhere in the list is rejected atomically: no pin, nothing attached.
+      const mixedBad = await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadIds: [ids[0], "upload_does_not_exist"], title: "bad" });
+      assert.equal(mixedBad.status, 400, JSON.stringify(mixedBad.body));
+      assert.match(mixedBad.body.error.message, /unknown or expired upload/);
+      const tooManyIds = Array.from({ length: 11 }, (_, i) => `upload_pad_${i}`);
+      const tooMany = await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadIds: tooManyIds, title: "too many" });
+      assert.equal(tooMany.status, 400, "more than 10 assets is refused: " + JSON.stringify(tooMany.body));
+      const singular = await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadIds: [ids[0], ids[0]], title: "dup" });
+      assert.equal(singular.status, 200, "duplicate ids are de-duplicated into one asset");
+
+      const multi = (await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadIds: [ids[1], ids[2]], title: "Carousel pin" })).body;
+      assert.equal(multi.assets.length, 2, "two assets in display order");
+      assert.deepEqual(multi.assets.map((a: any) => a.kind), ["video", "image"]);
+      assert.deepEqual(multi.assets.map((a: any) => a.contentType), ["video/mp4", "image/gif"]);
+      assert.ok(multi.assets.every((a: any) => /^https?:\/\//.test(a.url)), "every asset carries a presigned GET");
+      assert.equal(multi.mediaUrl, multi.assets[0].url, "mediaUrl mirrors the first asset");
+      assert.equal(multi.mediaContentType, "video/mp4");
+      for (const [i, asset] of multi.assets.entries()) {
+        const res = await fetch(asset.url);
+        assert.equal(res.status, 200, `asset ${i} GET: ${res.status}`);
+      }
+      const listedMulti = ((await gateway(apiKey.body.key, `/pins?boardId=${encodeURIComponent(board.id)}`)).body as any[]).find((p) => p.id === multi.id);
+      assert.equal(listedMulti?.assets.length, 2, "pins.list carries the assets");
+      assert.equal(((await gateway(apiKey.body.key, `/pins/${multi.id}`)).body as any).assets.length, 2, "pins.get carries the assets");
+      // Deleting the pin removes every asset object from storage.
+      const beforeDelete = multi.assets.map((a: any) => a.url);
+      assert.equal((await gateway(apiKey.body.key, `/pins/${multi.id}`, undefined, "DELETE")).status, 200);
+      // The presigned URLs still verify (signature is time-based), but the objects must be gone.
+      for (const url of beforeDelete) assert.equal((await fetch(url)).status, 404, "deleted pin's asset objects are removed from storage");
+
       // --- external extension transport: real gateway + API keys --------------------------------
       let feedResponse = await gateway(apiKey.body.key, "/sync/changes?since=0");
       assert.equal(feedResponse.status, 200, JSON.stringify(feedResponse.body));
