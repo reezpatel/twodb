@@ -111,9 +111,10 @@ export const InkeepMigrations = Migrator.fromRecord({
     }
   }),
 
-  // Direct-to-storage uploads: the client asks for a presigned PUT, uploads the bytes straight to
-  // object storage, then creates a pin referencing the upload. A row is a *promise* that an object
-  // will be attached; anything not attached within a day is garbage-collected (object deleted).
+  // Direct-to-storage uploads: the client gets a presigned PUT, uploads the bytes straight to object
+  // storage, then creates a pin referencing the upload (the plugin verifies the object before attaching).
+  // A row is a *promise* that an object will be attached; anything not attached within a day is
+  // garbage-collected (object deleted). `status` is `pending` until a pin owns the row (`attached`).
   "0002_uploads": Effect.gen(function* () {
     const sql = yield* PluginDatabase;
     yield* sql`create table if not exists upload (

@@ -11,10 +11,14 @@ function host(raw: string | null | undefined): string {
 }
 
 function heroOf(pin: Pin): PinCardData["hero"] {
-  if (pin.hasMedia && pin.mediaContentType?.startsWith("video/")) return { kind: "video", src: pinMediaUrl(pin) };
-  if (pin.hasMedia) return { kind: "image", src: pinMediaUrl(pin), alt: pin.title ?? "pin media" };
-  if (pin.heroKind === "video") return { kind: "video-placeholder" };
-  if (pin.hasImage) return { kind: "image", src: pinImageUrl(pin), alt: pin.title ?? pin.url ?? "pin" };
+  // The asset URLs are presigned per response; null means "no signed URL for this pin" (asset absent, or
+  // presigning failed) — never hand a null src to Blocks, show the next best thing instead.
+  const media = pinMediaUrl(pin);
+  if (media && pin.hasMedia && pin.mediaContentType?.startsWith("video/")) return { kind: "video", src: media };
+  if (media && pin.hasMedia) return { kind: "image", src: media, alt: pin.title ?? "pin media" };
+  if (pin.hasMedia && pin.heroKind === "video") return { kind: "video-placeholder" };
+  const image = pinImageUrl(pin);
+  if (image && pin.hasImage) return { kind: "image", src: image, alt: pin.title ?? pin.url ?? "pin" };
   return { kind: "none" };
 }
 
@@ -29,7 +33,7 @@ export function toPinCard(pin: Pin): PinCardData {
     hero: heroOf(pin),
     href,
     hostLabel: pin.siteName ?? host(href),
-    faviconSrc: pin.hasFavicon ? pinFaviconUrl(pin) : null,
+    faviconSrc: pinFaviconUrl(pin),
     failed: pin.status === "error",
     failedReason: pin.fetchError,
   };
@@ -48,7 +52,7 @@ export function toPinDetail(pin: Pin): PinDetailData {
     description: pin.description,
     note: pin.note,
     hero: media,
-    faviconSrc: pin.hasFavicon ? pinFaviconUrl(pin) : null,
+    faviconSrc: pinFaviconUrl(pin),
     url: pin.finalUrl ?? pin.url,
     site: pin.siteName,
     status: pin.status,
@@ -63,6 +67,6 @@ export function toBookmarkRow(b: Bookmark): BookmarkRowData {
     title: b.title ?? b.url,
     url: b.url,
     hostLabel: host(b.url),
-    faviconSrc: b.hasFavicon ? bookmarkFaviconUrl(b) : null,
+    faviconSrc: bookmarkFaviconUrl(b),
   };
 }

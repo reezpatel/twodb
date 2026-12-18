@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "inkeep",
   "name": "Inkeep",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Pinterest-style pin boards + bookmark manager: save links (metadata fetched and stored server-side), tag, and two-way browser bookmark sync",
   "trust": "internal",
   "protocol": {
@@ -75,7 +75,7 @@
     },
     {
       "method": "pins.create",
-      "description": "Pin a link to a board (metadata is fetched server-side; the preview image and favicon are stored in plugin object storage so clients never hotlink) OR attach `mediaBase64` for a direct image/video pin. A missing scheme is assumed https.",
+      "description": "Pin a link to a board (metadata is fetched server-side; the preview image and favicon are stored in plugin object storage so clients never hotlink), attach a finished direct upload (`mediaUploadId`), or save a text note. A missing scheme is assumed https.",
       "example": {
         "boardId": "board-id",
         "url": "example.com/article",
@@ -86,7 +86,7 @@
     },
     {
       "method": "uploads.create",
-      "description": "Reserve a direct media upload. Returns `uploadId` plus a presigned `uploadUrl` (+ `headers`): PUT the raw bytes straight to object storage there (no API key on that request), then create the pin with `mediaUploadId`. If `uploadUrl` is null, stream the bytes with `PUT /uploads/:id` instead. Reservations that never become a pin are garbage-collected after 24h.",
+      "description": "Reserve a direct media upload. Returns `uploadId` plus a presigned `uploadUrl` (+ `headers`): PUT the raw bytes straight to object storage there (no API key on that request), then create the pin with `mediaUploadId`. Reservations that never become a pin are garbage-collected after 24h.",
       "example": {
         "contentType": "image/png",
         "size": 3522113,
@@ -273,26 +273,6 @@
   ],
   "http": {
     "routes": [
-      {
-        "method": "GET",
-        "path": "/pins/*/image",
-        "description": "A pin's stored preview image bytes (content-type preserved, 24h private cache). 404 when none was fetched."
-      },
-      {
-        "method": "GET",
-        "path": "/pins/*/favicon",
-        "description": "A pin's stored favicon bytes."
-      },
-      {
-        "method": "GET",
-        "path": "/pins/*/media",
-        "description": "A pin's directly-uploaded media bytes (image or video)."
-      },
-      {
-        "method": "GET",
-        "path": "/bookmarks/*/favicon",
-        "description": "A bookmark's stored favicon bytes."
-      },
       {
         "method": "GET",
         "path": "/sync/changes",
@@ -717,7 +697,7 @@
         "method": "POST",
         "path": "/uploads",
         "rpc": "uploads.create",
-        "description": "Reserve a direct media upload. The reply carries a presigned `uploadUrl` (+ `headers`): PUT the raw bytes there directly (no API key on that request), then create the pin with `mediaUploadId`. If `uploadUrl` is null, stream via `PUT /uploads/{uploadId}` instead.",
+        "description": "Reserve a direct media upload. Returns `uploadId` plus a presigned `uploadUrl` (+ `headers`): PUT the raw bytes straight to object storage there (no API key on that request), then create the pin with `mediaUploadId`. Reservations that never become a pin are garbage-collected after 24h.",
         "openapi": {
           "operationId": "createInkeepUpload",
           "requestBody": {
@@ -772,7 +752,7 @@
                           "string",
                           "null"
                         ],
-                        "description": "Presigned PUT for the raw bytes (~1 h). Null: use PUT /uploads/{uploadId}."
+                        "description": "Presigned PUT for the raw bytes (1 h). Send the bytes with exactly the returned `headers`; no API key on that request."
                       },
                       "headers": {
                         "type": "object",
@@ -780,72 +760,6 @@
                           "type": "string"
                         },
                         "description": "Headers that MUST be sent with the presigned PUT (content-type is signed)."
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      {
-        "method": "PUT",
-        "path": "/uploads/*",
-        "description": "Stream the raw media bytes for a reservation (`POST /uploads`). Binary body with `content-type` and exact `content-length`; piped unbuffered into object storage. 404 unknown id, 409 not writable, 410 expired, 400 size/type mismatch.",
-        "maxBodyBytes": 52428801,
-        "openapi": {
-          "operationId": "uploadInkeepBytes",
-          "parameters": [
-            {
-              "name": "param",
-              "in": "path",
-              "required": true,
-              "description": "Upload id.",
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "requestBody": {
-            "required": true,
-            "content": {
-              "image/png": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
-              "image/jpeg": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
-              "video/mp4": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "responses": {
-            "200": {
-              "description": "Stored; the pin can now be created with this upload id.",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "properties": {
-                      "uploadId": {
-                        "type": "string"
-                      },
-                      "size": {
-                        "type": "integer"
-                      },
-                      "contentType": {
-                        "type": "string"
                       }
                     }
                   }
@@ -902,7 +816,7 @@
         "method": "POST",
         "path": "/pins",
         "rpc": "pins.create",
-        "description": "Create a pin: a link (`url`), inline media (`mediaBase64`, small files), a finished direct upload (`mediaUploadId` from `POST /uploads`), or a text note (`note` only).",
+        "description": "Create a pin: a link (`url`), a finished direct upload (`mediaUploadId` from `POST /uploads`), or a text note (`note` only).",
         "openapi": {
           "operationId": "createInkeepPin",
           "requestBody": {
@@ -912,23 +826,37 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "url",
                     "boardId"
                   ],
                   "properties": {
+                    "boardId": {
+                      "type": "string"
+                    },
                     "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Link to pin (metadata fetched server-side). A missing scheme is assumed https."
+                    },
+                    "note": {
                       "type": "string"
                     },
                     "title": {
                       "type": "string"
                     },
-                    "note": {
-                      "type": "string"
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     },
-                    "boardId": {
-                      "type": "string"
+                    "mediaUploadId": {
+                      "type": "string",
+                      "description": "A finished direct upload from POST /uploads; the server verifies the object exists before attaching."
                     }
-                  }
+                  },
+                  "description": "Exactly one of `url`, `mediaUploadId`, or `note`."
                 }
               }
             }

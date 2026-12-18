@@ -127,33 +127,23 @@ export const handlers = {
       Effect.gen(function* () {
         const body = yield* decode(D.CreatePinInput, input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
-        const inline = !!body.mediaBase64;
         const viaUpload = !!body.mediaUploadId;
         // A text note (no url, no media) is a pin whose body is `note` — the Android share target
         // creates these for shared plain text.
-        const noteOnly = !body.url && !inline && !viaUpload && !!body.note?.trim();
-        if (!body.url && !inline && !viaUpload && !noteOnly) return yield* badRequest("invalid_input", "url, mediaBase64, mediaUploadId or note is required");
-        if (inline && viaUpload) return yield* badRequest("invalid_input", "mediaBase64 and mediaUploadId are mutually exclusive");
+        const noteOnly = !body.url && !viaUpload && !!body.note?.trim();
+        if (!body.url && !viaUpload && !noteOnly) return yield* badRequest("invalid_input", "url, mediaUploadId or note is required");
         if (!(yield* repo.getBoard(sql, sc, body.boardId))) return yield* notFound();
 
         let mediaKey: string | null = null;
         let mediaType: string | null = null;
-        if (inline) {
-          const contentType = (body.mediaContentType ?? "application/octet-stream").split(";")[0]!.trim();
-          if (!/^(image|video)\//.test(contentType)) return yield* badRequest("invalid_input", "media must be image/* or video/*");
-          const bytes = Buffer.from(body.mediaBase64!, "base64");
-          if (bytes.length === 0) return yield* badRequest("invalid_input", "empty media");
-          mediaKey = repo.assetKey(sc.workspaceId, "media", `pin-${ulid()}`);
-          mediaType = contentType;
-          yield* (yield* PluginClient).storage.put(mediaKey, bytes, contentType);
-        } else if (viaUpload) {
-          // Attach a finished direct upload. With presigned PUTs the bytes never pass through this plugin, so
-          // `pending` is not proof of anything: the object itself must exist with the promised size and type.
-          // (Rows already `complete` came through the gateway stream route, which enforced the size.)
+        if (viaUpload) {
+          // Attach a direct upload. The bytes never pass through this plugin — they went straight to object storage
+          // on a presigned PUT — so the object itself is the only proof it finished: it must exist with the
+          // promised size. Marking the upload `attached` makes it immune to GC; the pin row owns it from here on.
           const upload = yield* repo.getUpload(sql, sc, body.mediaUploadId!);
           if (!upload) return yield* notFound("upload", "unknown or expired upload");
           if (upload.status === "attached") return yield* badRequest("invalid_input", "upload already used");
-          if (upload.status === "pending") yield* verifyUploadedObject(upload);
+          yield* verifyUploadedObject(upload);
           mediaKey = upload.key;
           mediaType = upload.content_type;
         }
@@ -619,7 +609,7 @@ export const gcExpiredUploads = (sql: Parameters<typeof repo.getUpload>[0]) =>
   Effect.gen(function* () {
     const expired = yield* repo.expiredUploads(sql);
     for (const row of expired) {
-      // `complete` rows have an object; `pending` ones usually do not (delete is a no-op either way).
+      // The client may or may not have PUT the object before abandoning the reservation; delete is a no-op either way.
       yield* (yield* PluginClient).storage.delete(row.key).pipe(Effect.catchAll(() => Effect.void));
       yield* repo.deleteUpload(sql, row.id);
     }

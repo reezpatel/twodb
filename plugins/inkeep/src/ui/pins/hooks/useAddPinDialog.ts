@@ -16,7 +16,7 @@ interface UseAddPinDialogArgs {
   boards: Board[];
   defaultBoardId: string | undefined;
   onCreatePin: (input: CreatePinInput) => Promise<unknown>;
-  /** Media path: reserve → presigned PUT → pin (base64 fallback on hosts that cannot presign). */
+  /** Media path: reserve → presigned PUT → pin. */
   onCreatePinFromFile: (input: CreatePinInput, file: File) => Promise<unknown>;
 }
 

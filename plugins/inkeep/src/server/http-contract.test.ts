@@ -50,22 +50,21 @@ describe("Inkeep HTTP transport", () => {
     assert.equal(new Set(ids).size, ids.length);
   });
 
-  it("resolves every id-addressed route before the single-segment fallback and keeps binary assets first", () => {
+  it("every route is an RPC route, ordered so specific paths precede the single-segment catch-alls", () => {
+    // Attachments ride on the DTOs as presigned URLs; there are no raw byte-stream routes any more.
+    assert.deepEqual(manifest.http.routes.filter((route) => !route.rpc), []);
     // The gateway picks the FIRST declared route whose pattern matches; `/x/*` is a trailing catch-all,
-    // so `/pins/:id/image` must precede `/pins/*`, and `/pins` (list) must precede `/pins/*` (get).
+    // so `/pins` (list) must precede `/pins/*` (get), and `PATCH /pins/*` must precede nothing broader.
     const order = (method: string) => manifest.http.routes.filter((route) => route.method === method).map((route) => route.path);
     const pins = order("GET");
-    assert.ok(pins.indexOf("/pins/*/image") < pins.indexOf("/pins/*"));
-    assert.ok(pins.indexOf("/pins/*/favicon") < pins.indexOf("/pins/*"));
-    assert.ok(pins.indexOf("/pins/*/media") < pins.indexOf("/pins/*"));
     assert.ok(pins.indexOf("/pins") < pins.indexOf("/pins/*"));
     assert.ok(matchHttpPath("/pins/*", "/pins/abc"));
-    // `/pins/*` is a trailing catch-all, so it WOULD also match asset paths — which is exactly why the
-    // asset routes must stay ahead of it (asserted above).
-    assert.ok(matchHttpPath("/pins/*", "/pins/abc/image"));
-    assert.ok(matchHttpPath("/pins/*/image", "/pins/abc/image"));
     assert.deepEqual(httpPathParams("/pins/*", "/pins/abc"), { param: "abc" });
     assert.deepEqual(httpPathParams("/pins/*/refresh", "/pins/abc/refresh"), { param: "abc" });
+    // Media is only ever attached through a verified direct upload.
+    const createPin = JSON.stringify(manifest.http.routes.find((route) => route.rpc === "pins.create"));
+    assert.ok(!createPin.includes("mediaBase64"), "inline base64 media is gone");
+    assert.ok(!manifest.rpc.some((entry) => entry.method === "uploads.create") || manifest.http.routes.some((route) => route.rpc === "uploads.create"));
   });
 
   it("withParam lifts the gateway's `param` to `id`, lets the route win over a body id, and keeps every input constraint", () => {

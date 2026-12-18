@@ -32,11 +32,9 @@ interface InkeepState {
     url?: string | null;
     note?: string;
     title?: string;
-    mediaBase64?: string;
-    mediaContentType?: string;
     tags?: string[];
   }) => Promise<unknown>;
-  /** Media upload: reserve → presigned PUT (or base64 fallback) → pin, then refresh. */
+  /** Media upload: reserve → presigned PUT → pin, then refresh. */
   createPinFromFile: (input: { boardId: string; title?: string; note?: string; tags?: string[] }, file: File) => Promise<unknown>;
   updatePin: (id: string, patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; tags?: string[] }) => Promise<unknown>;
   refreshPin: (id: string) => Promise<unknown>;
