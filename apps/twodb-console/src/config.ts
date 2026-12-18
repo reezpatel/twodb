@@ -21,11 +21,12 @@ export interface ConsoleConfig {
   passkeyRpId: string;
   postgresAdminUrl: string;
   /**
-   * Public, client-reachable endpoint for the same bucket (e.g. `https://s3.unpatch.io`). Only used to SIGN presigned
-   * URLs — all object I/O still goes through `endpoint`. Presigned URLs sign the `host` header, so a URL signed for
+   * Client-reachable endpoint for the same bucket (e.g. `https://s3.unpatch.io`). Only used to SIGN presigned URLs —
+   * all object I/O still goes through `endpoint`. Presigned URLs sign the `host` header, so a URL signed for
    * `rustfs:9000` is rejected when fetched via the public host; this must be the host clients actually dial.
+   * Defaults to `endpoint` (correct wherever clients reach storage at the same address as the console).
    */
-  s3: { endpoint: string; region: string; bucket: string; accessKeyId: string; secretAccessKey: string; forcePathStyle: boolean; publicEndpoint: string | null };
+  s3: { endpoint: string; region: string; bucket: string; accessKeyId: string; secretAccessKey: string; forcePathStyle: boolean; publicEndpoint: string };
   recordingStorage: { maxObjectBytes: number };
   port: number;
   host: string;
@@ -169,7 +170,7 @@ export const loadConfig = Effect.gen(function* () {
       accessKeyId: env.s3AccessKeyId,
       secretAccessKey: env.s3SecretAccessKey,
       forcePathStyle: env.s3ForcePathStyle,
-      publicEndpoint: env.s3PublicEndpoint.trim().replace(/\/+$/, "") || null,
+      publicEndpoint: (env.s3PublicEndpoint.trim() || env.s3Endpoint).replace(/\/+$/, ""),
     },
     recordingStorage: { maxObjectBytes: Math.max(0, env.recordingMaxObjectBytes) },
     port: env.port,

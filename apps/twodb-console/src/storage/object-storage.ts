@@ -123,16 +123,14 @@ export function objectStorageLayer(config: ConsoleConfig, limits: ObjectStorageL
   });
   // Presigned URLs are signed for the host of the client that produced them (SigV4 covers `host`), so they must be
   // minted by a client whose endpoint is the one clients can actually reach. All real I/O stays on `client`.
-  const publicEndpoint = config.s3.publicEndpoint?.trim().replace(/\/+$/, "") || null;
-  const presignClient = publicEndpoint
-    ? new S3Client({
-        endpoint: publicEndpoint,
-        region: config.s3.region,
-        // Path-style: `https://<public>/<bucket>/<key>`. Virtual-host style needs a wildcard cert one level deeper.
-        forcePathStyle: true,
-        credentials: { accessKeyId: config.s3.accessKeyId, secretAccessKey: config.s3.secretAccessKey },
-      })
-    : client;
+  // `publicEndpoint` defaults to `endpoint`: wherever clients reach storage where the console does, the same host is right.
+  const presignClient = new S3Client({
+    endpoint: (config.s3.publicEndpoint || config.s3.endpoint).replace(/\/+$/, ""),
+    region: config.s3.region,
+    // Path-style: `https://<public>/<bucket>/<key>`. Virtual-host style needs a wildcard cert one level deeper.
+    forcePathStyle: true,
+    credentials: { accessKeyId: config.s3.accessKeyId, secretAccessKey: config.s3.secretAccessKey },
+  });
   const root = (invocation: PluginInvocation) => storagePrefix(invocation.actor.workspaceId, invocation.caller.pluginId ?? "");
   const scoped = (invocation: PluginInvocation, key: string) => root(invocation) + normalizeObjectKey(key);
   const guard = (manifest: PluginManifest, permission: string): Effect.Effect<void, HostError> =>

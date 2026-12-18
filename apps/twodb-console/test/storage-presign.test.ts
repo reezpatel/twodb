@@ -9,6 +9,7 @@ import type { ConsoleConfig } from "../src/config.js";
 
 // Live round-trip (opt-in): TWODB_STORAGE_INTEGRATION=true S3_ENDPOINT=<internal> S3_PUBLIC_ENDPOINT=<public>
 // S3_ACCESS_KEY_ID=… S3_SECRET_ACCESS_KEY=… tsx --test test/storage-presign.test.ts
+// Without S3_PUBLIC_ENDPOINT the public endpoint IS S3_ENDPOINT (clients reach storage where the console does).
 const enabled = process.env.TWODB_STORAGE_INTEGRATION === "true";
 const endpoint = process.env.S3_ENDPOINT ?? "http://localhost:9000";
 const publicEndpoint = process.env.S3_PUBLIC_ENDPOINT ?? "";
@@ -16,7 +17,8 @@ const region = process.env.S3_REGION ?? "us-east-1";
 const credentials = { accessKeyId: process.env.S3_ACCESS_KEY_ID ?? "twodb", secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? "twodb-secret" };
 const bucket = process.env.S3_TEST_BUCKET ?? `twodb-presign-test-${process.pid}`;
 
-const internalOnly = { s3: { endpoint, region, bucket, forcePathStyle: true, publicEndpoint: null, ...credentials } } as unknown as ConsoleConfig;
+// Unset S3_PUBLIC_ENDPOINT → presign against S3_ENDPOINT itself.
+const internalOnly = { s3: { endpoint, region, bucket, forcePathStyle: true, publicEndpoint: endpoint, ...credentials } } as unknown as ConsoleConfig;
 const withPublic = {
   s3: { endpoint, region, bucket, forcePathStyle: true, publicEndpoint: `${publicEndpoint.replace(/\/+$/, "")}/`, ...credentials },
 } as unknown as ConsoleConfig;
@@ -49,7 +51,7 @@ const pathOf = (url: string) => new URL(url).pathname;
 const expiryOf = (url: string) => Number(new URL(url).searchParams.get("X-Amz-Expires"));
 
 describe("presigned URL host selection", () => {
-  it("signs against S3_ENDPOINT when no public endpoint is configured (unchanged behaviour)", async () => {
+  it("signs against S3_ENDPOINT when S3_PUBLIC_ENDPOINT is unset (clients reach storage where the console does)", async () => {
     const op = await presign(internalOnly, "get", "media/pin-1");
     assert.equal(hostOf(op.url), hostOf(endpoint));
     assert.ok(pathOf(op.url).endsWith(`/${bucket}/${scopedKey("media/pin-1")}`));

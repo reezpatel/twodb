@@ -262,37 +262,21 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
       const stillMine = await invoke("boards.list", [], ["foreign-space"]);
       assert.equal(stillMine.length, 1, "boards are workspace-scoped, not Space-scoped (legacy semantics kept)");
 
-      // --- binary assets: media pin + the gateway envelope route -------------------------------
-      const mediaPin = await invoke("pins.create", {
-        boardId: board.id,
-        title: "Tiny media pin",
-        mediaBase64: Buffer.from("inkeep-media-bytes").toString("base64"),
-        mediaContentType: "image/png",
-      });
-      assert.equal(mediaPin.hasMedia, true);
-      assert.equal(mediaPin.mediaContentType, "image/png");
-
+      // --- media: inline base64 is gone; media only ever arrives via a verified direct upload ---------
       const apiKey = await request(`/api/workspaces/${workspaceId}/api-keys`, {
         token,
         body: { name: "Inkeep REST integration", spaceIds: [spaceId], pluginIds: [pluginId] },
       });
       assert.equal(apiKey.status, 200, JSON.stringify(apiKey.body));
+      const gateway = async (key: string, route: string, body?: unknown, method = body === undefined ? "GET" : "POST") => request(`/apps/${pluginId}${route}`, { token: key, body, method });
 
-      const asset = await fetch(`http://localhost:${port}/apps/${pluginId}/pins/${mediaPin.id}/media`, {
-        headers: { "x-api-key": apiKey.body.key },
-      });
-      assert.equal(asset.status, 200, `asset route must stream: ${asset.status}`);
-      assert.equal(asset.headers.get("content-type"), "image/png");
-      assert.equal((await asset.arrayBuffer()).byteLength, Buffer.from("inkeep-media-bytes").length);
-
-      const missing = await fetch(`http://localhost:${port}/apps/${pluginId}/pins/${pin.id}/image`, {
-        headers: { "x-api-key": apiKey.body.key },
-      });
-      assert.equal(missing.status, 404, "a pin with no image must 404 (fetch failed for the bad URL)");
+      assert.equal((await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaBase64: "AAAA", mediaContentType: "image/png" })).status, 400, "inline base64 media is rejected");
+      // There are no byte-stream routes any more: attachments are presigned URLs on the DTOs.
+      assert.equal((await gateway(apiKey.body.key, "/pins/does-not-matter/media")).status, 404, "stream asset routes are gone");
+      assert.equal((await gateway(apiKey.body.key, "/uploads/does-not-matter", undefined, "PUT")).status, 404, "gateway PUT upload route is gone");
 
       // --- presigned direct upload: reserve → PUT straight to object storage → attach by uploadId ----
-      // The plugin never sees the bytes; it verifies the object (exact key, size, type) before attaching.
-      const gateway = async (key: string, route: string, body?: unknown, method = body === undefined ? "GET" : "POST") => request(`/apps/${pluginId}${route}`, { token: key, body, method });
+      // The plugin never sees the bytes; it verifies the object (exact key, size) before attaching.
       const uploadBytes = Buffer.from(`presigned-media-${crypto.randomUUID()}`);
       const reservation = await gateway(apiKey.body.key, "/uploads", { contentType: "image/png", size: uploadBytes.length });
       assert.equal(reservation.status, 200, JSON.stringify(reservation.body));
@@ -300,7 +284,7 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
       assert.equal(reservation.body.headers["content-type"], "image/png", "the PUT must send the signed content type");
       assert.equal(reservation.body.size, uploadBytes.length);
 
-      // Attaching before the PUT lands must fail — `pending` is not proof the object exists.
+      // Attaching before the PUT lands must fail — a reservation is not proof the object exists.
       const premature = await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadId: reservation.body.uploadId, title: "premature" });
       // Plugin-thrown typed failures must keep their code through the API-key gateway (a 5xx here would make
       // the Android outbox retry a request that can never succeed).
@@ -314,24 +298,31 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
       const put = await fetch(reservation.body.uploadUrl, { method: "PUT", headers: reservation.body.headers, body: uploadBytes });
       assert.equal(put.status, 200, `presigned PUT: ${put.status} ${await put.text().catch(() => "")}`);
 
-      const directPin = await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadId: reservation.body.uploadId, title: "Direct pin" });
-      assert.equal(directPin.status, 200, JSON.stringify(directPin.body));
-      assert.equal(directPin.body.hasMedia, true);
-      assert.match(directPin.body.mediaUrl, /^https?:\/\//, "pin DTO carries a presigned GET url");
-      const direct = await fetch(directPin.body.mediaUrl);
+      const mediaPin = (await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadId: reservation.body.uploadId, title: "Direct pin" })).body;
+      assert.equal(mediaPin.hasMedia, true);
+      assert.equal(mediaPin.mediaContentType, "image/png");
+      assert.match(mediaPin.mediaUrl, /^https?:\/\//, "pin DTO carries a presigned GET url");
+      const direct = await fetch(mediaPin.mediaUrl);
       assert.equal(direct.status, 200, `presigned GET: ${direct.status}`);
+      assert.equal(direct.headers.get("content-type"), "image/png");
       assert.equal(Buffer.from(await direct.arrayBuffer()).toString(), uploadBytes.toString(), "presigned GET returns exactly what was PUT");
 
       // The reused upload is refused, and the listing is decorated with URLs too.
       assert.equal((await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadId: reservation.body.uploadId })).status, 400);
       const listed = await gateway(apiKey.body.key, `/pins?boardId=${encodeURIComponent(board.id)}`);
-      const listedDirect = (listed.body as any[]).find((p) => p.id === directPin.body.id);
+      const listedDirect = (listed.body as any[]).find((p) => p.id === mediaPin.id);
       assert.ok(listedDirect.mediaUrl, "pins.list carries mediaUrl for media pins");
       assert.equal(listedDirect.imageUrl, null);
       const plain = (listed.body as any[]).find((p) => p.id === pin.id);
       assert.equal(plain.mediaUrl, null, "pins without media have null url fields");
       assert.equal(plain.faviconUrl, null);
-
+      // A pin with a fetched preview image gets a signed image URL, and it serves the stored bytes.
+      const withImage = (listed.body as any[]).find((p) => p.hasImage);
+      if (withImage) {
+        const img = await fetch(withImage.imageUrl);
+        assert.equal(img.status, 200, `presigned image GET: ${img.status}`);
+        assert.ok(Number(img.headers.get("content-length")) > 0);
+      }
       // --- external extension transport: real gateway + API keys --------------------------------
       let feedResponse = await gateway(apiKey.body.key, "/sync/changes?since=0");
       assert.equal(feedResponse.status, 200, JSON.stringify(feedResponse.body));

@@ -59,6 +59,11 @@ const backend = spawn(
       PLUGIN_WATCH_ALLOW_NONLOCAL_DOMAIN: "true",
       WORK_DIR: workDir,
       S3_ENDPOINT: process.env.S3_ENDPOINT ?? process.env.TWODB_S3_ENDPOINT ?? "http://localhost:9000",
+      // Where clients reach the bucket; used only to sign presigned URLs. Defaults to S3_ENDPOINT (unset here
+      // so the console's own default applies, which keeps the two in sync).
+      ...(process.env.S3_PUBLIC_ENDPOINT ?? process.env.TWODB_S3_PUBLIC_ENDPOINT
+        ? { S3_PUBLIC_ENDPOINT: process.env.S3_PUBLIC_ENDPOINT ?? process.env.TWODB_S3_PUBLIC_ENDPOINT }
+        : {}),
       S3_REGION: process.env.S3_REGION ?? process.env.TWODB_S3_REGION ?? "us-east-1",
       S3_BUCKET: process.env.S3_BUCKET ?? process.env.TWODB_S3_BUCKET ?? "twodb",
       S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID ?? process.env.TWODB_S3_ACCESS_KEY_ID ?? "twodb",
