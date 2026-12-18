@@ -173,6 +173,39 @@ export const InkeepMigrationRecord = {
     yield* sql`alter table upload add column if not exists file_name text`;
     yield* sql`alter table pin_asset add column if not exists file_name text`;
   }),
+
+  // Bookmark favicons are refreshed in the background (sites rebrand, icons expire, bookmarks that arrived
+  // through browser sync never had one). The job picks bookmarks whose last attempt is older than 3 days
+  // or was never made; null = never attempted. The index serves that scan per workspace.
+  //
+  // Rollback: `drop index bookmark_favicon_refresh_idx; alter table bookmark drop column favicon_fetched_at`.
+  "0005_bookmark_favicon_refresh": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    yield* sql`alter table bookmark add column if not exists favicon_fetched_at timestamptz`;
+    yield* sql`create index if not exists bookmark_favicon_refresh_idx on bookmark (workspace_id, favicon_fetched_at)`;
+    // A favicon refresh is cosmetic: it must not bump `rev`/`updated_at`, or every browser would pull the
+    // bookmark as "changed" each cycle. The sync trigger skips writes that touch only the favicon columns.
+    // (Nested IFs: the folder table has no url/title columns, so the field comparison must only be
+    // evaluated for bookmark rows.)
+    yield* sql`create or replace function inkeep_sync_touch() returns trigger as $$
+      begin
+        if tg_op = 'UPDATE' and tg_table_name = 'bookmark' then
+          if new.url is not distinct from old.url
+             and new.title is not distinct from old.title
+             and new.description is not distinct from old.description
+             and new.folder_id is not distinct from old.folder_id
+             and new.prev_folder_id is not distinct from old.prev_folder_id
+             and new.position is not distinct from old.position
+          then
+            return new;
+          end if;
+        end if;
+        new.rev := nextval('inkeep_sync_rev_seq');
+        new.updated_at := now();
+        return new;
+      end
+    $$ language plpgsql`;
+  }),
 } satisfies Record<string, Effect.Effect<void, unknown, import("@effect/sql/SqlClient").SqlClient>>;
 
 export const InkeepMigrations: Migrator.Loader = Migrator.fromRecord(InkeepMigrationRecord);

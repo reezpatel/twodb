@@ -1,6 +1,8 @@
-import { Effect } from "effect";
+import { Effect, type Context } from "effect";
 import { ulid } from "ulid";
 import { PluginDatabase, type PluginDatabase as SqlClient } from "@twodb/plugin-sdk/server";
+/** The database requirement of the background-job queries below (`PluginDatabase` as a type). */
+type DbTag = Context.Tag.Identifier<typeof PluginDatabase>;
 import type { PgClient } from "@effect/sql-pg/PgClient";
 import type { SqlError } from "@effect/sql/SqlError";
 import type { Board, Bookmark, BookmarkFolder, Pin, PinStatus } from "./domain.js";
@@ -89,6 +91,8 @@ export interface BookmarkRow {
   description: string | null;
   favicon_key: string | null;
   favicon_content_type: string | null;
+  /** Last favicon refresh attempt (success or not); null = never attempted. */
+  favicon_fetched_at: Date | string | null;
   position: number;
   prev_folder_id: string | null;
   rev: number | bigint;
@@ -627,6 +631,62 @@ export const updateBookmarkRow = (
       where workspace_id = ${scope.workspaceId} and id = ${id}
       returning *`,
     (rows) => rows[0] ?? null,
+  );
+
+// --- bookmark favicon refresh (background) ----------------------------------------
+
+// These three read `PluginDatabase` themselves (no `sql` argument): they run from the background
+// refresh job, which has no request scope, so the caller only provides the database layer.
+/** Every workspace that has at least one bookmark — the refresh job runs once per workspace. */
+export const bookmarkWorkspaceIds = (): Effect.Effect<string[], SqlError, DbTag> =>
+  Effect.flatMap(PluginDatabase, (sql) =>
+    Effect.map(sql<{ workspace_id: string }>`select distinct workspace_id from bookmark`, (rows) => rows.map((r) => r.workspace_id)));
+
+/**
+ * Bookmarks whose favicon is due: never attempted, or last attempted before `olderThan`. Never-fetched
+ * first, then oldest attempt first. Bookmarks inside the Deleted subtree are skipped (they are on their
+ * way out). `limit` bounds the fan-out per run.
+ */
+export const bookmarksDueForFavicon = (workspaceId: string, olderThan: Date, limit: number): Effect.Effect<readonly BookmarkRow[], SqlError, DbTag> =>
+  Effect.flatMap(PluginDatabase, (sql) =>
+    sql<BookmarkRow>`
+    select b.* from bookmark b
+    left join bookmark_folder f on f.id = b.folder_id
+    where b.workspace_id = ${workspaceId}
+      and coalesce(f.system_kind, '') <> 'deleted'
+      and (b.favicon_fetched_at is null or b.favicon_fetched_at < ${olderThan})
+    order by (b.favicon_fetched_at is null) desc, b.favicon_fetched_at asc
+    limit ${limit}`);
+
+/**
+ * Records a favicon refresh attempt. `faviconKey` null = the site has no usable icon right now (the
+ * existing key, if any, is kept unless `clear` is set). Only favicon columns are touched, so the sync
+ * trigger leaves `rev`/`updated_at` alone — browsers are not told about cosmetic refreshes.
+ */
+export const setBookmarkFavicon = (
+  workspaceId: string,
+  id: string,
+  patch: { faviconKey: string | null; faviconContentType: string | null; clear?: boolean },
+): Effect.Effect<void, SqlError, DbTag> =>
+  Effect.flatMap(PluginDatabase, (sql) =>
+    sql`
+    update bookmark set
+      favicon_key = case
+        when ${patch.faviconKey != null} then ${patch.faviconKey}
+        when ${patch.clear ? true : false} then null
+        else favicon_key end,
+      favicon_content_type = case
+        when ${patch.faviconKey != null} then ${patch.faviconContentType}
+        when ${patch.clear ? true : false} then null
+        else favicon_content_type end,
+      favicon_fetched_at = now()
+    where workspace_id = ${workspaceId} and id = ${id}`);
+
+/** The object key of a bookmark's current favicon, so the refresh can delete the superseded object. */
+export const bookmarkFaviconKey = (sql: Db, workspaceId: string, id: string): Effect.Effect<string | null, SqlError> =>
+  Effect.map(
+    sql<{ favicon_key: string | null }>`select favicon_key from bookmark where workspace_id = ${workspaceId} and id = ${id} limit 1`,
+    (rows) => rows[0]?.favicon_key ?? null,
   );
 
 // --- settings ------------------------------------------------------------------

@@ -10,6 +10,7 @@ import * as Migrator from "@effect/sql/Migrator";
 import { PluginDatabase, pluginDatabaseLayer } from "@twodb/plugin-sdk/server";
 import { InkeepMigrationRecord, runMigrations } from "./migrations.js";
 import { raw } from "./domain/fragment.js";
+import * as repo from "./repository.js";
 
 const enabled = process.env.TWODB_MIGRATION_INTEGRATION === "true";
 const admin = process.env.POSTGRES_ADMIN_URL ?? "postgres://twodb:twodb@localhost:5432/twodb";
@@ -101,6 +102,52 @@ describe("0003_pin_assets backfill", { skip: !enabled }, () => {
     // 3) Idempotent: re-running changes nothing.
     await inPlugin(runMigrations());
     assert.deepEqual(await rows(), got);
+  });
+
+  it("0005: favicon refresh selection — never/oldest first, batched, Deleted excluded; favicon-only writes keep rev", async () => {
+    await inPlugin(runMigrations());
+    const seeded = await inPlugin(
+      Effect.gen(function* () {
+        const sql = yield* PluginDatabase;
+        yield* sql`insert into workspace_settings (workspace_id) values ('ws_fav')`;
+        yield* sql`insert into bookmark_folder (id, workspace_id, name, system_kind) values ('fld_keep', 'ws_fav', 'Keep', null), ('fld_del', 'ws_fav', 'Deleted', 'deleted')`;
+        yield* sql`insert into bookmark (id, workspace_id, folder_id, url, favicon_fetched_at) values
+          ('b_old',   'ws_fav', 'fld_keep', 'https://old.example',   now() - interval '5 days'),
+          ('b_never', 'ws_fav', 'fld_keep', 'https://never.example', null),
+          ('b_fresh', 'ws_fav', 'fld_keep', 'https://fresh.example', now() - interval '1 hour'),
+          ('b_gone',  'ws_fav', 'fld_del',  'https://gone.example',  null)`;
+        yield* sql`insert into bookmark (id, workspace_id, url) values ('b_other', 'ws_other', 'https://other.example')`;
+        const before = yield* sql<{ rev: number; updated_at: Date }>`select rev, updated_at from bookmark where id = 'b_old'`;
+        return { beforeRev: Number(before[0]!.rev), beforeUpdated: before[0]!.updated_at };
+      }),
+    );
+    // Selection: due = never attempted or older than 3 days, never first, Deleted subtree excluded, per workspace, batched.
+    const due = await inPlugin(repo.bookmarksDueForFavicon("ws_fav", new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), 10));
+    assert.deepEqual(due.map((b) => b.id), ["b_never", "b_old"], "never-fetched first, then oldest attempt; fresh and Deleted skipped");
+    const one = await inPlugin(repo.bookmarksDueForFavicon("ws_fav", new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), 1));
+    assert.deepEqual(one.map((b) => b.id), ["b_never"], "batch limit is respected");
+    // Favicon-only write: recorded, rev/updated_at untouched (browsers are not told about cosmetic changes)…
+    await inPlugin(repo.setBookmarkFavicon("ws_fav", "b_old", { faviconKey: "assets/ws_fav/bookmark-favicon/bmk_new", faviconContentType: "image/png" }));
+    const after = await inPlugin(
+      Effect.gen(function* () {
+        const sql = yield* PluginDatabase;
+        const rows = yield* sql<{ rev: number; updated_at: Date; favicon_key: string | null; favicon_fetched_at: Date | null }>`select rev, updated_at, favicon_key, favicon_fetched_at from bookmark where id = 'b_old'`;
+        return rows[0]!;
+      }),
+    );
+    assert.equal(after.favicon_key, "assets/ws_fav/bookmark-favicon/bmk_new");
+    assert.ok(after.favicon_fetched_at, "the attempt is recorded");
+    assert.equal(Number(after.rev), seeded.beforeRev, "favicon-only update keeps rev");
+    assert.equal(+new Date(after.updated_at), +new Date(seeded.beforeUpdated), "favicon-only update keeps updated_at");
+    // …while a real edit still bumps rev.
+    await inPlugin(Effect.gen(function* () { const sql = yield* PluginDatabase; yield* sql`update bookmark set title = 'Renamed' where id = 'b_old'`; }));
+    const renamed = await inPlugin(Effect.gen(function* () { const sql = yield* PluginDatabase; return (yield* sql<{ rev: number }>`select rev from bookmark where id = 'b_old'`)[0]!; }));
+    assert.ok(Number(renamed.rev) > seeded.beforeRev, "a content edit bumps rev");
+    // After the attempt, b_old is no longer due.
+    const again = await inPlugin(repo.bookmarksDueForFavicon("ws_fav", new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), 10));
+    assert.ok(!again.some((b) => b.id === "b_old"), "a bookmark touched by the job waits another cycle");
+    const workspaces = await inPlugin(repo.bookmarkWorkspaceIds());
+    assert.ok(workspaces.includes("ws_fav") && workspaces.includes("ws_other"), "every workspace with bookmarks is listed");
   });
 
   it("0004 adds file_name to upload and pin_asset (nullable, backfilled rows stay null) and is idempotent", async () => {

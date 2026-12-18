@@ -174,6 +174,39 @@ async function downloadImage(urlStr: string | null, capBytes: number): Promise<{
   }
 }
 
+export interface FaviconOnly {
+  favicon: Buffer | null;
+  faviconContentType: string | null;
+}
+
+/**
+ * Fetches only a site's favicon for an existing bookmark: the page HTML is read to find the icon link,
+ * then the icon is downloaded — the (much larger) preview image is skipped. Returns nulls when the site
+ * has no usable icon or is unreachable; the caller decides whether to retry later.
+ */
+export async function fetchFaviconOnly(rawUrl: string): Promise<FaviconOnly> {
+  try {
+    let url: URL;
+    try {
+      url = new URL(rawUrl);
+    } catch {
+      return { favicon: null, faviconContentType: null };
+    }
+    const { body, contentType, finalUrl } = await boundedFetch(url, HTML_CAP_BYTES, "text/html,application/xhtml+xml,*/*;q=0.8");
+    let faviconUrl = "/favicon.ico";
+    if (!contentType || contentType.includes("html") || contentType.includes("text/")) {
+      const $ = cheerio.load(body.toString("utf8"));
+      faviconUrl =
+        firstAttr($, ['link[rel="icon"]', 'link[rel="shortcut icon"]', 'link[rel="apple-touch-icon"]', 'link[rel="apple-touch-icon-precomposed"]'], "href") ??
+        "/favicon.ico";
+    }
+    const favicon = await downloadImage(absolutize(faviconUrl, finalUrl), FAVICON_CAP_BYTES);
+    return { favicon: favicon?.bytes ?? null, faviconContentType: favicon?.contentType ?? null };
+  } catch {
+    return { favicon: null, faviconContentType: null };
+  }
+}
+
 /** Fetches a page and extracts pin metadata + downloadable assets. Throws FetchError on failure. */
 export async function fetchLinkMetadata(rawUrl: string): Promise<LinkMetadata> {
   let url: URL;

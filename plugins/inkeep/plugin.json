@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "inkeep",
   "name": "Inkeep",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Pinterest-style pin boards + bookmark manager: save links (metadata fetched and stored server-side), tag, and two-way browser bookmark sync",
   "trust": "internal",
   "protocol": {
@@ -211,7 +211,7 @@
     },
     {
       "method": "bookmarks.create",
-      "description": "Save a bookmark. Metadata (title, description, favicon) is fetched server-side best-effort; a missing scheme is assumed https. `folderId` is optional (null = unfiled).",
+      "description": "Save a bookmark. Metadata (title, description, favicon) is fetched server-side best-effort; a missing scheme is assumed https. `folderId` is optional (null = unfiled). Favicons are refreshed in the background every few days (missing or 3+ days old), without touching the sync revision.",
       "example": {
         "url": "example.com",
         "folderId": null
