@@ -102,5 +102,21 @@ describe("0003_pin_assets backfill", { skip: !enabled }, () => {
     await inPlugin(runMigrations());
     assert.deepEqual(await rows(), got);
   });
+
+  it("0004 adds file_name to upload and pin_asset (nullable, backfilled rows stay null) and is idempotent", async () => {
+    await inPlugin(runMigrations());
+    const cols = (table: string) =>
+      inPlugin(Effect.gen(function* () {
+        const sql = yield* PluginDatabase;
+        return yield* sql`select column_name, is_nullable, data_type from information_schema.columns where table_schema = current_schema() and table_name = ${table} and column_name = 'file_name'`;
+      })) as unknown as Promise<Array<Record<string, unknown>>>;
+    for (const table of ["upload", "pin_asset"]) {
+      const got = await cols(table);
+      assert.equal(got.length, 1, `${table}.file_name exists`);
+      assert.deepEqual(got[0], { column_name: "file_name", is_nullable: "YES", data_type: "text" });
+    }
+    await inPlugin(runMigrations());
+    assert.equal((await cols("pin_asset")).length, 1, "re-running does not fail or duplicate the column");
+  });
 });
 

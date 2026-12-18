@@ -62,6 +62,8 @@ export interface PinAssetRow {
   /** pg returns bigint as text — always go through Number(). */
   size: string | number;
   position: number;
+  /** Name the sender gave the file (null for assets older than this column). */
+  file_name: string | null;
 }
 
 export interface BookmarkFolderRow {
@@ -127,8 +129,14 @@ function cleanTags(tags: string[] | undefined): string[] {
 
 const tagsJson = (tags: string[] | undefined) => JSON.stringify(cleanTags(tags));
 
-/** Uploaded media is either a still image (incl. GIF) or a video — the two the upload route accepts. */
-export const assetKind = (contentType: string): "image" | "video" => (contentType.toLowerCase().startsWith("video/") ? "video" : "image");
+/** How a client renders an asset: images (incl. GIF) inline, video inline, anything else as a file tile. */
+export type AssetKind = "image" | "video" | "file";
+export const assetKind = (contentType: string): AssetKind => {
+  const type = contentType.toLowerCase();
+  if (type.startsWith("image/")) return "image";
+  if (type.startsWith("video/")) return "video";
+  return "file";
+};
 
 const pinDto = (r: PinRow): Pin => ({
   id: r.id,
@@ -150,7 +158,7 @@ const pinDto = (r: PinRow): Pin => ({
   mediaUrl: null,
   imageUrl: null,
   faviconUrl: null,
-  assets: r.assets.map((a) => ({ id: a.id, contentType: a.content_type, kind: assetKind(a.content_type), size: Number(a.size), url: null })),
+  assets: r.assets.map((a) => ({ id: a.id, contentType: a.content_type, kind: assetKind(a.content_type), size: Number(a.size), fileName: a.file_name, url: null })),
   heroKind: (r.hero_kind as "image" | "video" | null) ?? null,
   heroContentType: r.hero_content_type,
   tags: Array.isArray(r.tags) ? r.tags : [],
@@ -267,6 +275,7 @@ export interface NewPinAsset {
   key: string;
   contentType: string;
   size: number;
+  fileName?: string | null;
 }
 
 export interface CreatePinInputRow {
@@ -307,15 +316,15 @@ export const createPin = (sql: PgClient, scope: Scope, input: CreatePinInputRow)
 /** Writes the ordered asset rows for a freshly created pin (ids are deterministic per pin+position). */
 const insertPinAssets = (tx: Db, scope: Scope, pinId: string, assets: NewPinAsset[]) =>
   Effect.forEach(assets, (asset, position) =>
-    tx`insert into pin_asset (id, workspace_id, pin_id, upload_id, key, content_type, size, position)
-        values (${"pa_" + newId("a")}, ${scope.workspaceId}, ${pinId}, ${asset.uploadId}, ${asset.key}, ${asset.contentType}, ${asset.size}, ${position})`,
+    tx`insert into pin_asset (id, workspace_id, pin_id, upload_id, key, content_type, size, position, file_name)
+        values (${"pa_" + newId("a")}, ${scope.workspaceId}, ${pinId}, ${asset.uploadId}, ${asset.key}, ${asset.contentType}, ${asset.size}, ${position}, ${asset.fileName ?? null})`,
   );
 
 /** All asset rows for the given pins, ordered by position — one query, grouped by pin id. */
 export const pinAssetsByPin = (sql: Db, scope: Scope, pinIds: string[]): Effect.Effect<Map<string, PinAssetRow[]>, SqlError> =>
   Effect.map(
     sql<PinAssetRow & { size: string }>`
-      select id, pin_id, upload_id, key, content_type, size, position from pin_asset
+      select id, pin_id, upload_id, key, content_type, size, position, file_name from pin_asset
       where workspace_id = ${scope.workspaceId} and pin_id in ${inList(pinIds)}
       order by pin_id, position`,
     (rows) => {
@@ -349,8 +358,8 @@ export const appendPinAssets = (sql: Db, scope: Scope, pinId: string, assets: Ne
     const last = yield* sql<{ position: number }>`select coalesce(max(position), -1) as position from pin_asset where pin_id = ${pinId}`;
     const base = Number(last[0]?.position ?? -1) + 1;
     yield* Effect.forEach(assets, (asset, i) =>
-      sql`insert into pin_asset (id, workspace_id, pin_id, upload_id, key, content_type, size, position)
-          values (${"pa_" + newId("a")}, ${scope.workspaceId}, ${pinId}, ${asset.uploadId}, ${asset.key}, ${asset.contentType}, ${asset.size}, ${base + i})`,
+      sql`insert into pin_asset (id, workspace_id, pin_id, upload_id, key, content_type, size, position, file_name)
+          values (${"pa_" + newId("a")}, ${scope.workspaceId}, ${pinId}, ${asset.uploadId}, ${asset.key}, ${asset.contentType}, ${asset.size}, ${base + i}, ${asset.fileName ?? null})`,
     );
   });
 
@@ -367,10 +376,11 @@ export interface UploadRow {
   pin_id: string | null;
   created_at: Date;
   expires_at: Date;
+  file_name: string | null;
 }
 
-export const createUpload = (sql: Db, scope: Scope, input: { id: string; key: string; contentType: string; size: number; expiresAt: Date }) =>
-  sql`insert into upload (id, workspace_id, key, content_type, size, expires_at) values (${input.id}, ${scope.workspaceId}, ${input.key}, ${input.contentType}, ${input.size}, ${input.expiresAt})`;
+export const createUpload = (sql: Db, scope: Scope, input: { id: string; key: string; contentType: string; size: number; expiresAt: Date; fileName: string | null }) =>
+  sql`insert into upload (id, workspace_id, key, content_type, size, expires_at, file_name) values (${input.id}, ${scope.workspaceId}, ${input.key}, ${input.contentType}, ${input.size}, ${input.expiresAt}, ${input.fileName})`;
 
 export const getUpload = (sql: Db, scope: Scope, id: string) =>
   Effect.map(

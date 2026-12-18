@@ -161,6 +161,18 @@ export const InkeepMigrationRecord = {
       where p.media_key is not null and p.media_content_type is not null
       on conflict (id) do nothing`;
   }),
+
+  // A pin can hold ANY file (documents, archives, audio, …), not just images and videos. The asset
+  // row remembers the name the sender gave it — what the card shows under the file-type icon —
+  // and the S3 key carries no extension, so without this the name would be lost. Null for assets
+  // created before (clients fall back to the content type).
+  //
+  // Rollback: `alter table pin_asset drop column file_name`, same for `upload`.
+  "0004_asset_file_name": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    yield* sql`alter table upload add column if not exists file_name text`;
+    yield* sql`alter table pin_asset add column if not exists file_name text`;
+  }),
 } satisfies Record<string, Effect.Effect<void, unknown, import("@effect/sql/SqlClient").SqlClient>>;
 
 export const InkeepMigrations: Migrator.Loader = Migrator.fromRecord(InkeepMigrationRecord);

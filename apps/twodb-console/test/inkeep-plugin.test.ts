@@ -330,8 +330,8 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
       assert.equal(listedDirect.assets[0].url, listedDirect.mediaUrl, "mediaUrl mirrors assets[0]");
 
       // --- multi-asset pin: N reservations → one pin with an ordered carousel --------------------
-      const reserveAndPut = async (contentType: string, bytes: Buffer) => {
-        const r = await gateway(apiKey.body.key, "/uploads", { contentType, size: bytes.length });
+      const reserveAndPut = async (contentType: string, bytes: Buffer, fileName?: string) => {
+        const r = await gateway(apiKey.body.key, "/uploads", { contentType, size: bytes.length, fileName });
         assert.equal(r.status, 200, JSON.stringify(r.body));
         const put = await fetch(r.body.uploadUrl, { method: "PUT", headers: r.body.headers, body: bytes as unknown as BodyInit });
         assert.equal(put.status, 200, `presigned PUT: ${put.status}`);
@@ -367,6 +367,25 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
       const listedMulti = ((await gateway(apiKey.body.key, `/pins?boardId=${encodeURIComponent(board.id)}`)).body as any[]).find((p) => p.id === multi.id);
       assert.equal(listedMulti?.assets.length, 2, "pins.list carries the assets");
       assert.equal(((await gateway(apiKey.body.key, `/pins/${multi.id}`)).body as any).assets.length, 2, "pins.get carries the assets");
+      // --- any file type: a PDF (not image/video) attaches and reads back as a `file` tile with its name ----
+      const pdfBytes = Buffer.from(`%PDF-1.4 not-really-a-pdf-${crypto.randomUUID()}`);
+      const pdfId = await reserveAndPut("application/pdf", pdfBytes, "Q4 report.pdf");
+      const docPin = (await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadIds: [pdfId], title: "Q4 report.pdf" })).body as any;
+      assert.equal(docPin.assets.length, 1);
+      assert.equal(docPin.assets[0].kind, "file", "non-media content type is a file tile, not an image");
+      assert.equal(docPin.assets[0].fileName, "Q4 report.pdf", "the sender's file name is kept on the asset");
+      assert.equal(docPin.assets[0].contentType, "application/pdf");
+      assert.equal(docPin.mediaContentType, "application/pdf");
+      const docGet = await fetch(docPin.assets[0].url);
+      assert.equal(docGet.status, 200);
+      assert.equal(docGet.headers.get("content-type"), "application/pdf", "the presigned GET carries the content type");
+      // Without a name the asset is still fine (older clients): fileName is null, not missing.
+      const anonId = await reserveAndPut("application/zip", blob("z"));
+      const anonPin = (await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadIds: [anonId], title: "archive" })).body as any;
+      assert.equal(anonPin.assets[0].kind, "file");
+      assert.equal(anonPin.assets[0].fileName, null);
+      assert.equal(anonPin.assets[0].contentType, "application/zip");
+
       // Deleting the pin removes every asset object from storage.
       const beforeDelete = multi.assets.map((a: any) => a.url);
       assert.equal((await gateway(apiKey.body.key, `/pins/${multi.id}`, undefined, "DELETE")).status, 200);

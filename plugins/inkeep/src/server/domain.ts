@@ -15,12 +15,15 @@ export interface Board {
   createdAt: string;
 }
 
-/** One uploaded asset of a pin (image incl. GIF, or video) with its short-lived presigned GET. */
+/** One uploaded asset of a pin — image (incl. GIF), video, or any other file — with its short-lived presigned GET. */
 export interface PinAsset {
   id: string;
   contentType: string;
-  kind: "image" | "video";
+  /** `file` = not rendered inline; clients show a file tile (icon by type + fileName). */
+  kind: "image" | "video" | "file";
   size: number;
+  /** Name the sender gave the file; null for assets older than this field (clients fall back to the type). */
+  fileName: string | null;
   /** Null when the asset has no object to sign or presigning failed — clients skip it. */
   url: string | null;
 }
@@ -170,7 +173,9 @@ export class CreatePinInput extends Schema.Class<CreatePinInput>("CreatePinInput
 
 /** Reserve an upload; the reply carries a presigned PUT so the client sends the bytes straight to object storage. */
 export class CreateUploadInput extends Schema.Class<CreateUploadInput>("CreateUploadInput")({
+  /** Kept on the asset so cards can show it (the storage key has no extension). */
   fileName: Schema.optional(Schema.String),
+  /** Any type. `image/*` and `video/*` render inline; everything else is a file tile. */
   contentType: Schema.String,
   /** Exact byte size; the server rejects a mismatch so a truncated PUT never becomes a pin. */
   size: Schema.Number.pipe(Schema.int(), Schema.positive()),

@@ -149,7 +149,7 @@ export const handlers = {
           if (!upload) return yield* badRequest("invalid_input", `unknown or expired upload: ${uploadId}`);
           if (upload.status === "attached") return yield* badRequest("invalid_input", "upload already used");
           yield* verifyUploadedObject(upload);
-          newAssets.push({ uploadId: upload.id, key: upload.key, contentType: upload.content_type, size: Number(upload.size) });
+          newAssets.push({ uploadId: upload.id, key: upload.key, contentType: upload.content_type, size: Number(upload.size), fileName: upload.file_name });
         }
 
         const url = body.url ? normalizeUrl(body.url) : null;
@@ -180,12 +180,15 @@ export const handlers = {
       Effect.gen(function* () {
         const body = yield* decode(D.CreateUploadInput, input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
-        const contentType = body.contentType.split(";")[0]!.trim();
-        if (!/^(image|video)\//.test(contentType)) return yield* badRequest("invalid_input", "contentType must be image/* or video/*");
+        // Any file type is accepted: the pin is private to the workspace and the bytes never pass through
+        // the plugin (straight to object storage on a presigned PUT). Clients render what they can inline
+        // and show everything else as a file tile.
+        const contentType = body.contentType.split(";")[0]!.trim() || "application/octet-stream";
+        const fileName = body.fileName?.trim().slice(0, 255) || null;
         const id = `upload_${ulid()}`;
         const key = repo.assetKey(sc.workspaceId, "media", `pin-${ulid()}`);
         const expiresAt = new Date(Date.now() + UPLOAD_TTL_MS);
-        yield* repo.createUpload(sql, sc, { id, key, contentType, size: body.size, expiresAt });
+        yield* repo.createUpload(sql, sc, { id, key, contentType, size: body.size, expiresAt, fileName });
         yield* gcExpiredUploads(sql);
         // The client PUTs the bytes straight to object storage (no size cap beyond the host's object limit).
         const presigned = yield* (yield* PluginClient).storage.presignPut(key, body.size, contentType, UPLOAD_URL_TTL_SECONDS);

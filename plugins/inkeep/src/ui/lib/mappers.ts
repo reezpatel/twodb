@@ -13,7 +13,7 @@ function host(raw: string | null | undefined): string {
 /** A pin's media as carousel slides, in display order. A link pin shows its fetched preview image; an uploaded
  * pin shows every asset. Slides without a signed URL are skipped (never a broken slide). */
 function slidesOf(pin: Pin): MediaCarouselItem[] {
-  const slides: MediaCarouselItem[] = pin.assets.flatMap((a) => (a.url ? [{ id: a.id, kind: a.kind, src: a.url, alt: pin.title ?? "pin media" }] : []));
+  const slides: MediaCarouselItem[] = pin.assets.flatMap((a) => (a.url ? [{ id: a.id, kind: a.kind, src: a.url, alt: pin.title ?? "pin media", fileName: a.fileName ?? undefined, size: a.size }] : []));
   if (slides.length === 0 && pin.imageUrl) slides.push({ id: `preview-${pin.id}`, kind: "image", src: pin.imageUrl, alt: pin.title ?? pin.url ?? "pin" });
   return slides;
 }

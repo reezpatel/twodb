@@ -72,7 +72,7 @@ export function AddPinDialog(props: AddPinDialogProps) {
             <>
               <div className="grid gap-1.5">
                 <Label>Media (image or video)</Label>
-                <FileDropzone files={state.files} onFiles={state.setFiles} accept="image/*,video/*" prompt="Click to choose images or videos" />
+                <FileDropzone files={state.files} onFiles={state.setFiles} prompt="Click to choose images, videos or any file" />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="pin-title">Title (optional)</Label>

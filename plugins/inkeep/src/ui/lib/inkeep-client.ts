@@ -13,12 +13,14 @@ export interface Board {
   createdAt: string;
 }
 
-/** One uploaded asset of a pin (image incl. GIF, or video) with its short-lived presigned GET. */
+/** One uploaded asset of a pin — image (incl. GIF), video, or any other file — with its short-lived presigned GET. */
 export interface PinAsset {
   id: string;
   contentType: string;
-  kind: "image" | "video";
+  /** `file` = rendered as a file tile, not inline. */
+  kind: "image" | "video" | "file";
   size: number;
+  fileName: string | null;
   url: string | null;
 }
 
@@ -134,7 +136,7 @@ export async function createPinWithFiles(
     if (!put.ok) throw new ApiError(put.status, "upload_failed", `Upload failed for ${file.name} (${put.status})`);
     uploadIds.push(reservation.uploadId);
   }
-  const title = input.title ?? (files.length === 1 ? files[0]!.name : `${files.length} media`);
+  const title = input.title ?? (files.length === 1 ? files[0]!.name : `${files.length} files`);
   return client.createPin({ boardId: input.boardId, title, note: input.note, tags: input.tags, mediaUploadIds: uploadIds });
 }
 
