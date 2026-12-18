@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
-import { createInkeepClient, createPinWithFile, type Board, type InkeepClient, type Pin } from "../lib/inkeep-client";
+import { createInkeepClient, createPinWithFiles, type Board, type InkeepClient, type Pin } from "../lib/inkeep-client";
 
 /**
  * Shared Inkeep state (ported from the webapp's TwoPinProvider, adapted to the console plugin
@@ -34,8 +34,8 @@ interface InkeepState {
     title?: string;
     tags?: string[];
   }) => Promise<unknown>;
-  /** Media upload: reserve → presigned PUT → pin, then refresh. */
-  createPinFromFile: (input: { boardId: string; title?: string; note?: string; tags?: string[] }, file: File) => Promise<unknown>;
+  /** Media upload: N × (reserve → presigned PUT) → one pin with all files, then refresh. */
+  createPinFromFiles: (input: { boardId: string; title?: string; note?: string; tags?: string[] }, files: File[]) => Promise<unknown>;
   updatePin: (id: string, patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; tags?: string[] }) => Promise<unknown>;
   refreshPin: (id: string) => Promise<unknown>;
   deletePin: (id: string) => Promise<unknown>;
@@ -122,9 +122,9 @@ export function InkeepProvider({ host, children }: { host: ConsolePluginContext;
     [client, reloadPins, reloadBoards],
   );
 
-  const createPinFromFile = useCallback(
-    async (input: { boardId: string; title?: string; note?: string; tags?: string[] }, file: File) => {
-      await createPinWithFile(client, input, file);
+  const createPinFromFiles = useCallback(
+    async (input: { boardId: string; title?: string; note?: string; tags?: string[] }, files: File[]) => {
+      await createPinWithFiles(client, input, files);
       await Promise.all([reloadPins(), reloadBoards()]);
     },
     [client, reloadPins, reloadBoards],
@@ -177,7 +177,7 @@ export function InkeepProvider({ host, children }: { host: ConsolePluginContext;
       setActiveTag: setViewTag,
       reloadPins,
       createPin,
-      createPinFromFile,
+      createPinFromFiles,
       updatePin,
       refreshPin,
       deletePin,
@@ -201,7 +201,7 @@ export function InkeepProvider({ host, children }: { host: ConsolePluginContext;
       setViewTag,
       reloadPins,
       createPin,
-      createPinFromFile,
+      createPinFromFiles,
       updatePin,
       refreshPin,
       deletePin,

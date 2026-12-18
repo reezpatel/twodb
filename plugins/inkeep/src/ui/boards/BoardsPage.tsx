@@ -38,7 +38,7 @@ export function BoardsPage() {
         onAddPin={() => setAddPinOpen(true)}
       />
       <PinDetailDialog pin={viewingPin} onOpenChange={(open) => !open && setViewingPin(null)} />
-      <AddPinDialog open={addPinOpen} onOpenChange={setAddPinOpen} boards={tp.boards} defaultBoardId={tp.selectedBoard?.id} onCreatePin={tp.createPin} onCreatePinFromFile={tp.createPinFromFile} />
+      <AddPinDialog open={addPinOpen} onOpenChange={setAddPinOpen} boards={tp.boards} defaultBoardId={tp.selectedBoard?.id} onCreatePin={tp.createPin} onCreatePinFromFiles={tp.createPinFromFiles} />
       <EditPinDialog pin={editingPin} boards={tp.boards} onOpenChange={(open) => !open && setEditingPin(null)} onSave={tp.updatePin} />
       <CreateBoardDialog />
     </div>

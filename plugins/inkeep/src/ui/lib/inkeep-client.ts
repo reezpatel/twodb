@@ -13,6 +13,15 @@ export interface Board {
   createdAt: string;
 }
 
+/** One uploaded asset of a pin (image incl. GIF, or video) with its short-lived presigned GET. */
+export interface PinAsset {
+  id: string;
+  contentType: string;
+  kind: "image" | "video";
+  size: number;
+  url: string | null;
+}
+
 export interface Pin {
   id: string;
   boardId: string;
@@ -33,6 +42,8 @@ export interface Pin {
   mediaUrl: string | null;
   imageUrl: string | null;
   faviconUrl: string | null;
+  /** Every uploaded asset in display order (shown as a carousel); mediaUrl mirrors assets[0]. */
+  assets: PinAsset[];
   heroKind: "image" | "video" | null;
   heroContentType: string | null;
   tags: string[];
@@ -98,25 +109,33 @@ export class ApiError extends Error {
 
 // Attachments render from presigned GET URLs carried on the DTO (`mediaUrl` / `imageUrl` / `faviconUrl`): the
 // browser fetches the bytes straight from object storage, so nothing streams through the plugin.
-export const pinImageUrl = (pin: Pin) => pin.imageUrl;
 export const pinFaviconUrl = (pin: Pin) => pin.faviconUrl;
-export const pinMediaUrl = (pin: Pin) => pin.mediaUrl;
 export const bookmarkFaviconUrl = (bookmark: Bookmark) => bookmark.faviconUrl;
 
+/** Most assets a pin may hold (mirrors the plugin's MAX_PIN_ASSETS). */
+export const MAX_PIN_ASSETS = 10;
+
 /**
- * Uploads a media file and creates the pin: reserve → PUT the bytes to the presigned URL (no API key, no
- * size cap) → pin by `mediaUploadId`.
+ * Uploads media files and creates ONE pin holding all of them: for each file reserve → PUT the bytes to
+ * the presigned URL (no API key, no size cap); then `pins.create { mediaUploadIds }` in pick order.
  */
-export async function createPinWithFile(
+export async function createPinWithFiles(
   client: Pick<ReturnType<typeof createInkeepClient>, "createPin" | "createUpload">,
   input: { boardId: string; title?: string; note?: string; tags?: string[] },
-  file: File,
+  files: File[],
 ): Promise<Pin> {
-  const contentType = file.type || "application/octet-stream";
-  const reservation = await client.createUpload({ contentType, size: file.size, fileName: file.name });
-  const put = await fetch(reservation.uploadUrl, { method: "PUT", headers: reservation.headers, body: file });
-  if (!put.ok) throw new ApiError(put.status, "upload_failed", `Upload failed (${put.status})`);
-  return client.createPin({ boardId: input.boardId, title: input.title ?? file.name, note: input.note, tags: input.tags, mediaUploadId: reservation.uploadId });
+  if (files.length === 0) throw new ApiError(400, "invalid_input", "Choose at least one file");
+  if (files.length > MAX_PIN_ASSETS) throw new ApiError(400, "invalid_input", `A pin holds at most ${MAX_PIN_ASSETS} assets`);
+  const uploadIds: string[] = [];
+  for (const file of files) {
+    const contentType = file.type || "application/octet-stream";
+    const reservation = await client.createUpload({ contentType, size: file.size, fileName: file.name });
+    const put = await fetch(reservation.uploadUrl, { method: "PUT", headers: reservation.headers, body: file });
+    if (!put.ok) throw new ApiError(put.status, "upload_failed", `Upload failed for ${file.name} (${put.status})`);
+    uploadIds.push(reservation.uploadId);
+  }
+  const title = input.title ?? (files.length === 1 ? files[0]!.name : `${files.length} media`);
+  return client.createPin({ boardId: input.boardId, title, note: input.note, tags: input.tags, mediaUploadIds: uploadIds });
 }
 
 /** Typed client over the plugin's own RPCs, executed by the console host (`context.call`). */
@@ -146,8 +165,8 @@ export function createInkeepClient(context: ConsolePluginContext) {
       url?: string | null;
       note?: string;
       title?: string;
-      /** Attach a finished direct upload (see `createUpload`). */
-      mediaUploadId?: string;
+      /** Attach finished direct uploads (see `createUpload`), in display order. */
+      mediaUploadIds?: string[];
       tags?: string[];
     }) => call<Pin>("pins.create", input),
     createUpload: (input: { contentType: string; size: number; fileName?: string }) => call<UploadReservation>("uploads.create", input),

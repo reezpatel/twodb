@@ -11,7 +11,7 @@ interface AddPinDialogProps {
   boards: Board[];
   defaultBoardId: string | undefined;
   onCreatePin: (input: CreatePinInput) => Promise<unknown>;
-  onCreatePinFromFile: (input: CreatePinInput, file: File) => Promise<unknown>;
+  onCreatePinFromFiles: (input: CreatePinInput, files: File[]) => Promise<unknown>;
 }
 
 /** Add-pin dialog: pin a link (metadata fetched) or upload an image/video directly. */
@@ -72,7 +72,7 @@ export function AddPinDialog(props: AddPinDialogProps) {
             <>
               <div className="grid gap-1.5">
                 <Label>Media (image or video)</Label>
-                <FileDropzone file={state.file} onFile={state.setFile} accept="image/*,video/*" prompt="Click to choose an image or video" />
+                <FileDropzone files={state.files} onFiles={state.setFiles} accept="image/*,video/*" prompt="Click to choose images or videos" />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="pin-title">Title (optional)</Label>
