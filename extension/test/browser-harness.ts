@@ -9,15 +9,16 @@ import { cleanupTestWorkDir } from "../../apps/twodb-console/test/test-utils.js"
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Real unpacked extension + real Console; no live plugin id is provisioned. */
-export async function extensionBrowserHarness(executablePath: string) {
+export async function extensionBrowserHarness(executablePath: string, harnessOptions: { connect?: boolean; consoleSignIn?: boolean } = {}) {
   const root = path.resolve(import.meta.dirname, "../..");
   const workDir = await fs.mkdtemp("/tmp/twodb-inkeep-extension-browser-");
   const staged = await stagePluginForTest(root, workDir, "plugins/inkeep", "Inkeep (extension browser)");
   const port = await new Promise<number>((resolve, reject) => { const server = net.createServer(); server.listen(0, "127.0.0.1", () => { const address = server.address() as net.AddressInfo; server.close(() => resolve(address.port)); }); server.on("error", reject); });
   const consoleBase = `http://127.0.0.1:${port}`;
+  const authSecret = `extension-${crypto.randomUUID()}`;
   const child = spawn(path.join(root, "apps/twodb-console/node_modules/.bin/tsx"), [path.join(root, "apps/twodb-console/src/index.ts")], {
     cwd: path.join(root, "apps/twodb-console"), detached: true,
-    env: { ...process.env, WORK_DIR: workDir, AUTH_SECRET: `extension-${crypto.randomUUID()}`, DOMAIN: "localhost", CONSOLE_URL: consoleBase, PUBLIC_SCHEME: "http", HOST: "127.0.0.1", PORT: String(port), TWODB_DEV_AUTH: "true", PRE_INSTALL_PLUGIN: staged.source },
+    env: { ...process.env, WORK_DIR: workDir, AUTH_SECRET: authSecret, DOMAIN: "localhost", CONSOLE_URL: consoleBase, PUBLIC_SCHEME: "http", HOST: "127.0.0.1", PORT: String(port), TWODB_DEV_AUTH: "true", PRE_INSTALL_PLUGIN: staged.source },
     stdio: ["ignore", "pipe", "pipe"],
   });
   const proxy = (await import("node:http")).createServer(async (req, res) => {
@@ -25,9 +26,30 @@ export async function extensionBrowserHarness(executablePath: string) {
       const original = new URL(req.url ?? "/", consoleBase);
       const rewritten = original.pathname.replace("/apps/inkeep/", `/apps/${staged.pluginId}/`);
       const target = new URL(rewritten + original.search, consoleBase);
-      const response = await fetch(target, { method: req.method, headers: { ...(req.headers as Record<string, string>), host: new URL(consoleBase).host }, body: ["GET", "HEAD"].includes(req.method ?? "GET") ? undefined : req as any, duplex: "half" } as any);
-      res.writeHead(response.status, Object.fromEntries(response.headers));
-      res.end(Buffer.from(await response.arrayBuffer()));
+      const headers: Record<string, string | string[]> = {};
+      for (const [name, value] of Object.entries(req.headers)) {
+        if (["host", "connection", "content-length", "transfer-encoding", "accept-encoding"].includes(name.toLowerCase())) continue;
+        if (value !== undefined) headers[name] = value;
+      }
+      if (req.method === "POST" && original.pathname === "/api/extension-auth/authorize") {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(Buffer.from(chunk));
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+        body.pluginIds = [staged.pluginId];
+        const response = await fetch(target, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) });
+        res.writeHead(response.status, Object.fromEntries(response.headers));
+        res.end(Buffer.from(await response.arrayBuffer()));
+        return;
+      }
+      if (req.method === "GET" && original.pathname === "/api/extension-auth/validate") target.searchParams.set("pluginIds", JSON.stringify([staged.pluginId]));
+      const response = await fetch(target, { method: req.method, headers, body: ["GET", "HEAD"].includes(req.method ?? "GET") ? undefined : req as any, duplex: "half" } as any);
+      let body = Buffer.from(await response.arrayBuffer());
+      if (original.pathname === "/api/plugins") {
+        const plugins = (JSON.parse(body.toString("utf8")).plugins ?? []).map((plugin: { id: string }) => plugin.id === staged.pluginId ? { ...plugin, id: "inkeep" } : plugin);
+        body = Buffer.from(JSON.stringify({ plugins }));
+      }
+      res.writeHead(response.status, { ...Object.fromEntries(response.headers), "content-length": String(body.byteLength) });
+      res.end(body);
     } catch (error) { res.writeHead(502); res.end(String(error)); }
   });
   await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
@@ -37,7 +59,7 @@ export async function extensionBrowserHarness(executablePath: string) {
   const extensionDist = path.join(workDir, "extension");
   await fs.cp(path.join(root, "extension/dist"), extensionDist, { recursive: true });
   const extensionManifest = JSON.parse(await fs.readFile(path.join(extensionDist, "manifest.json"), "utf8"));
-  extensionManifest.host_permissions = [`${base}/*`];
+  extensionManifest.host_permissions = [`${base}/*`, `${consoleBase}/*`];
   await fs.writeFile(path.join(extensionDist, "manifest.json"), JSON.stringify(extensionManifest));
   const activePage = (await import("node:http")).createServer((_req, res) => { res.setHeader("content-type", "text/html"); res.end("<title>Quick save test</title>https://quick-save.example"); });
   await new Promise<void>((resolve) => activePage.listen(0, "127.0.0.1", resolve));
@@ -62,12 +84,12 @@ export async function extensionBrowserHarness(executablePath: string) {
     let [worker] = context.serviceWorkers();
     if (!worker) worker = await context.waitForEvent("serviceworker");
     const extensionId = new URL(worker.url()).host;
-    await worker.evaluate(async ({ base, key, workspaceId }) => {
+    if (harnessOptions.connect !== false) await worker.evaluate(async ({ base, key, workspaceId }) => {
       await chrome.storage.local.set({ config: { base, apiKey: key, workspaceId, workspaceName: "Browser test", userName: "Owner", machine: "Chrome-test" }, autoSync: false });
     }, { base, key: apiKey, workspaceId: identity.workspaceId });
     const openPage = async (name: string) => {
       const page = await context!.newPage();
-await page.goto(`chrome-extension://${extensionId}/${name}.html`);
+      await page.goto(`chrome-extension://${extensionId}/${name}.html`);
 
       return page;
     };
@@ -77,6 +99,15 @@ await page.goto(`chrome-extension://${extensionId}/${name}.html`);
     const popup = await openPage("popup");
     await popup.getByRole("heading", { name: "Inkeep", exact: true }).waitFor();
     await popup.screenshot({ path: "/tmp/inkeep-extension-popup.png" });
+    if (harnessOptions.consoleSignIn) {
+      // Simulate an already-authenticated Console user inside Chrome identity.
+      // Consent, PKCE redirect and extension key exchange remain entirely real.
+      const signature = (await import("node:crypto")).createHmac("sha256", authSecret).update(identity.accessToken).digest("base64");
+      const cdp = await context.newCDPSession(popup);
+      await cdp.send("Network.setCookie", { name: "better-auth.session_token", value: encodeURIComponent(`${identity.accessToken}.${signature}`), url: base, httpOnly: true, sameSite: "Lax" });
+      await cdp.detach();
+      await popup.close();
+    }
     return {
       context, extensionId, base, activeUrl, consoleBase, accessToken: identity.accessToken, pluginId: staged.pluginId, workspaceId: identity.workspaceId, apiKey, openPage,
       restartWorker: async () => {

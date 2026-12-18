@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { ApiError, call, normalizeBase, remoteApi } from "../src/api/client.js";
+import { ApiError, call, getApiKeyWorkspace, normalizeBase, remoteApi } from "../src/api/client.js";
 import type { Config } from "../src/sync/types.js";
 
 const cfg: Config = { base: "http://localhost:1234", apiKey: "twodb_sk_test", workspaceId: "w1", workspaceName: "W", userName: "User", machine: "Chrome" };
@@ -30,6 +30,22 @@ describe("Inkeep extension HTTP client", () => {
     globalThis.fetch = async () => new Response(JSON.stringify({ error: { code: "invalid_api_key", message: "Revoked" } }), { status: 401 });
     try {
       await assert.rejects(call(cfg, "/sync/changes?since=0"), (error: unknown) => error instanceof ApiError && error.message === "Revoked" && error.code === "invalid_api_key" && error.requiresReconnect && !error.retryable);
+    } finally { globalThis.fetch = original; }
+  });
+
+  it("resolves workspace identity from only the API key", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async (input: any, init?: RequestInit) => {
+      assert.equal(String(input), "https://console.example/api/api-key/workspace");
+      assert.equal(new Headers(init?.headers).get("authorization"), "Bearer twodb_sk_test");
+      return Response.json({ workspace: { id: "key-workspace", name: "Bound workspace" } });
+    };
+    try {
+      assert.deepEqual(await getApiKeyWorkspace("https://console.example", "twodb_sk_test"), { id: "key-workspace", name: "Bound workspace" });
+      globalThis.fetch = async () => Response.json({});
+      await assert.rejects(getApiKeyWorkspace("https://console.example", "twodb_sk_test"), /Update Console or use Console sign-in/);
+      globalThis.fetch = async () => Response.json({}, { status: 404 });
+      await assert.rejects(getApiKeyWorkspace("https://console.example", "twodb_sk_test"), /Update Console, then reconnect/);
     } finally { globalThis.fetch = original; }
   });
 

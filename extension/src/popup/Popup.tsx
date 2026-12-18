@@ -5,31 +5,92 @@ import type { Config } from "../sync/types.js";
 import type { BoardDto, BookmarkFolderDto } from "../api/contracts.js";
 import { inkeepApi } from "../api/client.js";
 import { lastSync, openConsole, send, syncSummary, type BackgroundStatus } from "../browser.js";
+import { allowConsoleAccess, prepareSignIn, type Identity, type PreparedSignIn } from "../auth/console.js";
+import { machineName } from "../machine.js";
 
-export function ConnectForm({ initialBase = "", onConnected }: { initialBase?: string; onConnected: () => void }) {
+export interface ConnectFormProps {
+  initialBase?: string;
+  initialPendingAuthorization?: boolean;
+  onConnected: () => void;
+  /** Test seam for PKCE preparation; OAuth itself always runs in the worker. */
+  identity?: Pick<Identity, "getRedirectURL">;
+  sendMessage?: typeof send;
+  permissions?: Pick<typeof chrome.permissions, "contains" | "request">;
+}
+
+export function ConnectForm({ initialBase = "", initialPendingAuthorization = false, onConnected, identity = globalThis.chrome?.identity, sendMessage = send, permissions = globalThis.chrome?.permissions }: ConnectFormProps) {
   const [base, setBase] = useState(initialBase);
-  const [busy, setBusy] = useState<"sso" | "manual" | null>(null);
+  const [busy, setBusy] = useState<"sso" | "manual" | "permission" | null>(null);
   const [error, setError] = useState("");
   const [manual, setManual] = useState(false);
-  const [workspaceId, setWorkspaceId] = useState("");
-  const [workspaceName, setWorkspaceName] = useState("");
+  const [prepared, setPrepared] = useState<PreparedSignIn | null>(null);
+  const [pendingAuthorization, setPendingAuthorization] = useState(initialPendingAuthorization);
   const [apiKey, setApiKey] = useState("");
+  const machine = useState(() => machineName())[0];
+
+  useEffect(() => {
+    if (!initialPendingAuthorization) return;
+    setPendingAuthorization(true);
+    if (initialBase) setBase(initialBase);
+  }, [initialPendingAuthorization, initialBase]);
+
+  useEffect(() => {
+    let active = true;
+    setPrepared(null);
+    if (!base.trim() || manual || pendingAuthorization) return () => { active = false; };
+    // Digesting PKCE and reading the redirect happen before the click, not in it.
+    void prepareSignIn(base, machine, identity).then((next) => { if (active) setPrepared(next); }).catch((cause) => {
+      if (active) { setPrepared(null); setError(cause instanceof Error ? cause.message : String(cause)); }
+    });
+    return () => { active = false; };
+  }, [base, machine, identity, manual, pendingAuthorization]);
+
+  const connected = (result: BackgroundStatus) => {
+    if (!result.ok) throw new Error(result.error ?? "Unable to connect");
+    if (result.state?.lastError) throw new Error(result.state.lastError);
+    setApiKey("");
+    setPendingAuthorization(false);
+    onConnected();
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const mode = manual ? "manual" : "sso";
     setBusy(mode);
     setError("");
     try {
-      const result = await send(manual ? { type: "connectManual", base, apiKey, workspaceId, workspaceName } : { type: "signIn", base });
-      if (!result.ok) throw new Error(result.error ?? "Unable to connect");
-      if (result.state?.lastError) throw new Error(result.state.lastError);
-      setApiKey("");
-      onConnected();
+      if (manual) {
+        await allowConsoleAccess(base, permissions);
+        connected(await sendMessage({ type: "connectManual", base, apiKey }));
+        return;
+      }
+      if (!prepared) throw new Error("Preparing Console sign-in. Please try again.");
+      // A cancelled attempt must not reuse a PKCE pair or its one-time grant.
+      setPrepared(null);
+      void prepareSignIn(base, machine, identity).then(setPrepared).catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
+      // Sending synchronously preserves this click's user gesture in the worker.
+      // The worker owns OAuth after this point, even if Chrome closes this popup.
+      const result = await sendMessage({ type: "signIn", prepared });
+      if (result.needsPermission) { setPendingAuthorization(true); return; }
+      connected(result);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy(null);
     }
+  };
+
+  const allowAccess = async () => {
+    setBusy("permission");
+    setError("");
+    try {
+      // This trusted click belongs to the extension page; no OAuth code is exposed.
+      // Only after host access is granted does the worker consume the saved grant.
+      await allowConsoleAccess(base, permissions);
+      connected(await sendMessage({ type: "finishConsoleSignIn" }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally { setBusy(null); }
   };
   return (
     <form className="flex flex-col gap-3" onSubmit={submit}>
@@ -37,6 +98,8 @@ export function ConnectForm({ initialBase = "", onConnected }: { initialBase?: s
         aria-label="Connection method"
         value={manual ? "manual" : "sso"}
         onChange={(value) => {
+          if (pendingAuthorization) void sendMessage({ type: "cancelPendingSignIn" });
+          setPendingAuthorization(false);
           setManual(value === "manual");
           setError("");
         }}
@@ -46,25 +109,21 @@ export function ConnectForm({ initialBase = "", onConnected }: { initialBase?: s
         ]}
       />
       <Field label="Console URL" hint="Example: https://console.example.com">
-        <Input type="url" required placeholder="https://console.example.com" value={base} onChange={(event) => setBase(event.target.value)} />
+        <Input type="url" required disabled={pendingAuthorization} placeholder="https://console.example.com" value={base} onChange={(event) => setBase(event.target.value)} />
       </Field>
       {manual && (
-        <>
-          <Field label="Workspace ID">
-            <Input required value={workspaceId} onChange={(event) => setWorkspaceId(event.target.value)} />
-          </Field>
-          <Field label="Workspace name (optional)">
-            <Input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} />
-          </Field>
-          <Field label="Inkeep-scoped API key" hint="Create this in Console Settings → API keys. It must be restricted to Inkeep.">
-            <Input required type="password" autoComplete="off" value={apiKey} onChange={(event) => setApiKey(event.target.value)} />
-          </Field>
-        </>
+        <Field label="Workspace API key" hint="The key identifies its single workspace automatically. Create an Inkeep-restricted key in Console Settings → API keys.">
+          <Input required type="password" autoComplete="off" value={apiKey} onChange={(event) => setApiKey(event.target.value)} />
+        </Field>
       )}
       {error && <Alert tone="danger">{error}</Alert>}
-      <Button type="submit" disabled={busy !== null}>
-        {busy ? "Connecting…" : manual ? "Validate and connect" : "Continue to Console"}
-      </Button>
+      {pendingAuthorization && !manual && <Alert tone="info">Console authorization succeeded. Finish connecting to your saved workspace and run initial sync.</Alert>}
+      {pendingAuthorization && !manual
+        ? <>
+            <Button type="button" onClick={() => void allowAccess()} loading={busy === "permission"}>Finish connection</Button>
+            <Button type="button" variant="ghost" onClick={() => { setPrepared(null); void sendMessage({ type: "cancelPendingSignIn" }).then(() => setPendingAuthorization(false)); }}>Cancel sign-in</Button>
+          </>
+        : <Button type="submit" loading={busy !== null}>{manual ? "Validate and connect" : "Continue to Console"}</Button>}
     </form>
   );
 }
@@ -133,7 +192,7 @@ export function Popup() {
     return (
       <div className="flex flex-col gap-4 p-4">
         <h1 className="text-lg font-semibold text-ink">Inkeep</h1>
-        <ConnectForm initialBase={status.lastBase} onConnected={() => void load()} />
+        <ConnectForm initialBase={status.pendingAuthorization?.base || status.lastBase} onConnected={() => void load()} initialPendingAuthorization={Boolean(status.pendingAuthorization)} />
       </div>
     );
   return (

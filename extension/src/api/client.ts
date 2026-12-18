@@ -69,3 +69,25 @@ export async function validateConnection(cfg: Config): Promise<void> {
   if (!Array.isArray(feed.folders) || !Array.isArray(feed.bookmarks) || typeof feed.rev !== "number" || typeof settings.defaultBoardId !== "string" && settings.defaultBoardId !== null)
     throw new ApiError(400, "This Console does not expose a compatible Inkeep extension API", "incompatible_api");
 }
+
+/** Resolves the one workspace to which this API key is cryptographically bound. */
+export async function getApiKeyWorkspace(base: string, apiKey: string): Promise<{ id: string; name: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`${normalizeBase(base)}/api/api-key/workspace`, {
+      cache: "no-store",
+      headers: { authorization: `Bearer ${apiKey}` },
+    });
+  } catch (cause) {
+    throw new ApiError(0, `Console unavailable: ${cause instanceof Error ? cause.message : String(cause)}`, "network_error");
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 404) throw new ApiError(res.status, "This Console does not support API-key workspace lookup. Update Console, then reconnect.", "incompatible_api");
+    const detail = typeof body?.error === "object" ? body.error : undefined;
+    throw new ApiError(res.status, detail?.message ?? (typeof body?.error === "string" ? body.error : res.statusText || "Unable to resolve API-key workspace"), detail?.code ?? "http_error");
+  }
+  if (typeof body.workspace?.id !== "string" || !body.workspace.id || typeof body.workspace?.name !== "string" || !body.workspace.name)
+    throw new ApiError(400, "This Console cannot identify the API key's workspace. Update Console or use Console sign-in.", "incompatible_api");
+  return body.workspace;
+}
