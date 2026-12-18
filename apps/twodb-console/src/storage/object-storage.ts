@@ -77,6 +77,8 @@ function objectPrefix(value: string): string {
 }
 
 export interface ObjectStorageService {
+  /** Largest object a plugin may write through this service (`DEFAULT_STORAGE_MAX_OBJECT_BYTES` unless overridden). */
+  readonly maxObjectBytes: number;
   put(invocation: PluginInvocation, manifest: PluginManifest, key: string, body: Uint8Array, contentType: string): Effect.Effect<ObjectMetadata, HostError>;
   /** Uploads through @aws-sdk/lib-storage without collecting the object in memory. */
   putStream(
@@ -118,6 +120,18 @@ export function objectStorageLayer(config: ConsoleConfig, limits: ObjectStorageL
     forcePathStyle: config.s3.forcePathStyle,
     credentials: { accessKeyId: config.s3.accessKeyId, secretAccessKey: config.s3.secretAccessKey },
   });
+  // Presigned URLs are signed for the host of the client that produced them (SigV4 covers `host`), so they must be
+  // minted by a client whose endpoint is the one clients can actually reach. All real I/O stays on `client`.
+  const publicEndpoint = config.s3.publicEndpoint?.trim().replace(/\/+$/, "") || null;
+  const presignClient = publicEndpoint
+    ? new S3Client({
+        endpoint: publicEndpoint,
+        region: config.s3.region,
+        // Path-style: `https://<public>/<bucket>/<key>`. Virtual-host style needs a wildcard cert one level deeper.
+        forcePathStyle: true,
+        credentials: { accessKeyId: config.s3.accessKeyId, secretAccessKey: config.s3.secretAccessKey },
+      })
+    : client;
   const root = (invocation: PluginInvocation) => storagePrefix(invocation.actor.workspaceId, invocation.caller.pluginId ?? "");
   const scoped = (invocation: PluginInvocation, key: string) => root(invocation) + normalizeObjectKey(key);
   const guard = (manifest: PluginManifest, permission: string): Effect.Effect<void, HostError> =>
@@ -129,6 +143,7 @@ export function objectStorageLayer(config: ConsoleConfig, limits: ObjectStorageL
       catch: (error) => (error instanceof HostError ? error : hostError("invalid_storage_request", error instanceof Error ? error.message : String(error))),
     });
   const service: ObjectStorageService = {
+    maxObjectBytes,
     put: (invocation, manifest, key, body, type) =>
       Effect.gen(function* () {
         yield* guard(manifest, "storage.write");
@@ -241,13 +256,16 @@ export function objectStorageLayer(config: ConsoleConfig, limits: ObjectStorageL
     presign: (invocation, manifest, operation, key, expiresInSeconds, type) =>
       Effect.gen(function* () {
         yield* guard(manifest, operation === "put" ? "storage.write" : "storage.share");
-        const expires = Math.min(Math.max(15, expiresInSeconds), 900);
+        // Up to an hour: large direct uploads over slow mobile links must outlive the URL, and clients refresh
+        // attachment URLs themselves. (SigV4 presigned URLs are valid for at most 7 days.)
+        const requested = Number.isFinite(expiresInSeconds) ? Math.trunc(expiresInSeconds) : 900;
+        const expires = Math.min(Math.max(15, requested), 3600);
         const command = yield* validate(() =>
           operation === "put"
             ? new PutObjectCommand({ Bucket: config.s3.bucket, Key: scoped(invocation, key), ContentType: contentType(type) })
             : new GetObjectCommand({ Bucket: config.s3.bucket, Key: scoped(invocation, key) }),
         );
-        const url = yield* attempt("presign", () => getSignedUrl(client, command, { expiresIn: expires }));
+        const url = yield* attempt("presign", () => getSignedUrl(presignClient, command, { expiresIn: expires }));
         const headers: Readonly<Record<string, string>> = operation === "put" ? { "content-type": yield* validate(() => contentType(type)) } : {};
         return new PresignedOperation({
           method: operation === "put" ? "PUT" : "GET",

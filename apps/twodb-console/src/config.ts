@@ -20,7 +20,12 @@ export interface ConsoleConfig {
   gatewayUrl: string;
   passkeyRpId: string;
   postgresAdminUrl: string;
-  s3: { endpoint: string; region: string; bucket: string; accessKeyId: string; secretAccessKey: string; forcePathStyle: boolean };
+  /**
+   * Public, client-reachable endpoint for the same bucket (e.g. `https://s3.unpatch.io`). Only used to SIGN presigned
+   * URLs — all object I/O still goes through `endpoint`. Presigned URLs sign the `host` header, so a URL signed for
+   * `rustfs:9000` is rejected when fetched via the public host; this must be the host clients actually dial.
+   */
+  s3: { endpoint: string; region: string; bucket: string; accessKeyId: string; secretAccessKey: string; forcePathStyle: boolean; publicEndpoint: string | null };
   recordingStorage: { maxObjectBytes: number };
   port: number;
   host: string;
@@ -90,6 +95,7 @@ export const loadConfig = Effect.gen(function* () {
     s3AccessKeyId: Config.string("S3_ACCESS_KEY_ID").pipe(Config.withDefault("twodb")),
     s3SecretAccessKey: Config.string("S3_SECRET_ACCESS_KEY").pipe(Config.withDefault("twodb-secret")),
     s3ForcePathStyle: Config.boolean("S3_FORCE_PATH_STYLE").pipe(Config.withDefault(true)),
+    s3PublicEndpoint: Config.string("S3_PUBLIC_ENDPOINT").pipe(Config.withDefault("")),
     recordingMaxObjectBytes: Config.integer("RECORDING_STORAGE_MAX_BYTES").pipe(Config.withDefault(16 * 1024 * 1024 * 1024)),
     port: Config.integer("TWODB_CONSOLE_PORT").pipe(
       Config.orElse(() => Config.integer("PORT")),
@@ -163,6 +169,7 @@ export const loadConfig = Effect.gen(function* () {
       accessKeyId: env.s3AccessKeyId,
       secretAccessKey: env.s3SecretAccessKey,
       forcePathStyle: env.s3ForcePathStyle,
+      publicEndpoint: env.s3PublicEndpoint.trim().replace(/\/+$/, "") || null,
     },
     recordingStorage: { maxObjectBytes: Math.max(0, env.recordingMaxObjectBytes) },
     port: env.port,

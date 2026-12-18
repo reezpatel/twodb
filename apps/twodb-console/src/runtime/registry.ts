@@ -107,8 +107,11 @@ export class RuntimeRegistry {
           Effect.flatMap(this.approvedManifest(pluginId, generation), (approved) => this.storage.delete(invocation, approved, key)),
         ).pipe(Effect.map((value) => ({ value }))),
       "storage.presignPut": ({ key, expectedSize, expiresInSeconds, contentType }) => {
-        if (expectedSize < 0 || expectedSize > 64 * 1024 * 1024)
-          return Effect.fail(new HostError({ code: "invalid_size", message: "Invalid upload size", retryable: false }));
+        // Bounded by the storage service's own object limit — a presigned PUT must be able to store what
+        // `putStream` would accept, no more.
+        const limit = this.storage.maxObjectBytes;
+        if (!Number.isSafeInteger(expectedSize) || expectedSize < 0 || expectedSize > limit)
+          return Effect.fail(new HostError({ code: "invalid_size", message: `Object size must be an integer between 0 and ${limit} bytes`, retryable: false }));
         return Effect.flatMap(CurrentInvocation, (invocation) =>
           Effect.flatMap(this.approvedManifest(pluginId, generation), (approved) =>
             this.storage.presign(invocation, approved, "put", key, expiresInSeconds, contentType),
