@@ -46,3 +46,17 @@ test("Google events map timed, all-day, recurring instance and cancelled shapes"
   assert.equal(mapGoogleEvent("primary", { id: "cancelled", status: "cancelled" }), null);
   assert.equal(mapGoogleEvent("primary", { id: "invalid" }), null);
 });
+
+test("Google accepts its documented issuer and userinfo.email scope aliases", async () => {
+  const { GOOGLE_SCOPES } = await import("./google-oauth.js");
+  const granted = new Set(
+    "openid https://www.googleapis.com/auth/userinfo.email https://mail.google.com/ https://www.googleapis.com/auth/contacts https://www.googleapis.com/auth/calendar".split(
+      " ",
+    ),
+  );
+  const aliases: Record<string, string[]> = { email: ["email", "https://www.googleapis.com/auth/userinfo.email"] };
+  assert.equal(
+    GOOGLE_SCOPES.every((scope) => (aliases[scope] ?? [scope]).some((candidate) => granted.has(candidate))),
+    true,
+  );
+});

@@ -54,7 +54,21 @@ export const completeGoogle = (state: string, callbackUrl: string) =>
     const config = yield* (yield* EngageConfig).google();
     const tokens = yield* Effect.tryPromise({
       try: () => exchangeGoogleAuthorization(config, callbackUrl, state, flow.verifier, flow.nonce),
-      catch: () => engageError("oauth_exchange_failed", "Google sign-in could not be completed"),
+      catch: (cause) => {
+        const detail = cause instanceof Error ? cause.message : "";
+        const providerError =
+          typeof cause === "object" && cause && "error" in cause && typeof cause.error === "string" && /^[a-z_]+$/.test(cause.error) ? ` (${cause.error})` : "";
+        const reason = /redirect|state/i.test(detail)
+          ? "callback or redirect URL mismatch"
+          : /scope/i.test(detail)
+            ? "required Google scopes were not granted"
+            : /nonce|ID Token|issuer|audience|JWT|claim/i.test(detail)
+              ? "Google identity validation failed"
+              : /refresh token|offline tokens/i.test(detail)
+                ? "Google did not return offline access; reconnect with consent"
+                : "Google token endpoint rejected the exchange or was unavailable";
+        return engageError("oauth_exchange_failed", `Google sign-in could not be completed: ${reason}${providerError}`);
+      },
     });
     flows.delete(state);
     const id = `acc_${crypto.randomUUID()}`;
