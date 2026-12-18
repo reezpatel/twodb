@@ -57,16 +57,29 @@ class MainActivity : TauriActivity() {
 
     /**
      * Edge-to-edge: the window extends under the status and navigation bars (so the app's paper
-     * background shows through them), and the WebView is padded by the system bars' insets so
-     * content never sits under them. Android WebView reports `env(safe-area-inset-*)` as 0, so this
-     * has to happen natively. Insets are consumed here (not dispatched to the WebView) so the page
-     * never shrinks twice.
+     * background shows through them), and the WebView is inset by the system bars so content never
+     * sits under them. Android WebView reports `env(safe-area-inset-*)` as 0, so this has to happen
+     * natively.
+     *
+     * The inset is applied as layout MARGINS, not padding: a `WebView` lays its document out over its
+     * full bounds and ignores padding for content (padding only moves the scrollbars), so a padded
+     * WebView still reports the full window as its viewport. Margins shrink the view itself, which
+     * also keeps `<video>`/fixed/sticky layout correct. Insets are consumed here (not dispatched to
+     * the WebView) so the page never shrinks twice.
      */
     private fun applySafeArea(webView: android.webkit.WebView) {
-        val initial = webView.paddingLeft
         ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-            view.setPadding(initial + bars.left, initial + bars.top, initial + bars.right, initial + bars.bottom)
+            // Before the first attach there is no layout to inset; insets are re-dispatched on attach.
+            if (view.parent == null) return@setOnApplyWindowInsetsListener WindowInsetsCompat.CONSUMED
+            // Respect the host layout's own margins (wry attaches with MATCH_PARENT and none).
+            val lp = view.layoutParams as? android.view.ViewGroup.MarginLayoutParams ?: android.view.ViewGroup.MarginLayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            ).also { view.layoutParams = it }
+            lp.setMargins(bars.left, bars.top, bars.right, bars.bottom)
+            // The window background (`@color/inkeep_paper`, day/night) shows through the margins behind the bars.
+            view.requestLayout()
+            android.util.Log.i("InkeepMain", "safe-area margins t=${bars.top} b=${bars.bottom} l=${bars.left} r=${bars.right} view=${view.width}x${view.height}")
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(webView)
