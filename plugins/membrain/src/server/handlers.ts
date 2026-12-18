@@ -13,18 +13,20 @@ const decode = (method: string, payload: unknown) =>
     Effect.mapError((e) => (e instanceof HostError ? e : error("decode_failed", `decode ${method} failed`))),
   );
 
-/** The space Zia belongs to: explicit input, else the first selected Space of the caller. */
+/** The space a Zia call is for: required, and it must be inside the caller's selected Spaces. */
 const spaceOf = (body: Record<string, unknown>) =>
-  Effect.map(CurrentInvocation, (inv) => {
-    if (typeof body.spaceId === "string" && body.spaceId) return body.spaceId;
-    const filter = inv.actor.spaceFilter;
-    return filter.kind === "all" ? undefined : filter.ids[0];
+  Effect.gen(function* () {
+    const spaceId = typeof body.spaceId === "string" ? body.spaceId : "";
+    if (!spaceId) return yield* Effect.fail(error("invalid_input", "spaceId is required"));
+    const filter = (yield* CurrentInvocation).actor.spaceFilter;
+    if (filter.kind !== "all" && !filter.ids.includes(spaceId)) return yield* Effect.fail(error("space_forbidden", "Space is not selected"));
+    return spaceId;
   });
 
 const ensureSession = (body: Record<string, unknown>) =>
   Effect.gen(function* () {
     const spaceId = yield* spaceOf(body);
-    return (yield* decode("zia.session.ensure", spaceId ? { spaceId } : {})) as { id: string };
+    return (yield* decode("zia.session.ensure", { spaceId })) as { id: string };
   });
 
 export const handlers = {
@@ -57,9 +59,19 @@ export const handlers = {
     return decode("zia.config.set", patch);
   },
 
+  /** Never fails as a whole: each side reports its own error so one broken source doesn't hide the other. */
   "options.get": (_input: unknown) =>
     Effect.gen(function* () {
-      const [models, runners] = yield* Effect.all([decode("models.list", {}), decode("runners.list", {})]);
-      return { models, runners };
+      const attempt = <A>(method: string) =>
+        decode(method, {}).pipe(
+          Effect.map((value) => ({ ok: true as const, value: value as A })),
+          Effect.catchAll((e) => Effect.succeed({ ok: false as const, error: `${e.code}: ${e.message}` })),
+        );
+      const [models, runners] = yield* Effect.all([attempt<unknown[]>("models.list"), attempt<unknown[]>("runners.list")]);
+      return {
+        models: models.ok ? models.value : [],
+        runners: runners.ok ? runners.value : [],
+        errors: { models: models.ok ? null : models.error, runners: runners.ok ? null : runners.error },
+      };
     }),
 };

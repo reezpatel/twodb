@@ -16,8 +16,10 @@ export function SettingsView({ client }: { client: Client }) {
       (o) => {
         setModels(o.models ?? []);
         setRunners(o.runners ?? []);
+        const bad = [o.errors?.models && `models: ${o.errors.models}`, o.errors?.runners && `runners: ${o.errors.runners}`].filter(Boolean);
+        if (bad.length) setStatus({ tone: "danger", text: bad.join(" · ") });
       },
-      () => undefined,
+      (e: Error) => setStatus({ tone: "danger", text: `Could not load models/runners: ${e.message}` }),
     );
   }, [client]);
 

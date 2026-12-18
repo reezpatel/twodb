@@ -118,12 +118,19 @@ export function buildRuntime(
     runner,
     headless,
     collab,
-    clientsFor: (invocation) =>
-      bindClients(
+    // Calls delegated to decode by another plugin (e.g. membrain) must leave as decode: the console rejects a foreign
+    // caller on decode's bridge target calls (models.list, runners.list, …). Decode's own user calls keep their invocation.
+    clientsFor: (invocation) => {
+      const fromPlugin = invocation.caller.kind === "plugin" && invocation.caller.pluginId !== client.bootstrap.pluginId;
+      const source = fromPlugin
+        ? background(invocation.actor.workspaceId, invocation.actor.spaceFilter.kind === "all" ? undefined : invocation.actor.spaceFilter.ids[0])
+        : () => invocation;
+      return bindClients(
         client,
-        () => invocation,
+        source,
         `ws:${invocation.actor.workspaceId}:${invocation.actor.spaceFilter.kind === "all" ? "*" : [...invocation.actor.spaceFilter.ids].sort().join(",")}`,
-      ),
+      );
+    },
     backgroundClients,
     background,
     depsFor,

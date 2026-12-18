@@ -36,9 +36,22 @@ export interface RunnerOption {
 }
 
 /** All calls go through the console host (`context.call`) — never fetch/cookies. */
-export function createClient(context: ConsolePluginContext) {
-  const spaceId = context.spaceIds[0];
-  const scope = spaceId ? { spaceId } : {};
+export interface SpaceInfo {
+  id: string;
+  name: string;
+}
+
+/** Spaces of the workspace the user has selected in the console (an empty selection = all of them). Others stay hidden. */
+export async function listVisibleSpaces(context: ConsolePluginContext): Promise<SpaceInfo[]> {
+  const response = await fetch(`/api/spaces?workspaceId=${encodeURIComponent(context.workspaceId)}`, { credentials: "include" });
+  if (!response.ok) throw new Error("Unable to load Spaces");
+  const all = ((await response.json()) as { spaces?: SpaceInfo[] }).spaces ?? [];
+  return context.spaceIds.length ? all.filter((space) => context.spaceIds.includes(space.id)) : all;
+}
+
+/** One client per Zia: every chat call is bound to a space. */
+export function createClient(context: ConsolePluginContext, spaceId: string) {
+  const scope = { spaceId };
   return {
     spaceId,
     open: () => context.call<ZiaSession>("zia.get", scope),
@@ -46,7 +59,7 @@ export function createClient(context: ConsolePluginContext) {
     stop: () => context.call("zia.stop", scope),
     settings: () => context.call<ZiaSettings>("settings.get", {}),
     saveSettings: (patch: Partial<Pick<ZiaSettings, "instruction" | "model" | "runner" | "directory">>) => context.call<ZiaSettings>("settings.set", patch),
-    options: () => context.call<{ models: ModelOption[]; runners: RunnerOption[] }>("options.get", {}),
+    options: () => context.call<{ models: ModelOption[]; runners: RunnerOption[]; errors?: { models: string | null; runners: string | null } }>("options.get", {}),
   };
 }
 export type Client = ReturnType<typeof createClient>;
