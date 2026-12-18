@@ -69,7 +69,9 @@ export async function exchangeGoogleAuthorization(
   if (typeof tokens.access_token !== "string" || typeof tokens.refresh_token !== "string" || typeof email !== "string")
     throw new Error("Google did not return offline tokens and a verified email");
   const granted = new Set((tokens.scope ?? "").split(" ").filter(Boolean));
-  if (!GOOGLE_SCOPES.every((scope) => granted.has(scope))) throw new Error("Google did not grant all Mail, Calendar, and Contacts scopes");
+  const scopeAliases: Record<string, string[]> = { email: ["email", "https://www.googleapis.com/auth/userinfo.email"] };
+  if (!GOOGLE_SCOPES.every((scope) => (scopeAliases[scope] ?? [scope]).some((candidate) => granted.has(candidate))))
+    throw new Error("Google did not grant all Mail, Calendar, and Contacts scopes");
   return {
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token,
