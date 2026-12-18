@@ -7,8 +7,10 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -21,6 +23,7 @@ import (
 
 // browserMCPStoreID is the Chrome Web Store ID of Browser MCP.
 const browserMCPStoreID = "bjfgambnhccakkhmkepdoekmckoijdlc"
+const protonPassStoreID = "ghmbeldphafepmbegfdlkpapadhbakde"
 
 const crxURLFmt = "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=140.0.0.0&acceptformat=crx2,crx3&x=id%%3D%s%%26uc"
 
@@ -118,11 +121,11 @@ func installExtension(dir, url string) error {
 	client := &http.Client{Timeout: 60 * time.Second}
 	res, err := client.Get(url)
 	if err != nil {
-		return fmt.Errorf("downloading the Browser MCP extension: %w", err)
+		return fmt.Errorf("downloading the extension: %w", err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("downloading the Browser MCP extension: HTTP %d", res.StatusCode)
+		return fmt.Errorf("downloading the extension: HTTP %d", res.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, 64<<20))
 	if err != nil {
@@ -148,3 +151,67 @@ func installExtension(dir, url string) error {
 	_ = os.RemoveAll(dir)
 	return os.Rename(tmp, dir)
 }
+
+// installProtonPass installs the official, signed Web Store build. Its manifest
+// has a stable public key, so loading it unpacked preserves the standard Proton
+// Pass extension ID (unlike Browser MCP, whose ID is derived from its path).
+func installProtonPass(ctx context.Context, stateDir string) (string, error) {
+	dir := filepath.Join(stateDir, "ext", protonPassStoreID)
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Stat(filepath.Join(abs, "manifest.json")); err == nil {
+		return abs, nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, protonPassDownloadURL(), nil)
+	if err != nil {
+		return "", err
+	}
+	res, err := (&http.Client{Timeout: 90 * time.Second}).Do(req)
+	if err != nil {
+		return "", fmt.Errorf("downloading Proton Pass: %w", err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("downloading Proton Pass: HTTP %d", res.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, 64<<20))
+	if err != nil {
+		return "", err
+	}
+	zipped, err := crxZip(data)
+	if err != nil {
+		return "", fmt.Errorf("unpacking Proton Pass: %w", err)
+	}
+	tmp := abs + ".tmp"
+	_ = os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0o755); err != nil {
+		return "", err
+	}
+	if err := unzipTo(zipped, tmp); err != nil {
+		_ = os.RemoveAll(tmp)
+		return "", err
+	}
+	raw, err := os.ReadFile(filepath.Join(tmp, "manifest.json"))
+	if err != nil {
+		_ = os.RemoveAll(tmp)
+		return "", err
+	}
+	var manifest struct {
+		Name string `json:"name"`
+		Key  string `json:"key"`
+	}
+	if err := json.Unmarshal(raw, &manifest); err != nil || manifest.Key == "" || !strings.Contains(manifest.Name, "Proton Pass") {
+		_ = os.RemoveAll(tmp)
+		return "", errors.New("the downloaded extension is not the signed Proton Pass package")
+	}
+	_ = os.RemoveAll(abs)
+	if err := os.Rename(tmp, abs); err != nil {
+		return "", err
+	}
+	return abs, nil
+}
+
+// Overridden in tests; production always downloads the official Web Store CRX.
+var protonPassDownloadURL = func() string { return fmt.Sprintf(crxURLFmt, protonPassStoreID) }
