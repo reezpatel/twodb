@@ -146,8 +146,9 @@ export interface PluginClientService {
     putStream<E>(key: string, source: Stream.Stream<Uint8Array, E>, options: StreamUploadOptions): Effect.Effect<ObjectMetadata, HostError, CurrentInvocation>;
     getStream(key: string): Effect.Effect<StorageStreamDownload, HostError, CurrentInvocation | Scope.Scope>;
     delete(key: string): Effect.Effect<void, HostError, CurrentInvocation>;
-    presignPut(key: string, expectedSize: number, contentType?: string): Effect.Effect<PresignedOperation, HostError, CurrentInvocation>;
-    presignGet(key: string): Effect.Effect<PresignedOperation, HostError, CurrentInvocation>;
+    /** `expiresInSeconds` is clamped by the host (15 s … 1 h); defaults to 300 s. */
+    presignPut(key: string, expectedSize: number, contentType?: string, expiresInSeconds?: number): Effect.Effect<PresignedOperation, HostError, CurrentInvocation>;
+    presignGet(key: string, expiresInSeconds?: number): Effect.Effect<PresignedOperation, HostError, CurrentInvocation>;
   };
   readonly preferences: {
     get(scope: "workspace" | "user", key: string): Effect.Effect<PreferenceValue | null, HostError, CurrentInvocation>;
@@ -261,11 +262,12 @@ function makePluginClient(bootstrap: PluginBootstrap) {
         putStream,
         getStream: (key) => call((invocation) => storageClient.getStream(invocation, key)),
         delete: (key) => call((invocation) => Effect.map(client.storage.delete({ invocation, key }), () => undefined)),
-        presignPut: (key, expectedSize, contentType = "application/octet-stream") =>
+        presignPut: (key, expectedSize, contentType = "application/octet-stream", expiresInSeconds = 300) =>
           call((invocation) =>
-            Effect.map(client.storage.presignPut({ invocation, key, expectedSize, contentType, expiresInSeconds: 300 }), (result) => result.value),
+            Effect.map(client.storage.presignPut({ invocation, key, expectedSize, contentType, expiresInSeconds }), (result) => result.value),
           ),
-        presignGet: (key) => call((invocation) => Effect.map(client.storage.presignGet({ invocation, key, expiresInSeconds: 300 }), (result) => result.value)),
+        presignGet: (key, expiresInSeconds = 300) =>
+          call((invocation) => Effect.map(client.storage.presignGet({ invocation, key, expiresInSeconds }), (result) => result.value)),
       },
       preferences: {
         get: (scope, key) => call((invocation) => Effect.map(client.preferences.get({ invocation, scope, key }), (result) => result.value.preference)),
