@@ -83,7 +83,7 @@ export interface UploadReservation {
   contentType: string;
   size: number;
   expiresAt: string;
-  /** Presigned PUT (1 h). PUT the bytes here with `headers`; no API key on that request. */
+  /** Presigned PUT (24 h). PUT the bytes here with `headers`; no API key on that request. */
   uploadUrl: string;
   headers: Record<string, string>;
 }

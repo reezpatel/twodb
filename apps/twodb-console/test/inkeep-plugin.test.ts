@@ -367,6 +367,14 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
       const listedMulti = ((await gateway(apiKey.body.key, `/pins?boardId=${encodeURIComponent(board.id)}`)).body as any[]).find((p) => p.id === multi.id);
       assert.equal(listedMulti?.assets.length, 2, "pins.list carries the assets");
       assert.equal(((await gateway(apiKey.body.key, `/pins/${multi.id}`)).body as any).assets.length, 2, "pins.get carries the assets");
+      // --- no user-facing size cap: a reservation far above the old 256 MiB limit is accepted -----------------
+      // Only the reservation is made (no 2 GiB is actually PUT): the point is that the host presigns for it.
+      const big = await gateway(apiKey.body.key, "/uploads", { contentType: "video/mp4", size: 2 * 1024 * 1024 * 1024, fileName: "long-take.mp4" });
+      assert.equal(big.status, 200, "a 2 GiB reservation is presigned: " + JSON.stringify(big.body));
+      assert.ok(big.body.uploadUrl, "presigned PUT returned");
+      assert.ok(Date.parse(big.body.expiresAt) - Date.now() > 23 * 60 * 60 * 1000, "the PUT URL outlives a slow multi-hour upload (24 h)");
+      assert.equal((await gateway(apiKey.body.key, `/uploads/${big.body.uploadId}`, undefined, "DELETE")).status, 200, "big reservation discarded");
+
       // --- any file type: a PDF (not image/video) attaches and reads back as a `file` tile with its name ----
       const pdfBytes = Buffer.from(`%PDF-1.4 not-really-a-pdf-${crypto.randomUUID()}`);
       const pdfId = await reserveAndPut("application/pdf", pdfBytes, "Q4 report.pdf");
