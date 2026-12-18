@@ -61,7 +61,7 @@ export async function authorizeDelegation(
       throw new HostError({ code: "delegation_not_declared", message: "Source manifest does not declare this console method", retryable: false });
     return source;
   }
-  if (!/^[a-z][a-z0-9-]{0,62}$/.test(target) || !/^[a-z][a-z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)+$/.test(method))
+  if (!/^[a-z][a-z0-9-]{0,62}$/.test(target) || !/^[a-z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)+$/.test(method))
     throw new HostError({ code: "invalid_delegation", message: "Invalid delegation target or method", retryable: false });
   if (target === source.id) throw new HostError({ code: "bridge_loop", message: "Plugin cannot delegate to itself", retryable: false });
   if (invocation.actor.kind === "system")

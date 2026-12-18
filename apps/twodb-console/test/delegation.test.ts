@@ -104,6 +104,19 @@ describe("first-party delegated bridge policy", () => {
     );
   });
 
+  it("accepts camelCase method segments (kinetic → decode headlessRuns.create) and still rejects malformed names", async (t) => {
+    const db = await fixture(t);
+    const kinetic = await manifest("kinetic");
+    const decode = await manifest("decode");
+    await install(db, kinetic);
+    await install(db, decode);
+
+    const target = await authorizeDelegation(db, invocation("kinetic"), kinetic, "decode", "headlessRuns.create");
+    assert.equal(target.id, "decode");
+    for (const bad of ["HeadlessRuns.create", "headlessRuns", "headless-runs.create", "headlessRuns.1create", "headlessRuns.create;drop"])
+      await assert.rejects(authorizeDelegation(db, invocation("kinetic"), kinetic, "decode", bad), denied("invalid_delegation"), bad);
+  });
+
   it("keeps manifest declarations and capabilities mandatory for default plugins", async (t) => {
     const db = await fixture(t);
     const decode = await manifest("decode");
