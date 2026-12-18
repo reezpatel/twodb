@@ -67,6 +67,14 @@
       "onBehalfOfUser": false
     },
     {
+      "target": "inkeep",
+      "capabilities": [
+        "*"
+      ],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    },
+    {
       "target": "two-router",
       "capabilities": [
         "*"
