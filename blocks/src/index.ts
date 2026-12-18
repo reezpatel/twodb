@@ -357,11 +357,12 @@ export {
 export { TagInput, type TagInputProps } from "./components/ui/tag-input/tag-input";
 export { FilterChipBar, type FilterChipBarProps, type FilterChipOption } from "./components/ui/filter-chips/filter-chips";
 export { FileDropzone, type FileDropzoneProps } from "./components/ui/file-dropzone/file-dropzone";
+export { MediaCarousel, carouselVariants, type MediaCarouselProps, type MediaCarouselItem } from "./components/ui/media-carousel/media-carousel";
 export { DescriptionList, type DescriptionItem } from "./components/ui/description-list/description-list";
 export { PageToolbar, type PageToolbarProps } from "./components/ui/page-toolbar/page-toolbar";
-export { PinCard, PinGrid, type PinCardData, type PinCardProps, type PinGridProps, type PinHero } from "./components/inkeep/pin-card";
+export { PinCard, PinGrid, type PinCardData, type PinCardProps, type PinGridProps, type PinMedia } from "./components/inkeep/pin-card";
 export { BookmarkRow, type BookmarkRowData } from "./components/inkeep/bookmark-row";
-export { PinDetail, LinkPreview, type PinDetailData, type PinMedia, type LinkPreviewProps } from "./components/inkeep/pin-detail";
+export { PinDetail, LinkPreview, type PinDetailData, type LinkPreviewProps } from "./components/inkeep/pin-detail";
 export {
   FolderTreePanel,
   type FolderTreePanelProps,

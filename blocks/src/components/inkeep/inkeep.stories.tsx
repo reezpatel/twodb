@@ -12,33 +12,50 @@ import { BookmarkRow } from "./bookmark-row";
 import { FolderTreePanel, type FolderTreeNode } from "./folder-tree";
 import { PinGrid, type PinCardData } from "./pin-card";
 import { LinkPreview, PinDetail } from "./pin-detail";
+import { MediaCarousel, type MediaCarouselItem } from "../ui/media-carousel/media-carousel";
 
 const meta = { title: "Blocks/Business/Inkeep", parameters: { layout: "padded" } } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 const noop = () => {};
+const svg = (color: string, label: string) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="100%" height="100%" fill="${color}"/><text x="50%" y="50%" fill="white" font-family="sans-serif" font-size="48" text-anchor="middle" dominant-baseline="middle">${label}</text></svg>`)}`;
+const slides: MediaCarouselItem[] = [
+  { id: "s1", kind: "image", src: svg("#4f46e5", "One"), alt: "Slide one" },
+  { id: "s2", kind: "video", src: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", alt: "A flower" },
+  { id: "s3", kind: "image", src: svg("#0891b2", "Three"), alt: "Slide three" },
+];
+
 const pins: PinCardData[] = [
   {
     id: "1",
     title: "A great article",
     description: "Long-form piece about building tools.",
     tags: ["design", "tools"],
-    hero: { kind: "none" },
+    assets: [],
     href: "https://example.com",
     hostLabel: "example.com",
   },
   {
     id: "2",
+    title: "Burst of screenshots",
+    tags: ["capture"],
+    assets: slides.slice(0, 3),
+    hostLabel: "example.com",
+    note: "Three shots from one session",
+  },
+  {
+    id: "4",
     title: "Demo reel",
     tags: [],
-    hero: { kind: "video-placeholder" },
-    href: "https://video.example",
+    assets: [slides[1]!],
     hostLabel: "video.example",
     note: "Watch later",
   },
-  { id: "3", title: "Broken link", tags: [], hero: { kind: "none" }, hostLabel: "gone.example", failed: true, failedReason: "404" },
+  { id: "3", title: "Broken link", tags: [], assets: [], hostLabel: "gone.example", failed: true, failedReason: "404" },
 ];
+
 
 export const Pins: Story = { render: () => <PinGrid pins={pins} emptyTitle="Nothing pinned" onOpen={noop} onEdit={noop} onDelete={noop} onRefresh={noop} /> };
 export const PinsEmpty: Story = {
@@ -70,6 +87,7 @@ export const Detail: Story = {
           title: "A great article",
           description: "Summary text.",
           note: "remember",
+          assets: slides,
           url: "https://example.com",
           site: "Example",
           status: "ready",
@@ -172,3 +190,7 @@ export const Sidebar: Story = {
     </div>
   ),
 };
+
+export const CarouselSingle: Story = { render: () => <div className="w-64"><MediaCarousel items={slides.slice(0, 1)} size="sm" aspect="portrait" label="One image" /></div> };
+export const CarouselCard: Story = { render: () => <div className="w-64"><MediaCarousel items={slides} size="sm" aspect="portrait" label="Card carousel" /></div> };
+export const CarouselDetail: Story = { render: () => <div className="w-full max-w-lg"><MediaCarousel items={slides} size="lg" label="Detail carousel" /></div> };

@@ -2,16 +2,16 @@ import { Globe, Loader2 } from "lucide-react";
 
 import { Badge } from "../design-elements/atoms/badge/badge";
 import { DescriptionList } from "../ui/description-list/description-list";
+import { MediaCarousel, type MediaCarouselItem } from "../ui/media-carousel/media-carousel";
 
-export type PinMedia = { kind: "image"; src: string; alt: string } | { kind: "video"; src: string };
+export type PinMedia = MediaCarouselItem;
 
 export interface PinDetailData {
   title: string;
   description?: string | null;
   note?: string | null;
-  hero?: PinMedia | null;
-  /** Extra uploaded/fetched assets. */
-  assets?: PinMedia[];
+  /** Uploaded assets in display order, shown as a carousel (nothing when empty). */
+  assets: PinMedia[];
   faviconSrc?: string | null;
   url?: string | null;
   site?: string | null;
@@ -20,18 +20,13 @@ export interface PinDetailData {
   addedAt: string;
 }
 
-function Media({ m, className }: { m: PinMedia; className: string }) {
-  return m.kind === "video" ? <video src={m.src} controls playsInline className={className} /> : <img src={m.src} alt={m.alt} className={className} />;
-}
-
-/** Read-only body of the pin dialog: hero, text, assets, properties. */
+/** Read-only body of the pin dialog: media carousel, text, properties. */
 function PinDetail({ pin }: { pin: PinDetailData }) {
   return (
     <div data-slot="pin-detail" className="grid gap-3">
-      {pin.hero ? <Media m={pin.hero} className="max-h-64 w-full rounded-lg bg-stone object-contain" /> : null}
+      {pin.assets.length > 0 ? <MediaCarousel items={pin.assets} size="lg" label={pin.title} className="rounded-lg" /> : null}
       {pin.description ? <p className="text-sm leading-relaxed text-ink-muted">{pin.description}</p> : null}
       {pin.note ? <p className="rounded-md bg-stone px-2 py-1 text-sm leading-relaxed text-ink-muted italic">“{pin.note}”</p> : null}
-      {pin.assets?.map((a, i) => <Media key={i} m={a} className="max-h-72 w-full rounded-lg bg-stone object-contain" />)}
       {pin.faviconSrc ? (
         <div className="flex items-center gap-2 text-xs text-ink-muted">
           <img src={pin.faviconSrc} alt="site favicon" className="size-4 rounded-sm" />

@@ -1,8 +1,10 @@
-import { Clapperboard, ExternalLink, Globe, Pencil, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
+import { ExternalLink, Globe, Pencil, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { Badge } from "../design-elements/atoms/badge/badge";
 import { IconButton } from "../ui/icon-button/icon-button";
+import { MediaCarousel, type MediaCarouselItem } from "../ui/media-carousel/media-carousel";
 
-export type PinHero = { kind: "image"; src: string; alt: string } | { kind: "video"; src: string } | { kind: "video-placeholder" } | { kind: "none" };
+/** A pin's uploaded media (shown as a carousel on the card and in the detail view). */
+export type PinMedia = MediaCarouselItem;
 
 export interface PinCardData {
   id: string;
@@ -10,7 +12,8 @@ export interface PinCardData {
   description?: string | null;
   note?: string | null;
   tags: string[];
-  hero: PinHero;
+  /** Uploaded assets in display order; empty for a link-only or note-only pin. */
+  assets: PinMedia[];
   href?: string | null;
   hostLabel: string;
   faviconSrc?: string | null;
@@ -26,16 +29,9 @@ export interface PinCardProps {
   onDelete: (id: string) => void;
 }
 
-function Hero({ hero }: { hero: PinHero }) {
-  if (hero.kind === "image") return <img src={hero.src} alt={hero.alt} className="w-full object-cover" loading="lazy" />;
-  if (hero.kind === "video") return <video src={hero.src} className="w-full object-cover" muted playsInline preload="metadata" />;
-  if (hero.kind === "video-placeholder")
-    return (
-      <div className="flex h-40 w-full flex-col items-center justify-center gap-2 bg-stone text-ink-muted">
-        <Clapperboard className="size-8" />
-        <span className="text-[11px] tracking-wide uppercase">video</span>
-      </div>
-    );
+/** Media area of a card: a swipeable carousel when there are assets, otherwise the link/note placeholder. */
+function Hero({ pin }: { pin: PinCardData }) {
+  if (pin.assets.length > 0) return <MediaCarousel items={pin.assets} size="sm" aspect="portrait" label={pin.title} stopClickPropagation />;
   return (
     <div className="flex h-28 w-full items-center justify-center bg-stone text-ink-muted">
       <Globe className="size-8" />
@@ -47,7 +43,7 @@ function Hero({ hero }: { hero: PinHero }) {
 function PinCard({ pin, onOpen, onEdit, onRefresh, onDelete }: PinCardProps) {
   return (
     <div data-slot="pin-card" className="group mb-4 cursor-pointer break-inside-avoid overflow-hidden rounded-xl border border-outline bg-paper shadow-sm transition-shadow hover:shadow-md" onClick={() => onOpen(pin.id)}>
-      <Hero hero={pin.hero} />
+      <Hero pin={pin} />
       <div className="flex flex-col gap-1.5 p-3">
         <span className="line-clamp-2 text-sm leading-snug font-semibold text-ink">{pin.title}</span>
         {pin.description ? <p className="line-clamp-3 text-xs leading-relaxed text-ink-muted">{pin.description}</p> : null}
@@ -80,7 +76,7 @@ function PinCard({ pin, onOpen, onEdit, onRefresh, onDelete }: PinCardProps) {
               <ExternalLink className="size-3 shrink-0" />
             </a>
           ) : (
-            <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">media pin</span>
+            <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">{pin.assets.length > 1 ? `${pin.assets.length} media` : "media pin"}</span>
           )}
           <span className="hidden shrink-0 gap-0.5 group-hover:flex" onClick={(e) => e.stopPropagation()}>
             {pin.href && onRefresh ? (
