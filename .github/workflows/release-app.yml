@@ -42,7 +42,10 @@ jobs:
           previous="$(for run in $(gh run list --workflow release-app.yml --status success --event push --json databaseId --jq '.[].databaseId' --limit 30); do
             gh run view "$run" --json headSha,jobs
           done | jq -s 'map({headSha, console: any(.jobs[].steps[]?; .name == "Build and push twodb-control" and .conclusion == "success"), plugins: any(.jobs[].steps[]?; .name == "Publish changed plugins to GHCR" and .conclusion == "success")})' | node tools/previous-release-tag.mjs)"
-          args=(--head "$GITHUB_SHA" --github-output "$GITHUB_OUTPUT" --plugins-file "$GITHUB_WORKSPACE/.release-plugins.txt")
+          # --always-console: every tag must publish a console image, because the deployment stack
+          # versions itself by the console and auto-upgrades plugins to match. Without it a
+          # plugin-only release (v1.0.85) produced a plugin tag the stack could never consume.
+          args=(--head "$GITHUB_SHA" --always-console --github-output "$GITHUB_OUTPUT" --plugins-file "$GITHUB_WORKSPACE/.release-plugins.txt")
           if [[ -n "$previous" ]]; then args+=(--base "${previous}^{}"); fi
           node tools/release-targets.mjs "${args[@]}"
           node --test tools/release-targets.test.mjs

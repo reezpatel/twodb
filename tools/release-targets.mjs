@@ -63,7 +63,7 @@ export async function workspacePackages(directory = root) {
  * also selects its dependents, because their bundled artifacts contain that code.
  * Root package/lock changes conservatively select every artifact.
  */
-export function selectReleaseTargets(changedPaths, { plugins, packages }) {
+export function selectReleaseTargets(changedPaths, { plugins, packages, alwaysConsole = false }) {
   const all = () => ({ console: true, plugins: [...plugins], extension: true });
   if (changedPaths.some((file) => ALL_PACKAGE_INPUTS.has(file))) return all();
 
@@ -100,7 +100,10 @@ export function selectReleaseTargets(changedPaths, { plugins, packages }) {
   }
 
   return {
-    console: consoleInput || [...CONSOLE_PACKAGES].some((name) => affected.has(name)),
+    // Every tag must carry a console image: the deployment stack versions itself by the console
+    // (`TWODB_VERSION`) and auto-upgrades plugins to match, so a plugin-only release could never
+    // be deployed. `alwaysConsole` forces it for tag builds.
+    console: alwaysConsole || consoleInput || [...CONSOLE_PACKAGES].some((name) => affected.has(name)),
     plugins: plugins.filter((plugin) => affected.has(byName.get(`@twodb/plugin-${plugin}`)?.name)),
     extension: extensionInput || affected.has("@twodb/inkeep-extension"),
   };
@@ -118,6 +121,11 @@ function optionsOf(args) {
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
     if (argument === "--help" || argument === "-h") return { help: true };
+    if (argument === "--always-console") {
+      if (options["always-console"] !== undefined) throw new Error(`Duplicate option: ${argument}`);
+      options["always-console"] = true;
+      continue;
+    }
     if (!["--base", "--head", "--github-output", "--plugins-file"].includes(argument)) throw new Error(`Unknown option: ${argument}`);
     const key = argument.slice(2);
     if (key !== "head" && options[key] !== undefined) throw new Error(`Duplicate option: ${argument}`);
@@ -131,7 +139,7 @@ function optionsOf(args) {
 async function main() {
   const options = optionsOf(process.argv.slice(2));
   if (options.help) {
-    console.log("Usage: node tools/release-targets.mjs [--base <revision>] [--head <revision>] [--github-output <file>] [--plugins-file <file>]");
+    console.log("Usage: node tools/release-targets.mjs [--base <revision>] [--head <revision>] [--always-console] [--github-output <file>] [--plugins-file <file>]");
     console.log("Without --base, selects the Console and every release plugin (safe first release).");
     return;
   }
@@ -139,7 +147,7 @@ async function main() {
   const base = options.base;
   if (base) console.log(`Previous release: ${base}`);
   const targets = base
-    ? selectReleaseTargets(await changedFiles(base, options.head), { plugins, packages: await workspacePackages() })
+    ? selectReleaseTargets(await changedFiles(base, options.head), { plugins, packages: await workspacePackages(), alwaysConsole: !!options["always-console"] })
     : { console: true, plugins, extension: true };
   if (options["github-output"]) {
     await appendFile(options["github-output"], `console=${targets.console}\nplugins=${targets.plugins.join(",")}\nextension=${targets.extension}\n`);

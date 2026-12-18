@@ -66,6 +66,14 @@ test("unrelated documentation and deleted-only differences publish nothing", () 
   assert.deepEqual(select([]), { console: false, plugins: [], extension: false });
 });
 
+test("--always-console keeps the console in every tag build (the stack versions itself by it)", () => {
+  // A plugin-only change (v1.0.85) published no console image, so the deployment stack — which
+  // pulls `TWODB_VERSION` and auto-upgrades plugins to match — could never consume the plugin tag.
+  const targets = selectReleaseTargets(["plugins/inkeep/src/server/handlers.ts"], { plugins, packages, alwaysConsole: true });
+  assert.equal(targets.console, true);
+  assert.deepEqual(targets.plugins, ["inkeep"]);
+});
+
 test("previous release skips tags whose publish workflow did not succeed", () => {
   const tags = [
     { tag: "v1.0.38", sha: "new" },
