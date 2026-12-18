@@ -11,6 +11,7 @@ interface AddPinDialogProps {
   boards: Board[];
   defaultBoardId: string | undefined;
   onCreatePin: (input: CreatePinInput) => Promise<unknown>;
+  onCreatePinFromFile: (input: CreatePinInput, file: File) => Promise<unknown>;
 }
 
 /** Add-pin dialog: pin a link (metadata fetched) or upload an image/video directly. */

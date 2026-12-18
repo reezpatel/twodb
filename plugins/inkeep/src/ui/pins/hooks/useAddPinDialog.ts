@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import type { Board } from "../../lib/inkeep-client";
-import { fileToBase64 } from "../../lib/inkeep-client";
 import { useAddPinPreview } from "./useAddPinPreview";
 
 export interface CreatePinInput {
@@ -8,8 +7,6 @@ export interface CreatePinInput {
   url?: string | null;
   note?: string;
   title?: string;
-  mediaBase64?: string;
-  mediaContentType?: string;
   tags?: string[];
 }
 
@@ -19,12 +16,14 @@ interface UseAddPinDialogArgs {
   boards: Board[];
   defaultBoardId: string | undefined;
   onCreatePin: (input: CreatePinInput) => Promise<unknown>;
+  /** Media path: reserve → presigned PUT → pin (base64 fallback on hosts that cannot presign). */
+  onCreatePinFromFile: (input: CreatePinInput, file: File) => Promise<unknown>;
 }
 
 type Mode = "link" | "upload";
 
 /** Holding hook for AddPinDialog: link or media-upload modes + form state. */
-export function useAddPinDialog({ open, onOpenChange, boards, defaultBoardId, onCreatePin }: UseAddPinDialogArgs) {
+export function useAddPinDialog({ open, onOpenChange, boards, defaultBoardId, onCreatePin, onCreatePinFromFile }: UseAddPinDialogArgs) {
   const [mode, setMode] = useState<Mode>("link");
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
@@ -59,15 +58,15 @@ export function useAddPinDialog({ open, onOpenChange, boards, defaultBoardId, on
     setError(null);
     try {
       if (mode === "upload" && file) {
-        const mediaBase64 = await fileToBase64(file);
-        await onCreatePin({
-          boardId,
-          title: title.trim() || file.name,
-          note: note.trim() || undefined,
-          mediaBase64,
-          mediaContentType: file.type,
-          tags: tags.length ? tags : undefined,
-        });
+        await onCreatePinFromFile(
+          {
+            boardId,
+            title: title.trim() || file.name,
+            note: note.trim() || undefined,
+            tags: tags.length ? tags : undefined,
+          },
+          file,
+        );
       } else {
         await onCreatePin({ boardId, url: url.trim(), note: note.trim() || undefined, tags: tags.length ? tags : undefined });
       }

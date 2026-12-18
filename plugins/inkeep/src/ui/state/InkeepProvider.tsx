@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
-import { createInkeepClient, type Board, type InkeepClient, type Pin } from "../lib/inkeep-client";
+import { createInkeepClient, createPinWithFile, type Board, type InkeepClient, type Pin } from "../lib/inkeep-client";
 
 /**
  * Shared Inkeep state (ported from the webapp's TwoPinProvider, adapted to the console plugin
@@ -36,6 +36,8 @@ interface InkeepState {
     mediaContentType?: string;
     tags?: string[];
   }) => Promise<unknown>;
+  /** Media upload: reserve → presigned PUT (or base64 fallback) → pin, then refresh. */
+  createPinFromFile: (input: { boardId: string; title?: string; note?: string; tags?: string[] }, file: File) => Promise<unknown>;
   updatePin: (id: string, patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; tags?: string[] }) => Promise<unknown>;
   refreshPin: (id: string) => Promise<unknown>;
   deletePin: (id: string) => Promise<unknown>;
@@ -122,6 +124,14 @@ export function InkeepProvider({ host, children }: { host: ConsolePluginContext;
     [client, reloadPins, reloadBoards],
   );
 
+  const createPinFromFile = useCallback(
+    async (input: { boardId: string; title?: string; note?: string; tags?: string[] }, file: File) => {
+      await createPinWithFile(client, input, file);
+      await Promise.all([reloadPins(), reloadBoards()]);
+    },
+    [client, reloadPins, reloadBoards],
+  );
+
   const updatePin = useCallback(
     async (id: string, patch: Parameters<InkeepClient["updatePin"]>[1]) => {
       await client.updatePin(id, patch);
@@ -169,6 +179,7 @@ export function InkeepProvider({ host, children }: { host: ConsolePluginContext;
       setActiveTag: setViewTag,
       reloadPins,
       createPin,
+      createPinFromFile,
       updatePin,
       refreshPin,
       deletePin,
@@ -192,6 +203,7 @@ export function InkeepProvider({ host, children }: { host: ConsolePluginContext;
       setViewTag,
       reloadPins,
       createPin,
+      createPinFromFile,
       updatePin,
       refreshPin,
       deletePin,

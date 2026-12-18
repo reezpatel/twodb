@@ -29,6 +29,10 @@ export interface Pin {
   hasFavicon: boolean;
   hasMedia: boolean;
   mediaContentType: string | null;
+  /** Presigned GETs for the attachments (null when absent / no public storage endpoint) — render these directly. */
+  mediaUrl?: string | null;
+  imageUrl?: string | null;
+  faviconUrl?: string | null;
   heroKind: "image" | "video" | null;
   heroContentType: string | null;
   tags: string[];
@@ -54,8 +58,20 @@ export interface Bookmark {
   title: string | null;
   description: string | null;
   hasFavicon: boolean;
+  faviconUrl?: string | null;
   createdBy: string | null;
   createdAt: string;
+}
+
+/** Reservation for a direct media upload (`uploads.create`): PUT the bytes to `uploadUrl`, then create the pin. */
+export interface UploadReservation {
+  uploadId: string;
+  contentType: string;
+  size: number;
+  expiresAt: string;
+  /** Presigned PUT (~1 h). Null on hosts without a public storage endpoint — fall back to base64. */
+  uploadUrl: string | null;
+  headers: Record<string, string>;
 }
 
 export interface MetadataPreview {
@@ -79,15 +95,35 @@ export class ApiError extends Error {
   }
 }
 
-// The binary-asset HTTP routes are declared in plugin.json and served by the console gateway at
-// `/apps/<plugin-id>/<path>` with a workspace API key. The plugin UI runs in the console origin,
-// where those routes are authenticated by the session cookie — the same-origin path works.
+// Attachments render from presigned GET URLs carried on the DTO (`mediaUrl` / `imageUrl` / `faviconUrl`) so the
+// browser fetches the bytes straight from object storage. The same-origin byte-stream routes below are the
+// fallback for older servers / hosts without a public storage endpoint: they are declared in plugin.json, served
+// by the console gateway at `/apps/<plugin-id>/<path>`, and authenticated by the session cookie.
 const ASSETS_BASE = "/apps/inkeep";
 
-export const pinImageUrl = (pin: Pin) => `${ASSETS_BASE}/pins/${pin.id}/image`;
-export const pinFaviconUrl = (pin: Pin) => `${ASSETS_BASE}/pins/${pin.id}/favicon`;
-export const pinMediaUrl = (pin: Pin) => `${ASSETS_BASE}/pins/${pin.id}/media`;
-export const bookmarkFaviconUrl = (bookmark: Bookmark) => `${ASSETS_BASE}/bookmarks/${bookmark.id}/favicon`;
+export const pinImageUrl = (pin: Pin) => pin.imageUrl ?? `${ASSETS_BASE}/pins/${pin.id}/image`;
+export const pinFaviconUrl = (pin: Pin) => pin.faviconUrl ?? `${ASSETS_BASE}/pins/${pin.id}/favicon`;
+export const pinMediaUrl = (pin: Pin) => pin.mediaUrl ?? `${ASSETS_BASE}/pins/${pin.id}/media`;
+export const bookmarkFaviconUrl = (bookmark: Bookmark) => bookmark.faviconUrl ?? `${ASSETS_BASE}/bookmarks/${bookmark.id}/favicon`;
+
+/**
+ * Uploads a media file and creates the pin. Direct path: reserve → PUT the bytes to the presigned URL (no
+ * base64, no size cap) → pin by `mediaUploadId`. Falls back to inline base64 when the host cannot presign.
+ */
+export async function createPinWithFile(
+  client: Pick<ReturnType<typeof createInkeepClient>, "createPin" | "createUpload">,
+  input: { boardId: string; title?: string; note?: string; tags?: string[] },
+  file: File,
+): Promise<Pin> {
+  const contentType = file.type || "application/octet-stream";
+  const reservation = await client.createUpload({ contentType, size: file.size, fileName: file.name });
+  if (reservation.uploadUrl) {
+    const put = await fetch(reservation.uploadUrl, { method: "PUT", headers: reservation.headers, body: file });
+    if (!put.ok) throw new ApiError(put.status, "upload_failed", `Upload failed (${put.status})`);
+    return client.createPin({ boardId: input.boardId, title: input.title ?? file.name, note: input.note, tags: input.tags, mediaUploadId: reservation.uploadId });
+  }
+  return client.createPin({ boardId: input.boardId, title: input.title ?? file.name, note: input.note, tags: input.tags, mediaBase64: await fileToBase64(file), mediaContentType: contentType });
+}
 
 /** Reads a File into base64 (data: prefix stripped) for media uploads. */
 export function fileToBase64(file: File): Promise<string> {
@@ -128,8 +164,11 @@ export function createInkeepClient(context: ConsolePluginContext) {
       title?: string;
       mediaBase64?: string;
       mediaContentType?: string;
+      /** Attach a finished direct upload (see `createUpload`) instead of inline base64. */
+      mediaUploadId?: string;
       tags?: string[];
     }) => call<Pin>("pins.create", input),
+    createUpload: (input: { contentType: string; size: number; fileName?: string }) => call<UploadReservation>("uploads.create", input),
     updatePin: (
       id: string,
       patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; url?: string; tags?: string[] },
