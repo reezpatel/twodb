@@ -2,6 +2,8 @@ package io.twodb.inkeep
 
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 /**
  * Tauri host activity (generated `MainActivity : TauriActivity` plus our share hand-off).
@@ -44,6 +46,24 @@ class MainActivity : TauriActivity() {
             content.removeAllViews()
             content.addView(webView, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
         }
+        applySafeArea(webView)
+    }
+
+    /**
+     * Edge-to-edge: the window extends under the status and navigation bars (so the app's paper
+     * background shows through them), and the WebView is padded by the system bars' insets so
+     * content never sits under them. Android WebView reports `env(safe-area-inset-*)` as 0, so this
+     * has to happen natively. Insets are consumed here (not dispatched to the WebView) so the page
+     * never shrinks twice.
+     */
+    private fun applySafeArea(webView: android.webkit.WebView) {
+        val initial = webView.paddingLeft
+        ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            view.setPadding(initial + bars.left, initial + bars.top, initial + bars.right, initial + bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(webView)
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

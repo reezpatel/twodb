@@ -15,9 +15,11 @@ mod capture;
 mod jni_env;
 mod keystore;
 mod native;
+mod outbox;
 mod session;
 
 use base64::Engine;
+use tauri::Listener;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -61,7 +63,10 @@ async fn session_get(app: tauri::AppHandle) -> Result<Option<session::Session>, 
 
 #[tauri::command]
 async fn session_save(app: tauri::AppHandle, session: session::Session) -> Result<(), String> {
-    session::save(&app, &session).map_err(|e| e.to_string())
+    session::save(&app, &session).map_err(|e| e.to_string())?;
+    // A fresh session may unlock items that were captured signed-out.
+    outbox::spawn_flush(&app, true);
+    Ok(())
 }
 
 #[tauri::command]
@@ -70,8 +75,28 @@ async fn session_clear(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn capture_pin(app: tauri::AppHandle, path: String, board_id: Option<String>) -> Result<capture::CaptureOutcome, String> {
-    capture::pin_screenshot(app, path, board_id).await.map_err(|e| e.to_string())
+async fn capture_pin(app: tauri::AppHandle, path: String, content_type: Option<String>, title: Option<String>, board_id: Option<String>) -> Result<capture::CaptureOutcome, String> {
+    let content_type = content_type.unwrap_or_else(|| "image/png".to_string());
+    let title = title.unwrap_or_else(|| "Screenshot".to_string());
+    capture::pin_screenshot(app, &path, &content_type, &title, board_id).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn outbox_status(app: tauri::AppHandle) -> outbox::OutboxStatus {
+    outbox::status(&app)
+}
+
+/// Retry everything now (ignores backoff). Returns the status after the pass.
+#[tauri::command]
+async fn outbox_flush(app: tauri::AppHandle) -> Result<outbox::OutboxStatus, String> {
+    outbox::flush_pass(&app, true).await.map_err(|e| e.to_string())?;
+    Ok(outbox::status(&app))
+}
+
+#[tauri::command]
+fn outbox_discard(app: tauri::AppHandle, id: String) -> Result<outbox::OutboxStatus, String> {
+    outbox::discard(&app, &id).map_err(|e| e.to_string())?;
+    Ok(outbox::status(&app))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -84,9 +109,18 @@ pub fn run() {
         .plugin(tauri_plugin_log::Builder::new().level(log::LevelFilter::Info).build())
         .setup(|app| {
             native::on_ready(app.handle());
+            // Connectivity restored (Kotlin ConnectivityManager callback) → drain the outbox.
+            let handle = app.handle().clone();
+            app.listen("inkeep://network", move |e| {
+                if e.payload() == "online" {
+                    outbox::spawn_flush(&handle, false);
+                }
+            });
+            outbox::spawn_flush(app.handle(), false);
+            outbox::start_periodic(app.handle());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![diag, pkce_pair, session_get, session_save, session_clear, capture_pin, native::native_status, native::open_accessibility_settings_cmd, native::start_capture_cmd, native::take_deep_link, native::open_in_browser_cmd])
+        .invoke_handler(tauri::generate_handler![diag, pkce_pair, session_get, session_save, session_clear, capture_pin, native::native_status, native::open_accessibility_settings_cmd, native::start_capture_cmd, native::take_deep_link, native::open_in_browser_cmd, outbox_status, outbox_flush, outbox_discard])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

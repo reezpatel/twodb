@@ -88,14 +88,13 @@ class InkeepAccessibilityService : AccessibilityService() {
         private fun mainExecutor(context: Context): Executor =
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) context.mainExecutor else Executor { run -> Handler(Looper.getMainLooper()).post(run) }
 
-        /** Decodes the HardwareBuffer (ARGB_8888, possibly with a row stride) into a PNG file. */
+        /** Decodes the HardwareBuffer (ARGB_8888) into a lossless PNG (see `CaptureEncoding`). */
         private fun writeResult(context: Context, result: AccessibilityService.ScreenshotResult): File? {
             val buffer: HardwareBuffer = result.hardwareBuffer
             return try {
                 val bitmap = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace ?: ColorSpace.get(ColorSpace.Named.SRGB))?.copy(Bitmap.Config.ARGB_8888, false)
                     ?: return null
-                val file = File(context.cacheDir, "capture-${System.currentTimeMillis()}.png")
-                FileOutputStream(file).use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
+                val file = CaptureEncoding.writeFrame(context.cacheDir, bitmap)
                 bitmap.recycle()
                 file
             } catch (_: Exception) {

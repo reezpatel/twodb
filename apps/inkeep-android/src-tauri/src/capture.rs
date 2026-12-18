@@ -6,8 +6,8 @@
 //! workspace's configured default board → the first board → lazily create "Shared".
 
 use std::path::Path;
+use tauri::Emitter;
 
-use base64::Engine;
 use serde_json::Value;
 
 use crate::api::{ApiError, Client};
@@ -25,39 +25,97 @@ pub enum CaptureError {
     Session(#[from] session::SessionError),
 }
 
-#[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CaptureOutcome {
-    pub pin_id: String,
-    pub board_id: String,
-    pub board_name: String,
+impl CaptureError {
+    /// Human, phone-readable reason used on the overlay pill and in the outbox.
+    pub fn reason(&self) -> String {
+        match self {
+            CaptureError::NotSignedIn => "Sign in to send".to_string(),
+            CaptureError::Io(_) => "Could not read the screenshot".to_string(),
+            CaptureError::Api(ApiError::Unauthorized) => "Sign in again to send".to_string(),
+            CaptureError::Api(ApiError::Network(_)) => "Offline — kept on device".to_string(),
+            CaptureError::Api(ApiError::Status { status: 429, .. }) => "Server busy — kept on device".to_string(),
+            CaptureError::Api(ApiError::Status { status, .. }) if *status >= 500 => "Server error — kept on device".to_string(),
+            CaptureError::Api(e) => format!("Could not send: {e}"),
+            CaptureError::Session(_) => "Sign in again to send".to_string(),
+        }
+    }
 }
 
-pub async fn pin_screenshot(app: tauri::AppHandle, path: String, board_id: Option<String>) -> Result<CaptureOutcome, CaptureError> {
-    let sess = session::load(&app).map_err(|e| match e {
-        session::SessionError::Missing => CaptureError::NotSignedIn,
-        other => CaptureError::Session(other),
-    })?;
-    let client = Client::new(&sess);
+/// Result of a capture. `Sent` reached the server; `Queued` is stored in the outbox and will be
+/// sent automatically (the overlay says so instead of failing).
+#[derive(Debug, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum CaptureOutcome {
+    Sent {
+        pin_id: String,
+        board_id: String,
+        board_name: String,
+    },
+    Queued {
+        item_id: String,
+        reason: String,
+        pending: usize,
+    },
+}
 
-    // Read + encode before touching the network so an unreadable file fails fast (the UI can retry).
+impl CaptureOutcome {
+    /// One-line summary for the overlay pill / toast.
+    pub fn summary(&self) -> String {
+        match self {
+            CaptureOutcome::Sent { board_name, .. } => format!("Pinned to {}", if board_name.is_empty() { "Inkeep" } else { board_name }),
+            CaptureOutcome::Queued { pending, reason, .. } => {
+                if *pending > 1 { format!("{reason} · {pending} waiting") } else { format!("{reason} · will send later") }
+            }
+        }
+    }
+
+    pub fn is_sent(&self) -> bool {
+        matches!(self, CaptureOutcome::Sent { .. })
+    }
+}
+
+pub async fn pin_screenshot(app: tauri::AppHandle, path: &str, content_type: &str, title: &str, board_id: Option<String>) -> Result<CaptureOutcome, CaptureError> {
+    // Read first: whatever happens next, the frame is safe in memory and the temp file can go.
     let bytes = tokio::fs::read(Path::new(&path)).await.map_err(|e| CaptureError::Io(e.to_string()))?;
-    let media_base64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-    // Best-effort cleanup of the temp file the Kotlin side wrote.
     let _ = tokio::fs::remove_file(Path::new(&path)).await;
 
-    let (board_id, board_name) = match board_id {
-        Some(id) => (id, String::new()),
-        None => default_board(&client).await?,
-    };
-    let title = format!("Screenshot {}", chrono_like_now());
-    let pin = client.create_media_pin(&board_id, &media_base64, "image/png", Some(&title), None).await?;
-    let pin_id = pin.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
-    let board_name = if board_name.is_empty() { board_name_of(&client, &board_id).await } else { board_name };
-    Ok(CaptureOutcome { pin_id, board_id, board_name })
+    // Everything below can fail for reasons that resolve on their own (offline, server hiccup,
+    // not signed in yet). In those cases the frame goes to the outbox instead of being lost.
+    let attempt = async {
+        let sess = session::load(&app).map_err(|e| match e {
+            session::SessionError::Missing => CaptureError::NotSignedIn,
+            other => CaptureError::Session(other),
+        })?;
+        let client = Client::new(&sess);
+        let (board_id, board_name) = match &board_id {
+            Some(id) => (id.clone(), String::new()),
+            None => default_board(&client).await?,
+        };
+        let pin = client.upload_media_pin(&board_id, bytes.clone(), content_type, Some(title), None).await?;
+        let pin_id = pin.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+        let board_name = if board_name.is_empty() { board_name_of(&client, &board_id).await } else { board_name };
+        Ok::<_, CaptureError>(CaptureOutcome::Sent { pin_id, board_id, board_name })
+    }
+    .await;
+
+    match attempt {
+        Ok(out) => Ok(out),
+        Err(err) => {
+            let reason = err.reason();
+            match crate::outbox::enqueue_bytes(&app, &bytes, content_type, title.to_string(), board_id.clone(), None, &reason) {
+                Ok(_) => {
+                    let pending = crate::outbox::status(&app).pending;
+                    let _ = app.emit("inkeep://outbox", crate::outbox::status(&app));
+                    eprintln!("[capture] queued ({reason}); {pending} pending");
+                    Ok(CaptureOutcome::Queued { item_id: String::new(), reason, pending })
+                }
+                Err(e) => Err(CaptureError::Io(format!("could not keep the screenshot: {e}"))),
+            }
+        }
+    }
 }
 
-async fn default_board(client: &Client) -> Result<(String, String), CaptureError> {
+pub(crate) async fn default_board(client: &Client) -> Result<(String, String), CaptureError> {
     let settings = client.settings().await?;
     let configured = settings.get("defaultBoardId").and_then(Value::as_str).map(str::to_string);
     let boards = client.boards().await?;
@@ -94,27 +152,3 @@ async fn board_name_of(client: &Client, id: &str) -> String {
         .unwrap_or("")
         .to_string()
 }
-
-/// `YYYY-MM-DD HH:MM` in local time without pulling in chrono: std has no local formatting, so we use
-/// the UTC civil-from-days algorithm; the title only needs to be human-readable.
-fn chrono_like_now() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let days = (secs / 86_400) as i64;
-    let rem = secs % 86_400;
-    let (y, m, d) = civil_from_days(days);
-    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}", rem / 3600, (rem % 3600) / 60)
-}
-
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
-    let z = z + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = (z - era * 146_097) as u64;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe as i64 + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (if m <= 2 { y + 1 } else { y }, m, d)
-}
-

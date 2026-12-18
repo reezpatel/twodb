@@ -5,6 +5,7 @@ import { setTransport } from "../lib/client";
 import type { Session } from "../lib/types";
 import type { ToastData, ToastTone } from "@twodb/blocks";
 import { diag } from "../lib/diag";
+import { onOutboxChange, outboxStatus, type OutboxStatus } from "../lib/outbox";
 
 export type Page = { kind: "boards" } | { kind: "board"; boardId: string; boardName: string } | { kind: "bookmarks"; folderId?: string } | { kind: "settings" };
 
@@ -26,6 +27,8 @@ interface AppState {
   /** Pending share payload delivered by the native ShareActivity, consumed once by the shell. */
   pendingShare: PendingShare | null;
   setPendingShare: (share: PendingShare | null) => void;
+  /** Screenshots waiting to reach the server (offline / signed out); kept in the Rust outbox. */
+  outbox: OutboxStatus;
 }
 
 /**
@@ -53,7 +56,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastData[]>([]);
   const [dataVersion, setDataVersion] = useState(0);
   const [pendingShare, setPendingShare] = useState<PendingShare | null>(null);
+  const [outbox, setOutbox] = useState<OutboxStatus>({ pending: 0, items: [] });
   const counter = useRef(0);
+
+  // Outbox: load once, then follow the core's change events (capture queued, flush, connectivity).
+  useEffect(() => {
+    outboxStatus().then(setOutbox).catch(() => undefined);
+    const stop = onOutboxChange((s) => {
+      setOutbox(s);
+      if (s.pending === 0) setDataVersion((v) => v + 1);
+    });
+    return () => {
+      void stop.then((f) => f());
+    };
+  }, []);
 
   useEffect(() => {
     diag("session: loading");
@@ -104,9 +120,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const back = useCallback(() => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h)), []);
   const bumpData = useCallback(() => setDataVersion((v) => v + 1), []);
 
+  // Coming back to the app (from the launcher, the share sheet, the sign-in browser, or after the
+  // screen was off) refreshes boards/pins/bookmarks: lists key on `dataVersion`. Only when the app
+  // was actually away for a moment, so a notification-shade pull does not re-fetch everything.
+  useEffect(() => {
+    if (!session) return;
+    let away = false;
+    const hiddenAt = () => {
+      if (document.visibilityState === "hidden") away = true;
+    };
+    const shown = () => {
+      if (document.visibilityState !== "visible" || !away) return;
+      away = false;
+      bumpData();
+      diag("focus: refreshing data");
+    };
+    document.addEventListener("visibilitychange", hiddenAt);
+    document.addEventListener("visibilitychange", shown);
+    return () => {
+      document.removeEventListener("visibilitychange", hiddenAt);
+      document.removeEventListener("visibilitychange", shown);
+    };
+  }, [session, bumpData]);
+
   const value = useMemo<AppState>(
-    () => ({ booted, session, signIn, signOut, page: history[history.length - 1]!, navigate, back, canGoBack: history.length > 1, toast, toasts, dismissToast, dataVersion, bumpData, pendingShare, setPendingShare }),
-    [booted, session, signIn, signOut, history, navigate, back, toast, toasts, dismissToast, dataVersion, bumpData, pendingShare],
+    () => ({ booted, session, signIn, signOut, page: history[history.length - 1]!, navigate, back, canGoBack: history.length > 1, toast, toasts, dismissToast, dataVersion, bumpData, pendingShare, setPendingShare, outbox }),
+    [booted, session, signIn, signOut, history, navigate, back, toast, toasts, dismissToast, dataVersion, bumpData, pendingShare, outbox],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

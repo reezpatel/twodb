@@ -7,6 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { fetch } from "@tauri-apps/plugin-http";
 import type { Session } from "./types";
+import { diag } from "./diag";
 
 export const DEFAULT_CONSOLE = "https://twodb.unpatch.io";
 export const REDIRECT_URI = "inkeep://auth";
@@ -84,7 +85,10 @@ export function signIn(base: string, deviceName: string): { cancel: () => void; 
       onRedirected = resolve;
     });
     const stop = await listen<string>(DEEP_LINK_EVENT, (e) => {
-      if (typeof e.payload === "string" && e.payload.startsWith(REDIRECT_URI)) onRedirected(e.payload);
+      if (typeof e.payload === "string" && e.payload.startsWith(REDIRECT_URI)) {
+        void diag(`signIn: redirect event state=${new URL(e.payload).searchParams.get("state")?.slice(0, 6)}`);
+        onRedirected(e.payload);
+      }
     });
     unlisten = stop;
     try {
@@ -92,6 +96,7 @@ export function signIn(base: string, deviceName: string): { cancel: () => void; 
       // or a cold start that nothing was waiting for) must not short-circuit this one: the state
       // check is the arbiter, so anything that is not for *this* attempt is dropped here.
       const parked = await invoke<string | null>("take_deep_link", { prefix: REDIRECT_URI });
+      void diag(`signIn: state=${state.slice(0, 6)} parked=${parked ? new URL(parked).searchParams.get("state")?.slice(0, 6) : "none"}`);
       if (cancelled) throw new Error("Sign-in was cancelled");
       const early = parked && new URL(parked).searchParams.get("state") === state ? parked : null;
 
@@ -111,11 +116,15 @@ export function signIn(base: string, deviceName: string): { cancel: () => void; 
       if (cancelled) throw new Error("Sign-in was cancelled");
 
       const result = new URL(done);
+      void diag(`signIn: exchanging code=${result.searchParams.get("code")?.slice(0, 6)}`);
       if (result.searchParams.get("state") !== state) throw new Error("Sign-in state did not match; try again");
       if (result.searchParams.get("error")) throw new Error(result.searchParams.get("error_description") ?? result.searchParams.get("error")!);
       const code = result.searchParams.get("code");
       if (!code) throw new Error("Console did not return an authorization code");
-      const exchanged = await exchangeCode(base, code, verifier);
+      const exchanged = await exchangeCode(base, code, verifier).catch((e) => {
+        void diag(`signIn: exchange failed ${String(e)}`);
+        throw e;
+      });
       return {
         base: normalizeBase(base),
         apiKey: exchanged.apiKey,

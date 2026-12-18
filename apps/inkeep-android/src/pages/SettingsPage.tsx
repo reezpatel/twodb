@@ -7,12 +7,15 @@ import { useBoards } from "../hooks/useInkeep";
 import { api } from "../lib/client";
 import { nativeStatus, openAccessibilitySettings, startCapture, type NativeStatus } from "../lib/native";
 import type { Settings } from "../lib/types";
+import { outboxStatus, type OutboxStatus } from "../lib/outbox";
+import { PendingUploadsCard } from "../partials/PendingUploadsCard";
 
 export function SettingsPage() {
   const { session, signOut, toast, back, canGoBack } = useApp();
   const { boards } = useBoards();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [status, setStatus] = useState<NativeStatus | null>(null);
+  const { outbox } = useApp();
 
   useEffect(() => {
     api.getSettings().then(setSettings).catch(() => undefined);
@@ -83,6 +86,7 @@ export function SettingsPage() {
           </CardContent>
         </Card>
 
+        <PendingUploadsCard status={outbox} />
         {status?.android ? (
           <Card>
             <CardContent className="flex flex-col gap-3 p-4">

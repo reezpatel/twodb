@@ -27,25 +27,26 @@ object RustBridge {
      * calls [complete] with the outcome.
      */
     @JvmStatic
-    external fun nativeCapturePin(id: Int, path: String, boardId: String?): Unit
+    external fun nativeCapturePin(id: Int, path: String, contentType: String, title: String, boardId: String?): Unit
 
     /** Emit a Tauri event to the WebView (used for share payloads and deep links). */
     @JvmStatic
     external fun emit(event: String, payloadJson: String): Unit
 
-    private var pending: MutableMap<Int, (Boolean, String) -> Unit> = mutableMapOf()
+    private var pending: MutableMap<Int, (Boolean, Boolean, String) -> Unit> = mutableMapOf()
     private var nextId = 1
 
-    fun capturePin(path: String, boardId: String?, done: (Boolean, String) -> Unit) {
+    /** `ok` = landed on the server or is safely queued; `queued` = not on the server yet. */
+    fun capturePin(path: String, contentType: String, title: String, boardId: String?, done: (ok: Boolean, queued: Boolean, message: String) -> Unit) {
         val id = synchronized(pending) { nextId++ }
         synchronized(pending) { pending[id] = done }
-        nativeCapturePin(id, path, boardId)
+        nativeCapturePin(id, path, contentType, title, boardId)
     }
 
     /** Called from Rust with the result for `id`. */
     @JvmStatic
-    fun complete(id: Int, ok: Boolean, message: String) {
+    fun complete(id: Int, ok: Boolean, queued: Boolean, message: String) {
         val cb = synchronized(pending) { pending.remove(id) }
-        android.os.Handler(android.os.Looper.getMainLooper()).post { cb?.invoke(ok, message) }
+        android.os.Handler(android.os.Looper.getMainLooper()).post { cb?.invoke(ok, queued, message) }
     }
 }

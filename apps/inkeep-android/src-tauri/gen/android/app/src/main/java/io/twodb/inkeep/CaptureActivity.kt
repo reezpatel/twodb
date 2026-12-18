@@ -115,13 +115,10 @@ class CaptureActivity : Activity() {
         reader.setOnImageAvailableListener({ r ->
             val image = r.acquireLatestImage() ?: return@setOnImageAvailableListener
             try {
-                val file = File(cacheDir, "capture-${System.currentTimeMillis()}.png")
-                FileOutputStream(file).use { out ->
-                    val bitmap = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888)
-                    bitmap.copyPixelsFromBuffer(image.planes[0].buffer)
-                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-                    bitmap.recycle()
-                }
+                val bitmap = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888)
+                bitmap.copyPixelsFromBuffer(image.planes[0].buffer)
+                val file = CaptureEncoding.writeFrame(cacheDir, bitmap)
+                bitmap.recycle()
                 stopProjection()
                 onCaptured(file)
             } catch (e: Exception) {
@@ -161,28 +158,31 @@ class CaptureActivity : Activity() {
         // Lift + hover take ~900ms; dock at the latest shortly after so the pill can report.
         val minDock = Runnable { dockWhenReady() }
         handler.postDelayed(minDock, MIN_DOCK_DELAY_MS)
-        CaptureUpload.start(this, file.absolutePath, boardId) { ok, message -> uploadDone(ok, message) }
+        CaptureUpload.start(this, file.absolutePath, CaptureEncoding.CONTENT_TYPE, CaptureEncoding.title(), boardId) { ok, queued, message -> uploadDone(ok, queued, message) }
     }
 
-    private var uploadResult: Pair<Boolean, String>? = null
+    private var uploadResult: Result? = null
     private var docked = false
+
+    private data class Result(val ok: Boolean, val queued: Boolean, val message: String)
 
     private fun dockWhenReady() {
         if (finished || docked) return
         docked = true
         overlay?.dock {
-            uploadResult?.let { (ok, message) -> showResult(ok, message) }
+            uploadResult?.let { showResult(it) }
         }
     }
 
-    private fun uploadDone(ok: Boolean, message: String) {
-        uploadResult = ok to message
-        if (docked) showResult(ok, message)
+    private fun uploadDone(ok: Boolean, queued: Boolean, message: String) {
+        val r = Result(ok, queued, message)
+        uploadResult = r
+        if (docked) showResult(r)
     }
 
-    private fun showResult(ok: Boolean, message: String) {
+    private fun showResult(r: Result) {
         if (finished) return
-        overlay?.result(ok, message) { finishWithMessage(message, ok, toast = false) }
+        overlay?.result(r.ok, r.queued, r.message) { finishWithMessage(r.message, r.ok, toast = false) }
     }
 
     /** Downscaled copy for the overlay: the full-res PNG is for the pin; animating a 1440×3168 bitmap is wasteful. */

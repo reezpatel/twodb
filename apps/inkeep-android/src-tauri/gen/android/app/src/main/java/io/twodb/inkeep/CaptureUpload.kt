@@ -13,29 +13,29 @@ import android.widget.Toast
 object CaptureUpload {
     private const val MAX_WAIT_MS = 10_000L
 
-    fun start(context: Context, path: String, boardId: String?, done: (Boolean, String) -> Unit) {
+    fun start(context: Context, path: String, contentType: String, title: String, boardId: String?, done: (ok: Boolean, queued: Boolean, message: String) -> Unit) {
         if (RustBridge.available()) {
-            RustBridge.capturePin(path, boardId, done)
+            RustBridge.capturePin(path, contentType, title, boardId, done)
             return
         }
         // Bring the core up by launching the main activity (it will background itself), then wait.
         context.startActivity(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
         )
-        waitForCore(0, path, boardId, done, context)
+        waitForCore(0, path, contentType, title, boardId, done, context)
     }
 
-    private fun waitForCore(elapsed: Long, path: String, boardId: String?, done: (Boolean, String) -> Unit, context: Context) {
+    private fun waitForCore(elapsed: Long, path: String, contentType: String, title: String, boardId: String?, done: (ok: Boolean, queued: Boolean, message: String) -> Unit, context: Context) {
         if (RustBridge.available()) {
-            RustBridge.capturePin(path, boardId, done)
+            RustBridge.capturePin(path, contentType, title, boardId, done)
             return
         }
         if (elapsed >= MAX_WAIT_MS) {
             Toast.makeText(context, "Inkeep is still starting — try again", Toast.LENGTH_LONG).show()
-            done(false, "Inkeep is still starting")
+            done(false, false, "Inkeep is still starting")
             return
         }
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ waitForCore(elapsed + 200, path, boardId, done, context) }, 200)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ waitForCore(elapsed + 200, path, contentType, title, boardId, done, context) }, 200)
     }
 }
 

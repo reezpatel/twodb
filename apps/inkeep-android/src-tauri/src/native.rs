@@ -55,12 +55,16 @@ mod platform {
         })
     }
 
-    pub fn complete(id: jint, ok: bool, message: &str) -> JniResult<()> {
+    /// Reports a capture outcome to Kotlin: `status` is `"sent"`, `"queued"` or `"error"`.
+    pub fn complete(id: jint, status: &str, message: &str) -> JniResult<()> {
         let message = message.to_string();
+        let status = status.to_string();
         with_env(move |env, activity| {
             let class = load_class(env, activity, RUST).map_err(jni_err)?;
             let msg = env.new_string(&message).map_err(jni_err)?;
-            env.call_static_method(&class, "complete", "(IZLjava/lang/String;)V", &[JValue::Int(id), JValue::Bool(if ok { JNI_TRUE as jboolean } else { 0 }), JValue::Object(&msg)]).map_err(jni_err)?;
+            let ok = status != "error";
+            let queued = status == "queued";
+            env.call_static_method(&class, "complete", "(IZZLjava/lang/String;)V", &[JValue::Int(id), JValue::Bool(if ok { JNI_TRUE as jboolean } else { 0 }), JValue::Bool(if queued { JNI_TRUE as jboolean } else { 0 }), JValue::Object(&msg)]).map_err(jni_err)?;
             Ok(())
         })
     }
@@ -113,6 +117,30 @@ mod platform {
 
 #[cfg(target_os = "android")]
 pub use platform::*;
+
+/// Local-time "YYYY-MM-DD HH:MM" for a default title; the Kotlin side normally passes one.
+#[cfg(target_os = "android")]
+fn chrono_like_now() -> String {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    let (y, m, d) = civil_from_days(days);
+    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}", rem / 3600, (rem % 3600) / 60)
+}
+
+#[cfg(target_os = "android")]
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
 
 #[cfg(not(target_os = "android"))]
 pub fn accessibility_enabled() -> Result<bool, String> {
@@ -173,35 +201,38 @@ pub fn on_ready(app: &tauri::AppHandle) {
     }
 }
 
-/// `Java_io_twodb_inkeep_RustBridge_nativeCapturePin(id, path, boardId)` — runs the upload on the
-/// Tauri runtime and reports back through `RustBridge.complete(id, ok, message)`.
+/// `Java_io_twodb_inkeep_RustBridge_nativeCapturePin(id, path, contentType, title, boardId)` —
+/// runs the upload on the Tauri runtime and reports back through
+/// `RustBridge.complete(id, ok, queued, message)`.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_io_twodb_inkeep_RustBridge_nativeCapturePin(mut env: JNIEnv, _class: JObject, id: jint, path: JString, board_id: JString) {
+pub extern "system" fn Java_io_twodb_inkeep_RustBridge_nativeCapturePin(mut env: JNIEnv, _class: JObject, id: jint, path: JString, content_type: JString, title: JString, board_id: JString) {
     use super::capture;
     let path = platform::opt_string(&mut env, &path).unwrap_or_default();
+    let content_type = platform::opt_string(&mut env, &content_type).unwrap_or_else(|| "image/png".to_string());
+    let title = platform::opt_string(&mut env, &title).unwrap_or_else(|| format!("Screenshot {}", chrono_like_now()));
     let board = platform::opt_string(&mut env, &board_id);
     let Some(app) = APP.get() else {
-        let _ = platform::complete(id, false, "Inkeep is not ready yet");
+        let _ = platform::complete(id, "error", "Inkeep is not ready yet");
         return;
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let (ok, message) = match capture::pin_screenshot(app, path, board).await {
+        // `queued` means the frame is safely on device and will be sent later — the overlay shows
+        // "kept on device" rather than a failure.
+        let (status, message) = match capture::pin_screenshot(app, &path, &content_type, &title, board).await {
             Ok(out) => {
-                let m = format!("Pinned to {}", if out.board_name.is_empty() { "Inkeep" } else { &out.board_name });
-                eprintln!("[capture] {m}");
-                (true, m)
+                let m = out.summary();
+                eprintln!("[capture] {} {}", if out.is_sent() { "sent" } else { "queued" }, m);
+                (if out.is_sent() { "sent" } else { "queued" }, m)
             }
-            Err(capture::CaptureError::NotSignedIn) => (false, "Sign in to Inkeep first".to_string()),
-            Err(capture::CaptureError::Api(crate::api::ApiError::Unauthorized)) => (false, "Sign in to Inkeep first".to_string()),
             Err(e) => {
                 let m = format!("Could not pin screenshot: {e}");
-                eprintln!("[capture] {m}");
-                (false, m)
+                eprintln!("[capture] error {m}");
+                ("error", m)
             }
         };
-        let _ = platform::complete(id, ok, &message);
+        let _ = platform::complete(id, status, &message);
     });
 }
 

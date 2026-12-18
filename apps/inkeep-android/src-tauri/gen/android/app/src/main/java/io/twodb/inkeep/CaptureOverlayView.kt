@@ -151,12 +151,16 @@ class CaptureOverlayView(context: Context) : FrameLayout(context) {
         set.start()
     }
 
-    /** Shows the outcome on the pill, then fades the overlay. */
-    fun result(ok: Boolean, message: String?, onDone: () -> Unit) {
+    /**
+     * Shows the outcome on the pill, then fades the overlay. `queued` = the frame is kept on the
+     * device and will be sent later (offline / signed out) — shown as an amber "waiting" glyph,
+     * not a failure.
+     */
+    fun result(ok: Boolean, queued: Boolean, message: String?, onDone: () -> Unit) {
         spinner.visibility = GONE
         glyph.visibility = VISIBLE
-        glyph.text = if (ok) "✓" else "✕"
-        glyph.setTextColor(Color.parseColor(if (ok) "#4ADE80" else "#F87171"))
+        glyph.text = if (queued) "↻" else if (ok) "✓" else "✕"
+        glyph.setTextColor(Color.parseColor(if (queued) "#FBBF24" else if (ok) "#4ADE80" else "#F87171"))
         // Briefly show the outcome message under the pill.
         val toast = TextView(context).apply {
             text = message
