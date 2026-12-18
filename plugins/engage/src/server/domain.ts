@@ -99,6 +99,23 @@ export class UpdateContactInput extends Schema.Class<UpdateContactInput>("Update
 }) {}
 export class DeleteContactInput extends Schema.Class<DeleteContactInput>("DeleteContactInput")({ accountId: Id, contactId: Id }) {}
 
+export class GoogleSettingsInput extends Schema.Class<GoogleSettingsInput>("GoogleSettingsInput")({
+  clientId: Schema.Trim.pipe(Schema.minLength(1), Schema.maxLength(512)),
+  clientSecret: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(4096)),
+  redirectUrl: Schema.Trim.pipe(
+    Schema.minLength(1),
+    Schema.maxLength(2048),
+    Schema.filter((value) => {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" || url.hostname === "localhost" || url.hostname === "127.0.0.1" ? undefined : "Redirect URL must use HTTPS";
+      } catch {
+        return "Invalid redirect URL";
+      }
+    }),
+  ),
+}) {}
+
 export type Provider = "twodb" | "gmail";
 export type AccountStatus = "active" | "reauthorization_required" | "disconnected";
 export interface Account {

@@ -59,6 +59,9 @@ export type ContactDraft = Pick<Contact, "name" | "email" | "phone" | "company" 
 export function createEngageClient(host: ConsolePluginContext) {
   const call = <T>(method: string, payload: unknown = {}) => host.call<T>(method, payload);
   return {
+    getGoogleSettings: () => call<{ clientId: string; redirectUrl: string; hasClientSecret: boolean; configured: boolean }>("settings.googleGet"),
+    updateGoogleSettings: (input: { clientId: string; clientSecret: string; redirectUrl: string }) =>
+      call<{ clientId: string; redirectUrl: string; hasClientSecret: boolean; configured: boolean }>("settings.googleUpdate", input),
     listAccounts: (spaceId?: string) => call<Account[]>("accounts.list", { spaceId }),
     createTwodb: (input: unknown) => call<Account>("accounts.createTwodb", input),
     startGoogle: (spaceId: string, name: string) => call<{ url: string; state: string }>("accounts.startGoogleOAuth", { spaceId, name }),

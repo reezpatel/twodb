@@ -129,6 +129,28 @@ describe("Engage Effect plugin", { skip: !enabled }, () => {
       const google = await raw("accounts.startGoogleOAuth", { spaceId, name: "Gmail" });
       assert.equal(google.status, 400);
       assert.equal(google.body.code, "google_not_configured");
+      const initialGoogle = await raw("settings.googleGet");
+      assert.equal(initialGoogle.status, 200, JSON.stringify(initialGoogle.body));
+      assert.equal(initialGoogle.body.value.configured, false);
+      assert.equal(initialGoogle.body.value.hasClientSecret, false);
+      const fakeGoogleSecret = ["test-only", "google-client-secret"].join("-");
+      const savedGoogle = await raw("settings.googleUpdate", {
+        clientId: "test-only.apps.googleusercontent.com",
+        clientSecret: fakeGoogleSecret,
+        redirectUrl: `http://localhost:${port}/engage/oauth/callback`,
+      });
+      assert.equal(savedGoogle.status, 200, JSON.stringify(savedGoogle.body));
+      assert.deepEqual(savedGoogle.body.value, {
+        clientId: "test-only.apps.googleusercontent.com",
+        redirectUrl: `http://localhost:${port}/engage/oauth/callback`,
+        hasClientSecret: true,
+        configured: true,
+      });
+      assert.ok(!JSON.stringify(savedGoogle.body).includes(fakeGoogleSecret));
+      const rereadGoogle = await raw("settings.googleGet");
+      assert.equal(rereadGoogle.body.value.hasClientSecret, true);
+      assert.ok(!JSON.stringify(rereadGoogle.body).includes(fakeGoogleSecret));
+      assert.equal((await raw("settings.googleUpdate", { clientId: "bad", clientSecret: "bad", redirectUrl: "javascript:alert(1)" })).status, 400);
 
       const assets = await request(`/plugin-assets/${pluginId}/ui.css`, { token });
       assert.equal(assets.status, 200);

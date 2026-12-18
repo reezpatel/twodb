@@ -91,33 +91,52 @@ export class EngageConfig extends Context.Tag("@twodb/engage/EngageConfig")<
   EngageConfig,
   {
     google(): Effect.Effect<GoogleConfig, HostError>;
+    googleStatus(): Effect.Effect<{ clientId: string; redirectUrl: string; hasClientSecret: boolean; configured: boolean }, HostError>;
+    updateGoogle(input: {
+      clientId: string;
+      clientSecret: string;
+      redirectUrl: string;
+    }): Effect.Effect<{ clientId: string; redirectUrl: string; hasClientSecret: boolean; configured: boolean }, HostError>;
   }
 >() {}
 
 /** OAuth client configuration lives in Console's plugin-scoped secure store, never in worker env or browser code. */
 export const EngageConfigLive = Layer.effect(
   EngageConfig,
-  Effect.map(PluginClient, (host) => ({
-    google: () =>
-      Effect.gen(function* () {
-        const [clientId, clientSecret, configuredRedirect] = yield* Effect.all([
-          host.secrets.get("google-client-id"),
-          host.secrets.get("google-client-secret"),
-          host.secrets.get("google-redirect-url"),
-        ]);
-        const redirectUrl =
-          configuredRedirect || (host.bootstrap.site?.siteUrl ? `${host.bootstrap.site.siteUrl.replace(/\/$/, "")}/engage/oauth/callback` : "");
-        if (!clientId || !clientSecret || !redirectUrl) return yield* engageError("google_not_configured", "Google OAuth is not configured by the operator");
-        try {
-          new URL(redirectUrl);
-        } catch {
-          return yield* engageError("google_not_configured", "Google OAuth is not configured by the operator");
-        }
-        return { clientId, clientSecret, redirectUrl };
-      }).pipe(
-        Effect.mapError((error) =>
-          error instanceof Error && "code" in error ? error : engageError("google_not_configured", "Google OAuth is not configured by the operator"),
+  Effect.map(PluginClient, (host) => {
+    const read = Effect.all([host.secrets.get("google-client-id"), host.secrets.get("google-client-secret"), host.secrets.get("google-redirect-url")]);
+    const status = Effect.map(read, ([clientId, clientSecret, configuredRedirect]) => {
+      const redirectUrl = configuredRedirect || (host.bootstrap.site?.siteUrl ? `${host.bootstrap.site.siteUrl.replace(/\/$/, "")}/engage/oauth/callback` : "");
+      return { clientId: clientId ?? "", redirectUrl, hasClientSecret: Boolean(clientSecret), configured: Boolean(clientId && clientSecret && redirectUrl) };
+    });
+    return {
+      googleStatus: () => status.pipe(Effect.mapError(() => engageError("google_settings_unavailable", "Google settings are unavailable", true))),
+      updateGoogle: (input) =>
+        Effect.gen(function* () {
+          yield* Effect.all([
+            host.secrets.set("google-client-id", input.clientId),
+            host.secrets.set("google-client-secret", input.clientSecret),
+            host.secrets.set("google-redirect-url", input.redirectUrl),
+          ]);
+          return { clientId: input.clientId, redirectUrl: input.redirectUrl, hasClientSecret: true, configured: true };
+        }).pipe(Effect.mapError(() => engageError("google_settings_write_failed", "Unable to save Google settings", true))),
+      google: () =>
+        Effect.gen(function* () {
+          const [clientId, clientSecret, configuredRedirect] = yield* read;
+          const redirectUrl =
+            configuredRedirect || (host.bootstrap.site?.siteUrl ? `${host.bootstrap.site.siteUrl.replace(/\/$/, "")}/engage/oauth/callback` : "");
+          if (!clientId || !clientSecret || !redirectUrl) return yield* engageError("google_not_configured", "Google OAuth is not configured by the operator");
+          try {
+            new URL(redirectUrl);
+          } catch {
+            return yield* engageError("google_not_configured", "Google OAuth is not configured by the operator");
+          }
+          return { clientId, clientSecret, redirectUrl };
+        }).pipe(
+          Effect.mapError((error) =>
+            error instanceof Error && "code" in error ? error : engageError("google_not_configured", "Google OAuth is not configured by the operator"),
+          ),
         ),
-      ),
-  })),
+    };
+  }),
 );

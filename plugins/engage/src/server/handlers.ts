@@ -3,7 +3,7 @@ import * as D from "./domain.js";
 import { decode, safe } from "./errors.js";
 import * as service from "./services.js";
 import * as google from "./google-services.js";
-import { MailPolicyStore } from "./config.js";
+import { EngageConfig, MailPolicyStore } from "./config.js";
 
 const EmptyInput = Schema.Struct({});
 export const handlers = {
@@ -15,6 +15,20 @@ export const handlers = {
       }),
     ),
   "settings.update": (input: unknown) => safe(Effect.flatMap(MailPolicyStore, (store) => store.update(input))),
+  "settings.googleGet": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        yield* decode(EmptyInput, input);
+        return yield* (yield* EngageConfig).googleStatus();
+      }),
+    ),
+  "settings.googleUpdate": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.GoogleSettingsInput, input);
+        return yield* (yield* EngageConfig).updateGoogle(body);
+      }),
+    ),
   "accounts.list": (input: unknown) =>
     safe(
       Effect.gen(function* () {
