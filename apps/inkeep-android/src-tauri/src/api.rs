@@ -8,11 +8,22 @@ use serde_json::Value;
 
 use crate::session::Session;
 
+/// Human-readable message from a gateway error body. The gateway uses
+/// `{"error":{"code","message"}}`; fall back to the raw text for anything else.
+pub fn error_message(status: u16, body: &str) -> String {
+    let parsed = serde_json::from_str::<Value>(body).ok();
+    let nested = parsed.as_ref().and_then(|v| v.get("error")).and_then(|e| e.get("message")).and_then(Value::as_str);
+    let flat = parsed.as_ref().and_then(|v| v.get("message").or_else(|| v.get("error")).and_then(Value::as_str));
+    let message = nested.or(flat).map(str::to_string).unwrap_or_else(|| body.chars().take(200).collect());
+    let message = message.replace('\n', " ");
+    format!("http {status}: {}", message.chars().take(300).collect::<String>())
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
     #[error("unauthorized")]
     Unauthorized,
-    #[error("http {status}: {message}")]
+    #[error("{message}")]
     Status { status: u16, message: String },
     #[error("network: {0}")]
     Network(String),
@@ -71,11 +82,7 @@ impl Client {
         }
         let text = res.text().await?;
         if !(200..300).contains(&status) {
-            let message = serde_json::from_str::<Value>(&text)
-                .ok()
-                .and_then(|v| v.get("message").or_else(|| v.get("error")).and_then(Value::as_str).map(str::to_string))
-                .unwrap_or_else(|| text.chars().take(200).collect());
-            return Err(ApiError::Status { status, message });
+            return Err(ApiError::Status { status, message: error_message(status, &text) });
         }
         Ok(serde_json::from_str::<Out>(&text)?)
     }
@@ -83,6 +90,7 @@ impl Client {
     /// Step 1 of a direct upload: reserve an upload id (`POST /uploads`).
     pub async fn create_upload(&self, content_type: &str, size: u64, file_name: Option<&str>) -> Result<UploadReservation, ApiError> {
         #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
         struct Body<'a> {
             content_type: &'a str,
             size: u64,
@@ -117,11 +125,7 @@ impl Client {
         }
         if !(200..300).contains(&status) {
             let text = res.text().await.unwrap_or_default();
-            let message = serde_json::from_str::<Value>(&text)
-                .ok()
-                .and_then(|v| v.get("error").and_then(|e| e.get("message")).and_then(Value::as_str).map(str::to_string))
-                .unwrap_or_else(|| text.chars().take(200).collect());
-            return Err(ApiError::Status { status, message });
+            return Err(ApiError::Status { status, message: error_message(status, &text) });
         }
         Ok(())
     }

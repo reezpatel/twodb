@@ -236,6 +236,46 @@ pub extern "system" fn Java_io_twodb_inkeep_RustBridge_nativeCapturePin(mut env:
     });
 }
 
+/// `Java_io_twodb_inkeep_RustBridge_nativeSaveShared(id, kind, text, path, contentType, title, boardId)`
+/// — the share target's hand-off. `kind` is `"text"` (classify: link or note), `"image"` or
+/// `"video"`. Reports through `RustBridge.complete(id, ok, queued, message)` like the capture path.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_io_twodb_inkeep_RustBridge_nativeSaveShared(mut env: JNIEnv, _class: JObject, id: jint, kind: JString, text: JString, path: JString, content_type: JString, title: JString, board_id: JString) {
+    use super::share::{self, Shared};
+    let kind = platform::opt_string(&mut env, &kind).unwrap_or_default();
+    let text = platform::opt_string(&mut env, &text).unwrap_or_default();
+    let path = platform::opt_string(&mut env, &path).unwrap_or_default();
+    let content_type = platform::opt_string(&mut env, &content_type).unwrap_or_else(|| "image/png".to_string());
+    let title = platform::opt_string(&mut env, &title).unwrap_or_default();
+    let _board = platform::opt_string(&mut env, &board_id);
+
+    let shared = match kind.as_str() {
+        "image" | "video" => Shared::Media { path, content_type, title: if title.is_empty() { if kind == "video" { "Video".to_string() } else { "Image".to_string() } } else { title } },
+        _ => share::classify(&text),
+    };
+    let Some(app) = APP.get() else {
+        let _ = platform::complete(id, "error", "Inkeep is not ready yet");
+        return;
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let (status, message) = match share::save(app, shared).await {
+            Ok(out) => {
+                let m = out.summary();
+                eprintln!("[share] {} {}", if out.is_sent() { "sent" } else { "queued" }, m);
+                (if out.is_sent() { "sent" } else { "queued" }, m)
+            }
+            Err(e) => {
+                let m = e.reason();
+                eprintln!("[share] error {m}");
+                ("error", m)
+            }
+        };
+        let _ = platform::complete(id, status, &message);
+    });
+}
+
 /// `Java_io_twodb_inkeep_RustBridge_emit(event, payloadJson)` — forward a Kotlin-side event to the WebView.
 #[cfg(target_os = "android")]
 #[no_mangle]

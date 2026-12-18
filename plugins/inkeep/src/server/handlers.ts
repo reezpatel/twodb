@@ -127,7 +127,10 @@ export const handlers = {
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         const inline = !!body.mediaBase64;
         const viaUpload = !!body.mediaUploadId;
-        if (!body.url && !inline && !viaUpload) return yield* badRequest("invalid_input", "url, mediaBase64 or mediaUploadId is required");
+        // A text note (no url, no media) is a pin whose body is `note` — the Android share target
+        // creates these for shared plain text.
+        const noteOnly = !body.url && !inline && !viaUpload && !!body.note?.trim();
+        if (!body.url && !inline && !viaUpload && !noteOnly) return yield* badRequest("invalid_input", "url, mediaBase64, mediaUploadId or note is required");
         if (inline && viaUpload) return yield* badRequest("invalid_input", "mediaBase64 and mediaUploadId are mutually exclusive");
         if (!(yield* repo.getBoard(sql, sc, body.boardId))) return yield* notFound();
 
@@ -164,7 +167,7 @@ export const handlers = {
         });
         if (viaUpload) yield* repo.attachUpload(sql, body.mediaUploadId!, pin.id);
         if (!url) {
-          // media-only pin: no fetch lifecycle
+          // media-only or note-only pin: no fetch lifecycle
           const fetched = yield* repo.markPinFetched(sql, pin.id).pipe(Effect.flatMap(() => repo.getPin(sql, sc, pin.id)));
           return repo.toPinDto(fetched ?? pin);
         }

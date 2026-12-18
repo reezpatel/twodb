@@ -35,17 +35,11 @@ function Shell() {
       .catch(() => setBootUrl(null));
   }, []);
 
-  // Share sheet payloads arrive as Tauri events from the native side (ShareActivity / MainActivity
-  // hand-off). `inkeep://capture` normally goes straight to CaptureActivity (manifest), but a warm
-  // MainActivity can still receive one if Android resolves it there; route it to the same receiver.
+  // `inkeep://capture` normally goes straight to CaptureActivity (manifest), but a warm MainActivity
+  // can still receive one if Android resolves it there; route it to the same receiver. (Share-sheet
+  // items no longer come through here: ShareActivity saves them in the background via Rust.)
   useEffect(() => {
     const stops: Array<() => void> = [];
-    listen<unknown>("inkeep://share", (e) => {
-      const p = e.payload as { kind?: string; text?: string; path?: string; mimeType?: string };
-      if (p?.kind) setPendingShare({ kind: p.kind as "text" | "image", text: p.text ?? undefined, path: p.path ?? undefined, mimeType: p.mimeType ?? undefined });
-    })
-      .then((f) => stops.push(f))
-      .catch(() => undefined);
     listen<string>(DEEP_LINK_EVENT, (e) => {
       if (typeof e.payload === "string" && e.payload.startsWith("inkeep://capture")) setPendingShare({ kind: "capture" });
     })

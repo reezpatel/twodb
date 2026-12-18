@@ -74,10 +74,17 @@ impl CaptureOutcome {
     }
 }
 
+/// Snap Key capture: a screenshot temp file → pin on the default (or given) board.
 pub async fn pin_screenshot(app: tauri::AppHandle, path: &str, content_type: &str, title: &str, board_id: Option<String>) -> Result<CaptureOutcome, CaptureError> {
-    // Read first: whatever happens next, the frame is safe in memory and the temp file can go.
-    let bytes = tokio::fs::read(Path::new(&path)).await.map_err(|e| CaptureError::Io(e.to_string()))?;
-    let _ = tokio::fs::remove_file(Path::new(&path)).await;
+    pin_media(&app, path, content_type, title, board_id).await
+}
+
+/// Any media file (screenshot, shared image, shared video) → pin on the default (or given) board,
+/// parked in the outbox if it cannot be sent now. The file is removed once its bytes are read.
+pub async fn pin_media(app: &tauri::AppHandle, path: &str, content_type: &str, title: &str, board_id: Option<String>) -> Result<CaptureOutcome, CaptureError> {
+    // Read first: whatever happens next, the bytes are safe in memory and the temp file can go.
+    let bytes = tokio::fs::read(Path::new(path)).await.map_err(|e| CaptureError::Io(e.to_string()))?;
+    let _ = tokio::fs::remove_file(Path::new(path)).await;
 
     // Everything below can fail for reasons that resolve on their own (offline, server hiccup,
     // not signed in yet). In those cases the frame goes to the outbox instead of being lost.

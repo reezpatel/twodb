@@ -887,7 +887,7 @@
         "method": "POST",
         "path": "/pins",
         "rpc": "pins.create",
-        "description": "Create a pin: a link (`url`), inline media (`mediaBase64`, small files), or a finished direct upload (`mediaUploadId` from `POST /uploads`).",
+        "description": "Create a pin: a link (`url`), inline media (`mediaBase64`, small files), a finished direct upload (`mediaUploadId` from `POST /uploads`), or a text note (`note` only).",
         "openapi": {
           "operationId": "createInkeepPin",
           "requestBody": {

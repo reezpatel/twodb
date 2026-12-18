@@ -1,79 +1,163 @@
 package io.twodb.inkeep
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.webkit.MimeTypeMap
+import android.widget.Toast
 import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Android share target. Receives `ACTION_SEND` (text or a single image) / `ACTION_SEND_MULTIPLE`
- * (images) from any app, copies image streams into app cache (the granted `content://` URI is only
- * valid during this activity), then hands the payload to the main activity, which routes it to the
- * WebView's `ShareReceiver` through a Tauri event. Finishes immediately so the share sheet closes.
+ * Android share target ("Share to Inkeep"): saves whatever another app shared — a link, plain text,
+ * an image or a video — to the default board **in the background**. The app never opens: the share
+ * sheet closes, a toast says where it went, and the user stays in the app they shared from.
  *
- * Text that is a URL is saved straight to the default board without any UI (`POST /share`), matching
- * the extension's "quick save"; anything else opens the save dialog.
+ * Flow: streams are copied into app-private storage (the granted `content://` URI dies with this
+ * activity), then each item is handed to the Rust core (`RustBridge.saveShared`), which pins it
+ * through the gateway or parks it in the outbox when offline. If the core is not running yet it is
+ * brought up headlessly (see [CoreBootstrap]); the core owns the file from then on.
  */
 class ShareActivity : Activity() {
+    private val handler = Handler(Looper.getMainLooper())
+    private val results = ArrayList<Pair<Boolean, String>>()
+    private var expected = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         NativeBridge.install(applicationContext)
-        val payloads = ArrayList<PendingSharePayload>()
+        val items = ArrayList<Item>()
         when (intent?.action) {
             Intent.ACTION_SEND -> {
                 val stream = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)
                 val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
                 if (stream != null) {
-                    copyToCache(stream)?.let { payloads += PendingSharePayload(kind = "image", path = it.first, mimeType = it.second, text = text) }
+                    copyToStorage(stream)?.let { items += it }
                 } else if (!text.isNullOrBlank()) {
-                    payloads += PendingSharePayload(kind = "text", text = listOfNotNull(subject, text).joinToString("\n"))
+                    items += Item.Text(listOfNotNull(subject?.takeIf { it.isNotBlank() }, text).joinToString("\n"))
                 }
             }
             Intent.ACTION_SEND_MULTIPLE -> {
-                intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.forEach { uri ->
-                    copyToCache(uri)?.let { payloads += PendingSharePayload(kind = "image", path = it.first, mimeType = it.second) }
-                }
+                intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.forEach { uri -> copyToStorage(uri)?.let { items += it } }
             }
         }
-        if (payloads.isEmpty()) {
+        if (items.isEmpty()) {
             finish()
+            overridePendingTransition(0, 0)
             return
         }
-        val bundles = ArrayList<Bundle>(payloads.map { it.toBundle() })
-        val target = Intent(this, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .putParcelableArrayListExtra(MainActivity.EXTRA_SHARE_PAYLOADS, bundles)
-        startActivity(target)
+        expected = items.size
+        CoreBootstrap.ensureCore(this) {
+            for (item in items) save(item)
+        }
+        // Safety net: never leave the share sheet hanging if the core takes too long to come up.
+        handler.postDelayed({ if (!isFinishing) finishWithSummary() }, MAX_WAIT_MS + 4_000)
+    }
+
+    private fun save(item: Item) {
+        when (item) {
+            is Item.Text -> RustBridge.saveShared("text", item.text, null, null, null, null, ::done)
+            is Item.Media -> RustBridge.saveShared(item.kind, null, item.path, item.mimeType, item.title, null, ::done)
+        }
+    }
+
+    private fun done(ok: Boolean, queued: Boolean, message: String) {
+        results += (queued || ok) to message
+        if (results.size >= expected) finishWithSummary()
+    }
+
+    private fun finishWithSummary() {
+        if (isFinishing) return
+        val message = when {
+            results.isEmpty() -> "Inkeep is still starting — try again"
+            results.size == 1 -> results[0].second
+            results.all { it.first } -> "Saved ${results.size} items to Inkeep"
+            else -> "${results.count { it.first }} of ${results.size} saved"
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        setResult(if (results.all { it.first }) RESULT_OK else RESULT_CANCELED)
         finish()
         overridePendingTransition(0, 0)
     }
 
-    private fun copyToCache(uri: Uri): Pair<String, String>? {
+    /** A media stream → a durable file. Only image and video MIME types are accepted. */
+    private fun copyToStorage(uri: Uri): Item? {
+        val mime = contentResolver.getType(uri) ?: guessMime(uri) ?: return null
+        if (!mime.startsWith("image/") && !mime.startsWith("video/")) return null
+        val dir = File(filesDir, "shared").apply { mkdirs() }
+        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: if (mime.startsWith("video/")) "mp4" else "bin"
+        val file = File(dir, "share-${System.currentTimeMillis()}-${(0..9999).random()}.$ext")
         return try {
-            val mime = contentResolver.getType(uri) ?: guessMime(uri) ?: "image/png"
-            val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "bin"
-            val file = File(cacheDir, "share-${System.currentTimeMillis()}-${(0..9999).random()}.$ext")
             contentResolver.openInputStream(uri)?.use { input -> FileOutputStream(file).use { output -> input.copyTo(output) } } ?: return null
-            file.absolutePath to mime
+            val name = queryDisplayName(uri)
+            val title = when {
+                mime.startsWith("video/") -> "Video"
+                name != null -> name
+                else -> "Image"
+            }
+            Item.Media(if (mime.startsWith("video/")) "video" else "image", file.absolutePath, mime, title)
         } catch (_: Exception) {
+            file.delete()
             null
         }
     }
 
-    private fun guessMime(uri: Uri): String? = MimeTypeMap.getSingleton().getMimeTypeFromExtension(uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase() ?: "")
+    private fun queryDisplayName(uri: Uri): String? = runCatching {
+        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull()
+
+    private fun guessMime(uri: Uri): String? =
+        MimeTypeMap.getSingleton().getMimeTypeFromExtension(uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase() ?: "")
+
+    companion object {
+        private const val MAX_WAIT_MS = 10_000L
+    }
 }
 
-/** Serialized as a Bundle to the main activity (see [MainActivity.EXTRA_SHARE_PAYLOADS]). */
-data class PendingSharePayload(val kind: String, val path: String? = null, val mimeType: String? = null, val text: String? = null) {
-    fun toBundle(): Bundle = Bundle().apply {
-        putString("kind", kind)
-        path?.let { putString("path", it) }
-        mimeType?.let { putString("mimeType", it) }
-        text?.let { putString("text", it) }
+/** One thing another app shared, after any stream was copied into app-private storage. */
+private sealed interface Item {
+    data class Text(val text: String) : Item
+    data class Media(val kind: String, val path: String, val mimeType: String, val title: String) : Item
+}
+
+/**
+ * Brings the Rust core up without showing the app. The core lives inside MainActivity's Tauri
+ * runtime, so when the process has no core yet (first launch after boot, after the OS reclaimed
+ * it) we start MainActivity in **headless** mode: it initialises the runtime and immediately goes
+ * away (see `MainActivity.EXTRA_HEADLESS`). The accessibility service normally keeps the process
+ * alive, so this is the uncommon path.
+ */
+object CoreBootstrap {
+    fun ensureCore(context: Context, onReady: () -> Unit) {
+        if (RustBridge.available()) {
+            onReady()
+            return
+        }
+        context.startActivity(
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_NO_HISTORY)
+                .putExtra(MainActivity.EXTRA_HEADLESS, true),
+        )
+        await(0, context, onReady)
+    }
+
+    private fun await(elapsed: Long, context: Context, onReady: () -> Unit) {
+        if (RustBridge.available()) {
+            onReady()
+            return
+        }
+        if (elapsed >= 10_000L) {
+            onReady() // let the caller fail with a clear message
+            return
+        }
+        Handler(Looper.getMainLooper()).postDelayed({ await(elapsed + 150, context, onReady) }, 150)
     }
 }
 

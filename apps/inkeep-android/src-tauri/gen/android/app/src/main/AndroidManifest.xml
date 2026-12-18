@@ -78,7 +78,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Android share target (text/URL and images). -->
+        <!-- Android share target: links, text, images and videos are saved to the default board in
+             the background; the app never opens (see ShareActivity). -->
         <activity
             android:name=".ShareActivity"
             android:exported="true"
@@ -91,11 +92,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/*" />
                 <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
 

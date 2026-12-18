@@ -33,6 +33,19 @@ object RustBridge {
     @JvmStatic
     external fun emit(event: String, payloadJson: String): Unit
 
+    /**
+     * Implemented in Rust. `kind`: "text" (classified as link or note), "image" or "video". For
+     * text pass `text`; for media pass `path` (+ `contentType`, `title`). Result via [complete].
+     */
+    @JvmStatic
+    external fun nativeSaveShared(id: Int, kind: String, text: String?, path: String?, contentType: String?, title: String?, boardId: String?): Unit
+
+    fun saveShared(kind: String, text: String?, path: String?, contentType: String?, title: String?, boardId: String?, done: (ok: Boolean, queued: Boolean, message: String) -> Unit) {
+        val id = synchronized(pending) { nextId++ }
+        synchronized(pending) { pending[id] = done }
+        nativeSaveShared(id, kind, text, path, contentType, title, boardId)
+    }
+
     private var pending: MutableMap<Int, (Boolean, Boolean, String) -> Unit> = mutableMapOf()
     private var nextId = 1
 

@@ -17,6 +17,7 @@ mod keystore;
 mod native;
 mod outbox;
 mod session;
+mod share;
 
 use base64::Engine;
 use tauri::Listener;

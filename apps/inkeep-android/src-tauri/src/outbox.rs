@@ -43,9 +43,14 @@ pub enum OutboxError {
 pub struct OutboxItem {
     pub id: String,
     pub created_at: u64,
-    /// Captured frame; absent for text-only items (future share-target queueing).
+    /// Media file type; `None` for text/link items.
     pub content_type: Option<String>,
     pub title: String,
+    /// Text payload: a URL (`is_link`) or a plain-text note.
+    #[serde(default)]
+    pub note: Option<String>,
+    #[serde(default)]
+    pub is_link: bool,
     pub board_id: Option<String>,
     pub board_name: Option<String>,
     pub attempts: u32,
@@ -137,6 +142,8 @@ pub fn enqueue_bytes(app: &tauri::AppHandle, bytes: &[u8], content_type: &str, t
         created_at: now_ms(),
         content_type: Some(content_type.to_string()),
         title,
+        note: None,
+        is_link: false,
         board_id,
         board_name,
         attempts: 0,
@@ -153,6 +160,53 @@ fn write_meta(dir: &Path, item: &OutboxItem) -> Result<(), OutboxError> {
     std::fs::write(&tmp, serde_json::to_vec_pretty(item)?) .map_err(|e| OutboxError::Io(e.to_string()))?;
     std::fs::rename(&tmp, dir.join("meta.json")).map_err(|e| OutboxError::Io(e.to_string()))?;
     Ok(())
+}
+
+/// Parks a shared link or note that could not be saved. No bytes to store, so no image file.
+pub fn enqueue_text(app: &tauri::AppHandle, text: &str, note: &str, is_link: bool, reason: &str) -> Result<OutboxItem, OutboxError> {
+    let root = root(app)?;
+    let id = format!("{}-{:04x}", now_ms(), rand_suffix());
+    let dir = item_dir(&root, &id);
+    std::fs::create_dir_all(&dir).map_err(|e| OutboxError::Io(e.to_string()))?;
+    let title = if is_link { format!("Link {}", chrono_like_now()) } else { format!("Note {}", chrono_like_now()) };
+    let payload = if is_link { text.to_string() } else { note.to_string() };
+    let item = OutboxItem {
+        id: id.clone(),
+        created_at: now_ms(),
+        content_type: None,
+        title,
+        note: Some(payload),
+        is_link,
+        board_id: None,
+        board_name: None,
+        attempts: 0,
+        last_error: Some(reason.to_string()),
+        next_attempt_at: 0,
+    };
+    write_meta(&dir, &item)?;
+    eprintln!("[outbox] queued {} {id}: {reason}", if is_link { "link" } else { "note" });
+    Ok(item)
+}
+
+fn chrono_like_now() -> String {
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    let (y, m, d) = civil_from_days(days);
+    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}", rem / 3600, (rem % 3600) / 60)
+}
+
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
 fn rand_suffix() -> u16 {
@@ -187,7 +241,20 @@ pub async fn flush_pass(app: &tauri::AppHandle, force: bool) -> Result<(usize, u
             continue;
         }
         if item.content_type.is_none() {
-            remaining += 1;
+            // Link / note from the share target.
+            match crate::share::flush_item(app, &item).await {
+                Ok(()) => {
+                    remove_item(&dir);
+                    sent += 1;
+                }
+                Err(reason) => {
+                    item.attempts += 1;
+                    item.last_error = Some(reason);
+                    item.next_attempt_at = now_ms() + BACKOFF[(item.attempts as usize).min(BACKOFF.len() - 1)].as_millis() as u64;
+                    let _ = write_meta(&dir, &item);
+                    remaining += 1;
+                }
+            }
             continue;
         }
         match upload(&client, &dir, &mut item).await {

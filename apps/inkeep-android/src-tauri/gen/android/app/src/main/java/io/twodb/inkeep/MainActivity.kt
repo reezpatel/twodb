@@ -16,7 +16,14 @@ import androidx.core.view.WindowInsetsCompat
  * this activity — including ColorOS's immediate post-install relaunch — shares the original id.
  */
 class MainActivity : TauriActivity() {
+    /** Started by [CoreBootstrap] just to bring the Rust core up; goes away as soon as it is ready. */
+    private var headless = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        headless = intent?.getBooleanExtra(EXTRA_HEADLESS, false) == true
+        // Before super.onCreate: Tauri's setup (and with it RustBridge.markReady → flushPendingToRust)
+        // runs inside it, and that is what dismisses a headless instance.
+        if (headless) headlessInstance = this
         enableEdgeToEdge()
         // Debug builds: expose the WebView to chrome://inspect / adb forward for on-device debugging.
         if (BuildConfig.DEBUG) android.webkit.WebView.setWebContentsDebuggingEnabled(true)
@@ -26,7 +33,6 @@ class MainActivity : TauriActivity() {
         super.onCreate(savedInstanceState)
         NativeBridge.install(applicationContext)
         SessionVault.install(applicationContext)
-        pendingShare = intent?.getParcelableArrayListExtra<Bundle>(EXTRA_SHARE_PAYLOADS) ?: pendingShare
         // Cold start through a deep link (`inkeep://auth` from the sign-in Custom Tab, `inkeep://capture`
         // from SnapKeyMap). Rust is not up yet, so park it; `RustBridge.markReady` flushes it.
         intent?.data?.let { pendingDeepLink = it.toString() }
@@ -69,7 +75,6 @@ class MainActivity : TauriActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.getParcelableArrayListExtra<Bundle>(EXTRA_SHARE_PAYLOADS)?.let { pendingShare = it }
         intent.data?.let { emitDeepLink(it.toString()) }
         flushPending()
     }
@@ -86,39 +91,36 @@ class MainActivity : TauriActivity() {
     }
 
     companion object {
-        const val EXTRA_SHARE_PAYLOADS = "io.twodb.inkeep.extra.SHARE_PAYLOADS"
+        /** Launch the activity only to initialise the core (share target on a cold process). */
+        const val EXTRA_HEADLESS = "io.twodb.inkeep.extra.HEADLESS"
         /** Tauri event name; must match `DEEP_LINK_EVENT` in src/lib/auth.ts. */
         const val DEEP_LINK_EVENT = "inkeep://deep-link"
         /** Must match wry's `WryActivity.ACTIVITY_ID_KEY` (`__wryActivityId`). */
         private const val WRY_ACTIVITY_ID = "__wryActivityId"
         /** Survive the brief window before the Rust core is ready. */
         @Volatile
-        var pendingShare: java.util.ArrayList<Bundle>? = null
-        @Volatile
         var pendingDeepLink: String? = null
 
         /**
-         * Hands anything parked before the core was ready to Rust. Static on purpose: the deep link
-         * and share payloads live in the process, not the activity, and this is called from
-         * `RustBridge.markReady` (the cold-start `onResume` runs before Tauri's setup hook, so
-         * nothing else would re-run it). Rust parks deep links natively until the WebView listens.
+         * Called from `RustBridge.markReady` (the cold-start `onResume` runs before Tauri's setup
+         * hook, so nothing else would). Hands a parked deep link to Rust, and dismisses an
+         * activity that was started headlessly to bootstrap the core for the share target.
          */
         fun flushPendingToRust() {
             if (!RustBridge.available()) return // retried on the next resume; the core sets up shortly
             pendingDeepLink?.let { pendingDeepLink = null; RustBridge.emit(DEEP_LINK_EVENT, it) }
-            val payloads = pendingShare ?: return
-            pendingShare = null
-            for (p in payloads) {
-                val kind = p.getString("kind") ?: continue
-                val json = org.json.JSONObject()
-                    .put("kind", kind)
-                    .put("path", p.getString("path") ?: org.json.JSONObject.NULL)
-                    .put("mimeType", p.getString("mimeType") ?: org.json.JSONObject.NULL)
-                    .put("text", p.getString("text") ?: org.json.JSONObject.NULL)
-                    .toString()
-                RustBridge.emit("inkeep://share", json)
+            headlessInstance?.let { activity ->
+                headlessInstance = null
+                activity.runOnUiThread {
+                    activity.setResult(RESULT_CANCELED)
+                    activity.finish()
+                    activity.overridePendingTransition(0, 0)
+                }
             }
         }
+
+        @Volatile
+        private var headlessInstance: MainActivity? = null
 
         private val processActivityId = java.util.concurrent.atomic.AtomicInteger(0)
 

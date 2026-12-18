@@ -32,19 +32,12 @@ interface AppState {
 }
 
 /**
- * Work handed to the UI by native entry points, consumed once by <ShareReceiver/>:
- * - `text`  — Android share sheet (url or arbitrary text) → pin on the default board
- * - `image` — Android share sheet (image) or a finished screenshot → image pin
- * - `capture` — SnapKeyMap opened `inkeep://capture` → run the native capture flow
+ * Work handed to the UI by a native entry point, consumed once by <ShareReceiver/>:
+ * - `capture` — SnapKeyMap opened `inkeep://capture` into the (warm) main activity → run the
+ *   native capture flow. (Share-sheet items are saved in the background by ShareActivity + Rust.)
  */
 export interface PendingShare {
-  kind: "text" | "image" | "capture";
-  text?: string;
-  /** Local file path (image), or a `content://` URI the native side already copied to cache. */
-  path?: string;
-  mimeType?: string;
-  /** Destination override (share target board picker); default board when absent. */
-  boardId?: string | null;
+  kind: "capture";
 }
 
 const Ctx = createContext<AppState | null>(null);
