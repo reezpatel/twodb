@@ -23,8 +23,6 @@ export function EngageSettings({
   const [password, setPassword] = useState("");
   const [imapHost, setImapHost] = useState("");
   const [imapPort, setImapPort] = useState(993);
-  const [oauth, setOauth] = useState<{ state: string } | null>(null);
-  const [callbackUrl, setCallbackUrl] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const run = async (operation: () => Promise<void>) => {
@@ -46,9 +44,8 @@ export function EngageSettings({
         onChanged();
       } else {
         const result = await client.startGoogle(spaceId, name);
-        setOauth({ state: result.state });
-        window.open(result.url, "_blank", "noopener,noreferrer");
-        setNotice("Complete Google sign-in, then paste the full callback URL below.");
+        setNotice("Opening Google sign-in. You will return to Engage automatically.");
+        window.location.assign(result.url);
       }
     });
   };
@@ -100,27 +97,6 @@ export function EngageSettings({
               {provider === "twodb" ? "Verify and connect" : "Sign in with Google"}
             </Button>
           </form>
-          {oauth ? (
-            <div className="mt-4 grid gap-3">
-              <Field label="Google callback URL">
-                <Input value={callbackUrl} onChange={(event) => setCallbackUrl(event.target.value)} placeholder="https://…?code=…&state=…" />
-              </Field>
-              <Button
-                disabled={busy || !callbackUrl}
-                onClick={() =>
-                  void run(async () => {
-                    await client.completeGoogle(oauth.state, callbackUrl);
-                    setOauth(null);
-                    setCallbackUrl("");
-                    setNotice("Gmail account connected.");
-                    onChanged();
-                  })
-                }
-              >
-                Complete Google connection
-              </Button>
-            </div>
-          ) : null}
           {error ? (
             <p role="alert" className="mt-4 text-destructive">
               {error}

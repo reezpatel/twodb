@@ -22,6 +22,11 @@ export function useEngage(host: ConsolePluginContext) {
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
   const lock = useRef(false);
+  useEffect(() => {
+    if (host.routePath?.replace(/\/+$/, "") === "/oauth/callback" || new URLSearchParams(window.location.search).get("google") === "connected")
+      setSettings(true);
+  }, [host.routePath]);
+
   const account = accounts.find((item) => item.id === accountId);
   const folder = folders.find((item) => item.id === folderId) ?? folders[0];
 

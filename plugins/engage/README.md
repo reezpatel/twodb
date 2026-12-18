@@ -16,7 +16,7 @@ Engage combines Space-scoped mail, calendar, and contacts in one Console plugin.
    - `https://www.googleapis.com/auth/calendar` (full Calendar access)
    - `https://www.googleapis.com/auth/contacts` (full Contacts access)
    - OpenID `openid` and `email` are also requested for verified account identity.
-3. Create a **Web application** OAuth client. Add an authorized redirect URI such as `https://console.example.com/engage/oauth/callback`. Engage currently uses manual callback completion: after Google redirects, copy the full URL from the browser into Engage Settings. The URI does not need a special Console backend route, but its origin and path must exactly match the configured value.
+3. Create a **Web application** OAuth client. Add an authorized redirect URI such as `https://console.example.com/engage/oauth/callback`. Engage completes the Console-hosted callback automatically and returns to Settings. The URI does not need a special Console backend route, but its origin and path must exactly match the configured value.
 4. As a Console superadmin, open **Engage → Settings → Google OAuth** and enter the client ID, client secret, and redirect URL. Saving uses Engage's **plugin-scoped Console secure store** under these exact names:
    - `google-client-id`
    - `google-client-secret`
