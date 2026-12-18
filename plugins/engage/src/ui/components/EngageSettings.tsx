@@ -90,7 +90,8 @@ export function EngageSettings({
               </>
             ) : (
               <p className="text-sm text-ink-muted">
-                Google sign-in requests read-only Gmail and Calendar access. Your Google password is never shared with TwoDB.
+                Google sign-in requests Gmail, Calendar, and Contacts access for current and future features. Engage currently makes no provider changes, and
+                your Google password is never shared with TwoDB.
               </p>
             )}
             <Button type="submit" disabled={busy || !spaceId}>

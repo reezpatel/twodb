@@ -12,7 +12,15 @@ export interface GoogleTokens {
   email: string;
   scope: string;
 }
-export const GOOGLE_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/calendar.readonly"];
+// Request full provider access now so future write features do not require another consent-screen change.
+// Engage currently uses only read API methods; these scopes do not enable writes by themselves.
+export const GOOGLE_SCOPES = [
+  "openid",
+  "email",
+  "https://mail.google.com/",
+  "https://www.googleapis.com/auth/calendar",
+  "https://www.googleapis.com/auth/contacts",
+];
 const ISSUER = new URL("https://accounts.google.com");
 const client = (config: GoogleOAuthConfig): oauth.Client => ({ client_id: config.clientId });
 let metadata: Promise<oauth.AuthorizationServer> | undefined;
@@ -61,7 +69,7 @@ export async function exchangeGoogleAuthorization(
   if (typeof tokens.access_token !== "string" || typeof tokens.refresh_token !== "string" || typeof email !== "string")
     throw new Error("Google did not return offline tokens and a verified email");
   const granted = new Set((tokens.scope ?? "").split(" ").filter(Boolean));
-  if (!GOOGLE_SCOPES.every((scope) => granted.has(scope))) throw new Error("Google did not grant all read-only Mail and Calendar scopes");
+  if (!GOOGLE_SCOPES.every((scope) => granted.has(scope))) throw new Error("Google did not grant all Mail, Calendar, and Contacts scopes");
   return {
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token,

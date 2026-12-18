@@ -56,7 +56,7 @@
     },
     {
       "method": "accounts.completeGoogleOAuth",
-      "description": "Complete Google OAuth from its callback URL and store encrypted read-only Gmail/Calendar tokens.",
+      "description": "Complete Google OAuth from its callback URL and store encrypted Gmail/Calendar/Contacts tokens. Current provider operations are read-only.",
       "example": { "state": "opaque-state", "callbackUrl": "https://console.example/engage/oauth/callback?code=...&state=..." }
     },
     {
