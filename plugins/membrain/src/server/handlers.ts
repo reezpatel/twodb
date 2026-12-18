@@ -30,10 +30,16 @@ const ensureSession = (body: Record<string, unknown>) =>
   });
 
 export const handlers = {
+  /** Never fails for a missing configuration: the UI shows what is left to do (primary Zia lives in Settings). */
   "zia.get": (input: unknown) =>
     Effect.gen(function* () {
-      const session = yield* ensureSession(asBody(input));
-      return yield* decode("sessions.get", { id: session.id });
+      const spaceId = yield* spaceOf(asBody(input));
+      const session = yield* decode("zia.session.ensure", { spaceId }).pipe(
+        Effect.map((value) => ({ ok: true as const, value: value as { id: string } })),
+        Effect.catchAll((e) => Effect.succeed({ ok: false as const, error: e.message })),
+      );
+      if (!session.ok) return { setupRequired: session.error };
+      return yield* decode("sessions.get", { id: session.value.id });
     }),
 
   "zia.send": (input: unknown) =>

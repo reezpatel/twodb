@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bot } from "lucide-react";
 import {
   Alert,
+  Button,
   ChatBubble,
   ChatThread,
   EmptyState,
@@ -64,6 +65,21 @@ export function ChatView({ client }: { client: Client }) {
       setSending(false);
     }
   };
+
+  if (session?.setupRequired)
+    return (
+      <EmptyState
+        size="fill"
+        icon={<Bot />}
+        title="Zia is not configured yet"
+        description={session.setupRequired}
+        action={
+          <Button variant="primary" onClick={() => client.openSettings()}>
+            Open settings
+          </Button>
+        }
+      />
+    );
 
   const messages = (session?.messages ?? []).filter((m) => (m.role === "user" || m.role === "assistant") && m.content.trim() && !m.meta?.system);
 

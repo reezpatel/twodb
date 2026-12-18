@@ -16,6 +16,8 @@ export interface ZiaSession {
   compacting: boolean;
   queue: Array<{ id?: string; message?: string }>;
   messages: Message[];
+  /** Set when Zia cannot start yet (no runner/model in Settings). */
+  setupRequired?: string;
 }
 export interface ZiaSettings {
   id: string;
@@ -57,6 +59,7 @@ export function createClient(context: ConsolePluginContext, spaceId: string) {
     open: () => context.call<ZiaSession>("zia.get", scope),
     send: (message: string) => context.call("zia.send", { ...scope, message }),
     stop: () => context.call("zia.stop", scope),
+    openSettings: () => context.navigate("/settings"),
     settings: () => context.call<ZiaSettings>("settings.get", {}),
     saveSettings: (patch: Partial<Pick<ZiaSettings, "instruction" | "model" | "runner" | "directory">>) => context.call<ZiaSettings>("settings.set", patch),
     options: () => context.call<{ models: ModelOption[]; runners: RunnerOption[]; errors?: { models: string | null; runners: string | null } }>("options.get", {}),
