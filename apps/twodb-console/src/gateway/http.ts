@@ -1,6 +1,6 @@
 import * as http from "node:http";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { Effect } from "effect";
+import { Cause, Effect, Exit } from "effect";
 import { HTTP_GATEWAY_PREFIX, HostError, matchHttpPath, httpPathParams, AuthHeaders, type HttpRoute, type PluginManifest } from "@twodb/plugin-protocol";
 import type { ConsoleDatabase } from "../db/schema.js";
 import type { ApiKeyRecord, ApiKeyService } from "./api-keys.js";
@@ -179,8 +179,13 @@ export async function registerPluginGateway(
       // fields so a client cannot smuggle a different id than the routed one.
       const pathParams = httpPathParams(route.path, path);
       if (Object.keys(pathParams).length) payload = { ...(typeof payload === "object" && payload !== null ? payload : {}), ...pathParams };
+      // `runPromiseExit` + squash: a typed plugin failure (HostError keeps its code) must reach the status mapping
+      // below as itself. `runPromise` rejects with Effect's FiberFailure wrapper, which hid every plugin-thrown
+      // `invalid_input`/`not_found` behind a 503 `plugin_unavailable`.
       try {
-        const value = await Effect.runPromise(registry.invoke(pluginId, invocation, route.rpc!, payload));
+        const exit = await Effect.runPromiseExit(registry.invoke(pluginId, invocation, route.rpc!, payload));
+        if (Exit.isFailure(exit)) throw Cause.squash(exit.cause);
+        const value = exit.value;
         reply.header("cache-control", "no-store");
         if (route.response === "envelope") {
           const envelope = value as { status?: number; contentType?: string; body?: unknown };
