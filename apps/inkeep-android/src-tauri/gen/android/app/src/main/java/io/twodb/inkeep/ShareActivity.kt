@@ -18,8 +18,9 @@ import java.io.FileOutputStream
  * sheet closes, a toast says where it went, and the user stays in the app they shared from.
  *
  * Flow: streams are copied into app-private storage (the granted `content://` URI dies with this
- * activity), then each item is handed to the Rust core (`RustBridge.saveShared`), which pins it
- * through the gateway or parks it in the outbox when offline. If the core is not running yet it is
+ * activity), then each item is handed to the Rust core (`RustBridge.saveShared`, or
+ * `RustBridge.saveSharedMedia` for a multi-select, which becomes one pin with several assets), which
+ * pins it through the gateway or parks it in the outbox when offline. If the core is not running yet it is
  * brought up headlessly (see [CoreBootstrap]); the core owns the file from then on.
  */
 class ShareActivity : Activity() {
@@ -59,9 +60,15 @@ class ShareActivity : Activity() {
             overridePendingTransition(0, 0)
             return
         }
-        expected = items.size
+        // Several media items from one share (Gallery multi-select) become ONE pin with a carousel;
+        // anything else (text, a single image) is saved on its own.
+        val media = items.filterIsInstance<Item.Media>()
+        val singles = if (media.size > 1) items.filterNot { it is Item.Media } else items
+        val batches = if (media.size > 1) listOf(media) else emptyList()
+        expected = singles.size + batches.size
         CoreBootstrap.ensureCore(this) {
-            for (item in items) save(item)
+            for (item in singles) save(item)
+            for (batch in batches) saveBatch(batch)
         }
         // Safety net: never leave the share sheet hanging if the core takes too long to come up.
         handler.postDelayed({ if (!isFinishing) finishWithSummary() }, MAX_WAIT_MS + 4_000)
@@ -72,6 +79,18 @@ class ShareActivity : Activity() {
             is Item.Text -> RustBridge.saveShared("text", item.text, null, null, null, CaptureEncoding.nowLabel(), ::done)
             is Item.Media -> RustBridge.saveShared(item.kind, null, item.path, item.mimeType, item.title, null, ::done)
         }
+    }
+
+    /** One pin for the whole set; the title counts the assets ("3 photos"). */
+    private fun saveBatch(batch: List<Item.Media>) {
+        val photos = batch.count { it.kind == "image" }
+        val videos = batch.count { it.kind == "video" }
+        val title = when {
+            videos == 0 -> "$photos photo" + if (photos == 1) "" else "s"
+            photos == 0 -> "$videos video" + if (videos == 1) "" else "s"
+            else -> "$photos photos · $videos videos"
+        }
+        RustBridge.saveSharedMedia(batch.map { it.path }, batch.map { it.mimeType }, title, ::done)
     }
 
     private fun done(ok: Boolean, queued: Boolean, message: String) {

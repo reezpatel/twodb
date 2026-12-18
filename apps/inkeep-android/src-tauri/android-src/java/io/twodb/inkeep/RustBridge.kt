@@ -1,5 +1,7 @@
 package io.twodb.inkeep
 
+import org.json.JSONArray
+
 /**
  * Entry points exported by the Rust core (`src-tauri/src/native.rs`), available once Tauri's setup
  * hook has run. Kotlin calls [nativeCapturePin] which runs the upload on a Rust async task and
@@ -44,6 +46,19 @@ object RustBridge {
         val id = synchronized(pending) { nextId++ }
         synchronized(pending) { pending[id] = done }
         nativeSaveShared(id, kind, text, path, contentType, title, boardId)
+    }
+
+    /**
+     * Implemented in Rust. Several media files → ONE pin (Gallery multi-share). `paths` and
+     * `contentTypes` are parallel; `title` names the pin. Result via [complete].
+     */
+    @JvmStatic
+    external fun nativeSaveSharedMedia(id: Int, pathsJson: String, contentTypesJson: String, title: String): Unit
+
+    fun saveSharedMedia(paths: List<String>, contentTypes: List<String>, title: String, done: (ok: Boolean, queued: Boolean, message: String) -> Unit) {
+        val id = synchronized(pending) { nextId++ }
+        synchronized(pending) { pending[id] = done }
+        nativeSaveSharedMedia(id, JSONArray(paths).toString(), JSONArray(contentTypes).toString(), title)
     }
 
     private var pending: MutableMap<Int, (Boolean, Boolean, String) -> Unit> = mutableMapOf()

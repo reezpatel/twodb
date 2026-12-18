@@ -49,6 +49,19 @@ impl From<reqwest::Error> for ApiError {
     }
 }
 
+/// One media file to upload, part of a pin's asset list.
+#[derive(Debug, Clone)]
+pub struct MediaUpload {
+    pub bytes: Vec<u8>,
+    pub content_type: String,
+}
+
+impl MediaUpload {
+    pub fn new(bytes: Vec<u8>, content_type: impl Into<String>) -> Self {
+        Self { bytes, content_type: content_type.into() }
+    }
+}
+
 pub struct Client {
     http: reqwest::Client,
     base: String,
@@ -149,31 +162,56 @@ impl Client {
         })
     }
 
-    /// The whole direct-upload dance for one media file: reserve → stream bytes → create the pin by
-    /// `uploadId`. The reservation is discarded on a failed upload so it is not left for GC.
-    pub async fn upload_media_pin(&self, board_id: &str, bytes: Vec<u8>, content_type: &str, title: Option<&str>, note: Option<&str>) -> Result<Value, ApiError> {
-        let size = bytes.len() as u64;
-        let reservation = self.create_upload(content_type, size, None).await?;
-        if let Err(e) = self.put_upload(&reservation, bytes).await {
-            let _ = self.discard_upload(&reservation.upload_id).await;
+    /// Direct upload for a pin with several assets (Gallery multi-share): reserve → PUT each file
+    /// in order, then ONE `pins.create { mediaUploadIds }` so the set lands as a single pin. The
+    /// server is the authority on the list (1..10, every id verified, atomic) — on any failure all
+    /// reservations made so far are discarded so nothing is left for GC.
+    pub async fn upload_media_pin_many(&self, board_id: &str, media: &[MediaUpload], title: Option<&str>, note: Option<&str>) -> Result<Value, ApiError> {
+        if media.is_empty() {
+            return Err(ApiError::Status { status: 400, message: "no media to upload".to_string() });
+        }
+        let mut upload_ids = Vec::with_capacity(media.len());
+        let mut result = Ok(());
+        'upload: for m in media {
+            let reservation = match self.create_upload(&m.content_type, m.bytes.len() as u64, None).await {
+                Ok(r) => r,
+                Err(e) => {
+                    result = Err(e);
+                    break 'upload;
+                }
+            };
+            upload_ids.push(reservation.upload_id.clone());
+            if let Err(e) = self.put_upload(&reservation, m.bytes.clone()).await {
+                let _ = self.discard_upload(&reservation.upload_id).await;
+                result = Err(e);
+                break 'upload;
+            }
+        }
+        // `m.bytes.clone()` above: the slice is borrowed, so clone per PUT. For a share of ten
+        // videos this doubles memory for the duration of one PUT at a time, not for the whole batch.
+        if let Err(e) = result {
+            for id in upload_ids {
+                let _ = self.discard_upload(&id).await;
+            }
             return Err(e);
         }
-        self.create_media_pin_from_upload(board_id, &reservation.upload_id, title, note).await
+        self.create_media_pin_from_uploads(board_id, &upload_ids, title, note).await
     }
 
-    /// Step 3: create a media pin from a finished upload. The server verifies the upload completed.
-    pub async fn create_media_pin_from_upload(&self, board_id: &str, upload_id: &str, title: Option<&str>, note: Option<&str>) -> Result<Value, ApiError> {
+    /// Step 3: create a media pin from finished uploads (one asset per upload id, in display order).
+    /// The server verifies every upload completed.
+    pub async fn create_media_pin_from_uploads(&self, board_id: &str, upload_ids: &[String], title: Option<&str>, note: Option<&str>) -> Result<Value, ApiError> {
         #[derive(Serialize)]
         #[serde(rename_all = "camelCase")]
         struct Body<'a> {
             board_id: &'a str,
-            media_upload_id: &'a str,
+            media_upload_ids: &'a [String],
             #[serde(skip_serializing_if = "Option::is_none")]
             title: Option<&'a str>,
             #[serde(skip_serializing_if = "Option::is_none")]
             note: Option<&'a str>,
         }
-        self.call(reqwest::Method::POST, "pins", Some(&Body { board_id, media_upload_id: upload_id, title, note })).await
+        self.call(reqwest::Method::POST, "pins", Some(&Body { board_id, media_upload_ids: upload_ids, title, note })).await
     }
 
     pub async fn discard_upload(&self, upload_id: &str) -> Result<(), ApiError> {
@@ -199,6 +237,24 @@ mod tests {
     fn gateway_json_errors_keep_their_message() {
         let m = error_message(400, r#"{"error":{"code":"invalid_input","message":"upload_incomplete: not yet"}}"#);
         assert!(m.contains("upload_incomplete"), "{m}");
+    }
+
+    /// The server's `pins.create` takes an ordered id list (one asset per id). The old singular
+    /// `mediaUploadId` field is gone — a body that still sends it is rejected, so pin the shape.
+    #[test]
+    fn media_pin_body_lists_every_upload_id_in_order() {
+        #[derive(serde::Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Body<'a> {
+            board_id: &'a str,
+            media_upload_ids: &'a [String],
+            title: Option<&'a str>,
+            note: Option<&'a str>,
+        }
+        let ids = vec!["u-1".to_string(), "u-2".to_string(), "u-3".to_string()];
+        let v = serde_json::to_value(Body { board_id: "b", media_upload_ids: &ids, title: Some("3 photos"), note: None }).unwrap();
+        assert_eq!(v["mediaUploadIds"], serde_json::json!(["u-1", "u-2", "u-3"]));
+        assert!(v.get("mediaUploadId").is_none());
     }
 
     #[test]

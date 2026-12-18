@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Textarea, MenuButton } from "@twodb/blocks";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Textarea, MenuButton, MediaCarousel } from "@twodb/blocks";
 import { ExternalLink, RefreshCw, Trash2 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import { api, ApiError } from "../lib/client";
 import type { Pin } from "../lib/types";
 import { useApp } from "../state/AppProvider";
-import { usePinArt } from "../hooks/useInkeep";
+import { usePinArt, pinSlides } from "../hooks/useInkeep";
 
 interface Props {
   pin: Pin | null;
@@ -34,8 +34,8 @@ export function PinDetailDialog({ pin, onClose, onChanged }: Props) {
     }
   }, [pin?.id]);
 
-  const hero = usePinArt(pin ?? dummy, pin?.hasMedia ? "media" : "image");
   const favicon = usePinArt(pin ?? dummy, "favicon");
+  const slides = pinSlides(pin ?? dummy);
 
   if (!pin) return null;
 
@@ -102,13 +102,7 @@ export function PinDetailDialog({ pin, onClose, onChanged }: Props) {
 
         {!editing ? (
           <div className="flex flex-col gap-4">
-            {hero ? (
-              pin.hasMedia && (pin.mediaContentType?.startsWith("video/") ?? false) ? (
-                <video src={hero} controls className="max-h-[50vh] w-full rounded-md" />
-              ) : (
-                <img src={hero} alt="" className="max-h-[50vh] w-full rounded-md object-contain" />
-              )
-            ) : null}
+            {slides.length > 0 ? <MediaCarousel items={slides} size="lg" label={pin.title ?? "Pin"} className="rounded-md" /> : null}
             {pin.description ? <p className="text-sm leading-relaxed text-ink">{pin.description}</p> : null}
             {pin.note ? (
               <div className="rounded-md border border-outline p-3 text-sm">
@@ -194,6 +188,7 @@ const dummy: Pin = {
   hasMedia: false,
   mediaContentType: null,
   mediaUrl: null,
+  assets: [],
   imageUrl: null,
   faviconUrl: null,
   heroKind: null,

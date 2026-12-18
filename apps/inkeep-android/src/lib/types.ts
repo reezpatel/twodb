@@ -15,6 +15,15 @@ export interface Board {
 
 export type PinStatus = "pending" | "ok" | "error";
 
+/** One uploaded asset of a pin (image incl. GIF, or video) with its short-lived presigned GET. */
+export interface PinAsset {
+  id: string;
+  contentType: string;
+  kind: "image" | "video";
+  size: number;
+  url: string | null;
+}
+
 export interface Pin {
   id: string;
   boardId: string;
@@ -35,6 +44,8 @@ export interface Pin {
   mediaUrl: string | null;
   imageUrl: string | null;
   faviconUrl: string | null;
+  /** Every uploaded asset in display order (shown as a carousel); mediaUrl mirrors assets[0]. */
+  assets: PinAsset[];
   heroKind: "image" | "video" | null;
   heroContentType: string | null;
   tags: string[];

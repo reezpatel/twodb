@@ -16,7 +16,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager};
 
 use serde::{Deserialize, Serialize};
-use crate::api::{ApiError, Client};
+use crate::api::{ApiError, Client, MediaUpload};
 use crate::session;
 
 /// Per-item backoff: `attempts` → delay before the next try (capped at the last entry).
@@ -57,6 +57,20 @@ pub struct OutboxItem {
     pub last_error: Option<String>,
     /// Unix ms after which the next attempt is allowed (backoff).
     pub next_attempt_at: u64,
+    /// The remaining assets of a multi-asset pin, after the first one (`asset-2.<ext>`, …). The
+    /// first asset is always `image.<ext>` with `content_type`, so single-asset items written by
+    /// older builds need no migration. Flush sends all of them as ONE pin.
+    #[serde(default)]
+    pub extra_assets: Vec<OutboxAsset>,
+}
+
+/// An additional asset of a multi-asset outbox item (position ≥ 2).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutboxAsset {
+    /// File name inside the item directory, e.g. `asset-2.mp4`.
+    pub file: String,
+    pub content_type: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -123,24 +137,55 @@ pub fn status(app: &tauri::AppHandle) -> OutboxStatus {
     }
 }
 
-/// Stores `bytes` as a new outbox item. `meta.json` is written last so a half-written item (crash
-/// mid-write) is ignored on the next pass.
-pub fn enqueue_bytes(app: &tauri::AppHandle, bytes: &[u8], content_type: &str, title: String, board_id: Option<String>, board_name: Option<String>, reason: &str) -> Result<OutboxItem, OutboxError> {
+fn ext_of(content_type: &str) -> &'static str {
+    match content_type.split(';').next().unwrap_or("").trim() {
+        "image/jpeg" => "jpg",
+        "image/webp" => "webp",
+        "image/gif" => "gif",
+        "video/mp4" => "mp4",
+        "video/webm" => "webm",
+        "video/quicktime" => "mov",
+        "video/3gpp" => "3gp",
+        _ => "png",
+    }
+}
+
+/// Stores media as a new outbox item (`image.<ext>` first; `asset-2.<ext>` … for a multi-asset pin,
+/// so a Gallery multi-share parked offline still lands as ONE pin when it is flushed). `meta.json`
+/// is written last so a half-written item (crash mid-write) is ignored on the next pass.
+#[allow(clippy::too_many_arguments)]
+pub fn enqueue_media(
+    app: &tauri::AppHandle,
+    first: &[u8],
+    first_content_type: &str,
+    extra: &[(Vec<u8>, String)],
+    title: String,
+    board_id: Option<String>,
+    board_name: Option<String>,
+    reason: &str,
+) -> Result<OutboxItem, OutboxError> {
     let root = root(app)?;
     let id = format!("{}-{:04x}", now_ms(), rand_suffix());
     let dir = item_dir(&root, &id);
     std::fs::create_dir_all(&dir).map_err(|e| OutboxError::Io(e.to_string()))?;
-    let ext = match content_type.split(';').next().unwrap_or("").trim() {
-        "image/jpeg" => "jpg",
-        "image/webp" => "webp",
-        _ => "png",
-    };
-    let target = dir.join(format!("image.{ext}"));
-    std::fs::write(&target, bytes).map_err(|e| OutboxError::Io(e.to_string()))?;
+    let target = dir.join(format!("image.{}", ext_of(first_content_type)));
+    if let Err(e) = std::fs::write(&target, first) {
+        let _ = std::fs::remove_dir_all(&dir);
+        return Err(OutboxError::Io(e.to_string()));
+    }
+    let mut extra_assets = Vec::with_capacity(extra.len());
+    for (i, (bytes, content_type)) in extra.iter().enumerate() {
+        let file = format!("asset-{}.{}", i + 2, ext_of(content_type));
+        if let Err(e) = std::fs::write(dir.join(&file), bytes) {
+            let _ = std::fs::remove_dir_all(&dir);
+            return Err(OutboxError::Io(e.to_string()));
+        }
+        extra_assets.push(OutboxAsset { file, content_type: content_type.clone() });
+    }
     let item = OutboxItem {
         id: id.clone(),
         created_at: now_ms(),
-        content_type: Some(content_type.to_string()),
+        content_type: Some(first_content_type.to_string()),
         title,
         note: None,
         is_link: false,
@@ -149,9 +194,13 @@ pub fn enqueue_bytes(app: &tauri::AppHandle, bytes: &[u8], content_type: &str, t
         attempts: 0,
         last_error: Some(reason.to_string()),
         next_attempt_at: 0,
+        extra_assets,
     };
-    write_meta(&dir, &item)?;
-    eprintln!("[outbox] queued {id}: {reason}");
+    if let Err(e) = write_meta(&dir, &item) {
+        let _ = std::fs::remove_dir_all(&dir);
+        return Err(e);
+    }
+    eprintln!("[outbox] queued {id} ({} assets): {reason}", extra.len() + 1);
     Ok(item)
 }
 
@@ -184,6 +233,7 @@ pub fn enqueue_text(app: &tauri::AppHandle, text: &str, note: &str, is_link: boo
         attempts: 0,
         last_error: Some(reason.to_string()),
         next_attempt_at: 0,
+        extra_assets: Vec::new(),
     };
     write_meta(&dir, &item)?;
     eprintln!("[outbox] queued {} {id}: {reason}", if is_link { "link" } else { "note" });
@@ -301,16 +351,13 @@ enum Stop {
 
 async fn upload(client: &Client, dir: &Path, item: &mut OutboxItem) -> Result<(), Stop> {
     let Some(content_type) = item.content_type.clone() else { return Err(Stop::Fatal("no content".into())) };
-    let ext = match content_type.split(';').next().unwrap_or("").trim() {
-        "image/jpeg" => "jpg",
-        "image/webp" => "webp",
-        _ => "png",
-    };
-    let path = dir.join(format!("image.{ext}"));
-    let bytes = match tokio::fs::read(&path).await {
-        Ok(b) => b,
-        Err(e) => return Err(Stop::Fatal(format!("image missing: {e}"))),
-    };
+    let path = dir.join(format!("image.{}", ext_of(&content_type)));
+    let mut media = vec![MediaUpload::new(read_asset(dir, &path).await?, content_type)];
+    // A multi-asset item carries its other files next to the first one; a missing one is fatal for
+    // the whole pin (the server would reject a partial list anyway, and the user can see it).
+    for asset in &item.extra_assets {
+        media.push(MediaUpload::new(read_asset(dir, &dir.join(&asset.file)).await?, asset.content_type.clone()));
+    }
 
     // Resolve the board lazily so a queued item still lands correctly if it was captured with no
     // session (default board looked up at send time, like the live path).
@@ -327,9 +374,16 @@ async fn upload(client: &Client, dir: &Path, item: &mut OutboxItem) -> Result<()
             Err(e) => return Err(Stop::Retry(e.to_string())),
         },
     };
-    match client.upload_media_pin(&board_id, bytes, &content_type, Some(&item.title), None).await {
+    match client.upload_media_pin_many(&board_id, &media, Some(&item.title), None).await {
         Ok(_) => Ok(()),
         Err(e) => Err(stop_of(e)),
+    }
+}
+
+async fn read_asset(dir: &Path, path: &Path) -> Result<Vec<u8>, Stop> {
+    match tokio::fs::read(path).await {
+        Ok(b) => Ok(b),
+        Err(e) => Err(Stop::Fatal(format!("{} missing: {e}", path.strip_prefix(dir).unwrap_or(path).display()))),
     }
 }
 

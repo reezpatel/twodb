@@ -83,9 +83,20 @@ pub async fn pin_screenshot(app: tauri::AppHandle, path: &str, content_type: &st
 /// Any media file (screenshot, shared image, shared video) → pin on the default (or given) board,
 /// parked in the outbox if it cannot be sent now. The file is removed once its bytes are read.
 pub async fn pin_media(app: &tauri::AppHandle, path: &str, content_type: &str, title: &str, board_id: Option<String>) -> Result<CaptureOutcome, CaptureError> {
-    // Read first: whatever happens next, the bytes are safe in memory and the temp file can go.
-    let bytes = tokio::fs::read(Path::new(path)).await.map_err(|e| CaptureError::Io(e.to_string()))?;
-    let _ = tokio::fs::remove_file(Path::new(path)).await;
+    pin_media_many(app, &[(path.to_string(), content_type.to_string())], title, board_id).await
+}
+
+/// One or more media files → ONE pin on the default (or given) board (Gallery multi-share), parked
+/// in the outbox if it cannot be sent now. Every file is removed once its bytes are read; the whole
+/// set is read first so nothing is half-kept.
+pub async fn pin_media_many(app: &tauri::AppHandle, files: &[(String, String)], title: &str, board_id: Option<String>) -> Result<CaptureOutcome, CaptureError> {
+    // Read first: whatever happens next, the bytes are safe in memory and the temp files can go.
+    let mut media = Vec::with_capacity(files.len());
+    for (path, content_type) in files {
+        let bytes = tokio::fs::read(Path::new(path)).await.map_err(|e| CaptureError::Io(format!("{}: {e}", Path::new(path).file_name().and_then(|n| n.to_str()).unwrap_or(path))))?;
+        let _ = tokio::fs::remove_file(Path::new(path)).await;
+        media.push((bytes, content_type.clone()));
+    }
 
     // Everything below can fail for reasons that resolve on their own (offline, server hiccup,
     // not signed in yet). In those cases the frame goes to the outbox instead of being lost.
@@ -99,7 +110,8 @@ pub async fn pin_media(app: &tauri::AppHandle, path: &str, content_type: &str, t
             Some(id) => (id.clone(), String::new()),
             None => default_board(&client).await?,
         };
-        let pin = client.upload_media_pin(&board_id, bytes.clone(), content_type, Some(title), None).await?;
+        let uploads: Vec<crate::api::MediaUpload> = media.iter().map(|(bytes, ct)| crate::api::MediaUpload::new(bytes.clone(), ct.clone())).collect();
+        let pin = client.upload_media_pin_many(&board_id, &uploads, Some(title), None).await?;
         let pin_id = pin.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
         let board_name = if board_name.is_empty() { board_name_of(&client, &board_id).await } else { board_name };
         Ok::<_, CaptureError>(CaptureOutcome::Sent { pin_id, board_id, board_name })
@@ -110,7 +122,9 @@ pub async fn pin_media(app: &tauri::AppHandle, path: &str, content_type: &str, t
         Ok(out) => Ok(out),
         Err(err) => {
             let reason = err.reason();
-            match crate::outbox::enqueue_bytes(&app, &bytes, content_type, title.to_string(), board_id.clone(), None, &reason) {
+            let (first, first_ct) = &media[0];
+            let extra: Vec<(Vec<u8>, String)> = media[1..].iter().map(|(b, c)| (b.clone(), c.clone())).collect();
+            match crate::outbox::enqueue_media(&app, first, first_ct, &extra, title.to_string(), board_id.clone(), None, &reason) {
                 Ok(_) => {
                     let pending = crate::outbox::status(&app).pending;
                     let _ = app.emit("inkeep://outbox", crate::outbox::status(&app));

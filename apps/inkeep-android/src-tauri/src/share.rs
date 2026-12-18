@@ -21,7 +21,13 @@ pub enum Shared {
     Text { text: String, stamp: String },
     /// A media file on disk (image/* or video/*).
     Media { path: String, content_type: String, title: String },
+    /// Several media files (Gallery multi-share) → ONE pin with a carousel. Capped by the server at
+    /// `MAX_ASSETS_PER_PIN`; larger shares are split into consecutive pins.
+    MediaBatch { files: Vec<(String, String)>, title: String },
 }
+
+/// The server refuses more assets than this on one pin (`pins.create`).
+pub const MAX_ASSETS_PER_PIN: usize = 10;
 
 /// `stamp` is the local-time label Kotlin formats ("" → UTC fallback for the note title).
 pub fn classify_with_stamp(text: &str, stamp: &str) -> Shared {
@@ -49,7 +55,21 @@ pub async fn save(app: tauri::AppHandle, shared: Shared) -> Result<CaptureOutcom
         Shared::Link { url, note } => save_link(&app, &url, note.as_deref()).await,
         Shared::Text { text, stamp } => save_text(&app, &text, &stamp).await,
         Shared::Media { path, content_type, title } => capture::pin_media(&app, &path, &content_type, &title, None).await,
+        Shared::MediaBatch { files, title } => save_media_many(&app, files, &title).await,
     }
+}
+
+/// One pin per chunk of [`MAX_ASSETS_PER_PIN`] files. Reports the first chunk's outcome (the toast
+/// is one line; every chunk of the same share fails or queues for the same reasons).
+pub async fn save_media_many(app: &tauri::AppHandle, files: Vec<(String, String)>, title: &str) -> Result<CaptureOutcome, CaptureError> {
+    let mut first: Option<Result<CaptureOutcome, CaptureError>> = None;
+    for chunk in files.chunks(MAX_ASSETS_PER_PIN) {
+        let outcome = capture::pin_media_many(app, chunk, title, None).await;
+        if first.is_none() {
+            first = Some(outcome);
+        }
+    }
+    first.unwrap_or_else(|| Err(CaptureError::Io("nothing to save".to_string())))
 }
 
 async fn client(app: &tauri::AppHandle) -> Result<Client, CaptureError> {

@@ -276,6 +276,49 @@ pub extern "system" fn Java_io_twodb_inkeep_RustBridge_nativeSaveShared(mut env:
     });
 }
 
+/// `Java_io_twodb_inkeep_RustBridge_nativeSaveSharedMedia(id, pathsJson, contentTypesJson, title)`
+/// — Gallery multi-share: several media files → ONE pin (`share::Shared::MediaBatch`). The arrays are
+/// parallel (`paths[i]` has `contentTypes[i]`); reports like the other share paths.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_io_twodb_inkeep_RustBridge_nativeSaveSharedMedia(mut env: JNIEnv, _class: JObject, id: jint, paths: JString, content_types: JString, title: JString) {
+    use super::share::{self, Shared};
+    let paths = platform::opt_string(&mut env, &paths).unwrap_or_default();
+    let content_types = platform::opt_string(&mut env, &content_types).unwrap_or_default();
+    let title = platform::opt_string(&mut env, &title).unwrap_or_default();
+
+    let files: Vec<(String, String)> = match (serde_json::from_str::<Vec<String>>(&paths), serde_json::from_str::<Vec<String>>(&content_types)) {
+        (Ok(p), Ok(c)) if !p.is_empty() && p.len() == c.len() => p.into_iter().zip(c).collect(),
+        (p, c) => {
+            let m = format!("could not read the shared files ({:?}/{:?})", p.as_ref().map(Vec::len), c.as_ref().map(Vec::len));
+            eprintln!("[share] {m}");
+            let _ = platform::complete(id, "error", &m);
+            return;
+        }
+    };
+    let shared = Shared::MediaBatch { files, title };
+    let Some(app) = APP.get() else {
+        let _ = platform::complete(id, "error", "Inkeep is not ready yet");
+        return;
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let (status, message) = match share::save(app, shared).await {
+            Ok(out) => {
+                let m = out.summary();
+                eprintln!("[share] {} {}", if out.is_sent() { "sent" } else { "queued" }, m);
+                (if out.is_sent() { "sent" } else { "queued" }, m)
+            }
+            Err(e) => {
+                let m = e.reason();
+                eprintln!("[share] error {m}");
+                ("error", m)
+            }
+        };
+        let _ = platform::complete(id, status, &message);
+    });
+}
+
 /// `Java_io_twodb_inkeep_RustBridge_emit(event, payloadJson)` — forward a Kotlin-side event to the WebView.
 #[cfg(target_os = "android")]
 #[no_mangle]

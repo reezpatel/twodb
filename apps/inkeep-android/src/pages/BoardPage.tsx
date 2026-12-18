@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Card, Chip, EmptyState, FormDialog, Input, PageToolbar, Textarea, Button, Badge } from "@twodb/blocks";
+import { Card, Chip, EmptyState, FormDialog, Input, PageToolbar, Textarea, Button, Badge, MediaCarousel } from "@twodb/blocks";
 import { useApp } from "../state/AppProvider";
-import { usePins, usePinArt } from "../hooks/useInkeep";
+import { usePins, usePinArt, pinSlides } from "../hooks/useInkeep";
 import { PinDetailDialog } from "./PinDetailDialog";
 import { api, ApiError } from "../lib/client";
 import type { MetadataPreview, Pin } from "../lib/types";
@@ -66,12 +66,12 @@ function TagBar({ boardId, active, onChange }: { boardId: string; active: string
 }
 
 function PinCard({ pin, onOpen }: { pin: Pin; onOpen: () => void }) {
-  const media = usePinArt(pin, pin.hasMedia ? "media" : "image");
   const favicon = usePinArt(pin, "favicon");
+  const slides = pinSlides(pin);
   return (
     <Card className="cursor-pointer overflow-hidden active:opacity-80" onClick={onOpen}>
       <div className="relative aspect-[3/4] w-full bg-stone">
-        {media ? <img src={media} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center p-3 text-center text-sm text-ink-muted">{pin.title ?? pin.url ?? "Pin"}</div>}
+        {slides.length > 0 ? <MediaCarousel items={slides} size="sm" label={pin.title ?? "Pin"} className="h-full" stopClickPropagation /> : <div className="flex h-full items-center justify-center p-3 text-center text-sm text-ink-muted">{pin.title ?? pin.url ?? "Pin"}</div>}
         {pin.status === "pending" ? <Badge className="absolute left-2 top-2" tone="warning">Saving…</Badge> : null}
         {pin.status === "error" ? <Badge className="absolute left-2 top-2" tone="danger">Failed</Badge> : null}
       </div>
