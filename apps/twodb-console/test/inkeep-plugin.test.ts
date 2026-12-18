@@ -290,8 +290,49 @@ describe("Inkeep Effect plugin", { skip: !enabled }, () => {
       });
       assert.equal(missing.status, 404, "a pin with no image must 404 (fetch failed for the bad URL)");
 
-      // --- external extension transport: real gateway + API keys --------------------------------
+      // --- presigned direct upload: reserve → PUT straight to object storage → attach by uploadId ----
+      // The plugin never sees the bytes; it verifies the object (exact key, size, type) before attaching.
       const gateway = async (key: string, route: string, body?: unknown, method = body === undefined ? "GET" : "POST") => request(`/apps/${pluginId}${route}`, { token: key, body, method });
+      const uploadBytes = Buffer.from(`presigned-media-${crypto.randomUUID()}`);
+      const reservation = await gateway(apiKey.body.key, "/uploads", { contentType: "image/png", size: uploadBytes.length });
+      assert.equal(reservation.status, 200, JSON.stringify(reservation.body));
+      assert.match(reservation.body.uploadUrl, /^https?:\/\//, "reservation carries a presigned PUT url");
+      assert.equal(reservation.body.headers["content-type"], "image/png", "the PUT must send the signed content type");
+      assert.equal(reservation.body.size, uploadBytes.length);
+
+      // Attaching before the PUT lands must fail — `pending` is not proof the object exists.
+      const premature = await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadId: reservation.body.uploadId, title: "premature" });
+      // Plugin-thrown typed failures must keep their code through the API-key gateway (a 5xx here would make
+      // the Android outbox retry a request that can never succeed).
+      assert.equal(premature.status, 400, JSON.stringify(premature.body));
+      assert.equal(premature.body.error.code, "invalid_input");
+      assert.match(premature.body.error.message, /upload_incomplete/);
+      assert.equal((await gateway(apiKey.body.key, "/pins", { boardId: board.id })).status, 400, "plugin invalid_input → 400");
+      assert.equal((await gateway(apiKey.body.key, "/pins/does-not-exist")).status, 404, "plugin not_found → 404");
+
+      // The signed PUT carries no API key: exactly what a phone will do.
+      const put = await fetch(reservation.body.uploadUrl, { method: "PUT", headers: reservation.body.headers, body: uploadBytes });
+      assert.equal(put.status, 200, `presigned PUT: ${put.status} ${await put.text().catch(() => "")}`);
+
+      const directPin = await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadId: reservation.body.uploadId, title: "Direct pin" });
+      assert.equal(directPin.status, 200, JSON.stringify(directPin.body));
+      assert.equal(directPin.body.hasMedia, true);
+      assert.match(directPin.body.mediaUrl, /^https?:\/\//, "pin DTO carries a presigned GET url");
+      const direct = await fetch(directPin.body.mediaUrl);
+      assert.equal(direct.status, 200, `presigned GET: ${direct.status}`);
+      assert.equal(Buffer.from(await direct.arrayBuffer()).toString(), uploadBytes.toString(), "presigned GET returns exactly what was PUT");
+
+      // The reused upload is refused, and the listing is decorated with URLs too.
+      assert.equal((await gateway(apiKey.body.key, "/pins", { boardId: board.id, mediaUploadId: reservation.body.uploadId })).status, 400);
+      const listed = await gateway(apiKey.body.key, `/pins?boardId=${encodeURIComponent(board.id)}`);
+      const listedDirect = (listed.body as any[]).find((p) => p.id === directPin.body.id);
+      assert.ok(listedDirect.mediaUrl, "pins.list carries mediaUrl for media pins");
+      assert.equal(listedDirect.imageUrl, null);
+      const plain = (listed.body as any[]).find((p) => p.id === pin.id);
+      assert.equal(plain.mediaUrl, null, "pins without media have null url fields");
+      assert.equal(plain.faviconUrl, null);
+
+      // --- external extension transport: real gateway + API keys --------------------------------
       let feedResponse = await gateway(apiKey.body.key, "/sync/changes?since=0");
       assert.equal(feedResponse.status, 200, JSON.stringify(feedResponse.body));
       assert.equal(feedResponse.body.full, true);

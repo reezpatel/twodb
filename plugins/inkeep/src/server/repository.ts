@@ -126,6 +126,10 @@ const pinDto = (r: PinRow): Pin => ({
   hasFavicon: r.favicon_key != null,
   hasMedia: r.media_key != null,
   mediaContentType: r.media_content_type,
+  // Presigned GET URLs are filled in by `withAssetUrls` at the handler boundary (needs the invocation).
+  mediaUrl: null,
+  imageUrl: null,
+  faviconUrl: null,
   heroKind: (r.hero_kind as "image" | "video" | null) ?? null,
   heroContentType: r.hero_content_type,
   tags: Array.isArray(r.tags) ? r.tags : [],
@@ -161,6 +165,7 @@ const bookmarkDto = (r: BookmarkRow): Bookmark => ({
   title: r.title,
   description: r.description,
   hasFavicon: r.favicon_key != null,
+  faviconUrl: null, // filled by `withAssetUrls`
   createdBy: r.created_by,
   createdAt: iso(r.created_at)!,
 });
@@ -221,16 +226,16 @@ export const deleteBoard = (sql: Db, scope: Scope, id: string): Effect.Effect<bo
 
 // --- pins --------------------------------------------------------------------
 
+export const listPinRows = (sql: Db, scope: Scope, boardId?: string, tag?: string): Effect.Effect<readonly PinRow[], SqlError> =>
+  sql<PinRow>`
+    select * from pin
+    where workspace_id = ${scope.workspaceId}
+    ${boardId ? frag`and board_id = ${boardId}` : raw("")}
+    ${tag ? frag`and tags @> ${JSON.stringify([tag])}::jsonb` : raw("")}
+    order by created_at desc`;
+
 export const listPins = (sql: Db, scope: Scope, boardId?: string, tag?: string): Effect.Effect<Pin[], SqlError> =>
-  Effect.map(
-    sql<PinRow>`
-      select * from pin
-      where workspace_id = ${scope.workspaceId}
-      ${boardId ? frag`and board_id = ${boardId}` : raw("")}
-      ${tag ? frag`and tags @> ${JSON.stringify([tag])}::jsonb` : raw("")}
-      order by created_at desc`,
-    (rows) => rows.map(pinDto),
-  );
+  Effect.map(listPinRows(sql, scope, boardId, tag), (rows) => rows.map(pinDto));
 
 export const getPin = (sql: Db, scope: Scope, id: string): Effect.Effect<PinRow | null, SqlError> =>
   Effect.map(
@@ -462,20 +467,15 @@ export const deleteFolderRow = (sql: Db, scope: Scope, id: string): Effect.Effec
 
 // --- bookmarks -----------------------------------------------------------------
 
-export const listBookmarks = (
-  sql: Db,
-  scope: Scope,
-  folderId?: string,
-  folderIds?: string[],
-): Effect.Effect<Bookmark[], SqlError> =>
-  Effect.map(
-    sql<BookmarkRow>`
-      select * from bookmark
-      where workspace_id = ${scope.workspaceId}
-      ${folderIds ? frag`and folder_id in ${inList(folderIds)}` : folderId === "unfiled" ? raw("and folder_id is null") : folderId ? frag`and folder_id = ${folderId}` : raw("")}
-      order by created_at desc`,
-    (rows) => rows.map(bookmarkDto),
-  );
+export const listBookmarkRows = (sql: Db, scope: Scope, folderId?: string, folderIds?: string[]): Effect.Effect<readonly BookmarkRow[], SqlError> =>
+  sql<BookmarkRow>`
+    select * from bookmark
+    where workspace_id = ${scope.workspaceId}
+    ${folderIds ? frag`and folder_id in ${inList(folderIds)}` : folderId === "unfiled" ? raw("and folder_id is null") : folderId ? frag`and folder_id = ${folderId}` : raw("")}
+    order by created_at desc`;
+
+export const listBookmarks = (sql: Db, scope: Scope, folderId?: string, folderIds?: string[]): Effect.Effect<Bookmark[], SqlError> =>
+  Effect.map(listBookmarkRows(sql, scope, folderId, folderIds), (rows) => rows.map(bookmarkDto));
 
 export const getBookmark = (sql: Db, scope: Scope, id: string): Effect.Effect<BookmarkRow | null, SqlError> =>
   Effect.map(

@@ -31,6 +31,14 @@ export interface Pin {
   hasFavicon: boolean;
   hasMedia: boolean;
   mediaContentType: string | null;
+  /**
+   * Short-lived presigned GET URLs for the pin's attachments (null when the asset doesn't exist or the host has no
+   * public storage endpoint). Clients render these directly with <img>/<video>; the same-origin byte-stream routes
+   * (`GET /pins/:id/{image,favicon,media}`) remain as a fallback.
+   */
+  mediaUrl: string | null;
+  imageUrl: string | null;
+  faviconUrl: string | null;
   heroKind: "image" | "video" | null;
   heroContentType: string | null;
   tags: string[];
@@ -56,6 +64,8 @@ export interface Bookmark {
   title: string | null;
   description: string | null;
   hasFavicon: boolean;
+  /** Presigned GET for the favicon (null when absent / no public storage endpoint). */
+  faviconUrl: string | null;
   createdBy: string | null;
   createdAt: string;
 }
@@ -150,7 +160,7 @@ export class CreatePinInput extends Schema.Class<CreatePinInput>("CreatePinInput
   tags: Schema.optional(StringArray),
 }) {}
 
-/** Ask for a presigned PUT so the client uploads the bytes straight to object storage. */
+/** Reserve an upload; the reply carries a presigned PUT so the client sends the bytes straight to object storage. */
 export class CreateUploadInput extends Schema.Class<CreateUploadInput>("CreateUploadInput")({
   fileName: Schema.optional(Schema.String),
   contentType: Schema.String,
@@ -162,10 +172,17 @@ export class UploadDto extends Schema.Class<UploadDto>("UploadDto")({
   uploadId: Schema.String,
   /** The content type the pin will record. */
   contentType: Schema.String,
-  /** Exact byte size the client declared; `PUT /uploads/:id` must send exactly this many bytes. */
+  /** Exact byte size the client declared; the upload must send exactly this many bytes. */
   size: Schema.Number,
   /** ISO timestamp after which the reservation is garbage-collected if still empty. */
   expiresAt: Schema.String,
+  /**
+   * Presigned PUT for the raw bytes (valid ~1 h). PUT the body here with `headers` — no API key on that request.
+   * Null when the host cannot presign; then stream through `PUT /uploads/:id` instead.
+   */
+  uploadUrl: Schema.NullOr(Schema.String),
+  /** Headers the client MUST send with the presigned PUT (content-type is part of the signature). */
+  headers: Schema.Record({ key: Schema.String, value: Schema.String }),
 }) {}
 
 export class DiscardUploadInput extends Schema.Class<DiscardUploadInput>("DiscardUploadInput")({ id: Schema.String }) {}

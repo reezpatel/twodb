@@ -4,12 +4,13 @@ import { allowsSpace, validSpace, scope } from "./scope.js";
 import { badRequest, decode, fail, notFound, safe } from "./errors.js";
 import * as D from "./domain.js";
 import * as repo from "./repository.js";
+import { withBookmarkAssetUrl, withBookmarkAssetUrls, withPinAssetUrl, withPinAssetUrls } from "./asset-urls.js";
 import { fetchMetadata, fetchMetadataOption } from "./lib/fetch.js";
 import * as sync from "./sync.js";
 import { ulid } from "ulid";
 
-/** Largest media a client may upload through `PUT /uploads/:id`; keeps storage abuse bounded. */
-export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+/** How long a presigned PUT stays valid: large files over slow mobile links must outlive the URL (host caps at 1 h). */
+export const UPLOAD_URL_TTL_SECONDS = 3600;
 /** How long an upload that was never attached to a pin may sit before GC deletes it (reserved or complete). */
 export const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -116,7 +117,8 @@ export const handlers = {
     safe(
       Effect.gen(function* () {
         const body = yield* decode(D.ListPinsInput, input ?? {});
-        return yield* repo.listPins(yield* PluginDatabase, yield* scope, body.boardId, body.tag);
+        const rows = yield* repo.listPinRows(yield* PluginDatabase, yield* scope, body.boardId, body.tag);
+        return yield* withPinAssetUrls(rows, rows.map(repo.toPinDto));
       }),
     ),
 
@@ -145,12 +147,13 @@ export const handlers = {
           mediaType = contentType;
           yield* (yield* PluginClient).storage.put(mediaKey, bytes, contentType);
         } else if (viaUpload) {
-          // Attach a finished direct upload: the object must exist with the promised size. Marking the
-          // upload `attached` makes it immune to GC; the pin row owns it from here on.
+          // Attach a finished direct upload. With presigned PUTs the bytes never pass through this plugin, so
+          // `pending` is not proof of anything: the object itself must exist with the promised size and type.
+          // (Rows already `complete` came through the gateway stream route, which enforced the size.)
           const upload = yield* repo.getUpload(sql, sc, body.mediaUploadId!);
           if (!upload) return yield* notFound("upload", "unknown or expired upload");
           if (upload.status === "attached") return yield* badRequest("invalid_input", "upload already used");
-          if (upload.status !== "complete") return yield* badRequest("upload_incomplete", "the file has not been uploaded yet");
+          if (upload.status === "pending") yield* verifyUploadedObject(upload);
           mediaKey = upload.key;
           mediaType = upload.content_type;
         }
@@ -169,10 +172,12 @@ export const handlers = {
         if (!url) {
           // media-only or note-only pin: no fetch lifecycle
           const fetched = yield* repo.markPinFetched(sql, pin.id).pipe(Effect.flatMap(() => repo.getPin(sql, sc, pin.id)));
-          return repo.toPinDto(fetched ?? pin);
+          const row = fetched ?? pin;
+          return yield* withPinAssetUrl(row, repo.toPinDto(row));
         }
         const fetched = yield* fetchAndApply(sql, sc.workspaceId, pin.id, url, false);
-        return repo.toPinDto(fetched ?? pin);
+        const row = fetched ?? pin;
+        return yield* withPinAssetUrl(row, repo.toPinDto(row));
       }),
     ),
 
@@ -183,13 +188,21 @@ export const handlers = {
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         const contentType = body.contentType.split(";")[0]!.trim();
         if (!/^(image|video)\//.test(contentType)) return yield* badRequest("invalid_input", "contentType must be image/* or video/*");
-        if (body.size > MAX_UPLOAD_BYTES) return yield* badRequest("too_large", `files up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB are supported`);
         const id = `upload_${ulid()}`;
         const key = repo.assetKey(sc.workspaceId, "media", `pin-${ulid()}`);
         const expiresAt = new Date(Date.now() + UPLOAD_TTL_MS);
         yield* repo.createUpload(sql, sc, { id, key, contentType, size: body.size, expiresAt });
         yield* gcExpiredUploads(sql);
-        return new D.UploadDto({ uploadId: id, contentType, size: body.size, expiresAt: expiresAt.toISOString() });
+        // The client PUTs the bytes straight to object storage (no size cap beyond the host's object limit).
+        const presigned = yield* (yield* PluginClient).storage.presignPut(key, body.size, contentType, UPLOAD_URL_TTL_SECONDS);
+        return new D.UploadDto({
+          uploadId: id,
+          contentType,
+          size: body.size,
+          expiresAt: expiresAt.toISOString(),
+          uploadUrl: presigned.url,
+          headers: presigned.headers,
+        });
       }),
     ),
 
@@ -222,7 +235,7 @@ export const handlers = {
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         const pin = yield* repo.getPin(sql, sc, body.id);
         if (!pin) return yield* notFound();
-        return repo.toPinDto(pin);
+        return yield* withPinAssetUrl(pin, repo.toPinDto(pin));
       }),
     ),
 
@@ -247,9 +260,9 @@ export const handlers = {
         if (!updated) return yield* notFound();
         if (urlChanged && url) {
           const fetched = yield* fetchAndApply(sql, sc.workspaceId, body.id, url, true);
-          return repo.toPinDto(fetched ?? updated);
+          return yield* withPinAssetUrl(fetched ?? updated, repo.toPinDto(fetched ?? updated));
         }
-        return repo.toPinDto(updated);
+        return yield* withPinAssetUrl(updated, repo.toPinDto(updated));
       }),
     ),
 
@@ -262,7 +275,7 @@ export const handlers = {
         if (!pin) return yield* notFound();
         if (!pin.url) return yield* badRequest("invalid_input", "pin has no url to refresh");
         const fetched = yield* fetchAndApply(sql, sc.workspaceId, pin.id, pin.url, true);
-        return repo.toPinDto(fetched ?? pin);
+        return yield* withPinAssetUrl(fetched ?? pin, repo.toPinDto(fetched ?? pin));
       }),
     ),
 
@@ -326,7 +339,7 @@ export const handlers = {
         }
         const pin = yield* repo.createPin(sql, sc, { boardId, url, note: body.note?.trim() || null, title: undefined });
         const fetched = yield* fetchAndApply(sql, sc.workspaceId, pin.id, url, false);
-        return repo.toPinDto(fetched ?? pin);
+        return yield* withPinAssetUrl(fetched ?? pin, repo.toPinDto(fetched ?? pin));
       }),
     ),
 
@@ -448,11 +461,10 @@ export const handlers = {
         const body = yield* decode(D.ListBookmarksInput, input ?? {});
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
         // A specific folder includes its subfolders (the whole subtree); "unfiled" and no-filter are unchanged.
-        if (body.folderId && body.folderId !== "unfiled") {
-          const subtree = yield* repo.descendantFolderIds(sql, sc, body.folderId);
-          return yield* repo.listBookmarks(sql, sc, undefined, subtree);
-        }
-        return yield* repo.listBookmarks(sql, sc, body.folderId);
+        const rows = body.folderId && body.folderId !== "unfiled"
+          ? yield* repo.listBookmarkRows(sql, sc, undefined, yield* repo.descendantFolderIds(sql, sc, body.folderId))
+          : yield* repo.listBookmarkRows(sql, sc, body.folderId);
+        return yield* withBookmarkAssetUrls(rows, rows.map(repo.toBookmarkDto));
       }),
     ),
 
@@ -480,7 +492,7 @@ export const handlers = {
           faviconKey,
           faviconContentType: faviconKey ? meta!.faviconContentType : null,
         });
-        return repo.toBookmarkDto(bookmark);
+        return yield* withBookmarkAssetUrl(bookmark, repo.toBookmarkDto(bookmark));
       }),
     ),
 
@@ -517,7 +529,7 @@ export const handlers = {
           ...faviconPatch,
         });
         if (!updated) return yield* notFound();
-        return repo.toBookmarkDto(updated);
+        return yield* withBookmarkAssetUrl(updated, repo.toBookmarkDto(updated));
       }),
     ),
 
@@ -586,6 +598,23 @@ export type InkeepHandlers = typeof handlers;
  * UPLOAD_TTL_MS. Storage calls are invocation-scoped, so this runs inside an RPC: on every
  * `uploads.create` (cheap indexed lookup) and via `uploads.gc` for an external scheduler.
  */
+/**
+ * A direct upload PUT its bytes straight to object storage, so the only proof it finished is the object itself.
+ * `listPage` with the exact key as prefix is the SDK's head-equivalent: it returns the key's size without
+ * downloading (S3 listings carry no content type — but the type needs no check here: the presigned PUT signed
+ * `content-type`, so object storage itself rejected any upload with a different one). Missing or short means
+ * the pin would point at nothing.
+ */
+const verifyUploadedObject = function* (upload: { key: string; size: number | string }) {
+  const page = yield* (yield* PluginClient).storage.listPage(upload.key, { limit: 2 });
+  const object = page.objects.find((o) => o.key === upload.key);
+  // All `invalid_input` (gateway → 400): a 5xx here would make the Android outbox retry a request that can
+  // never succeed.
+  if (!object) return yield* badRequest("invalid_input", "upload_incomplete: the file has not been uploaded yet");
+  if (Number(object.size) !== Number(upload.size))
+    return yield* badRequest("invalid_input", `upload_size_mismatch: expected ${upload.size} bytes, stored ${object.size}`);
+};
+
 export const gcExpiredUploads = (sql: Parameters<typeof repo.getUpload>[0]) =>
   Effect.gen(function* () {
     const expired = yield* repo.expiredUploads(sql);
