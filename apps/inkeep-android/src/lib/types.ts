@@ -31,6 +31,10 @@ export interface Pin {
   hasFavicon: boolean;
   hasMedia: boolean;
   mediaContentType: string | null;
+  /** Presigned GETs (≤ 15 min) — render directly with <img>/<video>. Null when absent / older server. */
+  mediaUrl: string | null;
+  imageUrl: string | null;
+  faviconUrl: string | null;
   heroKind: "image" | "video" | null;
   heroContentType: string | null;
   tags: string[];
@@ -56,6 +60,8 @@ export interface Bookmark {
   title: string | null;
   description: string | null;
   hasFavicon: boolean;
+  /** Presigned GET (≤ 15 min). Absent on bookmarks that come from the sync feed rather than a list call. */
+  faviconUrl?: string | null;
   createdBy: string | null;
   createdAt: string;
 }

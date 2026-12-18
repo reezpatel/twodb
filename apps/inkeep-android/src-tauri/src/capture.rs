@@ -35,6 +35,7 @@ impl CaptureError {
             CaptureError::Api(ApiError::Network(_)) => "Offline — kept on device".to_string(),
             CaptureError::Api(ApiError::Status { status: 429, .. }) => "Server busy — kept on device".to_string(),
             CaptureError::Api(ApiError::Status { status, .. }) if *status >= 500 => "Server error — kept on device".to_string(),
+            CaptureError::Api(ApiError::Storage { .. }) => "Upload link expired — kept on device".to_string(),
             CaptureError::Api(e) => format!("Could not send: {e}"),
             CaptureError::Session(_) => "Sign in again to send".to_string(),
         }

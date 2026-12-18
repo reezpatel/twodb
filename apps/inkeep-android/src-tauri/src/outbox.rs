@@ -336,6 +336,8 @@ async fn upload(client: &Client, dir: &Path, item: &mut OutboxItem) -> Result<()
 fn stop_of(e: ApiError) -> Stop {
     match &e {
         ApiError::Unauthorized => Stop::Unauthorized,
+        // The presigned URL is minted per attempt, so whatever object storage objected to is gone next time.
+        ApiError::Storage { .. } => Stop::Retry(e.to_string()),
         ApiError::Json(_) | ApiError::Status { status: 400..=428, .. } | ApiError::Status { status: 431..=499, .. } => Stop::Fatal(e.to_string()),
         _ => Stop::Retry(e.to_string()),
     }

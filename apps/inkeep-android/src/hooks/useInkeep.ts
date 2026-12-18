@@ -96,13 +96,27 @@ export function useTags() {
   return tags;
 }
 
-/** Resolves a pin's hero image / favicon to a blob URL (auth'd fetch), revoking on change. */
+/**
+ * Resolves a pin's hero image / media / favicon to a displayable URL.
+ *
+ * Preferred: the presigned GET URL carried on the pin (`mediaUrl` / `imageUrl` / `faviconUrl`) — the WebView
+ * fetches the bytes straight from object storage, so video can range-seek and nothing is buffered through the
+ * gateway. These expire (15 min); callers re-run this hook whenever `dataVersion` bumps (focus/resume/reload),
+ * which re-fetches the pins with fresh URLs.
+ *
+ * Fallback (older server, no URL on the DTO): auth'd fetch → blob URL, revoked on change.
+ */
 export function usePinArt(pin: Pin, kind: "image" | "media" | "favicon") {
   const wanted = kind === "image" ? pin.hasImage : kind === "media" ? pin.hasMedia : pin.hasFavicon;
+  const signed = kind === "image" ? pin.imageUrl : kind === "media" ? pin.mediaUrl : pin.faviconUrl;
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!wanted) {
       setUrl(null);
+      return;
+    }
+    if (signed) {
+      setUrl(signed);
       return;
     }
     let alive = true;
@@ -119,7 +133,7 @@ export function usePinArt(pin: Pin, kind: "image" | "media" | "favicon") {
       alive = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [pin.id, wanted, kind]);
+  }, [pin.id, wanted, kind, signed]);
   return url;
 }
 

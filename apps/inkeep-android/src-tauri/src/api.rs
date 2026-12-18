@@ -8,13 +8,21 @@ use serde_json::Value;
 
 use crate::session::Session;
 
-/// Human-readable message from a gateway error body. The gateway uses
-/// `{"error":{"code","message"}}`; fall back to the raw text for anything else.
+/// Human-readable message from an error body. The gateway uses `{"error":{"code","message"}}`; object
+/// storage answers with S3 XML (`<Error><Code>…</Code><Message>…</Message>`); fall back to the raw text.
 pub fn error_message(status: u16, body: &str) -> String {
     let parsed = serde_json::from_str::<Value>(body).ok();
     let nested = parsed.as_ref().and_then(|v| v.get("error")).and_then(|e| e.get("message")).and_then(Value::as_str);
     let flat = parsed.as_ref().and_then(|v| v.get("message").or_else(|| v.get("error")).and_then(Value::as_str));
-    let message = nested.or(flat).map(str::to_string).unwrap_or_else(|| body.chars().take(200).collect());
+    let xml_tag = |tag: &str| body.split_once(&format!("<{tag}>")).and_then(|(_, rest)| rest.split_once("</")).map(|(inner, _)| inner.to_string());
+    let message = nested
+        .or(flat)
+        .map(str::to_string)
+        .or_else(|| xml_tag("Code").map(|code| match xml_tag("Message") {
+            Some(m) => format!("{code}: {m}"),
+            None => code,
+        }))
+        .unwrap_or_else(|| body.chars().take(200).collect());
     let message = message.replace('\n', " ");
     format!("http {status}: {}", message.chars().take(300).collect::<String>())
 }
@@ -25,6 +33,10 @@ pub enum ApiError {
     Unauthorized,
     #[error("{message}")]
     Status { status: u16, message: String },
+    /// Object storage refused a presigned request (expired URL, signature mismatch). Not a session problem:
+    /// the next attempt reserves a fresh URL, so callers should retry with backoff.
+    #[error("storage: {message}")]
+    Storage { status: u16, message: String },
     #[error("network: {0}")]
     Network(String),
     #[error("json: {0}")]
@@ -47,6 +59,11 @@ pub struct Client {
 #[derive(Debug, Clone)]
 pub struct UploadReservation {
     pub upload_id: String,
+    /// Presigned PUT (~1 h) for the raw bytes — the upload goes straight to object storage with no API key.
+    /// `None` on servers that cannot presign: the bytes then stream through the gateway instead.
+    pub upload_url: Option<String>,
+    /// Headers the presigned PUT must send (content-type is part of the signature).
+    pub headers: std::collections::HashMap<String, String>,
 }
 
 impl Client {
@@ -101,31 +118,51 @@ impl Client {
         #[serde(rename_all = "camelCase")]
         struct Reply {
             upload_id: String,
+            #[serde(default)]
+            upload_url: Option<String>,
+            #[serde(default)]
+            headers: std::collections::HashMap<String, String>,
         }
         let reply: Reply = self.call(reqwest::Method::POST, "uploads", Some(&Body { content_type, size, file_name })).await?;
-        Ok(UploadReservation { upload_id: reply.upload_id })
+        Ok(UploadReservation { upload_id: reply.upload_id, upload_url: reply.upload_url, headers: reply.headers })
     }
 
-    /// Step 2: stream the raw bytes through the gateway to the plugin (`PUT /uploads/:id`), which
-    /// pipes them into object storage. No base64, no JSON body limit. `content-length` must equal the
-    /// reserved size and `content-type` must match, or the plugin rejects with 400.
+    /// Step 2: send the raw bytes. With a presigned URL they go straight to object storage — no API key on
+    /// that request, no gateway in the path, no size cap beyond object storage itself. Without one (older
+    /// server, or a host without a public storage endpoint) they stream through the gateway to the plugin
+    /// (`PUT /uploads/:id`), which requires `content-length` to equal the reserved size and a matching type.
     pub async fn put_upload(&self, reservation: &UploadReservation, bytes: Vec<u8>, content_type: &str) -> Result<(), ApiError> {
-        let res = self
-            .http
-            .request(reqwest::Method::PUT, self.url(&format!("uploads/{}", reservation.upload_id.trim_start_matches('/'))))
-            .bearer_auth(&self.api_key)
-            .header("content-type", content_type)
-            .header("content-length", bytes.len())
-            .body(bytes)
-            .send()
-            .await?;
+        let request = match &reservation.upload_url {
+            // Presigned: the signature already fixes the method, path and content-type — send exactly the
+            // headers the server returned and nothing else that could differ (no Authorization header).
+            Some(url) => {
+                let mut r = self.http.request(reqwest::Method::PUT, url).header("content-length", bytes.len());
+                for (k, v) in &reservation.headers {
+                    r = r.header(k, v);
+                }
+                r
+            }
+            None => self
+                .http
+                .request(reqwest::Method::PUT, self.url(&format!("uploads/{}", reservation.upload_id.trim_start_matches('/'))))
+                .bearer_auth(&self.api_key)
+                .header("content-type", content_type)
+                .header("content-length", bytes.len()),
+        };
+        let res = request.body(bytes).send().await?;
         let status = res.status().as_u16();
-        if status == 401 || status == 403 {
+        // A 401/403 from the *gateway* means the key is gone. From object storage it is a signature/expiry
+        // problem with this one URL (e.g. the reservation aged out offline) — retryable, not a sign-out.
+        if (status == 401 || status == 403) && reservation.upload_url.is_none() {
             return Err(ApiError::Unauthorized);
         }
         if !(200..300).contains(&status) {
             let text = res.text().await.unwrap_or_default();
-            return Err(ApiError::Status { status, message: error_message(status, &text) });
+            let message = error_message(status, &text);
+            return Err(match &reservation.upload_url {
+                Some(_) => ApiError::Storage { status, message },
+                None => ApiError::Status { status, message },
+            });
         }
         Ok(())
     }
@@ -171,3 +208,21 @@ impl Client {
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::error_message;
+
+    #[test]
+    fn gateway_json_errors_keep_their_message() {
+        let m = error_message(400, r#"{"error":{"code":"invalid_input","message":"upload_incomplete: not yet"}}"#);
+        assert!(m.contains("upload_incomplete"), "{m}");
+    }
+
+    #[test]
+    fn s3_xml_errors_surface_code_and_message() {
+        let body = r#"<?xml version="1.0" encoding="UTF-8"?><Error><Code>SignatureDoesNotMatch</Code><Message>The request signature we calculated does not match</Message><Resource>/twodb/x</Resource></Error>"#;
+        let m = error_message(403, body);
+        assert!(m.contains("SignatureDoesNotMatch") && m.contains("does not match") && !m.contains("<?xml"), "{m}");
+    }
+}
