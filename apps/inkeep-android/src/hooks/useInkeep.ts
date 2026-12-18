@@ -111,9 +111,17 @@ export function usePinArt(pin: Pin, kind: "image" | "media" | "favicon"): string
   return kind === "image" ? pin.imageUrl : kind === "media" ? pin.mediaUrl : pin.faviconUrl;
 }
 
-/** A pin's media as carousel slides: every signed asset, else the fetched preview image for link pins. */
+/**
+ * A pin's media as carousel slides: every signed asset, else the fetched preview image for link pins.
+ * `assets` is typed as always present, but an app build can talk to a server that predates the asset
+ * list (or a cached DTO) — then the pin falls back to its single `mediaUrl`, exactly as before.
+ */
 export function pinSlides(pin: Pin): MediaCarouselItem[] {
-  const slides: MediaCarouselItem[] = pin.assets.flatMap((a) => (a.url ? [{ id: a.id, kind: a.kind, src: a.url, alt: pin.title ?? "pin media" }] : []));
+  const slides: MediaCarouselItem[] = (pin.assets ?? []).flatMap((a) => (a.url ? [{ id: a.id, kind: a.kind, src: a.url, alt: pin.title ?? "pin media" }] : []));
+  if (slides.length === 0 && pin.mediaUrl) {
+    const kind = pin.mediaContentType?.startsWith("video/") ? "video" : "image";
+    slides.push({ id: `media-${pin.id}`, kind, src: pin.mediaUrl, alt: pin.title ?? "pin media" });
+  }
   if (slides.length === 0 && pin.imageUrl) slides.push({ id: `preview-${pin.id}`, kind: "image", src: pin.imageUrl, alt: pin.title ?? pin.url ?? "pin" });
   return slides;
 }

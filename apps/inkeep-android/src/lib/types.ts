@@ -44,8 +44,9 @@ export interface Pin {
   mediaUrl: string | null;
   imageUrl: string | null;
   faviconUrl: string | null;
-  /** Every uploaded asset in display order (shown as a carousel); mediaUrl mirrors assets[0]. */
-  assets: PinAsset[];
+  /** Every uploaded asset in display order (shown as a carousel); mediaUrl mirrors assets[0].
+   *  Absent from servers that predate the asset list — consumers fall back to mediaUrl. */
+  assets?: PinAsset[];
   heroKind: "image" | "video" | null;
   heroContentType: string | null;
   tags: string[];
