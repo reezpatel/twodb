@@ -261,6 +261,38 @@ export const createPin = (sql: Db, scope: Scope, input: CreatePinInputRow): Effe
     (rows) => rows[0]!,
   );
 
+// ---- direct uploads -------------------------------------------------------------------------------------
+
+export interface UploadRow {
+  id: string;
+  workspace_id: string;
+  key: string;
+  content_type: string;
+  size: string | number;
+  status: "pending" | "attached" | "discarded";
+  pin_id: string | null;
+  created_at: Date;
+  expires_at: Date;
+}
+
+export const createUpload = (sql: Db, scope: Scope, input: { id: string; key: string; contentType: string; size: number; expiresAt: Date }) =>
+  sql`insert into upload (id, workspace_id, key, content_type, size, expires_at) values (${input.id}, ${scope.workspaceId}, ${input.key}, ${input.contentType}, ${input.size}, ${input.expiresAt})`;
+
+export const getUpload = (sql: Db, scope: Scope, id: string) =>
+  Effect.map(
+    sql<UploadRow>`select * from upload where workspace_id = ${scope.workspaceId} and id = ${id} limit 1`,
+    (rows) => rows[0] ?? null,
+  );
+
+export const attachUpload = (sql: Db, id: string, pinId: string) =>
+  sql`update upload set status = 'attached', pin_id = ${pinId}, expires_at = null where id = ${id}`;
+
+export const deleteUpload = (sql: Db, id: string) => sql`delete from upload where id = ${id}`;
+
+/** Pending uploads past their TTL — the GC deletes the object and the row. */
+export const expiredUploads = (sql: Db) =>
+  sql<UploadRow>`select * from upload where status = 'pending' and expires_at is not null and expires_at < now()`;
+
 export const updatePinRow = (
   sql: Db,
   scope: Scope,

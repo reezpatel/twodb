@@ -110,6 +110,26 @@ export const InkeepMigrations = Migrator.fromRecord({
       yield* sql`create trigger ${sql(`${t}_sync_touch`)} before insert or update on ${sql(t)} for each row execute function inkeep_sync_touch()`;
     }
   }),
+
+  // Direct-to-storage uploads: the client asks for a presigned PUT, uploads the bytes straight to
+  // object storage, then creates a pin referencing the upload. A row is a *promise* that an object
+  // will be attached; anything not attached within a day is garbage-collected (object deleted).
+  "0002_uploads": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    yield* sql`create table if not exists upload (
+      id text primary key,
+      workspace_id text not null,
+      key text not null,
+      content_type text not null,
+      size bigint not null,
+      status text not null default 'pending',
+      pin_id text,
+      created_at timestamptz not null default now(),
+      expires_at timestamptz
+    )`;
+    yield* sql`create index if not exists upload_workspace_idx on upload (workspace_id, status)`;
+    yield* sql`create index if not exists upload_expires_idx on upload (status, expires_at)`;
+  }),
 });
 
 export function runMigrations() {

@@ -26,6 +26,9 @@ describe("Inkeep HTTP transport", () => {
     assert.equal(routes.get("DELETE /boards/*"), "boards.delete");
     assert.equal(routes.get("GET /pins"), "pins.list");
     assert.equal(routes.get("POST /pins"), "pins.create");
+    assert.equal(routes.get("POST /uploads"), "uploads.create");
+    assert.equal(routes.get("DELETE /uploads/*"), "uploads.discard");
+    assert.equal(routes.get("POST /uploads/gc"), "uploads.gc");
     assert.equal(routes.get("GET /pins/*"), "pins.get");
     assert.equal(routes.get("PATCH /pins/*"), "pins.update");
     assert.equal(routes.get("POST /pins/*/refresh"), "pins.refresh");

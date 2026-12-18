@@ -59,6 +59,9 @@ export async function validateMembership(db: ConsoleDatabase, invocation: Plugin
   }
 }
 
+/** Per-invocation budget unless the caller says otherwise. Media-moving handlers need more than 30 s. */
+export const DEFAULT_DEADLINE_MS = 120_000;
+
 export function requestContext(input: {
   workspaceId: string;
   userId?: string | null;
@@ -66,6 +69,8 @@ export function requestContext(input: {
   spaceIds?: string[];
   callerPluginId?: string | null;
   targetPluginId?: string | null;
+  /** Invocation budget; defaults to DEFAULT_DEADLINE_MS. The registry additionally caps by its configured timeout. */
+  deadlineMs?: number;
 }) {
   return {
     invocationId: randomId(),
@@ -80,7 +85,7 @@ export function requestContext(input: {
     }),
     delegationId: null,
     capabilities: [],
-    deadline: new Date(Date.now() + 30_000).toISOString(),
+    deadline: new Date(Date.now() + (input.deadlineMs ?? DEFAULT_DEADLINE_MS)).toISOString(),
     traceId: randomId(),
   };
 }

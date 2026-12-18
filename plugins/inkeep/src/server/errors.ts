@@ -9,7 +9,7 @@ export const badRequest = (code: string, message?: string) => fail(code, message
 
 /** Legacy 404s → the generic `not_found` code (the gateway maps it to HTTP 404; `<what>_not_found`
  * codes other plugins use are console-specific — Inkeep sticks to the generic one). */
-export const notFound = () => fail("not_found", "not_found");
+export const notFound = (what?: string, message?: string) => fail("not_found", message ?? (what ? `${what} not found` : "not_found"));
 
 /**
  * Wraps a handler: typed failures pass through, anything else becomes `inkeep_failed`

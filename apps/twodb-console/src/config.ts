@@ -108,7 +108,9 @@ export const loadConfig = Effect.gen(function* () {
     npmRegistry: Config.string("NPM_REGISTRY").pipe(Config.withDefault("https://registry.npmjs.org")),
     sandboxExternal: Config.boolean("PLUGIN_SANDBOX_EXTERNAL").pipe(Config.withDefault(true)),
     readyTimeoutMs: Config.integer("PLUGIN_READY_TIMEOUT_MS").pipe(Config.withDefault(30_000)),
-    invocationTimeoutMs: Config.integer("PLUGIN_INVOCATION_TIMEOUT_MS").pipe(Config.withDefault(30_000)),
+    // Default raised to 120 s: plugin handlers that move media (presigned-upload verification, legacy
+    // base64 pins) talk to object storage and regularly exceeded 30 s on large screenshots.
+    invocationTimeoutMs: Config.integer("PLUGIN_INVOCATION_TIMEOUT_MS").pipe(Config.withDefault(120_000)),
     maxRestarts: Config.integer("PLUGIN_MAX_RESTARTS").pipe(Config.withDefault(5)),
     memoryMb: Config.integer("PLUGIN_MEMORY_MB").pipe(Config.withDefault(512)),
     cpuSeconds: Config.integer("PLUGIN_CPU_SECONDS").pipe(Config.withDefault(30)),

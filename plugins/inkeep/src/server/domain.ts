@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { PresignedOperation } from "@twodb/plugin-protocol";
 
 // Wire types (mirror the legacy apps/twopin manifest payload shapes). Output DTOs are plain
 // objects (the RPC boundary serializes JSON); input schemas below validate/decode RPC payloads.
@@ -142,10 +143,32 @@ export class CreatePinInput extends Schema.Class<CreatePinInput>("CreatePinInput
   url: Schema.optional(NullableString),
   note: Schema.optional(Schema.String),
   title: Schema.optional(Schema.String),
+  /** Inline media (small images). Large files should use `uploads.create` + `mediaUploadId`. */
   mediaBase64: Schema.optional(Schema.String),
   mediaContentType: Schema.optional(Schema.String),
+  /** A finished direct-to-storage upload (see `uploads.create`); the server verifies it before attaching. */
+  mediaUploadId: Schema.optional(Schema.String),
   tags: Schema.optional(StringArray),
 }) {}
+
+/** Ask for a presigned PUT so the client uploads the bytes straight to object storage. */
+export class CreateUploadInput extends Schema.Class<CreateUploadInput>("CreateUploadInput")({
+  fileName: Schema.optional(Schema.String),
+  contentType: Schema.String,
+  /** Exact byte size; the server rejects a mismatch so a truncated PUT never becomes a pin. */
+  size: Schema.Number.pipe(Schema.int(), Schema.positive()),
+}) {}
+
+export class UploadDto extends Schema.Class<UploadDto>("UploadDto")({
+  uploadId: Schema.String,
+  /** `method`, `url`, `headers` to send, `expiresAt` — the client PUTs the raw bytes to `url`. */
+  upload: PresignedOperation,
+  /** The content type the pin will record. */
+  contentType: Schema.String,
+  size: Schema.Number,
+}) {}
+
+export class DiscardUploadInput extends Schema.Class<DiscardUploadInput>("DiscardUploadInput")({ id: Schema.String }) {}
 
 export class GetPinInput extends Schema.Class<GetPinInput>("GetPinInput")({ id: Id }) {}
 

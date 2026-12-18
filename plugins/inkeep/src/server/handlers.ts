@@ -8,6 +8,11 @@ import { fetchMetadata, fetchMetadataOption } from "./lib/fetch.js";
 import * as sync from "./sync.js";
 import { ulid } from "ulid";
 
+/** Largest media a client may upload directly (presigned); keeps storage abuse bounded. */
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+/** How long an unattached direct upload may sit in storage before GC deletes it. */
+export const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
+
 const ok = { ok: true as const };
 
 /** Adds a scheme when missing so bare domains work. */
@@ -120,30 +125,39 @@ export const handlers = {
       Effect.gen(function* () {
         const body = yield* decode(D.CreatePinInput, input);
         const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
-        if (!body.url && !body.mediaBase64) return yield* badRequest("invalid_input", "url or mediaBase64 is required");
+        const inline = !!body.mediaBase64;
+        const viaUpload = !!body.mediaUploadId;
+        if (!body.url && !inline && !viaUpload) return yield* badRequest("invalid_input", "url, mediaBase64 or mediaUploadId is required");
+        if (inline && viaUpload) return yield* badRequest("invalid_input", "mediaBase64 and mediaUploadId are mutually exclusive");
         if (!(yield* repo.getBoard(sql, sc, body.boardId))) return yield* notFound();
 
         let mediaKey: string | null = null;
-        if (body.mediaBase64) {
+        let mediaType: string | null = null;
+        if (inline) {
           const contentType = (body.mediaContentType ?? "application/octet-stream").split(";")[0]!.trim();
           if (!/^(image|video)\//.test(contentType)) return yield* badRequest("invalid_input", "media must be image/* or video/*");
-          const bytes = Buffer.from(body.mediaBase64, "base64");
+          const bytes = Buffer.from(body.mediaBase64!, "base64");
           if (bytes.length === 0) return yield* badRequest("invalid_input", "empty media");
           mediaKey = repo.assetKey(sc.workspaceId, "media", `pin-${ulid()}`);
+          mediaType = contentType;
           yield* (yield* PluginClient).storage.put(mediaKey, bytes, contentType);
-          if (!body.url) {
-            // media-only pin: no fetch lifecycle
-            const pin = yield* repo.createPin(sql, sc, {
-              boardId: body.boardId,
-              url: null,
-              note: body.note?.trim() || null,
-              mediaKey,
-              mediaContentType: contentType,
-              title: body.title?.trim() || null,
-            });
-            const fetched = yield* repo.markPinFetched(sql, pin.id).pipe(Effect.flatMap(() => repo.getPin(sql, sc, pin.id)));
-            return repo.toPinDto(fetched ?? pin);
+        } else if (viaUpload) {
+          // Attach a finished direct upload: the object must exist with the promised size. Marking the
+          // upload `attached` makes it immune to GC; the pin row owns it from here on.
+          const upload = yield* repo.getUpload(sql, sc, body.mediaUploadId!);
+          if (!upload) return yield* notFound("upload", "unknown or expired upload");
+          if (upload.status === "attached") return yield* badRequest("invalid_input", "upload already used");
+          const client = yield* PluginClient;
+          const page = yield* client.storage.list(upload.key);
+          const object = page.objects.find((o) => o.key === upload.key);
+          if (!object) return yield* badRequest("upload_incomplete", "the file has not been uploaded yet");
+          if (object.size !== Number(upload.size)) {
+            yield* client.storage.delete(upload.key);
+            yield* repo.deleteUpload(sql, upload.id);
+            return yield* badRequest("upload_size_mismatch", `expected ${upload.size} bytes, received ${object.size}`);
           }
+          mediaKey = upload.key;
+          mediaType = upload.content_type;
         }
 
         const url = body.url ? normalizeUrl(body.url) : null;
@@ -152,13 +166,58 @@ export const handlers = {
           url,
           note: body.note?.trim() || null,
           mediaKey,
-          mediaContentType: body.mediaBase64 ? (body.mediaContentType ?? "application/octet-stream").split(";")[0]!.trim() : null,
+          mediaContentType: mediaType,
           title: body.title?.trim() || null,
           tags: body.tags ? [...body.tags] : undefined,
         });
-        if (!url) return repo.toPinDto(pin);
+        if (viaUpload) yield* repo.attachUpload(sql, body.mediaUploadId!, pin.id);
+        if (!url) {
+          // media-only pin: no fetch lifecycle
+          const fetched = yield* repo.markPinFetched(sql, pin.id).pipe(Effect.flatMap(() => repo.getPin(sql, sc, pin.id)));
+          return repo.toPinDto(fetched ?? pin);
+        }
         const fetched = yield* fetchAndApply(sql, sc.workspaceId, pin.id, url, false);
         return repo.toPinDto(fetched ?? pin);
+      }),
+    ),
+
+  "uploads.create": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.CreateUploadInput, input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        const contentType = body.contentType.split(";")[0]!.trim();
+        if (!/^(image|video)\//.test(contentType)) return yield* badRequest("invalid_input", "contentType must be image/* or video/*");
+        if (body.size > MAX_UPLOAD_BYTES) return yield* badRequest("too_large", `files up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB are supported`);
+        const id = `upload_${ulid()}`;
+        const key = repo.assetKey(sc.workspaceId, "media", `pin-${ulid()}`);
+        const presigned = yield* (yield* PluginClient).storage.presignPut(key, body.size, contentType);
+        const expiresAt = new Date(Date.now() + UPLOAD_TTL_MS);
+        yield* repo.createUpload(sql, sc, { id, key, contentType, size: body.size, expiresAt });
+        yield* gcExpiredUploads(sql);
+        return new D.UploadDto({ uploadId: id, upload: presigned, contentType, size: body.size });
+      }),
+    ),
+
+  "uploads.gc": () =>
+    safe(
+      Effect.gen(function* () {
+        const sql = yield* PluginDatabase;
+        return { removed: yield* gcExpiredUploads(sql) };
+      }),
+    ),
+
+  "uploads.discard": (input: unknown) =>
+    safe(
+      Effect.gen(function* () {
+        const body = yield* decode(D.withParam(D.DiscardUploadInput), input);
+        const [sql, sc] = yield* Effect.all([PluginDatabase, scope]);
+        const upload = yield* repo.getUpload(sql, sc, body.id);
+        if (!upload) return yield* notFound("upload", "unknown upload");
+        if (upload.status === "attached") return yield* badRequest("invalid_input", "upload is in use by a pin");
+        yield* (yield* PluginClient).storage.delete(upload.key).pipe(Effect.catchAll(() => Effect.void));
+        yield* repo.deleteUpload(sql, upload.id);
+        return { ok: true as const };
       }),
     ),
 
@@ -527,3 +586,19 @@ export const handlers = {
 };
 
 export type InkeepHandlers = typeof handlers;
+
+/**
+ * Deletes objects (and rows) for direct uploads that were never attached to a pin within
+ * UPLOAD_TTL_MS. Storage calls are invocation-scoped, so this runs inside an RPC: on every
+ * `uploads.create` (cheap indexed lookup) and via `uploads.gc` for an external scheduler.
+ */
+export const gcExpiredUploads = (sql: Parameters<typeof repo.getUpload>[0]) =>
+  Effect.gen(function* () {
+    const expired = yield* repo.expiredUploads(sql);
+    for (const row of expired) {
+      yield* (yield* PluginClient).storage.delete(row.key).pipe(Effect.catchAll(() => Effect.void));
+      yield* repo.deleteUpload(sql, row.id);
+    }
+    if (expired.length > 0) console.info(`[inkeep] gc: removed ${expired.length} expired upload(s)`);
+    return expired.length;
+  });
