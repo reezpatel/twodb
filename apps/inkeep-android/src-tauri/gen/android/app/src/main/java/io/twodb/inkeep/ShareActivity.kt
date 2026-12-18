@@ -33,7 +33,12 @@ class ShareActivity : Activity() {
         val items = ArrayList<Item>()
         when (intent?.action) {
             Intent.ACTION_SEND -> {
-                val stream = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                // The contract is EXTRA_STREAM; some OEM galleries put the content: Uri in the intent data
+                // instead, so accept that too (never an http(s) data Uri — that is a link, handled by the
+                // text path via EXTRA_TEXT, and we must not fetch arbitrary URLs here).
+                val stream =
+                    intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                        ?: intent?.data?.takeIf { it.scheme == "content" }
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)
                 val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
                 if (stream != null) {
