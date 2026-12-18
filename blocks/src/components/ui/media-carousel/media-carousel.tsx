@@ -3,13 +3,20 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "../../../lib/utils";
 import { IconButton } from "../icon-button/icon-button";
+import { FileTile } from "../file-tile/file-tile";
 
-/** One slide. Images (incl. animated GIF) render as <img>; videos as <video>. */
+/**
+ * One slide. Images (incl. animated GIF) render as <img>; videos as <video>; any other file as a
+ * file tile (type badge + name) that opens/downloads the file in the `lg` size.
+ */
 export interface MediaCarouselItem {
   id: string;
-  kind: "image" | "video";
+  kind: "image" | "video" | "file";
   src: string;
   alt?: string;
+  /** File slides: the sender's name for the file (what the tile shows) and its size in bytes. */
+  fileName?: string;
+  size?: number;
 }
 
 const carouselVariants = cva("relative w-full overflow-hidden bg-stone select-none", {
@@ -117,6 +124,8 @@ export function MediaCarousel({ items, size, aspect, label, className, stopClick
                 preload="metadata"
                 className={cn("h-full w-full", size === "lg" ? "object-contain" : "object-cover")}
               />
+            ) : item.kind === "file" ? (
+              <FileTile size={size === "lg" ? "lg" : "sm"} file={{ ext: "", name: item.fileName ?? item.alt ?? "file", size: item.size, src: item.src }} />
             ) : (
               <img src={item.src} alt={item.alt ?? ""} loading="lazy" draggable={false} className={cn("h-full w-full", size === "lg" ? "object-contain" : "object-cover")} />
             )}

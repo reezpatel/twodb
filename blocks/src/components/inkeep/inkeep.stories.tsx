@@ -13,6 +13,7 @@ import { FolderTreePanel, type FolderTreeNode } from "./folder-tree";
 import { PinGrid, type PinCardData } from "./pin-card";
 import { LinkPreview, PinDetail } from "./pin-detail";
 import { MediaCarousel, type MediaCarouselItem } from "../ui/media-carousel/media-carousel";
+import { FileTile } from "../ui/file-tile/file-tile";
 
 const meta = { title: "Blocks/Business/Inkeep", parameters: { layout: "padded" } } satisfies Meta;
 export default meta;
@@ -194,3 +195,14 @@ export const Sidebar: Story = {
 export const CarouselSingle: Story = { render: () => <div className="w-64"><MediaCarousel items={slides.slice(0, 1)} size="sm" aspect="portrait" label="One image" /></div> };
 export const CarouselCard: Story = { render: () => <div className="w-64"><MediaCarousel items={slides} size="sm" aspect="portrait" label="Card carousel" /></div> };
 export const CarouselDetail: Story = { render: () => <div className="w-full max-w-lg"><MediaCarousel items={slides} size="lg" label="Detail carousel" /></div> };
+
+// Any file can be attached: images and video inline, everything else as a file tile.
+const files: MediaCarouselItem[] = [
+  { id: "f1", kind: "file", src: "/demo.pdf", fileName: "Q4 report — final.pdf", size: 2_483_712, alt: "Q4 report — final.pdf" },
+  { id: "f2", kind: "file", src: "/demo.zip", fileName: "photos-archive.zip", size: 483_712_000, alt: "photos-archive.zip" },
+  { id: "f3", kind: "file", src: "/demo.mp3", fileName: "interview-recording.mp3", size: 36_700_160, alt: "interview-recording.mp3" },
+  { id: "f4", kind: "file", src: "/demo.rs", fileName: "main.rs", size: 4_096, alt: "main.rs" },
+];
+export const CarouselFilesCard: Story = { render: () => <div className="w-64"><MediaCarousel items={files} size="sm" aspect="portrait" label="Files on a card" /></div> };
+export const CarouselFilesDetail: Story = { render: () => <div className="w-full max-w-lg"><MediaCarousel items={[...files, ...slides]} size="lg" label="Files and media in the detail view" /></div> };
+export const FileTileStandalone: Story = { render: () => <div className="flex gap-4"><div className="h-48 w-48"><FileTile size="sm" file={{ ext: "pdf", name: "invoice-2026-11.pdf", size: 120_000 }} /></div><div className="w-72"><FileTile size="lg" file={{ ext: "xlsx", name: "budget-2027.xlsx", size: 8_300_000, src: "/demo.xlsx" }} /></div></div> };
