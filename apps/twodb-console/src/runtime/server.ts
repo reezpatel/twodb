@@ -15,6 +15,7 @@ import type { ConsoleDatabase } from "../db/schema.js";
 import { connectPluginWebsocket, resolvePluginWebsocket } from "./websocket.js";
 import { Keyring } from "../keyring/keyring.js";
 import { ApiKeyService } from "../gateway/api-keys.js";
+import { registerApiKeyWorkspace } from "../gateway/api-key-workspace.js";
 import { registerPluginGateway } from "../gateway/http.js";
 import { registerBrowserHttp } from "../gateway/browser-http.js";
 import { registerStorageBrowser } from "../gateway/storage-browser.js";
@@ -359,6 +360,7 @@ export async function buildConsoleServer(config: ConsoleConfig, db: ConsoleDatab
     return { ok: true };
   });
 
+  await registerApiKeyWorkspace(app, { db, apiKeys });
   await registerExtensionAuth(app, { db, apiKeys, user, workspaceAdmin });
   await registerExtensionAuth(app, { db, apiKeys, user, workspaceAdmin }, "/api/public-client");
 

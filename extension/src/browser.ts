@@ -4,6 +4,7 @@ export interface BackgroundStatus {
   ok: boolean;
   error?: string;
   needsPermission?: boolean;
+  pendingAuthorization?: { base: string; machine: string } | null;
   running?: boolean;
   config?: Config | null;
   state?: SyncState;

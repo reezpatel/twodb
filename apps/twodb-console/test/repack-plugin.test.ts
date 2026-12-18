@@ -25,7 +25,7 @@ describe("Repack Effect plugin", { skip: !enabled }, () => {
   it("runs the places/items/labels/scan/csv lifecycle against the real runtime", { timeout: 180_000 }, async () => {
     const root = path.resolve(import.meta.dirname, "../../..");
     const workDir = await fs.mkdtemp("/tmp/twodb-repack-test-");
-    // Stage under a unique id: installing the real `twodoo` id would rotate the live plugin's PostgreSQL password.
+    // Stage under a unique id: installing the real plugin id would rotate the live plugin's PostgreSQL password.
     const staged = await stagePluginForTest(root, workDir, "plugins/repack", "Repack (integration)");
     const pluginId = staged.pluginId;
     const port = await freePort();

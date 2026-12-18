@@ -82,7 +82,7 @@ interface Row {
   rev: number;
 }
 
-/** Behaves like apps/twopin/src/sync.ts: revs, soft delete into "Deleted", edit-keeps-delete, idempotent creates. */
+/** Legacy TwoPin sync semantics: revs, soft delete into "Deleted", edit-keeps-delete, idempotent creates. */
 export class FakeServer implements RemoteApi {
   rows = new Map<string, Row>();
   rev = 0;

@@ -9,6 +9,17 @@ export const setConfig = async (config: Config | null) => {
   if (!config) return chrome.storage.local.remove(["config", "state"]);
   await chrome.storage.local.set({ config: { ...config, version: CONFIG_VERSION } });
 };
+export interface PendingAuthorization {
+  base: string;
+  machine: string;
+  code: string;
+  codeVerifier: string;
+}
+/** Survives popup closure while the user approves the optional Console host permission. */
+export const getPendingAuthorization = async (): Promise<PendingAuthorization | null> =>
+  ((await chrome.storage.local.get("pendingAuthorization")).pendingAuthorization as PendingAuthorization | undefined) ?? null;
+export const setPendingAuthorization = (authorization: PendingAuthorization | null) =>
+  authorization ? chrome.storage.local.set({ pendingAuthorization: authorization }) : chrome.storage.local.remove("pendingAuthorization");
 export const getState = async (): Promise<SyncState> => ({ ...emptyState(), ...(((await chrome.storage.local.get("state")).state as SyncState | undefined) ?? {}) });
 export const setState = (state: SyncState) => chrome.storage.local.set({ state });
 export const getAutoSync = async () => ((await chrome.storage.local.get("autoSync")).autoSync as boolean | undefined) ?? true;

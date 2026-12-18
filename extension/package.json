@@ -8,7 +8,7 @@
     "release": "node build.mjs && node package.mjs",
     "lint": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts test/*.test.tsx",
-    "test:browser": "tsx --test test/browser.test.ts",
+    "test:browser": "node build.mjs && tsx --test test/browser.test.ts",
     "package:zip": "node build.mjs && node package.mjs"
   },
   "dependencies": {
