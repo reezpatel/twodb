@@ -7,9 +7,11 @@ import { MailWorkspace } from "./components/MailWorkspace";
 import { CalendarWorkspace } from "./components/CalendarWorkspace";
 import { ContactsWorkspace } from "./components/ContactsWorkspace";
 import { EngageSettings } from "./components/EngageSettings";
+import { GoogleOAuthCallback } from "./components/GoogleOAuthCallback";
 
 export function EngageApp({ host }: { host: ConsolePluginContext }) {
   const e = useEngage(host);
+  const callback = host.routePath?.replace(/\/+$/, "") === "/oauth/callback";
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [newFolder, setNewFolder] = useState("");
   const sidebar = (
@@ -30,7 +32,7 @@ export function EngageApp({ host }: { host: ConsolePluginContext }) {
       loading={e.loading}
     />
   );
-  const title = e.settings ? "Settings" : (e.account?.name ?? "Engage");
+  const title = callback ? "Google sign-in" : e.settings ? "Settings" : (e.account?.name ?? "Engage");
   const empty = (
     <EmptyState
       title={e.tab === "calendar" ? "No Gmail account selected" : "No account selected"}
@@ -38,7 +40,9 @@ export function EngageApp({ host }: { host: ConsolePluginContext }) {
       action={<Button onClick={() => e.setSettings(true)}>Open Settings</Button>}
     />
   );
-  const content = e.settings ? (
+  const content = callback ? (
+    <GoogleOAuthCallback host={host} client={e.client} />
+  ) : e.settings ? (
     <EngageSettings client={e.client} spaceId={e.spaceId} accounts={e.accounts} busy={e.busy} onChanged={e.refresh} />
   ) : !e.account ? (
     empty
@@ -74,7 +78,7 @@ export function EngageApp({ host }: { host: ConsolePluginContext }) {
     <ContactsWorkspace client={e.client} account={e.account} busy={e.busy} onSave={e.saveContact} onDelete={e.deleteContact} revision={e.revision} />
   );
   const folderActions =
-    !e.settings && e.tab === "mail" && e.account ? (
+    !e.settings && !callback && e.tab === "mail" && e.account ? (
       <div className="flex items-end gap-2">
         <Field label="New local folder">
           <Input value={newFolder} onChange={(event) => setNewFolder(event.target.value)} />
@@ -98,7 +102,7 @@ export function EngageApp({ host }: { host: ConsolePluginContext }) {
     ) : undefined;
   return (
     <AppShell height="viewport">
-      {e.tab === "calendar" && !e.settings ? (
+      {e.tab === "calendar" && !e.settings && !callback ? (
         <CalendarLayout sidebar={sidebar} title={title} subtitle="Read-only Google Calendar" month={month} onMonthChange={setMonth} error={e.error}>
           {content}
         </CalendarLayout>
