@@ -69,15 +69,17 @@ type BrowserInstance struct {
 
 // browserProc is the live, in-memory side of an instance.
 type browserProc struct {
-	inst    BrowserInstance
-	display *displayHandle // Linux only
-	chrome  *exec.Cmd
-	mcp     *mcpClient
-	api     *instanceAPI
-	cancel  context.CancelFunc
-	vncPass string
-	runMu   sync.Mutex // serialises browser tool calls on one instance
-	tools   browserToolCache
+	inst       BrowserInstance
+	display    *displayHandle // Linux only
+	chrome     *exec.Cmd
+	chromeDone chan error
+	browserLog *os.File
+	mcp        *mcpClient
+	api        *instanceAPI
+	cancel     context.CancelFunc
+	vncPass    string
+	runMu      sync.Mutex // serialises browser tool calls on one instance
+	tools      browserToolCache
 }
 
 type browserManager struct {
@@ -443,15 +445,22 @@ func (m *browserManager) launch(ctx, pctx context.Context, p *browserProc) error
 		"--window-size=1280,900", "about:blank",
 	}
 	args = append(args, chromeExtraArgs()...)
+	logFile, err := os.OpenFile(filepath.Join(dir, "browser.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return fmt.Errorf("opening browser log: %w", err)
+	}
+	p.browserLog = logFile
 	cmd := exec.Command(m.opts.BrowserBin, args...)
 	cmd.Env = env
-	cmd.Stdout, cmd.Stderr = nil, nil
+	cmd.Stdout, cmd.Stderr = logFile, logFile
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("starting the browser: %w", err)
 	}
 	p.chrome = cmd
+	p.chromeDone = make(chan error, 1)
 	go func() {
-		_ = cmd.Wait()
+		err := cmd.Wait()
+		p.chromeDone <- err
 		select {
 		case <-pctx.Done():
 		default:
@@ -467,7 +476,7 @@ func (m *browserManager) launch(ctx, pctx context.Context, p *browserProc) error
 	// Seed the extension's port once the browser answers on its DevTools port.
 	cctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	cdp, err := m.dialCDPRetry(cctx, p.inst.CDPPort)
+	cdp, err := m.dialCDPRetryProcess(cctx, p.inst.CDPPort, p.chromeDone, filepath.Join(dir, "browser.log"))
 	if err != nil {
 		return fmt.Errorf("connecting to the browser: %w", err)
 	}
@@ -500,17 +509,53 @@ func (m *browserManager) launch(ctx, pctx context.Context, p *browserProc) error
 }
 
 func (m *browserManager) dialCDPRetry(ctx context.Context, port int) (*cdpClient, error) {
+	return m.dialCDPRetryProcess(ctx, port, nil, "")
+}
+
+// dialCDPRetryProcess reports why the browser did not start. Its per-space
+// stderr is retained after teardown so an early exit or a stuck first-run
+// setup can be diagnosed without reproducing it in an interactive shell.
+func (m *browserManager) dialCDPRetryProcess(ctx context.Context, port int, done <-chan error, logPath string) (*cdpClient, error) {
+	var last error
 	for {
 		c, err := dialCDP(ctx, port)
 		if err == nil {
 			return c, nil
 		}
+		last = err
+		if done != nil {
+			select {
+			case exitErr := <-done:
+				return nil, fmt.Errorf("browser exited before DevTools was ready (%v); %s", exitErr, browserLogHint(logPath))
+			default:
+			}
+		}
 		select {
 		case <-ctx.Done():
-			return nil, err
+			if done != nil {
+				return nil, fmt.Errorf("browser did not open DevTools before the startup deadline: %w; %s", last, browserLogHint(logPath))
+			}
+			return nil, last
+		case exitErr := <-done:
+			return nil, fmt.Errorf("browser exited before DevTools was ready (%v); %s", exitErr, browserLogHint(logPath))
 		case <-time.After(300 * time.Millisecond):
 		}
 	}
+}
+
+func browserLogHint(path string) string {
+	if path == "" {
+		return "browser stderr unavailable"
+	}
+	const maxBytes = 12 << 10
+	data, err := os.ReadFile(path)
+	if err != nil || len(data) == 0 {
+		return "browser log: " + path
+	}
+	if len(data) > maxBytes {
+		data = data[len(data)-maxBytes:]
+	}
+	return "browser log " + path + ": " + strings.TrimSpace(string(data))
 }
 
 // pair makes a first call; if the daemon asks for Allow, it verifies and clicks. Already-paired profiles skip the prompt.
@@ -571,6 +616,9 @@ func (m *browserManager) teardown(p *browserProc) {
 	killDaemon(filepath.Join(m.opts.Dir, "spaces", p.inst.Space, "mcp"), p.inst.DaemonPort)
 	if p.chrome != nil && p.chrome.Process != nil {
 		_ = p.chrome.Process.Kill()
+	}
+	if p.browserLog != nil {
+		_ = p.browserLog.Close()
 	}
 	if p.display != nil {
 		p.display.stop()
@@ -719,5 +767,9 @@ func (m *browserManager) extensionPaths() string {
 	if m.protonDir != "" {
 		paths = append(paths, m.protonDir)
 	}
-	return strings.Join(paths, string(os.PathListSeparator))
+	// Chromium parses both --load-extension and --disable-extensions-except
+	// as comma-separated paths, regardless of the OS path-list separator.
+	// Using os.PathListSeparator here stalls Helium before it opens CDP when
+	// Browser MCP and Proton Pass are loaded together.
+	return strings.Join(paths, ",")
 }

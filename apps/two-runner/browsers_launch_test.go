@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -10,7 +9,7 @@ import (
 func TestProtonPassIsIncludedInManagedExtensionPaths(t *testing.T) {
 	m := &browserManager{extDir: "/state/ext/browser-mcp", protonDir: "/state/ext/" + protonPassStoreID}
 	paths := m.extensionPaths()
-	if paths != m.extDir+string(os.PathListSeparator)+m.protonDir {
+	if paths != m.extDir+","+m.protonDir {
 		t.Fatalf("extension paths = %q", paths)
 	}
 	if !strings.Contains(paths, protonPassStoreID) {
