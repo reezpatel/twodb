@@ -117,7 +117,7 @@ export function usePinArt(pin: Pin, kind: "image" | "media" | "favicon"): string
  * list (or a cached DTO) — then the pin falls back to its single `mediaUrl`, exactly as before.
  */
 export function pinSlides(pin: Pin): MediaCarouselItem[] {
-  const slides: MediaCarouselItem[] = (pin.assets ?? []).flatMap((a) => (a.url ? [{ id: a.id, kind: a.kind, src: a.url, alt: pin.title ?? "pin media" }] : []));
+  const slides: MediaCarouselItem[] = (pin.assets ?? []).flatMap((a) => (a.url ? [{ id: a.id, kind: a.kind, src: a.url, alt: pin.title ?? "pin media", fileName: a.fileName ?? undefined, size: a.size }] : []));
   if (slides.length === 0 && pin.mediaUrl) {
     const kind = pin.mediaContentType?.startsWith("video/") ? "video" : "image";
     slides.push({ id: `media-${pin.id}`, kind, src: pin.mediaUrl, alt: pin.title ?? "pin media" });

@@ -49,16 +49,18 @@ object RustBridge {
     }
 
     /**
-     * Implemented in Rust. Several media files → ONE pin (Gallery multi-share). `paths` and
-     * `contentTypes` are parallel; `title` names the pin. Result via [complete].
+     * Implemented in Rust. Several files → ONE pin (Gallery / Files multi-share). `paths`,
+     * `contentTypes` and `fileNames` are parallel (a name may be null); `title` names the pin.
+     * Result via [complete].
      */
     @JvmStatic
-    external fun nativeSaveSharedMedia(id: Int, pathsJson: String, contentTypesJson: String, title: String): Unit
+    external fun nativeSaveSharedMedia(id: Int, pathsJson: String, contentTypesJson: String, fileNamesJson: String, title: String): Unit
 
-    fun saveSharedMedia(paths: List<String>, contentTypes: List<String>, title: String, done: (ok: Boolean, queued: Boolean, message: String) -> Unit) {
+    fun saveSharedMedia(paths: List<String>, contentTypes: List<String>, fileNames: List<String?>, title: String, done: (ok: Boolean, queued: Boolean, message: String) -> Unit) {
         val id = synchronized(pending) { nextId++ }
         synchronized(pending) { pending[id] = done }
-        nativeSaveSharedMedia(id, JSONArray(paths).toString(), JSONArray(contentTypes).toString(), title)
+        // JSONArray(Collection) writes a null element as JSON null — Rust reads it as Option<String>.
+        nativeSaveSharedMedia(id, JSONArray(paths).toString(), JSONArray(contentTypes).toString(), JSONArray(fileNames.toList()).toString(), title)
     }
 
     private var pending: MutableMap<Int, (Boolean, Boolean, String) -> Unit> = mutableMapOf()

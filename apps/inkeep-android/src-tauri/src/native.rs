@@ -276,19 +276,22 @@ pub extern "system" fn Java_io_twodb_inkeep_RustBridge_nativeSaveShared(mut env:
     });
 }
 
-/// `Java_io_twodb_inkeep_RustBridge_nativeSaveSharedMedia(id, pathsJson, contentTypesJson, title)`
-/// — Gallery multi-share: several media files → ONE pin (`share::Shared::MediaBatch`). The arrays are
-/// parallel (`paths[i]` has `contentTypes[i]`); reports like the other share paths.
+/// `Java_io_twodb_inkeep_RustBridge_nativeSaveSharedMedia(id, pathsJson, contentTypesJson, fileNamesJson, title)`
+/// — Files/Gallery multi-share: several files → ONE pin (`share::Shared::MediaBatch`). The arrays are
+/// parallel (`paths[i]` has `contentTypes[i]` and `fileNames[i]`, names may be null); reports like the
+/// other share paths.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_io_twodb_inkeep_RustBridge_nativeSaveSharedMedia(mut env: JNIEnv, _class: JObject, id: jint, paths: JString, content_types: JString, title: JString) {
+pub extern "system" fn Java_io_twodb_inkeep_RustBridge_nativeSaveSharedMedia(mut env: JNIEnv, _class: JObject, id: jint, paths: JString, content_types: JString, file_names: JString, title: JString) {
     use super::share::{self, Shared};
     let paths = platform::opt_string(&mut env, &paths).unwrap_or_default();
     let content_types = platform::opt_string(&mut env, &content_types).unwrap_or_default();
+    let file_names = platform::opt_string(&mut env, &file_names).unwrap_or_default();
     let title = platform::opt_string(&mut env, &title).unwrap_or_default();
 
-    let files: Vec<(String, String)> = match (serde_json::from_str::<Vec<String>>(&paths), serde_json::from_str::<Vec<String>>(&content_types)) {
-        (Ok(p), Ok(c)) if !p.is_empty() && p.len() == c.len() => p.into_iter().zip(c).collect(),
+    let names: Vec<Option<String>> = serde_json::from_str::<Vec<Option<String>>>(&file_names).unwrap_or_default();
+    let files: Vec<(String, String, Option<String>)> = match (serde_json::from_str::<Vec<String>>(&paths), serde_json::from_str::<Vec<String>>(&content_types)) {
+        (Ok(p), Ok(c)) if !p.is_empty() && p.len() == c.len() => p.into_iter().zip(c).zip(names.into_iter().chain(std::iter::repeat(None))).map(|((p, c), n)| (p, c, n)).collect(),
         (p, c) => {
             let m = format!("could not read the shared files ({:?}/{:?})", p.as_ref().map(Vec::len), c.as_ref().map(Vec::len));
             eprintln!("[share] {m}");

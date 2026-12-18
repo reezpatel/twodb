@@ -62,6 +62,9 @@ pub struct OutboxItem {
     /// older builds need no migration. Flush sends all of them as ONE pin.
     #[serde(default)]
     pub extra_assets: Vec<OutboxAsset>,
+    /// The sender's name for the first asset (what its tile shows). Null for screenshots and text.
+    #[serde(default)]
+    pub first_file_name: Option<String>,
 }
 
 /// An additional asset of a multi-asset outbox item (position ≥ 2).
@@ -71,6 +74,9 @@ pub struct OutboxAsset {
     /// File name inside the item directory, e.g. `asset-2.mp4`.
     pub file: String,
     pub content_type: String,
+    /// The sender's name for the file (what its tile shows). Null for screenshots.
+    #[serde(default)]
+    pub file_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -137,6 +143,8 @@ pub fn status(app: &tauri::AppHandle) -> OutboxStatus {
     }
 }
 
+/// File extension for a stored asset. The first asset of an item is always `image.<ext>` (older
+/// items rely on that name), so an unknown type still gets `png`; extra assets use `bin`.
 fn ext_of(content_type: &str) -> &'static str {
     match content_type.split(';').next().unwrap_or("").trim() {
         "image/jpeg" => "jpg",
@@ -146,7 +154,23 @@ fn ext_of(content_type: &str) -> &'static str {
         "video/webm" => "webm",
         "video/quicktime" => "mov",
         "video/3gpp" => "3gp",
+        "application/pdf" => "pdf",
         _ => "png",
+    }
+}
+
+fn ext_of_extra(content_type: &str) -> &'static str {
+    match content_type.split(';').next().unwrap_or("").trim() {
+        "image/jpeg" => "jpg",
+        "image/webp" => "webp",
+        "image/gif" => "gif",
+        "video/mp4" => "mp4",
+        "video/webm" => "webm",
+        "video/quicktime" => "mov",
+        "video/3gpp" => "3gp",
+        "application/pdf" => "pdf",
+        "application/zip" => "zip",
+        _ => "bin",
     }
 }
 
@@ -158,11 +182,12 @@ pub fn enqueue_media(
     app: &tauri::AppHandle,
     first: &[u8],
     first_content_type: &str,
-    extra: &[(Vec<u8>, String)],
+    extra: &[(Vec<u8>, String, Option<String>)],
     title: String,
     board_id: Option<String>,
     board_name: Option<String>,
     reason: &str,
+    first_file_name: Option<String>,
 ) -> Result<OutboxItem, OutboxError> {
     let root = root(app)?;
     let id = format!("{}-{:04x}", now_ms(), rand_suffix());
@@ -174,13 +199,13 @@ pub fn enqueue_media(
         return Err(OutboxError::Io(e.to_string()));
     }
     let mut extra_assets = Vec::with_capacity(extra.len());
-    for (i, (bytes, content_type)) in extra.iter().enumerate() {
-        let file = format!("asset-{}.{}", i + 2, ext_of(content_type));
+    for (i, (bytes, content_type, file_name)) in extra.iter().enumerate() {
+        let file = format!("asset-{}.{}", i + 2, ext_of_extra(content_type));
         if let Err(e) = std::fs::write(dir.join(&file), bytes) {
             let _ = std::fs::remove_dir_all(&dir);
             return Err(OutboxError::Io(e.to_string()));
         }
-        extra_assets.push(OutboxAsset { file, content_type: content_type.clone() });
+        extra_assets.push(OutboxAsset { file, content_type: content_type.clone(), file_name: file_name.clone() });
     }
     let item = OutboxItem {
         id: id.clone(),
@@ -195,6 +220,7 @@ pub fn enqueue_media(
         last_error: Some(reason.to_string()),
         next_attempt_at: 0,
         extra_assets,
+        first_file_name: first_file_name.filter(|n| !n.is_empty()),
     };
     if let Err(e) = write_meta(&dir, &item) {
         let _ = std::fs::remove_dir_all(&dir);
@@ -234,6 +260,7 @@ pub fn enqueue_text(app: &tauri::AppHandle, text: &str, note: &str, is_link: boo
         last_error: Some(reason.to_string()),
         next_attempt_at: 0,
         extra_assets: Vec::new(),
+        first_file_name: None,
     };
     write_meta(&dir, &item)?;
     eprintln!("[outbox] queued {} {id}: {reason}", if is_link { "link" } else { "note" });
@@ -352,11 +379,11 @@ enum Stop {
 async fn upload(client: &Client, dir: &Path, item: &mut OutboxItem) -> Result<(), Stop> {
     let Some(content_type) = item.content_type.clone() else { return Err(Stop::Fatal("no content".into())) };
     let path = dir.join(format!("image.{}", ext_of(&content_type)));
-    let mut media = vec![MediaUpload::new(read_asset(dir, &path).await?, content_type)];
+    let mut media = vec![MediaUpload::new(read_asset(dir, &path).await?, content_type).named(item.first_file_name.as_deref())];
     // A multi-asset item carries its other files next to the first one; a missing one is fatal for
     // the whole pin (the server would reject a partial list anyway, and the user can see it).
     for asset in &item.extra_assets {
-        media.push(MediaUpload::new(read_asset(dir, &dir.join(&asset.file)).await?, asset.content_type.clone()));
+        media.push(MediaUpload::new(read_asset(dir, &dir.join(&asset.file)).await?, asset.content_type.clone()).named(asset.file_name.as_deref()));
     }
 
     // Resolve the board lazily so a queued item still lands correctly if it was captured with no

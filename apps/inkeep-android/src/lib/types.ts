@@ -15,12 +15,14 @@ export interface Board {
 
 export type PinStatus = "pending" | "ok" | "error";
 
-/** One uploaded asset of a pin (image incl. GIF, or video) with its short-lived presigned GET. */
+/** One uploaded asset of a pin — image incl. GIF, video, or any other file — with its short-lived presigned GET. */
 export interface PinAsset {
   id: string;
   contentType: string;
-  kind: "image" | "video";
+  /** `file` = not rendered inline; shown as a file tile that opens the presigned URL. */
+  kind: "image" | "video" | "file";
   size: number;
+  fileName?: string | null;
   url: string | null;
 }
 

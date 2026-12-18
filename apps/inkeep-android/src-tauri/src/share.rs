@@ -19,11 +19,12 @@ pub enum Shared {
     Link { url: String, note: Option<String> },
     /// Plain text (no URL): saved as a text-note pin. `stamp` is the local-time label from Kotlin.
     Text { text: String, stamp: String },
-    /// A media file on disk (image/* or video/*).
+    /// A file on disk (image/*, video/* or any other type); `title` is the sender's display name.
     Media { path: String, content_type: String, title: String },
-    /// Several media files (Gallery multi-share) → ONE pin with a carousel. Capped by the server at
-    /// `MAX_ASSETS_PER_PIN`; larger shares are split into consecutive pins.
-    MediaBatch { files: Vec<(String, String)>, title: String },
+    /// Several files (Gallery multi-share, a Files multi-select) → ONE pin with a carousel. Capped by
+    /// the server at `MAX_ASSETS_PER_PIN`; larger shares are split into consecutive pins. Each entry
+    /// is (path, content type, sender's display name).
+    MediaBatch { files: Vec<(String, String, Option<String>)>, title: String },
 }
 
 /// The server refuses more assets than this on one pin (`pins.create`).
@@ -61,10 +62,10 @@ pub async fn save(app: tauri::AppHandle, shared: Shared) -> Result<CaptureOutcom
 
 /// One pin per chunk of [`MAX_ASSETS_PER_PIN`] files. Reports the first chunk's outcome (the toast
 /// is one line; every chunk of the same share fails or queues for the same reasons).
-pub async fn save_media_many(app: &tauri::AppHandle, files: Vec<(String, String)>, title: &str) -> Result<CaptureOutcome, CaptureError> {
+pub async fn save_media_many(app: &tauri::AppHandle, files: Vec<(String, String, Option<String>)>, title: &str) -> Result<CaptureOutcome, CaptureError> {
     let mut first: Option<Result<CaptureOutcome, CaptureError>> = None;
     for chunk in files.chunks(MAX_ASSETS_PER_PIN) {
-        let outcome = capture::pin_media_many(app, chunk, title, None).await;
+        let outcome = capture::pin_media_named(app, chunk, title, None).await;
         if first.is_none() {
             first = Some(outcome);
         }

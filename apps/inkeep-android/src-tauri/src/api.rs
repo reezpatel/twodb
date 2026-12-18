@@ -49,16 +49,23 @@ impl From<reqwest::Error> for ApiError {
     }
 }
 
-/// One media file to upload, part of a pin's asset list.
+/// One file to upload, part of a pin's asset list (image, video or any other file).
 #[derive(Debug, Clone)]
 pub struct MediaUpload {
     pub bytes: Vec<u8>,
     pub content_type: String,
+    /// The sender's name for the file; kept on the asset so cards can show it under the type icon.
+    pub file_name: Option<String>,
 }
 
 impl MediaUpload {
     pub fn new(bytes: Vec<u8>, content_type: impl Into<String>) -> Self {
-        Self { bytes, content_type: content_type.into() }
+        Self { bytes, content_type: content_type.into(), file_name: None }
+    }
+
+    pub fn named(mut self, file_name: Option<&str>) -> Self {
+        self.file_name = file_name.map(str::trim).filter(|n| !n.is_empty()).map(str::to_string);
+        self
     }
 }
 
@@ -173,7 +180,7 @@ impl Client {
         let mut upload_ids = Vec::with_capacity(media.len());
         let mut result = Ok(());
         'upload: for m in media {
-            let reservation = match self.create_upload(&m.content_type, m.bytes.len() as u64, None).await {
+            let reservation = match self.create_upload(&m.content_type, m.bytes.len() as u64, m.file_name.as_deref()).await {
                 Ok(r) => r,
                 Err(e) => {
                     result = Err(e);

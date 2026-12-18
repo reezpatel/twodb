@@ -81,16 +81,18 @@ class ShareActivity : Activity() {
         }
     }
 
-    /** One pin for the whole set; the title counts the assets ("3 photos"). */
+    /** One pin for the whole set; the title counts the assets ("3 photos", "2 photos · 1 file"). */
     private fun saveBatch(batch: List<Item.Media>) {
         val photos = batch.count { it.kind == "image" }
         val videos = batch.count { it.kind == "video" }
-        val title = when {
-            videos == 0 -> "$photos photo" + if (photos == 1) "" else "s"
-            photos == 0 -> "$videos video" + if (videos == 1) "" else "s"
-            else -> "$photos photos · $videos videos"
-        }
-        RustBridge.saveSharedMedia(batch.map { it.path }, batch.map { it.mimeType }, title, ::done)
+        val files = batch.count { it.kind == "file" }
+        val parts = listOfNotNull(
+            photos.takeIf { it > 0 }?.let { "$it photo" + if (it == 1) "" else "s" },
+            videos.takeIf { it > 0 }?.let { "$it video" + if (it == 1) "" else "s" },
+            files.takeIf { it > 0 }?.let { "$it file" + if (it == 1) "" else "s" },
+        )
+        val title = parts.joinToString(" · ")
+        RustBridge.saveSharedMedia(batch.map { it.path }, batch.map { it.mimeType }, batch.map { it.title }, title, ::done)
     }
 
     private fun done(ok: Boolean, queued: Boolean, message: String) {
@@ -112,19 +114,19 @@ class ShareActivity : Activity() {
         overridePendingTransition(0, 0)
     }
 
-    /** A media stream → a durable file. Only image and video MIME types are accepted. */
+    /**
+     * A shared stream → a durable file. Any content type is accepted (the pin is private to the
+     * workspace); `kind` tells the core what renders inline (`image`, `video`) and what becomes a
+     * file tile (`file`). `title` is the sender's display name when there is one — that is what the
+     * card shows under the file icon.
+     */
     private fun copyToStorage(uri: Uri, declaredType: String? = null): Item? {
-        val mime = declaredType ?: contentResolver.getType(uri) ?: guessMime(uri)
-        if (mime == null) {
-            android.util.Log.w("InkeepShare", "no mime type for $uri; dropped")
-            return null
-        }
-        if (!mime.startsWith("image/") && !mime.startsWith("video/")) {
-            android.util.Log.w("InkeepShare", "unsupported mime $mime; dropped")
-            return null
-        }
+        val mime = (declaredType?.takeIf { it != "*" && it != "*/*" } ?: contentResolver.getType(uri) ?: guessMime(uri) ?: "application/octet-stream").lowercase()
         val dir = File(filesDir, "shared").apply { mkdirs() }
-        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: if (mime.startsWith("video/")) "mp4" else "bin"
+        val name = queryDisplayName(uri)
+        val ext = name?.substringAfterLast('.', "")?.takeIf { it.isNotBlank() && it.length <= 8 }
+            ?: MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+            ?: if (mime.startsWith("video/")) "mp4" else "bin"
         val file = File(dir, "share-${System.currentTimeMillis()}-${(0..9999).random()}.$ext")
         return try {
             val input = contentResolver.openInputStream(uri)
@@ -133,13 +135,18 @@ class ShareActivity : Activity() {
                 return null
             }
             input.use { i -> FileOutputStream(file).use { output -> i.copyTo(output) } }
-            val name = queryDisplayName(uri)
-            val title = when {
-                mime.startsWith("video/") -> "Video"
-                name != null -> name
-                else -> "Image"
+            val kind = when {
+                mime.startsWith("image/") -> "image"
+                mime.startsWith("video/") -> "video"
+                else -> "file"
             }
-            Item.Media(if (mime.startsWith("video/")) "video" else "image", file.absolutePath, mime, title)
+            val title = when {
+                kind == "image" && name == null -> "Image"
+                kind == "video" && name == null -> "Video"
+                name != null -> name
+                else -> "File"
+            }
+            Item.Media(kind, file.absolutePath, mime, title)
         } catch (e: Exception) {
             android.util.Log.w("InkeepShare", "copy failed for $uri: $e")
             file.delete()
@@ -169,6 +176,7 @@ class ShareActivity : Activity() {
 /** One thing another app shared, after any stream was copied into app-private storage. */
 private sealed interface Item {
     data class Text(val text: String) : Item
+    /** `kind`: "image" | "video" (inline) or "file" (file tile); `title` is the sender's display name. */
     data class Media(val kind: String, val path: String, val mimeType: String, val title: String) : Item
 }
 
