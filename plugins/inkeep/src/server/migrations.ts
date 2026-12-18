@@ -6,11 +6,12 @@ import { PluginDatabase } from "@twodb/plugin-sdk/server";
 // migration: the app is reference-only now). The plugin role owns `plugin_inkeep` (search_path set by
 // the console), so DDL is allowed.
 //
-// Binary assets (pin images/favicons/media, bookmark favicons) are NOT stored in the DB anymore: rows
-// hold object-storage keys (`assets/<workspace>/<kind>/<id>`) served through the plugin's declared
-// HTTP routes, which stream from plugin object storage.
+// Binary assets (pin images/favicons/media, bookmark favicons) are NOT stored in the DB: rows hold
+// object-storage keys (`assets/<workspace>/<kind>/<id>`), which clients read through short-lived
+// presigned URLs minted per response by `asset-urls.ts`.
 
-export const InkeepMigrations = Migrator.fromRecord({
+/** The migrations as a plain ordered record (exported so tests can replay a prefix to seed legacy state). */
+export const InkeepMigrationRecord = {
   "0001_inkeep": Effect.gen(function* () {
     const sql = yield* PluginDatabase;
 
@@ -131,7 +132,38 @@ export const InkeepMigrations = Migrator.fromRecord({
     yield* sql`create index if not exists upload_workspace_idx on upload (workspace_id, status)`;
     yield* sql`create index if not exists upload_expires_idx on upload (status, expires_at)`;
   }),
-});
+
+  // A pin owns an ORDERED list of uploaded assets (images incl. GIF, videos). Until now a pin had at
+  // most one (`pin.media_key` / `media_content_type`); those columns stay and are backfilled into
+  // `pin_asset` at position 0 so every existing media pin keeps working — nothing is dropped.
+  //
+  // Rollback: `drop table pin_asset`. The legacy columns still hold the single asset for old pins.
+  "0003_pin_assets": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    yield* sql`create table if not exists pin_asset (
+      id text primary key,
+      workspace_id text not null,
+      pin_id text not null references pin (id) on delete cascade,
+      upload_id text references upload (id) on delete set null,
+      key text not null,
+      content_type text not null,
+      size bigint not null default 0,
+      position int not null default 0,
+      created_at timestamptz not null default now()
+    )`;
+    yield* sql`create unique index if not exists pin_asset_position_idx on pin_asset (pin_id, position)`;
+    yield* sql`create index if not exists pin_asset_workspace_idx on pin_asset (workspace_id)`;
+    // Backfill single-media pins. Deterministic ids make this idempotent; `media_key` is left untouched.
+    yield* sql`insert into pin_asset (id, workspace_id, pin_id, upload_id, key, content_type, size, position)
+      select 'pa_' || p.id, p.workspace_id, p.id, u.id, p.media_key, p.media_content_type, coalesce(u.size, 0), 0
+      from pin p
+      left join upload u on u.pin_id = p.id and u.key = p.media_key
+      where p.media_key is not null and p.media_content_type is not null
+      on conflict (id) do nothing`;
+  }),
+} satisfies Record<string, Effect.Effect<void, unknown, import("@effect/sql/SqlClient").SqlClient>>;
+
+export const InkeepMigrations: Migrator.Loader = Migrator.fromRecord(InkeepMigrationRecord);
 
 export function runMigrations() {
   return Migrator.make({})({ loader: InkeepMigrations, table: "inkeep_migrations" });
