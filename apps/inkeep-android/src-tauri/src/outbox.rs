@@ -174,15 +174,29 @@ fn ext_of_extra(content_type: &str) -> &'static str {
     }
 }
 
-/// Stores media as a new outbox item (`image.<ext>` first; `asset-2.<ext>` … for a multi-asset pin,
-/// so a Gallery multi-share parked offline still lands as ONE pin when it is flushed). `meta.json`
-/// is written last so a half-written item (crash mid-write) is ignored on the next pass.
+/// Moves a file into `target` (rename when on the same filesystem, copy + delete otherwise), so a
+/// multi-gigabyte share is never held in memory to be parked.
+fn move_into(source: &Path, target: &Path) -> std::io::Result<()> {
+    match std::fs::rename(source, target) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::CrossesDevices || e.raw_os_error() == Some(18) => {
+            std::fs::copy(source, target)?;
+            std::fs::remove_file(source)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// Parks media files as a new outbox item by MOVING them in (`image.<ext>` first; `asset-2.<ext>` …
+/// for a multi-asset pin, so a Gallery multi-share parked offline still lands as ONE pin when it is
+/// flushed). `meta.json` is written last so a half-written item (crash mid-write) is ignored on the
+/// next pass. Files that could not be moved are left where they are for the caller to clean up.
 #[allow(clippy::too_many_arguments)]
-pub fn enqueue_media(
+pub fn enqueue_media_from_files(
     app: &tauri::AppHandle,
-    first: &[u8],
+    first: &Path,
     first_content_type: &str,
-    extra: &[(Vec<u8>, String, Option<String>)],
+    extra: &[(std::path::PathBuf, String, Option<String>)],
     title: String,
     board_id: Option<String>,
     board_name: Option<String>,
@@ -194,14 +208,14 @@ pub fn enqueue_media(
     let dir = item_dir(&root, &id);
     std::fs::create_dir_all(&dir).map_err(|e| OutboxError::Io(e.to_string()))?;
     let target = dir.join(format!("image.{}", ext_of(first_content_type)));
-    if let Err(e) = std::fs::write(&target, first) {
+    if let Err(e) = move_into(first, &target) {
         let _ = std::fs::remove_dir_all(&dir);
         return Err(OutboxError::Io(e.to_string()));
     }
     let mut extra_assets = Vec::with_capacity(extra.len());
-    for (i, (bytes, content_type, file_name)) in extra.iter().enumerate() {
+    for (i, (path, content_type, file_name)) in extra.iter().enumerate() {
         let file = format!("asset-{}.{}", i + 2, ext_of_extra(content_type));
-        if let Err(e) = std::fs::write(dir.join(&file), bytes) {
+        if let Err(e) = move_into(path, &dir.join(&file)) {
             let _ = std::fs::remove_dir_all(&dir);
             return Err(OutboxError::Io(e.to_string()));
         }
@@ -379,11 +393,14 @@ enum Stop {
 async fn upload(client: &Client, dir: &Path, item: &mut OutboxItem) -> Result<(), Stop> {
     let Some(content_type) = item.content_type.clone() else { return Err(Stop::Fatal("no content".into())) };
     let path = dir.join(format!("image.{}", ext_of(&content_type)));
-    let mut media = vec![MediaUpload::new(read_asset(dir, &path).await?, content_type).named(item.first_file_name.as_deref())];
+    let first_size = asset_size(dir, &path).await?;
+    let mut media = vec![MediaUpload::from_file(path, first_size, content_type).named(item.first_file_name.as_deref())];
     // A multi-asset item carries its other files next to the first one; a missing one is fatal for
     // the whole pin (the server would reject a partial list anyway, and the user can see it).
     for asset in &item.extra_assets {
-        media.push(MediaUpload::new(read_asset(dir, &dir.join(&asset.file)).await?, asset.content_type.clone()).named(asset.file_name.as_deref()));
+        let p = dir.join(&asset.file);
+        let size = asset_size(dir, &p).await?;
+        media.push(MediaUpload::from_file(p, size, asset.content_type.clone()).named(asset.file_name.as_deref()));
     }
 
     // Resolve the board lazily so a queued item still lands correctly if it was captured with no
@@ -407,9 +424,11 @@ async fn upload(client: &Client, dir: &Path, item: &mut OutboxItem) -> Result<()
     }
 }
 
-async fn read_asset(dir: &Path, path: &Path) -> Result<Vec<u8>, Stop> {
-    match tokio::fs::read(path).await {
-        Ok(b) => Ok(b),
+/// Size of a parked asset (declared on the reservation; the PUT streams the file from disk).
+async fn asset_size(dir: &Path, path: &Path) -> Result<u64, Stop> {
+    match tokio::fs::metadata(path).await {
+        Ok(m) if m.len() > 0 => Ok(m.len()),
+        Ok(_) => Err(Stop::Fatal(format!("{} is empty", path.strip_prefix(dir).unwrap_or(path).display()))),
         Err(e) => Err(Stop::Fatal(format!("{} missing: {e}", path.strip_prefix(dir).unwrap_or(path).display()))),
     }
 }

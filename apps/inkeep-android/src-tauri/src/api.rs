@@ -49,18 +49,20 @@ impl From<reqwest::Error> for ApiError {
     }
 }
 
-/// One file to upload, part of a pin's asset list (image, video or any other file).
+/// A file to upload, streamed straight from disk — a multi-gigabyte video never has to fit in memory.
 #[derive(Debug, Clone)]
 pub struct MediaUpload {
-    pub bytes: Vec<u8>,
+    /// The file and its exact size (declared on the reservation; the PUT must send exactly that).
+    pub path: std::path::PathBuf,
+    pub size: u64,
     pub content_type: String,
     /// The sender's name for the file; kept on the asset so cards can show it under the type icon.
     pub file_name: Option<String>,
 }
 
 impl MediaUpload {
-    pub fn new(bytes: Vec<u8>, content_type: impl Into<String>) -> Self {
-        Self { bytes, content_type: content_type.into(), file_name: None }
+    pub fn from_file(path: impl Into<std::path::PathBuf>, size: u64, content_type: impl Into<String>) -> Self {
+        Self { path: path.into(), size, content_type: content_type.into(), file_name: None }
     }
 
     pub fn named(mut self, file_name: Option<&str>) -> Self {
@@ -71,6 +73,8 @@ impl MediaUpload {
 
 pub struct Client {
     http: reqwest::Client,
+    /// Object-storage client (presigned PUTs): no total timeout, see `Client::new`.
+    storage: reqwest::Client,
     base: String,
     api_key: String,
 }
@@ -79,7 +83,7 @@ pub struct Client {
 #[derive(Debug, Clone)]
 pub struct UploadReservation {
     pub upload_id: String,
-    /// Presigned PUT (1 h) for the raw bytes — the upload goes straight to object storage with no API key.
+    /// Presigned PUT (24 h) for the raw bytes — the upload goes straight to object storage with no API key.
     pub upload_url: String,
     /// Headers the presigned PUT must send (content-type is part of the signature).
     pub headers: std::collections::HashMap<String, String>,
@@ -93,10 +97,18 @@ impl Client {
         }
         Self {
             http: reqwest::Client::builder()
-                // Generous: the client also PUTs multi-megabyte files straight to object storage.
+                // API calls are small and fast; a stuck gateway must not hang a share forever.
                 .timeout(std::time::Duration::from_secs(180))
                 .build()
                 .expect("reqwest client"),
+            // No total timeout: the limit covers the whole exchange including the body, and a multi-gigabyte
+            // video over a slow mobile link legitimately takes hours. Stalled connections still fail through
+            // TCP keepalive / the OS; the presigned URL itself bounds how long the upload may take.
+            storage: reqwest::Client::builder()
+                .connect_timeout(std::time::Duration::from_secs(60))
+                .tcp_keepalive(std::time::Duration::from_secs(45))
+                .build()
+                .expect("reqwest storage client"),
             base,
             api_key: session.api_key.clone(),
         }
@@ -146,15 +158,18 @@ impl Client {
     }
 
     /// Step 2: PUT the raw bytes straight to object storage on the presigned URL — no API key on that
-    /// request, no gateway in the path, no size cap beyond object storage itself.
-    pub async fn put_upload(&self, reservation: &UploadReservation, bytes: Vec<u8>) -> Result<(), ApiError> {
+    /// request, no gateway in the path, no size cap beyond object storage itself. The file is streamed
+    /// (never read whole into memory); `content-length` is set explicitly so a short read is an error
+    /// rather than a silently truncated object.
+    pub async fn put_upload(&self, reservation: &UploadReservation, upload: &MediaUpload) -> Result<(), ApiError> {
         // The signature already fixes the method, path and content-type — send exactly the headers the
         // server returned and nothing else that could differ (no Authorization header on this request).
-        let mut request = self.http.request(reqwest::Method::PUT, &reservation.upload_url).header("content-length", bytes.len());
+        let mut request = self.storage.request(reqwest::Method::PUT, &reservation.upload_url).header("content-length", upload.size);
         for (k, v) in &reservation.headers {
             request = request.header(k, v);
         }
-        let res = request.body(bytes).send().await?;
+        let file = tokio::fs::File::open(&upload.path).await.map_err(|e| ApiError::Network(format!("open {}: {e}", upload.path.display())))?;
+        let res = request.body(reqwest::Body::from(file)).send().await?;
         let status = res.status().as_u16();
         if (200..300).contains(&status) {
             return Ok(());
@@ -180,7 +195,7 @@ impl Client {
         let mut upload_ids = Vec::with_capacity(media.len());
         let mut result = Ok(());
         'upload: for m in media {
-            let reservation = match self.create_upload(&m.content_type, m.bytes.len() as u64, m.file_name.as_deref()).await {
+            let reservation = match self.create_upload(&m.content_type, m.size, m.file_name.as_deref()).await {
                 Ok(r) => r,
                 Err(e) => {
                     result = Err(e);
@@ -188,14 +203,12 @@ impl Client {
                 }
             };
             upload_ids.push(reservation.upload_id.clone());
-            if let Err(e) = self.put_upload(&reservation, m.bytes.clone()).await {
+            if let Err(e) = self.put_upload(&reservation, m).await {
                 let _ = self.discard_upload(&reservation.upload_id).await;
                 result = Err(e);
                 break 'upload;
             }
         }
-        // `m.bytes.clone()` above: the slice is borrowed, so clone per PUT. For a share of ten
-        // videos this doubles memory for the duration of one PUT at a time, not for the whole batch.
         if let Err(e) = result {
             for id in upload_ids {
                 let _ = self.discard_upload(&id).await;

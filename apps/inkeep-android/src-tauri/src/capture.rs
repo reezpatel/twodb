@@ -87,8 +87,8 @@ pub async fn pin_media(app: &tauri::AppHandle, path: &str, content_type: &str, t
 }
 
 /// One or more media files → ONE pin on the default (or given) board (Gallery multi-share), parked
-/// in the outbox if it cannot be sent now. Every file is removed once its bytes are read; the whole
-/// set is read first so nothing is half-kept.
+/// in the outbox if it cannot be sent now. Files are streamed from disk, never read whole into
+/// memory, and removed only once the pin exists (or moved into the outbox when it does not).
 pub async fn pin_media_many(app: &tauri::AppHandle, files: &[(String, String)], title: &str, board_id: Option<String>) -> Result<CaptureOutcome, CaptureError> {
     // `title` doubles as the file name for a single-file share (the sender's display name); a batch
     // passes a per-file name through `pin_media_named`.
@@ -96,18 +96,24 @@ pub async fn pin_media_many(app: &tauri::AppHandle, files: &[(String, String)], 
 }
 
 /// Like [`pin_media_many`] with a per-file name (kept on each asset so cards show it under the icon).
+/// Each entry is (path, content type, sender's display name).
 pub async fn pin_media_named(app: &tauri::AppHandle, files: &[(String, String, Option<String>)], title: &str, board_id: Option<String>) -> Result<CaptureOutcome, CaptureError> {
-    // Read first: whatever happens next, the bytes are safe in memory and the temp files can go.
-    let mut media = Vec::with_capacity(files.len());
-    for (path, content_type, _) in files {
-        let bytes = tokio::fs::read(Path::new(path)).await.map_err(|e| CaptureError::Io(format!("{}: {e}", Path::new(path).file_name().and_then(|n| n.to_str()).unwrap_or(path))))?;
-        let _ = tokio::fs::remove_file(Path::new(path)).await;
-        media.push((bytes, content_type.clone()));
+    if files.is_empty() {
+        return Err(CaptureError::Io("nothing to save".to_string()));
     }
-    let names: Vec<Option<String>> = files.iter().map(|(_, _, n)| n.clone()).collect();
+    // Resolve sizes up front (the reservation must declare the exact byte count). A missing file is
+    // a hard error: nothing has been sent yet, so there is nothing to park either.
+    let mut media = Vec::with_capacity(files.len());
+    for (path, content_type, name) in files {
+        let meta = tokio::fs::metadata(Path::new(path)).await.map_err(|e| CaptureError::Io(format!("{}: {e}", Path::new(path).file_name().and_then(|n| n.to_str()).unwrap_or(path))))?;
+        if meta.len() == 0 {
+            return Err(CaptureError::Io(format!("{} is empty", Path::new(path).file_name().and_then(|n| n.to_str()).unwrap_or(path))));
+        }
+        media.push(crate::api::MediaUpload::from_file(path, meta.len(), content_type.clone()).named(name.as_deref()));
+    }
 
     // Everything below can fail for reasons that resolve on their own (offline, server hiccup,
-    // not signed in yet). In those cases the frame goes to the outbox instead of being lost.
+    // not signed in yet). In those cases the files go to the outbox instead of being lost.
     let attempt = async {
         let sess = session::load(&app).map_err(|e| match e {
             session::SessionError::Missing => CaptureError::NotSignedIn,
@@ -118,8 +124,7 @@ pub async fn pin_media_named(app: &tauri::AppHandle, files: &[(String, String, O
             Some(id) => (id.clone(), String::new()),
             None => default_board(&client).await?,
         };
-        let uploads: Vec<crate::api::MediaUpload> = media.iter().zip(&names).map(|((bytes, ct), name)| crate::api::MediaUpload::new(bytes.clone(), ct.clone()).named(name.as_deref())).collect();
-        let pin = client.upload_media_pin_many(&board_id, &uploads, Some(title), None).await?;
+        let pin = client.upload_media_pin_many(&board_id, &media, Some(title), None).await?;
         let pin_id = pin.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
         let board_name = if board_name.is_empty() { board_name_of(&client, &board_id).await } else { board_name };
         Ok::<_, CaptureError>(CaptureOutcome::Sent { pin_id, board_id, board_name })
@@ -127,21 +132,26 @@ pub async fn pin_media_named(app: &tauri::AppHandle, files: &[(String, String, O
     .await;
 
     match attempt {
-        Ok(out) => Ok(out),
+        Ok(out) => {
+            for m in &media {
+                let _ = tokio::fs::remove_file(&m.path).await;
+            }
+            Ok(out)
+        }
         Err(err) => {
             let reason = err.reason();
-            let (first, first_ct) = &media[0];
-            let extra: Vec<(Vec<u8>, String, Option<String>)> = media[1..].iter().zip(&names[1..]).map(|((b, c), n)| (b.clone(), c.clone(), n.clone())).collect();
             // A single shared file: the pin title is the sender's display name, so that is the asset name.
-            let first_name = names[0].clone().or_else(|| (media.len() == 1 && !title.is_empty()).then(|| title.to_string()));
-            match crate::outbox::enqueue_media(&app, first, first_ct, &extra, title.to_string(), board_id.clone(), None, &reason, first_name) {
+            let first_name = media[0].file_name.clone().or_else(|| (media.len() == 1 && !title.is_empty()).then(|| title.to_string()));
+            let extra: Vec<(std::path::PathBuf, String, Option<String>)> = media[1..].iter().map(|m| (m.path.clone(), m.content_type.clone(), m.file_name.clone())).collect();
+            let (first_path, first_ct) = (media[0].path.clone(), media[0].content_type.clone());
+            match crate::outbox::enqueue_media_from_files(&app, &first_path, &first_ct, &extra, title.to_string(), board_id.clone(), None, &reason, first_name) {
                 Ok(_) => {
                     let pending = crate::outbox::status(&app).pending;
                     let _ = app.emit("inkeep://outbox", crate::outbox::status(&app));
                     eprintln!("[capture] queued ({reason}); {pending} pending");
                     Ok(CaptureOutcome::Queued { item_id: String::new(), reason, pending })
                 }
-                Err(e) => Err(CaptureError::Io(format!("could not keep the screenshot: {e}"))),
+                Err(e) => Err(CaptureError::Io(format!("could not keep the files: {e}"))),
             }
         }
     }
