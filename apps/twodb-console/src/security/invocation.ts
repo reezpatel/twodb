@@ -24,7 +24,9 @@ export class InvocationSigner {
     const { proof, ...body } = decoded;
     const expected = this.sign(body);
     if (proof.length !== expected.length || !timingSafeEqual(Buffer.from(proof), Buffer.from(expected))) throw new Error("invalid invocation proof");
-    if (decoded.caller.kind === "plugin" && decoded.caller.pluginId !== pluginId) throw new Error("invocation caller is invalid");
+    // A delegated call (A → B) is signed with caller A and target B. When B makes its own host/bridge call while serving it,
+    // it forwards that same invocation: accept it from its signed target. The host then re-binds the caller to B.
+    if (decoded.caller.kind === "plugin" && decoded.caller.pluginId !== pluginId && decoded.targetPluginId !== pluginId) throw new Error("invocation caller is invalid");
     if (decoded.targetPluginId && decoded.targetPluginId !== pluginId && pluginId !== "host") throw new Error("invocation target is invalid");
     if (Date.parse(decoded.deadline) <= Date.now()) throw new Error("invocation deadline is invalid");
     return decoded;
