@@ -49,7 +49,8 @@ const failed = (operation: string, error: unknown) => {
 const toMeta = (key: string, value: any) =>
   new ObjectMetadata({
     key,
-    size: Number(value.size ?? value.ContentLength ?? 0),
+    // Head/Get responses expose `ContentLength`, ListObjectsV2 entries expose `Size`.
+    size: Number(value.size ?? value.ContentLength ?? value.Size ?? 0),
     contentType: value.contentType ?? value.ContentType ?? "application/octet-stream",
     etag: value.etag ?? value.ETag ?? null,
     lastModified: value.lastModified ?? value.LastModified?.toISOString?.() ?? null,
