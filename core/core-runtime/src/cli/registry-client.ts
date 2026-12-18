@@ -15,7 +15,7 @@ function authHeaders(ctx: CliContext): Record<string, string> {
   return headers;
 }
 
-/** TwoDB's registry (see apps/twodb/ENDPOINTS.md) lists every registered app. */
+/** TwoDB's legacy registry lists every registered app. */
 export async function fetchRegistryApps(ctx: CliContext): Promise<RegistryAppSummary[]> {
   const res = await fetch(new URL("/registry/apps", ctx.gatewayUrl), { headers: authHeaders(ctx) });
   if (!res.ok) throw new Error(`failed to fetch registry: ${res.status} ${await res.text()}`);

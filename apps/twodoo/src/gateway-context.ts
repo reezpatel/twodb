@@ -3,7 +3,7 @@ import type { FastifyRequest } from "fastify";
 /**
  * TwoDoo never talks to better-auth or the workspace tables itself — the
  * Gateway already resolved identity and forwards it as `x-twodb-*` headers
- * (see apps/twodb/src/gateway/proxy.ts). This just reads them back out.
+ * (set by the legacy Gateway). This just reads them back out.
  * Same read-side pattern as apps/twochat/src/gateway-context.ts.
  */
 export interface ForwardedContext {

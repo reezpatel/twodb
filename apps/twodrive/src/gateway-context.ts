@@ -4,8 +4,8 @@ import type { FastifyRequest, FastifyReply } from "fastify";
 /**
  * TwoDrive never talks to better-auth or the workspace tables itself — the
  * Gateway already resolved identity and forwards it as `x-twodb-*` headers
- * (see apps/twodb/src/gateway/proxy.ts). This reads them back out.
- * Copied from apps/tworoute/src/gateway-context.ts (read-side pattern).
+ * (set by the legacy Gateway). This reads them back out.
+ * Copied from apps/twochat/src/gateway-context.ts (read-side pattern).
  */
 export interface ForwardedContext {
   kind: "session" | "apiKey";

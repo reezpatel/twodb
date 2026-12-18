@@ -49,10 +49,9 @@ block gutter (+ / drag), selection toolbar, `@` / `[[` page mentions, callouts,
 toggles, tables, images, and a `databaseView` node Garden renders with
 `database/DatabaseBlock.tsx`.
 
-## Dev
+## Legacy development
 
 ```bash
-pnpm --filter @twodb/app-twodb provision:dev garden   # → GARDEN_DATABASE_URL / GARDEN_PROVISION_TOKEN into .env
 pnpm --filter @twodb/app-garden dev                    # backend :6410 (behind the real gateway)
 pnpm --filter @twodb/app-garden-webapp dev             # webapp :6509 → gateway :6400
 

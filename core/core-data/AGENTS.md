@@ -6,7 +6,7 @@ Read `README.md` first for the API surface.
 
 - This package is a **runtime client only**. If you're tempted to add
   "create schema", "grant privileges", or any DDL-for-another-app logic
-  here — stop, that belongs in `apps/twodb/src/provisioning`.
+  here — stop, that belongs in the control plane provisioning service.
 - No app-specific logic. If a function only makes sense for one app, it
   doesn't belong here — put it in that app instead.
 - Keep the three concerns (`db`, `storage`, `config`) independently

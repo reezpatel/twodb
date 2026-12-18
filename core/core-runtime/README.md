@@ -14,7 +14,7 @@ extra query params via `--query k=v`, JSON bodies via `--data` or
 
 ```
 twodb apps
-twodb tworoute completions --data '{"model":"gpt-4o","messages":[...]}'
+twodb twodoo tasks --query limit=10
 ```
 
 Auth: `--api-key`/`TWODB_API_KEY` for workspace API keys; `--workspace`/

@@ -44,10 +44,9 @@ no_default_storage`.
   scene, trash, settings (backend forms, default storage, app overrides,
   access keys)
 
-## Dev
+## Legacy development
 
 ```
-pnpm --filter @twodb/app-twodb provision:dev twodrive   # once: DB + token into .env
 pnpm --filter @twodb/app-twodrive dev                   # backend :6406
 pnpm --filter @twodb/app-twodrive-webapp dev            # webapp :6512 (proxies gateway)
 ```

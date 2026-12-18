@@ -14,7 +14,7 @@ virtual storages, an internal app-file API, and an S3-compatible surface.
   `ENDPOINTS.md`/`endpoint.json` are generated from. Write the Fastify
   route to match it, not the other way around.
 - This app only ever talks to other apps **through the Gateway**
-  (`apps/twodb`) — never import `@twodb/core-platform/transport` or dial
+  (the legacy Gateway) — never import `@twodb/core-platform/transport` or dial
   another app's URL directly.
 - Identity arrives pre-resolved as `x-twodb-*` headers forwarded by the
   Gateway (see `src/gateway-context.ts`) — never talk to better-auth or the

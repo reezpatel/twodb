@@ -1,7 +1,7 @@
 // @twodb/core-data/db
 //
 // Runtime database clients only. No provisioning logic lives here — creating
-// an app's Postgres schema/role is TwoDB's job (apps/twodb). This module just
+// an app's Postgres schema/role is the control plane's job. This module just
 // gives an app a typed Kysely handle to the schema TwoDB already provisioned
 // for it, plus a local-SQLite factory for apps that keep their own state
 // (e.g. TwoDB's own control-plane store).

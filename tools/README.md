@@ -21,11 +21,3 @@ Use `pnpm run publish`, not `pnpm publish`: the latter is pnpm's built-in packag
 Publishing requires an npmjs.com account with publish access to the [`@twodb` scope](https://www.npmjs.com/settings/twodb/packages). A granular automation token can be supplied as `NPM_TOKEN`; it is passed to pnpm as `NODE_AUTH_TOKEN`. Each package is explicitly published with public access to `https://registry.npmjs.org`, independently of GitHub Packages releases.
 
 When installing npmjs.com releases, set `NPM_REGISTRY=https://registry.npmjs.org` and `PRE_INSTALL_PLUGIN=default` to install the same complete release set (including demo). For individual packages, use `npm:@twodb/plugin-<name>`; an omitted version is equivalent to `@latest`. Use `npm:@twodb/plugin-<name>@<version>` to pin a release.
-
-## Other tools
-
-- `scaffold-app.mjs` — stamps the doc trio (AGENTS.md/README.md placeholder,
-  manifest.ts/messages.ts/scripts/gen-docs.ts) for every app that hasn't
-  been fully built out yet. Safe to re-run — never overwrites a file that
-  already exists, so once an app starts getting real content this script
-  leaves it alone. Run with `node tools/scaffold-app.mjs`.

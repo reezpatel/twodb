@@ -33,10 +33,9 @@ Space (from x-twodb-space-ids)
   - partials/ (sidebar, home, board page, task rows, detail panel, quick-add
     bar, habits, calendar, kanban)
 
-## Dev
+## Legacy development
 
 ```
-pnpm --filter @twodb/app-twodb provision:dev twodoo   # once: writes TWODOO_* into .env
 pnpm --filter @twodb/app-twodoo dev                    # backend :6416
 cd webapp && TWODOO_API_TARGET=http://localhost:6416 pnpm dev   # UI :6511
 ```

@@ -19,7 +19,7 @@ export interface AuthEngineOptions {
    * challenge (and becomes the passkey's userId), so the user row is
    * created at options-GENERATION time, not verify time — a cancelled
    * ceremony can therefore leave an orphan user with no passkey; apps
-   * should sweep those on boot (see apps/twodb/src/auth/index.ts).
+   * should sweep those on boot in the host authentication service.
    * Registration closes itself as soon as a user WITH a passkey exists.
    */
   firstUserBootstrap?: {

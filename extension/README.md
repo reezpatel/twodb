@@ -2,7 +2,7 @@
 
 A first-party Chrome/Chromium MV3 client for Inkeep. It provides two-way bookmark synchronization, quick save to bookmark folders or pin boards, safety backups, and connection diagnostics.
 
-The browser application lives at the repository root. The server and Console plugin UI remain in `plugins/inkeep/`. The legacy `apps/twopin/extension/` is reference-only.
+The browser application lives at the repository root. The server and Console plugin UI remain in `plugins/inkeep/`. The legacy TwoPin browser extension has been removed.
 
 ## Build and package
 
