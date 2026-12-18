@@ -252,7 +252,7 @@ pub extern "system" fn Java_io_twodb_inkeep_RustBridge_nativeSaveShared(mut env:
 
     let shared = match kind.as_str() {
         "image" | "video" => Shared::Media { path, content_type, title: if title.is_empty() { if kind == "video" { "Video".to_string() } else { "Image".to_string() } } else { title } },
-        _ => share::classify(&text),
+        _ => share::classify_with_stamp(&text, &title),
     };
     let Some(app) = APP.get() else {
         let _ = platform::complete(id, "error", "Inkeep is not ready yet");

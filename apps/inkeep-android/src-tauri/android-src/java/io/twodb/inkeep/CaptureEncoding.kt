@@ -24,6 +24,9 @@ object CaptureEncoding {
     }
 
     /** "Screenshot 2026-12-18 08:13" in the device's time zone (the server stores its own UTC `createdAt`). */
-    fun title(now: Long = System.currentTimeMillis()): String =
-        "Screenshot " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(now))
+    fun title(now: Long = System.currentTimeMillis()): String = "Screenshot " + nowLabel(now)
+
+    /** "2026-12-18 08:13" in the device's time zone. */
+    fun nowLabel(now: Long = System.currentTimeMillis()): String =
+        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(now))
 }

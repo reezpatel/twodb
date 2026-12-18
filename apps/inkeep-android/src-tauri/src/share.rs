@@ -17,20 +17,21 @@ use crate::session;
 pub enum Shared {
     /// A link (first http(s) URL in the shared text) with the rest of the text as its note.
     Link { url: String, note: Option<String> },
-    /// Plain text (no URL): saved as a text-note pin.
-    Text { text: String },
+    /// Plain text (no URL): saved as a text-note pin. `stamp` is the local-time label from Kotlin.
+    Text { text: String, stamp: String },
     /// A media file on disk (image/* or video/*).
     Media { path: String, content_type: String, title: String },
 }
 
-pub fn classify(text: &str) -> Shared {
+/// `stamp` is the local-time label Kotlin formats ("" → UTC fallback for the note title).
+pub fn classify_with_stamp(text: &str, stamp: &str) -> Shared {
     let trimmed = text.trim();
     match first_url(trimmed) {
         Some(url) => {
             let rest = trimmed.replace(&url, "").trim().to_string();
             Shared::Link { url, note: (!rest.is_empty()).then_some(rest) }
         }
-        None => Shared::Text { text: trimmed.to_string() },
+        None => Shared::Text { text: trimmed.to_string(), stamp: if stamp.is_empty() { now_label() } else { stamp.to_string() } },
     }
 }
 
@@ -46,7 +47,7 @@ fn first_url(text: &str) -> Option<String> {
 pub async fn save(app: tauri::AppHandle, shared: Shared) -> Result<CaptureOutcome, CaptureError> {
     match shared {
         Shared::Link { url, note } => save_link(&app, &url, note.as_deref()).await,
-        Shared::Text { text } => save_text(&app, &text).await,
+        Shared::Text { text, stamp } => save_text(&app, &text, &stamp).await,
         Shared::Media { path, content_type, title } => capture::pin_media(&app, &path, &content_type, &title, None).await,
     }
 }
@@ -78,7 +79,7 @@ async fn save_link(app: &tauri::AppHandle, url: &str, note: Option<&str>) -> Res
         Err(e) => {
             let err = CaptureError::Api(e);
             let reason = err.reason();
-            match outbox::enqueue_text(app, url, note.unwrap_or(""), true, &reason) {
+            match outbox::enqueue_text(app, url, note.unwrap_or(""), true, &reason, None) {
                 Ok(_) => Ok(CaptureOutcome::Queued { item_id: String::new(), reason, pending: outbox::status(app).pending }),
                 Err(e) => Err(CaptureError::Io(format!("could not keep the link: {e}"))),
             }
@@ -87,7 +88,7 @@ async fn save_link(app: &tauri::AppHandle, url: &str, note: Option<&str>) -> Res
 }
 
 /// A text-note pin (`pins.create { note }`, no url/media).
-async fn save_text(app: &tauri::AppHandle, text: &str) -> Result<CaptureOutcome, CaptureError> {
+async fn save_text(app: &tauri::AppHandle, text: &str, stamp: &str) -> Result<CaptureOutcome, CaptureError> {
     let client = client(app).await?;
     let (board_id, board_name) = capture::default_board(&client).await?;
     #[derive(serde::Serialize)]
@@ -97,8 +98,8 @@ async fn save_text(app: &tauri::AppHandle, text: &str) -> Result<CaptureOutcome,
         note: &'a str,
         title: &'a str,
     }
-    let title = "Note";
-    match client.call::<_, Value>(reqwest::Method::POST, "pins", Some(&Body { board_id: &board_id, note: text, title })).await {
+    let title = format!("Note {stamp}");
+    match client.call::<_, Value>(reqwest::Method::POST, "pins", Some(&Body { board_id: &board_id, note: text, title: &title })).await {
         Ok(pin) => {
             let pin_id = pin.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
             Ok(CaptureOutcome::Sent { pin_id, board_id, board_name })
@@ -106,7 +107,7 @@ async fn save_text(app: &tauri::AppHandle, text: &str) -> Result<CaptureOutcome,
         Err(e) => {
             let err = CaptureError::Api(e);
             let reason = err.reason();
-            match outbox::enqueue_text(app, "", text, false, &reason) {
+            match outbox::enqueue_text(app, "", text, false, &reason, Some(&stamp)) {
                 Ok(_) => Ok(CaptureOutcome::Queued { item_id: String::new(), reason, pending: outbox::status(app).pending }),
                 Err(e) => Err(CaptureError::Io(format!("could not keep the note: {e}"))),
             }
@@ -127,10 +128,18 @@ fn board_name(boards: &Value, id: &str) -> Option<String> {
     boards.as_array()?.iter().find(|b| b.get("id").and_then(Value::as_str) == Some(id)).and_then(|b| b.get("name").and_then(Value::as_str)).map(str::to_string)
 }
 
+/// Fallback local-time label when Kotlin did not supply one (UTC; only used for the title text).
+fn now_label() -> String {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    format!("{:04}-{:02}-{:02} {:02}:{:02}", 1970 + days / 365, 1 + (days % 365) / 30, 1 + days % 30, rem / 3600, (rem % 3600) / 60)
+}
+
 /// Re-sends a parked share (text or link) from the outbox. Media items go through `capture::pin_media`.
 pub async fn flush_item(app: &tauri::AppHandle, item: &OutboxItem) -> Result<(), String> {
     let text = item.note.clone().unwrap_or_default();
-    let shared = if item.is_link { Shared::Link { url: text, note: None } } else { Shared::Text { text } };
+    let shared = if item.is_link { Shared::Link { url: text, note: None } } else { Shared::Text { text, stamp: String::new() } };
     save(app.clone(), shared).await.map(|_| ()).map_err(|e| e.to_string())
 }
 

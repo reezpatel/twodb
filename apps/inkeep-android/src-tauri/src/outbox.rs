@@ -163,12 +163,14 @@ fn write_meta(dir: &Path, item: &OutboxItem) -> Result<(), OutboxError> {
 }
 
 /// Parks a shared link or note that could not be saved. No bytes to store, so no image file.
-pub fn enqueue_text(app: &tauri::AppHandle, text: &str, note: &str, is_link: bool, reason: &str) -> Result<OutboxItem, OutboxError> {
+pub fn enqueue_text(app: &tauri::AppHandle, text: &str, note: &str, is_link: bool, reason: &str, stamp: Option<&str>) -> Result<OutboxItem, OutboxError> {
     let root = root(app)?;
     let id = format!("{}-{:04x}", now_ms(), rand_suffix());
     let dir = item_dir(&root, &id);
     std::fs::create_dir_all(&dir).map_err(|e| OutboxError::Io(e.to_string()))?;
-    let title = if is_link { format!("Link {}", chrono_like_now()) } else { format!("Note {}", chrono_like_now()) };
+    // Kotlin supplies a local-time label; fall back to UTC (title text only, the server keeps its own createdAt).
+    let stamp = stamp.map(str::to_string).unwrap_or_else(chrono_like_now);
+    let title = if is_link { format!("Link {stamp}") } else { format!("Note {stamp}") };
     let payload = if is_link { text.to_string() } else { note.to_string() };
     let item = OutboxItem {
         id: id.clone(),

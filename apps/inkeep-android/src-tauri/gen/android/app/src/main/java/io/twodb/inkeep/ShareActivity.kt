@@ -37,13 +37,16 @@ class ShareActivity : Activity() {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)
                 val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
                 if (stream != null) {
-                    copyToStorage(stream)?.let { items += it }
+                    // The sending app already resolved the type; trust it before asking the resolver
+                    // (which can answer null for some providers).
+                    copyToStorage(stream, intent?.type)?.let { items += it }
                 } else if (!text.isNullOrBlank()) {
                     items += Item.Text(listOfNotNull(subject?.takeIf { it.isNotBlank() }, text).joinToString("\n"))
                 }
             }
             Intent.ACTION_SEND_MULTIPLE -> {
-                intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.forEach { uri -> copyToStorage(uri)?.let { items += it } }
+                val declared = intent?.type
+                intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.forEach { uri -> copyToStorage(uri, declared?.takeIf { !it.contains('*') })?.let { items += it } }
             }
         }
         if (items.isEmpty()) {
@@ -61,7 +64,7 @@ class ShareActivity : Activity() {
 
     private fun save(item: Item) {
         when (item) {
-            is Item.Text -> RustBridge.saveShared("text", item.text, null, null, null, null, ::done)
+            is Item.Text -> RustBridge.saveShared("text", item.text, null, null, null, CaptureEncoding.nowLabel(), ::done)
             is Item.Media -> RustBridge.saveShared(item.kind, null, item.path, item.mimeType, item.title, null, ::done)
         }
     }
@@ -86,14 +89,26 @@ class ShareActivity : Activity() {
     }
 
     /** A media stream → a durable file. Only image and video MIME types are accepted. */
-    private fun copyToStorage(uri: Uri): Item? {
-        val mime = contentResolver.getType(uri) ?: guessMime(uri) ?: return null
-        if (!mime.startsWith("image/") && !mime.startsWith("video/")) return null
+    private fun copyToStorage(uri: Uri, declaredType: String? = null): Item? {
+        val mime = declaredType ?: contentResolver.getType(uri) ?: guessMime(uri)
+        if (mime == null) {
+            android.util.Log.w("InkeepShare", "no mime type for $uri; dropped")
+            return null
+        }
+        if (!mime.startsWith("image/") && !mime.startsWith("video/")) {
+            android.util.Log.w("InkeepShare", "unsupported mime $mime; dropped")
+            return null
+        }
         val dir = File(filesDir, "shared").apply { mkdirs() }
         val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: if (mime.startsWith("video/")) "mp4" else "bin"
         val file = File(dir, "share-${System.currentTimeMillis()}-${(0..9999).random()}.$ext")
         return try {
-            contentResolver.openInputStream(uri)?.use { input -> FileOutputStream(file).use { output -> input.copyTo(output) } } ?: return null
+            val input = contentResolver.openInputStream(uri)
+            if (input == null) {
+                android.util.Log.w("InkeepShare", "openInputStream returned null for $uri")
+                return null
+            }
+            input.use { i -> FileOutputStream(file).use { output -> i.copyTo(output) } }
             val name = queryDisplayName(uri)
             val title = when {
                 mime.startsWith("video/") -> "Video"
@@ -101,7 +116,8 @@ class ShareActivity : Activity() {
                 else -> "Image"
             }
             Item.Media(if (mime.startsWith("video/")) "video" else "image", file.absolutePath, mime, title)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.w("InkeepShare", "copy failed for $uri: $e")
             file.delete()
             null
         }
@@ -113,8 +129,13 @@ class ShareActivity : Activity() {
         }
     }.getOrNull()
 
-    private fun guessMime(uri: Uri): String? =
-        MimeTypeMap.getSingleton().getMimeTypeFromExtension(uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase() ?: "")
+    /** Type from the URI's extension, or from the sender's display name (content URIs often lack one). */
+    private fun guessMime(uri: Uri): String? {
+        val fromUri = uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.isNotBlank() }
+        val ext = fromUri?.takeIf { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) != null }
+            ?: queryDisplayName(uri)?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.isNotBlank() }
+        return ext?.let { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
+    }
 
     companion object {
         private const val MAX_WAIT_MS = 10_000L
