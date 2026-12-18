@@ -752,7 +752,7 @@
                           "string",
                           "null"
                         ],
-                        "description": "Presigned PUT for the raw bytes (1 h). Send the bytes with exactly the returned `headers`; no API key on that request."
+                        "description": "Presigned PUT for the raw bytes (24 h — a multi-gigabyte file over a slow link must outlive the URL). Send the bytes with exactly the returned `headers`; no API key on that request."
                       },
                       "headers": {
                         "type": "object",

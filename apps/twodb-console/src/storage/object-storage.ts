@@ -255,10 +255,12 @@ export function objectStorageLayer(config: ConsoleConfig, limits: ObjectStorageL
     presign: (invocation, manifest, operation, key, expiresInSeconds, type) =>
       Effect.gen(function* () {
         yield* guard(manifest, operation === "put" ? "storage.write" : "storage.share");
-        // Up to an hour: large direct uploads over slow mobile links must outlive the URL, and clients refresh
-        // attachment URLs themselves. (SigV4 presigned URLs are valid for at most 7 days.)
+        // GETs (attachment URLs) stay short — clients refresh them — and cap at an hour. A PUT must stay valid until the
+        // last byte of a multi-gigabyte upload over a slow link arrives, so it may be asked for up to a day (the plugin's
+        // reservation GC horizon). SigV4 presigned URLs are valid for at most 7 days.
         const requested = Number.isFinite(expiresInSeconds) ? Math.trunc(expiresInSeconds) : 900;
-        const expires = Math.min(Math.max(15, requested), 3600);
+        const ceiling = operation === "put" ? 24 * 60 * 60 : 3600;
+        const expires = Math.min(Math.max(15, requested), ceiling);
         const command = yield* validate(() =>
           operation === "put"
             ? new PutObjectCommand({ Bucket: config.s3.bucket, Key: scoped(invocation, key), ContentType: contentType(type) })

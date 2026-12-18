@@ -189,7 +189,7 @@ export class UploadDto extends Schema.Class<UploadDto>("UploadDto")({
   size: Schema.Number,
   /** ISO timestamp after which the reservation is garbage-collected if still empty. */
   expiresAt: Schema.String,
-  /** Presigned PUT for the raw bytes (valid 1 h). PUT the body here with `headers` — no API key on that request. */
+  /** Presigned PUT for the raw bytes (valid 24 h). PUT the body here with `headers` — no API key on that request. */
   uploadUrl: Schema.String,
   /** Headers the client MUST send with the presigned PUT (content-type is part of the signature). */
   headers: Schema.Record({ key: Schema.String, value: Schema.String }),

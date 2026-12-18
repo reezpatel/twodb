@@ -10,8 +10,9 @@ import { fetchMetadata, fetchMetadataOption } from "./lib/fetch.js";
 import * as sync from "./sync.js";
 import { ulid } from "ulid";
 
-/** How long a presigned PUT stays valid: large files over slow mobile links must outlive the URL (host caps at 1 h). */
-export const UPLOAD_URL_TTL_SECONDS = 3600;
+/** How long a presigned PUT stays valid: a multi-gigabyte file over a slow link must outlive the URL. Matches the
+ * reservation's GC horizon (UPLOAD_TTL_MS), so an abandoned reservation and its URL expire together. */
+export const UPLOAD_URL_TTL_SECONDS = 24 * 60 * 60;
 /** Most uploaded assets (images/videos) a single pin may hold. */
 export const MAX_PIN_ASSETS = 10;
 /** How long an upload that was never attached to a pin may sit before GC deletes it (reserved or complete). */

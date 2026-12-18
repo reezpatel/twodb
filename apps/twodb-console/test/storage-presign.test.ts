@@ -2,7 +2,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { Effect } from "effect";
 import { CreateBucketCommand, DeleteBucketCommand, DeleteObjectCommand, GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { PluginManifest } from "@twodb/plugin-protocol";
+import { DEFAULT_STORAGE_MAX_OBJECT_BYTES, PluginManifest } from "@twodb/plugin-protocol";
 import { ObjectStorage, objectStorageLayer } from "../src/storage/object-storage.js";
 import { InvocationSigner, requestContext } from "../src/security/invocation.js";
 import type { ConsoleConfig } from "../src/config.js";
@@ -58,9 +58,12 @@ describe("presigned URL host selection", () => {
     assert.equal(op.method, "GET");
   });
 
-  it("exposes the object size limit the host RPC enforces for presigned PUTs", () => {
+  it("exposes the object size limit the host RPC enforces for presigned PUTs (a 20 GiB backstop, not a user cap)", () => {
     const service = Effect.runSync(Effect.provide(ObjectStorage, objectStorageLayer(withPublic)));
-    assert.equal(service.maxObjectBytes, 256 * 1024 * 1024);
+    assert.equal(service.maxObjectBytes, DEFAULT_STORAGE_MAX_OBJECT_BYTES);
+    assert.equal(service.maxObjectBytes, 20 * 1024 * 1024 * 1024);
+    const capped = Effect.runSync(Effect.provide(ObjectStorage, objectStorageLayer(withPublic, { maxObjectBytes: 1024 })));
+    assert.equal(capped.maxObjectBytes, 1024, "callers may still pass a tighter limit");
   });
 });
 

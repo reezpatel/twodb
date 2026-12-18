@@ -36,7 +36,9 @@ export const StorageStreamHeaders = {
   lastModified: "x-twodb-object-last-modified",
 } as const;
 export const StorageStreamHeadersList = Object.values(StorageStreamHeaders).join(", ");
-export const DEFAULT_STORAGE_MAX_OBJECT_BYTES = 256 * 1024 * 1024;
+/** Backstop against runaway sizes only (a declared size far beyond any real upload), not a user-facing cap:
+ * 20 GiB. Presigned PUTs stream straight to object storage, so a large file never touches console memory. */
+export const DEFAULT_STORAGE_MAX_OBJECT_BYTES = 20 * 1024 * 1024 * 1024;
 export const DEFAULT_STORAGE_STREAM_PART_SIZE = 8 * 1024 * 1024;
 export const DEFAULT_STORAGE_STREAM_QUEUE_SIZE = 2;
 export const DEFAULT_STORAGE_STREAM_CONCURRENCY = 4;

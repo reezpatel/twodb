@@ -156,8 +156,8 @@ export class RecordingStorageService {
         const result = await this.client.send(new PutObjectCommand(params));
         return metadata(key, { ...result, ContentLength: size, ContentType: params.ContentType });
       }
-      // The default Console object service is intentionally limited to 256 MiB. Recording uploads
-      // use the same streaming/multipart machinery with their explicit, separately configured limit.
+      // Recording uploads use the same streaming/multipart machinery as the object service, with
+      // their own explicitly configured limit (RECORDING_STORAGE_MAX_BYTES).
       let received = 0;
       body.on("data", (chunk: Buffer | Uint8Array) => {
         received += chunk.byteLength;
