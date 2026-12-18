@@ -86,9 +86,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Keep the gateway transport in sync with the session; a 401 from anywhere signs the user out.
-  useEffect(() => {
-    setTransport(session ? { session, onUnauthorized: () => void signOut() } : null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Done while rendering (memoised on `session`), NOT in an effect: child effects (the boards/pins
+  // fetches) run before parent effects, so an effect here left them seeing "no transport" for the
+  // first fetch after every boot/sign-in — the "Could not load … / Sign in to Inkeep first" flash
+  // that disappeared on Retry. `setTransport` is idempotent per session.
+  const signOutRef = useRef<() => Promise<void>>(async () => undefined);
+  useMemo(() => {
+    setTransport(session ? { session, onUnauthorized: () => void signOutRef.current() } : null);
+    return null;
   }, [session]);
 
   const dismissToast = useCallback((id: ToastData["id"]) => setToasts((t) => t.filter((x) => x.id !== id)), []);
@@ -115,6 +120,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setPendingShare(null);
     }
   }, []);
+
+  // The transport's `onUnauthorized` must call the latest `signOut`; assigned during render so it
+  // is current before any child effect can fire a request.
+  signOutRef.current = signOut;
 
   const navigate = useCallback((page: Page) => setHistory((h) => [...h, page]), []);
   const back = useCallback(() => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h)), []);

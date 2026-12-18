@@ -269,7 +269,7 @@ export interface UploadRow {
   key: string;
   content_type: string;
   size: string | number;
-  status: "pending" | "attached" | "discarded";
+  status: "pending" | "complete" | "attached";
   pin_id: string | null;
   created_at: Date;
   expires_at: Date;
@@ -289,9 +289,12 @@ export const attachUpload = (sql: Db, id: string, pinId: string) =>
 
 export const deleteUpload = (sql: Db, id: string) => sql`delete from upload where id = ${id}`;
 
-/** Pending uploads past their TTL — the GC deletes the object and the row. */
+/** The raw body landed in storage; the pin may now reference it. */
+export const completeUpload = (sql: Db, id: string) => sql`update upload set status = 'complete' where id = ${id}`;
+
+/** Uploads past their TTL that never became part of a pin — the GC deletes the object and the row. */
 export const expiredUploads = (sql: Db) =>
-  sql<UploadRow>`select * from upload where status = 'pending' and expires_at is not null and expires_at < now()`;
+  sql<UploadRow>`select * from upload where status in ('pending', 'complete') and expires_at is not null and expires_at < now()`;
 
 export const updatePinRow = (
   sql: Db,

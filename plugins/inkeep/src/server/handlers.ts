@@ -8,9 +8,9 @@ import { fetchMetadata, fetchMetadataOption } from "./lib/fetch.js";
 import * as sync from "./sync.js";
 import { ulid } from "ulid";
 
-/** Largest media a client may upload directly (presigned); keeps storage abuse bounded. */
+/** Largest media a client may upload through `PUT /uploads/:id`; keeps storage abuse bounded. */
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
-/** How long an unattached direct upload may sit in storage before GC deletes it. */
+/** How long an upload that was never attached to a pin may sit before GC deletes it (reserved or complete). */
 export const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
 const ok = { ok: true as const };
@@ -147,15 +147,7 @@ export const handlers = {
           const upload = yield* repo.getUpload(sql, sc, body.mediaUploadId!);
           if (!upload) return yield* notFound("upload", "unknown or expired upload");
           if (upload.status === "attached") return yield* badRequest("invalid_input", "upload already used");
-          const client = yield* PluginClient;
-          const page = yield* client.storage.list(upload.key);
-          const object = page.objects.find((o) => o.key === upload.key);
-          if (!object) return yield* badRequest("upload_incomplete", "the file has not been uploaded yet");
-          if (object.size !== Number(upload.size)) {
-            yield* client.storage.delete(upload.key);
-            yield* repo.deleteUpload(sql, upload.id);
-            return yield* badRequest("upload_size_mismatch", `expected ${upload.size} bytes, received ${object.size}`);
-          }
+          if (upload.status !== "complete") return yield* badRequest("upload_incomplete", "the file has not been uploaded yet");
           mediaKey = upload.key;
           mediaType = upload.content_type;
         }
@@ -191,11 +183,10 @@ export const handlers = {
         if (body.size > MAX_UPLOAD_BYTES) return yield* badRequest("too_large", `files up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB are supported`);
         const id = `upload_${ulid()}`;
         const key = repo.assetKey(sc.workspaceId, "media", `pin-${ulid()}`);
-        const presigned = yield* (yield* PluginClient).storage.presignPut(key, body.size, contentType);
         const expiresAt = new Date(Date.now() + UPLOAD_TTL_MS);
         yield* repo.createUpload(sql, sc, { id, key, contentType, size: body.size, expiresAt });
         yield* gcExpiredUploads(sql);
-        return new D.UploadDto({ uploadId: id, upload: presigned, contentType, size: body.size });
+        return new D.UploadDto({ uploadId: id, contentType, size: body.size, expiresAt: expiresAt.toISOString() });
       }),
     ),
 
@@ -596,6 +587,7 @@ export const gcExpiredUploads = (sql: Parameters<typeof repo.getUpload>[0]) =>
   Effect.gen(function* () {
     const expired = yield* repo.expiredUploads(sql);
     for (const row of expired) {
+      // `complete` rows have an object; `pending` ones usually do not (delete is a no-op either way).
       yield* (yield* PluginClient).storage.delete(row.key).pipe(Effect.catchAll(() => Effect.void));
       yield* repo.deleteUpload(sql, row.id);
     }

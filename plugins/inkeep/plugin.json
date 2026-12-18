@@ -85,7 +85,7 @@
     },
     {
       "method": "uploads.create",
-      "description": "Reserve a direct-to-storage upload: returns a presigned PUT (url, headers, expiresAt) for the client to upload the raw bytes straight to object storage, plus `uploadId` to reference from `pins.create`. No base64, no gateway body limit. Objects are verified by size when the pin is created and garbage-collected after 24h if never attached.",
+      "description": "Reserve a direct media upload: returns `uploadId` (+ contentType/size echoed). The client then streams the raw bytes with `PUT /uploads/:id` (binary body, no base64) and creates the pin with `mediaUploadId`. Reservations that never become a pin are garbage-collected after 24h.",
       "example": {
         "contentType": "image/png",
         "size": 3522113,
@@ -716,7 +716,7 @@
         "method": "POST",
         "path": "/uploads",
         "rpc": "uploads.create",
-        "description": "Reserve a direct-to-storage upload (presigned PUT). The client then PUTs the raw bytes to `upload.url` with `upload.headers`, and creates the pin with `mediaUploadId`.",
+        "description": "Reserve a direct media upload. Then `PUT /uploads/{uploadId}` the raw bytes (content-type and content-length must match), and create the pin with `mediaUploadId`.",
         "openapi": {
           "operationId": "createInkeepUpload",
           "requestBody": {
@@ -748,7 +748,7 @@
           },
           "responses": {
             "200": {
-              "description": "Presigned PUT details.",
+              "description": "Reservation created.",
               "content": {
                 "application/json": {
                   "schema": {
@@ -763,22 +763,74 @@
                       "size": {
                         "type": "integer"
                       },
-                      "upload": {
-                        "type": "object",
-                        "properties": {
-                          "method": {
-                            "type": "string"
-                          },
-                          "url": {
-                            "type": "string"
-                          },
-                          "expiresAt": {
-                            "type": "string"
-                          },
-                          "headers": {
-                            "type": "object"
-                          }
-                        }
+                      "expiresAt": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "PUT",
+        "path": "/uploads/*",
+        "description": "Stream the raw media bytes for a reservation (`POST /uploads`). Binary body with `content-type` and exact `content-length`; piped unbuffered into object storage. 404 unknown id, 409 not writable, 410 expired, 400 size/type mismatch.",
+        "maxBodyBytes": 52428801,
+        "openapi": {
+          "operationId": "uploadInkeepBytes",
+          "parameters": [
+            {
+              "name": "param",
+              "in": "path",
+              "required": true,
+              "description": "Upload id.",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Stored; the pin can now be created with this upload id.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "uploadId": {
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": "integer"
+                      },
+                      "contentType": {
+                        "type": "string"
                       }
                     }
                   }
@@ -792,7 +844,7 @@
         "method": "DELETE",
         "path": "/uploads/*",
         "rpc": "uploads.discard",
-        "description": "Abort a reserved upload.",
+        "description": "Abort a reserved upload (deletes any stored bytes and the reservation).",
         "openapi": {
           "operationId": "discardInkeepUpload",
           "parameters": [

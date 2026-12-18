@@ -1,5 +1,4 @@
 import { Schema } from "effect";
-import { PresignedOperation } from "@twodb/plugin-protocol";
 
 // Wire types (mirror the legacy apps/twopin manifest payload shapes). Output DTOs are plain
 // objects (the RPC boundary serializes JSON); input schemas below validate/decode RPC payloads.
@@ -161,11 +160,12 @@ export class CreateUploadInput extends Schema.Class<CreateUploadInput>("CreateUp
 
 export class UploadDto extends Schema.Class<UploadDto>("UploadDto")({
   uploadId: Schema.String,
-  /** `method`, `url`, `headers` to send, `expiresAt` — the client PUTs the raw bytes to `url`. */
-  upload: PresignedOperation,
   /** The content type the pin will record. */
   contentType: Schema.String,
+  /** Exact byte size the client declared; `PUT /uploads/:id` must send exactly this many bytes. */
   size: Schema.Number,
+  /** ISO timestamp after which the reservation is garbage-collected if still empty. */
+  expiresAt: Schema.String,
 }) {}
 
 export class DiscardUploadInput extends Schema.Class<DiscardUploadInput>("DiscardUploadInput")({ id: Schema.String }) {}

@@ -23,6 +23,9 @@ export interface Transport {
 
 let transport: Transport | null = null;
 export function setTransport(next: Transport | null) {
+  // Same session → keep the identity so consumers that captured `transport` stay valid; the
+  // `onUnauthorized` closure is re-created per render but is behaviourally identical.
+  if (transport?.session === next?.session) return;
   transport = next;
 }
 
