@@ -1,7 +1,7 @@
 // Gateway client. Every request carries `Authorization: Bearer <apiKey>` against
 // `<base>/apps/inkeep/<path>` (the plugin's `http.routes`). A 401/403 means the key is gone: the
-// session is cleared and the app returns to sign-in. Assets (pin images / favicons) are fetched
-// through the same client and turned into blob URLs — a plain <img src> cannot send the header.
+// session is cleared and the app returns to sign-in. Attachments never pass through here: the DTOs
+// carry presigned URLs that <img>/<video> load straight from object storage.
 import { fetch } from "@tauri-apps/plugin-http";
 import { ulid } from "ulid";
 import type { Board, Bookmark, BookmarkFolder, MetadataPreview, Pin, PushOp, PushResult, Session, Settings, SyncChanges } from "./types";
@@ -61,17 +61,6 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return (await res.json()) as T;
 }
 
-/** Fetch a binary asset with the API key and return a blob: URL (revoke when done). */
-export async function assetUrl(path: string): Promise<string | null> {
-  try {
-    const res = await rawFetch(path);
-    if (!res.ok) return null;
-    return URL.createObjectURL(await res.blob());
-  } catch {
-    return null;
-  }
-}
-
 const enc = encodeURIComponent;
 
 export const api = {
@@ -84,7 +73,7 @@ export const api = {
   // pins
   listPins: (boardId?: string, tag?: string) => call<Pin[]>("GET", `pins?${new URLSearchParams({ ...(boardId ? { boardId } : {}), ...(tag ? { tag } : {}) })}`),
   getPin: (id: string) => call<Pin>("GET", `pins/${enc(id)}`),
-  createPin: (input: { boardId: string; url?: string | null; note?: string; title?: string; mediaBase64?: string; mediaContentType?: string; tags?: string[] }) => call<Pin>("POST", "pins", input),
+  createPin: (input: { boardId: string; url?: string | null; note?: string; title?: string; tags?: string[] }) => call<Pin>("POST", "pins", input),
   updatePin: (id: string, patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; url?: string; tags?: string[] }) => call<Pin>("PATCH", `pins/${enc(id)}`, patch),
   refreshPin: (id: string) => call<Pin>("POST", `pins/${enc(id)}/refresh`),
   deletePin: (id: string) => call<{ ok: true }>("DELETE", `pins/${enc(id)}`),

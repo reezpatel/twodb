@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, assetUrl } from "../lib/client";
+import { api } from "../lib/client";
 import type { Board, Pin } from "../lib/types";
 import { useApp } from "../state/AppProvider";
 
@@ -97,43 +97,15 @@ export function useTags() {
 }
 
 /**
- * Resolves a pin's hero image / media / favicon to a displayable URL.
+ * A pin's attachment as a displayable URL — the presigned GET carried on the pin (`mediaUrl` / `imageUrl` /
+ * `faviconUrl`). The WebView fetches the bytes straight from object storage, so video can range-seek and
+ * nothing is buffered through the gateway. URLs expire after 15 min; callers re-fetch pins (fresh URLs)
+ * whenever `dataVersion` bumps (focus/resume/reload), so no per-asset state is needed here.
  *
- * Preferred: the presigned GET URL carried on the pin (`mediaUrl` / `imageUrl` / `faviconUrl`) — the WebView
- * fetches the bytes straight from object storage, so video can range-seek and nothing is buffered through the
- * gateway. These expire (15 min); callers re-run this hook whenever `dataVersion` bumps (focus/resume/reload),
- * which re-fetches the pins with fresh URLs.
- *
- * Fallback (older server, no URL on the DTO): auth'd fetch → blob URL, revoked on change.
+ * Returns null when the pin has no such asset, or the server could not sign one (never render a broken image).
  */
-export function usePinArt(pin: Pin, kind: "image" | "media" | "favicon") {
+export function usePinArt(pin: Pin, kind: "image" | "media" | "favicon"): string | null {
   const wanted = kind === "image" ? pin.hasImage : kind === "media" ? pin.hasMedia : pin.hasFavicon;
-  const signed = kind === "image" ? pin.imageUrl : kind === "media" ? pin.mediaUrl : pin.faviconUrl;
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!wanted) {
-      setUrl(null);
-      return;
-    }
-    if (signed) {
-      setUrl(signed);
-      return;
-    }
-    let alive = true;
-    let objectUrl: string | null = null;
-    assetUrl(`pins/${pin.id}/${kind}`).then((u: string | null) => {
-      if (!alive) {
-        if (u) URL.revokeObjectURL(u);
-        return;
-      }
-      objectUrl = u;
-      setUrl(u);
-    });
-    return () => {
-      alive = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [pin.id, wanted, kind, signed]);
-  return url;
+  if (!wanted) return null;
+  return kind === "image" ? pin.imageUrl : kind === "media" ? pin.mediaUrl : pin.faviconUrl;
 }
-

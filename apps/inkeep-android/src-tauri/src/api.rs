@@ -33,10 +33,10 @@ pub enum ApiError {
     Unauthorized,
     #[error("{message}")]
     Status { status: u16, message: String },
-    /// Object storage refused a presigned request (expired URL, signature mismatch). Not a session problem:
-    /// the next attempt reserves a fresh URL, so callers should retry with backoff.
-    #[error("storage: {message}")]
-    Storage { status: u16, message: String },
+    /// Object storage refused a presigned PUT (expired URL, signature mismatch). Not a session problem and
+    /// not a bad request: the next attempt reserves a fresh URL, so callers retry with backoff.
+    #[error("upload link rejected: {message}")]
+    PresignRejected { status: u16, message: String },
     #[error("network: {0}")]
     Network(String),
     #[error("json: {0}")]
@@ -59,9 +59,8 @@ pub struct Client {
 #[derive(Debug, Clone)]
 pub struct UploadReservation {
     pub upload_id: String,
-    /// Presigned PUT (~1 h) for the raw bytes — the upload goes straight to object storage with no API key.
-    /// `None` on servers that cannot presign: the bytes then stream through the gateway instead.
-    pub upload_url: Option<String>,
+    /// Presigned PUT (1 h) for the raw bytes — the upload goes straight to object storage with no API key.
+    pub upload_url: String,
     /// Headers the presigned PUT must send (content-type is part of the signature).
     pub headers: std::collections::HashMap<String, String>,
 }
@@ -118,8 +117,7 @@ impl Client {
         #[serde(rename_all = "camelCase")]
         struct Reply {
             upload_id: String,
-            #[serde(default)]
-            upload_url: Option<String>,
+            upload_url: String,
             #[serde(default)]
             headers: std::collections::HashMap<String, String>,
         }
@@ -127,44 +125,28 @@ impl Client {
         Ok(UploadReservation { upload_id: reply.upload_id, upload_url: reply.upload_url, headers: reply.headers })
     }
 
-    /// Step 2: send the raw bytes. With a presigned URL they go straight to object storage — no API key on
-    /// that request, no gateway in the path, no size cap beyond object storage itself. Without one (older
-    /// server, or a host without a public storage endpoint) they stream through the gateway to the plugin
-    /// (`PUT /uploads/:id`), which requires `content-length` to equal the reserved size and a matching type.
-    pub async fn put_upload(&self, reservation: &UploadReservation, bytes: Vec<u8>, content_type: &str) -> Result<(), ApiError> {
-        let request = match &reservation.upload_url {
-            // Presigned: the signature already fixes the method, path and content-type — send exactly the
-            // headers the server returned and nothing else that could differ (no Authorization header).
-            Some(url) => {
-                let mut r = self.http.request(reqwest::Method::PUT, url).header("content-length", bytes.len());
-                for (k, v) in &reservation.headers {
-                    r = r.header(k, v);
-                }
-                r
-            }
-            None => self
-                .http
-                .request(reqwest::Method::PUT, self.url(&format!("uploads/{}", reservation.upload_id.trim_start_matches('/'))))
-                .bearer_auth(&self.api_key)
-                .header("content-type", content_type)
-                .header("content-length", bytes.len()),
-        };
+    /// Step 2: PUT the raw bytes straight to object storage on the presigned URL — no API key on that
+    /// request, no gateway in the path, no size cap beyond object storage itself.
+    pub async fn put_upload(&self, reservation: &UploadReservation, bytes: Vec<u8>) -> Result<(), ApiError> {
+        // The signature already fixes the method, path and content-type — send exactly the headers the
+        // server returned and nothing else that could differ (no Authorization header on this request).
+        let mut request = self.http.request(reqwest::Method::PUT, &reservation.upload_url).header("content-length", bytes.len());
+        for (k, v) in &reservation.headers {
+            request = request.header(k, v);
+        }
         let res = request.body(bytes).send().await?;
         let status = res.status().as_u16();
-        // A 401/403 from the *gateway* means the key is gone. From object storage it is a signature/expiry
-        // problem with this one URL (e.g. the reservation aged out offline) — retryable, not a sign-out.
-        if (status == 401 || status == 403) && reservation.upload_url.is_none() {
-            return Err(ApiError::Unauthorized);
+        if (200..300).contains(&status) {
+            return Ok(());
         }
-        if !(200..300).contains(&status) {
-            let text = res.text().await.unwrap_or_default();
-            let message = error_message(status, &text);
-            return Err(match &reservation.upload_url {
-                Some(_) => ApiError::Storage { status, message },
-                None => ApiError::Status { status, message },
-            });
-        }
-        Ok(())
+        let text = res.text().await.unwrap_or_default();
+        let message = error_message(status, &text);
+        Err(match status {
+            // 401/403 from object storage is about this one URL (e.g. the reservation aged out offline), never
+            // about the session. 5xx is storage being unavailable. Both are gone on the next reservation.
+            401 | 403 | 500..=599 => ApiError::PresignRejected { status, message },
+            _ => ApiError::Status { status, message },
+        })
     }
 
     /// The whole direct-upload dance for one media file: reserve → stream bytes → create the pin by
@@ -172,7 +154,7 @@ impl Client {
     pub async fn upload_media_pin(&self, board_id: &str, bytes: Vec<u8>, content_type: &str, title: Option<&str>, note: Option<&str>) -> Result<Value, ApiError> {
         let size = bytes.len() as u64;
         let reservation = self.create_upload(content_type, size, None).await?;
-        if let Err(e) = self.put_upload(&reservation, bytes, content_type).await {
+        if let Err(e) = self.put_upload(&reservation, bytes).await {
             let _ = self.discard_upload(&reservation.upload_id).await;
             return Err(e);
         }
