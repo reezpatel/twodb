@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { resolvePluginSource } from "../src/installer/local.js";
 import { digestArtifact, signableArtifactDigest } from "../src/artifacts/integrity.js";
+import { readRemoteBody } from "../src/artifacts/remote.js";
 import { loadConfig } from "../src/config.js";
 import { Effect, ConfigProvider } from "effect";
 
@@ -124,5 +125,27 @@ describe("npm and GitHub artifact resolvers", () => {
       await cleanupTestWorkDir(path.join(dir, "work"));
       await fs.rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("slow remote artifact bodies", () => {
+  it("continues a slow download while chunks are progressing", async () => {
+    const expected = Buffer.from("a slowly delivered package");
+    const body = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        for (const byte of expected) {
+          controller.enqueue(Uint8Array.of(byte));
+          await new Promise((resolve) => setTimeout(resolve, 4));
+        }
+        controller.close();
+      },
+    });
+    const actual = await readRemoteBody(new Response(body), 30);
+    assert.deepEqual(actual, expected);
+  });
+
+  it("fails when no bytes arrive within the idle timeout", async () => {
+    const body = new ReadableStream<Uint8Array>({ start() {} });
+    await assert.rejects(readRemoteBody(new Response(body), 20), /without progress/);
   });
 });

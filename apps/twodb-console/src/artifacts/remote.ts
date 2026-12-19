@@ -6,6 +6,48 @@ import { promisify } from "node:util";
 import { digestArtifact, type ArtifactSigner } from "./integrity.js";
 
 const execute = promisify(execFile);
+const REMOTE_REQUEST_TIMEOUT_MS = 30_000;
+/** GHCR's blob CDN can throttle small public artifacts to a few KiB/s. Permit slow
+ * downloads, but keep an idle socket timeout so a dead connection cannot hang forever. */
+export const REMOTE_DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
+const REMOTE_IDLE_TIMEOUT_MS = 30_000;
+
+function timeoutSignal(milliseconds: number): AbortSignal {
+  return AbortSignal.timeout(milliseconds);
+}
+
+export async function readRemoteBody(response: Response, idleTimeoutMs = REMOTE_IDLE_TIMEOUT_MS): Promise<Buffer> {
+  if (!response.body) return Buffer.from(await response.arrayBuffer());
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  let timer: NodeJS.Timeout | undefined;
+  const stalled = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      void reader.cancel("Artifact download made no progress").catch(() => undefined);
+      reject(new Error(`Artifact download timed out after ${Math.round(idleTimeoutMs / 1000)} seconds without progress`));
+    }, idleTimeoutMs);
+  });
+  const heartbeat = () => {
+    timer?.refresh();
+  };
+  try {
+    const read = (async () => {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        heartbeat();
+        size += value.byteLength;
+        if (size > 256 * 1024 * 1024) throw new Error("Remote artifact exceeds 256 MiB");
+        chunks.push(value);
+      }
+    })();
+    await Promise.race([read, stalled]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  return Buffer.concat(chunks, size);
+}
 export interface RemoteFetchResult {
   root: string;
   release(): Promise<void>;
@@ -62,12 +104,12 @@ async function fetchBuffer(url: string, token?: string): Promise<Buffer> {
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
     redirect: "error",
-    signal: AbortSignal.timeout(30_000),
+    signal: timeoutSignal(REMOTE_DOWNLOAD_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`Remote artifact request failed with HTTP ${response.status}`);
   const length = Number(response.headers.get("content-length") ?? 0);
   if (length > 256 * 1024 * 1024) throw new Error("Remote artifact exceeds 256 MiB");
-  const buffer = Buffer.from(await response.arrayBuffer());
+  const buffer = await readRemoteBody(response);
   if (buffer.length > 256 * 1024 * 1024) throw new Error("Remote artifact exceeds 256 MiB");
   return buffer;
 }
@@ -97,22 +139,30 @@ async function fetchOciLayer(repository: string, tag: string, githubToken?: stri
   const { createHash } = await import("node:crypto");
   const tokenResponse = await fetch(`https://ghcr.io/token?service=ghcr.io&scope=${encodeURIComponent(`repository:${repository}:pull`)}`, {
     headers: githubToken ? { authorization: `Basic ${Buffer.from(`token:${githubToken}`).toString("base64")}` } : {},
-    signal: AbortSignal.timeout(30_000),
+    signal: timeoutSignal(REMOTE_REQUEST_TIMEOUT_MS),
   });
   if (!tokenResponse.ok) throw new Error(`GHCR token request for ${repository} failed with HTTP ${tokenResponse.status}`);
   const bearer = ((await tokenResponse.json()) as { token?: string }).token;
   if (!bearer) throw new Error("GHCR returned no pull token");
-  const get = (pathname: string, accept: string) => fetch(`https://ghcr.io/v2/${repository}/${pathname}`, { headers: { authorization: `Bearer ${bearer}`, accept }, redirect: "manual", signal: AbortSignal.timeout(60_000) });
+  const get = (pathname: string, accept: string) =>
+    fetch(`https://ghcr.io/v2/${repository}/${pathname}`, {
+      headers: { authorization: `Bearer ${bearer}`, accept },
+      redirect: "manual",
+      signal: AbortSignal.timeout(60_000),
+    });
   const manifestOf = async (reference: string) => {
     const response = await get(`manifests/${reference}`, OCI_MANIFEST_ACCEPT);
     if (!response.ok)
-      throw new Error(`GHCR manifest ${repository}:${reference} failed with HTTP ${response.status}${response.status === 401 || response.status === 404 ? " (is the package public?)" : ""}`);
+      throw new Error(
+        `GHCR manifest ${repository}:${reference} failed with HTTP ${response.status}${response.status === 401 || response.status === 404 ? " (is the package public?)" : ""}`,
+      );
     const text = await response.text();
     return { json: JSON.parse(text) as any, digest: `sha256:${createHash("sha256").update(text).digest("hex")}` };
   };
   let manifest = await manifestOf(tag);
   if (Array.isArray(manifest.json.manifests)) {
-    const entry = manifest.json.manifests.find((m: any) => m.platform?.os !== "unknown" && m.platform?.architecture !== "unknown") ?? manifest.json.manifests[0];
+    const entry =
+      manifest.json.manifests.find((m: any) => m.platform?.os !== "unknown" && m.platform?.architecture !== "unknown") ?? manifest.json.manifests[0];
     if (!entry?.digest) throw new Error("OCI index has no manifests");
     manifest = await manifestOf(entry.digest);
   }
@@ -126,10 +176,10 @@ async function fetchOciLayer(repository: string, tag: string, githubToken?: stri
   if (blob.status >= 300 && blob.status < 400) {
     const location = blob.headers.get("location");
     if (!location || new URL(location).protocol !== "https:") throw new Error("GHCR blob redirect is invalid");
-    blob = await fetch(location, { redirect: "error", signal: AbortSignal.timeout(60_000) });
+    blob = await fetch(location, { redirect: "error", signal: timeoutSignal(REMOTE_DOWNLOAD_TIMEOUT_MS) });
   }
   if (!blob.ok) throw new Error(`GHCR blob request failed with HTTP ${blob.status}`);
-  const archive = Buffer.from(await blob.arrayBuffer());
+  const archive = await readRemoteBody(blob);
   if (`sha256:${createHash("sha256").update(archive).digest("hex")}` !== layerDigest) throw new Error("OCI layer digest mismatch");
   return { archive, manifestDigest: manifest.digest, layerDigest };
 }
@@ -157,7 +207,7 @@ export async function fetchRemoteArtifact(source: string, options: RemoteFetchOp
       const metadataUrl = `${registry}/${parsed.name!.replace("/", "%2f")}`;
       const metadataResponse = await fetch(metadataUrl, {
         headers: { accept: "application/json", ...(options.npmToken ? { authorization: `Bearer ${options.npmToken}` } : {}) },
-        signal: AbortSignal.timeout(30_000),
+        signal: timeoutSignal(REMOTE_REQUEST_TIMEOUT_MS),
       });
       if (!metadataResponse.ok) {
         const responseBody = (await metadataResponse.text()).slice(0, 300);
