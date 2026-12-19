@@ -105,6 +105,33 @@ export const EngageMigrations = Migrator.fromRecord({
     yield* sql`create index if not exists engage_contact_list_idx
       on engage_contact (account_id, pinned desc, name, id)`;
   }),
+  // Everything in Engage is per user. Legacy rows had no owner and are discarded (children cascade).
+  "0002_owner": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    yield* sql`delete from engage_account`;
+    yield* sql`alter table engage_account add column if not exists owner_user_id text not null`;
+    yield* sql`create index if not exists engage_account_owner_idx on engage_account (workspace_id, owner_user_id, space_id)`;
+  }),
+  // Text messages (SMS) belong to the user, not to a Space: they show in every Space.
+  "0003_sms": Effect.gen(function* () {
+    const sql = yield* PluginDatabase;
+    yield* sql`create table if not exists engage_sms (
+      id text primary key,
+      workspace_id text not null,
+      owner_user_id text not null,
+      sender text not null,
+      body text not null,
+      received_at timestamptz not null,
+      sim text not null default '',
+      otp_code text,
+      spam boolean not null default false,
+      dedupe_hash text not null,
+      created_at timestamptz not null default now(),
+      unique (workspace_id, owner_user_id, dedupe_hash)
+    )`;
+    yield* sql`create index if not exists engage_sms_list_idx
+      on engage_sms (workspace_id, owner_user_id, received_at desc, id)`;
+  }),
 });
 
 export function runMigrations() {

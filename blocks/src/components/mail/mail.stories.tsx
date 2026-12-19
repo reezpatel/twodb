@@ -5,6 +5,7 @@ import { MailAccountForm, MailComposeForm, MailSettingsForm, type MailAccountFor
 import { MailLayout } from "./mail-layout";
 import { MailMessageList, type MailMessageSummary } from "./mail-message-list";
 import { MailMessageView } from "./mail-message-view";
+import { SmsList } from "./sms-list";
 import { Sidebar } from "../compounds/sidebar";
 import { NativeSelect } from "../design-elements/atoms/select/native-select";
 
@@ -138,4 +139,18 @@ export const SettingsForm: Story = {
       </div>
     );
   },
+};
+
+export const TextMessages: Story = {
+  render: () => (
+    <SmsList
+      messages={[
+        { id: "1", sender: "HDFCBK", body: "Your OTP is 482913. Do not share it.", receivedAt: "2025-05-01T10:00:00Z", otpCode: "482913" },
+        { id: "2", sender: "+1 555 0100", body: "You won a prize! Click now.", receivedAt: "2025-05-01T11:00:00Z", spam: true },
+      ]}
+      onCopyOtp={() => {}}
+      onToggleSpam={() => {}}
+      onDelete={() => {}}
+    />
+  ),
 };

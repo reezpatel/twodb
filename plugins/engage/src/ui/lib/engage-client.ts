@@ -54,6 +54,16 @@ export interface Contact {
   createdAt: string;
   updatedAt: string;
 }
+export type SmsView = "inbox" | "otp" | "spam";
+export interface Sms {
+  id: string;
+  sender: string;
+  body: string;
+  receivedAt: string;
+  sim: string;
+  otpCode: string | null;
+  spam: boolean;
+}
 export type ContactDraft = Pick<Contact, "name" | "email" | "phone" | "company" | "notes" | "pinned">;
 
 export function createEngageClient(host: ConsolePluginContext) {
@@ -76,6 +86,9 @@ export function createEngageClient(host: ConsolePluginContext) {
     moveMessage: (accountId: string, messageId: string, folderId: string) => call("messages.moveLocal", { accountId, messageId, folderId }),
     syncCalendar: (accountId: string, from: string, to: string) => call("calendar.sync", { accountId, from, to }),
     listEvents: (accountId: string, from: string, to: string) => call<CalendarEvent[]>("events.list", { accountId, from, to }),
+    listSms: (view: SmsView, q = "") => call<Sms[]>("sms.list", { view, q }),
+    markSmsSpam: (smsId: string, spam: boolean) => call<Sms>("sms.markSpam", { smsId, spam }),
+    deleteSms: (smsId: string) => call<{ ok: boolean }>("sms.delete", { smsId }),
     listContacts: (accountId: string, q = "") => call<Contact[]>("contacts.list", { accountId, q }),
     createContact: (accountId: string, input: ContactDraft) => call<Contact>("contacts.create", { accountId, ...input }),
     updateContact: (accountId: string, contactId: string, input: Partial<ContactDraft>) => call<Contact>("contacts.update", { accountId, contactId, ...input }),

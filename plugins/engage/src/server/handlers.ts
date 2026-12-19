@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 import * as D from "./domain.js";
 import { decode, safe } from "./errors.js";
 import * as service from "./services.js";
+import * as sms from "./sms.js";
 import * as google from "./google-services.js";
 import { EngageConfig, MailPolicyStore } from "./config.js";
 
@@ -155,4 +156,8 @@ export const handlers = {
         return yield* service.deleteContact(body.accountId, body.contactId);
       }),
     ),
+  "sms.list": (input: unknown) => safe(Effect.flatMap(decode(D.ListSmsInput, input), sms.listSms)),
+  "sms.ingest": (input: unknown) => safe(Effect.flatMap(decode(D.IngestSmsInput, input), (body) => sms.ingestSms(body.messages))),
+  "sms.markSpam": (input: unknown) => safe(Effect.flatMap(decode(D.MarkSmsSpamInput, input), (body) => sms.markSmsSpam(body.smsId, body.spam))),
+  "sms.delete": (input: unknown) => safe(Effect.flatMap(decode(D.SmsIdInput, input), (body) => sms.deleteSms(body.smsId))),
 };

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. The window background matches the Blocks paper canvas so the
+         status/navigation bar areas (edge-to-edge) blend with the app while the WebView is padded
+         clear of them (see MainActivity.applySafeArea). -->
+    <style name="Theme.engage_android" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/engage_paper</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="q">false</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="q">false</item>
+    </style>
+</resources>

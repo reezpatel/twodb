@@ -185,3 +185,32 @@ export interface Contact {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface Sms {
+  id: string;
+  sender: string;
+  body: string;
+  receivedAt: string;
+  sim: string;
+  otpCode: string | null;
+  spam: boolean;
+}
+export const SmsView = Schema.Literal("inbox", "otp", "spam");
+export class ListSmsInput extends Schema.Class<ListSmsInput>("ListSmsInput")({
+  view: Schema.optionalWith(SmsView, { default: () => "inbox" as const }),
+  q: Schema.optionalWith(Schema.Trim.pipe(Schema.maxLength(200)), { default: () => "" }),
+  limit: Schema.optionalWith(Count.pipe(Schema.between(1, 200)), { default: () => 100 }),
+  offset: Schema.optionalWith(Count.pipe(Schema.nonNegative()), { default: () => 0 }),
+}) {}
+const SmsIncoming = Schema.Struct({
+  sender: Schema.Trim.pipe(Schema.minLength(1), Schema.maxLength(100)),
+  body: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(20_000)),
+  receivedAt: Schema.String.pipe(Schema.maxLength(40)),
+  sim: Schema.optionalWith(Schema.String.pipe(Schema.maxLength(40)), { default: () => "" }),
+});
+export type SmsIncoming = typeof SmsIncoming.Type;
+export class IngestSmsInput extends Schema.Class<IngestSmsInput>("IngestSmsInput")({
+  messages: Schema.Array(SmsIncoming).pipe(Schema.minItems(1), Schema.maxItems(100)),
+}) {}
+export class SmsIdInput extends Schema.Class<SmsIdInput>("SmsIdInput")({ smsId: Id }) {}
+export class MarkSmsSpamInput extends Schema.Class<MarkSmsSpamInput>("MarkSmsSpamInput")({ smsId: Id, spam: Schema.Boolean }) {}

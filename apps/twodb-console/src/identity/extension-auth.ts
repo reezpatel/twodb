@@ -19,6 +19,7 @@ const string = (value: unknown, max = 300) => (typeof value === "string" && valu
  */
 export const NATIVE_CLIENT_CALLBACKS: ReadonlyArray<{ scheme: string; host: string }> = Object.freeze([
   { scheme: "inkeep:", host: "auth" }, // io.twodb.inkeep (Tauri Android app)
+  { scheme: "engage:", host: "auth" }, // io.twodb.engage (Tauri Android app)
 ]);
 
 function isNativeClientCallback(url: URL): boolean {

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
-import { createEngageClient, listSpaces, type Account, type Contact, type ContactDraft, type Folder } from "../lib/engage-client";
+import { createEngageClient, listSpaces, type Account, type Contact, type ContactDraft, type Folder, type SmsView } from "../lib/engage-client";
 
-export type EngageTab = "mail" | "calendar" | "contacts";
+export type EngageTab = "mail" | "calendar" | "contacts" | "messages";
 const emptyContact: ContactDraft = { name: "", email: "", phone: "", company: "", notes: "", pinned: false };
 
 export function useEngage(host: ConsolePluginContext) {
@@ -15,6 +15,7 @@ export function useEngage(host: ConsolePluginContext) {
   const [accountId, setAccountId] = useState("");
   const [folders, setFolders] = useState<Folder[]>([]);
   const [folderId, setFolderId] = useState("");
+  const [smsView, setSmsView] = useState<SmsView>("inbox");
   const [settings, setSettings] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -111,6 +112,7 @@ export function useEngage(host: ConsolePluginContext) {
     setSettings(false);
     setError("");
     setNotice("");
+    if (next === "messages") return;
     const eligible = next === "calendar" ? accounts.filter((item) => item.provider === "gmail") : accounts;
     if (!eligible.some((item) => item.id === accountId)) setAccountId(eligible[0]?.id ?? "");
   };
@@ -138,6 +140,8 @@ export function useEngage(host: ConsolePluginContext) {
     folder,
     folderId,
     setFolderId,
+    smsView,
+    setSmsView,
     settings,
     setSettings,
     loading,

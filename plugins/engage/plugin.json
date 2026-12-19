@@ -19,12 +19,15 @@
     "database": true,
     "objectStorage": false,
     "filesystem": "private",
-    "databaseSchemaVersion": 1,
-    "rollbackCompatibleWith": 1
+    "databaseSchemaVersion": 3,
+    "rollbackCompatibleWith": 3
   },
   "permissions": {
     "mode": "declared",
-    "requests": ["spaces.validate", "secrets.plugin"],
+    "requests": [
+      "spaces.validate",
+      "secrets.plugin"
+    ],
     "publishes": [],
     "subscribes": []
   },
@@ -41,7 +44,9 @@
       "description": "Replace and immediately apply the installation-wide IMAP host allowlist. Console superadmin only.",
       "admin": "superadmin",
       "example": {
-        "allowedHosts": ["imap.example.com"]
+        "allowedHosts": [
+          "imap.example.com"
+        ]
       }
     },
     {
@@ -230,6 +235,183 @@
         "accountId": "acc-id",
         "contactId": "con-id"
       }
+    },
+    {
+      "method": "sms.list",
+      "description": "List the signed-in user's text messages across all Spaces. View is inbox, otp or spam.",
+      "example": {
+        "view": "inbox",
+        "q": "",
+        "limit": 100,
+        "offset": 0
+      }
+    },
+    {
+      "method": "sms.ingest",
+      "description": "Store up to 100 received text messages for the signed-in user. Duplicates are ignored; OTP codes are detected.",
+      "example": {
+        "messages": [
+          {
+            "sender": "BANK",
+            "body": "Your code is 123456",
+            "receivedAt": "2025-01-01T10:00:00Z",
+            "sim": "1"
+          }
+        ]
+      }
+    },
+    {
+      "method": "sms.markSpam",
+      "description": "Mark or unmark one of the signed-in user's text messages as spam.",
+      "example": {
+        "smsId": "sms-id",
+        "spam": true
+      }
+    },
+    {
+      "method": "sms.delete",
+      "description": "Delete one of the signed-in user's text messages.",
+      "example": {
+        "smsId": "sms-id"
+      }
     }
-  ]
+  ],
+  "http": {
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/sms",
+        "rpc": "sms.ingest",
+        "maxBodyBytes": 2097152,
+        "description": "Phone upload: up to 100 received text messages for the API key's owner. Duplicates are ignored.",
+        "openapi": {
+          "operationId": "ingestEngageSms",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "messages"
+                  ],
+                  "properties": {
+                    "messages": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "sender",
+                          "body",
+                          "receivedAt"
+                        ],
+                        "properties": {
+                          "sender": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "receivedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "sim": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Counts of stored and duplicate messages.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/sms",
+        "rpc": "sms.list",
+        "query": {
+          "limit": "number",
+          "offset": "number"
+        },
+        "description": "The API key owner's text messages. `view` is inbox, otp or spam; optional `q` search.",
+        "openapi": {
+          "operationId": "listEngageSms",
+          "responses": {
+            "200": {
+              "description": "Text messages, newest first.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/sms/spam",
+        "rpc": "sms.markSpam",
+        "description": "Mark or unmark a text message as spam.",
+        "openapi": {
+          "operationId": "markEngageSmsSpam",
+          "responses": {
+            "200": {
+              "description": "The updated message.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/sms/delete",
+        "rpc": "sms.delete",
+        "description": "Delete a text message.",
+        "openapi": {
+          "operationId": "deleteEngageSms",
+          "responses": {
+            "200": {
+              "description": "Deletion result.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
 }

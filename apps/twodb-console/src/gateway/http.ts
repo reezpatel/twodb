@@ -127,7 +127,7 @@ export async function registerPluginGateway(
       if (!manifest || !route) return send(404, "not_found", "No such route");
 
       const invocation = signer.issue(
-        requestContext({ kind: "automation", userId: null, workspaceId: key.workspaceId, spaceIds: key.spaceIds, targetPluginId: pluginId }),
+        requestContext({ kind: "automation", userId: key.createdBy, workspaceId: key.workspaceId, spaceIds: key.spaceIds, targetPluginId: pluginId }),
       );
       try {
         await validateMembership(db, invocation);

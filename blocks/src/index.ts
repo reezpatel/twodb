@@ -66,6 +66,7 @@ export { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/design-el
 export { PluginSurface, AppShell, AppShellBody, AppShellMain, AppShellHeader, AppShellContent } from "./components/appshell/shell/shell";
 export { useLargeViewport, isLargeViewport, LARGE_VIEWPORT_QUERY } from "./components/appshell/use-large-viewport";
 export { IconRail, IconRailSpacer, IconRailItem } from "./components/appshell/nav/icon-rail";
+export { BottomNav, bottomNavVariants, type BottomNavProps, type BottomNavItem } from "./components/appshell/nav/bottom-nav";
 export { SidePanel, SidePanelHeader, SidePanelContent, SidePanelSection, type SidePanelProps } from "./components/compounds/panel";
 export {
   Sidebar,
@@ -153,6 +154,7 @@ export { Alert, alertVariants, type AlertProps } from "./components/design-eleme
 export { MailLayout, type MailLayoutProps } from "./components/mail/mail-layout";
 export { MailMessageList, type MailMessageListProps, type MailMessageSummary } from "./components/mail/mail-message-list";
 export { MailMessageView, type MailMessageViewProps } from "./components/mail/mail-message-view";
+export { SmsList, type SmsListProps, type SmsListItem } from "./components/mail/sms-list";
 export {
   MailAccountForm,
   MailComposeForm,

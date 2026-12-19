@@ -9,6 +9,7 @@ export type Db = PluginDatabase;
 export interface AccountRow {
   id: string;
   workspace_id: string;
+  owner_user_id: string;
   space_id: string;
   provider: Provider;
   name: string;
@@ -119,7 +120,13 @@ const contactOut = (row: ContactRow): Contact => ({
   updatedAt: iso(row.updated_at)!,
 });
 const visible = (sql: SqlClient, scope: EngageScope) =>
-  scope.allSpaces ? sql`` : scope.spaceIds.length ? sql`and space_id = any(${[...scope.spaceIds]})` : sql`and false`;
+  !scope.userId
+    ? sql`and false`
+    : scope.allSpaces
+      ? sql`and owner_user_id = ${scope.userId}`
+      : scope.spaceIds.length
+        ? sql`and owner_user_id = ${scope.userId} and space_id = any(${[...scope.spaceIds]})`
+        : sql`and false`;
 
 export const listAccounts = (sql: Db, scope: EngageScope, spaceId?: string) =>
   Effect.map(
@@ -141,8 +148,8 @@ export const createAccount = (
     Effect.gen(function* () {
       const now = new Date().toISOString();
       const rows = yield* sql<AccountRow>`insert into engage_account
-      (id, workspace_id, space_id, provider, name, address, secret_ciphertext, status, created_at, updated_at)
-      values (${input.id}, ${scope.workspaceId}, ${input.spaceId}, ${input.provider}, ${input.name}, ${input.address.toLowerCase()}, ${input.secretCiphertext}, 'active', ${now}, ${now}) returning *`;
+      (id, workspace_id, owner_user_id, space_id, provider, name, address, secret_ciphertext, status, created_at, updated_at)
+      values (${input.id}, ${scope.workspaceId}, ${scope.userId}, ${input.spaceId}, ${input.provider}, ${input.name}, ${input.address.toLowerCase()}, ${input.secretCiphertext}, 'active', ${now}, ${now}) returning *`;
       yield* sql`insert into engage_folder (id, account_id, name, kind) values (${`fld_${ulid()}`}, ${input.id}, 'Inbox', 'system')`;
       return accountOut(rows[0]!);
     }),

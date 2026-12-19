@@ -6,6 +6,7 @@ import { EngageSidebar } from "./components/EngageSidebar";
 import { MailWorkspace } from "./components/MailWorkspace";
 import { CalendarWorkspace } from "./components/CalendarWorkspace";
 import { ContactsWorkspace } from "./components/ContactsWorkspace";
+import { MessagesWorkspace } from "./components/MessagesWorkspace";
 import { EngageSettings } from "./components/EngageSettings";
 import { GoogleOAuthCallback } from "./components/GoogleOAuthCallback";
 
@@ -27,12 +28,14 @@ export function EngageApp({ host }: { host: ConsolePluginContext }) {
       folders={e.folders}
       folderId={e.folderId}
       onFolder={e.setFolderId}
+      smsView={e.smsView}
+      onSmsView={e.setSmsView}
       settings={e.settings}
       onSettings={() => e.setSettings(true)}
       loading={e.loading}
     />
   );
-  const title = callback ? "Google sign-in" : e.settings ? "Settings" : (e.account?.name ?? "Engage");
+  const title = callback ? "Google sign-in" : e.settings ? "Settings" : e.tab === "messages" ? "Messages" : (e.account?.name ?? "Engage");
   const empty = (
     <EmptyState
       title={e.tab === "calendar" ? "No Gmail account selected" : "No account selected"}
@@ -44,6 +47,8 @@ export function EngageApp({ host }: { host: ConsolePluginContext }) {
     <GoogleOAuthCallback host={host} client={e.client} />
   ) : e.settings ? (
     <EngageSettings client={e.client} spaceId={e.spaceId} accounts={e.accounts} busy={e.busy} onChanged={e.refresh} />
+  ) : e.tab === "messages" ? (
+    <MessagesWorkspace client={e.client} view={e.smsView} onNotice={e.setNotice} revision={e.revision} />
   ) : !e.account ? (
     empty
   ) : e.tab === "mail" ? (

@@ -1,0 +1,108 @@
+name: Release Engage Android
+
+# Builds a signed release APK and publishes it as a GitHub Release (`engage-android-v0.1.<run>`).
+# Runs when anything that ends up in the app changes on main, or on demand.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/engage-android/**"
+      - "blocks/**"
+      - "plugins/engage/plugin.json"
+      - ".github/workflows/release-engage-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-engage-android
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      APP: apps/engage-android
+      VERSION: 0.1.${{ github.run_number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4 # zizmor: ignore[unpinned-uses]
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4 # zizmor: ignore[unpinned-uses]
+        with:
+          version: 11.11.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4 # zizmor: ignore[unpinned-uses]
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4 # zizmor: ignore[unpinned-uses]
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3 # zizmor: ignore[unpinned-uses]
+        with:
+          packages: "platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;30.0.16248370"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable # zizmor: ignore[unpinned-uses]
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2 # zizmor: ignore[unpinned-uses]
+        with:
+          workspaces: ${{ env.APP }}/src-tauri
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Decrypt signing key
+        env:
+          SSH_KEY: ${{ secrets.ENGAGE_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends age
+          umask 077
+          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/id"
+          age -d -i "$RUNNER_TEMP/id" "$APP/signing/engage-signing.tar.age" | tar -x -C "$APP/src-tauri/gen/android"
+          rm -f "$RUNNER_TEMP/id"
+          test -s "$APP/src-tauri/gen/android/keystore.properties"
+
+      - name: Build blocks
+        run: pnpm --filter @twodb/blocks build
+
+      - name: Build signed APK
+        working-directory: ${{ env.APP }}
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
+        run: pnpm tauri android build --apk --target aarch64 --config "{\"version\":\"$VERSION\"}"
+
+      - name: Verify signature
+        run: |
+          set -euo pipefail
+          apk="$(find "$APP/src-tauri/gen/android/app/build/outputs/apk" -name '*release*.apk' | head -1)"
+          test -n "$apk"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk"
+          cp "$apk" "engage-$VERSION.apk"
+          echo "APK_FILE=engage-$VERSION.apk" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "engage-android-v$VERSION" "$APK_FILE" \
+            --target "$GITHUB_SHA" --title "Engage Android $VERSION" \
+            --notes "Signed release APK built from $GITHUB_SHA. Sideload only (reads SMS)."

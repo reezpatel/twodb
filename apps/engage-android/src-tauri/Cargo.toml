@@ -1,0 +1,45 @@
+[package]
+name = "engage-android"
+version = "0.1.0"
+description = "Engage for Android (Tauri 2): mail, calendar, text messages and contacts."
+authors = ["TwoDB"]
+edition = "2021"
+rust-version = "1.77.2"
+
+[lib]
+name = "engage_android_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
+# `wry::dispatch` / `wry::find_class`: run Kotlin calls on Android's main thread with the live
+# activity, the only place app classes resolve from Rust (see src/jni_env.rs).
+wry = "0.58"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-http = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-store = "2"
+tauri-plugin-log = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+sha2 = "0.10"
+getrandom = "0.2"
+thiserror = "2"
+log = "0.4"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+
+[profile.dev]
+panic = "abort"

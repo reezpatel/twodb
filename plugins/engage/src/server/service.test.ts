@@ -15,13 +15,13 @@ import type { Connection, IncomingMessage } from "./domain.js";
 
 const url = process.env.ENGAGE_TEST_PG;
 const schema = `it_engage_${randomBytes(4).toString("hex")}`;
-const invocation = (workspaceId: string, spaceIds: readonly string[], allSpaces = false) =>
+const invocation = (workspaceId: string, spaceIds: readonly string[], allSpaces = false, userId = "user-1") =>
   new PluginInvocation({
     invocationId: randomUUID(),
     caller: { kind: "host", pluginId: null },
     actor: new WorkspaceActor({
       kind: "user",
-      userId: "user-1",
+      userId,
       workspaceId,
       spaceFilter: allSpaces ? SpaceFilter.all : SpaceFilter.selected(spaceIds),
       authzVersion: "v1",
@@ -88,8 +88,8 @@ test("Engage: encrypted IMAP account, dedupe, local folders, contacts and scope"
     yield* sql.unsafe(`create schema ${schema}`);
     yield* sql.unsafe(`set search_path to ${schema}`);
     yield* runMigrations();
-    const call = <A = any>(method: keyof typeof handlers, input: unknown, workspaceId = "w1", spaces: readonly string[] = ["s1"], allSpaces = false) =>
-      Effect.provideService(handlers[method](input) as Effect.Effect<A, any>, CurrentInvocation, invocation(workspaceId, spaces, allSpaces));
+    const call = <A = any>(method: keyof typeof handlers, input: unknown, workspaceId = "w1", spaces: readonly string[] = ["s1"], allSpaces = false, userId = "user-1") =>
+      Effect.provideService(handlers[method](input) as Effect.Effect<A, any>, CurrentInvocation, invocation(workspaceId, spaces, allSpaces, userId));
     const payload = {
       spaceId: "s1",
       name: "Mail",
@@ -141,6 +141,38 @@ test("Engage: encrypted IMAP account, dedupe, local folders, contacts and scope"
       }
     }
     assert.equal((yield* call<any[]>("accounts.list", {}, "w1", [], true)).length, 1);
+    // Per-user: another user in the same workspace and Space sees nothing, even with all-Spaces access.
+    for (const allSpaces of [false, true]) {
+      assert.equal((yield* call<any[]>("accounts.list", {}, "w1", ["s1"], allSpaces, "user-2")).length, 0);
+      for (const [method, input] of [
+        ["messages.list", { accountId: account.id }],
+        ["mail.sync", { accountId: account.id }],
+        ["contacts.list", { accountId: account.id }],
+        ["accounts.disconnect", { accountId: account.id }],
+      ] as const) {
+        assert.equal((yield* Effect.flip(call(method, input, "w1", ["s1"], allSpaces, "user-2"))).code, "account_not_found");
+      }
+    }
+    // Text messages: per user, the same in every Space, deduplicated, OTP detected.
+    const sms = { messages: [
+      { sender: "BANK", body: "Your verification code is 482913", receivedAt: "2025-01-01T10:00:00Z" },
+      { sender: "Friend", body: "Lunch at 12345 Main St?", receivedAt: "2025-01-01T11:00:00Z" },
+    ] };
+    assert.deepEqual(yield* call("sms.ingest", sms), { imported: 2, duplicates: 0 });
+    assert.deepEqual(yield* call("sms.ingest", sms), { imported: 0, duplicates: 2 });
+    const inbox = yield* call<any[]>("sms.list", {}, "w1", ["s2"]);
+    assert.equal(inbox.length, 2);
+    assert.equal(inbox.find((m) => m.sender === "BANK").otpCode, "482913");
+    assert.equal(inbox.find((m) => m.sender === "Friend").otpCode, null);
+    assert.equal((yield* call<any[]>("sms.list", { view: "otp" })).length, 1);
+    assert.equal((yield* call<any[]>("sms.list", { q: "lunch" })).length, 1);
+    assert.equal((yield* call<any[]>("sms.list", {}, "w1", ["s1"], false, "user-2")).length, 0);
+    assert.equal((yield* Effect.flip(call("sms.markSpam", { smsId: inbox[0].id, spam: true }, "w1", ["s1"], false, "user-2"))).code, "sms_not_found");
+    yield* call("sms.markSpam", { smsId: inbox[0].id, spam: true });
+    assert.equal((yield* call<any[]>("sms.list", { view: "spam" })).length, 1);
+    assert.equal((yield* call<any[]>("sms.list", {})).length, 1);
+    yield* call("sms.delete", { smsId: inbox[0].id });
+    assert.equal((yield* Effect.flip(call("sms.delete", { smsId: inbox[0].id }))).code, "sms_not_found");
     yield* call("contacts.delete", { accountId: account.id, contactId: contact.id });
     yield* call("accounts.disconnect", { accountId: account.id });
     assert.equal((yield* call<any[]>("accounts.list", {})).length, 0);
