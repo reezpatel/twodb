@@ -29,6 +29,8 @@ function Shell() {
         {tab === "contacts" ? <PlaceholderPage title="Contacts" icon={<ContactRound />} /> : null}
       </main>
       <BottomNav
+        showLabels={false}
+        tone="elevated"
         activeId={tab}
         onSelect={(id) => setTab(id as Tab)}
         items={[

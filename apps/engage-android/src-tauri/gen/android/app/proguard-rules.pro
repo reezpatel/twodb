@@ -24,3 +24,10 @@
 -keep class io.twodb.engage.NativeBridge { *; }
 -keep class io.twodb.engage.MainActivity { *; }
 -keepclasseswithmembernames class * { native <methods>; }
+
+# WorkManager (SMS upload queue) builds its Room database by reflection; R8 otherwise drops the
+# generated no-arg constructor and the app crashes at startup (androidx.startup InitializationProvider).
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
+-keep class io.twodb.engage.SmsUploader$UploadWorker { *; }

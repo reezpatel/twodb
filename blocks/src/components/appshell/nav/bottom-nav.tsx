@@ -4,7 +4,7 @@ import { cn } from "../../../lib/utils";
 
 const bottomNavVariants = cva("sticky bottom-0 z-40 border-t border-outline pb-[env(safe-area-inset-bottom)]", {
   variants: {
-    tone: { paper: "bg-paper/95 backdrop-blur", stone: "bg-stone" },
+    tone: { paper: "bg-paper/95 backdrop-blur", stone: "bg-stone", elevated: "bg-elevation-2" },
   },
   defaultVariants: { tone: "paper" },
 });
@@ -19,15 +19,17 @@ export interface BottomNavItem {
 
 export interface BottomNavProps extends Omit<React.ComponentProps<"nav">, "onSelect">, VariantProps<typeof bottomNavVariants> {
   items: BottomNavItem[];
+  /** Show the text under each icon. Off = icon-only (the label stays as the accessible name). */
+  showLabels?: boolean;
   activeId: string;
   onSelect: (id: string) => void;
 }
 
 /** Mobile bottom tab bar: 2–5 destinations, icon over label, the active one in ink. */
-function BottomNav({ items, activeId, onSelect, tone, className, ...props }: BottomNavProps) {
+function BottomNav({ items, activeId, onSelect, tone, showLabels = true, className, ...props }: BottomNavProps) {
   return (
     <nav data-slot="bottom-nav" aria-label="Primary" className={cn(bottomNavVariants({ tone }), className)} {...props}>
-      <div className="mx-auto flex h-16 max-w-md items-stretch">
+      <div className={cn("mx-auto flex max-w-md items-stretch", showLabels ? "h-16" : "h-14")}>
         {items.map((item) => {
           const active = item.id === activeId;
           return (
@@ -36,13 +38,15 @@ function BottomNav({ items, activeId, onSelect, tone, className, ...props }: Bot
               type="button"
               data-active={active}
               aria-current={active ? "page" : undefined}
+              aria-label={showLabels ? undefined : item.label}
+              title={showLabels ? undefined : item.label}
               onClick={() => onSelect(item.id)}
               className={cn(
                 "relative flex flex-1 flex-col items-center justify-center gap-1 font-sans text-xs outline-none transition-colors focus-visible:outline-2 focus-visible:outline-ion-deep",
                 active ? "text-ink" : "text-ink-muted active:text-ink",
               )}
             >
-              <span className="relative [&_svg]:size-5">
+              <span className={cn("relative [&_svg]:stroke-[1.5]", showLabels ? "[&_svg]:size-5" : "[&_svg]:size-[18px]")}>
                 {item.icon}
                 {item.badge ? (
                   <span
@@ -53,7 +57,7 @@ function BottomNav({ items, activeId, onSelect, tone, className, ...props }: Bot
                   </span>
                 ) : null}
               </span>
-              <span className={cn("font-medium", active && "font-semibold")}>{item.label}</span>
+              {showLabels ? <span className={cn("font-normal", active && "font-medium")}>{item.label}</span> : null}
             </button>
           );
         })}
