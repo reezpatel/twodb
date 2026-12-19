@@ -27,8 +27,7 @@ export const outboxStatus = () => invoke<OutboxStatus>("outbox_status");
 export const outboxFlush = () => invoke<OutboxStatus>("outbox_flush");
 export const outboxDiscard = (id: string) => invoke<OutboxStatus>("outbox_discard", { id });
 
-export const onOutboxChange = (handler: (status: OutboxStatus) => void) =>
-  listen<OutboxStatus>(OUTBOX_EVENT, (e) => handler(e.payload));
+export const onOutboxChange = (handler: (status: OutboxStatus) => void) => listen<OutboxStatus>(OUTBOX_EVENT, (e) => handler(e.payload));
 
 /** "just now" / "3 min ago" / "2 h ago" for the pending list. */
 export function ago(ms: number): string {

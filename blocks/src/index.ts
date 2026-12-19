@@ -37,7 +37,7 @@ export { SpacePicker, type SpaceOption, type SpacePickerProps } from "./componen
 export { Input } from "./components/design-elements/atoms/input/input";
 export { Label } from "./components/ui/form/label";
 export { RadioGroup, RadioGroupItem } from "./components/ui/form/radio-group";
-export { Switch } from "./components/ui/form/switch";
+export { Switch, switchVariants, type SwitchProps } from "./components/design-elements/atoms/switch/switch";
 export { Textarea } from "./components/ui/form/textarea";
 export { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell, TableCaption } from "./components/ui/table/table";
 export { Collapsible, CollapsibleTrigger, CollapsibleContent, CollapsibleChevron } from "./components/ui/collapsible/collapsible";
@@ -181,6 +181,23 @@ export { Text, textVariants, type TextProps } from "./components/ui/text/text";
 export { IconButton, iconButtonVariants, type IconButtonProps } from "./components/ui/icon-button/icon-button";
 export { SegmentedControl, segmentedVariants, type SegmentedControlProps, type SegmentedOption } from "./components/ui/segmented-control/segmented-control";
 export { EmptyState, emptyStateVariants, type EmptyStateProps } from "./components/ui/empty-state/empty-state";
+export { Breadcrumb, breadcrumbVariants, type BreadcrumbProps, type BreadcrumbItem } from "./components/design-elements/atoms/breadcrumb/breadcrumb";
+export { EmptyStateBlock, type EmptyStateBlockProps } from "./components/design-elements/compounds/empty-state/empty-state";
+export { StatusCard, statusCardVariants, type StatusCardProps } from "./components/design-elements/compounds/status-card/status-card";
+export {
+  MobileAppShell,
+  MobileAppFrame,
+  MobileAppSplash,
+  MobileAppLogin,
+  MobileAppFab,
+  type MobileAppFabProps,
+  type MobileAppSplashProps,
+  type MobileAppLoginProps,
+  type MobileAppShellProps,
+  type MobileAppFrameProps,
+  type MobileAppNavItem,
+  type MobileAppToast,
+} from "./components/design-elements/compounds/mobile-app/shell";
 export { Breadcrumbs, type BreadcrumbsProps, type Crumb } from "./components/ui/breadcrumbs/breadcrumbs";
 export { PageHeader, type PageHeaderProps } from "./components/ui/page-header/page-header";
 export { formatFileSize, formatDataRate, relativeTime } from "./lib/format";
@@ -364,6 +381,14 @@ export { FileTile, fileExt, fileIcon, type FileTileProps, type FileTileData } fr
 export { DescriptionList, type DescriptionItem } from "./components/ui/description-list/description-list";
 export { PageToolbar, type PageToolbarProps } from "./components/ui/page-toolbar/page-toolbar";
 export { PinCard, PinGrid, type PinCardData, type PinCardProps, type PinGridProps, type PinMedia } from "./components/inkeep/pin-card";
+export {
+  PinListItem,
+  PinWorkspace,
+  MobilePinDetailScreen,
+  type PinListItemProps,
+  type PinWorkspaceProps,
+  type MobilePinDetailScreenProps,
+} from "./components/inkeep/pin-workspace";
 export { BookmarkRow, type BookmarkRowData } from "./components/inkeep/bookmark-row";
 export { PinDetail, LinkPreview, type PinDetailData, type LinkPreviewProps } from "./components/inkeep/pin-detail";
 export {
@@ -374,6 +399,9 @@ export {
   type FolderTreeDnd,
   type DropZone,
 } from "./components/inkeep/folder-tree";
+// Controlled Inkeep product views, ready for incremental adoption by each client.
+export * from "./components/inkeep/console";
+export * from "./components/inkeep/extension";
 
 // Tactick-derived
 

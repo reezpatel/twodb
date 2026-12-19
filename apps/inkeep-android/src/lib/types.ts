@@ -140,4 +140,3 @@ export interface Session {
   workspaceName: string;
   userName: string;
 }
-

@@ -44,10 +44,33 @@ const SORT = (a: { position: number }, b: { position: number }) => a.position - 
 
 /** Feed rows → local rows (fields missing on the feed get neutral defaults). */
 function toLocalFolder(c: FolderChange): LocalFolder {
-  return { id: c.id, name: c.name, parentId: c.parentId, position: c.position, bookmarkCount: 0, systemKind: null, createdBy: null, createdAt: "", rev: c.rev, deleted: c.deleted };
+  return {
+    id: c.id,
+    name: c.name,
+    parentId: c.parentId,
+    position: c.position,
+    bookmarkCount: 0,
+    systemKind: null,
+    createdBy: null,
+    createdAt: "",
+    rev: c.rev,
+    deleted: c.deleted,
+  };
 }
 function toLocalBookmark(c: BookmarkChange): LocalBookmark {
-  return { id: c.id, folderId: c.folderId, url: c.url, title: c.title, description: null, hasFavicon: false, createdBy: null, createdAt: "", position: c.position, rev: c.rev, deleted: c.deleted };
+  return {
+    id: c.id,
+    folderId: c.folderId,
+    url: c.url,
+    title: c.title,
+    description: null,
+    hasFavicon: false,
+    createdBy: null,
+    createdAt: "",
+    position: c.position,
+    rev: c.rev,
+    deleted: c.deleted,
+  };
 }
 
 export function useBookmarks() {
@@ -146,7 +169,10 @@ export function useBookmarks() {
     (name: string, parentId: string | null = null) => {
       const id = newId();
       const position = Math.max(0, ...folders.filter((f) => f.parentId === parentId).map((f) => f.position)) + 1;
-      setFolders((prev) => [...prev, { id, name, parentId, position, bookmarkCount: 0, systemKind: null, createdBy: null, createdAt: new Date().toISOString(), rev: 0, deleted: false }]);
+      setFolders((prev) => [
+        ...prev,
+        { id, name, parentId, position, bookmarkCount: 0, systemKind: null, createdBy: null, createdAt: new Date().toISOString(), rev: 0, deleted: false },
+      ]);
       enqueue({ op: "createFolder", id, name, parentId, position });
       return id;
     },
@@ -173,7 +199,22 @@ export function useBookmarks() {
     (url: string, title: string | null, folderId: string | null) => {
       const id = newId();
       const position = Math.max(0, ...bookmarks.filter((b) => b.folderId === folderId).map((b) => b.position)) + 1;
-      setBookmarks((prev) => [...prev, { id, folderId, url, title, description: null, hasFavicon: false, createdBy: null, createdAt: new Date().toISOString(), position: Math.max(0, ...prev.filter((b) => b.folderId === folderId).map((b) => b.position)) + 1, rev: 0, deleted: false }]);
+      setBookmarks((prev) => [
+        ...prev,
+        {
+          id,
+          folderId,
+          url,
+          title,
+          description: null,
+          hasFavicon: false,
+          createdBy: null,
+          createdAt: new Date().toISOString(),
+          position: Math.max(0, ...prev.filter((b) => b.folderId === folderId).map((b) => b.position)) + 1,
+          rev: 0,
+          deleted: false,
+        },
+      ]);
       enqueue({ op: "createBookmark", id, url, title, folderId, position });
       return id;
     },
@@ -238,4 +279,3 @@ export function useBookmarks() {
     purge,
   };
 }
-

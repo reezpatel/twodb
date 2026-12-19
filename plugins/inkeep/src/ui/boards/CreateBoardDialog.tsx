@@ -1,70 +1,48 @@
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Textarea } from "@twodb/blocks";
+import { InkeepConsoleCreateBoardDialog, type InkeepConsoleCreateBoardDraft } from "@twodb/blocks";
 import { useEffect, useState } from "react";
 import { useInkeep } from "../state/InkeepProvider";
 
-/** Dialog for creating a board — opened from the Boards heading's + button. */
+const EMPTY_DRAFT: InkeepConsoleCreateBoardDraft = { name: "", description: "" };
+
+/** Production adapter for the controlled Blocks board-creation dialog. */
 export function CreateBoardDialog() {
   const tp = useInkeep();
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+  const [value, setValue] = useState<InkeepConsoleCreateBoardDraft>(EMPTY_DRAFT);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (tp.createBoardOpen) {
-      setName("");
-      setDescription("");
+      setValue(EMPTY_DRAFT);
       setError(null);
     }
   }, [tp.createBoardOpen]);
 
-  const submit = async () => {
-    if (!name.trim() || busy) return;
+  const create = async (draft: InkeepConsoleCreateBoardDraft) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await tp.createBoard(name.trim(), description.trim() || undefined);
+      await tp.createBoard(draft.name, draft.description || undefined);
       tp.setCreateBoardOpen(false);
-    } catch (err) {
-      setError((err as Error).message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Dialog open={tp.createBoardOpen} onOpenChange={tp.setCreateBoardOpen}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>New board</DialogTitle>
-          <DialogDescription>Boards are visual collections of pinned links.</DialogDescription>
-        </DialogHeader>
-        <form
-          className="grid gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit();
-          }}
-        >
-          <div className="grid gap-1.5">
-            <Label htmlFor="board-name">Name</Label>
-            <Input id="board-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Design inspiration" />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="board-desc">Description (optional)</Label>
-            <Textarea id="board-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => tp.setCreateBoardOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={!name.trim() || busy}>
-              {busy ? "Creating…" : "Create board"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <InkeepConsoleCreateBoardDialog
+      open={tp.createBoardOpen}
+      value={value}
+      busy={busy}
+      error={error}
+      onValueChange={setValue}
+      onOpenChange={(open) => {
+        if (!busy) tp.setCreateBoardOpen(open);
+      }}
+      onCreate={(draft) => void create(draft)}
+    />
   );
 }

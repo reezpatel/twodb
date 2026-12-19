@@ -86,7 +86,11 @@ export interface SelectProps extends VariantProps<typeof selectTriggerVariants> 
 function OptionBody({ option }: { option: SelectOption }) {
   return (
     <>
-      {option.icon ? <span aria-hidden className="text-ink-muted">{option.icon}</span> : null}
+      {option.icon ? (
+        <span aria-hidden className="text-ink-muted">
+          {option.icon}
+        </span>
+      ) : null}
       <span className="grid min-w-0 gap-0.5">
         <span className="truncate">{option.label}</span>
         {option.description ? <span className="truncate text-xs text-ink-muted">{option.description}</span> : null}
@@ -99,7 +103,11 @@ function TriggerValue({ option, placeholder }: { option?: SelectOption; placehol
   if (!option) return <span className="truncate text-ink-muted">{placeholder ?? ""}</span>;
   return (
     <span className="flex min-w-0 items-center gap-2">
-      {option.icon ? <span aria-hidden className="text-ink-muted">{option.icon}</span> : null}
+      {option.icon ? (
+        <span aria-hidden className="text-ink-muted">
+          {option.icon}
+        </span>
+      ) : null}
       <span className="truncate">{option.label}</span>
     </span>
   );
@@ -107,7 +115,23 @@ function TriggerValue({ option, placeholder }: { option?: SelectOption; placehol
 
 /** Styled single-select dropdown. Pass `options`; use `searchable` for long lists. */
 function Select(props: SelectProps) {
-  const { options, value, defaultValue, onValueChange, placeholder, searchable, size, span, className, contentWidth = "trigger", disabled, required, name, id, ...aria } = props;
+  const {
+    options,
+    value,
+    defaultValue,
+    onValueChange,
+    placeholder,
+    searchable,
+    size,
+    span,
+    className,
+    contentWidth = "trigger",
+    disabled,
+    required,
+    name,
+    id,
+    ...aria
+  } = props;
   const flat = React.useMemo(() => flatten(options), [options]);
   const [inner, setInner] = React.useState(defaultValue ?? "");
   const current = value ?? inner;
@@ -119,13 +143,20 @@ function Select(props: SelectProps) {
   const triggerClass = cn(selectTriggerVariants({ size, span }), className);
 
   if (searchable) {
-    return <SearchableSelect {...{ options, flat, current, selected, set, placeholder, triggerClass, contentWidth, disabled, name, id, required }} searchPlaceholder={props.searchPlaceholder} emptyText={props.emptyText} aria={aria} />;
+    return (
+      <SearchableSelect
+        {...{ options, flat, current, selected, set, placeholder, triggerClass, contentWidth, disabled, name, id, required }}
+        searchPlaceholder={props.searchPlaceholder}
+        emptyText={props.emptyText}
+        aria={aria}
+      />
+    );
   }
 
   return (
     <SelectPrimitive.Root value={enc(current)} onValueChange={(v) => set(dec(v))} disabled={disabled} required={required} name={name}>
       <SelectPrimitive.Trigger data-slot="select" id={id} className={triggerClass} {...aria}>
-        <SelectPrimitive.Value asChild>
+        <SelectPrimitive.Value>
           <TriggerValue option={selected} placeholder={placeholder} />
         </SelectPrimitive.Value>
         <SelectPrimitive.Icon asChild>
@@ -138,8 +169,12 @@ function Select(props: SelectProps) {
             {options.map((item, i) =>
               isGroup(item) ? (
                 <SelectPrimitive.Group key={item.label + i}>
-                  <SelectPrimitive.Label className="px-2 py-1.5 font-sans text-xs font-semibold tracking-wide text-ink-muted uppercase">{item.label}</SelectPrimitive.Label>
-                  {item.options.map((o) => <Item key={o.value} option={o} />)}
+                  <SelectPrimitive.Label className="px-2 py-1.5 font-sans text-xs font-semibold tracking-wide text-ink-muted uppercase">
+                    {item.label}
+                  </SelectPrimitive.Label>
+                  {item.options.map((o) => (
+                    <Item key={o.value} option={o} />
+                  ))}
                 </SelectPrimitive.Group>
               ) : (
                 <Item key={item.value} option={item} />
@@ -156,7 +191,9 @@ function Item({ option }: { option: SelectOption }) {
   return (
     <SelectPrimitive.Item value={enc(option.value)} disabled={option.disabled} textValue={textOf(option)} className={selectItemVariants()}>
       <SelectPrimitive.ItemText asChild>
-        <span className="flex min-w-0 items-center gap-2"><OptionBody option={option} /></span>
+        <span className="flex min-w-0 items-center gap-2">
+          <OptionBody option={option} />
+        </span>
       </SelectPrimitive.ItemText>
       <SelectPrimitive.ItemIndicator className="absolute end-2 inline-flex items-center">
         <Check aria-hidden className="size-4" />
@@ -183,7 +220,21 @@ interface SearchableProps {
   aria: Record<string, unknown>;
 }
 
-function SearchableSelect({ options, current, selected, set, placeholder, triggerClass, contentWidth, disabled, name, id, searchPlaceholder = "Search…", emptyText = "No results", aria }: SearchableProps) {
+function SearchableSelect({
+  options,
+  current,
+  selected,
+  set,
+  placeholder,
+  triggerClass,
+  contentWidth,
+  disabled,
+  name,
+  id,
+  searchPlaceholder = "Search…",
+  emptyText = "No results",
+  aria,
+}: SearchableProps) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [active, setActive] = React.useState(0);
@@ -198,9 +249,17 @@ function SearchableSelect({ options, current, selected, set, placeholder, trigge
     setOpen(false);
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, visible.length - 1)); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-    else if (e.key === "Enter") { e.preventDefault(); const o = visible[active]; if (o) pick(o); }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((a) => Math.min(a + 1, visible.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => Math.max(a - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const o = visible[active];
+      if (o) pick(o);
+    }
   };
   const row = (o: SelectOption) => {
     const idx = visible.indexOf(o);
@@ -223,20 +282,46 @@ function SearchableSelect({ options, current, selected, set, placeholder, trigge
   };
 
   return (
-    <PopoverPrimitive.Root open={open} onOpenChange={(o) => { setOpen(o); if (o) { setQuery(""); setActive(0); } }}>
-      <PopoverPrimitive.Trigger type="button" data-slot="select" id={id} disabled={disabled} className={triggerClass} role="combobox" aria-expanded={open} {...aria}>
+    <PopoverPrimitive.Root
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (o) {
+          setQuery("");
+          setActive(0);
+        }
+      }}
+    >
+      <PopoverPrimitive.Trigger
+        type="button"
+        data-slot="select"
+        id={id}
+        disabled={disabled}
+        className={triggerClass}
+        role="combobox"
+        aria-expanded={open}
+        {...aria}
+      >
         <TriggerValue option={selected} placeholder={placeholder} />
         <ChevronDown aria-hidden className="size-4 text-ink-muted" />
       </PopoverPrimitive.Trigger>
       {name ? <input type="hidden" name={name} value={current} /> : null}
       <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content align="start" sideOffset={4} data-slot="select-content" className={cn(selectContentVariants({ width: contentWidth }), "min-w-[var(--radix-popover-trigger-width)]")}>
+        <PopoverPrimitive.Content
+          align="start"
+          sideOffset={4}
+          data-slot="select-content"
+          className={cn(selectContentVariants({ width: contentWidth }), "min-w-[var(--radix-popover-trigger-width)]")}
+        >
           <div className="flex items-center gap-2 border-b border-outline px-3">
             <Search aria-hidden className="size-4 text-ink-muted" />
             <input
               autoFocus
               value={query}
-              onChange={(e) => { setQuery(e.target.value); setActive(0); }}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setActive(0);
+              }}
               onKeyDown={onKeyDown}
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}

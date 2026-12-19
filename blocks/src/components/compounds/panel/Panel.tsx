@@ -29,6 +29,8 @@ export interface SidePanelProps extends Omit<React.ComponentProps<"aside">, "onR
   /** Controlled width in px — pairs with onWidthChange. */
   width?: number;
   onWidthChange?: (width: number) => void;
+  /** Accessible name for the drag/keyboard separator. */
+  resizeLabel?: string;
   /** Show the drag handle on the edge shared with the main content. Only when docked (not overlay). */
   resizable?: boolean;
   /**
@@ -69,6 +71,7 @@ function SidePanel({
   width: controlledWidth,
   onWidthChange,
   resizable = true,
+  resizeLabel = "Resize sidebar",
   maxOverlayWidth,
   ...props
 }: SidePanelProps) {
@@ -84,6 +87,13 @@ function SidePanel({
     onWidthChange?.(next);
   };
   const clamp = (value: number) => Math.min(maxWidth, Math.max(minWidth, value));
+  const resizing = React.useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+    cursor: string;
+    userSelect: string;
+  } | null>(null);
 
   // Overlay sheets never cover the whole screen: the inline width style wins
   // over CSS classes, so cap the overlay width here in JS (default 85vw).
@@ -104,26 +114,33 @@ function SidePanel({
   const startResize = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = width;
-    const previousCursor = document.body.style.cursor;
-    const previousUserSelect = document.body.style.userSelect;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizing.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: width,
+      cursor: document.body.style.cursor,
+      userSelect: document.body.style.userSelect,
+    };
     document.body.style.cursor = "col-resize";
     document.body.style.userSelect = "none";
+  };
 
-    const onPointerMove = (moveEvent: PointerEvent) => {
-      // Right-docked: dragging left (negative delta) grows it. Left-docked: dragging right grows it.
-      const delta = side === "right" ? startX - moveEvent.clientX : moveEvent.clientX - startX;
-      setWidth(clamp(startWidth + delta));
-    };
-    const onPointerUp = () => {
-      document.removeEventListener("pointermove", onPointerMove);
-      document.removeEventListener("pointerup", onPointerUp);
-      document.body.style.cursor = previousCursor;
-      document.body.style.userSelect = previousUserSelect;
-    };
-    document.addEventListener("pointermove", onPointerMove);
-    document.addEventListener("pointerup", onPointerUp);
+  const moveResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    const current = resizing.current;
+    if (!current || event.pointerId !== current.pointerId) return;
+    // Right-docked: dragging left (negative delta) grows it. Left-docked: dragging right grows it.
+    const delta = side === "right" ? current.startX - event.clientX : event.clientX - current.startX;
+    setWidth(clamp(current.startWidth + delta));
+  };
+
+  const finishResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    const current = resizing.current;
+    if (!current || event.pointerId !== current.pointerId) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    document.body.style.cursor = current.cursor;
+    document.body.style.userSelect = current.userSelect;
+    resizing.current = null;
   };
 
   const resizeWithKeyboard = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -138,17 +155,22 @@ function SidePanel({
       <div
         data-slot="sidebar-resize-handle"
         role="separator"
-        aria-label="Resize sidebar"
+        aria-label={resizeLabel}
+        aria-hidden={!open}
         aria-orientation="vertical"
         aria-valuemin={minWidth}
         aria-valuemax={maxWidth}
         aria-valuenow={width}
-        tabIndex={0}
+        tabIndex={open ? 0 : -1}
         className={cn(
           "absolute inset-y-0 z-20 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:w-px after:bg-outline/60 after:transition-colors hover:after:w-0.5 hover:after:bg-ion-deep focus-visible:after:w-0.5 focus-visible:after:bg-ion-deep",
           side === "right" ? "left-0 after:left-1/2" : "right-0 after:right-1/2",
         )}
         onPointerDown={startResize}
+        onPointerMove={moveResize}
+        onPointerUp={finishResize}
+        onPointerCancel={finishResize}
+        onLostPointerCapture={finishResize}
         onKeyDown={resizeWithKeyboard}
       />
     ) : null;
@@ -171,6 +193,7 @@ function SidePanel({
           className={cn(
             "absolute inset-y-0 z-40 flex h-full flex-col overflow-hidden bg-stone transition-transform duration-200 ease-out",
             side === "right" ? "right-0 border-l border-outline" : "left-0 border-r border-outline",
+            !open && "pointer-events-none",
             open ? "translate-x-0" : side === "right" ? "translate-x-full" : "-translate-x-full",
             className,
           )}
@@ -192,9 +215,12 @@ function SidePanel({
       className={cn(
         "relative h-full shrink-0 overflow-hidden bg-stone transition-[width,opacity] duration-200 ease-out",
         side === "right" ? "border-l border-outline" : "border-r border-outline",
+        !open && "pointer-events-none",
         className,
       )}
       style={{ width: open ? width : 0, opacity: open ? 1 : 0, ...style }}
+      inert={!open}
+      aria-hidden={!open}
       {...props}
     >
       <div className="relative flex h-full flex-col" style={{ width }}>

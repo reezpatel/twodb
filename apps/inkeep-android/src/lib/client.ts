@@ -74,7 +74,10 @@ export const api = {
   listPins: (boardId?: string, tag?: string) => call<Pin[]>("GET", `pins?${new URLSearchParams({ ...(boardId ? { boardId } : {}), ...(tag ? { tag } : {}) })}`),
   getPin: (id: string) => call<Pin>("GET", `pins/${enc(id)}`),
   createPin: (input: { boardId: string; url?: string | null; note?: string; title?: string; tags?: string[] }) => call<Pin>("POST", "pins", input),
-  updatePin: (id: string, patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; url?: string; tags?: string[] }) => call<Pin>("PATCH", `pins/${enc(id)}`, patch),
+  updatePin: (
+    id: string,
+    patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; url?: string; tags?: string[] },
+  ) => call<Pin>("PATCH", `pins/${enc(id)}`, patch),
   refreshPin: (id: string) => call<Pin>("POST", `pins/${enc(id)}/refresh`),
   deletePin: (id: string) => call<{ ok: true }>("DELETE", `pins/${enc(id)}`),
   listTags: () => call<{ tag: string; count: number }[]>("GET", "tags"),
@@ -96,13 +99,15 @@ export const api = {
   listBookmarkFolders: () => call<BookmarkFolder[]>("GET", "bookmark-folders"),
   createBookmarkFolder: (input: { name: string; parentId?: string | null }) => call<BookmarkFolder>("POST", "folders", input),
   updateBookmarkFolder: (id: string, patch: { name?: string; parentId?: string | null }) => call<BookmarkFolder>("PATCH", `folders/${enc(id)}`, patch),
-  moveBookmarkFolder: (id: string, parentId: string | null, position: number) => call<BookmarkFolder>("POST", `folders/${enc(id)}/move`, { parentId, position }),
+  moveBookmarkFolder: (id: string, parentId: string | null, position: number) =>
+    call<BookmarkFolder>("POST", `folders/${enc(id)}/move`, { parentId, position }),
   deleteBookmarkFolder: (id: string) => call<{ ok: true }>("DELETE", `folders/${enc(id)}`),
 
   // bookmarks
   listBookmarks: (folderId?: string) => call<Bookmark[]>("GET", `bookmarks${folderId ? `?folderId=${enc(folderId)}` : ""}`),
   createBookmark: (input: { folderId?: string | null; url: string; title?: string; description?: string }) => call<Bookmark>("POST", "bookmarks", input),
-  updateBookmark: (id: string, patch: { folderId?: string | null; url?: string; title?: string | null; description?: string | null }) => call<Bookmark>("PATCH", `bookmarks/${enc(id)}`, patch),
+  updateBookmark: (id: string, patch: { folderId?: string | null; url?: string; title?: string | null; description?: string | null }) =>
+    call<Bookmark>("PATCH", `bookmarks/${enc(id)}`, patch),
   deleteBookmark: (id: string) => call<{ ok: true }>("DELETE", `bookmarks/${enc(id)}`),
 
   // sync
@@ -113,4 +118,3 @@ export const api = {
 };
 
 export const newId = () => ulid();
-

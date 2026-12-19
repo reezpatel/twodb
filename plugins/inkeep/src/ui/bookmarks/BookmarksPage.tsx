@@ -1,20 +1,30 @@
-import { useMemo } from "react";
+import { InkeepConsoleBookmarksScreen, type FolderTreeDnd, type InkeepConsoleDeleteTarget } from "@twodb/blocks";
+import { useMemo, useState } from "react";
 import { usePageHeader } from "../shell/usePageHeader";
 import { useBookmarksPage } from "./hooks/useBookmarksPage";
 import type { BookmarkSelection } from "./hooks/useBookmarks";
-import { FolderList } from "./partials/FolderList";
-import { BookmarkRow, Button } from "@twodb/blocks";
-import { toBookmarkRow } from "../lib/mappers";
+import { useFolderDnd } from "./hooks/useFolderDnd";
+import { toBookmarkFolderTree, toBookmarkRow } from "../lib/mappers";
 import { AddBookmarkDialog } from "./AddBookmarkDialog";
 import { EditBookmarkDialog } from "./EditBookmarkDialog";
-import { Bookmark } from "lucide-react";
+import { DeleteConfirmation } from "../DeleteConfirmation";
 
-/** Bookmarks page: folder rail + simple link list. */
+/** Bookmarks page: controlled Blocks screen with the production nested-folder DnD binding. */
 export function BookmarksPage({ selection, onSelect }: { selection: BookmarkSelection; onSelect: (sel: BookmarkSelection) => void }) {
   const state = useBookmarksPage({ selection, select: onSelect });
-
-  const totalCount = useMemo(() => state.folders.reduce((s, f) => s + f.bookmarkCount, 0), [state.folders]);
-
+  const [deleteTarget, setDeleteTarget] = useState<InkeepConsoleDeleteTarget | null>(null);
+  const totalCount = useMemo(() => state.folders.reduce((sum, folder) => sum + folder.bookmarkCount, 0), [state.folders]);
+  const bookmarks = useMemo(() => state.bookmarks.map(toBookmarkRow), [state.bookmarks]);
+  const tree = useMemo(() => toBookmarkFolderTree(state.folders), [state.folders]);
+  const folderDndState = useFolderDnd(state.folders, state.moveFolder);
+  const dnd: FolderTreeDnd = {
+    stateFor: folderDndState.stateFor,
+    bind: (id) => {
+      const folder = state.folders.find((candidate) => candidate.id === id);
+      return folder ? folderDndState.bind(folder) : {};
+    },
+  };
+  const findBookmark = (id: string) => state.bookmarks.find((bookmark) => bookmark.id === id);
   const title = selection === "all" ? "All bookmarks" : selection === "unfiled" ? "Unfiled" : (state.selectedFolder?.name ?? "Bookmarks");
 
   usePageHeader({
@@ -25,48 +35,28 @@ export function BookmarksPage({ selection, onSelect }: { selection: BookmarkSele
   });
 
   return (
-    <div className="flex h-full min-h-0">
-      <FolderList
-        folders={state.folders}
-        loading={state.foldersLoading}
+    <>
+      <InkeepConsoleBookmarksScreen
+        bookmarks={bookmarks}
+        loading={state.bookmarksLoading}
+        error={state.bookmarksError}
         selection={selection}
-        totalCount={totalCount}
-        onSelect={state.select}
+        folderName={state.selectedFolder?.name}
+        folders={{ tree, loading: state.foldersLoading, error: state.foldersError, totalCount, dnd }}
+        onSelectFolder={state.select}
         onCreateFolder={state.createFolder}
         onRenameFolder={state.renameFolder}
-        onMoveFolder={state.moveFolder}
-        onDeleteFolder={state.deleteFolder}
+        onDeleteFolder={(id, name) => setDeleteTarget({ kind: "folder", id, name })}
+        onEdit={(id) => {
+          const bookmark = findBookmark(id);
+          if (bookmark) state.setEditing(bookmark);
+        }}
+        onDelete={(id) => {
+          const bookmark = findBookmark(id);
+          if (bookmark) setDeleteTarget({ kind: "bookmark", id, name: bookmark.title ?? bookmark.url });
+        }}
+        onAdd={() => state.setAddOpen(true)}
       />
-
-      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto p-4">
-        {state.bookmarksLoading && state.bookmarks.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center text-sm text-ink-muted">Loading bookmarks…</div>
-        ) : state.bookmarksError ? (
-          <div className="flex flex-1 items-center justify-center text-sm text-destructive">{state.bookmarksError}</div>
-        ) : state.bookmarks.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-            <Bookmark className="size-10 text-ink-muted" />
-            <p className="text-sm text-ink-muted">No bookmarks here yet.</p>
-            <Button variant="ghost" size="sm" onClick={() => state.setAddOpen(true)}>
-              Add your first bookmark →
-            </Button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {state.bookmarks.map((bookmark) => (
-              <BookmarkRow
-                key={bookmark.id}
-                bookmark={toBookmarkRow(bookmark)}
-                onEdit={() => state.setEditing(bookmark)}
-                onDelete={() => {
-                  if (window.confirm("Delete this bookmark?")) void state.deleteBookmark(bookmark.id);
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
       <AddBookmarkDialog
         open={state.addOpen}
         onOpenChange={state.setAddOpen}
@@ -80,6 +70,14 @@ export function BookmarksPage({ selection, onSelect }: { selection: BookmarkSele
         onOpenChange={(open) => !open && state.setEditing(null)}
         onSave={state.updateBookmark}
       />
-    </div>
+      <DeleteConfirmation
+        target={deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        onDeleteBookmark={state.deleteBookmark}
+        onDeleteFolder={state.deleteFolder}
+      />
+    </>
   );
 }

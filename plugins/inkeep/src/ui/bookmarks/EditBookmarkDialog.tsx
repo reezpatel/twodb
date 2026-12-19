@@ -1,90 +1,58 @@
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Select } from "@twodb/blocks";
+import { InkeepConsoleEditBookmarkDialog, type InkeepConsoleBookmarkDraft, type InkeepConsoleEditBookmarkPatch } from "@twodb/blocks";
 import { useEffect, useState } from "react";
 import type { Bookmark, BookmarkFolder } from "../lib/inkeep-client";
+import { toBookmarkFolderTree } from "../lib/mappers";
 
 interface EditBookmarkDialogProps {
   bookmark: Bookmark | null;
   folders: BookmarkFolder[];
   onOpenChange: (open: boolean) => void;
-  onSave: (id: string, patch: { folderId?: string | null; url?: string; title?: string | null; description?: string | null }) => Promise<unknown>;
+  onSave: (id: string, patch: InkeepConsoleEditBookmarkPatch) => Promise<unknown>;
 }
 
-/** Edit-bookmark dialog: change title, url, or move folders. */
+/** Edit-bookmark adapter: title, URL, description, and nested-folder selection are controlled. */
 export function EditBookmarkDialog({ bookmark, folders, onOpenChange, onSave }: EditBookmarkDialogProps) {
-  const [title, setTitle] = useState("");
-  const [url, setUrl] = useState("");
-  const [folderId, setFolderId] = useState<string>("");
+  const [value, setValue] = useState<InkeepConsoleBookmarkDraft>({ title: "", url: "", folderId: null });
+  const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (bookmark) {
-      setTitle(bookmark.title ?? "");
-      setUrl(bookmark.url);
-      setFolderId(bookmark.folderId ?? "");
+      setValue({ title: bookmark.title ?? "", url: bookmark.url, folderId: bookmark.folderId });
+      setDescription(bookmark.description ?? "");
       setError(null);
     }
   }, [bookmark]);
 
-  const save = async () => {
+  const save = async (patch: InkeepConsoleEditBookmarkPatch) => {
     if (!bookmark || busy) return;
     setBusy(true);
     setError(null);
     try {
-      await onSave(bookmark.id, {
-        folderId: folderId || null,
-        title: title.trim() || null,
-        url: url.trim() !== bookmark.url ? url.trim() : undefined,
-      });
+      await onSave(bookmark.id, { ...patch, url: patch.url !== bookmark.url ? patch.url : undefined });
       onOpenChange(false);
-    } catch (err) {
-      setError((err as Error).message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Dialog open={bookmark !== null} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Edit bookmark</DialogTitle>
-          <DialogDescription className="truncate">{bookmark?.url}</DialogDescription>
-        </DialogHeader>
-        <form
-          className="grid gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <div className="grid gap-1.5">
-            <Label htmlFor="edit-bm-title">Title</Label>
-            <Input id="edit-bm-title" value={title} onChange={(e) => setTitle(e.target.value)} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="edit-bm-url">URL</Label>
-            <Input id="edit-bm-url" value={url} onChange={(e) => setUrl(e.target.value)} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="edit-bm-folder">Folder</Label>
-            <Select id="edit-bm-folder"
-              
-              value={folderId}
-              onValueChange={(v) => setFolderId(v)}
-             options={[{ value: "", label: "Unfiled" }, ...folders.map((f) => ({ value: f.id, label: f.name }))]} />
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? "Saving…" : "Save"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <InkeepConsoleEditBookmarkDialog
+      open={bookmark !== null}
+      folders={toBookmarkFolderTree(folders)}
+      value={value}
+      description={description}
+      busy={busy}
+      error={error}
+      onValueChange={setValue}
+      onDescriptionChange={setDescription}
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next);
+      }}
+      onSave={(patch) => void save(patch)}
+    />
   );
 }

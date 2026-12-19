@@ -1,81 +1,55 @@
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Select } from "@twodb/blocks";
+import { InkeepConsoleAddBookmarkDialog, type InkeepConsoleBookmarkDraft, type InkeepConsoleCreateBookmarkInput } from "@twodb/blocks";
 import { useEffect, useState } from "react";
 import type { BookmarkFolder } from "../lib/inkeep-client";
+import { toBookmarkFolderTree } from "../lib/mappers";
 
 interface AddBookmarkDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   folders: BookmarkFolder[];
   defaultFolderId: string | null;
-  onCreate: (input: { folderId?: string | null; url: string }) => Promise<unknown>;
+  onCreate: (input: InkeepConsoleCreateBookmarkInput) => Promise<unknown>;
 }
 
-/** Add-bookmark dialog: paste a URL, pick a folder. Metadata is fetched server-side. */
+/** Add-bookmark adapter: server-side metadata behavior is unchanged. */
 export function AddBookmarkDialog({ open, onOpenChange, folders, defaultFolderId, onCreate }: AddBookmarkDialogProps) {
-  const [url, setUrl] = useState("");
-  const [folderId, setFolderId] = useState<string>("");
+  const [value, setValue] = useState<InkeepConsoleBookmarkDraft>({ title: "", url: "", folderId: defaultFolderId });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
-      setUrl("");
+      setValue({ title: "", url: "", folderId: defaultFolderId });
       setError(null);
-      setFolderId(defaultFolderId ?? "");
     }
   }, [open, defaultFolderId]);
 
-  const submit = async () => {
-    if (!url.trim() || busy) return;
+  const create = async (input: InkeepConsoleCreateBookmarkInput) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await onCreate({ url: url.trim(), folderId: folderId || null });
+      await onCreate(input);
       onOpenChange(false);
-    } catch (err) {
-      setError((err as Error).message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add bookmark</DialogTitle>
-          <DialogDescription>Paste a URL — Inkeep fetches its title and favicon.</DialogDescription>
-        </DialogHeader>
-        <form
-          className="grid gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit();
-          }}
-        >
-          <div className="grid gap-1.5">
-            <Label htmlFor="bm-url">URL</Label>
-            <Input id="bm-url" autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com" />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="bm-folder">Folder</Label>
-            <Select id="bm-folder"
-              
-              value={folderId}
-              onValueChange={(v) => setFolderId(v)}
-             options={[{ value: "", label: "Unfiled" }, ...folders.map((f) => ({ value: f.id, label: f.name }))]} />
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={!url.trim() || busy}>
-              {busy ? "Saving…" : "Save bookmark"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <InkeepConsoleAddBookmarkDialog
+      open={open}
+      folders={toBookmarkFolderTree(folders)}
+      value={value}
+      busy={busy}
+      error={error}
+      onValueChange={setValue}
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next);
+      }}
+      onCreate={(input) => void create(input)}
+    />
   );
 }

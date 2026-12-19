@@ -61,4 +61,3 @@ export function useBookmarkFolders() {
 
   return { folders, loading, error, reload, createFolder, updateFolder, moveFolder, deleteFolder };
 }
-

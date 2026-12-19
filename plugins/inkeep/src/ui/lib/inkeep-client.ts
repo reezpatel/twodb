@@ -141,7 +141,7 @@ export async function createPinWithFiles(
 }
 
 /** Typed client over the plugin's own RPCs, executed by the console host (`context.call`). */
-export function createInkeepClient(context: ConsolePluginContext) {
+export function createInkeepClient(context: Pick<ConsolePluginContext, "call">) {
   const call = async <T>(method: string, payload?: unknown): Promise<T> => {
     try {
       return await context.call<T>(method, payload);
@@ -155,8 +155,7 @@ export function createInkeepClient(context: ConsolePluginContext) {
     // boards
     listBoards: () => call<Board[]>("boards.list", {}),
     createBoard: (input: { name: string; description?: string }) => call<Board>("boards.create", input),
-    updateBoard: (id: string, patch: { name?: string; description?: string | null; spaceId?: string | null }) =>
-      call<Board>("boards.update", { id, ...patch }),
+    updateBoard: (id: string, patch: { name?: string; description?: string | null; spaceId?: string | null }) => call<Board>("boards.update", { id, ...patch }),
     deleteBoard: (id: string) => call<{ ok: true }>("boards.delete", { id }),
 
     // pins
@@ -195,14 +194,12 @@ export function createInkeepClient(context: ConsolePluginContext) {
     listBookmarkFolders: () => call<BookmarkFolder[]>("folders.list", {}),
     createBookmarkFolder: (input: { name: string; parentId?: string | null }) => call<BookmarkFolder>("folders.create", input),
     updateBookmarkFolder: (id: string, patch: { name?: string; parentId?: string | null }) => call<BookmarkFolder>("folders.update", { id, ...patch }),
-    moveBookmarkFolder: (id: string, parentId: string | null, position: number) =>
-      call<BookmarkFolder>("folders.move", { id, parentId, position }),
+    moveBookmarkFolder: (id: string, parentId: string | null, position: number) => call<BookmarkFolder>("folders.move", { id, parentId, position }),
     deleteBookmarkFolder: (id: string) => call<{ ok: true }>("folders.delete", { id }),
 
     // bookmarks
     listBookmarks: (folderId?: string) => call<Bookmark[]>("bookmarks.list", { folderId }),
-    createBookmark: (input: { folderId?: string | null; url: string; title?: string; description?: string }) =>
-      call<Bookmark>("bookmarks.create", input),
+    createBookmark: (input: { folderId?: string | null; url: string; title?: string; description?: string }) => call<Bookmark>("bookmarks.create", input),
     updateBookmark: (id: string, patch: { folderId?: string | null; url?: string; title?: string | null; description?: string | null }) =>
       call<Bookmark>("bookmarks.update", { id, ...patch }),
     deleteBookmark: (id: string) => call<{ ok: true }>("bookmarks.delete", { id }),

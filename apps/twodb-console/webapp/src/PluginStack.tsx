@@ -2,6 +2,7 @@ import type { PluginSummary as Plugin } from "./plugins/types";
 import type { DemoControls } from "./PluginPage";
 import { PluginPage } from "./PluginPage";
 import { useRef } from "react";
+import { pluginRoutePath } from "./plugin-route";
 
 /**
  * Keep each visited plugin alive for this authenticated session. Hidden views
@@ -44,8 +45,7 @@ export function PluginStack({
           const selected = plugin.id === active && !hidden;
           const basePath = plugin.ui!.route.replace(/\/+$/, "");
           if (selected) {
-            const path = window.location.pathname;
-            routePaths.current.set(plugin.id, path === basePath ? "/" : path.slice(basePath.length) || "/");
+            routePaths.current.set(plugin.id, pluginRoutePath(window.location.pathname, basePath, window.location.search, window.location.hash));
           }
           return (
             <div

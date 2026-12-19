@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
-import type { Board, Pin } from "../../lib/inkeep-client";
+import type { InkeepConsoleEditPinPatch } from "@twodb/blocks";
+import type { Pin } from "../../lib/inkeep-client";
 
 interface UseEditPinDialogArgs {
   pin: Pin | null;
   onOpenChange: (open: boolean) => void;
-  onSave: (
-    id: string,
-    patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; tags?: string[] },
-  ) => Promise<unknown>;
+  onSave: (id: string, patch: InkeepConsoleEditPinPatch) => Promise<unknown>;
 }
 
 /** Holding hook for EditPinDialog: form state seeded from the pin. */
@@ -29,23 +27,19 @@ export function useEditPinDialog({ pin, onOpenChange, onSave }: UseEditPinDialog
       setTags(pin.tags ?? []);
       setError(null);
     }
-  }, [pin]);
+  }, [pin?.id]);
 
-  const save = async () => {
+  const save = async (patch: InkeepConsoleEditPinPatch) => {
     if (!pin || busy) return;
     setBusy(true);
     setError(null);
     try {
-      await onSave(pin.id, {
-        boardId: boardId !== pin.boardId ? boardId : undefined,
-        title: title.trim() || null,
-        description: description.trim() || null,
-        note: note.trim() || null,
-        tags,
-      });
+      // The shared form reports its selected board; the RPC adapter retains the
+      // existing omission of an unchanged board while saving every other field.
+      await onSave(pin.id, { ...patch, boardId: patch.boardId !== pin.boardId ? patch.boardId : undefined });
       onOpenChange(false);
-    } catch (err) {
-      setError((err as Error).message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy(false);
     }

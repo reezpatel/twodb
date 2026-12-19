@@ -56,4 +56,3 @@ export function useBookmarks(selection: BookmarkSelection) {
 
   return { bookmarks, loading, error, reload, createBookmark, updateBookmark, deleteBookmark };
 }
-

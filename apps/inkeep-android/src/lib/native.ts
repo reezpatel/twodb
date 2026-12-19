@@ -12,4 +12,3 @@ export const openAccessibilitySettings = () => invoke<void>("open_accessibility_
 export const startCapture = () => invoke<void>("start_capture_cmd");
 /** Pin a screenshot file to `boardId` (or the default board). Called by the native capture flow. */
 export const capturePin = (path: string, boardId?: string | null) => invoke<CaptureOutcome>("capture_pin", { path, boardId: boardId ?? null });
-

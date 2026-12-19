@@ -21,7 +21,9 @@ function EmptyState({ icon, title, description, action, size, className, ...prop
   return (
     <div data-slot="empty-state" className={cn(emptyStateVariants({ size }), className)} {...props}>
       {icon ? <div className="text-ink-muted/60 [&_svg]:size-7">{icon}</div> : null}
-      <p className="font-sans text-sm font-medium text-ink-muted">{title}</p>
+      <div role="heading" aria-level={2} className="font-sans text-sm font-medium text-ink-muted">
+        {title}
+      </div>
       {description ? <p className="max-w-xs font-sans text-xs text-ink-muted/70">{description}</p> : null}
       {action}
     </div>

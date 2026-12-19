@@ -1,14 +1,9 @@
 import { useEffect, useState } from "react";
+import type { InkeepConsoleCreatePinInput } from "@twodb/blocks";
 import type { Board } from "../../lib/inkeep-client";
 import { useAddPinPreview } from "./useAddPinPreview";
 
-export interface CreatePinInput {
-  boardId: string;
-  url?: string | null;
-  note?: string;
-  title?: string;
-  tags?: string[];
-}
+export type CreatePinInput = Omit<InkeepConsoleCreatePinInput, "files">;
 
 interface UseAddPinDialogArgs {
   open: boolean;
@@ -51,28 +46,28 @@ export function useAddPinDialog({ open, onOpenChange, boards, defaultBoardId, on
 
   const canSubmit = !!boardId && !busy && (mode === "link" ? !!url.trim() : files.length > 0);
 
-  const submit = async () => {
+  const submit = async (input: InkeepConsoleCreatePinInput) => {
     if (!canSubmit) return;
     setBusy(true);
     setError(null);
     try {
-      if (mode === "upload" && files.length > 0) {
+      if (mode === "upload" && input.files && input.files.length > 0) {
         await onCreatePinFromFiles(
           {
-            boardId,
+            boardId: input.boardId,
             // Untitled: one file takes its name, several become "N media" (done in the client).
-            title: title.trim() || undefined,
-            note: note.trim() || undefined,
-            tags: tags.length ? tags : undefined,
+            title: input.title,
+            note: input.note,
+            tags: input.tags,
           },
-          files,
+          input.files,
         );
       } else {
-        await onCreatePin({ boardId, url: url.trim(), note: note.trim() || undefined, tags: tags.length ? tags : undefined });
+        await onCreatePin({ boardId: input.boardId, url: input.url, note: input.note, tags: input.tags });
       }
       onOpenChange(false);
-    } catch (err) {
-      setError((err as Error).message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy(false);
     }

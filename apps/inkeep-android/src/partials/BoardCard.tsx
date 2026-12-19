@@ -1,5 +1,5 @@
 import { Ellipsis, Pin } from "lucide-react";
-import { Card, CardContent, MenuButton } from "@twodb/blocks";
+import { Card, CardContent, MenuButton, Text } from "@twodb/blocks";
 import type { Board } from "../lib/types";
 
 interface Props {
@@ -15,8 +15,14 @@ export function BoardCard({ board, onOpen, onRename, onDelete }: Props) {
     <Card className="group relative cursor-pointer overflow-hidden transition-colors active:bg-stone" onClick={onOpen}>
       <CardContent className="flex aspect-[4/3] flex-col justify-between p-4">
         <div className="min-h-0">
-          <div className="line-clamp-2 text-base font-semibold text-ink">{board.name}</div>
-          {board.description ? <div className="mt-1 line-clamp-2 text-sm text-ink-muted">{board.description}</div> : null}
+          <Text as="div" variant="base" weight="semibold" className="line-clamp-2">
+            {board.name}
+          </Text>
+          {board.description ? (
+            <Text variant="muted" className="mt-1 line-clamp-2">
+              {board.description}
+            </Text>
+          ) : null}
         </div>
         <div className="flex items-center gap-1.5 text-sm text-ink-muted">
           <Pin className="size-3.5" />
@@ -28,14 +34,9 @@ export function BoardCard({ board, onOpen, onRename, onDelete }: Props) {
           variant="ghost"
           icon={<Ellipsis />}
           aria-label={`Actions for ${board.name}`}
-          items={[
-            { label: "Rename", onSelect: onRename },
-            { separator: true },
-            { label: "Delete board", destructive: true, onSelect: () => void onDelete() },
-          ]}
+          items={[{ label: "Rename", onSelect: onRename }, { separator: true }, { label: "Delete board", destructive: true, onSelect: () => void onDelete() }]}
         />
       </div>
     </Card>
   );
 }
-

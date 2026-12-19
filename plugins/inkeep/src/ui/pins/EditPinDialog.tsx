@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Textarea, Select, TagInput } from "@twodb/blocks";
+import { InkeepConsoleEditPinDialog, type InkeepConsoleEditPinPatch, type InkeepConsoleEditPinValue } from "@twodb/blocks";
 import { useEffect, useState } from "react";
 import type { Board, Pin } from "../lib/inkeep-client";
 import { useInkeep } from "../state/InkeepProvider";
@@ -8,13 +8,10 @@ interface EditPinDialogProps {
   pin: Pin | null;
   boards: Board[];
   onOpenChange: (open: boolean) => void;
-  onSave: (
-    id: string,
-    patch: { boardId?: string; title?: string | null; description?: string | null; note?: string | null; tags?: string[] },
-  ) => Promise<unknown>;
+  onSave: (id: string, patch: InkeepConsoleEditPinPatch) => Promise<unknown>;
 }
 
-/** Edit-pin dialog: override title/description, edit note, tags, or move boards. */
+/** Edit-pin adapter: preserves the existing pin patch semantics and tag RPC suggestions. */
 export function EditPinDialog(props: EditPinDialogProps) {
   const state = useEditPinDialog({ pin: props.pin, onOpenChange: props.onOpenChange, onSave: props.onSave });
   const { client } = useInkeep();
@@ -24,62 +21,37 @@ export function EditPinDialog(props: EditPinDialogProps) {
     if (props.pin) {
       void client
         .listTags()
-        .then((ts) => setSuggestions(ts.map((t) => t.tag)))
+        .then((tags) => setSuggestions(tags.map((tag) => tag.tag)))
         .catch(() => {});
     }
   }, [props.pin, client]);
 
+  const value: InkeepConsoleEditPinValue = {
+    title: state.title,
+    description: state.description,
+    note: state.note,
+    boardId: state.boardId,
+    tags: state.tags,
+  };
+
   return (
-    <Dialog open={props.pin !== null} onOpenChange={props.onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Edit pin</DialogTitle>
-          <DialogDescription className="truncate">{props.pin?.url ?? "media pin"}</DialogDescription>
-        </DialogHeader>
-        <form
-          className="grid gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void state.save();
-          }}
-        >
-          <div className="grid gap-1.5">
-            <Label htmlFor="edit-pin-title">Title</Label>
-            <Input id="edit-pin-title" value={state.title} onChange={(e) => state.setTitle(e.target.value)} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="edit-pin-description">Description</Label>
-            <Textarea id="edit-pin-description" value={state.description} onChange={(e) => state.setDescription(e.target.value)} rows={3} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="edit-pin-note">Note</Label>
-            <Textarea id="edit-pin-note" value={state.note} onChange={(e) => state.setNote(e.target.value)} rows={2} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label>Tags</Label>
-            <TagInput tags={state.tags} onChange={state.setTags} suggestions={suggestions} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="edit-pin-board">Board</Label>
-            <Select id="edit-pin-board"
-              
-              value={state.boardId}
-              onValueChange={(v) => state.setBoardId(v)}
-             options={[...props.boards.map((b) => ({ value: b.id, label: b.name }))]} />
-          </div>
-
-          {state.error && <p className="text-sm text-destructive">{state.error}</p>}
-
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => props.onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={state.busy}>
-              {state.busy ? "Saving…" : "Save"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <InkeepConsoleEditPinDialog
+      open={props.pin !== null}
+      sourceUrl={props.pin?.url}
+      boards={props.boards}
+      value={value}
+      tagSuggestions={suggestions}
+      busy={state.busy}
+      error={state.error}
+      onValueChange={(next) => {
+        if (next.title !== state.title) state.setTitle(next.title);
+        if (next.description !== state.description) state.setDescription(next.description);
+        if (next.note !== state.note) state.setNote(next.note);
+        if (next.boardId !== state.boardId) state.setBoardId(next.boardId);
+        if (next.tags !== state.tags) state.setTags(next.tags);
+      }}
+      onOpenChange={props.onOpenChange}
+      onSave={(patch) => void state.save(patch)}
+    />
   );
 }

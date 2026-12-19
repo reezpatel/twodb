@@ -48,4 +48,3 @@ export function RenameDialog({ open, title, initial, onOpenChange, onSubmit, lab
     </FormDialog>
   );
 }
-

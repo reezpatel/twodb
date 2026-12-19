@@ -44,6 +44,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="inkeep" android:host="auth" />
             </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="inkeep" android:host="open-pin" />
+            </intent-filter>
             <!-- Launcher shortcuts (static) exposed to shortcut pickers, incl. SnapKeyMap "App shortcut…". -->
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>

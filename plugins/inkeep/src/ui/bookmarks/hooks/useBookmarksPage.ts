@@ -83,6 +83,7 @@ export function useBookmarksPage(navigate: BookmarksView) {
     client,
     folders: folders.folders,
     foldersLoading: folders.loading,
+    foldersError: folders.error,
     createFolder,
     renameFolder,
     moveFolder,
@@ -102,4 +103,3 @@ export function useBookmarksPage(navigate: BookmarksView) {
     setEditing,
   };
 }
-

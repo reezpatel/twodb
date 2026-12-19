@@ -41,4 +41,3 @@ export const InkeepConsoleView: ConsolePluginView = {
 };
 
 export default InkeepConsoleView;
-

@@ -1,49 +1,53 @@
-import { Button, PinGrid as BlocksPinGrid } from "@twodb/blocks";
+import { InkeepConsoleBoardsScreen } from "@twodb/blocks";
 import { useMemo } from "react";
-import { toPinCard } from "../lib/mappers";
+import { toPinCard, toPinDetail } from "../lib/mappers";
 import type { Pin } from "../lib/inkeep-client";
+import { usePinTags } from "./hooks/usePinTags";
+import { useInkeep } from "../state/InkeepProvider";
 
 interface PinGridProps {
   pins: Pin[];
   loading: boolean;
   error: string | null;
-  boardSelected: boolean;
-  onOpenPin: (pin: Pin) => void;
-  onEditPin: (pin: Pin) => void;
+  activeTag: string | undefined;
+  onSelectTag: (tag: string | undefined) => void;
+  onOpenPin: (id: string) => void;
+  onClosePin: () => void;
+  onEditPin: (id: string) => void;
   onRefreshPin: (id: string) => Promise<unknown>;
-  onDeletePin: (id: string) => Promise<unknown>;
+  onDeletePin: (id: string) => void;
   onAddPin: () => void;
 }
 
-/** Adapter: maps inkeep pins onto the blocks masonry grid. */
+/** Production adapter: RPC state and DTO mapping around the controlled pin workspace. */
 export function PinGrid(p: PinGridProps) {
+  const tp = useInkeep();
+  const tags = usePinTags();
   const cards = useMemo(() => p.pins.map(toPinCard), [p.pins]);
-  const find = (id: string) => p.pins.find((x) => x.id === id);
+  const selectedPin = useMemo(() => (tp.selectedPin ? { ...toPinDetail(tp.selectedPin), id: tp.selectedPin.id } : null), [tp.selectedPin]);
   return (
-    <BlocksPinGrid
+    <InkeepConsoleBoardsScreen
       pins={cards}
+      boards={tp.boards}
+      selectedBoardId={tp.view.kind === "board" ? tp.view.boardId : null}
+      selectedPin={selectedPin}
+      selectedPinId={tp.selectedPinId}
+      selectedPinLoading={tp.selectedPinLoading}
+      selectedPinError={tp.selectedPinError}
+      onRetrySelectedPin={tp.retrySelectedPin}
       loading={p.loading}
       error={p.error}
-      emptyTitle={p.boardSelected ? "Nothing pinned here yet." : "Create a board from the sidebar, then pin your first link."}
-      emptyAction={
-        p.boardSelected ? (
-          <Button variant="ghost" size="sm" onClick={p.onAddPin}>
-            Pin your first link →
-          </Button>
-        ) : undefined
-      }
-      onOpen={(id) => {
-        const x = find(id);
-        if (x) p.onOpenPin(x);
-      }}
-      onEdit={(id) => {
-        const x = find(id);
-        if (x) p.onEditPin(x);
-      }}
-      onRefresh={(id) => void p.onRefreshPin(id)}
-      onDelete={(id) => {
-        if (window.confirm("Delete this pin?")) void p.onDeletePin(id);
-      }}
+      activeTag={p.activeTag}
+      tags={tags.tags}
+      tagsLoading={tags.loading}
+      tagsError={tags.error}
+      onOpenPin={p.onOpenPin}
+      onClosePin={p.onClosePin}
+      onEditPin={p.onEditPin}
+      onRefreshPin={(id) => void p.onRefreshPin(id)}
+      onDeletePin={p.onDeletePin}
+      onAddPin={p.onAddPin}
+      onSelectTag={p.onSelectTag}
     />
   );
 }

@@ -2204,6 +2204,9 @@ importers:
       esbuild:
         specifier: ^0.25.12
         version: 0.25.12
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
       tsx:
         specifier: ^4.20.0
         version: 4.23.12

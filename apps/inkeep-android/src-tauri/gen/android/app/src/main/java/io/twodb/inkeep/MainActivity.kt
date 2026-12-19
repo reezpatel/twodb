@@ -16,6 +16,11 @@ import androidx.core.view.WindowInsetsCompat
  * this activity — including ColorOS's immediate post-install relaunch — shares the original id.
  */
 class MainActivity : TauriActivity() {
+    // pushState does not consistently update WebView.canGoBack on Android. The WebView owns the
+    // route stack and reports whether it consumed Back; root pages finish the activity normally.
+    override val handleBackNavigation: Boolean = false
+    private var webView: android.webkit.WebView? = null
+
     /** Started by [CoreBootstrap] just to bring the Rust core up; goes away as soon as it is ready. */
     private var headless = false
 
@@ -33,6 +38,24 @@ class MainActivity : TauriActivity() {
         super.onCreate(savedInstanceState)
         NativeBridge.install(applicationContext)
         SessionVault.install(applicationContext)
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val view = webView
+                if (view == null) {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                    return
+                }
+                view.evaluateJavascript("window.__inkeepBack?.() === true") { handled ->
+                    if (handled == "true") return@evaluateJavascript
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+            }
+        })
+
         // Cold start through a deep link (`inkeep://auth` from the sign-in Custom Tab, `inkeep://capture`
         // from SnapKeyMap). Rust is not up yet, so park it; `RustBridge.markReady` flushes it.
         intent?.data?.let { pendingDeepLink = it.toString() }
@@ -46,6 +69,7 @@ class MainActivity : TauriActivity() {
      * `android.R.id.content` — idempotent when the first attach worked.
      */
     override fun onWebViewCreate(webView: android.webkit.WebView) {
+        this.webView = webView
         val content = findViewById<android.view.ViewGroup>(android.R.id.content) ?: return
         if (webView.parent !== content) {
             (webView.parent as? android.view.ViewGroup)?.removeView(webView)

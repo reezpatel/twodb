@@ -152,4 +152,3 @@ export function signIn(base: string, deviceName: string): { cancel: () => void; 
 export const sessionGet = () => invoke<Session | null>("session_get");
 export const sessionSave = (session: Session) => invoke<void>("session_save", { session });
 export const sessionClear = () => invoke<void>("session_clear");
-

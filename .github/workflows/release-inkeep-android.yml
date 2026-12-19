@@ -1,0 +1,125 @@
+name: Release Inkeep Android
+
+# Every tagged Console release also publishes the matching signed Android APK.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Semantic version without the leading v
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-inkeep-android
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      APP: apps/inkeep-android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4 # zizmor: ignore[unpinned-uses]
+        with:
+          persist-credentials: false
+
+      - name: Validate version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$INPUT_VERSION"; fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          # Tauri derives the monotonically increasing Android version code from this semver.
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4 # zizmor: ignore[unpinned-uses]
+        with:
+          version: 11.11.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4 # zizmor: ignore[unpinned-uses]
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4 # zizmor: ignore[unpinned-uses]
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3 # zizmor: ignore[unpinned-uses]
+        with:
+          packages: "platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;30.0.16248370"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable # zizmor: ignore[unpinned-uses]
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2 # zizmor: ignore[unpinned-uses]
+        with:
+          workspaces: ${{ env.APP }}/src-tauri
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Restore release signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/twodb-release.jks"
+          {
+            printf 'storeFile=%s\n' "$RUNNER_TEMP/twodb-release.jks"
+            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+          } > "$APP/src-tauri/gen/android/keystore.properties"
+
+      - name: Build Blocks
+        run: pnpm --filter @twodb/blocks build
+
+      - name: Build signed APK
+        working-directory: ${{ env.APP }}
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
+        run: pnpm tauri android build --apk --target aarch64 --config "{\"version\":\"$VERSION\"}"
+
+      - name: Verify and publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk="$(find "$APP/src-tauri/gen/android/app/build/outputs/apk" -name '*release*.apk' | head -1)"
+          test -n "$apk"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk"
+          cp "$apk" "inkeep-$VERSION.apk"
+          sha256sum "inkeep-$VERSION.apk" > "inkeep-$VERSION.apk.sha256"
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              gh release create "$GITHUB_REF_NAME" --target "$GITHUB_SHA" --title "$GITHUB_REF_NAME" --generate-notes
+            fi
+            gh release upload "$GITHUB_REF_NAME" "inkeep-$VERSION.apk" "inkeep-$VERSION.apk.sha256" --clobber
+          else
+            gh release create "inkeep-android-v$VERSION" "inkeep-$VERSION.apk" "inkeep-$VERSION.apk.sha256" \
+              --target "$GITHUB_SHA" --title "Inkeep Android $VERSION" --notes "Signed release APK built from $GITHUB_SHA."
+          fi

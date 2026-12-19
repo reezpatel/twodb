@@ -52,4 +52,3 @@ export function useSettings() {
 
   return { defaultBoardId, setDefaultBoardId, loading, saving, error, saved, save };
 }
-

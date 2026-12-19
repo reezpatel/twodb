@@ -38,6 +38,11 @@ const meta = {
     variant: { control: "select", options: VARIANTS },
     size: { control: "select", options: [undefined, "xs", "sm", "md", "iconSm", "iconMd"] },
     align: { control: "inline-radio", options: ["start", "center", "end"] },
+    open: { control: "boolean" },
+    trigger: { control: "inline-radio", options: ["single", "split"] },
+    dropdownIcon: { control: "boolean" },
+    menuIcon: { control: false },
+    onAction: { control: false },
     disabled: { control: "boolean" },
     loading: { control: "boolean" },
     children: { control: "text" },
@@ -53,7 +58,11 @@ export const Overview: Story = {
   name: "Menu Button",
   render: (args) => (
     <div className="grid gap-10 bg-paper p-6 text-ink">
-      <StorySection title="Playground" note="Driven by the controls panel. Set the children control for a labelled button." code={`<MenuButton aria-label="More actions" items={items} />`}>
+      <StorySection
+        title="Playground"
+        note="Driven by the controls panel. Set the children control for a labelled button."
+        code={`<MenuButton aria-label="More actions" items={items} />`}
+      >
         <MenuButton {...args} />
       </StorySection>
 
@@ -73,32 +82,73 @@ export const Overview: Story = {
       </StorySection>
 
       <StorySection title="With label" code={`<MenuButton variant="secondary" icon={<Plus />} items={items}>New</MenuButton>`}>
-        <MenuButton items={ITEMS} variant="secondary">Actions</MenuButton>
-        <MenuButton items={ITEMS} variant="secondary" icon={<Plus />}>New</MenuButton>
-        <MenuButton items={ITEMS} variant="primary" icon={<ChevronDown />}>Options</MenuButton>
-        <MenuButton items={ITEMS} variant="outline" size="xs">Small</MenuButton>
+        <MenuButton items={ITEMS} variant="secondary">
+          Actions
+        </MenuButton>
+        <MenuButton items={ITEMS} variant="secondary" icon={<Plus />}>
+          New
+        </MenuButton>
+        <MenuButton items={ITEMS} variant="primary" icon={<ChevronDown />}>
+          Options
+        </MenuButton>
+        <MenuButton items={ITEMS} variant="outline" size="xs">
+          Small
+        </MenuButton>
+      </StorySection>
+
+      <StorySection
+        title="Open dropdown"
+        note="A single trigger can include a right-side chevron. The separate split trigger keeps its menu action on the right."
+        code={false}
+      >
+        <div className="flex min-h-64 w-full items-start gap-8">
+          <MenuButton items={ITEMS} variant="secondary" dropdownIcon open>
+            Actions
+          </MenuButton>
+          <MenuButton items={ITEMS} variant="secondary" trigger="split" open aria-label="Open actions menu">
+            Actions
+          </MenuButton>
+        </div>
       </StorySection>
 
       <StorySection title="Variants">
         {VARIANTS.map((variant) => (
-          <MenuButton key={variant} items={ITEMS} variant={variant}>{variant}</MenuButton>
+          <MenuButton key={variant} items={ITEMS} variant={variant}>
+            {variant}
+          </MenuButton>
         ))}
       </StorySection>
 
-      <StorySection title="Headings & separators" note="Use { heading } and { separator: true } entries to group actions." code={`items={[{ heading: "File" }, { id: "download", label: "Download" }, { separator: true }, …]}`}>
-        <MenuButton items={GROUPED} variant="secondary">Grouped</MenuButton>
+      <StorySection
+        title="Headings & separators"
+        note="Use { heading } and { separator: true } entries to group actions."
+        code={`items={[{ heading: "File" }, { id: "download", label: "Download" }, { separator: true }, …]}`}
+      >
+        <MenuButton items={GROUPED} variant="secondary">
+          Grouped
+        </MenuButton>
       </StorySection>
 
       <StorySection title="Disabled & destructive" note="Individual actions can be disabled or destructive; the whole button can be disabled too.">
-        <MenuButton items={WITH_DISABLED} variant="secondary">Some disabled</MenuButton>
-        <MenuButton items={ITEMS} variant="secondary" disabled>Disabled</MenuButton>
+        <MenuButton items={WITH_DISABLED} variant="secondary">
+          Some disabled
+        </MenuButton>
+        <MenuButton items={ITEMS} variant="secondary" disabled>
+          Disabled
+        </MenuButton>
         <MenuButton items={ITEMS} disabled />
       </StorySection>
 
       <StorySection title="Alignment" note="align sets which edge of the button the menu lines up with.">
-        <MenuButton items={ITEMS} variant="secondary" align="start">Start</MenuButton>
-        <MenuButton items={ITEMS} variant="secondary" align="center">Center</MenuButton>
-        <MenuButton items={ITEMS} variant="secondary" align="end">End</MenuButton>
+        <MenuButton items={ITEMS} variant="secondary" align="start">
+          Start
+        </MenuButton>
+        <MenuButton items={ITEMS} variant="secondary" align="center">
+          Center
+        </MenuButton>
+        <MenuButton items={ITEMS} variant="secondary" align="end">
+          End
+        </MenuButton>
       </StorySection>
     </div>
   ),

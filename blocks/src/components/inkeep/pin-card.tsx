@@ -42,7 +42,11 @@ function Hero({ pin }: { pin: PinCardData }) {
 /** Masonry card for a pinned link or media item. */
 function PinCard({ pin, onOpen, onEdit, onRefresh, onDelete }: PinCardProps) {
   return (
-    <div data-slot="pin-card" className="group mb-4 cursor-pointer break-inside-avoid overflow-hidden rounded-xl border border-outline bg-paper shadow-sm transition-shadow hover:shadow-md" onClick={() => onOpen(pin.id)}>
+    <div
+      data-slot="pin-card"
+      className="group mb-4 cursor-pointer break-inside-avoid overflow-hidden rounded-xl border border-outline bg-paper shadow-sm transition-shadow hover:shadow-md"
+      onClick={() => onOpen(pin.id)}
+    >
       <Hero pin={pin} />
       <div className="flex flex-col gap-1.5 p-3">
         <span className="line-clamp-2 text-sm leading-snug font-semibold text-ink">{pin.title}</span>

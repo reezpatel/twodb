@@ -17,7 +17,8 @@ export interface PinDetailData {
   site?: string | null;
   status: string;
   tags: string[];
-  addedAt: string;
+  error?: string | null;
+  addedAt?: string;
 }
 
 /** Read-only body of the pin dialog: media carousel, text, properties. */
@@ -26,6 +27,7 @@ function PinDetail({ pin }: { pin: PinDetailData }) {
     <div data-slot="pin-detail" className="grid gap-3">
       {pin.assets.length > 0 ? <MediaCarousel items={pin.assets} size="lg" label={pin.title} className="rounded-lg" /> : null}
       {pin.description ? <p className="text-sm leading-relaxed text-ink-muted">{pin.description}</p> : null}
+      {pin.error ? <p className="text-sm text-destructive">{pin.error}</p> : null}
       {pin.note ? <p className="rounded-md bg-stone px-2 py-1 text-sm leading-relaxed text-ink-muted italic">“{pin.note}”</p> : null}
       {pin.faviconSrc ? (
         <div className="flex items-center gap-2 text-xs text-ink-muted">
@@ -35,10 +37,30 @@ function PinDetail({ pin }: { pin: PinDetailData }) {
       ) : null}
       <DescriptionList
         items={[
-          { label: "URL", value: pin.url ? <a href={pin.url} target="_blank" rel="noreferrer" className="break-all text-ion-deep hover:underline">{pin.url}</a> : "—" },
+          {
+            label: "URL",
+            value: pin.url ? (
+              <a href={pin.url} target="_blank" rel="noreferrer" className="break-all text-ion-deep hover:underline">
+                {pin.url}
+              </a>
+            ) : (
+              "—"
+            ),
+          },
           { label: "Site", value: pin.site ?? "—" },
           { label: "Status", value: pin.status },
-          { label: "Tags", value: pin.tags.length ? <span className="flex flex-wrap gap-1">{pin.tags.map((t) => <Badge key={t}>#{t}</Badge>)}</span> : "—" },
+          {
+            label: "Tags",
+            value: pin.tags.length ? (
+              <span className="flex flex-wrap gap-1">
+                {pin.tags.map((t) => (
+                  <Badge key={t}>#{t}</Badge>
+                ))}
+              </span>
+            ) : (
+              "—"
+            ),
+          },
           { label: "Added", value: pin.addedAt },
         ]}
       />
@@ -66,7 +88,11 @@ function LinkPreview({ status, title, description, siteName, imageSrc, faviconSr
       </div>
     );
   if (status === "error")
-    return <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">Couldn’t fetch this link: {error}. You can still save it.</div>;
+    return (
+      <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+        Couldn’t fetch this link: {error}. You can still save it.
+      </div>
+    );
   return (
     <div className="flex gap-3 overflow-hidden rounded-lg border border-outline bg-stone p-3">
       {imageSrc ? (

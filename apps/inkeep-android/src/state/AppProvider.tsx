@@ -1,4 +1,4 @@
-// Global app state: session, navigation, toasts. One holding hook (`useApp`) that pages consume.
+// Session, URL-backed navigation, toasts and native capture state.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { sessionClear, sessionGet, sessionSave } from "../lib/auth";
 import { setTransport } from "../lib/client";
@@ -6,8 +6,10 @@ import type { Session } from "../lib/types";
 import type { ToastData, ToastTone } from "@twodb/blocks";
 import { diag } from "../lib/diag";
 import { onOutboxChange, outboxStatus, type OutboxStatus } from "../lib/outbox";
+import { pageFromLocation, type AppPage } from "./pages";
+import { initializePages, pushPage, readPages, recoverPinBoard, replacePage, writePages } from "./history";
 
-export type Page = { kind: "boards" } | { kind: "board"; boardId: string; boardName: string } | { kind: "bookmarks"; folderId?: string } | { kind: "settings" };
+export type Page = AppPage;
 
 interface AppState {
   booted: boolean;
@@ -16,28 +18,29 @@ interface AppState {
   signOut: () => Promise<void>;
   page: Page;
   navigate: (page: Page) => void;
+  replace: (page: Page) => void;
+  resolvePinBoard: (boardId: string) => void;
   back: () => void;
   canGoBack: boolean;
   toast: (message: ReactNode, tone?: ToastTone, action?: ToastData["action"]) => void;
   toasts: ToastData[];
   dismissToast: (id: ToastData["id"]) => void;
-  /** Bumped after a share/capture saved something so lists refresh. */
   dataVersion: number;
   bumpData: () => void;
-  /** Pending share payload delivered by the native ShareActivity, consumed once by the shell. */
   pendingShare: PendingShare | null;
   setPendingShare: (share: PendingShare | null) => void;
-  /** Screenshots waiting to reach the server (offline / signed out); kept in the Rust outbox. */
   outbox: OutboxStatus;
 }
 
-/**
- * Work handed to the UI by a native entry point, consumed once by <ShareReceiver/>:
- * - `capture` — SnapKeyMap opened `inkeep://capture` into the (warm) main activity → run the
- *   native capture flow. (Share-sheet items are saved in the background by ShareActivity + Rust.)
- */
 export interface PendingShare {
   kind: "capture";
+}
+
+declare global {
+  interface Window {
+    /** Called by MainActivity for native system Back, not exposed as a Java object. */
+    __inkeepBack?: () => boolean;
+  }
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -45,86 +48,130 @@ const Ctx = createContext<AppState | null>(null);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [booted, setBooted] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
-  const [history, setHistory] = useState<Page[]>([{ kind: "boards" }]);
+  const [pages, setPages] = useState<Page[]>(initializePages);
   const [toasts, setToasts] = useState<ToastData[]>([]);
   const [dataVersion, setDataVersion] = useState(0);
   const [pendingShare, setPendingShare] = useState<PendingShare | null>(null);
   const [outbox, setOutbox] = useState<OutboxStatus>({ pending: 0, items: [] });
   const counter = useRef(0);
+  const page = pages[pages.length - 1]!;
 
-  // Outbox: load once, then follow the core's change events (capture queued, flush, connectivity).
   useEffect(() => {
-    outboxStatus().then(setOutbox).catch(() => undefined);
-    const stop = onOutboxChange((s) => {
-      setOutbox(s);
-      if (s.pending === 0) setDataVersion((v) => v + 1);
+    outboxStatus()
+      .then(setOutbox)
+      .catch(() => undefined);
+    const stop = onOutboxChange((next) => {
+      setOutbox(next);
+      if (next.pending === 0) setDataVersion((value) => value + 1);
     });
     return () => {
-      void stop.then((f) => f());
+      void stop.then((unsubscribe) => unsubscribe());
     };
   }, []);
 
   useEffect(() => {
     diag("session: loading");
     sessionGet()
-      .then((s) => {
-        diag(`session: loaded ${s ? `ok (${s.workspaceName})` : "none"}`);
-        setSession(s);
-      })
-      .catch((e) => {
-        diag(`session: error ${String(e)}`);
+      .then(setSession)
+      .catch((error) => {
+        diag(`session: error ${String(error)}`);
         setSession(null);
       })
       .finally(() => setBooted(true));
   }, []);
 
-  // Keep the gateway transport in sync with the session; a 401 from anywhere signs the user out.
-  // Done while rendering (memoised on `session`), NOT in an effect: child effects (the boards/pins
-  // fetches) run before parent effects, so an effect here left them seeing "no transport" for the
-  // first fetch after every boot/sign-in — the "Could not load … / Sign in to Inkeep first" flash
-  // that disappeared on Retry. `setTransport` is idempotent per session.
+  // This ref also avoids child fetch effects running before the transport is installed.
   const signOutRef = useRef<() => Promise<void>>(async () => undefined);
   useMemo(() => {
     setTransport(session ? { session, onUnauthorized: () => void signOutRef.current() } : null);
     return null;
   }, [session]);
 
-  const dismissToast = useCallback((id: ToastData["id"]) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+  const dismissToast = useCallback((id: ToastData["id"]) => setToasts((items) => items.filter((item) => item.id !== id)), []);
   const toast = useCallback(
     (message: ReactNode, tone: ToastTone = "info", action?: ToastData["action"]) => {
       const id = ++counter.current;
-      setToasts((t) => [...t.slice(-2), { id, message, tone, action }]);
+      setToasts((items) => [...items.slice(-2), { id, message, tone, action }]);
       window.setTimeout(() => dismissToast(id), tone === "error" ? 6000 : 3500);
     },
     [dismissToast],
   );
 
+  const navigate = useCallback((next: Page) => {
+    setPages((current) => {
+      const updated = pushPage(current, next);
+      writePages("push", updated);
+      return updated;
+    });
+  }, []);
+
+  const replace = useCallback((next: Page) => {
+    setPages((current) => {
+      const updated = replacePage(current, next);
+      writePages("replace", updated);
+      return updated;
+    });
+  }, []);
+
+  const resolvePinBoard = useCallback((boardId: string) => {
+    setPages((current) => {
+      const updated = recoverPinBoard(current, boardId);
+      if (updated) writePages("replace", updated);
+      return updated ?? current;
+    });
+  }, []);
+
+  const back = useCallback(() => {
+    if (pages.length > 1) {
+      if (window.history.state?.inkeep) window.history.back();
+      else setPages((current) => current.slice(0, -1));
+    } else if (page.kind === "pin") {
+      replace(page.boardId ? { kind: "board", boardId: page.boardId } : { kind: "boards" });
+    }
+  }, [pages.length, page, replace]);
+
+  useEffect(() => {
+    const onPopState = (event: PopStateEvent) => {
+      const restored = readPages(event.state);
+      setPages(restored ?? [pageFromLocation(window.location) ?? { kind: "boards" }]);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // Native Back and the toolbar share the same URL/page transition. Root destinations exit normally.
+  useEffect(() => {
+    window.__inkeepBack = () => {
+      if (pages.length === 1 && page.kind !== "pin") return false;
+      back();
+      return true;
+    };
+    return () => {
+      delete window.__inkeepBack;
+    };
+  }, [back, page.kind, pages.length]);
+
   const signIn = useCallback(async (next: Session) => {
     await sessionSave(next);
     setSession(next);
-    setHistory([{ kind: "boards" }]);
   }, []);
 
+  // Replace the current route with a root; native Back will not walk authenticated history.
   const signOut = useCallback(async () => {
     try {
       await sessionClear();
     } finally {
       setSession(null);
-      setPendingShare(null);
+      const root: Page[] = [{ kind: "boards" }];
+      setPages(root);
+      writePages("replace", root);
+      // Signed-out capture remains available through the durable native outbox.
     }
   }, []);
-
-  // The transport's `onUnauthorized` must call the latest `signOut`; assigned during render so it
-  // is current before any child effect can fire a request.
   signOutRef.current = signOut;
 
-  const navigate = useCallback((page: Page) => setHistory((h) => [...h, page]), []);
-  const back = useCallback(() => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h)), []);
-  const bumpData = useCallback(() => setDataVersion((v) => v + 1), []);
+  const bumpData = useCallback(() => setDataVersion((value) => value + 1), []);
 
-  // Coming back to the app (from the launcher, the share sheet, the sign-in browser, or after the
-  // screen was off) refreshes boards/pins/bookmarks: lists key on `dataVersion`. Only when the app
-  // was actually away for a moment, so a notification-shade pull does not re-fetch everything.
   useEffect(() => {
     if (!session) return;
     let away = false;
@@ -146,16 +193,52 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [session, bumpData]);
 
   const value = useMemo<AppState>(
-    () => ({ booted, session, signIn, signOut, page: history[history.length - 1]!, navigate, back, canGoBack: history.length > 1, toast, toasts, dismissToast, dataVersion, bumpData, pendingShare, setPendingShare, outbox }),
-    [booted, session, signIn, signOut, history, navigate, back, toast, toasts, dismissToast, dataVersion, bumpData, pendingShare, outbox],
+    () => ({
+      booted,
+      session,
+      signIn,
+      signOut,
+      page,
+      navigate,
+      replace,
+      resolvePinBoard,
+      back,
+      canGoBack: pages.length > 1 || page.kind === "pin",
+      toast,
+      toasts,
+      dismissToast,
+      dataVersion,
+      bumpData,
+      pendingShare,
+      setPendingShare,
+      outbox,
+    }),
+    [
+      booted,
+      session,
+      signIn,
+      signOut,
+      page,
+      pages.length,
+      navigate,
+      replace,
+      resolvePinBoard,
+      back,
+      toast,
+      toasts,
+      dismissToast,
+      dataVersion,
+      bumpData,
+      pendingShare,
+      outbox,
+    ],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export function useApp(): AppState {
-  const v = useContext(Ctx);
-  if (!v) throw new Error("useApp must be used inside <AppProvider>");
-  return v;
+  const value = useContext(Ctx);
+  if (!value) throw new Error("useApp must be used inside <AppProvider>");
+  return value;
 }
-
