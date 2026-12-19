@@ -29,7 +29,7 @@ describe("public third-party client routes", () => {
     await registerExtensionAuth(app, deps);
     await registerExtensionAuth(app, deps, "/api/public-client");
     try {
-      assert.deepEqual((await app.inject({ url: "/api/public-client/config" })).json(), { publicClients: true, protocols: ["https:", "http:loopback"], nativeCallbacks: ["inkeep://auth"], pkce: "S256", adminRequired: true });
+      assert.deepEqual((await app.inject({ url: "/api/public-client/config" })).json(), { publicClients: true, protocols: ["https:", "http:loopback"], nativeCallbacks: ["inkeep://auth", "engage://auth", "membrain://auth"], pkce: "S256", adminRequired: true });
       const verifier = randomBytes(32).toString("base64url");
       const challenge = createHash("sha256").update(verifier).digest("base64url");
       const redirectUri = "http://127.0.0.1:7777/oauth/callback?existing=1";

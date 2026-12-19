@@ -1,0 +1,19 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "MemBrain",
+  "version": "0.1.0",
+  "identifier": "io.twodb.membrain",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build"
+  },
+  "app": {
+    "windows": [{ "label": "main", "title": "MemBrain", "width": 420, "height": 900, "resizable": true, "create": true }],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https: ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": { "active": true, "targets": "all", "icon": ["icons/icon.png"] }
+}

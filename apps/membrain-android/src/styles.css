@@ -1,0 +1,20 @@
+@import "@twodb/blocks/styles.css";
+@source "./";
+
+/* Mobile shell: full-viewport app, no rubber-band scrolling of the document itself. */
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* Hide scrollbars on horizontal chip rails (Tailwind's [scrollbar-width:none] handles Firefox). */
+*::-webkit-scrollbar {
+  display: none;
+}
