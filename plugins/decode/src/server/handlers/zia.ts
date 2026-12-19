@@ -1,15 +1,15 @@
 import { Effect } from "effect";
 import { agentOut, sessionOut } from "../domain/serializers.js";
 import { ZIA_DIRECTORY } from "../repository.js";
-import { resolveSpace } from "../scope.js";
+import { DEFAULT_SPACE } from "../scope.js";
 import { fail, invalid, rh, shellQuote, tp } from "./runtime-util.js";
 import type { Handler } from "./util.js";
 
 const blank = (v: unknown) => (v === "" ? null : (v as string | null | undefined));
 
 /**
- * Zia: the workspace's single primary agent (type "zia") and exactly one session of it per space.
- * Config is workspace-wide ("primary zia across all spaces"); a session takes runner/directory/model from it.
+ * Zia: the workspace's single chat agent (type "zia") with exactly one session per workspace.
+ * There is no Space in the picture — the config *is* the agent, and the session takes runner/directory/model from it.
  */
 export const ziaHandlers: Record<string, Handler> = {
   "zia.config.get": rh((ctx) => Effect.map(ctx.repo.getOrCreateZiaAgent(ctx.workspaceId), agentOut)),
@@ -31,11 +31,10 @@ export const ziaHandlers: Record<string, Handler> = {
     }),
   ),
 
-  /** The space's one Zia session — created on first use. Never creates a second. */
+  /** The workspace's one Zia session — created on first use. Never creates a second. */
   "zia.session.ensure": rh((ctx) =>
     Effect.gen(function* () {
-      const spaceId = resolveSpace(ctx.scope, ctx.body.spaceId);
-      const existing = yield* ctx.repo.getZiaSession(ctx.workspaceId, spaceId);
+      const existing = yield* ctx.repo.getZiaSession(ctx.workspaceId);
       const zia = yield* ctx.repo.getOrCreateZiaAgent(ctx.workspaceId);
       if (existing) {
         // The primary Zia is shared: an existing session follows its runner/directory/model (only while it is idle).
@@ -56,10 +55,10 @@ export const ziaHandlers: Record<string, Handler> = {
         Effect.mapError((e) => fail("runner_unreachable", `runner "${runner}" unreachable: ${e.message}`, true)),
       );
       const created = yield* ctx.repo
-        .createSession({ workspaceId: ctx.workspaceId, spaceId, type: "zia", title: "Zia", runner, directory, model, interactive: true, agentId: zia.id })
+        .createSession({ workspaceId: ctx.workspaceId, spaceId: DEFAULT_SPACE, type: "zia", title: "Zia", runner, directory, model, interactive: true, agentId: zia.id })
         .pipe(
           // Lost a race with a concurrent ensure (unique index): return the winner.
-          Effect.catchAll((e) => Effect.flatMap(ctx.repo.getZiaSession(ctx.workspaceId, spaceId), (s) => (s ? Effect.succeed(s) : Effect.fail(e)))),
+          Effect.catchAll((e) => Effect.flatMap(ctx.repo.getZiaSession(ctx.workspaceId), (s) => (s ? Effect.succeed(s) : Effect.fail(e)))),
         );
       return sessionOut(created);
     }),

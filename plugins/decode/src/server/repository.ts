@@ -424,8 +424,9 @@ const make = Effect.gen(function* () {
     );
 
   /** The one Zia session of a space, if it exists. */
-  const getZiaSession = (workspaceId: string, spaceId: string) =>
-    run("read zia session", Effect.map(sql<SessionRow>`select * from session where workspace_id = ${workspaceId} and space_id = ${spaceId} and type = 'zia' limit 1`, (rows) => rows[0]));
+  /** The workspace's one Zia session (workspace-wide chat, independent of Spaces). */
+  const getZiaSession = (workspaceId: string) =>
+    run("read zia session", Effect.map(sql<SessionRow>`select * from session where workspace_id = ${workspaceId} and type = 'zia' limit 1`, (rows) => rows[0]));
 
   /** The agent that runs a session: its own agent, the chat agent (llm_chat) or the directory agent. */
   const agentForSession = (session: SessionRow): Effect.Effect<AgentRow | undefined, HostError> =>

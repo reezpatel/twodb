@@ -20,7 +20,7 @@ import type { Client, ZiaSession } from "./client";
 const POLL_BUSY_MS = 1500;
 const POLL_IDLE_MS = 15000;
 
-/** The space's single Zia conversation. Polls the Decode session while a run is active. */
+/** The workspace's single Zia conversation. Polls the Decode session while a run is active. */
 export function ChatView({ client }: { client: Client }) {
   const [session, setSession] = useState<ZiaSession | null>(null);
   const [error, setError] = useState<string | null>(null);

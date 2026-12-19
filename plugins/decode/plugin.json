@@ -646,12 +646,12 @@
     },
     {
       "method": "zia.config.get",
-      "description": "The workspace's primary Zia agent (instruction, model, runner, directory) — shared by every space's Zia session; created on first read.",
+      "description": "Zia's configuration (instruction, model, runner, directory) — the workspace's single Zia agent; created on first read.",
       "example": {}
     },
     {
       "method": "zia.config.set",
-      "description": "Update the primary Zia agent (instruction/model/runner/directory). Applies to all spaces from the next run; existing sessions keep their runner/model.",
+      "description": "Update Zia (instruction/model/runner/directory). Applies from the next run; an idle Zia session follows the new runner/directory/model.",
       "example": {
         "model": "my-openai/gpt-5.2",
         "runner": "my-runner",
@@ -660,10 +660,8 @@
     },
     {
       "method": "zia.session.ensure",
-      "description": "Get (or create) the one Zia session of a space. A space never has more than one.",
-      "example": {
-        "spaceId": "<space-id>"
-      }
+      "description": "Get (or create) the workspace's single Zia session. A workspace never has more than one.",
+      "example": {}
     }
   ]
 }

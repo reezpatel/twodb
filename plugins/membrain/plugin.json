@@ -3,19 +3,75 @@
   "id": "membrain",
   "name": "Membrain",
   "version": "1.0.0",
-  "description": "Chat with Zia, the workspace's resident agent: one Zia session per space, backed by Decode, with every Toolkit tool of the workspace",
+  "description": "Chat with Zia, the workspace's resident agent: one Zia per workspace, backed by Decode, with every Toolkit tool of the workspace",
   "trust": "internal",
-  "protocol": { "major": 1, "entry": "./dist/server.js" },
-  "ui": { "entry": "./dist/ui.js", "styles": "./dist/ui.css", "route": "/membrain", "icon": "./assets/icon.svg" },
-  "resources": { "database": false, "objectStorage": false, "filesystem": "private", "databaseSchemaVersion": 0, "rollbackCompatibleWith": 1 },
-  "permissions": { "mode": "declared", "requests": ["bridge.invoke"], "publishes": [], "subscribes": [] },
-  "delegations": [{ "target": "decode", "capabilities": ["*"], "workspaces": "selected", "onBehalfOfUser": false }],
+  "protocol": {
+    "major": 1,
+    "entry": "./dist/server.js"
+  },
+  "ui": {
+    "entry": "./dist/ui.js",
+    "styles": "./dist/ui.css",
+    "route": "/membrain",
+    "icon": "./assets/icon.svg"
+  },
+  "resources": {
+    "database": false,
+    "objectStorage": false,
+    "filesystem": "private",
+    "databaseSchemaVersion": 0,
+    "rollbackCompatibleWith": 1
+  },
+  "permissions": {
+    "mode": "declared",
+    "requests": ["bridge.invoke"],
+    "publishes": [],
+    "subscribes": []
+  },
+  "delegations": [
+    {
+      "target": "decode",
+      "capabilities": ["*"],
+      "workspaces": "selected",
+      "onBehalfOfUser": false
+    }
+  ],
   "rpc": [
-    { "method": "zia.get", "description": "Open the space's Zia chat: ensures the one Zia session of the space exists and returns it with its transcript, usage and live run state.", "example": { "spaceId": "<space-id>" } },
-    { "method": "zia.send", "description": "Send a message to the space's Zia (queued if Zia is busy).", "example": { "spaceId": "<space-id>", "message": "Summarise this week's tickets" } },
-    { "method": "zia.stop", "description": "Stop Zia's current run in the space.", "example": { "spaceId": "<space-id>" } },
-    { "method": "settings.get", "description": "Primary Zia settings shared by every space: instruction, model, runner, working directory.", "example": {} },
-    { "method": "settings.set", "description": "Update the primary Zia settings (applies to all spaces).", "example": { "model": "my-openai/gpt-5.2", "runner": "my-runner", "instruction": "" } },
-    { "method": "options.get", "description": "Selectable models and online runners for the settings screen.", "example": {} }
+    {
+      "method": "zia.get",
+      "description": "Open the workspace's Zia chat: ensures the single Zia session exists and returns it with its transcript, usage and live run state.",
+      "example": {}
+    },
+    {
+      "method": "zia.send",
+      "description": "Send a message to Zia (queued if Zia is busy).",
+      "example": {
+        "message": "Summarise this week's tickets"
+      }
+    },
+    {
+      "method": "zia.stop",
+      "description": "Stop Zia's current run.",
+      "example": {}
+    },
+    {
+      "method": "settings.get",
+      "description": "Zia's configuration: instruction, model, runner, working directory.",
+      "example": {}
+    },
+    {
+      "method": "settings.set",
+      "description": "Update Zia's configuration.",
+      "example": {
+        "model": "my-openai/gpt-5.2",
+        "runner": "my-runner",
+        "instruction": ""
+      }
+    },
+    {
+      "method": "options.get",
+      "description": "Selectable models and online runners for the settings screen.",
+      "example": {}
+    }
   ]
 }

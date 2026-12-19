@@ -1,52 +1,37 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { ConsolePluginContext } from "@twodb/plugin-sdk/browser";
-import { Alert, EmptyState, SegmentedControl, Stack } from "@twodb/blocks";
+import { SegmentedControl, Stack } from "@twodb/blocks";
 import { ChatView } from "./ChatView";
 import { SettingsView } from "./SettingsView";
-import { createClient, listVisibleSpaces, type SpaceInfo } from "./client";
+import { WidgetsView } from "./WidgetsView";
+import { createClient } from "./client";
 
-const SETTINGS = "settings";
-/** `/` → first space, `/s/<spaceId>` → that space's Zia, `/settings` → primary Zia settings. */
-const routeOf = (route?: string): string | null => {
+type Tab = "chat" | "widgets" | "settings";
+const tabOf = (route?: string): Tab => {
   const path = (route ?? "").replace(/^\/+/, "");
-  if (path.startsWith(SETTINGS)) return SETTINGS;
-  return path.startsWith("s/") ? decodeURIComponent(path.slice(2)) : null;
+  return path.startsWith("widgets") ? "widgets" : path.startsWith("settings") ? "settings" : "chat";
 };
+const pathOf = (tab: Tab) => (tab === "chat" ? "/" : `/${tab}`);
 
+/** MemBrain: one Zia per workspace — a single conversation, widgets and its settings. */
 export function App({ context }: { context: ConsolePluginContext }) {
-  const scope = `${context.workspaceId}|${context.spaceIds.join(",")}`;
-  const [spaces, setSpaces] = useState<SpaceInfo[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSpaces(null);
-    listVisibleSpaces(context).then(setSpaces, (e: Error) => setError(e.message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope]);
-
-  const route = routeOf(context.routePath);
-  const active = route === SETTINGS ? SETTINGS : (spaces?.find((s) => s.id === route)?.id ?? spaces?.[0]?.id);
-  const client = useMemo(() => (active && active !== SETTINGS ? createClient(context, active) : null), [scope, active]); // eslint-disable-line react-hooks/exhaustive-deps
-  const settingsClient = useMemo(() => createClient(context, ""), [scope]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  const client = useMemo(() => createClient(context), [context]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tab = tabOf(context.routePath);
   return (
     <Stack fill>
-      <Stack direction="row" inset="bar" divider="bottom" wrap>
-        <SegmentedControl<string>
-          aria-label="Membrain"
-          value={active ?? SETTINGS}
-          onChange={(next) => context.navigate(next === SETTINGS ? "/settings" : `/s/${encodeURIComponent(next)}`)}
-          options={[...(spaces ?? []).map((s) => ({ value: s.id, label: s.name })), { value: SETTINGS, label: "Settings" }]}
+      <Stack direction="row" inset="bar" divider="bottom">
+        <SegmentedControl<Tab>
+          aria-label="MemBrain"
+          value={tab}
+          onChange={(next) => context.navigate(pathOf(next))}
+          options={[
+            { value: "chat", label: "Chat" },
+            { value: "widgets", label: "Widgets" },
+            { value: "settings", label: "Settings" },
+          ]}
         />
       </Stack>
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      {active === SETTINGS ? (
-        <SettingsView client={settingsClient} />
-      ) : client ? (
-        <ChatView key={client.spaceId} client={client} />
-      ) : spaces && spaces.length === 0 ? (
-        <EmptyState size="fill" title="No Spaces selected" description="Select a Space in the console to chat with its Zia." />
-      ) : null}
+      {tab === "chat" ? <ChatView client={client} /> : tab === "widgets" ? <WidgetsView /> : <SettingsView client={client} />}
     </Stack>
   );
 }
