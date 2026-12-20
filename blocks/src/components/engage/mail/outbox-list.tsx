@@ -1,3 +1,4 @@
+import React from "react";
 import { CheckCheck, Clock, Loader, RotateCw, TriangleAlert, Trash2 } from "lucide-react";
 import { Badge } from "../../design-elements/atoms/badge/badge";
 import { IconButton } from "../../ui/icon-button/icon-button";
@@ -31,16 +32,37 @@ export function OutboxList({ items, accounts, onRetry, onDiscard }: OutboxListPr
         return (
           <li key={o.id} className="flex items-start gap-3 border-b border-outline px-4 py-3">
             <span className="min-w-0 flex-1">
-              <Text variant="body" weight="medium" truncate>{o.subject}</Text>
-              <Text variant="caption" truncate>To {o.to.map((t) => t.name ?? t.address).join(", ")} · from {account?.label}</Text>
-              {o.error ? <Text variant="danger" className="mt-1 text-xs">{o.error}</Text> : null}
+              <Text variant="body" weight="medium" truncate>
+                {o.subject}
+              </Text>
+              <Text variant="caption" truncate>
+                To {o.to.map((t) => t.name ?? t.address).join(", ")} · from {account?.label}
+              </Text>
+              {o.error ? (
+                <Text variant="danger" className="mt-1 text-xs">
+                  {o.error}
+                </Text>
+              ) : null}
               <span className="mt-1.5 flex items-center gap-2">
-                <Badge tone={m.tone} size="sm" icon={m.icon}>{m.label}</Badge>
-                <Text as="span" variant="tiny">{o.attempts ? `${o.attempts} ${o.attempts === 1 ? "attempt" : "attempts"} · ` : ""}{listTime(o.at)}</Text>
+                <Badge tone={m.tone} size="sm" icon={m.icon}>
+                  {m.label}
+                </Badge>
+                <Text as="span" variant="tiny">
+                  {o.attempts ? `${o.attempts} ${o.attempts === 1 ? "attempt" : "attempts"} · ` : ""}
+                  {listTime(o.at)}
+                </Text>
               </span>
             </span>
-            {o.state === "failed" ? <IconButton label="Retry" onClick={() => onRetry?.(o.id)}><RotateCw /></IconButton> : null}
-            {o.state === "failed" || o.state === "queued" ? <IconButton label="Discard" variant="danger" onClick={() => onDiscard?.(o.id)}><Trash2 /></IconButton> : null}
+            {o.state === "failed" ? (
+              <IconButton label="Retry" onClick={() => onRetry?.(o.id)}>
+                <RotateCw />
+              </IconButton>
+            ) : null}
+            {o.state === "failed" || o.state === "queued" ? (
+              <IconButton label="Discard" variant="danger" onClick={() => onDiscard?.(o.id)}>
+                <Trash2 />
+              </IconButton>
+            ) : null}
           </li>
         );
       })}

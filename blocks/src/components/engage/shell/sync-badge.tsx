@@ -1,3 +1,4 @@
+import React from "react";
 import { CloudOff, Pause, RefreshCw, TriangleAlert, Check } from "lucide-react";
 import { Badge } from "../../design-elements/atoms/badge/badge";
 import type { SyncState } from "../engage-types";
