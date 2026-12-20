@@ -1,6 +1,7 @@
 packages:
   - "apps/*"
   - "apps/*/webapp"
+  - "apps/twodb-hub/web"
   - "apps/*/extension"
   - "extension"
   - "core/*"

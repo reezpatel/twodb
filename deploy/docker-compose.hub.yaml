@@ -1,0 +1,21 @@
+services:
+  hub:
+    build:
+      context: ..
+      dockerfile: apps/twodb-hub/Dockerfile
+    image: ghcr.io/reezpatel/twodb-hub:latest
+    restart: unless-stopped
+    environment:
+      HUB_PUBLIC_URL: ${HUB_PUBLIC_URL:-http://localhost:6531}
+      HUB_ADMIN_EMAIL: ${HUB_ADMIN_EMAIL:-admin@localhost}
+      HUB_ADMIN_PASSWORD: ${HUB_ADMIN_PASSWORD:?Set a long development bootstrap password}
+      HUB_KEY_SECRET: "${HUB_KEY_SECRET:?Set HUB_KEY_SECRET to hex followed by a colon and 64 random hex characters}"
+      # Optional in this initial slice. The proxy is authenticated, but the
+      # internal upstream must never be publicly exposed without Hub.
+      HUB_TURSO_UPSTREAM: ${HUB_TURSO_UPSTREAM:-}
+    volumes:
+      - hub-data:/var/lib/twodb-hub
+    ports:
+      - "6531:6531"
+volumes:
+  hub-data:

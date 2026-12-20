@@ -54,6 +54,8 @@ export interface AlertAction {
 }
 
 export interface AlertProps extends Omit<React.ComponentProps<"div">, "title">, VariantProps<typeof alertVariants> {
+  /** Optional strong heading above the alert content. */
+  title?: React.ReactNode;
   /** Leading icon. `true` uses the tone's default icon; pass a node for a custom one. */
   icon?: React.ReactNode | boolean;
   /** A button on the right, colored to match the tone. */
@@ -61,27 +63,33 @@ export interface AlertProps extends Omit<React.ComponentProps<"div">, "title">, 
 }
 
 /** Inline status message. `danger` announces as an alert, others as status. */
-function Alert({ className, tone, layout, bordered = true, role, icon, action, children, ...props }: AlertProps) {
+function Alert({ className, tone, layout, bordered = true, role, icon, action, title, children, ...props }: AlertProps) {
   const resolved: AlertTone = tone ?? "neutral";
   const Default = TONE_ICON[resolved];
   const iconNode = icon === true ? <Default /> : icon || null;
   return (
-    <div data-slot="alert" role={role ?? (tone === "danger" ? "alert" : "status")} className={cn(alertVariants({ tone, layout, bordered }), className)} {...props}>
+    <div
+      data-slot="alert"
+      role={role ?? (tone === "danger" ? "alert" : "status")}
+      className={cn(alertVariants({ tone, layout, bordered }), className)}
+      {...props}
+    >
       {iconNode ? (
         <span aria-hidden className="mt-0.5 flex size-4 shrink-0 items-center justify-center [&_svg]:size-4">
           {iconNode}
         </span>
       ) : null}
       {/* Banners without an action keep their children as direct flex items (callers lay out their own buttons). */}
-      {layout === "banner" && !action ? children : <div className="min-w-0 flex-1">{children}</div>}
+      {layout === "banner" && !action ? (
+        children
+      ) : (
+        <div className="min-w-0 flex-1">
+          {title ? <div className="mb-0.5 font-medium text-ink">{title}</div> : null}
+          {children}
+        </div>
+      )}
       {action ? (
-        <Button
-          size="sm"
-          variant={TONE_BUTTON[resolved]}
-          className="-my-0.5 shrink-0"
-          onClick={action.onClick}
-          {...(action.href ? { asChild: true } : {})}
-        >
+        <Button size="sm" variant={TONE_BUTTON[resolved]} className="-my-0.5 shrink-0" onClick={action.onClick} {...(action.href ? { asChild: true } : {})}>
           {action.href ? <a href={action.href}>{action.label}</a> : action.label}
         </Button>
       ) : null}
