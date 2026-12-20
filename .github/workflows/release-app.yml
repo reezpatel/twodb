@@ -255,18 +255,18 @@ jobs:
           cache: pnpm
       - name: Install Hub dependencies
         run: pnpm install --frozen-lockfile --filter @twodb/hub-web...
-      - name: Test Hub backend
-        run: cargo test --locked --manifest-path apps/twodb-hub/Cargo.toml -- --test-threads=1
-      - name: Lint Hub backend
-        run: |
-          cargo fmt --manifest-path apps/twodb-hub/Cargo.toml -- --check
-          cargo clippy --locked --manifest-path apps/twodb-hub/Cargo.toml --all-targets -- -D warnings
       - name: Build and lint Hub frontend
         run: |
           pnpm --filter @twodb/hub-web lint
           pnpm --filter @twodb/hub-web build
           pnpm --filter @twodb/blocks lint
           pnpm --filter @twodb/blocks test
+      - name: Test Hub backend
+        run: cargo test --locked --manifest-path apps/twodb-hub/Cargo.toml -- --test-threads=1
+      - name: Lint Hub backend
+        run: |
+          cargo fmt --manifest-path apps/twodb-hub/Cargo.toml -- --check
+          cargo clippy --locked --manifest-path apps/twodb-hub/Cargo.toml --all-targets -- -D warnings
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3 # zizmor: ignore[unpinned-uses]
       - name: Log in to GHCR
