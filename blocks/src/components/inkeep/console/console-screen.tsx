@@ -3,6 +3,7 @@ import { InkeepConsoleAddBookmarkDialog, InkeepConsoleEditBookmarkDialog, inkeep
 import { InkeepConsoleBookmarksScreen } from "./bookmarks";
 import { InkeepConsoleBoardsScreen } from "./boards";
 import { InkeepConsoleCreateBoardDialog, type InkeepConsoleCreateBoardDraft } from "./create-board-dialog";
+import { InkeepConsoleCreateFolderDialog } from "./folder-dialogs";
 import { InkeepConsoleDeleteConfirmation, type InkeepConsoleDeleteTarget } from "./delete-confirmation";
 import { InkeepConsoleDeletedScreen } from "./deleted";
 import { InkeepConsoleAddPinDialog, inkeepConsoleEmptyPinForm } from "./add-pin-dialog";
@@ -62,6 +63,8 @@ export interface InkeepConsoleScreenProps {
   };
   dialogs?: InkeepConsoleDialogState;
   createBoardDraft?: InkeepConsoleCreateBoardDraft;
+  createFolderDraft?: { name: string; parentId: string | null };
+  renameFolderDraft?: { id: string; name: string };
   pinForm?: InkeepConsolePinForm;
   pinPreview?: InkeepConsoleLinkPreviewState;
   editPinValue?: InkeepConsoleEditPinValue;
@@ -89,6 +92,8 @@ export interface InkeepConsoleScreenProps {
   onDeletePin: (id: string) => void;
   onSelectBookmarkFolder: (selection: FolderSelection) => void;
   onCreateFolder: (name: string, parentId: string | null) => Promise<unknown>;
+  onCreateFolderDraftChange?: (draft: { name: string; parentId: string | null }) => void;
+  onRenameFolderDraftChange?: (draft: { id: string; name: string }) => void;
   onRenameFolder: (id: string, name: string) => Promise<unknown>;
   onDeleteFolder: (id: string) => void;
   onBookmarkDraftChange: (draft: InkeepConsoleBookmarkDraft) => void;
@@ -133,6 +138,8 @@ function InkeepConsoleScreen(props: InkeepConsoleScreenProps) {
     settings,
     dialogs = inkeepConsoleClosedDialogs,
     createBoardDraft = { name: "", description: "" },
+    createFolderDraft = { name: "", parentId: null },
+    renameFolderDraft = { id: "", name: "" },
     pinForm = inkeepConsoleEmptyPinForm,
     pinPreview = { status: "idle" },
     editPinValue = { title: "", description: "", note: "", tags: [], boardId: "" },
@@ -189,6 +196,7 @@ function InkeepConsoleScreen(props: InkeepConsoleScreenProps) {
       onNavigate={onNavigate}
       onCreateBoard={() => setDialog("createBoard", true)}
       title={title}
+      detailTitle={detailPin?.title ?? (props.selectedPinId ? "Loading pin…" : undefined)}
       subtitle={subtitle}
       actionLabel={actionLabel}
       onAction={onAction}
@@ -232,6 +240,8 @@ function InkeepConsoleScreen(props: InkeepConsoleScreenProps) {
           onEdit={(id) => setDialog("editBookmarkId", id)}
           onDelete={(id) => setDialog("deleteBookmarkId", id)}
           onAdd={() => setDialog("addBookmark", true)}
+          onRequestAddFolder={() => setDialog("createFolder", true)}
+          onRequestRenameFolder={(id, name) => setDialog("renameFolder", { id, name })}
         />
       ) : null}
       {view.kind === "deleted" ? (
@@ -270,6 +280,28 @@ function InkeepConsoleScreen(props: InkeepConsoleScreenProps) {
         onCreate={props.onCreateBoard}
         busy={dialogBusy}
         error={dialogError}
+      />
+      <InkeepConsoleCreateFolderDialog
+        open={dialogs.createFolder}
+        title="New folder"
+        value={createFolderDraft.name}
+        onValueChange={(name) => props.onCreateFolderDraftChange?.({ ...createFolderDraft, name })}
+        onOpenChange={(open) => setDialog("createFolder", open)}
+        onSubmit={() => {
+          if (createFolderDraft.name.trim())
+            void props.onCreateFolder(createFolderDraft.name.trim(), createFolderDraft.parentId).then(() => setDialog("createFolder", false));
+        }}
+      />
+      <InkeepConsoleCreateFolderDialog
+        open={dialogs.renameFolder !== null}
+        title="Rename folder"
+        value={renameFolderDraft.name}
+        onValueChange={(name) => props.onRenameFolderDraftChange?.({ ...renameFolderDraft, name })}
+        onOpenChange={(open) => !open && setDialog("renameFolder", null)}
+        onSubmit={() => {
+          if (renameFolderDraft.id && renameFolderDraft.name.trim())
+            void props.onRenameFolder(renameFolderDraft.id, renameFolderDraft.name.trim()).then(() => setDialog("renameFolder", null));
+        }}
       />
       <InkeepConsoleAddPinDialog
         open={dialogs.addPin}

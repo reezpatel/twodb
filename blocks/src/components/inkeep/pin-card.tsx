@@ -17,6 +17,8 @@ export interface PinCardData {
   href?: string | null;
   hostLabel: string;
   faviconSrc?: string | null;
+  /** Localized date on which the pin was added. */
+  addedAt?: string;
   failed?: boolean;
   failedReason?: string | null;
 }
@@ -80,7 +82,7 @@ function PinCard({ pin, onOpen, onEdit, onRefresh, onDelete }: PinCardProps) {
               <ExternalLink className="size-3 shrink-0" />
             </a>
           ) : (
-            <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">{pin.assets.length > 1 ? `${pin.assets.length} media` : "media pin"}</span>
+            <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">Media</span>
           )}
           <span className="hidden shrink-0 gap-0.5 group-hover:flex" onClick={(e) => e.stopPropagation()}>
             {pin.href && onRefresh ? (

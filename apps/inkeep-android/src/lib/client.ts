@@ -4,7 +4,8 @@
 // carry presigned URLs that <img>/<video> load straight from object storage.
 import { fetch } from "@tauri-apps/plugin-http";
 import { ulid } from "ulid";
-import type { Board, Bookmark, BookmarkFolder, MetadataPreview, Pin, PushOp, PushResult, Session, Settings, SyncChanges } from "./types";
+import { readNativeJson } from "./native-http";
+import type { Board, Bookmark, BookmarkFolder, MetadataPreview, Pin, PushOp, PushResult, Session, Settings, SyncChanges, BookmarkState } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -45,20 +46,29 @@ export async function rawFetch(path: string, init: { method?: string; body?: unk
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await rawFetch(path, { method, body });
-  if (!res.ok) {
-    let code = `http_${res.status}`;
-    let message = res.statusText || "Request failed";
+  if (!transport) throw new ApiError(0, "not_signed_in", "Sign in to Inkeep first");
+  const { session, onUnauthorized } = transport;
+  const base = session.base.replace(/\/+$/, "");
+  const response = await readNativeJson(`${base}/apps/inkeep/${path.replace(/^\/+/, "")}`, {
+    method,
+    headers: { authorization: `Bearer ${session.apiKey}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    connectTimeout: 15_000,
+  });
+  if (response.status === 401 || response.status === 403) onUnauthorized();
+  if (response.status < 200 || response.status >= 300) {
+    let code = `http_${response.status}`;
+    let message = response.statusText || "Request failed";
     try {
-      const j = (await res.json()) as { code?: string; message?: string; error?: string };
-      code = j.code ?? j.error ?? code;
-      message = j.message ?? j.error ?? message;
+      const parsed = JSON.parse(response.text) as { code?: string; message?: string; error?: string };
+      code = parsed.code ?? parsed.error ?? code;
+      message = parsed.message ?? parsed.error ?? message;
     } catch {
       /* non-JSON error body */
     }
-    throw new ApiError(res.status, code, message);
+    throw new ApiError(response.status, code, message);
   }
-  return (await res.json()) as T;
+  return JSON.parse(response.text) as T;
 }
 
 const enc = encodeURIComponent;
@@ -104,6 +114,7 @@ export const api = {
   deleteBookmarkFolder: (id: string) => call<{ ok: true }>("DELETE", `folders/${enc(id)}`),
 
   // bookmarks
+  getBookmarkState: () => call<BookmarkState>("GET", "bookmark-state"),
   listBookmarks: (folderId?: string) => call<Bookmark[]>("GET", `bookmarks${folderId ? `?folderId=${enc(folderId)}` : ""}`),
   createBookmark: (input: { folderId?: string | null; url: string; title?: string; description?: string }) => call<Bookmark>("POST", "bookmarks", input),
   updateBookmark: (id: string, patch: { folderId?: string | null; url?: string; title?: string | null; description?: string | null }) =>

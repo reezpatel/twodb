@@ -1,5 +1,7 @@
 import { Globe, Loader2 } from "lucide-react";
 
+import { Text } from "../ui/text/text";
+
 import { Badge } from "../design-elements/atoms/badge/badge";
 import { DescriptionList } from "../ui/description-list/description-list";
 import { MediaCarousel, type MediaCarouselItem } from "../ui/media-carousel/media-carousel";
@@ -21,11 +23,16 @@ export interface PinDetailData {
   addedAt?: string;
 }
 
-/** Read-only body of the pin dialog: media carousel, text, properties. */
-function PinDetail({ pin }: { pin: PinDetailData }) {
+/** Read-only body of the pin dialog: text and properties. */
+function PinDetail({ pin, showTitle = true }: { pin: PinDetailData; showTitle?: boolean }) {
   return (
     <div data-slot="pin-detail" className="grid gap-3">
-      {pin.assets.length > 0 ? <MediaCarousel items={pin.assets} size="lg" label={pin.title} className="rounded-lg" /> : null}
+      {showTitle && pin.assets.length > 0 ? <MediaCarousel items={pin.assets} size="lg" label={pin.title} className="rounded-lg" /> : null}
+      {showTitle ? (
+        <Text as="h2" variant="heading" weight="medium">
+          {pin.title}
+        </Text>
+      ) : null}
       {pin.description ? <p className="text-sm leading-relaxed text-ink-muted">{pin.description}</p> : null}
       {pin.error ? <p className="text-sm text-destructive">{pin.error}</p> : null}
       {pin.note ? <p className="rounded-md bg-stone px-2 py-1 text-sm leading-relaxed text-ink-muted italic">“{pin.note}”</p> : null}

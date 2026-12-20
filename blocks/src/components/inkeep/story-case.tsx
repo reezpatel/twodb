@@ -12,5 +12,5 @@ export function InkeepStoryCase({ title, children }: { title: string; children: 
 }
 
 export function InkeepStoryGrid({ children }: { children: ReactNode }) {
-  return <div className="grid gap-8 bg-paper-grid p-6">{children}</div>;
+  return <div className="grid gap-8 bg-paper p-6 font-sans text-ink">{children}</div>;
 }

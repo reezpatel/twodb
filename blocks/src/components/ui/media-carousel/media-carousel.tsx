@@ -17,6 +17,8 @@ export interface MediaCarouselItem {
   /** File slides: the sender's name for the file (what the tile shows) and its size in bytes. */
   fileName?: string;
   size?: number;
+  /** MIME type when supplied by the attachment API; enables PDF preview. */
+  contentType?: string;
 }
 
 const carouselVariants = cva("relative w-full overflow-hidden bg-stone select-none", {
@@ -95,7 +97,11 @@ export function MediaCarousel({ items, size, aspect, label, className, stopClick
       data-size={size ?? "sm"}
       // Focusable only when there is something to navigate; the ring uses the design tokens.
       tabIndex={single ? undefined : 0}
-      className={cn(carouselVariants({ size, aspect }), !single && "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ion-deep", className)}
+      className={cn(
+        carouselVariants({ size, aspect }),
+        !single && "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ion-deep",
+        className,
+      )}
       onKeyDown={(e) => {
         if (single) return;
         if (e.key === "ArrowLeft") {
@@ -114,7 +120,13 @@ export function MediaCarousel({ items, size, aspect, label, className, stopClick
         onScroll={onScroll}
       >
         {items.map((item, i) => (
-          <div key={item.id} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${count}`} className="h-full w-full shrink-0 snap-start snap-always">
+          <div
+            key={item.id}
+            role="group"
+            aria-roledescription="slide"
+            aria-label={`${i + 1} of ${count}`}
+            className="h-full w-full shrink-0 snap-start snap-always"
+          >
             {item.kind === "video" ? (
               <video
                 src={item.src}
@@ -127,7 +139,13 @@ export function MediaCarousel({ items, size, aspect, label, className, stopClick
             ) : item.kind === "file" ? (
               <FileTile size={size === "lg" ? "lg" : "sm"} file={{ ext: "", name: item.fileName ?? item.alt ?? "file", size: item.size, src: item.src }} />
             ) : (
-              <img src={item.src} alt={item.alt ?? ""} loading="lazy" draggable={false} className={cn("h-full w-full", size === "lg" ? "object-contain" : "object-cover")} />
+              <img
+                src={item.src}
+                alt={item.alt ?? ""}
+                loading="lazy"
+                draggable={false}
+                className={cn("h-full w-full", size === "lg" ? "object-contain" : "object-cover")}
+              />
             )}
           </div>
         ))}
@@ -137,15 +155,34 @@ export function MediaCarousel({ items, size, aspect, label, className, stopClick
         <>
           {size === "lg" ? (
             <>
-              <IconButton variant="overlay" size="lg" label="Previous" aria-disabled={index === 0} disabled={index === 0} onClick={() => scrollTo(index - 1)} className="absolute left-2 top-1/2 -translate-y-1/2">
+              <IconButton
+                variant="overlay"
+                size="lg"
+                label="Previous"
+                aria-disabled={index === 0}
+                disabled={index === 0}
+                onClick={() => scrollTo(index - 1)}
+                className="absolute left-2 top-1/2 -translate-y-1/2"
+              >
                 <ChevronLeft />
               </IconButton>
-              <IconButton variant="overlay" size="lg" label="Next" aria-disabled={index === count - 1} disabled={index === count - 1} onClick={() => scrollTo(index + 1)} className="absolute right-2 top-1/2 -translate-y-1/2">
+              <IconButton
+                variant="overlay"
+                size="lg"
+                label="Next"
+                aria-disabled={index === count - 1}
+                disabled={index === count - 1}
+                onClick={() => scrollTo(index + 1)}
+                className="absolute right-2 top-1/2 -translate-y-1/2"
+              >
                 <ChevronRight />
               </IconButton>
             </>
           ) : null}
-          <span className="pointer-events-none absolute right-2 top-2 rounded-[6px] bg-black/45 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white backdrop-blur" data-slot="media-carousel-counter">
+          <span
+            className="pointer-events-none absolute right-2 top-2 rounded-[6px] bg-black/45 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white backdrop-blur"
+            data-slot="media-carousel-counter"
+          >
             {index + 1} / {count}
           </span>
           <div className="pointer-events-none absolute inset-x-0 bottom-1.5 flex justify-center gap-1" data-slot="media-carousel-dots">
@@ -160,4 +197,3 @@ export function MediaCarousel({ items, size, aspect, label, className, stopClick
 }
 
 export { carouselVariants };
-

@@ -67,7 +67,7 @@
     },
     {
       "method": "pins.list",
-      "description": "Pins, newest first. `boardId` scopes to one board; `tag` filters by one tag. Assets are never inlined — use the /pins/:id/{image,favicon,media} HTTP routes.",
+      "description": "Pins, newest first. `boardId` scopes to one board; `tag` filters by one tag. Assets are never inlined \u2014 use the /pins/:id/{image,favicon,media} HTTP routes.",
       "example": {
         "boardId": "board-id",
         "tag": "design"
@@ -160,7 +160,7 @@
     },
     {
       "method": "metadata.preview",
-      "description": "Fetch a URL's metadata WITHOUT saving anything — powers the add-pin dialog's live preview. Images come back as base64 data URIs (byte-capped). Fails with `fetch_failed` (422) when the URL can't be fetched.",
+      "description": "Fetch a URL's metadata WITHOUT saving anything \u2014 powers the add-pin dialog's live preview. Images come back as base64 data URIs (byte-capped). Fails with `fetch_failed` (422) when the URL can't be fetched.",
       "example": {
         "url": "https://example.com"
       }
@@ -201,6 +201,11 @@
       "example": {
         "id": "folder-id"
       }
+    },
+    {
+      "method": "bookmarks.state",
+      "description": "Complete bookmark workspace state for mobile: every folder and bookmark, recursive subtree counts, deleted-state markers, and the sync revision in one response.",
+      "example": {}
     },
     {
       "method": "bookmarks.list",
@@ -255,7 +260,7 @@
     },
     {
       "method": "sync.restore",
-      "description": "Restore items from the Deleted folder back to where they came from (folder gone → top level).",
+      "description": "Restore items from the Deleted folder back to where they came from (folder gone \u2192 top level).",
       "example": {
         "bookmarkIds": [
           "bookmark-id"
@@ -267,7 +272,7 @@
     },
     {
       "method": "sync.purge",
-      "description": "Permanently delete items inside Deleted. No ids → empties the whole Deleted folder.",
+      "description": "Permanently delete items inside Deleted. No ids \u2192 empties the whole Deleted folder.",
       "example": {}
     }
   ],
@@ -496,6 +501,53 @@
                 "application/json": {
                   "schema": {
                     "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/bookmark-state",
+        "rpc": "bookmarks.state",
+        "description": "Complete bookmark state with all nested folders/bookmarks and recursive counts.",
+        "openapi": {
+          "operationId": "getInkeepBookmarkState",
+          "responses": {
+            "200": {
+              "description": "All bookmark folders and bookmarks with recursive counts and sync revision.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "rev",
+                      "deletedFolderId",
+                      "folders",
+                      "bookmarks"
+                    ],
+                    "properties": {
+                      "rev": {
+                        "type": "integer"
+                      },
+                      "deletedFolderId": {
+                        "type": "string"
+                      },
+                      "folders": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "bookmarks": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -752,7 +804,7 @@
                           "string",
                           "null"
                         ],
-                        "description": "Presigned PUT for the raw bytes (24 h — a multi-gigabyte file over a slow link must outlive the URL). Send the bytes with exactly the returned `headers`; no API key on that request."
+                        "description": "Presigned PUT for the raw bytes (24 h \u2014 a multi-gigabyte file over a slow link must outlive the URL). Send the bytes with exactly the returned `headers`; no API key on that request."
                       },
                       "headers": {
                         "type": "object",

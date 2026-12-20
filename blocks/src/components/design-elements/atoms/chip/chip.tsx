@@ -1,4 +1,4 @@
-import * as React from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../../../lib/utils";
 
@@ -60,7 +60,7 @@ const chipVariants = cva(
   },
 );
 
-export interface ChipProps extends React.ComponentProps<"button">, VariantProps<typeof chipVariants> {
+export interface ChipProps extends ComponentProps<"button">, VariantProps<typeof chipVariants> {
   /** Zone colour dot used for part/filter chips (Ion beam, Tritium target, ...). */
   zone?: ChipZone;
   /** Status tone used for semantic chips (info/danger/success/warning). Overrides selected styling. */
@@ -68,7 +68,7 @@ export interface ChipProps extends React.ComponentProps<"button">, VariantProps<
   /** Show the zone/tone dot. Defaults to true when zone or tone is set. */
   dot?: boolean;
   /** Leading icon. Replaces the zone/tone dot when given. */
-  icon?: React.ReactNode;
+  icon?: ReactNode;
 }
 
 function Chip({ className, zone, tone = "none", selected = false, size, dot, icon, children, ...props }: ChipProps) {
@@ -88,7 +88,9 @@ function Chip({ className, zone, tone = "none", selected = false, size, dot, ico
         <span aria-hidden className={chipIconVariants({ size })}>
           {icon}
         </span>
-      ) : showDot && dotClass ? <span aria-hidden className={cn(chipDotVariants({ size }), dotClass)} /> : null}
+      ) : showDot && dotClass ? (
+        <span aria-hidden className={cn(chipDotVariants({ size }), dotClass)} />
+      ) : null}
       {children}
     </button>
   );

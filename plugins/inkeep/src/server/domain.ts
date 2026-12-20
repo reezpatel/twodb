@@ -84,6 +84,26 @@ export interface Bookmark {
   createdAt: string;
 }
 
+export interface BookmarkStateFolder extends BookmarkFolder {
+  /** Bookmarks in this folder and every descendant folder. */
+  folderCount: number;
+  rev: number;
+  deleted: boolean;
+}
+
+export interface BookmarkStateBookmark extends Bookmark {
+  position: number;
+  rev: number;
+  deleted: boolean;
+}
+
+export interface BookmarkState {
+  rev: number;
+  deletedFolderId: string;
+  folders: BookmarkStateFolder[];
+  bookmarks: BookmarkStateBookmark[];
+}
+
 export interface MetadataPreviewOk {
   ok: true;
   finalUrl: string;

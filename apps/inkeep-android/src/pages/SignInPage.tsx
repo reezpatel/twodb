@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MobileAppLogin } from "@twodb/blocks";
-import { Pin as PinIcon } from "lucide-react";
+import logo from "../assets/inkeep.png";
 import { signIn, DEFAULT_CONSOLE } from "../lib/auth";
 import { useApp } from "../state/AppProvider";
 
@@ -30,7 +30,8 @@ export function SignInPage() {
     <MobileAppLogin
       appName="Inkeep"
       description="Pin boards and bookmarks from your TwoDB workspace."
-      icon={<PinIcon />}
+      icon={<img src={logo} alt="Inkeep" />}
+      iconVariant="image"
       value={base}
       onValueChange={setBase}
       onSubmit={() => void start()}

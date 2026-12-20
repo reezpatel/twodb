@@ -105,19 +105,19 @@ describe("Inkeep URL pin workspace", { skip: !enabled }, () => {
       await detailHeading.waitFor();
       assert.equal(new URL(page.url()).searchParams.get("pin"), pin.id);
       assert.equal(await page.locator('[data-slot="mobile-pin-detail"]').count(), 0);
-      const thumbnail = await page.locator('[data-slot="pin-list-item"]').first().locator(".aspect-\\[4\\/3\\]").boundingBox();
+      const thumbnail = await page.locator('[data-slot="pin-list-item"]').first().locator('button[aria-label^="Open "]').first().boundingBox();
       const row = await page.locator('[data-slot="pin-list-item"]').first().boundingBox();
       assert.ok(thumbnail && row);
-      assert.equal(thumbnail.x, row.x, "thumbnail is flush with the row's left edge");
-      assert.equal(thumbnail.y, row.y, "thumbnail is flush with the row's top edge");
-      assert.ok(Math.abs(thumbnail.y + thumbnail.height - (row.y + row.height)) <= 1, "thumbnail is flush with the row's bottom edge");
+      assert.ok(Math.abs(thumbnail.x + thumbnail.width - (row.x + row.width)) <= 1.1, "thumbnail is flush with the row's right edge");
+      assert.ok(Math.abs(thumbnail.y - row.y) <= 1, "thumbnail is flush with the row's top edge");
+      assert.ok(Math.abs(thumbnail.height / thumbnail.width - 4 / 3) < 0.02, "thumbnail is a 3:4 portrait");
 
       const separator = inspector.getByRole("separator", { name: "Resize pin details" });
       await separator.focus();
       await page.keyboard.press("ArrowLeft");
-      assert.equal(await separator.getAttribute("aria-valuenow"), "396");
+      assert.equal(await separator.getAttribute("aria-valuenow"), "496");
       await page.keyboard.press("ArrowRight");
-      assert.equal(await separator.getAttribute("aria-valuenow"), "380");
+      assert.equal(await separator.getAttribute("aria-valuenow"), "480");
       // Let the dock finish its width transition before measuring the pointer hit target.
       await page.waitForTimeout(250);
       const handle = await separator.boundingBox();
@@ -127,7 +127,7 @@ describe("Inkeep URL pin workspace", { skip: !enabled }, () => {
       await page.mouse.move(handle.x - 48 + handle.width / 2, handle.y + 100, { steps: 4 });
       await page.waitForTimeout(300);
       await page.mouse.up();
-      assert.equal(await separator.getAttribute("aria-valuenow"), "428");
+      assert.equal(await separator.getAttribute("aria-valuenow"), "528");
 
       await page.reload();
       await detailHeading.waitFor();
@@ -138,11 +138,13 @@ describe("Inkeep URL pin workspace", { skip: !enabled }, () => {
       await detailHeading.waitFor();
       assert.equal(new URL(page.url()).searchParams.get("pin"), pin.id);
 
+      await inspector.getByRole("button", { name: "Pin actions" }).click();
       await Promise.all([
         page.waitForResponse((response) => response.url().endsWith("/pins.refresh") && response.status() === 200),
-        inspector.getByRole("button", { name: "Refresh", exact: true }).click(),
+        page.getByRole("menuitem", { name: "Refresh metadata", exact: true }).click(),
       ]);
-      await inspector.getByRole("button", { name: "Edit", exact: true }).click();
+      await inspector.getByRole("button", { name: "Pin actions" }).click();
+      await page.getByRole("menuitem", { name: "Edit pin", exact: true }).click();
       const edit = page.getByRole("dialog");
       await edit.getByRole("heading", { name: "Edit pin", exact: true }).waitFor();
       await edit.getByLabel("Title").fill("Calm software, edited");
@@ -168,7 +170,8 @@ describe("Inkeep URL pin workspace", { skip: !enabled }, () => {
       assert.equal(new URL(page.url()).searchParams.has("pin"), false);
       await page.getByRole("button", { name: "Open Calm software, edited", exact: true }).click();
       await mobile.waitFor();
-      await mobile.getByRole("button", { name: "Delete", exact: true }).click();
+      await mobile.getByRole("button", { name: "Pin actions" }).click();
+      await page.getByRole("menuitem", { name: "Delete pin", exact: true }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
       await mobile.waitFor({ state: "detached" });
       assert.equal(new URL(page.url()).searchParams.has("pin"), false);

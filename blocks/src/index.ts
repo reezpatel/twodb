@@ -60,9 +60,11 @@ export {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "./components/ui/dropdown-menu/dropdown-menu";
+export { PdfViewer, type PdfViewerProps } from "./components/ui/pdf-viewer/pdf-viewer";
 export { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/design-elements/atoms/tabs/tabs";
 
 // App shell
+export { InkeepBookmarkMobileList, type InkeepBookmarkDirectoryRow } from "./components/inkeep/bookmark-directory";
 export { PluginSurface, AppShell, AppShellBody, AppShellMain, AppShellHeader, AppShellContent } from "./components/appshell/shell/shell";
 export { useLargeViewport, isLargeViewport, LARGE_VIEWPORT_QUERY } from "./components/appshell/use-large-viewport";
 export { IconRail, IconRailSpacer, IconRailItem } from "./components/appshell/nav/icon-rail";
@@ -401,6 +403,7 @@ export {
 } from "./components/inkeep/folder-tree";
 // Controlled Inkeep product views, ready for incremental adoption by each client.
 export * from "./components/inkeep/console";
+export * from "./components/inkeep/site-label";
 export * from "./components/inkeep/extension";
 
 // Tactick-derived

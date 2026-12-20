@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Bookmark, BookmarkFolder } from "./inkeep-client";
+import { pinHostLabel } from "@twodb/blocks";
 import { toBookmarkFolderTree, toBookmarkRow } from "./mappers";
 
 function folder(overrides: Partial<BookmarkFolder> & Pick<BookmarkFolder, "id" | "name">): BookmarkFolder {
@@ -53,4 +54,13 @@ test("toBookmarkRow retains edit and folder data needed by controlled Blocks vie
     hostLabel: "example.com",
     faviconSrc: "https://assets.example.com/favicon",
   });
+});
+
+test("pinHostLabel prefers metadata and infers readable names from domains", () => {
+  assert.equal(pinHostLabel("Example site", "https://example.com"), "Example site");
+  assert.equal(pinHostLabel(null, "https://www.reddit.com/r/design"), "Reddit");
+  assert.equal(pinHostLabel(null, "https://m.facebook.com/story"), "Facebook");
+  assert.equal(pinHostLabel(undefined, "https://twodb.unpatch.io"), "Unpatch");
+  assert.equal(pinHostLabel(null, "https://www.bbc.co.uk/news"), "Bbc");
+  assert.equal(pinHostLabel(null, null), "Media");
 });

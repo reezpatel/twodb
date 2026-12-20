@@ -67,6 +67,10 @@ export const touchSubtree = (sql: Db, workspaceId: string, rootId: string): Effe
 
 // --- change feed ------------------------------------------------------------------
 
+/** Current server revision for snapshots and change-feed clients. */
+export const syncRevision = (sql: Db): Effect.Effect<number, SqlError> =>
+  Effect.map(sql<{ rev: number | null }>`select last_value::bigint as rev from inkeep_sync_rev_seq`, (rows) => Number(rows[0]?.rev ?? 0));
+
 /** Everything with `rev > since` for this workspace; items inside Deleted report `deleted: true`. */
 export const listChanges = (sql: Db, scope: Scope, since: number): Effect.Effect<SyncChanges, SqlError> =>
   Effect.gen(function* () {

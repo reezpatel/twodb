@@ -12,6 +12,8 @@ import type { InkeepConsoleBoard, InkeepConsoleView } from "./types";
 
 export interface InkeepConsoleSidebarProps {
   boards: InkeepConsoleBoard[];
+  /** Product logo for the Inkeep sidebar. */
+  logo?: React.ReactNode;
   view: InkeepConsoleView;
   boardsLoading?: boolean;
   boardsError?: string | null;
@@ -27,6 +29,7 @@ export interface InkeepConsoleSidebarProps {
 /** Grouped primary destinations, boards, and a bottom-anchored Settings destination. */
 function InkeepConsoleSidebar({
   boards,
+  logo,
   view,
   boardsLoading,
   boardsError,
@@ -47,6 +50,7 @@ function InkeepConsoleSidebar({
       open={open}
       onOpenChange={onOpenChange}
       title="Inkeep"
+      logo={logo}
       actions={[
         ...(onCollapse ? [{ id: "collapse", label: "Hide sidebar", icon: <PanelLeftClose />, onClick: onCollapse }] : []),
         { id: "new-board", label: "New board", icon: <Plus />, onClick: onCreateBoard },
@@ -86,22 +90,32 @@ export interface InkeepConsoleToolbarProps {
   actionIcon?: React.ReactNode;
   actions?: React.ReactNode;
   onOpenSidebar?: () => void;
+  titleSize?: "default" | "mobile";
+  /** Additional toolbar content when no navigation control is shown. */
+  leading?: React.ReactNode;
   className?: string;
 }
 
-function InkeepConsoleToolbar({ title, subtitle, actionLabel, onAction, actionIcon = <Plus />, actions, onOpenSidebar, className }: InkeepConsoleToolbarProps) {
+function InkeepConsoleToolbar({
+  title,
+  subtitle,
+  actionLabel,
+  onAction,
+  actionIcon = <Plus />,
+  actions,
+  leading,
+  titleSize,
+  className,
+}: InkeepConsoleToolbarProps) {
   return (
     <PageToolbar
+      size="sm"
+      bordered={false}
       className={className}
+      titleSize={titleSize}
       title={title}
       subtitle={subtitle}
-      leading={
-        onOpenSidebar ? (
-          <IconButton label="Show sidebar" size="md" onClick={onOpenSidebar}>
-            <PanelLeftClose className="rotate-180" />
-          </IconButton>
-        ) : undefined
-      }
+      leading={leading}
       actions={
         actions ??
         (actionLabel && onAction ? (
@@ -121,12 +135,30 @@ export interface InkeepConsoleShellProps extends InkeepConsoleSidebarProps {
   actionLabel?: string;
   onAction?: () => void;
   toolbarActions?: React.ReactNode;
+  /** Additional toolbar content when no navigation control is shown. */
+  toolbarLeading?: React.ReactNode;
+  /** Add a pin's title to the collection breadcrumb. */
+  detailTitle?: string | null;
+  /** Match mobile list-item typography without changing desktop. */
+  mobile?: boolean;
   children: React.ReactNode;
   className?: string;
 }
 
 /** Decode-style docked/sheet navigation with a persisted desktop preference. */
-function InkeepConsoleShell({ title, subtitle, actionLabel, onAction, toolbarActions, children, className, ...sidebar }: InkeepConsoleShellProps) {
+function InkeepConsoleShell({
+  title,
+  subtitle,
+  actionLabel,
+  onAction,
+  toolbarActions,
+  toolbarLeading,
+  detailTitle,
+  mobile = false,
+  children,
+  className,
+  ...sidebar
+}: InkeepConsoleShellProps) {
   const isLarge = useLargeViewport();
   const [dockedOpen, setDockedOpen] = React.useState(() => {
     try {
@@ -156,14 +188,15 @@ function InkeepConsoleShell({ title, subtitle, actionLabel, onAction, toolbarAct
       <Breadcrumb
         items={[
           { label: "All pins", onClick: () => navigate({ kind: "all" }) },
-          ...(sidebar.view.kind === "board" ? [{ label: typeof title === "string" ? title : "Board" }] : []),
+          ...(sidebar.view.kind === "board" && !(detailTitle && title === "Pin details") ? [{ label: typeof title === "string" ? title : "Board" }] : []),
+          ...(detailTitle ? [{ label: detailTitle }] : []),
         ]}
       />
     ) : (
       title
     );
   return (
-    <PluginSurface className={cn("relative flex min-h-0", className)}>
+    <PluginSurface className={cn("relative flex h-full min-h-0", className)}>
       {isLarge || open ? (
         <InkeepConsoleSidebar
           {...sidebar}
@@ -178,11 +211,24 @@ function InkeepConsoleShell({ title, subtitle, actionLabel, onAction, toolbarAct
       <main className="inkeep-scroll flex min-w-0 flex-1 flex-col overflow-y-auto">
         <InkeepConsoleToolbar
           title={breadcrumbTitle}
+          titleSize={mobile ? "mobile" : "default"}
           subtitle={sidebar.view.kind === "board" || sidebar.view.kind === "all" ? undefined : subtitle}
           actionLabel={actionLabel === "Add pin" ? undefined : actionLabel}
           onAction={onAction}
           actions={toolbarActions}
           onOpenSidebar={!open ? () => setOpen(true) : undefined}
+          leading={
+            !open ? (
+              <div className="flex items-center gap-1">
+                <IconButton label="Show sidebar" size="md" onClick={() => setOpen(true)}>
+                  <PanelLeftClose className="rotate-180" />
+                </IconButton>
+                {toolbarLeading}
+              </div>
+            ) : (
+              toolbarLeading
+            )
+          }
         />
         {actionLabel === "Add pin" && onAction ? (
           <div className="pointer-events-none absolute right-6 bottom-6 z-30">

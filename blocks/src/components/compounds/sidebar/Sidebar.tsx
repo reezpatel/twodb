@@ -8,6 +8,8 @@ import { SidebarTabs } from "./SidebarTabs";
 
 export interface SidebarProps extends Omit<ComponentProps<typeof SidePanel>, "title" | "children" | "side" | "onSelect">, SidebarStatusProps {
   title: string;
+  /** Optional product logo displayed before the title. */
+  logo?: ReactNode;
   actions?: SidebarAction[];
   tabs?: SidebarTab[];
   activeTab?: string;
@@ -34,6 +36,7 @@ export interface SidebarProps extends Omit<ComponentProps<typeof SidePanel>, "ti
  */
 function Sidebar({
   title,
+  logo,
   actions,
   tabs,
   activeTab,
@@ -73,7 +76,7 @@ function Sidebar({
       {...panelProps}
     >
       <div className="flex h-full min-h-0 w-full flex-col p-3">
-        {title ? <SidebarHeader title={title} actions={actions} /> : null}
+        {title ? <SidebarHeader title={title} logo={logo} actions={actions} /> : null}
         {tabs?.length && activeTab !== undefined ? (
           <SidebarTabs tabs={tabs} value={activeTab} onChange={onTabChange ?? (() => undefined)} iconOnly={iconOnlyTabs} />
         ) : null}

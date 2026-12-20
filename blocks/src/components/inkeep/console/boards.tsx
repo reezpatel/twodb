@@ -1,4 +1,5 @@
 import { Button } from "../../design-elements/atoms/button/button";
+import { Hash } from "lucide-react";
 import { FilterChipBar } from "../../ui/filter-chips/filter-chips";
 import type { PinCardData } from "../pin-card";
 import { PinWorkspace } from "../pin-workspace";
@@ -22,7 +23,13 @@ function InkeepConsoleTagFilterBar({ tags, activeTag, onSelect, loading, error }
       </div>
     );
   if (tags.length === 0) return null;
-  return <FilterChipBar options={tags.map((tag) => ({ value: tag.tag, label: `#${tag.tag}`, count: tag.count }))} value={activeTag} onChange={onSelect} />;
+  return (
+    <FilterChipBar
+      options={tags.slice(0, 10).map((tag) => ({ value: tag.tag, label: tag.tag.replace(/^#/, ""), icon: <Hash /> }))}
+      value={activeTag}
+      onChange={onSelect}
+    />
+  );
 }
 
 export interface InkeepConsoleBoardsScreenProps {
@@ -41,6 +48,7 @@ export interface InkeepConsoleBoardsScreenProps {
   tagsError?: string | null;
   loading?: boolean;
   error?: string | null;
+  onRetry?: () => void;
   onOpenPin: (id: string) => void;
   onEditPin: (id: string) => void;
   onRefreshPin?: (id: string) => void;
@@ -66,6 +74,7 @@ function InkeepConsoleBoardsScreen({
   tagsError,
   loading,
   error,
+  onRetry,
   onOpenPin,
   onEditPin,
   onRefreshPin,
@@ -86,6 +95,7 @@ function InkeepConsoleBoardsScreen({
       onClosePin={onClosePin}
       loading={loading}
       error={error}
+      onRetry={onRetry}
       filters={<InkeepConsoleTagFilterBar tags={tags} activeTag={activeTag} onSelect={onSelectTag} loading={tagsLoading} error={tagsError} />}
       emptyTitle={
         activeTag

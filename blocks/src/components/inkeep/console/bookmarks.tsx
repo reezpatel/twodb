@@ -1,10 +1,13 @@
-import { Bookmark as BookmarkIcon, FolderOpen } from "lucide-react";
+import { Bookmark as BookmarkIcon } from "lucide-react";
 import { Button } from "../../design-elements/atoms/button/button";
 import { EmptyState } from "../../ui/empty-state/empty-state";
 import { BookmarkRow } from "../bookmark-row";
 import { FolderTreePanel } from "../folder-tree";
 import type { FolderSelection } from "../folder-tree";
 import type { InkeepConsoleBookmark, InkeepConsoleFolderTreeState } from "./types";
+import { InkeepBookmarkMobileList } from "../bookmark-directory";
+import { useLargeViewport } from "../../appshell/use-large-viewport";
+import type { FolderTreeNode } from "../folder-tree";
 
 export interface InkeepConsoleFolderRailProps extends InkeepConsoleFolderTreeState {
   selection: FolderSelection;
@@ -99,9 +102,11 @@ export interface InkeepConsoleBookmarksScreenProps extends InkeepConsoleBookmark
   onCreateFolder: (name: string, parentId: string | null) => Promise<unknown>;
   onRenameFolder: (id: string, name: string) => Promise<unknown>;
   onDeleteFolder: (id: string, name: string) => void;
+  onRequestAddFolder?: () => void;
+  onRequestRenameFolder?: (id: string, name: string) => void;
 }
 
-/** All bookmarks, Unfiled, or any nested folder selection. */
+/** Desktop tree or a mobile directory of immediate-child folders and bookmarks. */
 function InkeepConsoleBookmarksScreen({
   bookmarks,
   loading,
@@ -116,7 +121,30 @@ function InkeepConsoleBookmarksScreen({
   onCreateFolder,
   onRenameFolder,
   onDeleteFolder,
+  onRequestAddFolder,
+  onRequestRenameFolder,
 }: InkeepConsoleBookmarksScreenProps) {
+  const isLarge = useLargeViewport();
+  if (!isLarge) {
+    const visibleFolders = selection === "unfiled" ? [] : findFolders(folders.tree, selection);
+    const breadcrumb = folderBreadcrumb(folders.tree, selection, onSelectFolder);
+    return (
+      <InkeepBookmarkMobileList
+        folders={visibleFolders}
+        bookmarks={bookmarks.filter((bookmark) => selection === "unfiled" || (bookmark.folderId ?? null) === (selection === "all" ? null : selection))}
+        loading={loading || folders.loading}
+        error={error ?? folders.error}
+        breadcrumb={breadcrumb}
+        onOpenFolder={onSelectFolder}
+        onAddFolder={onRequestAddFolder ?? (() => void onCreateFolder("New folder", selection === "all" || selection === "unfiled" ? null : selection))}
+        onRenameFolder={onRequestRenameFolder ?? ((id, name) => void onRenameFolder(id, name))}
+        onDeleteFolder={onDeleteFolder}
+        onEditBookmark={onEdit}
+        onDeleteBookmark={onDelete}
+        onAddBookmark={onAdd}
+      />
+    );
+  }
   return (
     <div className="flex h-full min-h-0 flex-1" data-folder-name={folderName}>
       <InkeepConsoleFolderRail
@@ -128,16 +156,41 @@ function InkeepConsoleBookmarksScreen({
         onDelete={onDeleteFolder}
       />
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto p-4">
-        {selection !== "all" && selection !== "unfiled" ? (
-          <div className="mb-3 flex items-center gap-1.5 text-xs text-ink-muted sm:hidden">
-            <FolderOpen className="size-3.5" />
-            {folderName ?? "Folder"}
-          </div>
-        ) : null}
         <InkeepConsoleBookmarksList bookmarks={bookmarks} loading={loading} error={error} onEdit={onEdit} onDelete={onDelete} onAdd={onAdd} />
       </div>
     </div>
   );
+}
+
+function findFolders(tree: FolderTreeNode[], selection: string): FolderTreeNode[] {
+  if (selection === "all") return tree;
+  for (const folder of tree) {
+    if (folder.id === selection) return folder.children;
+    const nested = findFolders(folder.children, selection);
+    if (nested.length || folder.children.some((child) => child.id === selection)) return nested;
+  }
+  return [];
+}
+
+function folderBreadcrumb(tree: FolderTreeNode[], selection: string, onSelect: (selection: string) => void) {
+  const path: FolderTreeNode[] = [];
+  const find = (nodes: FolderTreeNode[], trail: FolderTreeNode[]): boolean => {
+    for (const node of nodes) {
+      if (node.id === selection) {
+        path.push(...trail, node);
+        return true;
+      }
+      if (find(node.children, [...trail, node])) return true;
+    }
+    return false;
+  };
+  if (selection !== "all" && selection !== "unfiled") find(tree, []);
+  return [
+    { label: "All bookmarks", onClick: () => onSelect("all") },
+    ...(selection === "unfiled"
+      ? [{ label: "Unfiled" }]
+      : path.map((folder, index) => ({ label: folder.name, ...(index < path.length - 1 ? { onClick: () => onSelect(folder.id) } : {}) }))),
+  ];
 }
 
 export { InkeepConsoleBookmarksList, InkeepConsoleBookmarksScreen, InkeepConsoleFolderRail };

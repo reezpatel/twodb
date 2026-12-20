@@ -49,6 +49,8 @@ export interface MobileAppShellProps {
   signedOut?: ReactNode;
   toasts?: MobileAppToast[];
   onDismissToast?: (id: MobileAppToast["id"]) => void;
+  /** Optional app-level navigation. Inkeep supplies its own plugin sidebar and toolbar. */
+  chrome?: "navigation" | "content";
   overlay?: ReactNode;
   className?: string;
 }
@@ -69,6 +71,7 @@ export function MobileAppShell({
   signedOut,
   toasts = [],
   onDismissToast,
+  chrome = "navigation",
   overlay,
   className,
 }: MobileAppShellProps) {
@@ -81,6 +84,13 @@ export function MobileAppShell({
         </div>
       ) : signedOut ? (
         <div className="min-h-0 flex-1 overflow-y-auto">{signedOut}</div>
+      ) : chrome === "content" ? (
+        <>
+          {headerAction ? (
+            <div className="pointer-events-none absolute inset-x-0 bottom-6 z-40 flex justify-end px-5 [&_button]:pointer-events-auto">{headerAction}</div>
+          ) : null}
+          <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</main>
+        </>
       ) : (
         <>
           <PageToolbar
@@ -112,7 +122,7 @@ export function MobileAppShell({
                     onClick={() => onNavigate(item.id)}
                     className={cn(
                       "relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-base transition-colors",
-                      selected ? "text-ink" : "text-ink-muted active:text-ink",
+                      selected ? "text-ink" : "text-ink-muted active:bg-stone active:text-ink",
                     )}
                   >
                     <span className="relative [&_svg]:size-5 [&_svg]:stroke-[1.5]">
@@ -170,14 +180,25 @@ export interface MobileAppSplashProps {
   appName: ReactNode;
   description?: ReactNode;
   icon?: ReactNode;
+  iconVariant?: "badge" | "image";
   loadingLabel?: ReactNode;
 }
 
 /** Branded startup screen while the host restores its session and initial data. */
-export function MobileAppSplash({ appName, description, icon, loadingLabel = "Opening your workspace…" }: MobileAppSplashProps) {
+export function MobileAppSplash({ appName, description, icon, iconVariant = "badge", loadingLabel = "Opening your workspace…" }: MobileAppSplashProps) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-5 bg-paper px-8 text-center">
-      {icon ? <div className="flex size-12 items-center justify-center rounded-xl bg-ink text-paper [&_svg]:size-6">{icon}</div> : null}
+      {icon ? (
+        <div
+          className={
+            iconVariant === "image"
+              ? "flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl [&_img]:size-full [&_img]:object-cover"
+              : "flex size-12 shrink-0 items-center justify-center rounded-xl bg-ink text-paper [&_svg]:size-6"
+          }
+        >
+          {icon}
+        </div>
+      ) : null}
       <div>
         <Text as="h1" variant="base" weight="medium">
           {appName}
@@ -200,6 +221,7 @@ export interface MobileAppLoginProps {
   appName: ReactNode;
   description?: ReactNode;
   icon?: ReactNode;
+  iconVariant?: "badge" | "image";
   value: string;
   onValueChange: (value: string) => void;
   onSubmit: () => void;
@@ -216,6 +238,7 @@ export function MobileAppLogin({
   appName,
   description,
   icon,
+  iconVariant = "badge",
   value,
   onValueChange,
   onSubmit,
@@ -228,7 +251,17 @@ export function MobileAppLogin({
 }: MobileAppLoginProps) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-6 overflow-y-auto bg-paper px-8 py-8 text-center">
-      {icon ? <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-ink text-paper [&_svg]:size-6">{icon}</div> : null}
+      {icon ? (
+        <div
+          className={
+            iconVariant === "image"
+              ? "flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl [&_img]:size-full [&_img]:object-cover"
+              : "flex size-12 shrink-0 items-center justify-center rounded-xl bg-ink text-paper [&_svg]:size-6"
+          }
+        >
+          {icon}
+        </div>
+      ) : null}
       <div>
         <Text as="h1" variant="base" weight="medium">
           {appName}

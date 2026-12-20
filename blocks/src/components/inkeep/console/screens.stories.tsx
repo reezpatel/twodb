@@ -84,6 +84,8 @@ function ConsoleHarness({ initialView = { kind: "all" }, ...overrides }: Partial
   const [bookmarkSelection, setBookmarkSelection] = React.useState<import("../folder-tree").FolderSelection>(overrides.bookmarkSelection ?? "all");
   const [selected, setSelected] = React.useState<readonly string[]>(overrides.deletedSelectedIds ?? []);
   const [boardDraft, setBoardDraft] = React.useState({ name: "", description: "" });
+  const [createFolderDraft, setCreateFolderDraft] = React.useState({ name: "", parentId: null as string | null });
+  const [renameFolderDraft, setRenameFolderDraft] = React.useState({ id: "", name: "" });
   const [pinForm, setPinForm] = React.useState(overrides.pinForm ?? { ...inkeepConsoleEmptyPinForm, boardId: inkeepConsoleBoards[0]!.id });
   const [bookmarkDraft, setBookmarkDraft] = React.useState(overrides.bookmarkDraft ?? inkeepConsoleEmptyBookmarkDraft);
   const [description, setDescription] = React.useState(overrides.editBookmarkDescription ?? "");
@@ -121,6 +123,10 @@ function ConsoleHarness({ initialView = { kind: "all" }, ...overrides }: Partial
       window.history.pushState({}, "", url);
     },
     createBoardDraft: boardDraft,
+    createFolderDraft,
+    renameFolderDraft,
+    onCreateFolderDraftChange: setCreateFolderDraft,
+    onRenameFolderDraftChange: setRenameFolderDraft,
     pinForm,
     bookmarkDraft,
     editBookmarkDescription: description,
@@ -149,7 +155,7 @@ function ConsoleHarness({ initialView = { kind: "all" }, ...overrides }: Partial
 /** One interactive story with representative destinations and states. */
 export const Screens: Story = {
   render: () => (
-    <div className="grid gap-8 bg-paper-grid p-6">
+    <div className="grid gap-8 bg-paper p-6 font-sans text-ink">
       <section className="grid gap-2">
         <h2 className="text-sm font-medium text-ink">All pins · interactive playground</h2>
         <div className="h-[700px] overflow-hidden border border-outline">

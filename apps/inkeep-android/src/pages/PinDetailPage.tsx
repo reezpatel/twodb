@@ -7,7 +7,7 @@ import type { Pin } from "../lib/types";
 import { useApp } from "../state/AppProvider";
 import { pinSlides } from "../hooks/useInkeep";
 
-export function PinDetailPage({ pinId }: { pinId: string }) {
+export function PinDetailPage({ pinId, onTitleChange }: { pinId: string; onTitleChange?: (title: string) => void }) {
   const { toast, back, replace, resolvePinBoard, bumpData } = useApp();
   const [pin, setPin] = useState<Pin | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,13 +31,14 @@ export function PinDetailPage({ pinId }: { pinId: string }) {
         setTags(next.tags.join(", "));
       }
       resolvePinBoard(next.boardId);
+      onTitleChange?.(next.title ?? next.url ?? "Untitled pin");
     } catch (cause) {
       setPin(null);
       setError(cause instanceof Error ? cause.message : "Could not load this pin");
     } finally {
       setLoading(false);
     }
-  }, [pinId, resolvePinBoard, editing]);
+  }, [pinId, resolvePinBoard, editing, onTitleChange]);
 
   useEffect(() => {
     void load();

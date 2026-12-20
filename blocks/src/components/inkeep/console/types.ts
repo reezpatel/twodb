@@ -108,6 +108,8 @@ export type InkeepConsolePurgeConfirmation = "selected" | "all" | null;
 
 export interface InkeepConsoleDialogState {
   createBoard: boolean;
+  createFolder: boolean;
+  renameFolder: { id: string; name: string } | null;
   addPin: boolean;
   editPinId: string | null;
   addBookmark: boolean;
@@ -120,6 +122,8 @@ export interface InkeepConsoleDialogState {
 
 export const inkeepConsoleClosedDialogs: InkeepConsoleDialogState = {
   createBoard: false,
+  createFolder: false,
+  renameFolder: null,
   addPin: false,
   editPinId: null,
   addBookmark: false,

@@ -5,7 +5,7 @@ import type { Board, Pin } from "../lib/types";
 import { useApp } from "../state/AppProvider";
 
 export function useBoards() {
-  const { dataVersion } = useApp();
+  const { booted, session, dataVersion } = useApp();
   const [boards, setBoards] = useState<Board[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -23,8 +23,9 @@ export function useBoards() {
   }, []);
 
   useEffect(() => {
+    if (!booted || !session) return;
     void refresh();
-  }, [refresh, dataVersion]);
+  }, [refresh, booted, session, dataVersion]);
 
   const create = useCallback(async (name: string, description?: string) => {
     const b = await api.createBoard({ name, description });
@@ -46,7 +47,7 @@ export function useBoards() {
 }
 
 export function usePins(boardId?: string, tag?: string) {
-  const { dataVersion } = useApp();
+  const { booted, session, dataVersion } = useApp();
   const [pins, setPins] = useState<Pin[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -65,8 +66,10 @@ export function usePins(boardId?: string, tag?: string) {
 
   useEffect(() => {
     setPins(null);
+    setError(null);
+    if (!booted || !session) return;
     void refresh();
-  }, [refresh, dataVersion]);
+  }, [refresh, booted, session, dataVersion]);
 
   const create = useCallback(async (input: Parameters<typeof api.createPin>[0]) => {
     const p = await api.createPin(input);
@@ -89,14 +92,14 @@ export function usePins(boardId?: string, tag?: string) {
 }
 
 export function useTags() {
-  const { dataVersion } = useApp();
+  const { booted, session, dataVersion } = useApp();
   const [tags, setTags] = useState<{ tag: string; count: number }[]>([]);
   useEffect(() => {
     api
       .listTags()
       .then(setTags)
       .catch(() => setTags([]));
-  }, [dataVersion]);
+  }, [booted, session, dataVersion]);
   return tags;
 }
 
@@ -121,7 +124,9 @@ export function usePinArt(pin: Pin, kind: "image" | "media" | "favicon"): string
  */
 export function pinSlides(pin: Pin): MediaCarouselItem[] {
   const slides: MediaCarouselItem[] = (pin.assets ?? []).flatMap((a) =>
-    a.url ? [{ id: a.id, kind: a.kind, src: a.url, alt: pin.title ?? "pin media", fileName: a.fileName ?? undefined, size: a.size }] : [],
+    a.url
+      ? [{ id: a.id, kind: a.kind, src: a.url, alt: pin.title ?? "pin media", fileName: a.fileName ?? undefined, size: a.size, contentType: a.contentType }]
+      : [],
   );
   if (slides.length === 0 && pin.mediaUrl) {
     const kind = pin.mediaContentType?.startsWith("video/") ? "video" : "image";

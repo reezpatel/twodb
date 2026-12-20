@@ -1,80 +1,15 @@
-// Bookmark sync with the server's change feed. Same contract as the extension (`RemoteApi`):
-// pull `sync.changes { since }` into local state; push local edits as idempotent ops with
-// client-generated ids and per-op error reporting. The cursor is the server `rev` after a pull.
+// Android renders an authoritative workspace snapshot. Browser-extension incremental sync stays
+// separate; Android mutations still use idempotent sync.push and then refresh the snapshot.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { load } from "@tauri-apps/plugin-store";
 import { api, ApiError, newId } from "../lib/client";
-import type { BookmarkChange, FolderChange, PushOp } from "../lib/types";
+import type { BookmarkStateBookmark, BookmarkStateFolder, PushOp } from "../lib/types";
 import { useApp } from "../state/AppProvider";
 
-const STORE = "sync.json";
-const CURSOR_KEY = "since";
-
-/**
- * Local rows carry the server `rev` + `position` from the change feed (BookmarkChange/FolderChange),
- * which the plain Bookmark/BookmarkFolder DTOs omit. Everything the UI needs is here.
- */
-export interface LocalBookmark {
-  id: string;
-  folderId: string | null;
-  url: string;
-  title: string | null;
-  description: string | null;
-  hasFavicon: boolean;
-  createdBy: string | null;
-  createdAt: string;
-  position: number;
-  rev: number;
-  deleted: boolean;
-}
-export interface LocalFolder {
-  id: string;
-  name: string;
-  parentId: string | null;
-  position: number;
-  bookmarkCount: number;
-  systemKind: string | null;
-  createdBy: string | null;
-  createdAt: string;
-  rev: number;
-  deleted: boolean;
-}
-
-const SORT = (a: { position: number }, b: { position: number }) => a.position - b.position;
-
-/** Feed rows → local rows (fields missing on the feed get neutral defaults). */
-function toLocalFolder(c: FolderChange): LocalFolder {
-  return {
-    id: c.id,
-    name: c.name,
-    parentId: c.parentId,
-    position: c.position,
-    bookmarkCount: 0,
-    systemKind: null,
-    createdBy: null,
-    createdAt: "",
-    rev: c.rev,
-    deleted: c.deleted,
-  };
-}
-function toLocalBookmark(c: BookmarkChange): LocalBookmark {
-  return {
-    id: c.id,
-    folderId: c.folderId,
-    url: c.url,
-    title: c.title,
-    description: null,
-    hasFavicon: false,
-    createdBy: null,
-    createdAt: "",
-    position: c.position,
-    rev: c.rev,
-    deleted: c.deleted,
-  };
-}
+export interface LocalBookmark extends BookmarkStateBookmark {}
+export interface LocalFolder extends BookmarkStateFolder {}
 
 export function useBookmarks() {
-  const { dataVersion, toast } = useApp();
+  const { booted, session, dataVersion, toast } = useApp();
   const [folders, setFolders] = useState<LocalFolder[]>([]);
   const [bookmarks, setBookmarks] = useState<LocalBookmark[]>([]);
   const [deletedFolderId, setDeletedFolderId] = useState<string | null>(null);
@@ -84,28 +19,10 @@ export function useBookmarks() {
   const pushing = useRef(false);
 
   const pull = useCallback(async () => {
-    let since = 0;
-    try {
-      const store = await load(STORE, { autoSave: false });
-      since = Number(store.get(CURSOR_KEY) ?? 0) || 0;
-    } catch {
-      since = 0;
-    }
-    const changes = await api.changes(since);
-    // Apply the feed by id: `full` replaces local state, otherwise upsert each changed row (a
-    // deleted row keeps its fields and is flagged so the Deleted view can offer restore).
-    const apply = <T extends { id: string; position: number }>(prev: T[], changed: T[], full: boolean): T[] => {
-      if (full) return [...changed].sort(SORT);
-      const next = new Map(prev.map((row) => [row.id, row]));
-      for (const row of changed) next.set(row.id, { ...(next.get(row.id) ?? {}), ...row } as T);
-      return [...next.values()].sort(SORT);
-    };
-    setFolders((prev) => apply(prev, changes.folders.map(toLocalFolder), changes.full));
-    setBookmarks((prev) => apply(prev, changes.bookmarks.map(toLocalBookmark), changes.full));
-    setDeletedFolderId(changes.deletedFolderId);
-    const store = await load(STORE, { autoSave: false });
-    store.set(CURSOR_KEY, changes.rev);
-    await store.save();
+    const state = await api.getBookmarkState();
+    setFolders(state.folders);
+    setBookmarks(state.bookmarks);
+    setDeletedFolderId(state.deletedFolderId);
   }, []);
 
   const flush = useCallback(async () => {
@@ -147,21 +64,23 @@ export function useBookmarks() {
   }, [pull]);
 
   useEffect(() => {
+    if (!booted || !session) return;
     void refresh();
-  }, [refresh, dataVersion]);
+  }, [refresh, booted, session, dataVersion]);
 
   // Re-pull when the app comes back to the foreground (the extension may have changed things).
   useEffect(() => {
     const onVis = () => {
-      if (document.visibilityState === "visible") void pull().catch(() => undefined);
+      if (booted && session && document.visibilityState === "visible") void pull().catch(() => undefined);
     };
     document.addEventListener("visibilitychange", onVis);
+    if (!booted || !session) return () => document.removeEventListener("visibilitychange", onVis);
     const t = window.setInterval(() => void pull().catch(() => undefined), 60_000);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
       window.clearInterval(t);
     };
-  }, [pull]);
+  }, [pull, booted, session]);
 
   // ---- mutations (optimistic; pushed idempotently) -------------------------------------------------
 
@@ -171,7 +90,19 @@ export function useBookmarks() {
       const position = Math.max(0, ...folders.filter((f) => f.parentId === parentId).map((f) => f.position)) + 1;
       setFolders((prev) => [
         ...prev,
-        { id, name, parentId, position, bookmarkCount: 0, systemKind: null, createdBy: null, createdAt: new Date().toISOString(), rev: 0, deleted: false },
+        {
+          id,
+          name,
+          parentId,
+          position,
+          bookmarkCount: 0,
+          folderCount: 0,
+          systemKind: null,
+          createdBy: null,
+          createdAt: new Date().toISOString(),
+          rev: 0,
+          deleted: false,
+        },
       ]);
       enqueue({ op: "createFolder", id, name, parentId, position });
       return id;
@@ -208,6 +139,7 @@ export function useBookmarks() {
           title,
           description: null,
           hasFavicon: false,
+          faviconUrl: null,
           createdBy: null,
           createdAt: new Date().toISOString(),
           position: Math.max(0, ...prev.filter((b) => b.folderId === folderId).map((b) => b.position)) + 1,

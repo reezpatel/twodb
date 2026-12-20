@@ -39,7 +39,7 @@ export const Dialogs: Story = {
     });
     const [description, setDescription] = React.useState("Patterns for calmer, more durable personal software.");
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-paper-grid p-8">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-paper p-8 font-sans text-ink">
         <Text variant="heading" weight="medium">
           Console dialogs
         </Text>

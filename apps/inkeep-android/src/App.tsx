@@ -1,15 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { BookMarked, Pin as PinIcon, Plus, Settings } from "lucide-react";
-import { MobileAppFab, MobileAppShell, MobileAppSplash, type MobileAppNavItem, type MobileAppToast } from "@twodb/blocks";
-import { diag } from "./lib/diag";
-import { DEEP_LINK_EVENT } from "./lib/auth";
-import { takeNativeLink } from "./lib/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { FormDialog, IconButton, InkeepConsoleShell, Input, MobileAppShell, MobileAppSplash, type InkeepConsoleView, type MobileAppToast } from "@twodb/blocks";
 import { useBoards } from "./hooks/useInkeep";
-import { AppProvider, useApp, type Page } from "./state/AppProvider";
-import { pinIdFromDeepLink } from "./state/deep-links";
-import { BoardsPage } from "./pages/BoardsPage";
+import { AppProvider, useApp } from "./state/AppProvider";
 import { BoardPage } from "./pages/BoardPage";
 import { PinDetailPage } from "./pages/PinDetailPage";
 import { BookmarksPage } from "./pages/BookmarksPage";
@@ -17,6 +10,10 @@ import { DeletedPage } from "./pages/DeletedPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SignInPage } from "./pages/SignInPage";
 import { ShareReceiver } from "./pages/ShareReceiver";
+import { useNativeLinks } from "./useNativeLinks";
+import logo from "./assets/inkeep.png";
+
+const inkeepLogo = <img src={logo} alt="Inkeep" />;
 
 export default function App() {
   return (
@@ -27,150 +24,175 @@ export default function App() {
 }
 
 function Shell() {
-  const { booted, session, page, navigate, back, canGoBack, toasts, dismissToast, setPendingShare } = useApp();
-  const { boards } = useBoards();
+  const { booted, session, page, navigate, back, canGoBack, toasts, dismissToast } = useApp();
+  const { boards, loading: boardsLoading, error: boardsError } = useBoards();
   const boardId = page.kind === "board" || page.kind === "pin" ? page.boardId : undefined;
   const boardName = boards?.find((board) => board.id === boardId)?.name ?? "Board";
-  const [bootUrl, setBootUrl] = useState<string | null>(null);
   const [creatingBoard, setCreatingBoard] = useState(false);
   const [addingPin, setAddingPin] = useState(false);
   const [addingBookmark, setAddingBookmark] = useState(false);
-  const [pendingPinId, setPendingPinId] = useState<string | null>(null);
+  const [pinTitle, setPinTitle] = useState<string | null>(null);
+  const handlePinTitle = useCallback((title: string) => setPinTitle(title), []);
+  useNativeLinks();
 
-  // `inkeep://capture` on cold start (SnapKeyMap "Open a link"). Only capture links are taken here:
-  // a parked `inkeep://auth` from a sign-in return belongs to the next `signIn()` call, which
-  // picks it up before opening the browser.
-  useEffect(() => {
-    void takeNativeLink("inkeep://open-pin").then((url) => {
-      if (url) setPendingPinId(pinIdFromDeepLink(url));
-    });
-    invoke<string | null>("take_deep_link", { prefix: "inkeep://capture" })
-      .then((url) => setBootUrl(url ?? null))
-      .catch(() => setBootUrl(null));
-  }, []);
-
-  // `inkeep://capture` normally goes straight to CaptureActivity (manifest), but a warm MainActivity
-  // can still receive one if Android resolves it there; route it to the same receiver. (Share-sheet
-  // items no longer come through here: ShareActivity saves them in the background via Rust.)
-  useEffect(() => {
-    const stops: Array<() => void> = [];
-    listen<string>(DEEP_LINK_EVENT, (e) => {
-      if (typeof e.payload !== "string") return;
-      if (e.payload.startsWith("inkeep://capture")) setPendingShare({ kind: "capture" });
-      const pinId = pinIdFromDeepLink(e.payload);
-      if (pinId) setPendingPinId(pinId);
-    })
-      .then((f) => stops.push(f))
-      .catch(() => undefined);
-    return () => stops.forEach((f) => f());
-  }, [setPendingShare, navigate]);
-
-  useEffect(() => {
-    if (!session || !pendingPinId) return;
-    navigate({ kind: "pin", pinId: pendingPinId });
-    setPendingPinId(null);
-  }, [session, pendingPinId, navigate]);
-
-  useEffect(() => {
-    if (!bootUrl) return;
-    const u = new URL(bootUrl);
-    if (u.host === "capture") {
-      // Legacy path: the native shortcut launches CaptureActivity directly; a cold-start deep link
-      // means SnapKeyMap used "Open a link". Hand it to the same receiver.
-      setPendingShare({ kind: "capture" });
-    }
-    setBootUrl(null);
-  }, [bootUrl, setPendingShare]);
-
-  // Dismiss page-owned dialogs when their page disappears (tab change, back, or sign-out).
-  // Opening a dialog does not change either dependency, so it cannot immediately close itself.
+  // Dismiss page-owned dialogs when their page disappears (navigation, back, or sign-out).
   useEffect(() => {
     setCreatingBoard(false);
     setAddingPin(false);
     setAddingBookmark(false);
   }, [page, session]);
 
-  const navItems = useMemo<MobileAppNavItem[]>(
-    () => [
-      { id: "boards", label: "Boards", icon: <PinIcon /> },
-      { id: "bookmarks", label: "Bookmarks", icon: <BookMarked /> },
-      { id: "settings", label: "Settings", icon: <Settings /> },
-    ],
-    [],
-  );
-
   if (!booted) {
-    void diag(`shell: waiting for boot (session=${session ? "set" : "none"})`);
     return (
       <MobileAppSplash
         appName="Inkeep"
         description="Pin boards and bookmarks from your TwoDB workspace."
-        icon={<PinIcon />}
+        icon={inkeepLogo}
+        iconVariant="image"
         loadingLabel="Opening your workspace…"
       />
     );
   }
-  void diag(`shell: booted session=${session ? "yes" : "no"}`);
 
-  const activeNavId = page.kind === "board" || page.kind === "pin" ? "boards" : page.kind;
-  const headerAction =
-    page.kind === "boards" ? (
-      <MobileAppFab label="Create new board" onClick={() => setCreatingBoard(true)}>
-        <Plus />
-      </MobileAppFab>
-    ) : page.kind === "board" ? (
-      <MobileAppFab label="Add a pin" onClick={() => setAddingPin(true)}>
-        <Plus />
-      </MobileAppFab>
-    ) : page.kind === "bookmarks" && page.folderId !== "deleted" ? (
-      <MobileAppFab label="Add a bookmark" onClick={() => setAddingBookmark(true)}>
-        <Plus />
-      </MobileAppFab>
-    ) : null;
-
+  const view: InkeepConsoleView =
+    page.kind === "board"
+      ? { kind: "board", boardId: page.boardId }
+      : page.kind === "pin"
+        ? page.boardId
+          ? { kind: "board", boardId: page.boardId }
+          : { kind: "all" }
+        : page.kind === "bookmarks"
+          ? page.folderId === "deleted"
+            ? { kind: "deleted" }
+            : { kind: "bookmarks" }
+          : page.kind === "settings"
+            ? { kind: "settings" }
+            : { kind: "all" };
+  const onSidebarNavigate = (next: InkeepConsoleView) => {
+    if (next.kind === "all") navigate({ kind: "boards" });
+    else if (next.kind === "board") navigate({ kind: "board", boardId: next.boardId });
+    else if (next.kind === "settings") navigate({ kind: "settings" });
+    else if (next.kind === "deleted") navigate({ kind: "bookmarks", folderId: "deleted" });
+    else navigate({ kind: "bookmarks" });
+  };
+  const title =
+    page.kind === "pin"
+      ? boardName
+      : page.kind === "board"
+        ? boardName
+        : page.kind === "bookmarks" && page.folderId === "deleted"
+          ? "Deleted"
+          : page.kind === "bookmarks"
+            ? "Bookmarks"
+            : page.kind === "settings"
+              ? "Settings"
+              : "All pins";
+  const onAdd =
+    page.kind === "boards" || page.kind === "board"
+      ? () => setAddingPin(true)
+      : page.kind === "bookmarks" && page.folderId !== "deleted"
+        ? () => setAddingBookmark(true)
+        : undefined;
   return (
     <MobileAppShell
-      title={
-        page.kind === "board"
-          ? boardName
-          : page.kind === "pin"
-            ? "Pin details"
-            : page.kind === "bookmarks" && page.folderId === "deleted"
-              ? "Deleted"
-              : page.kind === "bookmarks"
-                ? "Bookmarks"
-                : page.kind === "settings"
-                  ? "Settings"
-                  : "Boards"
-      }
-      navItems={navItems}
-      activeNavId={activeNavId}
-      onNavigate={(id) => navigate(navPage(id))}
-      onBack={canGoBack ? back : undefined}
-      headerAction={headerAction}
+      title={title}
+      navItems={[]}
+      activeNavId=""
+      onNavigate={() => {}}
+      chrome="content"
       signedOut={!session ? <SignInPage /> : undefined}
       toasts={toasts.map(toMobileToast)}
       onDismissToast={dismissToast}
       overlay={<ShareReceiver />}
     >
       {session ? (
-        <>
-          {page.kind === "boards" ? <BoardsPage creating={creatingBoard} onCreatingChange={setCreatingBoard} /> : null}
+        <InkeepConsoleShell
+          boards={boards ?? []}
+          logo={inkeepLogo}
+          boardsLoading={boardsLoading}
+          boardsError={boardsError}
+          view={view}
+          onNavigate={onSidebarNavigate}
+          onCreateBoard={() => setCreatingBoard(true)}
+          title={title}
+          detailTitle={page.kind === "pin" ? pinTitle : undefined}
+          mobile
+          actionLabel={onAdd && page.kind !== "bookmarks" ? "Add pin" : page.kind === "bookmarks" && page.folderId !== "deleted" ? "Add bookmark" : undefined}
+          onAction={onAdd}
+          toolbarLeading={
+            canGoBack ? (
+              <IconButton label="Back" size="md" onClick={back}>
+                <ArrowLeft />
+              </IconButton>
+            ) : null
+          }
+        >
+          {page.kind === "boards" ? <BoardPage adding={addingPin} onAddingChange={setAddingPin} /> : null}
           {page.kind === "board" ? <BoardPage key={page.boardId} boardId={page.boardId} adding={addingPin} onAddingChange={setAddingPin} /> : null}
-          {page.kind === "pin" ? <PinDetailPage key={page.pinId} pinId={page.pinId} /> : null}
+          {page.kind === "pin" ? <PinDetailPage key={page.pinId} pinId={page.pinId} onTitleChange={handlePinTitle} /> : null}
           {page.kind === "bookmarks" && page.folderId === "deleted" ? <DeletedPage /> : null}
-          {page.kind === "bookmarks" && page.folderId !== "deleted" ? <BookmarksPage adding={addingBookmark} onAddingChange={setAddingBookmark} /> : null}
+          {page.kind === "bookmarks" && page.folderId !== "deleted" ? (
+            <BookmarksPage folderId={page.folderId} adding={addingBookmark} onAddingChange={setAddingBookmark} />
+          ) : null}
           {page.kind === "settings" ? <SettingsPage /> : null}
-        </>
+          <NewBoardDialog open={creatingBoard} onOpenChange={setCreatingBoard} />
+        </InkeepConsoleShell>
       ) : null}
     </MobileAppShell>
   );
 }
 
-function navPage(id: string): Page {
-  if (id === "bookmarks") return { kind: "bookmarks" };
-  if (id === "settings") return { kind: "settings" };
-  return { kind: "boards" };
+function NewBoardDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { create } = useBoards();
+  const { navigate, toast } = useApp();
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    setName("");
+    setDescription("");
+    setError(null);
+  }, [open]);
+  const submit = async () => {
+    if (!name.trim()) return setError("Give the board a name");
+    setBusy(true);
+    setError(null);
+    try {
+      const board = await create(name.trim(), description.trim() || undefined);
+      onOpenChange(false);
+      toast("Board created", "success");
+      navigate({ kind: "board", boardId: board.id });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not create the board");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="New board"
+      description="A board groups pins you save from your phone or the extension."
+      submitLabel="Create"
+      onSubmit={() => void submit()}
+      busy={busy}
+      error={error}
+    >
+      <div className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-ink-muted">Name</span>
+          <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Reading list" autoFocus />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-ink-muted">Description (optional)</span>
+          <Input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What goes here?" />
+        </label>
+      </div>
+    </FormDialog>
+  );
 }
 
 function toMobileToast(toast: ReturnType<typeof useApp>["toasts"][number]): MobileAppToast {

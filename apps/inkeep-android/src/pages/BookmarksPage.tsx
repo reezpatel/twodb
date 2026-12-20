@@ -1,131 +1,126 @@
 import { useMemo, useState } from "react";
-import { Button, Card, CardContent, Chip, EmptyState, FormDialog, Input, Picker, PickerTrigger, Text } from "@twodb/blocks";
-import { FolderPlus, Link2, Pencil, Trash2 } from "lucide-react";
+import { FormDialog, InkeepBookmarkMobileList, Input, MenuButton, Picker, PickerTrigger } from "@twodb/blocks";
+import { Trash2 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useApp } from "../state/AppProvider";
-import { useBookmarks } from "../hooks/useBookmarks";
+import { useBookmarks, type LocalBookmark, type LocalFolder } from "../hooks/useBookmarks";
 import { RenameDialog } from "../partials/RenameDialog";
-import type { Bookmark, BookmarkFolder } from "../lib/types";
 
-type Filter = { kind: "all" } | { kind: "unfiled" } | { kind: "folder"; id: string; name: string };
-
-export function BookmarksPage({ adding, onAddingChange }: { adding: boolean; onAddingChange: (open: boolean) => void }) {
+/** URL-backed mobile directory: immediate-child folders and bookmarks in one flat row list. */
+export function BookmarksPage({ folderId, adding, onAddingChange }: { folderId?: string; adding: boolean; onAddingChange: (open: boolean) => void }) {
   const { navigate, toast } = useApp();
-  const { folders, bookmarks, loading, error, refresh, createFolder, createBookmark } = useBookmarks();
-  const [filter, setFilter] = useState<Filter>({ kind: "all" });
+  const state = useBookmarks();
+  const { folders, bookmarks } = state;
   const [addingFolder, setAddingFolder] = useState(false);
   const [folderName, setFolderName] = useState("");
   const [folderError, setFolderError] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<LocalFolder | null>(null);
+  const [editing, setEditing] = useState<LocalBookmark | null>(null);
   const [bmUrl, setBmUrl] = useState("");
   const [bmTitle, setBmTitle] = useState("");
   const [bmFolder, setBmFolder] = useState<string | null>(null);
+  const visibleFolders = folders.filter((folder) => folder.parentId === (folderId ?? null));
+  const visibleBookmarks = bookmarks.filter((bookmark) => (bookmark.folderId ?? null) === (folderId ?? null));
+  const folderOptions = folders.map((folder) => ({ id: folder.id, label: `${indent(folders, folder)}${folder.name}` }));
+  const breadcrumb = useMemo(() => {
+    const path: LocalFolder[] = [];
+    const visited = new Set<string>();
+    for (let id = folderId; id && !visited.has(id);) {
+      visited.add(id);
+      const folder = folders.find((candidate) => candidate.id === id);
+      if (!folder) break;
+      path.unshift(folder);
+      id = folder.parentId ?? undefined;
+    }
+    return [
+      { label: "Bookmarks", onClick: () => navigate({ kind: "bookmarks" }) },
+      ...path.map((folder, index) => ({
+        label: folder.name,
+        ...(index < path.length - 1 ? { onClick: () => navigate({ kind: "bookmarks", folderId: folder.id }) } : {}),
+      })),
+    ];
+  }, [folderId, folders, navigate]);
 
-  const visible = useMemo(() => {
-    if (filter.kind === "all") return bookmarks;
-    if (filter.kind === "unfiled") return bookmarks.filter((b) => !b.folderId || !folders.some((f) => f.id === b.folderId));
-    const ids = new Set([filter.id, ...descendants(folders, filter.id).map((f) => f.id)]);
-    return bookmarks.filter((b) => b.folderId && ids.has(b.folderId));
-  }, [bookmarks, folders, filter]);
-
-  const openLink = async (b: Bookmark) => {
+  const openLink = async (url: string) => {
     try {
-      await openUrl(b.url);
+      await openUrl(url);
     } catch {
       toast("No browser could open that link", "error");
     }
   };
-
   const submitFolder = () => {
     const name = folderName.trim();
-    if (!name) {
-      setFolderError("Give the folder a name");
-      return;
-    }
-    const parent = filter.kind === "folder" ? filter.id : null;
-    createFolder(name, parent);
+    if (!name) return setFolderError("Give the folder a name");
+    state.createFolder(name, folderId ?? null);
     setFolderName("");
     setFolderError(null);
     setAddingFolder(false);
   };
-
   const submitBookmark = () => {
     const url = bmUrl.trim();
     if (!/^https?:\/\/\S+$/.test(url)) return;
-    createBookmark(url, bmTitle.trim() || null, bmFolder);
+    state.createBookmark(url, bmTitle.trim() || null, bmFolder);
     setBmUrl("");
     setBmTitle("");
-    setBmFolder(null);
     onAddingChange(false);
     toast("Bookmark saved", "success");
   };
 
-  const folderOptions = folders.map((f) => ({ id: f.id, label: `${indent(folders, f)}${f.name}` }));
-
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
-        <Chip selected={filter.kind === "all"} onClick={() => setFilter({ kind: "all" })}>
-          All
-        </Chip>
-        <Chip selected={filter.kind === "unfiled"} onClick={() => setFilter({ kind: "unfiled" })}>
-          Unfiled
-        </Chip>
-        {folders.map((f) => (
-          <Chip key={f.id} selected={filter.kind === "folder" && filter.id === f.id} onClick={() => setFilter({ kind: "folder", id: f.id, name: f.name })}>
-            {f.name}
-          </Chip>
-        ))}
-        <Chip icon={<FolderPlus />} onClick={() => setAddingFolder(true)}>
-          New folder
-        </Chip>
-        <Chip icon={<Trash2 />} onClick={() => navigate({ kind: "bookmarks", folderId: "deleted" })}>
-          Deleted
-        </Chip>
-      </div>
-      <div className="relative flex flex-1 flex-col gap-2 px-4 pb-28">
-        {error ? (
-          <EmptyState
-            title="Could not load bookmarks"
-            description={error}
-            action={
-              <Button variant="secondary" size="sm" onClick={() => void refresh()}>
-                Retry
-              </Button>
-            }
+    <div className="flex min-h-0 flex-1 flex-col">
+      <InkeepBookmarkMobileList
+        folders={visibleFolders.map((folder) => ({ id: folder.id, name: folder.name, count: folder.bookmarkCount }))}
+        bookmarks={visibleBookmarks.map((bookmark) => ({ ...toRow(bookmark), folderId: bookmark.folderId }))}
+        loading={state.loading}
+        error={state.error}
+        breadcrumb={breadcrumb}
+        onOpenFolder={(id) => navigate({ kind: "bookmarks", folderId: id })}
+        onOpenBookmark={(_, url) => void openLink(url)}
+        onAddFolder={() => setAddingFolder(true)}
+        trailing={
+          <MenuButton
+            aria-label="Bookmark options"
+            items={[{ label: "Deleted bookmarks", icon: <Trash2 />, onSelect: () => navigate({ kind: "bookmarks", folderId: "deleted" }) }]}
           />
-        ) : null}
-        {loading && bookmarks.length === 0 && !error ? (
-          <div className="flex flex-col gap-2 pt-1">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-14 animate-pulse rounded-md bg-stone" />
-            ))}
-          </div>
-        ) : null}
-        {!loading && bookmarks.length === 0 && !error ? (
-          <EmptyState
-            title="No bookmarks yet"
-            description="Bookmarks you save here sync with the Inkeep browser extension."
-            action={
-              <Button size="sm" onClick={() => onAddingChange(true)}>
-                Add a bookmark
-              </Button>
-            }
-          />
-        ) : null}
-        {!loading && visible.length === 0 && bookmarks.length > 0 ? <EmptyState size="sm" title="Nothing here" /> : null}
-        {visible.map((b) => (
-          <BookmarkRow key={b.id} bookmark={b} folderName={folders.find((f) => f.id === b.folderId)?.name} onOpen={() => void openLink(b)} />
-        ))}
-      </div>
+        }
+        onRenameFolder={(id) => setRenaming(folders.find((folder) => folder.id === id) ?? null)}
+        onDeleteFolder={(id) => {
+          state.deleteFolder(id);
+          if (folderId === id) navigate({ kind: "bookmarks" });
+        }}
+        onEditBookmark={(id) => setEditing(bookmarks.find((bookmark) => bookmark.id === id) ?? null)}
+        onDeleteBookmark={state.deleteBookmark}
+        onAddBookmark={() => {
+          setBmFolder(folderId ?? null);
+          onAddingChange(true);
+        }}
+      />
 
       <FormDialog open={addingFolder} onOpenChange={setAddingFolder} title="New folder" submitLabel="Create" onSubmit={submitFolder} error={folderError}>
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-ink-muted">Name</span>
-          <Input value={folderName} onChange={(e) => setFolderName(e.target.value)} autoFocus />
+          <Input value={folderName} onChange={(event) => setFolderName(event.target.value)} autoFocus />
         </label>
-        {filter.kind === "folder" ? <Text variant="hint">Created inside “{filter.name}”.</Text> : null}
       </FormDialog>
-
+      <RenameDialog
+        open={Boolean(renaming)}
+        title="Folder name"
+        initial={renaming?.name ?? ""}
+        onOpenChange={(open) => !open && setRenaming(null)}
+        onSubmit={async (name) => {
+          if (renaming) state.renameFolder(renaming.id, name);
+        }}
+      />
+      <RenameDialog
+        open={Boolean(editing)}
+        title="Bookmark title"
+        label="Title"
+        initial={editing?.title ?? ""}
+        onOpenChange={(open) => !open && setEditing(null)}
+        onSubmit={async (title) => {
+          if (editing) state.updateBookmark(editing.id, { title: title || null });
+        }}
+      />
       <FormDialog
         open={adding}
         onOpenChange={onAddingChange}
@@ -139,7 +134,7 @@ export function BookmarksPage({ adding, onAddingChange }: { adding: boolean; onA
             <span className="text-ink-muted">URL</span>
             <Input
               value={bmUrl}
-              onChange={(e) => setBmUrl(e.target.value)}
+              onChange={(event) => setBmUrl(event.target.value)}
               placeholder="https://"
               autoCapitalize="none"
               autoCorrect="off"
@@ -149,7 +144,7 @@ export function BookmarksPage({ adding, onAddingChange }: { adding: boolean; onA
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="text-ink-muted">Title (optional)</span>
-            <Input value={bmTitle} onChange={(e) => setBmTitle(e.target.value)} />
+            <Input value={bmTitle} onChange={(event) => setBmTitle(event.target.value)} />
           </label>
           <div className="flex flex-col gap-1 text-sm">
             <span className="text-ink-muted">Folder</span>
@@ -159,8 +154,8 @@ export function BookmarksPage({ adding, onAddingChange }: { adding: boolean; onA
               options={folderOptions}
               clearLabel="Top level"
               trigger={
-                <PickerTrigger title={folderOptions.find((o) => o.id === bmFolder)?.label ?? "Top level"}>
-                  <span className="truncate">{folderOptions.find((o) => o.id === bmFolder)?.label ?? "Top level"}</span>
+                <PickerTrigger title={folderOptions.find((option) => option.id === bmFolder)?.label ?? "Top level"}>
+                  <span className="truncate">{folderOptions.find((option) => option.id === bmFolder)?.label ?? "Top level"}</span>
                 </PickerTrigger>
               }
             />
@@ -171,76 +166,30 @@ export function BookmarksPage({ adding, onAddingChange }: { adding: boolean; onA
   );
 }
 
-function BookmarkRow({ bookmark, folderName, onOpen }: { bookmark: Bookmark; folderName?: string; onOpen: () => void }) {
-  const { updateBookmark, deleteBookmark } = useBookmarks();
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState(bookmark.title ?? "");
-  return (
-    <>
-      <Card className="cursor-pointer active:bg-stone" onClick={onOpen}>
-        <CardContent className="flex items-center gap-3 p-3">
-          <Link2 className="size-4 shrink-0 text-ink-muted" />
-          <div className="min-w-0 flex-1">
-            <Text weight="medium" truncate>
-              {bookmark.title ?? hostname(bookmark.url)}
-            </Text>
-            <Text variant="hint" truncate>
-              {hostname(bookmark.url)}
-              {folderName ? ` · ${folderName}` : ""}
-            </Text>
-          </div>
-          <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
-            <Button
-              variant="ghost"
-              size="iconSm"
-              aria-label="Edit title"
-              onClick={() => {
-                setTitle(bookmark.title ?? "");
-                setEditing(true);
-              }}
-            >
-              <Pencil />
-            </Button>
-            <Button variant="ghost" size="iconSm" aria-label="Delete bookmark" onClick={() => void deleteBookmark(bookmark.id)}>
-              <Trash2 />
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-      <RenameDialog
-        open={editing}
-        title="Bookmark title"
-        initial={title}
-        label="Title"
-        onOpenChange={(o) => !o && setEditing(false)}
-        onSubmit={async (v) => updateBookmark(bookmark.id, { title: v || null })}
-      />
-    </>
-  );
+function toRow(bookmark: LocalBookmark) {
+  return {
+    id: bookmark.id,
+    title: bookmark.title ?? hostname(bookmark.url),
+    url: bookmark.url,
+    hostLabel: hostname(bookmark.url),
+    description: bookmark.description,
+  };
 }
 
-const descendants = (folders: BookmarkFolder[], id: string): BookmarkFolder[] => {
-  const out: BookmarkFolder[] = [];
-  const walk = (parent: string) => {
-    for (const f of folders.filter((x) => x.parentId === parent)) {
-      out.push(f);
-      walk(f.id);
-    }
-  };
-  walk(id);
-  return out;
-};
-
-const indent = (folders: BookmarkFolder[], f: BookmarkFolder) => {
+const indent = (folders: LocalFolder[], folder: LocalFolder) => {
   let depth = 0;
-  for (let p = f.parentId; p; p = folders.find((x) => x.id === p)?.parentId ?? null) depth++;
+  const visited = new Set<string>();
+  for (let parent = folder.parentId; parent && !visited.has(parent); parent = folders.find((candidate) => candidate.id === parent)?.parentId ?? null) {
+    visited.add(parent);
+    depth++;
+  }
   return "　".repeat(depth);
 };
 
-const hostname = (s: string) => {
+const hostname = (value: string) => {
   try {
-    return new URL(s).hostname;
+    return new URL(value).hostname.replace(/^www\./, "");
   } catch {
-    return s;
+    return value;
   }
 };

@@ -8,6 +8,7 @@ import { withAsset, withAssetOf, withAssets } from "./repository.js";
 import { withBookmarkAssetUrl, withBookmarkAssetUrls, withPinAssetUrl, withPinAssetUrls } from "./asset-urls.js";
 import { fetchMetadata, fetchMetadataOption } from "./lib/fetch.js";
 import * as sync from "./sync.js";
+import { bookmarkStateHandler } from "./bookmark-state.js";
 import { ulid } from "ulid";
 
 /** How long a presigned PUT stays valid: a multi-gigabyte file over a slow link must outlive the URL. Matches the
@@ -451,6 +452,8 @@ export const handlers = {
     ),
 
   // --- bookmarks ---------------------------------------------------------------------
+
+  "bookmarks.state": bookmarkStateHandler,
 
   "bookmarks.list": (input: unknown) =>
     safe(

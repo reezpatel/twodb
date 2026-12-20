@@ -1,20 +1,14 @@
+import { pinHostLabel } from "@twodb/blocks";
 import type { BookmarkRowData, FolderTreeNode, InkeepConsoleBookmark, MediaCarouselItem, PinCardData, PinDetailData } from "@twodb/blocks";
 import { bookmarkFaviconUrl, pinFaviconUrl, type Bookmark, type BookmarkFolder, type Pin } from "./inkeep-client";
-
-function host(raw: string | null | undefined): string {
-  if (!raw) return "media";
-  try {
-    return new URL(raw).hostname.replace(/^www\./, "");
-  } catch {
-    return raw;
-  }
-}
 
 /** A pin's media as carousel slides, in display order. A link pin shows its fetched preview image; an uploaded
  * pin shows every asset. Slides without a signed URL are skipped (never a broken slide). */
 function slidesOf(pin: Pin): MediaCarouselItem[] {
   const slides: MediaCarouselItem[] = pin.assets.flatMap((a) =>
-    a.url ? [{ id: a.id, kind: a.kind, src: a.url, alt: pin.title ?? "pin media", fileName: a.fileName ?? undefined, size: a.size }] : [],
+    a.url
+      ? [{ id: a.id, kind: a.kind, src: a.url, alt: pin.title ?? "pin media", fileName: a.fileName ?? undefined, size: a.size, contentType: a.contentType }]
+      : [],
   );
   if (slides.length === 0 && pin.imageUrl) slides.push({ id: `preview-${pin.id}`, kind: "image", src: pin.imageUrl, alt: pin.title ?? pin.url ?? "pin" });
   return slides;
@@ -22,6 +16,7 @@ function slidesOf(pin: Pin): MediaCarouselItem[] {
 
 export function toPinCard(pin: Pin): PinCardData {
   const href = pin.finalUrl ?? pin.url;
+  const addedAt = new Date(pin.createdAt);
   return {
     id: pin.id,
     title: pin.title ?? pin.url ?? "Untitled pin",
@@ -30,8 +25,9 @@ export function toPinCard(pin: Pin): PinCardData {
     tags: pin.tags,
     assets: slidesOf(pin),
     href,
-    hostLabel: pin.siteName ?? host(href),
+    hostLabel: pinHostLabel(pin.siteName, href),
     faviconSrc: pinFaviconUrl(pin),
+    addedAt: Number.isNaN(addedAt.getTime()) ? pin.createdAt : addedAt.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }),
     failed: pin.status === "error",
     failedReason: pin.fetchError,
   };
@@ -58,12 +54,20 @@ export function toPinDetail(pin: Pin): PinDetailData & { id: string } {
   };
 }
 
+function bookmarkHost(raw: string): string {
+  try {
+    return new URL(raw).hostname.replace(/^www\./, "");
+  } catch {
+    return raw;
+  }
+}
+
 export function toBookmarkRow(b: Bookmark): InkeepConsoleBookmark {
   const row: BookmarkRowData = {
     id: b.id,
     title: b.title ?? b.url,
     url: b.url,
-    hostLabel: host(b.url),
+    hostLabel: bookmarkHost(b.url),
     faviconSrc: bookmarkFaviconUrl(b),
   };
   return { ...row, description: b.description, folderId: b.folderId };

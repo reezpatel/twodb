@@ -102,14 +102,18 @@ function SidebarTreeItem({
 
 export interface SidebarHeaderProps {
   title: string;
+  logo?: ReactNode;
   actions?: SidebarAction[];
 }
 
 /** Decode-style single-line title and optional global actions. */
-function SidebarHeader({ title, actions }: SidebarHeaderProps) {
+function SidebarHeader({ title, logo, actions }: SidebarHeaderProps) {
   return (
     <header data-slot="business-sidebar-header" className="flex min-h-8 shrink-0 items-center justify-between gap-2 pb-2">
-      <span className="min-w-0 flex-1 truncate font-sans text-[13px] font-normal leading-5 text-ink">{title}</span>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        {logo ? <span className="shrink-0 [&_img]:size-6 [&_img]:rounded-md">{logo}</span> : null}
+        <span className="min-w-0 flex-1 truncate font-sans text-[13px] font-normal leading-5 text-ink">{title}</span>
+      </div>
       <SidebarActions actions={actions} />
     </header>
   );
