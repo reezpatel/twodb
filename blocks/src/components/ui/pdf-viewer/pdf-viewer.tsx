@@ -1,3 +1,4 @@
+/// <reference path="./pdf-worker-url.d.ts" />
 import * as React from "react";
 import { ChevronLeft, ChevronRight, FileWarning } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
