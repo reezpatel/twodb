@@ -73,5 +73,51 @@
       "description": "Selectable models and online runners for the settings screen.",
       "example": {}
     }
-  ]
+  ],
+  "http": {
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/zia/get",
+        "rpc": "zia.get",
+        "description": "Open the workspace's Zia chat: the single Zia session with transcript, usage and live run state.",
+        "maxBodyBytes": 65536
+      },
+      {
+        "method": "POST",
+        "path": "/zia/send",
+        "rpc": "zia.send",
+        "description": "Send a message to Zia (queued if Zia is busy).",
+        "maxBodyBytes": 65536
+      },
+      {
+        "method": "POST",
+        "path": "/zia/stop",
+        "rpc": "zia.stop",
+        "description": "Stop Zia's current run.",
+        "maxBodyBytes": 65536
+      },
+      {
+        "method": "POST",
+        "path": "/settings/get",
+        "rpc": "settings.get",
+        "description": "Zia's configuration: instruction, model, runner, working directory.",
+        "maxBodyBytes": 65536
+      },
+      {
+        "method": "POST",
+        "path": "/settings/set",
+        "rpc": "settings.set",
+        "description": "Update Zia's configuration.",
+        "maxBodyBytes": 65536
+      },
+      {
+        "method": "POST",
+        "path": "/options/get",
+        "rpc": "options.get",
+        "description": "Selectable models and online runners.",
+        "maxBodyBytes": 65536
+      }
+    ]
+  }
 }

@@ -1,6 +1,7 @@
-// Gateway client for the MemBrain plugin's RPC: `<console>/api/plugins/membrain/<method>` with the API
-// key as a Bearer token. A 401/403 means the key was revoked: the session is cleared and the app
-// returns to sign-in. Types mirror plugins/membrain/src/ui/client.ts.
+// Gateway client for the MemBrain plugin: `<console>/apps/membrain/<path>` with the API key as a Bearer
+// token. These are the plugin's declared HTTP routes (plugin.json `http.routes`, each mapped to an RPC).
+// A 401/403 means the key was revoked: the session is cleared and the app returns to sign-in. Types
+// mirror plugins/membrain/src/ui/client.ts.
 import { fetch } from "@tauri-apps/plugin-http";
 import type { Session } from "./types";
 
@@ -48,10 +49,10 @@ export function setTransport(next: Transport | null) {
   transport = next;
 }
 
-async function call<T>(method: string, payload: unknown = {}): Promise<T> {
+async function call<T>(path: string, payload: unknown = {}): Promise<T> {
   if (!transport) throw new ApiError(0, "Sign in first");
   const { session, onUnauthorized } = transport;
-  const res = await fetch(`${session.base}/api/plugins/membrain/${method}`, {
+  const res = await fetch(`${session.base}/apps/membrain/${path}`, {
     method: "POST",
     headers: { authorization: `Bearer ${session.apiKey}`, "content-type": "application/json" },
     body: JSON.stringify(payload),
@@ -67,7 +68,7 @@ async function call<T>(method: string, payload: unknown = {}): Promise<T> {
 }
 
 export const api = {
-  open: () => call<ZiaSession>("zia.get"),
-  send: (message: string) => call<unknown>("zia.send", { message }),
-  stop: () => call<unknown>("zia.stop"),
+  open: () => call<ZiaSession>("zia/get"),
+  send: (message: string) => call<unknown>("zia/send", { message }),
+  stop: () => call<unknown>("zia/stop"),
 };
