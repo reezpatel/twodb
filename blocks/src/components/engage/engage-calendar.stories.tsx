@@ -1,0 +1,31 @@
+import * as React from "react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { ACCOUNTS, CALENDARS, EVENTS } from "./engage-mock";
+import { ENGAGE_NOW } from "./engage-format";
+import { AgendaList } from "./calendar/agenda-list";
+import { CalendarSources } from "./calendar/calendar-sources";
+import { CalendarToolbar, type CalendarView } from "./calendar/calendar-toolbar";
+import { EventPill } from "./calendar/event-pill";
+import { EventSheet } from "./calendar/event-sheet";
+import { MonthGrid } from "./calendar/month-grid";
+import { TimeGrid } from "./calendar/time-grid";
+import type { EngageEvent } from "./engage-types";
+
+const meta = { title: "Engage/Calendar", parameters: { layout: "padded" } } satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+const frame = "h-[640px] overflow-hidden rounded-[10px] border border-outline bg-paper";
+
+export const Month: Story = { render: () => <div className={frame}><MonthGrid year={2025} month={4} events={EVENTS} calendars={CALENDARS} selectedDate="2025-05-03" /></div> };
+export const MonthDots: Story = { render: () => <div className={`${frame} max-w-sm`}><MonthGrid year={2025} month={4} events={EVENTS} calendars={CALENDARS} density="dots" /></div> };
+export const Week: Story = { render: () => <div className={frame}><TimeGrid date="2025-05-03" mode="week" events={EVENTS} calendars={CALENDARS} /></div> };
+export const Day: Story = { render: () => <div className={`${frame} max-w-xl`}><TimeGrid date="2025-05-03" mode="day" events={EVENTS} calendars={CALENDARS} /></div> };
+export const Agenda: Story = { render: () => <div className={`${frame} max-w-md overflow-y-auto`}><AgendaList events={EVENTS} calendars={CALENDARS} selectedId="e2" /></div> };
+export const AgendaEmpty: Story = { render: () => <div className={`${frame} max-w-md`}><AgendaList events={[]} calendars={CALENDARS} /></div> };
+export const Toolbar: Story = { render: () => { const [v, setV] = React.useState<CalendarView>("week"); return <CalendarToolbar label="May 2025" view={v} onView={setV} />; } };
+export const Sources: Story = { render: () => { const [c, setC] = React.useState(CALENDARS); return <div className="max-w-xs"><CalendarSources calendars={c} accounts={ACCOUNTS} onToggle={(id, vis) => setC(c.map((x) => (x.id === id ? { ...x, visible: vis } : x)))} /></div>; } };
+export const Pills: Story = { render: () => <div className="grid max-w-xs gap-2">{EVENTS.slice(0, 5).map((e) => <EventPill key={e.id} event={e} size="md" showTime tone={CALENDARS.find((c) => c.id === e.calendarId)?.tone} />)}</div> };
+export const SheetView: Story = { render: () => <div className="h-[560px] max-w-md overflow-hidden rounded-[10px] border border-outline"><EventSheet mode="view" event={EVENTS[1]!} calendars={CALENDARS} /></div> };
+export const SheetViewReadOnlyInvite: Story = { render: () => <div className="h-[560px] max-w-md overflow-hidden rounded-[10px] border border-outline"><EventSheet mode="view" event={EVENTS[4]!} calendars={CALENDARS} /></div> };
+export const SheetEdit: Story = { render: () => { const [e, setE] = React.useState<EngageEvent>({ ...EVENTS[2]! }); return <div className="h-[640px] max-w-md overflow-hidden rounded-[10px] border border-outline"><EventSheet mode="edit" event={e} calendars={CALENDARS} onChange={setE} /></div>; } };
+export const SheetNew: Story = { render: () => { const [e, setE] = React.useState<EngageEvent>({ id: "", calendarId: "c3", title: "", start: ENGAGE_NOW.toISOString().slice(0, 16), end: ENGAGE_NOW.toISOString().slice(0, 16), allDay: false }); return <div className="h-[640px] max-w-md overflow-hidden rounded-[10px] border border-outline"><EventSheet mode="edit" event={e} calendars={CALENDARS} onChange={setE} /></div>; } };

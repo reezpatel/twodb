@@ -542,3 +542,7 @@ export * from "./components/marketing";
 // Mermaid diagrams (flowchart / sequenceDiagram, parsed and drawn in-house — no mermaid bundle)
 export { Mermaid, type MermaidProps } from "./components/ui/mermaid/mermaid";
 export { parseMermaid, unwrapFence, MERMAID_FENCES, type MermaidDiagram, type Flowchart, type SequenceDiagram } from "./components/ui/mermaid/mermaid-parse";
+
+// Avatar + Engage (mail / calendar / contacts / SMS) design set
+export { Avatar, avatarVariants, initialsOf, type AvatarProps } from "./components/ui/avatar/avatar";
+export * from "./components/engage";
