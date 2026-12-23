@@ -40,6 +40,8 @@ pub struct NewPasskey {
 pub struct Flow {
     pub began: Instant,
     pub app: Option<App>,
+    /// To add a way to sign in, not to sign in.
+    pub link: bool,
     pub ticket: Ticket,
     pub account: Option<Account>,
     /// The workspace to open first.
@@ -76,17 +78,17 @@ fn make_room<K: Hash + Eq + Clone, V>(all: &mut HashMap<K, V>, began: impl Fn(&V
     }
 }
 pub fn ended() -> Error {
-    Error::new("page.ended", "This took too long. Go back to the app and start again.")
+    Error::new("page.ended", "This took too long. Please start again.")
 }
 
 impl SignInPage {
-    /// Gives back the id for the cookie.
-    pub fn begin(&self, app: Option<App>) -> String {
+    /// Gives back the id for the cookie. `link` is somebody who is signed in to the hub already.
+    pub fn begin(&self, app: Option<App>, link: Option<Account>) -> String {
         let id = random();
         let mut all = lock(&self.flows);
         make_room(&mut all, |f| f.began, VALID);
         let flow =
-            Flow { began: Instant::now(), app, ticket: Ticket::None, account: None, open: None, message: None, asked: None, creating: None, away: None };
+            Flow { began: Instant::now(), app, link: link.is_some(), ticket: Ticket::None, account: link, open: None, message: None, asked: None, creating: None, away: None };
         all.insert(id.clone(), flow);
         id
     }
@@ -107,6 +109,13 @@ impl SignInPage {
         make_room(&mut done, |d| d.began, CODE_VALID);
         done.insert(code, Done { began: Instant::now(), account, app, open, workspaces });
         Ok(to.into())
+    }
+    /// Ends the page of somebody who signed in without an app.
+    pub fn finish_here(&self, id: &str) -> Result<Account> {
+        let account = self.with(id, |f| f.account.clone().filter(|_| f.app.is_none() && !f.link))?;
+        let account = account.ok_or_else(|| Error::new("session.ended", "Please sign in first."))?;
+        lock(&self.flows).remove(id);
+        Ok(account)
     }
     /// For the app that knows the secret. A code works once, also if the secret is wrong.
     pub fn redeem(&self, code: &str, verifier: &str) -> Result<Done> {

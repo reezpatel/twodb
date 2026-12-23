@@ -116,6 +116,10 @@ fn login_user(c: &Connection, l: &Login) -> Result<Option<UserId>> {
     one(c, "SELECT user FROM login WHERE provider = ?1 AND subject = ?2", (&l.provider, &l.subject), |r| id(r, 0))
 }
 
+pub(crate) fn session_ended() -> Error {
+    Error::new("session.ended", "Please sign in again.")
+}
+
 impl Identity {
     /// Whether it would be the first user. An error if an account may not be created.
     fn may_sign_up(&self, c: &Connection, now: i64, login: &Login, ticket: &Ticket) -> Result<bool> {
@@ -210,7 +214,7 @@ impl Identity {
     }
     pub async fn session(&self, token: &str) -> Result<Account> {
         let found = lock(&self.0.sessions).get(&secret::hash(token)).copied().filter(|s| s.1 > self.now());
-        let (user, _) = found.ok_or_else(|| Error::new("session.ended", "Please sign in again."))?;
+        let (user, _) = found.ok_or_else(session_ended)?;
         self.tx(move |c, _| active(c, user)).await?;
         Ok(Account { user })
     }
@@ -298,6 +302,7 @@ impl Identity {
                 need_other_super_admin(c, user)?;
             }
             change_user(c, "UPDATE user SET disabled = ?2 WHERE id = ?1", user, yes)?;
+            run(c, "DELETE FROM browser WHERE user = ?1", [user.to_string()])?;
             audit(c, now, Some(by.user), if yes { "user.disabled" } else { "user.enabled" }, user)
         })
         .await?;

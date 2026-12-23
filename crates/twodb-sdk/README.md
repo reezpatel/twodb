@@ -279,6 +279,7 @@ let url = cx.files().download_link(&receipt, receipt.scan, "receipt.png").await?
 - **A file never changes.** To replace it, put a new `FileId` in the row. The old file is deleted.
 - **A file is deleted with its row**, no matter who deletes the row or why. The bytes stay in the storage for 30 days, so a backup of the database still has its files. Until then the same `FileId` can be put back in the same row, unless the row was deleted.
 - **A `FileId` works in one row and one column only.** Elsewhere it gives `file.not_yours`, also for `unfiltered`. This is why knowing an id is of no use.
+- **Synced tables need none of the methods above.** Apps send and fetch their files with the server's own `kernel.file.upload_link`, `kernel.file.finish` and `kernel.file.download_link`, with the same checks.
 - Asking for an upload link counts as a change of the row, so [checks](#checks) run.
 - Upload links work for 15 minutes, download links for 5.
 

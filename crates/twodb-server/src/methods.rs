@@ -1,5 +1,5 @@
 //! Answers the methods of `api`.
-use crate::{Server, api::*};
+use crate::{Server, api::*, rpc::{RISKY, Who}};
 use futures_util::future::BoxFuture;
 use serde_json::Value;
 use std::{collections::HashMap, future::Future, time::Duration};
@@ -10,7 +10,8 @@ use twodb_sdk::ImageSize;
 
 /// What came with a call.
 pub(crate) struct From<'a> {
-    pub key: Option<&'a str>,
+    pub who: &'a Who,
+    pub workspace: Option<WorkspaceId>,
     pub session: Option<&'a str>,
 }
 type Answer = Box<dyn for<'a> Fn(Server, From<'a>, Value) -> BoxFuture<'a, Result<Value>> + Send + Sync>;
@@ -37,12 +38,12 @@ impl Methods {
     {
         self.add::<M>(Box::new(move |s, from, params| {
             Box::pin(async move {
-                let by = s.access(from.key).await?;
+                let by = s.access(from.who, from.workspace).await?;
                 answer::<M>(f(s, by, twodb_sdk::runtime::read_params(params)?)).await
             })
         }));
     }
-    /// With an account session.
+    /// With an account session, or in the hub.
     fn session<M, R>(&mut self, f: impl Fn(Server, id::Account, M) -> R + Copy + Send + Sync + 'static)
     where
         M: Method<Contract = Contract, Error = Error>,
@@ -50,8 +51,11 @@ impl Methods {
     {
         self.add::<M>(Box::new(move |s, from, params| {
             Box::pin(async move {
-                let token = from.session.ok_or_else(|| Error::new("session.required", "Please sign in again for this."))?;
-                let by = s.0.identity.session(token).await?;
+                let by = match (from.session, from.who) {
+                    (Some(token), _) => s.0.identity.session(token).await?,
+                    (None, Who::Browser(token)) => s.0.identity.browser(token).await?,
+                    _ => return Err(Error::new("session.required", "Please sign in again for this.")),
+                };
                 answer::<M>(f(s, by, twodb_sdk::runtime::read_params(params)?)).await
             })
         }));
@@ -90,7 +94,7 @@ impl Methods {
         m.key(|s, by, r: HandOver| async move { s.0.identity.hand_over(&by, r.user).await });
         m.key(|s, by, r: CreateInvite| async move {
             let new = s.0.identity.invite(&by, r.days.map(days)).await?;
-            let link = format!("{}/auth/sign-in#invite={}", s.0.public_url, new.code);
+            let link = format!("{}/sign-in#invite={}", s.0.public_url, new.code);
             Ok(NewInvite { id: new.id, code: new.code, link, expires: new.expires })
         });
         m.key(|s, by, _: Invites| async move {
@@ -179,6 +183,7 @@ impl Methods {
         m.session(|s, by, _: Log| async move {
             Ok(s.0.identity.audit(&by).await?.into_iter().map(|e| LogEntry { at: e.at, by: e.by, what: e.what, about: e.about }).collect())
         });
+        assert!(RISKY.iter().all(|r| m.0.contains_key(r)));
         for known in Contract::METHODS {
             assert!(m.0.contains_key(known.name), "{} has no answer", known.name);
         }

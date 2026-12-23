@@ -3,19 +3,43 @@ use crate::{Server, methods::From};
 use serde_json::{Map, Value, json};
 use std::time::Duration;
 use tokio::sync::mpsc;
-use twodb_contract::{Error, Result, SpaceId};
+use twodb_contract::{Error, Result, SpaceId, WorkspaceId};
 use twodb_identity::{Access, KeyKind};
 use twodb_kernel::{OutsideCall, SignedIn};
 
 const TIME_LIMIT: Duration = Duration::from_secs(60);
 /// How long a removed key may go on in an open connection.
 pub(crate) const CHECK_EVERY: Duration = Duration::from_secs(20);
+/// In the hub, only just after signing in: they give lasting access, or could lock somebody out.
+pub(crate) const RISKY: &[&str] = &[
+    "kernel.api_key.create",
+    "kernel.pairing.approve",
+    "kernel.workspace.hand_over",
+    "kernel.account.new_recovery_codes",
+    "kernel.account.remove_login",
+    "kernel.account.delete_workspace",
+    "kernel.admin.set_super_admin",
+    "kernel.admin.set_user_disabled",
+    "kernel.admin.replace_owner",
+    "kernel.admin.set_plugin",
+];
+
+/// What a caller shows.
+#[derive(Clone)]
+pub(crate) enum Who {
+    Nobody,
+    Key(String),
+    /// The token in the cookie of the hub.
+    Browser(String),
+}
 
 pub(crate) struct Request {
     /// Without one, no reply is wanted.
     pub id: Option<Value>,
     pub method: String,
     pub params: Value,
+    /// Only for the hub; otherwise the key decides.
+    pub workspace: Option<WorkspaceId>,
     pub spaces: Vec<SpaceId>,
     pub session: Option<String>,
 }
@@ -38,19 +62,20 @@ impl Request {
             Some(Value::String(s)) => Some(s),
             _ => return Err(wrong("\"session\" must be a text.")),
         };
-        let spaces = match o.remove("scope") {
-            None | Some(Value::Null) => vec![],
+        let (workspace, spaces) = match o.remove("scope") {
+            None | Some(Value::Null) => (None, vec![]),
             Some(scope) => {
                 let mut scope = scope.as_object().cloned().unwrap_or_else(|| Map::from_iter([("?".into(), Value::Null)]));
                 let spaces = scope.remove("spaces").unwrap_or_else(|| json!([]));
-                match serde_json::from_value(spaces) {
+                let workspace = scope.remove("workspace").unwrap_or_default();
+                match (serde_json::from_value(workspace), serde_json::from_value(spaces)) {
                     // A name we do not know could be one that limits something.
-                    Ok(spaces) if scope.is_empty() => spaces,
+                    (Ok(workspace), Ok(spaces)) if scope.is_empty() => (workspace, spaces),
                     _ => return Err(wrong("\"scope\" must look like {\"spaces\": [\"<id>\"]}.")),
                 }
             }
         };
-        Ok(Request { id, method, params: o.remove("params").unwrap_or_default(), spaces, session })
+        Ok(Request { id, method, params: o.remove("params").unwrap_or_default(), workspace, spaces, session })
     }
 }
 fn invalid(id: Option<Value>, why: &'static str) -> Value {
@@ -84,22 +109,35 @@ pub(crate) fn piece(id: &Value, piece: Value) -> Value {
 }
 
 impl Server {
-    pub(crate) async fn access(&self, key: Option<&str>) -> Result<Access> {
-        self.0.identity.check_key(key.ok_or_else(|| Error::new("key.required", "Send a key: \"Authorization: Bearer tdb_..\"."))?).await
+    pub(crate) async fn access(&self, who: &Who, workspace: Option<WorkspaceId>) -> Result<Access> {
+        let i = &self.0.identity;
+        match (who, workspace) {
+            (Who::Nobody, _) => Err(Error::new("key.required", "Send a key: \"Authorization: Bearer tdb_..\".")),
+            (Who::Key(key), None) => i.check_key(key).await,
+            // Rather than doing it somewhere else than the caller thinks.
+            (Who::Key(_), Some(_)) => Err(Error::new("invalid_request", "The key decides the workspace.")),
+            (Who::Browser(token), Some(workspace)) => i.enter(&i.browser(token).await?, workspace).await,
+            (Who::Browser(_), None) => Err(Error::new("workspace.required", "Select a workspace first.")),
+        }
     }
 
     pub(crate) fn streams(&self, method: &str) -> bool {
         self.0.kernel.streams(method)
     }
 
-    pub(crate) async fn call(&self, key: Option<&str>, r: Request) -> Result<Value> {
+    pub(crate) async fn call(&self, who: &Who, r: Request) -> Result<Value> {
+        if let Who::Browser(token) = who
+            && RISKY.contains(&&*r.method)
+        {
+            self.0.identity.fresh_browser(token).await?;
+        }
         let result = match self.0.methods.get(&r.method) {
             Some(answer) => {
-                let work = answer(self.clone(), From { key, session: r.session.as_deref() }, r.params);
+                let work = answer(self.clone(), From { who, workspace: r.workspace, session: r.session.as_deref() }, r.params);
                 tokio::time::timeout(TIME_LIMIT, work).await.unwrap_or_else(|_| Err(Error::new("timeout", "This took too long.")))
             }
             None => {
-                let (signed_in, access) = self.sign(key, r.session.as_deref()).await?;
+                let (signed_in, access) = self.sign(who, &r).await?;
                 let call = OutsideCall { signed_in, workspace: access.workspace(), spaces: r.spaces, method: &r.method, params: r.params };
                 return self.0.kernel.call_from_outside(call).await;
             }
@@ -111,19 +149,19 @@ impl Server {
             Error { detail: None, ..e }
         })
     }
-    pub(crate) async fn stream(&self, key: Option<&str>, r: Request, to: mpsc::Sender<Value>) -> Result<()> {
-        let (signed_in, access) = self.sign(key, r.session.as_deref()).await?;
+    pub(crate) async fn stream(&self, who: &Who, r: Request, to: mpsc::Sender<Value>) -> Result<()> {
+        let (signed_in, access) = self.sign(who, &r).await?;
         let call = OutsideCall { signed_in, workspace: access.workspace(), spaces: r.spaces, method: &r.method, params: r.params };
         self.0.kernel.stream_from_outside(call, to).await
     }
 
     /// The session adds the rights of a super admin, if it is of the same user.
-    async fn sign(&self, key: Option<&str>, session: Option<&str>) -> Result<(SignedIn, Access)> {
-        let access = self.access(key).await?;
+    async fn sign(&self, who: &Who, r: &Request) -> Result<(SignedIn, Access)> {
+        let access = self.access(who, r.workspace).await?;
         let user = access.user();
-        let signed_in = match (access.kind(), session) {
+        let signed_in = match (access.kind(), &r.session) {
             (KeyKind::Api, _) => SignedIn::ApiKey { key: access.key(), user },
-            (KeyKind::Device(_), None) => SignedIn::User(user),
+            (KeyKind::Device(_), None) | (KeyKind::Browser, _) => SignedIn::User(user),
             (KeyKind::Device(_), Some(token)) => {
                 let account = self.0.identity.session(token).await?;
                 if account.user() != user {
@@ -135,12 +173,12 @@ impl Server {
         Ok((signed_in, access))
     }
 
-    /// Ends when the key stops working, or the server stops.
-    pub(crate) async fn key_ends(&self, key: &str) -> Error {
+    /// Ends when the caller loses access, or the server stops.
+    pub(crate) async fn access_ends(&self, who: &Who, workspace: Option<WorkspaceId>) -> Error {
         let mut stop = self.0.stop.clone();
         loop {
             tokio::select! {
-                _ = tokio::time::sleep(CHECK_EVERY) => match self.access(Some(key)).await {
+                _ = tokio::time::sleep(CHECK_EVERY) => match self.access(who, workspace).await {
                     Err(e) if e.code != "internal" => return e,
                     _ => {}
                 },

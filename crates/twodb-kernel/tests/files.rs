@@ -363,13 +363,14 @@ async fn files_without_a_method_of_the_plugin() {
     let (r, b) = (receipt("asha"), board());
     let (locked, open) = (card(&b, "locked"), card(&b, "open"));
     let (r1, l1, o1) = (r.clone(), locked.clone(), open.clone());
+    let log = LogRow { id: Id::new(), file: Some(FileId::new()) };
+    let log1 = log.clone();
     within(&t, "asha", "work", move |cx| async move {
         cx.db().insert(&r1).await.unwrap();
         cx.db().insert(&b).await.unwrap();
         cx.db().insert(&l1).await.unwrap();
         cx.db().insert(&o1).await.unwrap();
-        let log = LogRow { id: Id::new(), file: None };
-        cx.db().insert(&log).await.unwrap();
+        cx.db().insert(&log1).await.unwrap();
     })
     .await;
     t.as_user("ben").call(Run(u64::MAX)).await.unwrap_err(); // makes ben a member
@@ -393,7 +394,9 @@ async fn files_without_a_method_of_the_plugin() {
     k.upload_link(card(&open), 5, "a/b").await.unwrap();
     refused(k.upload_link(card(&locked), 5, "a/b").await, "shop.locked");
 
-    for (table, key) in [("shop__log", vec![r.id.to_string()]), ("kernel__member", vec!["x".into()]), ("shop__receipt", vec![]), ("shop__receipt; --", vec!["x".into()])] {
+    // A table of the server alone, although the row and its file are there.
+    refused(k.upload_link(of("asha", "shop__log", &[&log.id], log.file.unwrap()), 5, "a/b").await, "not_found");
+    for (table, key) in [ ("kernel__member", vec!["x".into()]), ("shop__receipt", vec![]), ("shop__receipt; --", vec!["x".into()])] {
         let f = FileOf { table: table.into(), key, ..mine("asha") };
         refused(k.upload_link(f.clone(), 5, "a/b").await, "not_found");
         refused(k.download_link(f, "a", None).await, "not_found");

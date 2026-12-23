@@ -120,7 +120,7 @@ fn health(listen: Option<String>) -> Result<(), String> {
     let ask = || {
         let mut c = TcpStream::connect_timeout(&to, Duration::from_secs(3))?;
         c.set_read_timeout(Some(Duration::from_secs(5)))?;
-        c.write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
+        c.write_all(b"GET /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
         let mut answer = String::new();
         c.read_to_string(&mut answer).map(|_| answer)
     };

@@ -18,19 +18,43 @@ struct Browser<'a> {
 }
 impl<'a> Browser<'a> {
     async fn open(s: &'a Server) -> Self {
-        Self::open_with(s, &format!("?app=twodb://signed-in&state=xyz&name=Phone&challenge={}", challenge(VERIFIER))).await
+        Self::open_with(s, json!({ "app": "twodb://signed-in", "state": "xyz", "name": "Phone", "challenge": challenge(VERIFIER) })).await
     }
-    async fn open_with(s: &'a Server, query: &str) -> Self {
-        let http = Client::builder().redirect(Policy::none()).build().unwrap();
-        let r = http.get(format!("{}/auth/sign-in{query}", s.url)).send().await.unwrap();
-        assert_eq!(r.status(), 200, "{}", r.text().await.unwrap());
-        let cookie = r.headers()[header::SET_COOKIE].to_str().unwrap();
-        assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Lax"));
-        let cookie = cookie.split(';').next().unwrap().to_string();
-        Browser { s, http, cookie }
+    async fn open_with(s: &'a Server, from: Value) -> Self {
+        let mut b = Browser { s, http: Client::builder().redirect(Policy::none()).build().unwrap(), cookie: String::new() };
+        b.begin(from).await.unwrap();
+        b
+    }
+    async fn begin(&mut self, from: Value) -> Result<(), String> {
+        let r = self.raw(Method::POST, "begin", Some(from), &self.s.url).await;
+        self.keep(&r);
+        read(r).await.map(|_| ())
+    }
+    /// Keeps the cookies of a reply.
+    fn keep(&mut self, r: &Response) {
+        for c in r.headers().get_all(header::SET_COOKIE) {
+            let c = c.to_str().unwrap();
+            assert!(c.contains("; HttpOnly") && c.contains("; Path=/;"));
+            assert!(c.contains(if c.starts_with("twodb-hub=") { "SameSite=Strict" } else { "SameSite=Lax" }));
+            let new = c.split(';').next().unwrap();
+            let name = new.split('=').next().unwrap();
+            let mut all: Vec<&str> = self.cookie.split("; ").filter(|o| !o.is_empty() && o.split('=').next() != Some(name)).collect();
+            if !c.contains("Max-Age=0") {
+                all.push(new);
+            }
+            self.cookie = all.join("; ");
+        }
+    }
+    async fn post_and_keep(&mut self, path: &str, body: Value) -> Result<Value, String> {
+        let r = self.raw(Method::POST, path, Some(body), &self.s.url).await;
+        self.keep(&r);
+        read(r).await
+    }
+    fn hub(&self) -> Option<&str> {
+        self.cookie.split("; ").find_map(|c| c.strip_prefix("twodb-hub="))
     }
     async fn raw(&self, method: Method, path: &str, body: Option<Value>, origin: &str) -> Response {
-        let r = self.http.request(method, format!("{}/auth/{path}", self.s.url)).header(header::COOKIE, &self.cookie).header(header::ORIGIN, origin);
+        let r = self.http.request(method, format!("{}/api/auth/{path}", self.s.url)).header(header::COOKIE, &self.cookie).header(header::ORIGIN, origin);
         let r = match body {
             Some(b) => r.header(header::CONTENT_TYPE, "application/json").body(b.to_string()),
             None => r,
@@ -52,7 +76,7 @@ impl<'a> Browser<'a> {
     /// The error the page shows.
     async fn come_back(&self, to: &str) -> Option<String> {
         let r = self.http.get(to).header(header::COOKIE, &self.cookie).send().await.unwrap();
-        assert_eq!(r.headers()[header::LOCATION], "/auth/continue");
+        assert_eq!(r.headers()[header::LOCATION], "/sign-in");
         self.state().await["message"]["code"].as_str().map(String::from)
     }
     async fn create_passkey(&self, key: &mut Key, name: &str) -> Result<Value, String> {
@@ -101,7 +125,7 @@ fn key() -> Key {
 }
 /// As an app: without a cookie.
 async fn app(s: &Server, path: &str, body: Value) -> Result<Value, String> {
-    read(Client::new().post(format!("{}/auth/{path}", s.url)).header(header::CONTENT_TYPE, "application/json").body(body.to_string()).send().await.unwrap()).await
+    read(Client::new().post(format!("{}/api/auth/{path}", s.url)).header(header::CONTENT_TYPE, "application/json").body(body.to_string()).send().await.unwrap()).await
 }
 async fn setup(i: &Identity) -> Value {
     json!({ "setup": i.setup_code().await.unwrap().unwrap() })
@@ -148,7 +172,7 @@ async fn from_the_first_passkey_to_a_key() {
     assert_eq!(app(&s, "token", json!({ "code": code, "verifier": VERIFIER })).await, Err("code.invalid".into()), "a wrong try ends it");
 
     // The same device again: its earlier key is replaced.
-    let b = Browser::open_with(&s, &format!("?app=twodb://signed-in&state=xyz&challenge={}&device={}", challenge(VERIFIER), got["device"].as_str().unwrap())).await;
+    let b = Browser::open_with(&s, json!({ "app": "twodb://signed-in", "state": "xyz", "challenge": challenge(VERIFIER), "device": got["device"] })).await;
     b.use_passkey(&mut k).await.unwrap();
     let code = b.finish(&[home["id"].clone()]).await.unwrap();
     let again = app(&s, "token", json!({ "code": code, "verifier": VERIFIER })).await.unwrap();
@@ -259,7 +283,7 @@ async fn a_wrong_answer_of_the_provider() {
     assert_eq!(a.come_back(&back.replace("state=", "state=x")).await.as_deref(), Some("page.ended"));
     assert_eq!(a.come_back(&back).await.as_deref(), Some("page.ended"), "one try only");
     a.send("provider/fake", json!({})).await.unwrap();
-    assert_eq!(a.come_back(&format!("{}/auth/callback/fake?error=access_denied&state=x", s.url)).await.as_deref(), Some("page.ended"));
+    assert_eq!(a.come_back(&format!("{}/api/auth/callback/fake?error=access_denied&state=x", s.url)).await.as_deref(), Some("page.ended"));
 }
 
 #[tokio::test]
@@ -268,12 +292,11 @@ async fn invites_and_recovery() {
     let mut root = first(&s).await;
     let b = Browser::open(&s).await;
     b.use_passkey(&mut root).await.unwrap();
-    let codes = b.send("recovery-codes", json!({})).await.unwrap()["codes"].clone();
-    assert_eq!((codes.as_array().unwrap().len(), &b.state().await["user"]["recovery_codes"]), (8, &json!(8)));
     let home = b.state().await["user"]["workspaces"][0]["id"].clone();
     let code = b.finish(&[home]).await.unwrap();
     let got = app(&s, "token", json!({ "code": code, "verifier": VERIFIER })).await.unwrap();
     let access = s.identity.check_key(got["keys"][0]["key"].as_str().unwrap()).await.unwrap();
+    let codes = s.identity.new_recovery_codes(&s.identity.session(got["session"].as_str().unwrap()).await.unwrap()).await.unwrap();
 
     let b = Browser::open(&s).await;
     assert_eq!(b.send("passkey/create", json!({ "name": "Ben" })).await, Err("registration.closed".into()), "before a passkey is made for nothing");
@@ -288,7 +311,6 @@ async fn invites_and_recovery() {
     assert_eq!((all.as_array().unwrap().len(), &all[1]["name"], &all[1]["open"]), (2, &json!("Root's workspace"), &json!(true)));
 
     let b = Browser::open(&s).await;
-    assert_eq!(b.send("recovery-codes", json!({})).await, Err("page.ended".into()));
     assert_eq!(b.send("recover", json!({ "code": "x" })).await, Err("recovery.invalid".into()));
     b.send("recover", json!({ "code": codes[0] })).await.unwrap();
     // A second passkey, for the same account.
@@ -324,21 +346,18 @@ async fn other_sites_cannot_use_the_page() {
         let r = b.raw(Method::POST, "passkey/ask", Some(json!({})), origin).await;
         assert_eq!(read(r).await, Err("wrong_origin".into()));
     }
-    let url = &s.url;
-    let open = |q: String| async move { Client::new().get(format!("{url}/auth/sign-in{q}")).send().await.unwrap() };
-    let c = challenge("x");
+    let r = b.raw(Method::POST, "begin", Some(json!({})), "https://evil.org").await;
+    assert_eq!(read(r).await, Err("wrong_origin".into()));
+    let mut c = Browser { s: &s, http: Client::new(), cookie: String::new() };
     for bad in ["https://evil.org", "twodb://signed-in/x", "twodb://signed-in?x=1", ""] {
-        assert_eq!(open(format!("?app={bad}&challenge={c}")).await.status(), 400, "{bad}");
+        assert_eq!(c.begin(json!({ "app": bad, "challenge": challenge("x") })).await, Err("app.unknown".into()), "{bad}");
     }
-    assert_eq!(open("?app=twodb://signed-in".into()).await.status(), 400, "no challenge");
-    assert_eq!(open("?app=twodb://signed-in&challenge=short".into()).await.status(), 400);
-    let r = open(String::new()).await;
-    let policy = r.headers()[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
-    assert!(policy.contains("default-src 'none'") && policy.contains("frame-ancestors 'none'") && !policy.contains("unsafe"));
-    assert_eq!(r.headers()[header::CACHE_CONTROL], "no-store");
+    assert_eq!(c.begin(json!({ "app": "twodb://signed-in" })).await, Err("invalid_params".into()), "no challenge");
+    assert_eq!(c.begin(json!({ "app": "twodb://signed-in", "challenge": "short" })).await, Err("invalid_params".into()));
+    assert_eq!(c.cookie, "");
     let r = b.raw(Method::POST, "ticket", Some(json!({ "setup": "x".repeat(70_000) })), &s.url).await;
     assert_eq!(read(r).await, Err("invalid_params".into()));
-    let r = Client::new().get(format!("{}/auth/state", s.url)).send().await.unwrap();
+    let r = Client::new().get(format!("{}/api/auth/state", s.url)).send().await.unwrap();
     assert_eq!(read(r).await, Err("page.ended".into()));
 }
 
@@ -361,4 +380,70 @@ async fn wrong_settings() {
         assert!(make("https://twodb.example.com", vec![good(), p], "twodb://signed-in").is_err(), "{i}");
     }
     assert!(!format!("{:?}", good()).contains("secret"));
+}
+
+#[tokio::test]
+async fn signing_in_to_the_hub() {
+    let s = server("true").await;
+    let mut k = first(&s).await;
+    let mut b = Browser::open_with(&s, json!({})).await;
+    assert_eq!(b.post_and_keep("enter", json!({})).await, Err("session.ended".into()), "not signed in yet");
+    b.use_passkey(&mut k).await.unwrap();
+    assert_eq!(b.send("finish", json!({ "workspaces": [] })).await, Err("page.no_app".into()));
+    let before = Browser { s: &s, http: Client::new(), cookie: b.cookie.clone() };
+    b.post_and_keep("enter", json!({})).await.unwrap();
+    assert_eq!(before.send("enter", json!({})).await, Err("page.ended".into()), "once only");
+    let token = b.hub().unwrap().to_string();
+    let root = s.identity.browser(&token).await.unwrap();
+    assert_eq!(b.cookie, format!("twodb-hub={token}"), "the page is over");
+    // The cookie counts only for requests of our own pages.
+    let page = SignInPage::new(s.identity.clone(), Settings { public_url: s.url.clone(), providers: vec![], apps: vec![] }).unwrap();
+    let headers = |origin: Option<&str>| {
+        let mut h = header::HeaderMap::new();
+        h.insert(header::COOKIE, b.cookie.parse().unwrap());
+        origin.map(|o| h.insert(header::ORIGIN, o.parse().unwrap()));
+        h
+    };
+    assert_eq!(page.hub_token(&headers(Some(&s.url))).as_deref(), Some(&*token));
+    assert_eq!(page.hub_token(&headers(Some("https://evil.org"))), None);
+    assert_eq!(page.hub_token(&headers(None)), None);
+
+    // For an app, the page is no way into the hub.
+    let mut other = Browser::open(&s).await;
+    other.use_passkey(&mut k).await.unwrap();
+    assert_eq!(other.post_and_keep("enter", json!({})).await, Err("session.ended".into()));
+
+    // Another way to sign in, for the account that is signed in.
+    let mut c = Browser::open_with(&s, json!({})).await;
+    assert_eq!(c.begin(json!({ "link": true })).await, Err("session.ended".into()));
+    b.begin(json!({ "link": true })).await.unwrap();
+    assert_eq!((&b.state().await["link"], &b.state().await["user"]["name"]), (&json!(true), &json!("Root")));
+    assert_eq!(b.provider().await, None);
+    assert_eq!(b.state().await["user"]["providers"], json!(["fake"]));
+    assert_eq!(b.post_and_keep("enter", json!({})).await, Err("session.ended".into()), "it would last for ever");
+    assert_eq!(b.begin(json!({ "link": true, "app": "twodb://signed-in", "challenge": challenge("x") })).await, Err("invalid_params".into()));
+    s.identity.move_time(std::time::Duration::from_secs(601));
+    assert_eq!(b.begin(json!({ "link": true })).await, Err("session.confirm".into()));
+
+    // Confirming it replaces the token.
+    b.begin(json!({})).await.unwrap();
+    b.use_passkey(&mut k).await.unwrap();
+    b.post_and_keep("enter", json!({})).await.unwrap();
+    assert_ne!(b.hub(), Some(&*token));
+    assert_eq!(s.identity.browser(&token).await.unwrap_err().code, "session.ended");
+    let new = b.hub().unwrap().to_string();
+    s.identity.fresh_browser(&new).await.unwrap();
+
+    let r = b.raw(Method::POST, "leave", Some(json!({})), "https://evil.org").await;
+    assert_eq!(read(r).await, Err("wrong_origin".into()));
+    let elsewhere = s.identity.start_browser(&root).await.unwrap();
+    b.post_and_keep("leave", json!({})).await.unwrap();
+    assert_eq!(b.hub(), None);
+    assert!(s.identity.browser(&new).await.is_err() && s.identity.browser(&elsewhere).await.is_ok());
+    b.begin(json!({})).await.unwrap();
+    b.use_passkey(&mut k).await.unwrap();
+    b.post_and_keep("enter", json!({})).await.unwrap();
+    b.post_and_keep("leave", json!({ "everywhere": true })).await.unwrap();
+    assert!(s.identity.browser(&elsewhere).await.is_err());
+    b.post_and_keep("leave", json!({})).await.unwrap(); // again does no harm
 }

@@ -13,7 +13,7 @@ users                      all users, with their ids
 recover <user>             a code to sign in with once, within an hour
 super-admin add <user>
 super-admin remove <user>
-sign-out <user>            ends all their device and API keys
+sign-out <user>            ends all their device and API keys, and signs them out of the hub
 <user> is the id or the email address.";
 
 /// Runs one command and gives back what to print. It may be used while the server runs. `args` are the
@@ -44,6 +44,7 @@ pub fn admin(folder: &Path, args: &[&str]) -> Result<String> {
         ["sign-out", who] => {
             let user = find(&tx, who)?;
             let n = run(&tx, "UPDATE key SET revoked = ?2 WHERE user = ?1 AND revoked IS NULL", (user.to_string(), now))?;
+            run(&tx, "DELETE FROM browser WHERE user = ?1", [user.to_string()])?;
             audit(&tx, now, None, "keys.revoked", user)?;
             format!("Ended {n} keys. Their apps delete their copy of the data.")
         }

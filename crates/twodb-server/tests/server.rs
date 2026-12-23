@@ -15,7 +15,7 @@ struct Ws(WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>);
 impl Ws {
     async fn try_open(s: &Running, key: &str, origin: Option<&str>) -> Result<Ws, u16> {
         let mut r = s.url.replace("http:", "ws:").into_client_request().unwrap();
-        *r.uri_mut() = format!("{}/ws", s.url.replace("http:", "ws:")).parse().unwrap();
+        *r.uri_mut() = format!("{}/api/ws", s.url.replace("http:", "ws:")).parse().unwrap();
         r.headers_mut().insert("authorization", format!("Bearer {key}").parse().unwrap());
         if let Some(o) = origin {
             r.headers_mut().insert("origin", o.parse().unwrap());
@@ -94,6 +94,11 @@ async fn who_may_do_what() {
     for method in ["example.owner", "example.admin", "kernel.invites", "kernel.api_keys", "kernel.invite.create"] {
         assert_eq!(s.call(&script, method, Value::Null).await, Err("interactive_only".into()), "{method}");
     }
+    let file = json!({ "table": "example__note", "key": ["x"], "file": twodb_contract::FileId::new(), "size": 1, "kind": "a/b", "name": "a" });
+    for method in ["kernel.file.upload_link", "kernel.file.finish", "kernel.file.download_link"] {
+        assert_eq!(s.call(&script, method, file.clone()).await, Err("interactive_only".into()), "{method}");
+        assert_ne!(s.call(&s.key, method, file.clone()).await, Err("interactive_only".into()), "{method}");
+    }
     s.call(&s.key, "example.owner", Value::Null).await.unwrap();
     assert_eq!(s.call(&s.key, "example.admin", Value::Null).await, Err("forbidden".into()));
     let admin = |key: String, session: String| {
@@ -134,7 +139,7 @@ async fn the_methods_of_the_server() {
     s.call(k, "kernel.workspace.rename", json!({ "name": "Home" })).await.unwrap();
 
     let invite = s.call(k, "kernel.invite.create", json!({ "days": 2 })).await.unwrap();
-    assert_eq!(invite["link"], format!("{}/auth/sign-in#invite={}", s.url, invite["code"].as_str().unwrap()));
+    assert_eq!(invite["link"], format!("{}/sign-in#invite={}", s.url, invite["code"].as_str().unwrap()));
     assert_eq!(s.call(k, "kernel.invites", Value::Null).await.unwrap()[0]["id"], invite["id"]);
     let i = s.server.identity();
     let ben = i.sign_in(login("ben"), Ticket::Invite(invite["code"].as_str().unwrap().into())).await.unwrap();
@@ -199,13 +204,15 @@ async fn wrong_requests() {
         r[k] = v;
         r
     };
-    for bad in [json!(1), json!([]), json!("x"), json!({}), with("jsonrpc", json!("1.0")), with("method", json!(1)), with("id", json!([1])), with("scope", json!([])), with("scope", json!({ "space": 1 })), with("scope", json!({ "spaces": ["x"] })), with("session", json!(1))] {
+    for bad in [json!(1), json!([]), json!("x"), json!({}), with("jsonrpc", json!("1.0")), with("method", json!(1)), with("id", json!([1])), with("scope", json!([])), with("scope", json!({ "space": 1 })), with("scope", json!({ "spaces": ["x"] })), with("scope", json!({ "workspace": "x" })), with("session", json!(1))] {
         let (status, v) = s.http(&s.key, bad.clone(), &[]).await;
         assert_eq!((status, answer(v)), (400, Err("invalid_request".into())), "{bad}");
     }
+    let r = with("scope", json!({ "workspace": s.root.open }));
+    assert_eq!(s.rpc(&s.key, r).await, Err("invalid_request".into()), "the key decides");
     let (status, _) = s.http(&s.key, with("params", json!("x".repeat(1100 * 1024))), &[]).await;
     assert_eq!(status, 413);
-    let raw = reqwest::Client::new().post(format!("{}/rpc", s.url)).body("{").send().await.unwrap();
+    let raw = reqwest::Client::new().post(format!("{}/api/rpc", s.url)).body("{").send().await.unwrap();
     assert_eq!((raw.status().as_u16(), raw.text().await.unwrap().contains("-32700")), (400, true));
     assert_eq!(s.http(&s.key, ok.clone(), &[("origin", "https://evil.org")]).await.0, 403);
     assert_eq!(s.http("", ok.clone(), &[("authorization", "Basic x")]).await.0, 401);
@@ -298,7 +305,7 @@ async fn a_removed_key_ends_the_connection() {
     ws.send(json!(1), "example.count", json!({ "to": 1000000, "every_ms": 1000 })).await;
     ws.next().await.unwrap();
     let r = json!({ "jsonrpc": "2.0", "id": 5, "method": "example.count", "params": { "to": 1000000, "every_ms": 1000 } });
-    let http = reqwest::Client::new().post(format!("{}/rpc", s.url)).header("authorization", format!("Bearer {script}")).body(r.to_string());
+    let http = reqwest::Client::new().post(format!("{}/api/rpc", s.url)).header("authorization", format!("Bearer {script}")).body(r.to_string());
     let http = http.send().await.unwrap();
     let keys = s.call(&s.key, "kernel.api_keys", Value::Null).await.unwrap();
     s.call(&s.key, "kernel.api_key.revoke", json!({ "key": keys[0]["id"] })).await.unwrap();
@@ -324,7 +331,7 @@ async fn pieces_over_http() {
     let s = start(&[]).await;
     let ask = |key: String, params: Value| {
         let r = json!({ "jsonrpc": "2.0", "id": 5, "method": "example.count", "params": params });
-        reqwest::Client::new().post(format!("{}/rpc", s.url)).header("authorization", format!("Bearer {key}")).body(r.to_string()).send()
+        reqwest::Client::new().post(format!("{}/api/rpc", s.url)).header("authorization", format!("Bearer {key}")).body(r.to_string()).send()
     };
     let read = |text: String| -> Vec<Value> { text.split("\n\n").filter_map(|e| e.strip_prefix("data:")).map(|d| serde_json::from_str(d).unwrap()).collect() };
     let r = ask(s.key.clone(), json!({ "to": 13, "every_ms": 0 })).await.unwrap();
@@ -359,7 +366,7 @@ async fn too_many() {
 
     let http = reqwest::Client::new();
     let page = |from: &'static str| {
-        let r = http.get(format!("{}/auth/page.css", s.url)).header("x-forwarded-for", from);
+        let r = http.get(format!("{}/api/auth/state", s.url)).header("x-forwarded-for", from);
         async move { r.send().await.unwrap() }
     };
     for _ in 0..100 {
@@ -367,16 +374,16 @@ async fn too_many() {
     }
     let r = page("9.9.9.9, 1.1.1.1").await; // the first one is made up
     assert_eq!((r.status().as_u16(), r.headers().contains_key("retry-after")), (429, true));
-    assert_eq!(page("1.1.1.1, 2.2.2.2").await.status(), 200);
+    assert_eq!(page("1.1.1.1, 2.2.2.2").await.status(), 400);
 
     // The same as two headers.
-    let two = http.get(format!("{}/auth/page.css", s.url)).header("x-forwarded-for", "9.9.9.9").header("x-forwarded-for", "1.1.1.1");
+    let two = http.get(format!("{}/api/auth/state", s.url)).header("x-forwarded-for", "9.9.9.9").header("x-forwarded-for", "1.1.1.1");
     assert_eq!(two.send().await.unwrap().status(), 429);
 
     // One address, with keys that are made up.
     let mut refused = false;
     for n in 0..30 {
-        let all = (0..50).map(|m| http.post(format!("{}/rpc", s.url)).header("x-forwarded-for", "3.3.3.3").header("authorization", format!("Bearer {n}-{m}")).body("{}").send());
+        let all = (0..50).map(|m| http.post(format!("{}/api/rpc", s.url)).header("x-forwarded-for", "3.3.3.3").header("authorization", format!("Bearer {n}-{m}")).body("{}").send());
         refused |= futures_util::future::join_all(all).await.into_iter().any(|r| r.unwrap().status() == 429);
     }
     assert!(refused);
@@ -385,7 +392,7 @@ async fn too_many() {
     let s = start(&[]).await;
     let mut last = 0;
     for n in 0..102 {
-        last = http.get(format!("{}/auth/page.css", s.url)).header("x-forwarded-for", format!("1.1.1.{n}")).send().await.unwrap().status().as_u16();
+        last = http.get(format!("{}/api/auth/state", s.url)).header("x-forwarded-for", format!("1.1.1.{n}")).send().await.unwrap().status().as_u16();
     }
     assert_eq!(last, 429);
 }
@@ -399,11 +406,10 @@ async fn stopping_and_starting_again() {
         let (key, url) = (key.clone(), url.clone());
         tokio::spawn(async move {
             let r = json!({ "jsonrpc": "2.0", "id": 1, "method": "example.slow", "params": { "ms": 800 } });
-            reqwest::Client::new().post(format!("{url}/rpc")).header("authorization", format!("Bearer {key}")).body(r.to_string()).send().await.unwrap().text().await.unwrap()
+            reqwest::Client::new().post(format!("{url}/api/rpc")).header("authorization", format!("Bearer {key}")).body(r.to_string()).send().await.unwrap().text().await.unwrap()
         })
     };
-    assert_eq!(reqwest::get(format!("{url}/health")).await.unwrap().status(), 200);
-    assert!(reqwest::get(&url).await.unwrap().text().await.unwrap().contains("page.js"), "the sign-in page");
+    assert_eq!(reqwest::get(format!("{url}/api/health")).await.unwrap().status(), 200);
     tokio::time::sleep(Duration::from_millis(200)).await;
     let begin = Instant::now();
     let stop = tokio::spawn(s.stop());
@@ -467,7 +473,7 @@ async fn sync(s: &Running, key: &str, d: &mut twodb_workspace::sync::Device) -> 
     }
 }
 async fn post_sync(s: &Running, key: &str, body: Vec<u8>) -> (u16, Vec<u8>) {
-    let r = reqwest::Client::new().post(format!("{}/sync", s.url)).body(body);
+    let r = reqwest::Client::new().post(format!("{}/api/sync", s.url)).body(body);
     let r = if key.is_empty() { r } else { r.header("authorization", format!("Bearer {key}")) };
     let r = r.send().await.unwrap();
     (r.status().as_u16(), r.bytes().await.unwrap().to_vec())
@@ -511,4 +517,74 @@ async fn an_app_syncs() {
     let mut c = open();
     sync(&s, &other, &mut c).await.unwrap();
     assert_eq!(c.conn().query_row("SELECT count(*) FROM example__note", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_hub_in_a_browser() {
+    let s = start(&[]).await;
+    let i = s.server.identity();
+    let ben = i.sign_in(login("ben"), Ticket::None).await.unwrap();
+    let (root, bens) = (i.start_browser(&s.root.account).await.unwrap(), i.start_browser(&ben.account).await.unwrap());
+    let send = |token: &str, workspace: Value, method: &str, params: Value| {
+        let r = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params, "scope": { "workspace": workspace } });
+        let (cookie, s) = (format!("a=b; twodb-hub={token}"), &s);
+        async move { answer(s.http("", r, &[("cookie", &cookie), ("origin", &s.url)]).await.1) }
+    };
+    let home = json!(s.root.open);
+    assert_eq!(send(&root, home.clone(), "kernel.me", Value::Null).await.unwrap()["name"], "root");
+    assert_eq!(send(&root, home.clone(), "example.slow", json!({ "ms": 0 })).await, Ok(json!(0)));
+    assert_eq!(send(&root, Value::Null, "kernel.me", Value::Null).await, Err("workspace.required".into()));
+    assert_eq!(send(&bens, home.clone(), "kernel.me", Value::Null).await, Err("workspace.not_found".into()));
+    // No session is needed, but the rights are the same.
+    assert_eq!(send(&root, Value::Null, "kernel.account", Value::Null).await.unwrap()["user"]["name"], "root");
+    assert_eq!(send(&root, Value::Null, "kernel.admin.users", Value::Null).await.unwrap().as_array().unwrap().len(), 2);
+    assert_eq!(send(&bens, Value::Null, "kernel.admin.users", Value::Null).await, Err("forbidden".into()));
+    assert_eq!(send(&root, home.clone(), "example.admin", Value::Null).await, Err("forbidden".into()));
+    send(&root, home.clone(), "kernel.api_key.create", json!({ "name": "x" })).await.unwrap();
+
+    // Other sites, and requests that do not say where they come from.
+    let r = json!({ "jsonrpc": "2.0", "id": 1, "method": "kernel.account" });
+    let cookie = format!("twodb-hub={root}");
+    assert_eq!(s.http("", r.clone(), &[("cookie", &cookie), ("origin", "https://evil.org")]).await.0, 403);
+    assert_eq!(answer(s.http("", r.clone(), &[("cookie", &cookie)]).await.1), Err("session.required".into()));
+    assert_eq!(s.http("", r.clone(), &[("origin", &s.url)]).await.0, 401);
+    assert_eq!(s.http(&s.key, r.clone(), &[("cookie", &cookie), ("origin", &s.url)]).await.0, 401, "one or the other");
+    let sync = reqwest::Client::new().post(format!("{}/api/sync", s.url)).header("cookie", &cookie).header("origin", &s.url).body("x").send().await.unwrap();
+    assert_eq!(sync.status(), 403);
+
+    // Later, risky things need a new sign-in.
+    i.move_time(Duration::from_secs(601));
+    assert_eq!(send(&root, home.clone(), "kernel.api_key.create", json!({ "name": "x" })).await, Err("session.confirm".into()));
+    assert_eq!(send(&root, Value::Null, "kernel.admin.set_plugin", json!({ "plugin": "example", "enabled": false })).await, Err("session.confirm".into()));
+    send(&root, home, "kernel.spaces", Value::Null).await.unwrap();
+    i.end_browser(&root).await.unwrap();
+    assert_eq!(send(&root, Value::Null, "kernel.account", Value::Null).await, Err("session.ended".into()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_files_of_the_hub() {
+    let s = start(&[]).await;
+    let get = |path: &str| reqwest::get(format!("{}{path}", s.url));
+    for path in ["/api", "/api/", "/api/x", "/api/auth/x"] {
+        let r = get(path).await.unwrap();
+        assert!(r.status() == 404 && !r.text().await.unwrap().contains("<html"), "{path}");
+    }
+    assert_eq!(get("/api/health").await.unwrap().status(), 200);
+    assert_eq!(get("/assets/missing.js").await.unwrap().status(), 404);
+    let start = get("/").await.unwrap();
+    if start.status() == 404 {
+        return eprintln!("skipped: webapp/twodb-hub is not built");
+    }
+    let policy = start.headers()["content-security-policy"].to_str().unwrap().to_string();
+    assert!(policy.contains("default-src 'none'") && policy.contains("frame-ancestors 'none'") && policy.contains("script-src 'self';"));
+    assert_eq!(start.headers()["cache-control"], "no-cache");
+    let html = start.text().await.unwrap();
+    for path in ["/sign-in", "/w/x/members", "/..%2f..%2fCargo.toml", "/api.txt"] {
+        assert_eq!(get(path).await.unwrap().text().await.unwrap(), html, "{path}");
+    }
+    let script = html.split('"').find(|p| p.starts_with("/assets/") && p.ends_with(".js")).unwrap();
+    let r = get(script).await.unwrap();
+    assert_eq!(r.headers()["content-type"], "text/javascript; charset=utf-8");
+    assert!(r.headers()["cache-control"].to_str().unwrap().contains("immutable"));
+    assert_eq!(reqwest::Client::new().post(format!("{}/", s.url)).send().await.unwrap().status(), 405);
 }

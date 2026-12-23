@@ -21,6 +21,8 @@ pub enum KeyKind {
     Api,
     /// An app on a device of the user.
     Device(DeviceId),
+    /// The hub in a browser. There is no key.
+    Browser,
 }
 
 /// Somebody with a valid key. Only [`Identity::check_key`] makes one.
@@ -32,6 +34,9 @@ pub struct Access {
     workspace: WorkspaceId,
 }
 impl Access {
+    pub(crate) fn in_browser(user: UserId, workspace: WorkspaceId) -> Self {
+        Access { key: Id::new(), kind: KeyKind::Browser, user, workspace }
+    }
     pub fn key(&self) -> ApiKeyId {
         self.key
     }
@@ -47,7 +52,7 @@ impl Access {
     /// Only for people; a script may not change who has access.
     pub fn person(&self) -> Result<UserId> {
         match self.kind {
-            KeyKind::Device(_) => Ok(self.user),
+            KeyKind::Device(_) | KeyKind::Browser => Ok(self.user),
             KeyKind::Api => Err(Error::new("interactive_only", "An API key cannot do this.")),
         }
     }
@@ -171,6 +176,9 @@ impl Identity {
     }
     /// For signing out: the key ends itself.
     pub async fn sign_out(&self, access: &Access) -> Result<()> {
+        if access.kind == KeyKind::Browser {
+            return Err(Error::new("key.required", "A browser signs out in another way."));
+        }
         let (key, user) = (access.key, access.user);
         self.tx(move |c, now| {
             run(c, "UPDATE key SET revoked = ?2 WHERE id = ?1 AND revoked IS NULL", (key.to_string(), now))?;

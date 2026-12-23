@@ -1,7 +1,7 @@
-//! `/rpc`, `/ws` and `/sync`.
+//! `/api/rpc`, `/api/ws` and `/api/sync`.
 use crate::{
     Server, limits,
-    rpc::{Request, piece, reply},
+    rpc::{Request, Who, piece, reply},
 };
 use axum::{
     Json, Router,
@@ -13,10 +13,10 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     middleware::{self, Next},
     response::{
-        IntoResponse, Redirect, Response,
+        IntoResponse, Response,
         sse::{Event, KeepAlive, Sse},
     },
-    routing::{get, post},
+    routing::{any, get, post},
 };
 use futures_util::{SinkExt, StreamExt, future::join_all};
 use serde_json::{Value, json};
@@ -40,17 +40,21 @@ const PING_EVERY: Duration = Duration::from_secs(30);
 const SILENCE: Duration = Duration::from_secs(90);
 const SEND_LIMIT: Duration = Duration::from_secs(30);
 
+/// Everything is below `/api`, except the hub.
 pub(crate) fn router(server: Server, sign_in: Router) -> Router {
     let limit = middleware::from_fn_with_state(server.clone(), sign_in_limit);
-    Router::new()
+    let api = Router::new()
         .route("/rpc", post(rpc))
         .route("/ws", get(ws))
         .layer(DefaultBodyLimit::max(LARGEST))
         .route("/sync", post(sync))
         .route("/health", get(health))
-        .route("/", get(|| async { Redirect::temporary("/auth/sign-in") }))
-        .with_state(server)
-        .merge(sign_in.layer(limit))
+        .fallback(async || nothing());
+    Router::new().nest("/api", api).route("/api/", any(async || nothing())).fallback(crate::hub::file).with_state(server).merge(sign_in.layer(limit))
+}
+
+fn nothing() -> Response {
+    refuse(StatusCode::NOT_FOUND, Error::new("address.not_found", "There is nothing at this address."))
 }
 
 async fn health(State(s): State<Server>) -> StatusCode {
@@ -84,50 +88,68 @@ async fn sign_in_limit(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<S
     }
 }
 
-/// The key, if the request may go on.
-fn enter(s: &Server, peer: SocketAddr, headers: &HeaderMap) -> Result<Option<String>, Response> {
-    // Browsers send this. A web page has no business here, and apps use the Rust side.
-    if headers.contains_key(header::ORIGIN) {
-        return Err(refuse(StatusCode::FORBIDDEN, Error::new("wrong_origin", "Web pages cannot use this.")));
-    }
+/// Who it is, if the request may go on.
+fn enter(s: &Server, peer: SocketAddr, headers: &HeaderMap) -> Result<Who, Response> {
     s.0.address_limit.take(caller(s, peer, headers), 1).map_err(|w| refuse(StatusCode::TOO_MANY_REQUESTS, too_many(w)))?;
+    if let Some(origin) = headers.get(header::ORIGIN) {
+        // Browsers send this. Apps use their Rust side, so it can only be the hub.
+        return match s.0.page.hub_token(headers) {
+            Some(token) if !headers.contains_key(header::AUTHORIZATION) => Ok(Who::Browser(token)),
+            _ if s.0.page.is_from_hub(headers) => Err(refuse(StatusCode::UNAUTHORIZED, Error::new("session.ended", "Please sign in again."))),
+            _ => {
+                tracing::debug!(?origin, "refused");
+                Err(refuse(StatusCode::FORBIDDEN, Error::new("wrong_origin", "Other web pages cannot use this.")))
+            }
+        };
+    }
     let key = headers.get(header::AUTHORIZATION).map(|v| v.to_str().ok()?.strip_prefix("Bearer ").map(|k| k.trim().to_string()));
     match key {
-        None => Ok(None),
-        Some(Some(key)) => Ok(Some(key)),
+        None => Ok(Who::Nobody),
+        Some(Some(key)) => Ok(Who::Key(key)),
         Some(None) => Err(refuse(StatusCode::UNAUTHORIZED, Error::new("key.invalid", "Use \"Authorization: Bearer tdb_..\"."))),
+    }
+}
+/// For what the hub does not use. Gives back the key.
+fn enter_app(s: &Server, peer: SocketAddr, headers: &HeaderMap) -> Result<String, Response> {
+    match enter(s, peer, headers)? {
+        Who::Key(key) => Ok(key),
+        Who::Nobody => Err(refuse(StatusCode::UNAUTHORIZED, Error::new("key.required", "Send a key: \"Authorization: Bearer tdb_..\"."))),
+        Who::Browser(_) => Err(refuse(StatusCode::FORBIDDEN, Error::new("wrong_origin", "Only for apps."))),
     }
 }
 
 async fn rpc(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: Bytes) -> Response {
-    let key = match enter(&s, peer, &headers) {
-        Ok(key) => key,
+    let who = match enter(&s, peer, &headers) {
+        Ok(who) => who,
         Err(r) => return r,
     };
     let Ok(v) = serde_json::from_slice(&body) else {
         return refuse(StatusCode::BAD_REQUEST, Error::new("invalid_json", "This is not JSON."));
     };
-    let who = key.clone().unwrap_or_else(|| caller(&s, peer, &headers).to_string());
+    let counted = match &who {
+        Who::Key(secret) | Who::Browser(secret) => secret.clone(),
+        Who::Nobody => caller(&s, peer, &headers).to_string(),
+    };
     let all = match v {
         Value::Array(all) if (1..=LARGEST_BATCH).contains(&all.len()) => all,
         Value::Array(_) => return refuse(StatusCode::BAD_REQUEST, Error::new("invalid_request", format!("Send 1 to {LARGEST_BATCH} requests at once."))),
         one => {
-            if let Err(wait) = s.0.call_limit.take(who, 1) {
+            if let Err(wait) = s.0.call_limit.take(counted, 1) {
                 return refuse(StatusCode::TOO_MANY_REQUESTS, too_many(wait));
             }
             return match Request::read(one) {
-                Ok(r) if s.streams(&r.method) => events(s, key, r),
-                Ok(r) => one_reply(&s, key.as_deref(), r).await.map_or(StatusCode::NO_CONTENT.into_response(), |v| Json(v).into_response()),
+                Ok(r) if s.streams(&r.method) => events(s, who, r),
+                Ok(r) => one_reply(&s, &who, r).await.map_or(StatusCode::NO_CONTENT.into_response(), |v| Json(v).into_response()),
                 Err(e) => (StatusCode::BAD_REQUEST, Json(e)).into_response(),
             };
         }
     };
-    if let Err(wait) = s.0.call_limit.take(who, all.len()) {
+    if let Err(wait) = s.0.call_limit.take(counted, all.len()) {
         return refuse(StatusCode::TOO_MANY_REQUESTS, too_many(wait));
     }
     let work = all.into_iter().map(|v| async {
         match Request::read(v) {
-            Ok(r) => one_reply(&s, key.as_deref(), r).await,
+            Ok(r) => one_reply(&s, &who, r).await,
             Err(e) => Some(e),
         }
     });
@@ -137,11 +159,11 @@ async fn rpc(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>
 
 /// One request of `db_sync::Device`, as bytes. The body is read only after the key was checked.
 async fn sync(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: axum::body::Body) -> Response {
-    let key = match enter(&s, peer, &headers) {
+    let key = match enter_app(&s, peer, &headers) {
         Ok(key) => key,
         Err(r) => return r,
     };
-    let access = match s.access(key.as_deref()).await {
+    let access = match s.access(&Who::Key(key.clone()), None).await {
         Ok(a) => a,
         Err(e) => return refuse(StatusCode::UNAUTHORIZED, e),
     };
@@ -149,7 +171,7 @@ async fn sync(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr
         Ok(user) => user,
         Err(e) => return refuse(StatusCode::FORBIDDEN, e),
     };
-    if let Err(wait) = s.0.call_limit.take(key.unwrap_or_default(), 1) {
+    if let Err(wait) = s.0.call_limit.take(key, 1) {
         return refuse(StatusCode::TOO_MANY_REQUESTS, too_many(wait));
     }
     let Ok(body) = axum::body::to_bytes(body, LARGEST_SYNC).await else {
@@ -161,20 +183,20 @@ async fn sync(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr
     }
 }
 
-async fn one_reply(s: &Server, key: Option<&str>, r: Request) -> Option<Value> {
+async fn one_reply(s: &Server, who: &Who, r: Request) -> Option<Value> {
     let id = r.id.clone();
-    let result = s.call(key, r).await;
+    let result = s.call(who, r).await;
     id.map(|id| reply(&id, result))
 }
 
 /// A method that streams, over HTTP: each event is one message, the last one is the reply.
-fn events(s: Server, key: Option<String>, r: Request) -> Response {
+fn events(s: Server, who: Who, r: Request) -> Response {
     let (to, from) = mpsc::channel::<Value>(1);
     // Ends when the caller goes away, because then nobody takes the messages.
     tokio::spawn(async move {
         let send = |v| async { to.send(v).await.map_err(|_| ()) };
         tokio::select! {
-            _ = run_stream(&s, key.as_deref(), r, send) => {}
+            _ = run_stream(&s, &who, r, send) => {}
             _ = to.closed() => {}
         }
     });
@@ -182,8 +204,8 @@ fn events(s: Server, key: Option<String>, r: Request) -> Response {
     Sse::new(events).keep_alive(KeepAlive::new().interval(PING_EVERY)).into_response()
 }
 /// Also used by the WebSocket.
-async fn run_stream<R: Future<Output = Result<(), ()>>>(s: &Server, key: Option<&str>, r: Request, send: impl Fn(Value) -> R) {
-    let id = r.id.clone().unwrap_or_default();
+async fn run_stream<R: Future<Output = Result<(), ()>>>(s: &Server, who: &Who, r: Request, send: impl Fn(Value) -> R) {
+    let (id, workspace) = (r.id.clone().unwrap_or_default(), r.workspace);
     let (to, mut pieces) = mpsc::channel(1);
     let pass_on = async {
         while let Some(p) = pieces.recv().await {
@@ -193,23 +215,22 @@ async fn run_stream<R: Future<Output = Result<(), ()>>>(s: &Server, key: Option<
         }
         drop(pieces);
     };
-    let work = async { tokio::join!(s.stream(key, r, to), pass_on).0 };
+    let work = async { tokio::join!(s.stream(who, r, to), pass_on).0 };
     let result = tokio::select! {
         result = work => result,
-        e = s.key_ends(key.unwrap_or_default()) => Err(e),
+        e = s.access_ends(who, workspace) => Err(e),
     };
     let _ = send(reply(&id, result.map(|_| Value::Null))).await;
 }
 
 async fn ws(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, ws: WebSocketUpgrade) -> Response {
-    let key = match enter(&s, peer, &headers) {
+    let key = match enter_app(&s, peer, &headers) {
         Ok(key) => key,
         Err(r) => return r,
     };
-    if let Err(e) = s.access(key.as_deref()).await {
+    if let Err(e) = s.access(&Who::Key(key.clone()), None).await {
         return refuse(StatusCode::UNAUTHORIZED, e);
     }
-    let key = key.unwrap_or_default();
     ws.max_message_size(LARGEST).max_frame_size(LARGEST).on_upgrade(move |socket| connection(s, key, socket))
 }
 
@@ -230,7 +251,8 @@ async fn connection(s: Server, key: String, socket: WebSocket) {
         let mut running: HashMap<String, AbortHandle> = HashMap::new();
         let mut ping = tokio::time::interval(PING_EVERY);
         let mut heard = Instant::now();
-        let ends = s.key_ends(&key);
+        let who = Who::Key(key.clone());
+        let ends = s.access_ends(&who, None);
         tokio::pin!(ends);
         let close = loop {
             tokio::select! {
@@ -303,15 +325,15 @@ async fn message(s: &Server, key: &str, text: &str, out: &mpsc::Sender<Message>,
     if let Some(e) = problem {
         return drop(send(reply(&id, Err(e))).await);
     }
-    let (s, key, out, task) = (s.clone(), key.to_string(), out.clone(), name.clone());
+    let (s, who, out, task) = (s.clone(), Who::Key(key.to_string()), out.clone(), name.clone());
     let handle = tasks.spawn(async move {
         let send = |v: Value| {
             let out = &out;
             async move { out.send(Message::Text(v.to_string().into())).await.map_err(|_| ()) }
         };
         if s.streams(&r.method) {
-            run_stream(&s, Some(&key), r, send).await;
-        } else if let Some(v) = one_reply(&s, Some(&key), r).await {
+            run_stream(&s, &who, r, send).await;
+        } else if let Some(v) = one_reply(&s, &who, r).await {
             let _ = send(v).await;
         }
         task

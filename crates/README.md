@@ -11,7 +11,7 @@ The framework of TwoDB: a self-hosted server that runs plugins. Each workspace h
 | [twodb-kernel](twodb-kernel/README.md) | Runs the plugins and passes calls between them | Server, desktop app |
 | [twodb-workspace](twodb-workspace/README.md) | The database file of each workspace, with members and spaces | Kernel |
 | [twodb-identity](twodb-identity/README.md) | Accounts, keys, invites and super admins | Server |
-| [twodb-signin](twodb-signin/README.md) | The sign-in page, for passkeys and login providers | Server |
+| [twodb-signin](twodb-signin/README.md) | Signing in with passkeys and login providers | Server |
 | [twodb-files](twodb-files/README.md) | Keeps the files of plugins in S3 | Server |
 | [twodb-macros](twodb-macros/README.md) | The macros of the contract and SDK crates | Not used directly |
 | [db-sync](db-sync/README.md) | Offline sync for SQLite | Server, apps |

@@ -55,6 +55,14 @@ A stolen key opens one workspace. It cannot add a login or reach another workspa
 | `user.disabled` | Keep the data and say so; it may be undone |
 | `key.expired`, `key.invalid` | Ask to sign in again |
 
+## Browsers
+
+The hub, the website of the server, has no keys. After signing in, `start_browser` gives a token for its cookie, and `enter` gives the rights of that person in one of their workspaces.
+
+- It ends an hour after it was last used, and 12 hours after signing in.
+- `fresh_browser` is for risky changes: it gives `session.confirm` 10 minutes after signing in.
+- Disabling a user and `twodb admin sign-out` end theirs.
+
 ## Who can create an account
 
 `ALLOW_REGISTRATION`:

@@ -17,7 +17,8 @@ use twodb_contract::{Error, Id, Result, UserId};
 use twodb_workspace::{Workspaces, jobs::now_ms};
 
 pub(crate) const MINUTE: i64 = 60_000;
-pub(crate) const DAY: i64 = 24 * 60 * MINUTE;
+pub(crate) const HOUR: i64 = 60 * MINUTE;
+pub(crate) const DAY: i64 = 24 * HOUR;
 const YEAR: i64 = 365 * DAY;
 
 const TABLES: &str = "
@@ -39,6 +40,7 @@ const TABLES: &str = "
     CREATE INDEX IF NOT EXISTS invite_workspace ON invite(workspace);
     CREATE TABLE IF NOT EXISTS recovery(hash BLOB PRIMARY KEY, user TEXT NOT NULL REFERENCES user, expires INTEGER) STRICT, WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS recovery_user ON recovery(user);
+    CREATE TABLE IF NOT EXISTS browser(hash BLOB PRIMARY KEY, user TEXT NOT NULL REFERENCES user, created INTEGER NOT NULL, used INTEGER NOT NULL) STRICT, WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, by TEXT, what TEXT NOT NULL, about TEXT NOT NULL) STRICT;";
 
 /// Accounts and keys of a server. A copy is cheap and shares them.
@@ -190,6 +192,7 @@ impl Identity {
             // Until then a device can be told that its access was removed.
             run(c, "DELETE FROM key WHERE coalesce(revoked, expires) < ?1", [now - YEAR])?;
             run(c, "DELETE FROM recovery WHERE expires < ?1", [now])?;
+            crate::browsers::forget_old(c, now)?;
             run(c, "DELETE FROM audit WHERE at < ?1", [now - YEAR])?;
             Ok(())
         })

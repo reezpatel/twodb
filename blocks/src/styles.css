@@ -1,0 +1,387 @@
+@import "tailwindcss";
+@source ".";
+@import "tw-animate-css";
+/* Legacy TwoDB type: Outfit (variable). Loaded here so every app importing
+   this stylesheet gets the font with no extra wiring. */
+@import "@fontsource-variable/outfit";
+@import "@fontsource-variable/jetbrains-mono/wght.css";
+@import "@fontsource-variable/jetbrains-mono/wght-italic.css";
+
+/*
+ * Isometric Lab theme — the full specification is in archived-v3/blocks/THEME.MD.
+ * Light is primary; dark is a faithful night version.
+ *
+ * Note: THEME.MD specifies `outline` at full ink contrast for isometric diagram
+ * line-work. For UI chrome (borders on cards, panels, inputs, etc.) we use a
+ * softened `outline` instead — a subtle hairline rather than a bold stroke.
+ */
+
+:root,
+[data-theme="light"] {
+  --paper: var(--elevation-1);
+  /* Elevation ramp: 1 = base canvas, 6 = highest raised surface */
+  --elevation-1: #e4e4e7;
+  --elevation-2: #ebebee;
+  --elevation-3: #f2f2f4;
+  --elevation-4: #f7f7f8;
+  --elevation-5: #fbfbfb;
+  --elevation-6: #ffffff;
+
+  --paper-grid: var(--neutral-300);
+  --stone: var(--elevation-3);
+  --stone-hatch: var(--neutral-400);
+  --ink: var(--neutral-900);
+  --ink-muted: var(--neutral-600);
+  /* Disabled controls */
+  --disabled: var(--neutral-200);
+  --disabled-foreground: var(--neutral-400);
+  /* Neutral (no warm tint) muted text — used for sidebar/nav chrome instead of ink-muted */
+  --muted-foreground: var(--neutral-600);
+  --outline: var(--neutral-300);
+  --ion: #a9c1e8;
+  --ion-deep: #4f63ad;
+  --tritium: #a8d8b9;
+  --transmute: #eab0bd;
+  --materials: #f2bf8f;
+  --glow: #f6d77a;
+  --pin: #c8323f;
+  /* Neutral ramp: 50–500 surfaces/borders; 600–950 foregrounds (11 steps, 10 intervals). */
+  --neutral-50: #fafafa;
+  --neutral-100: #f4f4f5;
+  --neutral-200: #e4e4e7;
+  --neutral-300: #d4d4d8;
+  --neutral-400: #a1a1aa;
+  --neutral-500: #71717a;
+  --neutral-600: #52525b;
+  --neutral-700: #3f3f46;
+  --neutral-800: #27272a;
+  --neutral-900: #18181b;
+  --neutral-950: #09090b;
+  --surface: var(--elevation-2);
+  --surface-muted: var(--elevation-3);
+  --outline-strong: var(--stone-hatch);
+
+  /* Card surface: same as stone in light, overridden to a neutral gray in dark */
+  --card: var(--elevation-2);
+  /* Popover/menu surface: a touch lighter than stone so floating panels read as raised, not flat */
+  --popover: var(--elevation-3);
+
+  /* User-message bubble tint — light equals the previous `bg-primary/15` (ink @15%). */
+  --bubble: color-mix(in oklab, var(--ink) 15%, transparent);
+
+  --destructive: #c8323f;
+  --destructive-foreground: #f2efe8;
+  --success: #3f8a5c;
+  --success-foreground: #f2efe8;
+  --warning: #b4791f;
+  --warning-foreground: #f2efe8;
+  --info: var(--ion-deep);
+  --info-foreground: #f2efe8;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-10: 40px;
+
+  --radius-sm: 4px;
+  --radius-md: 10px;
+  --radius-pill: 999px;
+
+  --stroke-hair: 1px;
+  --stroke-line: 1.5px;
+}
+
+[data-theme="dark"] {
+  /*
+   * Legacy TwoDB "Oldworld" palette (VSCode theme port) — graphite grounds,
+   * lavender-tinted foreground, and the Oldworld accent family
+   * (lavender/magenta/orange/green/blue/red) instead of warm tints.
+   */
+  --paper: var(--elevation-1);
+  /* Elevation ramp: 1 = base canvas, 6 = highest raised surface */
+  --elevation-1: oklch(0.178 0 0);
+  --elevation-2: oklch(0.196 0 0);
+  --elevation-3: oklch(0.244 0 0);
+  --elevation-4: oklch(0.27 0.003 286);
+  --elevation-5: oklch(0.306 0.005 286.1);
+  --elevation-6: oklch(0.34 0.006 286.1);
+
+  --paper-grid: oklch(0.27 0.005 286);
+  --stone: var(--elevation-3);
+  --stone-hatch: oklch(0.306 0.005 286.1);
+  --ink: oklch(0.833 0.009 301.3);
+  --ink-muted: oklch(0.698 0.015 299.7);
+  /* Disabled controls */
+  --disabled: oklch(0.244 0 0);
+  --disabled-foreground: oklch(0.45 0.01 290);
+  /* Neutral muted text for sidebar/nav chrome */
+  --muted-foreground: oklch(0.698 0.015 299.7);
+  --outline: oklch(0.27 0.005 286);
+  /* Oldworld accents: lavender · magenta · orange · green · blue · red */
+  --ion: oklch(0.66 0.05 300.5);
+  --ion-deep: oklch(0.734 0.067 295.7);
+  --tritium: oklch(0.749 0.058 156.9);
+  --transmute: oklch(0.735 0.065 347);
+  --materials: oklch(0.735 0.046 73.4);
+  --glow: oklch(0.819 0.065 53.5);
+  --pin: oklch(0.731 0.131 359.7);
+  --neutral-50: oklch(0.92 0.005 300);
+  --neutral-100: oklch(0.833 0.009 301.3);
+  --neutral-200: oklch(0.75 0.012 299.7);
+  --neutral-300: oklch(0.698 0.015 299.7);
+  --neutral-400: oklch(0.55 0.015 299.7);
+  --neutral-500: oklch(0.306 0.005 286.1);
+  --neutral-600: oklch(0.27 0.005 286);
+  --neutral-700: oklch(0.244 0 0);
+  --neutral-800: oklch(0.196 0 0);
+  --neutral-900: oklch(0.178 0 0);
+  --neutral-950: oklch(0.13 0 0);
+
+  /* Card surface: legacy card (one step above background) */
+  --card: var(--elevation-2);
+  /* Popover/menu surface: legacy popover — same as card */
+  --popover: var(--elevation-3);
+
+  --destructive: oklch(0.731 0.131 359.7);
+  --destructive-foreground: oklch(0.187 0 0);
+  --success: oklch(0.749 0.058 156.9);
+  --success-foreground: oklch(0.187 0 0);
+  --warning: oklch(0.819 0.065 53.5);
+  --warning-foreground: oklch(0.187 0 0);
+  --info: var(--ion-deep);
+  --info-foreground: oklch(0.187 0 0);
+
+  /*
+   * Legacy desktop-app surfaces (dark only — light intentionally leaves these unset,
+   * so `bg-surface*` stays transparent there exactly as before):
+   *   surface        = legacy card / popover / header   (oklch .196)
+   *   surface-muted  = legacy muted / accent / composer (oklch .244)
+   *   outline-strong = legacy secondary                 (oklch .306)
+   *   bubble         = legacy `bg-primary/15` (lavender primary @15%)
+   */
+  --surface: var(--elevation-2);
+  --surface-muted: var(--elevation-3);
+  --outline-strong: oklch(0.306 0.005 286.1);
+  --bubble: color-mix(in oklab, oklch(0.734 0.067 295.7) 15%, transparent);
+}
+
+/* Follow the OS when no explicit theme is set */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: var(--elevation-1);
+    /* Elevation ramp: 1 = base canvas, 6 = highest raised surface */
+    --elevation-1: oklch(0.178 0 0);
+    --elevation-2: oklch(0.196 0 0);
+    --elevation-3: oklch(0.244 0 0);
+    --elevation-4: oklch(0.27 0.003 286);
+    --elevation-5: oklch(0.306 0.005 286.1);
+    --elevation-6: oklch(0.34 0.006 286.1);
+
+    --paper-grid: oklch(0.27 0.005 286);
+    --stone: var(--elevation-3);
+    --stone-hatch: oklch(0.306 0.005 286.1);
+    --ink: oklch(0.833 0.009 301.3);
+    --ink-muted: oklch(0.698 0.015 299.7);
+    /* Disabled controls */
+    --disabled: oklch(0.244 0 0);
+    --disabled-foreground: oklch(0.45 0.01 290);
+    --muted-foreground: oklch(0.698 0.015 299.7);
+    --outline: oklch(0.27 0.005 286);
+    --ion: oklch(0.66 0.05 300.5);
+    --ion-deep: oklch(0.734 0.067 295.7);
+    --tritium: oklch(0.749 0.058 156.9);
+    --transmute: oklch(0.735 0.065 347);
+    --materials: oklch(0.735 0.046 73.4);
+    --glow: oklch(0.819 0.065 53.5);
+    --pin: oklch(0.731 0.131 359.7);
+    --neutral-50: oklch(0.92 0.005 300);
+    --neutral-100: oklch(0.833 0.009 301.3);
+    --neutral-200: oklch(0.75 0.012 299.7);
+    --neutral-300: oklch(0.698 0.015 299.7);
+    --neutral-400: oklch(0.55 0.015 299.7);
+    --neutral-500: oklch(0.306 0.005 286.1);
+    --neutral-600: oklch(0.27 0.005 286);
+    --neutral-700: oklch(0.244 0 0);
+    --neutral-800: oklch(0.196 0 0);
+    --neutral-900: oklch(0.178 0 0);
+    --neutral-950: oklch(0.13 0 0);
+    --card: var(--elevation-2);
+    --popover: var(--elevation-3);
+    --destructive: oklch(0.731 0.131 359.7);
+    --destructive-foreground: oklch(0.187 0 0);
+    --success: oklch(0.749 0.058 156.9);
+    --success-foreground: oklch(0.187 0 0);
+    --warning: oklch(0.819 0.065 53.5);
+    --warning-foreground: oklch(0.187 0 0);
+    --info: var(--ion-deep);
+    --info-foreground: oklch(0.187 0 0);
+
+    /*
+     * Legacy desktop-app surfaces (dark only — light intentionally leaves these unset,
+     * so `bg-surface*` stays transparent there exactly as before):
+     *   surface        = legacy card / popover / header   (oklch .196)
+     *   surface-muted  = legacy muted / accent / composer (oklch .244)
+     *   outline-strong = legacy secondary                 (oklch .306)
+     *   bubble         = legacy `bg-primary/15` (lavender primary @15%)
+     */
+    --surface: var(--elevation-2);
+    --surface-muted: var(--elevation-3);
+    --outline-strong: oklch(0.306 0.005 286.1);
+    --bubble: color-mix(in oklab, oklch(0.734 0.067 295.7) 15%, transparent);
+  }
+}
+
+@theme inline {
+  --font-sans: "Outfit Variable", "Outfit", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+  --color-neutral-50: var(--neutral-50);
+  --color-neutral-100: var(--neutral-100);
+  --color-neutral-200: var(--neutral-200);
+  --color-neutral-300: var(--neutral-300);
+  --color-neutral-400: var(--neutral-400);
+  --color-neutral-500: var(--neutral-500);
+  --color-neutral-600: var(--neutral-600);
+  --color-neutral-700: var(--neutral-700);
+  --color-neutral-800: var(--neutral-800);
+  --color-neutral-900: var(--neutral-900);
+  --color-neutral-950: var(--neutral-950);
+
+  --color-paper: var(--paper);
+  --color-paper-grid: var(--paper-grid);
+  --color-stone: var(--stone);
+  --color-stone-hatch: var(--stone-hatch);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-outline: var(--outline);
+
+  --color-ion: var(--ion);
+  --color-ion-deep: var(--ion-deep);
+  --color-tritium: var(--tritium);
+  --color-transmute: var(--transmute);
+  --color-materials: var(--materials);
+  --color-glow: var(--glow);
+  --color-pin: var(--pin);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+
+  /* semantic aliases so existing utility names keep working */
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-elevation-1: var(--elevation-1);
+  --color-elevation-2: var(--elevation-2);
+  --color-elevation-3: var(--elevation-3);
+  --color-elevation-4: var(--elevation-4);
+  --color-elevation-5: var(--elevation-5);
+  --color-elevation-6: var(--elevation-6);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--ink);
+  --color-primary-foreground: var(--paper);
+  --color-secondary: var(--stone);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--stone);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--paper-grid);
+  --color-accent-foreground: var(--ink);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-outline-strong: var(--outline-strong);
+  --color-bubble: var(--bubble);
+
+  --color-border: var(--outline);
+  --color-input: var(--outline);
+  --color-ring: var(--ion-deep);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-md);
+  --radius-pill: var(--radius-pill);
+  --radius-xl: var(--radius-md);
+
+  /* One step past Tailwind's max 7xl (80rem) — used by wide registry grids. */
+  --container-8xl: 90rem;
+}
+
+/* Legacy default border colour. Tailwind v4's preflight leaves borders at
+   currentColor, which reads as bright ink in dark; the legacy app set
+   `* { border-color: var(--border) }`. Dark only — light is untouched. */
+@layer base {
+  [data-theme="dark"] *,
+  [data-theme="dark"] ::before,
+  [data-theme="dark"] ::after {
+    border-color: var(--outline);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) *,
+    :root:not([data-theme="light"]) ::before,
+    :root:not([data-theme="light"]) ::after {
+      border-color: var(--outline);
+    }
+  }
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+/* Full-height app shells: the shell is a h-full column, so the root chain
+   (html → body → #root) must carry height, or sidebars collapse to content
+   height instead of stretching viewport-to-viewport. */
+html,
+body,
+#root {
+  height: 100%;
+  letter-spacing: 0.02em;
+}
+
+/* Paint the canvas itself with the app ground so nothing white shows through
+   under the Android gesture/nav bar (installed PWAs are edge-to-edge) or on
+   overscroll. Follows light/dark via --paper. */
+html {
+  background: var(--paper);
+}
+@supports (height: 100dvh) {
+  #root {
+    height: 100dvh;
+  }
+}
+
+/* Minimal scrollbars everywhere — thin, token-tinted (brighter on hover),
+   same scheme as the legacy app. Firefox via scrollbar-*; Chromium/WebKit
+   via ::-webkit-scrollbar. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 22%, transparent) transparent;
+}
+*:hover {
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklab, var(--muted-foreground) 22%, transparent);
+  border-radius: 999px;
+}
+*:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}

@@ -263,7 +263,7 @@ impl Running {
     }
     /// The status and the reply.
     pub async fn http(&self, key: &str, body: Value, headers: &[(&str, &str)]) -> (u16, Value) {
-        let mut r = reqwest::Client::new().post(format!("{}/rpc", self.url)).body(body.to_string());
+        let mut r = reqwest::Client::new().post(format!("{}/api/rpc", self.url)).body(body.to_string());
         if !key.is_empty() {
             r = r.header("authorization", format!("Bearer {key}"));
         }

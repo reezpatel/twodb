@@ -556,3 +556,54 @@ async fn pairing() {
     i.remove_member(&by, ben.account.user()).await.unwrap();
     refused(i.finish_pairing(&new.secret).await, "workspace.not_found");
 }
+
+#[tokio::test]
+async fn browsers() {
+    let (folder, i, root) = server("true").await;
+    let ben = sign_in(&i, "ben").await;
+    let token = i.start_browser(&root.account).await.unwrap();
+    let me = i.browser(&token).await.unwrap();
+    assert_eq!(me.user(), root.account.user());
+    i.fresh_browser(&token).await.unwrap();
+    refused(i.browser("x").await, "session.ended");
+    // The same rights as with a device, but only in the user's own workspaces.
+    let a = i.enter(&me, root.open).await.unwrap();
+    assert_eq!((a.kind(), a.person().unwrap(), a.workspace()), (KeyKind::Browser, me.user(), root.open));
+    i.invite(&a, None).await.unwrap();
+    refused(i.sign_out(&a).await, "key.required");
+    refused(i.enter(&me, ben.open).await, "workspace.not_found");
+    // It survives a restart, and is not in the file.
+    let files = std::fs::read(folder.path().join("server.sqlite")).unwrap();
+    assert!(!files.windows(token.len()).any(|w| w == token.as_bytes()));
+    drop(i);
+    let i = open(folder.path(), "true").await;
+    // It ends an hour after it was last used,
+    for _ in 0..12 {
+        i.browser(&token).await.unwrap();
+        i.move_time(MIN * 59);
+    }
+    refused(i.fresh_browser(&token).await, "session.confirm");
+    // and after 12 hours in any case.
+    i.browser(&token).await.unwrap();
+    i.move_time(MIN * 13);
+    refused(i.browser(&token).await, "session.ended");
+    let token = i.start_browser(&root.account).await.unwrap();
+    i.move_time(MIN * 60);
+    refused(i.browser(&token).await, "session.ended");
+
+    let (one, two, bens) = (i.start_browser(&root.account).await.unwrap(), i.start_browser(&root.account).await.unwrap(), i.start_browser(&ben.account).await.unwrap());
+    i.end_browser(&one).await.unwrap();
+    refused(i.browser(&one).await, "session.ended");
+    i.clean_up().await.unwrap();
+    i.browser(&two).await.unwrap();
+    i.end_browsers(&root.account).await.unwrap();
+    refused(i.browser(&two).await, "session.ended");
+    i.set_disabled(&root.account, ben.account.user(), true).await.unwrap();
+    refused(i.browser(&bens).await, "session.ended");
+    refused(i.start_browser(&ben.account).await, "user.disabled");
+    i.set_disabled(&root.account, ben.account.user(), false).await.unwrap();
+    refused(i.browser(&bens).await, "session.ended");
+    let bens = i.start_browser(&ben.account).await.unwrap();
+    admin(folder.path(), &["sign-out", &ben.account.user().to_string()]).unwrap();
+    refused(i.browser(&bens).await, "session.ended");
+}

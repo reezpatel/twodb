@@ -1,4 +1,4 @@
-//! The addresses under `/auth`.
+//! The addresses under `/api/auth`.
 use crate::{
     SignInPage,
     flow::{App, NewPasskey, ended},
@@ -7,7 +7,7 @@ use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, FromRequestParts, Path, Query, State, rejection::JsonRejection},
     http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts},
-    response::{IntoResponse, Redirect, Response},
+    response::{AppendHeaders, IntoResponse, Redirect, Response},
     routing::{get, post},
 };
 use serde::Deserialize;
@@ -20,29 +20,29 @@ use webauthn_rs::prelude::{PublicKeyCredential, RegisterPublicKeyCredential};
 type Page = State<Arc<SignInPage>>;
 type Reply = Result<Json<Value>, Problem>;
 
-/// Add these to the routes of the server.
+/// Add these to the routes of the server, below `/api/auth`. The pages themselves are in the hub.
 pub fn routes(page: Arc<SignInPage>) -> Router {
-    Router::new()
-        .route("/auth/sign-in", get(open))
-        .route("/auth/continue", get(html))
-        .route("/auth/page.js", get(script))
-        .route("/auth/page.css", get(style))
-        .route("/auth/state", get(state))
-        .route("/auth/ticket", post(ticket))
-        .route("/auth/passkey/ask", post(passkey_ask))
-        .route("/auth/passkey/check", post(passkey_check))
-        .route("/auth/passkey/create", post(passkey_create))
-        .route("/auth/passkey/created", post(passkey_created))
-        .route("/auth/provider/{id}", post(provider))
-        .route("/auth/callback/{id}", get(callback))
-        .route("/auth/recover", post(recover))
-        .route("/auth/recovery-codes", post(recovery_codes))
-        .route("/auth/finish", post(finish))
-        .route("/auth/token", post(token))
-        .route("/auth/pair", post(pair))
-        .route("/auth/pair/key", post(pair_key))
+    let routes = Router::new()
+        .route("/begin", post(begin))
+        .route("/providers", get(providers))
+        .route("/state", get(state))
+        .route("/ticket", post(ticket))
+        .route("/passkey/ask", post(passkey_ask))
+        .route("/passkey/check", post(passkey_check))
+        .route("/passkey/create", post(passkey_create))
+        .route("/passkey/created", post(passkey_created))
+        .route("/provider/{id}", post(provider))
+        .route("/callback/{id}", get(callback))
+        .route("/recover", post(recover))
+        .route("/finish", post(finish))
+        .route("/enter", post(enter))
+        .route("/leave", post(leave))
+        .route("/token", post(token))
+        .route("/pair", post(pair))
+        .route("/pair/key", post(pair_key))
         .layer(DefaultBodyLimit::max(64 * 1024))
-        .with_state(page)
+        .with_state(page);
+    Router::new().nest("/api/auth", routes)
 }
 
 struct Problem(Error);
@@ -74,17 +74,40 @@ fn reply(v: Value) -> Reply {
     Ok(Json(v))
 }
 
+/// Of a browser that is signing in.
+const SIGNING_IN: &str = "twodb";
+/// Of a browser that is signed in to the hub.
+const HUB: &str = "twodb-hub";
+
 impl SignInPage {
-    fn cookie(&self) -> &'static str {
-        // With this name, no other host of the same domain can set it.
-        if self.public.scheme() == "https" { "__Host-twodb" } else { "twodb" }
+    fn secure(&self) -> bool {
+        self.public.scheme() == "https"
     }
-    fn read_cookie(&self, h: &HeaderMap) -> Option<String> {
+    fn cookie_name(&self, name: &str) -> String {
+        // With this name, no other host of the same domain can set it.
+        if self.secure() { format!("__Host-{name}") } else { name.into() }
+    }
+    /// `seconds` 0 removes it.
+    fn cookie(&self, name: &str, value: &str, same_site: &str, seconds: u32) -> HeaderValue {
+        let secure = if self.secure() { "; Secure" } else { "" };
+        let text = format!("{}={value}; Path=/; HttpOnly; SameSite={same_site}; Max-Age={seconds}{secure}", self.cookie_name(name));
+        text.try_into().expect("only letters and digits")
+    }
+    fn read_cookie(&self, name: &str, h: &HeaderMap) -> Option<String> {
+        let name = self.cookie_name(name);
         let all = h.get_all(header::COOKIE).iter().filter_map(|c| c.to_str().ok()).flat_map(|c| c.split(';'));
-        all.filter_map(|c| c.trim().split_once('=')).find(|c| c.0 == self.cookie()).map(|c| c.1.to_string())
+        all.filter_map(|c| c.trim().split_once('=')).find(|c| c.0 == name).map(|c| c.1.to_string())
+    }
+    /// Whether a page of this server sent the request. Browsers always say so when something is changed.
+    pub fn is_from_hub(&self, h: &HeaderMap) -> bool {
+        h.get(header::ORIGIN).and_then(|o| o.to_str().ok()) == Some(&*self.public.origin().ascii_serialization())
+    }
+    /// The token for [`Identity::browser`](twodb_identity::Identity::browser), if the hub sent the request.
+    pub fn hub_token(&self, h: &HeaderMap) -> Option<String> {
+        self.is_from_hub(h).then(|| self.read_cookie(HUB, h))?
     }
     fn callback(&self, provider: &str) -> url::Url {
-        self.public.join(&format!("auth/callback/{provider}")).expect("a valid path")
+        self.public.join(&format!("api/auth/callback/{provider}")).expect("a valid path")
     }
     /// The same step for all ways to sign in: adds it to the account, if somebody is signed in already.
     async fn arrived(&self, id: &str, login: Login) -> Result<(), Error> {
@@ -111,25 +134,31 @@ impl FromRequestParts<Arc<SignInPage>> for Visitor {
     type Rejection = Problem;
     async fn from_request_parts(parts: &mut Parts, page: &Arc<SignInPage>) -> Result<Self, Problem> {
         if !parts.method.is_safe() {
-            let from = parts.headers.get(header::ORIGIN).and_then(|o| o.to_str().ok());
-            if from != Some(&*page.public.origin().ascii_serialization()) {
-                return Err(Error::new("wrong_origin", "This request does not come from the sign-in page.").into());
-            }
+            need_hub(page, &parts.headers)?;
         }
-        page.read_cookie(&parts.headers).map(Visitor).ok_or_else(|| ended().into())
+        page.read_cookie(SIGNING_IN, &parts.headers).map(Visitor).ok_or_else(|| ended().into())
     }
 }
 
+fn need_hub(page: &SignInPage, h: &HeaderMap) -> Result<(), Error> {
+    if page.is_from_hub(h) { Ok(()) } else { Err(Error::new("wrong_origin", "This request does not come from the sign-in page.")) }
+}
+
 #[derive(Deserialize)]
-struct Open {
+struct Begin {
     app: Option<String>,
     challenge: Option<String>,
     state: Option<String>,
     name: Option<String>,
     device: Option<String>,
+    /// To add a way to sign in to the account that is signed in to the hub.
+    #[serde(default)]
+    link: bool,
 }
-/// Without `app`, the page can still be used to create an account or add a passkey.
-async fn open(State(page): Page, Query(q): Query<Open>) -> Result<Response, Problem> {
+/// Without `app`, it signs in to the hub.
+async fn begin(State(page): Page, headers: HeaderMap, body: Result<Json<Begin>, JsonRejection>) -> Result<Response, Problem> {
+    need_hub(&page, &headers)?;
+    let Json(q) = body?;
     let app = match q.app {
         None => None,
         Some(back) => {
@@ -143,38 +172,31 @@ async fn open(State(page): Page, Query(q): Query<Open>) -> Result<Response, Prob
             Some(App { back, challenge, state, name, device: q.device.and_then(|d| d.parse().ok()) })
         }
     };
-    let secure = if page.public.scheme() == "https" { "; Secure" } else { "" };
+    let link = match (q.link, &app) {
+        (false, _) => None,
+        (true, None) => Some(page.identity.fresh_browser(&page.hub_token(&headers).ok_or_else(signed_out)?).await?),
+        (true, Some(_)) => return Err(Error::new("invalid_params", "Not for an app.").into()),
+    };
     // Lax, because the user also returns from another site.
-    let cookie = format!("{}={}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600{secure}", page.cookie(), page.begin(app));
-    let mut r = html().await;
-    r.headers_mut().insert(header::SET_COOKIE, cookie.try_into().map_err(Error::internal)?);
-    Ok(r)
+    let cookie = page.cookie(SIGNING_IN, &page.begin(app, link), "Lax", 600);
+    Ok(no_store(([(header::SET_COOKIE, cookie)], Json(json!({})))))
 }
-async fn html() -> Response {
-    let headers = [
-        (header::CONTENT_TYPE, "text/html; charset=utf-8"),
-        (
-            header::CONTENT_SECURITY_POLICY,
-            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-        ),
-        (header::REFERRER_POLICY, "no-referrer"),
-        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-    ];
-    no_store((headers, include_str!("page/page.html")))
+fn signed_out() -> Error {
+    Error::new("session.ended", "Please sign in again.")
 }
-async fn script() -> Response {
-    no_store(([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], include_str!("page/page.js")))
-}
-async fn style() -> Response {
-    no_store(([(header::CONTENT_TYPE, "text/css; charset=utf-8")], include_str!("page/page.css")))
+
+/// For somebody who wants to add one. The sign-in page shows them to everybody.
+async fn providers(State(page): Page) -> Json<Value> {
+    Json(page.providers.iter().map(|p| json!({ "id": p.id, "name": p.name, "issuer": p.issuer })).collect())
 }
 
 /// Everything the page shows.
 async fn state(State(page): Page, Visitor(id): Visitor) -> Result<Response, Problem> {
-    let (account, open, app, ticket, message) = page.with(&id, |f| (f.account.clone(), f.open, f.app.as_ref().map(|a| a.name.clone()), f.ticket.clone(), f.message.take()))?;
+    let (account, open, link, app, ticket, message) = page.with(&id, |f| (f.account.clone(), f.open, f.link, f.app.as_ref().map(|a| a.name.clone()), f.ticket.clone(), f.message.take()))?;
     let i = &page.identity;
     let mut out = json!({
         "app": app,
+        "link": link,
         "message": message,
         "new_server": i.setup_code().await?.is_some(),
         "providers": page.providers.iter().map(|p| json!({ "id": p.id, "name": p.name })).collect::<Vec<_>>(),
@@ -183,11 +205,11 @@ async fn state(State(page): Page, Visitor(id): Visitor) -> Result<Response, Prob
         let logins = i.logins(&a).await?;
         let homes = i.homes(&a).await?;
         out["user"] = json!({
+            "id": a.user(),
             "name": i.user(a.user()).await?.name,
             "workspaces": homes.iter().map(|h| json!({ "id": h.id, "name": h.name, "open": Some(h.id) == open })).collect::<Vec<_>>(),
             "passkeys": logins.iter().filter(|l| l.provider == PASSKEY).count(),
             "providers": page.providers.iter().filter(|p| logins.iter().any(|l| l.provider == p.issuer)).map(|p| &p.id).collect::<Vec<_>>(),
-            "recovery_codes": i.recovery_codes_left(&a).await?,
         });
     } else if let Ticket::Invite(code) = ticket
         && let Ok(p) = i.preview_invite(&code).await
@@ -305,7 +327,7 @@ async fn callback(State(page): Page, Visitor(id): Visitor, Path(name): Path<Stri
         }
         page.with(&id, |f| f.message = Some(e))?;
     }
-    Ok(no_store(Redirect::to("/auth/continue")))
+    Ok(no_store(Redirect::to("/sign-in")))
 }
 
 #[derive(Deserialize)]
@@ -318,10 +340,6 @@ async fn recover(State(page): Page, Visitor(id): Visitor, body: Result<Json<Code
     page.signed_in(&id, s)?;
     reply(json!({}))
 }
-async fn recovery_codes(State(page): Page, Visitor(id): Visitor) -> Reply {
-    let account = page.with(&id, |f| f.account.clone())?.ok_or_else(ended)?;
-    reply(json!({ "codes": page.identity.new_recovery_codes(&account).await? }))
-}
 
 #[derive(Deserialize)]
 struct Finish {
@@ -329,6 +347,33 @@ struct Finish {
 }
 async fn finish(State(page): Page, Visitor(id): Visitor, body: Result<Json<Finish>, JsonRejection>) -> Reply {
     reply(json!({ "open": page.finish(&id, body?.0.workspaces)? }))
+}
+
+/// Signs in to the hub.
+async fn enter(State(page): Page, Visitor(id): Visitor, headers: HeaderMap) -> Result<Response, Problem> {
+    let account = page.finish_here(&id)?;
+    let token = page.identity.start_browser(&account).await?;
+    if let Some(old) = page.hub_token(&headers) {
+        page.identity.end_browser(&old).await?;
+    }
+    let cookies = [page.cookie(HUB, &token, "Strict", 12 * 3600), page.cookie(SIGNING_IN, "", "Lax", 0)];
+    Ok(no_store((AppendHeaders(cookies.map(|c| (header::SET_COOKIE, c))), Json(json!({})))))
+}
+#[derive(Deserialize)]
+struct Leave {
+    /// Also in all other browsers.
+    #[serde(default)]
+    everywhere: bool,
+}
+async fn leave(State(page): Page, headers: HeaderMap, body: Result<Json<Leave>, JsonRejection>) -> Result<Response, Problem> {
+    need_hub(&page, &headers)?;
+    if let Some(token) = page.hub_token(&headers) {
+        if body?.0.everywhere {
+            page.identity.end_browsers(&page.identity.browser(&token).await?).await?;
+        }
+        page.identity.end_browser(&token).await?;
+    }
+    Ok(no_store(([(header::SET_COOKIE, page.cookie(HUB, "", "Strict", 0))], Json(json!({})))))
 }
 
 // From here on for apps. They send no cookie.

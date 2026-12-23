@@ -1,0 +1,39 @@
+import { Navigate, Route, Routes } from "react-router";
+import { AccountPage } from "./pages/AccountPage.tsx";
+import { AdminLog } from "./pages/AdminLog.tsx";
+import { AdminPlugins } from "./pages/AdminPlugins.tsx";
+import { AdminUsers } from "./pages/AdminUsers.tsx";
+import { AdminWorkspaces } from "./pages/AdminWorkspaces.tsx";
+import { KeysPage } from "./pages/KeysPage.tsx";
+import { MembersPage } from "./pages/MembersPage.tsx";
+import { SettingsPage } from "./pages/SettingsPage.tsx";
+import { SignInPage } from "./pages/SignInPage.tsx";
+import { SpacesPage } from "./pages/SpacesPage.tsx";
+import { AdminOnly, Home, Shell, Workspace } from "./parts/Shell.tsx";
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/sign-in" element={<SignInPage />} />
+      <Route element={<Shell />}>
+        <Route index element={<Home />} />
+        <Route path="w/:workspace" element={<Workspace />}>
+          <Route index element={<Navigate to="spaces" replace />} />
+          <Route path="spaces" element={<SpacesPage />} />
+          <Route path="members" element={<MembersPage />} />
+          <Route path="keys" element={<KeysPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+        </Route>
+        <Route path="account" element={<AccountPage />} />
+        <Route path="admin" element={<AdminOnly />}>
+          <Route index element={<Navigate to="users" replace />} />
+          <Route path="users" element={<AdminUsers />} />
+          <Route path="workspaces" element={<AdminWorkspaces />} />
+          <Route path="plugins" element={<AdminPlugins />} />
+          <Route path="log" element={<AdminLog />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}

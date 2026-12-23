@@ -1,6 +1,6 @@
 # twodb-signin
 
-The sign-in page: the only TwoDB screen in a browser. People sign in here with a passkey or a login provider, and their app then gets its keys. Who may do what is decided by [twodb-identity](../twodb-identity/README.md).
+Signing in: with a passkey, a login provider or a recovery code. Apps then get their keys, and a browser gets a cookie for the hub. The page itself is part of [the hub](../../webapp/twodb-hub/README.md); this is what it talks to. Who may do what is decided by [twodb-identity](../twodb-identity/README.md).
 
 ```rust
 use std::sync::Arc;
@@ -28,7 +28,7 @@ fn pages(identity: Identity) -> Result<axum::Router, SignInError> {
 
 - Put HTTPS in front of it. Plain `http` works only for `localhost`.
 - **Passkeys belong to the name in `public_url`.** If it changes, they stop working.
-- At the provider, enter `https://twodb.example.com/auth/callback/<id>` as the address to return to. Anything that speaks OpenID Connect works; `issuer` must be exactly what the provider calls itself.
+- At the provider, enter `https://twodb.example.com/api/auth/callback/<id>` as the address to return to. Anything that speaks OpenID Connect works; `issuer` must be exactly what the provider calls itself.
 - This only signs people in. It gives no access to their mail or calendar.
 
 ## For apps
@@ -36,7 +36,7 @@ fn pages(identity: Identity) -> Result<axum::Router, SignInError> {
 1. Make a random `verifier` and `state`. Open this in the **browser of the system**, because Google refuses to work inside apps:
 
    ```text
-   https://twodb.example.com/auth/sign-in
+   https://twodb.example.com/sign-in
      ?app=twodb://signed-in        one of `apps`, exactly
      &challenge=<..>               SHA-256 of the verifier, as base64url without =
      &state=<..>
@@ -45,7 +45,7 @@ fn pages(identity: Identity) -> Result<axum::Router, SignInError> {
    ```
 
 2. The user signs in and picks workspaces. The browser opens `twodb://signed-in?code=<..>&state=<..>`. Check the state.
-3. Within a minute, send `{"code", "verifier"}` to `POST /auth/token`:
+3. Within a minute, send `{"code", "verifier"}` to `POST /api/auth/token`:
 
    ```json
    {
@@ -61,14 +61,27 @@ fn pages(identity: Identity) -> Result<axum::Router, SignInError> {
 
 An invite is a link to the same page with `#invite=<code>` at the end.
 
-### Without the browser
+## For the hub
+
+| Address below `/api/auth` | Does |
+|---|---|
+| `POST /begin` | Starts, with a cookie for 10 minutes. `{"link": true}` adds a way to sign in to the account that is signed in |
+| `GET /state` | What to show |
+| `POST /enter` | Afterwards: signs in to the hub |
+| `POST /leave` | Signs out. `{"everywhere": true}` for all browsers of the user |
+
+- The hub's cookie is `HttpOnly` and `SameSite=Strict`, so no script can read it and no other site can use it. The server keeps only its hash.
+- It ends an hour after it was last used, and 12 hours after signing in.
+- It counts only together with an `Origin` that is `public_url`.
+
+## Without the browser
 
 | Step | Who | How |
 |---|---|---|
-| Ask for a code | New device | `POST /auth/pair` with `{"name"}` gives `code`, `secret` and `expires` |
+| Ask for a code | New device | `POST /api/auth/pair` with `{"name"}` gives `code`, `secret` and `expires` |
 | Show `code` | New device | Never show `secret` |
 | Allow it | An app that is signed in | `identity.preview_pairing`, then `approve_pairing` |
-| Fetch the key | New device | `POST /auth/pair/key` with `{"secret"}` every few seconds; `null` until it is allowed |
+| Fetch the key | New device | `POST /api/auth/pair/key` with `{"secret"}` every few seconds; `null` until it is allowed |
 
 Errors are `{"code", "message"}` with status 400, or 500 if it is the server's fault.
 
@@ -84,8 +97,4 @@ This crate does not limit the number of requests; [twodb-server](../twodb-server
 
 ## Tests
 
-`tests/http.rs` uses a passkey made in software and a made-up login provider. The page itself is tested in a real browser, if there is one:
-
-```sh
-CHROMIUM=$(which chromium) cargo test -p twodb-signin --test browser
-```
+They use a passkey made in software and a made-up login provider. The pages are tested in [twodb-server](../twodb-server/README.md#tests).

@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 pub mod api;
 mod http;
+mod hub;
 mod limits;
 mod methods;
 mod program;
@@ -96,6 +97,9 @@ impl Server {
     pub async fn run(&self, listener: TcpListener, stop: impl Future<Output = ()>) -> std::io::Result<()> {
         if let Ok(Some(code)) = self.0.identity.setup_code().await {
             tracing::warn!("this server has no users yet. Open {} and enter this setup code: {code}", self.0.public_url);
+        }
+        if !hub::is_built() {
+            tracing::warn!("this server was built without its website: nobody can sign in");
         }
         let app = http::router(self.clone(), routes(self.0.page.clone())).into_make_service_with_connect_info::<SocketAddr>();
         let stopped = |mut s: watch::Receiver<bool>| async move { drop(s.wait_for(|s| *s).await) };

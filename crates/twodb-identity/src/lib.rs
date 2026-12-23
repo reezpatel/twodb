@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 mod admin;
+mod browsers;
 mod db;
 mod homes;
 mod invites;

@@ -1,0 +1,9 @@
+{
+  "name": "twodb",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --filter twodb-hub build",
+    "check": "pnpm -r check"
+  }
+}

@@ -131,7 +131,8 @@ fn ts(s: &Value, names: &dyn Fn(&str) -> String, indent: &str) -> String {
         return names(last(r));
     }
     if let Some(id) = o.get("x-id").and_then(Value::as_str) {
-        return format!("Id<{}>", json!(id));
+        let null = matches!(o.get("type"), Some(Value::Array(k)) if k.contains(&json!("null")));
+        return format!("Id<{}>{}", json!(id), if null { " | null" } else { "" });
     }
     if let Some(c) = o.get("const") {
         return c.to_string();

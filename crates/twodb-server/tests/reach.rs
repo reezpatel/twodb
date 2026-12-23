@@ -99,7 +99,7 @@ async fn calls(folder: &Path, more: &[(&str, &str)], key: &mut String, calls: &[
     let mut replies = vec![];
     for (method, params) in calls {
         let r = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
-        let r = reqwest::Client::new().post(format!("http://localhost:{port}/rpc")).header("authorization", format!("Bearer {key}")).body(r.to_string()).send();
+        let r = reqwest::Client::new().post(format!("http://localhost:{port}/api/rpc")).header("authorization", format!("Bearer {key}")).body(r.to_string()).send();
         replies.push(answer(serde_json::from_str(&r.await.unwrap().text().await.unwrap()).unwrap()));
     }
     stop.send(()).unwrap();

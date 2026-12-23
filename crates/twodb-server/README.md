@@ -6,6 +6,7 @@ The program that runs on the server: `twodb`. It reads the settings, starts the 
 
 ```sh
 cp .env.sample .env      # fill it in; it explains each setting
+pnpm install && pnpm build   # the website; it becomes part of the program
 cargo run --release -p twodb-server -- --env .env
 ```
 
@@ -35,11 +36,12 @@ twodb_server::program(|k| k.plugin::<Example>())
 
 | Address | What |
 |---|---|
-| `POST /rpc` | One call, or up to 50 in a list |
-| `/ws` | The same calls over one connection |
-| `POST /sync` | Offline tables: one request of `db_sync::Device`, packed. Needs the key of a device; API keys give `interactive_only` |
-| `/auth/..` | [The sign-in page](../twodb-signin/README.md) |
-| `/health` | 200 if the databases can be read |
+| `/` and everything else | [The hub](../../webapp/twodb-hub/README.md): the website to sign in and manage the server |
+| `POST /api/rpc` | One call, or up to 50 in a list |
+| `/api/ws` | The same calls over one connection |
+| `POST /api/sync` | Offline tables: one request of `db_sync::Device`, packed. Needs the key of a device; API keys give `interactive_only` |
+| `/api/auth/..` | [Signing in](../twodb-signin/README.md) |
+| `/api/health` | 200 if the databases can be read |
 
 ## Calls
 
@@ -52,6 +54,7 @@ JSON-RPC 2.0, with the key in the header `Authorization: Bearer tdb_..`. **The k
 
 - `scope.spaces`: the selected spaces. Some methods need them.
 - `session`: needed for `kernel.account.*`, `kernel.admin.*` and methods for super admins. Apps get it when the user signs in; it lasts 10 minutes. The first two work without a key.
+- The hub has a cookie instead of a key, and selects the workspace with `scope.workspace`. It needs no `session`. What gives lasting access or could lock somebody out works only for 10 minutes after signing in; later it gives `session.confirm`.
 - Without an `id`, there is no reply.
 - An error looks like `{"code": -32000, "message": "..", "data": {"code": "example.title_too_long", "data": {"most": 20}}}`. Programs should look at `data.code`; it never changes.
 
@@ -61,8 +64,8 @@ A method that streams sends its pieces first, and then the normal reply:
 { "jsonrpc": "2.0", "method": "kernel.piece", "params": { "id": 1, "piece": 42 } }
 ```
 
-- **Over `/ws`,** other calls go on meanwhile. `kernel.cancel` with `{"id": 1}` stops a call; it then gets no reply.
-- **Over `/rpc`,** it answers with server-sent events. Close the connection to stop it.
+- **Over `/api/ws`,** other calls go on meanwhile. `kernel.cancel` with `{"id": 1}` stops a call; it then gets no reply.
+- **Over `/api/rpc`,** it answers with server-sent events. Close the connection to stop it.
 
 The server's own methods are in [`src/api.rs`](src/api.rs). They manage spaces, members, invites, keys, the account, users, plugins and failed jobs.
 
@@ -95,9 +98,9 @@ This is for scripts. Apps talk to the server from their Rust side.
 |---|---|
 | Calls with one key | 50 a second, 300 at once |
 | Requests from one address | 100 a second, 1000 at once |
-| Requests to the sign-in page from one address | 2 a second, 100 at once |
-| Calls running in one `/ws` connection | 64 |
-| Size of a request | 1 MB, for `/sync` 64 MB. Files go to S3 directly |
+| Requests to `/api/auth` from one address | 2 a second, 100 at once |
+| Calls running in one `/api/ws` connection | 64 |
+| Size of a request | 1 MB, for `/api/sync` 64 MB. Files go to S3 directly |
 | Time for a call that does not stream | 60 seconds |
 
 - "At once" is what a caller may use up after being quiet.
@@ -107,20 +110,22 @@ This is for scripts. Apps talk to the server from their Rust side.
 ## How it is protected
 
 - Methods that are not public do not exist from outside.
-- Web pages cannot call `/rpc`, `/ws` or `/sync`; anything with an `Origin` is refused.
-- An open connection or stream ends within 20 seconds after its key is removed, with the code 4401 on `/ws`.
+- Only the hub can call `/api/rpc` from a browser. Any other `Origin` is refused, and `/api/ws` and `/api/sync` refuse all.
+- An open connection or stream ends within 20 seconds after its key is removed, with the code 4401 on `/api/ws`.
 - Internal errors are written to the log, and the caller only learns that something went wrong.
 - What super admins do is in `kernel.admin.log`.
 - It speaks plain HTTP. Put a proxy with HTTPS in front.
 
 ## Not there yet
 
-Apps are not told when something new happens; they have to ask with `/sync`.
+Apps are not told when something new happens; they have to ask with `/api/sync`.
 
 ## Tests
 
-They start real servers. The TypeScript test needs the compiler:
+They start real servers. Some need more: the TypeScript compiler, and a browser with the hub built.
 
 ```sh
-TSC=$(which tsc) cargo test -p twodb-server
+TSC=$(which tsc) CHROMIUM=$(which chromium) cargo test -p twodb-server
+PICTURES=/tmp/hub CHROMIUM=$(which chromium) cargo test -p twodb-server --test hub   # also takes pictures
+UPDATE=1 cargo test -p twodb-server --test types                                      # after changing src/api.rs
 ```

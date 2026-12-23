@@ -37,7 +37,7 @@ export interface Options {
 
 /**
  * For scripts. `M` is `Methods` of one or more plugins: `new Client<kernel.Methods & example.Methods>({ url, key })`.
- * It uses HTTP, so it cannot be used in a web page.
+ * It cannot be used in a web page, except the hub.
  */
 export class Client<M> {
   readonly #o: Options;
@@ -90,7 +90,7 @@ export class Client<M> {
 
   #send(method: string, params: unknown): Promise<Response> {
     const { url, key, spaces, signal } = this.#o;
-    return fetch(new URL("/rpc", url), {
+    return fetch(new URL("/api/rpc", url), {
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params, scope: spaces && { spaces } }),
