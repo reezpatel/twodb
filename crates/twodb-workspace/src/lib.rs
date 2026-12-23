@@ -1,10 +1,12 @@
 #![doc = include_str!("../README.md")]
 mod files;
 mod people;
+mod secrets;
 mod tables;
 
 pub use files::{Workspace, Workspaces};
 pub use people::{Info, Member, SpaceInfo};
+pub use secrets::{Keys, MasterKey};
 pub use tables::Tables;
 
 /// For the tests of this crate.

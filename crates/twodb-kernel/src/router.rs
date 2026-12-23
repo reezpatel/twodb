@@ -126,6 +126,13 @@ impl Host for Kernel {
         async move { workspace?.transaction(move |c| if work(c) { Ok(()) } else { Err(Error::new("undone", "The change was undone.")) }).await }.boxed()
     }
 
+    fn seal(&self, workspace: WorkspaceId, plugin: &str, key: &str, plain: &[u8]) -> Result<Vec<u8>, Error> {
+        self.workspaces.keys().seal(workspace, plugin, key, plain)
+    }
+    fn unseal(&self, workspace: WorkspaceId, plugin: &str, key: &str, sealed: &[u8]) -> Result<Vec<u8>, Error> {
+        self.workspaces.keys().unseal(workspace, plugin, key, sealed)
+    }
+
     fn checks(&self, table: &str) -> &[Check] {
         self.checks.get(table).map_or(&[], Vec::as_slice)
     }

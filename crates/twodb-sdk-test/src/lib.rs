@@ -1,6 +1,6 @@
 #![doc = include_str!("../README.md")]
 use tempfile::TempDir;
-use twodb_kernel::{Builder, Kernel, OutsideCall, SignedIn};
+use twodb_kernel::{Builder, Kernel, MasterKey, OutsideCall, SignedIn};
 use twodb_sdk::{Error, Id, Method, Result, Scope, SpaceId, UserId, host::Server};
 use twodb_workspace::Workspace;
 
@@ -17,7 +17,7 @@ impl TestKernel {
     /// Fails the test if the plugins do not fit together.
     pub async fn start(plugins: impl FnOnce(Builder<Server>) -> Builder<Server>) -> Self {
         let folder = tempfile::tempdir().expect("a temporary folder");
-        let kernel = plugins(Kernel::server()).start(folder.path()).unwrap_or_else(|e| panic!("{e}"));
+        let kernel = plugins(Kernel::server().master_key(MasterKey::new([7; 32]))).start(folder.path()).unwrap_or_else(|e| panic!("{e}"));
         let workspace = kernel.workspaces().create("Test", user(OWNER)).await.expect("a workspace");
         TestKernel { kernel, workspace, _folder: folder }
     }

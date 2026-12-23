@@ -3,7 +3,7 @@ use crate::{Kernel, router::Entry};
 use semver::{Version, VersionReq};
 use std::{collections::HashMap, fmt, marker::PhantomData, path::Path, time::Duration};
 use twodb_sdk::{ContractInfo, Manifest, MethodInfo, Plugin, PluginInfo, Registrar, RunsOn, host, TableInfo, Visible, runtime::{Check, Offer}};
-use twodb_workspace::{Tables, Workspaces};
+use twodb_workspace::{Keys, MasterKey, Tables, Workspaces};
 
 struct Added {
     manifest: Manifest,
@@ -18,6 +18,7 @@ struct Added {
 pub struct Builder<H> {
     plugins: Vec<Added>,
     time_limit: Duration,
+    keys: Keys,
     host: PhantomData<H>,
 }
 
@@ -43,7 +44,7 @@ impl Kernel {
 
 impl<H> Builder<H> {
     fn new() -> Self {
-        Builder { plugins: vec![], time_limit: Duration::from_secs(60), host: PhantomData }
+        Builder { plugins: vec![], time_limit: Duration::from_secs(60), keys: Keys::default(), host: PhantomData }
     }
 
     pub fn plugin<P: Plugin + RunsOn<H>>(mut self) -> Self {
@@ -63,6 +64,19 @@ impl<H> Builder<H> {
         self
     }
 
+    /// Needed if a plugin uses `kv.encrypted`. Keep a copy apart from the database backups: without
+    /// it, the values cannot be read.
+    pub fn master_key(mut self, key: MasterKey) -> Self {
+        self.keys.current = Some(key);
+        self
+    }
+    /// The key used before. Its values are encrypted with the new one when a workspace is opened.
+    /// After `kernel.workspaces().renew_secrets()` it is no longer needed.
+    pub fn old_master_key(mut self, key: MasterKey) -> Self {
+        self.keys.old.push(key);
+        self
+    }
+
     /// `folder` holds the database files of all workspaces.
     pub fn start(self, folder: impl AsRef<Path>) -> Result<Kernel, StartError> {
         let mut problems = vec![];
@@ -79,6 +93,9 @@ impl<H> Builder<H> {
                     Some(found) if !fits(wanted, found) => problems.push(format!("{id} requires {other}-api {wanted}, but it is {found}")),
                     Some(_) => {}
                 }
+            }
+            if p.manifest.capabilities.contains(&"kv.encrypted") && self.keys.current.is_none() {
+                problems.push(format!("{id} uses kv.encrypted, which needs a master key"));
             }
             for m in p.methods.iter().filter(|m| !p.offer.handlers.iter().any(|h| h.info.name == m.name)) {
                 problems.push(format!("{} is in the contract, but {id} does not register it", m.name));
@@ -109,7 +126,7 @@ impl<H> Builder<H> {
             return Err(StartError(problems));
         }
         let folder = folder.as_ref();
-        let workspaces = Workspaces::open(folder, tables).map_err(|e| StartError(vec![format!("{}: {e}", folder.display())]))?;
+        let workspaces = Workspaces::open(folder, tables, self.keys).map_err(|e| StartError(vec![format!("{}: {e}", folder.display())]))?;
         Ok(Kernel::new(entries, checks, workspaces, self.time_limit))
     }
 }

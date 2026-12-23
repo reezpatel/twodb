@@ -65,7 +65,9 @@ impl Tables {
     /// Everything else. Runs each time a file is opened, after the synced tables were created.
     pub(crate) fn install(&self, c: &Connection) -> Result<(), Fail> {
         let tx = c.unchecked_transaction()?;
-        tx.execute_batch("CREATE TABLE IF NOT EXISTS _kernel_migration(plugin TEXT PRIMARY KEY, done INTEGER NOT NULL) STRICT")?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS _kernel_migration(plugin TEXT PRIMARY KEY, done INTEGER NOT NULL) STRICT;
+             CREATE TABLE IF NOT EXISTS _kernel_kv(plugin TEXT, secret INTEGER, key TEXT, value BLOB NOT NULL, PRIMARY KEY(plugin, secret, key)) STRICT, WITHOUT ROWID;")?;
         drop_extras(&tx, "trigger")?;
         for (plugin, steps) in &self.migrations {
             let done = tx.query_row("SELECT done FROM _kernel_migration WHERE plugin = ?1", [plugin], |r| r.get(0)).optional()?;

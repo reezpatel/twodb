@@ -48,6 +48,7 @@ pub fn plugin(input: TokenStream) -> Result<TokenStream> {
     let api = |id: &str| Ident::new(&format!("{}_api", id.replace('-', "_")), text.span());
     let (own, others) = (api(id), ids.iter().map(|id| api(id)));
     let capabilities = m.capabilities.iter().map(|c| format_ident!("{}", contract::camel(c)));
+    let names = &m.capabilities;
     let hosts = m.hosts.iter().map(|h| format_ident!("{h:?}"));
     Ok(quote! {
         #rebuild
@@ -59,6 +60,7 @@ pub fn plugin(input: TokenStream) -> Result<TokenStream> {
                 id: #id,
                 version: #version,
                 requires: &[#((#ids, #versions)),*],
+                capabilities: &[#(#names),*],
                 spaces: ::twodb_sdk::Spaces::#spaces,
             };
         }

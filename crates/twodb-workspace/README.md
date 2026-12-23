@@ -4,10 +4,10 @@ The database file of each workspace, with its members and spaces. The kernel use
 
 ```rust
 use twodb_contract::{Id, UserId};
-use twodb_workspace::{Tables, Workspaces};
+use twodb_workspace::{Keys, Tables, Workspaces};
 
 # async fn example(folder: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
-let all = Workspaces::open(folder, Tables::default())?; // those of all plugins
+let all = Workspaces::open(folder, Tables::default(), Keys::default())?; // those of all plugins
 let asha: UserId = Id::new();
 let home = all.create("Home", asha).await?;
 let work = home.create_space(asha, "Work").await?;

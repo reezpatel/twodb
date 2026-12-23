@@ -19,6 +19,7 @@ The kernel refuses to start, and lists everything that is wrong, if
 - a method of a contract is not registered, or is registered twice,
 - a plugin was added twice,
 - a table needs another one that is not registered, or a member table is not described correctly,
+- a plugin uses `kv.encrypted` and there is no master key,
 - another server already uses the folder.
 
 ## Ways in
@@ -40,6 +41,15 @@ The kernel refuses to start, and lists everything that is wrong, if
 - **A crash stays in its call.** The caller gets `internal`; the reason goes to the log only.
 - **Time limit:** 60 seconds for a call from outside with everything it calls, or as set with `time_limit`. If the caller goes away, the work stops.
 - **Circles end** after 32 calls inside each other.
+
+## The master key
+
+`.master_key(text.parse()?)` takes 64 hex digits (32 random bytes). It encrypts the values of `cx.encrypted_kv()` with XChaCha20-Poly1305.
+
+- It is not in the database. **Keep a copy apart from the backups:** without it, stored passwords and tokens are lost and users must connect their accounts again.
+- Each value is tied to its workspace, plugin and key, so a copied row cannot be read elsewhere.
+- **To change it:** start with the new `.master_key(..)` and the previous one as `.old_master_key(..)`. Each workspace is encrypted again when it is opened. After `kernel.workspaces().renew_secrets()` the old one is no longer needed, except for older backups.
+- It protects a stolen database file or backup. It does not protect against somebody who controls the running server.
 
 ## Tests
 

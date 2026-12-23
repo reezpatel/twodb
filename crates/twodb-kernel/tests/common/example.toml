@@ -1,7 +1,7 @@
 id = "example"
 version = "0.1.0"
 hosts = ["server"]
-capabilities = ["db", "kv.encrypted"]
+capabilities = ["db"]
 
 [scope]
 spaces = "multi"

@@ -3,7 +3,7 @@ use db_sync::{Device, Hub, Outcome, Report, Schema, Table};
 use rusqlite::Connection;
 use std::path::Path;
 use twodb_contract::{Error, Id, Row, TableInfo, UserId};
-use twodb_workspace::{Tables, Workspaces, testing};
+use twodb_workspace::{Keys, Tables, Workspaces, testing};
 
 mod notes_api {
     use twodb_contract::prelude::*;
@@ -78,7 +78,7 @@ impl Phone {
 }
 
 async fn hub(folder: &Path) -> Hub {
-    let all = Workspaces::open(folder, synced()).unwrap();
+    let all = Workspaces::open(folder, synced(), Keys::default()).unwrap();
     let id = all.create("Test", user("asha")).await.unwrap().id();
     drop(all);
     testing::hub(&folder.join(id.to_string()).join("db.sqlite"), &synced())
@@ -168,7 +168,7 @@ async fn tables_on_the_server_grow_and_change() {
     use versions::*;
     let folder = tempfile::tempdir().unwrap();
     let open = |t: TableInfo, steps: &[&'static str]| {
-        Workspaces::open(folder.path(), Tables { tables: vec![t], migrations: vec![("example", steps.to_vec())] }).unwrap()
+        Workspaces::open(folder.path(), Tables { tables: vec![t], migrations: vec![("example", steps.to_vec())] }, Keys::default()).unwrap()
     };
     let sql = |s: &'static str| move |c: &Connection| c.query_row(s, [], |r| r.get::<_, String>(0)).map_err(Error::internal);
 

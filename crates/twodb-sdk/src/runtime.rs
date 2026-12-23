@@ -22,6 +22,9 @@ pub trait Host: Send + Sync {
     fn transaction(&self, workspace: WorkspaceId, work: Work) -> BoxFuture<'static, Result<(), Error>>;
     /// The checks for a table, by its full name.
     fn checks(&self, table: &str) -> &[Check];
+    /// Encrypts a value of the encrypted key-value store.
+    fn seal(&self, workspace: WorkspaceId, plugin: &str, key: &str, plain: &[u8]) -> Result<Vec<u8>, Error>;
+    fn unseal(&self, workspace: WorkspaceId, plugin: &str, key: &str, sealed: &[u8]) -> Result<Vec<u8>, Error>;
 }
 
 pub type Work = Box<dyn FnOnce(&Connection) -> bool + Send>;

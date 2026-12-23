@@ -1,5 +1,5 @@
 use crate::{
-    CallError, Db, Error, Has, Method, PluginInfo, Principal, Requires, Result, Scope, SpaceId, UserId, capability,
+    CallError, Db, EncryptedKv, Error, Has, Kv, Method, PluginInfo, Principal, Requires, Result, Scope, SpaceId, UserId, capability,
     runtime::{Context, open},
 };
 use std::marker::PhantomData;
@@ -51,6 +51,22 @@ impl<P: PluginInfo> Cx<P> {
         P: Has<capability::Db>,
     {
         Db::new(self.context.clone())
+    }
+
+    /// Small values that need no table, such as settings and sync positions. Each plugin has its own
+    /// keys in each workspace. The store does not know who may see a value.
+    pub fn kv(&self) -> Kv<P>
+    where
+        P: Has<capability::Kv>,
+    {
+        Kv(Db::new(self.context.clone()))
+    }
+    /// The same for passwords, tokens and API keys. Values are encrypted, keys are not.
+    pub fn encrypted_kv(&self) -> EncryptedKv<P>
+    where
+        P: Has<capability::KvEncrypted>,
+    {
+        EncryptedKv(Db::new(self.context.clone()))
     }
 
     /// Calls a method of this plugin, or of one listed in `requires`.

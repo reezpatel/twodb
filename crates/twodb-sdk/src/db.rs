@@ -1,6 +1,10 @@
 //! Reads and writes the plugin's tables. Who may see and change a row is decided here, by the
 //! table's `visible` setting.
-use crate::{Error, Filter, PluginInfo, Query, Result, Row, SpaceId, TableInfo, UserId, Value, Visible, runtime::Context};
+use crate::{
+    Error, Filter, Has, PluginInfo, Query, Result, Row, SpaceId, TableInfo, UserId, Value, Visible, capability,
+    kv::{TxEncryptedKv, TxKv},
+    runtime::Context,
+};
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params_from_iter, types};
 use std::{
     marker::PhantomData,
@@ -96,14 +100,14 @@ pub struct Change<R> {
 
 /// An open transaction.
 pub struct Tx<'a, P> {
-    raw: &'a RawTx<'a>,
+    pub(crate) raw: &'a RawTx<'a>,
     plugin: PhantomData<P>,
 }
 
 pub struct RawTx<'a> {
-    db: &'a Connection,
-    context: Context,
-    unfiltered: bool,
+    pub(crate) db: &'a Connection,
+    pub(crate) context: Context,
+    pub(crate) unfiltered: bool,
 }
 
 fn not_found() -> Error {
@@ -117,6 +121,27 @@ impl<'a, P: PluginInfo> Tx<'a, P> {
     /// The user this is done for.
     pub fn user(&self) -> Result<UserId> {
         self.raw.user()
+    }
+
+    /// See [`Cx::kv`](crate::Cx::kv).
+    pub fn kv(&self) -> TxKv<'_, 'a, P>
+    where
+        P: Has<capability::Kv>,
+    {
+        TxKv(self)
+    }
+    /// See [`Cx::encrypted_kv`](crate::Cx::encrypted_kv).
+    pub fn encrypted_kv(&self) -> TxEncryptedKv<'_, 'a, P>
+    where
+        P: Has<capability::KvEncrypted>,
+    {
+        TxEncryptedKv(self)
+    }
+    pub(crate) fn kv_unchecked(&self) -> TxKv<'_, 'a, P> {
+        TxKv(self)
+    }
+    pub(crate) fn encrypted_kv_unchecked(&self) -> TxEncryptedKv<'_, 'a, P> {
+        TxEncryptedKv(self)
     }
 
     /// The row with this id, in any space. `None` if the user may not see it.
@@ -176,6 +201,10 @@ impl<'a, P: PluginInfo> Tx<'a, P> {
     }
 }
 
+pub(crate) fn one<T>(db: &Connection, sql: &str, values: impl rusqlite::Params, f: impl FnOnce(&rusqlite::Row) -> rusqlite::Result<T>) -> Result<Option<T>> {
+    let mut q = db.prepare_cached(sql).map_err(Error::internal)?;
+    q.query_row(values, f).optional().map_err(Error::internal)
+}
 fn to_sql(v: &Value) -> types::Value {
     match v {
         Value::Null => types::Value::Null,
@@ -213,8 +242,7 @@ impl RawTx<'_> {
         if self.context.ignore_spaces || self.unfiltered { &[] } else { &self.context.scope.spaces }
     }
     fn one<T>(&self, sql: &str, values: &[Value], f: impl FnOnce(&rusqlite::Row) -> rusqlite::Result<T>) -> Result<Option<T>> {
-        let mut q = self.db.prepare_cached(sql).map_err(Error::internal)?;
-        q.query_row(params_from_iter(values.iter().map(to_sql)), f).optional().map_err(Error::internal)
+        one(self.db, sql, params_from_iter(values.iter().map(to_sql)), f)
     }
     fn run(&self, sql: &str, values: &[Value]) -> Result<usize> {
         let mut q = self.db.prepare_cached(sql).map_err(Error::internal)?;

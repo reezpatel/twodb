@@ -78,6 +78,9 @@ impl Manifest {
         if !is_id(&m.id) {
             return Err(format!("id = {:?}: use small letters, digits and dashes", m.id));
         }
+        if m.id == "kernel" {
+            return Err("the id \"kernel\" belongs to the kernel".into());
+        }
         if m.hosts.is_empty() {
             return Err("hosts is empty; leave it out for \"server\"".into());
         }
@@ -143,7 +146,7 @@ mod tests {
             let e = Manifest::read(&format!("{GOOD}{added}")).err().unwrap_or_default();
             assert!(e.contains(wanted), "{added}: {e}");
         }
-        for bad in ["Example", "", "9lives", "a_b", "a-"] {
+        for bad in ["kernel", "Example", "", "9lives", "a_b", "a-"] {
             assert!(Manifest::read(&GOOD.replace("example", bad)).is_err(), "{bad}");
         }
         assert!(Manifest::read(&GOOD.replace("0.1.0", "1")).is_err());

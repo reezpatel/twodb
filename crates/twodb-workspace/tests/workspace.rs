@@ -2,7 +2,7 @@ use db_sync::{Device, Outcome, Schema, Table};
 use rusqlite::Connection;
 use std::{fs, path::Path};
 use twodb_contract::{Error, Id, Result, Row, UserId};
-use twodb_workspace::{Tables, Workspace, Workspaces};
+use twodb_workspace::{Keys, Tables, Workspace, Workspaces};
 
 mod example_api {
     use twodb_contract::prelude::*;
@@ -21,7 +21,7 @@ fn user(name: &str) -> UserId {
     Id::derived("test.user", name)
 }
 fn open(folder: &Path) -> Workspaces {
-    Workspaces::open(folder, tables()).unwrap()
+    Workspaces::open(folder, tables(), Keys::default()).unwrap()
 }
 async fn made() -> (tempfile::TempDir, Workspaces, Workspace) {
     let folder = tempfile::tempdir().unwrap();
@@ -58,7 +58,7 @@ async fn everything_is_there_after_a_restart() {
     let id = w.id();
     let work = w.create_space(user("asha"), "Work").await.unwrap();
     w.add_member(user("asha"), user("ben")).await.unwrap();
-    assert!(Workspaces::open(folder.path(), tables()).is_err(), "two servers must not share a folder");
+    assert!(Workspaces::open(folder.path(), tables(), Keys::default()).is_err(), "two servers must not share a folder");
     drop((all, w));
     // Half-made or half-deleted folders are cleaned up.
     let leftover = folder.path().join(".tmp-x");

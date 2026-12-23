@@ -76,7 +76,9 @@ The names are fixed and checked, but the features behind them are still being bu
 
 User, workspace and spaces follow a call from plugin to plugin.
 
-| Its tables | `cx.db()`, see below. Needs the capability `db` |
+| Its tables | `cx.db()`, see [Tables](#tables). Needs the capability `db` |
+| Settings and other small values | `cx.kv()`, see [Key-value stores](#key-value-stores). Needs `kv` |
+| Passwords, tokens, API keys | `cx.encrypted_kv()`. Needs `kv.encrypted` |
 
 ## Tables
 
@@ -136,6 +138,24 @@ r.check(|tx: &Tx<Example>, change: &Change<ItemRow>| match &change.old {
 A check refuses changes that `visible` allows. It runs in the same transaction; a refused change is undone. A new row has no `old`, a deleted one no `new`. If only the spaces change, both are the same. Children that are deleted with their parent are not checked.
 
 **Not built yet:** checks do not run for edits that apps made offline. The rules of `visible` do.
+
+## Key-value stores
+
+```rust,ignore
+cx.kv().set("sync/cursor", &cursor).await?;
+let cursor: Option<Cursor> = cx.kv().get("sync/cursor").await?;
+
+cx.encrypted_kv().set("account/1", &tokens).await?;
+let tokens: Option<Secret<Tokens>> = cx.encrypted_kv().get("account/1").await?;
+login(tokens.reveal());
+```
+
+- Also `delete(key)` and `list(prefix)`. In a transaction: `tx.kv()` and `tx.encrypted_kv()`.
+- Each plugin has its own keys in each workspace. Apps cannot read them, and they are not synced.
+- **The stores do not know who may see a value.** A method that shows one must check that itself.
+- Any type that can be JSON. Keys up to 256 bytes, values up to 64 KB. For lists that are searched, use a table.
+- `Secret` prints as `***`, and a reply cannot contain one.
+- Only values are encrypted. Do not put secrets or email addresses in keys.
 
 ## Mistakes the compiler finds
 

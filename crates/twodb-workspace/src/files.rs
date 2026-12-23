@@ -1,6 +1,6 @@
 //! Opens, closes, creates and deletes the files. There is only ever one `Hub` per file, because
 //! it keeps things in memory.
-use crate::Tables;
+use crate::{Keys, Tables};
 use db_sync::{Hub, Schema};
 use rusqlite::Connection;
 use std::{
@@ -27,6 +27,7 @@ struct Inner {
     folder: PathBuf,
     schema: Schema,
     tables: Tables,
+    keys: Keys,
     known: Mutex<HashMap<WorkspaceId, Arc<Slot>>>,
     clock: AtomicU64,
     max_open: usize,
@@ -76,7 +77,7 @@ where
 
 impl Workspaces {
     /// `folder` gets one folder per workspace. `tables` are those of all plugins.
-    pub fn open(folder: impl Into<PathBuf>, tables: Tables) -> io::Result<Self> {
+    pub fn open(folder: impl Into<PathBuf>, tables: Tables, keys: Keys) -> io::Result<Self> {
         let folder = folder.into();
         fs::create_dir_all(&folder)?;
         let lock = File::create(folder.join("lock"))?;
@@ -99,13 +100,25 @@ impl Workspaces {
         let trial = Hub::open(Connection::open_in_memory().map_err(io::Error::other)?, schema.clone()).map_err(io::Error::other)?;
         tables.install(trial.conn()).map_err(io::Error::other)?;
         let inner =
-            Inner { folder, schema, tables, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, _lock: lock };
+            Inner { folder, schema, tables, keys, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, _lock: lock };
         Ok(Workspaces(Arc::new(inner)))
     }
 
     pub fn get(&self, id: WorkspaceId) -> Result<Workspace> {
         let slot = lock(&self.0.known).get(&id).cloned().ok_or_else(not_found)?;
         Ok(Workspace { all: self.clone(), slot })
+    }
+
+    pub fn keys(&self) -> &Keys {
+        &self.0.keys
+    }
+
+    /// Opens every workspace once, so no value needs an old master key any more.
+    pub async fn renew_secrets(&self) -> Result<()> {
+        for id in self.list() {
+            self.get(id)?.info().await?;
+        }
+        Ok(())
     }
 
     pub fn list(&self) -> Vec<WorkspaceId> {
@@ -123,7 +136,7 @@ impl Workspaces {
             // Made in another folder first, so a half-made workspace is never seen.
             let (tmp, folder) = (all.0.folder.join(format!("{LEFTOVER}{id}")), all.0.path(id));
             fs::create_dir(&tmp).map_err(Error::internal)?;
-            let hub = all.0.open_file(&tmp.join(FILE))?;
+            let hub = all.0.open_file(id, &tmp.join(FILE))?;
             crate::people::first_rows(hub.conn(), id, &name, owner)?;
             hub.into_conn().close().map_err(|(_, e)| Error::internal(e))?;
             fs::rename(&tmp, &folder).and_then(|_| all.0.save_folder()).map_err(Error::internal)?;
@@ -166,12 +179,13 @@ impl Inner {
         if cfg!(unix) { File::open(&self.folder)?.sync_all() } else { Ok(()) }
     }
 
-    fn open_file(&self, path: &Path) -> Result<Hub> {
+    fn open_file(&self, id: WorkspaceId, path: &Path) -> Result<Hub> {
         let conn = Connection::open(path).map_err(Error::internal)?;
         // FULL, because devices would otherwise know of changes the server lost in a power failure.
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;").map_err(Error::internal)?;
         let hub = Hub::open(conn, self.schema.clone()).map_err(Error::internal)?;
         self.tables.install(hub.conn()).map_err(Error::internal)?;
+        self.keys.renew(hub.conn(), id)?;
         Ok(hub)
     }
 
@@ -218,7 +232,7 @@ impl Workspace {
                 let mut state = lock(&w.slot.state);
                 let opened = matches!(*state, State::Closed);
                 if opened {
-                    *state = State::Open(Box::new(inner.open_file(&inner.path(w.slot.id).join(FILE))?));
+                    *state = State::Open(Box::new(inner.open_file(w.slot.id, &inner.path(w.slot.id).join(FILE))?));
                 }
                 w.slot.used.store(inner.clock.fetch_add(1, Relaxed), Relaxed);
                 let State::Open(hub) = &*state else { return Err(not_found().into()) };
@@ -245,7 +259,7 @@ mod tests {
     #[tokio::test]
     async fn unused_files_are_closed() {
         let folder = tempfile::tempdir().unwrap();
-        let mut all = Workspaces::open(folder.path(), Tables::default()).unwrap();
+        let mut all = Workspaces::open(folder.path(), Tables::default(), Keys::default()).unwrap();
         Arc::get_mut(&mut all.0).unwrap().max_open = 2;
         let mut made = vec![];
         for i in 0..5 {
