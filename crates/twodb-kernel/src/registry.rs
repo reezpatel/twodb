@@ -1,8 +1,9 @@
 //! Collects the plugins and checks that they fit together.
 use crate::{Kernel, router::Entry};
 use semver::{Version, VersionReq};
-use std::{collections::HashMap, fmt, marker::PhantomData, time::Duration};
+use std::{collections::HashMap, fmt, marker::PhantomData, path::Path, time::Duration};
 use twodb_sdk::{ContractInfo, Manifest, MethodInfo, Plugin, PluginInfo, Registrar, RunsOn, host, runtime::Handler};
+use twodb_workspace::Workspaces;
 
 struct Added {
     manifest: Manifest,
@@ -24,7 +25,7 @@ pub struct StartError(pub Vec<String>);
 
 impl fmt::Display for StartError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "the plugins do not fit together:\n- {}", self.0.join("\n- "))
+        write!(f, "cannot start:\n- {}", self.0.join("\n- "))
     }
 }
 impl std::error::Error for StartError {}
@@ -59,7 +60,8 @@ impl<H> Builder<H> {
         self
     }
 
-    pub fn start(self) -> Result<Kernel, StartError> {
+    /// `folder` holds the database files of all workspaces.
+    pub fn start(self, folder: impl AsRef<Path>) -> Result<Kernel, StartError> {
         let mut problems = vec![];
         let versions: HashMap<_, _> = self.plugins.iter().map(|p| (p.manifest.id, p.contract_version)).collect();
         let mut entries = HashMap::new();
@@ -88,7 +90,12 @@ impl<H> Builder<H> {
                 }
             }
         }
-        if problems.is_empty() { Ok(Kernel::new(entries, self.time_limit)) } else { Err(StartError(problems)) }
+        if !problems.is_empty() {
+            return Err(StartError(problems));
+        }
+        let folder = folder.as_ref();
+        let workspaces = Workspaces::open(folder, db_sync::Schema::new()).map_err(|e| StartError(vec![format!("{}: {e}", folder.display())]))?;
+        Ok(Kernel::new(entries, workspaces, self.time_limit))
     }
 }
 

@@ -7,6 +7,7 @@ use twodb_sdk::{
     ApiKeyId, CallError, Error, Id, Method, MethodInfo, Principal, Scope, SpaceId, Spaces, UserId, WorkspaceId,
     runtime::{Boxed, Context, Failure, Handler, Host, open},
 };
+use twodb_workspace::Workspaces;
 
 /// Plugins that call each other in a circle are stopped here.
 const MAX_DEPTH: u32 = 32;
@@ -21,6 +22,7 @@ pub(crate) struct Entry {
 #[derive(Clone)]
 pub struct Kernel {
     methods: Arc<HashMap<&'static str, Entry>>,
+    workspaces: Workspaces,
     time_limit: Duration,
 }
 
@@ -42,8 +44,11 @@ pub struct OutsideCall<'a> {
 }
 
 impl Kernel {
-    pub(crate) fn new(methods: HashMap<&'static str, Entry>, time_limit: Duration) -> Self {
-        Kernel { methods: Arc::new(methods), time_limit }
+    pub(crate) fn new(methods: HashMap<&'static str, Entry>, workspaces: Workspaces, time_limit: Duration) -> Self {
+        Kernel { methods: Arc::new(methods), workspaces, time_limit }
+    }
+    pub fn workspaces(&self) -> &Workspaces {
+        &self.workspaces
     }
 
     /// For apps, scripts and API keys. If the returned future is dropped, the work stops.
@@ -58,7 +63,10 @@ impl Kernel {
         let request = (entry.handler.request_from_json)(call.params)?;
         let scope = Scope { workspace: call.workspace, user: Some(user), spaces: call.spaces, trace: Id::new() };
         let (trace, name) = (scope.trace, entry.handler.info.name);
-        let reply = self.call(name, request, self.context(caller, scope));
+        let reply = async {
+            self.check_scope(name, &scope).await.map_err(Failure::Other)?;
+            self.call(name, request, self.context(caller, scope)).await
+        };
         let result = match tokio::time::timeout(self.time_limit, reply).await {
             Ok(Ok(reply)) => (entry.handler.reply_to_json)(reply),
             Ok(Err(Failure::Method(e))) => Err((entry.handler.error)(e)),
@@ -75,7 +83,15 @@ impl Kernel {
 
     /// For work the server starts itself. It also reaches internal methods.
     pub async fn call_inside<M: Method>(&self, scope: Scope, request: M) -> Result<M::Output, CallError<M::Error>> {
+        self.check_scope(M::NAME, &scope).await.map_err(CallError::Other)?;
         Ok(open(self.call(M::NAME, Box::new(request), self.context(Principal::System, scope)).await?))
+    }
+
+    /// Once, where a call enters the kernel. Calls between plugins can only narrow the scope.
+    async fn check_scope(&self, method: &str, scope: &Scope) -> Result<(), Error> {
+        let ignored = self.methods.get(method).is_some_and(|e| e.spaces == Spaces::None);
+        let spaces = if ignored { &[] } else { &scope.spaces[..] };
+        self.workspaces.get(scope.workspace)?.check(scope.user, spaces).await
     }
 
     fn context(&self, caller: Principal, scope: Scope) -> Context {

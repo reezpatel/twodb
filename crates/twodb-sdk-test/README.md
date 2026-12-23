@@ -5,7 +5,7 @@ Runs plugins inside a test, without a server.
 ```rust,ignore
 #[tokio::test]
 async fn creates_an_item() {
-    let t = TestKernel::start(|k| k.plugin::<Example>());
+    let t = TestKernel::start(|k| k.plugin::<Example>()).await;
     let asha = t.as_user("asha").in_space("work");
 
     let item = asha.call(CreateItem { title: "Hi".into() }).await.unwrap();
@@ -24,5 +24,6 @@ async fn creates_an_item() {
 | The server's own work, without a user | `t.as_system()` |
 
 - `start` fails the test if the plugins do not fit together. Add every plugin that is required.
-- The same name always gives the same id: `user("asha")`, `space("work")`.
-- `t.kernel()` gives the kernel itself, e.g. to send raw JSON.
+- Users become members and spaces are created when a test first names them. `user("asha")` and `t.space("work").await` give their ids.
+- Each test has its own workspace in a temporary folder.
+- `t.workspace()` gives the workspace, and `t.kernel()` gives the kernel itself, e.g. to send raw JSON.

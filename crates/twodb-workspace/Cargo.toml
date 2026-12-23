@@ -1,0 +1,17 @@
+[package]
+name = "twodb-workspace"
+description = "The database file of each workspace, with its members and spaces"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+db-sync.workspace = true
+rusqlite.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+tracing.workspace = true
+twodb-contract.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

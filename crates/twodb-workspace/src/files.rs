@@ -1,0 +1,254 @@
+//! Opens, closes, creates and deletes the files. There is only ever one `Hub` per file, because
+//! it keeps things in memory.
+use crate::tables;
+use db_sync::{Hub, Schema};
+use rusqlite::Connection;
+use std::{
+    collections::HashMap,
+    fs::{self, File, TryLockError},
+    io,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicU64, Ordering::Relaxed},
+    },
+};
+use twodb_contract::{Error, Id, Result, UserId, WorkspaceId};
+
+const FILE: &str = "db.sqlite";
+/// Folders that are not finished, or no longer needed. Removed at the next start.
+const LEFTOVER: &str = ".tmp-";
+
+/// All workspaces of a server. A copy is cheap and shares them.
+#[derive(Clone)]
+pub struct Workspaces(Arc<Inner>);
+
+struct Inner {
+    folder: PathBuf,
+    schema: Schema,
+    known: Mutex<HashMap<WorkspaceId, Arc<Slot>>>,
+    clock: AtomicU64,
+    max_open: usize,
+    /// Held while the server runs.
+    _lock: File,
+}
+
+struct Slot {
+    id: WorkspaceId,
+    state: Mutex<State>,
+    used: AtomicU64,
+}
+
+enum State {
+    Closed,
+    Open(Box<Hub>),
+    Deleted,
+}
+
+/// One workspace. Its file is opened when it is needed.
+#[derive(Clone)]
+pub struct Workspace {
+    all: Workspaces,
+    slot: Arc<Slot>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    // After a crash in a plugin's code the open transaction was undone, so the state is good.
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub(crate) fn not_found() -> Error {
+    Error::new("workspace.not_found", "There is no such workspace.")
+}
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    match tokio::task::spawn_blocking(f).await {
+        Ok(result) => result,
+        Err(e) if e.is_panic() => std::panic::resume_unwind(e.into_panic()),
+        Err(e) => Err(Error::internal(e)),
+    }
+}
+
+impl Workspaces {
+    /// `folder` gets one folder per workspace. `plugins` has the synced tables of all plugins.
+    pub fn open(folder: impl Into<PathBuf>, plugins: Schema) -> io::Result<Self> {
+        let folder = folder.into();
+        fs::create_dir_all(&folder)?;
+        let lock = File::create(folder.join("lock"))?;
+        lock.try_lock().map_err(|e| match e {
+            TryLockError::WouldBlock => io::Error::other("another server already uses this folder"),
+            TryLockError::Error(e) => e,
+        })?;
+        let mut known = HashMap::new();
+        for entry in fs::read_dir(&folder)? {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with(LEFTOVER) {
+                fs::remove_dir_all(entry.path())?;
+            } else if let Ok(id) = name.parse() {
+                known.insert(id, Arc::new(Slot::new(id)));
+            }
+        }
+        // Finds mistakes in the tables now, not when the first workspace is opened.
+        Hub::open(Connection::open_in_memory().map_err(io::Error::other)?, tables::with_own(plugins.clone())).map_err(io::Error::other)?;
+        let inner =
+            Inner { folder, schema: tables::with_own(plugins), known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, _lock: lock };
+        Ok(Workspaces(Arc::new(inner)))
+    }
+
+    pub fn get(&self, id: WorkspaceId) -> Result<Workspace> {
+        let slot = lock(&self.0.known).get(&id).cloned().ok_or_else(not_found)?;
+        Ok(Workspace { all: self.clone(), slot })
+    }
+
+    pub fn list(&self) -> Vec<WorkspaceId> {
+        let mut ids: Vec<_> = lock(&self.0.known).keys().copied().collect();
+        ids.sort();
+        ids
+    }
+
+    /// With the owner as its only member, and a space called "General".
+    pub async fn create(&self, name: &str, owner: UserId) -> Result<Workspace> {
+        let name = crate::people::good_name(name)?;
+        let all = self.clone();
+        blocking(move || {
+            let id = Id::new();
+            // Made in another folder first, so a half-made workspace is never seen.
+            let (tmp, folder) = (all.0.folder.join(format!("{LEFTOVER}{id}")), all.0.path(id));
+            fs::create_dir(&tmp).map_err(Error::internal)?;
+            let hub = all.0.open_file(&tmp.join(FILE))?;
+            crate::people::first_rows(hub.conn(), id, &name, owner)?;
+            hub.into_conn().close().map_err(|(_, e)| Error::internal(e))?;
+            fs::rename(&tmp, &folder).and_then(|_| all.0.save_folder()).map_err(Error::internal)?;
+            lock(&all.0.known).insert(id, Arc::new(Slot::new(id)));
+            all.get(id)
+        })
+        .await
+    }
+
+    /// Deletes the file with everything in it. Whoever may do this is checked by the caller.
+    pub async fn delete(&self, id: WorkspaceId) -> Result<()> {
+        let w = self.get(id)?;
+        blocking(move || {
+            let mut state = lock(&w.slot.state); // waits for work that has begun
+            if let State::Deleted = *state {
+                return Err(not_found());
+            }
+            *state = State::Closed;
+            let inner = &w.all.0;
+            let tmp = inner.folder.join(format!("{LEFTOVER}{id}"));
+            fs::rename(inner.path(id), &tmp).and_then(|_| inner.save_folder()).map_err(Error::internal)?;
+            *state = State::Deleted;
+            lock(&inner.known).remove(&id);
+            if let Err(e) = fs::remove_dir_all(&tmp) {
+                tracing::warn!(workspace = %id, "files of a deleted workspace are removed at the next start: {e}");
+            }
+            Ok(())
+        })
+        .await
+    }
+}
+
+impl Inner {
+    fn path(&self, id: WorkspaceId) -> PathBuf {
+        self.folder.join(id.to_string())
+    }
+
+    /// Makes a rename last through a power failure.
+    fn save_folder(&self) -> io::Result<()> {
+        if cfg!(unix) { File::open(&self.folder)?.sync_all() } else { Ok(()) }
+    }
+
+    fn open_file(&self, path: &Path) -> Result<Hub> {
+        let conn = Connection::open(path).map_err(Error::internal)?;
+        // FULL, because devices would otherwise know of changes the server lost in a power failure.
+        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;").map_err(Error::internal)?;
+        Hub::open(conn, self.schema.clone()).map_err(Error::internal)
+    }
+
+    /// Closes the ones that were not used for the longest time. Those in use are left alone.
+    fn close_unused(&self) {
+        let mut slots: Vec<_> = lock(&self.known).values().cloned().collect();
+        slots.retain(|s| s.used.load(Relaxed) > 0);
+        slots.sort_by_key(|s| s.used.load(Relaxed));
+        for s in slots.iter().take(slots.len().saturating_sub(self.max_open)) {
+            if let Ok(mut state) = s.state.try_lock() {
+                if let State::Open(_) = *state {
+                    *state = State::Closed;
+                }
+                s.used.store(0, Relaxed);
+            }
+        }
+    }
+}
+
+impl Slot {
+    fn new(id: WorkspaceId) -> Self {
+        Slot { id, state: Mutex::new(State::Closed), used: AtomicU64::new(0) }
+    }
+}
+
+impl Workspace {
+    pub fn id(&self) -> WorkspaceId {
+        self.slot.id
+    }
+
+    /// Runs `f` in one transaction: if it fails or crashes, nothing is saved. Only one runs at a
+    /// time per workspace, so do nothing slow in it. It always finishes, also if the caller stops
+    /// waiting.
+    pub async fn transaction<T, F>(&self, f: F) -> Result<T>
+    where
+        T: Send + 'static,
+        F: FnOnce(&Connection) -> Result<T> + Send + 'static,
+    {
+        let w = self.clone();
+        blocking(move || {
+            let inner = &w.all.0;
+            let (result, opened) = {
+                let mut state = lock(&w.slot.state);
+                let opened = matches!(*state, State::Closed);
+                if opened {
+                    *state = State::Open(Box::new(inner.open_file(&inner.path(w.slot.id).join(FILE))?));
+                }
+                w.slot.used.store(inner.clock.fetch_add(1, Relaxed), Relaxed);
+                let State::Open(hub) = &*state else { return Err(not_found()) };
+                let tx = hub.conn().unchecked_transaction().map_err(Error::internal)?;
+                let result = f(&tx);
+                if result.is_ok() {
+                    tx.commit().map_err(Error::internal)?;
+                }
+                (result, opened)
+            };
+            if opened {
+                inner.close_unused();
+            }
+            result
+        })
+        .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn unused_files_are_closed() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut all = Workspaces::open(folder.path(), Schema::new()).unwrap();
+        Arc::get_mut(&mut all.0).unwrap().max_open = 2;
+        let mut made = vec![];
+        for i in 0..5 {
+            made.push(all.create(&format!("w{i}"), Id::new()).await.unwrap());
+        }
+        let open = || lock(&all.0.known).values().filter(|s| matches!(*lock(&s.state), State::Open(_))).count();
+        for _ in 0..2 {
+            for (i, w) in made.iter().enumerate() {
+                assert_eq!(w.info().await.unwrap().name, format!("w{i}"));
+                assert!(open() <= 2);
+            }
+        }
+        assert_eq!(open(), 2);
+        assert!(matches!(*lock(&made[4].slot.state), State::Open(_)), "the last one used stays open");
+    }
+}

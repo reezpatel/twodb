@@ -1,27 +1,42 @@
 #![doc = include_str!("../README.md")]
+use tempfile::TempDir;
 use twodb_kernel::{Builder, Kernel, OutsideCall, SignedIn};
-use twodb_sdk::{Error, Id, Method, Result, Scope, SpaceId, UserId, WorkspaceId, host::Server};
+use twodb_sdk::{Error, Id, Method, Result, Scope, SpaceId, UserId, host::Server};
+use twodb_workspace::Workspace;
 
+const OWNER: &str = "the owner";
+
+/// A kernel with one workspace, in a folder that is removed after the test.
 pub struct TestKernel {
     kernel: Kernel,
-    workspace: WorkspaceId,
+    workspace: Workspace,
+    _folder: TempDir,
 }
 
 impl TestKernel {
     /// Fails the test if the plugins do not fit together.
-    #[track_caller]
-    pub fn start(plugins: impl FnOnce(Builder<Server>) -> Builder<Server>) -> Self {
-        let kernel = plugins(Kernel::server()).start().unwrap_or_else(|e| panic!("{e}"));
-        TestKernel { kernel, workspace: Id::derived("test.workspace", "test") }
+    pub async fn start(plugins: impl FnOnce(Builder<Server>) -> Builder<Server>) -> Self {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let kernel = plugins(Kernel::server()).start(folder.path()).unwrap_or_else(|e| panic!("{e}"));
+        let workspace = kernel.workspaces().create("Test", user(OWNER)).await.expect("a workspace");
+        TestKernel { kernel, workspace, _folder: folder }
     }
     pub fn kernel(&self) -> &Kernel {
         &self.kernel
     }
-    pub fn workspace(&self) -> WorkspaceId {
-        self.workspace
+    pub fn workspace(&self) -> &Workspace {
+        &self.workspace
+    }
+    /// The space with this name. It is created if it does not exist.
+    pub async fn space(&self, name: &str) -> SpaceId {
+        let found = self.workspace.spaces().await.expect("the spaces").into_iter().find(|s| s.name == name);
+        match found {
+            Some(s) => s.id,
+            None => self.workspace.create_space(user(OWNER), name).await.expect("a space"),
+        }
     }
 
-    /// Calls as an app does: through JSON, and only public methods.
+    /// Calls as an app does: through JSON, and only public methods. The user becomes a member.
     pub fn as_user(&self, name: &str) -> Caller<'_> {
         Caller { test: self, user: Some(user(name)), spaces: vec![], inside: false }
     }
@@ -35,22 +50,19 @@ impl TestKernel {
 pub fn user(name: &str) -> UserId {
     Id::derived("test.user", name)
 }
-pub fn space(name: &str) -> SpaceId {
-    Id::derived("test.space", name)
-}
 
 #[derive(Clone)]
 pub struct Caller<'a> {
     test: &'a TestKernel,
     user: Option<UserId>,
-    spaces: Vec<SpaceId>,
+    spaces: Vec<String>,
     inside: bool,
 }
 
 impl Caller<'_> {
     /// Selects a space. Call it again to select several.
     pub fn in_space(mut self, name: &str) -> Self {
-        self.spaces.push(space(name));
+        self.spaces.push(name.into());
         self
     }
     /// Calls from inside the server, so internal methods can be tested too.
@@ -61,7 +73,15 @@ impl Caller<'_> {
 
     /// The error is the one a caller sees, e.g. with code `example.title_empty`.
     pub async fn call<M: Method>(&self, request: M) -> Result<M::Output> {
-        let (kernel, workspace, spaces) = (&self.test.kernel, self.test.workspace, self.spaces.clone());
+        let TestKernel { kernel, workspace: w, .. } = self.test;
+        let mut spaces = vec![];
+        for name in &self.spaces {
+            spaces.push(self.test.space(name).await);
+        }
+        if let Some(user) = self.user {
+            w.add_member(self::user(OWNER), user).await?;
+        }
+        let workspace = w.id();
         match self.user {
             Some(user) if !self.inside => {
                 let params = serde_json::to_value(request).map_err(Error::internal)?;

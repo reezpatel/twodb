@@ -6,7 +6,7 @@ use twodb_kernel::Kernel;
 use twodb_sdk::prelude::*;
 
 fn problems(k: twodb_kernel::Builder<twodb_sdk::host::Server>) -> Vec<String> {
-    k.start().err().map(|e| e.0).unwrap_or_default()
+    k.start(tempfile::tempdir().unwrap().path()).err().map(|e| e.0).unwrap_or_default()
 }
 
 #[test]

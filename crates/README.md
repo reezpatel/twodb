@@ -8,6 +8,7 @@ The framework of TwoDB: a self-hosted server that runs plugins. Each workspace h
 | [twodb-sdk](twodb-sdk/README.md) | Everything a plugin needs to do its work | Plugins |
 | [twodb-sdk-test](twodb-sdk-test/README.md) | Runs plugins inside a test | Plugin tests |
 | [twodb-kernel](twodb-kernel/README.md) | Runs the plugins and passes calls between them | Server, desktop app |
+| [twodb-workspace](twodb-workspace/README.md) | The database file of each workspace, with members and spaces | Kernel |
 | [twodb-macros](twodb-macros/README.md) | The macros of the contract and SDK crates | Not used directly |
 | [db-sync](db-sync/README.md) | Offline sync for SQLite | Server, apps |
 
@@ -17,6 +18,7 @@ The framework of TwoDB: a self-hosted server that runs plugins. Each workspace h
 contract of a plugin ─► twodb-contract ─► twodb-macros
 plugin ─► twodb-sdk ─► twodb-contract
 server ─► twodb-kernel ─► twodb-sdk
+          twodb-kernel ─► twodb-workspace ─► db-sync
 test   ─► twodb-sdk-test ─► twodb-kernel
 ```
 

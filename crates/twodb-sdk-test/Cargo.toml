@@ -7,5 +7,7 @@ publish = false
 
 [dependencies]
 serde_json.workspace = true
+tempfile.workspace = true
 twodb-kernel.workspace = true
 twodb-sdk.workspace = true
+twodb-workspace.workspace = true
