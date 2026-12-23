@@ -1,13 +1,16 @@
 //! Finds the method, checks the call and runs it.
 use futures_util::{FutureExt, future::BoxFuture};
 use serde_json::Value;
-use std::{any::Any, collections::HashMap, panic::AssertUnwindSafe, sync::Arc, time::Duration};
+use std::{any::Any, collections::HashMap, panic::AssertUnwindSafe, sync::{Arc, atomic::AtomicI64}, time::Duration};
 use tracing::Instrument;
 use twodb_sdk::{
     ApiKeyId, CallError, Error, Id, Method, MethodInfo, Principal, Scope, SpaceId, Spaces, UserId, WorkspaceId,
-    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, Storage, Work, open},
+    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, OutEvent, OutJob, Storage, Work, open},
+    TableInfo,
 };
-use twodb_workspace::Workspaces;
+use crate::work::{JobEntry, Running, WorkerEntry};
+use twodb_sdk::runtime::Connection;
+use twodb_workspace::{Workspaces, jobs::{EVENT, JOB, NewJob, RETRY}};
 
 /// Plugins that call each other in a circle are stopped here.
 const MAX_DEPTH: u32 = 32;
@@ -24,6 +27,16 @@ pub struct Kernel {
     pub(crate) methods: Arc<HashMap<&'static str, Entry>>,
     /// By the full name of the table.
     pub(crate) checks: Arc<HashMap<String, Vec<Check>>>,
+    /// By the full name.
+    pub(crate) tables: Arc<HashMap<String, TableInfo>>,
+    pub(crate) plugins: Arc<[&'static str]>,
+    /// By kind, plugin and name.
+    pub(crate) jobs: Arc<HashMap<(String, String, String), JobEntry>>,
+    pub(crate) workers: Arc<[WorkerEntry]>,
+    pub(crate) running: Arc<Running>,
+    pub(crate) jobs_at_once: usize,
+    pub(crate) record_events: bool,
+    pub(crate) time_moved: Arc<AtomicI64>,
     pub(crate) workspaces: Workspaces,
     pub(crate) storage: Option<Arc<dyn Storage>>,
     pub(crate) file_limits: FileLimits,
@@ -96,8 +109,8 @@ impl Kernel {
         Ok(scope)
     }
 
-    fn context(&self, caller: Principal, scope: Scope) -> Context {
-        Context { host: Arc::new(self.clone()), caller, scope, ignore_spaces: false, depth: 0 }
+    pub(crate) fn context(&self, caller: Principal, scope: Scope) -> Context {
+        Context { host: Arc::new(self.clone()), caller, scope, ignore_spaces: false, about: None, depth: 0 }
     }
 }
 
@@ -132,6 +145,34 @@ impl Host for Kernel {
         self.workspaces.keys().unseal(workspace, plugin, key, sealed)
     }
 
+    fn table(&self, name: &str) -> Option<&TableInfo> {
+        self.tables.get(name)
+    }
+    fn enqueue(&self, db: &Connection, context: &Context, j: OutJob) -> Result<(), Error> {
+        let s = &context.scope;
+        self.workspaces.add_job(db, s.workspace, &NewJob {
+            kind: JOB, plugin: j.plugin, name: j.name, payload: j.payload, caller: j.caller, user: s.user, spaces: &s.spaces, trace: s.trace,
+            about: None, key: j.key, once: j.once, low: j.low, due: self.now() + j.after.as_millis() as i64, retry: j.retry,
+        })
+    }
+    /// One copy for each plugin that listens, so each can fail and be tried again alone.
+    fn emit(&self, db: &Connection, context: &Context, e: OutEvent) -> Result<(), Error> {
+        let s = &context.scope;
+        for plugin in self.workspaces.listeners(e.name).iter().copied().chain(self.record_events.then_some(crate::RECORDER)) {
+            self.workspaces.add_job(db, s.workspace, &NewJob {
+                kind: EVENT, plugin, name: e.name, payload: e.payload.clone(), caller: e.caller, user: s.user, spaces: &s.spaces, trace: s.trace,
+                about: e.about.clone(), key: None, once: false, low: false, due: self.now(), retry: RETRY,
+            })?;
+        }
+        Ok(())
+    }
+    fn restart_worker(&self, workspace: WorkspaceId, plugin: &str, name: &str) {
+        self.wake_worker(workspace, plugin, name)
+    }
+    fn shrink_image(&self, bytes: Vec<u8>, side: u32) -> BoxFuture<'static, Result<(Vec<u8>, bool), Error>> {
+        crate::images::shrink(bytes, side).boxed()
+    }
+
     fn storage(&self) -> Option<Arc<dyn Storage>> {
         self.storage.clone()
     }
@@ -158,6 +199,6 @@ fn check(info: &MethodInfo, spaces: Spaces, context: &Context) -> Result<(), Err
     }
 }
 
-fn text(panic: &(dyn Any + Send)) -> &str {
+pub(crate) fn text(panic: &(dyn Any + Send)) -> &str {
     panic.downcast_ref::<String>().map(String::as_str).or_else(|| panic.downcast_ref::<&str>().copied()).unwrap_or("no message")
 }

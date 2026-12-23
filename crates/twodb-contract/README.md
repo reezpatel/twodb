@@ -1,6 +1,6 @@
 # twodb-contract
 
-Describes what a plugin offers: methods, synced tables, errors. Nothing in here runs anything.
+Describes what a plugin offers: methods, jobs, events, synced tables, errors. Nothing in here runs anything.
 
 A contract is a small crate, `contracts/<id>-api`. Other plugins and the apps depend on it, never on the plugin itself.
 
@@ -45,6 +45,38 @@ The struct is the request itself, so there is no separate parameter type.
 
 - The name starts with the plugin's id. Every method must be listed in `contract!`. Both are checked while compiling.
 - User, workspace and spaces are not part of the request. They follow every call by themselves, see [Scope](#scope-and-caller).
+
+## Jobs and events
+
+```rust
+use twodb_contract::prelude::*;
+
+contract!("example", jobs = [IndexItem], events = [ItemCreated]);
+
+#[job("example.index", retry = 5, minutes = 10)] // these are the defaults
+pub struct IndexItem {
+    pub id: String,
+}
+
+#[event("example.created")]
+pub struct ItemCreated {
+    pub id: String,
+}
+```
+
+| | Job | Event |
+|---|---|---|
+| Says | "Do this" | "This happened" |
+| Who sends it | This plugin, and those that have the contract in `requires` | Only this plugin |
+| Who gets it | Only this plugin | Every plugin that registered for it |
+
+- **A job or a method?** A job runs later and is tried again until it works. It gives nothing back. If the caller needs an answer, use a method.
+- Apps, scripts and API keys cannot send either. They call a method.
+- **Put ids in them, not private content:** every plugin that listens gets an event.
+- They can wait for a long time, also while the server is updated. So a job or event may only get new **optional** fields. For anything else, use a new name.
+- `retry` is how often a job is tried again, `minutes` how long one try may take.
+
+The kernel has events too, see [`kernel`](src/kernel.rs): `SpaceCreated`, `SpaceRenamed`, `SpaceDeleting`, `SpaceDeleted` and `MemberRemoved`.
 
 ## Tables
 

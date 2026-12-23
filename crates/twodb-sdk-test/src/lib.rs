@@ -4,7 +4,7 @@ mod memory;
 pub use memory::MemoryFiles;
 use tempfile::TempDir;
 use twodb_kernel::{Builder, Kernel, MasterKey, OutsideCall, SignedIn};
-use twodb_sdk::{Error, Id, Method, Result, Scope, SpaceId, UserId, host::Server};
+use twodb_sdk::{Error, Event, Id, Method, Result, Scope, SpaceId, UserId, host::Server};
 use twodb_workspace::Workspace;
 
 const OWNER: &str = "the owner";
@@ -22,7 +22,7 @@ impl TestKernel {
     pub async fn start(plugins: impl FnOnce(Builder<Server>) -> Builder<Server>) -> Self {
         let files = MemoryFiles::default();
         let folder = tempfile::tempdir().expect("a temporary folder");
-        let kernel = plugins(Kernel::server().master_key(MasterKey::new([7; 32])).files(files.clone())).start(folder.path()).unwrap_or_else(|e| panic!("{e}"));
+        let kernel = plugins(Kernel::server().master_key(MasterKey::new([7; 32])).files(files.clone()).record_events()).start(folder.path()).unwrap_or_else(|e| panic!("{e}"));
         let workspace = kernel.workspaces().create("Test", user(OWNER)).await.expect("a workspace");
         TestKernel { kernel, workspace, files, _folder: folder }
     }
@@ -43,6 +43,25 @@ impl TestKernel {
             Some(s) => s.id,
             None => self.workspace.create_space(user(OWNER), name).await.expect("a space"),
         }
+    }
+
+    /// Runs all jobs, events and schedules that are due, and those they start. Gives back the name of each
+    /// and what went wrong. Without this, nothing runs in the background.
+    pub async fn run_jobs(&self) -> Vec<(String, Option<String>)> {
+        self.kernel.run_due_jobs().await
+    }
+    /// Lets time pass for jobs, schedules and the clean-up.
+    pub fn wait(&self, time: std::time::Duration) {
+        self.kernel.move_time(time)
+    }
+    /// All events of this type so far, also if no plugin listens.
+    pub async fn emitted<E: Event>(&self) -> Vec<E> {
+        let read = |c: &twodb_sdk::runtime::Connection| {
+            let mut q = c.prepare("SELECT payload FROM _kernel_job WHERE plugin = ?1 AND name = ?2 ORDER BY id").map_err(Error::internal)?;
+            let rows = q.query_map([twodb_kernel::RECORDER, E::NAME], |r| r.get::<_, String>(0)).map_err(Error::internal)?;
+            rows.map(|p| serde_json::from_str(&p.map_err(Error::internal)?).map_err(Error::internal)).collect::<Result<_>>()
+        };
+        self.workspace.transaction(read).await.expect("the events")
     }
 
     /// Calls as an app does: through JSON, and only public methods. The user becomes a member.

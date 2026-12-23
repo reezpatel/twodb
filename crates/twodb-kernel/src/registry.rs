@@ -1,14 +1,19 @@
 //! Collects the plugins and checks that they fit together.
-use crate::{Kernel, router::Entry};
+use crate::{
+    Kernel,
+    router::Entry,
+    work::{JobEntry, WorkerEntry},
+};
 use semver::{Version, VersionReq};
 use std::{collections::HashMap, fmt, marker::PhantomData, path::Path, sync::Arc, time::Duration};
-use twodb_sdk::{ContractInfo, Manifest, MethodInfo, Plugin, PluginInfo, Registrar, RunsOn, host, TableInfo, Visible, runtime::{Check, FileLimits, Offer, Storage}};
-use twodb_workspace::{Keys, MasterKey, Tables, Workspaces};
+use twodb_sdk::{ContractInfo, Manifest, MethodInfo, Plugin, PluginInfo, Registrar, RunsOn, host, TableInfo, Visible, Spaces, runtime::{Check, FileLimits, JobKind, Offer, Storage, When}};
+use twodb_workspace::{Keys, MasterKey, Tables, Workspaces, jobs::{EVENT, JOB, Rule, SCHEDULE, Schedule}};
 
 struct Added {
     manifest: Manifest,
     contract_version: &'static str,
     methods: &'static [MethodInfo],
+    jobs: &'static [&'static str],
     /// From the contract; the others are in `offer`.
     synced: &'static [fn() -> TableInfo],
     offer: Offer,
@@ -21,6 +26,9 @@ pub struct Builder<H> {
     keys: Keys,
     storage: Option<Arc<dyn Storage>>,
     file_limits: FileLimits,
+    time_zone: String,
+    jobs_at_once: usize,
+    record_events: bool,
     host: PhantomData<H>,
 }
 
@@ -52,6 +60,9 @@ impl<H> Builder<H> {
             keys: Keys::default(),
             storage: None,
             file_limits: FileLimits { one_file: 2 << 30, workspace: None },
+            time_zone: "UTC".into(),
+            jobs_at_once: 8,
+            record_events: false,
             host: PhantomData,
         }
     }
@@ -61,6 +72,7 @@ impl<H> Builder<H> {
             manifest: P::MANIFEST,
             contract_version: <P as PluginInfo>::Contract::VERSION,
             methods: <P as PluginInfo>::Contract::METHODS,
+            jobs: <P as PluginInfo>::Contract::JOBS,
             synced: <P as PluginInfo>::Contract::TABLES,
             offer: Registrar::<P>::collect(),
         });
@@ -97,6 +109,22 @@ impl<H> Builder<H> {
         self
     }
 
+    /// For schedules at fixed times, e.g. `Europe/Berlin`. `UTC` by default.
+    pub fn time_zone(mut self, name: impl Into<String>) -> Self {
+        self.time_zone = name.into();
+        self
+    }
+    /// How many jobs run at the same time, over all workspaces. 8 by default.
+    pub fn jobs_at_once(mut self, n: usize) -> Self {
+        self.jobs_at_once = n.max(1);
+        self
+    }
+    #[doc(hidden)]
+    pub fn record_events(mut self) -> Self {
+        self.record_events = true;
+        self
+    }
+
     /// `folder` holds the database files of all workspaces.
     pub fn start(self, folder: impl AsRef<Path>) -> Result<Kernel, StartError> {
         let mut problems = vec![];
@@ -124,6 +152,17 @@ impl<H> Builder<H> {
                 problems.push(format!("{} is in the contract, but {id} does not register it", m.name));
             }
         }
+        for p in &self.plugins {
+            for job in p.jobs.iter().filter(|j| !p.offer.jobs.iter().any(|h| h.kind == JobKind::Job && h.name == **j)) {
+                problems.push(format!("{job} is in the contract, but {} does not register it", p.manifest.id));
+            }
+        }
+        let zone = self.time_zone.parse().unwrap_or_else(|_| {
+            problems.push(format!("there is no time zone {:?}", self.time_zone));
+            Default::default()
+        });
+        let (mut jobs, mut workers): (HashMap<_, _>, Vec<WorkerEntry>) = Default::default();
+        let plugins: Vec<_> = self.plugins.iter().map(|p| p.manifest.id).collect();
         let mut tables = Tables::default();
         let mut checks: HashMap<String, Vec<Check>> = HashMap::new();
         for p in self.plugins {
@@ -137,6 +176,37 @@ impl<H> Builder<H> {
             }
             tables.tables.extend(own);
             tables.migrations.push((p.manifest.id, p.offer.migrations));
+            let (plugin, ignore_spaces) = (p.manifest.id, p.manifest.spaces == Spaces::None);
+            for (name, when) in p.offer.schedules {
+                let rule = match when {
+                    When::Every(time) => Rule::every(time),
+                    When::Cron(text) => Rule::cron(text, zone),
+                };
+                match rule {
+                    Ok(rule) => tables.schedules.push(Schedule { plugin, name, rule }),
+                    Err(e) => problems.push(format!("the schedule {name} of {plugin}: {e}")),
+                }
+            }
+            for handler in p.offer.jobs {
+                let name = handler.name;
+                let (kind, what) = match handler.kind {
+                    JobKind::Job => (JOB, "job"),
+                    JobKind::Event => (EVENT, "event"),
+                    JobKind::Schedule => (SCHEDULE, "schedule"),
+                };
+                if handler.kind == JobKind::Event {
+                    tables.listeners.entry(name).or_default().push(plugin);
+                }
+                if jobs.insert((kind.to_string(), plugin.to_string(), name.to_string()), JobEntry { handler, ignore_spaces }).is_some() {
+                    problems.push(format!("{plugin} registers the {what} {name} twice"));
+                }
+            }
+            for handler in p.offer.workers {
+                if workers.iter().any(|w| w.plugin == plugin && w.handler.name == handler.name) {
+                    problems.push(format!("{plugin} registers the worker {} twice", handler.name));
+                }
+                workers.push(WorkerEntry { plugin, handler });
+            }
             for h in p.offer.handlers {
                 let name = h.info.name;
                 let spaces = h.info.spaces.unwrap_or(p.manifest.spaces);
@@ -148,11 +218,20 @@ impl<H> Builder<H> {
         if !problems.is_empty() {
             return Err(StartError(problems));
         }
+        let by_name = tables.tables.iter().map(|t| (t.full_name(), *t)).collect();
         let folder = folder.as_ref();
         let workspaces = Workspaces::open(folder, tables, self.keys).map_err(|e| StartError(vec![format!("{}: {e}", folder.display())]))?;
         Ok(Kernel {
             methods: Arc::new(entries),
             checks: Arc::new(checks),
+            tables: Arc::new(by_name),
+            plugins: plugins.into(),
+            jobs: Arc::new(jobs),
+            workers: workers.into(),
+            running: Default::default(),
+            jobs_at_once: self.jobs_at_once,
+            record_events: self.record_events,
+            time_moved: Default::default(),
             workspaces,
             storage: self.storage,
             file_limits: self.file_limits,

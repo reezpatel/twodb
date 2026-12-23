@@ -6,7 +6,7 @@ use std::marker::PhantomData;
 
 /// Everything plugin `P` can use while it answers one call.
 pub struct Cx<P> {
-    context: Context,
+    pub(crate) context: Context,
     plugin: PhantomData<P>,
 }
 

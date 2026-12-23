@@ -1,6 +1,9 @@
 //! Opens, closes, creates and deletes the files. There is only ever one `Hub` per file, because
 //! it keeps things in memory.
-use crate::{Keys, Tables};
+use crate::{
+    Keys, Tables,
+    jobs::{self, Waker},
+};
 use db_sync::{Hub, Schema};
 use rusqlite::Connection;
 use std::{
@@ -10,7 +13,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex, MutexGuard,
-        atomic::{AtomicU64, Ordering::Relaxed},
+        atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
     },
 };
 use twodb_contract::{Error, Id, Result, UserId, WorkspaceId};
@@ -28,6 +31,7 @@ pub(crate) struct Inner {
     schema: Schema,
     pub(crate) tables: Tables,
     keys: Keys,
+    pub(crate) waker: Waker,
     known: Mutex<HashMap<WorkspaceId, Arc<Slot>>>,
     clock: AtomicU64,
     max_open: usize,
@@ -39,6 +43,8 @@ struct Slot {
     id: WorkspaceId,
     state: Mutex<State>,
     used: AtomicU64,
+    /// Jobs that ran when the server stopped are looked at once.
+    recovered: AtomicBool,
 }
 
 enum State {
@@ -99,8 +105,10 @@ impl Workspaces {
         let schema = tables.schema();
         let trial = Hub::open(Connection::open_in_memory().map_err(io::Error::other)?, schema.clone()).map_err(io::Error::other)?;
         tables.install(trial.conn()).map_err(io::Error::other)?;
+        let waker = Waker::default();
+        known.keys().for_each(|id| waker.look_again(*id, 0));
         let inner =
-            Inner { folder, schema, tables, keys, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, _lock: lock };
+            Inner { folder, schema, tables, keys, waker, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, _lock: lock };
         Ok(Workspaces(Arc::new(inner)))
     }
 
@@ -137,10 +145,12 @@ impl Workspaces {
             let (tmp, folder) = (all.0.folder.join(format!("{LEFTOVER}{id}")), all.0.path(id));
             fs::create_dir(&tmp).map_err(Error::internal)?;
             let hub = all.0.open_file(id, &tmp.join(FILE))?;
-            crate::people::first_rows(hub.conn(), id, &name, owner)?;
+            crate::people::first_rows(&all.0, hub.conn(), id, &name, owner)?;
             hub.into_conn().close().map_err(|(_, e)| Error::internal(e))?;
             fs::rename(&tmp, &folder).and_then(|_| all.0.save_folder()).map_err(Error::internal)?;
             lock(&all.0.known).insert(id, Arc::new(Slot::new(id)));
+            all.0.waker.wake(id, 0);
+            all.0.waker.list_changed.notify_one();
             all.get(id)
         })
         .await
@@ -162,6 +172,7 @@ impl Workspaces {
             fs::rename(inner.path(id), &tmp).and_then(|_| inner.save_folder()).map_err(Error::internal)?;
             *state = State::Deleted;
             lock(&inner.known).remove(&id);
+            inner.waker.list_changed.notify_one();
             if let Err(e) = fs::remove_dir_all(&tmp) {
                 tracing::warn!(workspace = %id, "files of a deleted workspace are removed at the next start: {e}");
             }
@@ -209,7 +220,7 @@ impl Inner {
 
 impl Slot {
     fn new(id: WorkspaceId) -> Self {
-        Slot { id, state: Mutex::new(State::Closed), used: AtomicU64::new(0) }
+        Slot { id, state: Mutex::new(State::Closed), used: AtomicU64::new(0), recovered: AtomicBool::new(false) }
     }
 }
 
@@ -235,6 +246,12 @@ impl Workspace {
                 let opened = matches!(*state, State::Closed);
                 if opened {
                     *state = State::Open(Box::new(inner.open_file(w.slot.id, &inner.path(w.slot.id).join(FILE))?));
+                }
+                if let State::Open(hub) = &*state
+                    && !w.slot.recovered.load(Relaxed)
+                {
+                    jobs::recover(hub.conn(), &inner.tables.schedules)?;
+                    w.slot.recovered.store(true, Relaxed);
                 }
                 w.slot.used.store(inner.clock.fetch_add(1, Relaxed), Relaxed);
                 let State::Open(hub) = &*state else { return Err(not_found().into()) };

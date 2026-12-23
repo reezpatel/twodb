@@ -1,7 +1,10 @@
 //! Work that has to be done from time to time.
 use crate::Kernel;
-use twodb_sdk::{Error, runtime::Storage};
-use twodb_workspace::{Workspace, upkeep::now};
+use twodb_sdk::{
+    Error,
+    runtime::{Storage, image_versions},
+};
+use twodb_workspace::Workspace;
 
 const DAY: i64 = 24 * 60 * 60;
 /// Deleted files stay this long, so a backup of the database still has all its files.
@@ -9,10 +12,10 @@ const KEEP_DAYS: i64 = 30;
 
 impl Kernel {
     /// Finishes deleting spaces, removes files that were deleted 30 days ago, and forgets uploads that
-    /// never arrived. Call it about once an hour. A problem in one workspace goes to the log and does
+    /// never arrived, and forgets old jobs. [`run`](Self::run) calls it every hour. A problem in one workspace goes to the log and does
     /// not stop the others.
     pub async fn clean_up(&self) {
-        self.clean_up_at(now()).await
+        self.clean_up_at(self.now() / 1000).await
     }
 
     #[doc(hidden)]
@@ -21,6 +24,7 @@ impl Kernel {
             let result = async {
                 let w = self.workspaces.get(id)?;
                 w.finish_deleting().await?;
+                w.forget_jobs(now * 1000).await?;
                 match &self.storage {
                     Some(s) => clean_files(&w, &**s, now).await,
                     None => Ok(()),
@@ -78,7 +82,13 @@ async fn clean_files(w: &Workspace, storage: &dyn Storage, now: i64) -> Result<(
             return Ok(());
         }
         for f in deleted {
-            storage.delete(&format!("{}/{}/{}", w.id(), f.plugin, f.id)).await?;
+            let key = format!("{}/{}/{}", w.id(), f.plugin, f.id);
+            if f.image {
+                for version in image_versions(&key) {
+                    storage.delete(&version).await?;
+                }
+            }
+            storage.delete(&key).await?;
             w.forget_file(f.id).await?;
         }
     }

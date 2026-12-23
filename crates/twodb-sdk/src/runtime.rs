@@ -3,7 +3,7 @@ use crate::{Error, MethodInfo, Principal, Scope, TableInfo, UploadLink, Workspac
 pub use rusqlite::Connection;
 use futures_util::future::BoxFuture;
 use serde_json::Value;
-use std::{any::Any, sync::Arc};
+use std::{any::Any, sync::Arc, time::Duration};
 
 /// A request, reply or error whose type only the two plugins know. Calls between plugins are not
 /// turned into JSON.
@@ -22,6 +22,14 @@ pub trait Host: Send + Sync {
     fn transaction(&self, workspace: WorkspaceId, work: Work) -> BoxFuture<'static, Result<(), Error>>;
     /// The checks for a table, by its full name.
     fn checks(&self, table: &str) -> &[Check];
+    /// By its full name.
+    fn table(&self, name: &str) -> Option<&TableInfo>;
+    /// Saves a job in the open transaction.
+    fn enqueue(&self, db: &Connection, context: &Context, job: OutJob) -> Result<(), Error>;
+    fn emit(&self, db: &Connection, context: &Context, event: OutEvent) -> Result<(), Error>;
+    fn restart_worker(&self, workspace: WorkspaceId, plugin: &str, name: &str);
+    /// The small version, and whether it is a PNG instead of a JPEG.
+    fn shrink_image(&self, bytes: Vec<u8>, side: u32) -> BoxFuture<'static, Result<(Vec<u8>, bool), Error>>;
     fn storage(&self) -> Option<Arc<dyn Storage>>;
     fn file_limits(&self) -> FileLimits;
     /// Encrypts a value of the encrypted key-value store.
@@ -35,6 +43,12 @@ pub struct FileLimits {
     pub one_file: u64,
     /// All files of a workspace together. A workspace can have a limit of its own.
     pub workspace: Option<u64>,
+}
+
+/// The keys of all smaller versions a file may have.
+pub fn image_versions(key: &str) -> Vec<String> {
+    use crate::ImageSize::{Large, Small};
+    [Small, Large].into_iter().flat_map(|s| [false, true].map(|png| crate::files::version(key, s as u32, png))).collect()
 }
 
 /// Where the bytes of files are. Keys look like `<workspace>/<plugin>/<file>`.
@@ -56,6 +70,51 @@ pub type Work = Box<dyn FnOnce(&Connection) -> bool + Send>;
 /// Gets the old and the new values of the row.
 pub type Check = Box<dyn Fn(&RawTx, Option<Vec<crate::Value>>, Option<Vec<crate::Value>>) -> Result<(), Error> + Send + Sync>;
 
+pub struct OutJob<'a> {
+    pub caller: &'static str,
+    /// Who runs it.
+    pub plugin: &'static str,
+    pub name: &'static str,
+    pub payload: String,
+    pub key: Option<&'a str>,
+    pub once: bool,
+    pub low: bool,
+    pub after: Duration,
+    pub retry: u32,
+}
+pub struct OutEvent {
+    pub caller: &'static str,
+    pub name: &'static str,
+    pub payload: String,
+    /// The table and id of a row, as JSON.
+    pub about: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum JobKind {
+    Job,
+    Event,
+    Schedule,
+}
+/// The payload cannot be read.
+pub struct JobError(pub String);
+pub type Running = BoxFuture<'static, Result<(), Error>>;
+pub struct JobHandler {
+    pub kind: JobKind,
+    pub name: &'static str,
+    pub minutes: u32,
+    #[allow(clippy::type_complexity)]
+    pub run: Box<dyn Fn(Context, &str) -> Result<Running, JobError> + Send + Sync>,
+}
+pub struct WorkerHandler {
+    pub name: &'static str,
+    pub run: Box<dyn Fn(Context) -> Running + Send + Sync>,
+}
+pub enum When {
+    Every(Duration),
+    Cron(&'static str),
+}
+
 /// Everything a plugin registered.
 #[derive(Default)]
 pub struct Offer {
@@ -64,6 +123,9 @@ pub struct Offer {
     pub migrations: Vec<&'static str>,
     /// With the full name of the table.
     pub checks: Vec<(String, Check)>,
+    pub jobs: Vec<JobHandler>,
+    pub schedules: Vec<(&'static str, When)>,
+    pub workers: Vec<WorkerHandler>,
 }
 
 #[derive(Clone)]
@@ -73,6 +135,8 @@ pub struct Context {
     pub scope: Scope,
     /// The method that runs does not look at spaces.
     pub ignore_spaces: bool,
+    /// The row that the event is about, as in `OutEvent`.
+    pub about: Option<Arc<str>>,
     /// How many calls led to this one.
     pub depth: u32,
 }

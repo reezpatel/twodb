@@ -45,6 +45,72 @@ pub fn method(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     })
 }
 
+pub fn job(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
+    let item: ItemStruct = syn::parse2(item)?;
+    let mut settings = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(settings)?.into_iter();
+    let Some(Expr::Lit(ExprLit { lit: Lit::Str(name), .. })) = settings.next() else {
+        return Err(Error::new(item.ident.span(), "the job needs a name: #[job(\"example.index\")]"));
+    };
+    check_name(&name)?;
+    let (mut retry, mut minutes) = (5u32, 10u32);
+    for s in settings {
+        let known = match &s {
+            Expr::Assign(a) => match (&*a.left, &*a.right) {
+                (Expr::Path(p), Expr::Lit(ExprLit { lit: Lit::Int(n), .. })) if p.path.is_ident("retry") => Some((&mut retry, n)),
+                (Expr::Path(p), Expr::Lit(ExprLit { lit: Lit::Int(n), .. })) if p.path.is_ident("minutes") => Some((&mut minutes, n)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let (setting, n) = known.ok_or_else(|| Error::new(s.span(), "unknown setting; known are: retry = 5, minutes = 10"))?;
+        *setting = n.base10_parse()?;
+    }
+    if minutes == 0 {
+        return Err(Error::new(name.span(), "a job needs at least 1 minute"));
+    }
+    let ident = &item.ident;
+    let checks = sent(&name, ident, quote!(listed_job));
+    Ok(quote! {
+        #[derive(Debug, Clone, ::twodb_contract::serde::Serialize, ::twodb_contract::serde::Deserialize)]
+        #[serde(crate = "::twodb_contract::serde")]
+        #item
+        impl ::twodb_contract::Job for #ident {
+            type Contract = Contract;
+            const NAME: &'static str = #name;
+            const RETRY: u32 = #retry;
+            const MINUTES: u32 = #minutes;
+        }
+        #checks
+    })
+}
+
+pub fn event(name: TokenStream, item: TokenStream) -> Result<TokenStream> {
+    let item: ItemStruct = syn::parse2(item)?;
+    let name: LitStr = syn::parse2(name).map_err(|e| Error::new(e.span(), "the event needs a name and nothing else: #[event(\"example.created\")]"))?;
+    check_name(&name)?;
+    let ident = &item.ident;
+    let checks = sent(&name, ident, quote!(listed_event));
+    Ok(quote! {
+        #[derive(Debug, Clone, ::twodb_contract::serde::Serialize, ::twodb_contract::serde::Deserialize)]
+        #[serde(crate = "::twodb_contract::serde")]
+        #item
+        impl ::twodb_contract::Event for #ident {
+            type Contract = Contract;
+            const NAME: &'static str = #name;
+        }
+        #checks
+    })
+}
+
+fn sent(name: &LitStr, ident: &syn::Ident, listed: TokenStream) -> TokenStream {
+    quote! {
+        const _: () = {
+            ::twodb_contract::check_name(#name, <Contract as ::twodb_contract::ContractInfo>::ID);
+            ::twodb_contract::#listed::<#ident>();
+        };
+    }
+}
+
 pub fn spaces_kind(s: &str) -> Option<syn::Ident> {
     ["none", "single", "multi"].contains(&s).then(|| format_ident!("{}", camel(s)))
 }

@@ -67,6 +67,7 @@ pub fn plugin(input: TokenStream) -> Result<TokenStream> {
         impl ::twodb_sdk::Requires<#own::Contract> for #name {}
         // With only one `Requires`, the compiler assumes that one is meant and gives a confusing error.
         impl ::twodb_sdk::Requires<()> for #name {}
+        impl ::twodb_sdk::Requires<::twodb_sdk::kernel::Contract> for #name {}
         #(impl ::twodb_sdk::Requires<#others::Contract> for #name {})*
         #(impl ::twodb_sdk::Has<::twodb_sdk::capability::#capabilities> for #name {})*
         #(impl ::twodb_sdk::RunsOn<::twodb_sdk::host::#hosts> for #name {})*

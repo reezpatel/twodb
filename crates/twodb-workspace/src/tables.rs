@@ -1,7 +1,8 @@
 //! Creates the tables of the kernel and of all plugins, and changes them when they have grown.
+use crate::jobs::{self, Schedule};
 use db_sync::{Schema, Table, Type};
 use rusqlite::{Connection, OptionalExtension};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use twodb_contract::{ColumnInfo, Kind, Merge, TableInfo, Visible};
 
 /// `0` is never true, so every edit from a device is refused.
@@ -9,12 +10,15 @@ const SERVER_ONLY: &str = "0";
 
 type Fail = Box<dyn std::error::Error + Send + Sync>;
 
-/// Everything the plugins store.
+/// What the plugins need in every workspace.
 #[derive(Clone, Default)]
 pub struct Tables {
     pub tables: Vec<TableInfo>,
     /// Plugin id, and its SQL in the order it was written. See `Registrar::migration`.
     pub migrations: Vec<(&'static str, Vec<&'static str>)>,
+    /// Which plugins react to an event, by its name.
+    pub listeners: HashMap<&'static str, Vec<&'static str>>,
+    pub schedules: Vec<Schedule>,
 }
 
 impl Tables {
@@ -75,6 +79,7 @@ impl Tables {
              -- `place` is the row and column a file belongs to, or empty if it can have none any more.
              CREATE TABLE IF NOT EXISTS _kernel_file(id TEXT PRIMARY KEY, plugin TEXT NOT NULL, place TEXT NOT NULL, kind TEXT NOT NULL DEFAULT '',
                size INTEGER NOT NULL DEFAULT 0, stored INTEGER NOT NULL DEFAULT 0, link_until INTEGER, deleted INTEGER) STRICT;")?;
+        tx.execute_batch(jobs::TABLES)?;
         drop_extras(&tx, "trigger")?;
         for (plugin, steps) in &self.migrations {
             let done = tx.query_row("SELECT done FROM _kernel_migration WHERE plugin = ?1", [plugin], |r| r.get(0)).optional()?;
@@ -106,6 +111,7 @@ impl Tables {
             "CREATE INDEX IF NOT EXISTS _kernel_file_deleted ON _kernel_file(deleted) WHERE deleted IS NOT NULL;
              CREATE INDEX IF NOT EXISTS _kernel_file_open ON _kernel_file(link_until) WHERE link_until IS NOT NULL;",
         )?;
+        tx.execute_batch(jobs::INDEXES)?;
         Ok(tx.commit()?)
     }
 }

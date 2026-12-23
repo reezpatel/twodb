@@ -2,7 +2,10 @@
 use crate::{Workspace, Workspaces, files::not_found, people};
 use rusqlite::{Connection, params};
 use std::{fs, io, time::SystemTime};
-use twodb_contract::{Error, Result, SpaceId, UserId, WorkspaceId};
+use twodb_contract::{
+    Error, Event, Result, SpaceId, UserId, WorkspaceId,
+    kernel::{SpaceDeleted, SpaceDeleting},
+};
 
 /// How many rows go in one transaction, so that others do not wait long.
 const BATCH: i64 = 200;
@@ -23,6 +26,8 @@ pub struct FileRecord {
     pub plugin: String,
     pub id: String,
     pub size: u64,
+    /// It may have smaller versions.
+    pub image: bool,
 }
 
 fn all<T>(c: &Connection, sql: &str, p: impl rusqlite::Params, f: impl FnMut(&rusqlite::Row) -> rusqlite::Result<T>) -> Result<Vec<T>> {
@@ -68,9 +73,10 @@ impl Workspace {
     }
 
     /// Deletes a space with everything that is in no other space. The space is gone at once, its rows
-    /// a little later. If the server stops in between, [`finish_deleting`](Self::finish_deleting)
+    /// a little later: first every plugin that listens to `SpaceDeleting` must have handled it. If the server stops in between, [`finish_deleting`](Self::finish_deleting)
     /// goes on.
     pub async fn delete_space(&self, by: UserId, space: SpaceId) -> Result<()> {
+        let w = self.clone();
         self.transaction(move |c| {
             people::need_owner(c, by)?;
             people::need_space(c, space)?;
@@ -79,13 +85,13 @@ impl Workspace {
             }
             run(c, "INSERT INTO _kernel_deleting(space) VALUES(?1)", [space.to_string()])?;
             run(c, "DELETE FROM kernel__space WHERE id = ?1", [space.to_string()])?;
-            Ok(())
+            w.all.0.tell(c, w.id(), &SpaceDeleting { space }, Some(&format!("space/{space}")))
         })
         .await?;
         self.finish_deleting().await
     }
 
-    /// Deletes what is left of deleted spaces.
+    /// Deletes what is left of deleted spaces, except those that a plugin still has to clean up.
     pub async fn finish_deleting(&self) -> Result<()> {
         while self.delete_batch().await? {}
         Ok(())
@@ -93,9 +99,11 @@ impl Workspace {
 
     /// False if there was nothing to do.
     async fn delete_batch(&self) -> Result<bool> {
-        let tables = self.with_spaces();
+        let (w, tables) = (self.clone(), self.with_spaces());
         self.transaction(move |c| {
-            let Some(space) = all(c, "SELECT space FROM _kernel_deleting LIMIT 1", [], |r| r.get::<_, String>(0))?.pop() else { return Ok(false) };
+            let ready = "SELECT space FROM _kernel_deleting d WHERE NOT EXISTS(
+                SELECT 1 FROM _kernel_job WHERE name = ?1 AND key = 'space/' || d.space AND state <> 2) LIMIT 1";
+            let Some(space) = all(c, ready, [SpaceDeleting::NAME], |r| r.get::<_, String>(0))?.pop() else { return Ok(false) };
             for (_, _, name, links) in tables {
                 let rows = run(c, &format!("DELETE FROM {name} WHERE id IN ({} LIMIT ?2)", only_here(&links)), params![space, BATCH])?;
                 if rows > 0 {
@@ -106,7 +114,8 @@ impl Workspace {
                     return Ok(true);
                 }
             }
-            run(c, "DELETE FROM _kernel_deleting WHERE space = ?1", [space])?;
+            run(c, "DELETE FROM _kernel_deleting WHERE space = ?1", [&space])?;
+            w.all.0.tell(c, w.id(), &SpaceDeleted { space: space.parse().map_err(Error::internal)? }, None)?;
             Ok(true)
         })
         .await
@@ -133,7 +142,7 @@ impl Workspace {
     /// Files deleted before `time`. From now on no row can have them back.
     pub async fn take_deleted_files(&self, time: i64) -> Result<Vec<FileRecord>> {
         self.transaction(move |c| {
-            let found = records(c, "SELECT plugin, id, size FROM _kernel_file WHERE deleted < ?1 LIMIT ?2", params![time, BATCH])?;
+            let found = records(c, "SELECT plugin, id, size, kind LIKE 'image/%' FROM _kernel_file WHERE deleted < ?1 LIMIT ?2", params![time, BATCH])?;
             for f in &found {
                 run(c, "UPDATE _kernel_file SET place = '' WHERE id = ?1", [&f.id])?;
             }
@@ -147,7 +156,7 @@ impl Workspace {
 
     /// Uploads whose link ended before `time`, and nobody has said whether the file arrived.
     pub async fn open_uploads(&self, time: i64) -> Result<Vec<FileRecord>> {
-        self.transaction(move |c| records(c, "SELECT plugin, id, size FROM _kernel_file WHERE link_until < ?1 LIMIT ?2", params![time, BATCH])).await
+        self.transaction(move |c| records(c, "SELECT plugin, id, size, kind LIKE 'image/%' FROM _kernel_file WHERE link_until < ?1 LIMIT ?2", params![time, BATCH])).await
     }
     /// If it did not arrive, it no longer counts. It can be uploaded with a new link. `time` is the
     /// one given to `open_uploads`, so a newer link is left alone.
@@ -158,7 +167,7 @@ impl Workspace {
 }
 
 fn records(c: &Connection, sql: &str, p: impl rusqlite::Params) -> Result<Vec<FileRecord>> {
-    all(c, sql, p, |r| Ok(FileRecord { plugin: r.get(0)?, id: r.get(1)?, size: r.get::<_, i64>(2)? as u64 }))
+    all(c, sql, p, |r| Ok(FileRecord { plugin: r.get(0)?, id: r.get(1)?, size: r.get::<_, i64>(2)? as u64, image: r.get(3)? }))
 }
 
 impl Workspaces {

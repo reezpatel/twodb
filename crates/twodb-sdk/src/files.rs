@@ -21,6 +21,19 @@ pub struct Files<P> {
     context: Context,
 }
 
+/// How large a small version of an image is, in both directions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageSize {
+    /// 320 pixels, for lists.
+    Small = 320,
+    /// 1600 pixels, for a full screen.
+    Large = 1600,
+}
+/// Small versions are next to the file, with one of these endings.
+pub(crate) fn version(key: &str, side: u32, png: bool) -> String {
+    format!("{key}@{side}.{}", if png { "png" } else { "jpg" })
+}
+
 /// What is known about a file.
 #[derive(Debug, Clone, PartialEq)]
 struct Stored {
@@ -109,6 +122,22 @@ impl<P: PluginInfo> Files<P> {
     pub async fn download_link<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId, name: &str) -> Result<String> {
         let file = self.arrived(row, id).await?;
         self.storage()?.download_link(&self.key(id), name, &file.kind, DOWNLOAD_SECONDS)
+    }
+
+    /// Like [`download_link`](Self::download_link), for a smaller version of a JPEG, PNG, WebP or GIF. It
+    /// is made when it is needed for the first time. `file.not_an_image` if that is not possible.
+    pub async fn image_link<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId, size: ImageSize) -> Result<String> {
+        self.arrived(row, id).await?;
+        let (storage, key, side) = (self.storage()?, self.key(id), size as u32);
+        let link = |png| storage.download_link(&version(&key, side, png), "image", if png { "image/png" } else { "image/jpeg" }, DOWNLOAD_SECONDS);
+        for png in [false, true] {
+            if storage.size(&version(&key, side, png)).await?.is_some() {
+                return link(png);
+            }
+        }
+        let (bytes, png) = self.context.host.shrink_image(self.read(row, id).await?, side).await?;
+        storage.put(&version(&key, side, png), bytes).await?;
+        link(png)
     }
 
     /// Stores a file the server has itself, e.g. an attachment of a new mail.

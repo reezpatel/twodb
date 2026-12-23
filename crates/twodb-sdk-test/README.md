@@ -26,5 +26,7 @@ async fn creates_an_item() {
 - `start` fails the test if the plugins do not fit together. Add every plugin that is required.
 - Users become members and spaces are created when a test first names them. `user("asha")` and `t.space("work").await` give their ids.
 - Each test has its own workspace in a temporary folder.
+- **Nothing runs in the background.** `t.run_jobs().await` runs all jobs, events and schedules that are due, and gives back what went wrong. `t.wait(time)` lets time pass first. Workers do not run.
+- `t.emitted::<ItemCreated>().await` gives all events of a type, also if no plugin listens.
 - Files are kept in memory. `t.files().upload(&link, bytes)` and `t.files().download(&link)` do what an app does.
 - `t.workspace()` gives the workspace, and `t.kernel()` gives the kernel itself, e.g. to send raw JSON.

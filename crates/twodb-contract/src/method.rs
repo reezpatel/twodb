@@ -7,6 +7,7 @@ pub trait ContractInfo: 'static {
     const ID: &'static str;
     const VERSION: &'static str;
     const METHODS: &'static [MethodInfo];
+    const JOBS: &'static [&'static str];
     /// The synced tables.
     const TABLES: &'static [fn() -> TableInfo];
 }
@@ -59,26 +60,27 @@ pub trait Listed {}
 #[doc(hidden)]
 pub const fn listed<T: Listed>() {}
 
-/// Stops the build if a method has the name of another plugin.
+/// Stops the build if something has the name of another plugin.
 #[doc(hidden)]
 pub const fn check_name(name: &str, contract: &str) {
     let (name, contract) = (name.as_bytes(), contract.as_bytes());
     let mut i = 0;
     while i < contract.len() {
-        assert!(i < name.len() && name[i] == contract[i], "the method name must start with the id given to contract!, e.g. \"example.create\"");
+        assert!(i < name.len() && name[i] == contract[i], "the name must start with the id given to contract!, e.g. \"example.create\"");
         i += 1;
     }
-    assert!(i < name.len() && name[i] == b'.', "the method name must start with the id given to contract!, e.g. \"example.create\"");
+    assert!(i < name.len() && name[i] == b'.', "the name must start with the id given to contract!, e.g. \"example.create\"");
 }
 
-/// Names the contract and lists its methods and synced tables. Use it once, at the top of the crate:
-/// `contract!("example", methods = [CreateItem], tables = [ItemRow]);`
+/// Names the contract and lists what is in it, in this order. Leave out what there is none of. Use it
+/// once, at the top of the crate:
+/// `contract!("example", methods = [CreateItem], jobs = [IndexItem], events = [ItemCreated], tables = [ItemRow]);`
 ///
-/// It creates a type `Contract`. `#[method]` and `#[table]` need it, so other files of the crate start with
+/// It creates a type `Contract`. The other macros need it, so other files of the crate start with
 /// `use crate::Contract;`.
 #[macro_export]
 macro_rules! contract {
-    ($id:literal $(, methods = [$($method:ty),* $(,)?])? $(, tables = [$($table:ty),* $(,)?])? $(,)?) => {
+    ($id:literal $(, methods = [$($method:ty),* $(,)?])? $(, jobs = [$($job:ty),* $(,)?])? $(, events = [$($event:ty),* $(,)?])? $(, tables = [$($table:ty),* $(,)?])? $(,)?) => {
         /// Stands for this contract, e.g. where a plugin declares what it requires.
         #[derive(Debug)]
         pub struct Contract;
@@ -86,9 +88,12 @@ macro_rules! contract {
             const ID: &'static str = $id;
             const VERSION: &'static str = env!("CARGO_PKG_VERSION");
             const METHODS: &'static [$crate::MethodInfo] = &[$($($crate::MethodInfo::of::<$method>()),*)?];
+            const JOBS: &'static [&'static str] = &[$($(<$job as $crate::Job>::NAME),*)?];
             const TABLES: &'static [fn() -> $crate::TableInfo] = &[$($($crate::synced::<$table>()),*)?];
         }
         $($(impl $crate::Listed for $method {})*)?
+        $($(impl $crate::ListedJob for $job {})*)?
+        $($(impl $crate::ListedEvent for $event {})*)?
         $($(impl $crate::ListedTable for $table {})*)?
     };
 }

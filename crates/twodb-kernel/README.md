@@ -56,13 +56,29 @@ The kernel refuses to start, and lists everything that is wrong, if
 
 `.files(S3::new(config)?)` says where files are kept, see [twodb-files](../twodb-files/README.md). `.file_limits(..)` changes the limits: 2 GB per file by default, and none for all files of a workspace together. A workspace can have its own: `workspace.set_file_limit(..)`. Links that were given out count as well, so many uploads at once cannot get past it.
 
+## Work in the background
+
+**The program must call `kernel.run(stop)`.** Without it, no jobs, events, schedules or workers run. It ends when the future `stop` is done: running jobs then have 20 seconds, and are otherwise done again at the next start.
+
+- Jobs and events are rows in the database of the workspace (`_kernel_job`), so they survive a crash. Every try counts, so a job that brings the server down is given up too.
+- `.jobs_at_once(8)` over all workspaces. Workspaces take turns, so a busy one does not hold up the others.
+- `.time_zone("Europe/Berlin")` is for schedules at fixed times. The default is UTC.
+- Only workspaces with something to do are opened.
+
+| Need | Use |
+|---|---|
+| See what was given up, and why | `workspace.failed_jobs()` |
+| Try one again | `workspace.retry_job(id)` |
+| Remove one for good | `workspace.drop_failed_job(id)` |
+
 ## Clean-up
 
-**The program must call `kernel.clean_up()` about once an hour.** It
+`run` calls `kernel.clean_up()` every hour. It
 
 - finishes deleting spaces, if the server was stopped in between,
 - removes files whose row was deleted 30 days ago, and those of workspaces deleted 30 days ago,
-- closes uploads a day after their link ended. If the file never arrived, it no longer counts towards the limit.
+- closes uploads a day after their link ended. If the file never arrived, it no longer counts towards the limit,
+- forgets finished jobs after 7 days and failed ones after 30.
 
 ## Backups
 

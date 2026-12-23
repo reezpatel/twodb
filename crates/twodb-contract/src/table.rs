@@ -1,5 +1,5 @@
 //! Describes tables. The SDK reads and writes them; the kernel creates them.
-use crate::{ContractInfo, Error, Id, Result};
+use crate::{ContractInfo, Error, Id, Result, SpaceId};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fmt, marker::PhantomData};
 
@@ -277,7 +277,7 @@ pub trait Row: Clone + Send + 'static {
 
     /// All rows the caller may see. Narrow it with `filter`, `order` and `limit`.
     fn query() -> Query<Self> {
-        Query { filter: None, order: vec![], limit: None, all_spaces: false, row: PhantomData }
+        Query { filter: None, order: vec![], limit: None, all_spaces: false, in_spaces: None, row: PhantomData }
     }
 }
 
@@ -389,6 +389,7 @@ pub struct Query<R> {
     order: Vec<String>,
     limit: Option<(u32, u32)>,
     all_spaces: bool,
+    in_spaces: Option<Vec<SpaceId>>,
     row: PhantomData<fn() -> R>,
 }
 impl<R> Query<R> {
@@ -418,6 +419,15 @@ impl<R> Query<R> {
     pub fn all_spaces(mut self) -> Self {
         self.all_spaces = true;
         self
+    }
+    /// Rows in any of these spaces, no matter what is selected.
+    pub fn in_spaces(mut self, spaces: &[SpaceId]) -> Self {
+        self.in_spaces = Some(spaces.to_vec());
+        self
+    }
+    #[doc(hidden)]
+    pub fn given_spaces(&self) -> Option<&[SpaceId]> {
+        self.in_spaces.as_deref()
     }
     #[doc(hidden)]
     pub fn parts(&self) -> (Option<&Filter<R>>, &[String], Option<(u32, u32)>, bool) {

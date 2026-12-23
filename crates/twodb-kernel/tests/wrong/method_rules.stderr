@@ -4,7 +4,7 @@ error: unknown setting; known are: public, allow_system, spaces = ".."
 18 | #[method("example.typo", pubic)]
    |                          ^^^^^
 
-error[E0080]: evaluation panicked: the method name must start with the id given to contract!, e.g. "example.create"
+error[E0080]: evaluation panicked: the name must start with the id given to contract!, e.g. "example.create"
  --> tests/wrong/method_rules.rs:4:1
   |
 4 | #[method("other.create")]
@@ -17,8 +17,8 @@ note: inside `twodb_contract::check_name`
   |
  ::: $WORKSPACE/crates/twodb-contract/src/method.rs
   |
-  | ...   assert!(i < name.len() && name[i] == contract[i], "the method name must start with the id given to contract!, e.g. \"example.create\"");
-  |       --------------------------------------------------------------------------------------------------------------------------------------- in this macro invocation
+  | ...   assert!(i < name.len() && name[i] == contract[i], "the name must start with the id given to contract!, e.g. \"example.create\"");
+  |       -------------------------------------------------------------------------------------------------------------------------------- in this macro invocation
 
 error[E0277]: `Forgotten` is not listed in `contract!`
   --> tests/wrong/method_rules.rs:12:12

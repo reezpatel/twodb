@@ -20,6 +20,7 @@ help: `Second` implements trait `Requires<C>`
    | |
    | `Requires<()>`
    | `Requires<contracts::second_api::Contract>`
+   | `Requires<twodb_contract::kernel::Contract>`
 note: required by a bound in `twodb_sdk::Cx::<P>::call`
   --> $WORKSPACE/crates/twodb-sdk/src/cx.rs
    |
@@ -50,6 +51,7 @@ help: `Second` implements trait `Requires<C>`
    | |
    | `Requires<()>`
    | `Requires<contracts::second_api::Contract>`
+   | `Requires<twodb_contract::kernel::Contract>`
 note: required by a bound in `twodb_sdk::Cx::<P>::call`
   --> $WORKSPACE/crates/twodb-sdk/src/cx.rs
    |
@@ -80,6 +82,7 @@ help: `Second` implements trait `Requires<C>`
    | |
    | `Requires<()>`
    | `Requires<contracts::second_api::Contract>`
+   | `Requires<twodb_contract::kernel::Contract>`
 note: required by a bound in `twodb_sdk::Cx::<P>::call`
   --> $WORKSPACE/crates/twodb-sdk/src/cx.rs
    |

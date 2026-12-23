@@ -18,6 +18,21 @@ pub fn method(settings: TokenStream, item: TokenStream) -> TokenStream {
     contract::method(settings.into(), item.into()).unwrap_or_else(syn::Error::into_compile_error).into()
 }
 
+/// Makes a struct a job: `#[job("example.index", retry = 5, minutes = 10)]`.
+///
+/// `retry` is how often it is tried again, `minutes` how long one try may take. These are the defaults.
+/// Jobs may wait for a long time, so later versions may only add optional fields.
+#[proc_macro_attribute]
+pub fn job(settings: TokenStream, item: TokenStream) -> TokenStream {
+    contract::job(settings.into(), item.into()).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// Makes a struct an event: `#[event("example.created")]`. Put ids in it, not private content.
+#[proc_macro_attribute]
+pub fn event(settings: TokenStream, item: TokenStream) -> TokenStream {
+    contract::event(settings.into(), item.into()).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
 /// For types that are part of a request or reply.
 #[proc_macro_attribute]
 pub fn data(settings: TokenStream, item: TokenStream) -> TokenStream {

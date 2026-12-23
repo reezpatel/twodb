@@ -8,7 +8,7 @@ use std::{future::Future, marker::PhantomData};
 
 /// Collects what a plugin offers.
 pub struct Registrar<P> {
-    offer: Offer,
+    pub(crate) offer: Offer,
     plugin: PhantomData<P>,
 }
 

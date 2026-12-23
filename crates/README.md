@@ -1,10 +1,10 @@
 # Crates
 
-The framework of TwoDB: a self-hosted server that runs plugins. Each workspace has its own SQLite file. Apps keep a part of the data on the device and work offline.
+The framework of TwoDB: a self-hosted server that runs plugins. Each workspace has its own SQLite file. It also does work in the background. Apps keep a part of the data on the device and work offline.
 
 | Crate | What it does | Used by |
 |---|---|---|
-| [twodb-contract](twodb-contract/README.md) | Describes what a plugin offers: methods, ids, errors | Contracts, apps |
+| [twodb-contract](twodb-contract/README.md) | Describes what a plugin offers: methods, jobs, events, tables, errors | Contracts, apps |
 | [twodb-sdk](twodb-sdk/README.md) | Everything a plugin needs to do its work | Plugins |
 | [twodb-sdk-test](twodb-sdk-test/README.md) | Runs plugins inside a test | Plugin tests |
 | [twodb-kernel](twodb-kernel/README.md) | Runs the plugins and passes calls between them | Server, desktop app |
@@ -47,6 +47,10 @@ plugins/<id>/
 - **Plugins are global.** Every plugin is available in every workspace. Only its data is separate per workspace.
 - **Plugins trust each other** within one server. The compile-time checks prevent mistakes; they do not stop a harmful plugin.
 - **No sample plugins.** Tests define the small plugins they need themselves.
+
+## Settings of the server
+
+[.env.sample](../.env.sample) lists them. The server program that reads them does not exist yet.
 
 ## Tests
 

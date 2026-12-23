@@ -279,11 +279,10 @@ impl RawTx<'_> {
             Visible::Parent { parent, own } if parent().spaces => Some((parent().space_table(), own)),
             _ => None,
         };
+        let spaces = q.given_spaces().unwrap_or(if all_spaces { &[] } else { self.selected() });
         if let Some((links, item)) = links
-            && !all_spaces
-            && !self.selected().is_empty()
+            && (!spaces.is_empty() || q.given_spaces().is_some())
         {
-            let spaces = self.selected();
             let marks = vec!["?"; spaces.len()].join(",");
             sql.push_str(&format!(" AND EXISTS(SELECT 1 FROM {links} l WHERE l.item = r.{item} AND l.space IN ({marks}))"));
             values.extend(spaces.iter().map(|s| Value::Text(s.to_string())));

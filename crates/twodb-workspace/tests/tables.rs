@@ -44,7 +44,7 @@ fn user(name: &str) -> UserId {
 }
 fn synced() -> Tables {
     use notes_api::*;
-    Tables { tables: Contract::TABLES.iter().map(|t| t()).collect(), migrations: vec![] }
+    Tables { tables: Contract::TABLES.iter().map(|t| t()).collect(), ..Default::default() }
 }
 use twodb_contract::ContractInfo;
 
@@ -194,7 +194,7 @@ async fn tables_on_the_server_grow_and_change() {
     use versions::*;
     let folder = tempfile::tempdir().unwrap();
     let open = |t: TableInfo, steps: &[&'static str]| {
-        Workspaces::open(folder.path(), Tables { tables: vec![t], migrations: vec![("example", steps.to_vec())] }, Keys::default()).unwrap()
+        Workspaces::open(folder.path(), Tables { tables: vec![t], migrations: vec![("example", steps.to_vec())], ..Default::default() }, Keys::default()).unwrap()
     };
     let sql = |s: &'static str| move |c: &Connection| c.query_row(s, [], |r| r.get::<_, String>(0)).map_err(Error::internal);
 

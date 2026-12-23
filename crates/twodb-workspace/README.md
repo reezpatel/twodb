@@ -64,18 +64,20 @@ home.check(Some(asha), &[work], true).await?; // may she use this space?
 | Also in another space | Stays, and only loses this space |
 | In a table without spaces | Nothing |
 
-- The space is gone at once, its rows in steps of 200. If the server stops, `finish_deleting` goes on; the kernel calls it in its clean-up.
+- The space is gone at once. Its rows follow in steps of 200, after every plugin that listens to `SpaceDeleting` has cleaned up.
+- If such a clean-up keeps failing, the rows stay and `failed_jobs` shows why. `retry_job` tries again; `drop_failed_job` goes on without it.
+- If the server stops, `finish_deleting` goes on; the kernel calls it in its clean-up.
 - Private rows of other members are deleted too. They are counted in the preview.
 - The checks of plugins cannot stop it.
 - The last space cannot be deleted.
 
-**Not built yet:** telling plugins before a space is deleted, so they can clean up what is not in a table, such as tokens in a key-value store. Also, a row an app creates offline in a space that was deleted meanwhile is kept without a space; only `all_spaces()` shows it.
+**Not built yet:** a row an app creates offline in a space that was deleted meanwhile is kept without a space; only `all_spaces()` shows it.
 
 ## The kernel's tables
 
 `kernel__workspace`, `kernel__member` and `kernel__space` are synced, so apps have them offline. Edits from devices are always refused.
 
-Not synced: `_kernel_migration`, `_kernel_kv` (key-value stores), `_kernel_file` (which file belongs to which row) and `_kernel_deleting`. Triggers keep `_kernel_file` up to date, so it does not matter who changes a row.
+Not synced: `_kernel_migration`, `_kernel_kv` (key-value stores), `_kernel_file` (which file belongs to which row), `_kernel_deleting`, `_kernel_job` (jobs and events) and `_kernel_schedule`. Triggers keep `_kernel_file` up to date, so it does not matter who changes a row.
 
 ## Tables of plugins
 

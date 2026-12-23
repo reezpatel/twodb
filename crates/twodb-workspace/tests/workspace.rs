@@ -15,7 +15,7 @@ mod example_api {
 }
 
 fn tables() -> Tables {
-    Tables { tables: vec![example_api::ItemRow::info()], migrations: vec![] }
+    Tables { tables: vec![example_api::ItemRow::info()], ..Default::default() }
 }
 fn user(name: &str) -> UserId {
     Id::derived("test.user", name)

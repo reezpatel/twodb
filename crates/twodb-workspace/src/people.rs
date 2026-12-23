@@ -1,8 +1,11 @@
 //! Members and spaces, and who may change them.
-use crate::Workspace;
+use crate::{Workspace, files::Inner};
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 use std::{str::FromStr, time::SystemTime};
-use twodb_contract::{Error, Id, Result, SpaceId, UserId, WorkspaceId};
+use twodb_contract::{
+    Error, Id, Result, SpaceId, UserId, WorkspaceId,
+    kernel::{MemberRemoved, SpaceCreated, SpaceRenamed},
+};
 
 const LONGEST_NAME: usize = 100;
 
@@ -44,18 +47,19 @@ fn insert_member(c: &Connection, user: UserId) -> Result<()> {
     c.execute("INSERT INTO kernel__member(user, joined) VALUES(?1, ?2)", params![user.to_string(), now]).map_err(Error::internal)?;
     Ok(())
 }
-fn insert_space(c: &Connection, name: &str) -> Result<SpaceId> {
+fn insert_space(all: &Inner, c: &Connection, w: WorkspaceId, name: &str) -> Result<SpaceId> {
     let space = Id::new();
     c.execute("INSERT INTO kernel__space(id, name) VALUES(?1, ?2)", params![space.to_string(), name]).map_err(Error::internal)?;
+    all.tell(c, w, &SpaceCreated { space }, None)?;
     Ok(space)
 }
 
-pub(crate) fn first_rows(c: &Connection, workspace: WorkspaceId, name: &str, owner: UserId) -> Result<()> {
+pub(crate) fn first_rows(all: &Inner, c: &Connection, workspace: WorkspaceId, name: &str, owner: UserId) -> Result<()> {
     let tx = c.unchecked_transaction().map_err(Error::internal)?;
     tx.execute("INSERT INTO kernel__workspace(id, name, owner) VALUES(?1, ?2, ?3)", params![workspace.to_string(), name, owner.to_string()])
         .map_err(Error::internal)?;
     insert_member(&tx, owner)?;
-    insert_space(&tx, "General")?;
+    insert_space(all, &tx, workspace, "General")?;
     tx.commit().map_err(Error::internal)
 }
 
@@ -141,6 +145,7 @@ impl Workspace {
 
     /// The owner removes somebody, or a member leaves. What they made stays.
     pub async fn remove_member(&self, by: UserId, user: UserId) -> Result<()> {
+        let w = self.clone();
         self.transaction(move |c| {
             if by != user {
                 need_owner(c, by)?;
@@ -150,7 +155,7 @@ impl Workspace {
                 return Err(Error::new("owner_must_stay", "The owner must hand over the workspace first."));
             }
             c.execute("DELETE FROM kernel__member WHERE user = ?1", [user.to_string()]).map_err(Error::internal)?;
-            Ok(())
+            w.all.0.tell(c, w.id(), &MemberRemoved { user }, None)
         })
         .await
     }
@@ -165,22 +170,25 @@ impl Workspace {
     }
 
     pub async fn create_space(&self, by: UserId, name: &str) -> Result<SpaceId> {
-        let name = good_name(name)?;
+        let (w, name) = (self.clone(), good_name(name)?);
         self.transaction(move |c| {
             need_owner(c, by)?;
             need_free_name(c, &name, None)?;
-            insert_space(c, &name)
+            insert_space(&w.all.0, c, w.id(), &name)
         })
         .await
     }
 
     pub async fn rename_space(&self, by: UserId, space: SpaceId, name: &str) -> Result<()> {
-        let name = good_name(name)?;
+        let (w, name) = (self.clone(), good_name(name)?);
         self.transaction(move |c| {
             need_owner(c, by)?;
             need_free_name(c, &name, Some(space))?;
             let changed = c.execute("UPDATE kernel__space SET name = ?2 WHERE id = ?1", params![space.to_string(), name]);
-            if changed.map_err(Error::internal)? == 1 { Ok(()) } else { Err(space_not_found()) }
+            if changed.map_err(Error::internal)? == 0 {
+                return Err(space_not_found());
+            }
+            w.all.0.tell(c, w.id(), &SpaceRenamed { space }, None)
         })
         .await
     }

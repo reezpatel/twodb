@@ -77,6 +77,8 @@ The names are fixed and checked, but the features behind them are still being bu
 User, workspace and spaces follow a call from plugin to plugin.
 
 | Its tables | `cx.db()`, see [Tables](#tables). Needs the capability `db` |
+| Work for later | `cx.enqueue(..)`, see [Jobs and events](#jobs-and-events). Needs `queue` |
+| Tell other plugins | `cx.emit(..)`. Needs `bus` |
 | Files | `cx.files()`, see [Files](#files). Needs `blob` |
 | Settings and other small values | `cx.kv()`, see [Key-value stores](#key-value-stores). Needs `kv` |
 | Passwords, tokens, API keys | `cx.encrypted_kv()`. Needs `kv.encrypted` |
@@ -140,6 +142,63 @@ A check refuses changes that `visible` allows. It runs in the same transaction; 
 
 **Not built yet:** checks do not run for edits that apps made offline. The rules of `visible` do.
 
+## Jobs and events
+
+```rust,ignore
+cx.db().tx(move |tx| {
+    tx.insert(&item)?;
+    tx.enqueue(IndexItem { id: item.id })?;             // do this later
+    tx.emit_about(ItemCreated { id: item.id }, &item)   // tell the others
+}).await?;
+
+// in `register`
+r.job(index);     // async fn index(cx: Cx<Example>, job: IndexItem) -> Result<()>
+r.on(created);    // async fn created(cx: Cx<Example>, event: ItemCreated) -> Result<()>
+```
+
+They are saved together with the other changes: either all of it happens, or nothing. `cx.enqueue` and `cx.emit` do the same without a transaction.
+
+**A job may run twice**, e.g. if the server stops right after it is done. Doing it again must do no harm.
+
+| Need | Use |
+|---|---|
+| Not now | `IndexItem { id }.after(Duration::from_secs(60))` |
+| Never two at the same time | `.key("account/1")`. If one fails, later ones with this key wait for it |
+| Not again if it is already waiting | `.once("item/1")` |
+| After everything else | `.low_priority()` |
+
+- **If it fails or crashes**, it is tried again after 10 seconds, 1 minute, 10 minutes, 1 hour and 6 hours. Then it is given up and kept for 30 days. The other listeners of an event do not notice.
+- **It runs for the same user and spaces.** If the user has left the workspace, a job is given up; an event arrives without a user.
+- `cx.caller()` says which plugin asked for the job. Do not assume it was your own: check in the job what has to be checked.
+
+### Events about private rows
+
+Everybody who listens gets the event, also if its user may not see the row. Before doing something for **another** user, ask:
+
+```rust,ignore
+if !cx.event_visible_to(workflow.owner).await? {
+    return Ok(());
+}
+```
+
+This works if the event was sent with `emit_about`. Use that for every row that not all members may see.
+
+### When a space is deleted
+
+Rows and files are deleted without your help. For anything else, such as tokens in a key-value store, react to `twodb_sdk::kernel::SpaceDeleting`. The rows are still there then: `ItemRow::query().in_spaces(&[event.space])`, with `unfiltered`. **The rows are only deleted once this has worked.**
+
+## Schedules and workers
+
+```rust,ignore
+r.every("sync", Duration::from_secs(300), sync);   // async fn sync(cx: Cx<Example>) -> Result<()>
+r.cron("report", "0 9 * * MON", report);            // Mondays at 9:00, in the time zone of the server
+r.worker("watch", watch);                           // runs all the time
+```
+
+- Each runs once in **every workspace**, without a user. Use `cx.db().unfiltered("..")` for private rows.
+- **Schedules** need `scheduler`. One never runs twice at the same time. If the server was off, a missed run is made up for once.
+- **Workers** need `workers` and are for keeping a connection open. If one fails, it starts again after a pause of 1 second to 5 minutes. If it returns `Ok`, there is nothing to do. `cx.restart_worker("watch")` starts it anew, e.g. after an account was added.
+
 ## Key-value stores
 
 ```rust,ignore
@@ -177,6 +236,7 @@ let url = cx.files().download_link(&receipt, receipt.scan, "receipt.png").await?
 |---|---|
 | Store a file the server has itself | `save(&row, id, "image/png", bytes)` |
 | Read a file of up to 64 MB | `read(&row, id)` |
+| Show a small version of an image | `image_link(&row, id, ImageSize::Small)`, 320 pixels, or `Large`, 1600. Not for images wider or higher than 20,000 pixels |
 | For all rows, e.g. to store attachments of new mail | `cx.files().unfiltered("reason")` |
 
 - **A file never changes.** To replace it, put a new `FileId` in the row. The old file is deleted.
@@ -190,9 +250,12 @@ let url = cx.files().download_link(&receipt, receipt.scan, "receipt.png").await?
 | `file.not_uploaded` | It has not arrived, or had another size. Ask for a new link |
 | `file.already_uploaded` | Use a new `FileId` |
 | `file.too_large` | More than 2 GB, or the server's own limit |
+| `file.not_an_image` | There is no small version |
 | `storage_full` | The workspace has no room left. Everything else keeps working |
 
-**Not built yet:** keeping uploads on the device until it is online, and small versions of images.
+Small versions are made from JPEG, PNG, WebP and GIF when they are first needed. They do not contain where a photo was taken; the original still does.
+
+**Not built yet:** keeping uploads on the device until it is online.
 
 ## Mistakes the compiler finds
 
@@ -204,7 +267,7 @@ let url = cx.files().download_link(&receipt, receipt.scan, "receipt.png").await?
 | Registering a method, or using a table, of another plugin | While compiling |
 | A table that does not say who can see it | While compiling |
 | Wrong request, reply or kind of id | While compiling |
-| A method of the contract that is not registered | At start |
+| A method or job of the contract that is not registered | At start |
 | A server table that is needed by another one but not registered | At start |
 | A required plugin that is missing or has the wrong version | At start |
 
