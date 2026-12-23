@@ -6,8 +6,8 @@ use tokio::sync::mpsc;
 use tracing::Instrument;
 use twodb_sdk::{
     ApiKeyId, CallError, Error, Id, Method, Manifest, MethodInfo, Only, Pieces, Principal, Scope, SpaceId, Spaces, StreamMethod, TraceId, UserId, WorkspaceId,
-    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, Origin, OutEvent, OutJob, RawTx, Storage, Work, open},
-    TableInfo,
+    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, Origin, OutEvent, OutJob, RawFiles, RawTx, Storage, Work, open},
+    FileId, ImageSize, TableInfo, UploadLink,
 };
 use crate::work::{JobEntry, Running, WorkerEntry};
 use twodb_sdk::runtime::Connection;
@@ -19,6 +19,9 @@ const LONGEST_SILENCE: Duration = Duration::from_secs(5 * 60);
 
 fn too_long() -> Error {
     Error::new("timeout", "This took too long.")
+}
+fn plugin_disabled(plugin: &str) -> Error {
+    Error::new("plugin_disabled", format!("{plugin} is switched off on this server."))
 }
 /// The caller must not see the detail.
 fn hide(e: Error) -> Error {
@@ -80,6 +83,18 @@ pub struct OutsideCall<'a> {
     pub spaces: Vec<SpaceId>,
     pub method: &'a str,
     pub params: Value,
+}
+
+/// A file, and the row of a synced table it belongs to.
+#[derive(Debug, Clone)]
+pub struct FileOf {
+    pub user: UserId,
+    pub workspace: WorkspaceId,
+    /// The full name.
+    pub table: String,
+    /// The id of the row, one text per column.
+    pub key: Vec<String>,
+    pub file: FileId,
 }
 
 impl Kernel {
@@ -215,6 +230,45 @@ impl Kernel {
         })
     }
 
+    /// For the files of synced tables: apps send and fetch them without a method of the plugin. The
+    /// sign-in must be checked before.
+    pub async fn upload_link(&self, file: FileOf, size: u64, kind: &str) -> Result<UploadLink, Error> {
+        let (files, t, key) = self.files_of(&file)?;
+        self.with_trace(&file, files.upload_link(&t, key, file.file, size, kind).await)
+    }
+    /// `file.not_uploaded` if it has not arrived.
+    pub async fn upload_finished(&self, file: FileOf) -> Result<(), Error> {
+        let (files, t, key) = self.files_of(&file)?;
+        self.with_trace(&file, files.finish(&t, key, file.file).await)
+    }
+    /// The file itself, or a smaller version of an image.
+    pub async fn download_link(&self, file: FileOf, name: &str, image: Option<ImageSize>) -> Result<String, Error> {
+        let (files, t, key) = self.files_of(&file)?;
+        let link = match image {
+            None => files.download_link(&t, key, file.file, name).await,
+            Some(size) => files.image_link(&t, key, file.file, size).await,
+        };
+        self.with_trace(&file, link)
+    }
+    fn files_of(&self, f: &FileOf) -> Result<(RawFiles, TableInfo, Vec<twodb_sdk::Value>), Error> {
+        let missing = || Error::new("not_found", "There is no such entry.");
+        let t = self.tables.get(&f.table).filter(|t| t.sync && t.id_columns().count() == f.key.len()).ok_or_else(missing)?;
+        if self.workspaces.is_plugin_off(t.plugin) {
+            return Err(plugin_disabled(t.plugin));
+        }
+        let scope = Scope { workspace: f.workspace, user: Some(f.user), spaces: vec![], trace: Id::new() };
+        let context = Context { origin: Origin::Person, ..self.context(Principal::User(f.user), scope) };
+        Ok((RawFiles::new(context), *t, f.key.iter().cloned().map(twodb_sdk::Value::Text).collect()))
+    }
+    fn with_trace<T>(&self, f: &FileOf, result: Result<T, Error>) -> Result<T, Error> {
+        result.map_err(|e| {
+            if let Some(detail) = &e.detail {
+                tracing::error!(table = f.table, workspace = %f.workspace, code = %e.code, detail, "a file failed");
+            }
+            hide(e)
+        })
+    }
+
     /// For work the server starts itself. It also reaches internal methods.
     pub async fn call_inside<M: Method>(&self, scope: Scope, request: M) -> Result<M::Output, CallError<M::Error>> {
         let scope = self.check_scope(M::NAME, scope).await.map_err(CallError::Other)?;
@@ -271,7 +325,7 @@ impl Host for Kernel {
             let missing = || Error::new("method_not_found", format!("There is no method {method:?}."));
             let entry = methods.get(method).ok_or_else(missing).map_err(Failure::Other)?;
             if workspaces.is_plugin_off(entry.plugin) {
-                return Err(Failure::Other(Error::new("plugin_disabled", format!("{} is switched off on this server.", entry.plugin))));
+                return Err(Failure::Other(plugin_disabled(entry.plugin)));
             }
             check(&entry.handler.info, entry.spaces, &context).map_err(Failure::Other)?;
             check_person(&entry.handler.info, &context, &workspaces).await.map_err(Failure::Other)?;

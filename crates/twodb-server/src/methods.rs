@@ -3,8 +3,10 @@ use crate::{Server, api::*};
 use futures_util::future::BoxFuture;
 use serde_json::Value;
 use std::{collections::HashMap, future::Future, time::Duration};
-use twodb_contract::{ContractInfo, Error, Method, Result, WorkspaceId};
+use twodb_contract::{ContractInfo, Error, FileId, Method, Result, WorkspaceId};
 use twodb_identity as id;
+use twodb_kernel::FileOf;
+use twodb_sdk::ImageSize;
 
 /// What came with a call.
 pub(crate) struct From<'a> {
@@ -104,6 +106,15 @@ impl Methods {
             Ok(all.map(|k| ApiKey { id: k.id, name: k.name, created: k.created, expires: k.expires, used: k.used }).collect())
         });
         m.key(|s, by, r: RevokeApiKey| async move { s.0.identity.revoke_api_key(&by, r.key).await });
+        m.key(|s, by, r: FileUploadLink| async move { s.0.kernel.upload_link(file_of(&by, r.table, r.key, r.file)?, r.size, &r.kind).await });
+        m.key(|s, by, r: FileFinish| async move { s.0.kernel.upload_finished(file_of(&by, r.table, r.key, r.file)?).await });
+        m.key(|s, by, r: FileDownloadLink| async move {
+            let image = r.image.map(|i| match i {
+                ImageVersion::Small => ImageSize::Small,
+                ImageVersion::Large => ImageSize::Large,
+            });
+            s.0.kernel.download_link(file_of(&by, r.table, r.key, r.file)?, &r.name, image).await
+        });
         m.key(|s, by, r: PreviewPairing| async move { s.0.identity.preview_pairing(&by, &r.code).await });
         m.key(|s, by, r: ApprovePairing| async move { s.0.identity.approve_pairing(&by, &r.code).await });
         m.key(|s, by, _: SignOut| async move { s.0.identity.sign_out(&by).await });
@@ -185,4 +196,8 @@ fn user(u: id::UserInfo) -> User {
 }
 fn found(yes: bool) -> Result<()> {
     if yes { Ok(()) } else { Err(Error::new("job.not_found", "There is no such failed job.")) }
+}
+/// Only for apps: scripts do not sync, so they use the methods of the plugin.
+fn file_of(by: &id::Access, table: String, key: Vec<String>, file: FileId) -> Result<FileOf> {
+    Ok(FileOf { user: by.person()?, workspace: by.workspace(), table, key, file })
 }

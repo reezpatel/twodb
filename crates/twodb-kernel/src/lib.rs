@@ -12,4 +12,4 @@ pub const RECORDER: &str = "(test)";
 pub use registry::{Builder, ContractDescription, StartError};
 pub use twodb_sdk::runtime::{FileLimits, Storage};
 pub use twodb_workspace::MasterKey;
-pub use router::{Kernel, OutsideCall, PluginStatus, SignedIn};
+pub use router::{FileOf, Kernel, OutsideCall, PluginStatus, SignedIn};

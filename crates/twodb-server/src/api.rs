@@ -50,6 +50,30 @@ methods! {
     } -> NewApiKey;
     fn "kernel.api_keys" ApiKeys {} -> Vec<ApiKey>;
     fn "kernel.api_key.revoke" RevokeApiKey { key: ApiKeyId } -> ();
+    /// Where to send a file of a synced table. First save the row with the new file id.
+    fn "kernel.file.upload_link" FileUploadLink {
+        /// The full name, e.g. `example__item`.
+        table: String,
+        /// The id of the row; several texts if it has several columns.
+        key: Vec<String>,
+        file: FileId,
+        /// In bytes, exactly.
+        size: u64,
+        /// E.g. `image/png`.
+        kind: String
+    } -> UploadLink;
+    /// After sending it. `file.not_uploaded` if it has not arrived.
+    fn "kernel.file.finish" FileFinish { table: String, key: Vec<String>, file: FileId } -> ();
+    /// Works for 5 minutes.
+    fn "kernel.file.download_link" FileDownloadLink {
+        table: String,
+        key: Vec<String>,
+        file: FileId,
+        /// What it is called when saved.
+        name: String,
+        /// For a smaller version of an image.
+        image: Option<ImageVersion>
+    } -> String;
     /// The name of the device that shows this code. Ask the user before allowing it.
     fn "kernel.pairing.preview" PreviewPairing { code: String } -> String;
     fn "kernel.pairing.approve" ApprovePairing { code: String } -> ();
@@ -217,4 +241,12 @@ pub struct LogEntry {
     pub by: Option<UserId>,
     pub what: String,
     pub about: String,
+}
+#[data]
+#[serde(rename_all = "snake_case")]
+pub enum ImageVersion {
+    /// 320 pixels, for lists.
+    Small,
+    /// 1600 pixels, for a full screen.
+    Large,
 }

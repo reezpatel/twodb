@@ -41,23 +41,7 @@ impl<P: PluginInfo> Db<P> {
         E: From<Error> + Send + 'static,
         F: FnOnce(&Tx<P>) -> Result<T, E> + Send + 'static,
     {
-        let (context, unfiltered) = (self.context.clone(), self.unfiltered);
-        let result = Arc::new(Mutex::new(None));
-        let to = result.clone();
-        let work = Box::new(move |c: &Connection| {
-            let r = f(&Tx::new(&RawTx { db: c, context, unfiltered }));
-            let save = r.is_ok();
-            *to.lock().expect("not used elsewhere") = Some(r);
-            save
-        });
-        let saved = self.context.host.transaction(self.context.scope.workspace, work).await;
-        let result = result.lock().expect("not used elsewhere").take();
-        match (result, saved) {
-            (Some(Err(e)), _) => Err(e),
-            (_, Err(e)) => Err(e.into()),
-            (Some(ok), _) => ok,
-            (None, Ok(())) => Err(Error::internal("the transaction did not run").into()),
-        }
+        raw_tx(&self.context, self.unfiltered, move |raw| f(&Tx::new(raw))).await
     }
 
     /// See [`Tx::get`].
@@ -88,6 +72,31 @@ impl<P: PluginInfo> Db<P> {
     /// See [`Tx::delete`].
     pub async fn delete<R: Row<Contract = P::Contract>>(&self, key: R::Key) -> Result<()> {
         self.tx(move |tx| tx.delete::<R>(&key)).await
+    }
+}
+
+/// Runs `f` in one transaction, which is saved if it gives no error.
+pub(crate) async fn raw_tx<T, E, F>(context: &Context, unfiltered: bool, f: F) -> Result<T, E>
+where
+    T: Send + 'static,
+    E: From<Error> + Send + 'static,
+    F: FnOnce(&RawTx) -> Result<T, E> + Send + 'static,
+{
+    let result = Arc::new(Mutex::new(None));
+    let (to, own) = (result.clone(), context.clone());
+    let work = Box::new(move |c: &Connection| {
+        let r = f(&RawTx { db: c, context: own, unfiltered });
+        let save = r.is_ok();
+        *to.lock().expect("not used elsewhere") = Some(r);
+        save
+    });
+    let saved = context.host.transaction(context.scope.workspace, work).await;
+    let result = result.lock().expect("not used elsewhere").take();
+    match (result, saved) {
+        (Some(Err(e)), _) => Err(e),
+        (_, Err(e)) => Err(e.into()),
+        (Some(ok), _) => ok,
+        (None, Ok(())) => Err(Error::internal("the transaction did not run").into()),
     }
 }
 

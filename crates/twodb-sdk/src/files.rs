@@ -1,12 +1,12 @@
 //! The files of a plugin. The bytes are in the storage; `_kernel_file` says what belongs to whom.
 use crate::{
-    Db, Error, FileId, Key, PluginInfo, Result, Row, TableInfo, Tx, UploadLink,
-    db::{RawTx, not_found, one, to_sql},
+    Error, FileId, Key, PluginInfo, Result, Row, TableInfo, UploadLink, Value,
+    db::{RawTx, not_found, one, raw_tx, to_sql},
     not_uploaded,
     runtime::{Context, Storage},
 };
 use rusqlite::params_from_iter;
-use std::sync::Arc;
+use std::{marker::PhantomData, sync::Arc};
 
 const UPLOAD_SECONDS: u64 = 15 * 60;
 const DOWNLOAD_SECONDS: u64 = 5 * 60;
@@ -17,8 +17,14 @@ const LARGEST_READ: u64 = 64 << 20;
 /// First save the row with a new [`FileId`], then upload. Every function takes the row the file
 /// belongs to, and gives `not_found` if the user may not see that row.
 pub struct Files<P> {
-    db: Db<P>,
+    raw: RawFiles,
+    plugin: PhantomData<P>,
+}
+
+/// The same for a table that is only known by its description.
+pub struct RawFiles {
     context: Context,
+    unfiltered: bool,
 }
 
 /// How large a small version of an image is, in both directions.
@@ -48,55 +54,90 @@ pub(crate) fn storage_key(workspace: impl std::fmt::Display, plugin: &str, id: F
 
 impl<P: PluginInfo> Files<P> {
     pub(crate) fn new(context: Context) -> Self {
-        Files { db: Db::new(context.clone()), context }
+        Files { raw: RawFiles::new(context), plugin: PhantomData }
     }
     /// Files of all rows, no matter who may see them. For the server's own work, such as storing
     /// attachments of new mail. The reason goes to the log.
     pub fn unfiltered(mut self, reason: &'static str) -> Self {
-        self.db = self.db.unfiltered(reason);
+        tracing::info!(plugin = P::MANIFEST.id, reason, "files of all rows are used");
+        self.raw.unfiltered = true;
         self
-    }
-
-    fn storage(&self) -> Result<Arc<dyn Storage>> {
-        self.context.host.storage().ok_or_else(|| Error::internal("there is no file storage"))
-    }
-    fn key(&self, id: FileId) -> String {
-        storage_key(self.context.scope.workspace, P::MANIFEST.id, id)
-    }
-    /// The file, if it belongs to this row and the user may see the row.
-    async fn find<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId) -> Result<Stored> {
-        let key = row.key().values();
-        self.db.tx(move |tx| tx.raw.file(&R::info(), &key, id)).await
-    }
-    async fn reserve<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId, size: u64, kind: &str) -> Result<()> {
-        let kind = kind.to_ascii_lowercase();
-        let letters = |c: char| c.is_ascii_alphanumeric() || "!#$&^_.+-/; =\"".contains(c);
-        if !kind.contains('/') || kind.len() > 200 || !kind.chars().all(letters) {
-            return Err(Error::new("file.kind_invalid", "The kind of file must look like \"image/png\"."));
-        }
-        let key = row.key();
-        self.db.tx(move |tx: &Tx<P>| tx.raw.reserve(&R::info(), &key.values(), id, size, &kind)).await
     }
 
     /// Lets the app upload the file straight to the storage, within 15 minutes. `size` must be exact.
     /// `kind` is e.g. `image/png`. Afterwards the app should call a method that calls
     /// [`finish`](Self::finish).
+    ///
+    /// Apps upload the files of synced tables by themselves, so only other tables need this.
     pub async fn upload_link<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId, size: u64, kind: &str) -> Result<UploadLink> {
-        let storage = self.storage()?;
-        self.reserve(row, id, size, kind).await?;
-        storage.upload_link(&self.key(id), size, UPLOAD_SECONDS)
+        self.raw.upload_link(&R::info(), row.key().values(), id, size, kind).await
     }
 
     /// Checks that the file has arrived. `file.not_uploaded` if not.
     pub async fn finish<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId) -> Result<()> {
-        self.arrived(row, id).await.map(|_| ())
+        self.raw.finish(&R::info(), row.key().values(), id).await
     }
-    async fn arrived<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId) -> Result<Stored> {
-        let file = self.find(row, id).await?;
+
+    /// Lets the app download the file for 5 minutes. `name` is what it is called when saved.
+    pub async fn download_link<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId, name: &str) -> Result<String> {
+        self.raw.download_link(&R::info(), row.key().values(), id, name).await
+    }
+
+    /// Like [`download_link`](Self::download_link), for a smaller version of a JPEG, PNG, WebP or GIF. It
+    /// is made when it is needed for the first time. `file.not_an_image` if that is not possible.
+    pub async fn image_link<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId, size: ImageSize) -> Result<String> {
+        self.raw.image_link(&R::info(), row.key().values(), id, size).await
+    }
+
+    /// Stores a file the server has itself, e.g. an attachment of a new mail.
+    pub async fn save<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId, kind: &str, bytes: Vec<u8>) -> Result<()> {
+        let (storage, size, t) = (self.raw.storage()?, bytes.len() as u64, R::info());
+        self.raw.reserve(&t, row.key().values(), id, size, kind).await?;
+        storage.put(&self.raw.key(&t, id), bytes).await?;
+        self.raw.mark(id, size).await
+    }
+    /// Reads a file of up to 64 MB into memory.
+    pub async fn read<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId) -> Result<Vec<u8>> {
+        self.raw.read(&R::info(), row.key().values(), id).await
+    }
+}
+
+impl RawFiles {
+    pub fn new(context: Context) -> Self {
+        RawFiles { context, unfiltered: false }
+    }
+    fn storage(&self) -> Result<Arc<dyn Storage>> {
+        self.context.host.storage().ok_or_else(|| Error::internal("there is no file storage"))
+    }
+    fn key(&self, t: &TableInfo, id: FileId) -> String {
+        storage_key(self.context.scope.workspace, t.plugin, id)
+    }
+    async fn reserve(&self, t: &TableInfo, key: Vec<Value>, id: FileId, size: u64, kind: &str) -> Result<()> {
+        let kind = kind.to_ascii_lowercase();
+        let letters = |c: char| c.is_ascii_alphanumeric() || "!#$&^_.+-/; =\"".contains(c);
+        if !kind.contains('/') || kind.len() > 200 || !kind.chars().all(letters) {
+            return Err(Error::new("file.kind_invalid", "The kind of file must look like \"image/png\"."));
+        }
+        let t = *t;
+        raw_tx(&self.context, self.unfiltered, move |tx| tx.reserve(&t, &key, id, size, &kind)).await
+    }
+
+    pub async fn upload_link(&self, t: &TableInfo, key: Vec<Value>, id: FileId, size: u64, kind: &str) -> Result<UploadLink> {
+        let storage = self.storage()?;
+        self.reserve(t, key, id, size, kind).await?;
+        storage.upload_link(&self.key(t, id), size, UPLOAD_SECONDS)
+    }
+    pub async fn finish(&self, t: &TableInfo, key: Vec<Value>, id: FileId) -> Result<()> {
+        self.arrived(t, key, id).await.map(|_| ())
+    }
+    /// The file, if it belongs to this row and the user may see the row.
+    async fn arrived(&self, t: &TableInfo, row: Vec<Value>, id: FileId) -> Result<Stored> {
+        let table = *t;
+        let file = raw_tx(&self.context, self.unfiltered, move |tx| tx.file(&table, &row, id)).await?;
         if file.stored {
             return Ok(file);
         }
-        let (storage, key) = (self.storage()?, self.key(id));
+        let (storage, key) = (self.storage()?, self.key(t, id));
         match storage.size(&key).await? {
             None => return Err(not_uploaded()),
             Some(size) if size != file.size => {
@@ -110,50 +151,36 @@ impl<P: PluginInfo> Files<P> {
         Ok(file)
     }
     async fn mark(&self, id: FileId, size: u64) -> Result<()> {
-        self.db
-            .tx(move |tx| {
-                let sql = "UPDATE _kernel_file SET stored = 1, link_until = NULL WHERE id = ?1 AND size = ?2";
-                tx.raw.db.execute(sql, (id.to_string(), size as i64)).map(|_| ()).map_err(Error::internal)
-            })
-            .await
+        raw_tx(&self.context, self.unfiltered, move |tx| {
+            let sql = "UPDATE _kernel_file SET stored = 1, link_until = NULL WHERE id = ?1 AND size = ?2";
+            tx.db.execute(sql, (id.to_string(), size as i64)).map(|_| ()).map_err(Error::internal)
+        })
+        .await
     }
 
-    /// Lets the app download the file for 5 minutes. `name` is what it is called when saved.
-    pub async fn download_link<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId, name: &str) -> Result<String> {
-        let file = self.arrived(row, id).await?;
-        self.storage()?.download_link(&self.key(id), name, &file.kind, DOWNLOAD_SECONDS)
+    pub async fn download_link(&self, t: &TableInfo, key: Vec<Value>, id: FileId, name: &str) -> Result<String> {
+        let file = self.arrived(t, key, id).await?;
+        self.storage()?.download_link(&self.key(t, id), name, &file.kind, DOWNLOAD_SECONDS)
     }
-
-    /// Like [`download_link`](Self::download_link), for a smaller version of a JPEG, PNG, WebP or GIF. It
-    /// is made when it is needed for the first time. `file.not_an_image` if that is not possible.
-    pub async fn image_link<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId, size: ImageSize) -> Result<String> {
-        self.arrived(row, id).await?;
-        let (storage, key, side) = (self.storage()?, self.key(id), size as u32);
+    pub async fn image_link(&self, t: &TableInfo, row: Vec<Value>, id: FileId, size: ImageSize) -> Result<String> {
+        self.arrived(t, row.clone(), id).await?;
+        let (storage, key, side) = (self.storage()?, self.key(t, id), size as u32);
         let link = |png| storage.download_link(&version(&key, side, png), "image", if png { "image/png" } else { "image/jpeg" }, DOWNLOAD_SECONDS);
         for png in [false, true] {
             if storage.size(&version(&key, side, png)).await?.is_some() {
                 return link(png);
             }
         }
-        let (bytes, png) = self.context.host.shrink_image(self.read(row, id).await?, side).await?;
+        let (bytes, png) = self.context.host.shrink_image(self.read(t, row, id).await?, side).await?;
         storage.put(&version(&key, side, png), bytes).await?;
         link(png)
     }
-
-    /// Stores a file the server has itself, e.g. an attachment of a new mail.
-    pub async fn save<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId, kind: &str, bytes: Vec<u8>) -> Result<()> {
-        let (storage, size) = (self.storage()?, bytes.len() as u64);
-        self.reserve(row, id, size, kind).await?;
-        storage.put(&self.key(id), bytes).await?;
-        self.mark(id, size).await
-    }
-    /// Reads a file of up to 64 MB into memory.
-    pub async fn read<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId) -> Result<Vec<u8>> {
-        let file = self.arrived(row, id).await?;
+    async fn read(&self, t: &TableInfo, key: Vec<Value>, id: FileId) -> Result<Vec<u8>> {
+        let file = self.arrived(t, key, id).await?;
         if file.size > LARGEST_READ {
             return Err(Error::internal(format!("a file of {} bytes is too large to read into memory", file.size)));
         }
-        self.storage()?.get(&self.key(id)).await
+        self.storage()?.get(&self.key(t, id)).await
     }
 }
 

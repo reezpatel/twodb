@@ -1,6 +1,6 @@
 //! Files of rows, their limits and clean-up, and deleting a space.
 use std::{future::Future, pin::Pin, sync::Mutex};
-use twodb_kernel::{FileLimits, Kernel};
+use twodb_kernel::{FileLimits, FileOf, Kernel};
 use twodb_sdk::prelude::*;
 use twodb_sdk_test::{MemoryFiles, TestKernel, user};
 use twodb_workspace::upkeep::now;
@@ -354,6 +354,52 @@ fn picture(width: u32, height: u32, alpha: u8, format: image::ImageFormat) -> Ve
     let picture = image::DynamicImage::ImageRgba8(pixels);
     if format == image::ImageFormat::Jpeg { picture.to_rgb8().write_to(&mut out, format) } else { picture.write_to(&mut out, format) }.unwrap();
     out.into_inner()
+}
+
+/// Apps know only the name of the table.
+#[tokio::test]
+async fn files_without_a_method_of_the_plugin() {
+    let (t, s3) = start().await;
+    let (r, b) = (receipt("asha"), board());
+    let (locked, open) = (card(&b, "locked"), card(&b, "open"));
+    let (r1, l1, o1) = (r.clone(), locked.clone(), open.clone());
+    within(&t, "asha", "work", move |cx| async move {
+        cx.db().insert(&r1).await.unwrap();
+        cx.db().insert(&b).await.unwrap();
+        cx.db().insert(&l1).await.unwrap();
+        cx.db().insert(&o1).await.unwrap();
+        let log = LogRow { id: Id::new(), file: None };
+        cx.db().insert(&log).await.unwrap();
+    })
+    .await;
+    t.as_user("ben").call(Run(u64::MAX)).await.unwrap_err(); // makes ben a member
+    let k = t.kernel();
+    let of = |who: &str, table: &str, key: &[&dyn ToString], file: FileId| FileOf {
+        user: user(who), workspace: t.workspace().id(), table: table.into(), key: key.iter().map(|k| k.to_string()).collect(), file,
+    };
+    let mine = |who| of(who, "shop__receipt", &[&r.id], r.scan);
+    refused(k.upload_link(mine("ben"), 5, "a/b").await, "not_found");
+    refused(k.upload_link(mine("asha"), 101, "a/b").await, "file.too_large");
+    let link = k.upload_link(mine("asha"), 5, "a/b").await.unwrap();
+    refused(k.upload_finished(mine("asha")).await, "file.not_uploaded");
+    s3.upload(&link, "hello").unwrap();
+    k.upload_finished(mine("asha")).await.unwrap();
+    assert_eq!(s3.download(&k.download_link(mine("asha"), "a", None).await.unwrap()), b"hello");
+    refused(k.download_link(mine("ben"), "a", None).await, "not_found");
+    refused(k.download_link(mine("asha"), "a", Some(ImageSize::Small)).await, "file.not_an_image");
+
+    // Ids of several columns, and the plugin's checks.
+    let card = |c: &CardRow| of("ben", "shop__card", &[&c.board_id, &c.name], c.file.unwrap());
+    k.upload_link(card(&open), 5, "a/b").await.unwrap();
+    refused(k.upload_link(card(&locked), 5, "a/b").await, "shop.locked");
+
+    for (table, key) in [("shop__log", vec![r.id.to_string()]), ("kernel__member", vec!["x".into()]), ("shop__receipt", vec![]), ("shop__receipt; --", vec!["x".into()])] {
+        let f = FileOf { table: table.into(), key, ..mine("asha") };
+        refused(k.upload_link(f.clone(), 5, "a/b").await, "not_found");
+        refused(k.download_link(f, "a", None).await, "not_found");
+    }
+    k.set_plugin_enabled("shop", false).await.unwrap();
+    refused(k.download_link(mine("asha"), "a", None).await, "plugin_disabled");
 }
 
 #[tokio::test]

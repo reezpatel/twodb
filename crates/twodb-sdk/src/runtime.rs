@@ -1,6 +1,6 @@
 //! The connection between plugins and the kernel. Plugins do not use this.
 use crate::{Error, MethodInfo, Principal, Scope, TableInfo, UploadLink, WorkspaceId};
-pub use crate::db::RawTx;
+pub use crate::{db::RawTx, files::RawFiles};
 pub use rusqlite::Connection;
 use futures_util::future::BoxFuture;
 use serde_json::Value;
