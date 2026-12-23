@@ -50,3 +50,6 @@ apps/inkeep-android/src-tauri/gen/android/.gradle/
 apps/inkeep-android/src-tauri/gen/android/**/build/
 apps/inkeep-android/src-tauri/gen/android/local.properties
 apps/inkeep-android/src-tauri/gen/android/.idea/
+
+# local planning docs
+plan/

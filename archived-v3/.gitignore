@@ -1,0 +1,52 @@
+node_modules/
+dist/
+.release/
+storybook-static/
+.turbo/
+*.log
+.env
+.env.local
+.DS_Store
+.vercel
+.work/
+result
+result-*
+.build/
+apps/api/vendor/
+deploy/choco/tools/*.exe
+scratch_pad/
+.data/
+
+# signing keys (android keystore etc.) — backed up in Proton Pass, never committed
+.secrets/
+
+# mkcert dev certs (generate with tools/dev-certs.sh)
+.dev-certs/*.pem
+
+# Go build artifacts (dispatch's runner + guest agent ship as built binaries)
+apps/two-runner/two-runner
+apps/two-runner/two-vm-agent
+
+# twodb-core per-app token cache
+.twodb/
+
+# twodb-console v3 local state and isolated plugin credentials
+.twodb-console-v3/
+.twodb-console/
+
+# moon
+.moon/cache/
+.moon/docker/
+
+# Inkeep browser extension release artifacts (CI uploads these to GitHub Releases)
+extension/*.zip
+extension/*.sha256
+
+# Tauri (Android app) build output
+apps/inkeep-android/dist/
+apps/inkeep-android/src-tauri/target/
+apps/inkeep-android/src-tauri/gen/schemas/
+apps/inkeep-android/src-tauri/gen/android/.gradle/
+apps/inkeep-android/src-tauri/gen/android/**/build/
+apps/inkeep-android/src-tauri/gen/android/local.properties
+apps/inkeep-android/src-tauri/gen/android/.idea/
