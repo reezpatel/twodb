@@ -2,7 +2,7 @@
 
 Accounts and keys of a server: who somebody is, which workspaces they are in, and what opens them. The server program uses it; plugins do not.
 
-It does not check a passkey or talk to Google itself. Whoever calls `sign_in` must have verified the login.
+It does not check a passkey or talk to Google itself; [twodb-signin](../twodb-signin/README.md) does. **Whoever calls `sign_in` must have verified the login.**
 
 ```rust
 use twodb_identity::{Identity, Login, Ticket};
@@ -14,7 +14,7 @@ let identity = Identity::open(workspaces, "false".parse()?).await?;
 
 // The first user needs the setup code and becomes super admin.
 let code = identity.setup_code().await?.expect("there is no user yet");
-let login = Login { provider: "https://accounts.google.com".into(), subject: "1234".into(), name: "Asha".into(), verified_email: None };
+let login = Login { provider: "https://accounts.google.com".into(), subject: "1234".into(), name: "Asha".into(), verified_email: None, passkey: None };
 let asha = identity.sign_in(login, Ticket::Setup(code)).await?;
 
 // The app gets a key for each workspace.
@@ -79,6 +79,24 @@ A stolen key opens one workspace. It cannot add a login or reach another workspa
 ## Super admin
 
 Can see all users and the names of workspaces, disable users, delete workspaces, and make others super admin. **They cannot see the data of a workspace they are not a member of.** If an owner is disabled, a super admin can pick another member as the owner. The server always keeps at least one super admin.
+
+## If somebody cannot sign in any more
+
+- **Recovery codes:** eight, each for one use, from `new_recovery_codes`. Creating new ones ends the earlier ones.
+- **Admin commands,** for whoever runs the server. `admin(folder, args)` runs one, also while the server runs. It asks for no sign-in: whoever can read the folder may do all of this.
+
+| Command | What it does |
+|---|---|
+| `users` | Lists all users |
+| `recover <user>` | Gives a code to sign in with once, within an hour |
+| `super-admin add <user>`, `super-admin remove <user>` | The last one cannot be removed |
+| `sign-out <user>` | Ends all their keys. Their apps then delete their copy of the data |
+
+`<user>` is the id or the email address.
+
+## Pairing
+
+A new device can also be let in by an app that is signed in. The device shows the code of `start_pairing`. The app asks the user about the name from `preview_pairing` before it calls `approve_pairing`: somebody may have talked them into typing in a code. The device then gets a key for the user and workspace of that app. A code lasts 10 minutes.
 
 ## Where it is stored
 

@@ -1,0 +1,30 @@
+[package]
+name = "twodb-signin"
+description = "The sign-in page: passkeys, login providers, and keys for apps"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["json", "query"] }
+base64 = "0.22"
+openidconnect = { version = "4.1", default-features = false }
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tracing.workspace = true
+twodb-contract.workspace = true
+twodb-identity.workspace = true
+url = "2"
+webauthn-rs = { version = "0.6", default-features = false, features = ["conditional-ui"] }
+webauthn-rs-proto = "0.6"
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["form", "http1", "tokio"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "process", "rt-multi-thread"] }
+twodb-workspace.workspace = true
+webauthn-authenticator-rs = { version = "0.6", features = ["softpasskey"] }
+chrono.workspace = true

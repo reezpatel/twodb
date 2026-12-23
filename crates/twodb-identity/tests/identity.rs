@@ -11,7 +11,7 @@ async fn open(folder: &Path, rule: &str) -> Identity {
     Identity::open(Workspaces::open(folder, Tables::default(), Keys::default()).unwrap(), rule.parse().unwrap()).await.unwrap()
 }
 fn login(who: &str) -> Login {
-    Login { provider: "test".into(), subject: who.into(), name: who.into(), verified_email: Some(format!("{who}@example.com")) }
+    Login { provider: "test".into(), subject: who.into(), name: who.into(), verified_email: Some(format!("{who}@example.com")), passkey: None }
 }
 fn refused<T: std::fmt::Debug>(r: Result<T>, code: &str) {
     assert_eq!(r.unwrap_err().code, code);
@@ -448,4 +448,111 @@ async fn disabled_users_are_strangers_to_the_workspaces() {
     refused(all.get(ben.open).unwrap().check(Some(b), &[], true).await, "workspace.not_found");
     i.set_disabled(&root.account, b, false).await.unwrap();
     all.get(ben.open).unwrap().check(Some(b), &[], true).await.unwrap();
+}
+
+#[tokio::test]
+async fn passkeys() {
+    let (_f, i, root) = server("false").await;
+    let by = access(&i, &root, root.open).await;
+    let handle: UserId = Id::new();
+    let key = |s: &str| Login { provider: PASSKEY.into(), subject: s.into(), name: "Ben".into(), verified_email: None, passkey: Some(Passkey { data: "1".into(), user: handle }) };
+    refused(i.check_sign_up(key("a"), Ticket::None).await, "registration.closed");
+    let code = i.invite(&by, None).await.unwrap().code;
+    i.check_sign_up(key("a"), Ticket::Invite(code.clone())).await.unwrap();
+    let ben = i.sign_in(key("a"), Ticket::Invite(code)).await.unwrap();
+    assert_eq!((ben.is_new, ben.account.user()), (true, handle));
+    assert_eq!(i.passkey("a").await, Ok(Some((handle, "1".into()))));
+    i.update_passkey("a", "2".into()).await.unwrap();
+    assert_eq!((i.passkey("a").await, i.passkey("b").await), (Ok(Some((handle, "2".into()))), Ok(None)));
+    i.link_login(&ben.account, key("b")).await.unwrap();
+    i.unlink_login(&ben.account, PASSKEY, "a").await.unwrap();
+    refused(i.unlink_login(&ben.account, PASSKEY, "b").await, "login.last");
+}
+
+#[tokio::test]
+async fn recovery_codes() {
+    let (f, i, root) = server("true").await;
+    let ben = sign_in(&i, "ben").await;
+    let old = i.new_recovery_codes(&root.account).await.unwrap();
+    let codes = i.new_recovery_codes(&root.account).await.unwrap();
+    let bens = i.new_recovery_codes(&ben.account).await.unwrap();
+    refused(i.recover(&old[0]).await, "recovery.invalid");
+    let s = i.recover(&codes[0].to_lowercase()).await.unwrap();
+    assert_eq!((s.account.user(), s.open), (root.account.user(), root.open));
+    refused(i.recover(&codes[0]).await, "recovery.invalid");
+    assert_eq!(i.recovery_codes_left(&root.account).await, Ok(7));
+    i.set_disabled(&root.account, ben.account.user(), true).await.unwrap();
+    refused(i.recover(&bens[0]).await, "user.disabled");
+
+    // From whoever runs the server, while it runs.
+    let run = |args: &[&str]| admin(f.path(), args);
+    let r = root.account.user().to_string();
+    let text = run(&["recover", "ROOT@example.com"]).unwrap();
+    let code = text.lines().last().unwrap();
+    assert_eq!(i.recover(code).await.unwrap().account.user(), root.account.user());
+    refused(i.recover(code).await, "recovery.invalid");
+    let text = run(&["recover", &r]).unwrap();
+    assert_eq!(i.recovery_codes_left(&root.account).await, Ok(7));
+    i.move_time(MIN * 61);
+    refused(i.recover(text.lines().last().unwrap()).await, "recovery.invalid");
+    i.recover(&codes[1]).await.unwrap();
+}
+
+#[tokio::test]
+async fn admin_commands() {
+    let folder = tempfile::tempdir().unwrap();
+    refused(admin(folder.path(), &["users"]), "admin.no_server");
+    assert!(!folder.path().join("server.sqlite").exists());
+    let (f, i, root) = server("true").await;
+    let run = |args: &[&str]| admin(f.path(), args);
+    let ben = sign_in(&i, "ben").await;
+    let (r, b) = (root.account.user(), ben.account.user());
+    refused(run(&["super-admin", "remove", "root@example.com"]), "last_super_admin");
+    assert!(i.user(r).await.unwrap().super_admin);
+    refused(run(&["super-admin", "add", "nobody"]), "user.not_found");
+    run(&["super-admin", "add", "ben@example.com"]).unwrap();
+    run(&["super-admin", "remove", &r.to_string()]).unwrap();
+    assert!(!i.user(r).await.unwrap().super_admin && i.user(b).await.unwrap().super_admin);
+    let key = i.add_device(&ben.account, None, "Mac", &[ben.open]).await.unwrap().remove(0).key;
+    let other = i.add_device(&root.account, None, "Mac", &[root.open]).await.unwrap().remove(0).key;
+    assert!(run(&["sign-out", "ben@example.com"]).unwrap().starts_with("Ended 1 "));
+    refused(i.check_key(&key).await, "key.revoked");
+    i.check_key(&other).await.unwrap();
+    let users = run(&["users"]).unwrap();
+    assert!(users.contains(&format!("{b}  ben  ben@example.com  super admin")), "{users}");
+    assert!(run(&["what"]).unwrap().contains("recover <user>"));
+}
+
+#[tokio::test]
+async fn pairing() {
+    let (_f, i, root) = server("true").await;
+    let by = access(&i, &root, root.open).await;
+    let new = i.start_pairing("New\nphone");
+    assert_eq!(i.finish_pairing(&new.secret).await.unwrap().is_none(), true);
+    refused(i.finish_pairing(&new.code).await, "pairing.invalid");
+    refused(i.preview_pairing(&by, "0000-0000").await, "pairing.invalid");
+    assert_eq!(i.preview_pairing(&by, &new.code.to_lowercase().replace('-', "")).await.unwrap(), "Newphone");
+    let script = i.check_key(&i.create_api_key(&by, "x", None).await.unwrap().key).await.unwrap();
+    refused(i.approve_pairing(&script, &new.code).await, "interactive_only");
+    i.approve_pairing(&by, &new.code).await.unwrap();
+    refused(i.approve_pairing(&by, &new.code).await, "pairing.invalid");
+    let key = i.finish_pairing(&new.secret).await.unwrap().unwrap();
+    let access_new = i.check_key(&key.key).await.unwrap();
+    assert_eq!((access_new.user(), access_new.workspace()), (by.user(), by.workspace()));
+    assert!(matches!(access_new.kind(), KeyKind::Device(_)));
+    refused(i.finish_pairing(&new.secret).await, "pairing.invalid");
+
+    let (a, b) = (i.start_pairing("a"), i.start_pairing("b"));
+    i.approve_pairing(&by, &a.code).await.unwrap();
+    assert!(i.finish_pairing(&b.secret).await.unwrap().is_none());
+    i.move_time(MIN * 10);
+    refused(i.finish_pairing(&a.secret).await, "pairing.invalid");
+    refused(i.preview_pairing(&by, &b.code).await, "pairing.invalid");
+    // Removed after allowing it.
+    let ben = invited(&i, &by, "ben").await;
+    let bens = access(&i, &ben, root.open).await;
+    let new = i.start_pairing("c");
+    i.approve_pairing(&bens, &new.code).await.unwrap();
+    i.remove_member(&by, ben.account.user()).await.unwrap();
+    refused(i.finish_pairing(&new.secret).await, "workspace.not_found");
 }

@@ -17,7 +17,13 @@ pub fn long() -> String {
 
 /// 80 random bits, for people: `7K2M-X9QD-4TBN-W3HF`.
 pub fn code() -> String {
-    let bits = random::<16>();
+    letters(random::<16>())
+}
+/// 40 random bits, for what lasts only minutes: `7K2M-X9QD`.
+pub fn short_code() -> String {
+    letters(random::<8>())
+}
+fn letters<const N: usize>(bits: [u8; N]) -> String {
     let letters: Vec<u8> = bits.iter().map(|b| LETTERS[(b & 31) as usize]).collect();
     letters.chunks(4).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join("-")
 }

@@ -1,10 +1,11 @@
 //! `server.sqlite`: what belongs to no single workspace.
 use crate::{Registration, secret};
-use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params, types::Type};
 use std::{
     collections::HashMap,
     future::Future,
     io,
+    path::Path,
     str::FromStr,
     sync::{
         Arc, Mutex, MutexGuard,
@@ -22,7 +23,7 @@ const YEAR: i64 = 365 * DAY;
 const TABLES: &str = "
     CREATE TABLE IF NOT EXISTS user(id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE, created INTEGER NOT NULL,
       super_admin INTEGER NOT NULL DEFAULT 0, disabled INTEGER NOT NULL DEFAULT 0, home TEXT) STRICT, WITHOUT ROWID;
-    CREATE TABLE IF NOT EXISTS login(provider TEXT, subject TEXT, user TEXT NOT NULL REFERENCES user, email TEXT, created INTEGER NOT NULL,
+    CREATE TABLE IF NOT EXISTS login(provider TEXT, subject TEXT, user TEXT NOT NULL REFERENCES user, email TEXT, passkey TEXT, created INTEGER NOT NULL,
       PRIMARY KEY(provider, subject)) STRICT, WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS login_user ON login(user);
     -- A copy of what the workspaces say, to find those of a user. `follow` keeps it right.
@@ -36,6 +37,8 @@ const TABLES: &str = "
     CREATE TABLE IF NOT EXISTS invite(id TEXT PRIMARY KEY, hash BLOB NOT NULL UNIQUE, workspace TEXT NOT NULL, by TEXT NOT NULL REFERENCES user,
       created INTEGER NOT NULL, expires INTEGER NOT NULL, used_by TEXT) STRICT, WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS invite_workspace ON invite(workspace);
+    CREATE TABLE IF NOT EXISTS recovery(hash BLOB PRIMARY KEY, user TEXT NOT NULL REFERENCES user, expires INTEGER) STRICT, WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS recovery_user ON recovery(user);
     CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, by TEXT, what TEXT NOT NULL, about TEXT NOT NULL) STRICT;";
 
 /// Accounts and keys of a server. A copy is cheap and shares them.
@@ -50,6 +53,7 @@ pub(crate) struct Inner {
     pub setup: Option<String>,
     /// By the hash of the token. They are short, so a restart may forget them.
     pub sessions: Mutex<HashMap<Vec<u8>, (UserId, i64)>>,
+    pub pairs: Mutex<Vec<crate::pairing::Pair>>,
     /// Changes to members touch two files, so only one runs at a time.
     changes: Arc<tokio::sync::Mutex<()>>,
     time_moved: AtomicI64,
@@ -67,6 +71,11 @@ pub struct AuditEntry {
     pub about: String,
 }
 
+/// Takes the right to write at once. Otherwise a change could fail half way, if an admin command
+/// writes at the same time.
+pub(crate) fn begin(c: &Connection) -> Result<Transaction<'_>> {
+    Transaction::new_unchecked(c, TransactionBehavior::Immediate).map_err(sql)
+}
 pub(crate) fn sql(e: rusqlite::Error) -> Error {
     Error::internal(e)
 }
@@ -88,12 +97,19 @@ pub(crate) fn run(c: &Connection, q: &str, p: impl rusqlite::Params) -> Result<u
     c.prepare_cached(q).and_then(|mut q| q.execute(p)).map_err(sql)
 }
 
+/// The admin commands open the file too, while the server runs.
+pub(crate) fn open_file(folder: &Path) -> rusqlite::Result<Connection> {
+    let c = Connection::open(folder.join("server.sqlite"))?;
+    c.busy_timeout(Duration::from_secs(10))?;
+    c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;")?;
+    c.execute_batch(TABLES)?;
+    Ok(c)
+}
+
 impl Identity {
     /// Opens `server.sqlite` in the folder of the workspaces.
     pub async fn open(workspaces: Workspaces, registration: Registration) -> io::Result<Self> {
-        let c = Connection::open(workspaces.folder().join("server.sqlite")).map_err(io::Error::other)?;
-        c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;").map_err(io::Error::other)?;
-        c.execute_batch(TABLES).map_err(io::Error::other)?;
+        let c = open_file(workspaces.folder()).map_err(io::Error::other)?;
         let empty: bool = c.query_row("SELECT NOT EXISTS(SELECT 1 FROM user)", [], |r| r.get(0)).map_err(io::Error::other)?;
         let inner = Inner {
             db: Mutex::new(c),
@@ -101,6 +117,7 @@ impl Identity {
             registration,
             setup: empty.then(secret::code),
             sessions: Default::default(),
+            pairs: Default::default(),
             changes: Default::default(),
             time_moved: Default::default(),
         };
@@ -123,7 +140,7 @@ impl Identity {
         let me = self.clone();
         let work = move || {
             let c = lock(&me.0.db);
-            let tx = c.unchecked_transaction().map_err(sql)?;
+            let tx = begin(&c)?;
             let done = f(&tx, me.now())?;
             tx.commit().map_err(sql)?;
             Ok(done)
@@ -172,6 +189,7 @@ impl Identity {
             run(c, "DELETE FROM invite WHERE expires < ?1", [now - 30 * DAY])?;
             // Until then a device can be told that its access was removed.
             run(c, "DELETE FROM key WHERE coalesce(revoked, expires) < ?1", [now - YEAR])?;
+            run(c, "DELETE FROM recovery WHERE expires < ?1", [now])?;
             run(c, "DELETE FROM audit WHERE at < ?1", [now - YEAR])?;
             Ok(())
         })

@@ -19,7 +19,18 @@ pub struct Login {
     pub name: String,
     /// Only if the provider says that it belongs to this person.
     pub verified_email: Option<String>,
+    /// Only for passkeys.
+    pub passkey: Option<Passkey>,
 }
+/// Everything needed to check a passkey. It holds no secret.
+#[derive(Debug, Clone)]
+pub struct Passkey {
+    pub data: String,
+    /// The id stored in the passkey. A new account gets the same one.
+    pub user: UserId,
+}
+/// The `provider` of passkeys. The `subject` is the id of the passkey.
+pub const PASSKEY: &str = "passkey";
 
 /// What lets somebody create an account who otherwise may not.
 #[derive(Debug, Clone, Default)]
@@ -67,6 +78,8 @@ pub struct LoginInfo {
     pub provider: String,
     pub subject: String,
     pub email: Option<String>,
+    /// In milliseconds since 1970.
+    pub created: i64,
 }
 
 const USER: &str = "SELECT id, name, email, created, super_admin, disabled FROM user";
@@ -95,14 +108,57 @@ pub(crate) fn clean_name(name: &str) -> String {
     if short.trim().is_empty() { "New user".into() } else { short.trim().into() }
 }
 fn insert_login(c: &Connection, now: i64, user: UserId, l: &Login) -> Result<()> {
-    let q = "INSERT INTO login(provider, subject, user, email, created) VALUES(?1, ?2, ?3, ?4, ?5)";
-    run(c, q, params![l.provider, l.subject, user.to_string(), l.verified_email, now]).map(|_| ())
+    let q = "INSERT INTO login(provider, subject, user, email, passkey, created) VALUES(?1, ?2, ?3, ?4, ?5, ?6)";
+    let passkey = l.passkey.as_ref().map(|p| &p.data);
+    run(c, q, params![l.provider, l.subject, user.to_string(), l.verified_email, passkey, now]).map(|_| ())
 }
 fn login_user(c: &Connection, l: &Login) -> Result<Option<UserId>> {
     one(c, "SELECT user FROM login WHERE provider = ?1 AND subject = ?2", (&l.provider, &l.subject), |r| id(r, 0))
 }
 
 impl Identity {
+    /// Whether it would be the first user. An error if an account may not be created.
+    fn may_sign_up(&self, c: &Connection, now: i64, login: &Login, ticket: &Ticket) -> Result<bool> {
+        if login.provider == PASSKEY && login.passkey.is_none() {
+            return Err(Error::new("passkey.unknown", "This passkey is not known here.")); // just removed
+        }
+        if one(c, "SELECT 1 FROM user LIMIT 1", [], |_| Ok(()))?.is_none() {
+            let wanted = self.0.setup.as_deref().map(secret::code_hash);
+            return match (ticket, wanted) {
+                (Ticket::Setup(code), Some(wanted)) if secret::same(&secret::code_hash(code), &wanted) => Ok(true),
+                (Ticket::Setup(_), _) => Err(Error::new("setup.wrong_code", "This is not the setup code.")),
+                _ => Err(Error::new("setup.needed", "This server is new. The first user needs the setup code.")),
+            };
+        }
+        let email = login.verified_email.as_deref();
+        if one(c, "SELECT 1 FROM user WHERE email = ?1", [email], |_| Ok(()))?.is_some() {
+            let e = "There is an account with this email address. Sign in as before, then add this login in the settings.";
+            return Err(Error::new("login.email_in_use", e));
+        }
+        if let Ticket::Invite(code) = ticket {
+            crate::invites::usable(c, now, &secret::code_hash(code))?;
+        } else if !self.0.registration.allows(email) {
+            return Err(Error::new("registration.closed", "You need an invite to create an account on this server."));
+        }
+        Ok(false)
+    }
+    /// Asks in advance, before somebody makes a passkey that would be of no use.
+    pub async fn check_sign_up(&self, login: Login, ticket: Ticket) -> Result<()> {
+        let me = self.clone();
+        self.tx(move |c, now| me.may_sign_up(c, now, &login, &ticket).map(|_| ())).await
+    }
+
+    /// The user who has this passkey, and what is needed to check it.
+    pub async fn passkey(&self, subject: &str) -> Result<Option<(UserId, String)>> {
+        let subject = subject.to_string();
+        self.tx(move |c, _| one(c, "SELECT user, passkey FROM login WHERE provider = ?1 AND subject = ?2", (PASSKEY, subject), |r| Ok((id(r, 0)?, r.get(1)?)))).await
+    }
+    /// Its counter changes with each use.
+    pub async fn update_passkey(&self, subject: &str, data: String) -> Result<()> {
+        let subject = subject.to_string();
+        self.tx(move |c, _| run(c, "UPDATE login SET passkey = ?3 WHERE provider = ?1 AND subject = ?2", (PASSKEY, subject, data)).map(|_| ())).await
+    }
+
     /// Signs somebody in, and creates the account if that is allowed.
     pub async fn sign_in(&self, mut login: Login, ticket: Ticket) -> Result<SignIn> {
         login.verified_email = login.verified_email.map(|e| e.trim().to_lowercase()).filter(|e| !e.is_empty());
@@ -112,35 +168,15 @@ impl Identity {
                 Ticket::Invite(code) => Some(secret::code_hash(code)),
                 _ => None,
             };
-            let hash = invite.clone();
             let (user, is_new) = me
                 .tx(move |c, now| {
                     if let Some(user) = login_user(c, &login)? {
                         active(c, user)?;
+                        audit(c, now, Some(user), "user.signed_in", &login.provider)?;
                         return Ok((user, false));
                     }
-                    let first = one(c, "SELECT 1 FROM user LIMIT 1", [], |_| Ok(()))?.is_none();
-                    if first {
-                        let wanted = inner.0.setup.as_deref().map(secret::code_hash);
-                        match (&ticket, wanted) {
-                            (Ticket::Setup(code), Some(wanted)) if secret::same(&secret::code_hash(code), &wanted) => {}
-                            (Ticket::Setup(_), _) => return Err(Error::new("setup.wrong_code", "This is not the setup code.")),
-                            _ => return Err(Error::new("setup.needed", "This server is new. The first user needs the setup code.")),
-                        }
-                    } else {
-                        let email = login.verified_email.as_deref();
-                        let known = one(c, "SELECT 1 FROM user WHERE email = ?1", [email], |_| Ok(()))?.is_some();
-                        if known {
-                            let e = "There is an account with this email address. Sign in as before, then add this login in the settings.";
-                            return Err(Error::new("login.email_in_use", e));
-                        }
-                        if let Some(hash) = &hash {
-                            crate::invites::usable(c, now, hash)?;
-                        } else if !inner.0.registration.allows(email) {
-                            return Err(Error::new("registration.closed", "You need an invite to create an account on this server."));
-                        }
-                    }
-                    let user: UserId = Id::new();
+                    let first = inner.may_sign_up(c, now, &login, &ticket)?;
+                    let user = login.passkey.as_ref().map_or_else(Id::new, |p| p.user);
                     let q = "INSERT INTO user(id, name, email, created, super_admin) VALUES(?1, ?2, ?3, ?4, ?5)";
                     run(c, q, params![user.to_string(), clean_name(&login.name), login.verified_email, now, first])?;
                     insert_login(c, now, user, &login)?;
@@ -228,8 +264,8 @@ impl Identity {
     pub async fn logins(&self, account: &Account) -> Result<Vec<LoginInfo>> {
         let user = account.user;
         self.tx(move |c, _| {
-            let read = |r: &Row| Ok(LoginInfo { provider: r.get(0)?, subject: r.get(1)?, email: r.get(2)? });
-            all(c, "SELECT provider, subject, email FROM login WHERE user = ?1 ORDER BY created, provider", [user.to_string()], read)
+            let read = |r: &Row| Ok(LoginInfo { provider: r.get(0)?, subject: r.get(1)?, email: r.get(2)?, created: r.get(3)? });
+            all(c, "SELECT provider, subject, email, created FROM login WHERE user = ?1 ORDER BY created, provider", [user.to_string()], read)
         })
         .await
     }

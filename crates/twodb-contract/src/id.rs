@@ -27,6 +27,13 @@ impl<T> Id<T> {
         Id(*last, PhantomData)
     }
 
+    pub fn to_bytes(self) -> [u8; 16] {
+        self.0.to_be_bytes()
+    }
+    pub fn from_bytes(bytes: [u8; 16]) -> Self {
+        Id(u128::from_be_bytes(bytes), PhantomData)
+    }
+
     /// The same name and key always give the same id, e.g. one chat per pair of users.
     pub fn derived(name: &str, key: &str) -> Self {
         // The length keeps ("ab", "c") and ("a", "bc") apart.
@@ -121,7 +128,7 @@ mod tests {
         let ids: Vec<Id<()>> = (0..10_000).map(|_| Id::new()).collect();
         assert!(ids.windows(2).all(|w| w[0] < w[1] && w[0].to_string() < w[1].to_string()));
         for id in ids {
-            assert_eq!(id.to_string().parse(), Ok(id));
+            assert_eq!((id.to_string().parse(), Id::from_bytes(id.to_bytes())), (Ok(id), id));
             assert_eq!(id.to_string().to_lowercase().parse(), Ok(id));
         }
     }

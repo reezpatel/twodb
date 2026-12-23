@@ -57,6 +57,8 @@ impl Access {
 
 pub struct NewKey {
     pub id: ApiKeyId,
+    /// None for an API key.
+    pub device: Option<DeviceId>,
     pub workspace: WorkspaceId,
     /// `tdb_<id>_<secret>`. Shown once; only a hash of it is kept.
     pub key: String,
@@ -85,21 +87,21 @@ pub struct Device {
     pub workspaces: Vec<WorkspaceId>,
 }
 
-struct Draft {
-    user: UserId,
-    workspace: WorkspaceId,
-    device: Option<DeviceId>,
-    name: String,
-    expires: Option<i64>,
+pub(crate) struct Draft {
+    pub user: UserId,
+    pub workspace: WorkspaceId,
+    pub device: Option<DeviceId>,
+    pub name: String,
+    pub expires: Option<i64>,
 }
-fn insert(c: &rusqlite::Connection, now: i64, d: &Draft) -> Result<NewKey> {
+pub(crate) fn insert(c: &rusqlite::Connection, now: i64, d: &Draft) -> Result<NewKey> {
     by_member(c, d.user, d.workspace)?;
     let (id, secret) = (ApiKeyId::new(), secret::long());
     let q = "INSERT INTO key(id, hash, user, workspace, device, name, created, expires) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)";
     let device = d.device.map(|x| x.to_string());
     run(c, q, params![id.to_string(), secret::hash(&secret), d.user.to_string(), d.workspace.to_string(), device, d.name, now, d.expires])?;
     audit(c, now, Some(d.user), "key.created", id)?;
-    Ok(NewKey { id, workspace: d.workspace, key: format!("tdb_{id}_{secret}") })
+    Ok(NewKey { id, device: d.device, workspace: d.workspace, key: format!("tdb_{id}_{secret}") })
 }
 
 impl Identity {
