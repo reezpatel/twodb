@@ -47,6 +47,7 @@ mod files;
 mod kv;
 mod plugin;
 mod registrar;
+mod stream;
 #[doc(hidden)]
 pub mod runtime;
 mod work;
@@ -57,13 +58,14 @@ pub use files::{Files, ImageSize};
 pub use kv::{EncryptedKv, Kv, Secret, ServerEncryptedKv, ServerKv, TxEncryptedKv, TxKv};
 pub use plugin::*;
 pub use registrar::Registrar;
+pub use stream::{Out, Pieces};
 pub use twodb_contract::*;
 pub use twodb_macros::plugin;
 #[doc(hidden)]
 pub use tracing;
 
 pub mod prelude {
-    pub use crate::{CallError, Change, Cx, Error, FileId, Id, ImageSize, Job, Json, Plugin, Principal, Registrar, Result, Row, Secret, SpaceId, Tx, UploadLink, UserId, WorkspaceId, table};
+    pub use crate::{CallError, Change, Cx, Error, FileId, Id, ImageSize, Job, Json, Out, Plugin, Principal, Registrar, Result, Row, Secret, SpaceId, Tx, UploadLink, UserId, WorkspaceId, table};
     pub use std::time::Duration;
     pub use tracing::{debug, error, info, warn};
 }

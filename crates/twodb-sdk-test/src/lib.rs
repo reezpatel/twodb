@@ -4,7 +4,7 @@ mod memory;
 pub use memory::MemoryFiles;
 use tempfile::TempDir;
 use twodb_kernel::{Builder, Kernel, MasterKey, OutsideCall, SignedIn};
-use twodb_sdk::{ApiKeyId, Error, Event, Id, Method, Result, Scope, SpaceId, UserId, host::Server};
+use twodb_sdk::{ApiKeyId, Error, Event, Id, Method, Result, Scope, SpaceId, StreamMethod, UserId, host::Server};
 use twodb_workspace::Workspace;
 
 const OWNER: &str = "the owner";
@@ -117,15 +117,8 @@ impl Caller<'_> {
 
     /// The error is the one a caller sees, e.g. with code `example.title_empty`.
     pub async fn call<M: Method>(&self, request: M) -> Result<M::Output> {
-        let TestKernel { kernel, workspace: w, .. } = self.test;
-        let mut spaces = vec![];
-        for name in &self.spaces {
-            spaces.push(self.test.space(name).await);
-        }
-        if let Some(user) = self.user {
-            w.add_member(self::user(OWNER), user).await?;
-        }
-        let workspace = w.id();
+        let (kernel, workspace) = (&self.test.kernel, self.test.workspace.id());
+        let spaces = self.enter().await?;
         match self.user {
             Some(user) if !self.inside => {
                 let params = serde_json::to_value(request).map_err(Error::internal)?;
@@ -134,5 +127,49 @@ impl Caller<'_> {
             }
             user => Ok(kernel.call_inside(Scope { workspace, user, spaces, trace: Id::new() }, request).await?),
         }
+    }
+
+    /// For a method with `stream`: all pieces, and how it ended.
+    pub async fn stream<M: StreamMethod>(&self, request: M) -> (Vec<M::Item>, Result<()>) {
+        let (kernel, workspace) = (&self.test.kernel, self.test.workspace.id());
+        let mut pieces = vec![];
+        let work = async {
+            let spaces = self.enter().await?;
+            match self.user {
+                Some(user) if !self.inside => {
+                    let params = serde_json::to_value(request).map_err(Error::internal)?;
+                    let (to, mut from) = tokio::sync::mpsc::channel(1);
+                    let call = OutsideCall { signed_in: (self.how)(user), workspace, spaces, method: M::NAME, params };
+                    let read = async {
+                        while let Some(piece) = from.recv().await {
+                            pieces.push(serde_json::from_value(piece).map_err(Error::internal)?);
+                        }
+                        Ok(())
+                    };
+                    let (done, read) = tokio::join!(kernel.stream_from_outside(call, to), read);
+                    done.and(read)
+                }
+                user => {
+                    let mut all = kernel.stream_inside(Scope { workspace, user, spaces, trace: Id::new() }, request).await?;
+                    while let Some(piece) = all.next().await {
+                        pieces.push(piece?);
+                    }
+                    Ok(())
+                }
+            }
+        };
+        let done = work.await;
+        (pieces, done)
+    }
+
+    async fn enter(&self) -> Result<Vec<SpaceId>> {
+        let mut spaces = vec![];
+        for name in &self.spaces {
+            spaces.push(self.test.space(name).await);
+        }
+        if let Some(user) = self.user {
+            self.test.workspace.add_member(self::user(OWNER), user).await?;
+        }
+        Ok(spaces)
     }
 }

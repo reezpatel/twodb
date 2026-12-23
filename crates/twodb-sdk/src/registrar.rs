@@ -1,5 +1,5 @@
 use crate::{
-    CallError, ContractError, Cx, Error, Has, Method, MethodInfo, Plugin, Row, ServerOnly, capability,
+    CallError, ContractError, Cx, Out, Request, StreamMethod, Error, Has, Method, MethodInfo, Plugin, Row, ServerOnly, capability,
     db::{Change, Tx},
     runtime::{Check, Failure, Handler, Offer, open},
 };
@@ -43,6 +43,33 @@ impl<P: Plugin> Registrar<P> {
             error: |b| open::<M::Error>(b).into_error(),
         });
     }
+
+    /// Answers a method with `stream`. It puts its pieces in `out` and returns when there are no more.
+    pub fn stream<M, F, R>(&mut self, f: F)
+    where
+        M: StreamMethod<Contract = P::Contract>,
+        F: Fn(Cx<P>, M, Out<M::Item>) -> R + Send + Sync + 'static,
+        R: Future<Output = Result<(), M::Error>> + Send + 'static,
+    {
+        self.offer.handlers.push(Handler {
+            info: MethodInfo::of::<M>(),
+            run: Box::new(move |mut context, request| {
+                let Some(out) = context.out.take() else {
+                    return Box::pin(async { Err(Failure::Other(Error::internal("a method with `stream` was called like another one"))) });
+                };
+                let done = f(Cx::new(context), open(request), Out::new(out));
+                Box::pin(async move {
+                    match done.await {
+                        Ok(()) => Ok(Box::new(()) as _),
+                        Err(e) => Err(Failure::Method(Box::new(e))),
+                    }
+                })
+            }),
+            request_from_json: |v| Ok(Box::new(read::<M>(v)?)),
+            reply_to_json: |b| serde_json::to_value(open::<M::Item>(b)).map_err(Error::internal),
+            error: |b| open::<M::Error>(b).into_error(),
+        });
+    }
 }
 
 impl<P: Plugin + Has<capability::Db>> Registrar<P> {
@@ -74,7 +101,7 @@ impl<P: Plugin + Has<capability::Db>> Registrar<P> {
 }
 
 /// A request without fields may be sent as `{}`, `null` or not at all.
-fn read<M: Method>(v: Value) -> Result<M, Error> {
+fn read<M: Request>(v: Value) -> Result<M, Error> {
     let other = match &v {
         Value::Null => Some(Value::Object(Map::new())),
         Value::Object(o) if o.is_empty() => Some(Value::Null),

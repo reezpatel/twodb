@@ -152,6 +152,8 @@ pub struct Context {
     pub origin: Origin,
     /// The method that runs is only for super admins, so it may change values of the whole server.
     pub admin_method: bool,
+    /// Where the pieces of a method with `stream` go.
+    pub out: Option<tokio::sync::mpsc::Sender<Boxed>>,
     /// How many calls led to this one.
     pub depth: u32,
 }
@@ -161,6 +163,7 @@ pub struct Handler {
     pub info: MethodInfo,
     pub run: Box<dyn Fn(Context, Boxed) -> BoxFuture<'static, Result<Boxed, Failure>> + Send + Sync>,
     pub request_from_json: fn(Value) -> Result<Boxed, Error>,
+    /// For one piece, if the method streams.
     pub reply_to_json: fn(Boxed) -> Result<Value, Error>,
     pub error: fn(Boxed) -> Error,
 }

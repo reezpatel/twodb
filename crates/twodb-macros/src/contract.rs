@@ -10,12 +10,13 @@ pub fn method(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
         return Err(Error::new(item.ident.span(), "the method needs a name: #[method(\"example.create\")]"));
     };
     check_name(&name)?;
-    let (mut public, mut allow_system, mut interactive) = (false, false, false);
+    let (mut public, mut allow_system, mut interactive, mut stream) = (false, false, false, false);
     let (mut only, mut spaces) = (None, quote!(None));
     for s in settings {
         match &s {
             Expr::Path(p) if p.path.is_ident("public") => public = true,
             Expr::Path(p) if p.path.is_ident("allow_system") => allow_system = true,
+            Expr::Path(p) if p.path.is_ident("stream") => stream = true,
             Expr::Path(p) if p.path.is_ident("interactive_only") => interactive = true,
             Expr::Assign(a) if matches!(&*a.left, Expr::Path(p) if p.path.is_ident("only")) => {
                 let who = match &*a.right {
@@ -33,26 +34,37 @@ pub fn method(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
                 let kind = kind.ok_or_else(|| Error::new(a.right.span(), "use \"none\", \"single\" or \"multi\""))?;
                 spaces = quote!(Some(::twodb_contract::Spaces::#kind));
             }
-            _ => return Err(Error::new(s.span(), "unknown setting; known are: public, allow_system, interactive_only, only = \"..\", spaces = \"..\"")),
+            _ => return Err(Error::new(s.span(), "unknown setting; known are: public, allow_system, stream, interactive_only, only = \"..\", spaces = \"..\"")),
         }
     }
     if allow_system && (interactive || only.is_some()) {
         return Err(Error::new(name.span(), "`allow_system` is for calls without a person, so it does not go with `only` or `interactive_only`"));
     }
+    let (kind, returns, piece) = if stream { (quote!(StreamMethod), quote!(Streams), quote!(Item)) } else { (quote!(Method), quote!(Returns), quote!(Output)) };
     let only = only.map_or(quote!(None), |o| quote!(Some(#o)));
     let ident = &item.ident;
     Ok(quote! {
-        #[derive(Debug, Clone, ::twodb_contract::serde::Serialize, ::twodb_contract::serde::Deserialize)]
+        #[derive(Debug, Clone, ::twodb_contract::serde::Serialize, ::twodb_contract::serde::Deserialize, ::twodb_contract::schemars::JsonSchema)]
         #[serde(crate = "::twodb_contract::serde")]
+        #[schemars(crate = "::twodb_contract::schemars")]
         #item
-        impl ::twodb_contract::Method for #ident {
+        impl ::twodb_contract::#kind for #ident {}
+        impl ::twodb_contract::Request for #ident {
             type Contract = Contract;
             const NAME: &'static str = #name;
             const PUBLIC: bool = #public;
             const ALLOW_SYSTEM: bool = #allow_system;
             const INTERACTIVE: bool = #interactive;
+            const STREAM: bool = #stream;
             const ONLY: Option<::twodb_contract::Only> = #only;
             const SPACES: Option<::twodb_contract::Spaces> = #spaces;
+            fn schemas(input: &mut ::twodb_contract::schemars::SchemaGenerator, output: &mut ::twodb_contract::schemars::SchemaGenerator) -> ::twodb_contract::MethodSchemas {
+                ::twodb_contract::MethodSchemas {
+                    request: input.subschema_for::<Self>(),
+                    reply: output.subschema_for::<<Self as ::twodb_contract::#returns>::#piece>(),
+                    errors: <<Self as ::twodb_contract::#returns>::Error as ::twodb_contract::ContractError>::describe(output),
+                }
+            }
         }
         const _: () = {
             ::twodb_contract::check_name(#name, <Contract as ::twodb_contract::ContractInfo>::ID);
@@ -153,8 +165,9 @@ pub fn data(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
         return Err(Error::new(item.span(), "#[data] is for structs and enums"));
     }
     Ok(quote! {
-        #[derive(Debug, Clone, PartialEq, ::twodb_contract::serde::Serialize, ::twodb_contract::serde::Deserialize)]
+        #[derive(Debug, Clone, PartialEq, ::twodb_contract::serde::Serialize, ::twodb_contract::serde::Deserialize, ::twodb_contract::schemars::JsonSchema)]
         #[serde(crate = "::twodb_contract::serde")]
+        #[schemars(crate = "::twodb_contract::schemars")]
         #item
     })
 }
@@ -167,7 +180,7 @@ pub fn error(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     no_settings(settings)?;
     let mut item: ItemEnum = syn::parse2(item)?;
     let ident = item.ident.clone();
-    let (mut messages, mut errors) = (vec![], vec![]);
+    let (mut messages, mut errors, mut infos) = (vec![], vec![], vec![]);
     for v in &item.variants {
         let name = &v.ident;
         if name == "Other" {
@@ -184,6 +197,12 @@ pub fn error(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
             }
             Fields::Unnamed(f) => return Err(Error::new(f.span(), "give the fields names; callers get them as data")),
         };
+        let (keys, types): (Vec<_>, Vec<_>) = v.fields.iter().filter_map(|f| Some((f.ident.as_ref()?.to_string(), &f.ty))).unzip();
+        infos.push(quote!(::twodb_contract::ErrorInfo {
+            code: format!("{}.{}", <Contract as ::twodb_contract::ContractInfo>::ID, #code),
+            message: #message,
+            data: vec![#((#keys, g.subschema_for::<#types>())),*],
+        }));
         messages.push(quote!(Self::#name { .. } => #message));
         errors.push(quote!(Self::#name #fields => {
             let code = format!("{}.{}", <Contract as ::twodb_contract::ContractInfo>::ID, #code);
@@ -200,6 +219,10 @@ pub fn error(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
         impl ::twodb_contract::ContractError for #ident {
             fn into_error(self) -> ::twodb_contract::Error {
                 match self { #(#errors,)* Self::Other(e) => e }
+            }
+            fn describe(g: &mut ::twodb_contract::schemars::SchemaGenerator) -> Vec<::twodb_contract::ErrorInfo> {
+                let _ = &g;
+                vec![#(#infos),*]
             }
         }
         impl ::std::fmt::Display for #ident {

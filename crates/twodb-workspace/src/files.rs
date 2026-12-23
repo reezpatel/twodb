@@ -7,7 +7,7 @@ use crate::{
 use db_sync::{Hub, Schema};
 use rusqlite::Connection;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     fs::{self, File, TryLockError},
     io,
     path::{Path, PathBuf},
@@ -37,6 +37,8 @@ pub(crate) struct Inner {
     max_open: usize,
     pub(crate) shared: Mutex<Connection>,
     pub(crate) disabled: RwLock<HashSet<UserId>>,
+    /// Plugins that are switched off.
+    pub(crate) off: RwLock<BTreeSet<String>>,
     /// Held while the server runs.
     _lock: File,
 }
@@ -108,10 +110,11 @@ impl Workspaces {
         let trial = Hub::open(Connection::open_in_memory().map_err(io::Error::other)?, schema.clone()).map_err(io::Error::other)?;
         tables.install(trial.conn()).map_err(io::Error::other)?;
         let shared = crate::shared::open(&folder, &keys, |id| known.contains_key(id)).map_err(|e| io::Error::other(e.detail.unwrap_or_default()))?;
+        let off = crate::shared::plugins_off(&shared).map_err(|e| io::Error::other(e.detail.unwrap_or_default()))?;
         let waker = Waker::default();
         known.keys().for_each(|id| waker.look_again(*id, 0));
         let inner =
-            Inner { folder, schema, tables, keys, waker, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, shared: Mutex::new(shared), disabled: Default::default(), _lock: lock };
+            Inner { folder, schema, tables, keys, waker, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, shared: Mutex::new(shared), disabled: Default::default(), off: RwLock::new(off), _lock: lock };
         Ok(Workspaces(Arc::new(inner)))
     }
 

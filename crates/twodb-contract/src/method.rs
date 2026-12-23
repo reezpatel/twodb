@@ -1,4 +1,5 @@
-use crate::{ContractError, TableInfo};
+use crate::{ContractError, MethodSchemas, TableInfo};
+use schemars::{JsonSchema, SchemaGenerator};
 use serde::{Serialize, de::DeserializeOwned};
 
 /// Implemented by `contract!`.
@@ -14,12 +15,25 @@ pub trait ContractInfo: 'static {
 
 /// What a method gives back.
 pub trait Returns {
-    type Output: Serialize + DeserializeOwned + Send + 'static;
+    type Output: Serialize + DeserializeOwned + JsonSchema + Send + 'static;
+    type Error: ContractError;
+}
+
+/// What a method with `stream` gives back, piece by piece.
+pub trait Streams {
+    type Item: Serialize + DeserializeOwned + JsonSchema + Send + 'static;
     type Error: ContractError;
 }
 
 /// Implemented by `#[method]`. The struct itself is the request.
-pub trait Method: Returns + Serialize + DeserializeOwned + Send + 'static {
+#[diagnostic::on_unimplemented(message = "`{Self}` does not give back one result", note = "a method with `stream` is registered with r.stream(..) and called with cx.stream(..)")]
+pub trait Method: Request + Returns {}
+/// Implemented by `#[method(.., stream)]`.
+#[diagnostic::on_unimplemented(message = "`{Self}` does not stream", note = "add `stream`: #[method(\"..\", stream)]")]
+pub trait StreamMethod: Request + Streams {}
+
+/// The settings of a method.
+pub trait Request: Serialize + DeserializeOwned + Send + 'static {
     type Contract: ContractInfo;
     const NAME: &'static str;
     /// Apps, scripts and API keys can call it. Other plugins always can.
@@ -28,9 +42,13 @@ pub trait Method: Returns + Serialize + DeserializeOwned + Send + 'static {
     const ALLOW_SYSTEM: bool;
     /// Only a person may call it, not a script, job or AI.
     const INTERACTIVE: bool;
+    const STREAM: bool;
     const ONLY: Option<Only>;
     /// `None`: as in the plugin's manifest.
     const SPACES: Option<Spaces>;
+    /// `input` for what is sent to the server, `output` for what comes back.
+    #[doc(hidden)]
+    fn schemas(input: &mut SchemaGenerator, output: &mut SchemaGenerator) -> MethodSchemas;
 }
 
 /// Who may call a method, other than every member. It must always be the person themselves.
@@ -57,13 +75,17 @@ pub struct MethodInfo {
     pub public: bool,
     pub allow_system: bool,
     pub interactive: bool,
+    /// It gives back pieces.
+    pub stream: bool,
     pub only: Option<Only>,
     pub spaces: Option<Spaces>,
+    #[doc(hidden)]
+    pub schemas: fn(&mut SchemaGenerator, &mut SchemaGenerator) -> MethodSchemas,
 }
 
 impl MethodInfo {
-    pub const fn of<M: Method>() -> Self {
-        MethodInfo { name: M::NAME, public: M::PUBLIC, allow_system: M::ALLOW_SYSTEM, interactive: M::INTERACTIVE, only: M::ONLY, spaces: M::SPACES }
+    pub const fn of<M: Request>() -> Self {
+        MethodInfo { name: M::NAME, public: M::PUBLIC, allow_system: M::ALLOW_SYSTEM, interactive: M::INTERACTIVE, stream: M::STREAM, only: M::ONLY, spaces: M::SPACES, schemas: M::schemas }
     }
 }
 

@@ -618,6 +618,60 @@ async fn a_job_that_kills_the_server_ends() {
     assert!(failed.iter().any(|f| f.name == "one.fragile" && f.error.contains("server stopped")), "{failed:?}");
 }
 
+#[tokio::test]
+async fn a_plugin_that_is_switched_off() {
+    let (t, w) = start().await;
+    let k = t.kernel();
+    let on = |id: &'static str, on: bool| async move { k.set_plugin_enabled(id, on).await.map_err(|e| e.code.into_owned()) };
+    assert_eq!(on("nobody", false).await, Err("plugin.not_found".into()));
+    assert_eq!(on("one", false).await, Err("plugin.needed".into()));
+    asha(&t, "event:a job:b").await;
+    on("two", false).await.unwrap();
+    on("two", false).await.unwrap();
+    let e = t.as_user("asha").inside().in_space("work").call(Start("x".into())).await.unwrap_err();
+    assert_eq!(e.code, "plugin_disabled");
+    asha(&t, "event:c").await;
+    t.run_jobs().await;
+    assert_eq!(log(w), ["b"], "the others go on");
+    on("one", false).await.unwrap();
+    assert_eq!(t.as_user("asha").inside().in_space("work").call(Do("job:z".into())).await.unwrap_err().code, "plugin_disabled");
+    t.wait(Duration::from_secs(50 * 3600));
+    assert_eq!(t.run_jobs().await, []);
+    assert_eq!(k.plugins().iter().map(|p| (p.id, p.enabled)).collect::<Vec<_>>(), [("one", false), ("two", false)]);
+    assert_eq!(on("two", true).await, Err("plugin.needs_others".into()));
+    on("one", true).await.unwrap();
+    t.run_jobs().await;
+    let mut done = log(w);
+    done.sort();
+    assert_eq!(done, ["morning", "tick"], "only once");
+    on("two", true).await.unwrap();
+    t.run_jobs().await;
+    assert_eq!(log(w), ["two heard a true false", "two heard c true false"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn switched_off_until_after_a_restart() {
+    let folder = tempfile::tempdir().unwrap();
+    let k = real(folder.path()).await;
+    let w = k.workspaces().create("Home", user("asha")).await.unwrap().id();
+    let runner = Runner::start(&k);
+    until(w, &["watch"]).await;
+    k.set_plugin_enabled("two", false).await.unwrap();
+    k.set_plugin_enabled("one", false).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    twodb_sdk::runtime::Host::restart_worker(&k, w, "one", "watch");
+    runner.stop().await;
+    drop(k);
+    let k = real(folder.path()).await;
+    let runner = Runner::start(&k);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(log(w), [""; 0], "its worker does not run");
+    k.set_plugin_enabled("one", true).await.unwrap();
+    until(w, &["watch"]).await;
+    k.set_plugin_enabled("two", true).await.unwrap();
+    runner.stop().await;
+}
+
 mod bad {
     pub mod bad_api {
         use twodb_contract::prelude::*;

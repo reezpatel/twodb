@@ -1,5 +1,5 @@
 use crate::{
-    CallError, Db, EncryptedKv, Error, Files, Has, Kv, Method, PluginInfo, Principal, Requires, Result, Scope, ServerEncryptedKv, ServerKv, SpaceId, UserId, capability,
+    CallError, Db, EncryptedKv, Error, Files, Has, Kv, Method, Pieces, PluginInfo, Principal, Requires, Result, Scope, ServerEncryptedKv, ServerKv, StreamMethod, SpaceId, UserId, capability,
     runtime::{Context, open},
 };
 use std::marker::PhantomData;
@@ -99,8 +99,20 @@ impl<P: PluginInfo> Cx<P> {
         M: Method,
         P: Requires<M::Contract>,
     {
-        let context = Context { caller: Principal::Plugin(P::MANIFEST.id), depth: self.context.depth + 1, ..self.context.clone() };
-        let reply = self.context.host.call(M::NAME, Box::new(request), context);
+        let reply = self.context.host.call(M::NAME, Box::new(request), self.next_context());
         Ok(open(reply.await?))
+    }
+    /// The same for a method with `stream`: `while let Some(piece) = pieces.next().await { piece?; }`.
+    /// It stops when the result is dropped.
+    pub fn stream<M>(&self, request: M) -> Pieces<M>
+    where
+        M: StreamMethod,
+        P: Requires<M::Contract>,
+    {
+        let context = self.next_context();
+        Pieces::new(|to| context.host.clone().call(M::NAME, Box::new(request), Context { out: Some(to), ..context }))
+    }
+    fn next_context(&self) -> Context {
+        Context { caller: Principal::Plugin(P::MANIFEST.id), depth: self.context.depth + 1, ..self.context.clone() }
     }
 }

@@ -181,7 +181,7 @@ pub(crate) fn recover(c: &Connection, schedules: &[Schedule]) -> Result<()> {
 }
 
 /// Turns schedules whose time has come into jobs, and gives back when the next one is.
-fn schedule(c: &Connection, schedules: &[Schedule], now: i64) -> Result<Option<i64>> {
+fn schedule<'a>(c: &Connection, schedules: impl Iterator<Item = &'a Schedule>, now: i64) -> Result<Option<i64>> {
     let mut soonest = None;
     for s in schedules {
         let mut q = c.prepare_cached("SELECT next FROM _kernel_schedule WHERE plugin = ?1 AND name = ?2 AND rule = ?3").map_err(sql)?;
@@ -255,9 +255,12 @@ impl Workspace {
     pub async fn claim_job(&self, now: i64) -> Result<(Option<Claimed>, Option<i64>)> {
         let w = self.clone();
         self.transaction(move |c| {
-            let next_schedule = schedule(c, &w.all.0.tables.schedules, now)?;
+            let off = w.all.0.off.read().unwrap_or_else(|e| e.into_inner()).clone();
+            let next_schedule = schedule(c, w.all.0.tables.schedules.iter().filter(|s| !off.contains(s.plugin)), now)?;
+            // Ids of plugins have only letters, digits and `-`.
+            let free = format!("{FREE} AND j.plugin NOT IN ({})", off.iter().map(|p| format!("'{p}'")).collect::<Vec<_>>().join(","));
             let find = format!(
-                "SELECT id, kind, plugin, name, payload, caller, user, spaces, trace, about FROM _kernel_job j WHERE {FREE} AND j.due <= ?1 ORDER BY j.low, j.due, j.id LIMIT 1"
+                "SELECT id, kind, plugin, name, payload, caller, user, spaces, trace, about FROM _kernel_job j WHERE {free} AND j.due <= ?1 ORDER BY j.low, j.due, j.id LIMIT 1"
             );
             type Text = (Option<String>, String, String);
             let found = c
@@ -283,7 +286,7 @@ impl Workspace {
                     Some(job)
                 }
             };
-            let next = c.prepare_cached(&format!("SELECT min(j.due) FROM _kernel_job j WHERE {FREE}")).and_then(|mut q| q.query_row([], |r| r.get(0))).map_err(sql)?;
+            let next = c.prepare_cached(&format!("SELECT min(j.due) FROM _kernel_job j WHERE {free}")).and_then(|mut q| q.query_row([], |r| r.get(0))).map_err(sql)?;
             Ok((job, [next, next_schedule].into_iter().flatten().min()))
         })
         .await

@@ -39,7 +39,7 @@ impl ColumnValue for FileId {
 }
 
 /// Where and how to send a file: a `PUT` to `url` with exactly these headers.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct UploadLink {
     pub url: String,
     pub headers: Vec<(String, String)>,

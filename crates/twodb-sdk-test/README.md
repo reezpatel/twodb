@@ -22,6 +22,7 @@ async fn creates_an_item() {
 | The owner of the workspace | `t.as_owner()` |
 | A super admin who has just signed in | `t.as_user("asha").super_admin()` |
 | A script with an API key | `t.as_user("asha").api_key()` |
+| For a method with `stream` | `.stream(request)` instead of `.call(request)`: all pieces, and how it ended |
 | With selected spaces | `.in_space("work")`; repeat it for several |
 | From inside the server, to reach internal methods | `t.as_user("asha").inside()` |
 | The server's own work, without a user | `t.as_system()` |

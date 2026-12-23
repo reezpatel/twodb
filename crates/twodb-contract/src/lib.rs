@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 extern crate self as twodb_contract; // the macros write `::twodb_contract`
 
+mod describe;
 mod error;
 mod file;
 mod id;
@@ -10,10 +11,11 @@ mod scope;
 mod table;
 mod work;
 
+pub use describe::{ErrorInfo, MethodSchemas};
 pub use error::{CallError, ContractError, Error, Result};
 pub use file::{File, FileId, UploadLink};
 pub use id::{Id, InvalidId};
-pub use method::{ContractInfo, Listed, Method, MethodInfo, Only, Returns, Spaces};
+pub use method::{ContractInfo, Listed, Method, MethodInfo, Only, Request, Returns, Spaces, StreamMethod, Streams};
 pub use scope::*;
 pub use table::{
     Column, ColumnInfo, ColumnValue, Filter, Json, Key, Kind, ListedTable, Merge, Order, Query, Row, ServerOnly, Synced, TableInfo, Value, Visible,
@@ -29,8 +31,8 @@ pub use work::{listed_event, listed_job};
 #[doc(hidden)]
 pub use table::{listed_table, same_type, synced};
 #[doc(hidden)]
-pub use {serde, serde_json};
+pub use {schemars, serde, serde_json};
 
 pub mod prelude {
-    pub use crate::{Error, FileId, Id, Job, Json, Result, Returns, Row, SpaceId, UploadLink, UserId, WorkspaceId, contract, contract_error, data, event, job, method, table};
+    pub use crate::{Error, FileId, Id, Job, Json, Result, Returns, Row, SpaceId, Streams, UploadLink, UserId, WorkspaceId, contract, contract_error, data, event, job, method, table};
 }

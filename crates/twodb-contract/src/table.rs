@@ -69,6 +69,9 @@ pub struct TableInfo {
     pub spaces: bool,
     /// Apps have it offline.
     pub sync: bool,
+    /// Of a row.
+    #[doc(hidden)]
+    pub schema: fn(&mut schemars::SchemaGenerator) -> schemars::Schema,
 }
 
 impl TableInfo {

@@ -261,20 +261,20 @@ impl Kernel {
         if self.workers.is_empty() {
             return;
         }
-        let mut tasks: HashMap<WorkspaceId, Vec<Task>> = HashMap::new();
+        let mut tasks: HashMap<(WorkspaceId, usize), Task> = HashMap::new();
         loop {
             let list = self.workspaces.list();
-            tasks.retain(|w, _| list.contains(w));
+            let runs = |i: usize| !self.workspaces.is_plugin_off(self.workers[i].plugin);
+            tasks.retain(|(w, i), _| list.contains(w) && runs(*i));
             lock(&self.running.restart).retain(|k, _| list.contains(&k.0));
             for w in list {
-                tasks.entry(w).or_insert_with(|| {
-                    let one = |i: usize| {
+                for i in (0..self.workers.len()).filter(|i| runs(*i)) {
+                    tasks.entry((w, i)).or_insert_with(|| {
                         let e = &self.workers[i];
                         let restart = lock(&self.running.restart).entry((w, e.plugin, e.handler.name)).or_default().clone();
                         Task(tokio::spawn(self.clone().run_worker(w, i, restart)))
-                    };
-                    (0..self.workers.len()).map(one).collect()
-                });
+                    });
+                }
             }
             self.workspaces.waker().list_changed.notified().await;
         }

@@ -71,10 +71,14 @@ The names are fixed and checked, but the features behind them are still being bu
 | Who made the call | `cx.caller()`: a user, an API key, another plugin, .. |
 | Workspace, spaces, trace id | `cx.scope()` |
 | Call a method of this plugin, or of one in `requires` | `cx.call(CreateItem { title }).await?` |
+| Call a method with `stream` | `let mut all = cx.stream(Write { about });`, then `while let Some(piece) = all.next().await { show(piece?); }` |
+| Answer one | `r.stream(write)` with `async fn write(cx: Cx<Example>, req: Write, mut out: Out<String>) -> Result<()>`, and `out.send(piece).await?` for each piece |
 | Call a method that takes only one space | `cx.in_spaces(&[space])?.call(..)`. Spaces the user did not select are refused |
 | Write to the log | `debug!`, `info!`, `warn!`, `error!` |
 
 User, workspace and spaces follow a call from plugin to plugin.
+
+A method that streams stops when its caller goes away, and waits when its caller is slow. So do not send pieces from inside a transaction.
 
 | Its tables | `cx.db()`, see [Tables](#tables). Needs the capability `db` |
 | Work for later | `cx.enqueue(..)`, see [Jobs and events](#jobs-and-events). Needs `queue` |

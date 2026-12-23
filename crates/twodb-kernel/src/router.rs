@@ -1,10 +1,11 @@
 //! Finds the method, checks the call and runs it.
 use futures_util::{FutureExt, future::BoxFuture};
 use serde_json::Value;
-use std::{any::Any, collections::HashMap, panic::AssertUnwindSafe, sync::{Arc, atomic::AtomicI64}, time::Duration};
+use std::{any::Any, collections::{BTreeSet, HashMap}, panic::AssertUnwindSafe, sync::{Arc, atomic::AtomicI64}, time::Duration};
+use tokio::sync::mpsc;
 use tracing::Instrument;
 use twodb_sdk::{
-    ApiKeyId, CallError, Error, Id, Method, MethodInfo, Only, Principal, Scope, SpaceId, Spaces, UserId, WorkspaceId,
+    ApiKeyId, CallError, Error, Id, Method, Manifest, MethodInfo, Only, Pieces, Principal, Scope, SpaceId, Spaces, StreamMethod, TraceId, UserId, WorkspaceId,
     runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, Origin, OutEvent, OutJob, Storage, Work, open},
     TableInfo,
 };
@@ -14,6 +15,15 @@ use twodb_workspace::{Workspaces, jobs::{EVENT, JOB, NewJob, RETRY}};
 
 /// Plugins that call each other in a circle are stopped here.
 const MAX_DEPTH: u32 = 32;
+const LONGEST_SILENCE: Duration = Duration::from_secs(5 * 60);
+
+fn too_long() -> Error {
+    Error::new("timeout", "This took too long.")
+}
+/// The caller must not see the detail.
+fn hide(e: Error) -> Error {
+    Error { detail: None, ..e }
+}
 
 pub(crate) struct Entry {
     pub plugin: &'static str,
@@ -30,6 +40,7 @@ pub struct Kernel {
     /// By the full name.
     pub(crate) tables: Arc<HashMap<String, TableInfo>>,
     pub(crate) plugins: Arc<[&'static str]>,
+    pub(crate) manifests: Arc<[Manifest]>,
     /// By kind, plugin and name.
     pub(crate) jobs: Arc<HashMap<(String, String, String), JobEntry>>,
     pub(crate) workers: Arc<[WorkerEntry]>,
@@ -41,6 +52,13 @@ pub struct Kernel {
     pub(crate) storage: Option<Arc<dyn Storage>>,
     pub(crate) file_limits: FileLimits,
     pub(crate) time_limit: Duration,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PluginStatus {
+    pub id: &'static str,
+    pub version: &'static str,
+    pub enabled: bool,
 }
 
 /// Who a call from outside comes from. There is no way to call without a user.
@@ -68,41 +86,129 @@ impl Kernel {
         &self.workspaces
     }
 
-    /// For apps, scripts and API keys. If the returned future is dropped, the work stops.
+    /// For apps, scripts and API keys. If the returned future is dropped, the work stops. Methods with
+    /// `stream` need [`stream_from_outside`](Self::stream_from_outside).
     pub async fn call_from_outside(&self, call: OutsideCall<'_>) -> Result<Value, Error> {
+        let (entry, request) = self.find(&call)?;
+        if entry.handler.info.stream {
+            return Err(Error::new("method_streams", "This method gives back many pieces, which is not possible here."));
+        }
+        let trace = Id::new();
+        let reply = async {
+            let context = self.outside_context(call, trace).await?;
+            self.call(entry.handler.info.name, request, context).await
+        };
+        let result = tokio::time::timeout(self.time_limit, reply).await.unwrap_or_else(|_| Err(Failure::Other(too_long())));
+        self.answer(entry, trace, result).and_then(|reply| (entry.handler.reply_to_json)(reply)).map_err(hide)
+    }
+
+    pub fn plugins(&self) -> Vec<PluginStatus> {
+        let status = |m: &Manifest| PluginStatus { id: m.id, version: m.version, enabled: !self.workspaces.is_plugin_off(m.id) };
+        self.manifests.iter().map(status).collect()
+    }
+    /// Switches a plugin on or off for the whole server. While it is off, its methods give
+    /// `plugin_disabled`, its jobs, events and schedules wait, and its workers are stopped. What runs
+    /// at this moment is finished. Its data stays. Whoever may do this is checked by the caller.
+    pub async fn set_plugin_enabled(&self, id: &str, on: bool) -> Result<(), Error> {
+        let me = self.manifests.iter().find(|m| m.id == id).copied().ok_or_else(|| Error::new("plugin.not_found", "There is no such plugin."))?;
+        let all = self.manifests.clone();
+        let check = move |off: &BTreeSet<String>| {
+            let needs = |m: &Manifest, other: &str| m.requires.iter().any(|r| r.0 == other);
+            let in_the_way = |m: &&Manifest| if on { needs(&me, m.id) && off.contains(m.id) } else { needs(m, me.id) && !off.contains(m.id) };
+            let names: Vec<_> = all.iter().filter(in_the_way).map(|m| m.id).collect();
+            match (names.is_empty(), on) {
+                (true, _) => Ok(()),
+                (_, true) => Err(Error::new("plugin.needs_others", format!("Switch on first: {}.", names.join(", ")))),
+                (_, false) => Err(Error::new("plugin.needed", format!("Switch off first: {}.", names.join(", ")))),
+            }
+        };
+        self.workspaces.set_plugin_off(id, !on, check).await
+    }
+
+    /// Whether a public method streams.
+    pub fn streams(&self, method: &str) -> bool {
+        self.methods.get(method).is_some_and(|e| e.handler.info.public && e.handler.info.stream)
+    }
+    /// The same for a method with `stream`. It has no time limit as a whole, but ends if there is no
+    /// new piece, or nobody takes one, for 5 minutes.
+    pub async fn stream_from_outside(&self, call: OutsideCall<'_>, to: mpsc::Sender<Value>) -> Result<(), Error> {
+        let (entry, request) = self.find(&call)?;
+        if !entry.handler.info.stream {
+            return Err(Error::new("method_does_not_stream", "This method gives back one result."));
+        }
+        let trace = Id::new();
+        let work = async {
+            let (out, mut pieces) = mpsc::channel(1);
+            let context = Context { out: Some(out), ..self.outside_context(call, trace).await? };
+            let mut work = self.call(entry.handler.info.name, request, context);
+            let mut done = None;
+            loop {
+                let next = async {
+                    tokio::select! {
+                        biased;
+                        piece = pieces.recv() => piece,
+                        r = &mut work, if done.is_none() => { done = Some(r); pieces.try_recv().ok() }
+                    }
+                };
+                let late = |_| Failure::Other(too_long());
+                match tokio::time::timeout(LONGEST_SILENCE, next).await.map_err(late)? {
+                    Some(piece) => {
+                        let piece = (entry.handler.reply_to_json)(piece).map_err(Failure::Other)?;
+                        if tokio::time::timeout(LONGEST_SILENCE, to.send(piece)).await.map_err(late)?.is_err() {
+                            return Err(Failure::Other(Error::new("stream.closed", "Nobody is listening any more.")));
+                        }
+                    }
+                    None => match done.take() {
+                        Some(r) => return r,
+                        // It will send no more, but is not finished.
+                        None => return tokio::time::timeout(self.time_limit, work).await.map_err(late)?,
+                    },
+                }
+            }
+        };
+        self.answer(entry, trace, work.await).map(|_| ()).map_err(hide)
+    }
+
+    fn find(&self, call: &OutsideCall<'_>) -> Result<(&Entry, Boxed), Error> {
+        // The same answer for internal methods, so nobody can find out which ones exist.
+        let entry = self.methods.get(call.method).filter(|e| e.handler.info.public);
+        let entry = entry.ok_or_else(|| Error::new("method_not_found", format!("There is no method {:?}.", call.method)))?;
+        let request = (entry.handler.request_from_json)(call.params.clone())?;
+        Ok((entry, request))
+    }
+    async fn outside_context(&self, call: OutsideCall<'_>, trace: TraceId) -> Result<Context, Failure> {
         let (caller, user, origin) = match call.signed_in {
             SignedIn::User(user) => (Principal::User(user), user, Origin::Person),
             SignedIn::SuperAdmin(user) => (Principal::User(user), user, Origin::SuperAdmin),
             SignedIn::ApiKey { key, user } => (Principal::ApiKey { key, user }, user, Origin::Other),
         };
-        // The same answer for internal methods, so nobody can find out which ones exist.
-        let entry = self.methods.get(call.method).filter(|e| e.handler.info.public);
-        let entry = entry.ok_or_else(|| Error::new("method_not_found", format!("There is no method {:?}.", call.method)))?;
-        let request = (entry.handler.request_from_json)(call.params)?;
-        let scope = Scope { workspace: call.workspace, user: Some(user), spaces: call.spaces, trace: Id::new() };
-        let (trace, name) = (scope.trace, entry.handler.info.name);
-        let reply = async {
-            let scope = self.check_scope(name, scope).await.map_err(Failure::Other)?;
-            self.call(name, request, Context { origin, ..self.context(caller, scope) }).await
-        };
-        let result = match tokio::time::timeout(self.time_limit, reply).await {
-            Ok(Ok(reply)) => (entry.handler.reply_to_json)(reply),
-            Ok(Err(Failure::Method(e))) => Err((entry.handler.error)(e)),
-            Ok(Err(Failure::Other(e))) => Err(e),
-            Err(_) => Err(Error::new("timeout", "This took too long.")),
-        };
-        result.map_err(|e| {
-            if let Some(detail) = &e.detail {
-                tracing::error!(%trace, method = name, code = %e.code, detail, "call failed");
-            }
-            Error { detail: None, ..e }
-        })
+        let scope = Scope { workspace: call.workspace, user: Some(user), spaces: call.spaces, trace };
+        let scope = self.check_scope(call.method, scope).await.map_err(Failure::Other)?;
+        Ok(Context { origin, ..self.context(caller, scope) })
+    }
+    fn answer(&self, entry: &Entry, trace: TraceId, result: Result<Boxed, Failure>) -> Result<Boxed, Error> {
+        result
+            .map_err(|e| match e {
+                Failure::Method(e) => (entry.handler.error)(e),
+                Failure::Other(e) => e,
+            })
+            .inspect_err(|e| {
+                if let Some(detail) = &e.detail {
+                    tracing::error!(%trace, method = entry.handler.info.name, code = %e.code, detail, "call failed");
+                }
+            })
     }
 
     /// For work the server starts itself. It also reaches internal methods.
     pub async fn call_inside<M: Method>(&self, scope: Scope, request: M) -> Result<M::Output, CallError<M::Error>> {
         let scope = self.check_scope(M::NAME, scope).await.map_err(CallError::Other)?;
         Ok(open(self.call(M::NAME, Box::new(request), self.context(Principal::System, scope)).await?))
+    }
+
+    /// The same for a method with `stream`.
+    pub async fn stream_inside<M: StreamMethod>(&self, scope: Scope, request: M) -> Result<Pieces<M>, Error> {
+        let scope = self.check_scope(M::NAME, scope).await?;
+        Ok(Pieces::new(|out| self.call(M::NAME, Box::new(request), Context { out: Some(out), ..self.context(Principal::System, scope) })))
     }
 
     /// Once, where a call enters the kernel. Calls between plugins can only narrow the scope.
@@ -114,7 +220,7 @@ impl Kernel {
     }
 
     pub(crate) fn context(&self, caller: Principal, scope: Scope) -> Context {
-        Context { host: Arc::new(self.clone()), caller, scope, ignore_spaces: false, about: None, origin: Origin::Other, admin_method: false, depth: 0 }
+        Context { host: Arc::new(self.clone()), caller, scope, ignore_spaces: false, about: None, origin: Origin::Other, admin_method: false, out: None, depth: 0 }
     }
 }
 
@@ -124,6 +230,9 @@ impl Host for Kernel {
         let work = async move {
             let missing = || Error::new("method_not_found", format!("There is no method {method:?}."));
             let entry = methods.get(method).ok_or_else(missing).map_err(Failure::Other)?;
+            if workspaces.is_plugin_off(entry.plugin) {
+                return Err(Failure::Other(Error::new("plugin_disabled", format!("{} is switched off on this server.", entry.plugin))));
+            }
             check(&entry.handler.info, entry.spaces, &context).map_err(Failure::Other)?;
             check_person(&entry.handler.info, &context, &workspaces).await.map_err(Failure::Other)?;
             context.ignore_spaces = entry.spaces == Spaces::None;

@@ -28,6 +28,7 @@ The kernel refuses to start, and lists everything that is wrong, if
 | Way | For | Reaches | User |
 |---|---|---|---|
 | `call_from_outside` | Apps, scripts, API keys | Public methods | Always |
+| `stream_from_outside` | The same | Public methods with `stream` | Always |
 | `cx.call` in a plugin | Other plugins | All methods of plugins in `requires` | That of the caller |
 | `call_inside` | The server's own work | All methods | Optional |
 
@@ -43,6 +44,7 @@ The kernel refuses to start, and lists everything that is wrong, if
 - **Disabled users** are strangers in every workspace, and their jobs are given up.
 - **A crash stays in its call.** The caller gets `internal`; the reason goes to the log only.
 - **Time limit:** 60 seconds for a call from outside with everything it calls, or as set with `time_limit`. If the caller goes away, the work stops.
+- **A method that streams** has no limit as a whole. It ends if there is no new piece, or nobody takes one, for 5 minutes.
 - **Circles end** after 32 calls inside each other.
 
 ## The master key
@@ -72,6 +74,14 @@ The kernel refuses to start, and lists everything that is wrong, if
 | See what was given up, and why | `workspace.failed_jobs()` |
 | Try one again | `workspace.retry_job(id)` |
 | Remove one for good | `workspace.drop_failed_job(id)` |
+
+## Switching a plugin off
+
+`kernel.set_plugin_enabled("example", false)` is for the whole server and lasts until it is switched on again.
+
+- Its methods give `plugin_disabled`. Its jobs, events and schedules wait; its workers stop. What is running is finished.
+- Its data stays, and is still synced.
+- Not possible while another plugin that requires it is on (`plugin.needed`). `kernel.plugins()` lists all.
 
 ## Clean-up
 

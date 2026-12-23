@@ -140,8 +140,9 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     };
     let count = names.len();
     Ok(quote! {
-        #[derive(Debug, Clone, PartialEq, ::twodb_contract::serde::Serialize, ::twodb_contract::serde::Deserialize)]
+        #[derive(Debug, Clone, PartialEq, ::twodb_contract::serde::Serialize, ::twodb_contract::serde::Deserialize, ::twodb_contract::schemars::JsonSchema)]
         #[serde(crate = "::twodb_contract::serde")]
+        #[schemars(crate = "::twodb_contract::schemars")]
         #item
         #[allow(dead_code)]
         impl #ident { #(#consts)* }
@@ -158,6 +159,7 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
                     owner: #owner_info,
                     spaces: #spaces,
                     sync: #sync,
+                    schema: |g| g.subschema_for::<Self>(),
                 }
             }
             fn key(&self) -> Self::Key { #key }

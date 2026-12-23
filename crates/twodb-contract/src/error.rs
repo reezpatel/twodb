@@ -37,6 +37,11 @@ impl std::error::Error for Error {}
 /// The error type of a contract. Implemented by `#[contract_error]`.
 pub trait ContractError: fmt::Debug + Send + 'static {
     fn into_error(self) -> Error;
+    /// All it can be, except errors of others.
+    #[doc(hidden)]
+    fn describe(_: &mut schemars::SchemaGenerator) -> Vec<crate::ErrorInfo> {
+        vec![]
+    }
 }
 
 /// For methods that have no errors of their own.

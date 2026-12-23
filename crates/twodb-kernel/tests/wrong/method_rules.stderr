@@ -1,4 +1,4 @@
-error: unknown setting; known are: public, allow_system, interactive_only, only = "..", spaces = ".."
+error: unknown setting; known are: public, allow_system, stream, interactive_only, only = "..", spaces = ".."
   --> tests/wrong/method_rules.rs:18:26
    |
 18 | #[method("example.typo", pubic)]

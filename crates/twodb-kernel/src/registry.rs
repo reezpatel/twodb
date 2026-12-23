@@ -166,6 +166,7 @@ impl<H> Builder<H> {
         });
         let (mut jobs, mut workers): (HashMap<_, _>, Vec<WorkerEntry>) = Default::default();
         let plugins: Vec<_> = self.plugins.iter().map(|p| p.manifest.id).collect();
+        let manifests: Vec<_> = self.plugins.iter().map(|p| p.manifest).collect();
         let mut tables = Tables::default();
         let mut checks: HashMap<String, Vec<Check>> = HashMap::new();
         for p in self.plugins {
@@ -228,6 +229,7 @@ impl<H> Builder<H> {
             methods: Arc::new(entries),
             checks: Arc::new(checks),
             tables: Arc::new(by_name),
+            manifests: manifests.into(),
             plugins: plugins.into(),
             jobs: Arc::new(jobs),
             workers: workers.into(),

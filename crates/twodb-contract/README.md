@@ -41,6 +41,7 @@ The struct is the request itself, so there is no separate parameter type.
 |---|---|
 | `public` | Apps, scripts and API keys can call it. Without it, only other plugins can |
 | `allow_system` | May be called when there is no user, e.g. by a scheduled job |
+| `stream` | Gives back many pieces, see [below](#many-pieces) |
 | `interactive_only` | Only a signed-in person can call it. API keys, jobs and AI get `interactive_only` as error |
 | `only = "workspace_owner"` | The same, and the person must own the workspace. Otherwise `forbidden` |
 | `only = "super_admin"` | The same for a super admin, who must have signed in within the last 10 minutes |
@@ -49,6 +50,27 @@ The struct is the request itself, so there is no separate parameter type.
 - The name starts with the plugin's id. Every method must be listed in `contract!`. Both are checked while compiling.
 - The last three look at who started the chain of calls, so calling through another plugin does not get around them. Each use of an `only` or `interactive_only` method is logged.
 - User, workspace and spaces are not part of the request. They follow every call by themselves, see [Scope](#scope-and-caller).
+
+### Many pieces
+
+A method with `stream` sends its result piece by piece, e.g. the text of an AI while it is written. It has `Streams` instead of `Returns`:
+
+```rust
+use twodb_contract::prelude::*;
+
+contract!("example", methods = [Write]);
+
+#[method("example.write", public, stream)]
+pub struct Write {
+    pub about: String,
+}
+impl Streams for Write {
+    type Item = String; // one piece
+    type Error = Error;
+}
+```
+
+An error can come at the start or after some pieces. It is always the last thing.
 
 ## Jobs and events
 

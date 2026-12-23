@@ -1,8 +1,8 @@
-error[E0271]: type mismatch resolving `<CountItems as Method>::Contract == Contract`
+error[E0271]: type mismatch resolving `<CountItems as Request>::Contract == Contract`
   --> tests/wrong/method_of_another_plugin.rs:10:11
    |
 10 |         r.method(count);
-   |           ^^^^^^ type mismatch resolving `<CountItems as Method>::Contract == Contract`
+   |           ^^^^^^ type mismatch resolving `<CountItems as Request>::Contract == Contract`
    |
 note: expected this to be `contracts::second_api::Contract`
   --> tests/wrong/../common/contracts.rs
