@@ -2,7 +2,7 @@
 use crate::{Error, Result};
 use rusqlite::types::{Assign, ToSql, Value, ValueRef};
 
-pub(crate) const VERSION: u8 = 2;
+pub(crate) const VERSION: u8 = 3;
 
 /// Reply kinds.
 pub(crate) const NEED_SCOPES: u8 = 0;
@@ -16,6 +16,8 @@ pub(crate) const HAS_SCOPES: u8 = 2;
 /// Why a table is not synced.
 pub(crate) const HUB_OUTDATED: u8 = 0;
 pub(crate) const DIFFERENT: u8 = 1;
+pub(crate) const APP_OUTDATED: u8 = 2;
+pub(crate) const PAUSED: u8 = 3;
 
 /// Steps in a reply.
 pub(crate) const END: u8 = 0;
@@ -124,6 +126,12 @@ impl Writer {
                 self.bytes(b);
             }
         }
+    }
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    pub fn append(&mut self, other: Writer) {
+        self.0.extend_from_slice(&other.0);
     }
     pub fn done(self) -> Vec<u8> {
         self.0

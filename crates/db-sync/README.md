@@ -7,7 +7,7 @@ Offline sync for SQLite. A server (the **hub**) holds all the data. Each **devic
 - One sync is one request and one reply. You choose how to send the bytes.
 - Nothing is lost or counted twice if the connection drops or the app is killed.
 
-**Status:** the core works and is tested, but no app uses it yet. See [Limits](#limits).
+**Status:** works and is tested. The TwoDB server uses it; no app does yet. See [Limits](#limits).
 
 ## Quick start
 
@@ -34,7 +34,7 @@ let report = loop {
     let request = phone.request()?;
     let reply = hub.handle("asha", &request)?; // normally over the network
     if let Outcome::Done(report) = phone.receive(&reply)? {
-        break report;
+        break report; // `More` has a report too, see "Large syncs"
     }
 };
 assert!(report.refused.is_empty());
@@ -44,7 +44,7 @@ assert_eq!(n, 10);
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-The loop is needed because the hub sometimes asks the device to send its request again (`Outcome::Repeat`), for example after the user joined a chat.
+The loop is needed because a large sync comes in pages (`Outcome::More`), and because the hub sometimes asks the device to send its request again (`Outcome::Repeat`), for example after the user joined a chat.
 
 **The user name passed to `hub.handle` must come from your sign-in, never from the device.**
 
@@ -128,9 +128,39 @@ A user can only change rows they may see. Two SQL conditions refine this. In bot
 | `rule` | An extra condition. It must hold before and after the change, so nobody can give away or take over a row |
 | `insert_if` | Used instead of the "may see it" check for **new** rows, when the row itself creates the access, such as a new chat. A `rule` still applies |
 
-Refused edits are undone on the device and listed in `report.refused`. If a reply gets lost, that list is lost too, but the edits are still undone.
+Refused edits are undone on the device and listed in `report.refused`. If a reply gets lost, the list comes again with the next one.
 
 The hub's own SQL is not checked against these rules.
+
+### In Rust
+
+`hub.handle_with(user, &request, &mut hook)` calls your [`Hook`] for each edit that the rules above allow, in the transaction that saves it.
+
+| Function | For |
+|---|---|
+| `wants` | Which tables it is called for |
+| `check` | Refuse an edit, with a code and a message for the user |
+| `changed` | Do more, such as giving a ticket its number. What it writes reaches the devices too |
+| `end` | After all edits of a request |
+
+`Stop::Refuse` undoes one edit. `Stop::Fail` means something is broken: nothing of the request is saved, and the device keeps its edits. The hook may run again for the same edits, so do nothing outside the database in it.
+
+## Large syncs
+
+A reply is about 4 MiB before packing (`hub.set_page`). A larger sync comes in pages:
+
+- Each page is saved at once. After a lost connection or a restart, the device goes on where it stopped.
+- `Outcome::More` means there is more; call `request()` again. `report.add(..)` joins the reports.
+- A child never arrives without its parent.
+- While a table is downloaded again, its old rows stay visible. `device.is_partial()` says whether something is still to come.
+
+## Only recent rows
+
+`.window("at", Duration::from_secs(90 * 86_400))`, set on the hub: devices keep only rows whose `at` (milliseconds since 1970) is in the last 90 days. The hub keeps all.
+
+- Rows that get too old are removed from devices at the next sync. One that becomes newer is sent.
+- An edit that was not sent yet is never lost, even if its row is too old by now.
+- Children follow their parent. A longer window brings the older rows.
 
 ## Rules to follow
 
@@ -153,14 +183,15 @@ Hub and apps each open their database with the schema of their own version. Tabl
 | Old app, new hub | Works. The device does not get new tables and columns. Rows it creates get the default values |
 | New app, old hub | Tables the hub does not fully know **wait**: their rows stay as they are and their edits are kept. Everything else syncs. Once the hub is updated, the edits are sent and the table is downloaded |
 | Different type, merge setting, id or scope | That table waits, everything else syncs |
+| App older than allowed | With `.version(n)` in the app and `.minimum(n)` on the hub, the table waits until the app is updated |
 | App was updated | `Device::open` adds the new tables and columns and keeps unsent edits. The next sync downloads the tables that changed |
 
-`report.waiting` lists the waiting tables with a reason: `HubOutdated` or `Different`. Some tables wait together:
+`report.waiting` lists the waiting tables with a reason: `HubOutdated`, `AppOutdated`, `Different` or `Paused`. Some tables wait together:
 
 - a child table waits with its parent;
 - if a table read by a grant waits, so do all tables whose rows need a grant. Otherwise the hub would refuse the first message of a new chat.
 
-**Changing the schema:** add tables and columns wherever you like. Never remove or rename them, and never change a type, merge setting, id or scope; add a new column or table instead. `open` returns `Error::Schema` if a database does not fit.
+**Changing the schema:** add tables and columns wherever you like. Never remove or rename them while apps still use them (see `minimum`), and never change a type, merge setting, id or scope; add a new column or table instead. `open` returns `Error::Schema` if a database does not fit.
 
 The device describes its tables once. After that it sends only a hash, and the hub asks again after a restart.
 
@@ -172,7 +203,9 @@ On the hub:
 |---|---|
 | Change data on the server | Normal SQL on `hub.conn()`. Devices get it at their next sync |
 | Limit the change history | `hub.trim(keep)` keeps the newest `keep` changes. Devices further behind download everything again and keep their unsent edits |
-| Restore a backup | Call `hub.restored()` once afterwards. Devices then download everything again |
+| The same by time | `hub.trim_older(time)`, called regularly |
+| Stop syncing a table for now | `hub.pause(tables)`. It waits on the devices, and edits are kept |
+| Restore a backup | Call `hub.restored()` once afterwards, or `Hub::mark_restored` for a file that is not open. Devices then download everything again |
 | Limit request size | `hub.set_max_request(bytes)`, 64 MiB by default after unpacking |
 
 After a restore, changes that had already been synced but are missing from the backup are lost, even if a device still had them.
@@ -201,21 +234,19 @@ Edits travel in numbered batches. The hub remembers the last batch of each devic
 | Extra table | Where | Holds |
 |---|---|---|
 | `_sync_log` | Hub | One small entry per change |
-| `_sync_clock` | Hub | Time of the last edit, only for columns edited after creation |
+| `_sync_clock` | Hub | Time and device of the last edit, only for columns edited after creation |
 | `_sync_out`, `_sync_deleted` | Device | Edits that still have to be sent |
 
-A few small tables also hold the schema, devices, scopes and position.
+A few small tables also hold the schema, devices, scopes, position, refused edits and unfinished downloads.
 
 ## Limits
 
 Not built yet:
 
-- **Minimum app version**, to tell very old apps to update.
-- **Paging.** A sync is one message, however large. If a first sync is interrupted, it starts again.
 - **Browsers.** Not supported, and not planned for now.
-- **Reacting to edits** on the hub, or checking them in Rust instead of SQL.
 - **Several scopes per row**, such as a row in two spaces, or one that is private *and* in a space.
-- **Partial rows or date windows**, such as only the last 90 days.
+- **Partial rows**, such as large columns that are loaded when needed.
+- **Uploads in pages.** Offline edits are sent in one message, up to the request limit.
 
 Fixed limits: 127 tables, 250 columns per table, and one parent level (a child table cannot have children). A child's id must include the parent's id, and the parent must have a single id column.
 
@@ -227,9 +258,9 @@ Not tested: a real phone, a real network, and many devices at once.
 
 | | db-sync | SQLite-Sync 1.2.4 | No sync |
 |---|---|---|---|
-| One new message arrives | 0.02 ms | 0.68 ms | |
-| First sync, 160,000 rows | 0.36 s | 5.7 s | |
-| Upload 15,500 offline edits | 96 ms | 358 ms | |
+| One new message arrives | 0.04 ms | 0.68 ms | |
+| First sync, 160,000 rows | 0.32 s | 5.7 s | |
+| Upload 15,500 offline edits | 99 ms | 358 ms | |
 | 10,000 single writes on the hub | 123 ms | 211 ms | 92 ms |
 | Hub file | 149 MB | 241 MB | 143 MB |
 | Device file | 72 MB | 121 MB | |
@@ -247,6 +278,8 @@ cargo run --release -p db-sync --example bench -- 5   # 5 repeats
 |---|---|
 | `tests/behaviour.rs` | The main rules apps rely on: merging, access, refused edits, app updates, restores |
 | `tests/versions.rs` | Hub and apps with different tables, columns and settings |
+| `tests/hook.rs` | Checking and following edits in Rust |
+| `tests/pages.rs` | Large syncs, recent rows only, paused tables |
 | `tests/safety.rs` | Forged and damaged messages |
 | `tests/random.rs` | Random work on 4 devices with lost messages, restarts, wrong clocks and different versions |
 | `tests/kill.rs` | Really kills the app while it syncs |

@@ -2,7 +2,7 @@
 use crate::jobs::{self, Schedule};
 use db_sync::{Schema, Table, Type};
 use rusqlite::{Connection, OptionalExtension};
-use std::collections::{HashMap, HashSet};
+use std::{collections::{HashMap, HashSet}, time::Duration};
 use twodb_contract::{ColumnInfo, Kind, Merge, TableInfo, Visible};
 
 /// `0` is never true, so every edit from a device is refused.
@@ -19,6 +19,26 @@ pub struct Tables {
     /// Which plugins react to an event, by its name.
     pub listeners: HashMap<&'static str, Vec<&'static str>>,
     pub schedules: Vec<Schedule>,
+    /// By plugin: the version of its contract, and the oldest one that apps may have.
+    pub versions: HashMap<&'static str, (u64, u64)>,
+}
+
+/// The database of an app: the version and the synced tables of each contract it has.
+pub fn app_schema(contracts: &[(&str, &[fn() -> TableInfo])]) -> Schema {
+    let mut all = Tables::default();
+    for (version, tables) in contracts {
+        for t in tables.iter().map(|t| t()) {
+            all.versions.insert(t.plugin, (version_number(version), 0));
+            all.tables.push(t);
+        }
+    }
+    all.schema()
+}
+/// Later versions have higher numbers.
+pub fn version_number(version: &str) -> u64 {
+    let mut parts = version.split(['-', '+']).next().unwrap_or_default().split('.').map(|p| p.parse::<u64>().unwrap_or(0).min((1 << 20) - 1));
+    let mut part = || parts.next().unwrap_or(0);
+    part() << 40 | part() << 20 | part()
 }
 
 impl Tables {
@@ -49,7 +69,7 @@ impl Tables {
                     let (from, user) = (members.full_name(), members.owner.unwrap_or_default());
                     let kind = format!("{from}__{theirs}");
                     if grants.insert(kind.clone()) {
-                        schema = schema.grant(&[&from], &format!("SELECT '{kind}', {theirs} FROM {from} WHERE {user} = ?1"));
+                        schema = schema.grant_of(&kind, &[&from], &format!("SELECT '{kind}', {theirs} FROM {from} WHERE {user} = ?1"));
                     }
                     let table = table.scope(&kind, own);
                     match t.first_member_sql() {
@@ -61,7 +81,11 @@ impl Tables {
             if let Some(files) = t.files_sql() {
                 table = table.rule(&files);
             }
-            schema = schema.table(table);
+            if let Some((column, days)) = t.window {
+                table = table.window(column, Duration::from_secs(days as u64 * 24 * 3600));
+            }
+            let (version, minimum) = self.versions.get(t.plugin).copied().unwrap_or_default();
+            schema = schema.table(table.version(version).minimum(minimum));
             if t.spaces {
                 schema = schema.table(Table::new(&t.space_table(), &["item", "space"]).parent(&name, "item").rule("EXISTS(SELECT 1 FROM kernel__space s WHERE s.id = r.space)"));
             }

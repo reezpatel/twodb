@@ -27,6 +27,19 @@ async fn creates_an_item() {
 | From inside the server, to reach internal methods | `t.as_user("asha").inside()` |
 | The server's own work, without a user | `t.as_system()` |
 
+An app that works offline:
+
+```rust,ignore
+let mut phone = t.device::<example_api::Contract>("asha").await;
+phone.sync().await;
+phone.insert(&item, &[t.space("work").await]);        // offline
+phone.run("UPDATE example__item SET title = 'New'");  // or SQL
+let report = phone.sync().await;                      // `report.refused` has what was not allowed
+let items: Vec<ItemRow> = phone.all();
+```
+
+`t.device_with("asha", "0.1.0", &[..])` is an app of another version.
+
 - `start` fails the test if the plugins do not fit together. Add every plugin that is required.
 - Users become members and spaces are created when a test first names them. `user("asha")` and `t.space("work").await` give their ids.
 - Each test has its own workspace in a temporary folder.

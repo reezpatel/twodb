@@ -4,6 +4,7 @@ use twodb_sdk::{
     Error,
     runtime::{Storage, image_versions},
 };
+use std::time::Duration;
 use twodb_workspace::Workspace;
 
 const DAY: i64 = 24 * 60 * 60;
@@ -12,7 +13,7 @@ const KEEP_DAYS: i64 = 30;
 
 impl Kernel {
     /// Finishes deleting spaces, removes files that were deleted 30 days ago, and forgets uploads that
-    /// never arrived, and forgets old jobs. [`run`](Self::run) calls it every hour. A problem in one workspace goes to the log and does
+    /// never arrived, old jobs, and changes that all devices have had 30 days to fetch. [`run`](Self::run) calls it every hour. A problem in one workspace goes to the log and does
     /// not stop the others.
     pub async fn clean_up(&self) {
         self.clean_up_at(self.now() / 1000).await
@@ -25,6 +26,7 @@ impl Kernel {
                 let w = self.workspaces.get(id)?;
                 w.finish_deleting().await?;
                 w.forget_jobs(now * 1000).await?;
+                w.trim_history(Duration::from_secs((KEEP_DAYS * DAY) as u64)).await?;
                 match &self.storage {
                     Some(s) => clean_files(&w, &**s, now).await,
                     None => Ok(()),

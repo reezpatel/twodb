@@ -67,7 +67,7 @@ fn read_info(c: &Connection) -> Result<Info> {
     c.query_row("SELECT id, name, owner FROM kernel__workspace", [], |r| Ok(Info { id: id(r, 0)?, name: r.get(1)?, owner: id(r, 2)? }))
         .map_err(Error::internal)
 }
-fn is_member(c: &Connection, user: UserId) -> Result<bool> {
+pub(crate) fn is_member(c: &Connection, user: UserId) -> Result<bool> {
     c.query_row("SELECT EXISTS(SELECT 1 FROM kernel__member WHERE user = ?1)", [user.to_string()], |r| r.get(0)).map_err(Error::internal)
 }
 fn need_member(c: &Connection, user: UserId) -> Result<()> {

@@ -16,6 +16,7 @@ use twodb_sdk::host;
 const HELP: &str = "\
 twodb                  runs the server; the settings are in .env.sample
 twodb admin <command>  for when nobody can sign in any more; `twodb admin help` lists the commands
+twodb restored         once after putting back a backup, before the server starts
 twodb health           whether the server on this computer works
 twodb types <folder>   writes the TypeScript types of all plugins
 
@@ -56,6 +57,12 @@ pub fn program(plugins: impl FnOnce(Builder<host::Server>) -> Builder<host::Serv
         [] => run(plugins, env),
         ["admin", ref command @ ..] => match env("TWODB_DATA_DIR") {
             Some(folder) => twodb_identity::admin(Path::new(folder.trim()), command).map(|text| println!("{text}")).map_err(|e| e.to_string()),
+            None => Err("TWODB_DATA_DIR is missing".into()),
+        },
+        ["restored"] => match env("TWODB_DATA_DIR") {
+            Some(folder) => twodb_workspace::Workspaces::mark_restored(Path::new(folder.trim()))
+                .map(|n| println!("{n} workspaces. Apps will download everything again, and keep what they have not sent yet."))
+                .map_err(|e| e.to_string()),
             None => Err("TWODB_DATA_DIR is missing".into()),
         },
         ["health"] => health(env("TWODB_LISTEN")),

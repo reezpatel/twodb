@@ -6,12 +6,12 @@ use tokio::sync::mpsc;
 use tracing::Instrument;
 use twodb_sdk::{
     ApiKeyId, CallError, Error, Id, Method, Manifest, MethodInfo, Only, Pieces, Principal, Scope, SpaceId, Spaces, StreamMethod, TraceId, UserId, WorkspaceId,
-    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, Origin, OutEvent, OutJob, Storage, Work, open},
+    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, Origin, OutEvent, OutJob, RawTx, Storage, Work, open},
     TableInfo,
 };
 use crate::work::{JobEntry, Running, WorkerEntry};
 use twodb_sdk::runtime::Connection;
-use twodb_workspace::{Workspaces, jobs::{EVENT, JOB, NewJob, RETRY}};
+use twodb_workspace::{Workspaces, sync::Follow, jobs::{EVENT, JOB, NewJob, RETRY}};
 
 /// Plugins that call each other in a circle are stopped here.
 const MAX_DEPTH: u32 = 32;
@@ -37,6 +37,7 @@ pub struct Kernel {
     pub(crate) methods: Arc<HashMap<&'static str, Entry>>,
     /// By the full name of the table.
     pub(crate) checks: Arc<HashMap<String, Vec<Check>>>,
+    pub(crate) changes: Arc<HashMap<String, Vec<Check>>>,
     /// By the full name.
     pub(crate) tables: Arc<HashMap<String, TableInfo>>,
     pub(crate) plugins: Arc<[&'static str]>,
@@ -199,6 +200,21 @@ impl Kernel {
             })
     }
 
+    /// Answers an app that keeps synced tables: one request of `db_sync::Device`. The sign-in must be
+    /// checked before.
+    pub async fn sync(&self, user: UserId, workspace: WorkspaceId, request: Vec<u8>) -> Result<Vec<u8>, Error> {
+        let scope = Scope { workspace, user: Some(user), spaces: vec![], trace: Id::new() };
+        let trace = scope.trace;
+        let context = Context { origin: Origin::Person, ..self.context(Principal::User(user), scope) };
+        let reply = self.workspaces.get(workspace)?.sync(user, request, Plugins { kernel: self.clone(), context }).await;
+        reply.map_err(|e| {
+            if let Some(detail) = &e.detail {
+                tracing::error!(%trace, %workspace, code = %e.code, detail, "sync failed");
+            }
+            hide(e)
+        })
+    }
+
     /// For work the server starts itself. It also reaches internal methods.
     pub async fn call_inside<M: Method>(&self, scope: Scope, request: M) -> Result<M::Output, CallError<M::Error>> {
         let scope = self.check_scope(M::NAME, scope).await.map_err(CallError::Other)?;
@@ -221,6 +237,30 @@ impl Kernel {
 
     pub(crate) fn context(&self, caller: Principal, scope: Scope) -> Context {
         Context { host: Arc::new(self.clone()), caller, scope, ignore_spaces: false, about: None, origin: Origin::Other, admin_method: false, out: None, depth: 0 }
+    }
+}
+
+/// Runs what plugins registered with `check` and `on_change` for changes made offline.
+struct Plugins {
+    kernel: Kernel,
+    context: Context,
+}
+impl Plugins {
+    fn run(&self, table: &TableInfo, f: impl FnOnce() -> Result<(), Error>) -> Result<(), Error> {
+        let run = std::panic::catch_unwind(AssertUnwindSafe(f));
+        run.unwrap_or_else(|panic| Err(Error::internal(format!("following {} crashed: {}", table.full_name(), text(&*panic)))))
+    }
+}
+impl Follow for Plugins {
+    fn wants(&self, t: &TableInfo) -> bool {
+        let name = t.full_name();
+        self.kernel.checks.contains_key(&name) || self.kernel.changes.contains_key(&name)
+    }
+    fn check(&mut self, db: &Connection, t: &TableInfo, old: Option<Vec<twodb_sdk::Value>>, new: Option<Vec<twodb_sdk::Value>>) -> Result<(), Error> {
+        self.run(t, || RawTx::new(db, self.context.clone()).check(t, old.as_ref(), new.as_ref()))
+    }
+    fn changed(&mut self, db: &Connection, t: &TableInfo, old: Option<Vec<twodb_sdk::Value>>, new: Option<Vec<twodb_sdk::Value>>) -> Result<(), Error> {
+        self.run(t, || RawTx::new(db, self.context.clone()).changed(t, old.as_ref(), new.as_ref()))
     }
 }
 
@@ -300,6 +340,9 @@ impl Host for Kernel {
         self.file_limits
     }
 
+    fn changes(&self, table: &str) -> &[Check] {
+        self.changes.get(table).map_or(&[], Vec::as_slice)
+    }
     fn checks(&self, table: &str) -> &[Check] {
         self.checks.get(table).map_or(&[], Vec::as_slice)
     }

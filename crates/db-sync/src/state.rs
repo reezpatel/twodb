@@ -22,6 +22,8 @@ pub(crate) struct State {
     /// Hub: the time and sender of the edit being applied; 0 = now / the hub itself.
     pub edit_time: AtomicI64,
     pub sender: AtomicI64,
+    /// Hub: the time that decides which rows are too old for devices.
+    pub shown_at: AtomicI64,
     /// Device: the batch new edits belong to, and the hub version they were based on.
     pub batch: AtomicI64,
     pub base: AtomicI64,
@@ -32,7 +34,7 @@ pub(crate) struct State {
 impl State {
     pub fn register(c: &Connection, clock: Clock) -> Result<Arc<State>> {
         let zero = || AtomicI64::new(0);
-        let s = Arc::new(State { recording: AtomicI64::new(1), edit_time: zero(), sender: zero(), batch: zero(), base: zero(), last: zero(), clock });
+        let s = Arc::new(State { recording: AtomicI64::new(1), edit_time: zero(), sender: zero(), shown_at: zero(), batch: zero(), base: zero(), last: zero(), clock });
         let f: [(&str, fn(&State) -> i64); 5] = [
             ("_sync_on", |s| s.recording.load(Relaxed)),
             ("_sync_now", |s| s.now()),
@@ -44,16 +46,28 @@ impl State {
             let s = s.clone();
             c.create_scalar_function(name, 0, FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_INNOCUOUS, move |_| Ok(get(&s)))?;
         }
+        let own = s.clone();
+        c.create_scalar_function("_sync_since", 1, FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_INNOCUOUS, move |x| Ok(own.since(x.get(0)?)))?;
         Ok(s)
+    }
+    fn real_now(&self) -> i64 {
+        let n = (self.clock)().max(self.last.load(Relaxed));
+        self.last.store(n, Relaxed);
+        n
+    }
+    /// The oldest time that devices keep. Moves in steps, so they do not have to look for old rows at
+    /// every sync. The same during a whole request.
+    pub fn since(&self, window: i64) -> i64 {
+        let now = match self.shown_at.load(Relaxed) {
+            0 => self.real_now(),
+            t => t,
+        };
+        now - now.rem_euclid((window / 100).max(1)) - window
     }
     /// Never goes back, even if the clock does.
     pub fn now(&self) -> i64 {
         match self.edit_time.load(Relaxed) {
-            0 => {
-                let n = (self.clock)().max(self.last.load(Relaxed));
-                self.last.store(n, Relaxed);
-                n
-            }
+            0 => self.real_now(),
             t => t,
         }
     }

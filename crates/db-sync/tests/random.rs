@@ -38,6 +38,8 @@ const TABLES: &[(&str, &str, &str)] = &[
     ("cursor", "conv,user,seq", "conv IN(SELECT conv FROM member WHERE user=?1) AND ?2=?2"),
     ("account", "id,owner,name", "?1=?1 AND ?2=?2"),
     ("bookmark", "id,owner,url", "owner=?1 AND ?2=?2"),
+    ("entry", "id,at,text", "?1=?1 AND ?2=?2"),
+    ("entry_tag", "entry,tag", "?1=?1 AND ?2=?2"),
 ];
 
 /// The part of `columns` that a device has. Empty if it does not have the table.
@@ -50,7 +52,7 @@ fn dump(c: &Connection, t: usize, columns: &str, seen_by: Option<(&str, &str)>) 
     let (name, _, visible) = TABLES[t];
     let (user, spaces) = seen_by.unwrap_or(("", "[]"));
     let visible = if seen_by.is_some() { visible } else { "?1=?1 AND ?2=?2" };
-    let mut s = c.prepare_cached(&format!("SELECT {columns} FROM {name} WHERE {visible} ORDER BY {}", TABLES[t].1.split(',').take(if t == 1 || t == 4 || t == 6 { 2 } else { 1 }).collect::<Vec<_>>().join(","))).unwrap();
+    let mut s = c.prepare_cached(&format!("SELECT {columns} FROM {name} WHERE {visible} ORDER BY {}", TABLES[t].1.split(',').take(if t == 1 || t == 4 || t == 6 || t == 10 { 2 } else { 1 }).collect::<Vec<_>>().join(","))).unwrap();
     let n = s.column_count();
     s.query_map([user, spaces], |r| (0..n).map(|i| r.get(i)).collect()).unwrap().map(|x| x.unwrap()).collect()
 }
@@ -67,13 +69,13 @@ struct Run {
     problems: Vec<String>,
 }
 
-fn edit(r: &mut Rng, p: &Phone, name: usize, v: u64, wanted: &mut BTreeMap<String, Wanted>, log: &mut Vec<String>) {
+fn edit(r: &mut Rng, p: &Phone, name: usize, v: u64, wanted: &mut BTreeMap<String, Wanted>, log: &mut Vec<String>, time: i64) {
     let u = &p.user;
     let (k, tag, c, i) = (r.n(4), r.n(3), format!("c{}", r.n(3)), format!("i{}", r.n(2)));
     let who = USERS[r.n(4) as usize];
     let space = ["work", "home"][r.n(2) as usize];
     let (mut add, mut high, mut named) = (0, 0, None);
-    let sql = match r.n(24) {
+    let sql = match r.n(28) {
         0 | 1 => format!("INSERT OR IGNORE INTO ticket(id,space,title) VALUES('k{k}','{space}','{v}')"),
         2 | 3 => format!("UPDATE ticket SET title='{v}' WHERE id='k{k}'"),
         4 => format!("UPDATE ticket SET status='{v}' WHERE id='k{k}'"),
@@ -103,6 +105,14 @@ fn edit(r: &mut Rng, p: &Phone, name: usize, v: u64, wanted: &mut BTreeMap<Strin
         20 => format!("INSERT INTO cursor(conv,user,seq) SELECT id,'{u}',{v} FROM conv WHERE id='{c}' ON CONFLICT DO UPDATE SET seq=max(seq,excluded.seq)"),
         21 => format!("INSERT OR IGNORE INTO bookmark(id,owner,url) VALUES('b{k}','{who}','{v}')"),
         22 => format!("UPDATE bookmark SET url='{v}' WHERE id='b{k}'"),
+        23 | 24 => format!("INSERT OR IGNORE INTO entry(id,at) VALUES('e{k}',{})", time - r.n(60_000) as i64),
+        25 => format!("UPDATE entry SET at={} WHERE id='e{k}'", time - r.n(60_000) as i64),
+        26 => match r.n(4) {
+            0 => format!("DELETE FROM entry WHERE id='e{k}'"),
+            1 => format!("UPDATE entry SET text='{v}' WHERE id='e{k}'"),
+            2 => format!("DELETE FROM entry_tag WHERE entry='e{k}' AND tag='g{tag}'"),
+            _ => format!("INSERT OR IGNORE INTO entry_tag(entry,tag) SELECT id,'g{tag}' FROM entry WHERE id='e{k}'"),
+        },
         _ if r.n(2) == 0 => format!("INSERT OR IGNORE INTO account(id,owner,name) VALUES('a{k}','{u}','{v}')"),
         _ => format!("UPDATE account SET name='{v}',owner='{who}' WHERE id='a{k}'"),
     };
@@ -159,6 +169,7 @@ fn one(seed: u64, skewed: bool, skip: &HashSet<u64>) -> Run {
         w.sync(p);
     }
     let mut wanted: BTreeMap<String, Wanted> = ["i0", "i1"].map(|i| (i.to_string(), Wanted { qty: 100, hi: 0, name: "n".into() })).into();
+    let (mut page, mut paused) = (4 << 20, vec![]);
     let (mut log, mut stopped) = (vec![], 0);
     log.push(format!("hub lacks {:?}", hub_version.missing));
     for (i, v) in versions.iter().enumerate() {
@@ -172,9 +183,25 @@ fn one(seed: u64, skewed: bool, skip: &HashSet<u64>) -> Run {
         let mut r = Rng::new(seed * 1000 + step + 1);
         r.n(2);
         let i = r.n(4) as usize;
-        let mut value = step * 8;
-        match r.n(40) {
-            0..=23 => edit(&mut r, &phones[i], i, value, &mut wanted, &mut log),
+        let mut value = step * 20;
+        match r.n(44) {
+            0..=23 => edit(&mut r, &phones[i], i, value, &mut wanted, &mut log, w.time.clock(0)()),
+            40 => {
+                let n = [1, 200, 1000, 1 << 20][r.n(4) as usize];
+                w.hub.set_page(n);
+                page = n;
+                log.push(format!("hub: pages of {n}"));
+            }
+            41 => {
+                let t = if r.n(2) == 0 { vec![] } else { vec![TABLES[r.n(TABLES.len() as u64) as usize].0.to_string()] };
+                log.push(format!("hub: pause {t:?}"));
+                paused = t.clone();
+                w.hub.pause(t);
+            }
+            42 => {
+                w.hub.trim_older(std::time::Duration::from_millis(r.n(30_000))).unwrap();
+                log.push("hub: trim by time".into());
+            }
             24 => {
                 w.hub.trim(r.n(20) as i64).unwrap();
                 log.push("hub: trim".into());
@@ -196,16 +223,18 @@ fn one(seed: u64, skewed: bool, skip: &HashSet<u64>) -> Run {
                 log.push("hub: restart".into());
                 hub_version.update(&mut r, &mut log);
                 w.update_hub(hub_version.schema(&mut r));
+                w.hub.set_page(page);
+                w.hub.pause(paused.clone());
             }
             _ => {
                 let fault = [Fault::None, Fault::None, Fault::RequestLost, Fault::HubStops, Fault::ReplyLost, Fault::DeviceStops][r.n(6) as usize];
                 log.push(format!("d{i}: sync, {fault:?}"));
-                for _ in 0..2 {
+                for _ in 0..1 + r.n(8) {
                     let request = phones[i].d.request().unwrap();
                     for _ in 0..[0, 0, 0, 1, 2][r.n(5) as usize] {
                         w.time.pass(1);
                         value += 1;
-                        edit(&mut r, &phones[i], i, value, &mut wanted, &mut log);
+                        edit(&mut r, &phones[i], i, value, &mut wanted, &mut log, w.time.clock(0)());
                     }
                     if fault == Fault::RequestLost {
                         break;
@@ -216,6 +245,8 @@ fn one(seed: u64, skewed: bool, skip: &HashSet<u64>) -> Run {
                         stopped += w.hub.handle(USERS[i], &request).is_err() as u64;
                         w.stop.store(false, Relaxed);
                         w.update_hub(hub_version.schema(&mut r));
+                        w.hub.set_page(page);
+                        w.hub.pause(paused.clone());
                         break;
                     }
                     let reply = w.hub.handle(USERS[i], &request).unwrap();
@@ -232,10 +263,21 @@ fn one(seed: u64, skewed: bool, skip: &HashSet<u64>) -> Run {
                     if let Outcome::Done(_) = phones[i].d.receive(&reply).unwrap() {
                         break;
                     }
+                    let c = phones[i].d.conn();
+                    // One with an unsent edit may be, until that is sent.
+                    let alone = |child: &str, parent: &str| -> i64 {
+                        let unsent = format!("SELECT 1 FROM _sync_out JOIN _sync_schema s ON s.c=0 AND s.name='{child}' WHERE k BETWEEN ((s.t<<56)|(x._id<<8)) AND ((s.t<<56)|(x._id<<8)|255)");
+                        c.query_row(&format!("SELECT count(*) FROM {child} x WHERE x.{parent} NOT IN(SELECT id FROM {parent}) AND NOT EXISTS({unsent})"), [], |r| r.get(0)).unwrap_or(0)
+                    };
+                    let alone = alone("ticket_tag", "ticket") + alone("entry_tag", "entry");
+                    if alone > 0 {
+                        return Run { stopped, log, problems: vec![format!("a child without its parent\n{}", ["SELECT 'ticket',id,space FROM ticket", "SELECT 'tag',ticket,tag,_id FROM ticket_tag", "SELECT 'entry',id FROM entry", "SELECT 'etag',entry,tag FROM entry_tag", "SELECT 'out',k>>56,k>>8&65535,k&255,batch FROM _sync_out", "SELECT 'load',t,after,scopes FROM _sync_load", "SELECT 'stale',t,id FROM _sync_stale","SELECT 'scope',s FROM _sync_scope", "SELECT 'schema',t,name FROM _sync_schema WHERE c=0"].map(|q| if c.prepare(q).is_ok() { query(c, q) } else { String::new() }).join("\n"))] };
+                    }
                 }
             }
         }
     }
+    w.hub.pause([]);
     if mixed {
         hub_version.missing.clear();
         w.update_hub(hub_version.schema(&mut setup));
@@ -252,7 +294,22 @@ fn one(seed: u64, skewed: bool, skip: &HashSet<u64>) -> Run {
             if columns.is_empty() {
                 continue;
             }
-            let (hub, device) = (dump(w.hub.conn(), t, &columns, Some((&p.user, spaces[i]))), dump(p.d.conn(), t, &columns, None));
+            let (mut hub, mut device) = (dump(w.hub.conn(), t, &columns, Some((&p.user, spaces[i]))), dump(p.d.conn(), t, &columns, None));
+            if t >= 9 {
+                let c = p.d.conn();
+                if c.prepare("SELECT at FROM entry").is_err() {
+                    continue; // cannot know what is old
+                }
+                // Each device synced at a slightly different time.
+                let now = w.time.clock(0)();
+                let at = |id: &Value| -> i64 {
+                    let id = if let Value::Text(s) = id { s } else { unreachable!() };
+                    let c = [w.hub.conn(), c].into_iter().find_map(|c| c.query_row("SELECT at FROM entry WHERE id=?1", [id], |r| r.get(0)).ok());
+                    c.unwrap_or(now)
+                };
+                hub.retain(|r| at(&r[0]) > now - WINDOW);
+                device.retain(|r| at(&r[0]) > now - WINDOW || at(&r[0]) < now - WINDOW - 15_000);
+            }
             if hub != device {
                 problems.push(format!("d{i} {}\n  should be {hub:?}\n  is        {device:?}", TABLES[t].0));
             }
@@ -295,10 +352,14 @@ fn every_device_ends_up_right() {
             });
         }
     });
-    let failed = failed.into_inner().unwrap();
+    let mut failed = failed.into_inner().unwrap();
+    if let Ok(n) = std::env::var("ONLY") {
+        failed = vec![n.parse().unwrap()]; // one run in full, shortened if it fails
+        println!("{:?}", one(seed + failed[0], failed[0] % 2 == 1, &HashSet::new()).problems);
+    }
     let stopped = stopped.into_inner();
     println!("{runs} runs, {} failed, {stopped} commits interrupted", failed.len());
-    assert!(stopped > runs, "the interruptions do not work");
+    assert!(runs == 0 || stopped > runs, "the interruptions do not work");
     let Some(n) = failed.first() else { return };
     let mut skip = HashSet::new();
     loop {

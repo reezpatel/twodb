@@ -15,10 +15,11 @@ use std::{
         Arc, Mutex, MutexGuard, RwLock,
         atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
     },
+    time::Instant,
 };
 use twodb_contract::{Error, Id, Result, UserId, WorkspaceId};
 
-const FILE: &str = "db.sqlite";
+pub(crate) const FILE: &str = "db.sqlite";
 /// Folders that are not finished, or no longer needed. Removed at the next start.
 const LEFTOVER: &str = ".tmp-";
 
@@ -43,12 +44,14 @@ pub(crate) struct Inner {
     _lock: File,
 }
 
-struct Slot {
+pub(crate) struct Slot {
     id: WorkspaceId,
     state: Mutex<State>,
     used: AtomicU64,
     /// Jobs that ran when the server stopped are looked at once.
     recovered: AtomicBool,
+    /// Plugins that could not follow the offline edits of a user, and when.
+    pub(crate) failing: Mutex<HashMap<(UserId, String), Instant>>,
 }
 
 enum State {
@@ -61,12 +64,22 @@ enum State {
 #[derive(Clone)]
 pub struct Workspace {
     pub(crate) all: Workspaces,
-    slot: Arc<Slot>,
+    pub(crate) slot: Arc<Slot>,
 }
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     // After a crash in a plugin's code the open transaction was undone, so the state is good.
     m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Until the file is dropped, no server can use the folder.
+pub(crate) fn lock_folder(folder: &Path) -> io::Result<File> {
+    let lock = File::create(folder.join("lock"))?;
+    lock.try_lock().map_err(|e| match e {
+        TryLockError::WouldBlock => io::Error::other("another server already uses this folder"),
+        TryLockError::Error(e) => e,
+    })?;
+    Ok(lock)
 }
 
 pub(crate) fn not_found() -> Error {
@@ -90,11 +103,7 @@ impl Workspaces {
     pub fn open(folder: impl Into<PathBuf>, tables: Tables, keys: Keys) -> io::Result<Self> {
         let folder = folder.into();
         fs::create_dir_all(&folder)?;
-        let lock = File::create(folder.join("lock"))?;
-        lock.try_lock().map_err(|e| match e {
-            TryLockError::WouldBlock => io::Error::other("another server already uses this folder"),
-            TryLockError::Error(e) => e,
-        })?;
+        let lock = lock_folder(&folder)?;
         let mut known = HashMap::new();
         for entry in fs::read_dir(&folder)? {
             let entry = entry?;
@@ -232,13 +241,44 @@ impl Inner {
 
 impl Slot {
     fn new(id: WorkspaceId) -> Self {
-        Slot { id, state: Mutex::new(State::Closed), used: AtomicU64::new(0), recovered: AtomicBool::new(false) }
+        Slot { id, state: Mutex::new(State::Closed), used: AtomicU64::new(0), recovered: AtomicBool::new(false), failing: Mutex::default() }
     }
 }
 
 impl Workspace {
     pub fn id(&self) -> WorkspaceId {
         self.slot.id
+    }
+
+    pub(crate) async fn with_hub<T, E, F>(&self, f: F) -> Result<T, E>
+    where
+        T: Send + 'static,
+        E: From<Error> + Send + 'static,
+        F: FnOnce(&mut Hub) -> Result<T, E> + Send + 'static,
+    {
+        let w = self.clone();
+        blocking(move || {
+            let inner = &w.all.0;
+            let (result, opened) = {
+                let mut state = lock(&w.slot.state);
+                let opened = matches!(*state, State::Closed);
+                if opened {
+                    *state = State::Open(Box::new(inner.open_file(w.slot.id, &inner.path(w.slot.id).join(FILE))?));
+                }
+                let State::Open(hub) = &mut *state else { return Err(not_found().into()) };
+                if !w.slot.recovered.load(Relaxed) {
+                    jobs::recover(hub.conn(), &inner.tables.schedules)?;
+                    w.slot.recovered.store(true, Relaxed);
+                }
+                w.slot.used.store(inner.clock.fetch_add(1, Relaxed), Relaxed);
+                (f(hub), opened)
+            };
+            if opened {
+                inner.close_unused();
+            }
+            result
+        })
+        .await
     }
 
     /// Runs `f` in one transaction: if it fails or crashes, nothing is saved. Only one runs at a
@@ -250,34 +290,11 @@ impl Workspace {
         E: From<Error> + Send + 'static,
         F: FnOnce(&Connection) -> Result<T, E> + Send + 'static,
     {
-        let w = self.clone();
-        blocking(move || {
-            let inner = &w.all.0;
-            let (result, opened) = {
-                let mut state = lock(&w.slot.state);
-                let opened = matches!(*state, State::Closed);
-                if opened {
-                    *state = State::Open(Box::new(inner.open_file(w.slot.id, &inner.path(w.slot.id).join(FILE))?));
-                }
-                if let State::Open(hub) = &*state
-                    && !w.slot.recovered.load(Relaxed)
-                {
-                    jobs::recover(hub.conn(), &inner.tables.schedules)?;
-                    w.slot.recovered.store(true, Relaxed);
-                }
-                w.slot.used.store(inner.clock.fetch_add(1, Relaxed), Relaxed);
-                let State::Open(hub) = &*state else { return Err(not_found().into()) };
-                let tx = hub.conn().unchecked_transaction().map_err(Error::internal)?;
-                let result = f(&tx);
-                if result.is_ok() {
-                    tx.commit().map_err(Error::internal)?;
-                }
-                (result, opened)
-            };
-            if opened {
-                inner.close_unused();
-            }
-            result
+        self.with_hub(move |hub| {
+            let tx = hub.conn().unchecked_transaction().map_err(Error::internal)?;
+            let result = f(&tx)?;
+            tx.commit().map_err(Error::internal)?;
+            Ok(result)
         })
         .await
     }

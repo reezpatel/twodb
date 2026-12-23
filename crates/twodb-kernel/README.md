@@ -29,10 +29,11 @@ The kernel refuses to start, and lists everything that is wrong, if
 |---|---|---|---|
 | `call_from_outside` | Apps, scripts, API keys | Public methods | Always |
 | `stream_from_outside` | The same | Public methods with `stream` | Always |
+| `sync` | Apps, for their offline tables | Synced tables | Always |
 | `cx.call` in a plugin | Other plugins | All methods of plugins in `requires` | That of the caller |
 | `call_inside` | The server's own work | All methods | Optional |
 
-**The program must check the sign-in before `call_from_outside`.** The kernel trusts the user it is given.
+**The program must check the sign-in before `call_from_outside`, `stream_from_outside` and `sync`.** The kernel trusts the user it is given.
 
 ## What each call gets
 
@@ -80,7 +81,7 @@ The kernel refuses to start, and lists everything that is wrong, if
 `kernel.set_plugin_enabled("example", false)` is for the whole server and lasts until it is switched on again.
 
 - Its methods give `plugin_disabled`. Its jobs, events and schedules wait; its workers stop. What is running is finished.
-- Its data stays, and is still synced.
+- Its data stays. Its synced tables wait on the devices, which keep their edits.
 - Not possible while another plugin that requires it is on (`plugin.needed`). `kernel.plugins()` lists all.
 
 ## Clean-up
@@ -90,11 +91,14 @@ The kernel refuses to start, and lists everything that is wrong, if
 - finishes deleting spaces, if the server was stopped in between,
 - removes files whose row was deleted 30 days ago, and those of workspaces deleted 30 days ago,
 - closes uploads a day after their link ended. If the file never arrived, it no longer counts towards the limit,
+- forgets changes older than 30 days. Devices that were away for longer download everything again, and keep their unsent edits,
 - forgets finished jobs after 7 days and failed ones after 30.
 
 ## Backups
 
-Copy the database first, then the files. Files never change, and deleted ones stay for 30 days, so every file the database knows is still there. Keep the master key apart from both.
+After putting a backup back, run `twodb restored` before the server starts. Otherwise devices may miss changes.
+
+To make one, copy the database first, then the files. Files never change, and deleted ones stay for 30 days, so every file the database knows is still there. Keep the master key apart from both.
 
 ## Tests
 

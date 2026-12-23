@@ -2,10 +2,11 @@
 mod memory;
 
 pub use memory::MemoryFiles;
+pub use twodb_workspace::sync::{Reason, Refused, Report, Waiting};
 use tempfile::TempDir;
 use twodb_kernel::{Builder, Kernel, MasterKey, OutsideCall, SignedIn};
-use twodb_sdk::{ApiKeyId, Error, Event, Id, Method, Result, Scope, SpaceId, StreamMethod, UserId, host::Server};
-use twodb_workspace::Workspace;
+use twodb_sdk::{ApiKeyId, ContractInfo, Row, TableInfo, Value, Error, Event, Id, Method, Result, Scope, SpaceId, StreamMethod, UserId, host::Server};
+use twodb_workspace::{Workspace, app_schema, sync::{Device, Outcome}};
 
 const OWNER: &str = "the owner";
 
@@ -64,6 +65,17 @@ impl TestKernel {
         self.workspace.transaction(read).await.expect("the events")
     }
 
+    /// An app of this user with the synced tables of contract `C`. The user becomes a member.
+    pub async fn device<C: ContractInfo>(&self, name: &str) -> TestDevice<'_> {
+        self.device_with(name, C::VERSION, C::TABLES).await
+    }
+    /// The same for an app with other tables, e.g. those of an older version.
+    pub async fn device_with(&self, name: &str, version: &str, tables: &[fn() -> TableInfo]) -> TestDevice<'_> {
+        self.workspace.add_member(user(OWNER), user(name)).await.expect("a member");
+        let device = Device::open(rusqlite::Connection::open_in_memory().expect("a database"), app_schema(&[(version, tables)])).expect("the tables fit");
+        TestDevice { test: self, user: user(name), device }
+    }
+
     /// Calls as an app does: through JSON, and only public methods. The user becomes a member.
     pub fn as_user(&self, name: &str) -> Caller<'_> {
         Caller { test: self, user: Some(user(name)), spaces: vec![], inside: false, how: SignedIn::User }
@@ -75,6 +87,92 @@ impl TestKernel {
     /// Calls as the server does for its own work, without a user.
     pub fn as_system(&self) -> Caller<'_> {
         Caller { test: self, user: None, spaces: vec![], inside: true, how: SignedIn::User }
+    }
+}
+
+/// An app that keeps synced tables and works offline. See [`TestKernel::device`].
+pub struct TestDevice<'a> {
+    test: &'a TestKernel,
+    user: UserId,
+    device: Device,
+}
+impl TestDevice<'_> {
+    /// Changes tables with SQL, as an app does while it is offline.
+    pub fn run(&self, sql: &str) {
+        self.device.conn().execute_batch(sql).unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+    /// Adds a row, and puts it in these spaces.
+    pub fn insert<R: Row>(&self, row: &R, spaces: &[SpaceId]) {
+        let (t, c) = (R::info(), self.device.conn());
+        let values: Vec<_> = row.values().into_iter().map(sql_value).collect();
+        let names: Vec<_> = t.columns.iter().map(|c| c.name).collect();
+        let sql = format!("INSERT INTO {}({}) VALUES({})", t.full_name(), names.join(","), vec!["?"; names.len()].join(","));
+        let id = values[t.columns.iter().position(|c| c.id).expect("an id")].clone();
+        c.execute(&sql, rusqlite::params_from_iter(values)).unwrap_or_else(|e| panic!("{sql}: {e}"));
+        for s in spaces {
+            c.execute(&format!("INSERT INTO {} (item, space) VALUES(?1, ?2)", t.space_table()), rusqlite::params![id, s.to_string()]).expect("a space");
+        }
+    }
+    /// All rows the device has, by id.
+    pub fn all<R: Row>(&self) -> Vec<R> {
+        let t = R::info();
+        let (names, ids): (Vec<_>, Vec<_>) = (t.columns.iter().map(|c| c.name).collect(), t.id_columns().collect());
+        let mut q = self.device.conn().prepare(&format!("SELECT {} FROM {} ORDER BY {}", names.join(","), t.full_name(), ids.join(","))).expect("the table");
+        let rows = q.query_map([], |r| (0..names.len()).map(|i| r.get(i).map(row_value)).collect::<rusqlite::Result<Vec<_>>>()).expect("the rows");
+        rows.map(|v| R::from_values(v.expect("a row")).expect("a row")).collect()
+    }
+    /// One value as text; "null" if there is none.
+    pub fn get(&self, sql: &str) -> String {
+        let read = |r: &rusqlite::Row| r.get(0);
+        match self.device.conn().query_row(sql, [], read) {
+            Ok(rusqlite::types::Value::Text(s)) => s,
+            Ok(rusqlite::types::Value::Integer(n)) => n.to_string(),
+            Ok(rusqlite::types::Value::Real(n)) => n.to_string(),
+            Ok(_) | Err(rusqlite::Error::QueryReturnedNoRows) => "null".into(),
+            Err(e) => panic!("{sql}: {e}"),
+        }
+    }
+    pub fn has_unsent(&self) -> bool {
+        self.device.has_unsent().expect("the unsent edits")
+    }
+    /// Sends the edits and fetches what is new.
+    pub async fn sync(&mut self) -> Report {
+        self.try_sync().await.unwrap_or_else(|e| panic!("{e:?}"))
+    }
+    pub async fn try_sync(&mut self) -> Result<Report> {
+        let mut all = Report::default();
+        loop {
+            let request = self.device.request().map_err(Error::internal)?;
+            let reply = self.test.kernel.sync(self.user, self.test.workspace.id(), request).await?;
+            match self.device.receive(&reply).map_err(Error::internal)? {
+                Outcome::Done(r) => {
+                    all.add(r);
+                    return Ok(all);
+                }
+                Outcome::More(r) => all.add(r),
+                Outcome::Repeat => {}
+            }
+        }
+    }
+}
+fn sql_value(v: Value) -> rusqlite::types::Value {
+    use rusqlite::types::Value as Sql;
+    match v {
+        Value::Null => Sql::Null,
+        Value::Integer(n) => Sql::Integer(n),
+        Value::Real(n) => Sql::Real(n),
+        Value::Text(s) => Sql::Text(s),
+        Value::Blob(b) => Sql::Blob(b),
+    }
+}
+fn row_value(v: rusqlite::types::Value) -> Value {
+    use rusqlite::types::Value as Sql;
+    match v {
+        Sql::Null => Value::Null,
+        Sql::Integer(n) => Value::Integer(n),
+        Sql::Real(n) => Value::Real(n),
+        Sql::Text(s) => Value::Text(s),
+        Sql::Blob(b) => Value::Blob(b),
     }
 }
 

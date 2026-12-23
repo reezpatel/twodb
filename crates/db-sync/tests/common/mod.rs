@@ -14,6 +14,8 @@ pub fn schema() -> Schema {
         .table(Table::new("ticket_tag", &["ticket", "tag"]).parent("ticket", "ticket"))
         .table(Table::new("item", &["id"]).text("name").sum("qty").max("hi"))
         .table(Table::new("movement", &["id"]).text("item").integer("delta"))
+        .table(entry(Table::new("entry", &["id"]).integer("at").text("text")))
+        .table(Table::new("entry_tag", &["entry", "tag"]).parent("entry", "entry"))
         .table(Table::new("conv", &["id"]).text("title").scope("conv", "id").insert_if("1"))
         .table(Table::new("member", &["conv", "user"]).scope("conv", "conv").insert_if(&format!("(r.user=?1 AND {first}) OR {MEMBER}")))
         .table(Table::new("message", &["id"]).text("conv").text("sender").text("body").scope("conv", "conv").rule("r.sender=?1"))
@@ -23,9 +25,15 @@ pub fn schema() -> Schema {
         .grant(&["member"], "SELECT 'conv',conv FROM member WHERE user=?1")
 }
 
+/// Devices keep the last 40 seconds.
+pub const WINDOW: i64 = 40_000;
+pub fn entry(t: Table) -> Table {
+    t.window("at", std::time::Duration::from_millis(WINDOW as u64))
+}
+
 /// Parts another version, or an app with only some tables, may lack.
 pub const OPTIONAL: &[&str] = &[
-    "ticket", "ticket_tag", "ticket.title", "ticket.status", "ticket.number", "item.hi", "movement", "conv", "conv.title", "message", "message.body", "cursor", "account",
+    "ticket", "ticket_tag", "ticket.title", "ticket.status", "ticket.number", "item.hi", "movement", "entry", "entry_tag", "entry.text", "conv", "conv.title", "message", "message.body", "cursor", "account",
     "account.name", "bookmark", "bookmark.url",
 ];
 
@@ -60,6 +68,13 @@ pub fn schema_without(missing: &[&str], r: &mut Rng) -> Schema {
     groups.push(vec![columns(Table::new("item", &["id"]), &[("name", 't'), ("qty", 's'), ("hi", 'm')])]);
     if has("movement") {
         groups.push(vec![columns(Table::new("movement", &["id"]), &[("item", 't'), ("delta", 'i')])]);
+    }
+    if has("entry") {
+        let mut g = vec![entry(columns(Table::new("entry", &["id"]), &[("at", 'i'), ("text", 't')]))];
+        if has("entry_tag") {
+            g.push(Table::new("entry_tag", &["entry", "tag"]).parent("entry", "entry"));
+        }
+        groups.push(g);
     }
     if has("conv") {
         groups.push(vec![columns(Table::new("conv", &["id"]), &[("title", 't')]).scope("conv", "id").insert_if("1")]);
@@ -178,11 +193,21 @@ impl World {
     }
     pub fn sync(&mut self, p: &mut Phone) -> Report {
         self.time.pass(1000);
-        for _ in 0..3 {
+        let mut all = Report::default();
+        let mut asked = 0;
+        for _ in 0..100_000 {
             let request = p.d.request().unwrap();
             let reply = self.hub.handle(&p.user, &request).unwrap();
-            if let Outcome::Done(r) = p.d.receive(&reply).unwrap() {
-                return r;
+            match p.d.receive(&reply).unwrap() {
+                Outcome::Repeat => {
+                    asked += 1;
+                    assert!(asked < 4, "asked too often");
+                }
+                Outcome::More(r) => all.add(r),
+                Outcome::Done(r) => {
+                    all.add(r);
+                    return all;
+                }
             }
         }
         panic!("never done");

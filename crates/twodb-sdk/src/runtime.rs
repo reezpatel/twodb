@@ -1,5 +1,6 @@
 //! The connection between plugins and the kernel. Plugins do not use this.
-use crate::{Error, MethodInfo, Principal, Scope, TableInfo, UploadLink, WorkspaceId, db::RawTx};
+use crate::{Error, MethodInfo, Principal, Scope, TableInfo, UploadLink, WorkspaceId};
+pub use crate::db::RawTx;
 pub use rusqlite::Connection;
 use futures_util::future::BoxFuture;
 use serde_json::Value;
@@ -24,6 +25,8 @@ pub trait Host: Send + Sync {
     fn shared(&self, work: Work) -> BoxFuture<'static, Result<(), Error>>;
     /// The checks for a table, by its full name.
     fn checks(&self, table: &str) -> &[Check];
+    /// What follows a change of a table.
+    fn changes(&self, table: &str) -> &[Check];
     /// By its full name.
     fn table(&self, name: &str) -> Option<&TableInfo>;
     /// Saves a job in the open transaction.
@@ -125,6 +128,9 @@ pub struct Offer {
     pub migrations: Vec<&'static str>,
     /// With the full name of the table.
     pub checks: Vec<(String, Check)>,
+    pub changes: Vec<(String, Check)>,
+    /// Older apps cannot sync the plugin's tables.
+    pub minimum_app: Option<&'static str>,
     pub jobs: Vec<JobHandler>,
     pub schedules: Vec<(&'static str, When)>,
     pub workers: Vec<WorkerHandler>,

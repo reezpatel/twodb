@@ -69,6 +69,8 @@ pub struct TableInfo {
     pub spaces: bool,
     /// Apps have it offline.
     pub sync: bool,
+    /// Apps only keep rows whose column has a time from the last so many days.
+    pub window: Option<(&'static str, u32)>,
     /// Of a row.
     #[doc(hidden)]
     pub schema: fn(&mut schemars::SchemaGenerator) -> schemars::Schema,

@@ -411,6 +411,7 @@ mod bad {
         fn register(r: &mut Registrar<Self>) {
             r.table::<FoundRow>();
             r.check(|_: &Tx<Bad>, _: &Change<LostRow>| Ok::<_, Error>(()));
+            r.minimum_app("99.0.0");
         }
     }
 }
@@ -422,5 +423,6 @@ fn tables_that_do_not_fit_together() {
         "bad__guest: `thing_id` and the `owner` column must both be #[id]",
         "bad__found: bad__lost is not registered",
         "bad__lost has a check, but is not registered",
+        concat!("bad wants apps with 99.0.0, but its contract is ", env!("CARGO_PKG_VERSION")),
     ]);
 }

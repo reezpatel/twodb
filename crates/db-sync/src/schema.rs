@@ -44,6 +44,10 @@ pub struct Table {
     pub(crate) parent: Option<Parent>,
     pub(crate) rule: Option<String>,
     pub(crate) insert_if: Option<String>,
+    /// Column and milliseconds.
+    pub(crate) window: Option<(String, i64)>,
+    version: u64,
+    minimum: u64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -87,6 +91,9 @@ impl Table {
             parent: None,
             rule: None,
             insert_if: None,
+            window: None,
+            version: 0,
+            minimum: 0,
         };
         for c in id {
             t = t.text(c);
@@ -153,6 +160,26 @@ impl Table {
         self
     }
 
+    /// Devices only keep rows whose `column` (milliseconds since 1970) is not older than this. The hub
+    /// keeps all. Users may still change older rows. Children follow their parent. Set it on the hub.
+    pub fn window(mut self, column: &str, time: std::time::Duration) -> Self {
+        self.window = Some((column.into(), time.as_millis().min(i64::MAX as u128 / 4) as i64));
+        self
+    }
+    /// The version of the app's definition. Only compared with `minimum`.
+    pub fn version(mut self, n: u64) -> Self {
+        self.version = n;
+        self
+    }
+    /// On the hub: for apps with an older `version`, this table waits (`Reason::AppOutdated`).
+    pub fn minimum(mut self, version: u64) -> Self {
+        self.minimum = version;
+        self
+    }
+    pub(crate) fn versions(&self) -> (u64, u64) {
+        (self.version, self.minimum)
+    }
+
     pub(crate) fn is_id(&self, column: usize) -> bool {
         self.id.contains(&self.columns[column].name)
     }
@@ -201,6 +228,8 @@ impl Table {
 /// of the `tables` it reads has changed.
 #[derive(Clone, Debug)]
 pub struct Grant {
+    /// The only kind it gives, if known.
+    pub(crate) kind: Option<String>,
     pub(crate) sql: String,
     pub(crate) tables: Vec<String>,
 }
@@ -225,7 +254,14 @@ impl Schema {
         self
     }
     pub fn grant(mut self, tables: &[&str], sql: &str) -> Self {
-        self.grants.push(Grant { sql: sql.into(), tables: tables.iter().map(|s| s.to_string()).collect() });
+        self.grants.push(Grant { kind: None, sql: sql.into(), tables: tables.iter().map(|s| s.to_string()).collect() });
+        self
+    }
+    /// The same for a query that gives only scopes of this kind. If one of its tables has to wait,
+    /// tables with other kinds do not wait with it.
+    pub fn grant_of(mut self, kind: &str, tables: &[&str], sql: &str) -> Self {
+        self = self.grant(tables, sql);
+        self.grants.last_mut().expect("just added").kind = Some(kind.into());
         self
     }
     /// A scope kind that only filters and never protects, such as `space`. Every user may use
@@ -264,6 +300,29 @@ impl Schema {
             }
         }
     }
+    /// Whether a row is new enough for devices. Decides what is sent, not what is allowed.
+    pub(crate) fn window_sql(&self, t: &Table, row: &str) -> Option<String> {
+        let new_enough = |t: &Table, row: &str| t.window.as_ref().map(|(c, ms)| format!("{row}.{c}>=_sync_since({ms})"));
+        match self.parent_of(t) {
+            Some((_, p, column)) => new_enough(p, "p").map(|w| format!("EXISTS(SELECT 1 FROM {} p WHERE p.{}={row}.{column} AND {w})", p.name, p.id[0])),
+            None => new_enough(t, row),
+        }
+    }
+    /// The row's scope, or NULL if the row is too old for devices.
+    pub(crate) fn shown_sql(&self, t: &Table, row: &str) -> String {
+        let scope = self.scope_sql(t, row);
+        match self.window_sql(t, row) {
+            Some(ok) => format!("CASE WHEN {ok} THEN {scope} END"),
+            None => scope,
+        }
+    }
+    /// Whether changing this column can take the row to or from devices.
+    pub(crate) fn moves(&self, t: &Table, column: &str) -> bool {
+        matches!(&t.scope, Scope::Column { column: c, .. } if c == column) || t.window.as_ref().is_some_and(|(c, _)| c == column)
+    }
+    pub(crate) fn grants_from(&self, table: usize) -> bool {
+        self.grants.iter().any(|g| g.tables.contains(&self.tables[table].name))
+    }
     /// The kind of scope a table's rows have, and a condition for one key (`?1`).
     pub(crate) fn scope_filter(&self, t: &Table) -> (String, String) {
         match &t.scope {
@@ -301,6 +360,11 @@ impl Schema {
             if let Scope::Column { kind, column } = &t.scope {
                 if !ok(kind) || kind == "all" || !t.columns.iter().any(|c| c.name == *column) {
                     return err(format!("{n}: bad scope {kind}:{column}"));
+                }
+            }
+            if let Some((column, _)) = &t.window {
+                if t.parent.is_some() || !t.columns.iter().enumerate().any(|(i, c)| c.name == *column && c.decl.starts_with("INTEGER NOT NULL") && !t.is_id(i)) {
+                    return err(format!("{n}: a window needs a column of its own made with `integer`"));
                 }
             }
             if let Some(p) = &t.parent {

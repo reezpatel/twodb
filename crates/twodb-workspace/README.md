@@ -72,7 +72,16 @@ home.check(Some(asha), &[work], true).await?; // may she use this space?
 - The checks of plugins cannot stop it.
 - The last space cannot be deleted.
 
-**Not built yet:** a row an app creates offline in a space that was deleted meanwhile is kept without a space; only `all_spaces()` shows it.
+A row that an app added offline to a space that was deleted meanwhile is refused (`scope.space_not_found`), unless it is also in another space. The user can be told.
+
+## Sync
+
+`workspace.sync(user, request, follow)` answers one request of an app. The kernel calls it and passes the checks of the plugins as `follow`.
+
+- Strangers and disabled users get `workspace.not_found`.
+- Tables of plugins that are switched off wait on the device.
+- If a plugin's own code fails, its tables wait for this user for 10 minutes. Everything else syncs.
+- `Workspaces::mark_restored(folder)` is for after a backup was put back, while no server runs.
 
 ## The kernel's tables
 

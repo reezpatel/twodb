@@ -17,6 +17,7 @@ The first time, it prints a setup code. Open the address of the server, enter th
 |---|---|
 | `twodb` | Runs the server. It stops cleanly on Ctrl+C or `docker stop`; calls and jobs that are running have 20 seconds. Give Docker 30: `stop_grace_period: 30s` |
 | `twodb admin <command>` | For when nobody can sign in any more. Also works while the server runs |
+| `twodb restored` | Once after putting back a backup, before the server starts. Apps then download everything again and keep their unsent edits |
 | `twodb health` | For the health check of Docker |
 | `twodb types <folder>` | Writes the TypeScript types |
 
@@ -36,6 +37,7 @@ twodb_server::program(|k| k.plugin::<Example>())
 |---|---|
 | `POST /rpc` | One call, or up to 50 in a list |
 | `/ws` | The same calls over one connection |
+| `POST /sync` | Offline tables: one request of `db_sync::Device`, packed. Needs the key of a device; API keys give `interactive_only` |
 | `/auth/..` | [The sign-in page](../twodb-signin/README.md) |
 | `/health` | 200 if the databases can be read |
 
@@ -95,7 +97,7 @@ This is for scripts. Apps talk to the server from their Rust side.
 | Requests from one address | 100 a second, 1000 at once |
 | Requests to the sign-in page from one address | 2 a second, 100 at once |
 | Calls running in one `/ws` connection | 64 |
-| Size of a request | 1 MB. Files go to S3 directly |
+| Size of a request | 1 MB, for `/sync` 64 MB. Files go to S3 directly |
 | Time for a call that does not stream | 60 seconds |
 
 - "At once" is what a caller may use up after being quiet.
@@ -105,7 +107,7 @@ This is for scripts. Apps talk to the server from their Rust side.
 ## How it is protected
 
 - Methods that are not public do not exist from outside.
-- Web pages cannot call `/rpc` or `/ws`; anything with an `Origin` is refused.
+- Web pages cannot call `/rpc`, `/ws` or `/sync`; anything with an `Origin` is refused.
 - An open connection or stream ends within 20 seconds after its key is removed, with the code 4401 on `/ws`.
 - Internal errors are written to the log, and the caller only learns that something went wrong.
 - What super admins do is in `kernel.admin.log`.
@@ -113,7 +115,7 @@ This is for scripts. Apps talk to the server from their Rust side.
 
 ## Not there yet
 
-Apps cannot sync tables yet, and cannot be told about events.
+Apps are not told when something new happens; they have to ask with `/sync`.
 
 ## Tests
 

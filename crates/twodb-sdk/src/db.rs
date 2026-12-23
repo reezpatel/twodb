@@ -91,7 +91,8 @@ impl<P: PluginInfo> Db<P> {
     }
 }
 
-/// What a check looks at. A new row has no `old`, a deleted one no `new`.
+/// What a check looks at. A new row has no `old`, a deleted one no `new`. If only the spaces of a row
+/// changed, both are the same.
 #[derive(Debug, Clone)]
 pub struct Change<R> {
     pub old: Option<R>,
@@ -175,7 +176,7 @@ impl<'a, P: PluginInfo> Tx<'a, P> {
         self.raw.insert(&R::info(), &row.key(), row.values(), spaces)
     }
 
-    /// Reads the row, changes it and saves it. Ids cannot change. `not_found` if the user may not
+    /// Reads the row, changes it and saves it. Gives back the row as it is afterwards. Ids cannot change. `not_found` if the user may not
     /// see it.
     pub fn edit<R: Row<Contract = P::Contract>>(&self, key: &R::Key, f: impl FnOnce(&mut R)) -> Result<R> {
         let (info, id) = (R::info(), crate::Key::values(key));
@@ -183,7 +184,10 @@ impl<'a, P: PluginInfo> Tx<'a, P> {
         let mut row = R::from_values(old.clone())?;
         f(&mut row);
         self.raw.update(&info, &id, old, row.values())?;
-        Ok(row)
+        if self.raw.unfiltered || self.raw.context.host.changes(&info.full_name()).is_empty() {
+            return Ok(row);
+        }
+        self.raw.get(&info, &id)?.ok_or_else(not_found).and_then(R::from_values)
     }
 
     /// Deletes the row and the rows that have it as `parent`. `not_found` if the user may not see it.
@@ -234,6 +238,12 @@ fn ids(t: &TableInfo, row: &str) -> String {
     t.id_columns().map(|c| format!("{row}{c} = ?")).collect::<Vec<_>>().join(" AND ")
 }
 
+impl<'a> RawTx<'a> {
+    /// For changes that did not come through [`Tx`].
+    pub fn new(db: &'a Connection, context: Context) -> Self {
+        RawTx { db, context, unfiltered: false }
+    }
+}
 impl RawTx<'_> {
     fn user(&self) -> Result<UserId> {
         self.context.scope.user.ok_or_else(|| Error::new("user_required", "This needs a signed-in user."))
@@ -325,7 +335,17 @@ impl RawTx<'_> {
         result
     }
 
-    pub(crate) fn check(&self, t: &TableInfo, old: Option<&Vec<Value>>, new: Option<&Vec<Value>>) -> Result<()> {
+    /// After a change is allowed and made.
+    pub fn changed(&self, t: &TableInfo, old: Option<&Vec<Value>>, new: Option<&Vec<Value>>) -> Result<()> {
+        if !self.unfiltered {
+            let tx = RawTx { db: self.db, context: self.context.clone(), unfiltered: true };
+            for change in self.context.host.changes(&t.full_name()) {
+                change(&tx, old.cloned(), new.cloned())?;
+            }
+        }
+        Ok(())
+    }
+    pub fn check(&self, t: &TableInfo, old: Option<&Vec<Value>>, new: Option<&Vec<Value>>) -> Result<()> {
         if !self.unfiltered {
             for check in self.context.host.checks(&t.full_name()) {
                 check(self, old.cloned(), new.cloned())?;
@@ -354,7 +374,8 @@ impl RawTx<'_> {
             if t.spaces {
                 self.link(t, &id, spaces)?;
             }
-            self.check(t, None, Some(&row))
+            self.check(t, None, Some(&row))?;
+            self.changed(t, None, Some(&row))
         })
     }
 
@@ -376,7 +397,8 @@ impl RawTx<'_> {
             if self.get(t, id)?.is_none() {
                 return Err(Error::new("forbidden", "You may not change this entry like this."));
             }
-            self.check(t, Some(&old), Some(&new))
+            self.check(t, Some(&old), Some(&new))?;
+            self.changed(t, Some(&old), Some(&new))
         })
     }
 
@@ -386,7 +408,7 @@ impl RawTx<'_> {
             // Before the delete, so that a check still finds the parent and children.
             self.check(t, Some(&old), None)?;
             self.run(&format!("DELETE FROM {} WHERE {}", t.full_name(), ids(t, "")), id)?;
-            Ok(())
+            self.changed(t, Some(&old), None)
         })
     }
 
@@ -410,7 +432,8 @@ impl RawTx<'_> {
             }
             self.link(t, id, spaces)?;
             let row = self.get(t, id)?;
-            self.check(t, row.as_ref(), row.as_ref())
+            self.check(t, row.as_ref(), row.as_ref())?;
+            self.changed(t, row.as_ref(), row.as_ref())
         })
     }
     fn link(&self, t: &TableInfo, id: &[Value], spaces: &[SpaceId]) -> Result<()> {

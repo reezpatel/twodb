@@ -123,7 +123,7 @@ fn joining_leaving_and_rejoining_a_chat() {
     a.run("DELETE FROM member WHERE user='ben'; INSERT INTO message(id,conv,sender,body) VALUES('m3','c','asha','after')");
     w.sync(&mut a);
     let r = w.sync(&mut b);
-    assert_eq!(r.refused, [Refused { table: "message".into(), id: vec!["m2".into()] }]);
+    assert_eq!(r.refused, [Refused { table: "message".into(), id: vec!["m2".into()], code: "".into(), message: "".into() }]);
     assert_eq!(b.get("SELECT (SELECT count(*) FROM message),(SELECT count(*) FROM conv)"), "0|0");
     w.sync(&mut a);
     assert_eq!(a.get("SELECT group_concat(id) FROM (SELECT id FROM message ORDER BY id)"), "m1,m3");
@@ -286,5 +286,23 @@ fn after_a_restore_an_older_edit_still_loses() {
     w.all(&mut [&mut a, &mut b]);
     for p in [&a, &b] {
         assert_eq!(p.get("SELECT title FROM ticket"), "newer");
+    }
+}
+
+#[test]
+fn an_edit_during_a_slow_sync_survives_after_the_history_is_gone() {
+    let mut w = World::new();
+    let (mut a, mut b) = (w.phone("asha"), w.phone("ben"));
+    ticket(&mut w, &mut a, &mut b);
+    a.run("UPDATE ticket SET title='first'");
+    let request = a.d.request().unwrap();
+    a.run("UPDATE ticket SET title='second'");
+    w.time.pass(5000); // the first request is slow, so its edit seems newer than it is
+    let reply = w.hub.handle("asha", &request).unwrap();
+    assert!(matches!(a.d.receive(&reply).unwrap(), Outcome::Done(_)));
+    w.hub.trim(0).unwrap();
+    w.all(&mut [&mut a, &mut b]);
+    for p in [&a, &b] {
+        assert_eq!(p.get("SELECT title FROM ticket"), "second");
     }
 }

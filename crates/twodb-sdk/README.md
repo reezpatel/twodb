@@ -145,7 +145,26 @@ r.check(|tx: &Tx<Example>, change: &Change<ItemRow>| match &change.old {
 
 A check refuses changes that `visible` allows. It runs in the same transaction; a refused change is undone. A new row has no `old`, a deleted one no `new`. If only the spaces change, both are the same. Children that are deleted with their parent are not checked.
 
-**Not built yet:** checks do not run for edits that apps made offline. The rules of `visible` do.
+It also runs for edits that apps made offline, when they arrive. A refused one is undone on the device, and the user can be told why.
+
+### When something changed
+
+```rust,ignore
+r.on_change(|tx: &Tx<Example>, change: &Change<ItemRow>| {
+    if let (None, Some(new)) = (&change.old, &change.new) {
+        tx.enqueue(IndexItem { id: new.id })?;
+    }
+    Ok::<_, Error>(())
+});
+```
+
+It runs after an allowed change, by a method or by an app that was offline, in the same transaction. Use it to give a new row its number or to start a job. What it writes is not checked and does not call it again. An error undoes the change.
+
+If a check or `on_change` crashes or has an internal error during a sync, the tables of this plugin wait for this user and are tried again after 10 minutes. Everything else syncs.
+
+### Old apps
+
+`r.minimum_app("2.0.0")`: the plugin's tables wait in apps with an older contract until the app is updated. Unsent edits are kept. Raise it before removing a column or table.
 
 ## Jobs and events
 

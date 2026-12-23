@@ -3982,6 +3982,7 @@ name = "twodb-sdk-test"
 version = "0.1.0"
 dependencies = [
  "futures-util",
+ "rusqlite",
  "serde_json",
  "tempfile",
  "tokio",
@@ -3997,6 +3998,7 @@ dependencies = [
  "axum",
  "futures-util",
  "reqwest",
+ "rusqlite",
  "schemars 1.2.3",
  "serde_json",
  "tempfile",

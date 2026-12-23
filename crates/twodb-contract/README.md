@@ -128,6 +128,7 @@ In the database this is `example__item`. A synced table belongs in the contract 
 | `visible` | **Required.** Who can see the rows, see below |
 | `owner = "user_id"` | The column with the user a row belongs to |
 | `sync` | Apps have it offline |
+| `window = "created_at, 90 days"` | Apps keep only rows from this time on; the server keeps all. For synced tables without a parent |
 | `spaces` | Rows are in one or more spaces. The links are in a second table, `example__item__space` |
 
 | `visible = ".."` | Who sees a row |

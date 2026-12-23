@@ -5,7 +5,7 @@ use syn::{Error, Expr, ExprLit, Fields, Ident, ItemStruct, Lit, LitStr, Result, 
 
 pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     let mut item: ItemStruct = syn::parse2(item)?;
-    let (mut sync, mut spaces, mut visible, mut owner) = (false, false, None, None);
+    let (mut sync, mut spaces, mut visible, mut owner, mut window) = (false, false, None, None, None);
     for s in Punctuated::<Expr, Token![,]>::parse_terminated.parse2(settings)? {
         match &s {
             Expr::Path(p) if p.path.is_ident("sync") => sync = true,
@@ -13,6 +13,7 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
             Expr::Assign(a) => match (&*a.left, &*a.right) {
                 (Expr::Path(p), Expr::Lit(ExprLit { lit: Lit::Str(v), .. })) if p.path.is_ident("visible") => visible = Some(v.clone()),
                 (Expr::Path(p), Expr::Lit(ExprLit { lit: Lit::Str(v), .. })) if p.path.is_ident("owner") => owner = Some(v.clone()),
+                (Expr::Path(p), Expr::Lit(ExprLit { lit: Lit::Str(v), .. })) if p.path.is_ident("window") => window = Some(v.clone()),
                 _ => return Err(Error::new(s.span(), KNOWN)),
             },
             _ => return Err(Error::new(s.span(), KNOWN)),
@@ -79,6 +80,20 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
             let c = column(&o.value(), o)?;
             checks.push(quote!(let _: ::twodb_contract::Column<Row, ::twodb_contract::UserId> = Row::#c;));
             quote!(Some(#o))
+        }
+        None => quote!(None),
+    };
+    let window_info = match &window {
+        Some(w) => {
+            let text = w.value();
+            let parts = text.split_once(',').and_then(|(c, d)| Some((c.trim().to_string(), d.trim().strip_suffix("days")?.trim().parse::<u32>().ok().filter(|d| (1..=36500).contains(d))?)));
+            let (name, days) = parts.ok_or_else(|| Error::new(w.span(), "write the column with the time and how long apps keep a row: window = \"created_at, 90 days\""))?;
+            if !sync || visible.value().trim_start().starts_with("parent") {
+                return Err(Error::new(w.span(), "only a table with `sync` and without a parent can have a window"));
+            }
+            let c = column(&name, w)?;
+            checks.push(quote!(let _: ::twodb_contract::Column<Row, i64> = Row::#c;));
+            quote!(Some((#name, #days)))
         }
         None => quote!(None),
     };
@@ -159,6 +174,7 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
                     owner: #owner_info,
                     spaces: #spaces,
                     sync: #sync,
+                    window: #window_info,
                     schema: |g| g.subschema_for::<Self>(),
                 }
             }

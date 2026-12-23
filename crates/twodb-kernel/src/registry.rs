@@ -7,7 +7,7 @@ use crate::{
 use semver::{Version, VersionReq};
 use std::{collections::HashMap, fmt, marker::PhantomData, path::Path, sync::Arc, time::Duration};
 use twodb_sdk::{ContractInfo, Manifest, MethodInfo, Plugin, PluginInfo, Registrar, RunsOn, host, TableInfo, Visible, Spaces, runtime::{Check, FileLimits, JobKind, Offer, Storage, When}};
-use twodb_workspace::{Keys, MasterKey, Tables, Workspaces, jobs::{EVENT, JOB, Rule, SCHEDULE, Schedule}};
+use twodb_workspace::{Keys, MasterKey, Tables, Workspaces, version_number, jobs::{EVENT, JOB, Rule, SCHEDULE, Schedule}};
 
 struct Added {
     manifest: Manifest,
@@ -182,16 +182,26 @@ impl<H> Builder<H> {
         let plugins: Vec<_> = self.plugins.iter().map(|p| p.manifest.id).collect();
         let manifests: Vec<_> = self.plugins.iter().map(|p| p.manifest).collect();
         let mut tables = Tables::default();
-        let mut checks: HashMap<String, Vec<Check>> = HashMap::new();
+        let (mut checks, mut changes): (HashMap<String, Vec<Check>>, HashMap<String, Vec<Check>>) = Default::default();
         for p in self.plugins {
             let own: Vec<_> = p.synced.iter().map(|t| t()).chain(p.offer.tables).collect();
             problems.extend(check_tables(&own));
-            for (table, check) in p.offer.checks {
-                if !own.iter().any(|t| t.full_name() == table) {
-                    problems.push(format!("{table} has a check, but is not registered"));
+            for (list, what, all) in [(p.offer.checks, "a check", &mut checks), (p.offer.changes, "an on_change", &mut changes)] {
+                for (table, f) in list {
+                    if !own.iter().any(|t| t.full_name() == table) {
+                        problems.push(format!("{table} has {what}, but is not registered"));
+                    }
+                    all.entry(table).or_default().push(f);
                 }
-                checks.entry(table).or_default().push(check);
             }
+            if let Some(minimum) = p.offer.minimum_app {
+                match (Version::parse(minimum), Version::parse(p.contract_version)) {
+                    (Ok(m), Ok(own)) if m <= own => {}
+                    (Ok(_), _) => problems.push(format!("{} wants apps with {minimum}, but its contract is {}", p.manifest.id, p.contract_version)),
+                    (Err(e), _) => problems.push(format!("minimum_app of {}: {e}", p.manifest.id)),
+                }
+            }
+            tables.versions.insert(p.manifest.id, (version_number(p.contract_version), version_number(p.offer.minimum_app.unwrap_or_default())));
             tables.tables.extend(own);
             tables.migrations.push((p.manifest.id, p.offer.migrations));
             let (plugin, ignore_spaces) = (p.manifest.id, p.manifest.spaces == Spaces::None);
@@ -242,6 +252,7 @@ impl<H> Builder<H> {
         Ok(Kernel {
             methods: Arc::new(entries),
             checks: Arc::new(checks),
+            changes: Arc::new(changes),
             tables: Arc::new(by_name),
             manifests: manifests.into(),
             plugins: plugins.into(),

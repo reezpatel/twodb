@@ -4,13 +4,14 @@ pub mod jobs;
 mod people;
 mod secrets;
 mod shared;
+pub mod sync;
 mod tables;
 pub mod upkeep;
 
 pub use files::{Workspace, Workspaces};
 pub use people::{Info, Member, SpaceInfo};
 pub use secrets::{Keys, MasterKey};
-pub use tables::Tables;
+pub use tables::{Tables, app_schema, version_number};
 
 /// For the tests of this crate.
 #[doc(hidden)]

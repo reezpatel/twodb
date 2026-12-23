@@ -73,11 +73,22 @@ async fn storage() -> String {
     address
 }
 
+/// The one before may still be finishing something in this process.
+async fn open(folder: &Path, port: u16, more: &[(&str, &str)]) -> Server {
+    for _ in 0..500 {
+        match Server::new(settings(folder, port, more), vault).await {
+            Err(e) if e[0].contains("another server") => tokio::time::sleep(std::time::Duration::from_millis(10)).await,
+            r => return r.unwrap_or_else(|e| panic!("{e:?}")),
+        }
+    }
+    panic!("the folder is still used");
+}
+
 /// Starts a server, makes some calls, and stops it.
 async fn calls(folder: &Path, more: &[(&str, &str)], key: &mut String, calls: &[(&str, Value)]) -> Vec<Result<Value, String>> {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    let server = Server::new(settings(folder, port, more), vault).await.unwrap_or_else(|e| panic!("{e:?}"));
+    let server = open(folder, port, more).await;
     if key.is_empty() {
         let i = server.identity();
         let root = i.sign_in(login("root"), Ticket::Setup(i.setup_code().await.unwrap().unwrap())).await.unwrap();
@@ -129,6 +140,6 @@ async fn files_keys_and_time_zone() {
     let (new, old) = ("cd".repeat(32).leak() as &str, "ab".repeat(32).leak() as &str);
     let get = [("vault.get", Value::Null)];
     // It does not run, so only the start can have done it.
-    drop(Server::new(settings(folder.path(), 1, &with(&[("TWODB_MASTER_KEY", new), ("TWODB_OLD_MASTER_KEY", old)])), vault).await.unwrap_or_else(|e| panic!("{e:?}")));
+    drop(open(folder.path(), 1, &with(&[("TWODB_MASTER_KEY", new), ("TWODB_OLD_MASTER_KEY", old)])).await);
     assert_eq!(calls(folder.path(), &with(&[("TWODB_MASTER_KEY", new)]), &mut key, &get).await, [Ok(json!("secret"))]);
 }

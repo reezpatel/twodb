@@ -1,4 +1,4 @@
-//! `/rpc` and `/ws`.
+//! `/rpc`, `/ws` and `/sync`.
 use crate::{
     Server, limits,
     rpc::{Request, piece, reply},
@@ -30,6 +30,8 @@ use tokio_stream::wrappers::ReceiverStream;
 use twodb_contract::{Error, Result};
 
 const LARGEST: usize = 1024 * 1024;
+/// The same as `db_sync` accepts after unpacking.
+const LARGEST_SYNC: usize = 64 << 20;
 const LARGEST_BATCH: usize = 50;
 /// Per WebSocket.
 const AT_ONCE: usize = 64;
@@ -44,6 +46,7 @@ pub(crate) fn router(server: Server, sign_in: Router) -> Router {
         .route("/rpc", post(rpc))
         .route("/ws", get(ws))
         .layer(DefaultBodyLimit::max(LARGEST))
+        .route("/sync", post(sync))
         .route("/health", get(health))
         .route("/", get(|| async { Redirect::temporary("/auth/sign-in") }))
         .with_state(server)
@@ -131,6 +134,33 @@ async fn rpc(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>
     let replies: Vec<_> = join_all(work).await.into_iter().flatten().collect();
     if replies.is_empty() { StatusCode::NO_CONTENT.into_response() } else { Json(replies).into_response() }
 }
+
+/// One request of `db_sync::Device`, as bytes. The body is read only after the key was checked.
+async fn sync(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: axum::body::Body) -> Response {
+    let key = match enter(&s, peer, &headers) {
+        Ok(key) => key,
+        Err(r) => return r,
+    };
+    let access = match s.access(key.as_deref()).await {
+        Ok(a) => a,
+        Err(e) => return refuse(StatusCode::UNAUTHORIZED, e),
+    };
+    let user = match access.person() {
+        Ok(user) => user,
+        Err(e) => return refuse(StatusCode::FORBIDDEN, e),
+    };
+    if let Err(wait) = s.0.call_limit.take(key.unwrap_or_default(), 1) {
+        return refuse(StatusCode::TOO_MANY_REQUESTS, too_many(wait));
+    }
+    let Ok(body) = axum::body::to_bytes(body, LARGEST_SYNC).await else {
+        return refuse(StatusCode::PAYLOAD_TOO_LARGE, Error::new("sync.too_large", "This is too much for one sync."));
+    };
+    match s.0.kernel.sync(user, access.workspace(), body.to_vec()).await {
+        Ok(reply) => ([(header::CONTENT_TYPE, "application/octet-stream")], reply).into_response(),
+        Err(e) => refuse(if e.code == "internal" { StatusCode::INTERNAL_SERVER_ERROR } else { StatusCode::BAD_REQUEST }, e),
+    }
+}
+
 async fn one_reply(s: &Server, key: Option<&str>, r: Request) -> Option<Value> {
     let id = r.id.clone();
     let result = s.call(key, r).await;
@@ -173,12 +203,13 @@ async fn run_stream<R: Future<Output = Result<(), ()>>>(s: &Server, key: Option<
 
 async fn ws(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, ws: WebSocketUpgrade) -> Response {
     let key = match enter(&s, peer, &headers) {
-        Ok(key) => key.unwrap_or_default(),
+        Ok(key) => key,
         Err(r) => return r,
     };
-    if let Err(e) = s.access(Some(&key)).await {
+    if let Err(e) = s.access(key.as_deref()).await {
         return refuse(StatusCode::UNAUTHORIZED, e);
     }
+    let key = key.unwrap_or_default();
     ws.max_message_size(LARGEST).max_frame_size(LARGEST).on_upgrade(move |socket| connection(s, key, socket))
 }
 

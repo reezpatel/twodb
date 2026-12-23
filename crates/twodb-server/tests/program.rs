@@ -48,6 +48,7 @@ fn start_look_and_stop() {
     assert_eq!(with_file(twodb(folder.path(), port).env_remove("TWODB_DATA_DIR")), (true, "There are no users yet.\n".into()));
     assert!(!with_file(twodb(Path::new("/nowhere"), port).env("X", "")).0, "the environment wins");
     assert!(run(&["--env", "/nowhere"]).1.contains("/nowhere"));
+    assert!(run(&["restored"]).1.contains("another server"));
     // Also while the server runs.
     assert_eq!(run(&["admin", "users"]), (true, "There are no users yet.\n".into()));
 
@@ -55,6 +56,7 @@ fn start_look_and_stop() {
     assert!(server.0.wait().unwrap().success());
     assert!(log.last().unwrap().contains("stopped"));
 
+    assert_eq!(run(&["restored"]).1.split_once('.').unwrap().0, "0 workspaces");
     let types = folder.path().join("types");
     assert_eq!(run(&["types", types.to_str().unwrap()]), (true, String::new()));
     assert!(std::fs::read_to_string(types.join("kernel.ts")).unwrap().contains("\"kernel.me\""));

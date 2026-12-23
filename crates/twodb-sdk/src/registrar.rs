@@ -79,18 +79,31 @@ impl<P: Plugin + Has<capability::Db>> Registrar<P> {
     }
 
     /// Refuses changes that the table's `visible` allows. Runs after each change that is made for a
-    /// user, in the same transaction. It must only read.
+    /// user, in the same transaction: by a method, and by an app that was offline. It must only read.
     pub fn check<R, E>(&mut self, f: impl Fn(&Tx<P>, &Change<R>) -> Result<(), E> + Send + Sync + 'static)
     where
         R: Row<Contract = P::Contract>,
         E: ContractError,
     {
-        let read = |v: Option<Vec<_>>| v.map(R::from_values).transpose();
-        let check: Check = Box::new(move |tx, old, new| {
-            let change = Change { old: read(old)?, new: read(new)? };
-            f(&Tx::new(tx), &change).map_err(E::into_error)
-        });
-        self.offer.checks.push((R::info().full_name(), check));
+        self.offer.checks.push(follow(f));
+    }
+
+    /// Does more in the transaction of a change that was made for a user and is allowed, e.g. gives a
+    /// new row its number, or starts a job. An error undoes the change.
+    ///
+    /// It may write to all rows of the plugin. What it writes is not checked and does not call this again.
+    pub fn on_change<R, E>(&mut self, f: impl Fn(&Tx<P>, &Change<R>) -> Result<(), E> + Send + Sync + 'static)
+    where
+        R: Row<Contract = P::Contract>,
+        E: ContractError,
+    {
+        self.offer.changes.push(follow(f));
+    }
+
+    /// Apps with an older version of the contract than this cannot sync the plugin's tables until they
+    /// are updated. They keep their data and unsent edits. Needed before something old is removed.
+    pub fn minimum_app(&mut self, version: &'static str) {
+        self.offer.minimum_app = Some(version);
     }
 
     /// SQL that changes a table that stays on the server. New tables and columns need none. It runs
@@ -98,6 +111,15 @@ impl<P: Plugin + Has<capability::Db>> Registrar<P> {
     pub fn migration(&mut self, sql: &'static str) {
         self.offer.migrations.push(sql);
     }
+}
+
+fn follow<P: Plugin, R: Row, E: ContractError>(f: impl Fn(&Tx<P>, &Change<R>) -> Result<(), E> + Send + Sync + 'static) -> (String, Check) {
+    let read = |v: Option<Vec<_>>| v.map(R::from_values).transpose();
+    let check: Check = Box::new(move |tx, old, new| {
+        let change = Change { old: read(old)?, new: read(new)? };
+        f(&Tx::new(tx), &change).map_err(E::into_error)
+    });
+    (R::info().full_name(), check)
 }
 
 /// A request without fields may be sent as `{}`, `null` or not at all.

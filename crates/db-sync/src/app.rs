@@ -3,6 +3,7 @@
 //! In messages, tables and columns are numbers from the app's own schema. The app describes that
 //! schema once; after that it only sends a hash of the description.
 use crate::{Error, Result, Schema, wire::*};
+use std::collections::HashSet;
 
 pub(crate) struct AppTable {
     pub name: String,
@@ -25,6 +26,7 @@ pub(crate) fn describe(s: &Schema) -> Vec<u8> {
     for t in &s.tables {
         w.str(&t.name);
         w.str(&t.kind());
+        w.uint(t.versions().0);
         w.uint(t.columns.len() as u64);
         for c in &t.columns {
             w.str(&c.name);
@@ -35,7 +37,7 @@ pub(crate) fn describe(s: &Schema) -> Vec<u8> {
 }
 
 impl App {
-    pub fn read(description: &[u8], s: &Schema) -> Result<App> {
+    pub fn read(description: &[u8], s: &Schema, paused: &HashSet<String>) -> Result<App> {
         let mut r = Reader(description);
         let count = r.uint()?;
         if count > 127 {
@@ -44,13 +46,15 @@ impl App {
         let mut tables: Vec<AppTable> = vec![];
         let mut by_hub = vec![None; s.tables.len()];
         for i in 0..count as usize {
-            let (name, kind, width) = (r.str()?, r.str()?, r.uint()?);
+            let (name, kind, version, width) = (r.str()?, r.str()?, r.uint()?, r.uint()?);
             if width > 250 || tables.iter().any(|t| t.name == name) {
                 return Err(Error::Protocol("invalid schema"));
             }
             let t = s.tables.iter().position(|t| t.name == name);
             let mut fits = match t {
                 None => Err(HUB_OUTDATED),
+                Some(_) if paused.contains(name) => Err(PAUSED),
+                Some(t) if version < s.tables[t].versions().1 => Err(APP_OUTDATED),
                 Some(t) if s.tables[t].kind() != kind => Err(DIFFERENT),
                 Some(t) => Ok((t, vec![])),
             };
@@ -84,12 +88,13 @@ impl App {
         }
         // If a table that decides who has access waits, everything it gives access to waits too.
         // Otherwise the hub would refuse, and so undo, the first message of a new chat.
-        let grants = tables.iter().filter(|t| s.grants.iter().any(|g| g.tables.contains(&t.name)));
-        if let Some(reason) = grants.filter_map(|t| t.hub.as_ref().err().copied()).next() {
+        for g in &s.grants {
+            let Some(reason) = tables.iter().filter(|t| g.tables.contains(&t.name)).find_map(|t| t.hub.as_ref().err().copied()) else { continue };
             for t in &mut tables {
                 let Ok((hub, _)) = &t.hub else { continue };
                 let (hub, kind) = (*hub, s.scope_filter(&s.tables[*hub]).0);
-                if kind != "all" && kind != "user" && !s.labels.contains(&kind) {
+                let depends = kind != "all" && kind != "user" && !s.labels.contains(&kind) && g.kind.as_ref().is_none_or(|k| *k == kind);
+                if depends {
                     by_hub[hub] = None;
                     t.hub = Err(reason);
                 }

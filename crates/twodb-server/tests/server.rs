@@ -452,3 +452,63 @@ fn settings_that_are_wrong() {
         sample.lines().filter_map(|l| l.trim_start_matches("# ").split_once('=')).map(|l| l.0.to_string()).filter(|n| n.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')).collect();
     assert_eq!(*asked.borrow(), listed);
 }
+
+/// An app with the tables of `example`, over HTTP.
+async fn sync(s: &Running, key: &str, d: &mut twodb_workspace::sync::Device) -> Result<twodb_workspace::sync::Report, String> {
+    use twodb_workspace::sync::Outcome;
+    loop {
+        let (status, bytes) = post_sync(s, key, d.request().unwrap()).await;
+        if status != 200 {
+            return Err(answer(serde_json::from_slice(&bytes).unwrap()).unwrap_err());
+        }
+        if let Outcome::Done(r) = d.receive(&bytes).unwrap() {
+            return Ok(r);
+        }
+    }
+}
+async fn post_sync(s: &Running, key: &str, body: Vec<u8>) -> (u16, Vec<u8>) {
+    let r = reqwest::Client::new().post(format!("{}/sync", s.url)).body(body);
+    let r = if key.is_empty() { r } else { r.header("authorization", format!("Bearer {key}")) };
+    let r = r.send().await.unwrap();
+    (r.status().as_u16(), r.bytes().await.unwrap().to_vec())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_syncs() {
+    use twodb_contract::ContractInfo;
+    let s = start(&[]).await;
+    let open = || {
+        let tables = <common::example_api::Contract as ContractInfo>::TABLES;
+        twodb_workspace::sync::Device::open(rusqlite::Connection::open_in_memory().unwrap(), twodb_workspace::app_schema(&[("0.1.0", tables)])).unwrap()
+    };
+    let i = s.server.identity();
+    let phone = i.add_device(&s.root.account, None, "Phone", &[s.root.open]).await.unwrap().remove(0).key;
+    let (mut a, mut b) = (open(), open());
+    sync(&s, &s.key, &mut a).await.unwrap();
+    let note = twodb_contract::Id::<()>::new().to_string();
+    a.conn().execute("INSERT INTO example__note(id, user_id, text) VALUES(?1, ?2, 'offline')", [&note, &s.root.account.user().to_string()]).unwrap();
+    sync(&s, &s.key, &mut a).await.unwrap();
+    sync(&s, &phone, &mut b).await.unwrap();
+    let read = |d: &twodb_workspace::sync::Device| d.conn().query_row("SELECT text, (SELECT name FROM kernel__space) FROM example__note", [], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).unwrap();
+    assert_eq!(read(&b), ("offline".into(), "General".into()));
+
+    assert_eq!(sync(&s, &script(&s).await, &mut b).await, Err("interactive_only".into()));
+    assert_eq!(sync(&s, "", &mut b).await, Err("key.required".into()));
+    assert_eq!(post_sync(&s, &phone, b"x".to_vec()).await.0, 400);
+    let big = post_sync(&s, &phone, vec![0; (64 << 20) + 1]).await;
+    assert_eq!((big.0, answer(serde_json::from_slice(&big.1).unwrap())), (413, Err("sync.too_large".into())));
+    let mut tries = 0;
+    while post_sync(&s, &phone, b"x".to_vec()).await.0 != 429 {
+        tries += 1;
+        assert!(tries < 900, "no limit");
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    s.call(&phone, "kernel.sign_out", Value::Null).await.unwrap();
+    assert_eq!(sync(&s, &phone, &mut b).await, Err("key.revoked".into()));
+    // Another workspace of the same user has nothing of this.
+    let second = as_admin(&s, "kernel.account.create_workspace", json!({ "name": "Second" })).await.unwrap();
+    let other = i.add_device(&s.root.account, None, "Tablet", &[serde_json::from_value(second).unwrap()]).await.unwrap().remove(0).key;
+    let mut c = open();
+    sync(&s, &other, &mut c).await.unwrap();
+    assert_eq!(c.conn().query_row("SELECT count(*) FROM example__note", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+}
