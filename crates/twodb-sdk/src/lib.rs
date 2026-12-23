@@ -1,0 +1,60 @@
+#![doc = include_str!("../README.md")]
+//!
+//! ## The same plugin in one file
+//!
+//! ```
+//! # mod example_api {
+//! #     use twodb_contract::prelude::*;
+//! #     contract!("example", methods = [CreateItem]);
+//! #     #[method("example.create", public)]
+//! #     pub struct CreateItem { pub title: String }
+//! #     impl Returns for CreateItem { type Output = Item; type Error = ExampleError; }
+//! #     #[data]
+//! #     pub struct Item { pub id: Id<Item>, pub title: String }
+//! #     #[contract_error]
+//! #     pub enum ExampleError {
+//! #         /// The title is empty.
+//! #         TitleEmpty,
+//! #     }
+//! # }
+//! use example_api::*;
+//! use twodb_sdk::prelude::*;
+//!
+//! # twodb_sdk::plugin!(Example, inline = "id = 'example'\nversion = '0.1.0'\nscope.spaces = 'none'");
+//! # const _: &str = stringify!(
+//! twodb_sdk::plugin!(Example, "../plugin.toml");
+//! # );
+//!
+//! impl Plugin for Example {
+//!     fn register(r: &mut Registrar<Self>) {
+//!         r.method(create);
+//!     }
+//! }
+//!
+//! async fn create(cx: Cx<Example>, req: CreateItem) -> Result<Item, ExampleError> {
+//!     if req.title.is_empty() {
+//!         return Err(ExampleError::TitleEmpty);
+//!     }
+//!     info!(user = %cx.user()?, "new item");
+//!     Ok(Item { id: Id::new(), title: req.title })
+//! }
+//! ```
+pub mod capability;
+mod cx;
+mod plugin;
+mod registrar;
+#[doc(hidden)]
+pub mod runtime;
+
+pub use cx::Cx;
+pub use plugin::*;
+pub use registrar::Registrar;
+pub use twodb_contract::*;
+pub use twodb_macros::plugin;
+#[doc(hidden)]
+pub use tracing;
+
+pub mod prelude {
+    pub use crate::{CallError, Cx, Error, Id, Plugin, Principal, Registrar, Result, SpaceId, UserId, WorkspaceId};
+    pub use tracing::{debug, error, info, warn};
+}

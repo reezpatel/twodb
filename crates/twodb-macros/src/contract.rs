@@ -1,0 +1,160 @@
+use proc_macro2::TokenStream;
+use quote::{format_ident, quote};
+use syn::{Attribute, Error, Expr, ExprLit, Fields, Item, ItemEnum, ItemStruct, Lit, LitStr, Meta, Result, Token, parse::Parser, punctuated::Punctuated, spanned::Spanned};
+
+pub fn method(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
+    let item: ItemStruct = syn::parse2(item)?;
+    let settings = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(settings)?;
+    let mut settings = settings.into_iter();
+    let Some(Expr::Lit(ExprLit { lit: Lit::Str(name), .. })) = settings.next() else {
+        return Err(Error::new(item.ident.span(), "the method needs a name: #[method(\"example.create\")]"));
+    };
+    check_name(&name)?;
+    let (mut public, mut allow_system, mut spaces) = (false, false, quote!(None));
+    for s in settings {
+        match &s {
+            Expr::Path(p) if p.path.is_ident("public") => public = true,
+            Expr::Path(p) if p.path.is_ident("allow_system") => allow_system = true,
+            Expr::Assign(a) if matches!(&*a.left, Expr::Path(p) if p.path.is_ident("spaces")) => {
+                let kind = match &*a.right {
+                    Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) => spaces_kind(&s.value()),
+                    _ => None,
+                };
+                let kind = kind.ok_or_else(|| Error::new(a.right.span(), "use \"none\", \"single\" or \"multi\""))?;
+                spaces = quote!(Some(::twodb_contract::Spaces::#kind));
+            }
+            _ => return Err(Error::new(s.span(), "unknown setting; known are: public, allow_system, spaces = \"..\"")),
+        }
+    }
+    let ident = &item.ident;
+    Ok(quote! {
+        #[derive(Debug, Clone, ::twodb_contract::serde::Serialize, ::twodb_contract::serde::Deserialize)]
+        #[serde(crate = "::twodb_contract::serde")]
+        #item
+        impl ::twodb_contract::Method for #ident {
+            type Contract = Contract;
+            const NAME: &'static str = #name;
+            const PUBLIC: bool = #public;
+            const ALLOW_SYSTEM: bool = #allow_system;
+            const SPACES: Option<::twodb_contract::Spaces> = #spaces;
+        }
+        const _: () = {
+            ::twodb_contract::check_name(#name, <Contract as ::twodb_contract::ContractInfo>::ID);
+            ::twodb_contract::listed::<#ident>();
+        };
+    })
+}
+
+pub fn spaces_kind(s: &str) -> Option<syn::Ident> {
+    ["none", "single", "multi"].contains(&s).then(|| format_ident!("{}", camel(s)))
+}
+
+/// `kv.encrypted` -> `KvEncrypted`
+pub fn camel(s: &str) -> String {
+    let word = |w: &str| w[..1].to_uppercase() + &w[1..];
+    s.split(['.', '_', '-']).filter(|w| !w.is_empty()).map(word).collect()
+}
+
+fn check_name(name: &LitStr) -> Result<()> {
+    let value = name.value();
+    let good = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
+    if value.contains('.') && value.split('.').all(good) {
+        return Ok(());
+    }
+    Err(Error::new(name.span(), "use small letters and a dot after the plugin's id, e.g. \"example.create\""))
+}
+
+pub fn data(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
+    no_settings(settings)?;
+    let item: Item = syn::parse2(item)?;
+    if !matches!(item, Item::Struct(_) | Item::Enum(_)) {
+        return Err(Error::new(item.span(), "#[data] is for structs and enums"));
+    }
+    Ok(quote! {
+        #[derive(Debug, Clone, PartialEq, ::twodb_contract::serde::Serialize, ::twodb_contract::serde::Deserialize)]
+        #[serde(crate = "::twodb_contract::serde")]
+        #item
+    })
+}
+
+fn no_settings(settings: TokenStream) -> Result<()> {
+    if settings.is_empty() { Ok(()) } else { Err(Error::new(settings.span(), "this has no settings")) }
+}
+
+pub fn error(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
+    no_settings(settings)?;
+    let mut item: ItemEnum = syn::parse2(item)?;
+    let ident = item.ident.clone();
+    let (mut messages, mut errors) = (vec![], vec![]);
+    for v in &item.variants {
+        let name = &v.ident;
+        if name == "Other" {
+            return Err(Error::new(name.span(), "`Other` is added automatically"));
+        }
+        let message = comment(&v.attrs).ok_or_else(|| Error::new(name.span(), "add a comment (///); callers see it as the message"))?;
+        let code = snake(&name.to_string());
+        let (fields, data) = match &v.fields {
+            Fields::Unit => (quote!(), quote!(None)),
+            Fields::Named(f) => {
+                let names: Vec<_> = f.named.iter().map(|f| &f.ident).collect();
+                let keys = names.iter().map(|n| n.as_ref().expect("named").to_string());
+                (quote!({ #(#names),* }), quote!(Some(::twodb_contract::serde_json::json!({ #(#keys: #names),* }))))
+            }
+            Fields::Unnamed(f) => return Err(Error::new(f.span(), "give the fields names; callers get them as data")),
+        };
+        messages.push(quote!(Self::#name { .. } => #message));
+        errors.push(quote!(Self::#name #fields => {
+            let code = format!("{}.{}", <Contract as ::twodb_contract::ContractInfo>::ID, #code);
+            ::twodb_contract::Error { data: #data, ..::twodb_contract::Error::new(code, #message) }
+        }));
+    }
+    item.variants.push(syn::parse_quote! {
+        /// Everything else, such as an error of another plugin.
+        Other(::twodb_contract::Error)
+    });
+    Ok(quote! {
+        #[derive(Debug, Clone, PartialEq)]
+        #item
+        impl ::twodb_contract::ContractError for #ident {
+            fn into_error(self) -> ::twodb_contract::Error {
+                match self { #(#errors,)* Self::Other(e) => e }
+            }
+        }
+        impl ::std::fmt::Display for #ident {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter) -> ::std::fmt::Result {
+                f.write_str(match self { #(#messages,)* Self::Other(e) => return e.fmt(f) })
+            }
+        }
+        impl ::std::error::Error for #ident {}
+        impl From<::twodb_contract::Error> for #ident {
+            fn from(e: ::twodb_contract::Error) -> Self { Self::Other(e) }
+        }
+        impl<E: ::twodb_contract::ContractError> From<::twodb_contract::CallError<E>> for #ident {
+            fn from(e: ::twodb_contract::CallError<E>) -> Self { Self::Other(e.into()) }
+        }
+    })
+}
+
+fn comment(attrs: &[Attribute]) -> Option<String> {
+    let lines = attrs.iter().filter_map(|a| match &a.meta {
+        Meta::NameValue(m) if m.path.is_ident("doc") => match &m.value {
+            Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) => Some(s.value().trim().to_string()),
+            _ => None,
+        },
+        _ => None,
+    });
+    let text = lines.collect::<Vec<_>>().join(" ").trim().to_string();
+    (!text.is_empty()).then_some(text)
+}
+
+/// `TitleEmpty` -> `title_empty`
+fn snake(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        if c.is_uppercase() && !out.is_empty() {
+            out.push('_');
+        }
+        out.extend(c.to_lowercase());
+    }
+    out
+}

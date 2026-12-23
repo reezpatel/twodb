@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/wrong/ids_mixed_up.rs:6:10
+  |
+6 |     open(user);
+  |     ---- ^^^^ expected `Id<Space>`, found `Id<User>`
+  |     |
+  |     arguments to this function are incorrect
+  |
+  = note: expected struct `Id<twodb_contract::Space>`
+             found struct `Id<twodb_contract::User>`
+note: function defined here
+ --> tests/wrong/ids_mixed_up.rs:3:4
+  |
+3 | fn open(_: SpaceId) {}
+  |    ^^^^ ----------

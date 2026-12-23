@@ -1,0 +1,11 @@
+[package]
+name = "twodb-sdk-test"
+description = "Runs plugins inside a test, without a server"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+serde_json.workspace = true
+twodb-kernel.workspace = true
+twodb-sdk.workspace = true

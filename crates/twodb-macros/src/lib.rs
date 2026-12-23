@@ -1,0 +1,40 @@
+#![doc = include_str!("../README.md")]
+mod contract;
+mod manifest;
+mod plugin;
+
+use proc_macro::TokenStream;
+
+/// Makes a struct a request: `#[method("example.create", public)]`.
+///
+/// | Setting | Meaning |
+/// |---|---|
+/// | `public` | Apps, scripts and API keys can call it too |
+/// | `allow_system` | It can be called when there is no user |
+/// | `spaces = "none"` | Overrides the plugin's setting: `none`, `single` or `multi` |
+#[proc_macro_attribute]
+pub fn method(settings: TokenStream, item: TokenStream) -> TokenStream {
+    contract::method(settings.into(), item.into()).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// For types that are part of a request or reply.
+#[proc_macro_attribute]
+pub fn data(settings: TokenStream, item: TokenStream) -> TokenStream {
+    contract::data(settings.into(), item.into()).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// Makes an enum the error type of a contract. Each variant needs a comment; callers see it as
+/// the message. A variant `Other` is added for everything else, so `?` works on any call.
+#[proc_macro_attribute]
+pub fn contract_error(settings: TokenStream, item: TokenStream) -> TokenStream {
+    contract::error(settings.into(), item.into()).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// Creates the plugin's type from its manifest: `plugin!(Example, "../plugin.toml");`
+///
+/// The path starts at the folder of the crate. In tests the manifest can be written in place:
+/// `plugin!(Example, inline = "id = \"example\"");`
+#[proc_macro]
+pub fn plugin(input: TokenStream) -> TokenStream {
+    plugin::plugin(input.into()).unwrap_or_else(syn::Error::into_compile_error).into()
+}

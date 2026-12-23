@@ -1,0 +1,9 @@
+//! One type per capability of the manifest. `plugin!` implements [`Has`](crate::Has) for those
+//! that are declared. The list with their names is in `twodb-macros/src/manifest.rs`.
+macro_rules! capabilities {
+    ($($name:ident)*) => { $(#[derive(Debug)] pub struct $name;)* };
+}
+capabilities! {
+    Blob BlobBucket Bus Db Domains FsMount FsWorkdir HttpApi HttpFetch HttpInbound HttpPublic
+    Kv KvEncrypted KvServer Push Queue Realtime Rtc SandboxWorker Scheduler Workers
+}

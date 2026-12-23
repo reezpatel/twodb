@@ -1,0 +1,5 @@
+error: plugin manifest: the desktop app does not have the capability "push", but `hosts` lists "desktop"
+ --> tests/wrong/capability_not_on_host.rs:1:37
+  |
+1 | ...nline = "id = 'second'\nversion = '0.1.0'\nhosts = ['server', 'desktop']\ncapabilities = ['push']\nscope.spaces = 'none'");
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

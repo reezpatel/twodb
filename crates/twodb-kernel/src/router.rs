@@ -1,0 +1,121 @@
+//! Finds the method, checks the call and runs it.
+use futures_util::{FutureExt, future::BoxFuture};
+use serde_json::Value;
+use std::{any::Any, collections::HashMap, panic::AssertUnwindSafe, sync::Arc, time::Duration};
+use tracing::Instrument;
+use twodb_sdk::{
+    ApiKeyId, CallError, Error, Id, Method, MethodInfo, Principal, Scope, SpaceId, Spaces, UserId, WorkspaceId,
+    runtime::{Boxed, Context, Failure, Handler, Host, open},
+};
+
+/// Plugins that call each other in a circle are stopped here.
+const MAX_DEPTH: u32 = 32;
+
+pub(crate) struct Entry {
+    pub plugin: &'static str,
+    pub spaces: Spaces,
+    pub handler: Handler,
+}
+
+/// The running plugins. A copy is cheap and shares them.
+#[derive(Clone)]
+pub struct Kernel {
+    methods: Arc<HashMap<&'static str, Entry>>,
+    time_limit: Duration,
+}
+
+/// Who a call from outside comes from. There is no way to call without a user.
+#[derive(Debug, Clone)]
+pub enum SignedIn {
+    User(UserId),
+    ApiKey { key: ApiKeyId, user: UserId },
+}
+
+/// The sign-in must be checked before this is made.
+#[derive(Debug, Clone)]
+pub struct OutsideCall<'a> {
+    pub signed_in: SignedIn,
+    pub workspace: WorkspaceId,
+    pub spaces: Vec<SpaceId>,
+    pub method: &'a str,
+    pub params: Value,
+}
+
+impl Kernel {
+    pub(crate) fn new(methods: HashMap<&'static str, Entry>, time_limit: Duration) -> Self {
+        Kernel { methods: Arc::new(methods), time_limit }
+    }
+
+    /// For apps, scripts and API keys. If the returned future is dropped, the work stops.
+    pub async fn call_from_outside(&self, call: OutsideCall<'_>) -> Result<Value, Error> {
+        let (caller, user) = match call.signed_in {
+            SignedIn::User(user) => (Principal::User(user), user),
+            SignedIn::ApiKey { key, user } => (Principal::ApiKey { key, user }, user),
+        };
+        // The same answer for internal methods, so nobody can find out which ones exist.
+        let entry = self.methods.get(call.method).filter(|e| e.handler.info.public);
+        let entry = entry.ok_or_else(|| Error::new("method_not_found", format!("There is no method {:?}.", call.method)))?;
+        let request = (entry.handler.request_from_json)(call.params)?;
+        let scope = Scope { workspace: call.workspace, user: Some(user), spaces: call.spaces, trace: Id::new() };
+        let (trace, name) = (scope.trace, entry.handler.info.name);
+        let reply = self.call(name, request, self.context(caller, scope));
+        let result = match tokio::time::timeout(self.time_limit, reply).await {
+            Ok(Ok(reply)) => (entry.handler.reply_to_json)(reply),
+            Ok(Err(Failure::Method(e))) => Err((entry.handler.error)(e)),
+            Ok(Err(Failure::Other(e))) => Err(e),
+            Err(_) => Err(Error::new("timeout", "This took too long.")),
+        };
+        result.map_err(|e| {
+            if let Some(detail) = &e.detail {
+                tracing::error!(%trace, method = name, code = %e.code, detail, "call failed");
+            }
+            Error { detail: None, ..e }
+        })
+    }
+
+    /// For work the server starts itself. It also reaches internal methods.
+    pub async fn call_inside<M: Method>(&self, scope: Scope, request: M) -> Result<M::Output, CallError<M::Error>> {
+        Ok(open(self.call(M::NAME, Box::new(request), self.context(Principal::System, scope)).await?))
+    }
+
+    fn context(&self, caller: Principal, scope: Scope) -> Context {
+        Context { host: Arc::new(self.clone()), caller, scope, depth: 0 }
+    }
+}
+
+impl Host for Kernel {
+    fn call(&self, method: &'static str, request: Boxed, context: Context) -> BoxFuture<'static, Result<Boxed, Failure>> {
+        let methods = self.methods.clone();
+        let work = async move {
+            let missing = || Error::new("method_not_found", format!("There is no method {method:?}."));
+            let entry = methods.get(method).ok_or_else(missing).map_err(Failure::Other)?;
+            check(&entry.handler.info, entry.spaces, &context).map_err(Failure::Other)?;
+            let span = tracing::info_span!("call", method, plugin = entry.plugin, trace = %context.scope.trace);
+            // A crash in one plugin must not take down the others.
+            let run = AssertUnwindSafe(async { (entry.handler.run)(context, request).await }).catch_unwind();
+            match run.instrument(span).await {
+                Ok(result) => result,
+                Err(panic) => Err(Failure::Other(Error::internal(format!("{method} crashed: {}", text(&*panic))))),
+            }
+        };
+        work.boxed()
+    }
+}
+
+fn check(info: &MethodInfo, spaces: Spaces, context: &Context) -> Result<(), Error> {
+    if context.depth >= MAX_DEPTH {
+        return Err(Error::internal(format!("{} was called through {MAX_DEPTH} other calls; do plugins call each other in a circle?", info.name)));
+    }
+    if context.scope.user.is_none() && !info.allow_system {
+        return Err(Error::new("user_required", "This needs a signed-in user."));
+    }
+    match (spaces, context.scope.spaces.len()) {
+        (Spaces::Single | Spaces::Multi, 0) => Err(Error::new("scope.space_required", "Select a space first.")),
+        (Spaces::Single, 2..) => Err(Error::new("scope.single_space_only", "Select only one space.")),
+        _ => Ok(()),
+    }
+}
+
+fn text(panic: &(dyn Any + Send)) -> &str {
+    panic.downcast_ref::<String>().map(String::as_str).or_else(|| panic.downcast_ref::<&str>().copied()).unwrap_or("no message")
+}

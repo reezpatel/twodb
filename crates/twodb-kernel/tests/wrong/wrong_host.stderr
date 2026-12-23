@@ -1,0 +1,22 @@
+error[E0277]: the plugin `Second` does not run on `Server`
+  --> tests/wrong/wrong_host.rs:13:53
+   |
+13 |     let _ = twodb_kernel::Kernel::server().plugin::<Second>();
+   |                                            ------   ^^^^^^ unsatisfied trait bound
+   |                                            |
+   |                                            required by a bound introduced by this call
+   |
+   = note: `hosts` in its plugin.toml says where it can run
+help: the trait `RunsOn<Server>` is not implemented for `Second`
+      but trait `RunsOn<Desktop>` is implemented for it
+  --> tests/wrong/wrong_host.rs:6:1
+   |
+ 6 | twodb_sdk::plugin!(Second, inline = "id = 'second'\nversion = '0.1.0'\nhosts = ['desktop']\nscope.spaces = 'none'");
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `Desktop`, found `Server`
+note: required by a bound in `twodb_kernel::Builder::<H>::plugin`
+  --> src/registry.rs
+   |
+   |     pub fn plugin<P: Plugin + RunsOn<H>>(mut self) -> Self {
+   |                               ^^^^^^^^^ required by this bound in `Builder::<H>::plugin`
+   = note: this error originates in the macro `twodb_sdk::plugin` (in Nightly builds, run with -Z macro-backtrace for more info)

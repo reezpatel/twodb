@@ -1,0 +1,58 @@
+use crate::{
+    CallError, Error, Method, PluginInfo, Principal, Requires, Result, Scope, SpaceId, UserId,
+    runtime::{Context, open},
+};
+use std::marker::PhantomData;
+
+/// Everything plugin `P` can use while it answers one call.
+pub struct Cx<P> {
+    context: Context,
+    plugin: PhantomData<P>,
+}
+
+impl<P> Clone for Cx<P> {
+    fn clone(&self) -> Self {
+        Cx { context: self.context.clone(), plugin: PhantomData }
+    }
+}
+
+impl<P: PluginInfo> Cx<P> {
+    #[doc(hidden)]
+    pub fn new(context: Context) -> Self {
+        Cx { context, plugin: PhantomData }
+    }
+
+    /// The user this work is done for, also when another plugin made the call.
+    /// An error if the server started the work by itself.
+    pub fn user(&self) -> Result<UserId> {
+        self.context.scope.user.ok_or_else(|| Error::new("user_required", "This needs a signed-in user."))
+    }
+    /// Who made this call: the user, an API key, or another plugin.
+    pub fn caller(&self) -> &Principal {
+        &self.context.caller
+    }
+    pub fn scope(&self) -> &Scope {
+        &self.context.scope
+    }
+
+    /// The same context with fewer spaces, e.g. to call a method that takes only one.
+    pub fn in_spaces(&self, spaces: &[SpaceId]) -> Result<Self> {
+        if spaces.iter().any(|s| !self.context.scope.spaces.contains(s)) {
+            return Err(Error::new("scope.space_not_selected", "The user did not select this space."));
+        }
+        let mut cx = self.clone();
+        cx.context.scope.spaces = spaces.to_vec();
+        Ok(cx)
+    }
+
+    /// Calls a method of this plugin, or of one listed in `requires`.
+    pub async fn call<M>(&self, request: M) -> Result<M::Output, CallError<M::Error>>
+    where
+        M: Method,
+        P: Requires<M::Contract>,
+    {
+        let context = Context { caller: Principal::Plugin(P::MANIFEST.id), depth: self.context.depth + 1, ..self.context.clone() };
+        let reply = self.context.host.call(M::NAME, Box::new(request), context);
+        Ok(open(reply.await?))
+    }
+}

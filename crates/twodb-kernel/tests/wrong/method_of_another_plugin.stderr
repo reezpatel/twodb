@@ -1,0 +1,31 @@
+error[E0271]: type mismatch resolving `<CountItems as Method>::Contract == Contract`
+  --> tests/wrong/method_of_another_plugin.rs:10:11
+   |
+10 |         r.method(count);
+   |           ^^^^^^ type mismatch resolving `<CountItems as Method>::Contract == Contract`
+   |
+note: expected this to be `contracts::second_api::Contract`
+  --> tests/wrong/../common/contracts.rs
+   |
+   |     #[method("example.count")]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: `contracts::example_api::Contract` and `contracts::second_api::Contract` have similar names, but are actually distinct types
+note: `contracts::example_api::Contract` is defined in module `crate::contracts::example_api` of the current crate
+  --> tests/wrong/../common/contracts.rs
+   |
+   |     contract!("example", methods = [CreateItem, CountItems, Cleanup, WhoCalls, Crash, Slow, Loop, OneSpace]);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: `contracts::second_api::Contract` is defined in module `crate::contracts::second_api` of the current crate
+  --> tests/wrong/../common/contracts.rs
+   |
+   |     contract!("second", methods = [Import, AskWho, EachSpace]);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `twodb_sdk::Registrar::<P>::method`
+  --> $WORKSPACE/crates/twodb-sdk/src/registrar.rs
+   |
+   |     pub fn method<M, F, R>(&mut self, f: F)
+   |            ------ required by a bound in this associated function
+   |     where
+   |         M: Method<Contract = P::Contract>,
+   |                   ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Registrar::<P>::method`
+   = note: this error originates in the attribute macro `method` which comes from the expansion of the macro `contract` (in Nightly builds, run with -Z macro-backtrace for more info)

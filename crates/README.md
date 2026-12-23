@@ -1,0 +1,51 @@
+# Crates
+
+The framework of TwoDB: a self-hosted server that runs plugins. Each workspace has its own SQLite file. Apps keep a part of the data on the device and work offline.
+
+| Crate | What it does | Used by |
+|---|---|---|
+| [twodb-contract](twodb-contract/README.md) | Describes what a plugin offers: methods, ids, errors | Contracts, apps |
+| [twodb-sdk](twodb-sdk/README.md) | Everything a plugin needs to do its work | Plugins |
+| [twodb-sdk-test](twodb-sdk-test/README.md) | Runs plugins inside a test | Plugin tests |
+| [twodb-kernel](twodb-kernel/README.md) | Runs the plugins and passes calls between them | Server, desktop app |
+| [twodb-macros](twodb-macros/README.md) | The macros of the contract and SDK crates | Not used directly |
+| [db-sync](db-sync/README.md) | Offline sync for SQLite | Server, apps |
+
+## Who depends on whom
+
+```text
+contract of a plugin ─► twodb-contract ─► twodb-macros
+plugin ─► twodb-sdk ─► twodb-contract
+server ─► twodb-kernel ─► twodb-sdk
+test   ─► twodb-sdk-test ─► twodb-kernel
+```
+
+A plugin never depends on the kernel or on another plugin, only on contracts. `db-sync` knows nothing about plugins.
+
+## Where a plugin lives
+
+```text
+contracts/<id>-api/   crate <id>-api: what others may see; types only
+plugins/<id>/
+  plugin.toml         the manifest
+  server/             crate <id>: the plugin itself
+  core/               crate <id>-core, optional: logic that also works without the kernel
+  ui/                 optional: its screens
+```
+
+- A contract depends on `twodb-contract` only. `core` depends on neither the kernel, the contract nor `server`.
+- Contracts are separate crates, so two plugins can call each other without depending on each other in a circle.
+- Code used by several plugins belongs in `crates/`.
+
+## Fixed rules
+
+- **Rust only.** All plugins are compiled into the program that runs them. A plugin may start a helper program, but that is not a plugin.
+- **Plugins are global.** Every plugin is available in every workspace. Only its data is separate per workspace.
+- **Plugins trust each other** within one server. The compile-time checks prevent mistakes; they do not stop a harmful plugin.
+- **No sample plugins.** Tests define the small plugins they need themselves.
+
+## Tests
+
+```sh
+cargo test --workspace
+```

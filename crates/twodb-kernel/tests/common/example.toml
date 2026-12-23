@@ -1,0 +1,10 @@
+id = "example"
+version = "0.1.0"
+hosts = ["server"]
+capabilities = ["db", "kv.encrypted"]
+
+[scope]
+spaces = "multi"
+
+[ui]
+bundle = "ui/dist/index.js"

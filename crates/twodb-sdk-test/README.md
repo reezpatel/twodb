@@ -1,0 +1,28 @@
+# twodb-sdk-test
+
+Runs plugins inside a test, without a server.
+
+```rust,ignore
+#[tokio::test]
+async fn creates_an_item() {
+    let t = TestKernel::start(|k| k.plugin::<Example>());
+    let asha = t.as_user("asha").in_space("work");
+
+    let item = asha.call(CreateItem { title: "Hi".into() }).await.unwrap();
+    assert_eq!(item.title, "Hi");
+
+    let e = asha.call(CreateItem { title: String::new() }).await.unwrap_err();
+    assert_eq!(e.code, "example.title_empty");
+}
+```
+
+| Call as | How |
+|---|---|
+| An app: through JSON, public methods only | `t.as_user("asha")` |
+| With selected spaces | `.in_space("work")`; repeat it for several |
+| From inside the server, to reach internal methods | `t.as_user("asha").inside()` |
+| The server's own work, without a user | `t.as_system()` |
+
+- `start` fails the test if the plugins do not fit together. Add every plugin that is required.
+- The same name always gives the same id: `user("asha")`, `space("work")`.
+- `t.kernel()` gives the kernel itself, e.g. to send raw JSON.

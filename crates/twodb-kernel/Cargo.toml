@@ -1,0 +1,20 @@
+[package]
+name = "twodb-kernel"
+description = "Runs the plugins and passes calls between them"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+futures-util.workspace = true
+semver.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["time"] }
+tracing.workspace = true
+twodb-sdk.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
+trybuild = "1"
+twodb-contract.workspace = true
+twodb-sdk-test.workspace = true

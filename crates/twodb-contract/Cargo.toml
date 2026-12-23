@@ -1,0 +1,13 @@
+[package]
+name = "twodb-contract"
+description = "Describes what a plugin offers: methods, ids, errors"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+getrandom = "0.3"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+twodb-macros.workspace = true

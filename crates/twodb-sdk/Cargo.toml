@@ -1,0 +1,13 @@
+[package]
+name = "twodb-sdk"
+description = "Everything a plugin needs to do its work"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+futures-util.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+twodb-contract.workspace = true
+twodb-macros.workspace = true
