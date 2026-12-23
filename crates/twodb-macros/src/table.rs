@@ -61,6 +61,7 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
             id: #id,
             merge: ::twodb_contract::Merge::#merge,
             index: #index,
+            file: <#ty as ::twodb_contract::ColumnValue>::FILE,
         }));
         names.push(name);
         types.push(ty);

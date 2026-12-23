@@ -6,6 +6,7 @@ version.workspace = true
 publish = false
 
 [dependencies]
+futures-util.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 twodb-kernel.workspace = true

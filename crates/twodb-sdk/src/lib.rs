@@ -43,6 +43,7 @@ pub mod capability;
 mod cx;
 #[doc(hidden)]
 pub mod db;
+mod files;
 mod kv;
 mod plugin;
 mod registrar;
@@ -51,6 +52,7 @@ pub mod runtime;
 
 pub use cx::Cx;
 pub use db::{Change, Db, Tx};
+pub use files::Files;
 pub use kv::{EncryptedKv, Kv, Secret, TxEncryptedKv, TxKv};
 pub use plugin::*;
 pub use registrar::Registrar;
@@ -60,6 +62,6 @@ pub use twodb_macros::plugin;
 pub use tracing;
 
 pub mod prelude {
-    pub use crate::{CallError, Change, Cx, Error, Id, Json, Plugin, Principal, Registrar, Result, Row, Secret, SpaceId, Tx, UserId, WorkspaceId, table};
+    pub use crate::{CallError, Change, Cx, Error, FileId, Id, Json, Plugin, Principal, Registrar, Result, Row, Secret, SpaceId, Tx, UploadLink, UserId, WorkspaceId, table};
     pub use tracing::{debug, error, info, warn};
 }

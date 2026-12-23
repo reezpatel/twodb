@@ -69,11 +69,15 @@ fn is_member(c: &Connection, user: UserId) -> Result<bool> {
 fn need_member(c: &Connection, user: UserId) -> Result<()> {
     if is_member(c, user)? { Ok(()) } else { Err(Error::new("member.not_found", "This user is not a member.")) }
 }
-fn need_owner(c: &Connection, user: UserId) -> Result<()> {
+pub(crate) fn need_owner(c: &Connection, user: UserId) -> Result<()> {
     if read_info(c)?.owner == user { Ok(()) } else { Err(Error::new("forbidden", "Only the owner of the workspace can do this.")) }
 }
 fn space_not_found() -> Error {
     Error::new("scope.space_not_found", "There is no such space.")
+}
+pub(crate) fn need_space(c: &Connection, space: SpaceId) -> Result<()> {
+    let found = c.query_row("SELECT 1 FROM kernel__space WHERE id = ?1", [space.to_string()], |_| Ok(())).optional().map_err(Error::internal)?;
+    found.ok_or_else(space_not_found)
 }
 /// Two spaces with the same name could not be told apart. `except` is the space being renamed.
 fn need_free_name(c: &Connection, name: &str, except: Option<SpaceId>) -> Result<()> {

@@ -3,6 +3,7 @@ mod files;
 mod people;
 mod secrets;
 mod tables;
+pub mod upkeep;
 
 pub use files::{Workspace, Workspaces};
 pub use people::{Info, Member, SpaceInfo};

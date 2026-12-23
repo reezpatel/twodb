@@ -1,8 +1,8 @@
 //! Collects the plugins and checks that they fit together.
 use crate::{Kernel, router::Entry};
 use semver::{Version, VersionReq};
-use std::{collections::HashMap, fmt, marker::PhantomData, path::Path, time::Duration};
-use twodb_sdk::{ContractInfo, Manifest, MethodInfo, Plugin, PluginInfo, Registrar, RunsOn, host, TableInfo, Visible, runtime::{Check, Offer}};
+use std::{collections::HashMap, fmt, marker::PhantomData, path::Path, sync::Arc, time::Duration};
+use twodb_sdk::{ContractInfo, Manifest, MethodInfo, Plugin, PluginInfo, Registrar, RunsOn, host, TableInfo, Visible, runtime::{Check, FileLimits, Offer, Storage}};
 use twodb_workspace::{Keys, MasterKey, Tables, Workspaces};
 
 struct Added {
@@ -19,6 +19,8 @@ pub struct Builder<H> {
     plugins: Vec<Added>,
     time_limit: Duration,
     keys: Keys,
+    storage: Option<Arc<dyn Storage>>,
+    file_limits: FileLimits,
     host: PhantomData<H>,
 }
 
@@ -44,7 +46,14 @@ impl Kernel {
 
 impl<H> Builder<H> {
     fn new() -> Self {
-        Builder { plugins: vec![], time_limit: Duration::from_secs(60), keys: Keys::default(), host: PhantomData }
+        Builder {
+            plugins: vec![],
+            time_limit: Duration::from_secs(60),
+            keys: Keys::default(),
+            storage: None,
+            file_limits: FileLimits { one_file: 2 << 30, workspace: None },
+            host: PhantomData,
+        }
     }
 
     pub fn plugin<P: Plugin + RunsOn<H>>(mut self) -> Self {
@@ -77,6 +86,17 @@ impl<H> Builder<H> {
         self
     }
 
+    /// Where files are kept, usually `twodb_files::S3`. Needed if a plugin uses `blob`.
+    pub fn files(mut self, storage: impl Storage + 'static) -> Self {
+        self.storage = Some(Arc::new(storage));
+        self
+    }
+    /// By default 2 GB per file, and no limit for all files of a workspace together.
+    pub fn file_limits(mut self, limits: FileLimits) -> Self {
+        self.file_limits = limits;
+        self
+    }
+
     /// `folder` holds the database files of all workspaces.
     pub fn start(self, folder: impl AsRef<Path>) -> Result<Kernel, StartError> {
         let mut problems = vec![];
@@ -96,6 +116,9 @@ impl<H> Builder<H> {
             }
             if p.manifest.capabilities.contains(&"kv.encrypted") && self.keys.current.is_none() {
                 problems.push(format!("{id} uses kv.encrypted, which needs a master key"));
+            }
+            if p.manifest.capabilities.contains(&"blob") && self.storage.is_none() {
+                problems.push(format!("{id} uses blob, which needs a file storage"));
             }
             for m in p.methods.iter().filter(|m| !p.offer.handlers.iter().any(|h| h.info.name == m.name)) {
                 problems.push(format!("{} is in the contract, but {id} does not register it", m.name));
@@ -127,7 +150,14 @@ impl<H> Builder<H> {
         }
         let folder = folder.as_ref();
         let workspaces = Workspaces::open(folder, tables, self.keys).map_err(|e| StartError(vec![format!("{}: {e}", folder.display())]))?;
-        Ok(Kernel::new(entries, checks, workspaces, self.time_limit))
+        Ok(Kernel {
+            methods: Arc::new(entries),
+            checks: Arc::new(checks),
+            workspaces,
+            storage: self.storage,
+            file_limits: self.file_limits,
+            time_limit: self.time_limit,
+        })
     }
 }
 

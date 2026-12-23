@@ -110,7 +110,7 @@ pub struct RawTx<'a> {
     pub(crate) unfiltered: bool,
 }
 
-fn not_found() -> Error {
+pub(crate) fn not_found() -> Error {
     Error::new("not_found", "There is no such entry.")
 }
 
@@ -205,7 +205,7 @@ pub(crate) fn one<T>(db: &Connection, sql: &str, values: impl rusqlite::Params, 
     let mut q = db.prepare_cached(sql).map_err(Error::internal)?;
     q.query_row(values, f).optional().map_err(Error::internal)
 }
-fn to_sql(v: &Value) -> types::Value {
+pub(crate) fn to_sql(v: &Value) -> types::Value {
     match v {
         Value::Null => types::Value::Null,
         Value::Integer(n) => types::Value::Integer(*n),
@@ -311,7 +311,7 @@ impl RawTx<'_> {
         rows.collect::<rusqlite::Result<_>>().map_err(Error::internal)
     }
 
-    fn get(&self, t: &TableInfo, id: &[Value]) -> Result<Option<Vec<Value>>> {
+    pub(crate) fn get(&self, t: &TableInfo, id: &[Value]) -> Result<Option<Vec<Value>>> {
         let (mut sql, mut values) = (format!("SELECT {} FROM {} r WHERE {} AND ", columns(t), t.full_name(), ids(t, "r.")), id.to_vec());
         self.visible(t, &mut sql, &mut values)?;
         self.one(&sql, &values, |r| row_values(r, t.columns.len()))
@@ -326,7 +326,7 @@ impl RawTx<'_> {
         result
     }
 
-    fn check(&self, t: &TableInfo, old: Option<&Vec<Value>>, new: Option<&Vec<Value>>) -> Result<()> {
+    pub(crate) fn check(&self, t: &TableInfo, old: Option<&Vec<Value>>, new: Option<&Vec<Value>>) -> Result<()> {
         if !self.unfiltered {
             for check in self.context.host.checks(&t.full_name()) {
                 check(self, old.cloned(), new.cloned())?;
@@ -344,6 +344,7 @@ impl RawTx<'_> {
         self.or_undo(|| {
             let names: Vec<_> = t.columns.iter().map(|c| c.name).collect();
             self.run(&format!("INSERT INTO {name}({}) VALUES({})", names.join(", "), vec!["?"; row.len()].join(", ")), &row)?;
+            self.check_files(t, &id)?;
             if !self.unfiltered {
                 let (mut sql, mut values) = (format!("SELECT 1 FROM {name} r WHERE {} AND ", ids(t, "r.")), id.clone());
                 self.for_user(&t.first_member_sql().unwrap_or_else(|| t.visible_sql("r")), &mut sql, &mut values)?;
@@ -371,6 +372,7 @@ impl RawTx<'_> {
             let set: Vec<_> = changed.iter().map(|i| format!("{} = ?", t.columns[*i].name)).collect();
             let values: Vec<_> = changed.iter().map(|i| new[*i].clone()).chain(id.iter().cloned()).collect();
             self.run(&format!("UPDATE {} SET {} WHERE {}", t.full_name(), set.join(", "), ids(t, "")), &values)?;
+            self.check_files(t, id)?;
             // Nobody can give a row away.
             if self.get(t, id)?.is_none() {
                 return Err(Error::new("forbidden", "You may not change this entry like this."));

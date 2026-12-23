@@ -43,7 +43,7 @@ home.check(Some(asha), &[work], true).await?; // may she use this space?
 | Action | Who |
 |---|---|
 | Rename the workspace, hand it over | Owner |
-| Create or rename a space | Owner |
+| Create, rename or delete a space | Owner |
 | Remove a member | Owner |
 | Add a member | Every member |
 | Leave | Every member; the owner must hand over first |
@@ -54,9 +54,28 @@ home.check(Some(asha), &[work], true).await?; // may she use this space?
 - `delete` does not ask who wants it. The caller must check that.
 - Strangers get `workspace.not_found`, as if the workspace did not exist.
 
+## Deleting a space
+
+`delete_space` also deletes what is in the space. There is no trash; only a backup brings it back. `delete_space_preview` says before how much that is, per table.
+
+| Row | What happens |
+|---|---|
+| Only in this space | Deleted, with its children and files |
+| Also in another space | Stays, and only loses this space |
+| In a table without spaces | Nothing |
+
+- The space is gone at once, its rows in steps of 200. If the server stops, `finish_deleting` goes on; the kernel calls it in its clean-up.
+- Private rows of other members are deleted too. They are counted in the preview.
+- The checks of plugins cannot stop it.
+- The last space cannot be deleted.
+
+**Not built yet:** telling plugins before a space is deleted, so they can clean up what is not in a table, such as tokens in a key-value store. Also, a row an app creates offline in a space that was deleted meanwhile is kept without a space; only `all_spaces()` shows it.
+
 ## The kernel's tables
 
 `kernel__workspace`, `kernel__member` and `kernel__space` are synced, so apps have them offline. Edits from devices are always refused.
+
+Not synced: `_kernel_migration`, `_kernel_kv` (key-value stores), `_kernel_file` (which file belongs to which row) and `_kernel_deleting`. Triggers keep `_kernel_file` up to date, so it does not matter who changes a row.
 
 ## Tables of plugins
 

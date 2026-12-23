@@ -126,8 +126,9 @@ error[E0277]: `Duration` cannot be a column
 41 |     size: std::time::Duration,
    |           ^^^^^^^^^^^^^^^^^^^ the trait `ColumnValue` is not implemented for `Duration`
    |
-   = note: possible are String, bool, i64, i32, u32, f64, Vec<u8>, Id<..>, Option of these, and Json<..> for your own #[data] types
+   = note: possible are String, bool, i64, i32, u32, f64, Vec<u8>, Id<..>, FileId, Option of these, and Json<..> for your own #[data] types
    = help: the following other types implement trait `ColumnValue`:
+             FileId
              Json<T>
              Vec<u8>
              bool
@@ -135,7 +136,6 @@ error[E0277]: `Duration` cannot be a column
              i32
              i64
              std::option::Option<T>
-             std::string::String
            and $N others
 
 error[E0277]: `Duration` cannot be a column
@@ -144,8 +144,9 @@ error[E0277]: `Duration` cannot be a column
 38 | #[table(visible = "workspace")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `ColumnValue` is not implemented for `Duration`
    |
-   = note: possible are String, bool, i64, i32, u32, f64, Vec<u8>, Id<..>, Option of these, and Json<..> for your own #[data] types
+   = note: possible are String, bool, i64, i32, u32, f64, Vec<u8>, Id<..>, FileId, Option of these, and Json<..> for your own #[data] types
    = help: the following other types implement trait `ColumnValue`:
+             FileId
              Json<T>
              Vec<u8>
              bool
@@ -153,6 +154,5 @@ error[E0277]: `Duration` cannot be a column
              i32
              i64
              std::option::Option<T>
-             std::string::String
            and $N others
    = note: this error originates in the attribute macro `table` (in Nightly builds, run with -Z macro-backtrace for more info)

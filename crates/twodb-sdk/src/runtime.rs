@@ -1,5 +1,5 @@
 //! The connection between plugins and the kernel. Plugins do not use this.
-use crate::{Error, MethodInfo, Principal, Scope, TableInfo, WorkspaceId, db::RawTx};
+use crate::{Error, MethodInfo, Principal, Scope, TableInfo, UploadLink, WorkspaceId, db::RawTx};
 pub use rusqlite::Connection;
 use futures_util::future::BoxFuture;
 use serde_json::Value;
@@ -22,9 +22,34 @@ pub trait Host: Send + Sync {
     fn transaction(&self, workspace: WorkspaceId, work: Work) -> BoxFuture<'static, Result<(), Error>>;
     /// The checks for a table, by its full name.
     fn checks(&self, table: &str) -> &[Check];
+    fn storage(&self) -> Option<Arc<dyn Storage>>;
+    fn file_limits(&self) -> FileLimits;
     /// Encrypts a value of the encrypted key-value store.
     fn seal(&self, workspace: WorkspaceId, plugin: &str, key: &str, plain: &[u8]) -> Result<Vec<u8>, Error>;
     fn unseal(&self, workspace: WorkspaceId, plugin: &str, key: &str, sealed: &[u8]) -> Result<Vec<u8>, Error>;
+}
+
+/// In bytes.
+#[derive(Debug, Clone, Copy)]
+pub struct FileLimits {
+    pub one_file: u64,
+    /// All files of a workspace together. A workspace can have a limit of its own.
+    pub workspace: Option<u64>,
+}
+
+/// Where the bytes of files are. Keys look like `<workspace>/<plugin>/<file>`.
+pub trait Storage: Send + Sync {
+    /// The link works for this size only, and not if there already is a file.
+    fn upload_link(&self, key: &str, size: u64, seconds: u64) -> Result<UploadLink, Error>;
+    fn download_link(&self, key: &str, name: &str, kind: &str, seconds: u64) -> Result<String, Error>;
+    /// None if there is no such file.
+    fn size<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Option<u64>, Error>>;
+    fn put<'a>(&'a self, key: &'a str, bytes: Vec<u8>) -> BoxFuture<'a, Result<(), Error>>;
+    fn get<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Vec<u8>, Error>>;
+    /// No error if there is no such file.
+    fn delete<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<(), Error>>;
+    /// Some of the keys that start with `prefix`; empty only if there are none.
+    fn list<'a>(&'a self, prefix: &'a str) -> BoxFuture<'a, Result<Vec<String>, Error>>;
 }
 
 pub type Work = Box<dyn FnOnce(&Connection) -> bool + Send>;

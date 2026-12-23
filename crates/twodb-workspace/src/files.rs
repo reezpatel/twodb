@@ -21,12 +21,12 @@ const LEFTOVER: &str = ".tmp-";
 
 /// All workspaces of a server. A copy is cheap and shares them.
 #[derive(Clone)]
-pub struct Workspaces(Arc<Inner>);
+pub struct Workspaces(pub(crate) Arc<Inner>);
 
-struct Inner {
-    folder: PathBuf,
+pub(crate) struct Inner {
+    pub(crate) folder: PathBuf,
     schema: Schema,
-    tables: Tables,
+    pub(crate) tables: Tables,
     keys: Keys,
     known: Mutex<HashMap<WorkspaceId, Arc<Slot>>>,
     clock: AtomicU64,
@@ -50,7 +50,7 @@ enum State {
 /// One workspace. Its file is opened when it is needed.
 #[derive(Clone)]
 pub struct Workspace {
-    all: Workspaces,
+    pub(crate) all: Workspaces,
     slot: Arc<Slot>,
 }
 
@@ -154,6 +154,8 @@ impl Workspaces {
             if let State::Deleted = *state {
                 return Err(not_found());
             }
+            // Its files are removed later, see `Kernel::clean_up`.
+            w.all.remember_gone(id).map_err(Error::internal)?;
             *state = State::Closed;
             let inner = &w.all.0;
             let tmp = inner.folder.join(format!("{LEFTOVER}{id}"));

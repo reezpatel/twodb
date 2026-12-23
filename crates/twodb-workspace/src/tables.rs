@@ -54,6 +54,9 @@ impl Tables {
                     }
                 }
             };
+            if let Some(files) = t.files_sql() {
+                table = table.rule(&files);
+            }
             schema = schema.table(table);
             if t.spaces {
                 schema = schema.table(Table::new(&t.space_table(), &["item", "space"]).parent(&name, "item").rule("EXISTS(SELECT 1 FROM kernel__space s WHERE s.id = r.space)"));
@@ -67,7 +70,11 @@ impl Tables {
         let tx = c.unchecked_transaction()?;
         tx.execute_batch(
             "CREATE TABLE IF NOT EXISTS _kernel_migration(plugin TEXT PRIMARY KEY, done INTEGER NOT NULL) STRICT;
-             CREATE TABLE IF NOT EXISTS _kernel_kv(plugin TEXT, secret INTEGER, key TEXT, value BLOB NOT NULL, PRIMARY KEY(plugin, secret, key)) STRICT, WITHOUT ROWID;")?;
+             CREATE TABLE IF NOT EXISTS _kernel_kv(plugin TEXT, secret INTEGER, key TEXT, value BLOB NOT NULL, PRIMARY KEY(plugin, secret, key)) STRICT, WITHOUT ROWID;
+             CREATE TABLE IF NOT EXISTS _kernel_deleting(space TEXT PRIMARY KEY) STRICT;
+             -- `place` is the row and column a file belongs to, or empty if it can have none any more.
+             CREATE TABLE IF NOT EXISTS _kernel_file(id TEXT PRIMARY KEY, plugin TEXT NOT NULL, place TEXT NOT NULL, kind TEXT NOT NULL DEFAULT '',
+               size INTEGER NOT NULL DEFAULT 0, stored INTEGER NOT NULL DEFAULT 0, link_until INTEGER, deleted INTEGER) STRICT;")?;
         drop_extras(&tx, "trigger")?;
         for (plugin, steps) in &self.migrations {
             let done = tx.query_row("SELECT done FROM _kernel_migration WHERE plugin = ?1", [plugin], |r| r.get(0)).optional()?;
@@ -93,7 +100,12 @@ impl Tables {
         }
         for t in &self.tables {
             extras(&tx, t)?;
+            follow_files(&tx, t)?;
         }
+        tx.execute_batch(
+            "CREATE INDEX IF NOT EXISTS _kernel_file_deleted ON _kernel_file(deleted) WHERE deleted IS NOT NULL;
+             CREATE INDEX IF NOT EXISTS _kernel_file_open ON _kernel_file(link_until) WHERE link_until IS NOT NULL;",
+        )?;
         Ok(tx.commit()?)
     }
 }
@@ -169,6 +181,27 @@ fn drop_extras(c: &Connection, kind: &str) -> Result<(), Fail> {
     let names: Vec<String> = q.query_map([kind], |r| r.get(0))?.collect::<Result<_, _>>()?;
     for name in names {
         c.execute_batch(&format!("DROP {kind} {name}"))?;
+    }
+    Ok(())
+}
+
+/// Keeps `_kernel_file` up to date, no matter who changes a row: a plugin, a device or a cascade.
+fn follow_files(c: &Connection, t: &TableInfo) -> Result<(), Fail> {
+    let (name, plugin) = (t.full_name(), t.plugin);
+    for f in t.file_columns() {
+        let (old, new) = (t.file_place_sql("OLD", f), t.file_place_sql("NEW", f));
+        // The first row that has a file keeps it. Whether that was this one is checked by `files_sql`.
+        let take = format!(
+            "INSERT INTO _kernel_file(id, plugin, place) SELECT NEW.{f}, '{plugin}', {new} WHERE coalesce(NEW.{f}, '') <> ''
+             ON CONFLICT(id) DO UPDATE SET deleted = NULL WHERE place = excluded.place;"
+        );
+        c.execute_batch(&format!(
+            "CREATE TRIGGER _kernel_{name}_{f}_new AFTER INSERT ON {name} BEGIN {take} END;
+             CREATE TRIGGER _kernel_{name}_{f}_changed AFTER UPDATE OF {f} ON {name} WHEN NEW.{f} IS NOT OLD.{f} BEGIN
+               UPDATE _kernel_file SET deleted = unixepoch() WHERE id = OLD.{f} AND place = {old}; {take} END;
+             CREATE TRIGGER _kernel_{name}_{f}_gone AFTER DELETE ON {name} BEGIN
+               UPDATE _kernel_file SET deleted = unixepoch(), place = '' WHERE id = OLD.{f} AND place = {old}; END;"
+        ))?;
     }
     Ok(())
 }

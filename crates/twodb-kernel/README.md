@@ -20,6 +20,7 @@ The kernel refuses to start, and lists everything that is wrong, if
 - a plugin was added twice,
 - a table needs another one that is not registered, or a member table is not described correctly,
 - a plugin uses `kv.encrypted` and there is no master key,
+- a plugin uses `blob` and there is no storage for files,
 - another server already uses the folder.
 
 ## Ways in
@@ -50,6 +51,22 @@ The kernel refuses to start, and lists everything that is wrong, if
 - Each value is tied to its workspace, plugin and key, so a copied row cannot be read elsewhere.
 - **To change it:** start with the new `.master_key(..)` and the previous one as `.old_master_key(..)`. Each workspace is encrypted again when it is opened. After `kernel.workspaces().renew_secrets()` the old one is no longer needed, except for older backups.
 - It protects a stolen database file or backup. It does not protect against somebody who controls the running server.
+
+## Files
+
+`.files(S3::new(config)?)` says where files are kept, see [twodb-files](../twodb-files/README.md). `.file_limits(..)` changes the limits: 2 GB per file by default, and none for all files of a workspace together. A workspace can have its own: `workspace.set_file_limit(..)`. Links that were given out count as well, so many uploads at once cannot get past it.
+
+## Clean-up
+
+**The program must call `kernel.clean_up()` about once an hour.** It
+
+- finishes deleting spaces, if the server was stopped in between,
+- removes files whose row was deleted 30 days ago, and those of workspaces deleted 30 days ago,
+- closes uploads a day after their link ended. If the file never arrived, it no longer counts towards the limit.
+
+## Backups
+
+Copy the database first, then the files. Files never change, and deleted ones stay for 30 days, so every file the database knows is still there. Keep the master key apart from both.
 
 ## Tests
 

@@ -77,6 +77,7 @@ The names are fixed and checked, but the features behind them are still being bu
 User, workspace and spaces follow a call from plugin to plugin.
 
 | Its tables | `cx.db()`, see [Tables](#tables). Needs the capability `db` |
+| Files | `cx.files()`, see [Files](#files). Needs `blob` |
 | Settings and other small values | `cx.kv()`, see [Key-value stores](#key-value-stores). Needs `kv` |
 | Passwords, tokens, API keys | `cx.encrypted_kv()`. Needs `kv.encrypted` |
 
@@ -156,6 +157,42 @@ login(tokens.reveal());
 - Any type that can be JSON. Keys up to 256 bytes, values up to 64 KB. For lists that are searched, use a table.
 - `Secret` prints as `***`, and a reply cannot contain one.
 - Only values are encrypted. Do not put secrets or email addresses in keys.
+
+## Files
+
+A file belongs to one row: the row has a column of type `FileId` (or `Option<FileId>`). Whoever may see the row may open the file.
+
+```rust,ignore
+// 1. The row comes first. An app can also create it offline.
+db.insert(&ReceiptRow { id: Id::new(), scan: FileId::new() }).await?;
+// 2. A method gives the app a link, and the app sends the file straight to the storage.
+let link: UploadLink = cx.files().upload_link(&receipt, receipt.scan, size, "image/png").await?;
+// 3. The app calls a second method, which checks that the file has arrived.
+cx.files().finish(&receipt, receipt.scan).await?;
+
+let url = cx.files().download_link(&receipt, receipt.scan, "receipt.png").await?;
+```
+
+| Need | Use |
+|---|---|
+| Store a file the server has itself | `save(&row, id, "image/png", bytes)` |
+| Read a file of up to 64 MB | `read(&row, id)` |
+| For all rows, e.g. to store attachments of new mail | `cx.files().unfiltered("reason")` |
+
+- **A file never changes.** To replace it, put a new `FileId` in the row. The old file is deleted.
+- **A file is deleted with its row**, no matter who deletes the row or why. The bytes stay in the storage for 30 days, so a backup of the database still has its files. Until then the same `FileId` can be put back in the same row, unless the row was deleted.
+- **A `FileId` works in one row and one column only.** Elsewhere it gives `file.not_yours`, also for `unfiltered`. This is why knowing an id is of no use.
+- Asking for an upload link counts as a change of the row, so [checks](#checks) run.
+- Upload links work for 15 minutes, download links for 5.
+
+| Error | Meaning |
+|---|---|
+| `file.not_uploaded` | It has not arrived, or had another size. Ask for a new link |
+| `file.already_uploaded` | Use a new `FileId` |
+| `file.too_large` | More than 2 GB, or the server's own limit |
+| `storage_full` | The workspace has no room left. Everything else keeps working |
+
+**Not built yet:** keeping uploads on the device until it is online, and small versions of images.
 
 ## Mistakes the compiler finds
 

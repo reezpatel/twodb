@@ -1,5 +1,5 @@
 use crate::{
-    CallError, Db, EncryptedKv, Error, Has, Kv, Method, PluginInfo, Principal, Requires, Result, Scope, SpaceId, UserId, capability,
+    CallError, Db, EncryptedKv, Error, Files, Has, Kv, Method, PluginInfo, Principal, Requires, Result, Scope, SpaceId, UserId, capability,
     runtime::{Context, open},
 };
 use std::marker::PhantomData;
@@ -67,6 +67,14 @@ impl<P: PluginInfo> Cx<P> {
         P: Has<capability::KvEncrypted>,
     {
         EncryptedKv(Db::new(self.context.clone()))
+    }
+
+    /// The files that belong to rows of this plugin.
+    pub fn files(&self) -> Files<P>
+    where
+        P: Has<capability::Blob>,
+    {
+        Files::new(self.context.clone())
     }
 
     /// Calls a method of this plugin, or of one listed in `requires`.

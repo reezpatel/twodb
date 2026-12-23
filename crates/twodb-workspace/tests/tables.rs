@@ -20,6 +20,7 @@ mod notes_api {
     pub struct DiaryRow {
         pub id: Id<DiaryRow>,
         pub user_id: UserId,
+        pub photo: Option<FileId>,
         #[merge(sum)]
         pub views: i64,
         pub color: Option<String>,
@@ -52,7 +53,7 @@ impl Phone {
     fn new(name: &str) -> Self {
         let schema = Schema::new()
             .table(Table::new("kernel__space", &["id"]).text("name"))
-            .table(Table::new("my_notes__diary", &["id"]).text("user_id").sum("views").nullable("color", db_sync::Type::Text).scope("user", "user_id"))
+            .table(Table::new("my_notes__diary", &["id"]).text("user_id").nullable("photo", db_sync::Type::Text).sum("views").nullable("color", db_sync::Type::Text).scope("user", "user_id"))
             .table(Table::new("my_notes__diary__space", &["item", "space"]).parent("my_notes__diary", "item"))
             .table(Table::new("my_notes__page", &["diary_id", "name"]).parent("my_notes__diary", "diary_id"))
             .table(Table::new("my_notes__chat", &["id"]).text("title").scope("my_notes__chat_member__chat_id", "id"))
@@ -122,6 +123,31 @@ async fn devices_follow_the_same_rules() {
     ben.run(&format!("DELETE FROM my_notes__chat_member WHERE user_id = '{}'", user("ben")));
     assert!(ben.sync(&mut hub).refused.is_empty());
     assert_eq!(ben.count("my_notes__chat"), 0);
+}
+
+#[tokio::test]
+async fn devices_cannot_take_files_of_others() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut hub = hub(folder.path()).await;
+    let (mut asha, mut ben) = (Phone::new("asha"), Phone::new("ben"));
+    let file = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+    let add = |id: &str, who, file: &str| format!("INSERT INTO my_notes__diary(id, user_id, photo) VALUES('{id}', '{}', '{file}')", user(who));
+    asha.run(&add("a", "asha", file));
+    assert!(asha.sync(&mut hub).refused.is_empty());
+    asha.run("UPDATE my_notes__diary SET color = 'red'");
+    assert!(asha.sync(&mut hub).refused.is_empty());
+    ben.run(&add("b", "ben", file));
+    ben.run(&add("c", "ben", "../../secret"));
+    ben.run(&add("d", "ben", &file.to_lowercase()));
+    ben.run(&format!("{}; {}", add("e", "ben", "01ARZ3NDEKTSV4RRFFQ69G5FAW"), add("f", "ben", "")));
+    assert_eq!(ben.sync(&mut hub).refused.len(), 3);
+    ben.run(&format!("UPDATE my_notes__diary SET photo = '{file}' WHERE id = 'e'"));
+    assert_eq!(ben.sync(&mut hub).refused.len(), 1);
+    let files = || {
+        let mut q = hub.conn().prepare("SELECT id || ' ' || replace(place, char(31), ' ') || ' ' || (deleted IS NULL) FROM _kernel_file ORDER BY id").unwrap();
+        q.query_map([], |r| r.get::<_, String>(0)).unwrap().collect::<Result<Vec<_>, _>>().unwrap()
+    };
+    assert_eq!(files(), [format!("{file} my_notes__diary.photo a 1"), "01ARZ3NDEKTSV4RRFFQ69G5FAW my_notes__diary.photo e 1".into()]);
 }
 
 mod versions {

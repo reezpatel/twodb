@@ -89,7 +89,8 @@ In the database this is `example__item`. A synced table belongs in the contract 
 | `#[index]` | Makes searching by this column fast. Columns in `owner`, `parent` and `members` have one already |
 | `#[merge(max)]`, `#[merge(sum)]` | For offline edits of an `i64`: the highest value wins, or all changes are added up. Otherwise the last edit wins |
 
-- Types: `String`, `bool`, `i64`, `i32`, `u32`, `f64`, `Vec<u8>`, `Id<..>`, `Option` of these, and `Json<..>` for `#[data]` types.
+- Types: `String`, `bool`, `i64`, `i32`, `u32`, `f64`, `Vec<u8>`, `Id<..>`, `FileId`, `Option` of these, and `Json<..>` for `#[data]` types.
+- `FileId` is a file that belongs to this row, see [files](../twodb-sdk/README.md#files). Whoever sees the row can open it.
 - For tags, members and reactions, use a small table with a row each. Two offline edits of one `Json` column are not combined.
 - A member table has the user as `owner`, and both columns as `#[id]`.
 - A synced parent has no parent itself, and the child has the parent's id as an `#[id]`. `db-sync` needs this.

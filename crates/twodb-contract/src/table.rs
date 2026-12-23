@@ -38,6 +38,7 @@ pub struct ColumnInfo {
     pub id: bool,
     pub merge: Merge,
     pub index: bool,
+    pub file: bool,
 }
 
 /// Who may see a row.
@@ -123,10 +124,12 @@ impl TableInfo {
 }
 
 /// A type that can be a column.
-#[diagnostic::on_unimplemented(message = "`{Self}` cannot be a column", note = "possible are String, bool, i64, i32, u32, f64, Vec<u8>, Id<..>, Option of these, and Json<..> for your own #[data] types")]
+#[diagnostic::on_unimplemented(message = "`{Self}` cannot be a column", note = "possible are String, bool, i64, i32, u32, f64, Vec<u8>, Id<..>, FileId, Option of these, and Json<..> for your own #[data] types")]
 pub trait ColumnValue: Sized {
     const KIND: Kind;
     const NULLABLE: bool = false;
+    #[doc(hidden)]
+    const FILE: bool = false;
     fn to_value(&self) -> Value;
     fn from_value(v: Value) -> Result<Self>;
 }
@@ -206,6 +209,7 @@ impl<T> ColumnValue for Id<T> {
 }
 impl<T: ColumnValue> ColumnValue for Option<T> {
     const KIND: Kind = T::KIND;
+    const FILE: bool = T::FILE;
     const NULLABLE: bool = true;
     fn to_value(&self) -> Value {
         self.as_ref().map_or(Value::Null, T::to_value)

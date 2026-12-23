@@ -5,7 +5,7 @@ use std::{any::Any, collections::HashMap, panic::AssertUnwindSafe, sync::Arc, ti
 use tracing::Instrument;
 use twodb_sdk::{
     ApiKeyId, CallError, Error, Id, Method, MethodInfo, Principal, Scope, SpaceId, Spaces, UserId, WorkspaceId,
-    runtime::{Boxed, Check, Context, Failure, Handler, Host, Work, open},
+    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, Storage, Work, open},
 };
 use twodb_workspace::Workspaces;
 
@@ -21,11 +21,13 @@ pub(crate) struct Entry {
 /// The running plugins. A copy is cheap and shares them.
 #[derive(Clone)]
 pub struct Kernel {
-    methods: Arc<HashMap<&'static str, Entry>>,
+    pub(crate) methods: Arc<HashMap<&'static str, Entry>>,
     /// By the full name of the table.
-    checks: Arc<HashMap<String, Vec<Check>>>,
-    workspaces: Workspaces,
-    time_limit: Duration,
+    pub(crate) checks: Arc<HashMap<String, Vec<Check>>>,
+    pub(crate) workspaces: Workspaces,
+    pub(crate) storage: Option<Arc<dyn Storage>>,
+    pub(crate) file_limits: FileLimits,
+    pub(crate) time_limit: Duration,
 }
 
 /// Who a call from outside comes from. There is no way to call without a user.
@@ -46,9 +48,6 @@ pub struct OutsideCall<'a> {
 }
 
 impl Kernel {
-    pub(crate) fn new(methods: HashMap<&'static str, Entry>, checks: HashMap<String, Vec<Check>>, workspaces: Workspaces, time_limit: Duration) -> Self {
-        Kernel { methods: Arc::new(methods), checks: Arc::new(checks), workspaces, time_limit }
-    }
     pub fn workspaces(&self) -> &Workspaces {
         &self.workspaces
     }
@@ -131,6 +130,13 @@ impl Host for Kernel {
     }
     fn unseal(&self, workspace: WorkspaceId, plugin: &str, key: &str, sealed: &[u8]) -> Result<Vec<u8>, Error> {
         self.workspaces.keys().unseal(workspace, plugin, key, sealed)
+    }
+
+    fn storage(&self) -> Option<Arc<dyn Storage>> {
+        self.storage.clone()
+    }
+    fn file_limits(&self) -> FileLimits {
+        self.file_limits
     }
 
     fn checks(&self, table: &str) -> &[Check] {

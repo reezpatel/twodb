@@ -1,4 +1,7 @@
 #![doc = include_str!("../README.md")]
+mod memory;
+
+pub use memory::MemoryFiles;
 use tempfile::TempDir;
 use twodb_kernel::{Builder, Kernel, MasterKey, OutsideCall, SignedIn};
 use twodb_sdk::{Error, Id, Method, Result, Scope, SpaceId, UserId, host::Server};
@@ -10,19 +13,25 @@ const OWNER: &str = "the owner";
 pub struct TestKernel {
     kernel: Kernel,
     workspace: Workspace,
+    files: MemoryFiles,
     _folder: TempDir,
 }
 
 impl TestKernel {
     /// Fails the test if the plugins do not fit together.
     pub async fn start(plugins: impl FnOnce(Builder<Server>) -> Builder<Server>) -> Self {
+        let files = MemoryFiles::default();
         let folder = tempfile::tempdir().expect("a temporary folder");
-        let kernel = plugins(Kernel::server().master_key(MasterKey::new([7; 32]))).start(folder.path()).unwrap_or_else(|e| panic!("{e}"));
+        let kernel = plugins(Kernel::server().master_key(MasterKey::new([7; 32])).files(files.clone())).start(folder.path()).unwrap_or_else(|e| panic!("{e}"));
         let workspace = kernel.workspaces().create("Test", user(OWNER)).await.expect("a workspace");
-        TestKernel { kernel, workspace, _folder: folder }
+        TestKernel { kernel, workspace, files, _folder: folder }
     }
     pub fn kernel(&self) -> &Kernel {
         &self.kernel
+    }
+    /// The files, which are kept in memory. Uploads and downloads as an app does them.
+    pub fn files(&self) -> &MemoryFiles {
+        &self.files
     }
     pub fn workspace(&self) -> &Workspace {
         &self.workspace
