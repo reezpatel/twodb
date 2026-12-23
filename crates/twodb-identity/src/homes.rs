@@ -224,6 +224,33 @@ impl Identity {
         .await
     }
 
+    /// The owner adds somebody who has an account, by id or email address. Everybody else needs an invite.
+    pub async fn add_member(&self, by: &Access, who: &str) -> Result<UserId> {
+        let (by, workspace, who) = (by.person()?, by.workspace(), who.trim().to_string());
+        self.change(|me| async move {
+            let user: UserId = me
+                .tx(move |c, _| {
+                    if !by_member(c, by, workspace)? {
+                        return Err(Error::new("forbidden", "Only the owner of the workspace can do this."));
+                    }
+                    let q = "SELECT id FROM user WHERE (id = ?1 OR email = ?2) AND NOT disabled";
+                    let user = one(c, q, (&who, who.to_lowercase()), |r| id(r, 0))?;
+                    let user = user.ok_or_else(|| Error::new("user.not_found", "Nobody with an account here matches this. Send an invite link instead."))?;
+                    let there = "SELECT 1 FROM member WHERE user = ?1 AND workspace = ?2";
+                    if one(c, there, (user.to_string(), workspace.to_string()), |_| Ok(()))?.is_some() {
+                        return Err(Error::new("member.exists", "This person is a member already."));
+                    }
+                    may_join(c, user)?;
+                    Ok(user)
+                })
+                .await?;
+            me.add(by, user, &me.0.workspaces.get(workspace)?).await?;
+            me.tx(move |c, now| audit(c, now, Some(by), "member.added", format!("{user} {workspace}"))).await?;
+            Ok(user)
+        })
+        .await
+    }
+
     /// The owner removes somebody, or a member leaves. Their keys for this workspace stop working; what
     /// they made stays.
     pub async fn remove_member(&self, by: &Access, user: UserId) -> Result<()> {

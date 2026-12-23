@@ -23,6 +23,11 @@ methods! {
     /// Who I am, and where.
     fn "kernel.me" Me {} -> MeInfo;
     fn "kernel.members" Members {} -> Vec<Member>;
+    /// The owner adds somebody who has an account.
+    fn "kernel.member.add" AddMember {
+        /// The email address or the id.
+        who: String
+    } -> UserId;
     /// The owner removes somebody, or a member leaves.
     fn "kernel.member.remove" RemoveMember { user: UserId } -> ();
     fn "kernel.plugins" Plugins {} -> Vec<PluginInfo>;

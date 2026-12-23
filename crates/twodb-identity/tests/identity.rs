@@ -139,6 +139,39 @@ async fn an_invite_works_once_also_at_the_same_time() {
 }
 
 #[tokio::test]
+async fn adding_somebody_with_an_account() {
+    let (_f, i, root) = server("true").await;
+    let (ben, cleo) = (sign_in(&i, "ben").await, sign_in(&i, "cleo").await);
+    let by = access(&i, &root, root.open).await;
+    let (b, c) = (ben.account.user(), cleo.account.user());
+    assert_eq!(i.add_member(&by, " Ben@Example.com ").await.unwrap(), b);
+    assert!(i.homes(&ben.account).await.unwrap().iter().any(|h| h.id == root.open && !h.is_owner && !h.is_default));
+    access(&i, &ben, root.open).await;
+    refused(i.add_member(&by, &b.to_string()).await, "member.exists");
+    refused(i.add_member(&by, "nobody@example.com").await, "user.not_found");
+    refused(i.add_member(&by, "").await, "user.not_found");
+
+    // Only the owner, and only as a person.
+    let ben_in = access(&i, &ben, root.open).await;
+    refused(i.add_member(&ben_in, &c.to_string()).await, "forbidden");
+    let key = i.create_api_key(&by, "Script", None).await.unwrap().key;
+    let script = i.check_key(&key).await.unwrap();
+    assert!(i.add_member(&script, &c.to_string()).await.is_err());
+
+    i.set_disabled(&root.account, c, true).await.unwrap();
+    refused(i.add_member(&by, "cleo@example.com").await, "user.not_found");
+    i.set_disabled(&root.account, c, false).await.unwrap();
+    for n in 0..2 {
+        let w = i.create_workspace(&cleo.account, &format!("c{n}")).await.unwrap();
+        i.add_member(&access(&i, &cleo, w).await, &b.to_string()).await.unwrap();
+    }
+    i.create_workspace(&ben.account, "fifth").await.unwrap();
+    refused(i.add_member(&access(&i, &cleo, cleo.open).await, &b.to_string()).await, "limit.workspaces");
+    assert_eq!(i.add_member(&by, &c.to_string()).await.unwrap(), c);
+    assert!(i.audit(&root.account).await.unwrap().iter().any(|e| e.what == "member.added"));
+}
+
+#[tokio::test]
 async fn limits() {
     let (_f, i, root) = server("true").await;
     for n in 0..2 {

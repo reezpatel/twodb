@@ -9,14 +9,16 @@ import { MembersPage } from "./pages/MembersPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { SignInPage } from "./pages/SignInPage.tsx";
 import { SpacesPage } from "./pages/SpacesPage.tsx";
-import { AdminOnly, Home, Shell, Workspace } from "./parts/Shell.tsx";
+import { WorkspacesPage } from "./pages/WorkspacesPage.tsx";
+import { AdminOnly, Shell, Workspace } from "./parts/Shell.tsx";
 
 export function App() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignInPage />} />
       <Route element={<Shell />}>
-        <Route index element={<Home />} />
+        <Route index element={<Navigate to="/workspaces" replace />} />
+        <Route path="workspaces" element={<WorkspacesPage />} />
         <Route path="w/:workspace" element={<Workspace />}>
           <Route index element={<Navigate to="spaces" replace />} />
           <Route path="spaces" element={<SpacesPage />} />

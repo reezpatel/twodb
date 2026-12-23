@@ -58,6 +58,23 @@ try {
     await run(`(() => { const f = ${field}; f.focus(); f.select(); })()`);
     await cdp("Input.insertText", { text });
   };
+  const key = async (key) => {
+    const code = { Enter: 13, ArrowDown: 40 }[key];
+    for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code });
+  };
+  // With the keyboard, as these lists do not open for a click made by a script.
+  const choose = async (now, text) => {
+    await until(`a list "${now}"`, `${find} (() => { const l = named("[role=combobox]", ${JSON.stringify(now)}); l?.focus(); return !!l; })()`);
+    await key("Enter");
+    const at = `document.activeElement.role === "option"`;
+    await until("the list opening", at);
+    for (let i = 0; i < 20 && !(await run(`${at} && document.activeElement.textContent.trim() === ${JSON.stringify(text)}`)); i++) {
+      await key("ArrowDown");
+      await new Promise((ok) => setTimeout(ok, 50));
+    }
+    await key("Enter");
+    await until(`"${text}" being chosen`, `${find} !!named("[role=combobox]", ${JSON.stringify(text)})`);
+  };
   const open = async (path) => {
     await run("window.old = true");
     await cdp("Page.navigate", { url: URL_START + path });
@@ -70,8 +87,8 @@ try {
     const wrong = await run(`(() => {
       const out = [];
       if (document.documentElement.scrollWidth > innerWidth) out.push("the page is too wide");
-      const box = [...document.querySelectorAll("[role=dialog]")].filter((d) => d.dataset.state !== "closed").pop() ?? document.querySelector("[data-mode=overlay]:not([inert])") ?? document.body;
-      const all = [...box.querySelectorAll("button, input, a, [role=switch]")].filter((e) => e.checkVisibility() && !e.closest("[inert]"));
+      const box = [...document.querySelectorAll("[role=dialog], [role=menu]")].filter((d) => d.dataset.state !== "closed").pop() ?? document.querySelector("[data-mode=overlay]:not([inert])") ?? document.body;
+      const all = [...box.querySelectorAll("button, input, a, [role=switch], [role=menuitem]")].filter((e) => e.checkVisibility() && !e.closest("[inert]"));
       for (const e of all) {
         const r = e.getBoundingClientRect();
         if (r.bottom < 0 || r.top > innerHeight || !r.width) continue;
@@ -113,9 +130,21 @@ try {
   await press("Create account with a passkey");
   await see("Root <b>x</b>"); // not read as HTML
   await see("General");
-  const home = await run("location.pathname");
+  await at("/workspaces");
+  const mine = "Root <b>x</b>'s workspace";
 
-  // Spaces.
+  // Spaces, on the first page and on that of the workspace.
+  await press("New space in " + mine);
+  await type("Name", "Garden");
+  await press("Create");
+  await press(`Rename Garden in ${mine}`);
+  await type("Name", "Yard");
+  await press("Save");
+  await press(`Delete Yard in ${mine}`);
+  await see("Nothing is lost");
+  await press("Delete");
+  await until("the space being deleted", `!document.querySelector('[aria-label^="Delete Yard"]')`);
+  await press("Spaces");
   await press("New space");
   await type("Name", "Work");
   await press("Create");
@@ -138,14 +167,14 @@ try {
   await type("Name", "Script");
   await press("Create");
   await see("Copy it now");
-  const key = (await copied()).trim();
+  const apiKey = (await copied()).trim();
   await picture("key");
   await press("Close", "button:not([data-slot=dialog-close-x])");
-  if ((await rpc(key, "kernel.me")).result.name !== "Root <b>x</b>") throw new Error("the key does not work");
+  if ((await rpc(apiKey, "kernel.me")).result.name !== "Root <b>x</b>") throw new Error("the key does not work");
   await press("Revoke");
   await press("Revoke");
   await see("No keys yet");
-  if ((await rpc(key, "kernel.me")).error.data.code !== "key.revoked") throw new Error("the key still works");
+  if ((await rpc(apiKey, "kernel.me")).error.data.code !== "key.revoked") throw new Error("the key still works");
 
   // Later, it asks again.
   await control("/later");
@@ -161,7 +190,8 @@ try {
   await press("Close", "button:not([data-slot=dialog-close-x])");
 
   // The account.
-  await press("Root <b>x</b>", "nav button, aside button");
+  await press("Your account");
+  await press("Account", "[role=menuitem]");
   await see("Ways to sign in");
   await press("Passkey");
   await see("This device has a passkey for you already.");
@@ -178,13 +208,30 @@ try {
   await press("Allow");
   await see("The device is signed in.");
   await picture("account");
+  await press("Your workspaces", "aside button");
   await press("New workspace");
   await type("Name", "Family");
   await press("Create");
-  await until("the new workspace", `location.pathname.startsWith("/w/") && location.pathname !== ${JSON.stringify(home)} && document.body.innerText.includes("Family")`);
+  await press("Options for Family");
+  await press("Make default");
+  await until("the new default", `[...document.querySelectorAll("h3")].some((h) => h.textContent.includes("Family") && h.textContent.includes("Default"))`);
+  await press("Options for Family");
+  await press("Rename");
+  await type("Name", "Our family");
+  await press("Save");
+  await see("Our family");
+  await press("Options for Our family");
+  await press("Rename");
+  await type("Name", "Family");
+  await press("Save");
+  await gone("Our family");
+  await press("Add somebody to Family");
+  await see("Everybody with an account on this server is a member already.");
+  await press("Close", "button:not([data-slot=dialog-close-x])");
+  await picture("workspaces");
+  await press("Members of Family");
 
   // An invite, and somebody else in the same browser.
-  await press("Members");
   await press("Invite");
   await press("Create link");
   await see("Send this link to one person");
@@ -207,7 +254,8 @@ try {
   await press("Log");
   await see("plugin.disabled");
   await picture("log");
-  await press("Sign out");
+  await press("Your account");
+  await press("Sign out", "[role=menuitem]");
   await see("Sign in to TwoDB");
   await picture("sign-in");
   await open("/admin/users");
@@ -221,7 +269,15 @@ try {
   await press("Create account with a passkey");
   await see("Ben's workspace");
   await open("/admin/users");
-  await until("being sent away", `location.pathname.startsWith("/w/")`);
+  await at("/workspaces");
+  await gone("New space in Family");
+  await press("Members of Family");
+  await see("Invite");
+  if (await run(`${find} !!named("button", "Add")`)) throw new Error("a member can add somebody");
+  await press("Leave");
+  await press("Leave");
+  await at("/workspaces");
+  await gone("Family");
   await press("Sign out");
   await see("Sign in to TwoDB");
 
@@ -232,6 +288,15 @@ try {
   await press("Use the recovery code");
   await at("/account");
   await see("7 left");
+
+  // Ben is added again, without an invite.
+  await open("/workspaces");
+  await press("Add somebody to Family");
+  await choose("Choose somebody", "Ben");
+  await picture("add");
+  await press("Add");
+  await see("The person was added.");
+  await see("2 members");
 
   // Never to another site.
   await open("/sign-in?back=" + encodeURIComponent("//evil.org/x"));
@@ -264,6 +329,13 @@ try {
   await see("Ways to sign in");
   if (await run("document.documentElement.scrollWidth > innerWidth")) throw new Error("it is too wide for a phone");
   await picture("phone");
+  await open("/workspaces");
+  await see("2 members");
+  await picture("phone-workspaces");
+  await press("Your account");
+  await picture("phone-account");
+  await press("Account", "[role=menuitem]");
+  await see("Ways to sign in");
   await press("Menu");
   await picture("phone-menu");
   await press("Users", "aside button");

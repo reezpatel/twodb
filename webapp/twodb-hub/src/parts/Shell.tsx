@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Alert, AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, Button, CenteredPage, IconButton, Page, Select, Sidebar, Text,
+  Alert, AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, Avatar, Button, CenteredPage, DropdownMenu, DropdownMenuContent,
+  DropdownMenuItem, DropdownMenuTrigger, IconButton, Page, Select, Sidebar, Stack, Text,
   useLargeViewport,
 } from "@twodb/blocks";
 import { Boxes, Building2, KeyRound, LogOut, Menu, Plug, ScrollText, Settings, User, Users } from "lucide-react";
@@ -76,6 +77,7 @@ export function Shell() {
               searchable={workspaces.length > 8}
             />
           }
+          items={[{ id: "/workspaces", label: "Your workspaces", icon: <Building2 /> }]}
           sections={here ? sections : sections.slice(1)}
           activeId={pathname}
           onSelect={(i) => (i.id === "sign-out" ? leave.run(undefined) : go(i.id))}
@@ -85,14 +87,32 @@ export function Shell() {
           ]}
         />
         <AppShellMain>
-          {large ? null : (
-            <AppShellHeader bordered>
+          <AppShellHeader bordered size="lg">
+            {large ? null : (
               <IconButton label="Menu" size="lg" onClick={() => setOpen(true)}>
                 <Menu />
               </IconButton>
-              TwoDB
-            </AppShellHeader>
-          )}
+            )}
+            <Stack grow>{large ? null : "TwoDB"}</Stack>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="quiet" size="sm" aria-label="Your account">
+                  <Avatar name={user.name} size="xs" /> {large ? user.name : null}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => go("/workspaces")}>
+                  <Building2 /> Your workspaces
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => go("/account")}>
+                  <User /> Account
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => leave.run(undefined)}>
+                  <LogOut /> Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </AppShellHeader>
           <AppShellContent>
             <Page width="narrow">
               <Outlet context={{ account: account.data }} />
@@ -103,12 +123,6 @@ export function Shell() {
       <ConfirmItIsYou user={user.id} />
     </AppShell>
   );
-}
-
-export function Home() {
-  const { workspaces } = useAccount();
-  const first = workspaces.find((w) => w.is_default) ?? workspaces[0];
-  return <Navigate to={first ? `/w/${first.id}/spaces` : "/account"} replace />;
 }
 
 /** Loads the workspace in the address. */

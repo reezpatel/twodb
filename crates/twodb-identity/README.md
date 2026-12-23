@@ -74,6 +74,7 @@ The hub, the website of the server, has no keys. After signing in, `start_browse
 | `*@example.com,asha@gmail.com` | These addresses, if the login provider has checked them |
 | `/.+@(a\|b)\.com/` | The same, as a regular expression for the whole address |
 
+- The owner of a workspace can add somebody who has an account already with `add_member`, by email address or id. Accounts with only a passkey have no email address.
 - **An invite always allows it, and every member can invite.** Each works once and ends after 7 days (at most 30), or when the person who made it leaves.
 - The first user needs the setup code, whatever the value is. It is new after each start.
 - A login is known by the provider and its fixed id, never by the email address. If the address is already in use, the person must sign in as before and add the new login (`login.email_in_use`). Otherwise somebody could take over an account.

@@ -1,6 +1,6 @@
 import { Alert, Badge, Button, CopyField, Field, FormDialog, Input, PageHeader, Row, Rows, Section, Select, Text } from "@twodb/blocks";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, KeyRound, LifeBuoy, Plus, Smartphone } from "lucide-react";
+import { KeyRound, LifeBuoy, Plus, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { auth, call, messageOf, risky } from "../api/client.ts";
@@ -9,7 +9,7 @@ import { createPasskey } from "../api/passkeys.ts";
 import { date, useAccount, useAction, useQuickAction, used } from "../parts/data.ts";
 import { AskDialog, TextDialog } from "../parts/dialogs.tsx";
 
-type Open = "rename" | "workspace" | "codes" | "pair" | "everywhere" | { login: Login } | { device: Device };
+type Open = "rename" | "codes" | "pair" | "everywhere" | { login: Login } | { device: Device };
 
 export function AccountPage() {
   const { user, workspaces, logins, devices, recovery_codes } = useAccount();
@@ -18,7 +18,6 @@ export function AccountPage() {
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
   const names = (ids: string[]) => ids.map((id) => workspaces.find((w) => w.id === id)?.name).filter(Boolean).join(", ");
-  const setDefault = useQuickAction((workspace: string) => call("kernel.account.set_default_workspace", { workspace }));
   const problem = query.get("problem");
   return (
     <>
@@ -42,43 +41,6 @@ export function AccountPage() {
               </Button>
             }
           />
-        </Rows>
-      </Section>
-      <Section
-        title="Workspaces"
-        description="You can own 3 and be in 5."
-        actions={
-          <Button size="sm" variant="secondary" onClick={() => setOpen("workspace")}>
-            <Plus /> New workspace
-          </Button>
-        }
-      >
-        <Rows>
-          {workspaces.map((w) => (
-            <Row
-              key={w.id}
-              media={<Building2 />}
-              title={w.name}
-              badges={
-                <>
-                  {w.is_owner ? <Badge size="sm">Owner</Badge> : null}
-                  {w.is_default ? <Badge size="sm">Default</Badge> : null}
-                </>
-              }
-              actions={
-                <>
-                  {w.is_default ? null : (
-                    <Button size="sm" variant="quiet" disabled={setDefault.busy} onClick={() => setDefault.run(w.id)}>
-                      Make default
-                    </Button>
-                  )}
-                  <Button size="sm" variant="secondary" onClick={() => navigate(`/w/${w.id}/spaces`)}>
-                    Open
-                  </Button>
-                </>
-              }
-            />
-          ))}
         </Rows>
       </Section>
       <Section title="Ways to sign in" description="Have at least two, so that losing one device does not lock you out." actions={<AddLogin logins={logins} />}>
@@ -147,9 +109,6 @@ export function AccountPage() {
       </Section>
 
       {open === "rename" ? <TextDialog title="Your name" label="Name" submit="Save" start={user.name} onClose={close} run={(name) => call("kernel.account.rename", { name })} /> : null}
-      {open === "workspace" ? (
-        <TextDialog title="New workspace" label="Name" submit="Create" onClose={close} run={async (name) => navigate(`/w/${await call("kernel.account.create_workspace", { name })}/spaces`)} />
-      ) : null}
       {open === "codes" ? <NewCodes onClose={close} had={recovery_codes > 0} /> : null}
       {open === "pair" ? <Pair onClose={close} /> : null}
       {open === "everywhere" ? (

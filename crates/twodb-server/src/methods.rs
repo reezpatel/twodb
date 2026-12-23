@@ -76,6 +76,7 @@ impl Methods {
             let all = s.0.identity.members(&by).await?.into_iter();
             Ok(all.map(|m| Member { user: m.user, name: m.name, joined: m.joined, is_owner: m.is_owner, disabled: m.disabled }).collect())
         });
+        m.key(|s, by, r: AddMember| async move { s.0.identity.add_member(&by, &r.who).await });
         m.key(|s, by, r: RemoveMember| async move { s.0.identity.remove_member(&by, r.user).await });
         m.key(|s, _, _: Plugins| async move {
             Ok(s.0.kernel.plugins().into_iter().map(|p| PluginInfo { id: p.id.into(), version: p.version.into(), enabled: p.enabled }).collect())

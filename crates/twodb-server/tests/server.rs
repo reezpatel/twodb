@@ -154,6 +154,8 @@ async fn the_methods_of_the_server() {
     s.call(&bens, "kernel.sign_out", Value::Null).await.unwrap();
     assert_eq!(s.call(&bens, "kernel.me", Value::Null).await, Err("key.revoked".into()));
     s.call(k, "kernel.member.remove", json!({ "user": ben.account.user() })).await.unwrap();
+    assert_eq!(s.call(k, "kernel.member.add", json!({ "who": ben.account.user() })).await, Ok(json!(ben.account.user())));
+    s.call(k, "kernel.member.remove", json!({ "user": ben.account.user() })).await.unwrap();
 
     let key = s.call(k, "kernel.api_key.create", json!({ "name": "x", "days": 1 })).await.unwrap();
     assert!(s.call(k, "kernel.api_keys", Value::Null).await.unwrap()[0]["expires"].is_i64());

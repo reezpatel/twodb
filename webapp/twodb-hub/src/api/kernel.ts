@@ -6,6 +6,8 @@ export interface Methods {
   /** Who I am, and where. */
   "kernel.me": { params: Me; result: MeInfo; error: never };
   "kernel.members": { params: Members; result: Member[]; error: never };
+  /** The owner adds somebody who has an account. */
+  "kernel.member.add": { params: AddMember; result: Id<"User">; error: never };
   /** The owner removes somebody, or a member leaves. */
   "kernel.member.remove": { params: RemoveMember; result: null; error: never };
   "kernel.plugins": { params: Plugins; result: PluginInfo[]; error: never };
@@ -74,6 +76,12 @@ export type AccountInfo = {
   recovery_codes: number;
   user: User;
   workspaces: Home[];
+};
+
+/** The owner adds somebody who has an account. */
+export type AddMember = {
+  /** The email address or the id. */
+  who: string;
 };
 
 export type ApiKey = {

@@ -5,8 +5,9 @@ The website of a TwoDB server. People sign in here, for the hub itself or for an
 | Page | For |
 |---|---|
 | `/sign-in` | Everybody: passkey, login provider, recovery code, invite. Also opened by apps |
+| `/workspaces` | The first page: all workspaces of the user, their spaces, adding and inviting people |
 | `/w/<workspace>/..` | Spaces, members and invites, API keys, settings |
-| `/account` | Workspaces, ways to sign in, recovery codes, devices |
+| `/account` | Name, ways to sign in, recovery codes, devices |
 | `/admin/..` | Super admins: users, workspaces, plugins, log |
 
 ## Work on it
