@@ -1,0 +1,30 @@
+# The TwoDB server with its website, as one program.
+
+FROM node:24-bookworm-slim AS hub
+WORKDIR /app
+RUN npm install -g pnpm@12.9.0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY blocks/package.json blocks/
+COPY webapp/twodb-hub/package.json webapp/twodb-hub/
+RUN pnpm install --frozen-lockfile
+COPY blocks blocks
+COPY webapp webapp
+RUN pnpm build
+
+FROM rust:1-bookworm AS server
+WORKDIR /app
+COPY Cargo.toml Cargo.lock ./
+COPY crates crates
+COPY --from=hub /app/webapp/twodb-hub/dist webapp/twodb-hub/dist
+RUN cargo build --release --locked -p twodb-server
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \
+  && useradd --uid 10001 --no-create-home twodb && install -d -o twodb -g twodb -m 700 /data
+COPY --from=server /app/target/release/twodb /usr/local/bin/twodb
+USER twodb
+ENV TWODB_DATA_DIR=/data TWODB_LISTEN=0.0.0.0:4000
+VOLUME /data
+EXPOSE 4000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["twodb", "health"]
+CMD ["twodb"]

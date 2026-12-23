@@ -1,0 +1,13 @@
+# Only what the image is built from. Everything else, such as .env and .secrets, stays out.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!blocks
+!webapp
+**/node_modules
+**/dist
+**/target
