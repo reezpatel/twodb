@@ -18,6 +18,7 @@ The kernel refuses to start, and lists everything that is wrong, if
 - a required plugin is missing or its contract has the wrong version,
 - a method of a contract is not registered, or is registered twice,
 - a plugin was added twice,
+- a table needs another one that is not registered, or a member table is not described correctly,
 - another server already uses the folder.
 
 ## Ways in

@@ -1,14 +1,27 @@
 use db_sync::{Device, Outcome, Schema, Table};
 use rusqlite::Connection;
 use std::{fs, path::Path};
-use twodb_contract::{Error, Id, Result, UserId};
-use twodb_workspace::{Workspace, Workspaces};
+use twodb_contract::{Error, Id, Result, Row, UserId};
+use twodb_workspace::{Tables, Workspace, Workspaces};
 
+mod example_api {
+    use twodb_contract::prelude::*;
+    contract!("example", tables = [ItemRow]);
+    #[table(sync, visible = "workspace")]
+    pub struct ItemRow {
+        pub id: Id<ItemRow>,
+        pub title: String,
+    }
+}
+
+fn tables() -> Tables {
+    Tables { tables: vec![example_api::ItemRow::info()], migrations: vec![] }
+}
 fn user(name: &str) -> UserId {
     Id::derived("test.user", name)
 }
 fn open(folder: &Path) -> Workspaces {
-    Workspaces::open(folder, Schema::new().table(Table::new("example__item", &["id"]).text("title"))).unwrap()
+    Workspaces::open(folder, tables()).unwrap()
 }
 async fn made() -> (tempfile::TempDir, Workspaces, Workspace) {
     let folder = tempfile::tempdir().unwrap();
@@ -45,7 +58,7 @@ async fn everything_is_there_after_a_restart() {
     let id = w.id();
     let work = w.create_space(user("asha"), "Work").await.unwrap();
     w.add_member(user("asha"), user("ben")).await.unwrap();
-    assert!(Workspaces::open(folder.path(), Schema::new()).is_err(), "two servers must not share a folder");
+    assert!(Workspaces::open(folder.path(), tables()).is_err(), "two servers must not share a folder");
     drop((all, w));
     // Half-made or half-deleted folders are cleaned up.
     let leftover = folder.path().join(".tmp-x");
@@ -104,11 +117,12 @@ async fn names_of_spaces() {
 async fn calls_are_checked() {
     let (_folder, _all, w) = made().await;
     let general = w.spaces().await.unwrap()[0].id;
-    w.check(Some(user("asha")), &[general]).await.unwrap();
-    w.check(None, &[]).await.unwrap();
-    refused(w.check(Some(user("ben")), &[]).await, "workspace.not_found");
-    refused(w.check(Some(user("asha")), &[general, Id::new()]).await, "scope.space_not_found");
-    refused(w.check(None, &[Id::new()]).await, "scope.space_not_found");
+    w.check(Some(user("asha")), &[general], true).await.unwrap();
+    w.check(None, &[], true).await.unwrap();
+    refused(w.check(Some(user("ben")), &[], true).await, "workspace.not_found");
+    refused(w.check(Some(user("asha")), &[general, Id::new()], true).await, "scope.space_not_found");
+    assert_eq!(w.check(None, &[Id::new(), general, general], false).await, Ok(vec![general]));
+    refused(w.check(None, &[Id::new()], true).await, "scope.space_not_found");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -119,7 +133,7 @@ async fn a_failed_or_crashed_transaction_saves_nothing() {
     }
     let failed = w.transaction(|c| {
         add(c);
-        Err::<(), _>(Error::new("no", "no"))
+        Err::<(), Error>(Error::new("no", "no"))
     });
     refused(failed.await, "no");
     let w2 = w.clone();
@@ -161,15 +175,15 @@ async fn devices_read_but_do_not_write() {
     let (folder, all, w) = made().await;
     let file = folder.path().join(w.id().to_string()).join("db.sqlite");
     drop((all, w));
-    let tables = || {
+    let on_the_phone = || {
         Schema::new()
             .table(Table::new("kernel__workspace", &["id"]).text("name").text("owner"))
             .table(Table::new("kernel__member", &["user"]).integer("joined"))
             .table(Table::new("kernel__space", &["id"]).text("name"))
     };
     // The server's own rules, taken from the crate through a second folder with the same tables.
-    let mut hub = twodb_workspace::testing::hub(&file, Schema::new().table(Table::new("example__item", &["id"]).text("title")));
-    let mut phone = Device::open(Connection::open_in_memory().unwrap(), tables()).unwrap();
+    let mut hub = twodb_workspace::testing::hub(&file, &tables());
+    let mut phone = Device::open(Connection::open_in_memory().unwrap(), on_the_phone()).unwrap();
     let mut sync = |phone: &mut Device| loop {
         let reply = hub.handle("anyone", &phone.request().unwrap()).unwrap();
         if let Outcome::Done(report) = phone.receive(&reply).unwrap() {

@@ -5,7 +5,7 @@ use std::{any::Any, collections::HashMap, panic::AssertUnwindSafe, sync::Arc, ti
 use tracing::Instrument;
 use twodb_sdk::{
     ApiKeyId, CallError, Error, Id, Method, MethodInfo, Principal, Scope, SpaceId, Spaces, UserId, WorkspaceId,
-    runtime::{Boxed, Context, Failure, Handler, Host, open},
+    runtime::{Boxed, Check, Context, Failure, Handler, Host, Work, open},
 };
 use twodb_workspace::Workspaces;
 
@@ -22,6 +22,8 @@ pub(crate) struct Entry {
 #[derive(Clone)]
 pub struct Kernel {
     methods: Arc<HashMap<&'static str, Entry>>,
+    /// By the full name of the table.
+    checks: Arc<HashMap<String, Vec<Check>>>,
     workspaces: Workspaces,
     time_limit: Duration,
 }
@@ -44,8 +46,8 @@ pub struct OutsideCall<'a> {
 }
 
 impl Kernel {
-    pub(crate) fn new(methods: HashMap<&'static str, Entry>, workspaces: Workspaces, time_limit: Duration) -> Self {
-        Kernel { methods: Arc::new(methods), workspaces, time_limit }
+    pub(crate) fn new(methods: HashMap<&'static str, Entry>, checks: HashMap<String, Vec<Check>>, workspaces: Workspaces, time_limit: Duration) -> Self {
+        Kernel { methods: Arc::new(methods), checks: Arc::new(checks), workspaces, time_limit }
     }
     pub fn workspaces(&self) -> &Workspaces {
         &self.workspaces
@@ -64,7 +66,7 @@ impl Kernel {
         let scope = Scope { workspace: call.workspace, user: Some(user), spaces: call.spaces, trace: Id::new() };
         let (trace, name) = (scope.trace, entry.handler.info.name);
         let reply = async {
-            self.check_scope(name, &scope).await.map_err(Failure::Other)?;
+            let scope = self.check_scope(name, scope).await.map_err(Failure::Other)?;
             self.call(name, request, self.context(caller, scope)).await
         };
         let result = match tokio::time::timeout(self.time_limit, reply).await {
@@ -83,29 +85,31 @@ impl Kernel {
 
     /// For work the server starts itself. It also reaches internal methods.
     pub async fn call_inside<M: Method>(&self, scope: Scope, request: M) -> Result<M::Output, CallError<M::Error>> {
-        self.check_scope(M::NAME, &scope).await.map_err(CallError::Other)?;
+        let scope = self.check_scope(M::NAME, scope).await.map_err(CallError::Other)?;
         Ok(open(self.call(M::NAME, Box::new(request), self.context(Principal::System, scope)).await?))
     }
 
     /// Once, where a call enters the kernel. Calls between plugins can only narrow the scope.
-    async fn check_scope(&self, method: &str, scope: &Scope) -> Result<(), Error> {
+    async fn check_scope(&self, method: &str, mut scope: Scope) -> Result<Scope, Error> {
         let ignored = self.methods.get(method).is_some_and(|e| e.spaces == Spaces::None);
-        let spaces = if ignored { &[] } else { &scope.spaces[..] };
-        self.workspaces.get(scope.workspace)?.check(scope.user, spaces).await
+        // The method may still call others with these spaces, so only existing ones are kept.
+        scope.spaces = self.workspaces.get(scope.workspace)?.check(scope.user, &scope.spaces, !ignored).await?;
+        Ok(scope)
     }
 
     fn context(&self, caller: Principal, scope: Scope) -> Context {
-        Context { host: Arc::new(self.clone()), caller, scope, depth: 0 }
+        Context { host: Arc::new(self.clone()), caller, scope, ignore_spaces: false, depth: 0 }
     }
 }
 
 impl Host for Kernel {
-    fn call(&self, method: &'static str, request: Boxed, context: Context) -> BoxFuture<'static, Result<Boxed, Failure>> {
+    fn call(&self, method: &'static str, request: Boxed, mut context: Context) -> BoxFuture<'static, Result<Boxed, Failure>> {
         let methods = self.methods.clone();
         let work = async move {
             let missing = || Error::new("method_not_found", format!("There is no method {method:?}."));
             let entry = methods.get(method).ok_or_else(missing).map_err(Failure::Other)?;
             check(&entry.handler.info, entry.spaces, &context).map_err(Failure::Other)?;
+            context.ignore_spaces = entry.spaces == Spaces::None;
             let span = tracing::info_span!("call", method, plugin = entry.plugin, trace = %context.scope.trace);
             // A crash in one plugin must not take down the others.
             let run = AssertUnwindSafe(async { (entry.handler.run)(context, request).await }).catch_unwind();
@@ -115,6 +119,15 @@ impl Host for Kernel {
             }
         };
         work.boxed()
+    }
+
+    fn transaction(&self, workspace: WorkspaceId, work: Work) -> BoxFuture<'static, Result<(), Error>> {
+        let workspace = self.workspaces.get(workspace);
+        async move { workspace?.transaction(move |c| if work(c) { Ok(()) } else { Err(Error::new("undone", "The change was undone.")) }).await }.boxed()
+    }
+
+    fn checks(&self, table: &str) -> &[Check] {
+        self.checks.get(table).map_or(&[], Vec::as_slice)
     }
 }
 

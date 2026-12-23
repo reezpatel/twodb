@@ -1,22 +1,23 @@
 use crate::{
-    CallError, ContractError, Cx, Error, Method, MethodInfo, Plugin,
-    runtime::{Failure, Handler, open},
+    CallError, ContractError, Cx, Error, Has, Method, MethodInfo, Plugin, Row, ServerOnly, capability,
+    db::{Change, Tx},
+    runtime::{Check, Failure, Handler, Offer, open},
 };
 use serde_json::{Map, Value};
 use std::{future::Future, marker::PhantomData};
 
 /// Collects what a plugin offers.
 pub struct Registrar<P> {
-    handlers: Vec<Handler>,
+    offer: Offer,
     plugin: PhantomData<P>,
 }
 
 impl<P: Plugin> Registrar<P> {
     #[doc(hidden)]
-    pub fn collect() -> Vec<Handler> {
-        let mut r = Registrar { handlers: vec![], plugin: PhantomData::<P> };
+    pub fn collect() -> Offer {
+        let mut r = Registrar { offer: Offer::default(), plugin: PhantomData::<P> };
         P::register(&mut r);
-        r.handlers
+        r.offer
     }
 
     /// Answers a method of the plugin's own contract. The type of the second parameter says which.
@@ -26,7 +27,7 @@ impl<P: Plugin> Registrar<P> {
         F: Fn(Cx<P>, M) -> R + Send + Sync + 'static,
         R: Future<Output = Result<M::Output, M::Error>> + Send + 'static,
     {
-        self.handlers.push(Handler {
+        self.offer.handlers.push(Handler {
             info: MethodInfo::of::<M>(),
             run: Box::new(move |context, request| {
                 let reply = f(Cx::new(context), open(request));
@@ -41,6 +42,34 @@ impl<P: Plugin> Registrar<P> {
             reply_to_json: |b| serde_json::to_value(open::<M::Output>(b)).map_err(Error::internal),
             error: |b| open::<M::Error>(b).into_error(),
         });
+    }
+}
+
+impl<P: Plugin + Has<capability::Db>> Registrar<P> {
+    /// Adds a table that stays on the server. Synced tables come from the contract by themselves.
+    pub fn table<R: ServerOnly<Contract = P::Contract>>(&mut self) {
+        self.offer.tables.push(R::info());
+    }
+
+    /// Refuses changes that the table's `visible` allows. Runs after each change that is made for a
+    /// user, in the same transaction. It must only read.
+    pub fn check<R, E>(&mut self, f: impl Fn(&Tx<P>, &Change<R>) -> Result<(), E> + Send + Sync + 'static)
+    where
+        R: Row<Contract = P::Contract>,
+        E: ContractError,
+    {
+        let read = |v: Option<Vec<_>>| v.map(R::from_values).transpose();
+        let check: Check = Box::new(move |tx, old, new| {
+            let change = Change { old: read(old)?, new: read(new)? };
+            f(&Tx::new(tx), &change).map_err(E::into_error)
+        });
+        self.offer.checks.push((R::info().full_name(), check));
+    }
+
+    /// SQL that changes a table that stays on the server. New tables and columns need none. It runs
+    /// once per workspace, in the order of registration. Never change or remove one.
+    pub fn migration(&mut self, sql: &'static str) {
+        self.offer.migrations.push(sql);
     }
 }
 

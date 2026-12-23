@@ -1,6 +1,6 @@
 # twodb-contract
 
-Describes what a plugin offers. Nothing in here runs anything.
+Describes what a plugin offers: methods, synced tables, errors. Nothing in here runs anything.
 
 A contract is a small crate, `contracts/<id>-api`. Other plugins and the apps depend on it, never on the plugin itself.
 
@@ -46,6 +46,54 @@ The struct is the request itself, so there is no separate parameter type.
 - The name starts with the plugin's id. Every method must be listed in `contract!`. Both are checked while compiling.
 - User, workspace and spaces are not part of the request. They follow every call by themselves, see [Scope](#scope-and-caller).
 
+## Tables
+
+```rust
+use twodb_contract::prelude::*;
+
+contract!("example", tables = [ItemRow]);
+
+#[table(sync, spaces, visible = "owner", owner = "user_id")]
+pub struct ItemRow {
+    pub id: Id<ItemRow>,
+    pub user_id: UserId,
+    pub title: String,
+    #[merge(sum)]
+    pub views: i64,
+}
+```
+
+In the database this is `example__item`. A synced table belongs in the contract and must be listed in `contract!`, because apps need it too. A table without `sync` stays on the server and belongs in the plugin.
+
+| Setting | Meaning |
+|---|---|
+| `visible` | **Required.** Who can see the rows, see below |
+| `owner = "user_id"` | The column with the user a row belongs to |
+| `sync` | Apps have it offline |
+| `spaces` | Rows are in one or more spaces. The links are in a second table, `example__item__space` |
+
+| `visible = ".."` | Who sees a row |
+|---|---|
+| `workspace` | Every member |
+| `owner` | Only the user in the owner column |
+| `members(ChatMemberRow, chat_id)` | Users who have a row in the member table for the same `chat_id` |
+| `parent(ItemRow, item_id)` | Whoever sees the parent. The row is deleted with it, and is in the same spaces |
+| `server` | Nobody; only the plugin's own code. Not for synced tables |
+
+**Spaces protect nothing.** They only filter what is shown. A device keeps all rows its user may see, in every space.
+
+| Column | Meaning |
+|---|---|
+| `id` | The id of the row, always `Id<..>` |
+| `#[id]` | Marks 2 or 3 columns that are the id together, e.g. chat and user. They may also be `String` |
+| `#[index]` | Makes searching by this column fast. Columns in `owner`, `parent` and `members` have one already |
+| `#[merge(max)]`, `#[merge(sum)]` | For offline edits of an `i64`: the highest value wins, or all changes are added up. Otherwise the last edit wins |
+
+- Types: `String`, `bool`, `i64`, `i32`, `u32`, `f64`, `Vec<u8>`, `Id<..>`, `Option` of these, and `Json<..>` for `#[data]` types.
+- For tags, members and reactions, use a small table with a row each. Two offline edits of one `Json` column are not combined.
+- A member table has the user as `owner`, and both columns as `#[id]`.
+- A synced parent has no parent itself, and the child has the parent's id as an `#[id]`. `db-sync` needs this.
+
 ## Errors
 
 `#[contract_error]` gives each variant a fixed code and uses its comment as the message:
@@ -87,4 +135,5 @@ Every id is a [ULID](https://github.com/ulid/spec): 26 characters, e.g. `01K8Z3N
 The version of the crate is the version of the contract.
 
 - New methods and new optional fields: minor version.
+- Synced tables: add tables and columns only. Never remove, rename or change them, because old apps still use them.
 - Anything that breaks callers: major version. Better, add a new method such as `example.create.v2`.

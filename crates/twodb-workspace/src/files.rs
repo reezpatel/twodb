@@ -1,6 +1,6 @@
 //! Opens, closes, creates and deletes the files. There is only ever one `Hub` per file, because
 //! it keeps things in memory.
-use crate::tables;
+use crate::Tables;
 use db_sync::{Hub, Schema};
 use rusqlite::Connection;
 use std::{
@@ -26,6 +26,7 @@ pub struct Workspaces(Arc<Inner>);
 struct Inner {
     folder: PathBuf,
     schema: Schema,
+    tables: Tables,
     known: Mutex<HashMap<WorkspaceId, Arc<Slot>>>,
     clock: AtomicU64,
     max_open: usize,
@@ -61,17 +62,21 @@ pub(crate) fn not_found() -> Error {
     Error::new("workspace.not_found", "There is no such workspace.")
 }
 
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+async fn blocking<T, E>(f: impl FnOnce() -> Result<T, E> + Send + 'static) -> Result<T, E>
+where
+    T: Send + 'static,
+    E: From<Error> + Send + 'static,
+{
     match tokio::task::spawn_blocking(f).await {
         Ok(result) => result,
         Err(e) if e.is_panic() => std::panic::resume_unwind(e.into_panic()),
-        Err(e) => Err(Error::internal(e)),
+        Err(e) => Err(Error::internal(e).into()),
     }
 }
 
 impl Workspaces {
-    /// `folder` gets one folder per workspace. `plugins` has the synced tables of all plugins.
-    pub fn open(folder: impl Into<PathBuf>, plugins: Schema) -> io::Result<Self> {
+    /// `folder` gets one folder per workspace. `tables` are those of all plugins.
+    pub fn open(folder: impl Into<PathBuf>, tables: Tables) -> io::Result<Self> {
         let folder = folder.into();
         fs::create_dir_all(&folder)?;
         let lock = File::create(folder.join("lock"))?;
@@ -90,9 +95,11 @@ impl Workspaces {
             }
         }
         // Finds mistakes in the tables now, not when the first workspace is opened.
-        Hub::open(Connection::open_in_memory().map_err(io::Error::other)?, tables::with_own(plugins.clone())).map_err(io::Error::other)?;
+        let schema = tables.schema();
+        let trial = Hub::open(Connection::open_in_memory().map_err(io::Error::other)?, schema.clone()).map_err(io::Error::other)?;
+        tables.install(trial.conn()).map_err(io::Error::other)?;
         let inner =
-            Inner { folder, schema: tables::with_own(plugins), known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, _lock: lock };
+            Inner { folder, schema, tables, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, _lock: lock };
         Ok(Workspaces(Arc::new(inner)))
     }
 
@@ -163,7 +170,9 @@ impl Inner {
         let conn = Connection::open(path).map_err(Error::internal)?;
         // FULL, because devices would otherwise know of changes the server lost in a power failure.
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;").map_err(Error::internal)?;
-        Hub::open(conn, self.schema.clone()).map_err(Error::internal)
+        let hub = Hub::open(conn, self.schema.clone()).map_err(Error::internal)?;
+        self.tables.install(hub.conn()).map_err(Error::internal)?;
+        Ok(hub)
     }
 
     /// Closes the ones that were not used for the longest time. Those in use are left alone.
@@ -196,10 +205,11 @@ impl Workspace {
     /// Runs `f` in one transaction: if it fails or crashes, nothing is saved. Only one runs at a
     /// time per workspace, so do nothing slow in it. It always finishes, also if the caller stops
     /// waiting.
-    pub async fn transaction<T, F>(&self, f: F) -> Result<T>
+    pub async fn transaction<T, E, F>(&self, f: F) -> Result<T, E>
     where
         T: Send + 'static,
-        F: FnOnce(&Connection) -> Result<T> + Send + 'static,
+        E: From<Error> + Send + 'static,
+        F: FnOnce(&Connection) -> Result<T, E> + Send + 'static,
     {
         let w = self.clone();
         blocking(move || {
@@ -211,7 +221,7 @@ impl Workspace {
                     *state = State::Open(Box::new(inner.open_file(&inner.path(w.slot.id).join(FILE))?));
                 }
                 w.slot.used.store(inner.clock.fetch_add(1, Relaxed), Relaxed);
-                let State::Open(hub) = &*state else { return Err(not_found()) };
+                let State::Open(hub) = &*state else { return Err(not_found().into()) };
                 let tx = hub.conn().unchecked_transaction().map_err(Error::internal)?;
                 let result = f(&tx);
                 if result.is_ok() {
@@ -235,7 +245,7 @@ mod tests {
     #[tokio::test]
     async fn unused_files_are_closed() {
         let folder = tempfile::tempdir().unwrap();
-        let mut all = Workspaces::open(folder.path(), Schema::new()).unwrap();
+        let mut all = Workspaces::open(folder.path(), Tables::default()).unwrap();
         Arc::get_mut(&mut all.0).unwrap().max_open = 2;
         let mut made = vec![];
         for i in 0..5 {

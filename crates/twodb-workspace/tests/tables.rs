@@ -1,0 +1,203 @@
+//! What devices get and may change, and how tables grow.
+use db_sync::{Device, Hub, Outcome, Report, Schema, Table};
+use rusqlite::Connection;
+use std::path::Path;
+use twodb_contract::{Error, Id, Row, TableInfo, UserId};
+use twodb_workspace::{Tables, Workspaces, testing};
+
+mod notes_api {
+    use twodb_contract::prelude::*;
+    contract!("my-notes", tables = [PageRow, DiaryRow, ChatRow, ChatMemberRow]);
+    // The child first: the order must not matter.
+    #[table(sync, visible = "parent(DiaryRow, diary_id)")]
+    pub struct PageRow {
+        #[id]
+        pub diary_id: Id<DiaryRow>,
+        #[id]
+        pub name: String,
+    }
+    #[table(sync, spaces, visible = "owner", owner = "user_id")]
+    pub struct DiaryRow {
+        pub id: Id<DiaryRow>,
+        pub user_id: UserId,
+        #[merge(sum)]
+        pub views: i64,
+        pub color: Option<String>,
+    }
+    #[table(sync, visible = "members(ChatMemberRow, chat_id)")]
+    pub struct ChatRow {
+        pub id: Id<ChatRow>,
+        pub title: String,
+    }
+    #[table(sync, visible = "members(ChatMemberRow, chat_id)", owner = "user_id")]
+    pub struct ChatMemberRow {
+        #[id]
+        pub chat_id: Id<ChatRow>,
+        #[id]
+        pub user_id: UserId,
+    }
+}
+
+fn user(name: &str) -> UserId {
+    Id::derived("test.user", name)
+}
+fn synced() -> Tables {
+    use notes_api::*;
+    Tables { tables: Contract::TABLES.iter().map(|t| t()).collect(), migrations: vec![] }
+}
+use twodb_contract::ContractInfo;
+
+struct Phone(UserId, Device);
+impl Phone {
+    fn new(name: &str) -> Self {
+        let schema = Schema::new()
+            .table(Table::new("kernel__space", &["id"]).text("name"))
+            .table(Table::new("my_notes__diary", &["id"]).text("user_id").sum("views").nullable("color", db_sync::Type::Text).scope("user", "user_id"))
+            .table(Table::new("my_notes__diary__space", &["item", "space"]).parent("my_notes__diary", "item"))
+            .table(Table::new("my_notes__page", &["diary_id", "name"]).parent("my_notes__diary", "diary_id"))
+            .table(Table::new("my_notes__chat", &["id"]).text("title").scope("my_notes__chat_member__chat_id", "id"))
+            .table(Table::new("my_notes__chat_member", &["chat_id", "user_id"]).scope("my_notes__chat_member__chat_id", "chat_id"))
+            .grant(&["my_notes__chat_member"], "SELECT 'my_notes__chat_member__chat_id', chat_id FROM my_notes__chat_member WHERE user_id = ?1");
+        Phone(user(name), Device::open(Connection::open_in_memory().unwrap(), schema).unwrap())
+    }
+    fn sync(&mut self, hub: &mut Hub) -> Report {
+        loop {
+            let reply = hub.handle(&self.0.to_string(), &self.1.request().unwrap()).unwrap();
+            if let Outcome::Done(report) = self.1.receive(&reply).unwrap() {
+                assert!(report.waiting.is_empty(), "the tables on both sides are the same");
+                return report;
+            }
+        }
+    }
+    fn run(&self, sql: &str) {
+        self.1.conn().execute_batch(sql).unwrap();
+    }
+    fn count(&self, table: &str) -> i64 {
+        self.1.conn().query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap()
+    }
+}
+
+async fn hub(folder: &Path) -> Hub {
+    let all = Workspaces::open(folder, synced()).unwrap();
+    let id = all.create("Test", user("asha")).await.unwrap().id();
+    drop(all);
+    testing::hub(&folder.join(id.to_string()).join("db.sqlite"), &synced())
+}
+
+#[tokio::test]
+async fn devices_follow_the_same_rules() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut hub = hub(folder.path()).await;
+    let (mut asha, mut ben, mut cleo) = (Phone::new("asha"), Phone::new("ben"), Phone::new("cleo"));
+    asha.sync(&mut hub);
+    let space: String = asha.1.conn().query_row("SELECT id FROM kernel__space", [], |r| r.get(0)).unwrap();
+
+    // Private, in a space, with a page: all of it reaches only its owner.
+    asha.run(&format!(
+        "INSERT INTO my_notes__diary(id, user_id) VALUES('d', '{}');
+         INSERT INTO my_notes__diary__space VALUES('d', '{space}', NULL);
+         INSERT INTO my_notes__page(diary_id, name) VALUES('d', 'p');",
+        user("asha")
+    ));
+    assert!(asha.sync(&mut hub).refused.is_empty());
+    let mut tablet = Phone::new("asha");
+    tablet.sync(&mut hub);
+    ben.sync(&mut hub);
+    for table in ["my_notes__diary", "my_notes__diary__space", "my_notes__page"] {
+        assert_eq!((tablet.count(table), ben.count(table)), (1, 0), "{table}");
+    }
+    asha.run("INSERT INTO my_notes__diary__space(item, space) VALUES('d', 'made up')");
+    assert_eq!(asha.sync(&mut hub).refused.len(), 1);
+    ben.run(&format!("INSERT INTO my_notes__diary(id, user_id) VALUES('e', '{}')", user("asha")));
+    assert_eq!(ben.sync(&mut hub).refused.len(), 1);
+
+    // A chat: started by its first member, who lets others in.
+    let member = |who| format!("INSERT INTO my_notes__chat_member(chat_id, user_id) VALUES('c', '{}');", user(who));
+    asha.run(&format!("INSERT INTO my_notes__chat(id, title) VALUES('c', 'lunch'); {}{}", member("asha"), member("ben")));
+    assert!(asha.sync(&mut hub).refused.is_empty());
+    ben.sync(&mut hub);
+    cleo.run(&member("cleo"));
+    assert_eq!(cleo.sync(&mut hub).refused.len(), 1);
+    assert_eq!((ben.count("my_notes__chat"), cleo.count("my_notes__chat")), (1, 0));
+    ben.run(&format!("DELETE FROM my_notes__chat_member WHERE user_id = '{}'", user("ben")));
+    assert!(ben.sync(&mut hub).refused.is_empty());
+    assert_eq!(ben.count("my_notes__chat"), 0);
+}
+
+mod versions {
+    pub mod first {
+        use twodb_contract::prelude::*;
+        contract!("example");
+        #[table(visible = "server")]
+        pub struct JobRow {
+            pub id: Id<JobRow>,
+            pub count: i64,
+        }
+    }
+    pub mod second {
+        use twodb_contract::prelude::*;
+        contract!("example");
+        #[table(visible = "server")]
+        pub struct JobRow {
+            pub id: Id<JobRow>,
+            pub count: i64,
+            #[index]
+            pub note: String,
+            pub until: Option<i64>,
+        }
+    }
+    pub mod third {
+        use twodb_contract::prelude::*;
+        contract!("example");
+        #[table(visible = "server")]
+        pub struct JobRow {
+            pub id: Id<JobRow>,
+            pub count: String,
+            pub until: Option<i64>,
+        }
+    }
+}
+const TO_TEXT: &[&str] = &["ALTER TABLE example__job RENAME COLUMN count TO old;
+    ALTER TABLE example__job ADD COLUMN count TEXT NOT NULL DEFAULT '';
+    UPDATE example__job SET count = 'n' || old;
+    ALTER TABLE example__job DROP COLUMN old;
+    ALTER TABLE example__job DROP COLUMN note;"];
+
+#[tokio::test]
+async fn tables_on_the_server_grow_and_change() {
+    use versions::*;
+    let folder = tempfile::tempdir().unwrap();
+    let open = |t: TableInfo, steps: &[&'static str]| {
+        Workspaces::open(folder.path(), Tables { tables: vec![t], migrations: vec![("example", steps.to_vec())] }).unwrap()
+    };
+    let sql = |s: &'static str| move |c: &Connection| c.query_row(s, [], |r| r.get::<_, String>(0)).map_err(Error::internal);
+
+    let id = {
+        let all = open(first::JobRow::info(), &[]);
+        let w = all.create("Test", user("asha")).await.unwrap();
+        w.transaction(|c| c.execute("INSERT INTO example__job VALUES('a', 5)", []).map_err(Error::internal)).await.unwrap();
+        w.id()
+    };
+    // A new column needs nothing.
+    for _ in 0..2 {
+        let w = open(second::JobRow::info(), &[]).get(id).unwrap();
+        assert_eq!(w.transaction(sql("SELECT count || note || (until IS NULL) FROM example__job")).await.unwrap(), "51");
+        assert_eq!(w.transaction(sql("SELECT name FROM sqlite_schema WHERE name = '_kernel_example__job_by_note'")).await.unwrap(), "_kernel_example__job_by_note");
+    }
+    // Another type does.
+    let e = open(third::JobRow::info(), &[]).get(id).unwrap().info().await.unwrap_err();
+    assert!(e.detail.unwrap().contains("change it with a migration"));
+    let e = open(third::JobRow::info(), &["ALTER TABLE example__job ADD COLUMN x; SELECT nonsense"]).get(id).unwrap().info().await.unwrap_err();
+    assert!(e.detail.unwrap().contains("migration of example"));
+    for _ in 0..2 {
+        let w = open(third::JobRow::info(), TO_TEXT).get(id).unwrap();
+        assert_eq!(w.transaction(sql("SELECT count FROM example__job")).await.unwrap(), "n5", "it ran once, and the failed one left nothing");
+    }
+    // A new workspace starts with the newest tables.
+    let all = open(third::JobRow::info(), TO_TEXT);
+    all.create("New", user("asha")).await.unwrap().info().await.unwrap();
+    drop(all);
+    // Going back is refused instead of damaging the data.
+    let e = open(third::JobRow::info(), &[]).get(id).unwrap().info().await.unwrap_err();
+    assert!(e.detail.unwrap().contains("newer version"));
+}

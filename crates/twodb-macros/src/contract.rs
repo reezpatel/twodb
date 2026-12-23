@@ -148,7 +148,7 @@ fn comment(attrs: &[Attribute]) -> Option<String> {
 }
 
 /// `TitleEmpty` -> `title_empty`
-fn snake(s: &str) -> String {
+pub fn snake(s: &str) -> String {
     let mut out = String::new();
     for c in s.chars() {
         if c.is_uppercase() && !out.is_empty() {

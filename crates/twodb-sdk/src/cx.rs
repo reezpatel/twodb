@@ -1,5 +1,5 @@
 use crate::{
-    CallError, Error, Method, PluginInfo, Principal, Requires, Result, Scope, SpaceId, UserId,
+    CallError, Db, Error, Has, Method, PluginInfo, Principal, Requires, Result, Scope, SpaceId, UserId, capability,
     runtime::{Context, open},
 };
 use std::marker::PhantomData;
@@ -43,6 +43,14 @@ impl<P: PluginInfo> Cx<P> {
         let mut cx = self.clone();
         cx.context.scope.spaces = spaces.to_vec();
         Ok(cx)
+    }
+
+    /// The tables of this plugin.
+    pub fn db(&self) -> Db<P>
+    where
+        P: Has<capability::Db>,
+    {
+        Db::new(self.context.clone())
     }
 
     /// Calls a method of this plugin, or of one listed in `requires`.

@@ -1,4 +1,4 @@
-use crate::ContractError;
+use crate::{ContractError, TableInfo};
 use serde::{Serialize, de::DeserializeOwned};
 
 /// Implemented by `contract!`.
@@ -7,6 +7,8 @@ pub trait ContractInfo: 'static {
     const ID: &'static str;
     const VERSION: &'static str;
     const METHODS: &'static [MethodInfo];
+    /// The synced tables.
+    const TABLES: &'static [fn() -> TableInfo];
 }
 
 /// What a method gives back.
@@ -69,14 +71,14 @@ pub const fn check_name(name: &str, contract: &str) {
     assert!(i < name.len() && name[i] == b'.', "the method name must start with the id given to contract!, e.g. \"example.create\"");
 }
 
-/// Names the contract and lists its methods. Use it once, at the top of the crate:
-/// `contract!("example", methods = [CreateItem]);`
+/// Names the contract and lists its methods and synced tables. Use it once, at the top of the crate:
+/// `contract!("example", methods = [CreateItem], tables = [ItemRow]);`
 ///
-/// It creates a type `Contract`. `#[method]` needs it, so other files of the crate start with
+/// It creates a type `Contract`. `#[method]` and `#[table]` need it, so other files of the crate start with
 /// `use crate::Contract;`.
 #[macro_export]
 macro_rules! contract {
-    ($id:literal $(, methods = [$($method:ty),* $(,)?])? $(,)?) => {
+    ($id:literal $(, methods = [$($method:ty),* $(,)?])? $(, tables = [$($table:ty),* $(,)?])? $(,)?) => {
         /// Stands for this contract, e.g. where a plugin declares what it requires.
         #[derive(Debug)]
         pub struct Contract;
@@ -84,7 +86,9 @@ macro_rules! contract {
             const ID: &'static str = $id;
             const VERSION: &'static str = env!("CARGO_PKG_VERSION");
             const METHODS: &'static [$crate::MethodInfo] = &[$($($crate::MethodInfo::of::<$method>()),*)?];
+            const TABLES: &'static [fn() -> $crate::TableInfo] = &[$($($crate::synced::<$table>()),*)?];
         }
         $($(impl $crate::Listed for $method {})*)?
+        $($(impl $crate::ListedTable for $table {})*)?
     };
 }

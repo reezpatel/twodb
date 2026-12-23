@@ -2,6 +2,7 @@
 mod contract;
 mod manifest;
 mod plugin;
+mod table;
 
 use proc_macro::TokenStream;
 
@@ -28,6 +29,21 @@ pub fn data(settings: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn contract_error(settings: TokenStream, item: TokenStream) -> TokenStream {
     contract::error(settings.into(), item.into()).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// Makes a struct the row of a table: `#[table(sync, visible = "owner", owner = "user_id")]`.
+///
+/// | Setting | Meaning |
+/// |---|---|
+/// | `visible` | Required. `workspace`, `owner`, `members(MemberRow, column)`, `parent(ParentRow, column)` or `server` |
+/// | `owner` | The column with the user a row belongs to |
+/// | `sync` | Apps have it offline |
+/// | `spaces` | Rows are in one or more spaces |
+///
+/// Columns can be marked with `#[id]`, `#[index]`, `#[merge(max)]` and `#[merge(sum)]`.
+#[proc_macro_attribute]
+pub fn table(settings: TokenStream, item: TokenStream) -> TokenStream {
+    table::table(settings.into(), item.into()).unwrap_or_else(syn::Error::into_compile_error).into()
 }
 
 /// Creates the plugin's type from its manifest: `plugin!(Example, "../plugin.toml");`

@@ -1,0 +1,164 @@
+error[E0271]: type mismatch resolving `<ItemRow as Row>::Contract == Contract`
+  --> tests/wrong/table_of_another_plugin.rs:23:25
+   |
+23 |     let _ = cx.db().all(ItemRow::query()).await;
+   |                     --- ^^^^^^^^^^^^^^^^ type mismatch resolving `<ItemRow as Row>::Contract == Contract`
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+note: expected this to be `second_api::Contract`
+  --> tests/wrong/table_of_another_plugin.rs:4:5
+   |
+ 4 |     #[table(sync, visible = "workspace")]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: `example_api::Contract` and `second_api::Contract` have similar names, but are actually distinct types
+note: `example_api::Contract` is defined in module `crate::example_api` of the current crate
+  --> tests/wrong/table_of_another_plugin.rs:3:5
+   |
+ 3 |     contract!("example", tables = [ItemRow]);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: `second_api::Contract` is defined in module `crate::second_api` of the current crate
+  --> tests/wrong/table_of_another_plugin.rs:11:5
+   |
+11 |     twodb_contract::contract!("second");
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `twodb_sdk::Db::<P>::all`
+  --> $WORKSPACE/crates/twodb-sdk/src/db.rs
+   |
+   |     pub async fn all<R: Row<Contract = P::Contract>>(&self, q: Query<R>) -> Result<Vec<R>> {
+   |                             ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Db::<P>::all`
+   = note: this error originates in the attribute macro `table` which comes from the expansion of the macro `twodb_contract::contract` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0271]: type mismatch resolving `<ItemRow as Row>::Contract == Contract`
+  --> tests/wrong/table_of_another_plugin.rs:23:13
+   |
+23 |     let _ = cx.db().all(ItemRow::query()).await;
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<ItemRow as Row>::Contract == Contract`
+   |
+note: expected this to be `second_api::Contract`
+  --> tests/wrong/table_of_another_plugin.rs:4:5
+   |
+ 4 |     #[table(sync, visible = "workspace")]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: `example_api::Contract` and `second_api::Contract` have similar names, but are actually distinct types
+note: `example_api::Contract` is defined in module `crate::example_api` of the current crate
+  --> tests/wrong/table_of_another_plugin.rs:3:5
+   |
+ 3 |     contract!("example", tables = [ItemRow]);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: `second_api::Contract` is defined in module `crate::second_api` of the current crate
+  --> tests/wrong/table_of_another_plugin.rs:11:5
+   |
+11 |     twodb_contract::contract!("second");
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `twodb_sdk::Db::<P>::all`
+  --> $WORKSPACE/crates/twodb-sdk/src/db.rs
+   |
+   |     pub async fn all<R: Row<Contract = P::Contract>>(&self, q: Query<R>) -> Result<Vec<R>> {
+   |                             ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Db::<P>::all`
+   = note: this error originates in the attribute macro `table` which comes from the expansion of the macro `twodb_contract::contract` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0271]: type mismatch resolving `<ItemRow as Row>::Contract == Contract`
+  --> tests/wrong/table_of_another_plugin.rs:23:43
+   |
+23 |     let _ = cx.db().all(ItemRow::query()).await;
+   |                                           ^^^^^ type mismatch resolving `<ItemRow as Row>::Contract == Contract`
+   |
+note: expected this to be `second_api::Contract`
+  --> tests/wrong/table_of_another_plugin.rs:4:5
+   |
+ 4 |     #[table(sync, visible = "workspace")]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: `example_api::Contract` and `second_api::Contract` have similar names, but are actually distinct types
+note: `example_api::Contract` is defined in module `crate::example_api` of the current crate
+  --> tests/wrong/table_of_another_plugin.rs:3:5
+   |
+ 3 |     contract!("example", tables = [ItemRow]);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: `second_api::Contract` is defined in module `crate::second_api` of the current crate
+  --> tests/wrong/table_of_another_plugin.rs:11:5
+   |
+11 |     twodb_contract::contract!("second");
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `twodb_sdk::Db::<P>::all`
+  --> $WORKSPACE/crates/twodb-sdk/src/db.rs
+   |
+   |     pub async fn all<R: Row<Contract = P::Contract>>(&self, q: Query<R>) -> Result<Vec<R>> {
+   |                             ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Db::<P>::all`
+   = note: this error originates in the attribute macro `table` which comes from the expansion of the macro `twodb_contract::contract` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the plugin `Example` does not declare the capability `twodb_sdk::capability::Db`
+  --> tests/wrong/table_of_another_plugin.rs:28:16
+   |
+28 |     let _ = cx.db(); // not in `capabilities`
+   |                ^^ needs a capability that is not declared
+   |
+help: the trait `Has<twodb_sdk::capability::Db>` is not implemented for `Example`
+  --> tests/wrong/table_of_another_plugin.rs:26:1
+   |
+26 | twodb_sdk::plugin!(Example, inline = "id = 'example'\nversion = '0.1.0'\nscope.spaces = 'none'");
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: add it to `capabilities` in plugin.toml
+help: the trait `Has<twodb_sdk::capability::Db>` is implemented for `Second`
+  --> tests/wrong/table_of_another_plugin.rs:16:1
+   |
+16 | twodb_sdk::plugin!(Second, inline = "id = 'second'\nversion = '0.1.0'\nrequires = ['example-api@^0.1']\ncapabilities = ['db']\nscope...
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `twodb_sdk::Cx::<P>::db`
+  --> $WORKSPACE/crates/twodb-sdk/src/cx.rs
+   |
+   |     pub fn db(&self) -> Db<P>
+   |            -- required by a bound in this associated function
+   |     where
+   |         P: Has<capability::Db>,
+   |            ^^^^^^^^^^^^^^^^^^^ required by this bound in `Cx::<P>::db`
+   = note: this error originates in the macro `twodb_sdk::plugin` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `ItemRow` is synced
+  --> tests/wrong/table_of_another_plugin.rs:19:19
+   |
+19 |         r.table::<ItemRow>();
+   |           -----   ^^^^^^^ unsatisfied trait bound
+   |           |
+   |           required by a bound introduced by this call
+   |
+help: the trait `ServerOnly` is not implemented for `ItemRow`
+  --> tests/wrong/table_of_another_plugin.rs:5:5
+   |
+ 5 |     pub struct ItemRow {
+   |     ^^^^^^^^^^^^^^^^^^
+   = note: synced tables come from `contract!`; they are not registered
+note: required by a bound in `twodb_sdk::Registrar::<P>::table`
+  --> $WORKSPACE/crates/twodb-sdk/src/registrar.rs
+   |
+   |     pub fn table<R: ServerOnly<Contract = P::Contract>>(&mut self) {
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Registrar::<P>::table`
+
+error[E0271]: type mismatch resolving `<ItemRow as Row>::Contract == Contract`
+  --> tests/wrong/table_of_another_plugin.rs:19:19
+   |
+19 |         r.table::<ItemRow>();
+   |                   ^^^^^^^ type mismatch resolving `<ItemRow as Row>::Contract == Contract`
+   |
+note: expected this to be `second_api::Contract`
+  --> tests/wrong/table_of_another_plugin.rs:4:5
+   |
+ 4 |     #[table(sync, visible = "workspace")]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: `example_api::Contract` and `second_api::Contract` have similar names, but are actually distinct types
+note: `example_api::Contract` is defined in module `crate::example_api` of the current crate
+  --> tests/wrong/table_of_another_plugin.rs:3:5
+   |
+ 3 |     contract!("example", tables = [ItemRow]);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: `second_api::Contract` is defined in module `crate::second_api` of the current crate
+  --> tests/wrong/table_of_another_plugin.rs:11:5
+   |
+11 |     twodb_contract::contract!("second");
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `twodb_sdk::Registrar::<P>::table`
+  --> $WORKSPACE/crates/twodb-sdk/src/registrar.rs
+   |
+   |     pub fn table<R: ServerOnly<Contract = P::Contract>>(&mut self) {
+   |                                ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Registrar::<P>::table`
+   = note: this error originates in the attribute macro `table` which comes from the expansion of the macro `twodb_contract::contract` (in Nightly builds, run with -Z macro-backtrace for more info)

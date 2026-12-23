@@ -5,13 +5,15 @@ mod tables;
 
 pub use files::{Workspace, Workspaces};
 pub use people::{Info, Member, SpaceInfo};
+pub use tables::Tables;
 
 /// For the tests of this crate.
 #[doc(hidden)]
 pub mod testing {
-    use db_sync::{Hub, Schema};
+    use crate::Tables;
+    use db_sync::Hub;
 
-    pub fn hub(file: &std::path::Path, plugins: Schema) -> Hub {
-        Hub::open(rusqlite::Connection::open(file).expect("open"), crate::tables::with_own(plugins)).expect("open")
+    pub fn hub(file: &std::path::Path, tables: &Tables) -> Hub {
+        Hub::open(rusqlite::Connection::open(file).expect("open"), tables.schema()).expect("open")
     }
 }

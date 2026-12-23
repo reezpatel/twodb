@@ -41,12 +41,15 @@
 //! ```
 pub mod capability;
 mod cx;
+#[doc(hidden)]
+pub mod db;
 mod plugin;
 mod registrar;
 #[doc(hidden)]
 pub mod runtime;
 
 pub use cx::Cx;
+pub use db::{Change, Db, Tx};
 pub use plugin::*;
 pub use registrar::Registrar;
 pub use twodb_contract::*;
@@ -55,6 +58,6 @@ pub use twodb_macros::plugin;
 pub use tracing;
 
 pub mod prelude {
-    pub use crate::{CallError, Cx, Error, Id, Plugin, Principal, Registrar, Result, SpaceId, UserId, WorkspaceId};
+    pub use crate::{CallError, Change, Cx, Error, Id, Json, Plugin, Principal, Registrar, Result, Row, SpaceId, Tx, UserId, WorkspaceId, table};
     pub use tracing::{debug, error, info, warn};
 }

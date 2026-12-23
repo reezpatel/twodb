@@ -181,9 +181,11 @@ impl Workspace {
         .await
     }
 
-    /// Checks a call before it runs. A user who is not a member gets the same answer as for a
+    /// Checks a call before it runs, and gives back the spaces that exist. If `need_all`, one that
+    /// does not exist is an error. A user who is not a member gets the same answer as for a
     /// workspace that does not exist.
-    pub async fn check(&self, user: Option<UserId>, spaces: &[SpaceId]) -> Result<()> {
+    pub async fn check(&self, user: Option<UserId>, spaces: &[SpaceId], need_all: bool) -> Result<Vec<SpaceId>> {
+        let mut found = vec![];
         let spaces = spaces.to_vec();
         self.transaction(move |c| {
             if let Some(user) = user
@@ -193,9 +195,13 @@ impl Workspace {
             }
             let mut q = c.prepare_cached("SELECT 1 FROM kernel__space WHERE id = ?1").map_err(Error::internal)?;
             for space in spaces {
-                q.query_row([space.to_string()], |_| Ok(())).optional().map_err(Error::internal)?.ok_or_else(space_not_found)?;
+                match q.query_row([space.to_string()], |_| Ok(())).optional().map_err(Error::internal)? {
+                    Some(()) if !found.contains(&space) => found.push(space),
+                    None if need_all => return Err(space_not_found()),
+                    _ => {}
+                }
             }
-            Ok(())
+            Ok(found)
         })
         .await
     }

@@ -1,0 +1,158 @@
+error: say who can see the rows: #[table(visible = "workspace")]; also possible: owner, members(..), parent(..), server
+ --> tests/wrong/table_rules.rs:5:8
+  |
+5 | struct Undecided {
+  |        ^^^^^^^^^
+
+error: say which column has the user: owner = "user_id"
+ --> tests/wrong/table_rules.rs:9:19
+  |
+9 | #[table(visible = "owner")]
+  |                   ^^^^^^^
+
+error[E0277]: `std::string::String` cannot be the id of a row
+  --> tests/wrong/table_rules.rs:22:9
+   |
+22 |     id: String,
+   |         ^^^^^^ the trait `Key` is not implemented for `std::string::String`
+   |
+   = note: use `Id<..>`; only an id of several columns may also contain `String`
+help: the following other types implement trait `Key`
+  --> $WORKSPACE/crates/twodb-contract/src/table.rs
+   |
+   | impl<T: 'static> Key for Id<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `twodb_contract::Id<T>`
+...
+   | impl<A: KeyPart, B: KeyPart> Key for (A, B) {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `(A, B)`
+...
+   | impl<A: KeyPart, B: KeyPart, C: KeyPart> Key for (A, B, C) {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `(A, B, C)`
+note: required by a bound in `twodb_contract::Row::Key`
+  --> $WORKSPACE/crates/twodb-contract/src/table.rs
+   |
+   |     type Key: Key;
+   |               ^^^ required by this bound in `Row::Key`
+
+error[E0277]: `LocalRow` has no `sync`
+  --> tests/wrong/table_rules.rs:2:32
+   |
+ 2 | contract!("example", tables = [LocalRow]);
+   |                                ^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Synced` is not implemented for `LocalRow`
+  --> tests/wrong/table_rules.rs:39:1
+   |
+39 | struct LocalRow {
+   | ^^^^^^^^^^^^^^^
+   = note: only synced tables belong in `contract!`; register others with r.table::<LocalRow>()
+help: the trait `Synced` is implemented for `ForgottenRow`
+  --> tests/wrong/table_rules.rs:31:1
+   |
+31 | #[table(sync, visible = "workspace")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `twodb_contract::synced`
+  --> $WORKSPACE/crates/twodb-contract/src/table.rs
+   |
+   | pub const fn synced<T: Synced>() -> fn() -> TableInfo {
+   |                        ^^^^^^ required by this bound in `synced`
+   = note: this error originates in the attribute macro `table` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/wrong/table_rules.rs:14:1
+   |
+14 | #[table(visible = "owner", owner = "user")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Column<NoUserRow, Id<User>>`, found `Column<NoUserRow, String>`
+   |
+   = note: expected struct `Column<NoUserRow, twodb_contract::Id<twodb_contract::User>>`
+              found struct `Column<NoUserRow, std::string::String>`
+   = note: this error originates in the attribute macro `table` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/wrong/table_rules.rs:25:1
+   |
+25 | #[table(visible = "parent(TextIdRow, other)")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | expected `Column<_, String>`, found `Column<WrongParentRow, Id<NoUserRow>>`
+   | arguments to this function are incorrect
+   |
+   = note: expected struct `Column<_, std::string::String>`
+              found struct `Column<WrongParentRow, twodb_contract::Id<NoUserRow>>`
+note: function defined here
+  --> $WORKSPACE/crates/twodb-contract/src/table.rs
+   |
+   | pub const fn same_type<A, B, T>(_: Column<A, T>, _: Column<B, T>) {}
+   |              ^^^^^^^^^
+   = note: this error originates in the attribute macro `table` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/wrong/table_rules.rs:31:1
+   |
+31 | #[table(sync, visible = "workspace")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Column<ForgottenRow, i64>`, found `Column<ForgottenRow, String>`
+   |
+   = note: expected struct `Column<ForgottenRow, i64>`
+              found struct `Column<ForgottenRow, std::string::String>`
+   = note: this error originates in the attribute macro `table` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `ForgottenRow` is not listed in `contract!`
+  --> tests/wrong/table_rules.rs:32:8
+   |
+32 | struct ForgottenRow {
+   |        ^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `ListedTable` is not implemented for `ForgottenRow`
+  --> tests/wrong/table_rules.rs:32:1
+   |
+32 | struct ForgottenRow {
+   | ^^^^^^^^^^^^^^^^^^^
+   = note: add it: contract!("..", tables = [ForgottenRow, ..])
+help: the trait `ListedTable` is implemented for `LocalRow`
+  --> tests/wrong/table_rules.rs:2:1
+   |
+ 2 | contract!("example", tables = [LocalRow]);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `twodb_contract::listed_table`
+  --> $WORKSPACE/crates/twodb-contract/src/table.rs
+   |
+   | pub const fn listed_table<T: ListedTable>() {}
+   |                              ^^^^^^^^^^^ required by this bound in `listed_table`
+   = note: this error originates in the macro `contract` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Duration` cannot be a column
+  --> tests/wrong/table_rules.rs:41:11
+   |
+41 |     size: std::time::Duration,
+   |           ^^^^^^^^^^^^^^^^^^^ the trait `ColumnValue` is not implemented for `Duration`
+   |
+   = note: possible are String, bool, i64, i32, u32, f64, Vec<u8>, Id<..>, Option of these, and Json<..> for your own #[data] types
+   = help: the following other types implement trait `ColumnValue`:
+             Json<T>
+             Vec<u8>
+             bool
+             f64
+             i32
+             i64
+             std::option::Option<T>
+             std::string::String
+           and $N others
+
+error[E0277]: `Duration` cannot be a column
+  --> tests/wrong/table_rules.rs:38:1
+   |
+38 | #[table(visible = "workspace")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `ColumnValue` is not implemented for `Duration`
+   |
+   = note: possible are String, bool, i64, i32, u32, f64, Vec<u8>, Id<..>, Option of these, and Json<..> for your own #[data] types
+   = help: the following other types implement trait `ColumnValue`:
+             Json<T>
+             Vec<u8>
+             bool
+             f64
+             i32
+             i64
+             std::option::Option<T>
+             std::string::String
+           and $N others
+   = note: this error originates in the attribute macro `table` (in Nightly builds, run with -Z macro-backtrace for more info)

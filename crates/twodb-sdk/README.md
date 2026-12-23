@@ -76,6 +76,67 @@ The names are fixed and checked, but the features behind them are still being bu
 
 User, workspace and spaces follow a call from plugin to plugin.
 
+| Its tables | `cx.db()`, see below. Needs the capability `db` |
+
+## Tables
+
+```rust,ignore
+let db = cx.db();
+db.insert(&item).await?;
+let item: Option<ItemRow> = db.get(id).await?;
+db.edit(id, |item: &mut ItemRow| item.title = "New".into()).await?;
+db.delete::<ItemRow>(id).await?;
+
+let newest = db
+    .all(ItemRow::query().filter(ItemRow::VIEWS.gt(5)).order(ItemRow::ID.desc()).limit(20))
+    .await?;
+
+// Several changes that belong together: all are saved, or none.
+db.tx(move |tx| {
+    tx.insert(&item)?;
+    tx.insert(&part)
+})
+.await?;
+```
+
+How to describe a table is in [twodb-contract](../twodb-contract/README.md#tables).
+
+**Only what the user may see.** Every function follows the table's `visible` setting:
+
+- Rows the user may not see look as if they did not exist: they are missing from lists, and changing one gives `not_found`.
+- A user cannot add a row in the name of someone else, or give one away (`forbidden`).
+- Whoever may see a row may also change it. A [check](#checks) can be stricter.
+- Without a user, only `workspace` tables can be used. Others give `user_required`.
+- `db.unfiltered("store new mail")` uses all rows and skips the checks, for the server's own work. The reason goes to the log.
+
+**Spaces:** lists show rows in any of the selected spaces, or in all with `.all_spaces()`. `get` finds a row in every space. New rows go into the selected spaces, or into those given to `tx.insert_in`. `tx.set_spaces` moves a row. A method with `spaces = "none"` sees all spaces, and adds rows with `insert_in`.
+
+**Only one transaction runs at a time per workspace,** so do nothing slow in `tx`. That is why it takes an ordinary closure without `await`.
+
+### Tables that stay on the server
+
+```rust,ignore
+#[table(visible = "server")]
+struct ImportRow { id: Id<ImportRow>, file: String }
+
+r.table::<ImportRow>(); // in `register`
+```
+
+New tables and columns are added by themselves. New columns are empty or 0 in old rows. Any other change needs a migration: `r.migration("ALTER TABLE ..")`. Each runs once per workspace, in the order they are registered. Never change or remove one, and never use them for synced tables.
+
+### Checks
+
+```rust,ignore
+r.check(|tx: &Tx<Example>, change: &Change<ItemRow>| match &change.old {
+    Some(old) if old.locked => Err(ExampleError::Locked),
+    _ => Ok(()),
+});
+```
+
+A check refuses changes that `visible` allows. It runs in the same transaction; a refused change is undone. A new row has no `old`, a deleted one no `new`. If only the spaces change, both are the same. Children that are deleted with their parent are not checked.
+
+**Not built yet:** checks do not run for edits that apps made offline. The rules of `visible` do.
+
 ## Mistakes the compiler finds
 
 | Mistake | Found |
@@ -83,9 +144,11 @@ User, workspace and spaces follow a call from plugin to plugin.
 | Calling a plugin that is not in `requires` | While compiling |
 | Using a capability that is not declared | While compiling |
 | A capability that one of the `hosts` does not have | While compiling |
-| Registering a method of another plugin | While compiling |
+| Registering a method, or using a table, of another plugin | While compiling |
+| A table that does not say who can see it | While compiling |
 | Wrong request, reply or kind of id | While compiling |
 | A method of the contract that is not registered | At start |
+| A server table that is needed by another one but not registered | At start |
 | A required plugin that is missing or has the wrong version | At start |
 
 ```text
