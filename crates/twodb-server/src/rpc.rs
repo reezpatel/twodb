@@ -137,7 +137,7 @@ impl Server {
                 tokio::time::timeout(TIME_LIMIT, work).await.unwrap_or_else(|_| Err(Error::new("timeout", "This took too long.")))
             }
             None => {
-                let (signed_in, access) = self.sign(who, &r).await?;
+                let (signed_in, access) = self.sign(who, r.workspace, r.session.as_deref()).await?;
                 let call = OutsideCall { signed_in, workspace: access.workspace(), spaces: r.spaces, method: &r.method, params: r.params };
                 return self.0.kernel.call_from_outside(call).await;
             }
@@ -150,16 +150,16 @@ impl Server {
         })
     }
     pub(crate) async fn stream(&self, who: &Who, r: Request, to: mpsc::Sender<Value>) -> Result<()> {
-        let (signed_in, access) = self.sign(who, &r).await?;
+        let (signed_in, access) = self.sign(who, r.workspace, r.session.as_deref()).await?;
         let call = OutsideCall { signed_in, workspace: access.workspace(), spaces: r.spaces, method: &r.method, params: r.params };
         self.0.kernel.stream_from_outside(call, to).await
     }
 
     /// The session adds the rights of a super admin, if it is of the same user.
-    async fn sign(&self, who: &Who, r: &Request) -> Result<(SignedIn, Access)> {
-        let access = self.access(who, r.workspace).await?;
+    pub(crate) async fn sign(&self, who: &Who, workspace: Option<WorkspaceId>, session: Option<&str>) -> Result<(SignedIn, Access)> {
+        let access = self.access(who, workspace).await?;
         let user = access.user();
-        let signed_in = match (access.kind(), &r.session) {
+        let signed_in = match (access.kind(), session) {
             (KeyKind::Api, _) => SignedIn::ApiKey { key: access.key(), user },
             (KeyKind::Device(_), None) | (KeyKind::Browser, _) => SignedIn::User(user),
             (KeyKind::Device(_), Some(token)) => {

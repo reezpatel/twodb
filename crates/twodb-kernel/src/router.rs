@@ -6,8 +6,8 @@ use tokio::sync::mpsc;
 use tracing::Instrument;
 use twodb_sdk::{
     ApiKeyId, CallError, Error, Id, Method, Manifest, MethodInfo, Only, Pieces, Principal, Scope, SpaceId, Spaces, StreamMethod, TraceId, UserId, WorkspaceId,
-    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, Origin, OutEvent, OutJob, RawFiles, RawTx, Storage, Work, open},
-    FileId, ImageSize, TableInfo, UploadLink,
+    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, HttpHandler, Origin, OutEvent, OutJob, RawFiles, RawTx, Storage, Work, open},
+    FileId, HttpReply, HttpRequest, ImageSize, TableInfo, UploadLink,
 };
 use crate::work::{JobEntry, Running, WorkerEntry};
 use twodb_sdk::runtime::Connection;
@@ -38,6 +38,9 @@ pub(crate) struct Entry {
 #[derive(Clone)]
 pub struct Kernel {
     pub(crate) methods: Arc<HashMap<&'static str, Entry>>,
+    /// By plugin.
+    pub(crate) http: Arc<HashMap<&'static str, HttpHandler>>,
+    pub(crate) client: twodb_http::Http,
     /// By the full name of the table.
     pub(crate) checks: Arc<HashMap<String, Vec<Check>>>,
     pub(crate) changes: Arc<HashMap<String, Vec<Check>>>,
@@ -185,6 +188,28 @@ impl Kernel {
         self.answer(entry, trace, work.await).map(|_| ()).map_err(hide)
     }
 
+    /// Answers a request to the HTTP routes of a plugin. The sign-in must be checked before. Dropping the
+    /// reply stops the work.
+    pub async fn http_from_outside(&self, plugin: &str, signed_in: SignedIn, workspace: WorkspaceId, request: HttpRequest) -> Result<HttpReply, Error> {
+        let (&plugin, handler) = self.http.get_key_value(plugin).ok_or_else(|| Error::new("address.not_found", "There is nothing at this address."))?;
+        if self.workspaces.is_plugin_off(plugin) {
+            return Err(plugin_disabled(plugin));
+        }
+        let trace = Id::new();
+        let call = OutsideCall { signed_in, workspace, spaces: vec![], method: "", params: Value::Null };
+        let context = self.outside_context(call, trace).await.map_err(|e| match e {
+            Failure::Other(e) => hide(e),
+            Failure::Method(_) => Error::internal("no method was called"),
+        })?;
+        let context = Context { ignore_spaces: true, ..context };
+        let span = tracing::info_span!("http", plugin, %trace);
+        let run = AssertUnwindSafe(async { (handler.run)(context, request).await }).catch_unwind().instrument(span);
+        run.await.map_err(|panic| {
+            tracing::error!(%trace, plugin, detail = text(&*panic), "an http request crashed");
+            hide(Error::internal("crashed"))
+        })
+    }
+
     fn find(&self, call: &OutsideCall<'_>) -> Result<(&Entry, Boxed), Error> {
         // The same answer for internal methods, so nobody can find out which ones exist.
         let entry = self.methods.get(call.method).filter(|e| e.handler.info.public);
@@ -283,7 +308,7 @@ impl Kernel {
 
     /// Once, where a call enters the kernel. Calls between plugins can only narrow the scope.
     async fn check_scope(&self, method: &str, mut scope: Scope) -> Result<Scope, Error> {
-        let ignored = self.methods.get(method).is_some_and(|e| e.spaces == Spaces::None);
+        let ignored = self.methods.get(method).is_none_or(|e| e.spaces == Spaces::None);
         // The method may still call others with these spaces, so only existing ones are kept.
         scope.spaces = self.workspaces.get(scope.workspace)?.check(scope.user, &scope.spaces, !ignored).await?;
         Ok(scope)
@@ -352,6 +377,9 @@ impl Host for Kernel {
         async move { all.shared(move |c| if work(c) { Ok(()) } else { Err(Error::new("undone", "The change was undone.")) }).await }.boxed()
     }
 
+    fn http(&self) -> twodb_http::Http {
+        self.client.clone()
+    }
     fn seal(&self, workspace: WorkspaceId, plugin: &str, key: &str, plain: &[u8]) -> Result<Vec<u8>, Error> {
         self.workspaces.keys().seal(workspace, plugin, key, plain)
     }

@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 
-const { CHROMIUM, URL_START, CONTROL, CHALLENGE, SETUP, FOLDER, PICTURES } = process.env;
+const { CHROMIUM, URL_START, CONTROL, CHALLENGE, SETUP, FOLDER, PICTURES, MODELS } = process.env;
 const chrome = spawn(CHROMIUM, ["--headless=new", "--no-sandbox", "--disable-gpu", "--window-size=1280,900", "--remote-debugging-port=0", "--user-data-dir=" + FOLDER, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 const end = (code) => {
   chrome.on("exit", () => process.exit(code));
@@ -65,10 +65,15 @@ try {
   // With the keyboard, as these lists do not open for a click made by a script.
   const choose = async (now, text) => {
     await until(`a list "${now}"`, `${find} (() => { const l = named("[role=combobox]", ${JSON.stringify(now)}); l?.focus(); return !!l; })()`);
-    await key("Enter");
     const at = `document.activeElement.role === "option"`;
+    // A dialog that is just opening may take the focus back.
+    for (let i = 0; i < 5 && !(await run(at)); i++) {
+      await run(`(() => { ${find} named("[role=combobox]", ${JSON.stringify(now)})?.focus(); })()`);
+      await key("Enter");
+      await new Promise((ok) => setTimeout(ok, 200));
+    }
     await until("the list opening", at);
-    for (let i = 0; i < 20 && !(await run(`${at} && document.activeElement.textContent.trim() === ${JSON.stringify(text)}`)); i++) {
+    for (let i = 0; i < 60 && !(await run(`${at} && document.activeElement.textContent.trim() === ${JSON.stringify(text)}`)); i++) {
       await key("ArrowDown");
       await new Promise((ok) => setTimeout(ok, 50));
     }
@@ -188,6 +193,80 @@ try {
   await press("Use a passkey");
   await see("Copy it now");
   await press("Close", "button:not([data-slot=dialog-close-x])");
+
+  // TwoRouter: an account at a provider.
+  await press("Connections");
+  await see("No connections yet");
+  await picture("router-empty");
+  await press("Add");
+  await choose("Choose a provider", "Other server with the API of OpenAI");
+  await type("Name", "my models");
+  await type("Address", MODELS);
+  await type("API key", "wrong");
+  await picture("router-add");
+  await press("Add");
+  await see("The name can have up to 60 letters");
+  await type("Name", "mine");
+  await press("Add");
+  await see("Not tested");
+  await see("model-000");
+  await see("And 20 more");
+  await press("Make model-000 the default");
+  await until("the star", `!!document.querySelector('[aria-label="model-000 is the default"]')`);
+  await press("Test");
+  await see("Does not work");
+  await see("Bad key");
+  await press("Edit");
+  await type("API key", "good");
+  await press("Save");
+  await see("Not tested");
+  await press("Test");
+  await see("It works.");
+  await run(`(() => { const i = document.querySelector('[aria-label="Search models"]'); i.focus(); })()`);
+  await cdp("Input.insertText", { text: "model-119" });
+  await see("model-119");
+  await gone("model-000");
+  await picture("router-connection");
+
+  // Chatting with it.
+  await press("Use it");
+  await see("/api/x/tworouter/v1");
+  await type("Message", "hello");
+  await press("Send");
+  await see("You said <i>hello</i>"); // not read as HTML
+  await see("Let me see");
+  await picture("router-chat");
+  await type("Message", "count");
+  await key("Enter");
+  await see("0 1 2 3 4");
+  await press("Stop");
+  await until("the end", `${find} (() => { const l = [...document.querySelectorAll("button")]; return l.some((b) => b.textContent.trim() === "Send"); })()`);
+  await press("Usage");
+  await see("Latest requests");
+  await see("mine/model-000");
+  await see("Stopped");
+  await see("$0.0082");
+  await picture("router-usage");
+
+  // A subscription, as far as it goes without one.
+  await press("Connections");
+  await see("120 models");
+  await press("Add");
+  await choose("Choose a provider", "Claude Code");
+  await see("All members of the workspace can use this subscription");
+  await press("Next");
+  await see("Open the page");
+  const page2 = await run(`${find} where().querySelector("a").href`);
+  if (!page2.startsWith("https://claude.ai/oauth/authorize?")) throw new Error("it leads to " + page2);
+  await type("3. Paste", "http://localhost:53692/callback?code=x&state=y");
+  await press("Finish");
+  await see("belongs to another sign-in");
+  await picture("router-sign-in");
+  await press("Cancel");
+  await press("Open mine", "a");
+  await press("Delete connection");
+  await press("Delete");
+  await see("No connections yet");
 
   // The account.
   await press("Your account");
@@ -338,6 +417,19 @@ try {
   await see("Ways to sign in");
   await press("Menu");
   await picture("phone-menu");
+  await press("Connections", "aside button");
+  await see("No connections yet");
+  await until("the menu closing", `!!document.querySelector("aside[inert]")`);
+  await press("Add");
+  // The browser sends no keys to a page that is shown as on a phone.
+  await until("the field", `${find} !!named("[role=combobox]", "Choose a provider")`);
+  await run(`(() => { ${find} named("[role=combobox]", "Choose a provider").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse" })); })()`);
+  await until("the list", `!!document.querySelector("[role=option]")`);
+  await run(`[...document.querySelectorAll("[role=option]")].find((o) => o.textContent.trim() === "OpenAI").click()`);
+  await until("OpenAI being chosen", `${find} !!named("[role=combobox]", "OpenAI")`);
+  await picture("phone-router-add");
+  await press("Cancel");
+  await press("Menu");
   await press("Users", "aside button");
   await see("Everybody with an account");
   await until("the menu closing", `!!document.querySelector("aside[inert]")`);

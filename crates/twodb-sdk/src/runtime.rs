@@ -18,6 +18,7 @@ pub enum Failure {
 
 /// Implemented by the kernel.
 pub trait Host: Send + Sync {
+    fn http(&self) -> twodb_http::Http;
     fn call(&self, method: &'static str, request: Boxed, context: Context) -> BoxFuture<'static, Result<Boxed, Failure>>;
     /// Runs `work` in one transaction, which is saved if it returns true.
     fn transaction(&self, workspace: WorkspaceId, work: Work) -> BoxFuture<'static, Result<(), Error>>;
@@ -134,6 +135,12 @@ pub struct Offer {
     pub jobs: Vec<JobHandler>,
     pub schedules: Vec<(&'static str, When)>,
     pub workers: Vec<WorkerHandler>,
+    /// At most one.
+    pub http: Vec<HttpHandler>,
+}
+pub struct HttpHandler {
+    #[allow(clippy::type_complexity)]
+    pub run: Box<dyn Fn(Context, crate::HttpRequest) -> BoxFuture<'static, crate::HttpReply> + Send + Sync>,
 }
 
 /// Who started the chain of calls. It stays the same when a plugin calls another one.

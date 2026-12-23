@@ -15,6 +15,8 @@ FROM rust:1-bookworm AS server
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY crates crates
+COPY contracts contracts
+COPY plugins plugins
 COPY --from=hub /app/webapp/twodb-hub/dist webapp/twodb-hub/dist
 RUN cargo build --release --locked -p twodb-server
 

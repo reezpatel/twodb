@@ -1,0 +1,11 @@
+[package]
+name = "tworouter-api"
+description = "What TwoRouter offers to apps, scripts and other plugins"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json.workspace = true
+twodb-contract.workspace = true

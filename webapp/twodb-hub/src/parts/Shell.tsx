@@ -4,7 +4,7 @@ import {
   DropdownMenuItem, DropdownMenuTrigger, IconButton, Page, Select, Sidebar, Stack, Text,
   useLargeViewport,
 } from "@twodb/blocks";
-import { Boxes, Building2, KeyRound, LogOut, Menu, Plug, ScrollText, Settings, User, Users } from "lucide-react";
+import { Boxes, Building2, ChartColumn, KeyRound, LogOut, Menu, MessageSquare, Plug, Route as RouteIcon, ScrollText, Settings, User, Users } from "lucide-react";
 import { useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { auth, codeOf, messageOf } from "../api/client.ts";
@@ -17,6 +17,18 @@ const inWorkspace = [
   { id: "members", label: "Members", icon: <Users /> },
   { id: "keys", label: "API keys", icon: <KeyRound /> },
   { id: "settings", label: "Settings", icon: <Settings /> },
+];
+/** The screens of plugins, by the id of the plugin. */
+const ofPlugins = [
+  {
+    id: "tworouter",
+    label: "TwoRouter",
+    items: [
+      { id: "tworouter", label: "Connections", icon: <RouteIcon /> },
+      { id: "tworouter/usage", label: "Usage", icon: <ChartColumn /> },
+      { id: "tworouter/try", label: "Use it", icon: <MessageSquare /> },
+    ],
+  },
 ];
 const forAdmins = [
   { id: "/admin/users", label: "Users", icon: <Users /> },
@@ -39,6 +51,11 @@ export function Shell() {
     navigate("/sign-in?new");
   });
 
+  const all = account.data?.workspaces ?? [];
+  // On other pages the menu shows the one that opens first.
+  const here = pathname.match(/^\/w\/([^/]+)/)?.[1] ?? all.find((w) => w.is_default)?.id ?? all[0]?.id;
+  const plugins = useRead("kernel.plugins", {}, here, all.some((w) => w.id === here));
+
   if (!account.data) {
     if (!account.error || codeOf(account.error) === "session.ended") return null; // on the way to the sign-in page
     return (
@@ -50,13 +67,13 @@ export function Shell() {
     );
   }
   const { user, workspaces } = account.data;
-  // On other pages the menu shows the one that opens first.
-  const here = pathname.match(/^\/w\/([^/]+)/)?.[1] ?? workspaces.find((w) => w.is_default)?.id ?? workspaces[0]?.id;
   const go = (to: string) => {
     setOpen(false);
     navigate(to);
   };
-  const sections = [{ id: "workspace", label: "Workspace", items: inWorkspace.map((i) => ({ ...i, id: `/w/${here}/${i.id}` })) }];
+  const own = (items: typeof inWorkspace) => items.map((i) => ({ ...i, id: `/w/${here}/${i.id}` }));
+  const on = here ? ofPlugins.filter((s) => plugins.data?.some((p) => p.id === s.id && p.enabled)) : [];
+  const sections = [...(here ? [{ id: "workspace", label: "Workspace", items: own(inWorkspace) }] : []), ...on.map((s) => ({ ...s, items: own(s.items) }))];
   if (user.super_admin) sections.push({ id: "server", label: "Server", items: forAdmins });
   return (
     <AppShell>
@@ -78,8 +95,8 @@ export function Shell() {
             />
           }
           items={[{ id: "/workspaces", label: "Your workspaces", icon: <Building2 /> }]}
-          sections={here ? sections : sections.slice(1)}
-          activeId={pathname}
+          sections={sections}
+          activeId={pathname.replace(/\/connections\/.*/, "")}
           onSelect={(i) => (i.id === "sign-out" ? leave.run(undefined) : go(i.id))}
           footerItems={[
             { id: "/account", label: user.name, icon: <User /> },

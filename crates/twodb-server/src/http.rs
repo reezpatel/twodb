@@ -7,7 +7,7 @@ use axum::{
     Json, Router,
     body::Bytes,
     extract::{
-        ConnectInfo, DefaultBodyLimit, State, WebSocketUpgrade,
+        ConnectInfo, DefaultBodyLimit, Path, State, WebSocketUpgrade,
         ws::{CloseFrame, Message, WebSocket},
     },
     http::{HeaderMap, StatusCode, header},
@@ -28,8 +28,11 @@ use tokio::{
 };
 use tokio_stream::wrappers::ReceiverStream;
 use twodb_contract::{Error, Result};
+use twodb_sdk::HttpRequest;
 
 const LARGEST: usize = 1024 * 1024;
+/// Otherwise nginx collects the pieces of a reply before it passes them on.
+const NOT_KEPT_BACK: (&str, &str) = ("x-accel-buffering", "no");
 /// The same as `db_sync` accepts after unpacking.
 const LARGEST_SYNC: usize = 64 << 20;
 const LARGEST_BATCH: usize = 50;
@@ -48,6 +51,7 @@ pub(crate) fn router(server: Server, sign_in: Router) -> Router {
         .route("/ws", get(ws))
         .layer(DefaultBodyLimit::max(LARGEST))
         .route("/sync", post(sync))
+        .route("/x/{plugin}/{*path}", any(plugin))
         .route("/health", get(health))
         .fallback(async || nothing());
     Router::new().nest("/api", api).route("/api/", any(async || nothing())).fallback(crate::hub::file).with_state(server).merge(sign_in.layer(limit))
@@ -183,6 +187,67 @@ async fn sync(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr
     }
 }
 
+/// The routes of a plugin. Programs with an OpenAI client send the key in one of two headers, and expect
+/// errors that look like this.
+async fn plugin(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, Path((plugin, path)): Path<(String, String)>, r: axum::extract::Request) -> Response {
+    let fail = |status: StatusCode, e: Error| {
+        let wait = e.data.as_ref().and_then(|d| d["seconds"].as_u64());
+        let kind = if status.is_server_error() { "server_error" } else { "invalid_request_error" };
+        let mut r = (status, Json(json!({ "error": { "message": e.message, "type": kind, "code": e.code } }))).into_response();
+        if let Some(wait) = wait {
+            r.headers_mut().insert(header::RETRY_AFTER, wait.into());
+        }
+        r
+    };
+    let (mut head, body) = r.into_parts();
+    if let Some(key) = head.headers.remove("x-api-key")
+        && !head.headers.contains_key(header::AUTHORIZATION)
+        && let Ok(v) = [b"Bearer ", key.as_bytes()].concat().try_into()
+    {
+        head.headers.insert(header::AUTHORIZATION, v);
+    }
+    if let Err(wait) = s.0.address_limit.take(caller(&s, peer, &head.headers), 1) {
+        return fail(StatusCode::TOO_MANY_REQUESTS, too_many(wait));
+    }
+    if head.headers.contains_key(header::ORIGIN) {
+        return fail(StatusCode::FORBIDDEN, Error::new("wrong_origin", "Web pages cannot use this."));
+    }
+    let key = head.headers.remove(header::AUTHORIZATION);
+    let key = key.as_ref().and_then(|v| v.to_str().ok()?.strip_prefix("Bearer ")).map(|k| k.trim().to_string());
+    let Some(key) = key else {
+        return fail(StatusCode::UNAUTHORIZED, Error::new("key.required", "Send a key: \"Authorization: Bearer tdb_..\"."));
+    };
+    let who = Who::Key(key.clone());
+    let (signed_in, access) = match s.sign(&who, None, None).await {
+        Ok(found) => found,
+        Err(e) => return fail(if e.code == "internal" { StatusCode::INTERNAL_SERVER_ERROR } else { StatusCode::UNAUTHORIZED }, e),
+    };
+    if let Err(wait) = s.0.call_limit.take(key, 1) {
+        return fail(StatusCode::TOO_MANY_REQUESTS, too_many(wait));
+    }
+    // Not for the plugin.
+    head.headers.remove(header::COOKIE);
+    let body = body.into_data_stream().map(|p| p.map_err(|e| Error::new("body.broken", e.to_string()))).boxed();
+    let request = HttpRequest { method: head.method, path: format!("/{path}"), query: head.uri.query().unwrap_or_default().into(), headers: head.headers, body };
+    match s.0.kernel.http_from_outside(&plugin, signed_in, access.workspace(), request).await {
+        Ok(reply) => {
+            let ends = async move { s.access_ends(&who, None).await };
+            let mut r = Response::new(axum::body::Body::from_stream(reply.body.take_until(Box::pin(ends))));
+            (*r.status_mut(), *r.headers_mut()) = (reply.status, reply.headers);
+            ([NOT_KEPT_BACK], r).into_response()
+        }
+        Err(e) => {
+            let status = match &*e.code {
+                "address.not_found" => StatusCode::NOT_FOUND,
+                "plugin_disabled" => StatusCode::SERVICE_UNAVAILABLE,
+                "internal" => StatusCode::INTERNAL_SERVER_ERROR,
+                _ => StatusCode::BAD_REQUEST,
+            };
+            fail(status, e)
+        }
+    }
+}
+
 async fn one_reply(s: &Server, who: &Who, r: Request) -> Option<Value> {
     let id = r.id.clone();
     let result = s.call(who, r).await;
@@ -201,7 +266,7 @@ fn events(s: Server, who: Who, r: Request) -> Response {
         }
     });
     let events = ReceiverStream::new(from).map(|v| Ok::<_, Infallible>(Event::default().data(v.to_string())));
-    Sse::new(events).keep_alive(KeepAlive::new().interval(PING_EVERY)).into_response()
+    ([NOT_KEPT_BACK], Sse::new(events).keep_alive(KeepAlive::new().interval(PING_EVERY))).into_response()
 }
 /// Also used by the WebSocket.
 async fn run_stream<R: Future<Output = Result<(), ()>>>(s: &Server, who: &Who, r: Request, send: impl Fn(Value) -> R) {

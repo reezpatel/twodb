@@ -35,6 +35,7 @@ pub struct Builder<H> {
     keys: Keys,
     storage: Option<Arc<dyn Storage>>,
     file_limits: FileLimits,
+    private_hosts: Vec<String>,
     time_zone: String,
     jobs_at_once: usize,
     record_events: bool,
@@ -69,6 +70,7 @@ impl<H> Builder<H> {
             keys: Keys::default(),
             storage: None,
             file_limits: FileLimits { one_file: 2 << 30, workspace: None },
+            private_hosts: vec![],
             time_zone: "UTC".into(),
             jobs_at_once: 8,
             record_events: false,
@@ -118,6 +120,11 @@ impl<H> Builder<H> {
         self
     }
 
+    /// Hosts in the own network that plugins may send requests to.
+    pub fn private_hosts(mut self, hosts: Vec<String>) -> Self {
+        self.private_hosts = hosts;
+        self
+    }
     /// For schedules at fixed times, e.g. `Europe/Berlin`. `UTC` by default.
     pub fn time_zone(mut self, name: impl Into<String>) -> Self {
         self.time_zone = name.into();
@@ -178,6 +185,7 @@ impl<H> Builder<H> {
             problems.push(format!("there is no time zone {:?}", self.time_zone));
             Default::default()
         });
+        let mut http = HashMap::new();
         let (mut jobs, mut workers): (HashMap<_, _>, Vec<WorkerEntry>) = Default::default();
         let plugins: Vec<_> = self.plugins.iter().map(|p| p.manifest.id).collect();
         let manifests: Vec<_> = self.plugins.iter().map(|p| p.manifest).collect();
@@ -235,6 +243,15 @@ impl<H> Builder<H> {
                 }
                 workers.push(WorkerEntry { plugin, handler });
             }
+            for h in p.offer.http {
+                // A program that expects a certain API cannot select one.
+                if !ignore_spaces {
+                    problems.push(format!("{plugin} has an http_api, which needs spaces = \"none\""));
+                }
+                if http.insert(plugin, h).is_some() {
+                    problems.push(format!("{plugin} registers http_api twice"));
+                }
+            }
             for h in p.offer.handlers {
                 let name = h.info.name;
                 let spaces = h.info.spaces.unwrap_or(p.manifest.spaces);
@@ -243,14 +260,15 @@ impl<H> Builder<H> {
                 }
             }
         }
-        if !problems.is_empty() {
-            return Err(StartError(problems));
-        }
+        let client = twodb_http::Http::new(&self.private_hosts).map_err(|e| problems.push(e.to_string())).ok();
+        let Some(client) = client.filter(|_| problems.is_empty()) else { return Err(StartError(problems)) };
         let by_name = tables.tables.iter().map(|t| (t.full_name(), *t)).collect();
         let folder = folder.as_ref();
         let workspaces = Workspaces::open(folder, tables, self.keys).map_err(|e| StartError(vec![format!("{}: {e}", folder.display())]))?;
         Ok(Kernel {
             methods: Arc::new(entries),
+            http: Arc::new(http),
+            client,
             checks: Arc::new(checks),
             changes: Arc::new(changes),
             tables: Arc::new(by_name),

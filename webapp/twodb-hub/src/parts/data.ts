@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOutletContext } from "react-router";
-import { call, messageOf, type WorkspaceId } from "../api/client.ts";
-import type { AccountInfo, MeInfo, Methods } from "../api/kernel.ts";
+import { call, messageOf, type Calls, type Methods, type WorkspaceId } from "../api/client.ts";
+import type { AccountInfo, MeInfo } from "../api/kernel.ts";
 import { useToast } from "./toasts.tsx";
 
 /** Reads something and keeps it fresh. */
-export function useRead<K extends keyof Methods>(method: K, params: Methods[K]["params"], workspace?: WorkspaceId, enabled = true) {
+export function useRead<K extends Calls>(method: K, params: Methods[K]["params"], workspace?: WorkspaceId, enabled = true) {
   return useQuery({ queryKey: [workspace ?? "", method, params], queryFn: () => call(method, params, workspace), enabled });
 }
 

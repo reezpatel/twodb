@@ -43,12 +43,18 @@ fn detail(e: twodb_contract::Error) -> String {
     e.detail.unwrap_or_else(|| e.message.into_owned())
 }
 
+/// All plugins of the server program.
+pub fn plugins(k: Builder<host::Server>) -> Builder<host::Server> {
+    k.plugin::<tworouter::TwoRouter>()
+}
+
 impl Server {
     /// `plugins` adds the plugins: `|k| k.plugin::<Example>()`. The error lists what is wrong.
     pub async fn new(s: Settings, plugins: impl FnOnce(Builder<host::Server>) -> Builder<host::Server>) -> Result<Server, Vec<String>> {
         let one = |e: String| vec![e];
         std::fs::create_dir_all(&s.folder).map_err(|e| one(format!("{}: {e}", s.folder.display())))?;
-        let mut kernel = Kernel::server().master_key(s.master_key).file_limits(s.file_limits).time_zone(s.time_zone);
+        tworouter::configure(s.antigravity_secret);
+        let mut kernel = Kernel::server().master_key(s.master_key).file_limits(s.file_limits).time_zone(s.time_zone).private_hosts(s.private_hosts);
         let changed = s.old_master_key.is_some();
         if let Some(old) = s.old_master_key {
             kernel = kernel.old_master_key(old);

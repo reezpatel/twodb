@@ -86,6 +86,8 @@ A method that streams stops when its caller goes away, and waits when its caller
 | Files | `cx.files()`, see [Files](#files). Needs `blob` |
 | Settings and other small values | `cx.kv()`, see [Key-value stores](#key-value-stores). Needs `kv` |
 | Passwords, tokens, API keys | `cx.encrypted_kv()`. Needs `kv.encrypted` |
+| Ask other servers | `cx.http()`, see [twodb-http](../twodb-http/README.md). Needs `http.fetch` |
+| Offer an API that programs expect | `r.http_api(answer)` with `async fn answer(cx: Cx<Example>, r: HttpRequest) -> HttpReply`. It gets everything below `/api/x/<plugin>/`, with a key of the workspace. Needs `http.api` |
 | Values for the whole server | `cx.server_kv()`, see [below](#values-for-the-whole-server). Needs `kv.server` |
 
 ## Tables

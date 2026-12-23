@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["contracts/*", "crates/*", "plugins/*/core", "plugins/*/server"]
 exclude = ["archived-v3"]
 
 [workspace.package]
@@ -11,6 +11,7 @@ version = "0.1.0"
 db-sync = { path = "crates/db-sync" }
 twodb-contract = { path = "crates/twodb-contract" }
 twodb-files = { path = "crates/twodb-files" }
+twodb-http = { path = "crates/twodb-http" }
 twodb-identity = { path = "crates/twodb-identity" }
 twodb-kernel = { path = "crates/twodb-kernel" }
 twodb-macros = { path = "crates/twodb-macros" }
@@ -19,8 +20,14 @@ twodb-sdk-test = { path = "crates/twodb-sdk-test" }
 twodb-server = { path = "crates/twodb-server" }
 twodb-signin = { path = "crates/twodb-signin" }
 twodb-workspace = { path = "crates/twodb-workspace" }
+tworouter = { path = "plugins/tworouter/server" }
+tworouter-api = { path = "contracts/tworouter-api" }
+tworouter-core = { path = "plugins/tworouter/core" }
+bytes = "1"
 chacha20poly1305 = "0.10"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+http = "1"
+reqwest = { version = "0.13", default-features = false }
 rusqlite = { version = "=0.44.0", features = ["bundled"] }
 getrandom = "0.3"
 regex = "1"

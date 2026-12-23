@@ -18,7 +18,7 @@ function Section({ title, description, actions, children }: SectionProps) {
           <Text as="h3" variant="heading">
             {title}
           </Text>
-          {description ? <Text variant="hint">{description}</Text> : null}
+          {description ? <Text as="div" variant="hint">{description}</Text> : null}
         </div>
         {actions ? <div className="flex shrink-0 gap-2">{actions}</div> : null}
       </div>

@@ -3,6 +3,8 @@
 !Cargo.toml
 !Cargo.lock
 !crates
+!contracts
+!plugins
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml

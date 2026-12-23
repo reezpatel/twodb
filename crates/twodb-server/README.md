@@ -26,10 +26,10 @@ Only one server can use a data folder at a time.
 
 ## Add a plugin
 
-Plugins are compiled in. Add the crate to `Cargo.toml`, and the plugin to `src/main.rs`:
+Plugins are compiled in. Add the crate to `Cargo.toml`, and the plugin to `plugins` in `src/lib.rs`:
 
 ```text
-twodb_server::program(|k| k.plugin::<Example>())
+k.plugin::<TwoRouter>().plugin::<Example>()
 ```
 
 ## Addresses
@@ -40,6 +40,7 @@ twodb_server::program(|k| k.plugin::<Example>())
 | `POST /api/rpc` | One call, or up to 50 in a list |
 | `/api/ws` | The same calls over one connection |
 | `POST /api/sync` | Offline tables: one request of `db_sync::Device`, packed. Needs the key of a device; API keys give `interactive_only` |
+| `/api/x/<plugin>/..` | What a plugin offers to programs that expect a certain API, with a key as for calls |
 | `/api/auth/..` | [Signing in](../twodb-signin/README.md) |
 | `/api/health` | 200 if the databases can be read |
 

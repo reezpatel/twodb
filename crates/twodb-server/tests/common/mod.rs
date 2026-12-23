@@ -6,7 +6,7 @@ use tempfile::TempDir;
 use tokio::{net::TcpListener, sync::oneshot, task::JoinHandle};
 use twodb_identity::{Login, SignIn, Ticket};
 use twodb_kernel::Builder;
-use twodb_sdk::{host, prelude::*};
+use twodb_sdk::{HttpReply, HttpRequest, host, http_types::StatusCode, prelude::*};
 use twodb_server::{Server, Settings};
 
 pub mod example_api {
@@ -141,7 +141,7 @@ pub mod example_api {
 }
 use example_api::{Admin, Broken, Count, Create, ExampleError, Hidden, Item, Owner, Slow, Work};
 
-twodb_sdk::plugin!(Example, inline = "id = 'example'\nversion = '0.1.0'\ncapabilities = ['db', 'queue']\nscope.spaces = 'none'");
+twodb_sdk::plugin!(Example, inline = "id = 'example'\nversion = '0.1.0'\ncapabilities = ['db', 'http.api', 'queue']\nscope.spaces = 'none'");
 impl Plugin for Example {
     fn register(r: &mut Registrar<Self>) {
         r.method(create);
@@ -160,6 +160,7 @@ impl Plugin for Example {
         r.method(slow);
         r.method(work);
         r.job(broken);
+        r.http_api(web);
     }
 }
 async fn create(cx: Cx<Example>, c: Create) -> Result<Item, ExampleError> {
@@ -196,6 +197,24 @@ async fn count(_: Cx<Example>, c: Count, mut out: Out<u32>) -> Result<(), Exampl
     }
     stop.0 = false;
     if c.to == 13 { Err(ExampleError::TitleTooLong { most: 13 }) } else { Ok(()) }
+}
+/// Says what it was asked, or counts slowly.
+async fn web(cx: Cx<Example>, r: HttpRequest) -> HttpReply {
+    if r.path == "/slow" {
+        let pieces = futures_util::stream::unfold((0, StopSlow), async |(n, stop)| {
+            tokio::time::sleep(Duration::from_millis(if n == 0 { 0 } else { 60_000 })).await;
+            Some((Ok(format!("{n};").into()), (n + 1, stop)))
+        });
+        return HttpReply::stream(StatusCode::OK, "text/plain", pieces);
+    }
+    if r.path == "/crash" {
+        panic!("the password is 1234");
+    }
+    let secret = ["authorization", "x-api-key", "cookie"].iter().any(|h| r.headers.contains_key(*h));
+    let by_key = matches!(cx.caller(), Principal::ApiKey { .. });
+    let (method, path, query) = (r.method.to_string(), r.path.clone(), r.query.clone());
+    let body = r.bytes(10).await.map_or_else(|e| e.code.to_string(), |b| String::from_utf8_lossy(&b).into_owned());
+    HttpReply::json(StatusCode::CREATED, &json!({ "method": method, "path": path, "query": query, "body": body, "secret": secret, "by_key": by_key, "user": cx.user().is_ok() }))
 }
 async fn slow(_: Cx<Example>, s: Slow) -> Result<u64> {
     let mut stop = Stop(true);

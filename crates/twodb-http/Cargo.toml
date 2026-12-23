@@ -1,0 +1,14 @@
+[package]
+name = "twodb-http"
+description = "Requests to other servers, but not to the network of this one"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+reqwest = { workspace = true, features = ["form", "http2", "json", "multipart", "rustls", "stream"] }
+tokio = { workspace = true, features = ["net"] }
+twodb-contract.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "macros", "rt"] }

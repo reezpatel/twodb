@@ -32,7 +32,7 @@ function Row({ media, title, badges, description, actions }: RowProps) {
           </Text>
           {badges}
         </div>
-        {description ? <Text variant="hint">{description}</Text> : null}
+        {description ? <Text as="div" variant="hint">{description}</Text> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
     </li>

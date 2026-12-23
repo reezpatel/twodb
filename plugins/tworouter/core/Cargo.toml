@@ -1,0 +1,25 @@
+[package]
+name = "tworouter-core"
+description = "Talks to many AI providers in the same way: chat, sign-in, model lists, what is left"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+async-trait = "0.1"
+base64 = "0.22"
+bytes.workspace = true
+chrono.workspace = true
+eventsource-stream = "0.2"
+futures-util.workspace = true
+getrandom.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["time"] }
+tracing.workspace = true
+twodb-http.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt"] }

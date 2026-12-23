@@ -21,11 +21,13 @@ tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 twodb-contract.workspace = true
 twodb-files.workspace = true
+twodb-http.workspace = true
 twodb-identity.workspace = true
 twodb-kernel.workspace = true
 twodb-sdk.workspace = true
 twodb-signin.workspace = true
 twodb-workspace.workspace = true
+tworouter.workspace = true
 
 [dev-dependencies]
 reqwest = { version = "0.13", default-features = false }

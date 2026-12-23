@@ -13,6 +13,7 @@ The framework of TwoDB: a self-hosted server that runs plugins. Each workspace h
 | [twodb-identity](twodb-identity/README.md) | Accounts, keys, invites and super admins | Server |
 | [twodb-signin](twodb-signin/README.md) | Signing in with passkeys and login providers | Server |
 | [twodb-files](twodb-files/README.md) | Keeps the files of plugins in S3 | Server |
+| [twodb-http](twodb-http/README.md) | Requests to other servers, but not to the own network | SDK, plugins |
 | [twodb-macros](twodb-macros/README.md) | The macros of the contract and SDK crates | Not used directly |
 | [db-sync](db-sync/README.md) | Offline sync for SQLite | Server, apps |
 
@@ -50,6 +51,7 @@ plugins/<id>/
 - **Rust only.** All plugins are compiled into the program that runs them. A plugin may start a helper program, but that is not a plugin.
 - **Plugins are global.** Every plugin is available in every workspace. Only its data is separate per workspace.
 - **Plugins trust each other** within one server. The compile-time checks prevent mistakes; they do not stop a harmful plugin.
+- **Plugins so far:** [TwoRouter](../plugins/tworouter/README.md).
 - **No sample plugins.** Tests define the small plugins they need themselves.
 
 ## Settings of the server

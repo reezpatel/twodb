@@ -1,0 +1,7 @@
+id = "tworouter"
+version = "0.1.0"
+hosts = ["server"]
+capabilities = ["bus", "db", "http.api", "http.fetch", "kv.encrypted", "scheduler"]
+
+[scope]
+spaces = "none"

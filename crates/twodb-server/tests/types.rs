@@ -14,16 +14,16 @@ fn run(c: &mut Command) -> String {
     text
 }
 
-/// The hub has a copy of the types of the server's own methods.
+/// The hub has a copy of the types it uses.
 #[test]
 fn the_types_of_the_hub_are_up_to_date() {
-    let new = typescript::files(&[]).remove(0).1;
-    assert!(new.contains("by: Id<\"User\"> | null;"));
-    let hub = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../webapp/twodb-hub/src/api/kernel.ts");
-    if std::env::var_os("UPDATE").is_some() {
-        fs::write(&hub, &new).unwrap();
+    let hub = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../webapp/twodb-hub/src/api");
+    for (name, new) in typescript::files(&twodb_server::plugins(Kernel::server()).contracts()) {
+        if std::env::var_os("UPDATE").is_some() {
+            fs::write(hub.join(&name), &new).unwrap();
+        }
+        assert_eq!(fs::read_to_string(hub.join(&name)).unwrap(), new, "{name}: run this test with UPDATE=1");
     }
-    assert_eq!(fs::read_to_string(hub).unwrap(), new, "run this test with UPDATE=1");
 }
 
 #[tokio::test(flavor = "multi_thread")]

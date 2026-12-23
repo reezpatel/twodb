@@ -93,6 +93,14 @@ impl<P: PluginInfo> Cx<P> {
         Files::new(self.context.clone())
     }
 
+    /// Requests to other servers. Addresses in the network of this server are refused.
+    pub fn http(&self) -> twodb_http::Http
+    where
+        P: Has<capability::HttpFetch>,
+    {
+        self.context.host.http()
+    }
+
     /// Calls a method of this plugin, or of one listed in `requires`.
     pub async fn call<M>(&self, request: M) -> Result<M::Output, CallError<M::Error>>
     where

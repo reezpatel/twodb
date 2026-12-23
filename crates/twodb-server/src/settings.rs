@@ -20,6 +20,10 @@ pub struct Settings {
     pub registration: Registration,
     pub providers: Vec<Provider>,
     pub apps: Vec<String>,
+    /// Plugins may send requests to these hosts, although they are in the own network.
+    pub private_hosts: Vec<String>,
+    /// For signing in to Antigravity with TwoRouter.
+    pub antigravity_secret: Option<String>,
     pub time_zone: String,
     /// The address of a caller is the last one in `X-Forwarded-For`.
     pub behind_proxy: bool,
@@ -72,6 +76,8 @@ impl Settings {
         let behind_proxy = parse(&mut wrong, "TWODB_BEHIND_PROXY", get("TWODB_BEHIND_PROXY")).unwrap_or(false);
         let registration = get("ALLOW_REGISTRATION").unwrap_or("false".into()).parse().map_err(|e| wrong.push(e)).unwrap_or_default();
         let apps = get("TWODB_APPS").unwrap_or(APP.into()).split(',').map(|a| a.trim().to_string()).collect();
+        let private_hosts = get("TWODB_PRIVATE_HOSTS").unwrap_or_default().split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect();
+        let antigravity_secret = get("TWOROUTER_ANTIGRAVITY_SECRET");
         let time_zone = get("TWODB_TIME_ZONE").unwrap_or("UTC".into());
 
         match (master_key, listen) {
@@ -86,6 +92,8 @@ impl Settings {
                 registration,
                 providers,
                 apps,
+                private_hosts,
+                antigravity_secret,
                 time_zone,
                 behind_proxy,
             }),

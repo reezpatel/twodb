@@ -355,6 +355,60 @@ async fn pieces_over_http() {
     panic!("it goes on although nobody listens");
 }
 
+#[tokio::test]
+async fn the_routes_of_a_plugin() {
+    let s = start(&[]).await;
+    let key = script(&s).await;
+    let ask = async |method: &str, path: &str, headers: &[(&str, &str)], body: &'static str| {
+        let mut r = reqwest::Client::new().request(method.parse().unwrap(), format!("{}/api/x/{path}", s.url)).body(body);
+        for (k, v) in headers {
+            r = r.header(*k, *v);
+        }
+        r.send().await.unwrap()
+    };
+    let json = async |r: reqwest::Response| (r.status().as_u16(), serde_json::from_str::<Value>(&r.text().await.unwrap()).unwrap());
+    let bearer = format!("Bearer {key}");
+    for h in [("authorization", &*bearer), ("x-api-key", &*key)] {
+        let (status, v) = json(ask("PUT", "example/a/b%20c?d=e", &[h, ("cookie", "x=y")], "hi").await).await;
+        assert_eq!((status, v), (201, json!({ "method": "PUT", "path": "/a/b c", "query": "d=e", "body": "hi", "secret": false, "by_key": true, "user": true })));
+    }
+    let auth = ("authorization", &*bearer);
+    let device = format!("Bearer {}", s.key);
+    assert_eq!(json(ask("GET", "example/a", &[("authorization", &*device)], "").await).await.1["by_key"], false);
+    assert_eq!(json(ask("POST", "example/a", &[auth], "more than ten").await).await.1["body"], "body.too_large");
+
+    let code = async |r| {
+        let (status, v) = json(r).await;
+        (status, v["error"]["code"].as_str().unwrap().to_string())
+    };
+    assert_eq!(code(ask("GET", "example/a", &[], "").await).await, (401, "key.required".into()));
+    assert_eq!(code(ask("GET", "example/a", &[("x-api-key", "tdb_wrong")], "").await).await.0, 401);
+    assert_eq!(code(ask("GET", "example/a", &[auth, ("origin", &*s.url)], "").await).await, (403, "wrong_origin".into()));
+    assert_eq!(code(ask("GET", "other/a", &[auth], "").await).await, (404, "address.not_found".into()));
+    let crashed = ask("GET", "example/crash", &[auth], "").await;
+    assert_eq!(crashed.status(), 500);
+    assert!(!crashed.text().await.unwrap().contains("1234"));
+
+    // Pieces arrive at once, and leaving stops the work.
+    let stopped = || common::STOPPED_SLOW.load(std::sync::atomic::Ordering::SeqCst);
+    let mut r = ask("GET", "example/slow", &[auth], "").await;
+    assert_eq!(r.headers()["x-accel-buffering"], "no");
+    assert_eq!(&r.chunk().await.unwrap().unwrap()[..], b"0;");
+    let before = stopped();
+    drop(r);
+    for _ in 0..200 {
+        if stopped() > before {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(stopped() > before);
+
+    as_admin(&s, "kernel.admin.set_plugin", json!({ "plugin": "example", "enabled": false })).await.unwrap();
+    assert_eq!(code(ask("GET", "example/a", &[auth], "").await).await, (503, "plugin_disabled".into()));
+    s.stop().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn too_many() {
     let s = start(&[("TWODB_BEHIND_PROXY", "true")]).await;

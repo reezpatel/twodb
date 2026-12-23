@@ -14,8 +14,8 @@ async fn the_hub_in_a_browser() {
     let folder = tempfile::tempdir().unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    let settings = settings(folder.path(), port, &[("ALLOW_REGISTRATION", "false")]);
-    let server = Server::new(settings, common::plugins).await.unwrap_or_else(|e| panic!("{e:?}"));
+    let settings = settings(folder.path(), port, &[("ALLOW_REGISTRATION", "false"), ("TWODB_PRIVATE_HOSTS", "127.0.0.1")]);
+    let server = Server::new(settings, |k| twodb_server::plugins(common::plugins(k))).await.unwrap_or_else(|e| panic!("{e:?}"));
     let (s, code) = (server.clone(), server.identity().setup_code().await.unwrap().unwrap());
     let running = tokio::spawn(async move { s.run(listener, std::future::pending()).await });
     // Without it, browsers that know the app that used the domain before keep showing that app.
@@ -41,6 +41,7 @@ async fn the_hub_in_a_browser() {
         .env("URL_START", format!("http://localhost:{port}"))
         .env("CONTROL", format!("http://127.0.0.1:{control_port}"))
         .env("CHALLENGE", challenge("x"))
+        .env("MODELS", models().await)
         .env("FOLDER", profile.path())
         .env("SETUP", code);
     assert!(test.status().await.unwrap().success());
@@ -52,4 +53,31 @@ fn challenge(verifier: &str) -> String {
     const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let bits: String = Sha256::digest(verifier).iter().map(|b| format!("{b:08b}")).collect();
     bits.as_bytes().chunks(6).map(|c| LETTERS[usize::from_str_radix(&format!("{:0<6}", std::str::from_utf8(c).unwrap()), 2).unwrap()] as char).collect()
+}
+
+/// A server with models, for TwoRouter.
+async fn models() -> String {
+    use axum::{Json, body::Bytes, http::{HeaderMap, StatusCode}, response::IntoResponse, routing::{get, post}};
+    use futures_util::StreamExt;
+    use serde_json::{Value, json};
+    let chat = async |h: HeaderMap, Json(v): Json<Value>| {
+        if h.get("authorization").is_none_or(|k| k != "Bearer good") {
+            return (StatusCode::UNAUTHORIZED, Json(json!({ "error": { "message": "Bad key" } }))).into_response();
+        }
+        let said = v["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
+        let words = if said == "count" { 1000 } else { 1 };
+        let piece = |v: Value| Ok::<_, std::io::Error>(Bytes::from(format!("data: {v}\n\n")));
+        let first = futures_util::stream::iter([piece(json!({ "choices": [{ "delta": { "reasoning_content": "Let me see" } }] }))]);
+        let all = futures_util::stream::iter(0..words).then(move |n| {
+            let p = piece(json!({ "choices": [{ "delta": { "content": if words == 1 { format!("You said <i>{said}</i>") } else { format!("{n} ") } } }] }));
+            async { tokio::time::sleep(std::time::Duration::from_millis(20)).await; p }
+        });
+        let end = futures_util::stream::iter([piece(json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "usage": { "prompt_tokens": 1200, "completion_tokens": 34 } }))]);
+        ([("content-type", "text/event-stream")], axum::body::Body::from_stream(first.chain(all).chain(end))).into_response()
+    };
+    let list = async || Json(json!({ "data": (0..120).map(|n| json!({ "id": format!("model-{n:03}"), "context_length": 128000, "pricing": { "prompt": "0.000003", "completion": "0.000015" } })).collect::<Vec<_>>() }));
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1", l.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(l, axum::Router::new().route("/v1/models", get(list)).route("/v1/chat/completions", post(chat))).await });
+    url
 }

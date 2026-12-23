@@ -44,6 +44,7 @@ mod cx;
 #[doc(hidden)]
 pub mod db;
 mod files;
+mod http;
 mod kv;
 mod plugin;
 mod registrar;
@@ -55,6 +56,10 @@ mod work;
 pub use cx::Cx;
 pub use db::{Change, Db, Tx};
 pub use files::{Files, ImageSize};
+pub use crate::http::{Body, HttpReply, HttpRequest};
+pub use twodb_http::Http;
+#[doc(hidden)]
+pub use {bytes, ::http as http_types};
 pub use kv::{EncryptedKv, Kv, Secret, ServerEncryptedKv, ServerKv, TxEncryptedKv, TxKv};
 pub use plugin::*;
 pub use registrar::Registrar;

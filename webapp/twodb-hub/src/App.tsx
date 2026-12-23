@@ -10,6 +10,10 @@ import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { SignInPage } from "./pages/SignInPage.tsx";
 import { SpacesPage } from "./pages/SpacesPage.tsx";
 import { WorkspacesPage } from "./pages/WorkspacesPage.tsx";
+import { ConnectionPage } from "./tworouter/ConnectionPage.tsx";
+import { ConnectionsPage } from "./tworouter/ConnectionsPage.tsx";
+import { TryPage } from "./tworouter/TryPage.tsx";
+import { UsagePage } from "./tworouter/UsagePage.tsx";
 import { AdminOnly, Shell, Workspace } from "./parts/Shell.tsx";
 
 export function App() {
@@ -25,6 +29,12 @@ export function App() {
           <Route path="members" element={<MembersPage />} />
           <Route path="keys" element={<KeysPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="tworouter">
+            <Route index element={<ConnectionsPage />} />
+            <Route path="connections/:connection" element={<ConnectionPage />} />
+            <Route path="usage" element={<UsagePage />} />
+            <Route path="try" element={<TryPage />} />
+          </Route>
         </Route>
         <Route path="account" element={<AccountPage />} />
         <Route path="admin" element={<AdminOnly />}>
