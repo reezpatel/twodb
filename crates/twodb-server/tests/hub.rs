@@ -18,6 +18,12 @@ async fn the_hub_in_a_browser() {
     let server = Server::new(settings, common::plugins).await.unwrap_or_else(|e| panic!("{e:?}"));
     let (s, code) = (server.clone(), server.identity().setup_code().await.unwrap().unwrap());
     let running = tokio::spawn(async move { s.run(listener, std::future::pending()).await });
+    // Without it, browsers that know the app that used the domain before keep showing that app.
+    let worker = reqwest::get(format!("http://127.0.0.1:{port}/sw.js")).await.unwrap();
+    assert!(worker.headers()["content-type"].to_str().unwrap().starts_with("text/javascript"));
+    assert_eq!(worker.headers()["cache-control"], "no-cache");
+    assert!(worker.text().await.unwrap().contains("registration.unregister()"));
+
     // The test asks for these when time should pass, or a device wants to sign in.
     let (i, control) = (server.identity().clone(), TcpListener::bind("127.0.0.1:0").await.unwrap());
     let control_port = control.local_addr().unwrap().port();
