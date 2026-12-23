@@ -6,6 +6,8 @@ name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  # By hand: only the tests, nothing is published.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,13 +29,14 @@ jobs:
       - run: pnpm build
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       # Compile-fail tests compare the exact messages of one compiler version, so they run locally only.
-      - run: cargo test --workspace --locked -- --skip wrong
+      - run: cargo test --workspace --locked --no-fail-fast -- --skip does_not_compile
         env:
           CHROMIUM: google-chrome
           TSC: ${{ github.workspace }}/webapp/twodb-hub/node_modules/.bin/tsc
 
   image:
     needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
