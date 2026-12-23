@@ -1,0 +1,18 @@
+[package]
+name = "db-sync"
+description = "Offline sync for SQLite: one hub orders every change, devices keep a partial copy"
+edition.workspace = true
+version.workspace = true
+publish = false
+readme = "README.md"
+
+[dependencies]
+lz4_flex = "0.11"
+rusqlite = { version = "=0.44.0", features = ["functions"] }
+
+[dev-dependencies]
+rusqlite = { version = "=0.44.0", features = ["backup", "bundled", "functions", "hooks"] }
+
+[features]
+default = ["bundled"]
+bundled = ["rusqlite/bundled"]

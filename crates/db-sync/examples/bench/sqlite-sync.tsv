@@ -1,0 +1,18 @@
+01 hub: load 303k rows (ms)	4109.414	4104.700	4118.329
+02 hub file after load (MB)	240.902	240.902	240.902
+03 first sync (ms)	5678.676	5594.034	5698.572
+04 first sync download (MB)	62.341	62.337	62.343
+05 phone file (MB)	120.500	120.500	120.500
+06 hub: 50k ticket edits, one tx (ms)	269.584	266.617	270.235
+07 hub: 10k messages, own tx each (ms)	211.085	210.491	213.120
+08 hub: 2k ticket deletes (ms)	39.297	38.833	39.875
+09 hub file after changes (MB)	252.076	252.076	252.076
+10 catch up (ms)	503.016	500.068	507.249
+11 catch up download (MB)	3.356	3.356	3.357
+12 sync, nothing new (us)	1.754	1.731	1.763
+13 one new message arrives (us)	677.881	656.576	685.664
+14 phone: 15.5k offline writes, own tx each (ms)	357.794	354.857	360.560
+15 upload offline work (ms)	358.246	356.743	371.665
+16 upload size (MB)	2.851	2.851	2.851
+17 hub file at end (MB)	256.971	256.971	256.971
+18 phone file at end (MB)	131.027	131.027	131.027

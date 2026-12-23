@@ -1,0 +1,395 @@
+use crate::{Error, Result};
+
+/// How two devices' changes to the same column are combined.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Merge {
+    /// The latest edit wins.
+    Last,
+    /// The highest value wins, e.g. a read position.
+    Max,
+    /// All additions and subtractions count, e.g. a stock quantity.
+    Sum,
+}
+
+/// Which group of users a row belongs to.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Scope {
+    /// Everyone.
+    All,
+    /// `kind:<value of column>`, e.g. `conv:c1`. Kind `user` is built in.
+    Column { kind: String, column: String },
+    /// The same as the parent row.
+    Parent,
+}
+
+#[derive(Clone, Debug)]
+pub struct Column {
+    pub(crate) name: String,
+    decl: String,
+    pub(crate) merge: Merge,
+}
+
+#[derive(Clone, Debug)]
+pub struct Parent {
+    pub(crate) table: String,
+    pub(crate) column: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct Table {
+    pub(crate) name: String,
+    pub(crate) columns: Vec<Column>,
+    pub(crate) id: Vec<String>,
+    pub(crate) scope: Scope,
+    pub(crate) parent: Option<Parent>,
+    pub(crate) rule: Option<String>,
+    pub(crate) insert_if: Option<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Type {
+    Text,
+    Integer,
+    Real,
+    Blob,
+}
+
+impl Column {
+    /// What must be the same on hub and device.
+    pub(crate) fn kind(&self) -> String {
+        let merge = match self.merge {
+            Merge::Last => "last",
+            Merge::Max => "max",
+            Merge::Sum => "sum",
+        };
+        format!("{} {merge}", self.decl)
+    }
+}
+
+impl Table {
+    /// What must be the same on hub and device: the id and who gets the rows.
+    pub(crate) fn kind(&self) -> String {
+        let scope = match (&self.scope, &self.parent) {
+            (Scope::Column { kind, column }, _) => format!("{kind}:{column}"),
+            (Scope::Parent, Some(p)) => format!("parent {}.{}", p.table, p.column),
+            _ => "all".into(),
+        };
+        format!("{} {scope}", self.id.join(","))
+    }
+
+    /// `id` lists the id columns. They must be text and cannot change later.
+    pub fn new(name: &str, id: &[&str]) -> Self {
+        let mut t = Table {
+            name: name.into(),
+            columns: vec![],
+            id: id.iter().map(|s| s.to_string()).collect(),
+            scope: Scope::All,
+            parent: None,
+            rule: None,
+            insert_if: None,
+        };
+        for c in id {
+            t = t.text(c);
+        }
+        t
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn column(mut self, name: &str, decl: &str, merge: Merge) -> Self {
+        self.columns.push(Column { name: name.into(), decl: decl.into(), merge });
+        self
+    }
+    pub fn text(self, name: &str) -> Self {
+        self.column(name, "TEXT NOT NULL DEFAULT ''", Merge::Last)
+    }
+    pub fn integer(self, name: &str) -> Self {
+        self.column(name, "INTEGER NOT NULL DEFAULT 0", Merge::Last)
+    }
+    pub fn real(self, name: &str) -> Self {
+        self.column(name, "REAL NOT NULL DEFAULT 0", Merge::Last)
+    }
+    pub fn nullable(self, name: &str, ty: Type) -> Self {
+        let decl = match ty {
+            Type::Text => "TEXT",
+            Type::Integer => "INTEGER",
+            Type::Real => "REAL",
+            Type::Blob => "BLOB",
+        };
+        self.column(name, decl, Merge::Last)
+    }
+    /// An integer where the highest value wins.
+    pub fn max(self, name: &str) -> Self {
+        self.column(name, "INTEGER NOT NULL DEFAULT 0", Merge::Max)
+    }
+    /// An integer where every change is added up.
+    pub fn sum(self, name: &str) -> Self {
+        self.column(name, "INTEGER NOT NULL DEFAULT 0", Merge::Sum)
+    }
+
+    /// Only users with the scope `kind:<value of column>` get the row.
+    pub fn scope(mut self, kind: &str, column: &str) -> Self {
+        self.scope = Scope::Column { kind: kind.into(), column: column.into() };
+        self
+    }
+    /// The row belongs to a parent: same scope, and deleted with it. One level only.
+    pub fn parent(mut self, table: &str, column: &str) -> Self {
+        self.scope = Scope::Parent;
+        self.parent = Some(Parent { table: table.into(), column: column.into() });
+        self
+    }
+    /// Extra condition for changes from devices. `r` is the row, `?1` the user. It must hold
+    /// before and after the change. Users can never change rows outside their scopes.
+    pub fn rule(mut self, sql: &str) -> Self {
+        self.rule = Some(sql.into());
+        self
+    }
+    /// Replaces the scope check for *new* rows, for rows that create their own scope (a new
+    /// conversation and its members). Checked after the row was added; `r` and `?1` as above.
+    pub fn insert_if(mut self, sql: &str) -> Self {
+        self.insert_if = Some(sql.into());
+        self
+    }
+
+    pub(crate) fn is_id(&self, column: usize) -> bool {
+        self.id.contains(&self.columns[column].name)
+    }
+    pub(crate) fn names(&self, columns: &[usize]) -> String {
+        let v: Vec<_> = columns.iter().map(|c| self.columns[*c].name.as_str()).collect();
+        v.join(",")
+    }
+    pub(crate) fn all(&self) -> Vec<usize> {
+        (0..self.columns.len()).collect()
+    }
+    /// SQL for the row's id as one text value.
+    pub(crate) fn id_sql(&self, row: &str) -> String {
+        let v: Vec<_> = self.id.iter().map(|c| format!("{row}.{c}")).collect();
+        v.join("||char(31)||")
+    }
+    pub(crate) fn id_where(&self) -> String {
+        let v: Vec<_> = self.id.iter().enumerate().map(|(i, c)| format!("{c}=?{}", i + 1)).collect();
+        v.join(" AND ")
+    }
+    fn create_sql(&self) -> String {
+        let cols: Vec<_> = self.columns.iter().map(|c| format!("{} {}", c.name, c.decl)).collect();
+        // An explicit integer key, because VACUUM may renumber an implicit one.
+        format!(
+            "CREATE TABLE {}({}, _id INTEGER PRIMARY KEY, UNIQUE({})) STRICT;",
+            self.name,
+            cols.join(", "),
+            self.id.join(",")
+        )
+    }
+    /// Ids cannot change, and cannot be empty or contain the separator.
+    pub(crate) fn guard_sql(&self) -> String {
+        let n = &self.name;
+        let changed: Vec<_> = self.id.iter().map(|c| format!("NEW.{c} IS NOT OLD.{c}")).collect();
+        let bad: Vec<_> = self.id.iter().map(|c| format!("NEW.{c}='' OR instr(NEW.{c},char(31))")).collect();
+        format!(
+            "CREATE TRIGGER _sync_{n}_id BEFORE UPDATE OF {} ON {n} WHEN {} BEGIN SELECT RAISE(ABORT,'ids cannot change'); END;
+             CREATE TRIGGER _sync_{n}_new BEFORE INSERT ON {n} WHEN {} BEGIN SELECT RAISE(ABORT,'invalid id'); END;",
+            self.id.join(","),
+            changed.join(" OR "),
+            bad.join(" OR ")
+        )
+    }
+}
+
+/// Which scopes a user has. `sql` returns `(kind, key)` for user `?1` and is run again when one
+/// of the `tables` it reads has changed.
+#[derive(Clone, Debug)]
+pub struct Grant {
+    pub(crate) sql: String,
+    pub(crate) tables: Vec<String>,
+}
+
+/// All synced tables. Later versions may add tables and columns, but never remove, rename or change
+/// them. `Hub::open` and `Device::open` check this. The order does not matter, except that a parent
+/// comes before its children. Hub and devices match tables and columns by name, so an app may leave
+/// out what it does not need.
+#[derive(Clone, Debug, Default)]
+pub struct Schema {
+    pub(crate) tables: Vec<Table>,
+    pub(crate) grants: Vec<Grant>,
+    pub(crate) labels: Vec<String>,
+}
+
+impl Schema {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn table(mut self, t: Table) -> Self {
+        self.tables.push(t);
+        self
+    }
+    pub fn grant(mut self, tables: &[&str], sql: &str) -> Self {
+        self.grants.push(Grant { sql: sql.into(), tables: tables.iter().map(|s| s.to_string()).collect() });
+        self
+    }
+    /// A scope kind that only filters and never protects, such as `space`. Every user may use
+    /// all its values; each device picks the ones it wants with `Device::select`.
+    pub fn label(mut self, kind: &str) -> Self {
+        self.labels.push(kind.into());
+        self
+    }
+
+    pub(crate) fn index(&self, table: &str) -> usize {
+        self.tables.iter().position(|t| t.name == table).expect("checked by validate")
+    }
+    pub(crate) fn children<'a>(&'a self, table: &'a str) -> impl Iterator<Item = (usize, &'a Table, &'a str)> {
+        self.tables.iter().enumerate().filter_map(move |(i, t)| match &t.parent {
+            Some(p) if p.table == table => Some((i, t, p.column.as_str())),
+            _ => None,
+        })
+    }
+    pub(crate) fn parent_of<'a>(&'a self, t: &'a Table) -> Option<(usize, &'a Table, &'a str)> {
+        t.parent.as_ref().map(|p| {
+            let i = self.index(&p.table);
+            (i, &self.tables[i], p.column.as_str())
+        })
+    }
+    pub(crate) fn is_label(&self, scope: &str) -> bool {
+        scope.split_once(':').is_some_and(|(k, _)| self.labels.iter().any(|l| l == k))
+    }
+    /// SQL for the row's scope; NULL if its parent is missing.
+    pub(crate) fn scope_sql(&self, t: &Table, row: &str) -> String {
+        match &t.scope {
+            Scope::All => "'all'".into(),
+            Scope::Column { kind, column } => format!("'{kind}:'||{row}.{column}"),
+            Scope::Parent => {
+                let (_, p, column) = self.parent_of(t).expect("checked by validate");
+                format!("(SELECT {} FROM {} p WHERE p.{}={row}.{column})", self.scope_sql(p, "p"), p.name, p.id[0])
+            }
+        }
+    }
+    /// The kind of scope a table's rows have, and a condition for one key (`?1`).
+    pub(crate) fn scope_filter(&self, t: &Table) -> (String, String) {
+        match &t.scope {
+            Scope::All => ("all".into(), "?1=?1".into()),
+            Scope::Column { kind, column } => (kind.clone(), format!("{column}=?1")),
+            Scope::Parent => {
+                let (_, p, column) = self.parent_of(t).expect("checked by validate");
+                let (kind, w) = self.scope_filter(p);
+                (kind, format!("{column} IN(SELECT {} FROM {} WHERE {w})", p.id[0], p.name))
+            }
+        }
+    }
+
+    pub(crate) fn validate(&self) -> Result<()> {
+        let err = |m: String| Err(Error::Schema(m));
+        let ok = |s: &str| {
+            s.starts_with(|c: char| c.is_ascii_lowercase()) && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        };
+        if self.tables.len() > 127 {
+            return err("more than 127 tables".into());
+        }
+        for (i, t) in self.tables.iter().enumerate() {
+            let n = &t.name;
+            if !ok(n) || self.tables[..i].iter().any(|o| o.name == *n) {
+                return err(format!("bad or repeated table name {n:?}"));
+            }
+            if t.id.is_empty() || t.columns.len() > 250 {
+                return err(format!("{n} needs an id and at most 250 columns"));
+            }
+            for (j, c) in t.columns.iter().enumerate() {
+                if !ok(&c.name) || t.columns[..j].iter().any(|o| o.name == c.name) {
+                    return err(format!("bad or repeated column {n}.{:?}", c.name));
+                }
+            }
+            if let Scope::Column { kind, column } = &t.scope {
+                if !ok(kind) || kind == "all" || !t.columns.iter().any(|c| c.name == *column) {
+                    return err(format!("{n}: bad scope {kind}:{column}"));
+                }
+            }
+            if let Some(p) = &t.parent {
+                let Some(pt) = self.tables[..i].iter().find(|x| x.name == p.table) else {
+                    return err(format!("{n}: parent {} must come before it", p.table));
+                };
+                if pt.parent.is_some() || pt.id.len() != 1 || !t.id.contains(&p.column) {
+                    return err(format!("{n}: a parent needs a single id and no parent itself, and {} must be part of the id", p.column));
+                }
+            }
+        }
+        for t in self.grants.iter().flat_map(|g| &g.tables) {
+            if !self.tables.iter().any(|x| x.name == *t) {
+                return err(format!("grant reads unknown table {t}"));
+            }
+        }
+        if self.labels.iter().any(|l| !ok(l) || l == "user" || l == "all") {
+            return err("bad label".into());
+        }
+        Ok(())
+    }
+
+    /// Creates or extends the tables. Returns those that are new or got new columns.
+    ///
+    /// Tables and columns get a number when they are first seen, which is stored and never changes.
+    /// This puts `self` in that order, so everywhere else the position is the number.
+    pub(crate) fn install(&mut self, c: &rusqlite::Connection, triggers: impl Fn(&Schema, usize) -> String) -> Result<Vec<usize>> {
+        c.execute_batch("CREATE TABLE IF NOT EXISTS _sync_schema(t INTEGER, c INTEGER, name TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(t,c)) WITHOUT ROWID;")?;
+        let mut stored: Vec<Vec<(String, String)>> = vec![];
+        {
+            let mut s = c.prepare("SELECT c,name,kind FROM _sync_schema ORDER BY t,c")?;
+            let mut rows = s.query([])?;
+            while let Some(r) = rows.next()? {
+                if r.get::<_, i64>(0)? == 0 {
+                    stored.push(vec![]);
+                }
+                stored.last_mut().ok_or(Error::Schema("damaged".into()))?.push((r.get(1)?, r.get(2)?));
+            }
+        }
+        let same = |what: String, old: &str, new: String| match old == new {
+            true => Ok(()),
+            false => Err(Error::Schema(format!("{what} cannot change from \"{old}\" to \"{new}\"; add a new one instead"))),
+        };
+        let gone = |what: String| Error::Schema(format!("{what} is in the database but not in the schema"));
+        let mut given = std::mem::take(&mut self.tables);
+        let mut changed = vec![];
+        for (i, old) in stored.iter().enumerate() {
+            let (name, kind) = &old[0];
+            let p = given.iter().position(|t| t.name == *name).ok_or_else(|| gone(format!("table {name}")))?;
+            let mut t = given.remove(p);
+            same(format!("table {name}"), kind, t.kind())?;
+            let mut columns = std::mem::take(&mut t.columns);
+            for (cname, ckind) in &old[1..] {
+                let p = columns.iter().position(|c| c.name == *cname).ok_or_else(|| gone(format!("column {name}.{cname}")))?;
+                same(format!("column {name}.{cname}"), ckind, columns[p].kind())?;
+                t.columns.push(columns.remove(p));
+            }
+            for col in columns {
+                c.execute_batch(&format!("ALTER TABLE {name} ADD COLUMN {} {}", col.name, col.decl))?;
+                t.columns.push(col);
+            }
+            if t.columns.len() + 1 > old.len() {
+                changed.push(i);
+            }
+            self.tables.push(t);
+        }
+        for t in given {
+            c.execute_batch(&t.create_sql())?;
+            changed.push(self.tables.len());
+            self.tables.push(t);
+        }
+        self.validate()?;
+        for i in &changed {
+            let t = &self.tables[*i];
+            let rows = std::iter::once((&t.name, t.kind())).chain(t.columns.iter().map(|c| (&c.name, c.kind())));
+            for (j, (name, kind)) in rows.enumerate() {
+                c.execute("INSERT OR IGNORE INTO _sync_schema VALUES(?1,?2,?3,?4)", rusqlite::params![*i as i64, j as i64, name, kind])?;
+            }
+        }
+        let old: Vec<String> = {
+            let mut s = c.prepare("SELECT name FROM sqlite_schema WHERE type='trigger' AND name GLOB '_sync_*'")?;
+            s.query_map([], |r| r.get(0))?.collect::<std::result::Result<_, _>>()?
+        };
+        for n in old {
+            c.execute_batch(&format!("DROP TRIGGER {n}"))?;
+        }
+        for i in 0..self.tables.len() {
+            c.execute_batch(&triggers(self, i))?;
+        }
+        Ok(changed)
+    }
+}
