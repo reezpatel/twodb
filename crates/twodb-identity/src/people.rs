@@ -265,6 +265,7 @@ impl Identity {
             audit(c, now, Some(by.user), if yes { "user.disabled" } else { "user.enabled" }, user)
         })
         .await?;
+        self.tell_disabled().await?;
         if yes {
             // Enabling the user again must not bring an old session back.
             lock(&self.0.sessions).retain(|_, s| s.0 != user);

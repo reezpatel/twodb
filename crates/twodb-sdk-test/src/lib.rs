@@ -4,7 +4,7 @@ mod memory;
 pub use memory::MemoryFiles;
 use tempfile::TempDir;
 use twodb_kernel::{Builder, Kernel, MasterKey, OutsideCall, SignedIn};
-use twodb_sdk::{Error, Event, Id, Method, Result, Scope, SpaceId, UserId, host::Server};
+use twodb_sdk::{ApiKeyId, Error, Event, Id, Method, Result, Scope, SpaceId, UserId, host::Server};
 use twodb_workspace::Workspace;
 
 const OWNER: &str = "the owner";
@@ -66,11 +66,15 @@ impl TestKernel {
 
     /// Calls as an app does: through JSON, and only public methods. The user becomes a member.
     pub fn as_user(&self, name: &str) -> Caller<'_> {
-        Caller { test: self, user: Some(user(name)), spaces: vec![], inside: false }
+        Caller { test: self, user: Some(user(name)), spaces: vec![], inside: false, how: SignedIn::User }
+    }
+    /// The same for the owner of the workspace.
+    pub fn as_owner(&self) -> Caller<'_> {
+        self.as_user(OWNER)
     }
     /// Calls as the server does for its own work, without a user.
     pub fn as_system(&self) -> Caller<'_> {
-        Caller { test: self, user: None, spaces: vec![], inside: true }
+        Caller { test: self, user: None, spaces: vec![], inside: true, how: SignedIn::User }
     }
 }
 
@@ -85,6 +89,7 @@ pub struct Caller<'a> {
     user: Option<UserId>,
     spaces: Vec<String>,
     inside: bool,
+    how: fn(UserId) -> SignedIn,
 }
 
 impl Caller<'_> {
@@ -96,6 +101,17 @@ impl Caller<'_> {
     /// Calls from inside the server, so internal methods can be tested too.
     pub fn inside(mut self) -> Self {
         self.inside = true;
+        self
+    }
+
+    /// As a super admin who has just signed in.
+    pub fn super_admin(mut self) -> Self {
+        self.how = SignedIn::SuperAdmin;
+        self
+    }
+    /// As a script with an API key of this user.
+    pub fn api_key(mut self) -> Self {
+        self.how = |user| SignedIn::ApiKey { key: ApiKeyId::derived("test.key", &user.to_string()), user };
         self
     }
 
@@ -113,7 +129,7 @@ impl Caller<'_> {
         match self.user {
             Some(user) if !self.inside => {
                 let params = serde_json::to_value(request).map_err(Error::internal)?;
-                let reply = kernel.call_from_outside(OutsideCall { signed_in: SignedIn::User(user), workspace, spaces, method: M::NAME, params }).await?;
+                let reply = kernel.call_from_outside(OutsideCall { signed_in: (self.how)(user), workspace, spaces, method: M::NAME, params }).await?;
                 serde_json::from_value(reply).map_err(Error::internal)
             }
             user => Ok(kernel.call_inside(Scope { workspace, user, spaces, trace: Id::new() }, request).await?),

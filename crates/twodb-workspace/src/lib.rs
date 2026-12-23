@@ -3,6 +3,7 @@ mod files;
 pub mod jobs;
 mod people;
 mod secrets;
+mod shared;
 mod tables;
 pub mod upkeep;
 

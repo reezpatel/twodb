@@ -82,6 +82,7 @@ User, workspace and spaces follow a call from plugin to plugin.
 | Files | `cx.files()`, see [Files](#files). Needs `blob` |
 | Settings and other small values | `cx.kv()`, see [Key-value stores](#key-value-stores). Needs `kv` |
 | Passwords, tokens, API keys | `cx.encrypted_kv()`. Needs `kv.encrypted` |
+| Values for the whole server | `cx.server_kv()`, see [below](#values-for-the-whole-server). Needs `kv.server` |
 
 ## Tables
 
@@ -216,6 +217,19 @@ login(tokens.reveal());
 - Any type that can be JSON. Keys up to 256 bytes, values up to 64 KB. For lists that are searched, use a table.
 - `Secret` prints as `***`, and a reply cannot contain one.
 - Only values are encrypted. Do not put secrets or email addresses in keys.
+
+### Values for the whole server
+
+`cx.server_kv()` and `cx.server_encrypted_kv()` are shared by all workspaces, e.g. for the app registration at Google that every mail account uses.
+
+| Action | Where |
+|---|---|
+| `get`, `list` | In every method, in every workspace. **So never store data of one workspace here** |
+| `set`, `delete` | Only directly in a method with `only = "super_admin"` |
+| `claim(name)`, `release(name)`, `claimed_by(name)` | In every method, only in `server_kv()`. For names only one workspace can have, e.g. a website address. Check yourself who may do it |
+
+- `claim` gives `claim.taken` if another workspace has the name. Deleting a workspace releases its names.
+- It is another file, so it cannot be part of a transaction. Read before `cx.db().tx(..)`.
 
 ## Files
 

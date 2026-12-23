@@ -26,8 +26,19 @@ pub trait Method: Returns + Serialize + DeserializeOwned + Send + 'static {
     const PUBLIC: bool;
     /// Work without a user, such as a scheduled job, may call it.
     const ALLOW_SYSTEM: bool;
+    /// Only a person may call it, not a script, job or AI.
+    const INTERACTIVE: bool;
+    const ONLY: Option<Only>;
     /// `None`: as in the plugin's manifest.
     const SPACES: Option<Spaces>;
+}
+
+/// Who may call a method, other than every member. It must always be the person themselves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Only {
+    WorkspaceOwner,
+    /// Also needs a sign-in that is not older than 10 minutes.
+    SuperAdmin,
 }
 
 /// How many spaces the user must have selected.
@@ -45,12 +56,14 @@ pub struct MethodInfo {
     pub name: &'static str,
     pub public: bool,
     pub allow_system: bool,
+    pub interactive: bool,
+    pub only: Option<Only>,
     pub spaces: Option<Spaces>,
 }
 
 impl MethodInfo {
     pub const fn of<M: Method>() -> Self {
-        MethodInfo { name: M::NAME, public: M::PUBLIC, allow_system: M::ALLOW_SYSTEM, spaces: M::SPACES }
+        MethodInfo { name: M::NAME, public: M::PUBLIC, allow_system: M::ALLOW_SYSTEM, interactive: M::INTERACTIVE, only: M::ONLY, spaces: M::SPACES }
     }
 }
 

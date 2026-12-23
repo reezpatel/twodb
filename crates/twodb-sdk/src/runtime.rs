@@ -20,6 +20,8 @@ pub trait Host: Send + Sync {
     fn call(&self, method: &'static str, request: Boxed, context: Context) -> BoxFuture<'static, Result<Boxed, Failure>>;
     /// Runs `work` in one transaction, which is saved if it returns true.
     fn transaction(&self, workspace: WorkspaceId, work: Work) -> BoxFuture<'static, Result<(), Error>>;
+    /// The same for the values of the whole server. The connection has no other tables.
+    fn shared(&self, work: Work) -> BoxFuture<'static, Result<(), Error>>;
     /// The checks for a table, by its full name.
     fn checks(&self, table: &str) -> &[Check];
     /// By its full name.
@@ -128,6 +130,16 @@ pub struct Offer {
     pub workers: Vec<WorkerHandler>,
 }
 
+/// Who started the chain of calls. It stays the same when a plugin calls another one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    /// A script, a job, or the server itself.
+    Other,
+    Person,
+    /// A person who is a super admin and has signed in just now.
+    SuperAdmin,
+}
+
 #[derive(Clone)]
 pub struct Context {
     pub host: Arc<dyn Host>,
@@ -137,6 +149,9 @@ pub struct Context {
     pub ignore_spaces: bool,
     /// The row that the event is about, as in `OutEvent`.
     pub about: Option<Arc<str>>,
+    pub origin: Origin,
+    /// The method that runs is only for super admins, so it may change values of the whole server.
+    pub admin_method: bool,
     /// How many calls led to this one.
     pub depth: u32,
 }

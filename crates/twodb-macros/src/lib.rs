@@ -12,6 +12,8 @@ use proc_macro::TokenStream;
 /// |---|---|
 /// | `public` | Apps, scripts and API keys can call it too |
 /// | `allow_system` | It can be called when there is no user |
+/// | `interactive_only` | Only a person can call it: no API keys, jobs or AI |
+/// | `only = "super_admin"` | The same, and only for a super admin, or for the `workspace_owner` |
 /// | `spaces = "none"` | Overrides the plugin's setting: `none`, `single` or `multi` |
 #[proc_macro_attribute]
 pub fn method(settings: TokenStream, item: TokenStream) -> TokenStream {

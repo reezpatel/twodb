@@ -1,10 +1,14 @@
 //! Two small stores for values that do not need a table.
 use crate::{
-    Db, Error, PluginInfo, Result, Tx,
+    Cx, Db, Error, PluginInfo, Result, Tx, WorkspaceId,
     db::{RawTx, one},
+    runtime::{Connection, Host},
 };
 use serde::{Serialize, de::DeserializeOwned};
-use std::fmt;
+use std::{
+    fmt,
+    sync::{Arc, Mutex},
+};
 
 const LONGEST_KEY: usize = 256;
 const LARGEST_VALUE: usize = 64 * 1024;
@@ -111,31 +115,157 @@ fn from_json<T: DeserializeOwned>(key: &str, v: &[u8]) -> Result<T> {
 }
 
 impl RawTx<'_> {
+    fn at<'a>(&'a self, plugin: &'a str, secret: bool) -> At<'a> {
+        At { db: self.db, host: &*self.context.host, place: self.context.scope.workspace, plugin, secret }
+    }
     fn kv_set(&self, plugin: &str, secret: bool, key: &str, value: Vec<u8>) -> Result<()> {
-        if key.is_empty() || key.len() > LONGEST_KEY || key.contains('\0') {
-            return Err(Error::internal(format!("a key needs 1 to {LONGEST_KEY} bytes")));
-        }
-        let scope = &self.context.scope;
-        let value = if secret { self.context.host.seal(scope.workspace, plugin, key, &value)? } else { value };
-        let mut q = self.db.prepare_cached("INSERT OR REPLACE INTO _kernel_kv(plugin, secret, key, value) VALUES(?1, ?2, ?3, ?4)").map_err(Error::internal)?;
-        q.execute((plugin, secret, key, value)).map_err(Error::internal)?;
-        Ok(())
+        self.at(plugin, secret).set(key, value)
     }
     fn kv_get(&self, plugin: &str, secret: bool, key: &str) -> Result<Option<Vec<u8>>> {
-        let found = one(self.db, "SELECT value FROM _kernel_kv WHERE plugin = ?1 AND secret = ?2 AND key = ?3", (plugin, secret, key), |r| r.get::<_, Vec<u8>>(0))?;
-        match found {
-            Some(v) if secret => self.context.host.unseal(self.context.scope.workspace, plugin, key, &v).map(Some),
+        self.at(plugin, secret).get(key)
+    }
+    fn kv_delete(&self, plugin: &str, secret: bool, key: &str) -> Result<bool> {
+        self.at(plugin, secret).delete(key)
+    }
+    fn kv_list(&self, plugin: &str, secret: bool, prefix: &str) -> Result<Vec<String>> {
+        self.at(plugin, secret).list(prefix)
+    }
+}
+
+/// One store of one plugin.
+struct At<'a> {
+    db: &'a Connection,
+    host: &'a dyn Host,
+    /// The workspace, or `server_place`.
+    place: WorkspaceId,
+    plugin: &'a str,
+    secret: bool,
+}
+fn good_key(key: &str) -> Result<()> {
+    if key.is_empty() || key.len() > LONGEST_KEY || key.contains('\0') {
+        return Err(Error::internal(format!("a key needs 1 to {LONGEST_KEY} bytes")));
+    }
+    Ok(())
+}
+impl At<'_> {
+    fn set(&self, key: &str, value: Vec<u8>) -> Result<()> {
+        good_key(key)?;
+        let value = if self.secret { self.host.seal(self.place, self.plugin, key, &value)? } else { value };
+        let mut q = self.db.prepare_cached("INSERT OR REPLACE INTO _kernel_kv(plugin, secret, key, value) VALUES(?1, ?2, ?3, ?4)").map_err(Error::internal)?;
+        q.execute((self.plugin, self.secret, key, value)).map_err(Error::internal)?;
+        Ok(())
+    }
+    fn get(&self, key: &str) -> Result<Option<Vec<u8>>> {
+        let q = "SELECT value FROM _kernel_kv WHERE plugin = ?1 AND secret = ?2 AND key = ?3";
+        match one(self.db, q, (self.plugin, self.secret, key), |r| r.get::<_, Vec<u8>>(0))? {
+            Some(v) if self.secret => self.host.unseal(self.place, self.plugin, key, &v).map(Some),
             v => Ok(v),
         }
     }
-    fn kv_delete(&self, plugin: &str, secret: bool, key: &str) -> Result<bool> {
+    fn delete(&self, key: &str) -> Result<bool> {
         let mut q = self.db.prepare_cached("DELETE FROM _kernel_kv WHERE plugin = ?1 AND secret = ?2 AND key = ?3").map_err(Error::internal)?;
-        Ok(q.execute((plugin, secret, key)).map_err(Error::internal)? > 0)
+        Ok(q.execute((self.plugin, self.secret, key)).map_err(Error::internal)? > 0)
     }
-    fn kv_list(&self, plugin: &str, secret: bool, prefix: &str) -> Result<Vec<String>> {
+    fn list(&self, prefix: &str) -> Result<Vec<String>> {
         let sql = "SELECT key FROM _kernel_kv WHERE plugin = ?1 AND secret = ?2 AND key >= ?3 AND substr(key, 1, length(?3)) = ?3 ORDER BY key";
         let mut q = self.db.prepare_cached(sql).map_err(Error::internal)?;
-        let rows = q.query_map((plugin, secret, prefix), |r| r.get(0)).map_err(Error::internal)?;
+        let rows = q.query_map((self.plugin, self.secret, prefix), |r| r.get(0)).map_err(Error::internal)?;
         rows.collect::<rusqlite::Result<_>>().map_err(Error::internal)
     }
+}
+
+/// See [`Cx::server_kv`]. It cannot be part of a transaction, because it is another file.
+pub struct ServerKv<P>(pub(crate) Cx<P>);
+/// See [`Cx::server_encrypted_kv`].
+pub struct ServerEncryptedKv<P>(pub(crate) Cx<P>);
+
+async fn shared<P: PluginInfo, T: Send + 'static>(cx: &Cx<P>, secret: bool, f: impl FnOnce(&At) -> Result<T> + Send + 'static) -> Result<T> {
+    let (host, result) = (cx.context.host.clone(), Arc::new(Mutex::new(None)));
+    let (h, to) = (host.clone(), result.clone());
+    let work = move |db: &Connection| {
+        let r = f(&At { db, host: &*h, place: crate::kernel::server_place(), plugin: P::MANIFEST.id, secret });
+        let save = r.is_ok();
+        *to.lock().expect("not used elsewhere") = Some(r);
+        save
+    };
+    let saved = host.shared(Box::new(work)).await;
+    let result = result.lock().expect("not used elsewhere").take();
+    match (result, saved) {
+        (Some(Err(e)), _) | (_, Err(e)) => Err(e),
+        (Some(ok), _) => ok,
+        (None, Ok(())) => Err(Error::internal("the transaction did not run")),
+    }
+}
+macro_rules! server_store {
+    ($store:ident $secret:literal) => {
+        impl<P: PluginInfo> $store<P> {
+            pub async fn set<T: Serialize>(&self, key: &str, value: &T) -> Result<()> {
+                may_write(&self.0)?;
+                let (key, value) = (key.to_string(), to_json(value)?);
+                shared(&self.0, $secret, move |s| s.set(&key, value)).await
+            }
+            /// True if there was one.
+            pub async fn delete(&self, key: &str) -> Result<bool> {
+                may_write(&self.0)?;
+                let key = key.to_string();
+                shared(&self.0, $secret, move |s| s.delete(&key)).await
+            }
+            /// The keys that start with `prefix`, sorted.
+            pub async fn list(&self, prefix: &str) -> Result<Vec<String>> {
+                let prefix = prefix.to_string();
+                shared(&self.0, $secret, move |s| s.list(&prefix)).await
+            }
+        }
+    };
+}
+server_store!(ServerKv false);
+server_store!(ServerEncryptedKv true);
+
+fn may_write<P>(cx: &Cx<P>) -> Result<()> {
+    if cx.context.admin_method { Ok(()) } else { Err(Error::internal("values of the whole server can only be changed in a method with only = \"super_admin\"")) }
+}
+
+impl<P: PluginInfo> ServerKv<P> {
+    pub async fn get<T: DeserializeOwned + Send + 'static>(&self, key: &str) -> Result<Option<T>> {
+        let key = key.to_string();
+        shared(&self.0, false, move |s| s.get(&key)?.map(|v| from_json(&key, &v)).transpose()).await
+    }
+
+    /// Notes that this workspace has `name`, e.g. a website address. `claim.taken` if another one has
+    /// it. Every method can do this, so check in your own who may. Deleting the workspace releases it.
+    pub async fn claim(&self, name: &str) -> Result<()> {
+        good_key(name)?;
+        let (name, workspace) = (name.to_string(), self.0.context.scope.workspace);
+        shared(&self.0, false, move |s| {
+            let mut q = s.db.prepare_cached("INSERT INTO _kernel_claim(plugin, name, workspace) VALUES(?1, ?2, ?3) ON CONFLICT DO NOTHING").map_err(Error::internal)?;
+            q.execute((s.plugin, &name, workspace.to_string())).map_err(Error::internal)?;
+            if claimed(s, &name)? == Some(workspace) { Ok(()) } else { Err(Error::new("claim.taken", "This is already in use.")) }
+        })
+        .await
+    }
+    /// True if this workspace had it.
+    pub async fn release(&self, name: &str) -> Result<bool> {
+        let (name, workspace) = (name.to_string(), self.0.context.scope.workspace);
+        shared(&self.0, false, move |s| {
+            let mut q = s.db.prepare_cached("DELETE FROM _kernel_claim WHERE plugin = ?1 AND name = ?2 AND workspace = ?3").map_err(Error::internal)?;
+            Ok(q.execute((s.plugin, name, workspace.to_string())).map_err(Error::internal)? > 0)
+        })
+        .await
+    }
+    /// Which workspace has it.
+    pub async fn claimed_by(&self, name: &str) -> Result<Option<WorkspaceId>> {
+        let name = name.to_string();
+        shared(&self.0, false, move |s| claimed(s, &name)).await
+    }
+}
+impl<P: PluginInfo> ServerEncryptedKv<P> {
+    pub async fn get<T: DeserializeOwned + Send + 'static>(&self, key: &str) -> Result<Option<Secret<T>>> {
+        let key = key.to_string();
+        shared(&self.0, true, move |s| s.get(&key)?.map(|v| from_json(&key, &v).map(Secret)).transpose()).await
+    }
+}
+fn claimed(s: &At, name: &str) -> Result<Option<WorkspaceId>> {
+    let q = "SELECT workspace FROM _kernel_claim WHERE plugin = ?1 AND name = ?2";
+    let found = one(s.db, q, (s.plugin, name), |r| r.get::<_, String>(0))?;
+    found.map(|w| w.parse().map_err(Error::internal)).transpose()
 }

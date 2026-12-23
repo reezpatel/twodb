@@ -41,9 +41,13 @@ The struct is the request itself, so there is no separate parameter type.
 |---|---|
 | `public` | Apps, scripts and API keys can call it. Without it, only other plugins can |
 | `allow_system` | May be called when there is no user, e.g. by a scheduled job |
+| `interactive_only` | Only a signed-in person can call it. API keys, jobs and AI get `interactive_only` as error |
+| `only = "workspace_owner"` | The same, and the person must own the workspace. Otherwise `forbidden` |
+| `only = "super_admin"` | The same for a super admin, who must have signed in within the last 10 minutes |
 | `spaces = "none"` | `none`, `single` or `multi`. Replaces the plugin's own setting for this method |
 
 - The name starts with the plugin's id. Every method must be listed in `contract!`. Both are checked while compiling.
+- The last three look at who started the chain of calls, so calling through another plugin does not get around them. Each use of an `only` or `interactive_only` method is logged.
 - User, workspace and spaces are not part of the request. They follow every call by themselves, see [Scope](#scope-and-caller).
 
 ## Jobs and events

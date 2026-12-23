@@ -27,3 +27,9 @@ pub struct SpaceDeleted {
 pub struct MemberRemoved {
     pub user: UserId,
 }
+
+/// Stands for the whole server where a workspace is expected.
+#[doc(hidden)]
+pub fn server_place() -> crate::WorkspaceId {
+    crate::Id::derived("twodb.server", "")
+}

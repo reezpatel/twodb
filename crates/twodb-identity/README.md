@@ -88,4 +88,6 @@ Can see all users and the names of workspaces, disable users, delete workspaces,
 - If the server stops in the middle of a change, the copy is corrected at the next start.
 - **After restoring a backup** of a workspace, start the server again. Keys of people who are not members in the backup are then revoked.
 
+Calls and jobs of disabled users stop at once: the crate tells `Workspaces` who they are.
+
 Call `clean_up()` every hour. It removes old sessions and invites, and after a year revoked keys and entries of the audit log.

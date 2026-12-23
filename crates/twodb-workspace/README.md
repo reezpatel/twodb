@@ -22,6 +22,7 @@ home.check(Some(asha), &[work], true).await?; // may she use this space?
 
 ```text
 <folder>/lock                       held while the server runs
+<folder>/shared.sqlite              values of plugins for the whole server
 <folder>/<workspace id>/db.sqlite   everything of one workspace
 ```
 

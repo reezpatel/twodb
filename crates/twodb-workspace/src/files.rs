@@ -7,12 +7,12 @@ use crate::{
 use db_sync::{Hub, Schema};
 use rusqlite::Connection;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs::{self, File, TryLockError},
     io,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, MutexGuard,
+        Arc, Mutex, MutexGuard, RwLock,
         atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
     },
 };
@@ -35,6 +35,8 @@ pub(crate) struct Inner {
     known: Mutex<HashMap<WorkspaceId, Arc<Slot>>>,
     clock: AtomicU64,
     max_open: usize,
+    pub(crate) shared: Mutex<Connection>,
+    pub(crate) disabled: RwLock<HashSet<UserId>>,
     /// Held while the server runs.
     _lock: File,
 }
@@ -69,7 +71,7 @@ pub(crate) fn not_found() -> Error {
     Error::new("workspace.not_found", "There is no such workspace.")
 }
 
-async fn blocking<T, E>(f: impl FnOnce() -> Result<T, E> + Send + 'static) -> Result<T, E>
+pub(crate) async fn blocking<T, E>(f: impl FnOnce() -> Result<T, E> + Send + 'static) -> Result<T, E>
 where
     T: Send + 'static,
     E: From<Error> + Send + 'static,
@@ -105,10 +107,11 @@ impl Workspaces {
         let schema = tables.schema();
         let trial = Hub::open(Connection::open_in_memory().map_err(io::Error::other)?, schema.clone()).map_err(io::Error::other)?;
         tables.install(trial.conn()).map_err(io::Error::other)?;
+        let shared = crate::shared::open(&folder, &keys, |id| known.contains_key(id)).map_err(|e| io::Error::other(e.detail.unwrap_or_default()))?;
         let waker = Waker::default();
         known.keys().for_each(|id| waker.look_again(*id, 0));
         let inner =
-            Inner { folder, schema, tables, keys, waker, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, _lock: lock };
+            Inner { folder, schema, tables, keys, waker, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, shared: Mutex::new(shared), disabled: Default::default(), _lock: lock };
         Ok(Workspaces(Arc::new(inner)))
     }
 
@@ -177,6 +180,7 @@ impl Workspaces {
             fs::rename(inner.path(id), &tmp).and_then(|_| inner.save_folder()).map_err(Error::internal)?;
             *state = State::Deleted;
             lock(&inner.known).remove(&id);
+            inner.release_claims(id);
             inner.waker.list_changed.notify_one();
             if let Err(e) = fs::remove_dir_all(&tmp) {
                 tracing::warn!(workspace = %id, "files of a deleted workspace are removed at the next start: {e}");

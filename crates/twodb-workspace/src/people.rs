@@ -197,6 +197,9 @@ impl Workspace {
     /// does not exist is an error. A user who is not a member gets the same answer as for a
     /// workspace that does not exist.
     pub async fn check(&self, user: Option<UserId>, spaces: &[SpaceId], need_all: bool) -> Result<Vec<SpaceId>> {
+        if user.is_some_and(|u| self.all.is_disabled(u)) {
+            return Err(crate::files::not_found());
+        }
         let mut found = vec![];
         let spaces = spaces.to_vec();
         self.transaction(move |c| {

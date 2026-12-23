@@ -13,7 +13,7 @@ mod work;
 pub use error::{CallError, ContractError, Error, Result};
 pub use file::{File, FileId, UploadLink};
 pub use id::{Id, InvalidId};
-pub use method::{ContractInfo, Listed, Method, MethodInfo, Returns, Spaces};
+pub use method::{ContractInfo, Listed, Method, MethodInfo, Only, Returns, Spaces};
 pub use scope::*;
 pub use table::{
     Column, ColumnInfo, ColumnValue, Filter, Json, Key, Kind, ListedTable, Merge, Order, Query, Row, ServerOnly, Synced, TableInfo, Value, Visible,

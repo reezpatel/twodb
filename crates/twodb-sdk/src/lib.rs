@@ -54,7 +54,7 @@ mod work;
 pub use cx::Cx;
 pub use db::{Change, Db, Tx};
 pub use files::{Files, ImageSize};
-pub use kv::{EncryptedKv, Kv, Secret, TxEncryptedKv, TxKv};
+pub use kv::{EncryptedKv, Kv, Secret, ServerEncryptedKv, ServerKv, TxEncryptedKv, TxKv};
 pub use plugin::*;
 pub use registrar::Registrar;
 pub use twodb_contract::*;

@@ -1,5 +1,5 @@
 use crate::{
-    CallError, Db, EncryptedKv, Error, Files, Has, Kv, Method, PluginInfo, Principal, Requires, Result, Scope, SpaceId, UserId, capability,
+    CallError, Db, EncryptedKv, Error, Files, Has, Kv, Method, PluginInfo, Principal, Requires, Result, Scope, ServerEncryptedKv, ServerKv, SpaceId, UserId, capability,
     runtime::{Context, open},
 };
 use std::marker::PhantomData;
@@ -67,6 +67,22 @@ impl<P: PluginInfo> Cx<P> {
         P: Has<capability::KvEncrypted>,
     {
         EncryptedKv(Db::new(self.context.clone()))
+    }
+
+    /// Values shared by all workspaces, so never put data of one workspace here. Every method of this
+    /// plugin can read them. Only a method with `only = "super_admin"` can change them.
+    pub fn server_kv(&self) -> ServerKv<P>
+    where
+        P: Has<capability::KvServer>,
+    {
+        ServerKv(self.clone())
+    }
+    /// The same, encrypted.
+    pub fn server_encrypted_kv(&self) -> ServerEncryptedKv<P>
+    where
+        P: Has<capability::KvServer>,
+    {
+        ServerEncryptedKv(self.clone())
     }
 
     /// The files that belong to rows of this plugin.

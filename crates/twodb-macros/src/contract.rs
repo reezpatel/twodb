@@ -10,11 +10,21 @@ pub fn method(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
         return Err(Error::new(item.ident.span(), "the method needs a name: #[method(\"example.create\")]"));
     };
     check_name(&name)?;
-    let (mut public, mut allow_system, mut spaces) = (false, false, quote!(None));
+    let (mut public, mut allow_system, mut interactive) = (false, false, false);
+    let (mut only, mut spaces) = (None, quote!(None));
     for s in settings {
         match &s {
             Expr::Path(p) if p.path.is_ident("public") => public = true,
             Expr::Path(p) if p.path.is_ident("allow_system") => allow_system = true,
+            Expr::Path(p) if p.path.is_ident("interactive_only") => interactive = true,
+            Expr::Assign(a) if matches!(&*a.left, Expr::Path(p) if p.path.is_ident("only")) => {
+                let who = match &*a.right {
+                    Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) if s.value() == "super_admin" => quote!(SuperAdmin),
+                    Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) if s.value() == "workspace_owner" => quote!(WorkspaceOwner),
+                    _ => return Err(Error::new(a.right.span(), "use \"super_admin\" or \"workspace_owner\"")),
+                };
+                only = Some(quote!(::twodb_contract::Only::#who));
+            }
             Expr::Assign(a) if matches!(&*a.left, Expr::Path(p) if p.path.is_ident("spaces")) => {
                 let kind = match &*a.right {
                     Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) => spaces_kind(&s.value()),
@@ -23,9 +33,13 @@ pub fn method(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
                 let kind = kind.ok_or_else(|| Error::new(a.right.span(), "use \"none\", \"single\" or \"multi\""))?;
                 spaces = quote!(Some(::twodb_contract::Spaces::#kind));
             }
-            _ => return Err(Error::new(s.span(), "unknown setting; known are: public, allow_system, spaces = \"..\"")),
+            _ => return Err(Error::new(s.span(), "unknown setting; known are: public, allow_system, interactive_only, only = \"..\", spaces = \"..\"")),
         }
     }
+    if allow_system && (interactive || only.is_some()) {
+        return Err(Error::new(name.span(), "`allow_system` is for calls without a person, so it does not go with `only` or `interactive_only`"));
+    }
+    let only = only.map_or(quote!(None), |o| quote!(Some(#o)));
     let ident = &item.ident;
     Ok(quote! {
         #[derive(Debug, Clone, ::twodb_contract::serde::Serialize, ::twodb_contract::serde::Deserialize)]
@@ -36,6 +50,8 @@ pub fn method(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
             const NAME: &'static str = #name;
             const PUBLIC: bool = #public;
             const ALLOW_SYSTEM: bool = #allow_system;
+            const INTERACTIVE: bool = #interactive;
+            const ONLY: Option<::twodb_contract::Only> = #only;
             const SPACES: Option<::twodb_contract::Spaces> = #spaces;
         }
         const _: () = {

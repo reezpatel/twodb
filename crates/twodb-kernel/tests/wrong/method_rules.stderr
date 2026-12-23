@@ -1,8 +1,20 @@
-error: unknown setting; known are: public, allow_system, spaces = ".."
+error: unknown setting; known are: public, allow_system, interactive_only, only = "..", spaces = ".."
   --> tests/wrong/method_rules.rs:18:26
    |
 18 | #[method("example.typo", pubic)]
    |                          ^^^^^
+
+error: `allow_system` is for calls without a person, so it does not go with `only` or `interactive_only`
+  --> tests/wrong/method_rules.rs:21:10
+   |
+21 | #[method("example.nobody", allow_system, only = "super_admin")]
+   |          ^^^^^^^^^^^^^^^^
+
+error: use "super_admin" or "workspace_owner"
+  --> tests/wrong/method_rules.rs:24:36
+   |
+24 | #[method("example.whoever", only = "admin")]
+   |                                    ^^^^^^^
 
 error[E0080]: evaluation panicked: the name must start with the id given to contract!, e.g. "example.create"
  --> tests/wrong/method_rules.rs:4:1

@@ -145,6 +145,9 @@ impl<H> Builder<H> {
             if p.manifest.capabilities.contains(&"kv.encrypted") && self.keys.current.is_none() {
                 problems.push(format!("{id} uses kv.encrypted, which needs a master key"));
             }
+            if p.manifest.capabilities.contains(&"kv.server") && self.keys.current.is_none() {
+                problems.push(format!("{id} uses kv.server, which needs a master key"));
+            }
             if p.manifest.capabilities.contains(&"blob") && self.storage.is_none() {
                 problems.push(format!("{id} uses blob, which needs a file storage"));
             }

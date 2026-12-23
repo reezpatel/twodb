@@ -4,8 +4,8 @@ use serde_json::Value;
 use std::{any::Any, collections::HashMap, panic::AssertUnwindSafe, sync::{Arc, atomic::AtomicI64}, time::Duration};
 use tracing::Instrument;
 use twodb_sdk::{
-    ApiKeyId, CallError, Error, Id, Method, MethodInfo, Principal, Scope, SpaceId, Spaces, UserId, WorkspaceId,
-    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, OutEvent, OutJob, Storage, Work, open},
+    ApiKeyId, CallError, Error, Id, Method, MethodInfo, Only, Principal, Scope, SpaceId, Spaces, UserId, WorkspaceId,
+    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, Origin, OutEvent, OutJob, Storage, Work, open},
     TableInfo,
 };
 use crate::work::{JobEntry, Running, WorkerEntry};
@@ -46,7 +46,10 @@ pub struct Kernel {
 /// Who a call from outside comes from. There is no way to call without a user.
 #[derive(Debug, Clone)]
 pub enum SignedIn {
+    /// With an app, so the person is there.
     User(UserId),
+    /// The same, and it was checked that they are a super admin and signed in just now.
+    SuperAdmin(UserId),
     ApiKey { key: ApiKeyId, user: UserId },
 }
 
@@ -67,9 +70,10 @@ impl Kernel {
 
     /// For apps, scripts and API keys. If the returned future is dropped, the work stops.
     pub async fn call_from_outside(&self, call: OutsideCall<'_>) -> Result<Value, Error> {
-        let (caller, user) = match call.signed_in {
-            SignedIn::User(user) => (Principal::User(user), user),
-            SignedIn::ApiKey { key, user } => (Principal::ApiKey { key, user }, user),
+        let (caller, user, origin) = match call.signed_in {
+            SignedIn::User(user) => (Principal::User(user), user, Origin::Person),
+            SignedIn::SuperAdmin(user) => (Principal::User(user), user, Origin::SuperAdmin),
+            SignedIn::ApiKey { key, user } => (Principal::ApiKey { key, user }, user, Origin::Other),
         };
         // The same answer for internal methods, so nobody can find out which ones exist.
         let entry = self.methods.get(call.method).filter(|e| e.handler.info.public);
@@ -79,7 +83,7 @@ impl Kernel {
         let (trace, name) = (scope.trace, entry.handler.info.name);
         let reply = async {
             let scope = self.check_scope(name, scope).await.map_err(Failure::Other)?;
-            self.call(name, request, self.context(caller, scope)).await
+            self.call(name, request, Context { origin, ..self.context(caller, scope) }).await
         };
         let result = match tokio::time::timeout(self.time_limit, reply).await {
             Ok(Ok(reply)) => (entry.handler.reply_to_json)(reply),
@@ -110,18 +114,20 @@ impl Kernel {
     }
 
     pub(crate) fn context(&self, caller: Principal, scope: Scope) -> Context {
-        Context { host: Arc::new(self.clone()), caller, scope, ignore_spaces: false, about: None, depth: 0 }
+        Context { host: Arc::new(self.clone()), caller, scope, ignore_spaces: false, about: None, origin: Origin::Other, admin_method: false, depth: 0 }
     }
 }
 
 impl Host for Kernel {
     fn call(&self, method: &'static str, request: Boxed, mut context: Context) -> BoxFuture<'static, Result<Boxed, Failure>> {
-        let methods = self.methods.clone();
+        let (methods, workspaces) = (self.methods.clone(), self.workspaces.clone());
         let work = async move {
             let missing = || Error::new("method_not_found", format!("There is no method {method:?}."));
             let entry = methods.get(method).ok_or_else(missing).map_err(Failure::Other)?;
             check(&entry.handler.info, entry.spaces, &context).map_err(Failure::Other)?;
+            check_person(&entry.handler.info, &context, &workspaces).await.map_err(Failure::Other)?;
             context.ignore_spaces = entry.spaces == Spaces::None;
+            context.admin_method = entry.handler.info.only == Some(Only::SuperAdmin);
             let span = tracing::info_span!("call", method, plugin = entry.plugin, trace = %context.scope.trace);
             // A crash in one plugin must not take down the others.
             let run = AssertUnwindSafe(async { (entry.handler.run)(context, request).await }).catch_unwind();
@@ -136,6 +142,11 @@ impl Host for Kernel {
     fn transaction(&self, workspace: WorkspaceId, work: Work) -> BoxFuture<'static, Result<(), Error>> {
         let workspace = self.workspaces.get(workspace);
         async move { workspace?.transaction(move |c| if work(c) { Ok(()) } else { Err(Error::new("undone", "The change was undone.")) }).await }.boxed()
+    }
+
+    fn shared(&self, work: Work) -> BoxFuture<'static, Result<(), Error>> {
+        let all = self.workspaces.clone();
+        async move { all.shared(move |c| if work(c) { Ok(()) } else { Err(Error::new("undone", "The change was undone.")) }).await }.boxed()
     }
 
     fn seal(&self, workspace: WorkspaceId, plugin: &str, key: &str, plain: &[u8]) -> Result<Vec<u8>, Error> {
@@ -197,6 +208,29 @@ fn check(info: &MethodInfo, spaces: Spaces, context: &Context) -> Result<(), Err
         (Spaces::Single, 2..) => Err(Error::new("scope.single_space_only", "Select only one space.")),
         _ => Ok(()),
     }
+}
+
+/// For methods that not every member may call.
+async fn check_person(info: &MethodInfo, context: &Context, workspaces: &Workspaces) -> Result<(), Error> {
+    if !info.interactive && info.only.is_none() {
+        return Ok(());
+    }
+    if context.origin == Origin::Other {
+        return Err(Error::new("interactive_only", "Only a signed-in person can do this."));
+    }
+    let Scope { workspace, user, .. } = context.scope;
+    match info.only {
+        None => return Ok(()),
+        Some(Only::SuperAdmin) if context.origin != Origin::SuperAdmin => {
+            return Err(Error::new("forbidden", "Only a super admin who has just signed in can do this."));
+        }
+        Some(Only::WorkspaceOwner) if Some(workspaces.get(workspace)?.info().await?.owner) != user => {
+            return Err(Error::new("forbidden", "Only the owner of the workspace can do this."));
+        }
+        Some(_) => {}
+    }
+    tracing::info!(method = info.name, user = user.map(|u| u.to_string()), %workspace, trace = %context.scope.trace, "audit");
+    Ok(())
 }
 
 pub(crate) fn text(panic: &(dyn Any + Send)) -> &str {

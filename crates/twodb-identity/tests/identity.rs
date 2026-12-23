@@ -431,3 +431,21 @@ async fn small_print() {
     // Signed in just before being disabled.
     refused(i.session(&i.start_session(&ben.account)).await, "user.disabled");
 }
+
+#[tokio::test]
+async fn disabled_users_are_strangers_to_the_workspaces() {
+    let folder = tempfile::tempdir().unwrap();
+    let all = Workspaces::open(folder.path(), Tables::default(), Keys::default()).unwrap();
+    let i = Identity::open(all.clone(), Registration::Everybody).await.unwrap();
+    let root = i.sign_in(login("root"), Ticket::Setup(i.setup_code().await.unwrap().unwrap())).await.unwrap();
+    let ben = sign_in(&i, "ben").await;
+    let b = ben.account.user();
+    i.set_disabled(&root.account, b, true).await.unwrap();
+    refused(all.get(ben.open).unwrap().check(Some(b), &[], true).await, "workspace.not_found");
+    drop((i, all));
+    let all = Workspaces::open(folder.path(), Tables::default(), Keys::default()).unwrap();
+    let i = Identity::open(all.clone(), Registration::Everybody).await.unwrap();
+    refused(all.get(ben.open).unwrap().check(Some(b), &[], true).await, "workspace.not_found");
+    i.set_disabled(&root.account, b, false).await.unwrap();
+    all.get(ben.open).unwrap().check(Some(b), &[], true).await.unwrap();
+}

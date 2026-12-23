@@ -19,7 +19,7 @@ The kernel refuses to start, and lists everything that is wrong, if
 - a method of a contract is not registered, or is registered twice,
 - a plugin was added twice,
 - a table needs another one that is not registered, or a member table is not described correctly,
-- a plugin uses `kv.encrypted` and there is no master key,
+- a plugin uses `kv.encrypted` or `kv.server` and there is no master key,
 - a plugin uses `blob` and there is no storage for files,
 - another server already uses the folder.
 
@@ -39,6 +39,8 @@ The kernel refuses to start, and lists everything that is wrong, if
 - **Workspace, member and spaces must exist.** Strangers get `workspace.not_found`, as for a workspace that does not exist; unknown spaces give `scope.space_not_found`. This also applies to `call_inside`.
 - **The number of spaces is checked** before the method runs: `scope.space_required`, `scope.single_space_only`.
 - **Without a user**, only methods marked `allow_system` run. All others give `user_required`.
+- **Methods for some people only.** `only` and `interactive_only` look at who started the chain of calls, not at the last plugin in it. `SignedIn::SuperAdmin` is for a user who has an account session and is super admin; the program must check both.
+- **Disabled users** are strangers in every workspace, and their jobs are given up.
 - **A crash stays in its call.** The caller gets `internal`; the reason goes to the log only.
 - **Time limit:** 60 seconds for a call from outside with everything it calls, or as set with `time_limit`. If the caller goes away, the work stops.
 - **Circles end** after 32 calls inside each other.
