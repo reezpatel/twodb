@@ -1,0 +1,128 @@
+#![doc = include_str!("../README.md")]
+pub mod api;
+mod http;
+mod limits;
+mod methods;
+mod program;
+mod rpc;
+mod settings;
+pub mod typescript;
+
+pub use program::program;
+pub use settings::Settings;
+use std::{future::Future, net::{IpAddr, SocketAddr}, sync::Arc, time::Duration};
+use tokio::{net::TcpListener, sync::watch};
+use twodb_files::S3;
+use twodb_identity::Identity;
+use twodb_kernel::{Builder, Kernel};
+use twodb_sdk::host;
+use twodb_signin::{SignInPage, routes};
+
+const HOUR: Duration = Duration::from_secs(3600);
+
+/// A server that is ready to run. A copy is cheap and shares it.
+#[derive(Clone)]
+pub struct Server(Arc<Inner>);
+
+struct Inner {
+    kernel: Kernel,
+    identity: Identity,
+    methods: methods::Methods,
+    public_url: String,
+    behind_proxy: bool,
+    page: Arc<SignInPage>,
+    call_limit: limits::Limit<String>,
+    address_limit: limits::Limit<IpAddr>,
+    sign_in_limit: limits::Limit<IpAddr>,
+    stop: watch::Receiver<bool>,
+    stopper: watch::Sender<bool>,
+}
+
+fn detail(e: twodb_contract::Error) -> String {
+    e.detail.unwrap_or_else(|| e.message.into_owned())
+}
+
+impl Server {
+    /// `plugins` adds the plugins: `|k| k.plugin::<Example>()`. The error lists what is wrong.
+    pub async fn new(s: Settings, plugins: impl FnOnce(Builder<host::Server>) -> Builder<host::Server>) -> Result<Server, Vec<String>> {
+        let one = |e: String| vec![e];
+        std::fs::create_dir_all(&s.folder).map_err(|e| one(format!("{}: {e}", s.folder.display())))?;
+        let mut kernel = Kernel::server().master_key(s.master_key).file_limits(s.file_limits).time_zone(s.time_zone);
+        let changed = s.old_master_key.is_some();
+        if let Some(old) = s.old_master_key {
+            kernel = kernel.old_master_key(old);
+        }
+        if let Some(config) = s.s3 {
+            let files = S3::new(config).map_err(|e| one(detail(e)))?;
+            files.check().await.map_err(|e| one(detail(e)))?;
+            kernel = kernel.files(files);
+        }
+        let kernel = plugins(kernel).start(&s.folder).map_err(|e| e.0)?;
+        if changed {
+            // One broken workspace must not keep the server from starting.
+            match kernel.workspaces().renew_secrets().await {
+                Ok(()) => tracing::info!("everything is encrypted with the new master key. TWODB_OLD_MASTER_KEY can be removed; keep it for older backups"),
+                Err(e) => tracing::error!(detail = e.detail, "keep TWODB_OLD_MASTER_KEY: not everything is encrypted with the new master key: {e}"),
+            }
+        }
+        let identity = Identity::open(kernel.workspaces().clone(), s.registration).await.map_err(|e| one(e.to_string()))?;
+        let settings = twodb_signin::Settings { public_url: s.public_url.clone(), providers: s.providers, apps: s.apps };
+        let page = SignInPage::new(identity.clone(), settings).map_err(|e| one(e.to_string()))?;
+        let (stopper, stop) = watch::channel(false);
+        Ok(Server(Arc::new(Inner {
+            kernel,
+            identity,
+            methods: methods::Methods::new(),
+            public_url: s.public_url.trim_end_matches('/').to_string(),
+            behind_proxy: s.behind_proxy,
+            page: Arc::new(page),
+            call_limit: limits::Limit::new(50.0, 300.0),
+            address_limit: limits::Limit::new(100.0, 1000.0),
+            sign_in_limit: limits::Limit::new(2.0, 100.0),
+            stop,
+            stopper,
+        })))
+    }
+
+    pub fn kernel(&self) -> &Kernel {
+        &self.0.kernel
+    }
+    pub fn identity(&self) -> &Identity {
+        &self.0.identity
+    }
+
+    /// Answers requests and works in the background until `stop`. Running calls and jobs then have 20
+    /// seconds.
+    pub async fn run(&self, listener: TcpListener, stop: impl Future<Output = ()>) -> std::io::Result<()> {
+        if let Ok(Some(code)) = self.0.identity.setup_code().await {
+            tracing::warn!("this server has no users yet. Open {} and enter this setup code: {code}", self.0.public_url);
+        }
+        let app = http::router(self.clone(), routes(self.0.page.clone())).into_make_service_with_connect_info::<SocketAddr>();
+        let stopped = |mut s: watch::Receiver<bool>| async move { drop(s.wait_for(|s| *s).await) };
+        let web = axum::serve(listener, app).with_graceful_shutdown(stopped(self.0.stop.clone()));
+        let web = async {
+            tokio::select! {
+                r = web.into_future() => r,
+                // For those that do not end by themselves.
+                _ = async { stopped(self.0.stop.clone()).await; tokio::time::sleep(Duration::from_secs(20)).await } => Ok(()),
+            }
+        };
+        let clean = async {
+            loop {
+                if let Err(e) = self.0.identity.clean_up().await {
+                    tracing::error!(detail = e.detail, "clean-up of accounts failed: {e}");
+                }
+                tokio::time::sleep(HOUR).await;
+            }
+        };
+        let signal = async {
+            stop.await;
+            let _ = self.0.stopper.send(true);
+        };
+        let work = async { tokio::join!(web, self.0.kernel.run(stopped(self.0.stop.clone())), signal).0 };
+        tokio::select! {
+            r = work => r,
+            _ = clean => Ok(()),
+        }
+    }
+}

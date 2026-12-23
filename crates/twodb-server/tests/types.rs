@@ -1,0 +1,42 @@
+//! The TypeScript types, checked and used by a real script. Needs `TSC` (the TypeScript compiler) and
+//! Node 22.18 or later.
+mod common;
+use common::start;
+use serde_json::json;
+use std::{fs, path::Path, process::Command};
+use twodb_kernel::Kernel;
+use twodb_server::typescript;
+
+fn run(c: &mut Command) -> String {
+    let o = c.output().unwrap();
+    let text = String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr);
+    assert!(o.status.success(), "{text}");
+    text
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_script_in_typescript() {
+    let folder = tempfile::tempdir().unwrap();
+    let contracts = common::plugins(Kernel::server()).contracts();
+    typescript::write(&folder.path().join("types"), &contracts).unwrap();
+    let text = fs::read_to_string(folder.path().join("types/example.ts")).unwrap();
+    for hidden in ["example.hidden", "Broken"] {
+        assert!(!text.contains(hidden), "{hidden} is not for the outside");
+    }
+    for wanted in ["/** Creates an item. Not twice. */", "/** At most 20 letters. */", "Only for super admins", "\"example.note\": NoteRow"] {
+        assert!(text.contains(wanted), "{wanted} is not in\n{text}");
+    }
+    let Ok(tsc) = std::env::var("TSC") else { return eprintln!("skipped: TSC is not set") };
+    fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/script.ts"), folder.path().join("script.ts")).unwrap();
+    fs::write(folder.path().join("package.json"), r#"{ "type": "module" }"#).unwrap();
+    fs::write(folder.path().join("node.d.ts"), "declare const process: { argv: string[] };").unwrap();
+    let options = ["--noEmit", "--strict", "--noUncheckedIndexedAccess", "--exactOptionalPropertyTypes", "--erasableSyntaxOnly", "--allowImportingTsExtensions", "--target", "es2024", "--module", "esnext", "--moduleResolution", "bundler", "--lib", "es2024,dom,dom.iterable,dom.asynciterable"];
+    run(Command::new(tsc).args(options).args(["script.ts", "node.d.ts"]).current_dir(folder.path()));
+
+    let s = start(&[]).await;
+    let key = s.call(&s.key, "kernel.api_key.create", json!({ "name": "Script" })).await.unwrap();
+    let mut node = Command::new("node");
+    node.arg(folder.path().join("script.ts")).args([&*s.url, key["key"].as_str().unwrap()]);
+    let text = tokio::task::spawn_blocking(move || run(&mut node)).await.unwrap();
+    assert!(text.contains("all fine"), "{text}");
+}

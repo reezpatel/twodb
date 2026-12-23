@@ -12,7 +12,7 @@ mod secret;
 
 pub use admin::admin;
 pub use db::{AuditEntry, Identity};
-pub use homes::{Home, WorkspaceInfo};
+pub use homes::{Home, MemberInfo, WorkspaceInfo};
 pub use invites::{InviteId, InviteInfo, InvitePreview, NewInvite};
 pub use keys::{Access, Device, DeviceId, KeyInfo, KeyKind, NewKey};
 pub use pairing::NewPairing;

@@ -1,0 +1,289 @@
+//! `/rpc` and `/ws`.
+use crate::{
+    Server, limits,
+    rpc::{Request, piece, reply},
+};
+use axum::{
+    Json, Router,
+    body::Bytes,
+    extract::{
+        ConnectInfo, DefaultBodyLimit, State, WebSocketUpgrade,
+        ws::{CloseFrame, Message, WebSocket},
+    },
+    http::{HeaderMap, StatusCode, header},
+    middleware::{self, Next},
+    response::{
+        IntoResponse, Redirect, Response,
+        sse::{Event, KeepAlive, Sse},
+    },
+    routing::{get, post},
+};
+use futures_util::{SinkExt, StreamExt, future::join_all};
+use serde_json::{Value, json};
+use std::{collections::HashMap, convert::Infallible, net::{IpAddr, SocketAddr}, time::Duration};
+use tokio::{
+    sync::mpsc,
+    task::{AbortHandle, JoinSet},
+    time::Instant,
+};
+use tokio_stream::wrappers::ReceiverStream;
+use twodb_contract::{Error, Result};
+
+const LARGEST: usize = 1024 * 1024;
+const LARGEST_BATCH: usize = 50;
+/// Per WebSocket.
+const AT_ONCE: usize = 64;
+const PING_EVERY: Duration = Duration::from_secs(30);
+/// A connection that says nothing for so long is gone.
+const SILENCE: Duration = Duration::from_secs(90);
+const SEND_LIMIT: Duration = Duration::from_secs(30);
+
+pub(crate) fn router(server: Server, sign_in: Router) -> Router {
+    let limit = middleware::from_fn_with_state(server.clone(), sign_in_limit);
+    Router::new()
+        .route("/rpc", post(rpc))
+        .route("/ws", get(ws))
+        .layer(DefaultBodyLimit::max(LARGEST))
+        .route("/health", get(health))
+        .route("/", get(|| async { Redirect::temporary("/auth/sign-in") }))
+        .with_state(server)
+        .merge(sign_in.layer(limit))
+}
+
+async fn health(State(s): State<Server>) -> StatusCode {
+    let works = s.0.kernel.workspaces().shared(|_| Ok(())).await.is_ok() && s.0.identity.setup_code().await.is_ok();
+    if works { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE }
+}
+
+fn caller(s: &Server, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
+    // Only the last one was added by our own proxy; the others can be made up.
+    let last = || headers.get_all("x-forwarded-for").iter().next_back()?.to_str().ok()?.rsplit(',').next()?.trim().parse().ok();
+    limits::network(s.0.behind_proxy.then(last).flatten().unwrap_or(peer.ip()))
+}
+fn too_many(wait: Duration) -> Error {
+    let seconds = wait.as_secs() + 1;
+    Error { data: Some(json!({ "seconds": seconds })), ..Error::new("too_many_requests", "Too many requests. Wait a little.") }
+}
+fn refuse(status: StatusCode, e: Error) -> Response {
+    let wait = e.data.as_ref().and_then(|d| d["seconds"].as_u64()).filter(|_| status == StatusCode::TOO_MANY_REQUESTS);
+    let mut r = (status, Json(reply(&Value::Null, Err(Error { detail: None, ..e })))).into_response();
+    if let Some(wait) = wait {
+        r.headers_mut().insert(header::RETRY_AFTER, wait.into());
+    }
+    r
+}
+
+async fn sign_in_limit(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, r: axum::extract::Request, next: Next) -> Response {
+    match s.0.sign_in_limit.take(caller(&s, peer, r.headers()), 1) {
+        Ok(()) => next.run(r).await,
+        // As the page expects its errors.
+        Err(wait) => (StatusCode::TOO_MANY_REQUESTS, [(header::RETRY_AFTER, wait.as_secs() + 1)], Json(too_many(wait))).into_response(),
+    }
+}
+
+/// The key, if the request may go on.
+fn enter(s: &Server, peer: SocketAddr, headers: &HeaderMap) -> Result<Option<String>, Response> {
+    // Browsers send this. A web page has no business here, and apps use the Rust side.
+    if headers.contains_key(header::ORIGIN) {
+        return Err(refuse(StatusCode::FORBIDDEN, Error::new("wrong_origin", "Web pages cannot use this.")));
+    }
+    s.0.address_limit.take(caller(s, peer, headers), 1).map_err(|w| refuse(StatusCode::TOO_MANY_REQUESTS, too_many(w)))?;
+    let key = headers.get(header::AUTHORIZATION).map(|v| v.to_str().ok()?.strip_prefix("Bearer ").map(|k| k.trim().to_string()));
+    match key {
+        None => Ok(None),
+        Some(Some(key)) => Ok(Some(key)),
+        Some(None) => Err(refuse(StatusCode::UNAUTHORIZED, Error::new("key.invalid", "Use \"Authorization: Bearer tdb_..\"."))),
+    }
+}
+
+async fn rpc(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: Bytes) -> Response {
+    let key = match enter(&s, peer, &headers) {
+        Ok(key) => key,
+        Err(r) => return r,
+    };
+    let Ok(v) = serde_json::from_slice(&body) else {
+        return refuse(StatusCode::BAD_REQUEST, Error::new("invalid_json", "This is not JSON."));
+    };
+    let who = key.clone().unwrap_or_else(|| caller(&s, peer, &headers).to_string());
+    let all = match v {
+        Value::Array(all) if (1..=LARGEST_BATCH).contains(&all.len()) => all,
+        Value::Array(_) => return refuse(StatusCode::BAD_REQUEST, Error::new("invalid_request", format!("Send 1 to {LARGEST_BATCH} requests at once."))),
+        one => {
+            if let Err(wait) = s.0.call_limit.take(who, 1) {
+                return refuse(StatusCode::TOO_MANY_REQUESTS, too_many(wait));
+            }
+            return match Request::read(one) {
+                Ok(r) if s.streams(&r.method) => events(s, key, r),
+                Ok(r) => one_reply(&s, key.as_deref(), r).await.map_or(StatusCode::NO_CONTENT.into_response(), |v| Json(v).into_response()),
+                Err(e) => (StatusCode::BAD_REQUEST, Json(e)).into_response(),
+            };
+        }
+    };
+    if let Err(wait) = s.0.call_limit.take(who, all.len()) {
+        return refuse(StatusCode::TOO_MANY_REQUESTS, too_many(wait));
+    }
+    let work = all.into_iter().map(|v| async {
+        match Request::read(v) {
+            Ok(r) => one_reply(&s, key.as_deref(), r).await,
+            Err(e) => Some(e),
+        }
+    });
+    let replies: Vec<_> = join_all(work).await.into_iter().flatten().collect();
+    if replies.is_empty() { StatusCode::NO_CONTENT.into_response() } else { Json(replies).into_response() }
+}
+async fn one_reply(s: &Server, key: Option<&str>, r: Request) -> Option<Value> {
+    let id = r.id.clone();
+    let result = s.call(key, r).await;
+    id.map(|id| reply(&id, result))
+}
+
+/// A method that streams, over HTTP: each event is one message, the last one is the reply.
+fn events(s: Server, key: Option<String>, r: Request) -> Response {
+    let (to, from) = mpsc::channel::<Value>(1);
+    // Ends when the caller goes away, because then nobody takes the messages.
+    tokio::spawn(async move {
+        let send = |v| async { to.send(v).await.map_err(|_| ()) };
+        tokio::select! {
+            _ = run_stream(&s, key.as_deref(), r, send) => {}
+            _ = to.closed() => {}
+        }
+    });
+    let events = ReceiverStream::new(from).map(|v| Ok::<_, Infallible>(Event::default().data(v.to_string())));
+    Sse::new(events).keep_alive(KeepAlive::new().interval(PING_EVERY)).into_response()
+}
+/// Also used by the WebSocket.
+async fn run_stream<R: Future<Output = Result<(), ()>>>(s: &Server, key: Option<&str>, r: Request, send: impl Fn(Value) -> R) {
+    let id = r.id.clone().unwrap_or_default();
+    let (to, mut pieces) = mpsc::channel(1);
+    let pass_on = async {
+        while let Some(p) = pieces.recv().await {
+            if send(piece(&id, p)).await.is_err() {
+                break;
+            }
+        }
+        drop(pieces);
+    };
+    let work = async { tokio::join!(s.stream(key, r, to), pass_on).0 };
+    let result = tokio::select! {
+        result = work => result,
+        e = s.key_ends(key.unwrap_or_default()) => Err(e),
+    };
+    let _ = send(reply(&id, result.map(|_| Value::Null))).await;
+}
+
+async fn ws(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, ws: WebSocketUpgrade) -> Response {
+    let key = match enter(&s, peer, &headers) {
+        Ok(key) => key.unwrap_or_default(),
+        Err(r) => return r,
+    };
+    if let Err(e) = s.access(Some(&key)).await {
+        return refuse(StatusCode::UNAUTHORIZED, e);
+    }
+    ws.max_message_size(LARGEST).max_frame_size(LARGEST).on_upgrade(move |socket| connection(s, key, socket))
+}
+
+async fn connection(s: Server, key: String, socket: WebSocket) {
+    let (mut sink, mut incoming) = socket.split();
+    let (out, mut waiting) = mpsc::channel::<Message>(16);
+    let write = async move {
+        while let Some(m) = waiting.recv().await {
+            let last = matches!(m, Message::Close(_));
+            if !matches!(tokio::time::timeout(SEND_LIMIT, sink.send(m)).await, Ok(Ok(()))) || last {
+                break;
+            }
+        }
+    };
+    let read = async {
+        // Dropping it stops everything this connection has started.
+        let mut tasks: JoinSet<String> = JoinSet::new();
+        let mut running: HashMap<String, AbortHandle> = HashMap::new();
+        let mut ping = tokio::time::interval(PING_EVERY);
+        let mut heard = Instant::now();
+        let ends = s.key_ends(&key);
+        tokio::pin!(ends);
+        let close = loop {
+            tokio::select! {
+                m = incoming.next() => {
+                    heard = Instant::now();
+                    match m {
+                        Some(Ok(Message::Text(text))) => message(&s, &key, &text, &out, &mut tasks, &mut running).await,
+                        Some(Ok(Message::Binary(_))) => break Some((1003, "text only".into())),
+                        Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
+                        Some(Ok(Message::Close(_)) | Err(_)) | None => break None,
+                    }
+                }
+                Some(done) = tasks.join_next() => {
+                    if let Ok(id) = done {
+                        running.remove(&id);
+                    }
+                }
+                _ = ping.tick() => {
+                    if heard.elapsed() > SILENCE {
+                        break None;
+                    }
+                    // If the queue is full, the caller hears from us anyway.
+                    let _ = out.try_send(Message::Ping(Default::default()));
+                }
+                e = &mut ends => break Some((if e.code == "server.stopping" { 1001 } else { 4401 }, e.code.into_owned())),
+            }
+        };
+        drop(tasks);
+        if let Some((code, reason)) = close {
+            let _ = out.send(Message::Close(Some(CloseFrame { code, reason: reason.into() }))).await;
+            tokio::time::sleep(Duration::from_secs(5)).await; // until it is sent
+        }
+    };
+    tokio::select! {
+        _ = write => {}
+        _ = read => {}
+    }
+}
+
+async fn message(s: &Server, key: &str, text: &str, out: &mpsc::Sender<Message>, tasks: &mut JoinSet<String>, running: &mut HashMap<String, AbortHandle>) {
+    let send = |v: Value| out.send(Message::Text(v.to_string().into()));
+    let r = match serde_json::from_str(text) {
+        Ok(v) => Request::read(v),
+        Err(_) => Err(reply(&Value::Null, Err(Error::new("invalid_json", "This is not JSON.")))),
+    };
+    let r = match r {
+        Ok(r) => r,
+        Err(e) => return drop(send(e).await),
+    };
+    if r.method == "kernel.cancel" {
+        // Its request gets no reply any more.
+        if let Some(task) = running.remove(&r.params["id"].to_string()) {
+            task.abort();
+        }
+        if let Some(id) = &r.id {
+            let _ = send(reply(id, Ok(Value::Null))).await;
+        }
+        return;
+    }
+    let id = r.id.clone().unwrap_or_default();
+    // Without an id, a name nobody can choose: it is not JSON.
+    let name = r.id.as_ref().map_or_else(|| format!("?{}", twodb_contract::Id::<()>::new()), Value::to_string);
+    let problem = if running.contains_key(&name) {
+        Some(Error::new("invalid_request", "A request with this id is still running."))
+    } else if running.len() >= AT_ONCE {
+        Some(Error::new("too_many_requests", format!("At most {AT_ONCE} requests can run at once.")))
+    } else {
+        s.0.call_limit.take(key.to_string(), 1).err().map(too_many)
+    };
+    if let Some(e) = problem {
+        return drop(send(reply(&id, Err(e))).await);
+    }
+    let (s, key, out, task) = (s.clone(), key.to_string(), out.clone(), name.clone());
+    let handle = tasks.spawn(async move {
+        let send = |v: Value| {
+            let out = &out;
+            async move { out.send(Message::Text(v.to_string().into())).await.map_err(|_| ()) }
+        };
+        if s.streams(&r.method) {
+            run_stream(&s, Some(&key), r, send).await;
+        } else if let Some(v) = one_reply(&s, Some(&key), r).await {
+            let _ = send(v).await;
+        }
+        task
+    });
+    running.insert(name, handle);
+}

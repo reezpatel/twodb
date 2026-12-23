@@ -5,6 +5,7 @@
 use crate::{
     Access, Account, Identity,
     db::{all, audit, id, one, run},
+    invites::by_member,
     people::{active, need_super_admin},
 };
 use rusqlite::{Connection, params};
@@ -22,6 +23,16 @@ pub struct Home {
     pub is_owner: bool,
     /// Opens first after signing in.
     pub is_default: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemberInfo {
+    pub user: UserId,
+    pub name: String,
+    /// In milliseconds since 1970.
+    pub joined: i64,
+    pub is_owner: bool,
+    pub disabled: bool,
 }
 
 /// For the super admin, who sees no more than this.
@@ -135,6 +146,18 @@ impl Identity {
         }
         Ok(homes)
     }
+    /// Everybody in the workspace.
+    pub async fn members(&self, by: &Access) -> Result<Vec<MemberInfo>> {
+        let (user, workspace) = (by.user(), by.workspace());
+        self.tx(move |c, _| {
+            by_member(c, user, workspace)?;
+            let q = "SELECT u.id, u.name, m.joined, m.owner, u.disabled FROM member m JOIN user u ON u.id = m.user WHERE m.workspace = ?1 ORDER BY m.joined, u.id";
+            let read = |r: &rusqlite::Row| Ok(MemberInfo { user: id(r, 0)?, name: r.get(1)?, joined: r.get(2)?, is_owner: r.get(3)?, disabled: r.get(4)? });
+            all(c, q, [workspace.to_string()], read)
+        })
+        .await
+    }
+
     /// One broken file must not hide the other workspaces.
     async fn name(&self, id: WorkspaceId) -> String {
         let info = async { self.0.workspaces.get(id)?.info().await };

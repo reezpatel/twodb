@@ -101,7 +101,7 @@ impl<P: Plugin + Has<capability::Db>> Registrar<P> {
 }
 
 /// A request without fields may be sent as `{}`, `null` or not at all.
-fn read<M: Request>(v: Value) -> Result<M, Error> {
+pub(crate) fn read<M: Request>(v: Value) -> Result<M, Error> {
     let other = match &v {
         Value::Null => Some(Value::Object(Map::new())),
         Value::Object(o) if o.is_empty() => Some(Value::Null),

@@ -4,6 +4,7 @@ The framework of TwoDB: a self-hosted server that runs plugins. Each workspace h
 
 | Crate | What it does | Used by |
 |---|---|---|
+| [twodb-server](twodb-server/README.md) | The program: settings, HTTP and WebSocket, admin commands, TypeScript types | Run by you |
 | [twodb-contract](twodb-contract/README.md) | Describes what a plugin offers: methods, jobs, events, tables, errors | Contracts, apps |
 | [twodb-sdk](twodb-sdk/README.md) | Everything a plugin needs to do its work | Plugins |
 | [twodb-sdk-test](twodb-sdk-test/README.md) | Runs plugins inside a test | Plugin tests |
@@ -20,10 +21,10 @@ The framework of TwoDB: a self-hosted server that runs plugins. Each workspace h
 ```text
 contract of a plugin ─► twodb-contract ─► twodb-macros
 plugin ─► twodb-sdk ─► twodb-contract
-server ─► twodb-kernel ─► twodb-sdk
-       ─► twodb-files ─► twodb-sdk
-       ─► twodb-signin ─► twodb-identity ─► twodb-workspace
-          twodb-kernel ─► twodb-workspace ─► db-sync
+twodb-server ─► twodb-kernel ─► twodb-sdk
+             ─► twodb-files ─► twodb-sdk
+             ─► twodb-signin ─► twodb-identity ─► twodb-workspace
+                twodb-kernel ─► twodb-workspace ─► db-sync
 test   ─► twodb-sdk-test ─► twodb-kernel
 ```
 
@@ -53,7 +54,7 @@ plugins/<id>/
 
 ## Settings of the server
 
-[.env.sample](../.env.sample) lists them. The server program that reads them does not exist yet.
+[.env.sample](../.env.sample) lists and explains them. [twodb-server](twodb-server/README.md) says how to start it.
 
 ## Tests
 

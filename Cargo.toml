@@ -16,6 +16,7 @@ twodb-kernel = { path = "crates/twodb-kernel" }
 twodb-macros = { path = "crates/twodb-macros" }
 twodb-sdk = { path = "crates/twodb-sdk" }
 twodb-sdk-test = { path = "crates/twodb-sdk-test" }
+twodb-server = { path = "crates/twodb-server" }
 twodb-signin = { path = "crates/twodb-signin" }
 twodb-workspace = { path = "crates/twodb-workspace" }
 chacha20poly1305 = "0.10"

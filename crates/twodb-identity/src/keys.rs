@@ -13,9 +13,7 @@ use twodb_contract::{ApiKeyId, Error, Id, Result, UserId, WorkspaceId};
 /// Writing it down for every call would be slow.
 const USED_EVERY: i64 = 5 * MINUTE;
 
-#[derive(Debug)]
-pub enum DeviceMarker {}
-pub type DeviceId = Id<DeviceMarker>;
+pub type DeviceId = Id<Device>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyKind {
@@ -47,7 +45,7 @@ impl Access {
         self.workspace
     }
     /// Only for people; a script may not change who has access.
-    pub(crate) fn person(&self) -> Result<UserId> {
+    pub fn person(&self) -> Result<UserId> {
         match self.kind {
             KeyKind::Device(_) => Ok(self.user),
             KeyKind::Api => Err(Error::new("interactive_only", "An API key cannot do this.")),

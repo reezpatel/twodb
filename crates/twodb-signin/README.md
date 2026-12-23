@@ -80,7 +80,7 @@ Errors are `{"code", "message"}` with status 400, or 500 if it is the server's f
 - Other websites cannot send anything to the page, show it in a frame, or run code in it.
 - Everything unfinished is kept in memory for 10 minutes. After a restart, people start again.
 
-**There is no limit on the number of requests yet.** The codes are too long to guess, but somebody could keep the page busy.
+This crate does not limit the number of requests; [twodb-server](../twodb-server/README.md#limits) does.
 
 ## Tests
 

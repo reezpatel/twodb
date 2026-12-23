@@ -172,3 +172,8 @@ pub struct Handler {
 pub fn open<T: 'static>(b: Boxed) -> T {
     *b.downcast().expect("two methods have the same name")
 }
+
+/// Nothing, `null` and `{}` mean the same for a request without fields.
+pub fn read_params<M: crate::Request>(params: Value) -> Result<M, Error> {
+    crate::registrar::read(params)
+}

@@ -308,6 +308,15 @@ impl Identity {
         }
         Ok(())
     }
+    /// For what a super admin does outside this crate: checks that they are one, and writes it down.
+    pub async fn admin_action(&self, by: &Account, what: &'static str, about: impl ToString) -> Result<()> {
+        let (by, about) = (by.clone(), about.to_string());
+        self.tx(move |c, now| {
+            need_super_admin(c, &by)?;
+            audit(c, now, Some(by.user), what, about)
+        })
+        .await
+    }
     /// The newest first, at most 1000.
     pub async fn audit(&self, by: &Account) -> Result<Vec<AuditEntry>> {
         let by = by.clone();

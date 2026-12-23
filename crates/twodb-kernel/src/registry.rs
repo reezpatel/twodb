@@ -19,6 +19,15 @@ struct Added {
     offer: Offer,
 }
 
+/// Without what is only for other plugins, such as jobs.
+#[derive(Debug, Clone, Copy)]
+pub struct ContractDescription {
+    pub id: &'static str,
+    pub methods: &'static [MethodInfo],
+    /// The synced ones.
+    pub tables: &'static [fn() -> TableInfo],
+}
+
 /// `H` is the host. Adding a plugin that does not run there does not compile.
 pub struct Builder<H> {
     plugins: Vec<Added>,
@@ -123,6 +132,11 @@ impl<H> Builder<H> {
     pub fn record_events(mut self) -> Self {
         self.record_events = true;
         self
+    }
+
+    /// What each plugin offers, e.g. to write types for other languages.
+    pub fn contracts(&self) -> Vec<ContractDescription> {
+        self.plugins.iter().map(|p| ContractDescription { id: p.manifest.id, methods: p.methods, tables: p.synced }).collect()
     }
 
     /// `folder` holds the database files of all workspaces.

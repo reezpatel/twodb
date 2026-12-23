@@ -9,7 +9,7 @@ mod work;
 #[doc(hidden)]
 pub const RECORDER: &str = "(test)";
 
-pub use registry::{Builder, StartError};
+pub use registry::{Builder, ContractDescription, StartError};
 pub use twodb_sdk::runtime::{FileLimits, Storage};
 pub use twodb_workspace::MasterKey;
 pub use router::{Kernel, OutsideCall, PluginStatus, SignedIn};
