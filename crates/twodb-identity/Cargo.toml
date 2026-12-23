@@ -1,0 +1,21 @@
+[package]
+name = "twodb-identity"
+description = "Accounts, keys, invites, and who may do what on the server"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+getrandom.workspace = true
+regex.workspace = true
+rusqlite.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+tracing.workspace = true
+twodb-contract.workspace = true
+twodb-workspace.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

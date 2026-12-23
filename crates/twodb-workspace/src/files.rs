@@ -117,6 +117,11 @@ impl Workspaces {
         Ok(Workspace { all: self.clone(), slot })
     }
 
+    /// Where the files are. The lock on it keeps other servers away.
+    pub fn folder(&self) -> &Path {
+        &self.0.folder
+    }
+
     pub fn keys(&self) -> &Keys {
         &self.0.keys
     }

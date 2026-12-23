@@ -1,0 +1,91 @@
+# twodb-identity
+
+Accounts and keys of a server: who somebody is, which workspaces they are in, and what opens them. The server program uses it; plugins do not.
+
+It does not check a passkey or talk to Google itself. Whoever calls `sign_in` must have verified the login.
+
+```rust
+use twodb_identity::{Identity, Login, Ticket};
+use twodb_workspace::{Keys, Tables, Workspaces};
+
+# async fn example(folder: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
+let workspaces = Workspaces::open(folder, Tables::default(), Keys::default())?;
+let identity = Identity::open(workspaces, "false".parse()?).await?;
+
+// The first user needs the setup code and becomes super admin.
+let code = identity.setup_code().await?.expect("there is no user yet");
+let login = Login { provider: "https://accounts.google.com".into(), subject: "1234".into(), name: "Asha".into(), verified_email: None };
+let asha = identity.sign_in(login, Ticket::Setup(code)).await?;
+
+// The app gets a key for each workspace.
+let keys = identity.add_device(&asha.account, None, "Asha's phone", &[asha.open]).await?;
+let access = identity.check_key(&keys[0].key).await?;
+let invite = identity.invite(&access, None).await?;
+# Ok(())
+# }
+# let folder = tempfile::tempdir().unwrap();
+# tokio::runtime::Runtime::new().unwrap().block_on(example(folder.path())).unwrap();
+```
+
+## Two kinds of access
+
+| | `Account` | `Access` |
+|---|---|---|
+| Comes from | Signing in, or `session(token)` for 10 minutes after it | `check_key(key)` |
+| Reaches | The account and the server: logins, devices, creating a workspace, super admin | One workspace |
+| Stored on the device | Never | In the keychain |
+
+A stolen key opens one workspace. It cannot add a login or reach another workspace.
+
+## Keys
+
+`tdb_<id>_<secret>`. Only a hash of the secret is stored, so each key is shown once.
+
+| Kind | For | Made with |
+|---|---|---|
+| Device key | An app; one per device and workspace | `add_device` |
+| API key | A script | `create_api_key`, which needs a device key |
+
+- Both can do what their user can do in that workspace. An API key cannot invite, remove members or make keys (`interactive_only`).
+- A key stops working when its user leaves or is removed, or the workspace is deleted.
+
+| Error of `check_key` | What the app should do |
+|---|---|
+| `key.revoked` | Delete its copy of the workspace. **Only this error means that** |
+| `user.disabled` | Keep the data and say so; it may be undone |
+| `key.expired`, `key.invalid` | Ask to sign in again |
+
+## Who can create an account
+
+`ALLOW_REGISTRATION`:
+
+| Value | New accounts |
+|---|---|
+| `false` | Only with an invite |
+| `true` | Everybody who can reach the server |
+| `*@example.com,asha@gmail.com` | These addresses, if the login provider has checked them |
+| `/.+@(a\|b)\.com/` | The same, as a regular expression for the whole address |
+
+- **An invite always allows it, and every member can invite.** Each works once and ends after 7 days (at most 30), or when the person who made it leaves.
+- The first user needs the setup code, whatever the value is. It is new after each start.
+- A login is known by the provider and its fixed id, never by the email address. If the address is already in use, the person must sign in as before and add the new login (`login.email_in_use`). Otherwise somebody could take over an account.
+
+## Workspaces of a user
+
+- Every user has a default workspace. If it is deleted, or they are removed from it, another one takes its place, or a new one.
+- A user can own 3 and be in 5.
+- Only the owner or a super admin can delete one. The owner cannot delete their only one.
+
+## Super admin
+
+Can see all users and the names of workspaces, disable users, delete workspaces, and make others super admin. **They cannot see the data of a workspace they are not a member of.** If an owner is disabled, a super admin can pick another member as the owner. The server always keeps at least one super admin.
+
+## Where it is stored
+
+`server.sqlite`, next to the folders of the workspaces.
+
+- The file of each workspace says who its members are. `server.sqlite` has a copy, to find the workspaces of a user. **Always change members through this crate,** not on the `Workspace`: only then are keys revoked.
+- If the server stops in the middle of a change, the copy is corrected at the next start.
+- **After restoring a backup** of a workspace, start the server again. Keys of people who are not members in the backup are then revoked.
+
+Call `clean_up()` every hour. It removes old sessions and invites, and after a year revoked keys and entries of the audit log.
