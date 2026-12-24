@@ -1,11 +1,12 @@
 //! Reading and changing rows from Rust. Like `cx.db()` of a plugin, but every row that is here may be seen.
 use crate::{
     files::{NewFile, note_file},
+    search::index_name,
     tables::{Table, Tables, row_values, to_sql},
 };
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params_from_iter};
 use std::ops::Deref;
-use twodb_contract::{Column, Error, Filter, Key, Query, Result, Row, SpaceId, Synced, TableInfo, UserId, Value};
+use twodb_contract::{Column, Error, Filter, Key, Query, Result, Row, SpaceId, Synced, TableInfo, UserId, Value, search_words};
 
 /// Everything read from it belongs to the same moment.
 pub struct Rows<'a> {
@@ -15,8 +16,23 @@ pub struct Rows<'a> {
     pub(crate) user: UserId,
 }
 
+/// Somebody in the workspace.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Member {
+    pub user: UserId,
+    /// Empty until the server was asked once.
+    pub name: String,
+    /// In milliseconds since 1970.
+    pub joined: i64,
+    pub is_owner: bool,
+    pub disabled: bool,
+}
+
 /// An open transaction. If it ends with an error, nothing is saved.
-pub struct Tx<'a>(pub(crate) Rows<'a>);
+pub struct Tx<'a> {
+    pub(crate) rows: Rows<'a>,
+    pub(crate) all_sent: bool,
+}
 
 /// Where a row is: the full name of its table, e.g. `example__item`, and its id.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -48,14 +64,11 @@ pub(crate) struct Selection<'a> {
     /// Instead of the selected ones.
     pub spaces: Option<&'a [SpaceId]>,
     pub all_spaces: bool,
+    pub search: Option<&'a str>,
 }
-fn selection<R>(q: &Query<R>) -> Result<Selection<'_>> {
-    // The place for a search on the device: turn the words into a condition here.
-    if q.searched().is_some() {
-        return Err(Error::new("search.not_here", "This app cannot search without the server yet."));
-    }
+fn selection<R>(q: &Query<R>) -> Selection<'_> {
     let (filter, order, limit, all_spaces) = q.parts();
-    Ok(Selection { condition: filter.map(Filter::sql), order: order.to_vec(), limit, spaces: q.given_spaces(), all_spaces })
+    Selection { condition: filter.map(Filter::sql), order: order.to_vec(), limit, spaces: q.given_spaces(), all_spaces, search: q.searched() }
 }
 
 impl Rows<'_> {
@@ -66,6 +79,31 @@ impl Rows<'_> {
     /// The selected spaces. None means all.
     pub fn selected_spaces(&self) -> &[SpaceId] {
         self.spaces
+    }
+
+    /// The same moment with other spaces selected. None means all.
+    pub fn in_spaces<'b>(&'b self, spaces: &'b [SpaceId]) -> Rows<'b> {
+        Rows { spaces, ..*self }
+    }
+    /// Everybody in the workspace, those who joined first at the top. Their names are from the last sync that was an hour or more
+    /// after the one before, or that brought somebody new.
+    pub fn members(&self) -> Result<Vec<Member>> {
+        let owner = self.workspace()?.map(|w| w.1);
+        let sql = "SELECT m.user, coalesce(p.name, ''), m.joined, coalesce(p.disabled, 0) FROM kernel__member m LEFT JOIN _client_person p ON p.user = m.user ORDER BY m.joined, m.user";
+        let mut q = self.db.prepare_cached(sql).map_err(Error::internal)?;
+        let all = q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(Error::internal)?;
+        let member = |(user, name, joined, disabled): (String, _, _, _)| {
+            let user = user.parse().map_err(Error::internal)?;
+            Ok(Member { user, name, joined, is_owner: owner == Some(user), disabled })
+        };
+        all.map(|m| m.map_err(Error::internal).and_then(member)).collect()
+    }
+    pub fn is_member(&self, user: UserId) -> Result<bool> {
+        Ok(self.one("SELECT 1 FROM kernel__member WHERE user = ?", &[Value::Text(user.to_string())], |_| Ok(()))?.is_some())
+    }
+    /// See [`Tx::set_note`].
+    pub fn note(&self, name: &str) -> Result<Option<String>> {
+        self.one("SELECT value FROM _client_note WHERE name = ?", &[Value::Text(format!("app.{name}"))], |r| r.get(0))
     }
 
     /// The spaces of the workspace with their names, sorted by name.
@@ -86,14 +124,14 @@ impl Rows<'_> {
     }
     /// The rows in the selected spaces. Sorted by id if the query does not say.
     pub fn all<R: Row + Synced>(&self, q: Query<R>) -> Result<Vec<R>> {
-        self.all_values(self.table::<R>()?, selection(&q)?)?.into_iter().map(R::from_values).collect()
+        self.all_values(self.table::<R>()?, selection(&q))?.into_iter().map(R::from_values).collect()
     }
     pub fn first<R: Row + Synced>(&self, q: Query<R>) -> Result<Option<R>> {
         Ok(self.all(q.limit(1))?.pop())
     }
     /// How many rows there are. The limit of the query is ignored.
     pub fn count<R: Row + Synced>(&self, q: Query<R>) -> Result<u64> {
-        self.count_values(self.table::<R>()?, selection(&q)?)
+        self.count_values(self.table::<R>()?, selection(&q))
     }
     /// The spaces a row is in.
     pub fn spaces_of<R: Row + Synced>(&self, key: &R::Key) -> Result<Vec<SpaceId>> {
@@ -110,7 +148,7 @@ impl Rows<'_> {
         let mut q = self.db.prepare_cached(sql).map_err(Error::internal)?;
         q.query_row(params_from_iter(values.iter().map(to_sql)), f).optional().map_err(Error::internal)
     }
-    fn where_sql(&self, t: &Table, s: &Selection, sql: &mut String, values: &mut Vec<Value>) {
+    fn where_sql(&self, t: &Table, s: &Selection, sql: &mut String, values: &mut Vec<Value>) -> Result<()> {
         sql.push_str(" WHERE 1");
         let spaces = s.spaces.unwrap_or(if s.all_spaces { &[] } else { self.spaces });
         if let Some((links, item)) = &t.links
@@ -124,10 +162,24 @@ impl Rows<'_> {
             sql.push_str(&format!(" AND ({condition})"));
             values.extend_from_slice(v);
         }
+        if let Some(text) = s.search {
+            if !self.tables.has_search(&t.name) {
+                return Err(Error::new("search.not_here", format!("This app has no search for {}.", t.name)));
+            }
+            match search_words(text) {
+                Some(words) => {
+                    let index = index_name(&t.name);
+                    sql.push_str(&format!(" AND r._id IN (SELECT rowid FROM {index} WHERE {index} MATCH ?)"));
+                    values.push(Value::Text(words));
+                }
+                None => sql.push_str(" AND 0"),
+            }
+        }
+        Ok(())
     }
     pub(crate) fn all_values(&self, t: &Table, s: Selection) -> Result<Vec<Vec<Value>>> {
         let (mut sql, mut values) = (format!("SELECT {} FROM {} r", t.columns_sql(), t.name), vec![]);
-        self.where_sql(t, &s, &mut sql, &mut values);
+        self.where_sql(t, &s, &mut sql, &mut values)?;
         // The id decides between equal rows, so pages do not overlap.
         let order: Vec<_> = s.order.into_iter().chain(t.ids().map(|c| format!("r.{}", c.name))).collect();
         sql.push_str(&format!(" ORDER BY {}", order.join(", ")));
@@ -141,7 +193,7 @@ impl Rows<'_> {
     }
     pub(crate) fn count_values(&self, t: &Table, s: Selection) -> Result<u64> {
         let (mut sql, mut values) = (format!("SELECT count(*) FROM {} r", t.name), vec![]);
-        self.where_sql(t, &s, &mut sql, &mut values);
+        self.where_sql(t, &s, &mut sql, &mut values)?;
         Ok(self.one(&sql, &values, |r| r.get::<_, i64>(0))?.unwrap_or(0) as u64)
     }
     pub(crate) fn get_values(&self, t: &Table, key: &[Value]) -> Result<Option<Vec<Value>>> {
@@ -170,10 +222,28 @@ fn need_spaces(t: &Table) -> Result<()> {
 impl<'a> Deref for Tx<'a> {
     type Target = Rows<'a>;
     fn deref(&self) -> &Rows<'a> {
-        &self.0
+        &self.rows
     }
 }
 impl Tx<'_> {
+    /// The same transaction with other spaces selected. None means all, but then new rows need `insert_in`.
+    pub fn in_spaces<'b>(&'b self, spaces: &'b [SpaceId]) -> Tx<'b> {
+        Tx { rows: self.rows.in_spaces(spaces), all_sent: self.all_sent }
+    }
+    /// Whether the server had everything when this transaction began. If not, it gets the edits of both together: first
+    /// everything that was deleted, then the rest table by table.
+    pub fn all_sent(&self) -> bool {
+        self.all_sent
+    }
+    /// Something the app wants to remember on this device, in the same transaction. It is not synced. `None` forgets it.
+    pub fn set_note(&self, name: &str, value: Option<&str>) -> Result<()> {
+        let name = Value::Text(format!("app.{name}"));
+        match value {
+            Some(v) => self.run("INSERT OR REPLACE INTO _client_note VALUES(?, ?)", &[name, Value::Text(v.into())]),
+            None => self.run("DELETE FROM _client_note WHERE name = ?", &[name]),
+        }
+        .map(drop)
+    }
     /// Adds a row, in the selected spaces if the table has spaces.
     pub fn insert<R: Row + Synced>(&self, row: &R) -> Result<()> {
         self.insert_in(row, self.spaces)

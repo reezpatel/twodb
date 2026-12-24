@@ -38,6 +38,12 @@ pub struct NewFile {
     kind: String,
     size: u64,
 }
+impl NewFile {
+    /// In bytes.
+    pub fn size(&self) -> u64 {
+        self.size
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -171,6 +177,10 @@ impl Workspace {
             }
         }
     }
+    /// Removes a new file again, if the edit it was for did not work.
+    pub fn drop_file(&self, new: NewFile) {
+        let _ = fs::remove_file(self.0.file(&new.id.to_string()));
+    }
     /// For screens: an insert or update, with a new file in this column.
     pub fn screen_add_file(&self, mut edit: ScreenEdit, column: &str, from: impl Read, kind: &str) -> Result<RowAt> {
         let c = self.0.shared.tables.to_write(edit.table())?.column(column)?;
@@ -185,7 +195,7 @@ impl Workspace {
             })
         });
         if result.is_err() {
-            let _ = fs::remove_file(self.0.file(&new.id.to_string()));
+            self.drop_file(new);
         }
         result
     }

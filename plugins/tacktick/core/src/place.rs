@@ -1,10 +1,9 @@
 //! Places in lists. A list whose places got too long is numbered again.
-use crate::Tx;
+use crate::{order::{LONG, between, spread}, store::{Changes, Rows, Table}};
 use tacktick_api::*;
-use tacktick_core::order::{LONG, between, spread};
-use twodb_sdk::{Query, prelude::*};
+use twodb_contract::{Query, prelude::*};
 
-pub trait Placed: Row<Contract = Contract> {
+pub trait Placed: Table {
     fn place(&mut self) -> &mut String;
     /// The list this row is in, sorted.
     fn list(&self) -> Query<Self>;
@@ -35,9 +34,9 @@ placed! {
 }
 
 /// After the last one of the list, for a row that was made without a place.
-pub fn at_the_end<R: Placed>(tx: &Tx, row: &mut R) -> Result<()> {
+pub fn at_the_end<R: Placed>(s: &impl Rows, row: &mut R) -> Result<()> {
     if row.place().is_empty() {
-        *row.place() = after_last(tx.all(row.list())?.last_mut().map(|l| l.place().clone()));
+        *row.place() = after_last(s.all(row.list())?.last_mut().map(|l| l.place().clone()));
     }
     Ok(())
 }
@@ -45,22 +44,21 @@ fn after_last(last: Option<String>) -> String {
     between(last.as_deref(), None).unwrap_or_else(|| "a0".into())
 }
 /// The same for tickets, of which there are many.
-pub fn end_of_board(tx: &Tx, board: Id<BoardRow>) -> Result<String> {
-    let last = tx.first(TicketRow::query().filter(TicketRow::BOARD_ID.eq(board)).order(TicketRow::PLACE.desc()))?;
+pub fn end_of_board(s: &impl Rows, board: Id<BoardRow>) -> Result<String> {
+    let last = s.first(TicketRow::query().filter(TicketRow::BOARD_ID.eq(board)).order(TicketRow::PLACE.desc()))?;
     Ok(after_last(last.map(|t| t.place)))
 }
 
 /// Numbers the list again if the place of this row is too long. The order stays.
-pub fn shorten<R: Placed>(tx: &Tx, row: &R) -> Result<()> {
-    if row.clone().place().len() > LONG { renumber(tx, row) } else { Ok(()) }
+pub fn shorten<R: Placed>(s: &impl Changes, row: &R) -> Result<()> {
+    if row.clone().place().len() > LONG { renumber(s, row) } else { Ok(()) }
 }
-pub fn renumber<R: Placed>(tx: &Tx, row: &R) -> Result<()> {
-    let mut all = tx.all(row.list())?;
-    info!(rows = all.len(), "a list is numbered again");
+pub fn renumber<R: Placed>(s: &impl Changes, row: &R) -> Result<()> {
+    let mut all = s.all(row.list())?;
     let places = spread(all.len());
     for (r, new) in all.iter_mut().zip(places) {
         if *r.place() != new {
-            tx.edit(&r.key(), |r: &mut R| *r.place() = new)?;
+            s.edit(&r.key(), |r: &mut R| *r.place() = new)?;
         }
     }
     Ok(())

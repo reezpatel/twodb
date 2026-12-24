@@ -1,14 +1,16 @@
 [package]
 name = "tacktick-core"
-description = "Quick-add, repeating, streaks and order for Tacktick, without kernel or database"
+description = "The rules and answers of Tacktick, for the server and for apps, without kernel or database"
 edition.workspace = true
 version.workspace = true
 publish = false
 
 [dependencies]
 chrono.workspace = true
+chrono-tz.workspace = true
+serde_json.workspace = true
 tacktick-api.workspace = true
+twodb-contract.workspace = true
 
 [dev-dependencies]
 serde.workspace = true
-serde_json.workspace = true

@@ -4668,13 +4668,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "tacktick-client"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "reqwest",
+ "rusqlite",
+ "rusty-s3",
+ "serde",
+ "serde_json",
+ "tacktick",
+ "tacktick-api",
+ "tacktick-core",
+ "tempfile",
+ "tokio",
+ "twodb-client",
+ "twodb-contract",
+ "twodb-identity",
+ "twodb-kernel",
+ "twodb-server",
+]
+
+[[package]]
 name = "tacktick-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "chrono-tz",
  "serde",
  "serde_json",
  "tacktick-api",
+ "twodb-contract",
 ]
 
 [[package]]

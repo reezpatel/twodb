@@ -1,6 +1,7 @@
 //! What happened to a ticket, and who is told. All of it runs with all rows, in the transaction of the change.
-use crate::{MINUTE, Tx, find::same, now, preference_id};
+use crate::{MINUTE, Tx};
 use tacktick_api::*;
+use tacktick_core::{find::same, notices::notice_id, now, preference_id};
 use twodb_sdk::prelude::*;
 
 /// Changes of the same person within this time are one entry, and nobody is told twice.
@@ -87,13 +88,7 @@ pub fn watch(tx: &Tx, ticket: Id<TicketRow>, user: UserId) -> Result<()> {
     }
     tx.insert(&TicketWatcherRow { ticket_id: ticket, user_id: user })
 }
-pub fn watchers(tx: &Tx, ticket: Id<TicketRow>) -> Result<Vec<UserId>> {
-    Ok(tx.all(TicketWatcherRow::query().filter(TicketWatcherRow::TICKET_ID.eq(ticket)))?.into_iter().map(|w| w.user_id).collect())
-}
 
-pub fn notice_id(to: UserId, kind: &str, about: &str) -> Id<NoticeRow> {
-    Id::derived("tacktick.notice", &format!("{to}/{kind}/{about}"))
-}
 /// Tells one person about a ticket, unless they did it themselves, do not want it, or know it already. `about` is what it is
 /// about: the same is never told twice.
 pub fn tell(tx: &Tx, to: UserId, kind: &str, t: &TicketRow, about: &str, text: &str) -> Result<()> {

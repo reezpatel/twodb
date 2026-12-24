@@ -1,0 +1,28 @@
+[package]
+name = "tacktick-client"
+description = "Tacktick in an app for Mac or Android: answers the methods from the copy on the device"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+chrono-tz.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tacktick-api.workspace = true
+tacktick-core.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+twodb-client.workspace = true
+twodb-contract.workspace = true
+
+[dev-dependencies]
+chrono.workspace = true
+rusty-s3 = "0.12"
+reqwest = { version = "0.13", default-features = false }
+rusqlite.workspace = true
+tacktick.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+twodb-identity.workspace = true
+twodb-kernel.workspace = true
+twodb-server.workspace = true

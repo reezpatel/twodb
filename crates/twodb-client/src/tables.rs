@@ -4,7 +4,7 @@ use rusqlite::{Connection, types};
 use schemars::{SchemaGenerator, generate::SchemaSettings};
 use serde_json::Value as Json;
 use std::collections::{BTreeSet, HashMap};
-use twodb_contract::{Error, Id, Kind, Merge, Result, TableInfo, Value, Visible};
+use twodb_contract::{Error, Id, Kind, Merge, Result, SearchInfo, TableInfo, Value, Visible};
 use twodb_workspace::app_schema;
 
 pub(crate) type Contract = (&'static str, &'static [fn() -> TableInfo]);
@@ -12,6 +12,7 @@ pub(crate) type Contract = (&'static str, &'static [fn() -> TableInfo]);
 pub(crate) struct Tables {
     all: HashMap<String, Table>,
     contracts: Vec<Contract>,
+    pub searches: Vec<SearchInfo>,
 }
 pub(crate) struct Table {
     pub name: String,
@@ -55,7 +56,7 @@ fn unknown_column(t: &Table, name: &str) -> Error {
 }
 
 impl Tables {
-    pub fn new(contracts: Vec<Contract>) -> Result<Tables> {
+    pub fn new(contracts: Vec<Contract>, searches: Vec<SearchInfo>) -> Result<Tables> {
         let mut all = HashMap::new();
         for (name, columns) in [("workspace", &["id", "name", "owner"][..]), ("member", &["user", "joined"]), ("space", &["id", "name"])] {
             let column = |c: &&'static str| Column {
@@ -91,7 +92,10 @@ impl Tables {
             };
             all.insert(t.full_name(), Table { name: t.full_name(), columns: columns.collect(), links, spaces: t.spaces, owner: t.owner, writable: true });
         }
-        Ok(Tables { all, contracts })
+        if let Some(s) = searches.iter().find(|s| s.columns.is_empty() || !all.contains_key(&s.table.full_name())) {
+            return Err(Error::internal(format!("the search of {} has no columns, or its contract is missing", s.table.full_name())));
+        }
+        Ok(Tables { all, contracts, searches })
     }
     pub fn schema(&self) -> Schema {
         app_schema(&self.contracts)
@@ -112,6 +116,9 @@ impl Tables {
         }
     }
 
+    pub fn has_search(&self, name: &str) -> bool {
+        self.searches.iter().any(|s| s.table.full_name() == name)
+    }
     pub fn has_files(&self, name: &str) -> bool {
         self.all.get(name).is_some_and(|t| t.columns.iter().any(|c| c.file))
     }

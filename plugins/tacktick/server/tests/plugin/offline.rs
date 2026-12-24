@@ -100,6 +100,34 @@ async fn a_status_is_deleted_while_it_is_used() {
     assert_eq!((t.get("AA-1").await.info.status, there), ("Todo".into(), "Todo".into()));
 }
 
+/// The ticket arrives before its status and type, which are as new as the ticket.
+#[tokio::test]
+async fn a_new_ticket_with_a_new_status() {
+    let t = T::start().await;
+    let b = t.board("AA").await;
+    let mut x = t.phone("asha").await;
+    let done = StatusRow { kind: "done".into(), name: "Finished".into(), ..status_row(&b.board) };
+    let kind = TicketTypeRow { board_id: b.board.id, id: Id::new(), name: "Idea".into(), icon: "bug".into(), color: "#112233".into(), place: "a9".into() };
+    x.insert(&TicketRow { status_id: done.id, type_id: Some(kind.id), repeats: Some("FREQ=DAILY".into()), due_on: Some("2030-05-01".into()), ..ticket(&b, "asha", "new") }, &[]);
+    x.insert(&done, &[]);
+    x.insert(&kind, &[]);
+    assert!(x.sync().await.refused.is_empty());
+    let new = t.get("AA-1").await.info;
+    assert_eq!((&*new.status, new.ticket.type_id, new.ticket.closed_at.is_some()), ("Finished", Some(kind.id), true));
+    assert_eq!((t.count("ticket").await, t.k.emitted::<TicketClosed>().await.len()), (2, 1), "it is done, so the next one is there");
+    // Somebody chose another one, before a status arrives that was wanted.
+    let late = status_row(&b.board);
+    x.insert(&TicketRow { status_id: late.id, ..ticket(&b, "asha", "late") }, &[]);
+    x.sync().await;
+    assert_eq!(t.get("AA-3").await.info.status, "Todo");
+    t.asha().call(change("AA-3", status("In progress"))).await.unwrap();
+    x.insert(&late, &[]);
+    x.sync().await;
+    assert_eq!(t.get("AA-3").await.info.status, "In progress");
+    t.night().await;
+    assert_eq!(t.count("wanted").await, 0);
+}
+
 #[tokio::test]
 async fn the_same_short_name_offline() {
     let t = T::start().await;

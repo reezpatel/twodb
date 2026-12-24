@@ -81,6 +81,7 @@ async fn refused_edits() {
     let (_c, w) = phone2.connected(&s, &s.key).await;
     let good = add(&w, "good");
     let bad = add(&w, "bad");
+    let bad_row = w.screen_row(&twodb_client::RowAt::of(&bad)).unwrap().unwrap();
     w.edit(|tx| tx.edit::<ItemRow>(&good.id, |i| i.title = "bad".into())).unwrap();
     until(&w, "refused", |s| s.refused > 0 && !s.unsent).await;
     // The first edit may have been sent alone.
@@ -89,7 +90,9 @@ async fn refused_edits() {
     assert!(refused.iter().any(|r| r.at.key == [bad.id.to_string()]));
     for r in &refused {
         assert_eq!((&*r.at.table, &*r.code, &*r.message), ("shop__item", "shop.bad_word", "This word is not allowed."));
+        assert_eq!(r.row.as_ref().unwrap()["title"], "bad", "what the user wrote is still there");
     }
+    assert!(refused.iter().any(|r| r.row.as_ref() == Some(&bad_row)));
     assert!(!titles(&w).contains(&"bad".to_string()), "it is undone");
     w.dismiss_refused(refused[0].id).unwrap();
     assert_eq!(w.state().refused as usize, refused.len() - 1);
@@ -327,7 +330,7 @@ async fn refused_by_the_rules() {
     assert_eq!((w.state().refused, w.refused().unwrap().len()), (2, 2), "it is remembered");
 }
 
-/// The search is not there yet; it must not look as if there were no results.
+/// Without a search for the table, it must not look as if there were no results.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_search_says_that_it_is_missing() {
     let s = start().await;

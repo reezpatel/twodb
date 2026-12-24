@@ -16,6 +16,16 @@ pub struct OldNameRow {
     #[index]
     pub ticket_id: Id<TicketRow>,
 }
+/// A new ticket whose status or type was not there when it arrived. An app sends tickets first, so those that were made offline
+/// too are only a moment later.
+#[table(visible = "server")]
+pub struct WantedRow {
+    pub id: Id<TicketRow>,
+    #[index]
+    pub status_id: Option<Id<StatusRow>>,
+    #[index]
+    pub type_id: Option<Id<TicketTypeRow>>,
+}
 /// The last day for which a user got the notice in the morning, or did not need one.
 #[table(visible = "server")]
 pub struct ToldRow {

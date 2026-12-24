@@ -201,8 +201,9 @@ impl Inner {
             let guard = lock(&self.db);
             let db = guard.as_ref().filter(|_| !self.leaving.load(SeqCst)).ok_or_else(closed)?;
             db.take_changed();
+            let all_sent = !db.device.has_unsent().map_err(Error::internal)?;
             let tx = db.device.conn().unchecked_transaction().map_err(Error::internal)?;
-            let result = f(&Tx(self.rows(&tx, &spaces)))?;
+            let result = f(&Tx { rows: self.rows(&tx, &spaces), all_sent })?;
             tx.commit().map_err(Error::internal)?;
             // It is saved, so nothing may look like an error from here on.
             (result, db.take_changed(), db.device.has_unsent().unwrap_or(true))
@@ -337,8 +338,12 @@ impl Workspace {
     /// Calls a method on the server, with the selected spaces. Look at `code` of the error to handle a certain
     /// one; `server.unreachable` means that there is no network.
     pub async fn call<M: Method>(&self, request: M) -> Result<M::Output> {
+        self.call_in(request, &self.0.selected()).await
+    }
+    /// The same with these spaces instead of the selected ones.
+    pub async fn call_in<M: Method>(&self, request: M, spaces: &[SpaceId]) -> Result<M::Output> {
         let params = serde_json::to_value(request).map_err(Error::internal)?;
-        let reply = self.0.call(M::NAME, params, &self.0.selected(), M::ONLY == Some(Only::SuperAdmin)).await?;
+        let reply = self.0.call(M::NAME, params, spaces, M::ONLY == Some(Only::SuperAdmin)).await?;
         serde_json::from_value(reply).map_err(failed)
     }
     pub async fn stream<M: StreamMethod>(&self, request: M) -> Result<Pieces<M::Item>> {
@@ -348,8 +353,12 @@ impl Workspace {
     /// (`kernel.account..`, `kernel.admin..`, and methods for super admins) give `session.ended` later than 10
     /// minutes after that.
     pub async fn call_json(&self, method: &str, params: Json) -> Result<Json> {
+        self.call_json_in(method, params, &self.0.selected()).await
+    }
+    /// The same with these spaces instead of the selected ones.
+    pub async fn call_json_in(&self, method: &str, params: Json, spaces: &[SpaceId]) -> Result<Json> {
         let account = ["kernel.account", "kernel.admin"].iter().any(|p| method.strip_prefix(p).is_some_and(|r| r.is_empty() || r.starts_with('.')));
-        self.0.call(method, params, &self.0.selected(), account || self.0.shared.for_admins.contains(method)).await
+        self.0.call(method, params, spaces, account || self.0.shared.for_admins.contains(method)).await
     }
     pub async fn stream_json(&self, method: &str, params: Json) -> Result<Pieces<Json>> {
         self.pieces(method, params).await

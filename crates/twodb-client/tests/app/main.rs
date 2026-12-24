@@ -5,5 +5,6 @@ mod homes;
 mod kill;
 mod leaving;
 mod screens;
+mod search;
 mod sign_in;
 mod sync;

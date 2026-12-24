@@ -1,16 +1,95 @@
 #![doc = include_str!("../README.md")]
+pub mod boards;
+pub mod checks;
+pub mod find;
 pub mod habit;
+pub mod habits;
+pub mod info;
+pub mod lists;
+pub mod notices;
 pub mod order;
+pub mod place;
 pub mod quick;
+pub mod reminders;
 pub mod repeat;
+pub mod store;
+pub mod tickets;
 
-use chrono::{Datelike, Days, Months, NaiveDate, NaiveTime, Weekday};
+use chrono::{DateTime, Datelike, Days, Months, NaiveDate, NaiveTime, Utc, Weekday};
+use chrono_tz::Tz;
+use std::{borrow::Cow, time::SystemTime};
+use store::Rows;
+use tacktick_api::*;
+use twodb_contract::prelude::*;
+
+const DAY: i64 = 24 * 60 * 60_000;
 
 /// From the least to the most.
 pub const PRIORITIES: [&str; 4] = ["low", "medium", "high", "urgent"];
 pub const SIZES: [&str; 6] = ["xs", "s", "m", "l", "xl", "xxl"];
 /// What a status can mean.
 pub const KINDS: [&str; 5] = ["backlog", "todo", "doing", "done", "cancelled"];
+pub const FIELD_KINDS: [&str; 6] = ["text", "number", "day", "choice", "checkbox", "link"];
+
+pub fn now() -> i64 {
+    SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+}
+pub fn error(code: &'static str, message: impl Into<Cow<'static, str>>) -> Error {
+    Error::new(code, message)
+}
+pub fn invalid(why: impl Into<Cow<'static, str>>) -> Error {
+    error("tacktick.invalid", why)
+}
+/// For something that was given by its id.
+pub fn gone() -> Error {
+    error("tacktick.not_found", "It does not exist any more.")
+}
+/// The codes of the framework mean the same as ours.
+pub(crate) fn ours(e: Error) -> Error {
+    if e.code == "not_found" { gone() } else { e }
+}
+/// For messages: what somebody typed can be long.
+pub(crate) fn short(text: &str) -> String {
+    text.chars().take(100).collect()
+}
+
+pub fn preference_id(user: UserId) -> Id<PreferenceRow> {
+    Id::derived("tacktick.preference", &user.to_string())
+}
+/// The settings of this user.
+pub fn preference<S: Rows>(s: &S, user: UserId) -> Result<Option<PreferenceRow>> {
+    let mut p = s.get(&preference_id(user))?;
+    if S::ON_DEVICE && let Some(PreferenceRow { default_board: board @ Some(_), .. }) = &mut p && board.map(|b| s.get::<BoardRow>(&b)).transpose()?.flatten().is_none() {
+        *board = None;
+    }
+    Ok(p)
+}
+/// Which time it is where the user is. Without a setting, in UTC.
+pub fn local_time(p: Option<&PreferenceRow>) -> DateTime<Tz> {
+    Utc::now().with_timezone(&p.and_then(|p| p.time_zone.parse().ok()).unwrap_or(Tz::UTC))
+}
+pub fn today_of(s: &impl Rows, user: UserId) -> Result<NaiveDate> {
+    Ok(local_time(s.get(&preference_id(user))?.as_ref()).date_naive())
+}
+pub(crate) fn read_day(text: &str) -> Result<NaiveDate> {
+    day(text).ok_or_else(|| invalid(format!("\"{}\" is no day. One looks like 2026-12-31.", short(text))))
+}
+
+/// How many rows a page has.
+fn page(count: u32) -> u32 {
+    if count == 0 { 100 } else { count.min(500) }
+}
+/// A place in a list that is sorted by time.
+fn token(at: i64, id: impl std::fmt::Display) -> String {
+    format!("{at}.{id}")
+}
+fn wrong_after() -> Error {
+    invalid("`after` is not from the last reply.")
+}
+fn read_token<T>(text: &str) -> Result<(i64, Id<T>)> {
+    let (at, id) = text.split_once('.').ok_or_else(wrong_after)?;
+    Ok((at.parse().map_err(|_| wrong_after())?, id.parse().map_err(|_| wrong_after())?))
+}
 
 /// Reads a day such as `2026-12-31`, and only in this form, as days are compared as text.
 pub fn day(text: &str) -> Option<NaiveDate> {

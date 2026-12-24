@@ -1,18 +1,17 @@
 # tacktick
 
-The Tacktick plugin on the server: boards, tickets, todo lists and habits. What it offers is in [tacktick-api](../../../contracts/tacktick-api/README.md), the rules that need no database are in [tacktick-core](../core/README.md).
+The Tacktick plugin on the server: boards, tickets, todo lists and habits. What it offers is in [tacktick-api](../../../contracts/tacktick-api/README.md), the rules and answers it shares with apps are in [tacktick-core](../core/README.md).
 
 Every member of a workspace sees all boards, tickets and habits. Only its owner changes a habit, only its author a comment. Notices and settings are private.
 
 | File | Contains |
 |---|---|
-| `find` | Tickets, boards, statuses, labels and people by name, and errors that list what would have been right |
-| `checks` | What a user may change, by a method or in an app that was offline |
+| `methods` | Answers every method with `tacktick-core` |
+| `store` | The tables of the server for `tacktick-core`, and older names of tickets |
 | `follow` | What follows from a change: numbers, closing, the next repeating ticket |
 | `activity` | What happened to a ticket, who watches it, who is told |
-| `lists`, `info` | Lists with filters and pages, smart lists, search |
-| `boards`, `tickets`, `habits`, `notices` | The other methods |
-| `place` | The order in lists |
+| `move_ticket` | To another board |
+| `tables` | What stays on the server |
 | `upkeep` | What happens by itself |
 
 ## Names
@@ -32,7 +31,7 @@ All of it is saved together with the change, no matter who made it:
 - **Notices:** for whoever is assigned or mentioned, and for those who watch when somebody comments or it is closed. Never about what they did themselves, and never twice.
 - **Events** for other plugins: `ticket_created`, `ticket_changed`, `ticket_closed`, `comment_added`.
 
-A ticket that was made offline is kept, also if its status, type or assignee has gone meanwhile: it then has the first open status, or none. Changing an old ticket to such a status is refused.
+A ticket that was made offline is kept, also if its status, type or assignee has gone meanwhile: it then has the first open status, or none. If the status or type is as new as the ticket and only arrives after it, the ticket gets it then, unless somebody chose another one. Changing an old ticket to such a status is refused.
 
 What one device did offline arrives in this order: what it deleted, then boards, then the rest. So two things are refused, and the user has to do them again: deleting a status right after its tickets got another one, and changing a ticket right before archiving its board.
 

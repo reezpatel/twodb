@@ -1,6 +1,6 @@
 //! Signing in, and all workspaces on this device.
 use crate::{
-    Workspace, blocking,
+    Search, Workspace, blocking,
     database::Database,
     homes::{Home, HomeId, Homes, Removal, Removed, Unsent, private_folder},
     lock, random, same,
@@ -23,7 +23,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio::{sync::{Mutex as AsyncMutex, Notify, OwnedMutexGuard}, time::timeout};
-use twodb_contract::{ContractInfo, Error, Id, Only, Result, UserId, WorkspaceId};
+use twodb_contract::{ContractInfo, Error, Id, Only, Result, SearchInfo, Synced, UserId, WorkspaceId};
 
 /// The server forgets an unfinished sign-in after 10 minutes, and ends a session after the same time.
 const VALID: Duration = Duration::from_secs(10 * 60);
@@ -43,6 +43,7 @@ pub struct Settings {
     pub keep_files: u64,
     pub timing: Timing,
     contracts: Vec<Contract>,
+    searches: Vec<SearchInfo>,
     for_admins: HashSet<&'static str>,
 }
 /// Others only for tests.
@@ -54,12 +55,18 @@ pub struct Timing {
 impl Settings {
     pub fn new(folder: impl Into<PathBuf>, secrets: Arc<dyn Secrets>, app_link: impl Into<String>) -> Settings {
         let timing = Timing { waits: Waits::default(), clock: system_clock() };
-        Settings { folder: folder.into(), secrets, app_link: app_link.into(), keep_files: 500_000_000, timing, contracts: vec![], for_admins: HashSet::new() }
+        Settings { folder: folder.into(), secrets, app_link: app_link.into(), keep_files: 500_000_000, timing, contracts: vec![], searches: vec![], for_admins: HashSet::new() }
     }
     /// Adds the tables of a plugin: `.contract::<engage_api::Contract>()`. Never leave one out later.
     pub fn contract<C: ContractInfo>(mut self) -> Settings {
         self.contracts.push((C::VERSION, C::TABLES));
         self.for_admins.extend(C::METHODS.iter().filter(|m| m.only == Some(Only::SuperAdmin)).map(|m| m.name));
+        self
+    }
+    /// Makes a table searchable with `query().search("words")`. The first start after this was added or changed takes
+    /// longer.
+    pub fn search<R: Synced>(mut self, s: Search<R>) -> Settings {
+        self.searches.push(s.info);
         self
     }
 }
@@ -167,7 +174,7 @@ impl Client {
                 homes: Mutex::new(Homes::open(s.folder.join("homes.json"))?),
                 folder: s.folder,
                 secrets: s.secrets,
-                tables: Tables::new(s.contracts)?,
+                tables: Tables::new(s.contracts, s.searches)?,
                 http,
                 timing: s.timing,
                 keep_files: s.keep_files,

@@ -100,7 +100,22 @@ It runs by itself: 0.7 seconds after an edit, every 10 seconds while the app is 
 - `select_spaces` filters what is read and says where new rows go. Everything is on the device anyway.
 - For `sum` columns, a screen says how much to add. In Rust, `edit` sends the difference.
 - Only the server changes `kernel__` tables; reading them is fine.
-- The checks of a plugin run on the server, so an edit can be refused later.
+- The checks of a plugin run on the server, so an edit can be refused later. `refused()` gives each with its reason and the row as the user had it, until `dismiss_refused`.
+- `members()` gives everybody with their names. The names are asked for after a sync, when somebody is new, and otherwise once an hour.
+- `in_spaces(&[..])` looks at other spaces than the selected ones, and `call_in`, `call_json_in` ask the server about others.
+- `set_note` keeps something for the app itself in the same transaction, and `all_sent` says whether the server already had everything before it. The server applies what was deleted first, then the rest table by table.
+
+## Search
+
+```rust,ignore
+let settings = settings.search(Search::<ItemRow>::new().text(ItemRow::TITLE).text(ItemRow::TAGS));
+w.read(|rows| rows.all(ItemRow::query().search("red wi*")))?;
+```
+
+- The app names the columns, the same as the plugin does with `r.search`. Then both find the same rows. Contracts do not say it.
+- It works without a network, and for screens with `"search"`. A table without one gives `search.not_here`.
+- The first start after a search was added or changed takes longer, as every row is read once.
+- The index is in the encrypted file. It knows which words are in a row, but not the text.
 
 ## Calls
 
@@ -149,7 +164,6 @@ This crate switches on `rusqlite/bundled-sqlcipher-vendored-openssl`. Cargo join
 ## Not there yet
 
 - **A refused edit can be undone without a message**, if the app is killed in the moment between saving the reply and saving the list. `db-sync` would have to save both together.
-- **Search on the device.** `Query::search` gives `search.not_here`. FTS5 works in the encrypted file. The place for it is `selection` in `src/data.rs`, and the tables belong next to `Tables::indexes`.
 - **Secrets for the Mac and Android.** The apps bring them.
 - **News from the server.** It has to be asked, every 10 seconds while the app is in front.
 

@@ -10,18 +10,30 @@ use crate::{
 use db_sync::{Outcome, Reason, Refused, Report};
 use reqwest::StatusCode;
 use serde::Serialize;
+use serde_json::Value as Json;
 use std::{
     collections::BTreeSet,
     sync::{Arc, Mutex, atomic::{AtomicBool, AtomicU64, Ordering::{Relaxed, SeqCst}}},
     time::Duration,
 };
 use tokio::{sync::{Notify, watch}, time::{Instant, sleep_until, timeout}};
-use twodb_contract::{Error, Id, Result};
+use twodb_contract::{Error, Id, Result, UserId};
 
 /// Between two tries after a failure. It doubles each time.
 const LONGEST_WAIT: Duration = Duration::from_secs(5 * 60);
 /// More often in a row makes no sense, so something is wrong.
 const MOST_REPEATS: u32 = 20;
+
+/// Names of members change rarely.
+const NAMES_KEPT: i64 = 60 * 60 * 1000;
+/// A sync does not wait longer for them.
+const ASK_NAMES: Duration = Duration::from_secs(5);
+#[derive(serde::Deserialize)]
+struct Person {
+    user: UserId,
+    name: String,
+    disabled: bool,
+}
 
 /// How often to look for something new.
 #[derive(Debug, Clone)]
@@ -90,6 +102,9 @@ pub struct RefusedEdit {
     pub message: String,
     /// In milliseconds since 1970.
     pub time: i64,
+    /// The row as it was on this device, for showing or copying what is lost. `None` if the user deleted it, or if it was
+    /// gone again before the server answered.
+    pub row: Option<Json>,
 }
 
 /// Made by [`Workspace::watch`].
@@ -221,10 +236,10 @@ impl Workspace {
     /// What the server did not accept, the oldest first. It stays until it is dismissed, also over a restart.
     pub fn refused(&self) -> Result<Vec<RefusedEdit>> {
         self.0.with_db(|db| {
-            let mut q = db.device.conn().prepare_cached("SELECT id, tbl, key, code, message, at FROM _client_refused ORDER BY id").map_err(Error::internal)?;
+            let mut q = db.device.conn().prepare_cached("SELECT id, tbl, key, code, message, at, row FROM _client_refused ORDER BY id").map_err(Error::internal)?;
             let read = |r: &rusqlite::Row| {
                 let key = serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or_default();
-                Ok(RefusedEdit { id: r.get(0)?, at: RowAt { table: r.get(1)?, key }, code: r.get(3)?, message: r.get(4)?, time: r.get(5)? })
+                Ok(RefusedEdit { id: r.get(0)?, at: RowAt { table: r.get(1)?, key }, code: r.get(3)?, message: r.get(4)?, time: r.get(5)?, row: r.get::<_, Option<String>>(6)?.and_then(|r| serde_json::from_str(&r).ok()) })
             };
             let all = q.query_map([], read).map_err(Error::internal)?;
             all.collect::<rusqlite::Result<_>>().map_err(Error::internal)
@@ -389,6 +404,10 @@ impl Inner {
                 Step::Done if again && self.has_more() => again = false,
                 Step::Done => {
                     self.uploading.ready(files);
+                    if let Err(e) = self.ask_names().await {
+                        // They are only shown, and the next sync tries it again.
+                        tracing::debug!(home = %self.home.id, code = %e.code, detail = e.detail, "the names of the members did not arrive: {e}");
+                    }
                     return Ok(());
                 }
                 Step::More => repeats = 0,
@@ -396,6 +415,43 @@ impl Inner {
                 Step::Repeat => repeats += 1,
             }
         }
+    }
+
+    /// The server syncs only the ids of members, so their names have to be asked for.
+    async fn ask_names(self: &Arc<Self>) -> Result<()> {
+        let (me, now) = (self.clone(), self.shared.now());
+        let needed = blocking(move || {
+            me.with_db(|db| {
+                let missing = "SELECT EXISTS(SELECT 1 FROM kernel__member WHERE user NOT IN(SELECT user FROM _client_person))";
+                let missing: bool = db.device.conn().query_row(missing, [], |r| r.get(0)).map_err(Error::internal)?;
+                let asked = db.note("names_asked")?.and_then(|t| t.parse::<i64>().ok());
+                Ok(missing || asked.is_none_or(|t| (now - t).abs() > NAMES_KEPT))
+            })
+        })
+        .await?;
+        if !needed {
+            return Ok(());
+        }
+        let all: Vec<Person> = timeout(ASK_NAMES, self.call_kernel("kernel.members", serde_json::json!({}))).await.map_err(Error::internal)??;
+        let me = self.clone();
+        let changed = blocking(move || {
+            me.with_db(|db| {
+                let tx = db.device.conn().unchecked_transaction().map_err(Error::internal)?;
+                let mut changed = 0;
+                for p in &all {
+                    let q = "INSERT INTO _client_person VALUES(?1, ?2, ?3) ON CONFLICT DO UPDATE SET name = excluded.name, disabled = excluded.disabled WHERE (name, disabled) <> (excluded.name, excluded.disabled)";
+                    changed += tx.execute(q, (p.user.to_string(), &p.name, p.disabled)).map_err(Error::internal)?;
+                }
+                db.set_note("names_asked", &now.to_string())?;
+                tx.commit().map_err(Error::internal)?;
+                Ok(changed > 0)
+            })
+        })
+        .await?;
+        if changed {
+            self.tell(&BTreeSet::from(["kernel__member".to_string()]));
+        }
+        Ok(())
     }
 
     fn has_more(&self) -> bool {
@@ -406,6 +462,7 @@ impl Inner {
         let bytes = s.reply.len() as u64;
         let (step, changed, unsent, rows, first, waiting) = self.with_db(|db| {
             db.take_changed();
+            let old = db.before()?;
             let before = db.written.load(Relaxed);
             let (step, report) = match db.device.receive(&s.reply).map_err(problem)? {
                 Outcome::Done(r) => (Step::Done, r),
@@ -419,9 +476,10 @@ impl Inner {
                 db.set_note("complete", "1")?;
             }
             for r in self.refusals(&report.refused) {
+                let row = old.as_ref().map(|old| self.all_rows(old).screen_row(&r.at)).transpose()?.flatten().map(|r| r.to_string());
                 let key = serde_json::to_string(&r.at.key).map_err(Error::internal)?;
-                let q = "INSERT INTO _client_refused(tbl, key, code, message, at) VALUES(?1, ?2, ?3, ?4, ?5)";
-                db.device.conn().execute(q, (r.at.table, key, r.code, r.message, r.time)).map_err(Error::internal)?;
+                let q = "INSERT INTO _client_refused(tbl, key, code, message, at, row) VALUES(?1, ?2, ?3, ?4, ?5, ?6)";
+                db.device.conn().execute(q, (r.at.table, key, r.code, r.message, r.time, row)).map_err(Error::internal)?;
             }
             let waiting: Vec<_> = report.waiting.iter().map(|w| (w.table.clone(), reason(w.reason))).collect();
             Ok((step, changed, db.device.has_unsent().map_err(Error::internal)?, db.written.load(Relaxed) - before, first, waiting))
@@ -462,7 +520,7 @@ impl Inner {
             match same {
                 Some(i) if found[i].code == "forbidden" => (found[i].code, found[i].message) = (code, message),
                 Some(_) => {}
-                None => found.push(RefusedEdit { id: 0, at, code, message, time: self.shared.now() }),
+                None => found.push(RefusedEdit { id: 0, at, code, message, time: self.shared.now(), row: None }),
             }
         }
         found

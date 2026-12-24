@@ -21,6 +21,8 @@ pub struct ScreenQuery {
     /// All of them must be true. A value, or an object with `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `in`.
     #[serde(default, rename = "where")]
     pub conditions: Map<String, Json>,
+    /// Only rows with all these words, if the app has a search for the table.
+    pub search: Option<String>,
     /// Names of columns, with `-` in front for the highest first.
     #[serde(default)]
     pub order: Vec<String>,
@@ -78,7 +80,7 @@ impl Rows<'_> {
             Ok(format!("r.{}{down}", t.column(name)?.name))
         };
         let limit = (q.limit.is_some() || q.skip > 0).then(|| (q.limit.unwrap_or(u32::MAX), q.skip));
-        Ok(Selection { condition: Some(condition), order: q.order.iter().map(order).collect::<Result<_>>()?, limit, spaces: q.spaces.as_deref(), all_spaces: q.all_spaces })
+        Ok(Selection { condition: Some(condition), order: q.order.iter().map(order).collect::<Result<_>>()?, limit, spaces: q.spaces.as_deref(), all_spaces: q.all_spaces, search: q.search.as_deref() })
     }
     pub(crate) fn screen_row(&self, at: &RowAt) -> Result<Option<Json>> {
         let t = self.tables.get(&at.table)?;

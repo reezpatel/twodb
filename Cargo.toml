@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["contracts/*", "crates/*", "plugins/*/core", "plugins/*/server"]
+members = ["contracts/*", "crates/*", "plugins/*/core", "plugins/*/server", "plugins/*/client"]
 exclude = ["archived-v3"]
 
 [workspace.package]
@@ -27,6 +27,7 @@ engage-api = { path = "contracts/engage-api" }
 engage = { path = "plugins/engage/server" }
 engage-core = { path = "plugins/engage/core" }
 tacktick-api = { path = "contracts/tacktick-api" }
+tacktick-client = { path = "plugins/tacktick/client" }
 tacktick-core = { path = "plugins/tacktick/core" }
 tacktick = { path = "plugins/tacktick/server" }
 tworouter = { path = "plugins/tworouter/server" }

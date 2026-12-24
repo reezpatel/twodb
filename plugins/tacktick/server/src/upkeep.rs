@@ -1,7 +1,8 @@
-//! What happens by itself: boards are cleared, members and spaces go, and old things are deleted at night.
-use crate::{Cx, DAY, MINUTE, Tacktick, Tx, activity::{self, change}, follow, now, tables::CounterRow};
+//! What happens by itself: users are told what is due, boards are cleared, members and spaces go, and old things are deleted at night.
+use crate::{Cx, DAY, MINUTE, Tacktick, Tx, activity::{self, change}, follow::{self, mark_told}, store::Store, tables::{CounterRow, ToldRow, WantedRow}};
 use std::time::Instant;
 use tacktick_api::*;
+use tacktick_core::{local_time, notices::{due, notice_id}, now};
 use twodb_contract::Planned;
 use twodb_sdk::{Query, kernel::{MemberRemoved, SpaceDeleting}, prelude::*};
 
@@ -13,6 +14,7 @@ const UPLOAD: i64 = 7 * DAY;
 
 pub fn register(r: &mut Registrar<Tacktick>) {
     r.job(clear);
+    r.every("morning", Duration::from_secs(300), morning);
     r.cron("tidy", "41 3 * * *", tidy);
     r.on(member_removed);
     r.on(space_deleting);
@@ -95,9 +97,38 @@ async fn space_deleting(cx: Cx, e: SpaceDeleting) -> Result<()> {
         .await
 }
 
+/// Tells everybody once a day what is due, when their time has come.
+async fn morning(cx: Cx) -> Result<()> {
+    cx.db()
+        .unfiltered("what is due today, for everybody who wants to know")
+        .tx(|tx| {
+            for p in tx.all(PreferenceRow::query().filter(PreferenceRow::MORNING.is_not_null()))? {
+                let there = local_time(Some(&p));
+                let (today, clock) = (there.date_naive().to_string(), there.format("%H:%M").to_string());
+                let told = tx.get::<ToldRow>(&p.id)?.is_some_and(|t| t.day >= today);
+                if told || p.morning.as_ref().is_none_or(|m| *m > clock) || !tx.is_member(p.owner_id)? {
+                    continue;
+                }
+                mark_told(tx, p.id, &today)?;
+                if let Some(text) = due(&Store(tx), p.owner_id, &today)? {
+                    let id = notice_id(p.owner_id, "due", &today);
+                    if tx.get::<NoticeRow>(&id)?.is_none() {
+                        tx.insert(&NoticeRow { id, owner_id: p.owner_id, kind: "due".into(), ticket_id: None, habit_id: None, by_user: None, text, at: now(), seen: false })?;
+                    }
+                }
+            }
+            Ok(())
+        })
+        .await
+}
+
 async fn tidy(cx: Cx) -> Result<()> {
     let old = || ActivityRow::query().filter(ActivityRow::AT.lt(now() - ACTIVITY_KEPT));
     while cx.db().unfiltered("activity of long ago").tx(move |tx| delete_some(tx, old(), |a| a.id)).await? {
+        tokio::task::yield_now().await;
+    }
+    // What was not there soon after its ticket was deleted.
+    while cx.db().unfiltered("what new tickets wanted").tx(|tx| delete_some(tx, WantedRow::query(), |w| w.id)).await? {
         tokio::task::yield_now().await;
     }
     // If a job was given up, e.g. as its user has left.

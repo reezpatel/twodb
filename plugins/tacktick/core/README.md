@@ -1,6 +1,6 @@
 # tacktick-core
 
-The rules of Tacktick that need neither the kernel nor a database: used on the server, and in the apps for Mac and Android.
+The rules and answers of Tacktick, for the server and for the apps for Mac and Android, so that both say the same. It has neither the kernel nor a database: whoever uses it brings the rows, with the traits in `store`.
 
 | Module | Does |
 |---|---|
@@ -8,6 +8,13 @@ The rules of Tacktick that need neither the kernel nor a database: used on the s
 | `repeat` | When the next ticket is due after one was closed |
 | `habit` | Whether a habit is due today, and its streak |
 | `order` | Places that sort between their neighbours, so dragging changes one row |
+| `store` | What it needs: `Rows` to read, `Changes` to change, and `Table` with the check of each table |
+| `checks` | What a user may change, by a method or in an app that was offline |
+| `find` | Tickets, boards, statuses, labels and people by name, and errors that list what would have been right |
+| `lists`, `info` | Lists with filters and pages, smart lists, search |
+| `boards`, `tickets`, `habits`, `notices` | The other methods. Each is a function with the request |
+| `place` | The order in lists |
+| `reminders` | What a phone tells its user next |
 | `due_days`, `mentions`, `day`, `is_time` | Smart lists, `@` in texts, what a day and a time look like |
 
 ```rust
@@ -25,6 +32,8 @@ let first = between(None, None).unwrap();
 let second = between(Some(&first), None).unwrap();
 assert!(first < between(Some(&first), Some(&second)).unwrap());
 ```
+
+`Rows::ON_DEVICE` says that something may still wait for the server. Then a ticket counts as closed because of its status, not because of `closed_at`, and a label or type that was deleted is hidden.
 
 Days are `YYYY-MM-DD` and never moments, so no time zone changes them. The caller knows which day it is where the user is.
 

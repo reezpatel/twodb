@@ -1,9 +1,9 @@
 //! What follows from a change, by a method or by an app that was offline, in the same transaction. It sees all rows, and
 //! what it writes is neither checked nor followed.
-use crate::{DAY, Tacktick, Tx, activity::{self, change, changed, mentioned, part_changed, tell, watch}, error, find::{self, is_closed, name_or_id}, local_time, now, place::{self, Placed}, preference_id, tables::{CounterRow, OldNameRow, ToldRow}, today_of, upkeep};
+use crate::{DAY, Tacktick, Tx, activity::{self, change, changed, mentioned, part_changed, tell, watch}, store::Store, tables::{CounterRow, OldNameRow, ToldRow, WantedRow}, upkeep};
 use chrono::DateTime;
 use tacktick_api::*;
-use tacktick_core::{day, order::between, repeat::{self, Rule}};
+use tacktick_core::{day, error, find::{self, is_closed}, local_time, notices, now, order::between, place::{self, Placed}, preference_id, repeat::{self, Rule}, tickets, today_of};
 use twodb_sdk::prelude::*;
 
 pub fn register(r: &mut Registrar<Tacktick>) {
@@ -15,6 +15,7 @@ pub fn register(r: &mut Registrar<Tacktick>) {
     });
     r.on_change(|tx, c: &Change<TicketTypeRow>| match c {
         Change { old: Some(old), new: None } => type_deleted(tx, old),
+        Change { old: None, new: Some(new) } => type_arrived(tx, new),
         _ => keep_short(tx, c),
     });
     r.on_change(|tx, c: &Change<FieldRow>| match c {
@@ -47,7 +48,7 @@ pub fn register(r: &mut Registrar<Tacktick>) {
 
 /// A place that got too long.
 fn keep_short<R: Placed>(tx: &Tx, c: &Change<R>) -> Result<()> {
-    c.new.as_ref().map_or(Ok(()), |new| place::shorten(tx, new))
+    c.new.as_ref().map_or(Ok(()), |new| place::shorten(&Store(tx), new))
 }
 
 fn board(tx: &Tx, c: &Change<BoardRow>) -> Result<()> {
@@ -60,7 +61,7 @@ fn board(tx: &Tx, c: &Change<BoardRow>) -> Result<()> {
             if prefix != new.prefix {
                 tx.edit(&new.id, |b: &mut BoardRow| b.prefix = prefix)?;
             }
-            place::shorten(tx, new)
+            place::shorten(&Store(tx), new)
         }
         (Some(old), None) => board_deleted(tx, old.id),
         _ => keep_short(tx, c),
@@ -98,7 +99,30 @@ fn status(tx: &Tx, c: &Change<StatusRow>) -> Result<()> {
             tx.edit(&t.id, |t: &mut TicketRow| t.closed_at = closed_at)?;
         }
     }
+    if let (None, Some(new)) = (&c.old, &c.new) {
+        status_arrived(tx, new)?;
+    }
     keep_short(tx, c)
+}
+fn status_arrived(tx: &Tx, new: &StatusRow) -> Result<()> {
+    for w in tx.all(WantedRow::query().filter(WantedRow::STATUS_ID.eq(new.id)))? {
+        let Some(mut t) = tx.get::<TicketRow>(&w.id)?.filter(|t| t.board_id == new.board_id) else { continue };
+        t.status_id = new.id;
+        t.closed_at = is_closed(&new.kind).then_some(t.edited_at);
+        let row = t.clone();
+        tx.edit(&t.id, |t: &mut TicketRow| *t = row)?;
+        made_closed(tx, &t, new)?;
+        tx.edit(&w.id, |w: &mut WantedRow| w.status_id = None)?;
+    }
+    Ok(())
+}
+fn type_arrived(tx: &Tx, new: &TicketTypeRow) -> Result<()> {
+    for w in tx.all(WantedRow::query().filter(WantedRow::TYPE_ID.eq(new.id)))? {
+        if tx.get::<TicketRow>(&w.id)?.is_some_and(|t| t.board_id == new.board_id) {
+            tx.edit(&w.id, |t: &mut TicketRow| t.type_id = Some(new.id))?;
+        }
+    }
+    place::shorten(&Store(tx), new)
 }
 fn label_deleted(tx: &Tx, old: &LabelRow) -> Result<()> {
     for l in tx.all(TicketLabelRow::query().filter(TicketLabelRow::LABEL_ID.eq(old.id)))? {
@@ -148,36 +172,43 @@ fn when(said: i64, not_before: i64) -> i64 {
 }
 
 fn ticket_created(tx: &Tx, mut t: TicketRow) -> Result<()> {
-    let all = find::statuses(tx, t.board_id)?;
+    let all = find::statuses(&Store(tx), t.board_id)?;
     let status = match all.iter().find(|s| s.id == t.status_id) {
         Some(s) => s,
-        // It was deleted while this ticket was made offline.
+        // It was deleted while this ticket was made offline, or it is new too.
         None => find::first_status(&all).or(all.first()).ok_or_else(|| error("tacktick.no_such_value", "This board has no status."))?,
     };
+    let mut wanted = WantedRow { id: t.id, status_id: (t.status_id != status.id).then_some(t.status_id), type_id: None };
     t.status_id = status.id;
     if let Some(id) = t.type_id && tx.get::<TicketTypeRow>(&(t.board_id, id))?.is_none() {
-        t.type_id = None;
+        (wanted.type_id, t.type_id) = (t.type_id, None);
+    }
+    if (wanted.status_id.is_some() || wanted.type_id.is_some()) && tx.get::<WantedRow>(&t.id)?.is_none() {
+        tx.insert(&wanted)?;
     }
     if let Some(user) = t.assignee_id && !tx.is_member(user)? {
         t.assignee_id = None;
     }
     (t.created_at, t.edited_at) = (when(t.created_at, 0), when(t.edited_at, 0));
     t.closed_at = is_closed(&status.kind).then_some(t.edited_at);
-    let (user, done) = (tx.user()?, status.kind == "done");
+    let user = tx.user()?;
     added(tx, &mut t, Some(user))?;
     watch(tx, t.id, user)?;
     // An app may send a sub-ticket before the one above it.
     for below in tx.all(TicketRow::query().filter(TicketRow::PARENT_ID.eq(t.id)).filter(TicketRow::BOARD_ID.ne(t.board_id)))? {
         tx.edit(&below.id, |b: &mut TicketRow| b.parent_id = None)?;
     }
-    if t.closed_at.is_some() {
-        // Made and closed while the app was offline.
-        tx.emit(TicketClosed { ticket: t.id, board: t.board_id, done })?;
-        if done {
-            repeat(tx, &t)?;
-        }
+    made_closed(tx, &t, status)?;
+    place::shorten(&Store(tx), &t)
+}
+/// It may have been made and closed while the app was offline.
+fn made_closed(tx: &Tx, t: &TicketRow, status: &StatusRow) -> Result<()> {
+    if t.closed_at.is_none() {
+        return Ok(());
     }
-    place::shorten(tx, &t)
+    let done = status.kind == "done";
+    tx.emit(TicketClosed { ticket: t.id, board: t.board_id, done })?;
+    if done { repeat(tx, t) } else { Ok(()) }
 }
 /// Everything a new ticket needs, no matter who made it. It is in the table already.
 fn added(tx: &Tx, t: &mut TicketRow, by: Option<UserId>) -> Result<()> {
@@ -223,7 +254,7 @@ fn differences(tx: &Tx, old: &TicketRow, new: &TicketRow) -> Result<Vec<FieldCha
         Some(id) => Some(tx.get::<TicketTypeRow>(&(t.board_id, id))?.map_or_else(|| id.to_string(), |x| x.name)),
         None => None,
     }));
-    field!(parent_id, "parent", |t: &TicketRow| t.parent_id.map(|p| name_or_id(tx, p)).transpose());
+    field!(parent_id, "parent", |t: &TicketRow| t.parent_id.map(|p| find::name_or_id(&Store(tx), p)).transpose());
     field!(assignee_id, "assignee", |t: &TicketRow| Ok::<_, Error>(t.assignee_id.map(|u| u.to_string())));
     field!(priority, "priority", |t: &TicketRow| Ok::<_, Error>(t.priority.clone()));
     field!(points, "points", |t: &TicketRow| Ok::<_, Error>(t.points.map(|p| p.to_string())));
@@ -240,12 +271,16 @@ fn differences(tx: &Tx, old: &TicketRow, new: &TicketRow) -> Result<Vec<FieldCha
 
 pub fn ticket_changed(tx: &Tx, old: &TicketRow, mut t: TicketRow) -> Result<()> {
     if old.place != t.place {
-        place::shorten(tx, &t)?;
+        place::shorten(&Store(tx), &t)?;
     }
     let changes = differences(tx, old, &t)?;
     if changes.is_empty() {
         // The clock of the device is wrong.
         return if t.edited_at > now() { tx.edit(&t.id, |t: &mut TicketRow| t.edited_at = now()).map(drop) } else { Ok(()) };
+    }
+    // What somebody chose since then counts.
+    if (old.status_id, old.type_id) != (t.status_id, t.type_id) && tx.get::<WantedRow>(&t.id)?.is_some() {
+        tx.delete::<WantedRow>(&t.id)?;
     }
     let before = tx.get::<StatusRow>(&(old.board_id, old.status_id))?.is_some_and(|s| is_closed(&s.kind));
     let status = tx.get::<StatusRow>(&(t.board_id, t.status_id))?;
@@ -274,7 +309,7 @@ pub fn ticket_changed(tx: &Tx, old: &TicketRow, mut t: TicketRow) -> Result<()> 
         return Ok(());
     }
     let done = status.is_some_and(|s| s.kind == "done");
-    for user in activity::watchers(tx, t.id)? {
+    for user in tickets::watchers(&Store(tx), t.id)? {
         tell(tx, user, "closed", &t, &format!("{}/{edited_at}", t.id), &t.title)?;
     }
     tx.emit(TicketClosed { ticket: t.id, board: t.board_id, done })?;
@@ -294,11 +329,11 @@ fn repeat(tx: &Tx, old: &TicketRow) -> Result<()> {
     let zone = local_time(tx.get(&preference_id(user))?.as_ref()).timezone();
     let done = match old.closed_at.and_then(DateTime::from_timestamp_millis) {
         Some(at) => at.with_timezone(&zone).date_naive(),
-        None => today_of(tx, user)?,
+        None => today_of(&Store(tx), user)?,
     };
     let due = old.due_on.as_deref().and_then(day);
     let Some((next, rule)) = repeat::next(&rule, due, done, old.repeats_from != "done") else { return Ok(()) };
-    let all = find::statuses(tx, old.board_id)?;
+    let all = find::statuses(&Store(tx), old.board_id)?;
     // Without an open status there is nowhere to put it.
     let Some(status) = find::first_status(&all) else { return Ok(()) };
     // It begins as many days before it is due as the old one.
@@ -306,7 +341,7 @@ fn repeat(tx: &Tx, old: &TicketRow) -> Result<()> {
     let behind = tx.first(TicketRow::query().filter(TicketRow::BOARD_ID.eq(old.board_id)).filter(TicketRow::PLACE.gt(old.place.clone())).order(TicketRow::PLACE.asc()))?;
     let place = match between(Some(&old.place), behind.as_ref().map(|b| &*b.place)) {
         Some(p) => p,
-        None => place::end_of_board(tx, old.board_id)?,
+        None => place::end_of_board(&Store(tx), old.board_id)?,
     };
     let now = now();
     let mut t = TicketRow {
@@ -318,7 +353,7 @@ fn repeat(tx: &Tx, old: &TicketRow) -> Result<()> {
     }
     tx.insert(&t)?;
     added(tx, &mut t, None)?;
-    for w in activity::watchers(tx, old.id)? {
+    for w in tickets::watchers(&Store(tx), old.id)? {
         watch(tx, id, w)?;
     }
     for l in tx.all(TicketLabelRow::query().filter(TicketLabelRow::TICKET_ID.eq(old.id)))? {
@@ -330,7 +365,7 @@ fn repeat(tx: &Tx, old: &TicketRow) -> Result<()> {
     for i in tx.all(ChecklistItemRow::query().filter(ChecklistItemRow::TICKET_ID.eq(old.id)))? {
         tx.insert(&ChecklistItemRow { ticket_id: id, id: Id::new(), done: false, ..i })?;
     }
-    place::shorten(tx, &t)
+    place::shorten(&Store(tx), &t)
 }
 
 fn ticket_deleted(tx: &Tx, old: &TicketRow) -> Result<()> {
@@ -384,12 +419,12 @@ fn ticket_field(tx: &Tx, c: &Change<TicketFieldRow>) -> Result<()> {
 }
 fn ticket_link(tx: &Tx, c: &Change<TicketLinkRow>) -> Result<()> {
     let Some(row) = c.new.as_ref().or(c.old.as_ref()) else { return Ok(()) };
-    let other = name_or_id(tx, row.other_id)?;
+    let other = find::name_or_id(&Store(tx), row.other_id)?;
     part_changed(tx, row.ticket_id, change(row.kind.clone(), c.old.is_some().then(|| other.clone()), c.new.is_some().then(|| other.clone())))
 }
 fn checklist_item(tx: &Tx, c: &Change<ChecklistItemRow>) -> Result<()> {
     if let Some(new) = &c.new {
-        place::shorten(tx, new)?;
+        place::shorten(&Store(tx), new)?;
     }
     match (&c.old, &c.new) {
         (Some(old), Some(new)) if old.done != new.done => {
@@ -419,7 +454,7 @@ fn comment(tx: &Tx, c: &Change<CommentRow>) -> Result<()> {
         let id = commented(old.id);
         for m in tx.members()? {
             for kind in ["commented", "mentioned"] {
-                let notice = activity::notice_id(m.user, kind, &old.id.to_string());
+                let notice = notices::notice_id(m.user, kind, &old.id.to_string());
                 if tx.get::<NoticeRow>(&notice)?.is_some() {
                     tx.delete::<NoticeRow>(&notice)?;
                 }
@@ -437,7 +472,7 @@ fn comment(tx: &Tx, c: &Change<CommentRow>) -> Result<()> {
         }
         activity::add_as(tx, commented(new.id), t.id, Some(new.author_id), "commented", vec![])?;
         watch(tx, t.id, new.author_id)?;
-        for user in activity::watchers(tx, t.id)?.into_iter().filter(|u| !told.contains(u)) {
+        for user in tickets::watchers(&Store(tx), t.id)?.into_iter().filter(|u| !told.contains(u)) {
             tell(tx, user, "commented", &t, &about, &new.text)?;
         }
         tx.emit(CommentAdded { ticket: t.id, comment: new.id })?;

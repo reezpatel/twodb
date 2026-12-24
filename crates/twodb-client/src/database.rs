@@ -1,10 +1,10 @@
 //! The encrypted file with the copy of a workspace.
-use crate::{homes::Unsent, lock, tables::Tables};
+use crate::{homes::Unsent, lock, search, tables::Tables};
 use db_sync::{Clock, Device};
 use rusqlite::{Connection, ErrorCode, OptionalExtension};
 use std::{
     collections::BTreeSet,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, atomic::{AtomicU64, Ordering::Relaxed}},
 };
 use twodb_contract::{Error, Result};
@@ -14,14 +14,18 @@ const FILE: &str = "data.db";
 /// What the client itself keeps. The names cannot be those of a plugin or of `db-sync`.
 const OWN: &str = "
     CREATE TABLE IF NOT EXISTS _client_note(name TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
-    CREATE TABLE IF NOT EXISTS _client_refused(id INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, key TEXT NOT NULL, code TEXT NOT NULL, message TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS _client_refused(id INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, key TEXT NOT NULL, code TEXT NOT NULL, message TEXT NOT NULL, at INTEGER NOT NULL, row TEXT) STRICT;
     -- Files that still have to be sent. `code` is empty until the server refuses one.
     CREATE TABLE IF NOT EXISTS _client_upload(file TEXT PRIMARY KEY, tbl TEXT NOT NULL, key TEXT NOT NULL, kind TEXT NOT NULL, size INTEGER NOT NULL, code TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '') STRICT;
     -- Files that the server has as well. `used` is a counter, not a time.
-    CREATE TABLE IF NOT EXISTS _client_kept(name TEXT PRIMARY KEY, file TEXT NOT NULL, tbl TEXT NOT NULL, key TEXT NOT NULL, kind TEXT NOT NULL, size INTEGER NOT NULL, used INTEGER NOT NULL) STRICT;";
+    CREATE TABLE IF NOT EXISTS _client_kept(name TEXT PRIMARY KEY, file TEXT NOT NULL, tbl TEXT NOT NULL, key TEXT NOT NULL, kind TEXT NOT NULL, size INTEGER NOT NULL, used INTEGER NOT NULL) STRICT;
+    -- What the server says about members and does not sync.
+    CREATE TABLE IF NOT EXISTS _client_person(user TEXT PRIMARY KEY, name TEXT NOT NULL, disabled INTEGER NOT NULL) STRICT, WITHOUT ROWID;";
 
 pub(crate) struct Database {
     pub device: Device,
+    folder: PathBuf,
+    key: [u8; 32],
     changed: Arc<Mutex<BTreeSet<String>>>,
     /// How many rows were added or changed since the start.
     pub written: Arc<AtomicU64>,
@@ -82,12 +86,33 @@ impl Database {
             e => Failed::Other(Error::internal(e)),
         })?;
         device.conn().execute_batch(OWN)?;
+        // Copies from before it had this column.
+        if device.conn().query_row("SELECT count(*) FROM pragma_table_info('_client_refused') WHERE name = 'row'", [], |r| r.get::<_, i64>(0))? == 0 {
+            device.conn().execute_batch("ALTER TABLE _client_refused ADD COLUMN row TEXT")?;
+        }
         tables.indexes(device.conn())?;
+        search::install(device.conn(), &tables.searches)?;
         lock(&changed).clear();
         let reader = connect(folder, key)?;
         reader.execute_batch("PRAGMA query_only = ON")?;
         reader.set_prepared_statement_cache_capacity(128);
-        Ok((Database { device, changed, written }, reader))
+        // Every page that is read again has to be decrypted again, which takes longer than anything else. In KB.
+        reader.execute_batch("PRAGMA cache_size = -32000")?;
+        Ok((Database { device, folder: folder.into(), key: *key, changed, written }, reader))
+    }
+    /// Keeps seeing what is there now, for as long as it lives. `None` if nothing can be refused. Not kept open, as each
+    /// connection needs three open files.
+    pub fn before(&self) -> Result<Option<Connection>> {
+        if !self.device.has_unsent().map_err(Error::internal)? {
+            return Ok(None);
+        }
+        let c = connect(&self.folder, &self.key).map_err(|e| match e {
+            Failed::Unreadable => Error::internal("the database cannot be read any more"),
+            Failed::Other(e) => e,
+        })?;
+        // The first read decides what it sees.
+        c.execute_batch("PRAGMA query_only = ON; BEGIN; SELECT 1 FROM _client_note LIMIT 1").map_err(Error::internal)?;
+        Ok(Some(c))
     }
     /// The tables that were changed since the last time, whether that was saved or not.
     pub fn take_changed(&self) -> BTreeSet<String> {
@@ -111,11 +136,11 @@ impl Database {
 mod tests {
     use super::*;
 
-    /// For the search that comes later: FTS5 is there, and its tables are encrypted too.
+    /// What the search needs: FTS5 is there, and its tables are encrypted too.
     #[test]
     fn full_text_search_works_encrypted() {
         let folder = tempfile::tempdir().unwrap();
-        let tables = Tables::new(vec![]).unwrap();
+        let tables = Tables::new(vec![], vec![]).unwrap();
         let open = |key| Database::open(folder.path(), key, &tables, db_sync::system_clock());
         let Ok((db, reader)) = open(&[5; 32]) else { panic!("it does not open") };
         let c = db.device.conn();
@@ -131,7 +156,11 @@ mod tests {
             let bytes = std::fs::read(f.unwrap().path()).unwrap();
             assert!(!bytes.windows(9).any(|w| w.eq_ignore_ascii_case(b"zebrafish")));
         }
+        c.execute_batch("ALTER TABLE _client_refused DROP COLUMN row").unwrap();
         drop((db, reader));
+        let Ok((db, _)) = open(&[5; 32]) else { panic!("an older copy does not open") };
+        assert!(db.device.conn().prepare("SELECT row FROM _client_refused").is_ok());
+        drop(db);
         assert!(matches!(open(&[6; 32]), Err(Failed::Unreadable)) && open(&[5; 32]).is_ok());
     }
 }
