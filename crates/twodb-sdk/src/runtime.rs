@@ -21,8 +21,9 @@ pub trait Host: Send + Sync {
     fn http(&self) -> twodb_http::Http;
     fn connect(&self) -> twodb_http::Connector;
     fn call(&self, method: &'static str, request: Boxed, context: Context) -> BoxFuture<'static, Result<Boxed, Failure>>;
-    /// Runs `work` in one transaction, which is saved if it returns true.
-    fn transaction(&self, workspace: WorkspaceId, work: Work) -> BoxFuture<'static, Result<(), Error>>;
+    /// Runs `work` in one transaction, which is saved if it returns true. Then tells what is in `news`, also if the caller
+    /// has stopped waiting.
+    fn transaction(&self, workspace: WorkspaceId, work: Work, news: Untold) -> BoxFuture<'static, Result<(), Error>>;
     /// The same for the values of the whole server. The connection has no other tables.
     fn shared(&self, work: Work) -> BoxFuture<'static, Result<(), Error>>;
     /// The checks for a table, by its full name.
@@ -37,6 +38,7 @@ pub trait Host: Send + Sync {
     /// Saves a job in the open transaction.
     fn enqueue(&self, db: &Connection, context: &Context, job: OutJob) -> Result<(), Error>;
     fn emit(&self, db: &Connection, context: &Context, event: OutEvent) -> Result<(), Error>;
+    fn live(&self) -> &crate::live::Live;
     fn restart_worker(&self, workspace: WorkspaceId, plugin: &str, name: &str);
     /// The small version, and whether it is a PNG instead of a JPEG.
     fn shrink_image(&self, bytes: Vec<u8>, side: u32) -> BoxFuture<'static, Result<(Vec<u8>, bool), Error>>;
@@ -75,6 +77,15 @@ pub trait Storage: Send + Sync {
     /// Some of the keys that start with `prefix`; empty only if there are none.
     fn list<'a>(&'a self, prefix: &'a str) -> BoxFuture<'a, Result<Vec<String>, Error>>;
 }
+
+/// Something for users who listen now.
+pub struct News {
+    pub plugin: &'static str,
+    pub to: Vec<UserId>,
+    pub what: Arc<dyn Any + Send + Sync>,
+}
+/// What to tell once the transaction is saved.
+pub type Untold = Arc<std::sync::Mutex<Vec<News>>>;
 
 pub type Work = Box<dyn FnOnce(&Connection) -> bool + Send>;
 /// Gets the old and the new values of the row.
@@ -172,6 +183,8 @@ pub struct Context {
     pub admin_method: bool,
     /// Where the pieces of a method with `stream` go.
     pub out: Option<tokio::sync::mpsc::Sender<Boxed>>,
+    /// Of the open transaction.
+    pub news: Untold,
     /// How many calls led to this one.
     pub depth: u32,
 }

@@ -314,6 +314,7 @@ impl<H> Builder<H> {
             storage: self.storage,
             file_limits: self.file_limits,
             time_limit: self.time_limit,
+            live: Default::default(),
         })
     }
 }

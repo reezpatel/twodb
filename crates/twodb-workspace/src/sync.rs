@@ -16,6 +16,10 @@ pub trait Follow: Send + 'static {
     /// Refuses a change. If only the spaces of a row changed, both values are the same.
     fn check(&mut self, db: &Connection, table: &TableInfo, old: Option<Vec<Value>>, new: Option<Vec<Value>>) -> Result<()>;
     fn changed(&mut self, db: &Connection, table: &TableInfo, old: Option<Vec<Value>>, new: Option<Vec<Value>>) -> Result<()>;
+    /// Everything so far was undone, and it begins from the start.
+    fn begin(&mut self) {}
+    /// All changes are saved.
+    fn saved(&mut self) {}
 }
 
 impl Workspace {
@@ -48,8 +52,12 @@ impl Workspace {
                 // The table with the spaces of its rows waits with it, as a child.
                 hub.pause(tables.iter().filter(|t| t.sync && paused.contains(t.plugin)).map(|t| t.full_name()));
                 (hook.created, hook.unlinked, hook.failed) = (vec![], vec![], None);
+                hook.follow.begin();
                 let e = match hub.handle_with(&user.to_string(), &request, &mut hook) {
-                    Ok(reply) => return Ok(reply),
+                    Ok(reply) => {
+                        hook.follow.saved();
+                        return Ok(reply);
+                    }
                     Err(e) => e,
                 };
                 match (e, hook.failed) {

@@ -291,10 +291,20 @@ impl Workspace {
         E: From<Error> + Send + 'static,
         F: FnOnce(&Connection) -> Result<T, E> + Send + 'static,
     {
+        self.transaction_then(f, || ()).await
+    }
+    /// The same, and `saved` runs once everything is saved, before the next transaction begins.
+    pub async fn transaction_then<T, E, F>(&self, f: F, saved: impl FnOnce() + Send + 'static) -> Result<T, E>
+    where
+        T: Send + 'static,
+        E: From<Error> + Send + 'static,
+        F: FnOnce(&Connection) -> Result<T, E> + Send + 'static,
+    {
         self.with_hub(move |hub| {
             let tx = hub.conn().unchecked_transaction().map_err(Error::internal)?;
             let result = f(&tx)?;
             tx.commit().map_err(Error::internal)?;
+            saved();
             Ok(result)
         })
         .await

@@ -6,7 +6,7 @@ use tokio::sync::mpsc;
 use tracing::Instrument;
 use twodb_sdk::{
     ApiKeyId, CallError, Error, Id, Method, Manifest, MethodInfo, Only, Pieces, Principal, Scope, SpaceId, Spaces, StreamMethod, TraceId, UserId, WorkspaceId,
-    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, HttpHandler, Origin, OutEvent, OutJob, RawFiles, RawTx, Storage, Work, open},
+    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, HttpHandler, Origin, OutEvent, OutJob, RawFiles, RawTx, Storage, Untold, Work, open},
     FileId, HttpReply, HttpRequest, ImageSize, SearchInfo, TableInfo, UploadLink,
 };
 use crate::work::{JobEntry, Running, WorkerEntry};
@@ -61,6 +61,7 @@ pub struct Kernel {
     pub(crate) storage: Option<Arc<dyn Storage>>,
     pub(crate) file_limits: FileLimits,
     pub(crate) time_limit: Duration,
+    pub(crate) live: twodb_sdk::live::Live,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -317,7 +318,13 @@ impl Kernel {
     }
 
     pub(crate) fn context(&self, caller: Principal, scope: Scope) -> Context {
-        Context { host: Arc::new(self.clone()), caller, scope, ignore_spaces: false, about: None, origin: Origin::Other, admin_method: false, out: None, depth: 0 }
+        Context { host: Arc::new(self.clone()), caller, scope, ignore_spaces: false, about: None, origin: Origin::Other, admin_method: false, out: None, news: Default::default(), depth: 0 }
+    }
+}
+
+fn tell(live: &twodb_sdk::live::Live, workspace: WorkspaceId, news: &Untold) {
+    for n in std::mem::take(&mut *news.lock().unwrap_or_else(|e| e.into_inner())) {
+        live.tell(workspace, &n);
     }
 }
 
@@ -342,6 +349,12 @@ impl Follow for Plugins {
     }
     fn changed(&mut self, db: &Connection, t: &TableInfo, old: Option<Vec<twodb_sdk::Value>>, new: Option<Vec<twodb_sdk::Value>>) -> Result<(), Error> {
         self.run(t, || RawTx::new(db, self.context.clone()).changed(t, old.as_ref(), new.as_ref()))
+    }
+    fn begin(&mut self) {
+        self.context.news.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+    fn saved(&mut self) {
+        tell(&self.kernel.live, self.context.scope.workspace, &self.context.news);
     }
 }
 
@@ -369,9 +382,10 @@ impl Host for Kernel {
         work.boxed()
     }
 
-    fn transaction(&self, workspace: WorkspaceId, work: Work) -> BoxFuture<'static, Result<(), Error>> {
-        let workspace = self.workspaces.get(workspace);
-        async move { workspace?.transaction(move |c| if work(c) { Ok(()) } else { Err(Error::new("undone", "The change was undone.")) }).await }.boxed()
+    fn transaction(&self, workspace: WorkspaceId, work: Work, news: Untold) -> BoxFuture<'static, Result<(), Error>> {
+        let (to, live) = (self.workspaces.get(workspace), self.live.clone());
+        let work = move |c: &Connection| if work(c) { Ok(()) } else { Err(Error::new("undone", "The change was undone.")) };
+        async move { to?.transaction_then(work, move || tell(&live, workspace, &news)).await }.boxed()
     }
 
     fn shared(&self, work: Work) -> BoxFuture<'static, Result<(), Error>> {
@@ -379,6 +393,9 @@ impl Host for Kernel {
         async move { all.shared(move |c| if work(c) { Ok(()) } else { Err(Error::new("undone", "The change was undone.")) }).await }.boxed()
     }
 
+    fn live(&self) -> &twodb_sdk::live::Live {
+        &self.live
+    }
     fn http(&self) -> twodb_http::Http {
         self.client.clone()
     }

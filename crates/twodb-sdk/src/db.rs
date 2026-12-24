@@ -83,14 +83,15 @@ where
     F: FnOnce(&RawTx) -> Result<T, E> + Send + 'static,
 {
     let result = Arc::new(Mutex::new(None));
-    let (to, own) = (result.clone(), context.clone());
+    let news = crate::runtime::Untold::default();
+    let (to, own) = (result.clone(), Context { news: news.clone(), ..context.clone() });
     let work = Box::new(move |c: &Connection| {
         let r = f(&RawTx { db: c, context: own, unfiltered });
         let save = r.is_ok();
         *to.lock().expect("not used elsewhere") = Some(r);
         save
     });
-    let saved = context.host.transaction(context.scope.workspace, work).await;
+    let saved = context.host.transaction(context.scope.workspace, work, news).await;
     let result = result.lock().expect("not used elsewhere").take();
     match (result, saved) {
         (Some(Err(e)), _) => Err(e),

@@ -72,6 +72,7 @@ The names are fixed and checked, but the features behind them are still being bu
 | Workspace, spaces, trace id | `cx.scope()` |
 | Call a method of this plugin, or of one in `requires` | `cx.call(CreateItem { title }).await?` |
 | Call a method with `stream` | `let mut all = cx.stream(Write { about });`, then `while let Some(piece) = all.next().await { show(piece?); }` |
+| Tell apps that are open what happened | `tx.tell(users, news)`, see [live updates](#live-updates) |
 | Answer one | `r.stream(write)` with `async fn write(cx: Cx<Example>, req: Write, mut out: Out<String>) -> Result<()>`, and `out.send(piece).await?` for each piece |
 | Call a method that takes only one space | `cx.in_spaces(&[space])?.call(..)`. Spaces the user did not select are refused |
 | Write to the log | `debug!`, `info!`, `warn!`, `error!` |
@@ -335,6 +336,36 @@ let url = cx.files().download_link(&receipt, receipt.scan, "receipt.png").await?
 Small versions are made from JPEG, PNG, WebP and GIF when they are first needed. They do not contain where a photo was taken; the original still does.
 
 **Not built yet:** keeping uploads on the device until it is online.
+
+## Live updates
+
+For apps that are open now. Needs the capability `realtime`. `T` is any type of the plugin; nothing is saved.
+
+```rust,ignore
+db.tx(move |tx| {
+    tx.insert(&line)?;
+    tx.tell(readers, News::Changed { chat }); // once it is saved; also possible in `on_change`
+    Ok(())
+}).await?;
+cx.tell(readers, News::Typing { chat }); // now, for what is not saved
+
+// in a method with `stream`
+let mut news = cx.listen::<News>()?;
+loop {
+    match news.next().await {
+        Heard::News(n) => out.send(n).await?,
+        Heard::Missed => out.send(News::LoadAgain).await?,
+    }
+}
+```
+
+- **The plugin says who hears it.** The kernel does not check whether these users may see a row, so name only those who may.
+- **Say what to load again, not what is in it.** If one offline edit of several is refused, its news can come anyway.
+- News of changes that were not saved are dropped. They come even if the caller has stopped waiting.
+- An app that was not listening misses it. So listen first, then read; and after a broken connection read again.
+- Telling never waits. 256 news wait for a slow listener; what comes then is left out, and it gets `Heard::Missed` once.
+- `cx.listening()` gives the users who listen at the moment.
+- It works within one server process, and only within one plugin and workspace.
 
 ## Mistakes the compiler finds
 
