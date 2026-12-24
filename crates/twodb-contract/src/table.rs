@@ -359,8 +359,23 @@ impl<R, T: ColumnValue> Column<R, T> {
     pub fn ge(self, v: impl Into<T>) -> Filter<R> {
         self.compare(">=", v)
     }
+    /// Any number of values.
     pub fn is_in(self, all: impl IntoIterator<Item = T>) -> Filter<R> {
         let values: Vec<_> = all.into_iter().map(|v| v.to_value()).collect();
+        // SQLite takes only 32,766 values one by one.
+        if values.len() > 1000 {
+            let one = |v: &Value| match v {
+                Value::Null => Some(serde_json::Value::Null),
+                Value::Integer(n) => Some((*n).into()),
+                Value::Real(n) => Some((*n).into()),
+                Value::Text(s) => Some(s.clone().into()),
+                Value::Blob(_) => None,
+            };
+            if let Some(list) = values.iter().map(one).collect::<Option<Vec<_>>>() {
+                let list = Value::Text(serde_json::Value::from(list).to_string());
+                return Filter { sql: format!("r.{} IN (SELECT value FROM json_each(?))", self.name), values: vec![list], row: PhantomData };
+            }
+        }
         Filter { sql: format!("r.{} IN ({})", self.name, vec!["?"; values.len()].join(",")), values, row: PhantomData }
     }
 

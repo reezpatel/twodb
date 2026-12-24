@@ -87,11 +87,10 @@ pub struct FieldOptionRow {
     pub place: String,
 }
 
-#[table(sync, visible = "workspace")]
+#[table(sync, visible = "workspace", index = "board_id, number", index = "board_id, place", index = "board_id, archived, closed_at, due_on")]
 pub struct TicketRow {
     pub id: Id<TicketRow>,
     /// Changed only by `tacktick.ticket.to_board`.
-    #[index]
     pub board_id: Id<BoardRow>,
     /// 42 in `TT-42`. Server: a ticket made offline has none until it is synced.
     pub number: Option<i64>,
@@ -136,6 +135,7 @@ pub struct TicketLabelRow {
     #[id]
     pub ticket_id: Id<TicketRow>,
     #[id]
+    #[index]
     pub label_id: Id<LabelRow>,
 }
 
@@ -144,6 +144,7 @@ pub struct TicketFieldRow {
     #[id]
     pub ticket_id: Id<TicketRow>,
     #[id]
+    #[index]
     pub field_id: Id<FieldRow>,
     pub value: Json<Option<FieldValue>>,
 }
@@ -154,6 +155,7 @@ pub struct TicketLinkRow {
     #[id]
     pub ticket_id: Id<TicketRow>,
     #[id]
+    #[index]
     pub other_id: Id<TicketRow>,
     /// blocks, relates, duplicates
     #[id]
@@ -221,10 +223,9 @@ pub struct CommentRow {
 }
 
 /// What happened to a ticket. Only the server writes it. Apps keep the last 90 days.
-#[table(sync, visible = "workspace", window = "at, 90 days")]
+#[table(sync, visible = "workspace", window = "at, 90 days", index = "ticket_id, at")]
 pub struct ActivityRow {
     pub id: Id<ActivityRow>,
-    #[index]
     pub ticket_id: Id<TicketRow>,
     pub user_id: Option<UserId>,
     pub automatic: bool,
@@ -272,6 +273,7 @@ pub struct NoticeRow {
     pub owner_id: UserId,
     /// assigned, mentioned, commented, closed, due, habit
     pub kind: String,
+    #[index]
     pub ticket_id: Option<Id<TicketRow>>,
     pub habit_id: Option<Id<HabitRow>>,
     pub by_user: Option<UserId>,

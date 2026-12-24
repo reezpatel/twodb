@@ -34,6 +34,7 @@ pub struct Builder<H> {
     time_limit: Duration,
     keys: Keys,
     storage: Option<Arc<dyn Storage>>,
+    without_files: Vec<&'static str>,
     file_limits: FileLimits,
     private_hosts: Vec<String>,
     time_zone: String,
@@ -69,6 +70,7 @@ impl<H> Builder<H> {
             time_limit: Duration::from_secs(60),
             keys: Keys::default(),
             storage: None,
+            without_files: vec![],
             file_limits: FileLimits { one_file: 2 << 30, workspace: None },
             private_hosts: vec![],
             time_zone: "UTC".into(),
@@ -151,6 +153,13 @@ impl<H> Builder<H> {
         (self, less)
     }
 
+    /// Lets this plugin run without a [storage](Self::files), although it uses `blob`: everything works except files, which
+    /// give `file.no_storage`.
+    pub fn files_are_optional(mut self, id: &'static str) -> Self {
+        self.without_files.push(id);
+        self
+    }
+
     /// What each plugin offers, e.g. to write types for other languages.
     pub fn contracts(&self) -> Vec<ContractDescription> {
         self.plugins.iter().map(|p| ContractDescription { id: p.manifest.id, methods: p.methods, tables: p.synced }).collect()
@@ -179,7 +188,7 @@ impl<H> Builder<H> {
             if p.manifest.capabilities.contains(&"kv.server") && self.keys.current.is_none() {
                 problems.push(format!("{id} uses kv.server, which needs a master key"));
             }
-            if p.manifest.capabilities.contains(&"blob") && self.storage.is_none() {
+            if p.manifest.capabilities.contains(&"blob") && self.storage.is_none() && !self.without_files.contains(&id) {
                 problems.push(format!("{id} uses blob, which needs a file storage"));
             }
             for m in p.methods.iter().filter(|m| !p.offer.handlers.iter().any(|h| h.info.name == m.name)) {

@@ -68,7 +68,7 @@ The names are fixed and checked, but the features behind them are still being bu
 | Need | Use |
 |---|---|
 | The user this is done for | `cx.user()?`, an error if the server started the work by itself |
-| Who made the call | `cx.caller()`: a user, an API key, another plugin, .. |
+| Who made the call | `cx.caller()`, in a transaction, check or `on_change` also `tx.caller()`: a user, an API key, another plugin, .. |
 | Workspace, spaces, trace id | `cx.scope()` |
 | Call a method of this plugin, or of one in `requires` | `cx.call(CreateItem { title }).await?` |
 | Call a method with `stream` | `let mut all = cx.stream(Write { about });`, then `while let Some(piece) = all.next().await { show(piece?); }` |
@@ -328,6 +328,7 @@ let url = cx.files().download_link(&receipt, receipt.scan, "receipt.png").await?
 | `file.not_uploaded` | It has not arrived, or had another size. Ask for a new link |
 | `file.already_uploaded` | Use a new `FileId` |
 | `file.too_large` | More than 2 GB, or the server's own limit |
+| `file.no_storage` | The server has no storage for files |
 | `file.not_an_image` | There is no small version |
 | `storage_full` | The workspace has no room left. Everything else keeps working |
 

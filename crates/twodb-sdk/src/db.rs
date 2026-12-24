@@ -1,7 +1,7 @@
 //! Reads and writes the plugin's tables. Who may see and change a row is decided here, by the
 //! table's `visible` setting.
 use crate::{
-    Error, Filter, Has, PluginInfo, Query, Result, Row, SpaceId, TableInfo, UserId, Value, Visible, capability,
+    Error, Filter, Has, PluginInfo, Principal, Query, Result, Row, SpaceId, TableInfo, UserId, Value, Visible, capability,
     kv::{TxEncryptedKv, TxKv},
     runtime::Context,
 };
@@ -138,6 +138,11 @@ impl<'a, P: PluginInfo> Tx<'a, P> {
     /// The user this is done for.
     pub fn user(&self) -> Result<UserId> {
         self.raw.user()
+    }
+    /// Who made the call, as [`Cx::caller`](crate::Cx::caller). An app that was offline counts as its user. In a check or
+    /// `on_change`, it tells a person from a script.
+    pub fn caller(&self) -> &Principal {
+        &self.raw.context.caller
     }
     /// Everybody in the workspace, those who joined first at the top. Users who were disabled are still members.
     pub fn members(&self) -> Result<Vec<Member>> {

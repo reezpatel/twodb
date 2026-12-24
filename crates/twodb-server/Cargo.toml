@@ -16,6 +16,7 @@ futures-util = { workspace = true, features = ["sink"] }
 rust-embed = "8.9"
 schemars.workspace = true
 serde_json.workspace = true
+tacktick.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-stream = "0.1"
 tracing.workspace = true

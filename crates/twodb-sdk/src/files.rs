@@ -107,7 +107,7 @@ impl RawFiles {
         RawFiles { context, unfiltered: false }
     }
     fn storage(&self) -> Result<Arc<dyn Storage>> {
-        self.context.host.storage().ok_or_else(|| Error::internal("there is no file storage"))
+        self.context.host.storage().ok_or_else(|| Error::new("file.no_storage", "This server has no storage for files."))
     }
     fn key(&self, t: &TableInfo, id: FileId) -> String {
         storage_key(self.context.scope.workspace, t.plugin, id)

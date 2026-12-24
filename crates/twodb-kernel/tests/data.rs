@@ -199,6 +199,15 @@ async fn queries() {
         assert_eq!(get(q().filter(NoteRow::COLOR.ne(Some("red".to_string())))).await, "b c d");
         assert_eq!(get(q().filter(NoteRow::TITLE.is_in(["a".to_string(), "d".into()]))).await, "a d");
         assert_eq!(get(q().filter(NoteRow::TITLE.is_in([]))).await, "");
+        // More than SQLite takes one by one.
+        let many = |also: &str| (0..40_000).map(|n| format!("x{n}\"'")).chain([also.to_string()]).collect::<Vec<_>>();
+        assert_eq!(get(q().filter(NoteRow::TITLE.is_in(many("d"))).filter(NoteRow::TITLE.is_in(many("d")))).await, "d");
+        assert_eq!(get(q().filter(NoteRow::TITLE.is_in(many("nothing")))).await, "");
+        assert_eq!(get(q().filter(NoteRow::VIEWS.is_in(1000..3000))).await, "");
+        let all = cx.db().all(q()).await.unwrap();
+        assert_eq!(cx.db().all(q().filter(NoteRow::VIEWS.is_in(-1000..3000))).await.unwrap(), all);
+        let caller = cx.caller().clone();
+        assert!(cx.db().tx(move |tx| Ok::<_, Error>(*tx.caller() == caller)).await.unwrap());
         assert_eq!(get(q().order(NoteRow::TITLE.asc()).limit(2).skip(1)).await, "b c");
         assert_eq!(get(q().order(NoteRow::TITLE.asc()).skip(3)).await, "d");
         assert_eq!(db.count(q().filter(NoteRow::VIEWS.eq(2)).limit(1)).await, Ok(2));

@@ -347,6 +347,9 @@ fn a_storage_is_needed() {
     assert_eq!(e.0, ["shop uses blob, which needs a file storage"]);
     let (k, less) = Kernel::server().plugin::<Shop>().leave_out_without_files("shop");
     assert!(less && k.start(tempfile::tempdir().unwrap().path()).unwrap().plugins().is_empty());
+    let without = tempfile::tempdir().unwrap();
+    assert_eq!(Kernel::server().plugin::<Shop>().files_are_optional("shop").start(without.path()).unwrap().plugins().len(), 1);
+    assert!(Kernel::server().plugin::<Shop>().files_are_optional("other").start(tempfile::tempdir().unwrap().path()).is_err());
     // Only the one that is named, and only without a storage.
     let (k, less) = Kernel::server().plugin::<Shop>().leave_out_without_files("other");
     assert!(!less && k.start(tempfile::tempdir().unwrap().path()).is_err());

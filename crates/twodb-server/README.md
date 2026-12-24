@@ -32,7 +32,7 @@ Plugins are compiled in. Add the crate to `Cargo.toml`, and the plugin to `plugi
 k.plugin::<TwoRouter>().plugin::<Example>()
 ```
 
-A plugin that keeps files needs a file storage (`TWODB_S3_..`); without one, the server does not start. Only Engage is left out then, and the log says so.
+A plugin that keeps files needs a file storage (`TWODB_S3_..`); without one, the server does not start. Only Engage is left out then, and the log says so. Tacktick runs without one, but files cannot be added to tickets.
 
 ## Addresses
 

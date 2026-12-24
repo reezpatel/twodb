@@ -1,0 +1,7 @@
+id = "tacktick"
+version = "0.1.0"
+hosts = ["server"]
+capabilities = ["blob", "bus", "db", "queue", "scheduler"]
+
+[scope]
+spaces = "multi"

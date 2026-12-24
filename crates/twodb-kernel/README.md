@@ -21,7 +21,7 @@ The kernel refuses to start, and lists everything that is wrong, if
 - a table needs another one that is not registered, or a member table is not described correctly,
 - a search uses a table that other people may see, or one that is not registered,
 - a plugin uses `kv.encrypted` or `kv.server` and there is no master key,
-- a plugin uses `blob` and there is no storage for files,
+- a plugin uses `blob` and there is no storage for files, unless `files_are_optional` names it,
 - another server already uses the folder.
 
 ## Ways in

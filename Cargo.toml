@@ -26,6 +26,7 @@ engage = { path = "plugins/engage/server" }
 engage-core = { path = "plugins/engage/core" }
 tacktick-api = { path = "contracts/tacktick-api" }
 tacktick-core = { path = "plugins/tacktick/core" }
+tacktick = { path = "plugins/tacktick/server" }
 tworouter = { path = "plugins/tworouter/server" }
 tworouter-api = { path = "contracts/tworouter-api" }
 tworouter-core = { path = "plugins/tworouter/core" }

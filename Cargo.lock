@@ -4430,6 +4430,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "tacktick"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "serde",
+ "serde_json",
+ "tacktick-api",
+ "tacktick-core",
+ "tokio",
+ "twodb-contract",
+ "twodb-kernel",
+ "twodb-sdk",
+ "twodb-sdk-test",
+]
+
+[[package]]
 name = "tacktick-api"
 version = "0.1.0"
 dependencies = [
@@ -5048,6 +5065,7 @@ dependencies = [
  "schemars 1.2.3",
  "serde_json",
  "sha2 0.10.9",
+ "tacktick",
  "tempfile",
  "tokio",
  "tokio-rustls",
