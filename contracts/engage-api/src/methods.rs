@@ -378,7 +378,16 @@ impl Returns for SaveLine { type Output = (); type Error = Error; }
 pub struct GetGoogle {}
 impl Returns for GetGoogle { type Output = GoogleSetup; type Error = Error; }
 #[data]
-pub struct GoogleSetup { pub client_id: Option<String>, pub has_secret: bool, /** To enter at Google */ pub back: String }
+pub struct GoogleSetup {
+    /// The one for signing in to this server. It is used if there is no other.
+    pub server_client: Option<String>,
+    /// Only for Engage.
+    pub client_id: Option<String>,
+    pub has_secret: bool,
+    /// To enter at Google.
+    pub back: String,
+}
+/// Without a client id, the one of the server is used again.
 #[method("engage.server.save_google", public, only = "super_admin", spaces = "none")]
 pub struct SaveGoogle { pub client_id: String, pub secret: Option<String> }
 impl Returns for SaveGoogle { type Output = (); type Error = Error; }

@@ -31,12 +31,21 @@ impl Providers for Standard {}
 struct Config {
     providers: Arc<dyn Providers>,
     public_url: String,
+    /// With which people sign in to this server.
+    google: Option<GoogleKeys>,
 }
-static CONFIG: LazyLock<RwLock<Config>> = LazyLock::new(|| RwLock::new(Config { providers: Arc::new(Standard), public_url: "http://localhost:4000".into() }));
+static CONFIG: LazyLock<RwLock<Config>> = LazyLock::new(|| RwLock::new(Config { providers: Arc::new(Standard), public_url: "http://localhost:4000".into(), google: None }));
 
-/// The address of this server, for the way back from Google.
-pub fn configure(public_url: &str) {
-    CONFIG.write().unwrap_or_else(|e| e.into_inner()).public_url = public_url.trim_end_matches('/').into();
+/// The address of this server, for the way back from Google. And id and secret of the client at Google with which people
+/// sign in to the server: Gmail uses it too, unless a super admin enters another one.
+pub fn configure(public_url: &str, google: Option<(String, String)>) {
+    let mut config = CONFIG.write().unwrap_or_else(|e| e.into_inner());
+    config.public_url = public_url.trim_end_matches('/').into();
+    config.google = google.map(|(client_id, secret)| {
+        // The same after a restart, another one if something changed.
+        let version = Id::derived("engage.google", &format!("{client_id}\n{secret}"));
+        GoogleKeys { client_id, secret, version }
+    });
 }
 /// Only for tests: other providers than the real ones, for all servers of this process.
 pub fn use_providers(p: impl Providers + 'static) {
@@ -58,8 +67,15 @@ pub(crate) struct GoogleKeys {
     /// Another one after each change.
     pub version: Id<GoogleKeys>,
 }
-pub(crate) async fn google_keys(cx: &Cx) -> Result<Option<GoogleKeys>> {
+/// Those a super admin has entered for Engage alone.
+pub(crate) async fn own_google_keys(cx: &Cx) -> Result<Option<GoogleKeys>> {
     Ok(cx.server_encrypted_kv().get::<GoogleKeys>("google").await?.map(Secret::into_revealed))
+}
+pub(crate) fn server_google_keys() -> Option<GoogleKeys> {
+    CONFIG.read().unwrap_or_else(|e| e.into_inner()).google.clone()
+}
+pub(crate) async fn google_keys(cx: &Cx) -> Result<Option<GoogleKeys>> {
+    Ok(own_google_keys(cx).await?.or_else(server_google_keys))
 }
 pub(crate) async fn google_setup(cx: &Cx) -> Result<(Setup, Id<GoogleKeys>)> {
     let keys = google_keys(cx).await?.ok_or_else(|| error("engage.not_set_up", "The super admin has to register this server at Google first."))?;

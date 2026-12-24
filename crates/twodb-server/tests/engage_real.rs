@@ -70,6 +70,7 @@ async fn from_an_account_to_an_answer() {
     let (_storage, files) = storage(&rustfs, &url).await;
     let more = [
         ("TWODB_S3_ENDPOINT", &*files), ("TWODB_S3_BUCKET", "files"), ("TWODB_S3_ACCESS_KEY", "test-access"), ("TWODB_S3_SECRET_KEY", "test-secret-key"), ("TWODB_PRIVATE_HOSTS", "127.0.0.1"),
+        ("GOOGLE_CLIENT_ID", "of-the-server"), ("GOOGLE_CLIENT_SECRET", "server-secret"),
     ];
     let server = Server::new(common::settings(folder.path(), port, &more), twodb_server::plugins).await.unwrap_or_else(|e| panic!("{e:?}"));
     let (s, code) = (server.clone(), server.identity().setup_code().await.unwrap().unwrap());

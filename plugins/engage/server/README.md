@@ -9,7 +9,7 @@ The plugin on the server: mail of Gmail and of mail servers (IMAP), for the webs
 | For | Needed |
 |---|---|
 | Files, and the originals of mails | S3. Its bucket allows the website: `GET` and `PUT` from the address of the server, with the headers `content-type` and `if-none-match` |
-| Gmail | A super admin enters client id and secret of Google in the settings of Engage. The page there shows the address that has to be registered at Google |
+| Gmail | The client at Google with which people sign in to the server (`GOOGLE_CLIENT_ID`), or another one that a super admin enters in the settings of Engage. The page there shows the address that has to be registered at Google |
 | A mail server in the own network, e.g. Proton Bridge | Its host in `TWODB_PRIVATE_HOSTS`. Only then may it have a certificate of its own: the one it shows when the account is added is remembered, and no other is accepted later |
 
 ## Parts

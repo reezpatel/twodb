@@ -1,5 +1,5 @@
 //! Accounts: signing in, settings, removing. And what the menus need.
-use crate::{Cx, DAY, Engage, MINUTE, calendar, contacts, error, failed, invalid, is_address, my_account, not_found, now, ours, plain, providers::{self, GoogleKeys, Keys, Way, google_keys, google_setup, place, read_keys}, sms, tables::CursorRow, threads, told};
+use crate::{Cx, DAY, Engage, MINUTE, calendar, contacts, error, failed, invalid, is_address, my_account, not_found, now, ours, plain, providers::{self, GoogleKeys, Keys, Way, google_keys, google_setup, own_google_keys, place, read_keys}, sms, tables::CursorRow, threads, told};
 use engage_api::{Security, *};
 use engage_core::provider::{ProviderError, google::{Scope, Started}, imap::{self, CheckFailed, ImapAccount, Server}};
 use serde::{Deserialize, Serialize};
@@ -135,11 +135,12 @@ async fn finish(cx: Cx, r: FinishAccount) -> Result<AccountRow> {
 }
 
 async fn google(cx: Cx, _: GetGoogle) -> Result<GoogleSetup> {
-    let keys = google_keys(&cx).await?;
-    Ok(GoogleSetup { has_secret: keys.as_ref().is_some_and(|k| !k.secret.is_empty()), client_id: keys.map(|k| k.client_id), back: providers::back() })
+    let keys = own_google_keys(&cx).await?;
+    let server_client = providers::server_google_keys().map(|k| k.client_id);
+    Ok(GoogleSetup { server_client, has_secret: keys.as_ref().is_some_and(|k| !k.secret.is_empty()), client_id: keys.map(|k| k.client_id), back: providers::back() })
 }
 async fn save_google(cx: Cx, r: SaveGoogle) -> Result<()> {
-    let old = google_keys(&cx).await?;
+    let old = own_google_keys(&cx).await?;
     let client_id = r.client_id.trim().to_string();
     let given = r.secret.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     if client_id.is_empty() {

@@ -15,6 +15,34 @@ await browser(async (b) => {
   };
   await t.signUp();
 
+  // Gmail uses the client with which people sign in to the server, unless there is another one.
+  const client = async () => {
+    await open("/engage/settings/accounts");
+    await press("Add");
+    await until("Gmail", `${find} !!named("button", "Gmail")`);
+    // Not to the real Google: only the address is of interest.
+    await cdp("Network.setBlockedURLs", { urls: ["*accounts.google.com*"] });
+    await run(`(() => { const send = window.fetch; window.fetch = async (...a) => { const r = await send(...a); const text = await r.clone().text(); window.asked = text.match(/client_id=([\\w-]+)/)?.[1] ?? window.asked; return window.asked ? new Promise(() => {}) : r; }; })()`);
+    await press("Gmail");
+    await until("the address", "!!window.asked");
+    return run("window.asked");
+  };
+  same("the client of the server", await client(), "of-the-server");
+  await open("/engage/settings/server");
+  await see("the same Google client as for signing in");
+  await picture("shared-client");
+  same("no secret in the page", await run(`document.documentElement.outerHTML.includes("server-secret")`), false);
+  await press("Use another client for Engage");
+  await type("Client ID", "only-engage");
+  await type("Client secret", "x");
+  await press("Save");
+  await see("It is set up.");
+  same("the other client", await client(), "only-engage");
+  await open("/engage/settings/server");
+  await press("Use the one of the server");
+  await see("the same Google client as for signing in");
+  same("the client of the server again", await client(), "of-the-server");
+
   // The account: first with a wrong password.
   await open("/engage/settings/accounts");
   await press("Add");

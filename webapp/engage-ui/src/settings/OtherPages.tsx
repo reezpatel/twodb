@@ -1,4 +1,4 @@
-import { Alert, Button, ColorDot, ColorPicker, CopyField, Field, FormDialog, IconButton, Input, PageHeader, Row, Rows, Section, Select, Stack, Text } from "@twodb/blocks";
+import { Alert, Button, ColorDot, ColorPicker, CopyField, Disclosure, Field, FormDialog, IconButton, Input, PageHeader, Row, Rows, Section, Select, Stack, Text } from "@twodb/blocks";
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import type { GoogleSetup, PreferenceRow, SmsLineRow } from "../api/engage.ts";
@@ -130,31 +130,44 @@ function Google({ of: s }: { of: GoogleSetup }) {
   const { host } = useEngage();
   const [id, setId] = useState(s.client_id ?? "");
   const [secret, setSecret] = useState("");
-  const save = useAction(() => host.call("engage.server.save_google", { client_id: id.trim(), secret: secret.trim() || null }), ["server"], () => setSecret(""));
-  return (
-    <Section title="Registration at Google" description={s.client_id && s.has_secret ? "It is set up." : "It is not set up yet."}>
-      <CopyField label="Enter this at Google as the redirect address" value={s.back} />
-      <Stack
-        as="form"
-        gap="md"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save.mutate();
-        }}
-      >
-        <Field label="Client ID">
-          <Input value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" font="mono" />
-        </Field>
-        <Field label="Client secret" hint={s.has_secret ? "There is one. Leave it empty to keep it." : undefined}>
-          <Input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" />
-        </Field>
-        {save.error ? <Alert tone="danger">{messageOf(save.error)}</Alert> : save.isSuccess ? <Alert tone="success">Saved.</Alert> : null}
-        <Stack direction="row">
-          <Button type="submit" loading={save.isPending} disabled={!id.trim() || (!secret.trim() && !s.has_secret)}>
-            Save
+  const save = useAction((client: { client_id: string; secret: string | null }) => host.call("engage.server.save_google", client), ["server"], (_, client) => {
+    setId(client.client_id);
+    setSecret("");
+  });
+  const form = (
+    <Stack
+      as="form"
+      gap="md"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate({ client_id: id.trim(), secret: secret.trim() || null });
+      }}
+    >
+      <Field label="Client ID">
+        <Input value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" font="mono" />
+      </Field>
+      <Field label="Client secret" hint={s.has_secret ? "There is one. Leave it empty to keep it." : undefined}>
+        <Input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" />
+      </Field>
+      <Stack direction="row" gap="sm">
+        <Button type="submit" loading={save.isPending} disabled={!id.trim() || (!secret.trim() && !s.has_secret)}>
+          Save
+        </Button>
+        {s.client_id && s.server_client ? (
+          <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate({ client_id: "", secret: null })}>
+            Use the one of the server
           </Button>
-        </Stack>
+        ) : null}
       </Stack>
+    </Stack>
+  );
+  const shared = !s.client_id && !!s.server_client;
+  return (
+    <Section title="Registration at Google" description={shared ? "It is set up, with the same Google client as for signing in to TwoDB." : s.client_id && s.has_secret ? "It is set up." : "It is not set up yet."}>
+      <CopyField label="Enter this at Google as another redirect address of the client" value={s.back} />
+      <Text variant="caption">The Gmail API has to be enabled in the same project at Google.</Text>
+      {shared ? <Disclosure label="Use another client for Engage">{form}</Disclosure> : form}
+      {save.error ? <Alert tone="danger">{messageOf(save.error)}</Alert> : save.isSuccess ? <Alert tone="success">Saved.</Alert> : null}
     </Section>
   );
 }

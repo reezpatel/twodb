@@ -98,7 +98,7 @@ export interface Methods {
   "engage.sms.save_line": { params: SaveLine; result: null; error: never };
   /** Never gives back the secret. Only for super admins, with a session. */
   "engage.server.google": { params: GetGoogle; result: GoogleSetup; error: never };
-  /** Only for super admins, with a session. */
+  /** Without a client id, the one of the server is used again. Only for super admins, with a session. */
   "engage.server.save_google": { params: SaveGoogle; result: null; error: never };
 }
 
@@ -599,10 +599,13 @@ export type GetThread = {
 };
 
 export type GoogleSetup = {
-  /** To enter at Google */
+  /** To enter at Google. */
   back: string;
+  /** Only for Engage. */
   client_id: string | null;
   has_secret: boolean;
+  /** The one for signing in to this server. It is used if there is no other. */
+  server_client: string | null;
 };
 
 export type Guest = {
@@ -924,6 +927,7 @@ export type SaveEvent = {
   which: Which;
 };
 
+/** Without a client id, the one of the server is used again. */
 export type SaveGoogle = {
   client_id: string;
   secret?: string | null;

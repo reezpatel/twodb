@@ -405,7 +405,7 @@ fn settings(r: &mut Registrar<Engage>) {
     });
     r.method(async |cx: Cx<Engage>, _: GetGoogle| {
         let w = open(&cx)?;
-        Ok(GoogleSetup { client_id: w.google.clone(), has_secret: w.google.is_some(), back: "https://twodb.example.com/engage/connected".into() })
+        Ok(GoogleSetup { server_client: None, client_id: w.google.clone(), has_secret: w.google.is_some(), back: "https://twodb.example.com/engage/connected".into() })
     });
     r.method(async |cx: Cx<Engage>, q: SaveGoogle| {
         open(&cx)?.google = Some(q.client_id);
