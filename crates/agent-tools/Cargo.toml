@@ -1,0 +1,31 @@
+[package]
+name = "agent-tools"
+description = "Tools of an AI agent for files, search, commands and web pages. Never part of the server"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+agent-core.workspace = true
+async-trait = "0.1"
+base64 = "0.22"
+encoding_rs = "0.8"
+globset = "0.4"
+grep-matcher = "0.1"
+grep-regex = "0.1"
+grep-searcher = "0.1"
+htmd = "0.8"
+ignore = "0.4"
+infer = "0.22"
+reqwest = { workspace = true, features = ["rustls", "stream"] }
+rustix = { version = "1", features = ["event", "fs", "process"] }
+serde.workspace = true
+serde_json.workspace = true
+similar = "3"
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
+tokio-util = "0.7"
+twodb-http.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread"] }
