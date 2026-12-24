@@ -1,4 +1,4 @@
-error: plugin manifest: unknown capability "databse"; known are: blob, blob.bucket, bus, db, domains, fs.mount, fs.workdir, http.api, http.fetch, http.inbound, http.public, kv, kv.encrypted, kv.server, push, queue, realtime, rtc, sandbox.worker, scheduler, workers
+error: plugin manifest: unknown capability "databse"; known are: blob, blob.bucket, bus, db, domains, fs.mount, fs.workdir, http.api, http.fetch, http.inbound, http.public, kv, kv.encrypted, kv.server, net.connect, push, queue, realtime, rtc, sandbox.worker, scheduler, workers
  --> tests/wrong/unknown_capability.rs:1:37
   |
 1 | twodb_sdk::plugin!(Second, inline = "id = 'second'\nversion = '0.1.0'\ncapabilities = ['databse']\nscope.spaces = 'none'");

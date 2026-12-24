@@ -1,7 +1,7 @@
 //! Jobs, events, schedules and workers.
 use crate::{
     ContractError, Cx, Db, Error, Event, Has, Job, Planned, Plugin, PluginInfo, Registrar, Requires, Result, Row, Tx, UserId, capability,
-    db::one,
+    db::{is_member, one},
     runtime::{Context, JobError, JobHandler, JobKind, OutEvent, OutJob, When, WorkerHandler},
 };
 use rusqlite::params_from_iter;
@@ -79,7 +79,7 @@ impl<P: PluginInfo> Cx<P> {
         Db::<P>::new(self.context.clone())
             .tx(move |tx| {
                 let db = tx.raw.db;
-                if one(db, "SELECT 1 FROM kernel__member WHERE user = ?1", [user.to_string()], |_| Ok(()))?.is_none() {
+                if !is_member(db, user)? {
                     return Ok(false);
                 }
                 let Some(about) = about else { return Ok(true) };

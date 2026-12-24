@@ -1,5 +1,5 @@
 use crate::{
-    CallError, Db, EncryptedKv, Error, Files, Has, Kv, Method, Pieces, PluginInfo, Principal, Requires, Result, Scope, ServerEncryptedKv, ServerKv, StreamMethod, SpaceId, UserId, capability,
+    CallError, Db, EncryptedKv, Member, Error, Files, Has, Kv, Method, Pieces, PluginInfo, Principal, Requires, Result, Scope, ServerEncryptedKv, ServerKv, StreamMethod, SpaceId, UserId, capability,
     runtime::{Context, open},
 };
 use std::marker::PhantomData;
@@ -43,6 +43,12 @@ impl<P: PluginInfo> Cx<P> {
         let mut cx = self.clone();
         cx.context.scope.spaces = spaces.to_vec();
         Ok(cx)
+    }
+
+    /// Everybody in the workspace. In a transaction, use [`Tx::members`](crate::Tx::members) and
+    /// [`Tx::is_member`](crate::Tx::is_member).
+    pub async fn members(&self) -> Result<Vec<Member>> {
+        Db::<P>::new(self.context.clone()).tx(|tx| tx.members()).await
     }
 
     /// The tables of this plugin.
@@ -99,6 +105,15 @@ impl<P: PluginInfo> Cx<P> {
         P: Has<capability::HttpFetch>,
     {
         self.context.host.http()
+    }
+
+    /// Connections to other servers that do not speak HTTP, such as mail servers. Addresses in the network of
+    /// this server are refused.
+    pub fn connect(&self) -> twodb_http::Connector
+    where
+        P: Has<capability::NetConnect>,
+    {
+        self.context.host.connect()
     }
 
     /// Calls a method of this plugin, or of one listed in `requires`.

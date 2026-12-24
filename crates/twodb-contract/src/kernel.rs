@@ -1,7 +1,7 @@
 //! Events of the kernel. Every plugin may react to them; they have no user.
 use crate::{SpaceId, UserId, contract, event};
 
-contract!("kernel", events = [SpaceCreated, SpaceRenamed, SpaceDeleting, SpaceDeleted, MemberRemoved]);
+contract!("kernel", events = [SpaceCreated, SpaceRenamed, SpaceDeleting, SpaceDeleted, MemberAdded, MemberRemoved]);
 
 #[event("kernel.space.created")]
 pub struct SpaceCreated {
@@ -21,6 +21,11 @@ pub struct SpaceDeleting {
 #[event("kernel.space.deleted")]
 pub struct SpaceDeleted {
     pub space: SpaceId,
+}
+/// Somebody became a member: with an invite, added by the owner, or by creating the workspace.
+#[event("kernel.member.added")]
+pub struct MemberAdded {
+    pub user: UserId,
 }
 /// Somebody left or was removed. Their rows stay.
 #[event("kernel.member.removed")]

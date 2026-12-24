@@ -1,0 +1,40 @@
+Message-ID: <two@mail.gmail.com>
+In-Reply-To: <one@example.org>
+References: <zero@example.org>
+ <one@example.org>
+From: =?UTF-8?B?QsO2cm4gw4VrZQ==?= <ben@example.com>
+To: Asha Rao <asha@example.org>
+Date: Mon, 5 Jan 2026 10:00:00 +0000
+Subject: Re: Lunch on Friday?
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+Yes, gladly =E2=80=93 at one?
+
+On Mon, Jan 5, 2026 at 9:15=E2=80=AFAM Asha Rao <asha@example.org>
+wrote:
+
+> Hi Ben,
+>
+> shall we have lunch on Friday?
+>
+> Asha
+>
+
+--b1
+Content-Type: text/html; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+<div dir=3D"ltr">Yes, gladly =E2=80=93 at one?</div><br><div class=3D"gmail=
+_quote gmail_quote_container"><div dir=3D"ltr" class=3D"gmail_attr">On Mon,=
+ Jan 5, 2026 at 9:15=E2=80=AFAM Asha Rao &lt;<a href=3D"mailto:asha@example=
+.org">asha@example.org</a>&gt; wrote:<br></div><blockquote class=3D"gmail_q=
+uote" style=3D"margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,2=
+04);padding-left:1ex">Hi Ben,<br><br>shall we have lunch on Friday?<br><br>=
+Asha<br></blockquote></div>
+
+--b1--

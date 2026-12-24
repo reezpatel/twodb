@@ -6,6 +6,7 @@ use syn::{Error, Expr, ExprLit, Fields, Ident, ItemStruct, Lit, LitStr, Result, 
 pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     let mut item: ItemStruct = syn::parse2(item)?;
     let (mut sync, mut spaces, mut visible, mut owner, mut window) = (false, false, None, None, None);
+    let mut indexes: Vec<LitStr> = vec![];
     for s in Punctuated::<Expr, Token![,]>::parse_terminated.parse2(settings)? {
         match &s {
             Expr::Path(p) if p.path.is_ident("sync") => sync = true,
@@ -14,6 +15,7 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
                 (Expr::Path(p), Expr::Lit(ExprLit { lit: Lit::Str(v), .. })) if p.path.is_ident("visible") => visible = Some(v.clone()),
                 (Expr::Path(p), Expr::Lit(ExprLit { lit: Lit::Str(v), .. })) if p.path.is_ident("owner") => owner = Some(v.clone()),
                 (Expr::Path(p), Expr::Lit(ExprLit { lit: Lit::Str(v), .. })) if p.path.is_ident("window") => window = Some(v.clone()),
+                (Expr::Path(p), Expr::Lit(ExprLit { lit: Lit::Str(v), .. })) if p.path.is_ident("index") => indexes.push(v.clone()),
                 _ => return Err(Error::new(s.span(), KNOWN)),
             },
             _ => return Err(Error::new(s.span(), KNOWN)),
@@ -97,6 +99,21 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
         }
         None => quote!(None),
     };
+    let mut index_infos: Vec<Vec<String>> = vec![];
+    for i in &indexes {
+        let text = i.value();
+        let of: Vec<_> = text.split(',').map(|c| c.trim().to_string()).collect();
+        for c in &of {
+            column(c, i)?;
+        }
+        if of.len() < 2 {
+            return Err(Error::new(i.span(), "for a single column, write #[index] above it"));
+        }
+        if (1..of.len()).any(|n| of[..n].contains(&of[n])) || index_infos.contains(&of) {
+            return Err(Error::new(i.span(), "this is listed twice"));
+        }
+        index_infos.push(of);
+    }
     let info_of = |other: &Ident| {
         if sync { quote!(::twodb_contract::synced::<#other>()) } else { quote!(<#other as ::twodb_contract::Row>::info) }
     };
@@ -175,6 +192,7 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
                     spaces: #spaces,
                     sync: #sync,
                     window: #window_info,
+                    indexes: &[#(&[#(#index_infos),*]),*],
                     schema: |g| g.subschema_for::<Self>(),
                 }
             }
@@ -193,4 +211,4 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     })
 }
 
-const KNOWN: &str = "unknown setting; known are: sync, spaces, visible = \"..\", owner = \"..\"";
+const KNOWN: &str = "unknown setting; known are: sync, spaces, visible = \"..\", owner = \"..\", window = \"..\", index = \"..\"";

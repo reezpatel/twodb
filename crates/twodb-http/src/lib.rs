@@ -1,5 +1,10 @@
 #![doc = include_str!("../README.md")]
+mod connector;
+
+pub use connector::{Connector, Stream};
 pub use reqwest;
+/// The error of everything here.
+pub use twodb_contract::Error as Problem;
 use reqwest::{
     Client, Method, RequestBuilder, Url,
     dns::{Addrs, Name, Resolve, Resolving},

@@ -1,0 +1,8 @@
+Received: from evil.example by mx.example.com; Mon, 5 Jan 2026 09:15:01 +0000
+Authentication-Results: mx.example.com; spf=fail smtp.mailfrom=x@evil.example; dkim=none; dmarc=fail (p=NONE) header.from=bank.example
+Authentication-Results: mx.example.com; dmarc=pass header.from=bank.example
+Message-ID: <fr@evil.example>
+From: Bank <service@bank.example>
+Subject: Your account
+
+Please sign in.

@@ -1,0 +1,23 @@
+Message-ID: <six@mail.gmail.com>
+From: Ben <ben@example.com>
+To: Mia <mia@icloud.com>
+Subject: Fwd: Tickets
+Content-Type: multipart/alternative; boundary=x
+
+--x
+Content-Type: text/plain; charset=utf-8
+
+For you.
+
+---------- Forwarded message ---------
+From: Shop <shop@example.net>
+Date: Mon, 5 Jan 2026 at 08:00
+Subject: Tickets
+To: Ben <ben@example.com>
+
+Seats 4 and 5.
+--x
+Content-Type: text/html; charset=utf-8
+
+<div dir="ltr">For you.<br><br><div class="gmail_quote"><div dir="ltr" class="gmail_attr">---------- Forwarded message ---------<br>From: <b>Shop</b> &lt;shop@example.net&gt;<br>Date: Mon, 5 Jan 2026 at 08:00<br>Subject: Tickets<br>To: Ben &lt;ben@example.com&gt;<br></div><br>Seats 4 and 5.</div></div>
+--x--

@@ -14,6 +14,7 @@ fn database<P: twodb_sdk::Has<twodb_sdk::capability::Db>>(_: Cx<P>) {}
 fn store<P: twodb_sdk::Has<twodb_sdk::capability::Kv>>(_: Cx<P>) {}
 fn f(cx: Cx<Second>) {
     store(cx.clone());
+    cx.connect();
     database(cx);
 }
 fn main() {

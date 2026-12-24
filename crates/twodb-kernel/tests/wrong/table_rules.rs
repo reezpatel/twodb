@@ -41,4 +41,22 @@ struct LocalRow {
     size: std::time::Duration,
 }
 
+#[table(visible = "server", index = "size, colour")]
+struct NoColumnRow {
+    id: Id<NoColumnRow>,
+    size: i64,
+}
+
+#[table(visible = "server", index = "size")]
+struct SingleRow {
+    id: Id<SingleRow>,
+    size: i64,
+}
+
+#[table(visible = "server", index = "size, id", index = "size,id")]
+struct TwiceRow {
+    id: Id<TwiceRow>,
+    size: i64,
+}
+
 fn main() {}

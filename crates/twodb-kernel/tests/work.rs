@@ -717,3 +717,38 @@ fn what_does_not_fit() {
         assert!(e.starts_with(s), "{e}");
     }
 }
+
+mod greeter_api {
+    twodb_contract::contract!("greeter");
+}
+twodb_sdk::plugin!(Greeter, inline = "id = 'greeter'\nversion = '0.1.0'\ncapabilities = ['bus']\nscope.spaces = 'none'");
+impl Plugin for Greeter {
+    fn register(r: &mut Registrar<Self>) {
+        r.on(async |cx: Cx<Self>, e: MemberAdded| {
+            assert!(cx.user().is_err(), "it has no user");
+            let name = cx.members().await?.into_iter().find(|m| m.user == e.user).map(|m| m.name);
+            note(cx.scope().workspace, format!("welcome {name:?}"));
+            Ok::<_, Error>(())
+        });
+    }
+}
+#[tokio::test]
+async fn new_members() {
+    let t = TestKernel::start(|k| k.plugin::<Greeter>()).await;
+    let w = t.workspace();
+    t.device::<one_api::Contract>("asha").await;
+    t.run_jobs().await;
+    assert_eq!(log(w.id()), ["welcome Some(\"the owner\")", "welcome Some(\"asha\")"]);
+    w.add_member(user("asha"), user("asha")).await.unwrap(); // is in already
+    w.add_member(user("asha"), user("ben")).await.unwrap();
+    w.remove_member(user("ben"), user("ben")).await.unwrap();
+    t.run_jobs().await;
+    assert_eq!(log(w.id()), ["welcome None"], "gone again before the event arrived");
+
+    // The runner hears of it at once, and does not only find it when it looks again.
+    let runner = Runner::start(t.kernel());
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    w.add_member(user("asha"), user("ben")).await.unwrap();
+    until(w.id(), &["welcome Some(\"\")"]).await; // nobody told the server a name
+    runner.stop().await;
+}

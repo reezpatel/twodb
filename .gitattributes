@@ -1,0 +1,2 @@
+# Mails are tests of exactly these bytes.
+*.eml -text

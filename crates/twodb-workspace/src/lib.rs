@@ -2,6 +2,7 @@
 mod files;
 pub mod jobs;
 mod people;
+mod search;
 mod secrets;
 mod shared;
 pub mod sync;

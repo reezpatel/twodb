@@ -1,0 +1,6 @@
+Message-ID: <nc@example.org>
+From: a@example.org
+Subject: x
+Content-Type: text/plain
+
+café “quoted”

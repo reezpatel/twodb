@@ -10,6 +10,24 @@ error: say which column has the user: owner = "user_id"
 9 | #[table(visible = "owner")]
   |                   ^^^^^^^
 
+error: there is no column "colour"
+  --> tests/wrong/table_rules.rs:44:37
+   |
+44 | #[table(visible = "server", index = "size, colour")]
+   |                                     ^^^^^^^^^^^^^^
+
+error: for a single column, write #[index] above it
+  --> tests/wrong/table_rules.rs:50:37
+   |
+50 | #[table(visible = "server", index = "size")]
+   |                                     ^^^^^^
+
+error: this is listed twice
+  --> tests/wrong/table_rules.rs:56:57
+   |
+56 | #[table(visible = "server", index = "size, id", index = "size,id")]
+   |                                                         ^^^^^^^^^
+
 error[E0277]: `std::string::String` cannot be the id of a row
   --> tests/wrong/table_rules.rs:22:9
    |
@@ -45,7 +63,7 @@ help: the trait `Synced` is not implemented for `LocalRow`
    |
 39 | struct LocalRow {
    | ^^^^^^^^^^^^^^^
-   = note: only synced tables belong in `contract!`; register others with r.table::<LocalRow>()
+   = note: only synced tables belong in `contract!` and can have a search; register others with r.table::<LocalRow>()
 help: the trait `Synced` is implemented for `ForgottenRow`
   --> tests/wrong/table_rules.rs:31:1
    |

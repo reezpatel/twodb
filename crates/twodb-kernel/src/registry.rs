@@ -210,6 +210,12 @@ impl<H> Builder<H> {
                 }
             }
             tables.versions.insert(p.manifest.id, (version_number(p.contract_version), version_number(p.offer.minimum_app.unwrap_or_default())));
+            for s in &p.offer.searches {
+                if let Some(t) = std::iter::once(s.table).chain(s.others()).find(|t| !own.iter().any(|o| o.full_name() == t.full_name())) {
+                    problems.push(format!("the search of {} uses {}, which is not registered", s.table.full_name(), t.full_name()));
+                }
+            }
+            tables.searches.extend(p.offer.searches);
             tables.tables.extend(own);
             tables.migrations.push((p.manifest.id, p.offer.migrations));
             let (plugin, ignore_spaces) = (p.manifest.id, p.manifest.spaces == Spaces::None);
@@ -260,8 +266,11 @@ impl<H> Builder<H> {
                 }
             }
         }
+        problems.extend(tables.search_problems());
         let client = twodb_http::Http::new(&self.private_hosts).map_err(|e| problems.push(e.to_string())).ok();
-        let Some(client) = client.filter(|_| problems.is_empty()) else { return Err(StartError(problems)) };
+        let connector = twodb_http::Connector::new(&self.private_hosts).map_err(|e| problems.push(e.to_string())).ok();
+        let (Some(client), Some(connector), true) = (client, connector, problems.is_empty()) else { return Err(StartError(problems)) };
+        let searches = tables.searches.iter().map(|s| (s.table.full_name(), s.clone())).collect();
         let by_name = tables.tables.iter().map(|t| (t.full_name(), *t)).collect();
         let folder = folder.as_ref();
         let workspaces = Workspaces::open(folder, tables, self.keys).map_err(|e| StartError(vec![format!("{}: {e}", folder.display())]))?;
@@ -269,9 +278,11 @@ impl<H> Builder<H> {
             methods: Arc::new(entries),
             http: Arc::new(http),
             client,
+            connector,
             checks: Arc::new(checks),
             changes: Arc::new(changes),
             tables: Arc::new(by_name),
+            searches: Arc::new(searches),
             manifests: manifests.into(),
             plugins: plugins.into(),
             jobs: Arc::new(jobs),

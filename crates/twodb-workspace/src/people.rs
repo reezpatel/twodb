@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 use std::{str::FromStr, time::SystemTime};
 use twodb_contract::{
     Error, Id, Result, SpaceId, UserId, WorkspaceId,
-    kernel::{MemberRemoved, SpaceCreated, SpaceRenamed},
+    kernel::{MemberAdded, MemberRemoved, SpaceCreated, SpaceRenamed},
 };
 
 const LONGEST_NAME: usize = 100;
@@ -42,10 +42,10 @@ fn id<T>(r: &Row, column: usize) -> rusqlite::Result<Id<T>> {
     Id::from_str(&text).map_err(|e| rusqlite::Error::FromSqlConversionFailure(column, Type::Text, Box::new(e)))
 }
 
-fn insert_member(c: &Connection, user: UserId) -> Result<()> {
+fn insert_member(all: &Inner, c: &Connection, w: WorkspaceId, user: UserId) -> Result<()> {
     let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
     c.execute("INSERT INTO kernel__member(user, joined) VALUES(?1, ?2)", params![user.to_string(), now]).map_err(Error::internal)?;
-    Ok(())
+    all.tell(c, w, &MemberAdded { user }, None)
 }
 fn insert_space(all: &Inner, c: &Connection, w: WorkspaceId, name: &str) -> Result<SpaceId> {
     let space = Id::new();
@@ -58,7 +58,7 @@ pub(crate) fn first_rows(all: &Inner, c: &Connection, workspace: WorkspaceId, na
     let tx = c.unchecked_transaction().map_err(Error::internal)?;
     tx.execute("INSERT INTO kernel__workspace(id, name, owner) VALUES(?1, ?2, ?3)", params![workspace.to_string(), name, owner.to_string()])
         .map_err(Error::internal)?;
-    insert_member(&tx, owner)?;
+    insert_member(all, &tx, workspace, owner)?;
     insert_space(all, &tx, workspace, "General")?;
     tx.commit().map_err(Error::internal)
 }
@@ -136,9 +136,10 @@ impl Workspace {
 
     /// Every member may invite others. Nothing happens if the user is a member already.
     pub async fn add_member(&self, by: UserId, user: UserId) -> Result<()> {
+        let w = self.clone();
         self.transaction(move |c| {
             need_member(c, by)?;
-            if is_member(c, user)? { Ok(()) } else { insert_member(c, user) }
+            if is_member(c, user)? { Ok(()) } else { insert_member(&w.all.0, c, w.id(), user) }
         })
         .await
     }

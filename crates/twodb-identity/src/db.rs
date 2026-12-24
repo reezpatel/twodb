@@ -124,7 +124,7 @@ impl Identity {
             time_moved: Default::default(),
         };
         let me = Identity(Arc::new(inner));
-        me.tell_disabled().await.map_err(io::Error::other)?;
+        me.tell_users().await.map_err(io::Error::other)?;
         me.catch_up().await.map_err(|e| io::Error::other(format!("{e} {}", e.detail.as_deref().unwrap_or_default())))?;
         Ok(me)
     }
@@ -164,13 +164,14 @@ impl Identity {
         task.await.map_err(Error::internal)?
     }
 
-    /// So that calls and jobs of disabled users do not run.
-    pub(crate) async fn tell_disabled(&self) -> Result<()> {
+    /// So that calls and jobs of disabled users do not run, and plugins know the names.
+    pub(crate) async fn tell_users(&self) -> Result<()> {
         let workspaces = self.0.workspaces.clone();
         // In the transaction, so that an older list never replaces a newer one.
         self.tx(move |c, _| {
             let users = all(c, "SELECT id FROM user WHERE disabled", [], |r| id(r, 0))?;
             workspaces.set_disabled_users(users.into_iter().collect());
+            workspaces.set_user_names(all(c, "SELECT id, name FROM user", [], |r| Ok((id(r, 0)?, r.get(1)?)))?.into_iter().collect());
             Ok(())
         })
         .await

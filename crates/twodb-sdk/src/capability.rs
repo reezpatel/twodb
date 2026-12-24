@@ -5,5 +5,5 @@ macro_rules! capabilities {
 }
 capabilities! {
     Blob BlobBucket Bus Db Domains FsMount FsWorkdir HttpApi HttpFetch HttpInbound HttpPublic
-    Kv KvEncrypted KvServer Push Queue Realtime Rtc SandboxWorker Scheduler Workers
+    Kv KvEncrypted KvServer NetConnect Push Queue Realtime Rtc SandboxWorker Scheduler Workers
 }

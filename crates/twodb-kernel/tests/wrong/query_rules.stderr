@@ -1,0 +1,147 @@
+error[E0271]: type mismatch resolving `<OtherRow as Row>::Key == Id<ItemRow>`
+  --> tests/wrong/query_rules.rs:32:36
+   |
+32 |         r.search::<ItemRow>().text(OtherRow::TEXT); // it has another id
+   |                               ---- ^^^^^^^^^^^^^^ type mismatch resolving `<OtherRow as Row>::Key == Id<ItemRow>`
+   |                               |
+   |                               required by a bound introduced by this call
+   |
+note: expected this to be `twodb_contract::Id<example_api::ItemRow>`
+  --> tests/wrong/query_rules.rs:14:17
+   |
+14 |         pub id: Id<OtherRow>,
+   |                 ^^^^^^^^^^^^
+   = note: expected struct `Id<example_api::ItemRow>`
+              found struct `Id<example_api::OtherRow>`
+note: required by a bound in `Search::<'_, R>::text`
+  --> $WORKSPACE/crates/twodb-sdk/src/registrar.rs
+   |
+   |     pub fn text<O, T>(self, column: Column<O, T>) -> Self
+   |            ---- required by a bound in this associated function
+   |     where
+   |         O: Synced<Contract = R::Contract, Key = R::Key>,
+   |                                           ^^^^^^^^^^^^ required by this bound in `Search::<'_, R>::text`
+
+error[E0277]: `i64` has no text to search
+  --> tests/wrong/query_rules.rs:33:36
+   |
+33 |         r.search::<ItemRow>().text(ItemRow::MADE_AT);
+   |                               ---- ^^^^^^^^^^^^^^^^ the trait `SearchText` is not implemented for `i64`
+   |                               |
+   |                               required by a bound introduced by this call
+   |
+   = note: possible are String, Option<String>, and Json<..>, of which only the texts inside count
+help: the following other types implement trait `SearchText`
+  --> $WORKSPACE/crates/twodb-contract/src/search.rs
+   |
+   | impl SearchText for String {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::string::String`
+   | impl<T: SearchText> SearchText for Option<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::option::Option<T>`
+...
+   | impl<T> SearchText for Json<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Json<T>`
+note: required by a bound in `Search::<'_, R>::text`
+  --> $WORKSPACE/crates/twodb-sdk/src/registrar.rs
+   |
+   |     pub fn text<O, T>(self, column: Column<O, T>) -> Self
+   |            ---- required by a bound in this associated function
+...
+   |         T: SearchText,
+   |            ^^^^^^^^^^ required by this bound in `Search::<'_, R>::text`
+
+error[E0277]: `LocalRow` has no `sync`
+  --> tests/wrong/query_rules.rs:34:20
+   |
+34 |         r.search::<LocalRow>().text(LocalRow::TEXT);
+   |           ------   ^^^^^^^^ unsatisfied trait bound
+   |           |
+   |           required by a bound introduced by this call
+   |
+help: the trait `Synced` is not implemented for `LocalRow`
+  --> tests/wrong/query_rules.rs:25:1
+   |
+25 | struct LocalRow {
+   | ^^^^^^^^^^^^^^^
+   = note: only synced tables belong in `contract!` and can have a search; register others with r.table::<LocalRow>()
+help: the following other types implement trait `Synced`
+  --> tests/wrong/query_rules.rs:4:5
+   |
+ 4 |     #[table(sync, visible = "workspace")]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `example_api::ItemRow`
+...
+12 |     #[table(sync, visible = "workspace")]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `example_api::OtherRow`
+note: required by a bound in `twodb_sdk::Registrar::<P>::search`
+  --> $WORKSPACE/crates/twodb-sdk/src/registrar.rs
+   |
+   |     pub fn search<R: Synced<Contract = P::Contract>>(&mut self) -> Search<'_, R> {
+   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Registrar::<P>::search`
+   = note: this error originates in the attribute macro `table` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: the method `text` exists for struct `Search<'_, LocalRow>`, but its trait bounds were not satisfied
+  --> tests/wrong/query_rules.rs:34:32
+   |
+25 | struct LocalRow {
+   | --------------- doesn't satisfy `LocalRow: Synced`
+...
+34 |         r.search::<LocalRow>().text(LocalRow::TEXT);
+   |                                ^^^^ method cannot be called on `Search<'_, LocalRow>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `LocalRow: Synced`
+note: the trait `Synced` must be implemented
+  --> $WORKSPACE/crates/twodb-contract/src/table.rs
+   |
+   | pub trait Synced: Row {}
+   | ^^^^^^^^^^^^^^^^^^^^^
+
+error[E0308]: mismatched types
+  --> tests/wrong/query_rules.rs:40:40
+   |
+40 |     let _ = ItemRow::MADE_AT.gt_column(OtherRow::MADE_AT);
+   |                              --------- ^^^^^^^^^^^^^^^^^ expected `Column<ItemRow, i64>`, found `Column<OtherRow, i64>`
+   |                              |
+   |                              arguments to this method are incorrect
+   |
+   = note: expected struct `Column<example_api::ItemRow, i64>`
+              found struct `Column<example_api::OtherRow, i64>`
+note: method defined here
+  --> $WORKSPACE/crates/twodb-contract/src/table.rs
+   |
+   |     pub fn gt_column(self, other: Self) -> Filter<R> {
+   |            ^^^^^^^^^
+
+error[E0308]: mismatched types
+  --> tests/wrong/query_rules.rs:41:40
+   |
+41 |     let _ = ItemRow::MADE_AT.gt_column(ItemRow::TITLE);
+   |                              --------- ^^^^^^^^^^^^^^ expected `Column<ItemRow, i64>`, found `Column<ItemRow, String>`
+   |                              |
+   |                              arguments to this method are incorrect
+   |
+   = note: expected struct `Column<ItemRow, i64>`
+              found struct `Column<ItemRow, std::string::String>`
+note: method defined here
+  --> $WORKSPACE/crates/twodb-contract/src/table.rs
+   |
+   |     pub fn gt_column(self, other: Self) -> Filter<R> {
+   |            ^^^^^^^^^
+
+error[E0599]: no method named `is_null` found for struct `Column<example_api::ItemRow, i64>` in the current scope
+  --> tests/wrong/query_rules.rs:42:30
+   |
+42 |     let _ = ItemRow::MADE_AT.is_null();
+   |                              ^^^^^^^ method not found in `Column<example_api::ItemRow, i64>`
+   |
+   = note: the method was found for `Column<R, std::option::Option<T>>`
+
+error[E0599]: no method named `starts_with` found for struct `Column<example_api::ItemRow, i64>` in the current scope
+  --> tests/wrong/query_rules.rs:43:30
+   |
+43 |     let _ = ItemRow::MADE_AT.starts_with("1");
+   |                              ^^^^^^^^^^^ method not found in `Column<example_api::ItemRow, i64>`
+   |
+   = note: the method was found for
+           - `Column<R, std::option::Option<std::string::String>>`
+           - `Column<R, std::string::String>`

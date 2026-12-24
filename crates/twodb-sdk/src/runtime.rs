@@ -1,5 +1,5 @@
 //! The connection between plugins and the kernel. Plugins do not use this.
-use crate::{Error, MethodInfo, Principal, Scope, TableInfo, UploadLink, WorkspaceId};
+use crate::{Error, MethodInfo, Principal, Scope, SearchInfo, TableInfo, UploadLink, UserId, WorkspaceId};
 pub use crate::{db::RawTx, files::RawFiles};
 pub use rusqlite::Connection;
 use futures_util::future::BoxFuture;
@@ -19,6 +19,7 @@ pub enum Failure {
 /// Implemented by the kernel.
 pub trait Host: Send + Sync {
     fn http(&self) -> twodb_http::Http;
+    fn connect(&self) -> twodb_http::Connector;
     fn call(&self, method: &'static str, request: Boxed, context: Context) -> BoxFuture<'static, Result<Boxed, Failure>>;
     /// Runs `work` in one transaction, which is saved if it returns true.
     fn transaction(&self, workspace: WorkspaceId, work: Work) -> BoxFuture<'static, Result<(), Error>>;
@@ -30,6 +31,9 @@ pub trait Host: Send + Sync {
     fn changes(&self, table: &str) -> &[Check];
     /// By its full name.
     fn table(&self, name: &str) -> Option<&TableInfo>;
+    /// The search of a table, by its full name.
+    fn search(&self, table: &str) -> Option<&SearchInfo>;
+    fn user_name(&self, user: UserId) -> Option<String>;
     /// Saves a job in the open transaction.
     fn enqueue(&self, db: &Connection, context: &Context, job: OutJob) -> Result<(), Error>;
     fn emit(&self, db: &Connection, context: &Context, event: OutEvent) -> Result<(), Error>;
@@ -127,6 +131,7 @@ pub struct Offer {
     pub handlers: Vec<Handler>,
     pub tables: Vec<TableInfo>,
     pub migrations: Vec<&'static str>,
+    pub searches: Vec<SearchInfo>,
     /// With the full name of the table.
     pub checks: Vec<(String, Check)>,
     pub changes: Vec<(String, Check)>,

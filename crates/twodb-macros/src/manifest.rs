@@ -18,6 +18,7 @@ const CAPABILITIES: &[(&str, bool)] = &[
     ("kv", true),
     ("kv.encrypted", true),
     ("kv.server", false),
+    ("net.connect", false),
     ("push", false),
     ("queue", true),
     ("realtime", true),

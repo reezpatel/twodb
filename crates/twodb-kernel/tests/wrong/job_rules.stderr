@@ -223,6 +223,7 @@ help: the trait `ListedEvent` is not implemented for `ForgottenEvent`
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: add it: contract!("..", events = [ForgottenEvent, ..])
    = help: the following other types implement trait `ListedEvent`:
+             MemberAdded
              MemberRemoved
              SpaceCreated
              SpaceDeleted

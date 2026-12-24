@@ -1,0 +1,16 @@
+Message-ID: <tnef@example.org>
+From: old@example.org
+To: ben@example.com
+Subject: From an old Outlook
+Content-Type: multipart/mixed; boundary=m
+
+--m
+Content-Type: text/plain; charset=us-ascii
+
+See the file.
+--m
+Content-Type: application/ms-tnef
+Content-Transfer-Encoding: base64
+
+eJ8+IgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+--m--

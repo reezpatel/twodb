@@ -1,0 +1,21 @@
+Return-Path: <asha@example.org>
+Received: from mail.example.org by mx.example.com; Mon, 5 Jan 2026 09:15:01 +0000
+Authentication-Results: mx.example.com;
+ dkim=pass (2048-bit key) header.d=example.org header.i=@example.org;
+ spf=pass smtp.mailfrom=asha@example.org;
+ dmarc=pass (p=REJECT) header.from=example.org
+Message-ID: <one@example.org>
+From: Asha Rao <asha@example.org>
+To: Ben <ben@example.com>, "Doe, Jo" <jo@example.com>
+Cc: team@example.com
+Reply-To: replies@example.org
+Date: Mon, 5 Jan 2026 14:45:00 +0530
+Subject: Lunch on Friday?
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hi Ben,
+
+shall we have lunch on Friday?
+
+Asha

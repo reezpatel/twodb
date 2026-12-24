@@ -1,0 +1,13 @@
+Message-ID: <fl@example.org>
+From: a@example.org
+Subject: flowed
+Content-Type: text/plain; charset=utf-8; format=flowed
+
+This is one long line that a program has 
+broken into two.
+ >not quoted
+>> old text that 
+>> goes on
+> newer
+-- 
+Ann

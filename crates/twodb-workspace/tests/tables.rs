@@ -3,7 +3,7 @@ use db_sync::{Device, Hub, Outcome, Report, Schema, Table};
 use rusqlite::Connection;
 use std::path::Path;
 use twodb_contract::{Error, Id, Row, TableInfo, UserId};
-use twodb_workspace::{Keys, Tables, Workspaces, testing};
+use twodb_workspace::{Keys, Tables, Workspaces, app_schema, testing};
 
 mod notes_api {
     use twodb_contract::prelude::*;
@@ -148,6 +148,91 @@ async fn devices_cannot_take_files_of_others() {
         q.query_map([], |r| r.get::<_, String>(0)).unwrap().collect::<Result<Vec<_>, _>>().unwrap()
     };
     assert_eq!(files(), [format!("{file} my_notes__diary.photo a 1"), "01ARZ3NDEKTSV4RRFFQ69G5FAW my_notes__diary.photo e 1".into()]);
+}
+
+/// A synced table without and with indexes over several columns.
+mod growing {
+    pub mod first {
+        use twodb_contract::prelude::*;
+        contract!("example", tables = [MailRow]);
+        #[table(sync, visible = "owner", owner = "owner_id")]
+        pub struct MailRow {
+            pub id: Id<MailRow>,
+            pub owner_id: UserId,
+            #[index]
+            pub place: String,
+            pub at: i64,
+        }
+    }
+    /// `place` keeps its own mark, which is not needed any more.
+    pub mod second {
+        use twodb_contract::prelude::*;
+        contract!("example", tables = [MailRow]);
+        #[table(sync, visible = "owner", owner = "owner_id", index = "owner_id, place, at", index = "place,at")]
+        pub struct MailRow {
+            pub id: Id<MailRow>,
+            pub owner_id: UserId,
+            #[index]
+            pub place: String,
+            pub at: i64,
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_index_does_not_disturb_apps() {
+    use growing::*;
+    let folder = tempfile::tempdir().unwrap();
+    let tables = |t: TableInfo| Tables { tables: vec![t], ..Default::default() };
+    let all = Workspaces::open(folder.path(), tables(first::MailRow::info()), Keys::default()).unwrap();
+    let id = all.create("Test", user("asha")).await.unwrap().id();
+    drop(all);
+    let indexes = |c: &Connection| {
+        let mut q = c.prepare("SELECT name FROM sqlite_schema WHERE type = 'index' AND name GLOB '_kernel_example*' ORDER BY name").unwrap();
+        q.query_map([], |r| r.get::<_, String>(0)).unwrap().collect::<Result<Vec<_>, _>>().unwrap()
+    };
+    let file = folder.path().join(id.to_string()).join("db.sqlite");
+    // An app of each version, made before the server was updated.
+    let app = |t: fn() -> TableInfo| Phone(user("asha"), Device::open(Connection::open_in_memory().unwrap(), app_schema(&[("0.1.0", &[t])])).unwrap());
+    let (mut old, mut new) = (app(first::MailRow::info), app(second::MailRow::info));
+    let mail = |id: &str| format!("INSERT INTO example__mail(id, owner_id, place, at) VALUES('{id}', '{}', 'inbox', 5)", user("asha"));
+    {
+        let mut hub = testing::hub(&file, &tables(first::MailRow::info()));
+        old.run(&mail("a"));
+        old.sync(&mut hub);
+        new.sync(&mut hub);
+        assert_eq!(indexes(hub.conn()), ["_kernel_example__mail_by_owner_id", "_kernel_example__mail_by_place"]);
+    }
+    // Twice, as it runs at each start.
+    for _ in 0..2 {
+        let all = Workspaces::open(folder.path(), tables(second::MailRow::info()), Keys::default()).unwrap();
+        let w = all.get(id).unwrap();
+        assert_eq!(w.transaction(move |c| Ok::<_, Error>(indexes(c))).await.unwrap(), ["_kernel_example__mail_by_owner_id", "_kernel_example__mail_by_owner_id$place$at", "_kernel_example__mail_by_place$at"]);
+        let plan = w.transaction(|c| {
+            let q = "EXPLAIN QUERY PLAN SELECT * FROM example__mail r WHERE r.owner_id = 'x' AND r.place = 'inbox' ORDER BY r.at DESC LIMIT 5";
+            c.query_row(q, [], |r| r.get::<_, String>(3)).map_err(Error::internal)
+        });
+        assert_eq!(plan.await.unwrap(), "SEARCH r USING INDEX _kernel_example__mail_by_owner_id$place$at (owner_id=? AND place=?)");
+        // How db-sync reads a page for a new device. Sorting all rows for each page would be slow.
+        let page = w.transaction(|c| {
+            let mut q = c.prepare("EXPLAIN QUERY PLAN SELECT _id, id FROM example__mail WHERE owner_id = 'x' AND _id > 5 ORDER BY _id").unwrap();
+            Ok::<_, Error>(q.query_map([], |r| r.get::<_, String>(3)).unwrap().collect::<Result<Vec<_>, _>>().unwrap())
+        });
+        assert_eq!(page.await.unwrap(), ["SEARCH example__mail USING INDEX _kernel_example__mail_by_owner_id (owner_id=? AND rowid>?)"]);
+    }
+    {
+        let mut hub = testing::hub(&file, &tables(second::MailRow::info()));
+        for phone in [&mut old, &mut new] {
+            assert!(phone.sync(&mut hub).changed.is_empty(), "nothing is sent again");
+        }
+        new.run(&mail("b"));
+        new.sync(&mut hub);
+        old.sync(&mut hub);
+        assert_eq!((old.count("example__mail"), new.count("example__mail")), (2, 2));
+    }
+    // Back to the version without them.
+    let all = Workspaces::open(folder.path(), tables(first::MailRow::info()), Keys::default()).unwrap();
+    assert_eq!(all.get(id).unwrap().transaction(move |c| Ok::<_, Error>(indexes(c))).await.unwrap(), ["_kernel_example__mail_by_owner_id", "_kernel_example__mail_by_place"]);
 }
 
 mod versions {

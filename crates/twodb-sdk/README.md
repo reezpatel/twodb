@@ -59,7 +59,7 @@ The server has all of them.
 
 | Also on the desktop | Only on the server |
 |---|---|
-| `blob`, `bus`, `db`, `fs.workdir`, `http.fetch`, `kv`, `kv.encrypted`, `queue`, `realtime`, `sandbox.worker`, `scheduler`, `workers` | `blob.bucket`, `domains`, `fs.mount`, `http.api`, `http.inbound`, `http.public`, `kv.server`, `push`, `rtc` |
+| `blob`, `bus`, `db`, `fs.workdir`, `http.fetch`, `kv`, `kv.encrypted`, `queue`, `realtime`, `sandbox.worker`, `scheduler`, `workers` | `blob.bucket`, `domains`, `fs.mount`, `http.api`, `http.inbound`, `http.public`, `kv.server`, `net.connect`, `push`, `rtc` |
 
 The names are fixed and checked, but the features behind them are still being built.
 
@@ -82,11 +82,13 @@ A method that streams stops when its caller goes away, and waits when its caller
 
 | Its tables | `cx.db()`, see [Tables](#tables). Needs the capability `db` |
 | Work for later | `cx.enqueue(..)`, see [Jobs and events](#jobs-and-events). Needs `queue` |
+| Who is in the workspace | `cx.members().await?`, with id and name. In a transaction `tx.members()?` and `tx.is_member(user)?`. For later changes, react to `kernel::MemberAdded` and `MemberRemoved` |
 | Tell other plugins | `cx.emit(..)`. Needs `bus` |
 | Files | `cx.files()`, see [Files](#files). Needs `blob` |
 | Settings and other small values | `cx.kv()`, see [Key-value stores](#key-value-stores). Needs `kv` |
 | Passwords, tokens, API keys | `cx.encrypted_kv()`. Needs `kv.encrypted` |
 | Ask other servers | `cx.http()`, see [twodb-http](../twodb-http/README.md). Needs `http.fetch` |
+| Talk to servers that are not HTTP, e.g. for mail | `cx.connect()`, see [twodb-http](../twodb-http/README.md). Needs `net.connect` |
 | Offer an API that programs expect | `r.http_api(answer)` with `async fn answer(cx: Cx<Example>, r: HttpRequest) -> HttpReply`. It gets everything below `/api/x/<plugin>/`, with a key of the workspace. Needs `http.api` |
 | Values for the whole server | `cx.server_kv()`, see [below](#values-for-the-whole-server). Needs `kv.server` |
 
@@ -111,6 +113,14 @@ db.tx(move |tx| {
 .await?;
 ```
 
+| Condition | |
+|---|---|
+| `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `is_in` | Compare a column with a value |
+| `ItemRow::CHANGED_AT.gt_column(ItemRow::SEEN_AT)` | Compares two columns of the same row and type. Also `ge_`, `lt_`, `le_`, `eq_` and `ne_column` |
+| `is_null()`, `is_not_null()` | For `Option` columns |
+| `starts_with("inv")` | For text. Capitals make no difference for the letters A to Z |
+| `a.and(b)`, `a.or(b)` | Join them. `.filter(..)` twice means both |
+
 How to describe a table is in [twodb-contract](../twodb-contract/README.md#tables).
 
 **Only what the user may see.** Every function follows the table's `visible` setting:
@@ -124,6 +134,34 @@ How to describe a table is in [twodb-contract](../twodb-contract/README.md#table
 **Spaces:** lists show rows in any of the selected spaces, or in all with `.all_spaces()`. `get` finds a row in every space. New rows go into the selected spaces, or into those given to `tx.insert_in`. `tx.set_spaces` moves a row. A method with `spaces = "none"` sees all spaces, and adds rows with `insert_in`.
 
 **Only one transaction runs at a time per workspace,** so do nothing slow in `tx`. That is why it takes an ordinary closure without `await`.
+
+### Search
+
+```rust,ignore
+// in `register`: which texts are searched. The second table has the same ids.
+r.search::<LetterRow>().text(LetterRow::SUBJECT).text(LetterRow::PEOPLE).text(BodyRow::TEXT);
+
+let found = db
+    .all(LetterRow::query().search(typed).filter(LetterRow::STARRED.eq(true)).order(LetterRow::AT.desc()).limit(50))
+    .await?;
+```
+
+`search` takes what a person typed. Any text is fine and never an error.
+
+| Typed | Finds |
+|---|---|
+| `annual report` | Rows with both words, also in different columns |
+| `"annual report"` | The words next to each other |
+| `rep*` | Words that start with it, from two letters on |
+| `creme` | Also `Crème`. Capitals and accents make no difference |
+
+- It finds only what the user may see, like every other query, and works with `filter`, `order`, `limit`, `skip` and `count`. **Add an `order`**; without one, rows come by id.
+- Only for synced tables. Columns are `String`, `Option<String>` or `Json<..>`, of which the texts count.
+- Another table must have the same id and the same `visible`, or be a child whose only id is that of the parent. If both have an owner, it must be the same person. The kernel checks the settings at start.
+- Triggers follow every change in the same transaction, also from apps that were offline.
+- The text is not stored again, only which words are where. With made-up mails this was about two thirds of the size of the text, and syncing 20,000 of them took two to three times as long. Tables without a search are not slower.
+- Adding a search or changing its columns reads all rows once, when the workspace is opened. It cannot be used meanwhile.
+- Chinese, Japanese and Thai are written without spaces, so only the start of a run of text is found. At most 20 words count.
 
 ### Tables that stay on the server
 
@@ -306,6 +344,8 @@ Small versions are made from JPEG, PNG, WebP and GIF when they are first needed.
 | A capability that one of the `hosts` does not have | While compiling |
 | Registering a method, or using a table, of another plugin | While compiling |
 | A table that does not say who can see it | While compiling |
+| Comparing columns of different tables or types, or searching a number | While compiling |
+| A search over tables that different people may see | At start |
 | Wrong request, reply or kind of id | While compiling |
 | A method or job of the contract that is not registered | At start |
 | A server table that is needed by another one but not registered | At start |

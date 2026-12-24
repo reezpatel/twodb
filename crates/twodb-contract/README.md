@@ -102,7 +102,7 @@ pub struct ItemCreated {
 - They can wait for a long time, also while the server is updated. So a job or event may only get new **optional** fields. For anything else, use a new name.
 - `retry` is how often a job is tried again, `minutes` how long one try may take.
 
-The kernel has events too, see [`kernel`](src/kernel.rs): `SpaceCreated`, `SpaceRenamed`, `SpaceDeleting`, `SpaceDeleted` and `MemberRemoved`.
+The kernel has events too, see [`kernel`](src/kernel.rs): `SpaceCreated`, `SpaceRenamed`, `SpaceDeleting`, `SpaceDeleted`, `MemberAdded` and `MemberRemoved`.
 
 ## Tables
 
@@ -129,6 +129,7 @@ In the database this is `example__item`. A synced table belongs in the contract 
 | `owner = "user_id"` | The column with the user a row belongs to |
 | `sync` | Apps have it offline |
 | `window = "created_at, 90 days"` | Apps keep only rows from this time on; the server keeps all. For synced tables without a parent |
+| `index = "user_id, done, made_at"` | Makes finding rows by several columns fast, and sorting by the last one: `user_id` and `done` are given, the newest first. Can be repeated |
 | `spaces` | Rows are in one or more spaces. The links are in a second table, `example__item__space` |
 
 | `visible = ".."` | Who sees a row |
@@ -150,6 +151,7 @@ In the database this is `example__item`. A synced table belongs in the contract 
 
 - Types: `String`, `bool`, `i64`, `i32`, `u32`, `f64`, `Vec<u8>`, `Id<..>`, `FileId`, `Option` of these, and `Json<..>` for `#[data]` types.
 - `FileId` is a file that belongs to this row, see [files](../twodb-sdk/README.md#files). Whoever sees the row can open it.
+- An index can be added, changed or removed at any time. It is made when the workspace is opened, and apps do not notice.
 - For tags, members and reactions, use a small table with a row each. Two offline edits of one `Json` column are not combined.
 - A member table has the user as `owner`, and both columns as `#[id]`.
 - A synced parent has no parent itself, and the child has the parent's id as an `#[id]`. `db-sync` needs this.

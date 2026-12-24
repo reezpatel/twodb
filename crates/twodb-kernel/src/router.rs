@@ -7,7 +7,7 @@ use tracing::Instrument;
 use twodb_sdk::{
     ApiKeyId, CallError, Error, Id, Method, Manifest, MethodInfo, Only, Pieces, Principal, Scope, SpaceId, Spaces, StreamMethod, TraceId, UserId, WorkspaceId,
     runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, HttpHandler, Origin, OutEvent, OutJob, RawFiles, RawTx, Storage, Work, open},
-    FileId, HttpReply, HttpRequest, ImageSize, TableInfo, UploadLink,
+    FileId, HttpReply, HttpRequest, ImageSize, SearchInfo, TableInfo, UploadLink,
 };
 use crate::work::{JobEntry, Running, WorkerEntry};
 use twodb_sdk::runtime::Connection;
@@ -41,11 +41,13 @@ pub struct Kernel {
     /// By plugin.
     pub(crate) http: Arc<HashMap<&'static str, HttpHandler>>,
     pub(crate) client: twodb_http::Http,
+    pub(crate) connector: twodb_http::Connector,
     /// By the full name of the table.
     pub(crate) checks: Arc<HashMap<String, Vec<Check>>>,
     pub(crate) changes: Arc<HashMap<String, Vec<Check>>>,
     /// By the full name.
     pub(crate) tables: Arc<HashMap<String, TableInfo>>,
+    pub(crate) searches: Arc<HashMap<String, SearchInfo>>,
     pub(crate) plugins: Arc<[&'static str]>,
     pub(crate) manifests: Arc<[Manifest]>,
     /// By kind, plugin and name.
@@ -380,6 +382,9 @@ impl Host for Kernel {
     fn http(&self) -> twodb_http::Http {
         self.client.clone()
     }
+    fn connect(&self) -> twodb_http::Connector {
+        self.connector.clone()
+    }
     fn seal(&self, workspace: WorkspaceId, plugin: &str, key: &str, plain: &[u8]) -> Result<Vec<u8>, Error> {
         self.workspaces.keys().seal(workspace, plugin, key, plain)
     }
@@ -389,6 +394,12 @@ impl Host for Kernel {
 
     fn table(&self, name: &str) -> Option<&TableInfo> {
         self.tables.get(name)
+    }
+    fn search(&self, table: &str) -> Option<&SearchInfo> {
+        self.searches.get(table)
+    }
+    fn user_name(&self, user: UserId) -> Option<String> {
+        self.workspaces.user_name(user)
     }
     fn enqueue(&self, db: &Connection, context: &Context, j: OutJob) -> Result<(), Error> {
         let s = &context.scope;

@@ -1,0 +1,22 @@
+Message-ID: <five@icloud.com>
+From: Mia <mia@icloud.com>
+To: Ben <ben@example.com>
+Subject: Re: Photos
+Content-Type: multipart/alternative; boundary=Apple-Mail-1
+
+--Apple-Mail-1
+Content-Type: text/plain; charset=utf-8; format=flowed; delsp=yes
+Content-Transfer-Encoding: 7bit
+
+Lovely, thank you! I will print two of them for the kit 
+chen.
+
+> On 5. Jan 2026, at 11:00, Ben <ben@example.com> wrote:
+> 
+> Here are the photos.
+
+--Apple-Mail-1
+Content-Type: text/html; charset=utf-8
+
+<html><head><meta http-equiv="content-type" content="text/html; charset=utf-8"></head><body style="overflow-wrap: break-word;">Lovely, thank you!<br><div><br><blockquote type="cite"><div>On 5. Jan 2026, at 11:00, Ben &lt;ben@example.com&gt; wrote:</div><br><div>Here are the photos.</div></blockquote></div><br></body></html>
+--Apple-Mail-1--

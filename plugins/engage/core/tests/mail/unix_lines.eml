@@ -1,0 +1,14 @@
+Message-ID: <u@example.org>
+From: a@example.org
+Subject: unix
+Content-Type: multipart/mixed; boundary=m
+
+--m
+Content-Type: text/plain
+
+hello
+--m
+Content-Type: text/x-log; name=a.log
+
+log
+--m--

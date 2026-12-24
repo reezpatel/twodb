@@ -108,6 +108,13 @@ pub struct Change<R> {
     pub new: Option<R>,
 }
 
+/// Somebody in the workspace.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Member {
+    pub user: UserId,
+    pub name: String,
+}
+
 /// An open transaction.
 pub struct Tx<'a, P> {
     pub(crate) raw: &'a RawTx<'a>,
@@ -131,6 +138,20 @@ impl<'a, P: PluginInfo> Tx<'a, P> {
     /// The user this is done for.
     pub fn user(&self) -> Result<UserId> {
         self.raw.user()
+    }
+    /// Everybody in the workspace, those who joined first at the top. Users who were disabled are still members.
+    pub fn members(&self) -> Result<Vec<Member>> {
+        let mut q = self.raw.db.prepare_cached("SELECT user FROM kernel__member ORDER BY joined, user").map_err(Error::internal)?;
+        let users = q.query_map([], |r| r.get::<_, String>(0)).map_err(Error::internal)?;
+        let member = |user: rusqlite::Result<String>| {
+            let user = user.map_err(Error::internal)?.parse().map_err(Error::internal)?;
+            Ok(Member { user, name: self.raw.context.host.user_name(user).unwrap_or_default() })
+        };
+        users.map(member).collect()
+    }
+    /// Whether this user is in the workspace. Ask before giving something to a user that a request names.
+    pub fn is_member(&self, user: UserId) -> Result<bool> {
+        is_member(self.raw.db, user)
     }
 
     /// See [`Cx::kv`](crate::Cx::kv).
@@ -214,6 +235,9 @@ impl<'a, P: PluginInfo> Tx<'a, P> {
     }
 }
 
+pub(crate) fn is_member(db: &Connection, user: UserId) -> Result<bool> {
+    Ok(one(db, "SELECT 1 FROM kernel__member WHERE user = ?1", [user.to_string()], |_| Ok(()))?.is_some())
+}
 pub(crate) fn one<T>(db: &Connection, sql: &str, values: impl rusqlite::Params, f: impl FnOnce(&rusqlite::Row) -> rusqlite::Result<T>) -> Result<Option<T>> {
     let mut q = db.prepare_cached(sql).map_err(Error::internal)?;
     q.query_row(values, f).optional().map_err(Error::internal)
@@ -305,6 +329,18 @@ impl RawTx<'_> {
             let marks = vec!["?"; spaces.len()].join(",");
             sql.push_str(&format!(" AND EXISTS(SELECT 1 FROM {links} l WHERE l.item = r.{item} AND l.space IN ({marks}))"));
             values.extend(spaces.iter().map(|s| Value::Text(s.to_string())));
+        }
+        if let Some(text) = q.searched() {
+            let name = t.full_name();
+            let search = self.context.host.search(&name).ok_or_else(|| Error::internal(format!("{name} has no search; add r.search::<..>()")))?;
+            match crate::search_words(text) {
+                Some(words) => {
+                    let index = search.index_name();
+                    sql.push_str(&format!(" AND r._id IN (SELECT rowid FROM {index} WHERE {index} MATCH ?)"));
+                    values.push(Value::Text(words));
+                }
+                None => sql.push_str(" AND 0"),
+            }
         }
         if let Some((f, v)) = filter.map(Filter::sql) {
             sql.push_str(&format!(" AND ({f})"));

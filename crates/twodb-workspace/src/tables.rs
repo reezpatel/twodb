@@ -1,19 +1,20 @@
 //! Creates the tables of the kernel and of all plugins, and changes them when they have grown.
-use crate::jobs::{self, Schedule};
+use crate::{jobs::{self, Schedule}, search};
 use db_sync::{Schema, Table, Type};
 use rusqlite::{Connection, OptionalExtension};
 use std::{collections::{HashMap, HashSet}, time::Duration};
-use twodb_contract::{ColumnInfo, Kind, Merge, TableInfo, Visible};
+use twodb_contract::{ColumnInfo, Kind, Merge, SearchInfo, TableInfo, Visible};
 
 /// `0` is never true, so every edit from a device is refused.
 const SERVER_ONLY: &str = "0";
 
-type Fail = Box<dyn std::error::Error + Send + Sync>;
+pub(crate) type Fail = Box<dyn std::error::Error + Send + Sync>;
 
 /// What the plugins need in every workspace.
 #[derive(Clone, Default)]
 pub struct Tables {
     pub tables: Vec<TableInfo>,
+    pub searches: Vec<SearchInfo>,
     /// Plugin id, and its SQL in the order it was written. See `Registrar::migration`.
     pub migrations: Vec<(&'static str, Vec<&'static str>)>,
     /// Which plugins react to an event, by its name.
@@ -93,6 +94,17 @@ impl Tables {
         schema
     }
 
+    /// What is wrong with the searches.
+    pub fn search_problems(&self) -> Vec<String> {
+        let mut problems: Vec<_> = self.searches.iter().flat_map(search::problems).collect();
+        for (i, s) in self.searches.iter().enumerate() {
+            if self.searches[..i].iter().any(|o| o.table.full_name() == s.table.full_name()) {
+                problems.push(format!("{} has two searches; use one with all columns", s.table.full_name()));
+            }
+        }
+        problems
+    }
+
     /// Everything else. Runs each time a file is opened, after the synced tables were created.
     pub(crate) fn install(&self, c: &Connection) -> Result<(), Fail> {
         let tx = c.unchecked_transaction()?;
@@ -104,6 +116,7 @@ impl Tables {
              CREATE TABLE IF NOT EXISTS _kernel_file(id TEXT PRIMARY KEY, plugin TEXT NOT NULL, place TEXT NOT NULL, kind TEXT NOT NULL DEFAULT '',
                size INTEGER NOT NULL DEFAULT 0, stored INTEGER NOT NULL DEFAULT 0, link_until INTEGER, deleted INTEGER) STRICT;")?;
         tx.execute_batch(jobs::TABLES)?;
+        let outdated = search::outdated(&tx, &self.searches)?;
         drop_extras(&tx, "trigger")?;
         for (plugin, steps) in &self.migrations {
             let done = tx.query_row("SELECT done FROM _kernel_migration WHERE plugin = ?1", [plugin], |r| r.get(0)).optional()?;
@@ -127,10 +140,13 @@ impl Tables {
                 tx.execute_batch(&format!("CREATE TABLE IF NOT EXISTS {}(item TEXT, space TEXT, PRIMARY KEY(item, space)) STRICT, WITHOUT ROWID", t.space_table()))?;
             }
         }
+        let mut wanted = HashSet::new();
         for t in &self.tables {
-            extras(&tx, t)?;
+            extras(&tx, t, &mut wanted)?;
             follow_files(&tx, t)?;
         }
+        drop_unused_indexes(&tx, &wanted)?;
+        search::install(&tx, &self.searches, &outdated)?;
         tx.execute_batch(
             "CREATE INDEX IF NOT EXISTS _kernel_file_deleted ON _kernel_file(deleted) WHERE deleted IS NOT NULL;
              CREATE INDEX IF NOT EXISTS _kernel_file_open ON _kernel_file(link_until) WHERE link_until IS NOT NULL;",
@@ -215,6 +231,16 @@ fn drop_extras(c: &Connection, kind: &str) -> Result<(), Fail> {
     Ok(())
 }
 
+/// They would make every change slower for nothing.
+fn drop_unused_indexes(c: &Connection, wanted: &HashSet<String>) -> Result<(), Fail> {
+    let mut q = c.prepare("SELECT name FROM sqlite_schema WHERE type = 'index' AND name GLOB '_kernel_*_by_*'")?;
+    let names: Vec<String> = q.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for name in names.iter().filter(|n| !wanted.contains(*n)) {
+        c.execute_batch(&format!("DROP INDEX {name}"))?;
+    }
+    Ok(())
+}
+
 /// Keeps `_kernel_file` up to date, no matter who changes a row: a plugin, a device or a cascade.
 fn follow_files(c: &Connection, t: &TableInfo) -> Result<(), Fail> {
     let (name, plugin) = (t.full_name(), t.plugin);
@@ -236,13 +262,23 @@ fn follow_files(c: &Connection, t: &TableInfo) -> Result<(), Fail> {
     Ok(())
 }
 
-/// Indexes, and the clean-up that db-sync does not do itself.
-fn extras(c: &Connection, t: &TableInfo) -> Result<(), Fail> {
+/// Indexes, and the clean-up that db-sync does not do itself. The names of the indexes go to `wanted`.
+fn extras(c: &Connection, t: &TableInfo, wanted: &mut HashSet<String>) -> Result<(), Fail> {
     let name = t.full_name();
+    let mut index = |table: &str, columns: &[&str]| {
+        // No column has a `$` in its name.
+        let index = format!("_kernel_{table}_by_{}", columns.join("$"));
+        c.execute_batch(&format!("CREATE INDEX IF NOT EXISTS {index} ON {table}({})", columns.join(", ")))?;
+        wanted.insert(index);
+        Ok::<_, Fail>(())
+    };
     let cascade = |parent: &str, child: &str, column: &str| {
         c.execute_batch(&format!("CREATE TRIGGER _kernel_{child}_cascade AFTER DELETE ON {parent} BEGIN DELETE FROM {child} WHERE {column} = OLD.id; END"))
     };
-    let mut indexed: Vec<_> = t.columns.iter().filter(|c| c.index).map(|c| c.name).collect();
+    // An index over several columns also serves for the first one.
+    let covered = |column: &str| t.indexes.iter().any(|i| i[0] == column);
+    let mut indexed: Vec<_> = t.columns.iter().filter(|c| c.index && !covered(c.name)).map(|c| c.name).collect();
+    // But these are needed alone: devices get their rows in the order of `_id`, page by page.
     indexed.extend(t.owner);
     match t.visible {
         Visible::Members { own, .. } => indexed.push(own),
@@ -255,12 +291,15 @@ fn extras(c: &Connection, t: &TableInfo) -> Result<(), Fail> {
         _ => {}
     }
     let first_id = t.id_columns().next();
+    for columns in t.indexes {
+        index(&name, columns)?;
+    }
     for column in indexed.into_iter().filter(|c| Some(*c) != first_id) {
-        c.execute_batch(&format!("CREATE INDEX IF NOT EXISTS _kernel_{name}_by_{column} ON {name}({column})"))?;
+        index(&name, &[column])?;
     }
     if t.spaces {
         let links = t.space_table();
-        c.execute_batch(&format!("CREATE INDEX IF NOT EXISTS _kernel_{links}_by_space ON {links}(space)"))?;
+        index(&links, &["space"])?;
         if !t.sync {
             cascade(&name, &links, "item")?;
         }

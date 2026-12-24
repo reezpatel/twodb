@@ -640,3 +640,57 @@ async fn browsers() {
     admin(folder.path(), &["sign-out", &ben.account.user().to_string()]).unwrap();
     refused(i.browser(&bens).await, "session.ended");
 }
+
+mod listener {
+    use twodb_contract::prelude::*;
+    contract!("listener");
+}
+/// Who the event `MemberAdded` told a plugin about, in this workspace.
+async fn told(all: &Workspaces, w: WorkspaceId) -> Vec<String> {
+    let read = |c: &rusqlite::Connection| {
+        let mut q = c.prepare("SELECT payload ->> 'user' FROM _kernel_job WHERE name = 'kernel.member.added' ORDER BY id").unwrap();
+        Ok::<_, twodb_contract::Error>(q.query_map([], |r| r.get(0)).unwrap().collect::<std::result::Result<_, _>>().unwrap())
+    };
+    all.get(w).unwrap().transaction(read).await.unwrap()
+}
+
+#[tokio::test]
+async fn plugins_hear_of_new_members_and_know_names() {
+    let folder = tempfile::tempdir().unwrap();
+    let all = || {
+        let listeners = [("kernel.member.added", vec![<listener::Contract as twodb_contract::ContractInfo>::ID])].into();
+        Workspaces::open(folder.path(), Tables { listeners, ..Default::default() }, Keys::default()).unwrap()
+    };
+    let w = all();
+    let i = Identity::open(w.clone(), "true".parse().unwrap()).await.unwrap();
+    let code = i.setup_code().await.unwrap().unwrap();
+    let root = i.sign_in(login("root"), Ticket::Setup(code)).await.unwrap();
+    let id = |s: &SignIn| s.account.user().to_string();
+    assert_eq!(told(&w, root.open).await, [id(&root)], "the one who creates it");
+    let by = access(&i, &root, root.open).await;
+    let new = invited(&i, &by, "new").await;
+    let old = sign_in(&i, "old").await;
+    let code = i.invite(&by, None).await.unwrap().code;
+    i.sign_in(login("old"), Ticket::Invite(code)).await.unwrap();
+    let ben = sign_in(&i, "ben").await;
+    i.add_member(&by, "ben@example.com").await.unwrap();
+    assert_eq!(told(&w, root.open).await, [id(&root), id(&new), id(&old), id(&ben)]);
+    // Somebody who is in already is not new. Somebody who comes back is.
+    let code = i.invite(&by, None).await.unwrap().code;
+    i.sign_in(login("old"), Ticket::Invite(code)).await.unwrap();
+    assert_eq!(told(&w, root.open).await.len(), 4);
+    i.remove_member(&by, ben.account.user()).await.unwrap();
+    i.add_member(&by, "ben@example.com").await.unwrap();
+    assert_eq!(told(&w, root.open).await.len(), 5);
+    let second = i.create_workspace(&ben.account, "Second").await.unwrap();
+    assert_eq!(told(&w, second).await, [id(&ben)]);
+
+    assert_eq!(w.user_name(ben.account.user()).as_deref(), Some("ben"));
+    i.rename_user(&ben.account, "Benjamin").await.unwrap();
+    assert_eq!(w.user_name(ben.account.user()).as_deref(), Some("Benjamin"));
+    assert_eq!(w.user_name(Id::new()), None);
+    drop((i, w));
+    let w = all();
+    let _i = Identity::open(w.clone(), "true".parse().unwrap()).await.unwrap();
+    assert_eq!(w.user_name(ben.account.user()).as_deref(), Some("Benjamin"), "also after a restart");
+}

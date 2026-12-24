@@ -1,7 +1,7 @@
 //! `shared.sqlite`: values of plugins for the whole server.
 use crate::{Keys, Workspaces, files::Inner};
 use rusqlite::Connection;
-use std::{collections::{BTreeSet, HashSet}, path::Path};
+use std::{collections::{BTreeSet, HashMap, HashSet}, path::Path};
 use twodb_contract::{Error, Result, UserId, WorkspaceId, kernel::server_place};
 
 const TABLES: &str = "
@@ -80,6 +80,16 @@ impl Workspaces {
     /// neither their calls nor their jobs run.
     pub fn set_disabled_users(&self, users: HashSet<UserId>) {
         *self.0.disabled.write().unwrap_or_else(|e| e.into_inner()) = users;
+    }
+    /// The names of all users, which only the program that hosts the plugins knows.
+    pub fn set_user_names(&self, names: HashMap<UserId, String>) {
+        *self.0.names.write().unwrap_or_else(|e| e.into_inner()) = names;
+    }
+    pub fn set_user_name(&self, user: UserId, name: &str) {
+        self.0.names.write().unwrap_or_else(|e| e.into_inner()).insert(user, name.into());
+    }
+    pub fn user_name(&self, user: UserId) -> Option<String> {
+        self.0.names.read().unwrap_or_else(|e| e.into_inner()).get(&user).cloned()
     }
     pub(crate) fn is_disabled(&self, user: UserId) -> bool {
         self.0.disabled.read().unwrap_or_else(|e| e.into_inner()).contains(&user)

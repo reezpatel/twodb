@@ -18,7 +18,7 @@ twodb-workspace.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }
 trybuild = "1"
 twodb-contract.workspace = true
 twodb-sdk-test.workspace = true

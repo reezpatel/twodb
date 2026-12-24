@@ -49,6 +49,7 @@ home.check(Some(asha), &[work], true).await?; // may she use this space?
 | Add a member | Every member |
 | Leave | Every member; the owner must hand over first |
 
+- Plugins are told with `MemberAdded` and `MemberRemoved`, in the same transaction. The owner of a new workspace counts as added.
 - There is always exactly one owner. A new workspace has its owner as the only member, and a space called "General".
 - Two spaces cannot have the same name, also not with different capitals.
 - What a member made stays when they leave.
@@ -102,5 +103,9 @@ Not synced: `_kernel_migration`, `_kernel_kv` (key-value stores), `_kernel_file`
 | `server` | Not in the schema |
 
 The server uses the same rules as SQL conditions (`TableInfo::visible_sql`). **If you change one side, change the other.** Tests: `tests/tables.rs` for devices, `twodb-kernel/tests/data.rs` for the server.
+
+**Indexes** are made when a file is opened, and those that are no longer in the settings are dropped. `db-sync` does not know them. The `owner`, `parent` and `members` columns always have one of their own, as devices get their rows page by page through it.
+
+**Search:** `_kernel__search_<table>` is an FTS5 table without the text (`contentless_delete`). Its `rowid` is the `_id` of the row. Triggers on all tables it uses keep it up to date. It is made again if its settings or triggers are not the expected ones, e.g. after an older version of the server ran.
 
 Tables that stay on the server are ordinary SQLite tables. `_kernel_migration` remembers how many migrations of each plugin have run. Going back to an older plugin version is refused if a migration has run since.

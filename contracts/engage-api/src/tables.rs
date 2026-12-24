@@ -50,7 +50,7 @@ pub struct LabelRow {
     pub position: f64,
 }
 
-#[table(sync, visible = "owner", owner = "owner_id")]
+#[table(sync, visible = "owner", owner = "owner_id", index = "owner_id, place, last_at, account_id, last_in_at, seen_at", index = "owner_id, starred, last_at", index = "owner_id, last_at", index = "owner_id, snoozed_until")]
 pub struct ThreadRow {
     pub id: Id<ThreadRow>,
     pub owner_id: UserId,
@@ -64,7 +64,6 @@ pub struct ThreadRow {
     pub messages: i64,
     pub has_files: bool,
     pub has_sent: bool,
-    #[index]
     pub last_at: i64,
     /// The newest one from somebody else.
     pub last_in_at: i64,
@@ -81,7 +80,7 @@ pub struct ThreadRow {
     pub snoozed_until: Option<i64>,
 }
 
-#[table(sync, visible = "parent(ThreadRow, thread_id)")]
+#[table(sync, visible = "parent(ThreadRow, thread_id)", index = "label_id, thread_id")]
 pub struct ThreadLabelRow {
     #[id]
     pub thread_id: Id<ThreadRow>,
@@ -90,12 +89,11 @@ pub struct ThreadLabelRow {
 }
 
 /// Server, except `trashed`.
-#[table(sync, visible = "owner", owner = "owner_id")]
+#[table(sync, visible = "owner", owner = "owner_id", index = "owner_id, thread_id, at", index = "owner_id, at")]
 pub struct MessageRow {
     pub id: Id<MessageRow>,
     pub owner_id: UserId,
     pub account_id: Id<AccountRow>,
-    #[index]
     pub thread_id: Id<ThreadRow>,
     /// in, out
     pub direction: String,
@@ -109,7 +107,6 @@ pub struct MessageRow {
     pub reply_to: Json<Vec<Person>>,
     pub subject: String,
     pub snippet: String,
-    #[index]
     pub at: i64,
     pub size: i64,
     /// Whether SPF, DKIM and DMARC say that the sender is real: pass, fail, unknown

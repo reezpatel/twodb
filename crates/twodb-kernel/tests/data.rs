@@ -7,7 +7,7 @@ use twodb_sdk_test::{TestKernel, user};
 mod notes_api {
     use twodb_contract::prelude::*;
 
-    contract!("notes", methods = [Run, RunAnywhere], tables = [NoteRow, DiaryRow, PageRow, ChatRow, ChatMemberRow, ChatLineRow]);
+    contract!("notes", methods = [Run, RunAnywhere], tables = [NoteRow, PairRow, DiaryRow, PageRow, ChatRow, ChatMemberRow, ChatLineRow]);
 
     #[method("notes.run", allow_system)]
     pub struct Run(pub u64);
@@ -34,6 +34,16 @@ mod notes_api {
         pub color: Option<String>,
         pub tags: Json<Vec<String>>,
         pub done: bool,
+    }
+    #[table(sync, visible = "workspace")]
+    pub struct PairRow {
+        pub id: Id<PairRow>,
+        pub name: String,
+        pub alias: Option<String>,
+        pub a: i64,
+        pub b: i64,
+        pub from_at: Option<i64>,
+        pub until_at: Option<i64>,
     }
     /// Private, and in a space.
     #[table(sync, spaces, visible = "owner", owner = "user_id")]
@@ -195,6 +205,71 @@ async fn queries() {
         assert_eq!(db.first(q().order(NoteRow::TITLE.desc())).await.unwrap().unwrap().title, "d");
     })
     .await;
+}
+
+#[tokio::test]
+async fn comparing_columns_and_starts() {
+    let t = start().await;
+    within(&t, "asha", "work", |cx| async move {
+        let db = cx.db();
+        for (name, alias, a, b, from_at, until_at) in [
+            ("Anna", None, 1, 2, None, None),
+            ("anton", Some("x%y"), 2, 2, Some(1), None),
+            ("a%b", Some("xay"), 3, 2, Some(1), Some(5)),
+            ("a_b", Some(""), -1, -2, Some(5), Some(5)),
+            ("Ärger", None, 0, 0, None, Some(0)),
+        ] {
+            db.insert(&PairRow { id: Id::new(), name: name.into(), alias: alias.map(String::from), a, b, from_at, until_at }).await.unwrap();
+        }
+        let q = |f| PairRow::query().filter(f);
+        let get = async |f| db.all(q(f)).await.unwrap().into_iter().map(|p| p.name).collect::<Vec<_>>().join(" ");
+        let (a, b, from, until, name, alias) = (PairRow::A, PairRow::B, PairRow::FROM_AT, PairRow::UNTIL_AT, PairRow::NAME, PairRow::ALIAS);
+        assert_eq!(get(a.gt_column(b)).await, "a%b a_b");
+        assert_eq!(get(a.ge_column(b)).await, "anton a%b a_b Ärger");
+        assert_eq!(get(a.lt_column(b)).await, "Anna");
+        assert_eq!(get(a.le_column(b)).await, "Anna anton Ärger");
+        assert_eq!(get(from.eq_column(until)).await, "Anna a_b", "both without a value are the same");
+        assert_eq!(get(from.ne_column(until)).await, "anton a%b Ärger");
+        assert_eq!(get(from.lt_column(until)).await, "a%b", "no value is neither more nor less");
+        assert_eq!(get(from.is_null()).await, "Anna Ärger");
+        assert_eq!(get(from.is_not_null().and(until.is_null())).await, "anton");
+        assert_eq!(get(alias.is_null().or(a.gt_column(b)).and(b.eq(2))).await, "Anna a%b");
+        assert_eq!(get(name.starts_with("an")).await, "Anna anton");
+        assert_eq!(get(name.starts_with("a%")).await, "a%b");
+        assert_eq!(get(name.starts_with("a_")).await, "a_b");
+        assert_eq!(get(name.starts_with("Är")).await, "Ärger");
+        assert_eq!(get(name.starts_with("nna")).await, "");
+        assert_eq!(get(name.starts_with("anna and more")).await, "");
+        assert_eq!(get(name.starts_with(&"a".repeat(100_000))).await, "");
+        assert_eq!(db.count(q(name.starts_with(""))).await, Ok(5));
+        assert_eq!(get(alias.starts_with("x%")).await, "anton");
+        assert_eq!(get(alias.starts_with("")).await, "anton a%b a_b", "without a value it starts with nothing");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn members() {
+    let t = start().await;
+    within(&t, "asha", "", |cx| async move {
+        let all: Vec<_> = cx.members().await.unwrap().into_iter().map(|m| (m.user, m.name)).collect();
+        assert_eq!(all, [(user("the owner"), "the owner".to_string()), (user("asha"), "asha".into())]);
+        cx.db().tx(|tx| {
+            assert_eq!((tx.is_member(user("asha"))?, tx.is_member(user("ben"))?), (true, false));
+            assert_eq!(tx.members()?.len(), 2);
+            Ok::<_, Error>(())
+        }).await.unwrap();
+    }).await;
+    within(&t, "ben", "", |cx| async move { assert_eq!(cx.members().await.unwrap().len(), 3) }).await;
+    t.workspace().remove_member(user("ben"), user("ben")).await.unwrap();
+    within(&t, "asha", "", |cx| async move {
+        assert_eq!(cx.members().await.unwrap().len(), 2);
+        assert!(!cx.db().tx(|tx| tx.is_member(user("ben"))).await.unwrap());
+    }).await;
+    // As a job or schedule does it, and with a user whose name the server does not know.
+    t.workspace().add_member(user("asha"), user("nameless")).await.unwrap();
+    let ask = add(|cx| async move { assert_eq!(cx.members().await.unwrap().last().unwrap().name, "") });
+    t.as_system().in_space("work").call(Run(ask)).await.unwrap();
 }
 
 #[tokio::test]

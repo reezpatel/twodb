@@ -1,0 +1,27 @@
+Message-ID: <outer@example.org>
+From: a@example.org
+Subject: See the mail
+Content-Type: multipart/mixed; boundary=m
+
+--m
+Content-Type: text/plain
+
+outer text
+--m
+Content-Type: message/rfc822
+
+Message-ID: <inner@example.org>
+From: b@example.org
+Subject: inner
+Content-Type: multipart/mixed; boundary=n
+
+--n
+Content-Type: text/plain
+
+inner text
+--n
+Content-Type: application/pdf; name=inner.pdf
+
+x
+--n--
+--m--

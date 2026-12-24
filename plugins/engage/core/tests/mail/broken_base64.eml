@@ -1,0 +1,15 @@
+Message-ID: <b64@example.org>
+From: a@example.org
+Subject: broken
+Content-Type: multipart/mixed; boundary=m
+
+--m
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: base64
+
+SGVsbG8g%%%d29ybGQ
+--m
+Content-Type: application/zip; name=a.zip
+Content-Transfer-Encoding: base64
+
+UEsDBA!!??==UEs

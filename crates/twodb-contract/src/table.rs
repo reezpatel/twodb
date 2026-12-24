@@ -71,6 +71,8 @@ pub struct TableInfo {
     pub sync: bool,
     /// Apps only keep rows whose column has a time from the last so many days.
     pub window: Option<(&'static str, u32)>,
+    /// Each has several columns, in this order. Those of one column are in `columns`.
+    pub indexes: &'static [&'static [&'static str]],
     /// Of a row.
     #[doc(hidden)]
     pub schema: fn(&mut schemars::SchemaGenerator) -> schemars::Schema,
@@ -282,12 +284,12 @@ pub trait Row: Clone + Send + 'static {
 
     /// All rows the caller may see. Narrow it with `filter`, `order` and `limit`.
     fn query() -> Query<Self> {
-        Query { filter: None, order: vec![], limit: None, all_spaces: false, in_spaces: None, row: PhantomData }
+        Query { filter: None, search: None, order: vec![], limit: None, all_spaces: false, in_spaces: None, row: PhantomData }
     }
 }
 
 /// A table with `sync`.
-#[diagnostic::on_unimplemented(message = "`{Self}` has no `sync`", note = "only synced tables belong in `contract!`; register others with r.table::<{Self}>()")]
+#[diagnostic::on_unimplemented(message = "`{Self}` has no `sync`", note = "only synced tables belong in `contract!` and can have a search; register others with r.table::<{Self}>()")]
 pub trait Synced: Row {}
 /// A table without `sync`.
 #[diagnostic::on_unimplemented(message = "`{Self}` is synced", note = "synced tables come from `contract!`; they are not registered")]
@@ -323,6 +325,10 @@ impl<R, T> Column<R, T> {
     pub const fn new(name: &'static str) -> Self {
         Column { name, types: PhantomData }
     }
+    #[doc(hidden)]
+    pub fn name(self) -> &'static str {
+        self.name
+    }
     pub fn asc(self) -> Order<R> {
         Order { sql: format!("r.{}", self.name), row: PhantomData }
     }
@@ -357,6 +363,58 @@ impl<R, T: ColumnValue> Column<R, T> {
         let values: Vec<_> = all.into_iter().map(|v| v.to_value()).collect();
         Filter { sql: format!("r.{} IN ({})", self.name, vec!["?"; values.len()].join(",")), values, row: PhantomData }
     }
+
+    fn compare_column(self, with: &str, other: Self) -> Filter<R> {
+        Filter { sql: format!("r.{} {with} r.{}", self.name, other.name), values: vec![], row: PhantomData }
+    }
+    /// Both columns have the same value, or both have none.
+    pub fn eq_column(self, other: Self) -> Filter<R> {
+        self.compare_column("IS", other)
+    }
+    pub fn ne_column(self, other: Self) -> Filter<R> {
+        self.compare_column("IS NOT", other)
+    }
+    /// Compares two columns of the same row, e.g. `ThreadRow::LAST_AT.gt_column(ThreadRow::SEEN_AT)`. Like the
+    /// next ones, never true if one of them has no value.
+    pub fn gt_column(self, other: Self) -> Filter<R> {
+        self.compare_column(">", other)
+    }
+    pub fn ge_column(self, other: Self) -> Filter<R> {
+        self.compare_column(">=", other)
+    }
+    pub fn lt_column(self, other: Self) -> Filter<R> {
+        self.compare_column("<", other)
+    }
+    pub fn le_column(self, other: Self) -> Filter<R> {
+        self.compare_column("<=", other)
+    }
+}
+impl<R, T: ColumnValue> Column<R, Option<T>> {
+    /// The same as `eq(None)`.
+    pub fn is_null(self) -> Filter<R> {
+        Filter { sql: format!("r.{} IS NULL", self.name), values: vec![], row: PhantomData }
+    }
+    pub fn is_not_null(self) -> Filter<R> {
+        Filter { sql: format!("r.{} IS NOT NULL", self.name), values: vec![], row: PhantomData }
+    }
+}
+impl<R> Column<R, String> {
+    /// Texts that start with this, also with other capitals for the letters A to Z. `%` and `_` are ordinary
+    /// characters. It looks at every row that the other conditions leave over, so for long texts use a search.
+    pub fn starts_with(self, text: &str) -> Filter<R> {
+        starts_with(self.name, text)
+    }
+}
+impl<R> Column<R, Option<String>> {
+    /// See [`Column::starts_with`]. Rows without a value never match.
+    pub fn starts_with(self, text: &str) -> Filter<R> {
+        starts_with(self.name, text)
+    }
+}
+/// Not `LIKE`, which needs escaping and refuses long texts.
+fn starts_with<R>(column: &str, text: &str) -> Filter<R> {
+    let values = vec![Value::Integer(text.chars().count() as i64), Value::Text(text.into())];
+    Filter { sql: format!("substr(r.{column}, 1, ?) = ? COLLATE NOCASE"), values, row: PhantomData }
 }
 
 /// A condition, e.g. `ItemRow::VIEWS.gt(5).or(ItemRow::TITLE.eq("a"))`.
@@ -391,6 +449,7 @@ pub struct Order<R> {
 /// Which rows to read.
 pub struct Query<R> {
     filter: Option<Filter<R>>,
+    search: Option<String>,
     order: Vec<String>,
     limit: Option<(u32, u32)>,
     all_spaces: bool,
@@ -404,6 +463,13 @@ impl<R> Query<R> {
             Some(old) => old.and(f),
             None => f,
         });
+        self
+    }
+    /// Only rows with all these words, as a person types them: `invoice "annual report" berl*`. Upper case
+    /// and accents make no difference. Nothing is found if there is no word in it. The table needs
+    /// `r.search` in the plugin. For the newest first, add an `order`.
+    pub fn search(mut self, text: impl Into<String>) -> Self {
+        self.search = Some(text.into());
         self
     }
     /// Called twice, the second one decides between equal rows.
@@ -429,6 +495,10 @@ impl<R> Query<R> {
     pub fn in_spaces(mut self, spaces: &[SpaceId]) -> Self {
         self.in_spaces = Some(spaces.to_vec());
         self
+    }
+    #[doc(hidden)]
+    pub fn searched(&self) -> Option<&str> {
+        self.search.as_deref()
     }
     #[doc(hidden)]
     pub fn given_spaces(&self) -> Option<&[SpaceId]> {

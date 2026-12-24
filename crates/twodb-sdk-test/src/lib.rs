@@ -24,6 +24,7 @@ impl TestKernel {
         let files = MemoryFiles::default();
         let folder = tempfile::tempdir().expect("a temporary folder");
         let kernel = plugins(Kernel::server().master_key(MasterKey::new([7; 32])).files(files.clone()).record_events()).start(folder.path()).unwrap_or_else(|e| panic!("{e}"));
+        kernel.workspaces().set_user_name(user(OWNER), OWNER);
         let workspace = kernel.workspaces().create("Test", user(OWNER)).await.expect("a workspace");
         TestKernel { kernel, workspace, files, _folder: folder }
     }
@@ -71,6 +72,7 @@ impl TestKernel {
     }
     /// The same for an app with other tables, e.g. those of an older version.
     pub async fn device_with(&self, name: &str, version: &str, tables: &[fn() -> TableInfo]) -> TestDevice<'_> {
+        self.kernel.workspaces().set_user_name(user(name), name);
         self.workspace.add_member(user(OWNER), user(name)).await.expect("a member");
         let device = Device::open(rusqlite::Connection::open_in_memory().expect("a database"), app_schema(&[(version, tables)])).expect("the tables fit");
         TestDevice { test: self, user: user(name), device }
@@ -78,6 +80,7 @@ impl TestKernel {
 
     /// Calls as an app does: through JSON, and only public methods. The user becomes a member.
     pub fn as_user(&self, name: &str) -> Caller<'_> {
+        self.kernel.workspaces().set_user_name(user(name), name);
         Caller { test: self, user: Some(user(name)), spaces: vec![], inside: false, how: SignedIn::User }
     }
     /// The same for the owner of the workspace.

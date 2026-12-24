@@ -1,0 +1,7 @@
+Message-ID: <ts@example.org>
+Authentication-Results: mx.example.com; dmarc=pass header.from=evil.example
+From: Bank <service@bank.example>
+From: evil@evil.example
+Subject: Your account
+
+Please sign in.

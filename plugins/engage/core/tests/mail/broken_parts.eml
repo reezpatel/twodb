@@ -1,0 +1,10 @@
+Message-ID: <bp@example.org>
+From: a@example.org
+Subject: no end
+Content-Type: multipart/mixed; boundary="never"
+
+This is only seen by programs that do not know MIME.
+--other
+Content-Type: text/html
+
+<b>x</b>

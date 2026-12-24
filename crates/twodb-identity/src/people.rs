@@ -188,6 +188,9 @@ impl Identity {
                     Ok((user, true))
                 })
                 .await?;
+            if is_new {
+                me.tell_users().await?;
+            }
             // Also makes up for it if the server stopped right here the last time.
             let home = me.need_home(user).await?;
             let open = match invite {
@@ -231,7 +234,8 @@ impl Identity {
             active(c, user)?;
             run(c, "UPDATE user SET name = ?2 WHERE id = ?1", (user.to_string(), name)).map(|_| ())
         })
-        .await
+        .await?;
+        self.tell_users().await
     }
 
     /// Another way for the same user to sign in.
@@ -306,7 +310,7 @@ impl Identity {
             audit(c, now, Some(by.user), if yes { "user.disabled" } else { "user.enabled" }, user)
         })
         .await?;
-        self.tell_disabled().await?;
+        self.tell_users().await?;
         if yes {
             // Enabling the user again must not bring an old session back.
             lock(&self.0.sessions).retain(|_, s| s.0 != user);

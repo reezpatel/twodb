@@ -85,6 +85,8 @@ The hub, the website of the server, has no keys. After signing in, `start_browse
 - A user can own 3 and be in 5.
 - Only the owner or a super admin can delete one. The owner cannot delete their only one.
 
+Plugins see the names of users through `cx.members()`. `Identity` tells the workspaces at start, for each new user, and after `rename_user`.
+
 ## Super admin
 
 Can see all users and the names of workspaces, disable users, delete workspaces, and make others super admin. **They cannot see the data of a workspace they are not a member of.** If an owner is disabled, a super admin can pick another member as the owner. The server always keeps at least one super admin.

@@ -55,4 +55,4 @@ apps/inkeep-android/src-tauri/gen/android/.idea/
 plan/
 
 # Rust build output
-/target/
+target/

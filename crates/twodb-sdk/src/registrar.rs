@@ -2,6 +2,7 @@ use crate::{
     CallError, ContractError, Cx, Out, Request, StreamMethod, Error, Has, Method, MethodInfo, Plugin, Row, ServerOnly, capability,
     db::{Change, Tx},
     runtime::{Check, Failure, Handler, Offer, open},
+    Column, SearchColumn, SearchInfo, SearchText, Synced,
 };
 use serde_json::{Map, Value};
 use std::{future::Future, marker::PhantomData};
@@ -78,6 +79,18 @@ impl<P: Plugin + Has<capability::Db>> Registrar<P> {
         self.offer.tables.push(R::info());
     }
 
+    /// Makes a table searchable with `R::query().search("words")`. Name the columns to look into, also of other
+    /// tables whose rows have the same ids:
+    ///
+    /// `r.search::<MessageRow>().text(MessageRow::SUBJECT).text(BodyRow::TEXT);`
+    ///
+    /// It follows every change, also those of apps that were offline. Changing the columns makes it anew for all
+    /// rows when a workspace is opened.
+    pub fn search<R: Synced<Contract = P::Contract>>(&mut self) -> Search<'_, R> {
+        self.offer.searches.push(SearchInfo { table: R::info(), columns: vec![] });
+        Search { info: self.offer.searches.last_mut().expect("just added"), row: PhantomData }
+    }
+
     /// Refuses changes that the table's `visible` allows. Runs after each change that is made for a
     /// user, in the same transaction: by a method, and by an app that was offline. It must only read.
     pub fn check<R, E>(&mut self, f: impl Fn(&Tx<P>, &Change<R>) -> Result<(), E> + Send + Sync + 'static)
@@ -110,6 +123,24 @@ impl<P: Plugin + Has<capability::Db>> Registrar<P> {
     /// once per workspace, in the order of registration. Never change or remove one.
     pub fn migration(&mut self, sql: &'static str) {
         self.offer.migrations.push(sql);
+    }
+}
+
+/// See [`Registrar::search`].
+pub struct Search<'a, R> {
+    info: &'a mut SearchInfo,
+    row: PhantomData<fn() -> R>,
+}
+impl<R: Synced> Search<'_, R> {
+    /// A column of `R`, or of another table with the same id and the same `visible`. A child with the id of `R`
+    /// as its only id works too. In a `Json` column, only the texts count.
+    pub fn text<O, T>(self, column: Column<O, T>) -> Self
+    where
+        O: Synced<Contract = R::Contract, Key = R::Key>,
+        T: SearchText,
+    {
+        self.info.columns.push(SearchColumn { table: O::info(), name: column.name(), json: T::JSON });
+        self
     }
 }
 

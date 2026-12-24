@@ -1,0 +1,19 @@
+Message-ID: <news-1@shop.example.net>
+From: "Shop, Inc." <news@shop.example.net>
+To: ben@example.com
+Subject: =?utf-8?Q?20=25_off_=E2=80=93_only_today?=
+List-Unsubscribe: <mailto:leave@shop.example.net?subject=leave%20list>,
+ <https://shop.example.net/leave?u=1&t=abc>
+List-Unsubscribe-Post: List-Unsubscribe=One-Click
+Authentication-Results: mx.example.com; spf=pass smtp.mailfrom=bounce@mailer.example.io; dkim=pass header.d=mailer.example.io
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html><html><head><title>Offer</title><style>.a{color:red}</style></head>
+<body bgcolor="#f4f4f4" style="margin:0;padding:0">
+<div style="display:none;max-height:0;overflow:hidden">Everything for the kitchen &#847; &#847; &#847; &zwnj;&nbsp;</div>
+<table width="600" cellpadding="0" cellspacing="0" border="0" align="center" style="border-collapse:collapse;background-color:#ffffff">
+<tr><td background="http://img.example.net/bg.png" style="padding:20px;background:#ffcc00 url('https://img.example.net/bg.jpg') no-repeat;font-family:Arial,'Helvetica Neue',sans-serif;color:#333">
+<a href="https://shop.example.net/?a=1&amp;b=2" onclick="track()"><img src="https://img.example.net/hero.jpg" width="560" height="200" alt="Pans" style="display:block"></a>
+<h1 style="font-size:24px;line-height:1.2">20% off</h1></td></tr>
+<tr><td><font color="#999999" size="1">You get this mail because you like pans.</font><img src="http://track.example.net/open.gif?u=1" width="1" height="1"></td></tr>
+</table></body></html>

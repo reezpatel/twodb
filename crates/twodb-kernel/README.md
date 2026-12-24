@@ -19,6 +19,7 @@ The kernel refuses to start, and lists everything that is wrong, if
 - a method of a contract is not registered, or is registered twice,
 - a plugin was added twice,
 - a table needs another one that is not registered, or a member table is not described correctly,
+- a search uses a table that other people may see, or one that is not registered,
 - a plugin uses `kv.encrypted` or `kv.server` and there is no master key,
 - a plugin uses `blob` and there is no storage for files,
 - another server already uses the folder.
@@ -56,6 +57,10 @@ The kernel refuses to start, and lists everything that is wrong, if
 - Each value is tied to its workspace, plugin and key, so a copied row cannot be read elsewhere.
 - **To change it:** start with the new `.master_key(..)` and the previous one as `.old_master_key(..)`. Each workspace is encrypted again when it is opened. After `kernel.workspaces().renew_secrets()` the old one is no longer needed, except for older backups.
 - It protects a stolen database file or backup. It does not protect against somebody who controls the running server.
+
+## Names of users
+
+The kernel knows only ids. `kernel.workspaces().set_user_names(..)` tells it the names that `cx.members()` gives; [twodb-identity](../twodb-identity/README.md) does it. A name it does not know is empty.
 
 ## Files
 
