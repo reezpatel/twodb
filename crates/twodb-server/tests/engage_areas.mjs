@@ -150,6 +150,14 @@ await browser(
     await until("the photo", `[...document.querySelectorAll("main img")].some((i) => i.src.startsWith("data:image/") && i.naturalWidth > 0)`);
     await press("Add to favourites");
     await until("the star", `!!document.querySelector("[aria-label='Remove from favourites']")`);
+    await run(`[...document.querySelectorAll("input")].find((i) => i.getAttribute("aria-label") === "Search contacts").select()`);
+    await keys("Backspace");
+    await listed("Bruno Silva");
+    await choose("All contacts", "Favourites");
+    await unlisted("Bruno Silva");
+    await listed("Asha Rao");
+    await choose("Favourites", "All contacts");
+    await listed("Bruno Silva");
     await press("Edit");
     await picture("edit-contact");
     await keys("Escape");
@@ -284,6 +292,22 @@ await browser(
     await inDialog("Nothing changes at the provider.");
     await press("Remove");
     await dialogGone();
+    // The servers and the user name are still known when the password has changed.
+    await control("expired");
+    await open("/engage/settings/accounts");
+    await press("Sign in again");
+    await see("Password");
+    await type("Password", "good");
+    await picture("connect-again");
+    await press("Connect");
+    await see("The account is connected again.");
+    await dialogGone();
+    await control("block");
+    await press("Senders", "aside button");
+    await see("Blocked · Pictures are always shown");
+    await picture("senders");
+    await press("Unblock bad@example.com");
+    await see("Nothing decided yet");
     await press("Labels", "aside button");
     await press("New label");
     await type("Name", "Later");

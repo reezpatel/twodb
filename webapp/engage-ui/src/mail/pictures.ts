@@ -1,8 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback } from "react";
 import type { AttachmentRow, MessageRow } from "../api/engage.ts";
 import { queue } from "../lib/queue.ts";
 import { useHost } from "../parts/context.tsx";
+import { useRead } from "../parts/data.ts";
 
 const inTurn = queue(6);
 
@@ -16,21 +17,11 @@ export async function asData(file: Blob, kind: string): Promise<string> {
   return `data:${kind};base64,${text.slice(text.indexOf(",") + 1)}`;
 }
 
-/**
- * The senders whose pictures the user allowed since Engage was opened. No method tells which ones were
- * allowed earlier, so after opening it again the user is asked again.
- */
-const allowed = new Set<string>();
-const watching = new Set<() => void>();
-export function allowPictures(address: string) {
-  allowed.add(address.toLowerCase());
-  for (const w of watching) w();
+/** Whether the user always wants the pictures of this sender. */
+export function useAllowed(address: string) {
+  const senders = useRead("settings", "engage.sender.list", {});
+  return !!senders.data?.some((s) => s.show_images && s.address.toLowerCase() === address.toLowerCase());
 }
-const watch = (f: () => void) => {
-  watching.add(f);
-  return () => void watching.delete(f);
-};
-export const useAllowed = (address: string) => useSyncExternalStore(watch, () => allowed.has(address.toLowerCase()));
 
 /** Gives the frame of a mail its pictures: those in the mail always, those from the internet if allowed. */
 export function usePictures(m: MessageRow, files: AttachmentRow[], internet: boolean) {

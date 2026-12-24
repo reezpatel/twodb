@@ -46,6 +46,8 @@ pub async fn in_a_browser(script: &str) {
         let mut out = String::new();
         match &*what {
             "later" => i.move_time(std::time::Duration::from_secs(11 * 60)),
+            "expired" => world().accounts.iter_mut().filter(|a| a.provider == "imap").take(1).for_each(|a| a.state = "needs_sign_in".into()),
+            "block" => world().senders.push(("bad@example.com".into(), Some(true), Some(true))),
             "mail" => world().receive("Zoe New", "It just arrived"),
             "refuse" => world().fail_changes = true,
             "accept" => world().fail_changes = false,

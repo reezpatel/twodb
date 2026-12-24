@@ -26,6 +26,9 @@ function Photo({ of: c, size }: { of: Contact; size: "sm" | "md" | "xl" }) {
   return <Avatar name={c.contact.name || "?"} src={usePhoto(c.contact)} size={size} />;
 }
 
+/** Shown among the groups. Ids are longer, so none is the same. */
+const STARRED = "starred";
+
 export function ContactsPage() {
   const { host, start, me } = useEngage();
   const { id } = useParams();
@@ -41,7 +44,7 @@ export function ContactsPage() {
   const list = useInfiniteQuery({
     queryKey: ["contacts", "list", words, group],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => host.call("engage.contact.list", { text: words || null, group: (group || null) as Id<"ContactGroupRow"> | null, after: pageParam, count: 100 }),
+    queryFn: ({ pageParam }) => host.call("engage.contact.list", { text: words || null, group: (group && group !== STARRED ? group : null) as Id<"ContactGroupRow"> | null, starred_only: group === STARRED, after: pageParam, count: 100 }),
     getNextPageParam: (p) => p.next,
   });
   const all = useMemo(() => list.data?.pages.flatMap((p) => p.contacts) ?? [], [list.data]);
@@ -78,7 +81,7 @@ export function ContactsPage() {
               )}
             </Toolbar>
             <Toolbar label="Groups">
-              <Select aria-label="Group" size="sm" value={group} onValueChange={setGroup} options={[{ value: "", label: "All contacts" }, ...start.groups.map((g) => ({ value: g.id, label: g.name }))]} />
+              <Select aria-label="Group" size="sm" value={group} onValueChange={setGroup} options={[{ value: "", label: "All contacts" }, { value: STARRED, label: "Favourites" }, ...start.groups.map((g) => ({ value: g.id, label: g.name }))]} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <IconButton label="Options for groups">

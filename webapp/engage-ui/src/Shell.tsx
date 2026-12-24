@@ -4,7 +4,7 @@ import {
 } from "@twodb/blocks";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Archive, Bell, CalendarDays, Clock, Contact, FileText, Filter, Inbox, Mail, Mails, Menu, MessageSquare, OctagonAlert, Pencil, Plus, RefreshCw, Search, Send, Server, Settings, SlidersHorizontal, Star, Tag, Trash2, TriangleAlert, UserRound,
+  Archive, Bell, CalendarDays, Clock, Contact, FileText, Filter, Inbox, Mail, Mails, Menu, MessageSquare, OctagonAlert, Pencil, Plus, RefreshCw, Search, Send, Server, Settings, SlidersHorizontal, Star, Tag, Trash2, TriangleAlert, UserRound, UserRoundX,
 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
@@ -28,6 +28,7 @@ import { AddAccount } from "./settings/connect.tsx";
 import { LabelsPage } from "./settings/LabelsPage.tsx";
 import { GeneralPage, NotificationsPage, ServerPage } from "./settings/OtherPages.tsx";
 import { RulesPage } from "./settings/RulesPage.tsx";
+import { SendersPage } from "./settings/SendersPage.tsx";
 import { SmsPage } from "./sms/SmsPage.tsx";
 import { useWrite, WriteProvider } from "./write/open.tsx";
 import { WritePanel } from "./write/WritePanel.tsx";
@@ -90,6 +91,7 @@ const settings = [
   { id: "/settings/accounts", label: "Accounts", icon: <UserRound /> },
   { id: "/settings/labels", label: "Labels", icon: <Tag /> },
   { id: "/settings/rules", label: "Rules", icon: <Filter /> },
+  { id: "/settings/senders", label: "Senders", icon: <UserRoundX /> },
   { id: "/settings/notifications", label: "Notifications", icon: <Bell /> },
   { id: "/settings/general", label: "General", icon: <SlidersHorizontal /> },
 ];
@@ -220,6 +222,7 @@ function Pages() {
       <Route path="settings/accounts" element={page(<AccountsPage />)} />
       <Route path="settings/labels" element={page(<LabelsPage />)} />
       <Route path="settings/rules" element={page(<RulesPage />)} />
+      <Route path="settings/senders" element={page(<SendersPage />)} />
       <Route path="settings/notifications" element={page(<NotificationsPage />)} />
       <Route path="settings/general" element={page(<GeneralPage />)} />
       <Route path="settings/server" element={page(<ServerPage />)} />

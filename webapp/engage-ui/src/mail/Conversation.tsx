@@ -19,7 +19,7 @@ import { ActionBar } from "./ActionBar.tsx";
 import { threadKey, useThreadActions } from "./data.ts";
 import { Files } from "./Files.tsx";
 import { InviteBox } from "./InviteBox.tsx";
-import { allowPictures, useAllowed, usePictures } from "./pictures.ts";
+import { useAllowed, usePictures } from "./pictures.ts";
 
 export function Conversation({ id, onClose, onMoved }: { id: string; onClose: () => void; onMoved: (threads: ThreadInfo[]) => void }) {
   const { host } = useEngage();
@@ -242,7 +242,7 @@ function Body({ m, body, files, onUnsubscribe }: { m: MessageRow; body: MessageB
   const [once, setOnce] = useState(false);
   const internet = once || allowed || m.direction === "out";
   const picture = usePictures(m, files, internet);
-  const always = useQuickAction(() => host.call("engage.sender.save", { address: m.sender.address, show_images: true, blocked: null }), [], () => allowPictures(m.sender.address));
+  const always = useQuickAction(() => host.call("engage.sender.save", { address: m.sender.address, show_images: true, blocked: null }), ["settings"]);
   if (!body) return <Text variant="muted">Loading…</Text>;
   const waiting = !internet && !!body.html && /\bdata-src=["']?https?:/i.test(body.html);
   const inText = (f: AttachmentRow) => !!f.content_id && !!body.html?.includes(f.content_id.replace(/^<|>$/g, ""));

@@ -312,6 +312,7 @@ fn settings(r: &mut Registrar<Engage>) {
             return Err(Error::new("engage.cannot_connect", "The mail server refuses the password."));
         }
         if let Some(a) = w.accounts.iter_mut().find(|a| Some(a.id) == q.account) {
+            assert_eq!((&*q.user, &*q.imap.host, &*q.smtp.host), ("me-at-work", "imap.work.example", "smtp.work.example"), "as last time");
             (a.state, a.problem) = ("ready".into(), None);
             return Ok(a.clone());
         }
@@ -319,6 +320,12 @@ fn settings(r: &mut Registrar<Engage>) {
         w.space_of.insert(a.id, cx.scope().spaces[0]);
         w.accounts.push(a.clone());
         Ok(a)
+    });
+    r.method(async |cx: Cx<Engage>, q: GetServers| {
+        let w = open(&cx)?;
+        w.accounts.iter().find(|a| a.id == q.id).ok_or_else(missing)?;
+        let server = |host: &str, port| MailServer { host: host.into(), port, security: Security::Tls };
+        Ok(ImapServers { user: "me-at-work".into(), imap: server("imap.work.example", 993), smtp: server("smtp.work.example", 465) })
     });
     r.method(async |cx: Cx<Engage>, q: SaveAccount| {
         let mut w = open(&cx)?;
@@ -378,6 +385,19 @@ fn settings(r: &mut Registrar<Engage>) {
     r.method(async |cx: Cx<Engage>, q: RunRule| {
         open(&cx)?.rules_run.push(q.id);
         Ok(())
+    });
+    r.method(async |cx: Cx<Engage>, _: ListSenders| {
+        let w = open(&cx)?;
+        let mut all: Vec<SenderRow> = vec![];
+        for (address, show_images, blocked) in &w.senders {
+            if !all.iter().any(|s| s.address == *address) {
+                all.push(SenderRow { id: Id::derived("sender", address), owner_id: w.user, address: address.clone(), name: String::new(), written: 0, last_at: 0, show_images: false, blocked: false });
+            }
+            let s = all.iter_mut().find(|s| s.address == *address).unwrap();
+            (s.show_images, s.blocked) = (show_images.unwrap_or(s.show_images), blocked.unwrap_or(s.blocked));
+        }
+        all.retain(|s| s.show_images || s.blocked);
+        Ok(all)
     });
     r.method(async |cx: Cx<Engage>, q: SaveSender| {
         open(&cx)?.senders.push((q.address, q.show_images, q.blocked));
@@ -492,6 +512,7 @@ fn people(r: &mut Registrar<Engage>) {
         let w = open(&cx)?;
         let text = q.text.unwrap_or_default().to_lowercase();
         let mut all: Vec<Contact> = w.contacts.iter().filter(|c| sample::contact_text(c).to_lowercase().contains(&text)).cloned().collect();
+        all.retain(|c| !q.starred_only || c.contact.starred);
         all.retain(|c| q.group.is_none_or(|g| c.groups.contains(&g)));
         all.sort_by_key(|c| c.contact.name.to_lowercase());
         let (contacts, next) = page(all, |c| c.contact.id, q.after, q.count);

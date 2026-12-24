@@ -12,6 +12,8 @@ export interface Methods {
   "engage.account.finish": { params: FinishAccount; result: AccountRow; error: never };
   /** Signs in to both servers first, so mistakes show up at once. Not with an API key. */
   "engage.account.add_imap": { params: AddImap; result: AccountRow; error: never };
+  /** How it was signed in, to fill in the form when the password has changed. Not with an API key. */
+  "engage.account.servers": { params: GetServers; result: ImapServers; error: never };
   /** Empty fields stay as they are. */
   "engage.account.save": { params: SaveAccount; result: AccountRow; error: never };
   /** Looks for new mail now, also in calendars and contacts. For the refresh button. Asking again within 10 seconds does nothing. */
@@ -58,6 +60,8 @@ export interface Methods {
   "engage.rule.run": { params: RunRule; result: null; error: never };
   /** While typing an address: contacts first, then people the user wrote to. */
   "engage.sender.suggest": { params: SuggestPeople; result: Person[]; error: never };
+  /** Only those with a decision: blocked, or pictures are always shown. */
+  "engage.sender.list": { params: ListSenders; result: SenderRow[]; error: never };
   "engage.sender.save": { params: SaveSender; result: null; error: never };
   /** A new one goes into the selected space, or into the one of its account. */
   "engage.calendar.save": { params: SaveCalendar; result: CalendarRow; error: never };
@@ -583,6 +587,11 @@ export type GetEvent = {
 /** Never gives back the secret. */
 export type GetGoogle = Record<string, never>;
 
+/** How it was signed in, to fill in the form when the password has changed. */
+export type GetServers = {
+  id: Id<"AccountRow">;
+};
+
 /** With all mails. Long conversations come with the text of the newest 20 only. */
 export type GetThread = {
   id: Id<"ThreadRow">;
@@ -627,6 +636,12 @@ export type ImapPreset = {
   smtp: MailServer;
 };
 
+export type ImapServers = {
+  imap: MailServer;
+  smtp: MailServer;
+  user: string;
+};
+
 /** An invitation that came by mail. */
 export type Invite = {
   cancelled: boolean;
@@ -660,6 +675,7 @@ export type ListContacts = {
   after?: string | null;
   count: number;
   group?: Id<"ContactGroupRow"> | null;
+  starred_only: boolean;
   text?: string | null;
 };
 
@@ -673,6 +689,9 @@ export type ListEvents = {
 };
 
 export type ListRules = Record<string, never>;
+
+/** Only those with a decision: blocked, or pictures are always shown. */
+export type ListSenders = Record<string, never>;
 
 export type ListSms = {
   after?: string | null;

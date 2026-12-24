@@ -14,7 +14,7 @@ export function useCallers(numbers: string[]) {
     enabled: isNumber(number),
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const found = await host.call("engage.contact.list", { text: digits(number), group: null, after: null, count: 5 });
+      const found = await host.call("engage.contact.list", { text: digits(number), group: null, starred_only: false, after: null, count: 5 });
       return found.contacts.find((c) => c.values.some((v) => v.kind === "phone" && digits(v.plain || v.value) === digits(number)))?.contact ?? null;
     },
   })) }).map((q) => q.data);

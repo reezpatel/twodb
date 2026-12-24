@@ -4,7 +4,8 @@ import type { AccountRow, ImapPreset, MailServer, Security } from "../api/engage
 import { messageOf, type SpaceId } from "../host.ts";
 import { DAY } from "../lib/time.ts";
 import { useEngage } from "../parts/context.tsx";
-import { useAction, useQuickAction } from "../parts/data.ts";
+import { useAction, useQuickAction, useRead } from "../parts/data.ts";
+import { Loaded } from "../parts/Loaded.tsx";
 
 /** Asks for a space, if more than one is selected. */
 export function SpaceField({ value, onChange }: { value: string; onChange: (id: SpaceId) => void }) {
@@ -60,20 +61,44 @@ export function AddAccount({ onClose }: { onClose: () => void }) {
   );
 }
 
+interface ImapDialogProps {
+  preset?: ImapPreset;
+  account?: AccountRow;
+  space?: SpaceId;
+  onClose: () => void;
+}
 /** A mail account with a password. With `account`, only to change its password. */
-export function ImapDialog({ preset, account, space, onClose }: { preset?: ImapPreset; account?: AccountRow; space?: SpaceId; onClose: () => void }) {
-  const { host, start } = useEngage();
-  // The same provider as before, as far as the address tells.
-  const known = preset ?? (account ? start.providers.flatMap((p) => p.presets).find((p) => account.address.toLowerCase().split("@")[1]?.startsWith(p.id + ".")) : undefined);
+export function ImapDialog(p: ImapDialogProps) {
+  const { start } = useEngage();
+  if (!p.account) return <ImapForm {...p} known={p.preset} />;
+  return <ConnectAgain {...p} account={p.account} presets={start.providers.flatMap((x) => x.presets)} />;
+}
+/** With the servers and the user name from last time. */
+function ConnectAgain({ presets, ...p }: ImapDialogProps & { account: AccountRow; presets: ImapPreset[] }) {
+  const last = useRead("server", "engage.account.servers", { id: p.account.id });
+  if (last.data) {
+    const { user, imap, smtp } = last.data;
+    const same = presets.find((x) => x.imap.host === imap.host);
+    return <ImapForm {...p} user={user} known={{ id: "", label: "", hint: same?.hint ?? "", imap, smtp }} />;
+  }
+  return (
+    <FormDialog open onOpenChange={p.onClose} title={`Connect ${p.account.address} again`} submitLabel="" hideSubmit onSubmit={() => {}}>
+      <Loaded of={last}>{() => null}</Loaded>
+    </FormDialog>
+  );
+}
+
+function ImapForm({ preset, account, space, onClose, known, user: before }: ImapDialogProps & { known?: ImapPreset; user?: string }) {
+  const { host } = useEngage();
   const [address, setAddress] = useState(account?.address ?? "");
   const [name, setName] = useState(account?.name ?? "");
-  const [user, setUser] = useState("");
+  const [user, setUser] = useState(before && before !== account?.address ? before : "");
   const [password, setPassword] = useState("");
   const [imap, setIn] = useState<MailServer>(known?.imap ?? { host: "", port: 993, security: "Tls" });
   const [smtp, setOut] = useState<MailServer>(known?.smtp ?? { host: "", port: 465, security: "Tls" });
   const add = useAction(
     () => host.call("engage.account.add_imap", { account: account?.id ?? null, address: address.trim(), name: name.trim() || address.trim(), user: user.trim() || address.trim(), password, imap, smtp }, space),
-    ["mail", "settings"],
+    ["mail", "settings", "server"],
     account ? "The account is connected again." : "The account was added. Its mail is being read.",
   );
   const servers = (

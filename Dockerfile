@@ -5,7 +5,10 @@ WORKDIR /app
 RUN npm install -g pnpm@12.9.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY blocks/package.json blocks/
+COPY webapp/engage/package.json webapp/engage/
+COPY webapp/engage-ui/package.json webapp/engage-ui/
 COPY webapp/twodb-hub/package.json webapp/twodb-hub/
+COPY webapp/twodb-session/package.json webapp/twodb-session/
 RUN pnpm install --frozen-lockfile
 COPY blocks blocks
 COPY webapp webapp
@@ -18,6 +21,7 @@ COPY crates crates
 COPY contracts contracts
 COPY plugins plugins
 COPY --from=hub /app/webapp/twodb-hub/dist webapp/twodb-hub/dist
+COPY --from=hub /app/webapp/engage/dist webapp/engage/dist
 RUN cargo build --release --locked -p twodb-server
 
 FROM debian:bookworm-slim

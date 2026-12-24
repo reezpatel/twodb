@@ -68,6 +68,13 @@ pub struct AddImap {
 }
 impl Returns for AddImap { type Output = AccountRow; type Error = Error; }
 
+/// How it was signed in, to fill in the form when the password has changed.
+#[method("engage.account.servers", public, interactive_only, spaces = "none")]
+pub struct GetServers { pub id: Id<AccountRow> }
+impl Returns for GetServers { type Output = ImapServers; type Error = Error; }
+#[data]
+pub struct ImapServers { pub user: String, pub imap: MailServer, pub smtp: MailServer }
+
 /// Empty fields stay as they are.
 #[method("engage.account.save", public, spaces = "none")]
 pub struct SaveAccount {
@@ -256,6 +263,10 @@ impl Returns for RunRule { type Output = (); type Error = Error; }
 #[method("engage.sender.suggest", public, spaces = "none")]
 pub struct SuggestPeople { pub text: String }
 impl Returns for SuggestPeople { type Output = Vec<Person>; type Error = Error; }
+/// Only those with a decision: blocked, or pictures are always shown.
+#[method("engage.sender.list", public, spaces = "none")]
+pub struct ListSenders {}
+impl Returns for ListSenders { type Output = Vec<SenderRow>; type Error = Error; }
 #[method("engage.sender.save", public, spaces = "none")]
 pub struct SaveSender { pub address: String, pub show_images: Option<bool>, pub blocked: Option<bool> }
 impl Returns for SaveSender { type Output = (); type Error = Error; }
@@ -306,7 +317,7 @@ impl Returns for AnswerInvite { type Output = (); type Error = Error; }
 #[data]
 pub struct Contact { pub contact: ContactRow, pub values: Vec<ContactValueRow>, pub groups: Vec<Id<ContactGroupRow>> }
 #[method("engage.contact.list", public, spaces = "none")]
-pub struct ListContacts { pub text: Option<String>, pub group: Option<Id<ContactGroupRow>>, pub after: Option<String>, pub count: u32 }
+pub struct ListContacts { pub text: Option<String>, pub group: Option<Id<ContactGroupRow>>, pub starred_only: bool, pub after: Option<String>, pub count: u32 }
 impl Returns for ListContacts { type Output = ContactPage; type Error = Error; }
 #[data]
 pub struct ContactPage { pub contacts: Vec<Contact>, pub next: Option<String> }
