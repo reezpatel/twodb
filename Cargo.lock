@@ -4404,6 +4404,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "tacktick-api"
+version = "0.1.0"
+dependencies = [
+ "twodb-contract",
+]
+
+[[package]]
+name = "tacktick-core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "tacktick-api",
+]
+
+[[package]]
 name = "target-tuple"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,0 +1,9 @@
+[package]
+name = "tacktick-api"
+description = "What Tacktick offers: tables, methods, events"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+twodb-contract.workspace = true

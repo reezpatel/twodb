@@ -23,6 +23,8 @@ twodb-signin = { path = "crates/twodb-signin" }
 twodb-workspace = { path = "crates/twodb-workspace" }
 engage-api = { path = "contracts/engage-api" }
 engage-core = { path = "plugins/engage/core" }
+tacktick-api = { path = "contracts/tacktick-api" }
+tacktick-core = { path = "plugins/tacktick/core" }
 tworouter = { path = "plugins/tworouter/server" }
 tworouter-api = { path = "contracts/tworouter-api" }
 tworouter-core = { path = "plugins/tworouter/core" }
