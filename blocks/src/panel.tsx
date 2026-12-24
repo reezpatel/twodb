@@ -79,6 +79,7 @@ function SidePanel({
   // an overlay whose visibility is the `open` prop.
   const isLarge = useLargeViewport();
   const isOverlay = variant === "responsive" ? !isLarge : mode === "overlay";
+  const shown = open || (variant === "responsive" && isLarge);
 
   const [uncontrolledWidth, setUncontrolledWidth] = React.useState(defaultWidth);
   const width = controlledWidth ?? uncontrolledWidth;
@@ -156,12 +157,12 @@ function SidePanel({
         data-slot="sidebar-resize-handle"
         role="separator"
         aria-label={resizeLabel}
-        aria-hidden={!open}
+        aria-hidden={!shown}
         aria-orientation="vertical"
         aria-valuemin={minWidth}
         aria-valuemax={maxWidth}
         aria-valuenow={width}
-        tabIndex={open ? 0 : -1}
+        tabIndex={shown ? 0 : -1}
         className={cn(
           "absolute inset-y-0 z-20 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:w-px after:bg-outline/60 after:transition-colors hover:after:w-0.5 hover:after:bg-ion-deep focus-visible:after:w-0.5 focus-visible:after:bg-ion-deep",
           side === "right" ? "left-0 after:left-1/2" : "right-0 after:right-1/2",
@@ -216,12 +217,12 @@ function SidePanel({
       className={cn(
         "relative h-full shrink-0 overflow-hidden bg-stone transition-[width,opacity] duration-200 ease-out",
         side === "right" ? "border-l border-outline" : "border-r border-outline",
-        !open && "pointer-events-none",
+        !shown && "pointer-events-none",
         className,
       )}
-      style={{ width: open ? width : 0, opacity: open ? 1 : 0, ...style }}
-      inert={!open}
-      aria-hidden={!open}
+      style={{ width: shown ? width : 0, opacity: shown ? 1 : 0, ...style }}
+      inert={!shown}
+      aria-hidden={!shown}
       {...props}
     >
       <div className="relative flex h-full flex-col" style={{ width }}>

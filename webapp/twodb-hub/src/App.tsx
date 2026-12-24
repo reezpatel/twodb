@@ -4,6 +4,7 @@ import { AdminLog } from "./pages/AdminLog.tsx";
 import { AdminPlugins } from "./pages/AdminPlugins.tsx";
 import { AdminUsers } from "./pages/AdminUsers.tsx";
 import { AdminWorkspaces } from "./pages/AdminWorkspaces.tsx";
+import { HomePage } from "./pages/HomePage.tsx";
 import { KeysPage } from "./pages/KeysPage.tsx";
 import { MembersPage } from "./pages/MembersPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
@@ -24,7 +25,7 @@ export function App() {
         <Route index element={<Navigate to="/workspaces" replace />} />
         <Route path="workspaces" element={<WorkspacesPage />} />
         <Route path="w/:workspace" element={<Workspace />}>
-          <Route index element={<Navigate to="spaces" replace />} />
+          <Route index element={<HomePage />} />
           <Route path="spaces" element={<SpacesPage />} />
           <Route path="members" element={<MembersPage />} />
           <Route path="keys" element={<KeysPage />} />

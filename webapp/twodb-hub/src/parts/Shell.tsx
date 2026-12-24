@@ -1,41 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Alert, AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, Avatar, Button, CenteredPage, DropdownMenu, DropdownMenuContent,
+  Alert, AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain, Avatar, Breadcrumb, Button, CenteredPage, DropdownMenu, DropdownMenuContent,
   DropdownMenuItem, DropdownMenuTrigger, IconButton, Page, Select, Sidebar, Stack, Text,
   useLargeViewport,
 } from "@twodb/blocks";
-import { Boxes, Building2, ChartColumn, KeyRound, LogOut, Menu, MessageSquare, Plug, Route as RouteIcon, ScrollText, Settings, User, Users } from "lucide-react";
-import { useState } from "react";
+import { Building2, LogOut, Menu, User } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { auth, codeOf, messageOf } from "../api/client.ts";
 import { ConfirmItIsYou } from "./ConfirmItIsYou.tsx";
 import { useAccount, useQuickAction, useRead } from "./data.ts";
 import { Loaded } from "./Loaded.tsx";
-
-const inWorkspace = [
-  { id: "spaces", label: "Spaces", icon: <Boxes /> },
-  { id: "members", label: "Members", icon: <Users /> },
-  { id: "keys", label: "API keys", icon: <KeyRound /> },
-  { id: "settings", label: "Settings", icon: <Settings /> },
-];
-/** The screens of plugins, by the id of the plugin. */
-const ofPlugins = [
-  {
-    id: "tworouter",
-    label: "TwoRouter",
-    items: [
-      { id: "tworouter", label: "Connections", icon: <RouteIcon /> },
-      { id: "tworouter/usage", label: "Usage", icon: <ChartColumn /> },
-      { id: "tworouter/try", label: "Use it", icon: <MessageSquare /> },
-    ],
-  },
-];
-const forAdmins = [
-  { id: "/admin/users", label: "Users", icon: <Users /> },
-  { id: "/admin/workspaces", label: "Workspaces", icon: <Building2 /> },
-  { id: "/admin/plugins", label: "Plugins", icon: <Plug /> },
-  { id: "/admin/log", label: "Log", icon: <ScrollText /> },
-];
+import { appsOf, forAdmins, home, inWorkspace, placeIn, placeOf, wayTo, type Place } from "./places.tsx";
 
 /** The frame around all pages of somebody who is signed in. */
 export function Shell() {
@@ -56,6 +32,10 @@ export function Shell() {
   const here = pathname.match(/^\/w\/([^/]+)/)?.[1] ?? all.find((w) => w.is_default)?.id ?? all[0]?.id;
   const plugins = useRead("kernel.plugins", {}, here, all.some((w) => w.id === here));
 
+  const way = wayTo(pathname, all);
+  const title = [...way.map((w) => w.label).reverse(), "TwoDB"].join(" · ");
+  useEffect(() => void (document.title = title), [title]);
+
   if (!account.data) {
     if (!account.error || codeOf(account.error) === "session.ended") return null; // on the way to the sign-in page
     return (
@@ -71,10 +51,17 @@ export function Shell() {
     setOpen(false);
     navigate(to);
   };
-  const own = (items: typeof inWorkspace) => items.map((i) => ({ ...i, id: `/w/${here}/${i.id}` }));
-  const on = here ? ofPlugins.filter((s) => plugins.data?.some((p) => p.id === s.id && p.enabled)) : [];
-  const sections = [...(here ? [{ id: "workspace", label: "Workspace", items: own(inWorkspace) }] : []), ...on.map((s) => ({ ...s, items: own(s.items) }))];
-  if (user.super_admin) sections.push({ id: "server", label: "Server", items: forAdmins });
+  const items = (all: Place[], of?: string) => all.map((p) => ({ id: of ? placeIn(of, p) : p.path, label: p.label, icon: p.icon }));
+  const sections: { id: string; label: string; items: ReturnType<typeof items>; error?: string }[] = [];
+  if (here) {
+    for (const a of appsOf(plugins.data)) sections.push({ id: a.id, label: a.label, items: items(a.pages, here) });
+    // Otherwise they would be missing without a word.
+    if (plugins.error && !plugins.data) sections.push({ id: "apps", label: "Apps", items: [], error: messageOf(plugins.error) });
+    sections.push({ id: "workspace", label: "Workspace", items: items([home, ...inWorkspace], here) });
+  }
+  if (user.super_admin) sections.push({ id: "server", label: "Server", items: items(forAdmins) });
+  // The same page in the other workspace.
+  const switchTo = (w: string) => go(pathname.startsWith("/w/") ? placeOf(pathname).replace(/^\/w\/[^/]+/, `/w/${w}`) : `/w/${w}`);
   return (
     <AppShell>
       <AppShellBody>
@@ -89,14 +76,14 @@ export function Shell() {
             <Select
               aria-label="Workspace"
               value={here}
-              onValueChange={(w) => go(`/w/${w}/spaces`)}
+              onValueChange={switchTo}
               options={workspaces.map((w) => ({ value: w.id, label: w.name }))}
               searchable={workspaces.length > 8}
             />
           }
           items={[{ id: "/workspaces", label: "Your workspaces", icon: <Building2 /> }]}
           sections={sections}
-          activeId={pathname.replace(/\/connections\/.*/, "")}
+          activeId={placeOf(pathname)}
           onSelect={(i) => (i.id === "sign-out" ? leave.run(undefined) : go(i.id))}
           footerItems={[
             { id: "/account", label: user.name, icon: <User /> },
@@ -110,7 +97,9 @@ export function Shell() {
                 <Menu />
               </IconButton>
             )}
-            <Stack grow>{large ? null : "TwoDB"}</Stack>
+            <Stack grow>
+              <Breadcrumb items={way.map((w) => ({ ...w, onOpen: w.href ? () => go(w.href!) : undefined }))} />
+            </Stack>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="quiet" size="sm" aria-label="Your account">

@@ -3,12 +3,13 @@ import {
 } from "@twodb/blocks";
 import { Boxes, MoreHorizontal, Pencil, Plus, Trash2, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { call } from "../api/client.ts";
 import type { Home, Space } from "../api/kernel.ts";
 import { useAccount, useQuickAction, useRead } from "../parts/data.ts";
 import { TextDialog } from "../parts/dialogs.tsx";
 import { Loaded } from "../parts/Loaded.tsx";
+import { appsOf, placeIn } from "../parts/places.tsx";
 import { AddPerson, Invite } from "../parts/people.tsx";
 import { DeleteSpace, NewSpace, RenameSpace } from "../parts/spaces.tsx";
 
@@ -41,6 +42,7 @@ type Open = "invite" | "add" | "space" | "rename" | { rename: Space } | { remove
 
 function OneWorkspace({ of: w }: { of: Home }) {
   const spaces = useRead("kernel.spaces", {}, w.id);
+  const plugins = useRead("kernel.plugins", {}, w.id);
   const members = useRead("kernel.members", {}, w.id);
   const [open, setOpen] = useState<Open>();
   const close = () => setOpen(undefined);
@@ -51,7 +53,7 @@ function OneWorkspace({ of: w }: { of: Home }) {
     <Section
       title={
         <>
-          {w.name} {w.is_owner ? <Badge size="sm">Owner</Badge> : null} {w.is_default ? <Badge size="sm">Default</Badge> : null}
+          <Link to={`/w/${w.id}`}>{w.name}</Link> {w.is_owner ? <Badge size="sm">Owner</Badge> : null} {w.is_default ? <Badge size="sm">Default</Badge> : null}
         </>
       }
       actions={
@@ -82,6 +84,21 @@ function OneWorkspace({ of: w }: { of: Home }) {
       <Loaded of={spaces}>
         {(all) => (
           <Rows>
+            {appsOf(plugins.data).map((a) => (
+              <Row
+                key={a.id}
+                media={a.icon}
+                title={<Link to={placeIn(w.id, a.pages[0]!)}>{a.label}</Link>}
+                description={a.about}
+                actions={
+                  <Button size="sm" asChild>
+                    <Link to={placeIn(w.id, a.pages[0]!)} aria-label={`Open ${a.label} in ${w.name}`}>
+                      Open
+                    </Link>
+                  </Button>
+                }
+              />
+            ))}
             <Row
               media={<Users />}
               title={names ? `${names.length} ${names.length === 1 ? "member" : "members"}` : "Members"}

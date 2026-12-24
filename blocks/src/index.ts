@@ -2,6 +2,7 @@ export * from "./alert";
 export * from "./avatar";
 export * from "./badge";
 export * from "./bar-chart";
+export * from "./breadcrumb";
 export * from "./button";
 export * from "./button-group";
 export * from "./card";

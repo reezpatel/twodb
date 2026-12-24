@@ -48,6 +48,8 @@ try {
   })();`;
   const press = async (text, what = "button, a, [role=menuitem]") => {
     await until(`a button "${text}"`, `${find} !!named(${JSON.stringify(what)}, ${JSON.stringify(text)})`);
+    // A click by a script also reaches what nobody can see.
+    await until(`"${text}" being visible`, `${find} (() => { const b = named(${JSON.stringify(what)}, ${JSON.stringify(text)}); return !!b && !b.closest("[inert]") && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && b.getBoundingClientRect().width > 0; })()`);
     // Menus open when the pointer goes down.
     await run(`(() => { ${find} const b = named(${JSON.stringify(what)}, ${JSON.stringify(text)}); b.scrollIntoView({ block: "center" });
       if (b.getAttribute("aria-haspopup") === "menu") b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, ctrlKey: false })); else b.click(); })()`);
@@ -59,11 +61,11 @@ try {
     await cdp("Input.insertText", { text });
   };
   const key = async (key) => {
-    const code = { Enter: 13, ArrowDown: 40 }[key];
+    const code = { Enter: 13, Home: 36, ArrowDown: 40 }[key];
     for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code });
   };
   // With the keyboard, as these lists do not open for a click made by a script.
-  const choose = async (now, text) => {
+  const choose = async (now, text, after = text) => {
     await until(`a list "${now}"`, `${find} (() => { const l = named("[role=combobox]", ${JSON.stringify(now)}); l?.focus(); return !!l; })()`);
     const at = `document.activeElement.role === "option"`;
     // A dialog that is just opening may take the focus back.
@@ -73,12 +75,14 @@ try {
       await new Promise((ok) => setTimeout(ok, 200));
     }
     await until("the list opening", at);
+    await key("Home"); // it opens at the one chosen now
+    await new Promise((ok) => setTimeout(ok, 50));
     for (let i = 0; i < 60 && !(await run(`${at} && document.activeElement.textContent.trim() === ${JSON.stringify(text)}`)); i++) {
       await key("ArrowDown");
       await new Promise((ok) => setTimeout(ok, 50));
     }
     await key("Enter");
-    await until(`"${text}" being chosen`, `${find} !!named("[role=combobox]", ${JSON.stringify(text)})`);
+    await until(`"${text}" being chosen`, `${find} !!named("[role=combobox]", ${JSON.stringify(after)})`);
   };
   const open = async (path) => {
     await run("window.old = true");
@@ -137,6 +141,7 @@ try {
   await see("General");
   await at("/workspaces");
   const mine = "Root <b>x</b>'s workspace";
+  await until("the menu", `(() => { const m = document.querySelector("aside"); return !m.inert && m.getBoundingClientRect().width > 200 && getComputedStyle(m).opacity === "1"; })()`);
 
   // Spaces, on the first page and on that of the workspace.
   await press("New space in " + mine);
@@ -195,7 +200,17 @@ try {
   await press("Close", "button:not([data-slot=dialog-close-x])");
 
   // TwoRouter: an account at a provider.
-  await press("Connections");
+  await press("Your workspaces", "aside button");
+  await press(`Open TwoRouter in ${mine}`);
+  await see("No connections yet");
+  await until("the way at the top", `document.querySelector('[aria-label="Where you are"]').innerText.replace(/\\s+/g, " ") === ${JSON.stringify(mine + " TwoRouter Connections")}`);
+  await until("the title", `document.title.startsWith("Connections · TwoRouter")`);
+  await press(mine, "nav a");
+  await see("Everything in this workspace.");
+  await picture("home");
+  await press("Open Usage");
+  await see("Days are in UTC");
+  await press("TwoRouter", "nav a");
   await see("No connections yet");
   await picture("router-empty");
   await press("Add");
@@ -308,6 +323,13 @@ try {
   await see("Everybody with an account on this server is a member already.");
   await press("Close", "button:not([data-slot=dialog-close-x])");
   await picture("workspaces");
+  // Another workspace, on the same page.
+  await press("Open TwoRouter in Family");
+  await see("No connections yet");
+  const family = await run("location.pathname");
+  await choose("Workspace", mine, "Workspace");
+  await until("the same page there", `location.pathname !== ${JSON.stringify(family)} && location.pathname.endsWith("/tworouter")`);
+  await press("Your workspaces", "aside button");
   await press("Members of Family");
 
   // An invite, and somebody else in the same browser.
@@ -411,6 +433,9 @@ try {
   await open("/workspaces");
   await see("2 members");
   await picture("phone-workspaces");
+  await press("Family");
+  await see("Everything in this workspace.");
+  await picture("phone-home");
   await press("Your account");
   await picture("phone-account");
   await press("Account", "[role=menuitem]");

@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, EmptyState, Figure, Figures, Grid, Input, PageHeader, Section, Stack, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Text } from "@twodb/blocks";
-import { ArrowLeft, Pencil, RefreshCw, Star } from "lucide-react";
+import { Pencil, RefreshCw, Star } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { call, type Id } from "../api/client.ts";
@@ -50,13 +50,6 @@ function One({ of: c, provider }: { of: Connection; provider?: ProviderInfo }) {
   return (
     <>
       <PageHeader
-        eyebrow={
-          <Button asChild variant="link" size="sm">
-            <Link to={list}>
-              <ArrowLeft /> Connections
-            </Link>
-          </Button>
-        }
         title={c.name}
         description={`${provider?.label ?? c.provider} · ${c.base_url}`}
         actions={
