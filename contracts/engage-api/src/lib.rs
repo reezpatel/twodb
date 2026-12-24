@@ -1,0 +1,14 @@
+#![doc = include_str!("../README.md")]
+mod methods;
+mod tables;
+pub use methods::*;
+pub use tables::*;
+use twodb_contract::prelude::*;
+
+contract!(
+    "engage",
+    methods = [Start, SavePreference, BeginAccount, FinishAccount, AddImap, SaveAccount, RefreshAccounts, RemoveAccount, SaveIdentity, DeleteIdentity, ListThreads, GetThread, ChangeThreads, TrashMessage, OpenOriginal, LoadImage, Unsubscribe, OpenAttachment, Search, ListDrafts, SaveDraft, Attach, SendDraft, UndoSend, DeleteDraft, SendMail, SaveLabel, DeleteLabel, ListRules, SaveRule, DeleteRule, RunRule, SuggestPeople, SaveSender, SaveCalendar, AddCalendarLink, DeleteCalendar, ShareCalendar, ViewCalendar, ListEvents, GetEvent, SaveEvent, DeleteEvent, AnswerInvite, ListContacts, GetContact, SaveContact, DeleteContact, MergeContacts, SaveGroup, DeleteGroup, ListSmsThreads, ListSms, SendSms, ChangeSmsThreads, DeleteSms, SaveLine, GetGoogle, SaveGoogle],
+    jobs = [Fetch, Import, Send, PushEvent, PushContact, ApplyRule, Clear],
+    events = [MailReceived, MailSent, SmsReceived, EventSoon, AccountFailed],
+    tables = [AccountRow, IdentityRow, LabelRow, ThreadRow, ThreadLabelRow, MessageRow, MessageBodyRow, AttachmentRow, DraftRow, DraftFileRow, RuleRow, SenderRow, CalendarRow, CalendarMemberRow, EventRow, ContactRow, ContactValueRow, ContactGroupRow, ContactInGroupRow, SmsLineRow, SmsThreadRow, SmsRow, SmsFileRow, PreferenceRow]
+);

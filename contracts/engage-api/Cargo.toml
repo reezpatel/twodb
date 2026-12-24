@@ -1,0 +1,9 @@
+[package]
+name = "engage-api"
+description = "What Engage offers: tables, methods, events"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+twodb-contract.workspace = true

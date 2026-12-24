@@ -1,0 +1,33 @@
+[package]
+name = "engage-core"
+description = "Mail, calendars and contacts of providers, without kernel or database"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+ammonia = "4"
+async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
+async-trait = "0.1"
+base64 = "0.22"
+bytes.workspace = true
+calcard = "0.3"
+chrono.workspace = true
+chrono-tz.workspace = true
+futures-util.workspace = true
+getrandom.workspace = true
+mail-builder = "2"
+mail-parser = "1"
+regex.workspace = true
+rrule = "0.14"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tracing.workspace = true
+twodb-http.workspace = true
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "process", "rt-multi-thread"] }
