@@ -22,6 +22,7 @@ twodb-server = { path = "crates/twodb-server" }
 twodb-signin = { path = "crates/twodb-signin" }
 twodb-workspace = { path = "crates/twodb-workspace" }
 engage-api = { path = "contracts/engage-api" }
+engage = { path = "plugins/engage/server" }
 engage-core = { path = "plugins/engage/core" }
 tacktick-api = { path = "contracts/tacktick-api" }
 tacktick-core = { path = "plugins/tacktick/core" }

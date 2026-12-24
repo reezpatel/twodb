@@ -348,6 +348,11 @@ fn nothing_can_be_smuggled_in() {
         assert!(matches!(write(&m), Err(WriteError::Address(_))), "{bad:?}");
     }
     assert_eq!(write(&NewMail { recipients: vec![], ..mail() }), Err(WriteError::NoRecipient));
+    // Everybody is hidden: the mail says only that.
+    let quiet = String::from_utf8(write(&NewMail { recipients: vec![], cc: vec![], hidden_only: true, ..mail() }).unwrap()).unwrap();
+    assert!(quiet.contains("To: undisclosed-recipients:;\r\n"), "{quiet}");
+    assert!(parse(quiet.as_bytes(), "").recipients.is_empty());
+    assert!(["a@b.example", "a.b+c@d.example"].iter().all(|a| engage_core::mail::is_address(a)) && !["", "a", "a@", "a@b\nc", "a b@c.example"].iter().any(|a| engage_core::mail::is_address(a)));
     for bad in ["", "a", "a@b\r\nx: y", "a@b c"] {
         assert_eq!(write(&NewMail { header_id: bad.into(), ..mail() }), Err(WriteError::HeaderId));
     }

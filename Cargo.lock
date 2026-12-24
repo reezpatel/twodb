@@ -1188,6 +1188,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "engage"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "bytes",
+ "engage-api",
+ "engage-core",
+ "futures-util",
+ "rcgen",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "tracing-subscriber",
+ "twodb-contract",
+ "twodb-http",
+ "twodb-kernel",
+ "twodb-sdk",
+ "twodb-sdk-test",
+]
+
+[[package]]
 name = "engage-api"
 version = "0.1.0"
 dependencies = [
@@ -5010,16 +5036,21 @@ name = "twodb-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "engage",
  "engage-api",
+ "engage-core",
  "futures-util",
+ "rcgen",
  "reqwest",
  "rusqlite",
  "rust-embed",
+ "rusty-s3",
  "schemars 1.2.3",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "tokio-stream",
  "tokio-tungstenite",
  "tracing",

@@ -33,4 +33,4 @@ pnpm --filter engage build    # writes dist; a release build of twodb-server tak
 pnpm --filter engage check    # the types
 ```
 
-The tests are in `crates/twodb-server/tests/engage*.rs`: a real browser, the real server and a made-up plugin.
+The tests are in `crates/twodb-server/tests/engage*.rs`: a real browser, the real server and a made-up plugin. `engage_real.rs` has the real plugin, a mail server and a file storage.

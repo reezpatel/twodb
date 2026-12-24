@@ -141,6 +141,16 @@ impl<H> Builder<H> {
         self
     }
 
+    /// Takes this plugin away if it needs files and there is no [storage](Self::files). Says whether it did. For a server
+    /// that should start without it; all others make `start` fail.
+    pub fn leave_out_without_files(mut self, id: &str) -> (Self, bool) {
+        let before = self.plugins.len();
+        let has_files = self.storage.is_some();
+        self.plugins.retain(|p| has_files || p.manifest.id != id || !p.manifest.capabilities.contains(&"blob"));
+        let less = self.plugins.len() < before;
+        (self, less)
+    }
+
     /// What each plugin offers, e.g. to write types for other languages.
     pub fn contracts(&self) -> Vec<ContractDescription> {
         self.plugins.iter().map(|p| ContractDescription { id: p.manifest.id, methods: p.methods, tables: p.synced }).collect()

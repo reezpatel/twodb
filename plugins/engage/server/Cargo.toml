@@ -1,0 +1,31 @@
+[package]
+name = "engage"
+description = "Mail, calendar, contacts and SMS: the plugin on the server"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+async-trait = "0.1"
+base64 = "0.22"
+bytes.workspace = true
+engage-api.workspace = true
+engage-core.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+twodb-contract.workspace = true
+twodb-http.workspace = true
+twodb-sdk.workspace = true
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt-multi-thread"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+twodb-kernel.workspace = true
+twodb-sdk-test.workspace = true

@@ -4,4 +4,5 @@ mod google;
 mod imap;
 mod link;
 mod made_up;
+mod server;
 mod smtp;

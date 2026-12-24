@@ -26,7 +26,9 @@ fn up_to_date(folder: &str, files: Vec<(String, String)>) {
 }
 #[test]
 fn the_types_of_the_hub_are_up_to_date() {
-    up_to_date("twodb-hub/src/api", typescript::files(&twodb_server::plugins(Kernel::server()).contracts()));
+    // Engage has a website of its own.
+    let contracts: Vec<_> = twodb_server::plugins(Kernel::server()).contracts().into_iter().filter(|c| c.id != "engage").collect();
+    up_to_date("twodb-hub/src/api", typescript::files(&contracts));
 }
 /// From the contract alone, so the screens do not need the plugin.
 #[test]

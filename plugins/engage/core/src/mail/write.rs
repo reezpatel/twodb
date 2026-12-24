@@ -2,7 +2,7 @@ use super::{Mailto, Person, html, line, parse::header_id};
 use ammonia::Url;
 use mail_builder::{
     MessageBuilder,
-    headers::{address::Address, content_type::ContentType, date::Date, message_id::MessageId},
+    headers::{address::Address, content_type::ContentType, date::Date, message_id::MessageId, raw::Raw},
     mime::{BodyPart, MimePart},
 };
 use std::{borrow::Cow, fmt};
@@ -17,6 +17,8 @@ pub struct NewMail {
     pub sender: Person,
     pub recipients: Vec<Person>,
     pub cc: Vec<Person>,
+    /// Everybody gets it as `Bcc`. The mail then says `undisclosed-recipients`.
+    pub hidden_only: bool,
     pub reply_to: Vec<Person>,
     pub subject: String,
     /// Made from `html` if it is missing.
@@ -109,7 +111,7 @@ fn kind(k: &str) -> &str {
 }
 
 pub fn write(mail: &NewMail) -> Result<Vec<u8>, WriteError> {
-    if mail.recipients.is_empty() && mail.cc.is_empty() {
+    if mail.recipients.is_empty() && mail.cc.is_empty() && !mail.hidden_only {
         return Err(WriteError::NoRecipient);
     }
     let mut m = MessageBuilder::new()
@@ -118,6 +120,9 @@ pub fn write(mail: &NewMail) -> Result<Vec<u8>, WriteError> {
         .from(addresses(std::slice::from_ref(&mail.sender))?);
     if !mail.recipients.is_empty() {
         m = m.to(addresses(&mail.recipients)?);
+    }
+    if mail.recipients.is_empty() && mail.cc.is_empty() {
+        m = m.header("To", Raw::new("undisclosed-recipients:;"));
     }
     if !mail.cc.is_empty() {
         m = m.cc(addresses(&mail.cc)?);

@@ -50,7 +50,7 @@ fn detail(e: twodb_contract::Error) -> String {
 
 /// All plugins of the server program.
 pub fn plugins(k: Builder<host::Server>) -> Builder<host::Server> {
-    k.plugin::<tworouter::TwoRouter>()
+    k.plugin::<tworouter::TwoRouter>().plugin::<::engage::Engage>()
 }
 
 impl Server {
@@ -59,6 +59,7 @@ impl Server {
         let one = |e: String| vec![e];
         std::fs::create_dir_all(&s.folder).map_err(|e| one(format!("{}: {e}", s.folder.display())))?;
         tworouter::configure(s.antigravity_secret);
+        ::engage::configure(&s.public_url);
         let mut kernel = Kernel::server().master_key(s.master_key).file_limits(s.file_limits).time_zone(s.time_zone).private_hosts(s.private_hosts);
         let changed = s.old_master_key.is_some();
         if let Some(old) = s.old_master_key {
@@ -70,7 +71,11 @@ impl Server {
             files.check().await.map_err(|e| one(detail(e)))?;
             kernel = kernel.files(files);
         }
-        let kernel = plugins(kernel);
+        // A server that ran without a storage so far still starts.
+        let (kernel, less) = plugins(kernel).leave_out_without_files("engage");
+        if less {
+            tracing::warn!("engage is missing on this server, because it needs a file storage: set TWODB_S3_ENDPOINT and the others");
+        }
         let for_admins = kernel.contracts().iter().flat_map(|c| c.methods).filter(|m| matches!(m.only, Some(Only::SuperAdmin))).map(|m| m.name).collect();
         let kernel = kernel.start(&s.folder).map_err(|e| e.0)?;
         if changed {

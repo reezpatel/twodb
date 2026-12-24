@@ -345,6 +345,13 @@ async fn files_of_a_deleted_workspace() {
 fn a_storage_is_needed() {
     let e = Kernel::server().plugin::<Shop>().start(tempfile::tempdir().unwrap().path()).err().unwrap();
     assert_eq!(e.0, ["shop uses blob, which needs a file storage"]);
+    let (k, less) = Kernel::server().plugin::<Shop>().leave_out_without_files("shop");
+    assert!(less && k.start(tempfile::tempdir().unwrap().path()).unwrap().plugins().is_empty());
+    // Only the one that is named, and only without a storage.
+    let (k, less) = Kernel::server().plugin::<Shop>().leave_out_without_files("other");
+    assert!(!less && k.start(tempfile::tempdir().unwrap().path()).is_err());
+    let (k, less) = Kernel::server().files(MemoryFiles::default()).plugin::<Shop>().leave_out_without_files("shop");
+    assert!(!less && k.contracts().len() == 1);
 }
 
 fn picture(width: u32, height: u32, alpha: u8, format: image::ImageFormat) -> Vec<u8> {

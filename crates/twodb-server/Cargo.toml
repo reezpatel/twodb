@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws"] }
+engage.workspace = true
 futures-util = { workspace = true, features = ["sink"] }
 rust-embed = "8.9"
 schemars.workspace = true
@@ -31,9 +32,13 @@ tworouter.workspace = true
 
 [dev-dependencies]
 engage-api.workspace = true
+engage-core.workspace = true
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 reqwest = { version = "0.13", default-features = false }
 rusqlite.workspace = true
+rusty-s3 = "0.12"
 sha2.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["process"] }
+tokio = { workspace = true, features = ["io-util", "process"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
 tokio-tungstenite = "0.29"

@@ -37,6 +37,11 @@ impl Person {
     }
 }
 
+/// Whether [`write`] takes this as the address of a person.
+pub fn is_address(address: &str) -> bool {
+    write::address(address).is_ok()
+}
+
 /// Characters nobody sees, or that turn the text around, so that `exe.pdf` is in truth `fdp.exe`.
 pub(crate) fn invisible(c: char) -> bool {
     matches!(c, '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')

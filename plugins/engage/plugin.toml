@@ -1,0 +1,7 @@
+id = "engage"
+version = "0.1.0"
+hosts = ["server"]
+capabilities = ["blob", "bus", "db", "http.fetch", "kv.encrypted", "kv.server", "net.connect", "queue", "scheduler", "workers"]
+
+[scope]
+spaces = "multi"

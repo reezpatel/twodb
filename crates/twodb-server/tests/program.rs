@@ -37,6 +37,8 @@ fn start_look_and_stop() {
 
     let mut server = Running(twodb(folder.path(), port).stdout(Stdio::piped()).spawn().unwrap());
     let mut log = BufReader::new(server.0.stdout.take().unwrap()).lines().map(Result::unwrap);
+    let engage = log.find(|l| l.contains("engage is missing on this server")).expect("why Engage is not there");
+    assert!(engage.contains("TWODB_S3_ENDPOINT"), "{engage}");
     let setup = log.find(|l| l.contains("setup code")).expect("the setup code");
     assert!(setup.contains(&format!("http://localhost:{port}")), "{setup}");
     assert_eq!(run(&["health"]), (true, String::new()));
