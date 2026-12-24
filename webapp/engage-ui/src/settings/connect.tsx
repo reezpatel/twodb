@@ -1,11 +1,9 @@
+import { DAY, Loaded, messageOf, type SpaceId } from "@twodb/app-kit";
 import { Alert, Button, Disclosure, Field, FormDialog, Input, Select, Stack, Text } from "@twodb/blocks";
 import { useState } from "react";
 import type { AccountRow, ImapPreset, MailServer, Security } from "../api/engage.ts";
-import { messageOf, type SpaceId } from "../host.ts";
-import { DAY } from "../lib/time.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useAction, useQuickAction, useRead } from "../parts/data.ts";
-import { Loaded } from "../parts/Loaded.tsx";
 
 /** Asks for a space, if more than one is selected. */
 export function SpaceField({ value, onChange }: { value: string; onChange: (id: SpaceId) => void }) {

@@ -60,8 +60,7 @@ pub(crate) fn router(server: Server, sign_in: Router) -> Router {
         .route("/x/{plugin}/{*path}", any(plugin))
         .route("/health", get(health))
         .fallback(async || nothing());
-    let engage = Router::new().route("/engage", any(crate::engage::file)).route("/engage/", any(crate::engage::file)).route("/engage/{*path}", any(crate::engage::file));
-    Router::new().nest("/api", api).route("/api/", any(async || nothing())).merge(engage).fallback(crate::hub::file).with_state(server).merge(sign_in.layer(limit))
+    Router::new().nest("/api", api).route("/api/", any(async || nothing())).merge(crate::sites::router()).fallback(crate::hub::file).with_state(server).merge(sign_in.layer(limit))
 }
 
 fn nothing() -> Response {

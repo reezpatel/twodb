@@ -7,4 +7,4 @@ What the websites of the server share: calls with the cookie of the browser sess
 - `auth(step)`: the steps of signing in, below `/api/auth`.
 - `ApiError.code` never changes, e.g. `session.ended`.
 
-It is used by [twodb-hub](../twodb-hub/README.md) and [engage](../engage/README.md). It knows no methods of its own and keeps nothing in the browser.
+It is used by [twodb-hub](../twodb-hub/README.md) and [app-kit](../app-kit/README.md). It knows no methods of its own and keeps nothing in the browser.

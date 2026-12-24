@@ -1,14 +1,11 @@
+import { AskDialog, Loaded, messageOf, newId } from "@twodb/app-kit";
 import { Button, EmptyState, Field, FormDialog, IconButton, Input, PageHeader, Row, Rows, Select, Stack, Switch, Text } from "@twodb/blocks";
 import { Filter, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import type { Action, Condition, Field as Where, LabelRow, RuleRow } from "../api/engage.ts";
-import { messageOf } from "../host.ts";
-import { newId } from "../lib/ids.ts";
 import { tree } from "../lib/threads.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useAction, useQuickAction, useRead } from "../parts/data.ts";
-import { AskDialog } from "../parts/dialogs.tsx";
-import { Loaded } from "../parts/Loaded.tsx";
 
 const WHERE: Record<Where, string> = { From: "Sender", To: "Recipient", Subject: "Subject", Text: "Text", HasFile: "Has a file" };
 const DO: Record<Exclude<Action, object>, string> = { Archive: "Archive", Trash: "Trash", Spam: "Spam", Star: "Star", MarkRead: "Mark as read", Mute: "Mute" };

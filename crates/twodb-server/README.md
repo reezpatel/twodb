@@ -39,7 +39,7 @@ A plugin that keeps files needs a file storage (`TWODB_S3_..`); without one, the
 | Address | What |
 |---|---|
 | `/` and everything else | [The hub](../../webapp/twodb-hub/README.md): the website to sign in and manage the server |
-| `/engage/..` | [Engage](../../webapp/engage/README.md), with page rules of its own. 404 while the plugin is missing or switched off |
+| `/engage/..`, `/tacktick/..` | Websites of plugins ([Engage](../../webapp/engage/README.md), [Tacktick](../../webapp/tacktick/README.md)), with page rules of their own. 404 while the plugin is missing or switched off. The list is in `src/sites.rs` |
 | `POST /api/rpc` | One call, or up to 50 in a list |
 | `/api/ws` | The same calls over one connection |
 | `POST /api/sync` | Offline tables: one request of `db_sync::Device`, packed. Needs the key of a device; API keys give `interactive_only` |
@@ -118,7 +118,7 @@ This is for scripts. Apps talk to the server from their Rust side.
 - An open connection or stream ends within 20 seconds after its key is removed, with the code 4401 on `/api/ws`.
 - Internal errors are written to the log, and the caller only learns that something went wrong.
 - What super admins do is in `kernel.admin.log`.
-- The pages of the hub can reach only this server. Those of Engage can also reach the file storage (`TWODB_S3_PUBLIC_ENDPOINT`), and nothing else.
+- The pages of the hub can reach only this server. Those of plugins can also reach the file storage (`TWODB_S3_PUBLIC_ENDPOINT`), and nothing else.
 - Browsers and proxies are told to keep no reply of `/api/rpc`.
 - It speaks plain HTTP. Put a proxy with HTTPS in front.
 
@@ -128,7 +128,7 @@ Apps are not told when something new happens; they have to ask with `/api/sync`.
 
 ## Tests
 
-They start real servers. Some need more: the TypeScript compiler, and a browser with the websites built. Engage is tested with a made-up plugin (`tests/made_up`).
+They start real servers. Some need more: the TypeScript compiler, and a browser with the websites built. Engage is tested with a made-up plugin (`tests/made_up`); `engage_real` and `tacktick` use the real ones and need `RUSTFS`, the path of a file storage, and `engage_real` also `DOVECOT`.
 
 ```sh
 TSC=$(which tsc) CHROMIUM=$(which chromium) cargo test -p twodb-server

@@ -1,5 +1,6 @@
 import { Alert, Button, CenteredPage, Stack, Text } from "@twodb/blocks";
-import { codeOf, messageOf, type AccountRow } from "@twodb/engage-ui";
+import { codeOf, messageOf } from "@twodb/app-kit/lib";
+import type { AccountRow } from "@twodb/engage-ui";
 import { rpc } from "@twodb/session";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";

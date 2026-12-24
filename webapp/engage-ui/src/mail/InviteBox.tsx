@@ -1,7 +1,7 @@
+import { dayAt } from "@twodb/app-kit";
 import { Badge, Button, ButtonGroup, Card, CardContent, Stack, Text } from "@twodb/blocks";
 import { CalendarDays } from "lucide-react";
 import type { Answer, EventRow, Invite } from "../api/engage.ts";
-import { dayAt } from "../lib/time.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useQuickAction, useRead } from "../parts/data.ts";
 import { useGo } from "../parts/nav.ts";

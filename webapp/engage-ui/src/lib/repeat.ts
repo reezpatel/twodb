@@ -1,5 +1,5 @@
 /** The repeating the form can show, from and to an RRULE. */
-import { type Day, dayOf, dayUtc, isDay, utcDay, wall, weekday, atTime } from "./time.ts";
+import { atTime, type Day, dayOf, dayUtc, isDay, utcDay, wall, weekday } from "@twodb/app-kit/lib";
 
 export type Every = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 export interface Repeat {

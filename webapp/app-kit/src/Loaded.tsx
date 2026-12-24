@@ -1,7 +1,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Alert, Stack, Text } from "@twodb/blocks";
 import type { ReactNode } from "react";
-import { messageOf } from "../host.ts";
+import { messageOf } from "./lib/host.ts";
 
 /** Shows data once it is there. */
 export function Loaded<T>({ of, children }: { of: UseQueryResult<T>; children: (data: T) => ReactNode }) {

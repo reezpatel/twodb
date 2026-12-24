@@ -1,9 +1,8 @@
+import { Loaded } from "@twodb/app-kit";
 import { Button, EmptyState, PageHeader, Row, Rows } from "@twodb/blocks";
 import { UserRoundX } from "lucide-react";
 import type { SenderRow } from "../api/engage.ts";
-import { useHost } from "../parts/context.tsx";
-import { useQuickAction, useRead } from "../parts/data.ts";
-import { Loaded } from "../parts/Loaded.tsx";
+import { useHost, useQuickAction, useRead } from "../parts/data.ts";
 
 /** What was decided about single senders, to take it back. */
 export function SendersPage() {

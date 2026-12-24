@@ -1,13 +1,11 @@
+import { AskDialog, messageOf, newId } from "@twodb/app-kit";
 import { Button, ColorDot, ColorPicker, EmptyState, Field, FormDialog, IconButton, Input, PageHeader, Row, Rows, Select } from "@twodb/blocks";
 import { ArrowUp, Pencil, Plus, Tag, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { LabelRow } from "../api/engage.ts";
-import { messageOf } from "../host.ts";
-import { newId } from "../lib/ids.ts";
 import { tree } from "../lib/threads.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useAction, useQuickAction } from "../parts/data.ts";
-import { AskDialog } from "../parts/dialogs.tsx";
 
 export function LabelsPage() {
   const { host, start } = useEngage();

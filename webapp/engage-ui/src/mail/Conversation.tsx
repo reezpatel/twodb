@@ -1,3 +1,4 @@
+import { AskDialog, type Id, Loaded, useKeys, useToasts } from "@twodb/app-kit";
 import {
   Alert, Avatar, Badge, Button, Disclosure, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, HtmlFrame, IconButton, MessageCard, Prose, Spacer, Stack, Tag, Text, Toolbar,
   useLargeViewport,
@@ -6,14 +7,9 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Forward, MoreHorizontal, Paperclip, Reply, ReplyAll } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AttachmentRow, MessageBodyRow, MessageRow, ThreadDetails, ThreadInfo } from "../api/engage.ts";
-import type { Id } from "../api/client.ts";
 import { answerTo, doubt, nameOf, wholeName } from "../lib/people.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useQuickAction } from "../parts/data.ts";
-import { AskDialog } from "../parts/dialogs.tsx";
-import { useKeys } from "../parts/keys.ts";
-import { Loaded } from "../parts/Loaded.tsx";
-import { useToasts } from "../parts/toasts.tsx";
 import { useWrite } from "../write/open.tsx";
 import { ActionBar } from "./ActionBar.tsx";
 import { threadKey, useThreadActions } from "./data.ts";

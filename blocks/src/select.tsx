@@ -22,7 +22,7 @@ export interface SelectGroup {
 export type SelectItems = Array<SelectOption | SelectGroup>;
 
 const selectTriggerVariants = cva(
-  "inline-flex min-w-0 items-center justify-between gap-2 rounded-sm border border-outline bg-paper font-sans text-ink outline-none transition-colors hover:bg-elevation-2 focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45 aria-invalid:border-destructive data-[state=open]:border-ion-deep [&_svg]:shrink-0",
+  "inline-flex min-w-0 items-center justify-between gap-2 [&>span]:min-w-0 rounded-sm border border-outline bg-paper font-sans text-ink outline-none transition-colors hover:bg-elevation-2 focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45 aria-invalid:border-destructive data-[state=open]:border-ion-deep [&_svg]:shrink-0",
   {
     variants: {
       size: {

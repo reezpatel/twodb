@@ -1,13 +1,10 @@
+import { isZone, localZone, type Shows, shows, type Space } from "@twodb/app-kit";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { Overview } from "../api/engage.ts";
-import type { Host, Methods, SpaceId } from "../host.ts";
+import type { Host, Methods } from "../host.ts";
 import { myAddresses } from "../lib/people.ts";
-import { isZone, localZone, shows, type Shows } from "../lib/time.ts";
+import { useHost } from "./data.ts";
 
-export interface Space {
-  id: SpaceId;
-  name: string;
-}
 export interface Engage {
   host: Host;
   me: Methods["kernel.me"]["result"];
@@ -20,16 +17,11 @@ export interface Engage {
   /** All addresses of the user, in small letters. */
   mine: string[];
 }
-const HostContext = createContext<Host | null>(null);
 const Context = createContext<Engage | null>(null);
 
-export const useHost = () => useContext(HostContext)!;
 /** Everything the menus know. Only below `EngageProvider`. */
 export const useEngage = () => useContext(Context)!;
 
-export function HostProvider({ host, children }: { host: Host; children: ReactNode }) {
-  return <HostContext value={host}>{children}</HostContext>;
-}
 export function EngageProvider({ me, spaces, start, children }: Pick<Engage, "me" | "spaces" | "start"> & { children: ReactNode }) {
   const host = useHost();
   const value = useMemo<Engage>(() => {

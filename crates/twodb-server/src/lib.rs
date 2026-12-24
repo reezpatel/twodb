@@ -1,6 +1,5 @@
 #![doc = include_str!("../README.md")]
 pub mod api;
-mod engage;
 mod http;
 mod hub;
 mod limits;
@@ -8,6 +7,7 @@ mod methods;
 mod program;
 mod rpc;
 mod settings;
+mod sites;
 pub mod typescript;
 
 pub use program::program;
@@ -34,7 +34,8 @@ struct Inner {
     public_url: String,
     behind_proxy: bool,
     page: Arc<SignInPage>,
-    engage_policy: axum::http::HeaderValue,
+    /// For the pages of all plugins.
+    site_policy: axum::http::HeaderValue,
     /// The methods of plugins that only super admins can call.
     for_admins: HashSet<&'static str>,
     call_limit: limits::Limit<String>,
@@ -66,7 +67,7 @@ impl Server {
         if let Some(old) = s.old_master_key {
             kernel = kernel.old_master_key(old);
         }
-        let engage_policy = engage::policy(s.s3.as_ref().map(|c| c.public_endpoint.as_deref().unwrap_or(&c.endpoint)));
+        let site_policy = sites::policy(s.s3.as_ref().map(|c| c.public_endpoint.as_deref().unwrap_or(&c.endpoint)));
         if let Some(config) = s.s3 {
             let files = S3::new(config).map_err(|e| one(detail(e)))?;
             files.check().await.map_err(|e| one(detail(e)))?;
@@ -97,7 +98,7 @@ impl Server {
             public_url: s.public_url.trim_end_matches('/').to_string(),
             behind_proxy: s.behind_proxy,
             page: Arc::new(page),
-            engage_policy,
+            site_policy,
             for_admins,
             call_limit: limits::Limit::new(50.0, 300.0),
             address_limit: limits::Limit::new(100.0, 1000.0),

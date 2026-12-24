@@ -13,7 +13,7 @@ const textareaVariants = cva(
   {
     variants: {
       font: { sans: "font-sans text-[15px] leading-[22px]", mono: "font-mono text-xs leading-5", title: "font-sans text-[15px] font-semibold leading-snug" },
-      height: { sm: "min-h-20", md: "min-h-40", lg: "min-h-72", auto: "" },
+      height: { sm: "min-h-20", md: "min-h-40", lg: "min-h-72", auto: "", /** As high as its text. */ content: "min-h-0 [field-sizing:content]" },
       /** Compact in-place editor drawn over a canvas node. */
       appearance: { box: "", bare: "min-h-0 border-transparent bg-transparent px-0 py-0 focus-visible:outline-0", inline: "h-full min-h-0 rounded-sm border-ion-deep bg-popover p-1 text-center focus-visible:outline-0" },
       density: { default: "", compact: "rounded-md px-2.5 py-1.5 text-[13px] leading-5" },

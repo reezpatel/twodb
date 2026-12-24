@@ -1,27 +1,7 @@
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { codeOf } from "@twodb/engage-ui";
-import { codeOf as sessionCode } from "@twodb/session";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router";
-import { App, toSignIn } from "./App.tsx";
+import { startWebsite } from "@twodb/app-kit/web";
+import { Engage, hasUnsaved } from "@twodb/engage-ui";
+import { Connected } from "./Connected.tsx";
+import { engageHost } from "./host.ts";
 import "./styles.css";
 
-const code = (e: unknown) => codeOf(e) ?? sessionCode(e);
-const ended = (e: unknown) => void (code(e) === "session.ended" && toSignIn());
-/** Everything is only in memory; nothing of it is kept in the browser. */
-const client = new QueryClient({
-  queryCache: new QueryCache({ onError: ended }),
-  mutationCache: new MutationCache({ onError: ended }),
-  defaultOptions: { queries: { retry: (n, e) => n < 2 && code(e) === "offline", staleTime: 5_000, gcTime: 5 * 60_000, refetchOnWindowFocus: false } },
-});
-
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <QueryClientProvider client={client}>
-      <BrowserRouter basename="/engage">
-        <App />
-      </BrowserRouter>
-    </QueryClientProvider>
-  </StrictMode>,
-);
+startWebsite({ id: "engage", name: "Engage", host: engageHost, unsaved: hasUnsaved, pages: { "/connected": Connected }, screen: ({ allSpaces: _, ...rest }) => <Engage {...rest} /> });

@@ -51,7 +51,7 @@ function looks(box) {
         [l, t, right, b] = [Math.max(l, q.left), Math.max(t, q.top), Math.min(right, q.right), Math.min(b, q.bottom)];
       }
       if (right - l < 2 || b - t < 4 || b < 0 || t > innerHeight) continue;
-      if (cut) out.push(`"${text.slice(0, 40)}" is cut off by ${cut}`);
+      if (cut) out.push(`"${text.slice(0, 40)}" is cut off by ${cut}, in ${e.outerHTML.slice(0, 120)}`);
       if (right > innerWidth + 1 || l < -1) out.push(`"${text.slice(0, 40)}" sticks out`);
       texts.push({ text, e, l, t, right, b });
       const s = getComputedStyle(e);
@@ -186,8 +186,12 @@ export async function browser(test, { width = 1280, strict = false } = {}) {
           const r = e.getBoundingClientRect();
           if (r.bottom < 0 || r.top > innerHeight || !r.width) continue;
           const name = e.getAttribute("aria-label") ?? e.textContent;
-          if (r.left < 0 || r.right > innerWidth) out.push(name + " sticks out");
-          if (e.tagName === "BUTTON" && e.scrollWidth > e.clientWidth + 1 && !e.querySelector(".truncate")) out.push(name + " is cut off");
+          // Columns of a board and the days of a timeline are beside the page, and can be scrolled there.
+          let slides = false;
+          for (let p = e.parentElement; p && !slides; p = p.parentElement) slides = /auto|scroll/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth + 1;
+          if (!slides && (r.left < 0 || r.right > innerWidth)) out.push(name + " sticks out");
+          // One with only an icon can have a larger place to touch, which counts as its content.
+          if (e.tagName === "BUTTON" && e.textContent && e.scrollWidth > e.clientWidth + 1 && !e.querySelector(".truncate")) out.push(name + " is cut off");
           const x = r.left + r.width / 2, y = r.top + r.height / 2;
           // Scrolled away inside of something is fine.
           let hidden = false;

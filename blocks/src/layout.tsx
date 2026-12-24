@@ -72,11 +72,14 @@ const pageVariants = cva("min-w-0 flex-1 overflow-y-auto", {
   defaultVariants: { padding: "lg", width: "full" },
 });
 
-export interface PageProps extends React.ComponentProps<"main">, VariantProps<typeof pageVariants> {}
+export interface PageProps extends React.ComponentProps<"main">, VariantProps<typeof pageVariants> {
+  /** `div` inside of something that is the main part already. */
+  as?: "main" | "div";
+}
 
 /** Scrollable page body with standard padding. */
-function Page({ padding, width, className, ...props }: PageProps) {
-  return <main data-slot="page" className={cn(pageVariants({ padding, width }), className)} {...props} />;
+function Page({ as = "main", padding, width, className, ...props }: PageProps) {
+  return React.createElement(as, { "data-slot": "page", className: cn(pageVariants({ padding, width }), className), ...props });
 }
 
 export { Stack, stackVariants, Grid, gridVariants, Page, pageVariants };

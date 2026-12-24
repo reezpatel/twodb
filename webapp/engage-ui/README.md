@@ -17,7 +17,7 @@ All screens of Engage. They know neither the browser nor Tauri: everything comes
 |---|---|
 | `src/mail`, `calendar`, `contacts`, `sms`, `settings` | The screens of each area |
 | `src/write` | Writing a mail. A draft is saved 2 seconds after the last key, and when it is closed |
-| `src/parts` | Reading and changing (`useRead`, `useAction`, `useQuickAction`), shortcuts, messages with "Undo" |
+| `src/parts` | What the areas share. Reading, changing, messages and shortcuts come from [app-kit](../app-kit/README.md) |
 | `src/lib` | Everything without React, with its tests: addresses, times and zones, repeating events, saving drafts, lists after a change |
 | `src/api` | Generated: `UPDATE=1 cargo test -p twodb-server --test types` |
 

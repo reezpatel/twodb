@@ -2,8 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { AttachmentRow, MessageRow } from "../api/engage.ts";
 import { queue } from "../lib/queue.ts";
-import { useHost } from "../parts/context.tsx";
-import { useRead } from "../parts/data.ts";
+import { useHost, useRead } from "../parts/data.ts";
 
 const inTurn = queue(6);
 

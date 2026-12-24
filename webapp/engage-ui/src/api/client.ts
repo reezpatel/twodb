@@ -1,2 +1,2 @@
-/** The id of a `T`. The generated files next to this one need the name. */
-export type Id<T extends string> = string & { readonly __id?: T };
+/** The generated file next to this one needs the name. */
+export type { Id } from "@twodb/app-kit/lib";

@@ -1,5 +1,6 @@
+import { codeOf, HostProvider, KeysHelp, messageOf, type Space, ToastProvider, useFirstKey, useKeys, useToasts } from "@twodb/app-kit";
 import {
-  Alert, AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, Button, ColorDot, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EmptyState, IconButton, Page, Row, Rows, Section, Sidebar, Spacer, Stack, Text,
+  Alert, AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, Button, ColorDot, EmptyState, IconButton, Page, Sidebar, Spacer, Stack, Text,
   useLargeViewport, type SidebarItem, type SidebarSectionData,
 } from "@twodb/blocks";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,16 +14,15 @@ import { CalendarPage } from "./calendar/CalendarPage.tsx";
 import { EditCalendar, NewCalendar } from "./calendar/CalendarDialogs.tsx";
 import { myCalendars, type Mine } from "./calendar/data.ts";
 import { ContactsPage } from "./contacts/ContactsPage.tsx";
-import { AREAS, codeOf, messageOf, type Host, type Methods } from "./host.ts";
+import { AREAS, type Host, type Methods } from "./host.ts";
 import { tree } from "./lib/threads.ts";
 import { MailPage, mailPath, VIEWS } from "./mail/MailPage.tsx";
 import { SearchPage } from "./mail/SearchPage.tsx";
-import { EngageProvider, HostProvider, useEngage, type Space } from "./parts/context.tsx";
+import { EngageProvider, useEngage } from "./parts/context.tsx";
 import { useQuickAction, useRead } from "./parts/data.ts";
-import { SHORTCUTS, useFirstKey, useKeys } from "./parts/keys.ts";
+import { SHORTCUTS } from "./parts/keys.ts";
 import { useGo } from "./parts/nav.ts";
 import { refresh } from "./parts/refresh.ts";
-import { ToastProvider, useToasts } from "./parts/toasts.tsx";
 import { AccountsPage } from "./settings/AccountsPage.tsx";
 import { AddAccount } from "./settings/connect.tsx";
 import { LabelsPage } from "./settings/LabelsPage.tsx";
@@ -200,7 +200,7 @@ function Frame({ above, links = [], offline }: Pick<EngageProps, "above" | "link
         {writing ? <WritePanel key={writing} id={writing} /> : null}
       </AppShellBody>
       {dialogs}
-      {help ? <Help onClose={() => setHelp(false)} /> : null}
+      {help ? <KeysHelp shortcuts={SHORTCUTS} onClose={() => setHelp(false)} /> : null}
       <Mailto onOpen={(rest) => void navigate(`${pathname}${rest}`, { replace: true })} />
     </AppShell>
   );
@@ -313,30 +313,6 @@ function useCalendarMenu(): [SidebarSectionData[], ReactNode] {
       {edit ? <EditCalendar of={edit} onClose={() => setEdit(undefined)} /> : null}
     </>,
   ];
-}
-
-function Help({ onClose }: { onClose: () => void }) {
-  return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent scroll="body" size="lg">
-        <DialogHeader>
-          <DialogTitle>Keys</DialogTitle>
-          <DialogDescription>They work while you are not typing.</DialogDescription>
-        </DialogHeader>
-        <Stack>
-          {SHORTCUTS.map(([title, keys]) => (
-            <Section key={title} title={title}>
-              <Rows>
-                {keys.map(([key, about]) => (
-                  <Row key={key} title={about} actions={<Badge size="sm" font="mono">{key}</Badge>} />
-                ))}
-              </Rows>
-            </Section>
-          ))}
-        </Stack>
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 /** `?mailto=mailto:asha@example.com`, as the browser opens such links. */

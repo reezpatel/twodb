@@ -650,3 +650,54 @@ async fn the_files_of_the_hub() {
     assert!(r.headers()["cache-control"].to_str().unwrap().contains("immutable"));
     assert_eq!(reqwest::Client::new().post(format!("{}/", s.url)).send().await.unwrap().status(), 405);
 }
+
+/// The websites of plugins say why they are not there, and the same rules hold for each.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_websites_of_plugins() {
+    let get = async |url: &str, path: &str| reqwest::get(format!("{url}{path}")).await.unwrap();
+    let s = start(&[]).await;
+    for (id, name) in [("engage", "Engage"), ("tacktick", "Tacktick")] {
+        for path in ["", "/", "/a/b", "/assets/x.js"] {
+            let r = get(&s.url, &format!("/{id}{path}")).await;
+            assert_eq!((r.status().as_u16(), &r.headers()["cache-control"]), (404, &"no-store".parse().unwrap()), "{id}{path}");
+            assert_eq!(r.text().await.unwrap(), format!("{name} is not installed on this server."));
+        }
+    }
+    // With the real plugins.
+    let folder = tempfile::tempdir().unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let url = format!("http://localhost:{port}");
+    let server = Server::new(settings(folder.path(), port, &[]), twodb_server::plugins).await.unwrap_or_else(|e| panic!("{e:?}"));
+    let (i, running) = (server.identity(), server.clone());
+    let root = i.sign_in(login("root"), Ticket::Setup(i.setup_code().await.unwrap().unwrap())).await.unwrap();
+    let session = i.start_session(&root.account);
+    tokio::spawn(async move { running.run(listener, std::future::pending()).await });
+    let switch = async |enabled: bool| {
+        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "kernel.admin.set_plugin", "params": { "plugin": "tacktick", "enabled": enabled }, "session": &session });
+        let r = reqwest::Client::new().post(format!("{url}/api/rpc")).body(body.to_string()).send().await.unwrap();
+        answer(serde_json::from_str(&r.text().await.unwrap()).unwrap()).unwrap();
+    };
+    switch(false).await;
+    let r = get(&url, "/tacktick/today").await;
+    assert_eq!((r.status().as_u16(), r.text().await.unwrap().as_str()), (404, "Tacktick is switched off on this server."));
+    switch(true).await;
+    // Engage needs a storage for files, which this server does not have. Tacktick also works without one.
+    assert_eq!(get(&url, "/engage/mail").await.text().await.unwrap(), "Engage is not installed on this server.");
+    let r = get(&url, "/tacktick/a/b").await;
+    if r.status() == 404 {
+        let why = r.text().await.unwrap();
+        assert!(why.ends_with("Build webapp/tacktick first."), "{why}");
+        return eprintln!("skipped: webapp/tacktick is not built");
+    }
+    let policy = r.headers()["content-security-policy"].to_str().unwrap().to_string();
+    for part in ["default-src 'none'", "script-src 'self';", "connect-src 'self';", "form-action 'none'", "frame-ancestors 'none'"] {
+        assert!(policy.contains(part), "{policy}");
+    }
+    assert_eq!((&r.headers()["cache-control"], &r.headers()["x-content-type-options"]), (&"no-cache".parse().unwrap(), &"nosniff".parse().unwrap()));
+    let html = r.text().await.unwrap();
+    let script = html.split('"').find(|p| p.starts_with("/tacktick/assets/") && p.ends_with(".js")).unwrap();
+    let r = get(&url, script).await;
+    assert!(r.headers()["content-type"].to_str().unwrap().starts_with("text/javascript") && r.headers()["cache-control"].to_str().unwrap().contains("immutable"));
+    assert_eq!(get(&url, "/tacktick/assets/missing.js").await.status(), 404);
+}

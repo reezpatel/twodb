@@ -1,13 +1,11 @@
+import { AskDialog, messageOf, newId } from "@twodb/app-kit";
 import { Badge, Button, ColorDot, ColorPicker, Field, FormDialog, IconButton, Input, Meter, PageHeader, RichEditor, Row, Rows, Select, Stack, Switch, Text } from "@twodb/blocks";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { AccountRow, IdentityRow } from "../api/engage.ts";
-import { messageOf } from "../host.ts";
-import { newId } from "../lib/ids.ts";
 import { isAddress } from "../lib/people.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useAction, useQuickAction } from "../parts/data.ts";
-import { AskDialog } from "../parts/dialogs.tsx";
 import { AccountWarnings, AddAccount } from "./connect.tsx";
 
 const states: Record<string, string> = { connecting: "Connecting", importing: "Reading old mail", needs_sign_in: "Not connected", failed: "Problem", removing: "Being removed" };

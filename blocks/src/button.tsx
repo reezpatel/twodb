@@ -43,6 +43,8 @@ const buttonVariants = cva(
       width: {
         auto: "",
         full: "w-full",
+        /** Gives way to what is beside it; its text then needs `truncate`. */
+        fit: "min-w-0 shrink",
       },
       align: {
         center: "",

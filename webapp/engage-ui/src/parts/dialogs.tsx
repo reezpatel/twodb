@@ -1,50 +1,7 @@
-import { Field, FormDialog, Input, Text } from "@twodb/blocks";
-import { useState, type ReactNode } from "react";
-import { messageOf, type Area } from "../host.ts";
-import { addDays, atTime, dayAt, isDay, timeField } from "../lib/time.ts";
+import { addDays, atTime, dayAt, isDay, timeField } from "@twodb/app-kit/lib";
+import { Field, FormDialog, Input } from "@twodb/blocks";
+import { useState } from "react";
 import { useEngage } from "./context.tsx";
-import { useAction } from "./data.ts";
-
-/** Asks before something that is hard to undo. */
-export function AskDialog({ title, submit, danger = true, areas, children, run, done, onDone, onClose }: { title: string; submit: string; danger?: boolean; areas: Area[]; children: ReactNode; run: () => Promise<unknown>; done?: string; onDone?: () => void; onClose: () => void }) {
-  const action = useAction(run, areas, done);
-  return (
-    <FormDialog
-      open
-      onOpenChange={onClose}
-      title={title}
-      submitLabel={submit}
-      submitVariant={danger ? "danger" : "primary"}
-      busy={action.isPending}
-      error={action.error && messageOf(action.error)}
-      onSubmit={() =>
-        action.mutate(undefined, {
-          onSuccess: () => {
-            onClose();
-            onDone?.();
-          },
-        })
-      }
-    >
-      <Text as="div" variant="muted">
-        {children}
-      </Text>
-    </FormDialog>
-  );
-}
-
-/** Asks for one text. */
-export function TextDialog({ title, label, submit, start = "", areas, run, onClose }: { title: string; label: string; submit: string; start?: string; areas: Area[]; run: (text: string) => Promise<unknown>; onClose: () => void }) {
-  const [text, setText] = useState(start);
-  const action = useAction(run, areas);
-  return (
-    <FormDialog open onOpenChange={onClose} title={title} submitLabel={submit} busy={action.isPending} submitDisabled={!text.trim()} error={action.error && messageOf(action.error)} onSubmit={() => action.mutate(text.trim(), { onSuccess: onClose })}>
-      <Field label={label}>
-        <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={100} autoFocus />
-      </Field>
-    </FormDialog>
-  );
-}
 
 /** Chooses a day and a time in the future. */
 export function WhenDialog({ title, submit, onPick, onClose }: { title: string; submit: string; onPick: (at: number) => void; onClose: () => void }) {

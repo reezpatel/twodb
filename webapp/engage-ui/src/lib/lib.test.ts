@@ -1,14 +1,13 @@
+import { addDays, addMonths, atTime, dayAt, isDay, newId, startOfWeek, timeField } from "@twodb/app-kit/lib";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join as path } from "node:path";
 import { test } from "node:test";
 import type { LabelRow, MessageRow, ThreadInfo } from "../api/engage.ts";
-import { newId } from "./ids.ts";
 import { answerTo, doubt, readMailto, readPeople, suggested } from "./people.ts";
 import { readRepeat, writeRepeat } from "./repeat.ts";
 import { ToldMap } from "./told-map.ts";
 import { apply, fits, inverse, mergeFirst, requests, tree, type Patch } from "./threads.ts";
-import { addDays, addMonths, atTime, dayAt, isDay, startOfWeek, timeField } from "./time.ts";
 
 test("the screens have no looks of their own", () => {
   const own = [path(import.meta.dirname, ".."), path(import.meta.dirname, "../../../engage/src")];

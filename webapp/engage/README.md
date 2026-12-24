@@ -4,8 +4,8 @@ Engage as a website: mail, calendar, contacts and SMS at `/engage` of a TwoDB se
 
 | Part | What it does |
 |---|---|
-| `src/App.tsx` | Chooses the workspace and the spaces. If the session ends, it goes to the sign-in page, or asks first if something is not saved yet |
-| `src/host.ts` | Calls with the cookie of the hub, files straight to and from S3, and asking for news every 15 seconds while the page is seen |
+| `src/main.tsx` | Starts the website with [app-kit](../app-kit/README.md), which signs in and chooses the workspace and the spaces |
+| `src/host.ts` | The `Host` of app-kit, and opening `mailto:` links |
 | `src/Connected.tsx` | `/engage/connected`, where Google sends the browser back |
 
 ## Addresses

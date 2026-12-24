@@ -1,3 +1,4 @@
+import { Loaded } from "@twodb/app-kit";
 import { EmptyState, InboxRow, INBOX_ROW_HEIGHT, Text, Toolbar, VirtualList } from "@twodb/blocks";
 import { FileText } from "lucide-react";
 import { useSyncExternalStore } from "react";
@@ -6,7 +7,6 @@ import { split } from "../lib/draft-html.ts";
 import { nameOf } from "../lib/people.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useRead } from "../parts/data.ts";
-import { Loaded } from "../parts/Loaded.tsx";
 import { useWrite } from "./open.tsx";
 
 const plain = (html: string) => new DOMParser().parseFromString(split(html).text.replace(/<\/(p|div|li)>|<br>/g, "$& "), "text/html").body.textContent?.trim() ?? "";

@@ -1,3 +1,4 @@
+import { codeOf, messageOf, newId, useToasts } from "@twodb/app-kit";
 import {
   Alert, Button, ButtonGroup, Disclosure, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropZone, FileCard, FilePicker, FormDialog, HtmlFrame, IconButton, Input, LineField, RichEditor, Select, Spacer,
   Stack, Text, TokenInput, Toolbar, WorkPanel,
@@ -6,15 +7,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Paperclip, RotateCw, Send, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DraftDetails, DraftFileRow, DraftRow, Person } from "../api/engage.ts";
-import { codeOf, messageOf } from "../host.ts";
 import { isEmpty, join, split, type Parts } from "../lib/draft-html.ts";
-import { newId } from "../lib/ids.ts";
 import { isAddress, nameOf, readPeople, suggested, wholeName, withoutDoubles } from "../lib/people.ts";
 import { DraftSaver } from "../lib/saver.ts";
 import { useEngage } from "../parts/context.tsx";
 import { changed, useRead } from "../parts/data.ts";
 import { usualTimes, WhenDialog } from "../parts/dialogs.tsx";
-import { useToasts } from "../parts/toasts.tsx";
 import { useWrite, type Fresh } from "./open.tsx";
 
 /** The mail that is being written, over everything else. */

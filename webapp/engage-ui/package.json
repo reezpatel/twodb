@@ -3,13 +3,16 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "check": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",
+    "@twodb/app-kit": "workspace:*",
     "@twodb/blocks": "workspace:*",
     "lucide-react": "^1.29.0"
   },

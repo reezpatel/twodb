@@ -1,11 +1,10 @@
+import { Loaded, useKeys } from "@twodb/app-kit";
 import { Checkbox, ColorDot, EmptyState, INBOX_ROW_HEIGHT, InboxRow, Switch, Tag, Text, Toolbar, VirtualList } from "@twodb/blocks";
 import { BellOff, Clock, Inbox, Paperclip } from "lucide-react";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ThreadInfo } from "../api/engage.ts";
 import { nameOf } from "../lib/people.ts";
 import { useEngage } from "../parts/context.tsx";
-import { useKeys } from "../parts/keys.ts";
-import { Loaded } from "../parts/Loaded.tsx";
 import { ActionBar } from "./ActionBar.tsx";
 import { useThreadActions, useThreads, type ListQuery } from "./data.ts";
 

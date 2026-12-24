@@ -1,17 +1,14 @@
+import { type Id, messageOf, newId, useToasts } from "@twodb/app-kit";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router";
-import type { Id } from "../api/client.ts";
 import type { AttachmentRow, DraftFileRow, DraftRow, MessageRow, Person, ThreadDetails } from "../api/engage.ts";
-import { messageOf } from "../host.ts";
 import { contentIds, escape, join, quote, textToHtml } from "../lib/draft-html.ts";
-import { newId } from "../lib/ids.ts";
 import { answerTo, nameOf, readMailto, sentTo, wholeName } from "../lib/people.ts";
 import { useEngage } from "../parts/context.tsx";
 import { hasText } from "../lib/begun.ts";
 import type { DraftSaver } from "../lib/saver.ts";
 import { ToldMap } from "../lib/told-map.ts";
-import { useToasts } from "../parts/toasts.tsx";
 
 /** A draft that is only here so far. */
 export interface Fresh {

@@ -1,11 +1,10 @@
+import { messageOf, useToasts } from "@twodb/app-kit";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ListThreads, ThreadDetails, ThreadInfo } from "../api/engage.ts";
-import { messageOf, type Host } from "../host.ts";
+import type { Host } from "../host.ts";
 import { apply, fits, inverse, mergeFirst, requests, type Patch } from "../lib/threads.ts";
-import { useHost } from "../parts/context.tsx";
-import { changed } from "../parts/data.ts";
-import { useToasts } from "../parts/toasts.tsx";
+import { changed, useHost } from "../parts/data.ts";
 
 export type ListQuery = Omit<ListThreads, "after" | "count">;
 interface List {

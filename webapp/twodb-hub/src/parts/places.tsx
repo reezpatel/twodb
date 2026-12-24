@@ -1,4 +1,4 @@
-import { Boxes, Building2, ChartColumn, House, KeyRound, Mail, MessageSquare, Plug, Route as RouteIcon, ScrollText, Settings, Users } from "lucide-react";
+import { Boxes, Building2, ChartColumn, House, KeyRound, Mail, MessageSquare, Plug, Repeat, Route as RouteIcon, ScrollText, Settings, SquareKanban, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -32,6 +32,16 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
     ],
   },
   {
+    id: "tacktick",
+    label: "Tacktick",
+    about: "Boards, tickets, todo lists and habits",
+    icon: <SquareKanban />,
+    pages: [
+      { path: "", site: "/tacktick/today", label: "Today", about: "What is due on all your boards", icon: <SquareKanban /> },
+      { path: "", site: "/tacktick/habits", label: "Habits", about: "What you do again and again", icon: <Repeat /> },
+    ],
+  },
+  {
     id: "tworouter",
     label: "TwoRouter",
     about: "One API for all your AI providers",
@@ -52,7 +62,7 @@ export const forAdmins: Place[] = [
 
 export const placeIn = (workspace: WorkspaceId, p: Pick<Place, "path" | "site">) => (p.site ? `${p.site}?workspace=${workspace}` : `/w/${workspace}${p.path}`);
 /** Whether an address belongs to another website, so the browser has to load it. */
-export const isSite = (to: string) => apps.some((a) => a.pages.some((p) => p.site && to.startsWith(p.site)));
+export const isSite = (to: string) => apps.some((a) => a.pages.some((p) => p.site && to.split(/[/?#]/)[1] === p.site.split("/")[1]));
 export const appsOf = (plugins?: PluginInfo[]) => apps.filter((a) => plugins?.some((p) => p.id === a.id && p.enabled));
 /** Pages without a place of their own belong to the one above. */
 export const placeOf = (pathname: string) => pathname.replace(/\/connections\/.*/, "").replace(/\/+$/, "");

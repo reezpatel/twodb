@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { ContactRow } from "../api/engage.ts";
 import { asData } from "../mail/pictures.ts";
-import { useHost } from "./context.tsx";
+import { useHost } from "./data.ts";
 
 const digits = (n: string) => n.replace(/[^\d+]/g, "");
 const isNumber = (n: string) => /^\+?[\d\s()/-]{5,}$/.test(n);

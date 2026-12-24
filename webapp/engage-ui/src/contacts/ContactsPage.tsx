@@ -1,3 +1,4 @@
+import { AskDialog, dayAt, type Id, Loaded, newId, TextDialog, useSettled } from "@twodb/app-kit";
 import {
   Avatar, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, IconButton, InboxRow, INBOX_ROW_HEIGHT, Input, PageHeader, Rows, Row, Section, Select, Spacer, SplitView, Stack, Tag, Text, Toolbar,
   useLargeViewport, VirtualList,
@@ -6,21 +7,15 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowLeft, Mail, MessageSquare, MoreHorizontal, Pencil, Plus, Search, Star, Trash2, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router";
-import type { Id } from "../api/client.ts";
 import type { Contact, ContactGroupRow } from "../api/engage.ts";
-import { newId } from "../lib/ids.ts";
 import { ThreadLine } from "../mail/ThreadList.tsx";
 import { useThreadActions } from "../mail/data.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useQuickAction, useRead } from "../parts/data.ts";
-import { AskDialog, TextDialog } from "../parts/dialogs.tsx";
-import { Loaded } from "../parts/Loaded.tsx";
 import { usePhoto } from "../parts/names.ts";
 import { useGo } from "../parts/nav.ts";
-import { useSettled } from "../parts/settled.ts";
 import { useWrite } from "../write/open.tsx";
 import { EditContact } from "./EditContact.tsx";
-import { dayAt } from "../lib/time.ts";
 
 function Photo({ of: c, size }: { of: Contact; size: "sm" | "md" | "xl" }) {
   return <Avatar name={c.contact.name || "?"} src={usePhoto(c.contact)} size={size} />;

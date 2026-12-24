@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",
+    "@twodb/app-kit": "workspace:*",
     "@twodb/blocks": "workspace:*",
     "@twodb/engage-ui": "workspace:*",
     "@twodb/session": "workspace:*",

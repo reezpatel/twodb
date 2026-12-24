@@ -1,7 +1,7 @@
+import { HostError } from "@twodb/app-kit/lib";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DraftRow } from "../api/engage.ts";
-import { HostError } from "../host.ts";
 import { DraftSaver } from "./saver.ts";
 
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));

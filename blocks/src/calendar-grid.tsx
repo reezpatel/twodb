@@ -163,10 +163,12 @@ export interface MonthGridProps {
   days: MonthDay[];
   onOpen: (id: string) => void;
   onDay: (day: number) => void;
+  /** What one and several entries are called. */
+  nouns?: [string, string];
 }
 
 /** A month. On a phone each day has marks; tapping it opens the day. */
-export function MonthGrid({ days, onOpen, onDay }: MonthGridProps) {
+export function MonthGrid({ days, onOpen, onDay, nouns = ["event", "events"] }: MonthGridProps) {
   const box = React.useRef<HTMLDivElement>(null);
   const [fits, setFits] = React.useState(3);
   const weeks = days.length / 7;
@@ -193,7 +195,7 @@ export function MonthGrid({ days, onOpen, onDay }: MonthGridProps) {
             <div key={d.id} role="group" aria-label={d.name} className={cn("relative flex min-w-0 flex-col gap-0.5 overflow-hidden border-b border-outline p-0.5", i % 7 && "border-l", d.outside && "bg-ink/[0.03]")}>
               <button
                 type="button"
-                aria-label={`${d.name}, ${all} ${all === 1 ? "event" : "events"}`}
+                aria-label={`${d.name}, ${all} ${all === 1 ? nouns[0] : nouns[1]}`}
                 aria-current={d.today ? "date" : undefined}
                 onClick={() => onDay(i)}
                 className="absolute inset-0 outline-none hover:bg-ink/[0.03] focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]"

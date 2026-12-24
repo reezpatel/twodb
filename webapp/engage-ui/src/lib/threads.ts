@@ -1,6 +1,6 @@
 /** What a change does to conversations that are on the screen already, before the server has answered. */
+import type { Id } from "@twodb/app-kit/lib";
 import type { ChangeThreads, LabelRow, ListThreads, ThreadInfo } from "../api/engage.ts";
-import type { Id } from "../api/client.ts";
 
 export interface Patch {
   place?: "inbox" | "archive" | "spam" | "trash";

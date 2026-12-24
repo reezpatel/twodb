@@ -1,5 +1,5 @@
+import { codeOf } from "@twodb/app-kit/lib";
 import type { DraftRow } from "../api/engage.ts";
-import { codeOf } from "../host.ts";
 
 export type SaveState = "same" | "waiting" | "saving" | "saved" | "changed_elsewhere" | "failed";
 

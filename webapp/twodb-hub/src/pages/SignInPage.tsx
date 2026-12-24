@@ -4,6 +4,7 @@ import { KeyRound } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { auth, codeOf, messageOf } from "../api/client.ts";
+import { isSite } from "../parts/places.tsx";
 import { createPasskey, usePasskey } from "@twodb/session";
 
 interface State {
@@ -86,6 +87,8 @@ export function SignInPage() {
     (state.link ? Promise.resolve() : auth("enter", {})).then(
       () => {
         client.clear();
+        // Another website, such as Engage, which the hub cannot show.
+        if (!state.message && isSite(to)) return location.replace(to);
         navigate(state.message ? "/account?problem=" + encodeURIComponent(state.message.message) : to, { replace: true });
       },
       (e) => {

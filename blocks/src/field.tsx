@@ -10,6 +10,8 @@ const fieldVariants = cva("grid", {
   variants: {
     layout: {
       stacked: "min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5",
+      /** Many small ones below each other, such as those of a ticket. */
+      property: "min-h-9 grid-cols-[minmax(0,7rem)_minmax(0,1fr)] items-center gap-2",
       inline: "grid-cols-[minmax(0,10rem)_1fr] items-center gap-3",
     },
     size: { md: "", sm: "" },

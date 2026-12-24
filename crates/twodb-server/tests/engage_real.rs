@@ -7,43 +7,12 @@ mod common;
 mod made_up;
 #[path = "../../../plugins/engage/core/tests/provider/server.rs"]
 mod server;
+mod rustfs;
+use rustfs::storage;
 use axum::{extract::Path, routing::post};
-use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle};
-use std::{process::{Child, Command, Stdio}, time::Duration};
 use tokio::{net::TcpListener, sync::Mutex};
 use twodb_server::Server;
 
-struct Storage(Child, #[allow(dead_code)] tempfile::TempDir);
-impl Drop for Storage {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-/// With an empty bucket that this website may use.
-async fn storage(program: &str, website: &str) -> (Storage, String) {
-    let (folder, port) = (tempfile::tempdir().unwrap(), server::free());
-    let child = Command::new(program)
-        .args(["server", "--address", &format!("127.0.0.1:{port}"), "--access-key", "test-access", "--secret-key", "test-secret-key"])
-        .arg(folder.path())
-        .env("RUSTFS_CONSOLE_ENABLE", "false")
-        .env("RUSTFS_CORS_ALLOWED_ORIGINS", website)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap_or_else(|e| panic!("{program}: {e}"));
-    let (storage, url) = (Storage(child, folder), format!("http://127.0.0.1:{port}"));
-    let bucket = Bucket::new(url.parse().unwrap(), UrlStyle::Path, "files", "us-east-1").unwrap();
-    let credentials = Credentials::new("test-access", "test-secret-key");
-    for i in 0.. {
-        match reqwest::Client::new().put(bucket.create_bucket(&credentials).sign(Duration::from_secs(60))).send().await {
-            Ok(r) if r.status().is_success() => break,
-            r => assert!(i < 150, "rustfs does not start: {r:?}"),
-        }
-        tokio::time::sleep(Duration::from_millis(200)).await;
-    }
-    (storage, url)
-}
 fn mail(id: &str, from: &str, subject: &str, more: &str, body: &str) -> Vec<u8> {
     format!("Message-ID: <{id}@else.example>\r\nFrom: {from}\r\nTo: Asha <u@me.example>\r\nSubject: {subject}\r\n{more}\r\n{body}\r\n").into_bytes()
 }

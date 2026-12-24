@@ -3,7 +3,8 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 
 interface Options {
   tone?: ToastTone;
-  action?: { label: string; run: () => void };
+  /** `undoes: false` for one that is not for the key that undoes, such as "Open". */
+  action?: { label: string; run: () => void; undoes?: boolean };
   /** How long it is shown, in milliseconds. */
   for?: number;
 }
@@ -31,7 +32,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         return () => dismiss(id);
       },
       runLast() {
-        const t = now.current.findLast((t) => t.action);
+        const t = now.current.findLast((t) => t.action && (t.action as Options["action"])?.undoes !== false);
         if (!t) return;
         dismiss(t.id);
         t.action!.run();
