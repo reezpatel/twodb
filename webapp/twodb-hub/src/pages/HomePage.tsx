@@ -2,7 +2,7 @@ import { Button, PageHeader, Row, Rows, Section } from "@twodb/blocks";
 import { Link } from "react-router";
 import { useHere, useRead } from "../parts/data.ts";
 import { Loaded } from "../parts/Loaded.tsx";
-import { appsOf, inWorkspace, placeIn, type Place } from "../parts/places.tsx";
+import { appsOf, isSite, inWorkspace, placeIn, type Place } from "../parts/places.tsx";
 
 /** The first page of a workspace: everything that is in it. */
 export function HomePage() {
@@ -31,13 +31,13 @@ function Places({ all }: { all: Place[] }) {
     <Rows>
       {all.map((p) => (
         <Row
-          key={p.path}
+          key={p.site ?? p.path}
           media={p.icon}
-          title={<Link to={placeIn(me.workspace, p)}>{p.label}</Link>}
+          title={<Link to={placeIn(me.workspace, p)} reloadDocument={isSite(placeIn(me.workspace, p))}>{p.label}</Link>}
           description={p.about}
           actions={
             <Button size="sm" variant="secondary" asChild>
-              <Link to={placeIn(me.workspace, p)} aria-label={`Open ${p.label}`}>
+              <Link to={placeIn(me.workspace, p)} reloadDocument={isSite(placeIn(me.workspace, p))} aria-label={`Open ${p.label}`}>
                 Open
               </Link>
             </Button>

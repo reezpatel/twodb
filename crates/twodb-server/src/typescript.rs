@@ -18,10 +18,14 @@ pub fn write(folder: &Path, plugins: &[ContractDescription]) -> io::Result<()> {
     Ok(())
 }
 
+/// A contract whose plugin is not part of this program, e.g. `of::<engage_api::Contract>()`.
+pub fn of<C: ContractInfo>() -> ContractDescription {
+    ContractDescription { id: C::ID, methods: C::METHODS, tables: C::TABLES }
+}
+
 /// The name and text of each file.
 pub fn files(plugins: &[ContractDescription]) -> Vec<(String, String)> {
-    let own = ContractDescription { id: api::Contract::ID, methods: api::Contract::METHODS, tables: api::Contract::TABLES };
-    [own].iter().chain(plugins).map(|c| (format!("{}.ts", c.id), one(c))).collect()
+    [of::<api::Contract>()].iter().chain(plugins).map(|c| (format!("{}.ts", c.id), one(c))).collect()
 }
 
 fn one(c: &ContractDescription) -> String {

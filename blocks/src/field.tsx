@@ -9,7 +9,7 @@ import { Textarea } from "./textarea";
 const fieldVariants = cva("grid", {
   variants: {
     layout: {
-      stacked: "gap-1.5",
+      stacked: "min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5",
       inline: "grid-cols-[minmax(0,10rem)_1fr] items-center gap-3",
     },
     size: { md: "", sm: "" },
@@ -45,7 +45,7 @@ function Field({ label, htmlFor, hint, action, error, layout, size, className, c
         </Label>
         {action}
       </div>
-      <div className="grid gap-1">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
         {control}
         {hint && !error ? <p className="text-[13px] leading-5 text-ink-muted">{hint}</p> : null}
         {error ? (

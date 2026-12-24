@@ -68,6 +68,8 @@ export interface SidebarSectionData {
   href?: string;
   badge?: ReactNode;
   actions?: SidebarAction[];
+  /** The actions can always be seen, not only under the pointer. */
+  actionsPinned?: boolean;
   collapsible?: boolean;
   defaultExpanded?: boolean;
   expanded?: boolean;

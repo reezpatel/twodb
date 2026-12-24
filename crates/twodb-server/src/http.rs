@@ -10,7 +10,7 @@ use axum::{
         ConnectInfo, DefaultBodyLimit, Path, State, WebSocketUpgrade,
         ws::{CloseFrame, Message, WebSocket},
     },
-    http::{HeaderMap, StatusCode, header},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::{
         IntoResponse, Response,
@@ -43,18 +43,25 @@ const PING_EVERY: Duration = Duration::from_secs(30);
 const SILENCE: Duration = Duration::from_secs(90);
 const SEND_LIMIT: Duration = Duration::from_secs(30);
 
-/// Everything is below `/api`, except the hub.
+/// Replies can contain mail and other private things, so no browser or proxy may keep them.
+async fn not_kept(mut r: Response) -> Response {
+    r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    r
+}
+
+/// Everything is below `/api`, except the websites.
 pub(crate) fn router(server: Server, sign_in: Router) -> Router {
     let limit = middleware::from_fn_with_state(server.clone(), sign_in_limit);
     let api = Router::new()
-        .route("/rpc", post(rpc))
+        .route("/rpc", post(rpc).layer(middleware::map_response(not_kept)))
         .route("/ws", get(ws))
         .layer(DefaultBodyLimit::max(LARGEST))
         .route("/sync", post(sync))
         .route("/x/{plugin}/{*path}", any(plugin))
         .route("/health", get(health))
         .fallback(async || nothing());
-    Router::new().nest("/api", api).route("/api/", any(async || nothing())).fallback(crate::hub::file).with_state(server).merge(sign_in.layer(limit))
+    let engage = Router::new().route("/engage", any(crate::engage::file)).route("/engage/", any(crate::engage::file)).route("/engage/{*path}", any(crate::engage::file));
+    Router::new().nest("/api", api).route("/api/", any(async || nothing())).merge(engage).fallback(crate::hub::file).with_state(server).merge(sign_in.layer(limit))
 }
 
 fn nothing() -> Response {

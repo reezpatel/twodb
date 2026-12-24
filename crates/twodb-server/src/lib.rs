@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 pub mod api;
+mod engage;
 mod http;
 mod hub;
 mod limits;
@@ -11,8 +12,9 @@ pub mod typescript;
 
 pub use program::program;
 pub use settings::Settings;
-use std::{future::Future, net::{IpAddr, SocketAddr}, sync::Arc, time::Duration};
+use std::{collections::HashSet, future::Future, net::{IpAddr, SocketAddr}, sync::Arc, time::Duration};
 use tokio::{net::TcpListener, sync::watch};
+use twodb_contract::Only;
 use twodb_files::S3;
 use twodb_identity::Identity;
 use twodb_kernel::{Builder, Kernel};
@@ -32,6 +34,9 @@ struct Inner {
     public_url: String,
     behind_proxy: bool,
     page: Arc<SignInPage>,
+    engage_policy: axum::http::HeaderValue,
+    /// The methods of plugins that only super admins can call.
+    for_admins: HashSet<&'static str>,
     call_limit: limits::Limit<String>,
     address_limit: limits::Limit<IpAddr>,
     sign_in_limit: limits::Limit<IpAddr>,
@@ -59,12 +64,15 @@ impl Server {
         if let Some(old) = s.old_master_key {
             kernel = kernel.old_master_key(old);
         }
+        let engage_policy = engage::policy(s.s3.as_ref().map(|c| c.public_endpoint.as_deref().unwrap_or(&c.endpoint)));
         if let Some(config) = s.s3 {
             let files = S3::new(config).map_err(|e| one(detail(e)))?;
             files.check().await.map_err(|e| one(detail(e)))?;
             kernel = kernel.files(files);
         }
-        let kernel = plugins(kernel).start(&s.folder).map_err(|e| e.0)?;
+        let kernel = plugins(kernel);
+        let for_admins = kernel.contracts().iter().flat_map(|c| c.methods).filter(|m| matches!(m.only, Some(Only::SuperAdmin))).map(|m| m.name).collect();
+        let kernel = kernel.start(&s.folder).map_err(|e| e.0)?;
         if changed {
             // One broken workspace must not keep the server from starting.
             match kernel.workspaces().renew_secrets().await {
@@ -83,6 +91,8 @@ impl Server {
             public_url: s.public_url.trim_end_matches('/').to_string(),
             behind_proxy: s.behind_proxy,
             page: Arc::new(page),
+            engage_policy,
+            for_admins,
             call_limit: limits::Limit::new(50.0, 300.0),
             address_limit: limits::Limit::new(100.0, 1000.0),
             sign_in_limit: limits::Limit::new(2.0, 100.0),

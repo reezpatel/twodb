@@ -11,6 +11,8 @@ const buttonGroupVariants = cva("inline-flex", {
     width: {
       auto: "",
       full: "flex w-full [&>*]:min-w-0 [&>*]:flex-1 [&>*]:basis-0",
+      /** As wide as its buttons, up to the space there is. */
+      fit: "max-w-full [&>*]:min-w-0 [&>*]:shrink",
     },
     size: {
       sm: "[&>[data-slot=button]]:h-[30px] [&>[data-slot=button]]:min-w-13 [&>[data-slot=button][data-size^=icon]]:w-[30px] [&>[data-slot=button]]:px-2.5",

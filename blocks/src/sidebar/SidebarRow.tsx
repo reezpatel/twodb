@@ -182,7 +182,7 @@ function SidebarRow({
             </span>
           ) : null}
         </span>
-        {description ? <span className="truncate text-xs leading-4 text-ink-muted/75">{description}</span> : null}
+        {description ? <span className="truncate text-xs leading-4 text-ink-muted">{description}</span> : null}
       </span>
     </>
   );

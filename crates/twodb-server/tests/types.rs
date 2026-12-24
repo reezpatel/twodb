@@ -14,16 +14,24 @@ fn run(c: &mut Command) -> String {
     text
 }
 
-/// The hub has a copy of the types it uses.
+/// The websites have a copy of the types they use.
+fn up_to_date(folder: &str, files: Vec<(String, String)>) {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../webapp").join(folder);
+    for (name, new) in files {
+        if std::env::var_os("UPDATE").is_some() {
+            fs::write(folder.join(&name), &new).unwrap();
+        }
+        assert_eq!(fs::read_to_string(folder.join(&name)).unwrap(), new, "{name}: run this test with UPDATE=1");
+    }
+}
 #[test]
 fn the_types_of_the_hub_are_up_to_date() {
-    let hub = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../webapp/twodb-hub/src/api");
-    for (name, new) in typescript::files(&twodb_server::plugins(Kernel::server()).contracts()) {
-        if std::env::var_os("UPDATE").is_some() {
-            fs::write(hub.join(&name), &new).unwrap();
-        }
-        assert_eq!(fs::read_to_string(hub.join(&name)).unwrap(), new, "{name}: run this test with UPDATE=1");
-    }
+    up_to_date("twodb-hub/src/api", typescript::files(&twodb_server::plugins(Kernel::server()).contracts()));
+}
+/// From the contract alone, so the screens do not need the plugin.
+#[test]
+fn the_types_of_engage_are_up_to_date() {
+    up_to_date("engage-ui/src/api", typescript::files(&[typescript::of::<engage_api::Contract>()]));
 }
 
 #[tokio::test(flavor = "multi_thread")]

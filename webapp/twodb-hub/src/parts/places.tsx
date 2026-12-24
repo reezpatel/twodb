@@ -1,4 +1,4 @@
-import { Boxes, Building2, ChartColumn, House, KeyRound, MessageSquare, Plug, Route as RouteIcon, ScrollText, Settings, Users } from "lucide-react";
+import { Boxes, Building2, CalendarDays, ChartColumn, Contact, House, KeyRound, Mail, MessageSquare, Plug, Route as RouteIcon, ScrollText, Settings, Smartphone, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -6,6 +6,8 @@ import type { PluginInfo } from "../api/kernel.ts";
 /** A page in the menu. `path` follows the address of the workspace, or is a whole one for the server. */
 export interface Place {
   path: string;
+  /** Another website of the server; it is told the workspace. */
+  site?: string;
   label: string;
   about: string;
   icon: ReactNode;
@@ -17,8 +19,20 @@ export const inWorkspace: Place[] = [
   { path: "/keys", label: "API keys", about: "Access for scripts", icon: <KeyRound /> },
   { path: "/settings", label: "Settings", about: "Name and more", icon: <Settings /> },
 ];
-/** Plugins with screens in the hub. The first page of each opens it. */
+/** Plugins with screens, in the hub or on a website of their own. The first page of each opens it. */
 export const apps: { id: string; label: string; about: string; icon: ReactNode; pages: Place[] }[] = [
+  {
+    id: "engage",
+    label: "Engage",
+    about: "Mail, calendar, contacts and SMS",
+    icon: <Mail />,
+    pages: [
+      { path: "", site: "/engage/mail/inbox", label: "Mail", about: "All your accounts in one inbox", icon: <Mail /> },
+      { path: "", site: "/engage/calendar", label: "Calendar", about: "Your calendars, and shared ones", icon: <CalendarDays /> },
+      { path: "", site: "/engage/contacts", label: "Contacts", about: "People, and everything with them", icon: <Contact /> },
+      { path: "", site: "/engage/sms", label: "SMS", about: "Messages of your phone", icon: <Smartphone /> },
+    ],
+  },
   {
     id: "tworouter",
     label: "TwoRouter",
@@ -38,7 +52,9 @@ export const forAdmins: Place[] = [
   { path: "/admin/log", label: "Log", about: "", icon: <ScrollText /> },
 ];
 
-export const placeIn = (workspace: WorkspaceId, p: { path: string }) => `/w/${workspace}${p.path}`;
+export const placeIn = (workspace: WorkspaceId, p: Pick<Place, "path" | "site">) => (p.site ? `${p.site}?workspace=${workspace}` : `/w/${workspace}${p.path}`);
+/** Whether an address belongs to another website, so the browser has to load it. */
+export const isSite = (to: string) => apps.some((a) => a.pages.some((p) => p.site && to.startsWith(p.site)));
 export const appsOf = (plugins?: PluginInfo[]) => apps.filter((a) => plugins?.some((p) => p.id === a.id && p.enabled));
 /** Pages without a place of their own belong to the one above. */
 export const placeOf = (pathname: string) => pathname.replace(/\/connections\/.*/, "").replace(/\/+$/, "");
@@ -53,7 +69,7 @@ export function wayTo(pathname: string, workspaces: { id: string; name: string }
   }
   const way = [{ label: workspaces.find((w) => w.id === id)?.name ?? "Workspace", href: `/w/${id}` }];
   const place = placeOf(rest);
-  const app = apps.find((a) => a.pages.some((p) => p.path === place));
+  const app = apps.find((a) => a.pages.some((p) => !p.site && p.path === place));
   if (app) way.push({ label: app.label, href: `/w/${id}${app.pages[0]!.path}` });
   const page = (app?.pages ?? inWorkspace).find((p) => p.path === place);
   if (page) way.push({ label: page.label, href: `/w/${id}${page.path}` });

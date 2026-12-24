@@ -83,7 +83,7 @@ function Alert({ className, tone, layout, bordered = true, role, icon, action, t
       {layout === "banner" && !action ? (
         children
       ) : (
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           {title ? <div className="mb-0.5 font-medium text-ink">{title}</div> : null}
           {children}
         </div>

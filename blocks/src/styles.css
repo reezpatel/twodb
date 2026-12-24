@@ -39,7 +39,7 @@
   --muted-foreground: var(--neutral-600);
   --outline: var(--neutral-300);
   --ion: #a9c1e8;
-  --ion-deep: #4f63ad;
+  --ion-deep: #475ba4;
   --tritium: #a8d8b9;
   --transmute: #eab0bd;
   --materials: #f2bf8f;
@@ -69,11 +69,11 @@
   /* User-message bubble tint — light equals the previous `bg-primary/15` (ink @15%). */
   --bubble: color-mix(in oklab, var(--ink) 15%, transparent);
 
-  --destructive: #c8323f;
+  --destructive: #b32834;
   --destructive-foreground: #f2efe8;
-  --success: #3f8a5c;
+  --success: #2f6e48;
   --success-foreground: #f2efe8;
-  --warning: #b4791f;
+  --warning: #80520c;
   --warning-foreground: #f2efe8;
   --info: var(--ion-deep);
   --info-foreground: #f2efe8;
@@ -331,6 +331,12 @@
       border-color: var(--outline);
     }
   }
+}
+
+/* `outline-none` also switches off what `focus-visible:outline-2` draws, as both use this variable. Without
+   it, nobody sees where the keyboard is. It is outside of all layers, so it wins. */
+:focus-visible {
+  --tw-outline-style: solid;
 }
 
 body {

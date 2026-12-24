@@ -34,7 +34,7 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
 }
 
 const dialogContentVariants = cva(
-  "fixed top-1/2 left-1/2 z-50 grid w-full -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[10px] border border-outline bg-paper p-6",
+  "fixed top-1/2 left-1/2 z-50 grid w-full grid-cols-[minmax(0,1fr)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[10px] border border-outline bg-paper p-6",
   {
     variants: {
       size: { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl", xl: "max-w-4xl", app: "flex h-[min(820px,92vh)] w-[min(1240px,96vw)] max-w-none gap-0 overflow-hidden p-0" },
@@ -44,14 +44,41 @@ const dialogContentVariants = cva(
   },
 );
 
+/** Where the keyboard was before a dialog opened, for a dialog that is opened from another one. */
+const cameFrom = new WeakMap<Element, HTMLElement[]>();
+
+function before(): HTMLElement[] {
+  const now = document.activeElement;
+  if (!(now instanceof HTMLElement) || now === document.body) return [];
+  // The entry of a menu goes away with it, so its button counts.
+  const menu = now.closest("[role=menu]");
+  const button = menu && document.getElementById(menu.getAttribute("aria-labelledby") ?? "");
+  const dialog = now.closest("[role=dialog]");
+  return [now, ...(button ? [button] : []), ...((dialog && cameFrom.get(dialog)) ?? [])];
+}
+
+/** Notes it while the dialog is drawn for the first time, before a field in it takes the keyboard. */
+function Remember({ to }: { to: React.RefObject<HTMLElement[]> }) {
+  const [places] = React.useState(before);
+  const here = React.useRef<HTMLSpanElement>(null);
+  React.useLayoutEffect(() => {
+    to.current = places;
+    const dialog = here.current?.closest("[role=dialog]");
+    if (dialog) cameFrom.set(dialog, places);
+  }, [places, to]);
+  return <span ref={here} hidden />;
+}
+
 function DialogContent({
   className,
   children,
   showClose = true,
   size,
   scroll,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & VariantProps<typeof dialogContentVariants> & { showClose?: boolean }) {
+  const places = React.useRef<HTMLElement[]>([]);
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -62,8 +89,16 @@ function DialogContent({
           "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
           className,
         )}
+        onCloseAutoFocus={(e) => {
+          onCloseAutoFocus?.(e);
+          const now = document.activeElement;
+          if (e.defaultPrevented || (now && now !== document.body)) return;
+          e.preventDefault();
+          places.current.find((p) => p.isConnected && p.checkVisibility())?.focus();
+        }}
         {...props}
       >
+        <Remember to={places} />
         {children}
         {showClose ? (
           <DialogPrimitive.Close
@@ -80,11 +115,11 @@ function DialogContent({
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="dialog-header" className={cn("grid", className)} {...props} />;
+  return <div data-slot="dialog-header" className={cn("grid min-w-0 pr-6 [overflow-wrap:anywhere]", className)} {...props} />;
 }
 
 function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="dialog-footer" className={cn("flex justify-end gap-2", className)} {...props} />;
+  return <div data-slot="dialog-footer" className={cn("flex flex-wrap justify-end gap-2", className)} {...props} />;
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {

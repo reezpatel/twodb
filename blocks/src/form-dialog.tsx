@@ -38,7 +38,7 @@ function FormDialog({ open, onOpenChange, title, description, size, children, su
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         <form
-          className="grid gap-3"
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             onSubmit();

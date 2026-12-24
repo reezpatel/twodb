@@ -595,7 +595,12 @@ async fn the_hub_in_a_browser() {
     assert_eq!(send(&root, Value::Null, "kernel.account", Value::Null).await.unwrap()["user"]["name"], "root");
     assert_eq!(send(&root, Value::Null, "kernel.admin.users", Value::Null).await.unwrap().as_array().unwrap().len(), 2);
     assert_eq!(send(&bens, Value::Null, "kernel.admin.users", Value::Null).await, Err("forbidden".into()));
-    assert_eq!(send(&root, home.clone(), "example.admin", Value::Null).await, Err("forbidden".into()));
+    // The settings of a plugin for the whole server: for a super admin who has just signed in, and nobody else.
+    assert_eq!(send(&root, home.clone(), "example.admin", Value::Null).await, Ok(Value::Null));
+    let bens_home = json!(ben.open);
+    assert_eq!(send(&bens, bens_home.clone(), "kernel.me", Value::Null).await.unwrap()["name"], "ben");
+    assert_eq!(send(&bens, bens_home, "example.admin", Value::Null).await, Err("forbidden".into()));
+    assert_eq!(send(&bens, home.clone(), "example.admin", Value::Null).await, Err("workspace.not_found".into()));
     send(&root, home.clone(), "kernel.api_key.create", json!({ "name": "x" })).await.unwrap();
 
     // Other sites, and requests that do not say where they come from.
@@ -611,6 +616,7 @@ async fn the_hub_in_a_browser() {
     // Later, risky things need a new sign-in.
     i.move_time(Duration::from_secs(601));
     assert_eq!(send(&root, home.clone(), "kernel.api_key.create", json!({ "name": "x" })).await, Err("session.confirm".into()));
+    assert_eq!(send(&root, home.clone(), "example.admin", Value::Null).await, Err("session.confirm".into()));
     assert_eq!(send(&root, Value::Null, "kernel.admin.set_plugin", json!({ "plugin": "example", "enabled": false })).await, Err("session.confirm".into()));
     send(&root, home, "kernel.spaces", Value::Null).await.unwrap();
     i.end_browser(&root).await.unwrap();

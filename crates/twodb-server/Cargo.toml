@@ -30,6 +30,7 @@ twodb-workspace.workspace = true
 tworouter.workspace = true
 
 [dev-dependencies]
+engage-api.workspace = true
 reqwest = { version = "0.13", default-features = false }
 rusqlite.workspace = true
 sha2.workspace = true

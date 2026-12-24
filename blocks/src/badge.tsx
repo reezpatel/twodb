@@ -12,7 +12,7 @@ export type BadgeTone = (typeof BADGE_TONES)[number];
  * labels aren't interactive.
  */
 const badgeVariants = cva(
-  "inline-flex shrink-0 items-center gap-1 border font-normal leading-none transition-colors disabled:pointer-events-none disabled:opacity-45",
+  "inline-flex max-w-full items-center gap-1 border font-normal leading-none transition-colors disabled:pointer-events-none disabled:opacity-45",
   {
     variants: {
       tone: {
@@ -30,6 +30,8 @@ const badgeVariants = cva(
       shape: { square: "rounded-[4px]", pill: "rounded-full" },
       font: { sans: "font-sans", mono: "font-mono" },
       casing: { normal: "", upper: "uppercase tracking-wide" },
+      /** `short` leaves room for what is beside it, such as a name in a toolbar. */
+      width: { auto: "", short: "min-w-0 max-w-32" },
     },
     defaultVariants: {
       tone: "neutral",
@@ -47,15 +49,15 @@ export interface BadgeProps extends Omit<React.ComponentProps<"span">, "children
   children?: React.ReactNode;
 }
 
-function Badge({ className, tone = "neutral", size, shape, font, casing, icon, children, ...props }: BadgeProps) {
+function Badge({ className, tone = "neutral", size, shape, font, casing, width, icon, children, ...props }: BadgeProps) {
   return (
-    <span data-slot="badge" className={cn(badgeVariants({ tone, size, shape, font, casing }), className)} {...props}>
+    <span data-slot="badge" className={cn(badgeVariants({ tone, size, shape, font, casing, width }), className)} {...props}>
       {icon ? (
         <span aria-hidden className="flex size-3.5 shrink-0 items-center justify-center [&_svg]:size-3.5">
           {icon}
         </span>
       ) : null}
-      {children}
+      <span className="min-w-0 truncate leading-normal">{children}</span>
     </span>
   );
 }

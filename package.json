@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm --filter twodb-hub build",
+    "build": "pnpm --filter twodb-hub --filter engage build",
     "check": "pnpm -r check"
   }
 }

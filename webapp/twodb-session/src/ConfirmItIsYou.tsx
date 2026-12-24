@@ -1,17 +1,14 @@
 import { Button, FormDialog, Text } from "@twodb/blocks";
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
-import { ApiError, auth, messageOf, setConfirm } from "../api/client.ts";
-import { usePasskey } from "../api/passkeys.ts";
+import { ApiError, auth, messageOf, setConfirm } from "./client.ts";
+import { usePasskey } from "./passkeys.ts";
 
-/** Risky changes are only possible for some minutes after signing in. This signs in again. */
-export function ConfirmItIsYou({ user }: { user: string }) {
+/** Risky changes are only possible for some minutes after signing in. This signs in again. `onAnotherWay` opens the sign-in page. */
+export function ConfirmItIsYou({ user, onAnotherWay }: { user: string; onAnotherWay: () => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const waiting = useRef<{ done: () => void; cancel: (e: Error) => void } | null>(null);
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
 
   useEffect(() => {
     setConfirm(
@@ -59,7 +56,7 @@ export function ConfirmItIsYou({ user }: { user: string }) {
       busy={busy}
       error={error}
       footerStart={
-        <Button type="button" variant="quiet" onClick={() => navigate("/sign-in?back=" + encodeURIComponent(pathname))}>
+        <Button type="button" variant="quiet" onClick={onAnotherWay}>
           Another way
         </Button>
       }

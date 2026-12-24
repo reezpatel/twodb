@@ -4,14 +4,14 @@ import {
   DropdownMenuItem, DropdownMenuTrigger, IconButton, Page, Select, Sidebar, Stack, Text,
   useLargeViewport,
 } from "@twodb/blocks";
+import { ConfirmItIsYou } from "@twodb/session";
 import { Building2, LogOut, Menu, User } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { auth, codeOf, messageOf } from "../api/client.ts";
-import { ConfirmItIsYou } from "./ConfirmItIsYou.tsx";
 import { useAccount, useQuickAction, useRead } from "./data.ts";
 import { Loaded } from "./Loaded.tsx";
-import { appsOf, forAdmins, home, inWorkspace, placeIn, placeOf, wayTo, type Place } from "./places.tsx";
+import { appsOf, forAdmins, home, inWorkspace, isSite, placeIn, placeOf, wayTo, type Place } from "./places.tsx";
 
 /** The frame around all pages of somebody who is signed in. */
 export function Shell() {
@@ -49,7 +49,8 @@ export function Shell() {
   const { user, workspaces } = account.data;
   const go = (to: string) => {
     setOpen(false);
-    navigate(to);
+    if (isSite(to)) location.assign(to);
+    else navigate(to);
   };
   const items = (all: Place[], of?: string) => all.map((p) => ({ id: of ? placeIn(of, p) : p.path, label: p.label, icon: p.icon }));
   const sections: { id: string; label: string; items: ReturnType<typeof items>; error?: string }[] = [];
@@ -126,7 +127,7 @@ export function Shell() {
           </AppShellContent>
         </AppShellMain>
       </AppShellBody>
-      <ConfirmItIsYou user={user.id} />
+      <ConfirmItIsYou user={user.id} onAnotherWay={() => navigate("/sign-in?back=" + encodeURIComponent(pathname))} />
     </AppShell>
   );
 }

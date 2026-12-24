@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { auth, call, messageOf, risky } from "../api/client.ts";
 import type { Device, Login } from "../api/kernel.ts";
-import { createPasskey } from "../api/passkeys.ts";
+import { createPasskey } from "@twodb/session";
 import { date, useAccount, useAction, useQuickAction, used } from "../parts/data.ts";
 import { AskDialog, TextDialog } from "../parts/dialogs.tsx";
 

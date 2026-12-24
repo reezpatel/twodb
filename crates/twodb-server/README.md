@@ -37,6 +37,7 @@ k.plugin::<TwoRouter>().plugin::<Example>()
 | Address | What |
 |---|---|
 | `/` and everything else | [The hub](../../webapp/twodb-hub/README.md): the website to sign in and manage the server |
+| `/engage/..` | [Engage](../../webapp/engage/README.md), with page rules of its own. 404 while the plugin is missing or switched off |
 | `POST /api/rpc` | One call, or up to 50 in a list |
 | `/api/ws` | The same calls over one connection |
 | `POST /api/sync` | Offline tables: one request of `db_sync::Device`, packed. Needs the key of a device; API keys give `interactive_only` |
@@ -55,7 +56,7 @@ JSON-RPC 2.0, with the key in the header `Authorization: Bearer tdb_..`. **The k
 
 - `scope.spaces`: the selected spaces. Some methods need them.
 - `session`: needed for `kernel.account.*`, `kernel.admin.*` and methods for super admins. Apps get it when the user signs in; it lasts 10 minutes. The first two work without a key.
-- The hub has a cookie instead of a key, and selects the workspace with `scope.workspace`. It needs no `session`. What gives lasting access or could lock somebody out works only for 10 minutes after signing in; later it gives `session.confirm`.
+- The hub has a cookie instead of a key, and selects the workspace with `scope.workspace`. It needs no `session`. What gives lasting access or could lock somebody out works only for 10 minutes after signing in; later it gives `session.confirm`. The same goes for methods of plugins for super admins.
 - Without an `id`, there is no reply.
 - An error looks like `{"code": -32000, "message": "..", "data": {"code": "example.title_too_long", "data": {"most": 20}}}`. Programs should look at `data.code`; it never changes.
 
@@ -111,10 +112,12 @@ This is for scripts. Apps talk to the server from their Rust side.
 ## How it is protected
 
 - Methods that are not public do not exist from outside.
-- Only the hub can call `/api/rpc` from a browser. Any other `Origin` is refused, and `/api/ws` and `/api/sync` refuse all.
+- Only the own websites can call `/api/rpc` from a browser. Any other `Origin` is refused, and `/api/ws` and `/api/sync` refuse all.
 - An open connection or stream ends within 20 seconds after its key is removed, with the code 4401 on `/api/ws`.
 - Internal errors are written to the log, and the caller only learns that something went wrong.
 - What super admins do is in `kernel.admin.log`.
+- The pages of the hub can reach only this server. Those of Engage can also reach the file storage (`TWODB_S3_PUBLIC_ENDPOINT`), and nothing else.
+- Browsers and proxies are told to keep no reply of `/api/rpc`.
 - It speaks plain HTTP. Put a proxy with HTTPS in front.
 
 ## Not there yet
@@ -123,10 +126,10 @@ Apps are not told when something new happens; they have to ask with `/api/sync`.
 
 ## Tests
 
-They start real servers. Some need more: the TypeScript compiler, and a browser with the hub built.
+They start real servers. Some need more: the TypeScript compiler, and a browser with the websites built. Engage is tested with a made-up plugin (`tests/made_up`).
 
 ```sh
 TSC=$(which tsc) CHROMIUM=$(which chromium) cargo test -p twodb-server
-PICTURES=/tmp/hub CHROMIUM=$(which chromium) cargo test -p twodb-server --test hub   # also takes pictures
+PICTURES=/tmp/hub CHROMIUM=$(which chromium) cargo test -p twodb-server --test hub   # also takes pictures; the same for engage
 UPDATE=1 cargo test -p twodb-server --test types                                      # after changing src/api.rs
 ```

@@ -123,7 +123,7 @@ function SidebarHeader({ title, logo, actions }: SidebarHeaderProps) {
 function SidebarActions({ actions, hover = false }: { actions?: SidebarAction[]; hover?: boolean }) {
   if (!actions?.length) return null;
   return (
-    <span className={cn("flex shrink-0 items-center gap-1", hover && "opacity-0 transition-opacity focus-within:opacity-100 group-hover/section:opacity-100")}>
+    <span className={cn("flex shrink-0 items-center gap-1", hover && "opacity-0 transition-opacity focus-within:opacity-100 group-hover/section:opacity-100 pointer-coarse:opacity-100")}>
       {actions.map((action) => (
         <span key={action.id ?? action.label} className="relative inline-flex">
           <Button
@@ -153,6 +153,7 @@ export interface SidebarSectionProps extends SidebarStatusProps {
   href?: string;
   badge?: ReactNode;
   actions?: SidebarAction[];
+  actionsPinned?: boolean;
   /** Custom section action content, such as a PopoverMenu trigger. */
   actionContent?: ReactNode;
   collapsible?: boolean;
@@ -174,6 +175,7 @@ function SidebarSection({
   href,
   badge,
   actions,
+  actionsPinned = false,
   actionContent,
   collapsible = false,
   defaultExpanded = true,
@@ -220,7 +222,7 @@ function SidebarSection({
               id={labelId}
               href={href}
               onClick={onSelect}
-              className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 text-[11px] font-medium uppercase tracking-wider text-ink-muted/65 outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep"
+              className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 text-[11px] font-medium uppercase tracking-wider text-ink-muted outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep"
             >
               {icon}
               <span className="truncate">{label}</span>
@@ -230,7 +232,7 @@ function SidebarSection({
               id={labelId}
               type="button"
               onClick={onSelect}
-              className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 text-left text-[11px] font-medium uppercase tracking-wider text-ink-muted/65 outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep"
+              className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 text-left text-[11px] font-medium uppercase tracking-wider text-ink-muted outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep"
             >
               {icon}
               <span className="truncate">{label}</span>
@@ -238,15 +240,15 @@ function SidebarSection({
           ) : (
             <h2
               id={labelId}
-              className={cn("min-w-0 flex-1 truncate px-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-muted/55", !collapsible && "pl-2.5")}
+              className={cn("min-w-0 flex-1 truncate px-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-muted", !collapsible && "pl-2.5")}
             >
               {label}
             </h2>
           )}
           {badge !== undefined ? <span className="text-[11px] text-ink-muted">{badge}</span> : null}
-          <SidebarActions actions={actions} hover />
+          <SidebarActions actions={actions} hover={!actionsPinned} />
           {actionContent ? (
-            <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover/section:opacity-100">{actionContent}</span>
+            <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover/section:opacity-100 pointer-coarse:opacity-100">{actionContent}</span>
           ) : null}
         </div>
       ) : null}
@@ -270,7 +272,7 @@ function SidebarSection({
 /** Small neutral hint used for empty groups and lightweight status text. */
 function SidebarHint({ children }: { children: ReactNode }) {
   return (
-    <div data-slot="business-sidebar-hint" className="px-2.5 py-1 text-xs text-ink-muted/65">
+    <div data-slot="business-sidebar-hint" className="px-2.5 py-1 text-xs text-ink-muted">
       {children}
     </div>
   );

@@ -28,10 +28,12 @@ const textVariants = cva("", {
       bold: "font-bold",
     },
     truncate: { true: "truncate", false: "" },
+    /** Breaks words that are longer than a line. */
+    wrap: { anywhere: "min-w-0 [overflow-wrap:anywhere]", normal: "" },
     align: { start: "", center: "text-center" },
     grow: { true: "min-w-0 flex-1", false: "" },
   },
-  defaultVariants: { variant: "body", truncate: false, align: "start", grow: false },
+  defaultVariants: { variant: "body", truncate: false, wrap: "normal", align: "start", grow: false },
 });
 
 type TextTag = "p" | "span" | "h1" | "h2" | "h3" | "h4" | "code" | "small" | "strong" | "div";
@@ -42,8 +44,8 @@ export interface TextProps extends Omit<React.HTMLAttributes<HTMLElement>, "colo
 }
 
 /** Typography primitive: pick a `variant`, optionally the element via `as`. */
-function Text({ as = "p", variant, weight, truncate, align, grow, className, ...props }: TextProps) {
-  return React.createElement(as, { "data-slot": "text", className: cn(textVariants({ variant, weight, truncate, align, grow }), className), ...props });
+function Text({ as = "p", variant, weight, truncate, wrap, align, grow, className, ...props }: TextProps) {
+  return React.createElement(as, { "data-slot": "text", className: cn(textVariants({ variant, weight, truncate, wrap, align, grow }), className), ...props });
 }
 
 export { Text, textVariants };

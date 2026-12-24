@@ -4,7 +4,7 @@ import { KeyRound } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { auth, codeOf, messageOf } from "../api/client.ts";
-import { createPasskey, usePasskey } from "../api/passkeys.ts";
+import { createPasskey, usePasskey } from "@twodb/session";
 
 interface State {
   /** The name of the app or device that wants to sign in. */

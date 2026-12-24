@@ -14,7 +14,7 @@ export interface PageHeaderProps extends Omit<React.ComponentProps<"header">, "t
 function PageHeader({ title, description, eyebrow, actions, className, ...props }: PageHeaderProps) {
   return (
     <header data-slot="page-header" className={cn("mb-4 flex items-start justify-between gap-4", className)} {...props}>
-      <div className="min-w-0">
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         {eyebrow}
         <h2 className="font-sans text-xl font-semibold text-ink">{title}</h2>
         {description ? <p className="font-sans text-xs text-ink-muted">{description}</p> : null}

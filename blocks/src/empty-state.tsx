@@ -24,7 +24,7 @@ function EmptyState({ icon, title, description, action, size, className, ...prop
       <div role="heading" aria-level={2} className="font-sans text-sm font-medium text-ink-muted">
         {title}
       </div>
-      {description ? <p className="max-w-xs font-sans text-xs text-ink-muted/70">{description}</p> : null}
+      {description ? <p className="max-w-xs font-sans text-xs text-ink-muted">{description}</p> : null}
       {action}
     </div>
   );

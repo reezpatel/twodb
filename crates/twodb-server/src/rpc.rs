@@ -127,7 +127,7 @@ impl Server {
 
     pub(crate) async fn call(&self, who: &Who, r: Request) -> Result<Value> {
         if let Who::Browser(token) = who
-            && RISKY.contains(&&*r.method)
+            && (RISKY.contains(&&*r.method) || self.0.for_admins.contains(&*r.method))
         {
             self.0.identity.fresh_browser(token).await?;
         }
@@ -137,7 +137,11 @@ impl Server {
                 tokio::time::timeout(TIME_LIMIT, work).await.unwrap_or_else(|_| Err(Error::new("timeout", "This took too long.")))
             }
             None => {
-                let (signed_in, access) = self.sign(who, r.workspace, r.session.as_deref()).await?;
+                let (mut signed_in, access) = self.sign(who, r.workspace, r.session.as_deref()).await?;
+                // The browser has just signed in, see above. Everywhere else it is an ordinary user.
+                if matches!(who, Who::Browser(_)) && self.0.for_admins.contains(&*r.method) && self.0.identity.user(access.user()).await?.super_admin {
+                    signed_in = SignedIn::SuperAdmin(access.user());
+                }
                 let call = OutsideCall { signed_in, workspace: access.workspace(), spaces: r.spaces, method: &r.method, params: r.params };
                 return self.0.kernel.call_from_outside(call).await;
             }

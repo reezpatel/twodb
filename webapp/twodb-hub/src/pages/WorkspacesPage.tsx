@@ -9,7 +9,7 @@ import type { Home, Space } from "../api/kernel.ts";
 import { useAccount, useQuickAction, useRead } from "../parts/data.ts";
 import { TextDialog } from "../parts/dialogs.tsx";
 import { Loaded } from "../parts/Loaded.tsx";
-import { appsOf, placeIn } from "../parts/places.tsx";
+import { appsOf, isSite, placeIn } from "../parts/places.tsx";
 import { AddPerson, Invite } from "../parts/people.tsx";
 import { DeleteSpace, NewSpace, RenameSpace } from "../parts/spaces.tsx";
 
@@ -88,11 +88,11 @@ function OneWorkspace({ of: w }: { of: Home }) {
               <Row
                 key={a.id}
                 media={a.icon}
-                title={<Link to={placeIn(w.id, a.pages[0]!)}>{a.label}</Link>}
+                title={<Link to={placeIn(w.id, a.pages[0]!)} reloadDocument={isSite(placeIn(w.id, a.pages[0]!))}>{a.label}</Link>}
                 description={a.about}
                 actions={
                   <Button size="sm" asChild>
-                    <Link to={placeIn(w.id, a.pages[0]!)} aria-label={`Open ${a.label} in ${w.name}`}>
+                    <Link to={placeIn(w.id, a.pages[0]!)} reloadDocument={isSite(placeIn(w.id, a.pages[0]!))} aria-label={`Open ${a.label} in ${w.name}`}>
                       Open
                     </Link>
                   </Button>
