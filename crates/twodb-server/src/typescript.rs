@@ -177,7 +177,9 @@ fn object(o: &Map<String, Value>, names: &dyn Fn(&str) -> String, indent: &str) 
     let inner = format!("{indent}  ");
     let mut text = String::new();
     let required: Vec<_> = o.get("required").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
-    for (name, s) in o.get("properties").and_then(Value::as_object).into_iter().flatten() {
+    // By name: whether serde_json keeps the order depends on which crates are built together.
+    let fields: BTreeMap<_, _> = o.get("properties").and_then(Value::as_object).into_iter().flatten().collect();
+    for (name, s) in fields {
         text += &comment(s["description"].as_str().unwrap_or_default(), &inner);
         let _ = writeln!(text, "{inner}{}{}: {};", key(name), if required.contains(&&**name) { "" } else { "?" }, ts(s, names, &inner));
     }
