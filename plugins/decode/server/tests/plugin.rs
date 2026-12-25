@@ -150,7 +150,10 @@ async fn secrets_are_only_for_workers() {
     let s = server("github");
     t.save(Shared::McpServer { row: s.clone() }).await.unwrap();
     let set = |name: &str, value: Option<&str>| SetSecret { server: s.id, name: name.into(), value: value.map(String::from) };
+    t.asha().call(set("TOKEN", Some("old"))).await.unwrap();
+    let before = t.overview("asha").await.mcp_servers[0].edited_at;
     t.asha().call(set("TOKEN", Some("abc"))).await.unwrap();
+    assert!(t.overview("asha").await.mcp_servers[0].edited_at > before);
     t.asha().call(set("OTHER", Some("def"))).await.unwrap();
     t.asha().call(set("OTHER", None)).await.unwrap();
     refused(t.asha().call(set("A-B", Some("x"))).await, "decode.invalid");

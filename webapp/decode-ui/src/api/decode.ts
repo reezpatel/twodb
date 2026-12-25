@@ -118,6 +118,7 @@ export type McpServerRow = {
   address: string | null;
   arguments: string[];
   command: string | null;
+  /** Also when a secret got another value. */
   edited_at: number;
   edited_by: Id<"User">;
   enabled: boolean;
@@ -134,6 +135,7 @@ export type McpServerRowInput = {
   address?: string | null;
   arguments: string[];
   command?: string | null;
+  /** Also when a secret got another value. */
   edited_at: number;
   edited_by: Id<"User">;
   enabled: boolean;

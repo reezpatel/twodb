@@ -70,6 +70,7 @@ pub struct McpServerRow {
     pub secrets: Json<Vec<String>>,
     pub enabled: bool,
     pub edited_by: UserId,
+    /// Also when a secret got another value.
     pub edited_at: i64,
 }
 

@@ -335,6 +335,11 @@ impl Workspace {
 
     // ---- calls ----
 
+    /// The key of this workspace, for another program that calls the server itself. Never show or log it.
+    pub fn key(&self) -> Result<String> {
+        self.0.key()
+    }
+
     /// Calls a method on the server, with the selected spaces. Look at `code` of the error to handle a certain
     /// one; `server.unreachable` means that there is no network.
     pub async fn call<M: Method>(&self, request: M) -> Result<M::Output> {

@@ -1,5 +1,5 @@
 //! What all members share, and the choices of one.
-use crate::{Cx, Decode, Tx, error, key, missing};
+use crate::{Cx, Decode, Tx, error, key, missing, now};
 use decode_api::*;
 use std::collections::BTreeMap;
 use twodb_sdk::{Row, prelude::*};
@@ -118,7 +118,8 @@ async fn set_secret(cx: Cx, q: SetSecret) -> Result<()> {
             }
             tx.encrypted_kv().set(&place(q.server), &all)?;
             let names = all.into_keys().collect();
-            tx.edit(&q.server, |s: &mut McpServerRow| s.secrets = Json(names)).map(drop)
+            // Also with the same names: workers ask again when the time has changed.
+            tx.edit(&q.server, |s: &mut McpServerRow| (s.secrets, s.edited_by, s.edited_at) = (Json(names), user, now().max(s.edited_at + 1))).map(drop)
         })
         .await
 }
