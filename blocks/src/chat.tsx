@@ -75,7 +75,15 @@ export function ChatPicture({ src, failed, onOpen }: { src?: string; failed?: bo
   );
 }
 
-/** Between the messages of two days. */
-export function ChatDivider({ children }: { children: React.ReactNode }) {
+/** Between the messages of two days, or what happened in the chat. `new` is a line above what was not read yet. */
+export function ChatDivider({ children, tone = "normal" }: { children: React.ReactNode; tone?: "normal" | "new" }) {
+  if (tone === "new")
+    return (
+      <div className="my-2 flex items-center gap-3 px-5 font-sans text-xs font-medium text-ion-deep">
+        <span aria-hidden className="h-px flex-1 bg-ion-deep/40" />
+        {children}
+        <span aria-hidden className="h-px flex-1 bg-ion-deep/40" />
+      </div>
+    );
   return <div className="self-center rounded-full bg-ink/[0.06] px-3 py-0.5 font-sans text-xs text-ink-muted">{children}</div>;
 }

@@ -5,8 +5,8 @@ pub use methods::*;
 pub use tables::*;
 use twodb_contract::prelude::*;
 contract!("cord",
- methods = [Start, OpenDirect, CreateGroup, GetChat, SaveChat, AddMembers, RemoveMember, SetAdmin, LeaveChat, DeleteChat, SaveMine, ListMedia, ListMessages, SendMessage, EditMessage, DeleteMessage, React, Star, Pin, Forward, GetReceipts, ListStarred, MarkRead, Search, ListThreads, FollowThread, SavePerson, SavePreference, Live, Typing, StartCall, AnswerCall, EndCall, ListCalls, Post],
- jobs = [Notify, WatchCall, Clear], events = [MessageSent, CallEnded],
+ methods = [Start, OpenDirect, CreateGroup, GetChat, SaveChat, AddMembers, RemoveMember, SetAdmin, LeaveChat, DeleteChat, SaveMine, ListMedia, ListMessages, SendMessage, Uploaded, EditMessage, DeleteMessage, React, Star, Pin, Forward, GetReceipts, ListStarred, MarkRead, MarkArrived, Search, ListThreads, FollowThread, SavePerson, SavePreference, Live, Looking, Typing, StartCall, AnswerCall, EndCall, ListCalls, Post],
+ jobs = [Notify, Ring, WatchCall, CopyFile, Clear], events = [MessageSent, CallEnded],
  tables = [PersonRow, ChatRow, MemberRow, MessageRow, ReactionRow, AttachmentRow, PinRow, ReceiptRow, MyChatRow, MyThreadRow, StarRow, PreferenceRow, CallRow]);
 
 /// The id of the chat of these two, in any order.

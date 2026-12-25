@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Textarea, type TextareaProps } from "./textarea";
+import { cn } from "./utils";
 
 export interface MentionAreaProps extends Omit<TextareaProps, "value" | "onChange"> {
   label: string;
@@ -9,12 +10,16 @@ export interface MentionAreaProps extends Omit<TextareaProps, "value" | "onChang
   names: string[];
   /** For Ctrl or Cmd with Enter. */
   onSubmit?: () => void;
+  /** Where the people are shown: below the text, or above it for a field at the bottom of the window. */
+  side?: "bottom" | "top";
+  inputRef?: React.RefObject<HTMLTextAreaElement | null>;
 }
 
 /** A text in which `@` offers people. */
-export function MentionArea({ label, value, onChange, names, onSubmit, ...area }: MentionAreaProps) {
+export function MentionArea({ label, value, onChange, names, onSubmit, side = "bottom", inputRef, ...area }: MentionAreaProps) {
   const list = React.useId();
-  const field = React.useRef<HTMLTextAreaElement>(null);
+  const own = React.useRef<HTMLTextAreaElement>(null);
+  const field = inputRef ?? own;
   const [word, setWord] = React.useState<{ from: number; text: string }>();
   const [at, setAt] = React.useState(0);
   const shown = word ? names.filter((n) => n.toLowerCase().split(/\s+/).some((_, i, all) => all.slice(i).join(" ").startsWith(word.text.toLowerCase()))).slice(0, 6) : [];
@@ -70,7 +75,7 @@ export function MentionArea({ label, value, onChange, names, onSubmit, ...area }
         {shown.length ? `${shown.length} ${shown.length === 1 ? "person fits" : "people fit"}. Arrow keys choose, Enter takes one` : ""}
       </span>
       {shown.length ? (
-        <ul id={list} role="listbox" aria-label="People" className="absolute top-full left-0 z-50 mt-1 w-64 max-w-full rounded-lg border border-outline bg-popover p-1 font-sans shadow-xl">
+        <ul id={list} role="listbox" aria-label="People" className={cn("absolute left-0 z-50 w-64 max-w-full rounded-lg border border-outline bg-popover p-1 font-sans shadow-xl", side === "top" ? "bottom-full mb-2" : "top-full mt-1")}>
           {shown.map((n, i) => (
             <li
               key={n}

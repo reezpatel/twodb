@@ -17,21 +17,31 @@ pub(crate) struct Site {
     pub id: &'static str,
     pub name: &'static str,
     file: fn(&str) -> Option<EmbeddedFile>,
+    more: More,
+}
+/// What a website may do besides the others.
+#[derive(PartialEq)]
+enum More {
+    Nothing,
+    /// It can be installed and has a service worker. It plays recordings and videos, uses camera and microphone, and reaches the
+    /// server for calls.
+    Calls,
 }
 macro_rules! sites {
-    ($($files:ident: $id:literal, $name:literal, $folder:literal;)*) => {
+    ($($files:ident: $id:literal, $name:literal, $folder:literal, $more:ident;)*) => {
         $(
             #[derive(RustEmbed)]
             #[folder = $folder]
             #[allow_missing = true]
             struct $files;
         )*
-        pub(crate) const SITES: &[Site] = &[$(Site { id: $id, name: $name, file: $files::get }),*];
+        pub(crate) const SITES: &[Site] = &[$(Site { id: $id, name: $name, file: $files::get, more: More::$more }),*];
     };
 }
 sites! {
-    Engage: "engage", "Engage", "../../webapp/engage/dist";
-    Tacktick: "tacktick", "Tacktick", "../../webapp/tacktick/dist";
+    Cord: "cord", "Cord", "../../webapp/cord/dist", Calls;
+    Engage: "engage", "Engage", "../../webapp/engage/dist", Nothing;
+    Tacktick: "tacktick", "Tacktick", "../../webapp/tacktick/dist", Nothing;
 }
 
 /// `storage` is where browsers send and fetch files, e.g. `https://s3.example.com`. No other address can
@@ -44,6 +54,16 @@ pub(crate) fn policy(storage: Option<&str>) -> HeaderValue {
          connect-src 'self'{storage}; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     );
     text.parse().expect("only letters that are allowed in a header")
+}
+
+/// The rules of `policy`, and what `Calls` needs besides them. `calls` is the address of LiveKit, e.g. `wss://calls.example.com`. It
+/// is asked by HTTP as well, to say why a connection failed.
+fn policy_with_calls(rules: &HeaderValue, calls: Option<&str>) -> HeaderValue {
+    let text = rules.to_str().unwrap_or_default();
+    let storage = text.split_once("connect-src 'self'").and_then(|(_, rest)| rest.split_once(';')).map(|(o, _)| o).unwrap_or_default();
+    let calls = calls.and_then(|c| origin(&c.replacen("ws", "http", 1))).map(|o| format!(" {o} {}", o.replacen("http", "ws", 1))).unwrap_or_default();
+    let text = text.replace(&format!("connect-src 'self'{storage};"), &format!("connect-src 'self'{storage}{calls};"));
+    format!("{text}; worker-src 'self'; manifest-src 'self'; media-src blob:{storage}").parse().expect("only letters that are allowed in a header")
 }
 
 /// The first part of an address. None if it could change the meaning of the policy.
@@ -70,7 +90,13 @@ fn file(s: &Server, site: &Site, method: &Method, uri: &Uri) -> Response {
         Some(_) => {}
     }
     let path = uri.path().trim_start_matches('/').strip_prefix(id).unwrap_or_default().trim_start_matches('/');
-    hub::answer(method, path, site.file, s.0.site_policy.clone()).unwrap_or_else(|| no(format!("This server was built without {name}. Build webapp/{id} first.")))
+    let (rules, devices) = match site.more {
+        More::Nothing => (s.0.site_policy.clone(), "camera=(), microphone=(), display-capture=()"),
+        More::Calls => (policy_with_calls(&s.0.site_policy, cord::calls_address().as_deref()), "camera=(self), microphone=(self), display-capture=()"),
+    };
+    let Some(mut r) = hub::answer(method, path, site.file, rules) else { return no(format!("This server was built without {name}. Build webapp/{id} first.")) };
+    r.headers_mut().insert("permissions-policy", HeaderValue::from_static(devices));
+    r
 }
 
 #[cfg(test)]
@@ -85,6 +111,18 @@ mod tests {
         assert!(text(Some("http://127.0.0.1:9000")).contains("connect-src 'self' http://127.0.0.1:9000; "));
         for odd in ["https://a.com;script-src *", "https://a.com https://b.com", "https://*", "javascript://x", "https://", "s3.example.com", "https://a.com\n"] {
             assert!(text(Some(odd)).contains("connect-src 'self'; "), "{odd}");
+        }
+    }
+    #[test]
+    fn calls_get_a_little_more() {
+        let text = |storage, calls| policy_with_calls(&policy(storage), calls).to_str().unwrap().to_string();
+        let all = text(Some("https://s3.example.com"), Some("wss://calls.example.com/x"));
+        assert!(all.contains("connect-src 'self' https://s3.example.com https://calls.example.com wss://calls.example.com; "), "{all}");
+        assert!(all.ends_with("; worker-src 'self'; manifest-src 'self'; media-src blob: https://s3.example.com"), "{all}");
+        let local = text(None, Some("ws://127.0.0.1:7880"));
+        assert!(local.contains("connect-src 'self' http://127.0.0.1:7880 ws://127.0.0.1:7880; "), "{local}");
+        for none in [text(None, None), text(None, Some("wss://a.com;script-src *"))] {
+            assert!(none.contains("connect-src 'self'; ") && none.ends_with("media-src blob:"), "{none}");
         }
     }
     /// What has to be changed for another website, as nothing else would notice it before the release.

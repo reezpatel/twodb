@@ -1,0 +1,12 @@
+[package]
+name = "cord-core"
+description = "The rules and answers of Cord, for the server and for apps, without kernel or database"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+chrono.workspace = true
+chrono-tz.workspace = true
+cord-api.workspace = true
+twodb-contract.workspace = true

@@ -1,6 +1,6 @@
 # @twodb/app-kit
 
-What the apps with a website of their own share: Engage, Tacktick, and whatever follows. It knows nothing about mail or tickets.
+What the apps with a website of their own share: Engage, Tacktick, Cord, and whatever follows. It knows nothing about mail, tickets or chats.
 
 | Import | What |
 |---|---|
@@ -11,6 +11,8 @@ What the apps with a website of their own share: Engage, Tacktick, and whatever 
 
 - **Screens** know only `Host` and the methods of their contract, never the browser, so an app for Mac or Android can use them.
 - **`AskDialog`:** `leave` runs before anything is read again. Use it to go away from a page about what was just deleted. `onDone` runs after.
+- **`Host.stream`** reads a method that gives one piece after another. A lost connection is the error `offline`; connecting again is up to the app.
+- **`spaces: false`** in `startWebsite` is for an app that does without spaces, such as Cord. `ended` is for calls outside of a query: it goes to the sign-in page if the session is over.
 - **In the browser** only the ids of the workspace and spaces that were open last are kept.
 - If the session ends, it goes to the sign-in page and comes back. If something is not saved yet, it asks first.
 

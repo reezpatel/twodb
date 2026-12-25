@@ -12,16 +12,18 @@ export interface FileCardProps {
   /** From 0 to 1 while it is sent. */
   progress?: number;
   error?: string;
+  /** A small picture of it, instead of the sign. */
+  picture?: string;
   onOpen?: () => void;
   actions?: React.ReactNode;
 }
 
 /** A file with its name and size. */
-export function FileCard({ name, kind, size, progress, error, onOpen, actions }: FileCardProps) {
+export function FileCard({ name, kind, size, progress, error, picture, onOpen, actions }: FileCardProps) {
   const Icon = kind.startsWith("image/") ? ImageIcon : kind === "application/pdf" || kind.startsWith("text/") ? FileText : File;
   const inner = (
     <>
-      <Icon aria-hidden className="size-4 shrink-0 text-ink-muted" />
+      {picture ? <img src={picture} alt="" className="-my-0.5 -ml-1 size-9 shrink-0 rounded-[3px] object-cover" /> : <Icon aria-hidden className="size-4 shrink-0 text-ink-muted" />}
       <span className="min-w-0 flex-1 text-left">
         <span className="block truncate text-[13px] leading-4 text-ink">{name || "Without a name"}</span>
         <span className={error ? "block truncate text-xs text-destructive" : "block text-xs text-ink-muted"}>

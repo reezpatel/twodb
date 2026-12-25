@@ -5,10 +5,12 @@ import { readFileSync } from "node:fs";
 const { URL_START, SETUP } = process.env;
 const AXE = readFileSync(new URL("../../../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");
 
-export function tools(b) {
+// Where it is, so that a test which waits forever says for what. If there are several people, it is that of the last one.
+let step = "the start";
+
+/** `own` is where the page keeps the id of the open workspace. */
+export function tools(b, own = "tacktick-workspace") {
   const { cdp, see, type, picture, control } = b;
-  // Where it is, so that a test which waits forever says for what.
-  let step = "the start";
   const until = (what, expression) => (step = what, b.until(what, `(() => { ${FIND} return !!(${expression}); })()`));
   // What is on top: a list that is open, a menu, a dialog, otherwise the page.
   const FIND = `
@@ -121,7 +123,7 @@ export function tools(b) {
   };
   /** As the page itself asks the server. */
   const call = (method, params = {}) =>
-    run(`(async () => { const w = localStorage.getItem("tacktick-workspace"); const all = await (await fetch("/api/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "kernel.account", params: {} }) })).json();
+    run(`(async () => { const w = localStorage.getItem(${js(own)}); const all = await (await fetch("/api/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "kernel.account", params: {} }) })).json();
       const workspace = w ?? (all.result.workspaces.find((x) => x.is_default) ?? all.result.workspaces[0]).id;
       const ask = async (method, params, spaces) => { const r = await (await fetch("/api/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params, scope: { workspace, spaces } }) })).json(); if (r.error) throw new Error(${js(method)} + ": " + r.error.message); return r.result; };
       const spaces = (await ask("kernel.spaces", {})).map((s) => s.id);

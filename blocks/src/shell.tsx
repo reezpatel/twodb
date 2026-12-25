@@ -55,7 +55,7 @@ function AppShellMain({ className, ...props }: React.ComponentProps<"div">) {
 const appShellHeaderVariants = cva("flex shrink-0 items-center bg-paper font-sans text-[15px] font-bold text-ink", {
   variants: {
     size: { md: "h-10 gap-2", lg: "h-12 gap-2 sm:gap-3", xl: "h-14 gap-2 sm:gap-3" },
-    inset: { default: "px-4", wide: "px-4 sm:px-6" },
+    inset: { default: "px-4", wide: "px-4 sm:px-6", /** With buttons at both ends. */ compact: "px-2" },
     weight: { bold: "font-bold", normal: "text-sm font-normal" },
     bordered: { true: "border-b border-outline", false: "" },
   },
@@ -67,9 +67,14 @@ function AppShellHeader({ className, size, inset, weight, bordered, ...props }: 
   return <header data-slot="app-shell-header" className={cn(appShellHeaderVariants({ size, inset, weight, bordered }), className)} {...props} />;
 }
 
+/** The title of a pane as a button, such as for what is known about a chat. */
+function TitleButton({ label, className, ...props }: React.ComponentProps<"button"> & { label: string }) {
+  return <button type="button" title={label} data-slot="title-button" className={cn("flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1 text-left outline-none hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-ion-deep", className)} {...props} />;
+}
+
 /** Scrollable content region inside `AppShellMain`. */
 function AppShellContent({ className, ...props }: React.ComponentProps<"main">) {
   return <main data-slot="app-shell-content" className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-paper", className)} {...props} />;
 }
 
-export { PluginSurface, AppShell, AppShellBody, AppShellMain, AppShellHeader, AppShellContent };
+export { PluginSurface, AppShell, AppShellBody, AppShellMain, AppShellHeader, AppShellContent, TitleButton };

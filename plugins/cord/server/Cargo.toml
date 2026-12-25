@@ -1,0 +1,27 @@
+[package]
+name = "cord"
+description = "Chat and calls for the members of a workspace: the plugin on the server"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+async-trait = "0.1"
+base64 = "0.22"
+cord-api.workspace = true
+cord-core.workspace = true
+futures-util.workspace = true
+hmac = "0.12"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
+twodb-contract.workspace = true
+twodb-sdk.workspace = true
+
+[dev-dependencies]
+chrono.workspace = true
+reqwest.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+twodb-kernel.workspace = true
+twodb-sdk-test.workspace = true

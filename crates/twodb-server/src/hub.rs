@@ -46,6 +46,7 @@ pub(crate) fn answer(method: &Method, path: &str, get: impl Fn(&str) -> Option<E
         "png" => "image/png",
         "ico" => "image/x-icon",
         "woff2" => "font/woff2",
+        "webmanifest" => "application/manifest+json",
         _ => "application/octet-stream",
     };
     // Their names change with their content.

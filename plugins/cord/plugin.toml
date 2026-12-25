@@ -1,0 +1,7 @@
+id = "cord"
+version = "0.1.0"
+hosts = ["server"]
+capabilities = ["blob", "bus", "db", "http.fetch", "push", "queue", "realtime", "scheduler"]
+
+[scope]
+spaces = "none"

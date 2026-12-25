@@ -56,7 +56,7 @@ pub struct MemberRow {
 
 //== Messages
 /// Never deleted while the chat exists. A deleted message keeps its row, without text and files.
-#[table(sync, visible = "members(MemberRow, chat_id)", index = "chat_id, number", index = "thread_id, number")]
+#[table(sync, visible = "members(MemberRow, chat_id)", index = "chat_id, number", index = "thread_id, number", index = "sender_id, sent_at")]
 pub struct MessageRow {
     pub id: Id<MessageRow>,
     pub chat_id: Id<ChatRow>,
@@ -71,7 +71,7 @@ pub struct MessageRow {
     pub sender_id: UserId,
     /// text, voice, call, notice. The last two are written by the server.
     pub kind: String,
-    /// Markdown, only bold, italic, strike, code, lists and links. A mention is `<@01K8..>`.
+    /// Markdown, only bold, italic, strike, code, lists and links. A mention is `<@01K8..>`, or `<@all>`.
     pub text: String,
     pub call_id: Option<Id<CallRow>>,
     pub notice: Json<Option<Notice>>,
@@ -79,6 +79,7 @@ pub struct MessageRow {
     /// The plugin that wrote it for the sender, e.g. `tacktick`. Only the server sets it.
     pub via: Option<String>,
     /// By the clock of the device. Only for showing it.
+    #[index]
     pub sent_at: i64,
     pub edited_at: Option<i64>,
     pub deleted_at: Option<i64>,
@@ -97,7 +98,7 @@ pub enum Notice {
 }
 
 /// One person can give several.
-#[table(sync, visible = "members(MemberRow, chat_id)")]
+#[table(sync, visible = "members(MemberRow, chat_id)", index = "user_id, at")]
 pub struct ReactionRow {
     #[id]
     pub message_id: Id<MessageRow>,
@@ -111,7 +112,7 @@ pub struct ReactionRow {
 }
 
 /// A picture, video, document or recording of a message.
-#[table(sync, visible = "members(MemberRow, chat_id)")]
+#[table(sync, visible = "members(MemberRow, chat_id)", index = "chat_id, id")]
 pub struct AttachmentRow {
     pub id: Id<AttachmentRow>,
     pub chat_id: Id<ChatRow>,
@@ -127,7 +128,10 @@ pub struct AttachmentRow {
     pub millis: Option<i64>,
     /// 30 to 100 characters: a blurred picture (ThumbHash), or the loudness of a recording.
     pub preview: String,
+    /// The order in the message, as text.
     pub place: String,
+    /// Server: the file is in the storage, so others can open it.
+    pub arrived: bool,
 }
 
 /// Pinned for everybody in the chat.
@@ -151,7 +155,8 @@ pub struct ReceiptRow {
     /// `number` of the last message that is on one of their devices.
     #[merge(max)]
     pub delivered: i64,
-    /// Seen by the others only if both sides allow it, see `PreferenceRow::receipts`.
+    /// In the chat, not in threads. Stays 0 for somebody who does not want others to know, see `PreferenceRow::receipts`. An app
+    /// of such a person does not show those of others either.
     #[merge(max)]
     pub read: i64,
 }
@@ -162,6 +167,7 @@ pub struct MyChatRow {
     #[id]
     pub user_id: UserId,
     #[id]
+    #[index]
     pub chat_id: Id<ChatRow>,
     /// `number` of the last message seen in the chat, threads not included.
     #[merge(max)]
@@ -184,6 +190,7 @@ pub struct MyThreadRow {
     #[id]
     pub user_id: UserId,
     #[id]
+    #[index]
     pub message_id: Id<MessageRow>,
     pub chat_id: Id<ChatRow>,
     pub follows: bool,
@@ -196,6 +203,7 @@ pub struct StarRow {
     #[id]
     pub user_id: UserId,
     #[id]
+    #[index]
     pub message_id: Id<MessageRow>,
     pub chat_id: Id<ChatRow>,
     pub at: i64,
@@ -208,7 +216,7 @@ pub struct PreferenceRow {
     pub user_id: UserId,
     /// Off: nobody sees whether one has read something, and one does not see it of others.
     pub receipts: bool,
-    /// The same for "online" and "last seen".
+    /// The same for "is typing", "online" and "last seen".
     pub presence: bool,
     /// all, name, nothing: what a notification shows.
     pub preview: String,
@@ -226,6 +234,7 @@ pub struct CallRow {
     pub chat_id: Id<ChatRow>,
     pub by: UserId,
     pub video: bool,
+    #[index]
     /// ringing, running, ended, missed, declined, busy, cancelled, failed
     pub state: String,
     pub started_at: i64,

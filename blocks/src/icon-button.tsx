@@ -25,8 +25,9 @@ const iconButtonVariants = cva(
         xxl: "size-10 [&_svg]:size-5",
       },
       active: { true: "bg-stone text-ink", false: "" },
+      shape: { square: "", circle: "rounded-full" },
     },
-    defaultVariants: { variant: "ghost", size: "md", active: false },
+    defaultVariants: { variant: "ghost", size: "md", active: false, shape: "square" },
   },
 );
 
@@ -36,8 +37,8 @@ export interface IconButtonProps extends Omit<React.ComponentProps<"button">, "t
 }
 
 /** Icon-only button. Always labelled. */
-function IconButton({ label, variant, size, active, className, type = "button", ...props }: IconButtonProps) {
-  return <button type={type} title={label} aria-label={label} data-slot="icon-button" className={cn(iconButtonVariants({ variant, size, active }), className)} {...props} />;
+function IconButton({ label, variant, size, active, shape, className, type = "button", ...props }: IconButtonProps) {
+  return <button type={type} title={label} aria-label={label} data-slot="icon-button" className={cn(iconButtonVariants({ variant, size, active, shape }), className)} {...props} />;
 }
 
 export { IconButton, iconButtonVariants };

@@ -12,7 +12,7 @@ export interface ScreenProps<H> {
   /** The same object as long as the workspace and the spaces are the same. */
   host: H;
   me: Me;
-  /** The selected ones; at least one. */
+  /** The selected ones; at least one, unless the app does without them. */
   spaces: Space[];
   /** All of the workspace. */
   allSpaces: Space[];
@@ -20,6 +20,8 @@ export interface ScreenProps<H> {
   above: ReactNode;
   /** At the end of the menu: the way back to the hub. */
   links: { id: string; label: string; icon: ReactNode; onSelect: () => void }[];
+  /** For what is not read with a query: goes to the sign-in page if this error says that the session is over. */
+  ended: (e: unknown) => void;
 }
 export interface Website<H> {
   /** The website is at `/<id>`. */
@@ -30,6 +32,8 @@ export interface Website<H> {
   screen: (props: ScreenProps<H>) => ReactNode;
   /** Whether something was written that is only on this page. */
   unsaved?: () => boolean;
+  /** Without a choice of spaces, for an app that is the same in all of them. */
+  spaces?: false;
   /** Pages that belong to no workspace, by their address below `/<id>`. */
   pages?: Record<string, (props: { workspaces: string[] }) => ReactNode>;
 }
@@ -59,7 +63,7 @@ export function startWebsite<H>(site: Website<H>) {
     <StrictMode>
       <QueryClientProvider client={client}>
         <BrowserRouter basename={`/${site.id}`}>
-          <App site={site} signedOut={signedOut} />
+          <App site={site} signedOut={signedOut} ended={ended} />
         </BrowserRouter>
       </QueryClientProvider>
     </StrictMode>,
@@ -83,7 +87,7 @@ const keep = (key: string, value: string) => {
 /** What is remembered in this browser: which workspace and spaces were open. Only ids. */
 const keys = (id: string) => ({ workspace: `${id}-workspace`, spaces: (workspace: string) => `${id}-spaces ${workspace}` });
 
-function App<H>({ site, signedOut }: { site: Website<H>; signedOut: { ask?: () => void } }) {
+function App<H>({ site, signedOut, ended }: { site: Website<H>; signedOut: { ask?: () => void }; ended: (e: unknown) => void }) {
   const account = useQuery({ queryKey: ["account"], queryFn: () => rpc("kernel.account", {}) as Promise<Kernel.AccountInfo>, staleTime: 60_000 });
   const { pathname, search } = useLocation();
   // From the hub: /engage?workspace=.. Otherwise the last one.
@@ -103,7 +107,7 @@ function App<H>({ site, signedOut }: { site: Website<H>; signedOut: { ask?: () =
   };
   return (
     <>
-      <Workspace key={here.id} site={site} id={here.id} all={workspaces} onChange={change} />
+      <Workspace key={here.id} site={site} id={here.id} all={workspaces} onChange={change} ended={ended} />
       <SignedOut asked={signedOut} />
       <ConfirmItIsYou user={user.id} onAnotherWay={() => location.assign("/sign-in?back=" + encodeURIComponent(`/${site.id}${pathname}`))} />
     </>
@@ -139,11 +143,11 @@ function Problem({ name, of, again }: { name: string; of: unknown; again: () => 
   );
 }
 
-function Workspace<H>({ site, id, all, onChange }: { site: Website<H>; id: string; all: Kernel.Home[]; onChange: (id: string) => void }) {
+function Workspace<H>({ site, id, all, onChange, ended }: { site: Website<H>; id: string; all: Kernel.Home[]; onChange: (id: string) => void; ended: (e: unknown) => void }) {
   const client = useQueryClient();
   const get = <T,>(method: string) => rpc(method, {}, { workspace: id }) as Promise<T>;
   const me = useQuery({ queryKey: ["me", id], queryFn: () => get<Me>("kernel.me"), staleTime: Infinity });
-  const spaces = useQuery({ queryKey: ["spaces", id], queryFn: () => get<Kernel.Space[]>("kernel.spaces"), staleTime: 60_000 });
+  const spaces = useQuery({ queryKey: ["spaces", id], queryFn: () => (site.spaces === false ? [] : get<Kernel.Space[]>("kernel.spaces")), staleTime: 60_000 });
   // Without a choice, all of them; also those that are added later.
   const [chosen, setChosen] = useState<SpaceId[]>(() => (read(keys(site.id).spaces(id)) ?? "").split(" ").filter(Boolean));
   const known = spaces.data;
@@ -202,5 +206,5 @@ function Workspace<H>({ site, id, all, onChange }: { site: Website<H>; id: strin
     </Stack>
   );
   const Screen = site.screen;
-  return <Screen key={key} host={host} me={me.data} spaces={selected} allSpaces={known} above={above} links={[{ id: "hub", label: "TwoDB", icon: <LayoutGrid />, onSelect: () => location.assign(`/w/${id}`) }]} />;
+  return <Screen key={key} host={host} me={me.data} spaces={selected} allSpaces={known} above={above} ended={ended} links={[{ id: "hub", label: "TwoDB", icon: <LayoutGrid />, onSelect: () => location.assign(`/w/${id}`) }]} />;
 }

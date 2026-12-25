@@ -1,4 +1,4 @@
-import { Boxes, Building2, ChartColumn, House, KeyRound, Mail, MessageSquare, Plug, Repeat, Route as RouteIcon, ScrollText, Settings, SquareKanban, Users } from "lucide-react";
+import { Boxes, Building2, ChartColumn, House, KeyRound, Mail, MessageSquare, MessagesSquare, Plug, Repeat, Route as RouteIcon, ScrollText, Settings, SquareKanban, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -21,6 +21,13 @@ export const inWorkspace: Place[] = [
 ];
 /** Plugins with screens, in the hub or on a website of their own. The first page of each opens it. */
 export const apps: { id: string; label: string; about: string; icon: ReactNode; pages: Place[] }[] = [
+  {
+    id: "cord",
+    label: "Cord",
+    about: "Chats and calls with the members of the workspace",
+    icon: <MessagesSquare />,
+    pages: [{ path: "", site: "/cord", label: "Chats", about: "Messages, groups and calls", icon: <MessagesSquare /> }],
+  },
   {
     id: "engage",
     label: "Engage",

@@ -2,7 +2,7 @@ import type { Id } from "../api/client.ts";
 import type { Methods as Kernel } from "../api/kernel.ts";
 
 /** What the methods of a contract look like in its generated file. */
-export type MethodsOf<M> = { [K in keyof M]: { params: unknown; result?: unknown } };
+export type MethodsOf<M> = { [K in keyof M]: { params: unknown; result?: unknown; piece?: unknown } };
 /** What screens may use of the server itself, besides their own plugin. */
 export type Shared = Pick<Kernel, "kernel.me" | "kernel.members" | "kernel.file.upload_link" | "kernel.file.finish" | "kernel.file.download_link">;
 export type SpaceId = Id<"Space">;
@@ -25,6 +25,11 @@ export interface Host<M extends MethodsOf<M>, A extends string> {
    * It fails with a `HostError`.
    */
   call<K extends keyof M>(method: K, params: M[K]["params"], space?: SpaceId | SpaceId[]): Promise<M[K]["result"]>;
+  /**
+   * A method that gives one piece after another. It is over when the server ends it, and fails with a `HostError`, `cancelled`
+   * after `stop`. `heard` is also told about signs of life in between.
+   */
+  stream<K extends keyof M>(method: K, params: M[K]["params"], tell: (piece: M[K]["piece"]) => void, stop: AbortSignal, heard?: () => void): Promise<void>;
   /** Calls back when something may have changed. */
   onChange(tell: (areas: A[]) => void): () => void;
   /** Saves the file behind a link, or opens it in another program. */

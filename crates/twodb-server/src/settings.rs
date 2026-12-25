@@ -24,6 +24,8 @@ pub struct Settings {
     pub private_hosts: Vec<String>,
     /// For signing in to Antigravity with TwoRouter.
     pub antigravity_secret: Option<String>,
+    /// Address, key and secret of LiveKit, for calls in Cord.
+    pub livekit: Option<(String, String, String)>,
     pub time_zone: String,
     /// The address of a caller is the last one in `X-Forwarded-For`.
     pub behind_proxy: bool,
@@ -64,6 +66,12 @@ impl Settings {
             });
         }
 
+        let livekit_names = ["TWODB_LIVEKIT_URL", "TWODB_LIVEKIT_KEY", "TWODB_LIVEKIT_SECRET"];
+        let livekit = livekit_names.iter().any(|n| get(n).is_some()).then(|| {
+            let [url, key, secret] = livekit_names.map(&mut need);
+            (url, key, secret)
+        });
+
         /// Reads a value, or notes what is wrong with it.
         fn parse<T: std::str::FromStr<Err: std::fmt::Display>>(wrong: &mut Vec<String>, name: &str, v: Option<String>) -> Option<T> {
             v?.parse().map_err(|e| wrong.push(format!("{name}: {e}"))).ok()
@@ -94,6 +102,7 @@ impl Settings {
                 apps,
                 private_hosts,
                 antigravity_secret,
+                livekit,
                 time_zone,
                 behind_proxy,
             }),

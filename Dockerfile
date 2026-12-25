@@ -7,6 +7,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY blocks/package.json blocks/
 COPY webapp/agent-chat/package.json webapp/agent-chat/
 COPY webapp/app-kit/package.json webapp/app-kit/
+COPY webapp/cord/package.json webapp/cord/
+COPY webapp/cord-ui/package.json webapp/cord-ui/
 COPY webapp/decode/package.json webapp/decode/
 COPY webapp/decode-ui/package.json webapp/decode-ui/
 COPY webapp/engage/package.json webapp/engage/
@@ -27,6 +29,7 @@ COPY crates crates
 COPY contracts contracts
 COPY plugins plugins
 COPY --from=hub /app/webapp/twodb-hub/dist webapp/twodb-hub/dist
+COPY --from=hub /app/webapp/cord/dist webapp/cord/dist
 COPY --from=hub /app/webapp/engage/dist webapp/engage/dist
 COPY --from=hub /app/webapp/tacktick/dist webapp/tacktick/dist
 RUN cargo build --release --locked -p twodb-server

@@ -32,14 +32,14 @@ Plugins are compiled in. Add the crate to `Cargo.toml`, and the plugin to `plugi
 k.plugin::<TwoRouter>().plugin::<Example>()
 ```
 
-A plugin that keeps files needs a file storage (`TWODB_S3_..`); without one, the server does not start. Only Engage is left out then, and the log says so. Tacktick runs without one, but files cannot be added to tickets.
+A plugin that keeps files needs a file storage (`TWODB_S3_..`); without one, the server does not start. Only Engage is left out then, and the log says so. Tacktick and Cord run without one, but files cannot be added there.
 
 ## Addresses
 
 | Address | What |
 |---|---|
 | `/` and everything else | [The hub](../../webapp/twodb-hub/README.md): the website to sign in and manage the server |
-| `/engage/..`, `/tacktick/..` | Websites of plugins ([Engage](../../webapp/engage/README.md), [Tacktick](../../webapp/tacktick/README.md)), with page rules of their own. 404 while the plugin is missing or switched off. The list is in `src/sites.rs` |
+| `/cord/..`, `/engage/..`, `/tacktick/..` | Websites of plugins ([Cord](../../webapp/cord/README.md), [Engage](../../webapp/engage/README.md), [Tacktick](../../webapp/tacktick/README.md)), with page rules of their own. That of Cord may also have a service worker, use camera and microphone, and reach LiveKit. 404 while the plugin is missing or switched off. The list is in `src/sites.rs` |
 | `POST /api/rpc` | One call, or up to 50 in a list |
 | `/api/ws` | The same calls over one connection |
 | `POST /api/sync` | Offline tables: one request of `db_sync::Device`, packed. Needs the key of a device; API keys give `interactive_only`. One with limits gets only the plugins it reads, and other changes are refused with `key.limited` |
@@ -128,7 +128,7 @@ Apps are not told when something new happens; they have to ask with `/api/sync`.
 
 ## Tests
 
-They start real servers. Some need more: the TypeScript compiler, and a browser with the websites built. Engage is tested with a made-up plugin (`tests/made_up`); `engage_real` and `tacktick` use the real ones and need `RUSTFS`, the path of a file storage, and `engage_real` also `DOVECOT`.
+They start real servers. Some need more: the TypeScript compiler, and a browser with the websites built. Engage is tested with a made-up plugin (`tests/made_up`); `cord`, `engage_real` and `tacktick` use the real ones and need `RUSTFS`, the path of a file storage. `engage_real` also needs `DOVECOT`, and the calls of `cord` need `LIVEKIT`, the path of a LiveKit server.
 
 ```sh
 TSC=$(which tsc) CHROMIUM=$(which chromium) cargo test -p twodb-server

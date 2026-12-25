@@ -1,0 +1,22 @@
+{
+  "id": "/cord/",
+  "name": "Cord",
+  "short_name": "Cord",
+  "description": "Chats and calls with the members of your workspace",
+  "start_url": "/cord/",
+  "scope": "/cord/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "categories": ["communication", "business"],
+  "icons": [
+    { "src": "/cord/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/cord/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/cord/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/cord/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Search", "url": "/cord/search" },
+    { "name": "Threads", "url": "/cord/threads" }
+  ]
+}

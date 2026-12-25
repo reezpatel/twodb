@@ -1,5 +1,6 @@
 import { ApiError, rpc } from "@twodb/session";
 import { HostError, type Host, type MethodsOf, type SpaceId } from "../lib/index.ts";
+import { stream } from "./stream.ts";
 
 const EVERY = 15_000;
 
@@ -18,6 +19,7 @@ export function webHost<M extends MethodsOf<M>, A extends string>(workspace: str
   return {
     canWorkOffline: false,
     call: (method, params, space) => known(rpc(method as string, params, { workspace, spaces: space ? [space].flat() : spaces })),
+    stream: (method, params, tell, stop, heard) => stream(method as string, params, { workspace, spaces }, tell as (piece: unknown) => void, stop, heard),
     onChange(tell: (areas: A[]) => void) {
       let last = Date.now();
       const look = () => {

@@ -18,10 +18,14 @@ export interface CheckRowProps {
   /** The text, or a field with it. */
   children: React.ReactNode;
   actions?: React.ReactNode;
+  /** Pressing it anywhere ticks it. */
+  whole?: boolean;
 }
-export function CheckRow({ label, done, onDone, disabled, children, actions }: CheckRowProps) {
+export function CheckRow({ label, done, onDone, disabled, children, actions, whole }: CheckRowProps) {
+  // In a form, the box also presses a hidden field of its own.
+  const press = (e: React.MouseEvent) => (e.target as HTMLElement).closest("button, input") || onDone(!done);
   return (
-    <li data-slot="check-row" className="flex min-h-9 items-center gap-2.5 rounded-sm px-1 hover:bg-ink/[0.04]">
+    <li data-slot="check-row" onClick={whole && !disabled ? press : undefined} className="flex min-h-9 items-center gap-2.5 rounded-sm px-1 hover:bg-ink/[0.04]">
       <Checkbox aria-label={label} checked={done} disabled={disabled} onCheckedChange={(on) => onDone(on === true)} />
       <div className="min-w-0 flex-1">{children}</div>
       {actions}
