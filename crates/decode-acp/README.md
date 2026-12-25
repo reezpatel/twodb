@@ -30,6 +30,7 @@ It is [`agent-acp`](../agent-acp) with [`agent-tools`](../agent-tools), MCP serv
 | `--config <file>` | The settings. Usually `~/.config/decode-acp/settings.json` |
 | `--settings-fd <n>` | Reads the same JSON from this open pipe instead, and closes it. For the worker: the key is then in no file, environment or command line |
 | `--data <folder>` | Usually `~/.local/share/decode-acp`, on a Mac `~/Library/Application Support/decode-acp` |
+| `--alone` | Waits until no other one with this option uses the same data, at most 15 seconds. For the worker: one that is just ending may still have a session open |
 | `--no-commands` | See [below](#without-commands) |
 | `--log <level>` | `off`, `error`, `warn` (usual), `info`, `debug`, `trace`. On standard error |
 | `--version`, `--help` | |
@@ -113,6 +114,8 @@ Only this user can read it. Several programs can use the same folder, but not th
 decode-acp inspect                    # sessions that have requests
 decode-acp inspect <session>          # each request, with what is new since the one before
 decode-acp inspect <session> --json   # all of it, one line for each request
+decode-acp inspect <session> --heads  # the same without requests and replies
+decode-acp inspect <session> --request <id>
 ```
 
 ## End

@@ -78,10 +78,11 @@ ACP cannot take text back. When the model is asked again, the client gets a noti
 
 | | |
 |---|---|
-| `poke`, request | `{ sessionId, action, .. }` with `add` (`prompt`, `when`, `times`), `list`, `cancel` and `now` (`id`), `pause` (`paused`). `when` as the tool `poke` takes it, e.g. `{ "after": "10m" }`. The reply has all `pokes` |
+| `poke`, request | `{ sessionId, action, .. }` with `add` (`prompt`, `when`, `times`), `list`, `cancel` and `now` (`id`), `pause` (`paused`). `when` as the tool `poke` takes it, e.g. `{ "after": "10m" }`, with `zone` beside it for `cron`. The reply has all `pokes` |
 | `pokes`, to the client | `{ sessionId, pokes }`, when the list has changed |
 | `turn`, to the client | `{ sessionId, state: "started" \| "ended", why, stopReason?, error? }`, for each turn that is not from a prompt of this client. `why`: `prompt` (of another client), `poke`, `resume`, `compact` |
 | `wake`, request | `{ sessionId }`. Ends a sleep |
+| `saved`, to the client | `{ sessionId, n }`, only if its capabilities say `"io.twodb/saved": true` in `_meta`: it was told everything up to this entry. For a client that keeps a log of its own, also of sub-agents. Then `session/resume` takes `"io.twodb/after": { "<session>": n }` in `_meta` and tells the rest first, and `io.twodb/turn` in its reply has `open`, `last` (the last entry), and how the last turn ended |
 | `queue`, from the client | `{ sessionId, waiting }`: messages of the user wait on its side. They come before pokes |
 
 In `_meta` of updates, all beginning with `io.twodb/`: `sleep` (`until`, `reason`), `poke`, `failed` (the code), `call` and `session` (which call belongs to which sub-agent), `answers`, `away`, `summary`, `note` (not a part of the conversation). A form that is answered with `"io.twodb/away": true` means that the user is away.

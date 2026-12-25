@@ -220,8 +220,17 @@ impl Kept {
     }
 }
 
+/// What to show as JSON.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pick {
+    All,
+    /// Without the request and the reply.
+    Heads,
+    /// One request, by its id.
+    One(i64),
+}
 /// For `decode-acp inspect`. Without a session, it lists them.
-pub fn show(path: &Path, session: Option<&str>, as_json: bool, out: &mut dyn Write) -> Result<(), String> {
+pub fn show(path: &Path, session: Option<&str>, as_json: bool, pick: Pick, out: &mut dyn Write) -> Result<(), String> {
     if !path.exists() {
         return Err("No requests were kept yet.".into());
     }
@@ -233,7 +242,7 @@ pub fn show(path: &Path, session: Option<&str>, as_json: bool, out: &mut dyn Wri
     }
     let done = match session {
         None => sessions(&c, as_json, out),
-        Some(s) => requests(&c, s, as_json, out),
+        Some(s) => requests(&c, s, as_json, pick, out),
     };
     match done {
         // Whoever reads has seen enough.
@@ -274,15 +283,27 @@ fn sessions(c: &Connection, as_json: bool, out: &mut dyn Write) -> Result<usize,
     }
     Ok(n)
 }
-fn requests(c: &Connection, session: &str, as_json: bool, out: &mut dyn Write) -> Result<usize, Fail> {
-    let ids: Vec<i64> = c.prepare("SELECT id FROM exchange WHERE session=?1 ORDER BY id")?.query_map([session], |r| r.get(0))?.collect::<Result<_, _>>()?;
+fn requests(c: &Connection, session: &str, as_json: bool, pick: Pick, out: &mut dyn Write) -> Result<usize, Fail> {
+    let mut ids: Vec<i64> = c.prepare("SELECT id FROM exchange WHERE session=?1 ORDER BY id")?.query_map([session], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    match pick {
+        Pick::All => {}
+        Pick::One(id) => ids.retain(|i| *i == id),
+        Pick::Heads => {
+            for id in &ids {
+                if let Some(h) = head(c, *id)? {
+                    writeln!(out, "{h}")?;
+                }
+            }
+            return Ok(ids.len());
+        }
+    }
     let mut before: Option<Kept> = None;
     for (n, id) in ids.iter().enumerate() {
         // It may have been deleted meanwhile.
         let Some(k) = kept(c, *id)? else { continue };
         if as_json {
             let request = k.request();
-            writeln!(out, "{}", json!({ "session": k.session, "started": k.started, "first": k.first, "ended": k.ended, "attempt": k.attempt, "summary": k.summary,
+            writeln!(out, "{}", json!({ "id": id.to_string(), "session": k.session, "started": k.started, "first": k.first, "ended": k.ended, "attempt": k.attempt, "summary": k.summary,
                 "outcome": k.outcome, "request": request, "reply": k.reply }))?;
         } else {
             text(n + 1, &k, before.as_ref(), out)?;
@@ -290,6 +311,20 @@ fn requests(c: &Connection, session: &str, as_json: bool, out: &mut dyn Write) -
         before = Some(k);
     }
     Ok(ids.len())
+}
+/// Without reading what is long.
+fn head(c: &Connection, id: i64) -> rusqlite::Result<Option<Value>> {
+    let parsed = |text: String| serde_json::from_str::<Value>(&text).unwrap_or(Value::String(text));
+    let part = |id: i64| c.prepare_cached("SELECT text FROM part WHERE id=?1")?.query_row([id], |r| r.get(0)).map(parsed);
+    let row = c.query_row("SELECT session, started, first, ended, attempt, summary, head, reply, outcome FROM exchange WHERE id=?1", [id], |r| {
+        let v = json!({ "id": id.to_string(), "session": r.get::<_, String>(0)?, "started": r.get::<_, i64>(1)?, "first": r.get::<_, Option<i64>>(2)?,
+            "ended": r.get::<_, i64>(3)?, "attempt": r.get::<_, u32>(4)?, "summary": r.get::<_, bool>(5)?, "outcome": parsed(r.get(8)?) });
+        Ok((v, r.get(6)?, r.get(7)?))
+    });
+    let Some((mut v, head, reply)): Option<(Value, i64, i64)> = row.optional()? else { return Ok(None) };
+    v["model"] = part(head)?["model"].take();
+    v["usage"] = part(reply)?["usage"].take();
+    Ok(Some(v))
 }
 fn kept(c: &Connection, id: i64) -> rusqlite::Result<Option<Kept>> {
     let parsed = |text: String| serde_json::from_str(&text).unwrap_or(Value::String(text));
@@ -393,7 +428,7 @@ mod tests {
     }
     fn shown(path: &Path, session: Option<&str>, json: bool) -> String {
         let mut out = vec![];
-        show(path, session, json, &mut out).unwrap();
+        show(path, session, json, Pick::All, &mut out).unwrap();
         String::from_utf8(out).unwrap()
     }
 
@@ -420,7 +455,7 @@ mod tests {
         assert!(text.contains("First word after 0.1 s, end after 1.5 s") && text.contains("--- 2 messages as before") && text.matches("options and tools").count() == 1, "{text}");
         assert!(shown(&path, Some("t"), false).contains("failed (Server): down"));
         assert_eq!(shown(&path, None, false).lines().count(), 2);
-        assert!(show(&path, Some("nobody"), false, &mut vec![]).unwrap_err().contains("nobody"));
+        assert!(show(&path, Some("nobody"), false, Pick::All, &mut vec![]).unwrap_err().contains("nobody"));
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
     }
@@ -462,7 +497,7 @@ mod tests {
         }
         i.close(Duration::from_secs(10));
         i.add("s", exchange(&["a"], 1));
-        assert!(show(&path, None, false, &mut vec![]).unwrap_err().contains("cannot be read"));
-        assert!(show(&dir.path().join("none"), None, false, &mut vec![]).unwrap_err().contains("yet"));
+        assert!(show(&path, None, false, Pick::All, &mut vec![]).unwrap_err().contains("cannot be read"));
+        assert!(show(&dir.path().join("none"), None, false, Pick::All, &mut vec![]).unwrap_err().contains("yet"));
     }
 }

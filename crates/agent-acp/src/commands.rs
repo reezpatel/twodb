@@ -191,7 +191,7 @@ impl Inner {
         let mut made = None;
         let done = match r.action.as_str() {
             "add" => {
-                let when = When::parse(r.when.clone().unwrap_or_else(|| json!({})), &o.settings.zone, self.clock.now()).map_err(wrong)?;
+                let when = When::parse(r.when.clone().unwrap_or_else(|| json!({})), r.zone.as_ref().unwrap_or(&o.settings.zone), self.clock.now()).map_err(wrong)?;
                 let p = o.agent.poke(r.prompt.clone().unwrap_or_default(), when, r.times.unwrap_or(1)).await;
                 p.map(|p| made = Some(p))
             }

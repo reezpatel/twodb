@@ -139,6 +139,13 @@ pub struct Inner {
     pub sizes: Arc<Sizes>,
     leaving: AtomicBool,
 }
+/// What a client has of a session already.
+pub enum Has {
+    Nothing,
+    All,
+    /// Up to and including this entry, for each session. It wants the rest.
+    Upto(HashMap<String, u64>),
+}
 /// A session that is open here.
 pub struct Opened {
     pub agent: Agent,
@@ -371,8 +378,8 @@ impl Inner {
         }
         Ok(all)
     }
-    /// Shows the session to this client. `history`: from the start. Then comes the reply to the client, and then [`Inner::greet`].
-    pub async fn show(&self, line: &Arc<Line>, o: &Opened, history: bool) -> Result<(), Error> {
+    /// Shows the session to this client. Then comes the reply to the client, and then [`Inner::greet`].
+    pub async fn show(&self, line: &Arc<Line>, o: &Opened, has: &Has) -> Result<(), Error> {
         let id = o.agent.id();
         let entries = self.store.entries(id, 0).await.map_err(error)?;
         let below = self.below(id).await.map_err(error)?;
@@ -381,16 +388,36 @@ impl Inner {
             let all = self.store.entries(&c.id, 0).await.map_err(error)?;
             kids.push((c, all));
         }
-        let knows = |all: &[Entry]| (!history).then(|| all.to_vec());
-        line.sit(id, o.opening.folder.clone(), knows(&entries).as_deref());
+        let knows = |id: &str, all: &[Entry]| match has {
+            Has::Nothing => None,
+            Has::All => Some(all.to_vec()),
+            Has::Upto(n) => Some(all.iter().take_while(|e| e.n <= n.get(id).copied().unwrap_or(0)).cloned().collect()),
+        };
+        line.sit(id, o.opening.folder.clone(), knows(id, &entries).as_deref());
+        if !matches!(o.agent.state(), State::Idle(_)) {
+            line.missed(id);
+        }
         for (c, all) in &kids {
             let works = self.agents.get(&c.id).is_some_and(|a| !matches!(a.state(), State::Idle(_)));
-            line.old_child(c, knows(all).as_deref(), last_end(all).filter(|_| !works).as_ref(), last_text(all));
+            line.old_child(c, knows(&c.id, all).as_deref(), last_end(all).filter(|_| !works).as_ref(), last_text(all));
+            if works {
+                line.missed(&c.id);
+            }
         }
         line.catch_up(id);
         kids.iter().filter(|(c, _)| line.knows(&c.id)).for_each(|(c, _)| line.catch_up(&c.id));
         self.changed.send_replace(());
         Ok(())
+    }
+    /// For the reply to a client that keeps a log: whether a turn is open, which then goes on, how the last one ended, and the last entry.
+    pub async fn turn_now(&self, o: &Opened) -> Result<serde_json::Value, Error> {
+        let open = !matches!(o.agent.state(), State::Idle(_)) || o.agent.open_turn().await.map_err(error)? != Open::Nothing;
+        let entries = self.store.entries(o.agent.id(), 0).await.map_err(error)?;
+        let mut now = json!({ "open": open, "last": entries.last().map_or(0, |e| e.n) });
+        if let Some(end) = last_end(&entries).filter(|_| !open) {
+            tell::put_end(&mut now, &end);
+        }
+        Ok(now)
     }
     /// What the client gets after the reply to its request. Then an open turn goes on.
     pub async fn greet(&self, line: &Arc<Line>, o: &Arc<Opened>) {

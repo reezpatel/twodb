@@ -1,0 +1,104 @@
+# twodb-worker
+
+The program of Decode on each machine. It runs coding agents, keeps their sessions, and serves files, git, terminals and jobs of this machine to the apps. What an app can ask is in [`worker-api`](../../contracts/worker-api).
+
+```sh
+twodb-worker                # listens on 127.0.0.1:4820
+twodb-worker key            # prints the key that an app needs
+```
+
+| Option | |
+|---|---|
+| `--data <folder>` | Usual: `~/.local/share/twodb-worker`, on a Mac `~/Library/Application Support/twodb-worker`. One worker for each folder |
+| `--config <file>` | Usual: `~/.config/twodb-worker/settings.json`, which does not have to exist |
+| `--listen <address>` | Only addresses of this machine itself. With port 0 the system chooses; `address` in the data folder has the result |
+| `--no-commands` | Nothing starts a program: no terminals, jobs, commits, pushes or other agents |
+| `--log <level>` | `off`, `error`, `warn`, `info` (usual), `debug` or `trace`, on standard error |
+
+It needs `twodb-holder` and `decode-acp` next to it or in the `PATH`. `SIGTERM`, `SIGINT` and `SIGHUP` end it in order; **terminals and jobs go on**, and the next worker finds them again.
+
+## Settings
+
+```json
+{
+  "name": "Divine",
+  "origins": ["https://app.example.com"],
+  "decode": { "address": "http://127.0.0.1:11434/v1", "key": "..", "model": "qwen3-coder" },
+  "agents": [{ "id": "other", "name": "Other agent", "command": "other-agent", "args": ["--acp"] }],
+  "prompts": [{ "name": "review", "description": "Looks at my changes", "text": "Review the changes in git." }],
+  "away": false
+}
+```
+
+| Setting | |
+|---|---|
+| `name` | Of this machine, for the apps |
+| `listen`, `commands` | As the options. `"commands": false` counts also without the option, never the other way round |
+| `origins` | Web pages that may connect. Apps send no origin and are not in this list |
+| `root` | Only folders in here can be used |
+| `decode` | Settings of [`decode-acp`](../decode-acp) |
+| `agents` | Other programs that speak ACP. `env` adds to their environment; `"single": true` if one can have only one session |
+| `prompts` | Offered as `/name` |
+| `away` | Questions are answered with the first option, as nobody is there |
+| `hide` | More names of the environment that no program gets. Names with `TWODB_` never get there |
+
+`decode`, `agents`, `prompts` and `away` count within a few seconds after a change, the others after a restart.
+
+## Connections
+
+`ws://<address>/api/ws` speaks JSON-RPC 2.0, as [`twodb-server`](../twodb-server) does: `kernel.piece` for methods that stream, `kernel.cancel` to end one.
+
+- **The key** is made at the first start and lies in `key` in the data folder, only for this user. It comes in the header `Authorization: Bearer ..`, or in the first message `worker.sign_in`, together with the name of the device. Never in the address. **Whoever has it can run everything on this machine that the user can.**
+- To get a new key, stop the worker and delete the file.
+- **Web pages** can reach addresses of the same machine, and browsers always tell where a page is from. So every origin that is not in the settings is refused, also with the right key.
+- **A lost connection** ends what streams, but no call that was started: a commit is finished. An app comes back and says what it has: the number in the log, or how many bytes of an output.
+- What is typed into a terminal and the messages of a session are done in the order in which they come. Other calls run at the same time.
+
+| Limit | |
+|---|---|
+| One message | 28 MB, before signing in 8 KB |
+| Signing in | 10 seconds |
+| Connections | 100, and 20 that have not signed in |
+| Requests at once | 64 for each connection |
+| Silence | 90 seconds. The worker pings every 30 |
+
+## Signed in to a TwoDB server
+
+An app calls `worker.hub.sign_in` with the address of the server and shows the code; the user allows it there. The worker gets a key that is [limited](../../contracts/decode-api) to `decode` and `tworouter`, and keeps a copy of what it needs, so everything works offline too.
+
+| What it brings | |
+|---|---|
+| Shared instructions, prompts, skills, sub-agents, MCP servers and their secrets | For every session, with its next message. **What this machine has under the same name counts more** |
+| Models | TwoRouter of the server, unless `decode.address` is set here |
+| Memory | An MCP server on this machine, `/mcp`. Each session has a key of its own for it, so it reaches only its folder and itself |
+| Folders | They are in the list of the server. One that is removed there: its sessions go to the archive |
+
+`decode-acp` gets shared settings as its settings. Other agents get the MCP servers through ACP, and the shared instructions with the memory server.
+
+## Parts
+
+| Folder | |
+|---|---|
+| [`sessions`](src/sessions) | Agents, the log, status, questions, queue, pokes |
+| [`folder`](src/folder) | Files, search, git, checkpoints |
+| [`hub`](src/hub) | The TwoDB server: signing in, the copy of shared settings, memory |
+| [`wire`](src/wire) | Connections, terminals and jobs, and what the others need from each other |
+
+`sessions`, `folder` and `hub` do not know each other. What a session needs from outside is the trait `Around`; `wire` fills it: the state of the folder is saved before each message, lines, changes and uploads get into a prompt, and jobs end with their session.
+
+Another way of signing in belongs in [`wire/door.rs`](src/wire/door.rs), the only place that knows who may come in.
+
+## In the data folder
+
+| | |
+|---|---|
+| `id`, `key`, `lock`, `address` | Of this worker. `address` is there while it runs |
+| `sessions` | All sessions with their log. **There is no other copy**, so back it up |
+| `folders` | List of folders, uploads |
+| `hub` | Copy of the shared settings and the memory; the key of this worker in a file only for this user |
+| `holder` | Terminals and jobs, see [`twodb-holder`](../twodb-holder) |
+| `outputs` | Long outputs of commands for pokes |
+
+## Run it as a service
+
+systemd stops everything that a service has started, also `twodb-holder`, unless told otherwise. So either the holder gets a service of its own (`twodb-holder --data <data>/holder`), or the one of the worker gets `KillMode=process`.

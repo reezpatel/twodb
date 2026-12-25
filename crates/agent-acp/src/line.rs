@@ -51,6 +51,8 @@ struct Seat {
     teller: Teller,
     /// Events are left out until the queue comes to `CatchUp`.
     behind: bool,
+    /// Pieces of the reply that is being written were left out. Otherwise all of it can be shown live after catching up.
+    missed: bool,
     /// The last entry that was left out.
     seen: u64,
     /// Comes before the next entry.
@@ -221,7 +223,7 @@ impl Line {
         let mut q = lock(&self.q);
         // It may open a session that it has open already.
         let (asked, waiting) = q.seats.remove(session).map(|s| (s.asked, s.waiting)).unwrap_or_default();
-        let seat = Seat { seen: teller.n, teller, behind: true, before: vec![], ready: false, asked, waiting, parting: false, noted: false, parent: None };
+        let seat = Seat { seen: teller.n, teller, behind: true, missed: false, before: vec![], ready: false, asked, waiting, parting: false, noted: false, parent: None };
         q.seats.insert(session.into(), seat);
     }
     fn teller(&self, folder: Option<PathBuf>, parent: Option<String>, knows: Option<&[Entry]>) -> Teller {
@@ -275,6 +277,12 @@ impl Line {
     pub fn ready(&self, session: &str) {
         if let Some(s) = lock(&self.q).seats.get_mut(session) {
             s.ready = true;
+        }
+    }
+    /// The agent may have been writing already when this client came. Before [`Line::catch_up`].
+    pub fn missed(&self, session: &str) {
+        if let Some(s) = lock(&self.q).seats.get_mut(session) {
+            s.missed = true;
         }
     }
     /// The next message of a person is from this client. It is answered when that turn is over. Gives a number for
@@ -380,11 +388,8 @@ impl Line {
             _ => return,
         }
         let mut params = json!({ "sessionId": session, "state": "ended", "why": why });
-        if let Some(r) = end.and_then(tell::reason) {
-            params["stopReason"] = json!(r);
-        }
-        if let Some(End::Failed { code, message }) = end {
-            params["error"] = json!({ "code": code, "message": message });
+        if let Some(end) = end {
+            tell::put_end(&mut params, end);
         }
         self.note("_io.twodb/turn", params);
     }
@@ -400,7 +405,7 @@ impl Line {
         let full = q.size > MOST;
         let Some(s) = q.seats.get_mut(session) else { return };
         if full && !s.behind {
-            (s.behind, s.teller.pieces) = (true, false);
+            (s.behind, s.teller.pieces, s.missed) = (true, false, true);
             q.out.push_back(Out::CatchUp(session.into()));
         }
         if let Event::Saved(Entry { n, item: Item::User { from: Origin::Person, .. }, .. }) = e {
@@ -409,7 +414,14 @@ impl Line {
                 other => s.asked = other,
             }
         }
+        match e {
+            // The next reply is seen from its start.
+            Event::Saved(_) => s.missed = false,
+            Event::Text(_) | Event::Thinking(_) | Event::Calling { .. } => s.missed |= !s.teller.pieces,
+            _ => {}
+        }
         let mut out: Vec<Tell> = vec![];
+        let mut told = None;
         match e {
             // Something in between is missing.
             Event::Saved(e) if e.n > s.teller.n + 1 && !s.behind => {
@@ -422,6 +434,7 @@ impl Line {
                 if let Item::Reply(r) = &e.item {
                     out.extend(tell::usage(r, self.size(r)));
                 }
+                told = Some(e.n);
             }
             Event::Text(t) => out.extend(s.teller.piece(t, false)),
             Event::Thinking(t) => out.extend(s.teller.piece(t, true)),
@@ -449,6 +462,10 @@ impl Line {
         }
         for t in out {
             q.push(session, t);
+        }
+        if let Some(n) = told.filter(|_| self.can().saved) {
+            let m = saved(session, n);
+            q.out.push_back(Out::Do(Box::new(move |cx| drop(m.map(|m| cx.send_notification(m))))));
         }
         match e {
             Event::Saved(Entry { item: Item::Result { output, .. }, .. }) => {
@@ -499,7 +516,7 @@ impl Line {
         q.push(parent, SessionUpdate::SubagentUpdate(u).into());
         let mut teller = self.teller(folder, Some(parent.clone()), knows);
         teller.pieces = live;
-        let seat = Seat { seen: teller.n, teller, behind: !live, before: vec![], ready: true, asked: Asked::No, waiting: false, parting: false, noted: false, parent: Some(parent.clone()) };
+        let seat = Seat { seen: teller.n, teller, behind: !live, missed: false, before: vec![], ready: true, asked: Asked::No, waiting: false, parting: false, noted: false, parent: Some(parent.clone()) };
         q.seats.insert(c.id.clone(), seat);
     }
     /// One that is in the store. `end`: `None` if it still works. Then come [`Line::catch_up`] and [`Line::child_now`].
@@ -641,6 +658,9 @@ impl Line {
                         return false;
                     }
                 }
+                if let (true, Ok(m), Some(cx)) = (self.can().saved, saved(session, e.n), self.cx.get()) {
+                    let _ = cx.send_notification(m);
+                }
                 if let Item::Reply(r) = &e.item {
                     usage = tell::usage(r, self.size(r)).or(usage);
                 }
@@ -657,6 +677,7 @@ impl Line {
                     continue;
                 }
                 s.behind = false;
+                s.teller.pieces |= !s.missed;
                 let mut rest = std::mem::take(&mut s.before);
                 rest.extend(s.teller.next_runs());
                 for (id, k) in q.kids.iter_mut().filter(|(_, k)| k.stale && k.parent == session) {
@@ -673,6 +694,10 @@ impl Line {
             return true;
         }
     }
+}
+/// The client was told all of this entry and of those before it.
+fn saved(session: &str, n: u64) -> Result<UntypedMessage, agent_client_protocol::Error> {
+    UntypedMessage::new("_io.twodb/saved", json!({ "sessionId": session, "n": n }))
 }
 fn cancels() -> SubagentSessionCapabilities {
     SubagentSessionCapabilities::new().cancel(SessionCancelCapabilities::new())

@@ -57,6 +57,25 @@ async fn resume_tells_nothing_old() {
     assert!(c.turns().is_empty());
 }
 
+/// The reply that broke off with the program is written again, and seen while that happens.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_reply_of_a_turn_that_goes_on_is_live() {
+    let half = || Say::text("half").hangs();
+    let rig = Rig::new(Script::new([half()]));
+    let c = rig.client().await;
+    let id = c.new_session().await;
+    let _open = c.send_prompt(&id, "Hi");
+    until("half of it", || c.text(&id) == "half").await;
+    for load in [false, true] {
+        rig.acp.leave().await;
+        let two = rig.again(Script::new([half()]));
+        let d = two.client().await;
+        if load { drop(d.load(&id).await) } else { drop(d.ask(ResumeSessionRequest::new(id.clone(), "/work")).await.unwrap()) }
+        until("half of it again", || d.text(&id) == "half").await;
+        two.acp.leave().await;
+    }
+}
+
 fn think(r: &ModelRequest) -> Say {
     let id = format!("c{}", r.messages.len());
     match r.messages.iter().filter(|m| matches!(m, Message::Reply(_))).count() {
@@ -174,4 +193,37 @@ async fn a_question_and_then_a_client_without_forms() {
     c.load(&id).await;
     until("the end", || c.turns() == ["started resume -", "ended resume end_turn"]).await;
     assert_eq!(c.text(&id), "Which one do you want?");
+}
+/// A client with a log of its own keeps what it was told up to the last mark, and asks for the rest.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_log_goes_on_after_any_mark() {
+    let rig = Rig::new(Script::answering(think));
+    let hello = json!({ "protocolVersion": 1, "clientCapabilities": { "_meta": { "io.twodb/saved": true } } });
+    let mut c = Raw::new(&rig, 64 * 1024);
+    c.call(1, "initialize", hello.clone()).await;
+    let id = c.call(2, "session/new", json!({ "cwd": "/work", "mcpServers": [] })).await.pop().unwrap()["result"]["sessionId"].as_str().unwrap().to_owned();
+    let all = c.call(3, "session/prompt", json!({ "sessionId": id, "prompt": [{ "type": "text", "text": "Go" }] })).await;
+    let updates = |all: &[serde_json::Value]| all.iter().filter(|v| v["method"] == "session/update").map(|v| v["params"]["update"].clone()).collect::<Vec<_>>();
+    let marks: Vec<_> = all.iter().enumerate().filter(|(_, v)| v["method"] == "_io.twodb/saved").map(|(at, v)| (at, v["params"]["n"].as_u64().unwrap())).collect();
+    let entries = rig.store.entries(&id, 0).await.unwrap();
+    let last = entries.last().unwrap().n;
+    assert!(marks.windows(2).all(|m| m[0].1 < m[1].1) && marks.last().unwrap().1 == last, "{marks:?}");
+    let loaded = {
+        let mut d = Raw::new(&rig, 64 * 1024);
+        d.call(1, "initialize", hello.clone()).await;
+        shown(&updates(&d.call(2, "session/load", json!({ "sessionId": id, "cwd": "/work", "mcpServers": [] })).await))
+    };
+    // What it did itself is not told to it.
+    let own = |all: Vec<String>| all.into_iter().filter(|l| !l.starts_with("user_message_chunk")).collect::<Vec<_>>();
+    for (at, n) in [(0, 0)].into_iter().chain(marks) {
+        let mut d = Raw::new(&rig, 64 * 1024);
+        d.call(1, "initialize", hello.clone()).await;
+        let mut rest = d.call(2, "session/resume", json!({ "sessionId": id, "cwd": "/work", "mcpServers": [], "_meta": { "io.twodb/after": { id.clone(): n } } })).await;
+        let turn = rest.pop().unwrap()["result"]["_meta"]["io.twodb/turn"].clone();
+        assert_eq!(turn, json!({ "open": false, "last": last, "stopReason": "end_turn" }));
+        let mut kept = updates(&all[..at]);
+        kept.extend(updates(&rest));
+        assert_eq!(own(shown(&kept)), own(loaded.clone()), "after {n}");
+        assert!(n < last || rest.is_empty(), "{rest:#?}");
+    }
 }

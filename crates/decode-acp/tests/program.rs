@@ -394,6 +394,48 @@ fn several_programs_with_the_same_data() {
     assert_eq!(p.inspect(&[]).lines().count(), 6);
 }
 
+/// For a worker that starts it again while the one before is still ending.
+#[test]
+fn alone_waits_for_the_one_before() {
+    let api = quiet();
+    let mut p = Place::new(&api);
+    p.args = vec!["--alone".into()];
+    let hello = json!({ "protocolVersion": 1, "clientCapabilities": {} });
+    let mut first = p.start();
+    let id = first.send("initialize", hello.clone());
+    first.answer(id).unwrap();
+    let start = std::time::Instant::now();
+    let mut second = p.start();
+    let id = second.send("initialize", hello);
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(first.child.try_wait().unwrap().is_none());
+    // Killed, so nothing could be cleaned up.
+    first.child.kill().unwrap();
+    second.answer(id).unwrap();
+    assert!((1.0..5.0).contains(&start.elapsed().as_secs_f64()), "{:?}", start.elapsed());
+    let s = second.open(&p.path("project"));
+    assert_eq!(second.prompt(&s, "Hi"), "end_turn");
+}
+
+#[test]
+fn one_request_of_a_long_session() {
+    let api = quiet();
+    let p = Place::new(&api);
+    let mut c = p.start();
+    let s = c.open(&p.path("project"));
+    c.prompt(&s, "One");
+    c.prompt(&s, "Two");
+    c.end();
+    let lines = |args: &[&str]| p.inspect(args).lines().map(|l| serde_json::from_str::<Value>(l).unwrap()).collect::<Vec<_>>();
+    let (all, heads) = (lines(&[&s, "--json"]), lines(&[&s, "--heads"]));
+    assert_eq!((all.len(), heads.len()), (2, 2));
+    for (a, h) in all.iter().zip(&heads) {
+        assert!(h["request"].is_null() && h["reply"].is_null() && h["model"] == a["request"]["model"], "{h}");
+        assert_eq!((&h["id"], &h["started"], &h["outcome"], &h["usage"]), (&a["id"], &a["started"], &a["outcome"], &a["reply"]["usage"]));
+        assert_eq!(lines(&[&s, "--request", h["id"].as_str().unwrap()]), std::slice::from_ref(a));
+    }
+}
+
 /// A provider that never answers must not hold up the session for long.
 #[test]
 fn a_provider_that_hangs() {

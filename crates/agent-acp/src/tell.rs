@@ -23,6 +23,8 @@ pub struct Can {
     pub subagents: bool,
     pub notices: bool,
     pub compaction: bool,
+    /// It keeps a log of its own, and wants to know which entry it has completely.
+    pub saved: bool,
 }
 
 /// An update. Of those with the same key, only the last one counts, except for text, which is joined.
@@ -359,6 +361,16 @@ pub fn reason(end: &End) -> Option<StopReason> {
             "limit.rounds" | "limit.time" => Some(StopReason::MaxTurnRequests),
             _ => None,
         },
+    }
+}
+
+/// How a turn ended, for `_io.twodb/turn`.
+pub fn put_end(params: &mut Value, end: &End) {
+    if let Some(r) = reason(end) {
+        params["stopReason"] = json!(r);
+    }
+    if let End::Failed { code, message } = end {
+        params["error"] = json!({ "code": code, "message": message });
     }
 }
 

@@ -16,11 +16,13 @@ cord-api = { path = "contracts/cord-api" }
 cord-core = { path = "plugins/cord/core" }
 db-sync = { path = "crates/db-sync" }
 decode = { path = "plugins/decode/server" }
+decode-acp = { path = "crates/decode-acp" }
 decode-api = { path = "contracts/decode-api" }
 decode-core = { path = "plugins/decode/core" }
 twodb-client = { path = "crates/twodb-client" }
 twodb-contract = { path = "crates/twodb-contract" }
 twodb-files = { path = "crates/twodb-files" }
+twodb-holder = { path = "crates/twodb-holder" }
 twodb-http = { path = "crates/twodb-http" }
 twodb-identity = { path = "crates/twodb-identity" }
 twodb-kernel = { path = "crates/twodb-kernel" }

@@ -1,5 +1,5 @@
 //! The methods of ACP 1, for one connection.
-use crate::acp::{Acp, Inner, error, wrong};
+use crate::acp::{Acp, Has, Inner, error, wrong};
 use crate::line::{Line, Reply};
 use crate::tell::{self, Can, meta};
 use crate::{McpHow, McpServer, Opening, commands};
@@ -34,6 +34,8 @@ pub struct PokeRequest {
     pub when: Option<Value>,
     pub times: Option<u32>,
     pub paused: Option<bool>,
+    /// For `cron`, if it is not the usual one.
+    pub zone: Option<String>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, JsonRpcRequest)]
 #[request(method = "_io.twodb/wake", response = Value)]
@@ -61,8 +63,8 @@ fn answer<T: JsonRpcResponse>(line: &Arc<Line>, to: Responder<T>, f: impl Future
 }
 /// Opens a session and shows it. `f` makes the reply.
 fn enter<T: JsonRpcResponse>(
-    a: &Arc<Inner>, line: &Arc<Line>, to: Responder<T>, opening: Result<(Option<String>, Option<PathBuf>, Vec<McpServer>), Error>, history: bool,
-    f: impl FnOnce(&str, Vec<SessionConfigOption>) -> T + Send + 'static,
+    a: &Arc<Inner>, line: &Arc<Line>, to: Responder<T>, opening: Result<(Option<String>, Option<PathBuf>, Vec<McpServer>), Error>, has: Has,
+    f: impl FnOnce(&str, Vec<SessionConfigOption>, Option<Value>) -> T + Send + 'static,
 ) {
     let (a, line) = (a.clone(), line.clone());
     tokio::spawn(async move {
@@ -72,17 +74,18 @@ fn enter<T: JsonRpcResponse>(
                 None => a.create(&line, folder, mcp).await?,
                 Some(session) => a.open(&line, Opening { session, folder, mcp }).await?,
             };
-            if let Err(e) = a.show(&line, &o, history).await {
+            if let Err(e) = a.show(&line, &o, &has).await {
                 a.release(o.agent.id()).await;
                 return Err(e);
             }
             let options = a.options(&o).await;
-            Ok((o, options))
+            let now = if line.can().saved { Some(a.turn_now(&o).await?) } else { None };
+            Ok((o, options, now))
         };
         match opened.await {
             Err(e) => line.after(move |_| drop(to.respond_with_error(e))),
-            Ok((o, options)) => {
-                let r = f(o.agent.id(), options);
+            Ok((o, options, now)) => {
+                let r = f(o.agent.id(), options, now);
                 line.after(move |_| drop(to.respond(r)));
                 a.greet(&line, &o).await;
                 if line.gone.is_cancelled() {
@@ -203,21 +206,25 @@ async fn connect(a: Arc<Inner>, line: Arc<Line>, transport: impl agent_client_pr
         .on_receive_request(
             with!(|a, line, r: NewSessionRequest, to| {
                 let opening = place(&a, r.cwd, r.mcp_servers).map(|(folder, mcp)| (None, folder, mcp));
-                enter(&a, &line, to, opening, false, |id, options| NewSessionResponse::new(id.to_owned()).config_options(Some(options)))
+                enter(&a, &line, to, opening, Has::All, |id, options, _| NewSessionResponse::new(id.to_owned()).config_options(Some(options)))
             }),
             on_receive_request!(),
         )
         .on_receive_request(
             with!(|a, line, r: LoadSessionRequest, to| {
                 let opening = place(&a, r.cwd, r.mcp_servers).map(|(folder, mcp)| (Some(r.session_id.0.to_string()), folder, mcp));
-                enter(&a, &line, to, opening, true, |_, options| LoadSessionResponse::new().config_options(Some(options)))
+                enter(&a, &line, to, opening, Has::Nothing, |_, options, _| LoadSessionResponse::new().config_options(Some(options)))
             }),
             on_receive_request!(),
         )
         .on_receive_request(
             with!(|a, line, r: ResumeSessionRequest, to| {
                 let opening = place(&a, r.cwd, r.mcp_servers).map(|(folder, mcp)| (Some(r.session_id.0.to_string()), folder, mcp));
-                enter(&a, &line, to, opening, false, |_, options| ResumeSessionResponse::new().config_options(Some(options)))
+                let has = r.meta.as_ref().and_then(|m| serde_json::from_value(m.get("io.twodb/after")?.clone()).ok()).map_or(Has::All, Has::Upto);
+                enter(&a, &line, to, opening, has, |_, options, now| {
+                    let r = ResumeSessionResponse::new().config_options(Some(options));
+                    if let Some(now) = now { r.meta(meta("turn", now)) } else { r }
+                })
             }),
             on_receive_request!(),
         )
@@ -333,7 +340,7 @@ fn initialize(a: &Inner) -> InitializeResponse {
         .title(SessionTitleCapabilities::new())
         .resume(SessionResumeCapabilities::new())
         .close(SessionCloseCapabilities::new());
-    let ours = ["poke", "turn", "wake", "queue"].into_iter().flat_map(|k| meta(k, json!({}))).collect::<Meta>();
+    let ours = ["poke", "turn", "wake", "queue", "saved"].into_iter().flat_map(|k| meta(k, json!({}))).collect::<Meta>();
     let can = AgentCapabilities::new()
         .load_session(true)
         .prompt_capabilities(PromptCapabilities::new().image(true).embedded_context(true))
@@ -350,6 +357,7 @@ fn can(c: &ClientCapabilities) -> Can {
         subagents: c.subagents.is_some(),
         notices: session.is_some_and(|s| s.notices.is_some()),
         compaction: session.is_some_and(|s| s.compaction.is_some()),
+        saved: c.meta.as_ref().is_some_and(|m| m.get("io.twodb/saved").is_some_and(|v| v == true)),
     }
 }
 fn place(a: &Inner, cwd: PathBuf, servers: Vec<agent_client_protocol::v1::schema::McpServer>) -> Result<(Option<PathBuf>, Vec<McpServer>), Error> {

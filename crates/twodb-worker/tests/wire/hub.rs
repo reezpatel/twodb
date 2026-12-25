@@ -1,0 +1,172 @@
+//! A worker that is signed in to a real server: what is shared reaches its agents, and they have a memory.
+use crate::{
+    sessions::{log, over, prompt, said, session, text},
+    world::{App, Model, World},
+};
+use decode::Decode;
+use decode_api::*;
+use serde_json::{Value, json};
+use std::{collections::HashMap, fs, time::Duration};
+use tempfile::TempDir;
+use tokio::net::TcpListener;
+use twodb_client::contract::{Id, Method};
+use twodb_identity::{Login, SignIn, Ticket as SetUp};
+use twodb_kernel::{OutsideCall, SignedIn};
+use twodb_server::Server;
+
+struct Hub {
+    server: Server,
+    root: SignIn,
+    url: String,
+    _folder: TempDir,
+}
+impl Hub {
+    async fn start() -> Hub {
+        let folder = tempfile::tempdir().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://localhost:{}", listener.local_addr().unwrap().port());
+        let all: HashMap<_, _> = [("TWODB_DATA_DIR", folder.path().to_str().unwrap()), ("TWODB_PUBLIC_URL", &url), ("TWODB_MASTER_KEY", &"ab".repeat(32))].map(|(k, v)| (k.to_string(), v.to_string())).into();
+        let settings = twodb_server::Settings::read(|n| all.get(n).cloned()).unwrap_or_else(|e| panic!("{e:?}"));
+        let server = Server::new(settings, |k| k.plugin::<Decode>()).await.unwrap_or_else(|e| panic!("{e:?}"));
+        let i = server.identity();
+        let login = Login { provider: "test".into(), subject: "asha".into(), name: "Asha".into(), verified_email: None, passkey: None };
+        let root = i.sign_in(login, SetUp::Setup(i.setup_code().await.unwrap().unwrap())).await.unwrap();
+        let s = server.clone();
+        tokio::spawn(async move { s.run(listener, std::future::pending()).await });
+        Hub { server, root, url, _folder: folder }
+    }
+    /// As the user, in an app.
+    async fn call<M: Method>(&self, q: M) -> M::Output {
+        let call = OutsideCall { signed_in: SignedIn::User(self.root.account.user()), workspace: self.root.open, spaces: vec![], method: M::NAME, params: serde_json::to_value(q).unwrap() };
+        let r = self.server.kernel().call_from_outside(call).await.unwrap_or_else(|e| panic!("{}: {e} {:?}", M::NAME, e.detail));
+        serde_json::from_value(r).unwrap()
+    }
+    async fn sign_in(&self, a: &mut App) {
+        let code = a.call("worker.hub.sign_in", json!({ "server": self.url })).await["code"].as_str().unwrap().to_string();
+        let by = self.server.identity().add_device(&self.root.account, None, "Phone", &[self.root.open]).await.unwrap().remove(0).key;
+        let by = self.server.identity().check_key(&by).await.unwrap();
+        self.server.identity().approve_pairing(&by, &code).await.unwrap();
+        until(a, "worker.hub.state", json!({}), |v| v["home"]["synced"].is_number() && v["home"]["problem"].is_null()).await;
+    }
+    /// Once there are some.
+    async fn folders(&self) -> Vec<FolderInfo> {
+        for _ in 0..300 {
+            let all = self.call(Start {}).await.folders;
+            if !all.is_empty() {
+                return all;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("no folder came");
+    }
+    async fn share(&self, item: Shared) {
+        self.call(SaveShared { item }).await;
+    }
+    fn instruction(&self, text: &str) -> Shared {
+        Shared::Instruction { row: InstructionRow { id: InstructionRow::the_id(), text: text.into(), edited_at: 0, edited_by: self.root.account.user() } }
+    }
+}
+async fn until(a: &mut App, method: &str, params: Value, good: impl Fn(&Value) -> bool) -> Value {
+    for _ in 0..300 {
+        let v = a.call(method, params.clone()).await;
+        if good(&v) {
+            return v;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("{method} does not become as it should: {}", a.call(method, params).await);
+}
+/// The first message of each request to the model.
+fn system(m: &Model) -> String {
+    m.requests.lock().unwrap().last().unwrap()["messages"][0]["content"].to_string()
+}
+fn tools(m: &Model) -> Vec<String> {
+    m.requests.lock().unwrap().last().unwrap()["tools"].as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap().into()).collect()
+}
+async fn started(options: &[&str], agents: Value) -> (World, Model) {
+    let model = Model::start().await;
+    let w = World::new(options);
+    let file = w.path("settings.json");
+    fs::write(&file, json!({ "decode": { "address": model.address, "key": "sk-test", "model": "test" }, "agents": agents }).to_string()).unwrap();
+    let all: Vec<_> = options.iter().copied().chain(["--config", file.to_str().unwrap()]).collect();
+    let mut w = w.with(&all);
+    w.start().await;
+    (w, model)
+}
+async fn say(a: &mut App, s: &str, id: &str, what: &str, after: u64) -> (String, u64) {
+    prompt(a, s, id, text(what)).await;
+    let all = log(a, s, after, over).await;
+    (said(&all), all.last().unwrap()["n"].as_u64().unwrap())
+}
+
+async fn what_is_shared_and_the_memory(options: &[&str]) {
+    let hub = Hub::start().await;
+    let (w, model) = started(options, json!([])).await;
+    let mut a = w.app().await;
+    // Not signed in: it works, without memory.
+    let s = session(&mut a, &w).await;
+    let (_, n) = say(&mut a, &s, "p1", "say Hi", 0).await;
+    assert!(!tools(&model).iter().any(|t| t.contains("memor")), "{:?}", tools(&model));
+
+    hub.share(hub.instruction("Always write in rhymes.")).await;
+    let user = hub.root.account.user();
+    hub.share(Shared::Prompt { row: PromptRow { id: Id::new(), name: "greet".into(), description: "Greets".into(), text: "say Hello $ARGUMENTS".into(), edited_at: 0, edited_by: user } }).await;
+    hub.call(SaveMemory { of: MemoryOf::Principal { name: "folder/project".into() }, title: "Where the tests are".into(), text: "In /tests.".into(), was: None }).await;
+    hub.sign_in(&mut a).await;
+
+    // The session that is open already gets it with its next message.
+    let folders = hub.folders().await;
+    assert_eq!(folders.iter().map(|f| (&*f.folder.path, &*f.folder.name)).collect::<Vec<_>>(), [(&*w.project(), "project")]);
+    until(&mut a, "worker.compose.commands", json!({ "agent": "decode", "folder": w.project(), "session": s }), |v| v.to_string().contains("greet")).await;
+    let (said, _) = say(&mut a, &s, "p2", "/greet you", n).await;
+    assert_eq!(said, "Hello you");
+    let first = system(&model);
+    assert!(first.contains("rhymes") && first.contains("Where the tests are"), "{first}");
+    assert!(tools(&model).iter().any(|t| t.contains("read_memory")), "{:?}", tools(&model));
+
+    // Removed from the list: its sessions go to the archive, and stay there.
+    hub.call(RemoveFolder { id: folders[0].folder.id }).await;
+    until(&mut a, "worker.session.list", json!({}), |v| v == &json!([])).await;
+    assert_eq!(a.call("worker.session.list", json!({ "archived": true })).await.as_array().unwrap().len(), 1);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(hub.call(Start {}).await.folders.is_empty());
+    // A new session there brings it back.
+    session(&mut a, &w).await;
+    hub.folders().await;
+    assert_eq!(a.call("worker.session.list", json!({})).await.as_array().unwrap().len(), 1);
+
+    // Signed out: nothing of it is left.
+    a.call("worker.hub.sign_out", json!({})).await;
+    let s = session(&mut a, &w).await;
+    say(&mut a, &s, "p3", "say Bye", 0).await;
+    assert!(!system(&model).contains("rhymes") && !tools(&model).iter().any(|t| t.contains("memor")));
+    // Its key is not written anywhere where others look.
+    let log = w.log();
+    assert!(!log.contains("tdb_") && !log.contains("Bearer"), "{log}");
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn agents_get_what_is_shared() {
+    what_is_shared_and_the_memory(&[]).await;
+}
+/// The memory is an address on this machine, which is otherwise not allowed there.
+#[tokio::test(flavor = "multi_thread")]
+async fn also_without_commands() {
+    what_is_shared_and_the_memory(&["--no-commands"]).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_memory_is_only_for_agents() {
+    let w = World::started(&[]).await;
+    let address = fs::read_to_string(w.path("data/address")).unwrap();
+    for (key, origin) in [("", ""), ("x.y", ""), (&*w.key(), ""), (&*format!("{}.{}", "s", "0".repeat(64)), "http://evil.example")] {
+        let body = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
+        let origin = if origin.is_empty() { String::new() } else { format!("origin: {origin}\r\n") };
+        let r = format!("POST /mcp HTTP/1.1\r\nhost: {address}\r\ncontent-type: application/json\r\nauthorization: Bearer {key}\r\n{origin}content-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut c = tokio::net::TcpStream::connect(&address).await.unwrap();
+        c.write_all(r.as_bytes()).await.unwrap();
+        let mut reply = String::new();
+        c.read_to_string(&mut reply).await.unwrap();
+        assert!(reply.starts_with("HTTP/1.1 401"), "{key}: {reply}");
+    }
+}
