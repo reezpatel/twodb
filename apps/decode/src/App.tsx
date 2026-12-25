@@ -8,7 +8,8 @@ import { useNavigate } from "react-router";
 import { AccountPage } from "./Account.tsx";
 import { appHost } from "./host.ts";
 import { MachinePage, needs, useMachine } from "./Machine.tsx";
-import { ask, on, type Home, type Sync } from "./native.ts";
+import { ask, on, type Device, type Home, type Sync } from "./native.ts";
+import { useGiven } from "./Given.tsx";
 import { SignIn } from "./SignIn.tsx";
 
 const WHY = { signed_out: "You have signed out.", access_removed: "Your access to this workspace was taken away.", away_too_long: "The server was not reached for 30 days, so the copy on this device was deleted." };
@@ -30,7 +31,7 @@ export function App() {
       return ask<Home[]>("homes", { start });
     },
   });
-  const device = useQuery({ queryKey: ["device"], queryFn: () => ask<string>("device"), staleTime: Infinity });
+  const device = useQuery({ queryKey: ["device"], queryFn: () => ask<Device>("device"), staleTime: Infinity });
   const [chosen, setChosen] = useState(kept.get("workspace"));
   /** Without TwoDB, only with the worker of this machine. */
   const [alone, setAlone] = useState(kept.get("alone") === "yes");
@@ -64,7 +65,10 @@ export function App() {
     kept.set("alone", yes ? "yes" : "");
     setAlone(yes);
   };
-  if (adding || (!here && !alone)) return <SignIn onBack={here || alone ? () => setAdding(false) : undefined} onAlone={here || alone ? undefined : () => stay(true)} />;
+  const { phone } = device.data;
+  // Without TwoDB, a phone has nothing to show.
+  const without = alone && !phone;
+  if (adding || (!here && !without)) return <SignIn onBack={here || without ? () => setAdding(false) : undefined} onAlone={here || without || phone ? undefined : () => stay(true)} />;
   const more = { device: device.data, onAdd: () => setAdding(true) };
   return here ? <InWorkspace key={here.id} home={here} all={homes.data} onChange={choose} {...more} /> : <Screens spaces={[]} {...more} />;
 }
@@ -77,7 +81,7 @@ function Problem({ of, again }: { of: unknown; again: () => void }) {
 }
 
 interface More {
-  device: string;
+  device: Device;
   onAdd: () => void;
 }
 function InWorkspace({ home, all, onChange, ...more }: { home: Home; all: Home[]; onChange: (id: string) => void } & More) {
@@ -121,26 +125,29 @@ function useSync(home: string) {
 }
 
 function Screens({ home, me, spaces, above, sync, device, onAdd }: { home?: Home; me?: Me; spaces: Space[]; above?: React.ReactNode; sync?: Sync } & More) {
-  const machine = useMachine();
+  const machine = useMachine(!device.phone);
+  useGiven(device.phone);
+  useEffect(() => void ask("may_notify").catch(() => {}), []);
   const navigate = useNavigate();
   const s = machine.data?.state;
   // In the list of this workspace it has another id, and must not be there twice.
   const inHub = s?.hub.home && me && s.hub.home.workspace === me.workspace ? s.hub.home.worker : undefined;
   const own = useMemo<WorkerPlace | undefined>(() => (s ? { id: inHub ?? s.info.id, name: s.info.name, commands: s.info.commands } : undefined), [inHub, s?.info.id, s?.info.name, s?.info.commands]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = spaces.map((x) => x.id).join(" ");
-  const host = useMemo(() => appHost(home?.id, key.split(" ").filter(Boolean) as SpaceId[], own, device), [home?.id, key, own, device]);
+  const host = useMemo(() => appHost(home?.id, key.split(" ").filter(Boolean) as SpaceId[], own, device.name), [home?.id, key, own, device.name]);
   const pages: Record<string, SettingsPage> = {
-    machine: { name: "This machine", about: "The worker that belongs to this app", icon: <Laptop />, page: () => <MachinePage home={home} me={me} /> },
+    ...(device.phone ? {} : { machine: { name: "This machine", about: "The worker that belongs to this app", icon: <Laptop />, page: () => <MachinePage home={home} me={me} /> } }),
     account: { name: "Account", about: home ? `${home.user}, ${home.server}` : "Not signed in to TwoDB", icon: <CircleUser />, page: () => <AccountPage home={home} onAdd={onAdd} /> },
   };
   // Until this is known, the worker of this machine would come and go.
-  if (machine.isPending) return null;
+  if (machine.isPending && !device.phone) return null;
   const need = needs(machine.data, me);
   return (
     <Decode
       host={host}
       me={me}
       spaces={spaces}
+      phone={device.phone}
       pages={pages}
       above={
         <Stack gap="sm">

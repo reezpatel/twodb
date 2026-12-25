@@ -26,7 +26,18 @@ export interface Machine {
   /** `null`: none runs. */
   state: { info: { id: string; name: string; version: string; commands: boolean }; hub: { home: { server: string; workspace: string; workspace_name: string; user_name: string; worker: string } | null; problem: string | null }; working: number } | null;
 }
+export interface Device {
+  name: string;
+  /** It has no worker and can have none. */
+  phone: boolean;
+}
+/** From another app, with "Share". */
+export interface Given {
+  text: string;
+  files: { name: string; kind: string; problem: "large" | "unreadable" | null }[];
+}
 interface Events {
+  given: null;
   "signed-in": { home?: string | null; error?: { code: string; message: string } };
   removed: { home: string; why: "signed_out" | "access_removed" | "away_too_long" };
   changed: { home: string; areas: string[] };

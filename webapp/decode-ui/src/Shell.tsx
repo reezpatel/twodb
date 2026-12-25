@@ -3,7 +3,7 @@ import { stateOf } from "@twodb/agent-chat";
 import { changed, codeOf, HostProvider, messageOf, ToastProvider, type AnyHost, type Me, type Space } from "@twodb/app-kit";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, Button, EmptyState, IconButton, Page, Sidebar, Stack, StateDot, Text, useLargeViewport, type SidebarSectionData } from "@twodb/blocks";
-import { Archive, Menu, MessageSquare, Moon, Plus, Settings as Gear, TriangleAlert } from "lucide-react";
+import { Archive, Laptop, Menu, MessageSquare, Moon, Plus, Settings as Gear, TriangleAlert } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router";
 import type { Area, DecodeHost } from "./host.ts";
@@ -11,6 +11,7 @@ import { ArchivePage } from "./Archive.tsx";
 import { inSections, nameOf, SECTIONS } from "./lib/order.ts";
 import { NewSession } from "./NewSession.tsx";
 import { DecodeProvider, sessionPath, useDecode } from "./parts/context.tsx";
+import { giveToDecode, useGiven, wordsOf } from "./parts/given.ts";
 import { useRead } from "./parts/data.ts";
 import { SessionPage } from "./session/SessionPage.tsx";
 import { Settings, type SettingsPage } from "./settings/Settings.tsx";
@@ -22,6 +23,8 @@ export interface DecodeProps {
   spaces: Space[];
   /** Above the menu: choosing the workspace and the spaces. */
   above?: ReactNode;
+  /** It runs on a phone or tablet, which has no worker of its own. */
+  phone?: boolean;
   /** At the end of the menu, such as the way back to the hub. */
   links?: { id: string; label: string; icon: ReactNode; onSelect: () => void }[];
   /** More pages of the settings, by their id, such as those of an app. */
@@ -60,8 +63,25 @@ function WithHub({ host, ...rest }: DecodeProps) {
   );
 }
 
-function Frame({ above, links = [], pages, offline = false }: Omit<DecodeProps, "host"> & { offline?: boolean }) {
-  const { sessions, workers, connecting, shared, spaces } = useDecode();
+/** The first thing that a new user sees. */
+function NoWorker({ phone, far }: { phone: boolean; far: readonly { name: string }[] }) {
+  return (
+    <Page as="div" width="narrow">
+      <Stack gap="lg">
+        <EmptyState icon={<Laptop />} title="Add a machine" description={`Agents work on a computer, not ${phone ? "on this phone" : "in this window"}. A small program there, the worker, keeps them going.`} />
+        {far.length ? <Alert tone="info">{`${far.map((w) => w.name).join(", ")} can only be used on the machine itself, as it is in no private network such as Tailscale or NetBird.`}</Alert> : null}
+        <Stack gap="sm">
+          <Text>1. On a Mac, install the Decode app and choose “Set up”. On Linux, start twodb-worker.</Text>
+          <Text>2. Sign it in. On Linux with: twodb-worker login, followed by the address of your server.</Text>
+          <Text>3. {phone ? "This phone has to be in the same private network as the machine, for example with its VPN app on." : "It appears here by itself."}</Text>
+        </Stack>
+      </Stack>
+    </Page>
+  );
+}
+
+function Frame({ above, links = [], pages, phone = false, offline = false }: Omit<DecodeProps, "host"> & { offline?: boolean }) {
+  const { sessions, workers, others, connecting, shared, spaces } = useDecode();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const large = useLargeViewport();
@@ -113,9 +133,11 @@ function Frame({ above, links = [], pages, offline = false }: Omit<DecodeProps, 
       {shared?.preference.away ? <Badge size="sm" tone="info">Away</Badge> : null}
     </AppShellHeader>
   );
+  const given = useGiven();
   const page = (title: string, inside: ReactNode) => (
     <>
       {header(title)}
+      {given ? <Alert tone="info" layout="banner" action={{ label: "Do not send it", onClick: () => giveToDecode(undefined) }}>{`Choose the session for ${wordsOf(given)}, or start a new one.`}</Alert> : null}
       <Stack as="main" grow fill>{inside}</Stack>
     </>
   );
@@ -144,7 +166,7 @@ function Frame({ above, links = [], pages, offline = false }: Omit<DecodeProps, 
             <Route path="new" element={page("New session", <NewSession />)} />
             <Route path="archive" element={page("Archive", <ArchivePage />)} />
             <Route path="settings/:page?" element={page("Settings", <Settings more={pages} />)} />
-            <Route path="/" element={shown.length ? page("Decode", <EmptyState size="fill" icon={<MessageSquare />} title="Choose a session" action={large ? undefined : <Button onClick={() => setMenu(true)}>Show the sessions</Button>} />) : connecting ? page("Decode", <EmptyState size="fill" title="Connecting…" />) : page("New session", <NewSession />)} />
+            <Route path="/" element={shown.length ? page("Decode", <EmptyState size="fill" icon={<MessageSquare />} title="Choose a session" action={large ? undefined : <Button onClick={() => setMenu(true)}>Show the sessions</Button>} />) : workers.length === 0 ? page("Decode", <NoWorker phone={phone} far={others} />) : connecting ? page("Decode", <EmptyState size="fill" title="Connecting…" />) : page("New session", <NewSession />)} />
             <Route path="*" element={page("Decode", <EmptyState size="fill" title="There is no such page" />)} />
           </Routes>
         </AppShellMain>

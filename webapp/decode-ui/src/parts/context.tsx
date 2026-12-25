@@ -62,6 +62,19 @@ export function DecodeProvider({ host, me, spaces, shared, children }: Pick<Deco
     kept.current = new Map();
   }, []);
 
+  // A phone ends connections soon after the app was left, and says so late. So look at once, and do not wait for the next try.
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible") for (const w of kept.current.values()) w.look();
+    };
+    document.addEventListener("visibilitychange", look);
+    window.addEventListener("online", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("online", look);
+    };
+  }, []);
+
   const states = useStates(workers ?? NO_WORKERS);
   const connecting = !workers || states.some((s) => s.link === "connecting");
   const sessions = useMemo(() => (workers ?? NO_WORKERS).flatMap((w, i) => [...(states[i]?.sessions.values() ?? [])].map((session) => ({ worker: w.place.id, session, gone: states[i]!.link !== "open" }))), [workers, states]);

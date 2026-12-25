@@ -293,7 +293,7 @@ export function fakeHost(workers: FakeWorker[]): DecodeHost & { told: string[]; 
   return {
     hub: fakeHub(),
     own: workers.slice(1).map((w) => w.place),
-    reaches: (w) => w.id === workers[0]!.place.id,
+    reaches: (w) => w.id === workers[0]?.place.id,
     connect: async (id) => workers.find((w) => w.place.id === id)!.connect(),
     openPage: (a) => void pages.push(a),
     // Another origin than the page, as it has to be.

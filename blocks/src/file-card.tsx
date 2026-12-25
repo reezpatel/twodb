@@ -53,20 +53,24 @@ export function FileCard({ name, kind, size, progress, error, picture, onOpen, a
 
 export interface FilePickerProps {
   onFiles: (files: File[]) => void;
+  /** Takes a picture with the camera of the phone. Elsewhere pictures are chosen. */
+  camera?: boolean;
   /** The button that opens it. */
   children: (open: () => void) => React.ReactNode;
 }
 /** Lets the user choose files. */
-export function FilePicker({ onFiles, children }: FilePickerProps) {
+export function FilePicker({ onFiles, camera = false, children }: FilePickerProps) {
   const input = React.useRef<HTMLInputElement>(null);
   return (
     <>
       <input
         ref={input}
         type="file"
-        multiple
+        multiple={!camera}
+        accept={camera ? "image/*" : undefined}
+        capture={camera ? "environment" : undefined}
         hidden
-        aria-label="Files"
+        aria-label={camera ? "Picture" : "Files"}
         onChange={(e) => {
           const files = [...(e.target.files ?? [])];
           e.target.value = ""; // so the same file can be chosen again

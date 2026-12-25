@@ -1,11 +1,12 @@
-import { Chat, stateOf, type AppAction } from "@twodb/agent-chat";
+import { addToDraft, Chat, stateOf, type AppAction } from "@twodb/agent-chat";
 import type { SessionInfo } from "@twodb/agent-chat/api";
 import { AskDialog, TextDialog, useToasts } from "@twodb/app-kit";
 import {
   AppShellHeader, Badge, Button, ButtonGroup, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, EmptyState, IconButton, Spacer, SplitView, Stack, StateDot, Text, useLargeViewport,
 } from "@twodb/blocks";
 import { Archive, ArrowLeft, Bell, CodeXml, Ellipsis, GitCompare, History, NotebookPen, Pencil, ScanSearch, SquareTerminal, Trash2, Unplug } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { giveToDecode, useGiven } from "../parts/given.ts";
 import { useNavigate, useParams } from "react-router";
 import { nameOf, shortPath } from "../lib/order.ts";
 import type { Worker } from "../lib/worker.ts";
@@ -89,6 +90,15 @@ function Of({ worker, id, part, menu }: { worker: Worker; id: string; part?: str
     ],
     [navigate, worker, id, commands],
   );
+  const given = useGiven();
+  // Only what was there when the user came here. A session that was open already was not chosen for it.
+  const [came] = useState(given);
+  const takes = !!given && given === came && !!session && !session.parent && state.link === "open";
+  useEffect(() => {
+    if (!takes || !given) return;
+    giveToDecode(undefined);
+    addToDraft(id, host, given);
+  }, [takes, given, id, host]);
   if (!session) return state.link === "open" ? <Missing menu={menu} title="This session does not exist any more" /> : <Missing menu={menu} title={state.link === "lost" ? "The worker cannot be reached" : "Connecting…"} action={state.link === "lost" ? <Button onClick={worker.again}>Try again</Button> : undefined} />;
 
   const children = childrenOf(sessions, worker.place.id, id);

@@ -1,10 +1,17 @@
 //! Where keys are kept.
 use decode_client::Secrets;
 use std::{path::Path, sync::Arc};
+use tauri::{AppHandle, Runtime};
+#[cfg_attr(target_os = "android", allow(unused_imports))]
 use twodb_contract::{Error, Result};
 
+#[cfg(target_os = "android")]
+pub fn of_this_system<R: Runtime>(app: &AppHandle<R>, _: &Path) -> Result<Arc<dyn Secrets>> {
+    Ok(Arc::new(crate::phone::Keystore::new(app)))
+}
+
 #[cfg(target_os = "macos")]
-pub fn of_this_system(_: &Path) -> Result<Arc<dyn Secrets>> {
+pub fn of_this_system<R: Runtime>(_: &AppHandle<R>, _: &Path) -> Result<Arc<dyn Secrets>> {
     Ok(Arc::new(Keychain))
 }
 #[cfg(target_os = "macos")]
@@ -39,7 +46,7 @@ mod keychain {
 
 /// For working on the app on Linux: files that only this user can read.
 #[cfg(target_os = "linux")]
-pub fn of_this_system(folder: &Path) -> Result<Arc<dyn Secrets>> {
+pub fn of_this_system<R: Runtime>(_: &AppHandle<R>, folder: &Path) -> Result<Arc<dyn Secrets>> {
     use std::os::unix::fs::DirBuilderExt;
     let folder = folder.join("secrets");
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&folder).map_err(Error::internal)?;

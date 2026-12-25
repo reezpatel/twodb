@@ -6,6 +6,7 @@ const phone = width < 500;
 await browser(
   async ({ size, dark, run, until, see, gone, press, type, key, choose, open, at, picture, cdp }) => {
     await size(width, phone ? 800 : 900);
+    if (phone) await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
     const write = async (text) => {
       await run(`document.querySelector("[data-slot=composer] textarea").focus()`);
       await cdp("Input.insertText", { text });
@@ -28,6 +29,7 @@ await browser(
     await press("Repair the sum");
     await at("/s/w1/talk");
     await see("It is repaired, and all tests pass.");
+    assert.equal(await run(`!!document.querySelector("input[capture=environment][accept='image/*']")`), phone);
     assert(!(await run(`!!document.querySelector("[role=log] img")`)), "text of an agent is no HTML");
     await see("Read 2 files, searched 1 time");
     await see("The model was asked again");
@@ -139,6 +141,41 @@ await browser(
     await until("the focus", `document.activeElement.classList.contains("xterm-helper-textarea")`);
     await cdp("Input.insertText", { text: "ls" });
     await until("the typed text", `divine.asked.some((a) => a.method === "worker.run.write" && a.params.text === "ls") && document.querySelector(".xterm-rows").textContent.includes("ls")`);
+    // The keys that the keyboard of a phone does not have.
+    assert.equal(await run(`!!document.querySelector("[role=toolbar][aria-label=Keys]")`), phone);
+    if (phone) {
+      const wrote = (text) => until(`${JSON.stringify(text)} written`, `divine.asked.filter((a) => a.method === "worker.run.write").at(-1).params.text === ${JSON.stringify(text)}`);
+      await press("Escape");
+      await wrote("\x1b");
+      await press("Up");
+      await wrote("\x1b[A");
+      await press("Ctrl");
+      await cdp("Input.insertText", { text: "c" });
+      await wrote("\x03");
+      await cdp("Input.insertText", { text: "c" });
+      await wrote("c");
+      assert(await run(`document.activeElement.classList.contains("xterm-helper-textarea")`), "the keyboard would close");
+      // As the keyboard of a phone does it, also when the page is busy and the letter comes late. Then a word that is put together.
+      const typed = () => run(`divine.asked.filter((a) => a.method === "worker.run.write").map((a) => a.params.text).join("")`);
+      const start = (await typed()).length;
+      await run(`(async () => {
+        const f = document.activeElement;
+        const put = (inputType, data, value) => (f.dispatchEvent(new InputEvent("beforeinput", { data, inputType, bubbles: true, composed: true })), (f.value = value), f.dispatchEvent(new InputEvent("input", { data, inputType, bubbles: true, composed: true })));
+        const key = () => f.dispatchEvent(new KeyboardEvent("keydown", { key: "Unidentified", keyCode: 229, bubbles: true }));
+        f.value = "";
+        for (const [i, c] of [..."it is"].entries()) { key(); if (i % 2) await new Promise((ok) => setTimeout(ok, 5)); put("insertText", c, f.value + c); }
+        put("insertText", " so", f.value + " so");
+        key(); put("deleteContentBackward", null, f.value.slice(0, -1));
+        put("insertReplacementText", "his", "his is s");
+      })()`);
+      const wanted = "it is so\x7f" + "\x7f".repeat(7) + "his is s";
+      await until("what was typed", `divine.asked.filter((a) => a.method === "worker.run.write").map((a) => a.params.text).join("").slice(${start}).length >= ${wanted.length}`);
+      assert.equal((await typed()).slice(start), wanted);
+      await cdp("Input.imeSetComposition", { text: "ni", selectionStart: 2, selectionEnd: 2 });
+      await cdp("Input.insertText", { text: "你" });
+      await until("the word", `divine.asked.filter((a) => a.method === "worker.run.write").at(-1).params.text.endsWith("你")`);
+      assert.equal((await typed()).slice(start), wanted + "你");
+    }
     await picture(p("terminal"));
     await open("/s/w1/talk/editor");
     await until("the editor", `document.querySelector("iframe")?.src.includes("%2Fhome%2Fme%2Ftwodb") && !document.querySelector("[aria-busy=true] iframe")`);
@@ -244,6 +281,30 @@ await browser(
     await press("Start");
     await until("the new session", `location.pathname.startsWith("/s/w2/")`);
     if (!phone) assert(!(await run(`!!document.querySelector("[aria-label='Terminal and jobs']")`)));
+
+    // What another app gave waits for a session, and is then written there once.
+    await open("/s/w1/talk");
+    await see("It is repaired, and all tests pass.");
+    await run(`giveToDecode({ text: "Not for this one", files: [] })`);
+    await new Promise((ok) => setTimeout(ok, 300));
+    assert.equal(await run(`document.querySelector("[data-slot=composer] textarea").value`), "");
+    await open("/");
+    await see("Choose a session");
+    await run(`giveToDecode({ text: "Look at this", files: [new File(["x"], "photo.jpg", { type: "image/jpeg" })] })`);
+    await see("Choose the session for a text and photo.jpg, or start a new one.");
+    await picture(p("given"));
+    await menu();
+    await press("Repair the sum");
+    await at("/s/w1/talk");
+    await until("the text", `document.querySelector("[data-slot=composer] textarea").value.includes("Look at this")`);
+    await see("photo.jpg");
+    await gone("Choose the session for");
+
+    // Without a worker.
+    await open("/?none");
+    await see("Add a machine");
+    await see("not on this phone");
+    await picture(p("no-worker"));
 
     // At night.
     await dark(true);

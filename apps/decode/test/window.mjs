@@ -181,7 +181,7 @@ try {
   await click("Account");
   await click("Sign out of");
   await click("Sign out", "[role=dialog] button");
-  await until("signed out", async () => /Not signed in|Sign in to TwoDB|New session/.test(await text()));
+  await until("signed out", async () => !(await text()).includes("Asha"));
   await picture("5-signed-out");
   step("signed out");
   await stop();

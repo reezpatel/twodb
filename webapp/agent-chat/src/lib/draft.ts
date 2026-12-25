@@ -43,6 +43,12 @@ export function watchDrafts(f: () => void) {
 /** Whether something was written that is only on this page. */
 export const hasDraft = () => [...drafts.values()].some((d) => d.text.trim() || d.files.length);
 
+/** Adds text and files from elsewhere to what is written there. */
+export function addToDraft(chat: string, host: Pick<ChatHost, "upload">, more: { text: string; files: readonly File[] }) {
+  if (more.text) changeDraft(chat, (d) => ({ text: d.text.trim() ? `${d.text.trimEnd()}\n${more.text}` : more.text }));
+  addFiles(chat, host, more.files);
+}
+
 /** The worker takes at most this much. */
 const LARGEST = 20_000_000;
 /** Sends them at once, so the message does not have to wait for them. */

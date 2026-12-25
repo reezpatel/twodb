@@ -1,6 +1,6 @@
 import { codeOf, messageOf, newId } from "@twodb/app-kit/lib";
-import { Alert, Button, Composer, FileCard, FilePicker, IconButton, Select, Stack, Text, type ComposerOffer } from "@twodb/blocks";
-import { ArrowUp, File, Folder, GitCompare, MessageSquareText, Paperclip, Pencil, Square, SquareSlash, X } from "lucide-react";
+import { Alert, Button, Composer, FileCard, FilePicker, IconButton, Select, Stack, Text, useTouch, type ComposerOffer } from "@twodb/blocks";
+import { ArrowUp, Camera, File, Folder, GitCompare, MessageSquareText, Paperclip, Pencil, Square, SquareSlash, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CommandInfo, Found } from "./api/worker.ts";
 import { addFiles, changeDraft, commandOf, DIFF, draftOf, filter, mentionOf, offers, partsOf, typing, writtenOf, type AppAction, type ChatHost, type ChatInfo, type Draft, type NewFile } from "./lib/index.ts";
@@ -85,6 +85,7 @@ export function Write({ chat, host, draft, actions, offline, onStop }: WriteProp
   }
   const hint = all.find((o) => o.hint && text === `/${o.name} `)?.hint ?? undefined;
 
+  const touch = useTouch();
   const add = (chosen: globalThis.File[]) => addFiles(id, host, chosen);
   const drop = (file: NewFile) => changeDraft(id, (d) => ({ files: d.files.filter((f) => f.id !== file.id) }));
 
@@ -206,6 +207,15 @@ export function Write({ chat, host, draft, actions, offline, onStop }: WriteProp
                 {(open) => (
                   <IconButton label="Add files" size="lg" onClick={open}>
                     <Paperclip />
+                  </IconButton>
+                )}
+              </FilePicker>
+            ) : null}
+            {host.upload && touch ? (
+              <FilePicker camera onFiles={add}>
+                {(open) => (
+                  <IconButton label="Take a picture" size="lg" onClick={open}>
+                    <Camera />
                   </IconButton>
                 )}
               </FilePicker>

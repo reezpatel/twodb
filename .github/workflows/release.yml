@@ -1,6 +1,7 @@
 name: Release
 
-# Push vX.Y.Z to test everything and publish ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z.
+# Push vX.Y.Z to test everything and publish ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z,
+# and the Decode app for Android, decode-X.Y.Z.apk, beside the release.
 # Never publish it as ghcr.io/<owner>/twodb: the old server pulls that by itself.
 
 on:
@@ -62,3 +63,55 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  android:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      # The same versions as in apps/decode/src-tauri/gen/android.
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;30.0.16248370"
+      - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android && rustup default stable
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        working-directory: apps/decode
+        run: |
+          export NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
+          pnpm tauri android build --apk --target aarch64 --config "{\"version\":\"${GITHUB_REF_NAME#v}\"}"
+      - name: Sign and publish
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$key"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          out="decode-${GITHUB_REF_NAME#v}.apk"
+          "$tools/zipalign" -P 16 -f 4 apps/decode/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk "$out"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD "$out"
+          "$tools/apksigner" verify "$out"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes ""
+          gh release upload "$GITHUB_REF_NAME" "$out" --clobber

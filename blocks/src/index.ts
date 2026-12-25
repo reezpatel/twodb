@@ -71,6 +71,7 @@ export * from "./timeline";
 export * from "./toaster";
 export * from "./token-input";
 export * from "./use-large-viewport";
+export * from "./use-touch";
 export * from "./use-long-press";
 export * from "./virtual-list";
 export * from "./voice";

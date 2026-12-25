@@ -97,7 +97,7 @@ async fn serve(data: &Path, remote: Remote, end: impl Future<Output = ()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let s = wire::Settings {
-        data: data.into(), name: Some("Mac".into()), key: wire::key(data).unwrap(), origins: vec![], root: None, holder: "none".into(), editor: Some(built("odd-editor").to_str().unwrap().into()), decode: built("decode-acp"), sessions, address, remote,
+        data: data.into(), name: Some("Mac".into()), key: wire::key(data).unwrap(), origins: vec![], root: None, holder: built("twodb-holder"), editor: Some(built("odd-editor").to_str().unwrap().into()), decode: built("decode-acp"), sessions, address, remote,
     };
     let w = Worker::open(s).await.unwrap();
     fs::write(data.join("address"), address.to_string()).unwrap();
@@ -411,4 +411,49 @@ async fn in_a_window() {
     assert_eq!(fs::metadata(&secrets).unwrap().permissions().mode() & 0o77, 0);
     // It has signed out.
     assert_eq!(fs::read_dir(&secrets).unwrap().flatten().map(|f| f.file_name()).collect::<Vec<_>>(), Vec::<std::ffi::OsString>::new());
+}
+
+/// The app on a phone or emulator that `adb` reaches: `ADB=<program> SERIAL=<device>`. It must be installed, as a debug build.
+/// **It deletes what the app and Chrome have there.**
+#[tokio::test(flavor = "multi_thread")]
+async fn on_a_phone() {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+    if std::env::var("ADB").is_err() || std::env::var("SERIAL").is_err() {
+        return eprintln!("skipped: ADB or SERIAL is not set");
+    }
+    let hub = Hub::start().await;
+    let (data, project) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let odd = json!({ "id": "odd", "name": "Odd", "command": built("odd-agent"), "env": { "ODD_DATA": data.path(), "ODD": "load embed image" } });
+    fs::write(data.path().join("none.json"), json!({ "agents": [odd] }).to_string()).unwrap();
+    let mut m = Some(Machine::start(data.path(), Some("127.0.0.1:0")).await);
+    let other = hub.app().await;
+    let id = m.as_ref().unwrap().own.sign_in(other.d.workspace()).await.unwrap().hub.home.unwrap().worker;
+    let address = loop {
+        other.d.workspace().sync_now().await.unwrap();
+        if let Some(a) = other.call(Start {}).await.workers.into_iter().find(|w| w.id.to_string() == id).and_then(|w| w.address) {
+            break a;
+        }
+        sleep(Duration::from_millis(100)).await;
+    };
+    let code = hub.server.identity().new_recovery_codes(&hub.root.account).await.unwrap().remove(0);
+    let folder = project.path().canonicalize().unwrap();
+    m.as_ref().unwrap().own.connect("Test").await.unwrap().0.ask(api::AddFolder { path: folder.to_str().unwrap().into(), name: None }).await.unwrap();
+    let mut node = tokio::process::Command::new("node")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../apps/decode/test/android.mjs"))
+        .env("SERVER", &hub.url).env("WORKER", &address).env("CODE", code)
+        .stdout(std::process::Stdio::piped()).stdin(std::process::Stdio::piped()).kill_on_drop(true).spawn().unwrap();
+    let mut lines = BufReader::new(node.stdout.take().unwrap()).lines();
+    let mut to = node.stdin.take().unwrap();
+    while let Some(l) = timeout(Duration::from_secs(180), lines.next_line()).await.expect("the script hangs").unwrap() {
+        println!("{l}");
+        match l.split(' ').collect::<Vec<_>>()[..] {
+            ["do", "worker", "off"] => m.take().unwrap().ends().await,
+            ["do", "worker", "on"] => m = Some(Machine::start(data.path(), Some(&address)).await),
+            ["do", "write", name] => fs::write(data.path().join(name), "").unwrap(),
+            _ => continue,
+        }
+        tokio::io::AsyncWriteExt::write_all(&mut to, b"done\n").await.unwrap();
+    }
+    assert!(node.wait().await.unwrap().success());
+    m.take().unwrap().ends().await;
 }

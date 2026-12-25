@@ -112,6 +112,53 @@ test("a worker that goes away and comes back", async () => {
   assert.equal(now, before, "after the end it does not connect again");
 });
 
+test("a connection that died without a word", async () => {
+  let lines = 0;
+  let dead = false;
+  const w = new Worker({ id: "w", name: "divine", commands: true }, {
+    openPage() {},
+    async connect() {
+      lines++;
+      return fake((m, say) => {
+        if (dead) return;
+        if (m.method === "worker.info") say({ id: m.id, result: { id: "w", name: "divine" } });
+        else if (m.method === "worker.session.watch") say({ method: "kernel.piece", params: { id: m.id, piece: { kind: "all", sessions: [] } } });
+      }).line;
+    },
+  }, [2], 20);
+  w.start();
+  await wait();
+  w.look();
+  await wait(40);
+  assert.equal(lines, 1, "one that works is kept");
+  dead = true;
+  w.look();
+  w.look();
+  setTimeout(() => (dead = false), 5);
+  await wait(60);
+  assert.equal(lines, 2);
+  assert.equal(w.now().link, "open");
+  w.end();
+});
+test("coming back does not wait for the next try", async () => {
+  let up = false;
+  const w = new Worker({ id: "w", name: "divine", commands: true }, {
+    openPage() {},
+    async connect() {
+      if (!up) throw new HostError("offline", "No.");
+      return fake((m, say) => (m.method === "worker.info" ? say({ id: m.id, result: { id: "w" } }) : say({ method: "kernel.piece", params: { id: m.id, piece: { kind: "all", sessions: [] } } }))).line;
+    },
+  }, [60_000]);
+  w.start();
+  await wait();
+  assert.equal(w.now().link, "lost");
+  up = true;
+  w.look();
+  await wait();
+  assert.equal(w.now().link, "open");
+  w.end();
+});
+
 test("the order of the list", () => {
   const p = (s: SessionInfo, gone = false) => ({ worker: "w", session: s, gone });
   const all = [

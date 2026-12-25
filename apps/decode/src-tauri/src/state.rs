@@ -43,7 +43,7 @@ pub fn sync_of(home: HomeId, s: &twodb_client::State) -> Sync {
 impl App {
     pub async fn open<R: Runtime>(app: &AppHandle<R>) -> Result<App> {
         let folder = app.path().app_local_data_dir().map_err(Error::internal)?;
-        let secrets = secrets::of_this_system(&folder)?;
+        let secrets = secrets::of_this_system(app, &folder)?;
         let client = Client::open(settings(Settings::new(folder.join("data"), secrets.clone(), LINK))).await?;
         let (links, mut come) = tokio::sync::mpsc::unbounded_channel::<String>();
         spawn({

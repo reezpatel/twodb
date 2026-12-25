@@ -2,9 +2,9 @@
 use crate::state::{App, Sync, lock, signed_in, sync_of};
 use decode_client::Own;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::time::Duration;
-use tauri::{AppHandle, State, async_runtime::spawn, ipc::Channel};
+use tauri::{AppHandle, Emitter, State, async_runtime::spawn, ipc::Channel};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use twodb_client::HomeId;
@@ -39,10 +39,19 @@ pub async fn homes(app: AppHandle, state: State<'_, App>, start: bool) -> Result
     }
     Ok(all)
 }
-#[tauri::command]
-pub fn device() -> String {
-    name()
+#[derive(Serialize)]
+pub struct Device {
+    name: String,
+    /// It has no worker and can have none.
+    phone: bool,
 }
+#[tauri::command]
+pub fn device() -> Device {
+    Device { name: name(), phone: cfg!(mobile) }
+}
+#[cfg(target_os = "android")]
+use crate::phone::name;
+#[cfg(not(target_os = "android"))]
 fn name() -> String {
     let host = std::process::Command::new("hostname").output().ok().and_then(|o| String::from_utf8(o.stdout).ok()).unwrap_or_default();
     let host = host.trim().split('.').next().unwrap_or_default().to_string();
@@ -78,9 +87,11 @@ pub async fn sign_in_with_code(app: AppHandle, state: State<'_, App>, server: St
 }
 /// `workspace.unsent` if something would be lost.
 #[tauri::command]
-pub async fn sign_out(state: State<'_, App>, home: HomeId, lose_unsent: bool) -> Result<()> {
+pub async fn sign_out(app: AppHandle, state: State<'_, App>, home: HomeId, lose_unsent: bool) -> Result<()> {
     state.client.sign_out(home, lose_unsent).await?;
     state.forget(home);
+    // `next_removed` only tells what the user did not do.
+    let _ = app.emit("removed", json!({ "home": home, "why": "signed_out" }));
     Ok(())
 }
 
@@ -151,6 +162,32 @@ pub fn open_page(app: AppHandle, address: String) -> Result<()> {
 #[tauri::command]
 pub fn notify(app: AppHandle, title: String, text: String) -> Result<()> {
     app.notification().builder().title(title).body(text).show().map_err(Error::internal)
+}
+/// The system asks the user, if it was not decided yet.
+#[tauri::command]
+pub async fn may_notify(app: AppHandle) -> Result<()> {
+    use tauri::plugin::PermissionState::{Prompt, PromptWithRationale};
+    let n = app.notification();
+    if matches!(n.permission_state(), Ok(Prompt | PromptWithRationale)) {
+        n.request_permission().map_err(Error::internal)?;
+    }
+    Ok(())
+}
+/// What another app gave with "Share".
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn given(app: AppHandle) -> Result<Option<crate::phone::Given>> {
+    phone(&app).take()
+}
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn given_file(app: AppHandle, n: usize) -> Result<tauri::ipc::Response> {
+    phone(&app).file(n).map(tauri::ipc::Response::new)
+}
+#[cfg(target_os = "android")]
+fn phone(app: &AppHandle) -> std::sync::Arc<crate::phone::Phone<tauri::Wry>> {
+    use tauri::Manager;
+    app.state::<std::sync::Arc<crate::phone::Phone<tauri::Wry>>>().inner().clone()
 }
 /// The number beside the icon.
 #[tauri::command]

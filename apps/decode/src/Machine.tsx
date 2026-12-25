@@ -4,7 +4,7 @@ import { Alert, Button, FormDialog, PageHeader, Stack, Text } from "@twodb/block
 import { useState } from "react";
 import { ask, type Home, type Machine } from "./native.ts";
 
-export const useMachine = () => useQuery({ queryKey: ["machine"], queryFn: () => ask<Machine>("machine"), refetchInterval: 15_000 });
+export const useMachine = (on = true) => useQuery({ enabled: on, queryKey: ["machine"], queryFn: () => ask<Machine>("machine"), refetchInterval: 15_000 });
 
 /** What the user should do about the worker of this machine. */
 export function needs(m: Machine | undefined, me: Me | undefined): { text: string; action: string } | undefined {

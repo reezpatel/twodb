@@ -29,13 +29,17 @@ export class Worker {
   private stop: AbortController | undefined;
   private wire: Wire | undefined;
   private tries = 0;
+  private looking = false;
+  private readonly patience: number;
   private asked = false;
   /** Those who wait until there is a connection. */
   private waiting = new Set<(w: Wire) => void>();
   private skip: (() => void) | undefined;
   private chats = new Map<string, ChatHost>();
 
-  constructor(place: WorkerPlace, host: Pick<DecodeHost, "connect" | "openPage">, pauses = PAUSES) {
+  /** `patience`: how long the answer may take after the app was away. */
+  constructor(place: WorkerPlace, host: Pick<DecodeHost, "connect" | "openPage">, pauses = PAUSES, patience = 4_000) {
+    this.patience = patience;
     this.place = place;
     this.host = host;
     this.pauses = pauses;
@@ -61,6 +65,26 @@ export class Worker {
     this.wire?.close();
     this.wire = undefined;
   }
+  /** The connection may have died without a word, such as while a phone slept. Nothing is asked if it still works. */
+  look = () => {
+    const w = this.wire;
+    if (!w) {
+      this.tries = 0;
+      return void this.skip?.();
+    }
+    if (this.looking) return;
+    this.looking = true;
+    const late = setTimeout(() => {
+      this.tries = 0;
+      w.close();
+    }, this.patience);
+    w.call("worker.info", {})
+      .catch(() => {})
+      .finally(() => {
+        this.looking = false;
+        clearTimeout(late);
+      });
+  };
   /** Tries at once. */
   again = () => {
     this.tries = 0;
