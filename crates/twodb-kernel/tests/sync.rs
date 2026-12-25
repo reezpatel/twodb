@@ -418,3 +418,49 @@ async fn checks_and_followers_work_alone() {
     asha.sync().await;
     assert_eq!(asha.get("SELECT text FROM parts__notice"), "touched");
 }
+
+#[tokio::test]
+async fn a_key_with_limits() {
+    let t = start().await;
+    let work = t.space("Work").await;
+    let mut asha = t.device::<Contract>("asha").await;
+    let one = task("one");
+    asha.insert(&one, &[work]);
+    let log = LogRow { id: Id::new(), at: 2_000_000_000_000 };
+    asha.insert(&log, &[]);
+    asha.sync().await;
+
+    // Another plugin only: nothing of this one arrives.
+    let mut other = t.device::<Contract>("asha").await;
+    other.limit(&["notes"], &["tasks__task"]);
+    other.sync().await;
+    assert_eq!(other.get("SELECT count(*) FROM tasks__task"), "0");
+    other.insert(&task("lost"), &[work]);
+    other.sync().await;
+
+    let mut bot = t.device::<Contract>("asha").await;
+    bot.limit(&["tasks"], &["tasks__log"]);
+    bot.sync().await;
+    assert_eq!(bot.get("SELECT title FROM tasks__task"), "one");
+    // Each kind of change to a table that it only reads, also to one that no plugin code looks at.
+    let step = StepRow { task_id: one.id, name: "a".into() };
+    bot.insert(&step, &[]);
+    bot.insert(&task("new"), &[work]);
+    bot.run("UPDATE tasks__task SET title = 'changed' WHERE title = 'one'");
+    let r = bot.sync().await;
+    // The space of the new row is refused because there is no such row.
+    assert_eq!((r.refused.len(), codes(&r).iter().filter(|c| **c == "key.limited").count()), (4, 3), "{r:?}");
+    bot.run("DELETE FROM tasks__task__space");
+    assert_eq!(codes(&bot.sync().await), ["key.limited"]);
+    bot.run("DELETE FROM tasks__task");
+    assert_eq!(codes(&bot.sync().await), ["key.limited"]);
+    // What it may change.
+    bot.insert(&LogRow { id: Id::new(), at: 2_000_000_000_001 }, &[]);
+    assert_eq!(codes(&bot.sync().await), [""; 0]);
+
+    asha.sync().await;
+    assert_eq!(asha.get("SELECT group_concat(title) FROM tasks__task"), "one");
+    assert_eq!(asha.get("SELECT count(*) FROM tasks__step"), "0");
+    assert_eq!(asha.get("SELECT count(*) FROM tasks__log"), "2");
+    assert_eq!(bot.get("SELECT title FROM tasks__task"), "one");
+}

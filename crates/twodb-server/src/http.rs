@@ -1,6 +1,7 @@
 //! `/api/rpc`, `/api/ws` and `/api/sync`.
 use crate::{
     Server, limits,
+    methods::may_call,
     rpc::{Request, Who, piece, reply},
 };
 use axum::{
@@ -28,6 +29,8 @@ use tokio::{
 };
 use tokio_stream::wrappers::ReceiverStream;
 use twodb_contract::{Error, Result};
+use twodb_identity::KeyKind;
+use twodb_kernel::SyncLimits;
 use twodb_sdk::HttpRequest;
 
 const LARGEST: usize = 1024 * 1024;
@@ -177,8 +180,11 @@ async fn sync(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr
         Ok(a) => a,
         Err(e) => return refuse(StatusCode::UNAUTHORIZED, e),
     };
+    let limits = access.limits().filter(|_| matches!(access.kind(), KeyKind::Device(_)));
+    let limits = limits.map(|l| SyncLimits { reads: l.reads.clone(), changes: l.changes.clone() });
     let user = match access.person() {
         Ok(user) => user,
+        Err(_) if limits.is_some() => access.user(),
         Err(e) => return refuse(StatusCode::FORBIDDEN, e),
     };
     if let Err(wait) = s.0.call_limit.take(key, 1) {
@@ -187,7 +193,11 @@ async fn sync(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr
     let Ok(body) = axum::body::to_bytes(body, LARGEST_SYNC).await else {
         return refuse(StatusCode::PAYLOAD_TOO_LARGE, Error::new("sync.too_large", "This is too much for one sync."));
     };
-    match s.0.kernel.sync(user, access.workspace(), body.to_vec()).await {
+    let done = match limits {
+        None => s.0.kernel.sync(user, access.workspace(), body.to_vec()).await,
+        Some(l) => s.0.kernel.sync_limited(access.key(), user, access.workspace(), body.to_vec(), l).await,
+    };
+    match done {
         Ok(reply) => ([(header::CONTENT_TYPE, "application/octet-stream")], reply).into_response(),
         Err(e) => refuse(if e.code == "internal" { StatusCode::INTERNAL_SERVER_ERROR } else { StatusCode::BAD_REQUEST }, e),
     }
@@ -228,6 +238,9 @@ async fn plugin(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAd
         Ok(found) => found,
         Err(e) => return fail(if e.code == "internal" { StatusCode::INTERNAL_SERVER_ERROR } else { StatusCode::UNAUTHORIZED }, e),
     };
+    if let Err(e) = may_call(&access, &plugin) {
+        return fail(StatusCode::FORBIDDEN, e);
+    }
     if let Err(wait) = s.0.call_limit.take(key, 1) {
         return fail(StatusCode::TOO_MANY_REQUESTS, too_many(wait));
     }

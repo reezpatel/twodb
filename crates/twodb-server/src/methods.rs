@@ -18,6 +18,16 @@ type Answer = Box<dyn for<'a> Fn(Server, From<'a>, Value) -> BoxFuture<'a, Resul
 #[derive(Default)]
 pub(crate) struct Methods(HashMap<&'static str, Answer>);
 
+/// What every key can do, also one with limits.
+const ALWAYS: &[&str] = &["kernel.me", "kernel.members", "kernel.plugins", "kernel.spaces", "kernel.sign_out"];
+/// `method` can also be the id of a plugin, for its addresses.
+pub(crate) fn may_call(by: &id::Access, method: &str) -> Result<()> {
+    match by.limits() {
+        Some(l) if !l.can_call(method) => Err(Error::new("key.limited", "This key cannot do this.")),
+        _ => Ok(()),
+    }
+}
+
 fn days(n: u32) -> Duration {
     Duration::from_secs(n as u64 * 24 * 3600)
 }
@@ -39,6 +49,9 @@ impl Methods {
         self.add::<M>(Box::new(move |s, from, params| {
             Box::pin(async move {
                 let by = s.access(from.who, from.workspace).await?;
+                if !ALWAYS.contains(&M::NAME) {
+                    may_call(&by, M::NAME)?;
+                }
                 answer::<M>(f(s, by, twodb_sdk::runtime::read_params(params)?)).await
             })
         }));

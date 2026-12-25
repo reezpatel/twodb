@@ -15,6 +15,33 @@ const USED_EVERY: i64 = 5 * MINUTE;
 
 pub type DeviceId = Id<Device>;
 
+/// What a key may do at most, for a program that others could take it from. It then does not count as a person, so
+/// methods with `interactive_only` refuse it, and it cannot change who has access.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Limits {
+    /// Plugins whose methods and addresses it can call, or single methods, e.g. `example.create`.
+    #[serde(default)]
+    pub calls: Vec<String>,
+    /// Plugins whose synced tables it can read.
+    #[serde(default)]
+    pub reads: Vec<String>,
+    /// Full names of those of these tables that it can change by a sync, e.g. `example__item`.
+    #[serde(default)]
+    pub changes: Vec<String>,
+}
+impl Limits {
+    pub fn can_call(&self, method: &str) -> bool {
+        let plugin = method.split('.').next().unwrap_or_default();
+        self.calls.iter().any(|c| c == method || c == plugin)
+    }
+    fn check(&self) -> Result<()> {
+        let all = || [&self.calls, &self.reads, &self.changes].into_iter().flatten();
+        let fine = |n: &String| (1..=100).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b));
+        if all().count() <= 50 && all().all(fine) { Ok(()) } else { Err(Error::new("key.wrong_limits", "These limits are not possible.")) }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyKind {
     /// For scripts.
@@ -32,10 +59,11 @@ pub struct Access {
     kind: KeyKind,
     user: UserId,
     workspace: WorkspaceId,
+    limits: Option<Limits>,
 }
 impl Access {
     pub(crate) fn in_browser(user: UserId, workspace: WorkspaceId) -> Self {
-        Access { key: Id::new(), kind: KeyKind::Browser, user, workspace }
+        Access { key: Id::new(), kind: KeyKind::Browser, user, workspace, limits: None }
     }
     pub fn key(&self) -> ApiKeyId {
         self.key
@@ -49,9 +77,13 @@ impl Access {
     pub fn workspace(&self) -> WorkspaceId {
         self.workspace
     }
+    pub fn limits(&self) -> Option<&Limits> {
+        self.limits.as_ref()
+    }
     /// Only for people; a script may not change who has access.
     pub fn person(&self) -> Result<UserId> {
         match self.kind {
+            _ if self.limits.is_some() => Err(Error::new("interactive_only", "This key is limited and cannot do this.")),
             KeyKind::Device(_) | KeyKind::Browser => Ok(self.user),
             KeyKind::Api => Err(Error::new("interactive_only", "An API key cannot do this.")),
         }
@@ -96,13 +128,15 @@ pub(crate) struct Draft {
     pub device: Option<DeviceId>,
     pub name: String,
     pub expires: Option<i64>,
+    pub limits: Option<Limits>,
 }
 pub(crate) fn insert(c: &rusqlite::Connection, now: i64, d: &Draft) -> Result<NewKey> {
     by_member(c, d.user, d.workspace)?;
     let (id, secret) = (ApiKeyId::new(), secret::long());
-    let q = "INSERT INTO key(id, hash, user, workspace, device, name, created, expires) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)";
+    let q = "INSERT INTO key(id, hash, user, workspace, device, name, created, expires, limits) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)";
     let device = d.device.map(|x| x.to_string());
-    run(c, q, params![id.to_string(), secret::hash(&secret), d.user.to_string(), d.workspace.to_string(), device, d.name, now, d.expires])?;
+    let limits = d.limits.as_ref().map(|l| l.check().and_then(|_| serde_json::to_string(l).map_err(Error::internal))).transpose()?;
+    run(c, q, params![id.to_string(), secret::hash(&secret), d.user.to_string(), d.workspace.to_string(), device, d.name, now, d.expires, limits])?;
     audit(c, now, Some(d.user), "key.created", id)?;
     Ok(NewKey { id, device: d.device, workspace: d.workspace, key: format!("tdb_{id}_{secret}") })
 }
@@ -115,11 +149,11 @@ impl Identity {
         let (key, secret) = key.strip_prefix("tdb_").and_then(|k| k.split_once('_')).ok_or_else(unknown)?;
         let (key, hash) = (key.parse::<ApiKeyId>().map_err(|_| unknown())?, secret::hash(secret));
         self.tx(move |c, now| {
-            let q = "SELECT hash, user, workspace, device, expires, used, revoked FROM key WHERE id = ?1";
-            type Found = (Vec<u8>, UserId, WorkspaceId, Option<String>, Option<i64>, Option<i64>, Option<i64>);
-            let read = |r: &rusqlite::Row| Ok((r.get(0)?, id(r, 1)?, id(r, 2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?));
+            let q = "SELECT hash, user, workspace, device, expires, used, revoked, limits FROM key WHERE id = ?1";
+            type Found = (Vec<u8>, UserId, WorkspaceId, Option<String>, Option<i64>, Option<i64>, Option<i64>, Option<String>);
+            let read = |r: &rusqlite::Row| Ok((r.get(0)?, id(r, 1)?, id(r, 2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?));
             let found: Option<Found> = one(c, q, [key.to_string()], read)?;
-            let (stored, user, workspace, device, expires, used, revoked) = found.ok_or_else(unknown)?;
+            let (stored, user, workspace, device, expires, used, revoked, limits) = found.ok_or_else(unknown)?;
             // First, so that nobody learns anything from an id alone.
             if !secret::same(&stored, &hash) {
                 return Err(unknown());
@@ -135,7 +169,9 @@ impl Identity {
                 run(c, "UPDATE key SET used = ?2 WHERE id = ?1", (key.to_string(), now))?;
             }
             let kind = device.map(|d| d.parse().map(KeyKind::Device)).transpose().map_err(Error::internal)?.unwrap_or(KeyKind::Api);
-            Ok(Access { key, kind, user, workspace })
+            // If it cannot be read, the key must not become an unlimited one.
+            let limits = limits.map(|l| serde_json::from_str(&l)).transpose().map_err(Error::internal)?;
+            Ok(Access { key, kind, user, workspace, limits })
         })
         .await
     }
@@ -145,7 +181,7 @@ impl Identity {
         let (user, workspace, name) = (by.person()?, by.workspace, clean_name(name));
         self.tx(move |c, now| {
             let expires = valid.map(|v| now.saturating_add(v.as_millis().min(i64::MAX as u128) as i64));
-            insert(c, now, &Draft { user, workspace, device: None, name, expires })
+            insert(c, now, &Draft { user, workspace, device: None, name, expires, limits: None })
         })
         .await
     }
@@ -202,7 +238,7 @@ impl Identity {
             for workspace in workspaces {
                 let old = "UPDATE key SET revoked = ?4 WHERE device = ?1 AND user = ?2 AND workspace = ?3 AND revoked IS NULL";
                 run(c, old, params![device.map(|d| d.to_string()), user.to_string(), workspace.to_string(), now])?;
-                keys.push(insert(c, now, &Draft { user, workspace, device, name: name.clone(), expires: None })?);
+                keys.push(insert(c, now, &Draft { user, workspace, device, name: name.clone(), expires: None, limits: None })?);
             }
             Ok(keys)
         })

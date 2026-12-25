@@ -75,7 +75,7 @@ impl TestKernel {
         self.kernel.workspaces().set_user_name(user(name), name);
         self.workspace.add_member(user(OWNER), user(name)).await.expect("a member");
         let device = Device::open(rusqlite::Connection::open_in_memory().expect("a database"), app_schema(&[(version, tables)])).expect("the tables fit");
-        TestDevice { test: self, user: user(name), device }
+        TestDevice { test: self, user: user(name), device, limits: None }
     }
 
     /// Calls as an app does: through JSON, and only public methods. The user becomes a member.
@@ -98,8 +98,14 @@ pub struct TestDevice<'a> {
     test: &'a TestKernel,
     user: UserId,
     device: Device,
+    limits: Option<twodb_kernel::SyncLimits>,
 }
 impl TestDevice<'_> {
+    /// From now on it syncs with a key that has limits.
+    pub fn limit(&mut self, reads: &[&str], changes: &[&str]) {
+        let all = |l: &[&str]| l.iter().map(|s| s.to_string()).collect();
+        self.limits = Some(twodb_kernel::SyncLimits { reads: all(reads), changes: all(changes) });
+    }
     /// Changes tables with SQL, as an app does while it is offline.
     pub fn run(&self, sql: &str) {
         self.device.conn().execute_batch(sql).unwrap_or_else(|e| panic!("{sql}: {e}"));
@@ -146,7 +152,10 @@ impl TestDevice<'_> {
         let mut all = Report::default();
         loop {
             let request = self.device.request().map_err(Error::internal)?;
-            let reply = self.test.kernel.sync(self.user, self.test.workspace.id(), request).await?;
+            let reply = match &self.limits {
+                None => self.test.kernel.sync(self.user, self.test.workspace.id(), request).await?,
+                Some(l) => self.test.kernel.sync_limited(Id::new(), self.user, self.test.workspace.id(), request, l.clone()).await?,
+            };
             match self.device.receive(&reply).map_err(Error::internal)? {
                 Outcome::Done(r) => {
                     all.add(r);

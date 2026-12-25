@@ -694,3 +694,46 @@ async fn plugins_hear_of_new_members_and_know_names() {
     let _i = Identity::open(w.clone(), "true".parse().unwrap()).await.unwrap();
     assert_eq!(w.user_name(ben.account.user()).as_deref(), Some("Benjamin"), "also after a restart");
 }
+
+#[tokio::test]
+async fn keys_with_limits() {
+    let (folder, i, root) = server("true").await;
+    let by = access(&i, &root, root.open).await;
+    let wanted = Limits { calls: vec!["decode".into(), "tworouter.models.list".into()], reads: vec!["decode".into()], changes: vec!["decode__memory".into()] };
+    let new = i.start_limited_pairing("Worker", Some(wanted.clone()));
+    i.approve_pairing(&by, &new.code).await.unwrap();
+    let key = i.finish_pairing(&new.secret).await.unwrap().unwrap().key;
+    let worker = i.check_key(&key).await.unwrap();
+    assert_eq!(worker.limits(), Some(&wanted));
+    assert!(matches!(worker.kind(), KeyKind::Device(_)));
+    for (method, can) in [("decode.x", true), ("decode", true), ("decoder.x", false), ("tworouter.models.list", true), ("tworouter.models", false), ("tworouter", false), ("", false)] {
+        assert_eq!(wanted.can_call(method), can, "{method}");
+    }
+    // It lets nobody in.
+    refused(worker.person(), "interactive_only");
+    refused(i.create_api_key(&worker, "x", None).await, "interactive_only");
+    refused(i.invite(&worker, None).await, "interactive_only");
+    refused(i.approve_pairing(&worker, &i.start_pairing("y").code).await, "interactive_only");
+
+    let wrong = i.start_limited_pairing("x", Some(Limits { calls: vec!["a'b".into()], ..Limits::default() }));
+    i.approve_pairing(&by, &wrong.code).await.unwrap();
+    refused(i.finish_pairing(&wrong.secret).await, "key.wrong_limits");
+
+    // Limits that cannot be read do not become none.
+    let c = rusqlite::Connection::open(folder.path().join("server.sqlite")).unwrap();
+    c.execute("UPDATE key SET limits = '{\"calls\": [], \"new\": 1}' WHERE limits IS NOT NULL", []).unwrap();
+    refused(i.check_key(&key).await, "internal");
+}
+
+/// A file from before there were limits.
+#[tokio::test]
+async fn an_older_file() {
+    let (folder, i, root) = server("true").await;
+    let key = i.add_device(&root.account, None, "Phone", &[root.open]).await.unwrap().remove(0).key;
+    drop(i);
+    let c = rusqlite::Connection::open(folder.path().join("server.sqlite")).unwrap();
+    c.execute_batch("ALTER TABLE key DROP COLUMN limits").unwrap();
+    let workspaces = Workspaces::open(folder.path(), Tables::default(), Keys::default()).unwrap();
+    let i = Identity::open(workspaces, "true".parse().unwrap()).await.unwrap();
+    assert_eq!(i.check_key(&key).await.unwrap().limits(), None);
+}

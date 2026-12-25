@@ -42,7 +42,7 @@ A plugin that keeps files needs a file storage (`TWODB_S3_..`); without one, the
 | `/engage/..`, `/tacktick/..` | Websites of plugins ([Engage](../../webapp/engage/README.md), [Tacktick](../../webapp/tacktick/README.md)), with page rules of their own. 404 while the plugin is missing or switched off. The list is in `src/sites.rs` |
 | `POST /api/rpc` | One call, or up to 50 in a list |
 | `/api/ws` | The same calls over one connection |
-| `POST /api/sync` | Offline tables: one request of `db_sync::Device`, packed. Needs the key of a device; API keys give `interactive_only` |
+| `POST /api/sync` | Offline tables: one request of `db_sync::Device`, packed. Needs the key of a device; API keys give `interactive_only`. One with limits gets only the plugins it reads, and other changes are refused with `key.limited` |
 | `/api/x/<plugin>/..` | What a plugin offers to programs that expect a certain API, with a key as for calls |
 | `/api/auth/..` | [Signing in](../twodb-signin/README.md) |
 | `/api/health` | 200 if the databases can be read |

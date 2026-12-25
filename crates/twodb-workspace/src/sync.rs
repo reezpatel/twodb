@@ -9,6 +9,15 @@ use twodb_contract::{Error, Result, TableInfo, UserId, Value};
 /// Trying at every sync would make the device download the tables again each time.
 const FAILED_PAUSE: Duration = Duration::from_secs(10 * 60);
 
+/// For a device that must not see or change everything its user may.
+#[derive(Debug, Clone, Default)]
+pub struct SyncLimits {
+    /// Plugins whose tables it gets. The others wait.
+    pub reads: Vec<String>,
+    /// Full names of the tables whose rows it can change.
+    pub changes: Vec<String>,
+}
+
 /// The plugins, as far as they follow changes of their tables.
 pub trait Follow: Send + 'static {
     /// Whether the plugin wants to know about this table.
@@ -26,6 +35,9 @@ impl Workspace {
     /// The reply to one request of `db_sync::Device`. The tables of plugins that are switched off
     /// wait. So do those of a plugin whose code fails, so that everything else still syncs.
     pub async fn sync(&self, user: UserId, request: Vec<u8>, follow: impl Follow) -> Result<Vec<u8>> {
+        self.sync_limited(user, request, follow, None).await
+    }
+    pub async fn sync_limited(&self, user: UserId, request: Vec<u8>, follow: impl Follow, limits: Option<SyncLimits>) -> Result<Vec<u8>> {
         if self.all.is_disabled(user) {
             return Err(not_found());
         }
@@ -35,9 +47,9 @@ impl Workspace {
                 return Err(not_found());
             }
             let tables = &all.0.tables.tables;
-            let mut hook = Rules { tables: HashMap::new(), follow, created: vec![], unlinked: vec![], failed: None };
+            let mut hook = Rules { tables: HashMap::new(), follow, created: vec![], unlinked: vec![], failed: None, limits };
             for t in tables.iter().filter(|t| t.sync) {
-                if t.spaces || hook.follow.wants(t) {
+                if t.spaces || hook.limits.is_some() || hook.follow.wants(t) {
                     hook.tables.insert(t.full_name(), (*t, false));
                 }
                 if t.spaces {
@@ -45,6 +57,9 @@ impl Workspace {
                 }
             }
             let mut paused: BTreeSet<String> = all.0.off.read().unwrap_or_else(|e| e.into_inner()).clone();
+            if let Some(l) = &hook.limits {
+                paused.extend(tables.iter().map(|t| t.plugin).filter(|p| *p != "kernel" && !l.reads.iter().any(|r| r == p)).map(String::from));
+            }
             let mut failing = crate::files::lock(&slot.failing);
             failing.retain(|_, when| when.elapsed() < FAILED_PAUSE);
             paused.extend(failing.keys().filter(|k| k.0 == user).map(|k| k.1.clone()));
@@ -109,6 +124,7 @@ struct Rules<F> {
     /// Rows that were taken out of a space.
     unlinked: Vec<(Key, String)>,
     failed: Option<&'static str>,
+    limits: Option<SyncLimits>,
 }
 
 fn row(t: &TableInfo, v: &Values) -> Vec<Value> {
@@ -162,6 +178,12 @@ impl<F: Follow> Hook for Rules<F> {
         self.tables.contains_key(table)
     }
     fn check(&mut self, db: &Connection, e: &Edit) -> Result<(), Stop> {
+        // The spaces of a row belong to its table.
+        if let Some(l) = &self.limits
+            && !l.changes.contains(&self.tables[e.table].0.full_name())
+        {
+            return Err(Stop::Refuse { code: "key.limited".into(), message: "This key cannot change this.".into() });
+        }
         self.run(db, e, F::check)
     }
     fn changed(&mut self, db: &Connection, e: &Edit) -> Result<(), Stop> {

@@ -13,5 +13,5 @@ pub const RECORDER: &str = "(test)";
 pub use push::Pushed;
 pub use registry::{Builder, ContractDescription, StartError};
 pub use twodb_sdk::runtime::{FileLimits, Storage};
-pub use twodb_workspace::{MasterKey, PushAddress};
+pub use twodb_workspace::{MasterKey, PushAddress, sync::SyncLimits};
 pub use router::{FileOf, Kernel, OutsideCall, PluginStatus, SignedIn};

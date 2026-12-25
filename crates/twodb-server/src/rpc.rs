@@ -1,5 +1,5 @@
 //! JSON-RPC 2.0, the same over HTTP and WebSocket.
-use crate::{Server, methods::From};
+use crate::{Server, methods::{From, may_call}};
 use serde_json::{Map, Value, json};
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -138,6 +138,7 @@ impl Server {
             }
             None => {
                 let (mut signed_in, access) = self.sign(who, r.workspace, r.session.as_deref()).await?;
+                may_call(&access, &r.method)?;
                 // The browser has just signed in, see above. Everywhere else it is an ordinary user.
                 if matches!(who, Who::Browser(_)) && self.0.for_admins.contains(&*r.method) && self.0.identity.user(access.user()).await?.super_admin {
                     signed_in = SignedIn::SuperAdmin(access.user());
@@ -155,6 +156,7 @@ impl Server {
     }
     pub(crate) async fn stream(&self, who: &Who, r: Request, to: mpsc::Sender<Value>) -> Result<()> {
         let (signed_in, access) = self.sign(who, r.workspace, r.session.as_deref()).await?;
+        may_call(&access, &r.method)?;
         let call = OutsideCall { signed_in, workspace: access.workspace(), spaces: r.spaces, method: &r.method, params: r.params };
         self.0.kernel.stream_from_outside(call, to).await
     }
@@ -164,6 +166,8 @@ impl Server {
         let access = self.access(who, workspace).await?;
         let user = access.user();
         let signed_in = match (access.kind(), session) {
+            // One with limits is for a program, even if it belongs to a device.
+            _ if access.limits().is_some() => SignedIn::ApiKey { key: access.key(), user },
             (KeyKind::Api, _) => SignedIn::ApiKey { key: access.key(), user },
             (KeyKind::Device(_), None) | (KeyKind::Browser, _) => SignedIn::User(user),
             (KeyKind::Device(_), Some(token)) => {

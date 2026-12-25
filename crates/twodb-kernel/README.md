@@ -31,10 +31,11 @@ The kernel refuses to start, and lists everything that is wrong, if
 | `call_from_outside` | Apps, scripts, API keys | Public methods | Always |
 | `stream_from_outside` | The same | Public methods with `stream` | Always |
 | `sync` | Apps, for their offline tables | Synced tables | Always |
+| `sync_limited` | Programs with a key that has limits | Synced tables of the plugins in the limits; changes only those named there | Always |
 | `cx.call` in a plugin | Other plugins | All methods of plugins in `requires` | That of the caller |
 | `call_inside` | The server's own work | All methods | Optional |
 
-**The program must check the sign-in before `call_from_outside`, `stream_from_outside` and `sync`.** The kernel trusts the user it is given.
+**The program must check the sign-in before `call_from_outside`, `stream_from_outside`, `sync` and `sync_limited`.** The kernel trusts the user it is given.
 
 ## What each call gets
 

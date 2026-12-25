@@ -50,6 +50,7 @@ A **home** is one workspace of one user on one server. An app can have several.
 |---|---|
 | Sign in with the browser | `start_sign_in`, `finish_sign_in`. It goes on if the system ends the app in between |
 | Sign in without one | `start_pairing` shows a code; `finish_pairing` every few seconds |
+| The same, with a key that can do less | `start_limited_pairing`, for programs that others could take the key from |
 | List and open | `homes`, `workspace` |
 | Sign out | `sign_out(id, false)`. If something was not sent, it gives `workspace.unsent` and does nothing: ask the user, then `sign_out(id, true)` |
 | Learn that a copy was deleted | `next_removed`. It says why, and what had not been sent. Remembered over a restart |

@@ -369,6 +369,11 @@ impl Client {
 
     /// Without a browser. Then call [`finish_pairing`](Self::finish_pairing) every few seconds.
     pub async fn start_pairing(&self, server: &str, name: &str) -> Result<Pairing> {
+        self.start_limited_pairing(server, name, Json::Null).await
+    }
+    /// For a program that others could take the key from. `limits` as in `twodb_identity::Limits`:
+    /// `{"calls": ["shop"], "reads": ["shop"], "changes": ["shop__item"]}`.
+    pub async fn start_limited_pairing(&self, server: &str, name: &str, limits: Json) -> Result<Pairing> {
         #[derive(Deserialize)]
         struct New {
             code: String,
@@ -376,7 +381,7 @@ impl Client {
             expires: i64,
         }
         let server = clean_address(server)?;
-        let new: New = self.0.http.auth(&server, "pair", json!({ "name": name })).await?;
+        let new: New = self.0.http.auth(&server, "pair", json!({ "name": name, "limits": limits })).await?;
         Ok(Pairing { code: new.code, expires: new.expires, server, secret: new.secret, got: AsyncMutex::default() })
     }
     /// `None` until somebody has allowed it. `pairing.invalid` when it is too late.

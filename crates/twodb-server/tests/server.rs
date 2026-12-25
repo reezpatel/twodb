@@ -717,3 +717,35 @@ async fn the_websites_of_plugins() {
     assert!(r.headers()["content-type"].to_str().unwrap().starts_with("text/javascript") && r.headers()["cache-control"].to_str().unwrap().contains("immutable"));
     assert_eq!(get(&url, "/tacktick/assets/missing.js").await.status(), 404);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_with_limits() {
+    let s = start(&[]).await;
+    let i = s.server.identity();
+    let get = async |calls: &[&str]| {
+        let r = json!({ "name": "Worker", "limits": { "calls": calls } });
+        let r = reqwest::Client::new().post(format!("{}/api/auth/pair", s.url)).body(r.to_string()).header("content-type", "application/json").send().await.unwrap();
+        let new: Value = serde_json::from_str(&r.text().await.unwrap()).unwrap();
+        s.call(&s.key, "kernel.pairing.approve", json!({ "code": new["code"] })).await.unwrap();
+        i.finish_pairing(new["secret"].as_str().unwrap()).await.unwrap().unwrap().key
+    };
+    let (one, whole) = (get(&["example.slow"]).await, get(&["example"]).await);
+    let limited = || Err("key.limited".to_string());
+    for key in [&one, &whole] {
+        assert_eq!(s.call(key, "example.slow", json!({ "ms": 0 })).await, Ok(json!(0)));
+        s.call(key, "kernel.me", Value::Null).await.unwrap();
+        for (method, p) in [("kernel.space.create", json!({ "name": "x" })), ("kernel.api_key.create", json!({ "name": "x" })), ("kernel.pairing.approve", json!({ "code": "x" }))] {
+            assert_eq!(s.call(key, method, p).await, limited(), "{method}");
+        }
+        // It is no person, even if the user owns the workspace, and also not with a session.
+        assert_ne!(s.call(key, "example.owner", Value::Null).await, Ok(Value::Null));
+        let r = json!({ "jsonrpc": "2.0", "id": 1, "method": "example.admin", "session": i.start_session(&s.root.account) });
+        assert!(s.rpc(key, r).await.is_err());
+    }
+    assert_eq!(s.call(&one, "example.stopped", Value::Null).await, limited());
+    assert_eq!(s.call(&whole, "example.owner", Value::Null).await, Err("interactive_only".into()));
+    let http = async |key: &str| reqwest::Client::new().get(format!("{}/api/x/example/a", s.url)).header("x-api-key", key).send().await.unwrap().status().as_u16();
+    assert_eq!((http(&one).await, http(&whole).await), (403, 201));
+    let mut ws = Ws::open(&s, &one).await;
+    assert_eq!(ws.call("example.stopped", Value::Null).await, limited());
+}

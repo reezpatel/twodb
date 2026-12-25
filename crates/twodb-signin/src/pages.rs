@@ -402,8 +402,16 @@ async fn token(State(page): Page, body: Result<Json<Redeem>, JsonRejection>) -> 
     }))))
 }
 
-async fn pair(State(page): Page, body: Result<Json<Name>, JsonRejection>) -> Reply {
-    let new = page.identity.start_pairing(&body?.0.name);
+#[derive(Deserialize)]
+struct NewDevice {
+    #[serde(default)]
+    name: String,
+    /// What its key may do at most.
+    limits: Option<twodb_identity::Limits>,
+}
+async fn pair(State(page): Page, body: Result<Json<NewDevice>, JsonRejection>) -> Reply {
+    let Json(d) = body?;
+    let new = page.identity.start_limited_pairing(&d.name, d.limits);
     reply(json!({ "code": new.code, "secret": new.secret, "expires": new.expires }))
 }
 #[derive(Deserialize)]

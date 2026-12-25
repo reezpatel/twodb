@@ -47,6 +47,7 @@ A stolen key opens one workspace. It cannot add a login or reach another workspa
 | API key | A script | `create_api_key`, which needs a device key |
 
 - Both can do what their user can do in that workspace. An API key cannot invite, remove members or make keys (`interactive_only`).
+- **A key with limits** is for a program that others could take the key from. `start_limited_pairing` makes one: which plugins or methods it `calls`, whose synced tables it `reads`, and which of these tables it `changes`. It does not count as a person, so it cannot do what is `interactive_only`, even if its user owns the workspace.
 - A key stops working when its user leaves or is removed, or the workspace is deleted.
 
 | Error of `check_key` | What the app should do |

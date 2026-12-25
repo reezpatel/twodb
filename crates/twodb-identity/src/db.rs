@@ -32,7 +32,7 @@ const TABLES: &str = "
       PRIMARY KEY(user, workspace)) STRICT, WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS member_workspace ON member(workspace);
     CREATE TABLE IF NOT EXISTS key(id TEXT PRIMARY KEY, hash BLOB NOT NULL, user TEXT NOT NULL REFERENCES user, workspace TEXT NOT NULL,
-      device TEXT, name TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER, used INTEGER, revoked INTEGER) STRICT, WITHOUT ROWID;
+      device TEXT, name TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER, used INTEGER, revoked INTEGER, limits TEXT) STRICT, WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS key_user ON key(user, workspace);
     CREATE INDEX IF NOT EXISTS key_workspace ON key(workspace);
     CREATE TABLE IF NOT EXISTS invite(id TEXT PRIMARY KEY, hash BLOB NOT NULL UNIQUE, workspace TEXT NOT NULL, by TEXT NOT NULL REFERENCES user,
@@ -105,6 +105,15 @@ pub(crate) fn open_file(folder: &Path) -> rusqlite::Result<Connection> {
     c.busy_timeout(Duration::from_secs(10))?;
     c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;")?;
     c.execute_batch(TABLES)?;
+    // Files from before there were limits. Another process may do the same at this moment.
+    let old = |c: &Connection| c.query_row("SELECT count(*) = 0 FROM pragma_table_info('key') WHERE name = 'limits'", [], |r| r.get::<_, bool>(0));
+    if old(&c)? {
+        let tx = Transaction::new_unchecked(&c, TransactionBehavior::Immediate)?;
+        if old(&tx)? {
+            tx.execute_batch("ALTER TABLE key ADD COLUMN limits TEXT")?;
+        }
+        tx.commit()?;
+    }
     Ok(c)
 }
 

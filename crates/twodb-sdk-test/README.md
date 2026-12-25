@@ -38,7 +38,7 @@ let report = phone.sync().await;                      // `report.refused` has wh
 let items: Vec<ItemRow> = phone.all();
 ```
 
-`t.device_with("asha", "0.1.0", &[..])` is an app of another version.
+`t.device_with("asha", "0.1.0", &[..])` is an app of another version. `phone.limit(&["example"], &["example__item"])` makes it sync with a key that has limits.
 
 - `start` fails the test if the plugins do not fit together. Add every plugin that is required.
 - Users become members and spaces are created when a test first names them. `user("asha")` and `t.space("work").await` give their ids.

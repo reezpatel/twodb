@@ -11,7 +11,7 @@ use twodb_sdk::{
 };
 use crate::work::{JobEntry, Running, WorkerEntry};
 use twodb_sdk::runtime::Connection;
-use twodb_workspace::{Workspaces, sync::Follow, jobs::{EVENT, JOB, NewJob, RETRY}};
+use twodb_workspace::{Workspaces, sync::{Follow, SyncLimits}, jobs::{EVENT, JOB, NewJob, RETRY}};
 
 /// Plugins that call each other in a circle are stopped here.
 const MAX_DEPTH: u32 = 32;
@@ -248,10 +248,17 @@ impl Kernel {
     /// Answers an app that keeps synced tables: one request of `db_sync::Device`. The sign-in must be
     /// checked before.
     pub async fn sync(&self, user: UserId, workspace: WorkspaceId, request: Vec<u8>) -> Result<Vec<u8>, Error> {
+        self.sync_as(Principal::User(user), Origin::Person, user, workspace, request, None).await
+    }
+    /// For a key with limits, which does not count as a person.
+    pub async fn sync_limited(&self, key: ApiKeyId, user: UserId, workspace: WorkspaceId, request: Vec<u8>, limits: SyncLimits) -> Result<Vec<u8>, Error> {
+        self.sync_as(Principal::ApiKey { key, user }, Origin::Other, user, workspace, request, Some(limits)).await
+    }
+    async fn sync_as(&self, by: Principal, origin: Origin, user: UserId, workspace: WorkspaceId, request: Vec<u8>, limits: Option<SyncLimits>) -> Result<Vec<u8>, Error> {
         let scope = Scope { workspace, user: Some(user), spaces: vec![], trace: Id::new() };
         let trace = scope.trace;
-        let context = Context { origin: Origin::Person, ..self.context(Principal::User(user), scope) };
-        let reply = self.workspaces.get(workspace)?.sync(user, request, Plugins { kernel: self.clone(), context }).await;
+        let context = Context { origin, ..self.context(by, scope) };
+        let reply = self.workspaces.get(workspace)?.sync_limited(user, request, Plugins { kernel: self.clone(), context }, limits).await;
         reply.map_err(|e| {
             if let Some(detail) = &e.detail {
                 tracing::error!(%trace, %workspace, code = %e.code, detail, "sync failed");

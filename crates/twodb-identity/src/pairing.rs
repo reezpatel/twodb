@@ -4,7 +4,7 @@ use crate::{
     NewKey,
     db::{MINUTE, lock},
     invites::by_member,
-    keys::{Draft, insert},
+    keys::{Draft, Limits, insert},
     people::clean_name,
     secret,
 };
@@ -21,6 +21,7 @@ pub(crate) struct Pair {
     name: String,
     expires: i64,
     approved: Option<(UserId, WorkspaceId)>,
+    limits: Option<Limits>,
 }
 
 pub struct NewPairing {
@@ -39,13 +40,17 @@ fn unknown() -> Error {
 impl Identity {
     /// Called by the new device. `name` is what the person sees before allowing it.
     pub fn start_pairing(&self, name: &str) -> NewPairing {
+        self.start_limited_pairing(name, None)
+    }
+    /// For a device that wants a key with limits. It asks for them itself, as it can only get less that way.
+    pub fn start_limited_pairing(&self, name: &str, limits: Option<Limits>) -> NewPairing {
         let new = NewPairing { code: secret::short_code(), secret: secret::long(), expires: self.now() + VALID };
         let mut pairs = lock(&self.0.pairs);
         pairs.retain(|p| p.expires > self.now());
         if pairs.len() >= MOST {
             pairs.remove(0);
         }
-        pairs.push(Pair { code: secret::read_code(&new.code), secret: secret::hash(&new.secret), name: clean_name(name), expires: new.expires, approved: None });
+        pairs.push(Pair { code: secret::read_code(&new.code), secret: secret::hash(&new.secret), name: clean_name(name), expires: new.expires, approved: None, limits });
         new
     }
 
@@ -70,12 +75,13 @@ impl Identity {
     /// Called by the new device every few seconds. `None` while nobody has allowed it.
     pub async fn finish_pairing(&self, secret: &str) -> Result<Option<NewKey>> {
         let (hash, now) = (secret::hash(secret), self.now());
-        let (name, (user, workspace)) = {
+        let (name, limits, (user, workspace)) = {
             let mut pairs = lock(&self.0.pairs);
             let i = pairs.iter().position(|p| secret::same(&p.secret, &hash) && p.expires > now).ok_or_else(unknown)?;
             let Some(to) = pairs[i].approved else { return Ok(None) };
-            (pairs.remove(i).name, to)
+            let p = pairs.remove(i);
+            (p.name, p.limits, to)
         };
-        self.tx(move |c, now| insert(c, now, &Draft { user, workspace, device: Some(Id::new()), name, expires: None })).await.map(Some)
+        self.tx(move |c, now| insert(c, now, &Draft { user, workspace, device: Some(Id::new()), name, expires: None, limits })).await.map(Some)
     }
 }
