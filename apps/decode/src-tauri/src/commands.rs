@@ -110,6 +110,26 @@ pub async fn connect(app: AppHandle, state: State<'_, App>, line: String, home: 
     state.lines.add(line, c, tell);
     Ok(())
 }
+/// As `connect`. Gives an address on this device for the editor of this worker.
+#[tauri::command]
+pub async fn editor(app: AppHandle, state: State<'_, App>, home: Option<HomeId>, worker: Option<String>, folder: String) -> Result<String> {
+    let mut all = state.editors.lock().await;
+    let at = (home, worker.clone());
+    if !all.contains_key(&at) {
+        let new = match home.zip(worker) {
+            Some((home, worker)) => {
+                let worker = worker.parse().map_err(|_| Error::new("not_found", "There is no such worker."))?;
+                state.home(&app, home).await?.editor(worker, &name()).await?
+            }
+            None => Own::usual().ok_or_else(|| Error::new("worker.unreachable", "There is no home folder."))?.editor(&name()).await?,
+        };
+        all.insert(at.clone(), new);
+    }
+    match all.get(&at) {
+        Some(e) => e.open(&folder).await,
+        None => Err(Error::internal("no editor")),
+    }
+}
 #[tauri::command]
 pub async fn send(state: State<'_, App>, line: String, messages: Vec<String>) -> Result<()> {
     state.lines.send(&line, messages).await;

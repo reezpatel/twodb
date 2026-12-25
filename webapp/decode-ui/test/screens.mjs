@@ -140,6 +140,12 @@ await browser(
     await cdp("Input.insertText", { text: "ls" });
     await until("the typed text", `divine.asked.some((a) => a.method === "worker.run.write" && a.params.text === "ls") && document.querySelector(".xterm-rows").textContent.includes("ls")`);
     await picture(p("terminal"));
+    await open("/s/w1/talk/editor");
+    await until("the editor", `document.querySelector("iframe")?.src.includes("%2Fhome%2Fme%2Ftwodb") && !document.querySelector("[aria-busy=true] iframe")`);
+    assert(await run(`(() => { const f = document.querySelector("iframe").getBoundingClientRect(); return f.width > 300 && f.height > 300; })()`), "it has no room");
+    await picture(p("editor"));
+    await press("In the browser");
+    await until("the page", `host.pages.at(-1)?.startsWith("data:text/html")`);
     await open("/s/w1/talk/notes");
     await until("the notes", `!!document.querySelector("textarea[aria-label=Notes]:not([disabled])")`);
     await run(`document.querySelector("textarea[aria-label=Notes]").focus()`);

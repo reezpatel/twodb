@@ -12,7 +12,7 @@
   "app": {
     "windows": [{ "label": "main", "title": "Decode", "width": 1280, "height": 860, "minWidth": 380, "minHeight": 500, "backgroundThrottling": "disabled" }],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; frame-src http://127.0.0.1:*; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'",
       "dangerousDisableAssetCspModification": ["style-src"]
     }
   },

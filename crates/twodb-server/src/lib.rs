@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 pub mod api;
+mod editors;
 mod http;
 mod hub;
 mod limits;
@@ -43,6 +44,7 @@ struct Inner {
     address_limit: limits::Limit<IpAddr>,
     sign_in_limit: limits::Limit<IpAddr>,
     workers: workers::Workers,
+    editors: Option<editors::Editors>,
     stop: watch::Receiver<bool>,
     stopper: watch::Sender<bool>,
 }
@@ -70,6 +72,7 @@ impl Server {
         if let Some(old) = s.old_master_key {
             kernel = kernel.old_master_key(old);
         }
+        let editors = s.editor_url.map(|e| editors::Editors::new(&e, &s.public_url)).transpose().map_err(one)?;
         let site_policy = sites::policy(s.s3.as_ref().map(|c| c.public_endpoint.as_deref().unwrap_or(&c.endpoint)));
         if let Some(config) = s.s3 {
             let files = S3::new(config).map_err(|e| one(detail(e)))?;
@@ -107,6 +110,7 @@ impl Server {
             address_limit: limits::Limit::new(100.0, 1000.0),
             sign_in_limit: limits::Limit::new(2.0, 100.0),
             workers: Default::default(),
+            editors,
             stop,
             stopper,
         })))

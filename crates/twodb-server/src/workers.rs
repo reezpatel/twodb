@@ -37,8 +37,8 @@ impl Default for Workers {
 
 #[derive(Deserialize)]
 pub(crate) struct Wanted {
-    workspace: WorkspaceId,
-    worker: Id<WorkerRow>,
+    pub workspace: WorkspaceId,
+    pub worker: Id<WorkerRow>,
 }
 
 pub(crate) async fn ws(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, Query(q): Query<Wanted>, ws: WebSocketUpgrade) -> Response {
@@ -57,10 +57,10 @@ pub(crate) async fn ws(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<S
 }
 
 /// The hub, on behalf of the user in this browser.
-struct Hub {
-    s: Server,
-    who: Who,
-    q: Wanted,
+pub(crate) struct Hub {
+    pub s: Server,
+    pub who: Who,
+    pub q: Wanted,
 }
 impl Hub {
     async fn call<M: Method>(&self, q: M) -> Result<M::Output>
@@ -94,7 +94,8 @@ impl Tickets for Hub {
     }
 }
 
-async fn open(hub: Arc<Hub>) -> Result<worker_client::Connection> {
+/// Only if it is a worker of this user, and it is them.
+pub(crate) async fn place_of(hub: &Hub) -> Result<Place> {
     let all: Overview = hub.call(Start {}).await?;
     let w = all.workers.into_iter().find(|w| w.id == hub.q.worker).ok_or_else(|| Error::new("not_found", "This worker is not in the list any more."))?;
     // Only after it is clear that there is something to connect to.
@@ -102,8 +103,11 @@ async fn open(hub: Arc<Hub>) -> Result<worker_client::Connection> {
     let (Some(address), Some(fingerprint)) = (w.address, w.fingerprint) else {
         return Err(Error::new("worker.unreachable", "This worker can only be reached from its own machine."));
     };
-    let visitor = Visitor { tickets: hub, key: None, keep: false };
-    Ok(worker_client::open(&Place::There { address, fingerprint }, Some(visitor), "Browser").await?.0)
+    Ok(Place::There { address, fingerprint })
+}
+async fn open(hub: Arc<Hub>) -> Result<worker_client::Connection> {
+    let place = place_of(&hub).await?;
+    Ok(worker_client::open(&place, Some(Visitor { tickets: hub, key: None, keep: false }), "Browser").await?.0)
 }
 
 async fn pass_on(s: Server, who: Who, q: Wanted, socket: WebSocket) {

@@ -296,6 +296,11 @@ export function fakeHost(workers: FakeWorker[]): DecodeHost & { told: string[]; 
     reaches: (w) => w.id === workers[0]!.place.id,
     connect: async (id) => workers.find((w) => w.place.id === id)!.connect(),
     openPage: (a) => void pages.push(a),
+    // Another origin than the page, as it has to be.
+    openEditor: async (worker, folder) => {
+      if (!workers.find((w) => w.place.id === worker)!.up) throw new HostError("offline", "It cannot be reached.");
+      return `data:text/html,<h1>Editor</h1><p>${encodeURIComponent(folder)}</p>`;
+    },
     notify: (title, text) => void told.push(`${title}: ${text}`),
     badge: (n) => void (document.title = n ? `(${n}) Decode` : "Decode"),
     device: "Test",

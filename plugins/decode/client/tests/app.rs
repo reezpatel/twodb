@@ -86,6 +86,10 @@ struct Machine {
     stop: Option<oneshot::Sender<()>>,
     task: tokio::task::JoinHandle<()>,
 }
+/// `cargo build -p twodb-worker --examples` makes them.
+fn built(name: &str) -> PathBuf {
+    std::env::current_exe().unwrap().parent().unwrap().parent().unwrap().join("examples").join(name)
+}
 async fn serve(data: &Path, remote: Remote, end: impl Future<Output = ()>) {
     let config = data.join("none.json");
     let sessions = wire::config::Config::read(&config, false).unwrap().sessions(true);
@@ -93,7 +97,7 @@ async fn serve(data: &Path, remote: Remote, end: impl Future<Output = ()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let s = wire::Settings {
-        data: data.into(), name: Some("Mac".into()), key: wire::key(data).unwrap(), origins: vec![], root: None, holder: "none".into(), decode: "none".into(), sessions, address, remote,
+        data: data.into(), name: Some("Mac".into()), key: wire::key(data).unwrap(), origins: vec![], root: None, holder: "none".into(), editor: Some(built("odd-editor").to_str().unwrap().into()), decode: built("decode-acp"), sessions, address, remote,
     };
     let w = Worker::open(s).await.unwrap();
     fs::write(data.join("address"), address.to_string()).unwrap();

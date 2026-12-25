@@ -30,6 +30,7 @@ export function appHost(home: string | undefined, spaces: SpaceId[], own: Worker
     reaches: (w) => w.address !== null,
     connect: (worker, stop) => connect(worker === own?.id ? {} : { home, worker }, stop),
     openPage: (address) => void ask("open_page", { address }).catch(() => {}),
+    openEditor: (worker, folder) => ask("editor", { ...(worker === own?.id ? {} : { home, worker }), folder }),
     // A click brings the app to the front, where the session is at the top of the list. The system does not say which one it was.
     notify: (title, text) => void ask("notify", { title, text }).catch(() => {}),
     badge: (count) => void ask("badge", { count }).catch(() => {}),

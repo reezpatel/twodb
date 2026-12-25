@@ -2,6 +2,7 @@
 use super::{
     Worker,
     door::Caller,
+    editor::editor,
     methods,
     rpc::{Request, piece, reply},
 };
@@ -13,11 +14,18 @@ use axum::{
     },
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{any, get, post},
 };
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering::SeqCst},
+    },
+    time::Duration,
+};
 use tokio::{
     sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot},
     task::{AbortHandle, JoinSet},
@@ -59,13 +67,13 @@ impl Default for Limits {
 }
 
 pub(super) fn router(w: Worker) -> Router {
-    Router::new().route("/api/ws", get(ws)).route("/mcp", post(mcp)).layer(DefaultBodyLimit::max(LARGEST_MCP)).route("/api/health", get(async || StatusCode::OK)).with_state(w)
+    Router::new().route("/api/ws", get(ws)).route("/mcp", post(mcp)).layer(DefaultBodyLimit::max(LARGEST_MCP)).route("/editor/{*path}", any(editor)).route("/editor/", any(editor)).route("/api/health", get(async || StatusCode::OK)).with_state(w)
 }
-/// For other machines. Nothing but the connection is there, and no web page can use it.
+/// For other machines. Nothing but the connection and the editor is there, and no web page can use it.
 pub(super) fn remote(w: Worker) -> Router {
-    Router::new().route("/api/ws", get(ws_from_elsewhere)).route("/api/health", get(async || StatusCode::OK)).with_state(w)
+    Router::new().route("/api/ws", get(ws_from_elsewhere)).route("/editor/{*path}", any(editor)).route("/editor/", any(editor)).route("/api/health", get(async || StatusCode::OK)).with_state(w)
 }
-fn refuse(status: StatusCode, e: Error) -> Response {
+pub(super) fn refuse(status: StatusCode, e: Error) -> Response {
     (status, Json(json!({ "error": e }))).into_response()
 }
 
@@ -161,7 +169,7 @@ async fn connection(w: Worker, caller: Option<Caller>, place: OwnedSemaphorePerm
             }
         };
         tokio::pin!(over);
-        let mut c = Connection { w: &w, caller, out: &out, tasks: JoinSet::new(), running: HashMap::new(), before: HashMap::new() };
+        let mut c = Connection { w: &w, caller, out: &out, tasks: JoinSet::new(), running: HashMap::new(), last: 0, before: HashMap::new() };
         let mut heard = Instant::now();
         let mut ping = tokio::time::interval(PING_EVERY);
         let last = loop {
@@ -176,7 +184,9 @@ async fn connection(w: Worker, caller: Option<Caller>, place: OwnedSemaphorePerm
                     }
                 }
                 Some(done) = c.tasks.join_next() => {
-                    if let Ok(id) = done {
+                    if let Ok((id, no)) = done
+                        && c.running.get(&id).is_some_and(|r| r.no == no)
+                    {
                         c.running.remove(&id);
                     }
                     c.before.retain(|_, over| matches!(over.try_recv(), Err(oneshot::error::TryRecvError::Empty)));
@@ -238,12 +248,20 @@ async fn sign_in(w: &Worker, incoming: &mut (impl StreamExt<Item = Result<Messag
     caller
 }
 
+struct Running {
+    no: u64,
+    task: AbortHandle,
+    /// Its reply is on the way, so the id can be used again.
+    answered: Arc<AtomicBool>,
+}
 struct Connection<'a> {
     w: &'a Worker,
     caller: Caller,
     out: &'a Out,
-    tasks: JoinSet<String>,
-    running: HashMap<String, AbortHandle>,
+    tasks: JoinSet<(String, u64)>,
+    running: HashMap<String, Running>,
+    /// Counts the requests.
+    last: u64,
     /// Of each lane: closed when the last call in it is over.
     before: HashMap<String, oneshot::Receiver<()>>,
 }
@@ -268,7 +286,7 @@ impl Connection<'_> {
         if r.method == "kernel.cancel" {
             // Its request gets no reply any more.
             if let Some(task) = self.running.remove(&r.params["id"].to_string()) {
-                task.abort();
+                task.task.abort();
             }
             if let Some(id) = &r.id {
                 self.send(reply(id, Ok(Value::Null))).await;
@@ -286,7 +304,7 @@ impl Connection<'_> {
         }
         // Without an id, a name nobody can choose: it is not JSON.
         let name = r.id.as_ref().map_or_else(|| format!("?{}", Id::<()>::new()), Value::to_string);
-        if self.running.contains_key(&name) {
+        if self.running.get(&name).is_some_and(|r| !r.answered.load(SeqCst)) {
             return self.send(reply(&id, Err(Error::new("invalid_request", "A request with this id is still running.")))).await;
         }
         if self.running.len() >= AT_ONCE {
@@ -296,8 +314,11 @@ impl Connection<'_> {
             let (over, next) = oneshot::channel::<()>();
             (self.before.insert(l, next), over)
         });
-        let (w, caller, out, task) = (self.w.clone(), self.caller.clone(), self.out.clone(), name.clone());
-        let handle = self.tasks.spawn(async move {
+        self.last += 1;
+        let (no, answered) = (self.last, Arc::new(AtomicBool::new(false)));
+        let (w, caller, out, done) = (self.w.clone(), self.caller.clone(), self.out.clone(), (name.clone(), no));
+        let told = answered.clone();
+        let task = self.tasks.spawn(async move {
             let result = if r.method == SignIn::NAME {
                 // The next ticket. The hub is asked, so nothing else waits for it.
                 match super::rpc::params::<SignIn>(r.params) {
@@ -305,12 +326,13 @@ impl Connection<'_> {
                     Err(e) => Err(e),
                 }
             } else if methods::streams(&r.method) { stream(&w, r.method, r.params, &id, &out).await } else { call(&w, caller, r.method, r.params, turn).await };
+            told.store(true, SeqCst);
             if r.id.is_some() {
                 let _ = out.send(text(&reply(&id, result))).await;
             }
-            task
+            done
         });
-        self.running.insert(name, handle);
+        self.running.insert(name, Running { no, task, answered });
     }
 }
 

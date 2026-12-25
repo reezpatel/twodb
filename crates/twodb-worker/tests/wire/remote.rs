@@ -31,17 +31,17 @@ fn offline() -> Arc<dyn Tickets> {
     Arc::new(Fixed(Err(Error::new("server.unreachable", "No network."))))
 }
 
-struct Remote {
-    hub: Arc<tokio::sync::Mutex<Hub>>,
-    w: World,
+pub struct Remote {
+    pub hub: Arc<tokio::sync::Mutex<Hub>>,
+    pub w: World,
     user: UserId,
-    row: WorkerRow,
+    pub row: WorkerRow,
 }
 impl Remote {
     async fn start() -> Remote {
         Self::with(json!({})).await
     }
-    async fn with(mut settings: Value) -> Remote {
+    pub async fn with(mut settings: Value) -> Remote {
         let w = World::new(&[]);
         let file = w.path("settings.json");
         (settings["remote"], settings["name"]) = (json!("127.0.0.1:0"), json!("Divine"));
@@ -69,10 +69,10 @@ impl Remote {
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
     }
-    fn place(&self) -> Place {
+    pub fn place(&self) -> Place {
         Place::There { address: self.row.address.clone().unwrap(), fingerprint: self.row.fingerprint.clone().unwrap() }
     }
-    fn tickets(&self) -> Arc<dyn Tickets> {
+    pub fn tickets(&self) -> Arc<dyn Tickets> {
         Arc::new(FromHub(self.hub.clone(), self.user, self.row.id, AtomicU32::new(0)))
     }
     async fn visit(&self, tickets: Arc<dyn Tickets>, key: Option<&str>) -> Result<(Connection, worker_api::SignedIn)> {
@@ -227,7 +227,7 @@ async fn the_website_in_a_browser() {
     }
     let model = Model::start().await;
     for width in ["1280", "390"] {
-        let r = Remote::with(json!({ "decode": { "address": model.address, "key": "sk-test", "model": "test" } })).await;
+        let r = Remote::with(json!({ "editor": crate::editor::program(), "decode": { "address": model.address, "key": "sk-test", "model": "test" } })).await;
         let git = |args: &[&str]| assert!(std::process::Command::new("git").args(args).current_dir(r.w.project()).output().unwrap().status.success());
         git(&["init", "-q"]);
         let h = r.hub.lock().await;

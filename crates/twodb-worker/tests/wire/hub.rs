@@ -18,6 +18,8 @@ pub struct Hub {
     pub server: Server,
     pub root: SignIn,
     pub url: String,
+    /// Where the editors are: the same server under another name.
+    pub editor: String,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
     folder: TempDir,
 }
@@ -26,7 +28,8 @@ impl Hub {
         let folder = tempfile::tempdir().unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://localhost:{}", listener.local_addr().unwrap().port());
-        let all: HashMap<_, _> = [("TWODB_DATA_DIR", folder.path().to_str().unwrap()), ("TWODB_PUBLIC_URL", &url), ("TWODB_MASTER_KEY", &"ab".repeat(32))].map(|(k, v)| (k.to_string(), v.to_string())).into();
+        let editor = url.replace("localhost", "127.0.0.1");
+        let all: HashMap<_, _> = [("TWODB_EDITOR_URL", editor.as_str()), ("TWODB_DATA_DIR", folder.path().to_str().unwrap()), ("TWODB_PUBLIC_URL", &url), ("TWODB_MASTER_KEY", &"ab".repeat(32))].map(|(k, v)| (k.to_string(), v.to_string())).into();
         let settings = twodb_server::Settings::read(|n| all.get(n).cloned()).unwrap_or_else(|e| panic!("{e:?}"));
         let server = Server::new(settings, |k| k.plugin::<Decode>()).await.unwrap_or_else(|e| panic!("{e:?}"));
         let i = server.identity();
@@ -35,7 +38,7 @@ impl Hub {
         let s = server.clone();
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         tokio::spawn(async move { s.run(listener, async { drop(stopped.await) }).await });
-        Hub { server, root, url, stop: Some(stop), folder }
+        Hub { server, root, url, editor, stop: Some(stop), folder }
     }
     /// All browsers have signed in half an hour ago.
     pub fn a_while_later(&self) {

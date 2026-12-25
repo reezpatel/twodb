@@ -1,11 +1,13 @@
 #![doc = include_str!("../README.md")]
 mod agents;
+mod editor;
 mod files;
 mod hub;
 mod runs;
 mod sessions;
 
 pub use agents::*;
+pub use editor::*;
 pub use files::*;
 pub use hub::*;
 pub use runs::*;
@@ -21,7 +23,7 @@ contract!(
         Seen, Rename, Archive, DeleteSession, ReadNotes, WriteNotes, ListPokes, AddPoke, ChangePoke, Inspect,
         ListCheckpoints, AddCheckpoint, PreviewCheckpoint, RestoreCheckpoint,
         ListFolders, AddFolder, BrowseFolders, ReadFile, UploadFile, Changes, FileChange, Commit, Push, PullRequests, LinkPullRequest,
-        ListRuns, StartJob, OpenTerminal, WatchRun, WriteRun, ResizeTerminal, StopRun, RemoveRun,
+        ListRuns, StartJob, OpenTerminal, WatchRun, WriteRun, ResizeTerminal, StopRun, RemoveRun, OpenEditor,
         ReadHub, SignInHub, SignOutHub
     ],
 );

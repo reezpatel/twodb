@@ -7,7 +7,7 @@ mod workers;
 
 pub use own::{Own, OwnState};
 pub use twodb_client::{Client, Secrets, Settings, Workspace};
-pub use worker_client::{Connection, Sender};
+pub use worker_client::{Connection, EditorAddress, Sender};
 
 use std::{collections::BTreeSet, sync::Arc};
 use twodb_contract::{Error, Result};

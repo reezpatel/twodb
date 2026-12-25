@@ -4,7 +4,7 @@ import { AskDialog, TextDialog, useToasts } from "@twodb/app-kit";
 import {
   AppShellHeader, Badge, Button, ButtonGroup, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, EmptyState, IconButton, Spacer, SplitView, Stack, StateDot, Text, useLargeViewport,
 } from "@twodb/blocks";
-import { Archive, ArrowLeft, Bell, Ellipsis, GitCompare, History, NotebookPen, Pencil, ScanSearch, SquareTerminal, Trash2, Unplug } from "lucide-react";
+import { Archive, ArrowLeft, Bell, CodeXml, Ellipsis, GitCompare, History, NotebookPen, Pencil, ScanSearch, SquareTerminal, Trash2, Unplug } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { nameOf, shortPath } from "../lib/order.ts";
@@ -12,6 +12,7 @@ import type { Worker } from "../lib/worker.ts";
 import { childrenOf, sessionPath, useDecode, useDo, useWorker, useWorkerState } from "../parts/context.tsx";
 import { ChangesPanel } from "./Changes.tsx";
 import { CheckpointsPanel } from "./Checkpoints.tsx";
+import { EditorPanel } from "./Editor.tsx";
 import { InspectorPanel } from "./Inspector.tsx";
 import { NotesPanel } from "./Notes.tsx";
 import { PokesPanel } from "./Pokes.tsx";
@@ -28,11 +29,14 @@ interface Part {
   commands?: boolean;
   /** Only for our own agent. */
   own?: boolean;
+  /** Only where the program around the screens can show one. */
+  editor?: boolean;
   panel: (p: PanelProps) => ReactNode;
 }
 const PARTS: Record<string, Part> = {
   changes: { name: "Changes", icon: <GitCompare />, panel: ChangesPanel },
   runs: { name: "Terminal and jobs", icon: <SquareTerminal />, commands: true, panel: RunsPanel },
+  editor: { name: "Editor", icon: <CodeXml />, commands: true, editor: true, panel: EditorPanel },
   pokes: { name: "Pokes", icon: <Bell />, panel: PokesPanel },
   checkpoints: { name: "Checkpoints", icon: <History />, panel: CheckpointsPanel },
   notes: { name: "Notes", icon: <NotebookPen />, panel: NotesPanel },
@@ -63,7 +67,7 @@ function Missing({ menu, title, action }: { menu: ReactNode; title: string; acti
 
 function Of({ worker, id, part, menu }: { worker: Worker; id: string; part?: string; menu: ReactNode }) {
   const state = useWorkerState(worker);
-  const { sessions } = useDecode();
+  const { sessions, host: around } = useDecode();
   const session = state.sessions.get(id);
   const navigate = useNavigate();
   const doIt = useDo();
@@ -73,7 +77,7 @@ function Of({ worker, id, part, menu }: { worker: Worker; id: string; part?: str
   const host = useMemo(() => worker.chat(id), [worker, id]);
   const commands = state.info?.commands ?? worker.place.commands;
   const own = session?.agent === "decode";
-  const parts = Object.entries(PARTS).filter(([, p]) => (!p.commands || commands) && (!p.own || own));
+  const parts = Object.entries(PARTS).filter(([, p]) => (!p.commands || commands) && (!p.own || own) && (!p.editor || around.openEditor));
   const open = parts.find(([k]) => k === part);
   const Panel = open?.[1].panel ?? NONE;
   const go = (to?: string) => void navigate(sessionPath(worker.place.id, id, to), { replace: !!part });

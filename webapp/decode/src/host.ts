@@ -1,6 +1,6 @@
 import { HostError, type SpaceId } from "@twodb/app-kit/lib";
 import { webHost } from "@twodb/app-kit/web";
-import { ApiError, codeOf, risky } from "@twodb/session";
+import { ApiError, codeOf, risky, send } from "@twodb/session";
 import type { Area, DecodeHost, HubMethods, Line } from "@twodb/decode-ui";
 
 const AREAS: Area[] = ["shared", "memory"];
@@ -28,6 +28,12 @@ export function decodeHost(workspace: string, spaces: SpaceId[]): DecodeHost {
         throw new HostError("session.confirm", "Please confirm that it is you.");
       }
     },
+    openEditor: (worker, folder) =>
+      risky(async () => {
+        const { error, address } = (await send("decode/editor", { workspace, worker, folder })).body;
+        if (error) throw new ApiError(error.data?.code ?? "internal", error.message);
+        return address as string;
+      }),
     openPage: (address) => void window.open(address, "_blank", "noopener,noreferrer"),
     badge: (n) => void (document.title = `${n ? `(${n}) ` : ""}Decode`),
     notify(title, body, open) {

@@ -6,7 +6,7 @@ use tokio::time::{Instant, sleep};
 use twodb_client::Workspace;
 use twodb_contract::{Error, Result};
 use worker_api::{HubState, ReadHub, ListSessions, SignInHub, Status, WorkerInfo};
-use worker_client::{Connection, Place, UNREACHABLE, open};
+use worker_client::{Connection, Editor, EditorAddress, Place, UNREACHABLE, open};
 
 /// Until the names have arrived too.
 const SIGN_IN: Duration = Duration::from_secs(60);
@@ -39,10 +39,24 @@ impl Own {
 
     /// `worker.unreachable` if it does not run.
     pub async fn connect(&self, device: &str) -> Result<(Connection, WorkerInfo)> {
+        let (c, info, _) = self.reach(device).await?;
+        Ok((c, info))
+    }
+    /// An address on this device for its editor.
+    pub async fn editor(&self, device: &str) -> Result<EditorAddress> {
+        let (me, device) = (self.clone(), device.to_owned());
+        EditorAddress::start(Editor::new(Box::new(move || {
+            let (me, device) = (me.clone(), device.clone());
+            Box::pin(async move { me.reach(&device).await.map(|(c, _, place)| (c, place)) })
+        })))
+        .await
+    }
+    async fn reach(&self, device: &str) -> Result<(Connection, WorkerInfo, Place)> {
         let read = |name: &str| fs::read_to_string(self.data.join(name)).map(|t| t.trim().to_string());
         let (Ok(address), Ok(key)) = (read("address"), read("key")) else { return Err(Error::new(UNREACHABLE, "The worker of this machine does not run.")) };
-        let (c, signed) = open(&Place::Here { address, key }, None, device).await?;
-        Ok((c, signed.worker))
+        let place = Place::Here { address, key };
+        let (c, signed) = open(&place, None, device).await?;
+        Ok((c, signed.worker, place))
     }
     pub async fn state(&self) -> Result<OwnState> {
         let (mut c, info) = self.connect("App").await?;

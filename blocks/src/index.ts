@@ -74,5 +74,6 @@ export * from "./use-large-viewport";
 export * from "./use-long-press";
 export * from "./virtual-list";
 export * from "./voice";
+export * from "./web-frame";
 export * from "./work-panel";
 export * from "./year-map";

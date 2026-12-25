@@ -9,7 +9,7 @@ All screens of Decode: sessions on all workers, and what the workspace shares. T
 | Folder | What |
 |---|---|
 | `src/lib` | Without React, with tests: the connection to a worker, its sessions, the order of the list |
-| `src/session` | A session, and the parts beside it: changes, terminal and jobs, pokes, checkpoints, notes, inspector |
+| `src/session` | A session, and the parts beside it: changes, terminal and jobs, editor, pokes, checkpoints, notes, inspector |
 | `src/settings` | Workers, folders, instructions, prompts, skills, MCP servers, sub-agents, memory, away mode |
 | `src/parts` | Reading and changing |
 | `src/api` | Types of [decode-api](../../contracts/decode-api/README.md). Generated: `UPDATE=1 cargo test -p twodb-server --test types` |

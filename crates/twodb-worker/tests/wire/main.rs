@@ -1,4 +1,5 @@
 //! A small app over the real WebSocket against the real program.
+mod editor;
 mod hub;
 mod remote;
 mod sessions;
@@ -106,6 +107,10 @@ async fn speaks_like_the_server() {
     for params in ["", r#", "params": null"#, r#", "params": {}"#] {
         assert_eq!(raw(&format!(r#"{{ "jsonrpc": "2.0", "id": 1, "method": "worker.info"{params} }}"#)).await, (None, 1.into()));
         assert_eq!(raw(&format!(r#"{{ "jsonrpc": "2.0", "id": 1, "method": "worker.session.list"{params} }}"#)).await.0, None);
+    }
+    // An id can be used again as soon as there was a reply.
+    for _ in 0..2000 {
+        assert_eq!(raw(r#"{ "jsonrpc": "2.0", "id": 1, "method": "worker.info" }"#).await, (None, 1.into()));
     }
     // Without an id there is no reply.
     a.send(r#"{ "jsonrpc": "2.0", "method": "worker.info" }"#).await;

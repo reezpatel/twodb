@@ -137,7 +137,7 @@ impl Runs {
         let program = vec![shell.clone(), "-l".into()];
         self.start(Start { id: String::new(), terminal: Some(size), folder: t.folder, program, env: self.env(&env), session: t.session, title: name, command: shell }).await
     }
-    fn env(&self, more: &[(&str, &str)]) -> Vec<(String, String)> {
+    pub fn env(&self, more: &[(&str, &str)]) -> Vec<(String, String)> {
         let hidden = hidden(&self.0.hide);
         let ours = std::env::vars_os().filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)));
         let ours = ours.filter(|(k, _)| !hidden.contains(k) && !more.iter().any(|m| m.0 == k));
@@ -252,7 +252,7 @@ impl Runs {
     }
 }
 
-fn find(program: &str) -> bool {
+pub(super) fn find(program: &str) -> bool {
     std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(program).is_file()))
 }
 /// The last part as text, without colours.

@@ -26,6 +26,8 @@ pub struct Settings {
     pub antigravity_secret: Option<String>,
     /// Address, key and secret of LiveKit, for calls in Cord.
     pub livekit: Option<(String, String, String)>,
+    /// Where the editors of workers are shown, for the website of Decode. Another name than `public_url`.
+    pub editor_url: Option<String>,
     pub time_zone: String,
     /// The address of a caller is the last one in `X-Forwarded-For`.
     pub behind_proxy: bool,
@@ -86,6 +88,7 @@ impl Settings {
         let apps = get("TWODB_APPS").unwrap_or(APP.into()).split(',').map(|a| a.trim().to_string()).collect();
         let private_hosts = get("TWODB_PRIVATE_HOSTS").unwrap_or_default().split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect();
         let antigravity_secret = get("TWOROUTER_ANTIGRAVITY_SECRET");
+        let editor_url = get("TWODB_EDITOR_URL");
         let time_zone = get("TWODB_TIME_ZONE").unwrap_or("UTC".into());
 
         match (master_key, listen) {
@@ -103,6 +106,7 @@ impl Settings {
                 private_hosts,
                 antigravity_secret,
                 livekit,
+                editor_url,
                 time_zone,
                 behind_proxy,
             }),

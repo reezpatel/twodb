@@ -90,6 +90,8 @@ export interface Methods {
   "worker.run.stop": { params: StopRun; result: null; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
   /** With its output. Stops it first. */
   "worker.run.remove": { params: RemoveRun; result: null; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
+  /** Starts code-server if it does not run yet. It is then at `/editor/` of this worker, for whoever shows this key with `Authorization: Bearer`. The key counts until the worker ends, and as long as the app that asked may be here. */
+  "worker.editor.open": { params: OpenEditor; result: EditorInfo; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
   "worker.hub.state": { params: Record<string, never>; result: HubState; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
   /** Starts to sign in. The code is allowed in the settings of TwoDB, and then `worker.hub.state` has a home. */
   "worker.hub.sign_in": { params: SignInHub; result: HubCode; error: { code: "worker.session_missing" } | { code: "worker.agent_not_ready"; data: { agent: string; why: string } } | { code: "worker.agent_failed"; data: { why: string } } | { code: "worker.not_offered" } | { code: "worker.question_over" } | { code: "worker.notes_changed"; data: { version: number } } | { code: "worker.commands_off" } | { code: "worker.path_wrong"; data: { path: string; why: string } } | { code: "worker.no_repository" } | { code: "worker.git_failed"; data: { why: string } } | { code: "worker.folder_busy"; data: { sessions: string[] } } | { code: "worker.missing"; data: { what: string } } | { code: "worker.wrong"; data: { why: string } } };
@@ -278,6 +280,12 @@ export type DeleteSession = {
   session: string;
 };
 
+export type EditorInfo = {
+  key: string;
+  /** What comes after the address: `?folder=..`. */
+  query: string;
+};
+
 /** Both sides of a changed file. */
 export type FileChange = {
   folder: string;
@@ -458,6 +466,11 @@ export type Notes = {
   text: string;
   /** Counts the changes. */
   version: number;
+};
+
+/** Starts code-server if it does not run yet. It is then at `/editor/` of this worker, for whoever shows this key with `Authorization: Bearer`. The key counts until the worker ends, and as long as the app that asked may be here. */
+export type OpenEditor = {
+  folder: string;
 };
 
 export type OpenPiece = ({

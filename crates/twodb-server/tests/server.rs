@@ -261,6 +261,11 @@ async fn websocket() {
     assert_eq!(answer(ws.next().await.unwrap()), Err("invalid_request".into()), "the id is in use");
     assert_eq!(ws.next().await.unwrap()["result"], 300);
 
+    // An id can be used again as soon as there was a reply.
+    for _ in 0..200 {
+        assert_eq!(ws.call("example.slow", json!({ "ms": 0 })).await, Ok(json!(0)));
+    }
+
     // Pieces.
     ws.send(json!(7), "example.count", json!({ "to": 13, "every_ms": 0 })).await;
     for n in 1..=13 {

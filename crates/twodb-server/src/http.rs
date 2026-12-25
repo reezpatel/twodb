@@ -21,7 +21,16 @@ use axum::{
 };
 use futures_util::{SinkExt, StreamExt, future::join_all};
 use serde_json::{Value, json};
-use std::{collections::HashMap, convert::Infallible, net::{IpAddr, SocketAddr}, time::Duration};
+use std::{
+    collections::HashMap,
+    convert::Infallible,
+    net::{IpAddr, SocketAddr},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering::SeqCst},
+    },
+    time::Duration,
+};
 use tokio::{
     sync::mpsc,
     task::{AbortHandle, JoinSet},
@@ -61,10 +70,14 @@ pub(crate) fn router(server: Server, sign_in: Router) -> Router {
         .layer(DefaultBodyLimit::max(LARGEST))
         .route("/sync", post(sync))
         .route("/decode/ws", get(crate::workers::ws))
+        .route("/decode/editor", post(crate::editors::open).layer(middleware::map_response(not_kept)))
         .route("/x/{plugin}/{*path}", any(plugin))
         .route("/health", get(health))
         .fallback(async || nothing());
-    Router::new().nest("/api", api).route("/api/", any(async || nothing())).merge(crate::sites::router()).fallback(crate::hub::file).with_state(server).merge(sign_in.layer(limit))
+    let editors = middleware::from_fn_with_state(server.clone(), crate::editors::at_its_address);
+    let all = Router::new().nest("/api", api).route("/api/", any(async || nothing())).merge(crate::sites::router()).fallback(crate::hub::file).with_state(server).merge(sign_in.layer(limit));
+    // Outside of everything: also signing in is not at that address.
+    Router::new().fallback_service(all).layer(editors)
 }
 
 fn nothing() -> Response {
@@ -332,8 +345,8 @@ async fn connection(s: Server, key: String, socket: WebSocket) {
     };
     let read = async {
         // Dropping it stops everything this connection has started.
-        let mut tasks: JoinSet<String> = JoinSet::new();
-        let mut running: HashMap<String, AbortHandle> = HashMap::new();
+        let mut tasks: JoinSet<(String, u64)> = JoinSet::new();
+        let mut running = Running::default();
         let mut ping = tokio::time::interval(PING_EVERY);
         let mut heard = Instant::now();
         let who = Who::Key(key.clone());
@@ -351,8 +364,10 @@ async fn connection(s: Server, key: String, socket: WebSocket) {
                     }
                 }
                 Some(done) = tasks.join_next() => {
-                    if let Ok(id) = done {
-                        running.remove(&id);
+                    if let Ok((id, no)) = done
+                        && running.all.get(&id).is_some_and(|r| r.no == no)
+                    {
+                        running.all.remove(&id);
                     }
                 }
                 _ = ping.tick() => {
@@ -377,7 +392,20 @@ async fn connection(s: Server, key: String, socket: WebSocket) {
     }
 }
 
-async fn message(s: &Server, key: &str, text: &str, out: &mpsc::Sender<Message>, tasks: &mut JoinSet<String>, running: &mut HashMap<String, AbortHandle>) {
+/// The requests of one connection.
+#[derive(Default)]
+struct Running {
+    all: HashMap<String, One>,
+    last: u64,
+}
+struct One {
+    no: u64,
+    task: AbortHandle,
+    /// Its reply is on the way, so the id can be used again.
+    answered: Arc<AtomicBool>,
+}
+
+async fn message(s: &Server, key: &str, text: &str, out: &mpsc::Sender<Message>, tasks: &mut JoinSet<(String, u64)>, running: &mut Running) {
     let send = |v: Value| out.send(Message::Text(v.to_string().into()));
     let r = match serde_json::from_str(text) {
         Ok(v) => Request::read(v),
@@ -389,8 +417,8 @@ async fn message(s: &Server, key: &str, text: &str, out: &mpsc::Sender<Message>,
     };
     if r.method == "kernel.cancel" {
         // Its request gets no reply any more.
-        if let Some(task) = running.remove(&r.params["id"].to_string()) {
-            task.abort();
+        if let Some(one) = running.all.remove(&r.params["id"].to_string()) {
+            one.task.abort();
         }
         if let Some(id) = &r.id {
             let _ = send(reply(id, Ok(Value::Null))).await;
@@ -400,9 +428,9 @@ async fn message(s: &Server, key: &str, text: &str, out: &mpsc::Sender<Message>,
     let id = r.id.clone().unwrap_or_default();
     // Without an id, a name nobody can choose: it is not JSON.
     let name = r.id.as_ref().map_or_else(|| format!("?{}", twodb_contract::Id::<()>::new()), Value::to_string);
-    let problem = if running.contains_key(&name) {
+    let problem = if running.all.get(&name).is_some_and(|r| !r.answered.load(SeqCst)) {
         Some(Error::new("invalid_request", "A request with this id is still running."))
-    } else if running.len() >= AT_ONCE {
+    } else if running.all.len() >= AT_ONCE {
         Some(Error::new("too_many_requests", format!("At most {AT_ONCE} requests can run at once.")))
     } else {
         s.0.call_limit.take(key.to_string(), 1).err().map(too_many)
@@ -410,9 +438,15 @@ async fn message(s: &Server, key: &str, text: &str, out: &mpsc::Sender<Message>,
     if let Some(e) = problem {
         return drop(send(reply(&id, Err(e))).await);
     }
-    let (s, who, out, task) = (s.clone(), Who::Key(key.to_string()), out.clone(), name.clone());
-    let handle = tasks.spawn(async move {
+    running.last += 1;
+    let (no, answered) = (running.last, Arc::new(AtomicBool::new(false)));
+    let (s, who, out, done, told) = (s.clone(), Who::Key(key.to_string()), out.clone(), (name.clone(), no), answered.clone());
+    let task = tasks.spawn(async move {
         let send = |v: Value| {
+            // Pieces have a method, the reply has none.
+            if v.get("method").is_none() {
+                told.store(true, SeqCst);
+            }
             let out = &out;
             async move { out.send(Message::Text(v.to_string().into())).await.map_err(|_| ()) }
         };
@@ -421,7 +455,7 @@ async fn message(s: &Server, key: &str, text: &str, out: &mpsc::Sender<Message>,
         } else if let Some(v) = one_reply(&s, &who, r).await {
             let _ = send(v).await;
         }
-        task
+        done
     });
-    running.insert(name, handle);
+    running.all.insert(name, One { no, task, answered });
 }

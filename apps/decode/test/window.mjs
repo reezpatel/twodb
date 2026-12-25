@@ -113,6 +113,30 @@ try {
   await picture("3-workers");
   step("signed in, two workers");
 
+  // The editor of each, at an address of its own. The page in it can neither look out nor ask the app for anything.
+  const page = await js("return location.origin");
+  for (const way of [["here", "{ folder: arguments[0] }"], ["elsewhere", null]]) {
+    let params = { folder: HOME + "/project" };
+    if (way[1] === null) {
+      const home = (await js("return window.__TAURI_INTERNALS__.invoke('homes', { start: false })"))[0].id;
+      const rows = await js("return window.__TAURI_INTERNALS__.invoke('call', { home: arguments[0], method: 'decode.start', params: {}, spaces: [] })", home);
+      params = { home, worker: rows.workers[0].id, folder: HOME + "/project" };
+    }
+    const address = await js("return window.__TAURI_INTERNALS__.invoke('editor', arguments[0]).catch((e) => 'error ' + JSON.stringify(e))", params);
+    if (!/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{64}\/\?folder=/.test(address)) throw new Error("no address: " + address);
+    await js("const f = document.createElement('iframe'); f.id = 'e'; f.src = arguments[0]; document.body.append(f)", address);
+    const frame = Object.values(await until("the frame", () => js("return document.getElementById('e')")))[0];
+    await wd("POST", "/frame", { id: { "element-6066-11e4-a52e-4f735466cecf": frame } });
+    await sees("over a socket");
+    await sees("cookies: folder:" + HOME + "/project");
+    const out = await js("let doc = 'reached'; try { parent.document.title } catch { doc = 'stranger' } return [doc, typeof window.__TAURI_INTERNALS__?.invoke]");
+    const asked = await js("return Promise.race([window.__TAURI_INTERNALS__?.invoke?.('homes', { start: false }).then(() => 'allowed', () => 'denied') ?? 'nothing to ask', new Promise((ok) => setTimeout(() => ok('no answer'), 2000))])").catch(() => "denied");
+    await wd("POST", "/frame", { id: null });
+    await js("document.getElementById('e').remove()");
+    if (out[0] !== "stranger" || asked === "allowed" || address.startsWith(page)) throw new Error(`the editor can do too much: ${out} ${asked}`);
+    step(`the editor ${way[0]}: ${out} ${asked}`);
+  }
+
   await click("Settings");
   await click("This machine");
   await click("Sign in to");

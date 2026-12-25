@@ -1,5 +1,12 @@
 #![doc = include_str!("../README.md")]
+mod address;
+mod editor;
+mod pass;
 mod tls;
+
+pub use address::{EditorAddress, after_secret, secret};
+pub use editor::{Connect, Editor};
+pub use pass::{Io, Passage};
 
 use async_trait::async_trait;
 use futures_util::{SinkExt, StreamExt};
@@ -86,6 +93,9 @@ impl Connection {
             }
             return if reply["error"].is_object() { Err(problem(&reply["error"])) } else { serde_json::from_value(reply["result"].take()).map_err(Error::internal) };
         }
+    }
+    pub fn is_open(&self) -> bool {
+        !self.to.is_closed()
     }
     /// The next message of the worker. `None`: the connection is over.
     pub async fn next(&mut self) -> Option<String> {

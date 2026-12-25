@@ -40,6 +40,7 @@ It needs `twodb-holder` and `decode-acp` next to it or in the `PATH`. `SIGTERM`,
 | `remote_address` | What apps use instead of `remote`, if that is inside of a container |
 | `origins` | Web pages that may connect. Apps send no origin and are not in this list |
 | `root` | Only folders in here can be used |
+| `editor` | The program `code-server`, if it is not found by this name |
 | `decode` | Settings of [`decode-acp`](../decode-acp) |
 | `agents` | Other programs that speak ACP. `env` adds to their environment; `"single": true` if one can have only one session |
 | `prompts` | Offered as `/name` |
@@ -71,6 +72,16 @@ app ── ticket ──► worker ── "whose is it?" ──► TwoDB server
 - **When the worker cannot reach the server**, an app gets in with the key from an earlier visit, up to 30 days after its last ticket. A key without a fresh ticket is worth nothing while the server can be reached.
 - After signing out or signing in again, all these keys are over.
 - The website of Decode comes through the server, which passes everything on without keeping it.
+
+### The editor
+
+`worker.editor.open` starts [code-server](https://github.com/coder/code-server), which has to be installed on the machine, and gives a key. Whoever shows it with `Authorization: Bearer` reaches the editor at `/editor/`, with HTTP and WebSockets.
+
+- code-server itself listens only on a socket that no other user can open, without a password and without the configuration of the user.
+- The key counts for one app, and only as long as this app may be here at all. It cannot be used for anything else.
+- Nothing about the hub goes there: only the cookies of the editor itself are passed on.
+- It ends with the worker, or an hour after the last page was closed, and is started again when it is needed. **Terminals inside it end with it**; those of Decode go on.
+- A browser needs an address without a key. [`worker-client`](../worker-client) makes one for apps, and the server one for the website.
 
 | Limit | |
 |---|---|

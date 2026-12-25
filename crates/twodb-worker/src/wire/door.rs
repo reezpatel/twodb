@@ -102,6 +102,10 @@ impl Worker {
         let app = app.ok_or_else(ticket)?;
         if self.still_counts(&app).await { Ok((caller(app), SignedIn { worker: self.info(), key: None })) } else { Err(ticket()) }
     }
+    /// Whether it could come back.
+    pub(super) fn has_app(&self, app: &str) -> bool {
+        self.0.together.hub.worker().is_some_and(|me| self.0.apps.confirmed(app, &me.to_string(), apps::now()).is_some())
+    }
     /// Without a new ticket only for a few minutes, or while there is no way to the hub: then nobody could get one checked.
     pub(super) async fn still_counts(&self, app: &str) -> bool {
         let hub = &self.0.together.hub;

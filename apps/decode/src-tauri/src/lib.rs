@@ -41,12 +41,12 @@ pub fn run() {
     });
     #[cfg(desktop)]
     let b = b.invoke_handler(tauri::generate_handler![
-        commands::homes, commands::sign_in, commands::sign_in_with_code, commands::sign_out, commands::call, commands::sync_state, commands::sync_now, commands::connect, commands::send,
+        commands::homes, commands::sign_in, commands::sign_in_with_code, commands::sign_out, commands::call, commands::sync_state, commands::sync_now, commands::connect, commands::editor, commands::send,
         commands::close, commands::open_page, commands::notify, commands::badge, commands::device, machine::machine, machine::machine_start, machine::machine_stop, machine::machine_sign_in
     ]);
     #[cfg(mobile)]
     let b = b.invoke_handler(tauri::generate_handler![
-        commands::homes, commands::sign_in, commands::sign_in_with_code, commands::sign_out, commands::call, commands::sync_state, commands::sync_now, commands::connect, commands::send,
+        commands::homes, commands::sign_in, commands::sign_in_with_code, commands::sign_out, commands::call, commands::sync_state, commands::sync_now, commands::connect, commands::editor, commands::send,
         commands::close, commands::open_page, commands::notify, commands::badge, commands::device
     ]);
     let app = b.build(tauri::generate_context!()).expect("the app could not be started");

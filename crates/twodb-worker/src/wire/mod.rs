@@ -3,6 +3,7 @@ mod apps;
 mod around;
 pub mod config;
 mod door;
+mod editor;
 mod methods;
 mod remote;
 mod rpc;
@@ -48,6 +49,8 @@ pub struct Settings {
     pub holder: PathBuf,
     /// The program `decode-acp`.
     pub decode: PathBuf,
+    /// The program `code-server`, if it is not found by this name.
+    pub editor: Option<String>,
     /// Its `commands` and `hide` count for everything. If `commands` is `false`, nothing starts a program.
     pub sessions: sessions::Settings,
     /// Where it will listen: agents on this machine ask there for the memory.
@@ -66,6 +69,7 @@ struct Inner {
     sessions: Sessions,
     folders: Folders,
     runs: Runs,
+    editor: editor::Editor,
     together: Arc<Together>,
     door: door::Door,
     apps: apps::Apps,
@@ -88,6 +92,7 @@ impl Worker {
         let hub = Hub::open(hub::Settings { data: s.data.join("hub"), name: name.clone(), commands }).await.map_err(|e| format!("The copy of the hub cannot be opened: {e}."))?;
         let together = Arc::new(Together::new(hub, s.sessions, s.address)?);
         let around = Arc::new(Parts { runs: runs.clone(), folders: folders.clone(), outputs: s.data.join("outputs"), hide, together: together.clone() });
+        let editor = editor::Editor::new(s.data.join("editor"), s.editor, s.decode.clone());
         let sessions = sessions::Start { data: s.data.join("sessions"), decode: s.decode, settings: together.settings(), around };
         let sessions = Sessions::open(sessions).await.map_err(|e| format!("The sessions cannot be opened: {e:?}."))?;
         runs.follow_all({
@@ -99,7 +104,7 @@ impl Worker {
         let apps = apps::Apps::open(s.data.join("apps.json")).map_err(|e| format!("The keys of apps cannot be read: {e}."))?;
         let cert = remote::certificate(&s.data)?;
         let w = Worker(Arc::new(Inner {
-            id, name, commands, root, sessions, folders, runs, together, door, apps, limits: Default::default(), connections: TaskTracker::new(), calls: TaskTracker::new(), stop: CancellationToken::new(),
+            id, name, commands, root, sessions, folders, runs, editor, together, door, apps, limits: Default::default(), connections: TaskTracker::new(), calls: TaskTracker::new(), stop: CancellationToken::new(),
         }));
         w.0.calls.spawn(together::follow(w.clone()));
         if s.remote != Remote::Off {
@@ -126,7 +131,7 @@ impl Worker {
         i.calls.close();
         // What was started is finished, e.g. a commit. But nobody waits for ever.
         let _ = timeout(Duration::from_secs(10), i.calls.wait()).await;
-        i.sessions.close().await;
+        tokio::join!(i.sessions.close(), i.editor.close());
         i.together.hub.close().await;
         // Only so that they hear why.
         let _ = timeout(Duration::from_millis(500), i.connections.wait()).await;

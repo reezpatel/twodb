@@ -36,6 +36,8 @@ export interface DecodeHost {
    */
   connect(worker: string, stop: AbortSignal, asked: boolean): Promise<Line>;
   openPage(address: string): void;
+  /** Starts the editor (code-server) on this worker and gives an address for it, which is of another origin than the screens. */
+  openEditor?(worker: string, folder: string): Promise<string>;
   /** Tells the user, if the program can do that and may. `open` is called when it is clicked. */
   notify?(title: string, text: string, open: () => void): void;
   /** The number beside the name or icon of the app. */

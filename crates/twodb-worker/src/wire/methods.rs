@@ -34,7 +34,7 @@ macro_rules! answer {
 
 pub(super) async fn call(w: Worker, caller: Caller, method: &str, p: Value) -> Result<Value> {
     let (s, f, r, h) = (&w.0.sessions, &w.0.folders, &w.0.runs, &w.0.together.hub);
-    let device = caller.device;
+    let (device, app) = (caller.device, caller.app);
     answer!(method, p, {
         Info _q => Ok(w.info()),
         ListAgents _q => Ok(s.agents()),
@@ -86,6 +86,7 @@ pub(super) async fn call(w: Worker, caller: Caller, method: &str, p: Value) -> R
         ResizeTerminal q => r.resize(&q.run, q.columns, q.rows).await,
         StopRun q => r.stop(&q.run).await,
         RemoveRun q => r.remove(&q.run).await,
+        OpenEditor q => w.open_editor(q, app).await,
 
         ReadHub _q => h.state().await.map_err(|e| WorkerError::Wrong { why: e.message.into_owned() }),
         SignInHub q => h.sign_in(&q.server).await,

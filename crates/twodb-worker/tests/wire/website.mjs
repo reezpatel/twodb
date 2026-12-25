@@ -59,6 +59,23 @@ await browser(
     await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
     await until("the output of the terminal", `document.querySelector(".xterm-rows").textContent.includes("56")`);
     await picture(p("terminal"));
+    // The editor is a page of another origin, which gets no cookie of this one, also with a WebSocket.
+    await open(at + "/editor");
+    await until("the editor", `!!document.querySelector("iframe") && !document.querySelector("[aria-busy=true] iframe")`);
+    const inside = async (js) => {
+      const { targetInfos } = await cdp("Target.getTargets");
+      const t = targetInfos.find((t) => t.type === "iframe" && t.url.startsWith("http://127.0.0.1"));
+      if (!t) return "";
+      const { sessionId } = await cdp("Target.attachToTarget", { targetId: t.targetId, flatten: true });
+      return (await cdp("Runtime.evaluate", { expression: js, returnByValue: true }, sessionId)).result.value;
+    };
+    let text = "";
+    for (let i = 0; i < 100 && !text.includes("over a socket"); i++) {
+      text = await inside("document.body.innerText + ' ' + (() => { try { return parent.document.title } catch { return 'stranger' } })()");
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    if (!/cookies: folder:\S*project/.test(text) || !text.includes("over a socket") || !text.endsWith("stranger")) throw new Error("the editor: " + text);
+    await picture(p("editor"));
     // Shared settings, saved on the server.
     await open("/decode/settings/instructions");
     await until("the instructions", `!!document.querySelector("textarea")`);

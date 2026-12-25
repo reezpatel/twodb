@@ -23,6 +23,8 @@ pub(crate) struct Site {
 #[derive(PartialEq)]
 enum More {
     Nothing,
+    /// It shows the editors of workers in a frame.
+    Editor,
     /// It can be installed and has a service worker. It plays recordings and videos, uses camera and microphone, and reaches the
     /// server for calls.
     Calls,
@@ -40,7 +42,7 @@ macro_rules! sites {
 }
 sites! {
     Cord: "cord", "Cord", "../../webapp/cord/dist", Calls;
-    DecodeSite: "decode", "Decode", "../../webapp/decode/dist", Nothing;
+    DecodeSite: "decode", "Decode", "../../webapp/decode/dist", Editor;
     Engage: "engage", "Engage", "../../webapp/engage/dist", Nothing;
     Tacktick: "tacktick", "Tacktick", "../../webapp/tacktick/dist", Nothing;
 }
@@ -65,6 +67,11 @@ fn policy_with_calls(rules: &HeaderValue, calls: Option<&str>) -> HeaderValue {
     let calls = calls.and_then(|c| origin(&c.replacen("ws", "http", 1))).map(|o| format!(" {o} {}", o.replacen("http", "ws", 1))).unwrap_or_default();
     let text = text.replace(&format!("connect-src 'self'{storage};"), &format!("connect-src 'self'{storage}{calls};"));
     format!("{text}; worker-src 'self'; manifest-src 'self'; media-src blob:{storage}").parse().expect("only letters that are allowed in a header")
+}
+
+fn policy_with_editor(rules: &HeaderValue, editor: Option<&str>) -> HeaderValue {
+    let Some(at) = editor.and_then(origin) else { return rules.clone() };
+    rules.to_str().unwrap_or_default().replace("frame-src 'none'", &format!("frame-src {at}")).parse().expect("only letters that are allowed in a header")
 }
 
 /// The first part of an address. None if it could change the meaning of the policy.
@@ -93,6 +100,7 @@ fn file(s: &Server, site: &Site, method: &Method, uri: &Uri) -> Response {
     let path = uri.path().trim_start_matches('/').strip_prefix(id).unwrap_or_default().trim_start_matches('/');
     let (rules, devices) = match site.more {
         More::Nothing => (s.0.site_policy.clone(), "camera=(), microphone=(), display-capture=()"),
+        More::Editor => (policy_with_editor(&s.0.site_policy, s.0.editors.as_ref().map(|e| &*e.address)), "camera=(), microphone=(), display-capture=()"),
         More::Calls => (policy_with_calls(&s.0.site_policy, cord::calls_address().as_deref()), "camera=(self), microphone=(self), display-capture=()"),
     };
     let Some(mut r) = hub::answer(method, path, site.file, rules) else { return no(format!("This server was built without {name}. Build webapp/{id} first.")) };
@@ -125,6 +133,13 @@ mod tests {
         for none in [text(None, None), text(None, Some("wss://a.com;script-src *"))] {
             assert!(none.contains("connect-src 'self'; ") && none.ends_with("media-src blob:"), "{none}");
         }
+    }
+    #[test]
+    fn only_the_editor_is_shown_in_a_frame() {
+        let text = |e| policy_with_editor(&policy(None), e).to_str().unwrap().to_string();
+        assert!(text(None).contains("; frame-src 'none'; "));
+        assert!(text(Some("https://e.example.com")).contains("; frame-src https://e.example.com; "));
+        assert!(text(Some("https://e.example.com;script-src *")).contains("; frame-src 'none'; "));
     }
     /// What has to be changed for another website, as nothing else would notice it before the release.
     #[test]

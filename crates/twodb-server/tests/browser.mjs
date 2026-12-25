@@ -113,12 +113,12 @@ export async function browser(test, { width = 1280, strict = false, args = [] } 
         if (m.method === "Runtime.exceptionThrown") problems.push(m.params.exceptionDetails.exception?.description);
         if (m.method === "Log.entryAdded" && m.params.entry.source === "security") problems.push(m.params.entry.text);
       };
-      const cdp = (method, params = {}) =>
+      const cdp = (method, params = {}, sessionId) =>
         new Promise((ok, no) => {
           // Rather an error than waiting for ever.
           const late = setTimeout(() => no(new Error(`the browser does not answer to ${method}`)), 90_000);
           waiting.set(++last, (m) => (clearTimeout(late), m.error ? no(new Error(method + ": " + m.error.message)) : ok(m.result)));
-          ws.send(JSON.stringify({ id: last, method, params }));
+          ws.send(JSON.stringify({ id: last, method, params, sessionId }));
         });
       const run = async (expression) => {
         const { result, exceptionDetails: e } = await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true, userGesture: true });

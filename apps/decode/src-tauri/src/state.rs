@@ -1,6 +1,6 @@
 //! What stays while the app runs.
 use crate::{lines::Lines, secrets};
-use decode_client::{Client, Decode, Secrets, Settings, settings};
+use decode_client::{Client, Decode, EditorAddress, Secrets, Settings, settings};
 use serde::Serialize;
 use serde_json::json;
 use std::{collections::HashMap, sync::{Arc, Mutex}};
@@ -13,6 +13,8 @@ const LINK: &str = "twodb-decode://signed-in";
 pub struct App {
     pub client: Client,
     pub lines: Lines,
+    /// One for each worker, by home and worker.
+    pub editors: tokio::sync::Mutex<HashMap<(Option<HomeId>, Option<String>), EditorAddress>>,
     secrets: Arc<dyn Secrets>,
     open: Mutex<HashMap<HomeId, Decode>>,
     /// Only the last try to sign in counts.
@@ -63,7 +65,7 @@ impl App {
                 }
             }
         });
-        Ok(App { client, lines: Lines::default(), secrets, open: Mutex::default(), signing_in: Mutex::default(), links })
+        Ok(App { client, lines: Lines::default(), editors: Default::default(), secrets, open: Mutex::default(), signing_in: Mutex::default(), links })
     }
     /// The browser has opened this.
     pub fn link(&self, link: &str) {
@@ -109,6 +111,10 @@ impl App {
     pub fn forget(&self, id: HomeId) {
         if let Some(d) = lock(&self.open).remove(&id) {
             let _ = d.forget_keys();
+        }
+        // Whatever is being opened for it at this moment has no key any more.
+        if let Ok(mut all) = self.editors.try_lock() {
+            all.retain(|(home, _), _| *home != Some(id));
         }
     }
 }

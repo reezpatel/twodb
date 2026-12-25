@@ -165,6 +165,7 @@ async fn serve(o: Options) -> Result<(), String> {
         root: config.root.clone(),
         holder: program("twodb-holder"),
         decode: program("decode-acp"),
+        editor: config.editor.clone(),
         sessions: config.sessions(commands),
         data: data.clone(),
         address,

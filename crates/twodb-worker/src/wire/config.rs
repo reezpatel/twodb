@@ -22,6 +22,8 @@ pub struct Config {
     pub commands: Option<bool>,
     /// Questions are answered with the first option, as nobody is there.
     pub away: bool,
+    /// The program `code-server`, for the editor in the apps.
+    pub editor: Option<String>,
     /// Settings of `decode-acp`: address, key, model and so on.
     pub decode: Map<String, Value>,
     pub agents: Vec<Agent>,
