@@ -1,4 +1,4 @@
-import { Bot, Boxes, Building2, CalendarDays, ChartColumn, Contact, House, KeyRound, Mail, MessageSquare, MessagesSquare, Plug, Repeat, Route as RouteIcon, ScrollText, Settings, SquareKanban, Users } from "lucide-react";
+import { Bot, Boxes, Building2, CalendarDays, ChartColumn, Contact, House, KeyRound, Mail, MessageSquare, MessagesSquare, PackageOpen, Plug, Repeat, Route as RouteIcon, ScrollText, Settings, SquareKanban, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -58,6 +58,13 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
       { path: "", site: "/tacktick/today", label: "Today", about: "What is due on all your boards", icon: <SquareKanban /> },
       { path: "", site: "/tacktick/habits", label: "Habits", about: "What you do again and again", icon: <Repeat /> },
     ],
+  },
+  {
+    id: "unpack",
+    label: "Unpack",
+    about: "What you have and where it is",
+    icon: <PackageOpen />,
+    pages: [{ path: "", site: "/unpack", label: "Inventory", about: "Items, locations and quantities", icon: <PackageOpen /> }],
   },
   {
     id: "tworouter",
