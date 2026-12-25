@@ -40,7 +40,7 @@ It needs `twodb-holder` and `decode-acp` next to it or in the `PATH`. `SIGTERM`,
 | `remote_address` | What apps use instead of `remote`, if that is inside of a container |
 | `origins` | Web pages that may connect. Apps send no origin and are not in this list |
 | `root` | Only folders in here can be used |
-| `editor` | The program `code-server`, if it is not found by this name |
+| `editor` | Another program `code-server` than the one that is installed or that the worker gets itself |
 | `decode` | Settings of [`decode-acp`](../decode-acp) |
 | `agents` | Other programs that speak ACP. `env` adds to their environment; `"single": true` if one can have only one session |
 | `prompts` | Offered as `/name` |
@@ -75,8 +75,10 @@ app ── ticket ──► worker ── "whose is it?" ──► TwoDB server
 
 ### The editor
 
-`worker.editor.open` starts [code-server](https://github.com/coder/code-server), which has to be installed on the machine, and gives a key. Whoever shows it with `Authorization: Bearer` reaches the editor at `/editor/`, with HTTP and WebSockets.
+`worker.editor.open` starts [code-server](https://github.com/coder/code-server), and gives a key. Whoever shows it with `Authorization: Bearer` reaches the editor at `/editor/`, with HTTP and WebSockets.
 
+- **Nobody has to install it.** If there is no `code-server` on the machine, the worker gets a fixed version from its releases on GitHub when somebody opens the editor for the first time: about 220 MB, and 610 MB on the disk. It is used only if its checksum is the one in `src/wire/install.rs`, and lies in `editor/program` of the data folder. A new worker with a newer version replaces it. `worker.editor.prepare` begins this and tells how far it is.
+- On NixOS, programs from elsewhere need `programs.nix-ld.enable`; otherwise install `code-server` from nixpkgs.
 - code-server itself listens only on a socket that no other user can open, without a password and without the configuration of the user.
 - The key counts for one app, and only as long as this app may be here at all. It cannot be used for anything else.
 - Nothing about the hub goes there: only the cookies of the editor itself are passed on.

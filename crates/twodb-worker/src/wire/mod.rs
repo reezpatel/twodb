@@ -5,6 +5,7 @@ pub mod config;
 mod dispatch;
 mod door;
 mod editor;
+mod install;
 mod methods;
 mod notices;
 mod remote;
@@ -51,7 +52,7 @@ pub struct Settings {
     pub holder: PathBuf,
     /// The program `decode-acp`.
     pub decode: PathBuf,
-    /// The program `code-server`, if it is not found by this name.
+    /// The program `code-server`. Without it, one that is installed is used, and otherwise the worker gets one itself.
     pub editor: Option<String>,
     /// Its `commands` and `hide` count for everything. If `commands` is `false`, nothing starts a program.
     pub sessions: sessions::Settings,

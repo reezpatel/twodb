@@ -23,7 +23,7 @@ contract!(
         Seen, Rename, Archive, DeleteSession, ReadNotes, WriteNotes, ListPokes, AddPoke, ChangePoke, Inspect,
         ListCheckpoints, AddCheckpoint, PreviewCheckpoint, RestoreCheckpoint,
         ListFolders, AddFolder, BrowseFolders, ReadFile, UploadFile, Changes, FileChange, Commit, Push, PullRequests, LinkPullRequest,
-        ListRuns, StartJob, OpenTerminal, WatchRun, WriteRun, ResizeTerminal, StopRun, RemoveRun, OpenEditor,
+        ListRuns, StartJob, OpenTerminal, WatchRun, WriteRun, ResizeTerminal, StopRun, RemoveRun, PrepareEditor, OpenEditor,
         ReadHub, SignInHub, SignOutHub
     ],
 );

@@ -86,6 +86,7 @@ pub(super) async fn call(w: Worker, caller: Caller, method: &str, p: Value) -> R
         ResizeTerminal q => r.resize(&q.run, q.columns, q.rows).await,
         StopRun q => r.stop(&q.run).await,
         RemoveRun q => r.remove(&q.run).await,
+        PrepareEditor _q => w.prepare_editor(),
         OpenEditor q => w.open_editor(q, app).await,
 
         ReadHub _q => h.state().await.map_err(|e| WorkerError::Wrong { why: e.message.into_owned() }),

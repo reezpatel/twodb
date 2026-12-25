@@ -1,15 +1,19 @@
-import { messageOf } from "@twodb/app-kit";
-import { Alert, Button, Spacer, Stack, Text, Toolbar, WebFrame } from "@twodb/blocks";
+import { codeOf, messageOf } from "@twodb/app-kit";
+import { Alert, Button, Meter, Spacer, Stack, Text, Toolbar, WebFrame } from "@twodb/blocks";
 import { ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useDecode } from "../parts/context.tsx";
 import type { PanelProps } from "./SessionPage.tsx";
+
+const mb = (n: number) => Math.round(n / 1e6);
+const EVERY = 700;
 
 /** code-server of the worker, with the folder of the session. */
 export function EditorPanel({ worker, session }: PanelProps) {
   const { host } = useDecode();
   const [address, setAddress] = useState<string>();
   const [error, setError] = useState<string>();
+  const [install, setInstall] = useState<{ got: number; size: number }>();
   const { id } = worker.place;
   const { folder } = session;
   const open = useCallback(
@@ -20,12 +24,27 @@ export function EditorPanel({ worker, session }: PanelProps) {
   useEffect(() => {
     let here = true;
     setError(undefined);
-    open().then(
-      (a) => here && setAddress(a),
-      (e) => here && setError(messageOf(e)),
-    );
+    const go = async () => {
+      try {
+        // The first time, the worker has to get it.
+        for (;;) {
+          const now = await worker.call("worker.editor.prepare", {});
+          if (!here) return;
+          setInstall(now.ready ? undefined : now);
+          if (now.ready) break;
+          await new Promise((r) => setTimeout(r, EVERY));
+          if (!here) return;
+        }
+      } catch (e) {
+        // An older worker, which has one or not.
+        if (codeOf(e) !== "method_not_found") throw e;
+      }
+      const a = await open();
+      if (here) setAddress(a);
+    };
+    go().catch((e) => here && (setInstall(undefined), setError(messageOf(e))));
     return () => void (here = false);
-  }, [open, again]);
+  }, [worker, open, again]);
   if (error)
     return (
       <Stack grow padding="md">
@@ -37,7 +56,16 @@ export function EditorPanel({ worker, session }: PanelProps) {
   if (!address)
     return (
       <Stack grow padding="md">
-        <Text variant="muted">Starting the editor…</Text>
+        {install ? (
+          <Meter
+            label="Installing the editor"
+            part={install.got / install.size}
+            value={install.got < install.size ? `${mb(install.got)} of ${mb(install.size)} MB` : "Unpacking…"}
+            hint={`Only this once on ${worker.place.name}.`}
+          />
+        ) : (
+          <Text variant="muted">Starting the editor…</Text>
+        )}
       </Stack>
     );
   return (

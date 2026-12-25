@@ -99,6 +99,8 @@ export class FakeWorker {
     };
   }
 
+  /** What is still to be told of installing the editor. */
+  editor: Params[] = [];
   private answer(method: string, p: Params): unknown {
     const s = p["session"] ? this.sessions.get(p["session"]) : undefined;
     switch (method.slice("worker.".length)) {
@@ -112,6 +114,9 @@ export class FakeWorker {
         return { path: p["path"] ?? "/home/me", parent: "/home", folders: ["infra", "notes", "twodb"] };
       case "folder.add":
         return { path: p["path"], name: "notes", git: false, missing: false };
+      case "editor.prepare":
+        // Each time it is asked, it is a step further.
+        return this.editor.shift() ?? { ready: true, got: 0, size: 0 };
       case "session.create":
         this.add({ id: "s" + (this.sessions.size + 1), agent: p["agent"], folder: p["folder"] });
         return [...this.sessions.values()].at(-1);

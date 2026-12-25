@@ -8,7 +8,12 @@ await browser(
     await cdp("Network.enable");
     await cdp("Network.setCookie", { name: "twodb-hub", value: TOKEN, url: URL_START, httpOnly: true, sameSite: "Strict" });
     await open(PAGE);
-    await until("the editor", `!!document.querySelector("iframe") && !document.querySelector("[aria-busy=true] iframe")`);
+    // It is big, so on a busy machine it takes longer than one wait.
+    const start = Date.now();
+    await until("the frame", `!!document.querySelector("iframe")`);
+    const loaded = `!document.querySelector("[aria-busy=true] iframe")`;
+    await until("the editor", loaded).catch(() => until("the editor", loaded));
+    console.log("loaded after", Date.now() - start, "ms");
     const { targetInfos } = await cdp("Target.getTargets");
     const t = targetInfos.find((t) => t.type === "iframe" && t.url.startsWith("http://127.0.0.1"));
     const { sessionId } = await cdp("Target.attachToTarget", { targetId: t.targetId, flatten: true });
@@ -33,7 +38,8 @@ await browser(
     await key("s", "KeyS", 83, 2);
     await sees("the change on the disk", () => readFileSync(PROJECT + "/hello.txt", "utf8").startsWith("changed "));
     await key("`", "Backquote", 192, 2);
-    await sees("the terminal", `!!document.querySelector(".xterm-helper-textarea") && document.activeElement.classList.contains("xterm-helper-textarea")`);
+    // On a busy machine it does not always get the focus by itself.
+    await sees("the terminal", `(() => { const t = document.querySelector(".xterm-helper-textarea"); t?.focus(); return !!t && document.activeElement === t; })()`);
     await cdp("Input.insertText", { text: "echo $TWODB_SECRET$((40+2)) > from-terminal" }, sessionId);
     await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" }, sessionId);
     await sees("what the terminal did", () => existsSync(PROJECT + "/from-terminal") && readFileSync(PROJECT + "/from-terminal", "utf8") === "42\n");

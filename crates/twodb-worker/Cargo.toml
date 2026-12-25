@@ -32,10 +32,13 @@ agent-core.workspace = true
 agent-tools.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws"] }
 futures-util = { workspace = true, features = ["sink"] }
+flate2 = "1"
 getrandom.workspace = true
 lexopt = "0.3"
+reqwest = { workspace = true, features = ["rustls", "stream"] }
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 subtle.workspace = true
+tar = { version = "0.4", default-features = false }
 tracing-subscriber = "0.3"
 twodb-holder.workspace = true
 worker-client.workspace = true

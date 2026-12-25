@@ -147,8 +147,12 @@ async fn when_there_is_none() {
     w = w.with(&["--config", file.to_str().unwrap()]);
     w.start().await;
     let open = json!({ "folder": w.project() });
-    let e = w.app().await.try_call("worker.editor.open", open.clone()).await.unwrap_err();
-    assert!(e.to_string().contains("is not installed"), "{e}");
+    // The one of the settings is wanted, so no other is taken.
+    for (method, q) in [("worker.editor.open", open.clone()), ("worker.editor.prepare", json!({}))] {
+        let e = w.app().await.try_call(method, q).await.unwrap_err();
+        assert!(e.to_string().contains("is not installed"), "{e}");
+    }
+    assert!(!w.path("data/editor/program").exists());
     let mut a = w.app().await;
     assert_eq!(code(a.try_call("worker.editor.open", json!({ "folder": "/no/such" })).await), "worker.path_wrong");
     w.stop("-TERM").await;
@@ -164,6 +168,37 @@ async fn when_there_is_none() {
     w = w.with(&["--config", file.to_str().unwrap(), "--no-commands"]);
     w.start().await;
     assert_eq!(code(w.app().await.try_call("worker.editor.open", open).await), "worker.commands_off");
+    assert_eq!(code(w.app().await.try_call("worker.editor.prepare", json!({})).await), "worker.commands_off");
+}
+
+/// Gets 220 MB: `INSTALL_EDITOR=1 cargo test -p twodb-worker --test wire it_is_installed`
+#[tokio::test(flavor = "multi_thread")]
+async fn it_is_installed_when_it_is_needed() {
+    if std::env::var_os("INSTALL_EDITOR").is_none() {
+        return eprintln!("skipped: INSTALL_EDITOR is not set");
+    }
+    let w = World::started(&[]).await;
+    let mut a = w.app().await;
+    let start = std::time::Instant::now();
+    let mut seen = vec![];
+    loop {
+        let r = a.call("worker.editor.prepare", json!({})).await;
+        if r["ready"] == true {
+            break;
+        }
+        let got = r["got"].as_u64().unwrap();
+        assert!(got <= r["size"].as_u64().unwrap() && seen.last().is_none_or(|l| *l <= got) && start.elapsed() < Duration::from_secs(600), "{r}");
+        seen.push(got);
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    eprintln!("installed after {:?}", start.elapsed());
+    assert!(seen.len() > 3, "one on this machine was used");
+    let e = a.call("worker.editor.open", json!({ "folder": w.project() })).await;
+    let at = fs::read_to_string(w.path("data/address")).unwrap();
+    let key = format!("Bearer {}", e["key"].as_str().unwrap());
+    let (status, _, body) = http(&at, "GET", &format!("/editor/{}", e["query"].as_str().unwrap()), &[("authorization", &key)], b"").await;
+    assert_eq!(status, 200);
+    assert!(String::from_utf8_lossy(&body).contains("vscode"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

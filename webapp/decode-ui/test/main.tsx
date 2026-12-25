@@ -9,6 +9,8 @@ import "./styles.css";
 const divine = new FakeWorker({ id: "w1", name: "divine", commands: true });
 const hub = new FakeWorker({ id: "w2", name: "hub", commands: false });
 example(divine);
+// ?installs: the worker has no editor yet.
+if (location.search === "?installs") divine.editor = [56e6, 56e6, 56e6, 56e6, 224e6, 224e6, 224e6].map((got) => ({ ready: false, got, size: 224e6 }));
 // ?none: somebody who has no worker yet, on a phone.
 const none = location.search === "?none";
 const host = fakeHost(none ? [] : [divine, hub]);

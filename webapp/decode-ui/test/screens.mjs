@@ -177,7 +177,11 @@ await browser(
       assert.equal((await typed()).slice(start), wanted + "你");
     }
     await picture(p("terminal"));
-    await open("/s/w1/talk/editor");
+    await open("/s/w1/talk/editor?installs");
+    await until("how far it is", `document.querySelector("[role=meter]")?.getAttribute("aria-valuenow") === "25"`);
+    await see("56 of 224 MB");
+    await picture(p("editor-installs"));
+    await see("Unpacking");
     await until("the editor", `document.querySelector("iframe")?.src.includes("%2Fhome%2Fme%2Ftwodb") && !document.querySelector("[aria-busy=true] iframe")`);
     assert(await run(`(() => { const f = document.querySelector("iframe").getBoundingClientRect(); return f.width > 300 && f.height > 300; })()`), "it has no room");
     await picture(p("editor"));

@@ -6269,6 +6269,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tar"
+version = "0.4.47"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "371538b942cd836601a670383ddda29bd103594ebfeec5b0aa66e3de8365287c"
+dependencies = [
+ "filetime",
+ "libc",
+]
+
+[[package]]
 name = "target-tuple"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6998,6 +7008,7 @@ dependencies = [
  "decode-core",
  "dispatch",
  "dispatch-api",
+ "flate2",
  "futures-util",
  "getrandom 0.3.4",
  "gix",
@@ -7007,6 +7018,7 @@ dependencies = [
  "notify",
  "nucleo-matcher",
  "rcgen",
+ "reqwest",
  "rusqlite",
  "rustix",
  "serde",
@@ -7015,6 +7027,7 @@ dependencies = [
  "similar",
  "subtle",
  "sysinfo",
+ "tar",
  "tempfile",
  "tokio",
  "tokio-rustls",

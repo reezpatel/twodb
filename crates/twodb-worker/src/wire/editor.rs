@@ -1,6 +1,6 @@
 //! code-server, as an editor in the apps. It listens on a socket that only this user can open; `/editor/` passes everything on to it,
 //! for those who show a key. It runs from the first use until this program ends, or until nobody has used it for a while.
-use super::{Worker, apps::hash};
+use super::{Worker, apps::hash, install::Install};
 use axum::{
     body::Body,
     extract::{Request, State},
@@ -23,7 +23,8 @@ use tokio::{
     time::{Instant, sleep},
 };
 use twodb_contract::Error;
-use worker_api::{EditorInfo, OpenEditor, WorkerError};
+use tokio_util::sync::CancellationToken;
+use worker_api::{EditorInfo, EditorReady, OpenEditor, WorkerError};
 use worker_client::{Io, Passage};
 
 const START: Duration = Duration::from_secs(60);
@@ -35,8 +36,9 @@ const LOOK: Duration = Duration::from_secs(15);
 pub(super) struct Editor {
     /// Its socket, its settings file, and what it said last.
     folder: PathBuf,
-    /// The program `code-server`.
-    program: String,
+    /// The one of the settings. Then no other is used.
+    program: Option<String>,
+    install: Install,
     /// The program `decode-acp`: it ends everything that the editor has started.
     hold: PathBuf,
     runs: tokio::sync::Mutex<Option<(Child, Option<ChildStdin>)>>,
@@ -55,10 +57,26 @@ impl Editor {
             let socket = socket.clone();
             async move { Ok(Box::new(UnixStream::connect(socket).await?) as Box<dyn Io>) }
         });
-        Editor { folder, program: program.unwrap_or_else(|| "code-server".into()), hold, runs: Default::default(), keys: Mutex::default(), to }
+        Editor { install: Install::new(folder.join("program")), folder, program, hold, runs: Default::default(), keys: Mutex::default(), to }
+    }
+    /// That of the settings, or one that is on this machine anyway, or ours.
+    fn program(&self) -> Result<Option<PathBuf>, WorkerError> {
+        let Some(p) = &self.program else {
+            return Ok(if super::runs::find("code-server") { Some("code-server".into()) } else { self.install.program() });
+        };
+        let there = if p.contains('/') { Path::new(p).is_file() } else { super::runs::find(p) };
+        if !there {
+            return Err(wrong(format!("The settings of the worker say that the editor is `{p}`, which is not installed on this machine. Without this setting, the worker gets one itself.")));
+        }
+        Ok(Some(p.into()))
     }
     /// Returns when it can be used.
-    async fn run(&self, env: impl FnOnce() -> Vec<(String, String)>) -> Result<(), WorkerError> {
+    async fn run(&self, env: impl FnOnce() -> Vec<(String, String)>, stop: &CancellationToken) -> Result<(), WorkerError> {
+        let program = match self.program()? {
+            Some(p) => p,
+            // Before the lock, which the end of the worker needs.
+            None => self.install.wait(stop).await.map_err(wrong)?,
+        };
         let mut runs = self.runs.lock().await;
         if let Some((child, _)) = runs.as_mut()
             && child.try_wait().is_ok_and(|e| e.is_none())
@@ -66,10 +84,6 @@ impl Editor {
             return Ok(());
         }
         *runs = None;
-        let there = if self.program.contains('/') { Path::new(&self.program).is_file() } else { super::runs::find(&self.program) };
-        if !there {
-            return Err(wrong(format!("The editor is code-server, and `{}` is not installed on this machine. See https://coder.com/docs/code-server/install.", self.program)));
-        }
         let (log, config, socket) = (self.folder.join("log"), self.folder.join("config.yaml"), self.folder.join("socket"));
         let cannot = |e: io::Error| wrong(format!("The editor cannot be started: {e}."));
         fs::DirBuilder::new().recursive(true).mode(0o700).create(&self.folder).map_err(cannot)?;
@@ -78,7 +92,8 @@ impl Editor {
         fs::write(&config, "").map_err(cannot)?;
         let out = File::create(&log).map_err(cannot)?;
         let mut c = Command::new(&self.hold);
-        c.args(["hold", "--", &self.program, "--auth", "none", "--socket-mode", "600", "--idle-timeout-seconds", IDLE]);
+        c.args(["hold", "--"]).arg(&program);
+        c.args(["--auth", "none", "--socket-mode", "600", "--idle-timeout-seconds", IDLE]);
         // Agents run in these folders without a question too.
         c.args(["--disable-telemetry", "--disable-update-check", "--disable-workspace-trust", "--disable-getting-started-override", "--disable-proxy"]);
         c.arg("--socket").arg(&socket).arg("--config").arg(&config);
@@ -108,13 +123,22 @@ impl Editor {
 }
 
 impl Worker {
+    pub(super) fn prepare_editor(&self) -> Result<EditorReady, WorkerError> {
+        if !self.0.commands {
+            return Err(WorkerError::CommandsOff);
+        }
+        let e = &self.0.editor;
+        let missing = if e.program()?.is_some() { None } else { e.install.go_on(&self.0.stop).map_err(wrong)? };
+        let (got, size) = missing.unwrap_or_default();
+        Ok(EditorReady { ready: missing.is_none(), got, size })
+    }
     pub(super) async fn open_editor(&self, mut q: OpenEditor, app: Option<String>) -> Result<EditorInfo, WorkerError> {
         self.known(&mut q.folder, None)?;
         if !Path::new(&q.folder).is_dir() {
             return Err(WorkerError::PathWrong { path: q.folder, why: "This folder does not exist.".into() });
         }
         let e = &self.0.editor;
-        e.run(|| self.0.runs.env(&[])).await?;
+        e.run(|| self.0.runs.env(&[]), &self.0.stop).await?;
         let mut bytes = [0; 32];
         getrandom::fill(&mut bytes).map_err(|e| wrong(e.to_string()))?;
         let key = format!("twe_{}", bytes.map(|b| format!("{b:02x}")).concat());
@@ -139,7 +163,7 @@ pub(super) async fn editor(State(w): State<Worker>, r: Request) -> Response {
         return no(StatusCode::UNAUTHORIZED, Error::new("key.invalid", "This key does not count any more."));
     }
     // It ends by itself when nobody uses it.
-    if let Err(e) = e.run(|| w.0.runs.env(&[])).await {
+    if let Err(e) = e.run(|| w.0.runs.env(&[]), &w.0.stop).await {
         return no(StatusCode::BAD_GATEWAY, twodb_contract::ContractError::into_error(e));
     }
     let path = r.uri().path_and_query().map_or("", |p| p.as_str());
