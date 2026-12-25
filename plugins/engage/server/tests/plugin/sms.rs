@@ -165,6 +165,8 @@ async fn sending() {
     assert_eq!(state(group.id).await, "sending");
     t.later(6 * MINUTE).await;
     assert_eq!(state(group.id).await, "unsure: The phone did not say whether it was sent.");
+    // A moment later: of two edits in the same millisecond, that of the server counts.
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     p.run(&set(group.id, "delivered"));
     synced(&mut p).await;
     assert_eq!(state(group.id).await, "delivered");

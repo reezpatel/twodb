@@ -1,10 +1,10 @@
 //! A running server with Tacktick, a network that can fail, and devices.
 use serde_json::Value as Json;
-use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
+use std::{collections::HashMap, path::Path, sync::{Arc, Mutex}, time::Duration};
 use tacktick_api::*;
 use tacktick_client::{Tacktick, Workspace};
 use tempfile::TempDir;
-use tokio::{io::AsyncReadExt, net::{TcpListener, TcpStream}, sync::{oneshot, watch}, task::JoinHandle};
+use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::{TcpListener, TcpStream}, sync::{oneshot, watch}, task::JoinHandle};
 use twodb_client::{Client, MemorySecrets, Secrets, Settings, Waits};
 use twodb_contract::{Method, prelude::*};
 use twodb_identity::{Login, SignIn, Ticket};
@@ -103,37 +103,56 @@ pub enum Mode {
 pub struct Net {
     pub port: u16,
     mode: Arc<watch::Sender<Mode>>,
+    /// Held by every connection since the network last changed.
+    held: Arc<Mutex<Arc<()>>>,
 }
 impl Net {
     pub async fn new(to: u16) -> Net {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let mode = Arc::new(watch::Sender::new(Mode::Works));
-        let m = mode.clone();
+        let held = Arc::new(Mutex::new(Arc::new(())));
+        let (m, h) = (mode.clone(), held.clone());
         tokio::spawn(async move {
-            while let Ok((app, _)) = listener.accept().await {
-                let (mode, mut changes) = (m.borrow().clone(), m.subscribe());
+            while let Ok((mut app, _)) = listener.accept().await {
+                let (hold, mode, mut changes) = {
+                    let held = h.lock().unwrap();
+                    (held.clone(), m.borrow().clone(), m.subscribe())
+                };
                 tokio::spawn(async move {
+                    let _hold = hold;
                     tokio::select! {
-                        _ = connection(app, to, mode) => {}
+                        _ = connection(&mut app, to, mode) => {}
                         // Every connection ends when the network changes.
                         _ = changes.changed() => {}
                     }
+                    // It is over when the app has closed it too.
+                    let _ = app.shutdown().await;
+                    let _ = tokio::time::timeout(Duration::from_secs(5), tokio::io::copy(&mut app, &mut tokio::io::sink())).await;
                 });
             }
         });
-        Net { port, mode }
+        Net { port, mode, held }
     }
     pub fn set(&self, m: Mode) {
         if *self.mode.borrow() == m {
             return;
         }
-        self.mode.send_replace(m);
-        // Until the app knows that the old connections are gone.
-        std::thread::sleep(Duration::from_millis(30));
+        let old = {
+            let mut held = self.held.lock().unwrap();
+            self.mode.send_replace(m);
+            std::mem::replace(&mut *held, Arc::new(()))
+        };
+        // Until the app knows that the old connections are gone. Otherwise it may use one for its next request.
+        for _ in 0..5000 {
+            if Arc::strong_count(&old) == 1 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 }
-async fn connection(mut app: TcpStream, to: u16, mode: Mode) {
+async fn connection(app: &mut TcpStream, to: u16, mode: Mode) {
     if mode == Mode::Off {
         return;
     }
