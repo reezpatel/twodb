@@ -1,6 +1,7 @@
 //! A small app over the real WebSocket against the real program.
 #![cfg(target_os = "linux")]
 mod hub;
+mod remote;
 mod sessions;
 mod world;
 
@@ -36,7 +37,7 @@ async fn only_with_the_key() {
 
     // In the first message.
     let mut a = w.connect(&[]).await.unwrap();
-    let info = a.call("worker.sign_in", json!({ "key": key, "device": "Phone" })).await;
+    let info = a.call("worker.sign_in", json!({ "key": key, "device": "Phone" })).await["worker"].take();
     assert_eq!(info["commands"], true);
     assert_eq!(a.call("worker.info", json!({})).await, info);
 
@@ -83,7 +84,7 @@ async fn a_known_web_page_may_connect() {
     w = w.with(&["--config", file.to_str().unwrap()]);
     w.start().await;
     let mut a = w.connect(&[("origin", "https://app.example")]).await.unwrap();
-    assert_eq!(a.call("worker.sign_in", json!({ "key": w.key() })).await["name"], "Divine");
+    assert_eq!(a.call("worker.sign_in", json!({ "key": w.key() })).await["worker"]["name"], "Divine");
     assert!(w.connect(&[("origin", "https://app.example.evil")]).await.is_err());
 }
 

@@ -112,6 +112,10 @@ impl World {
         let (socket, _) = connect_async(r).await?;
         Ok(App { socket, last: 0, waiting: HashMap::new() })
     }
+    pub async fn at(r: impl IntoClientRequest + Unpin) -> Result<App, tungstenite::Error> {
+        let (socket, _) = connect_async(r).await?;
+        Ok(App { socket, last: 0, waiting: HashMap::new() })
+    }
     pub async fn app(&self) -> App {
         self.connect(&[("authorization", &format!("Bearer {}", self.key()))]).await.unwrap()
     }

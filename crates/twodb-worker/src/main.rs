@@ -17,7 +17,7 @@ use tokio::{
 };
 use tracing::level_filters::LevelFilter;
 use tracing_subscriber::{filter::Targets, prelude::*};
-use twodb_worker::wire::{Settings, Worker, config::Config, key};
+use twodb_worker::wire::{Remote, Settings, Worker, config::Config, key};
 
 const HELP: &str = "\
 Runs the coding agents of this machine and serves them to the apps of Decode.
@@ -121,9 +121,10 @@ async fn serve(o: Options) -> Result<(), String> {
     }
     let file = o.config.clone().or_else(|| Some(home()?.join(".config/twodb-worker/settings.json"))).ok_or("There is no home folder. Use --config.")?;
     let config = Config::read(&file, o.config.is_some())?;
+    Config::warn_if_others_can_read(&file);
     let address = o.listen.or(config.listen).unwrap_or(LISTEN);
     if !address.ip().is_loopback() {
-        return Err(format!("{address} can be reached from other machines, which is not possible yet. Use 127.0.0.1."));
+        return Err(format!("{address} can be reached from other machines. Use 127.0.0.1 here, and `remote` in the settings for them."));
     }
     let listener = TcpListener::bind(address).await.map_err(|e| format!("{address} cannot be used: {e}."))?;
     let address = listener.local_addr().map_err(|e| e.to_string())?;
@@ -138,6 +139,7 @@ async fn serve(o: Options) -> Result<(), String> {
         sessions: config.sessions(commands),
         data: data.clone(),
         address,
+        remote: Remote::read(config.remote.as_deref(), config.remote_address.clone())?,
     };
     let worker = Worker::open(settings).await?;
     // For an app on this machine.

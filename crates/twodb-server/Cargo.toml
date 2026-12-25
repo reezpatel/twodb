@@ -10,13 +10,16 @@ name = "twodb"
 path = "src/main.rs"
 
 [dependencies]
+async-trait = "0.1"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws"] }
 cord.workspace = true
 decode.workspace = true
+decode-api.workspace = true
 engage.workspace = true
 futures-util = { workspace = true, features = ["sink"] }
 rust-embed = "8.9"
 schemars.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tacktick.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
@@ -32,11 +35,11 @@ twodb-sdk.workspace = true
 twodb-signin.workspace = true
 twodb-workspace.workspace = true
 tworouter.workspace = true
+worker-client.workspace = true
 
 [dev-dependencies]
 twodb-push.workspace = true
 cord-api.workspace = true
-decode-api.workspace = true
 engage-api.workspace = true
 engage-core.workspace = true
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }

@@ -34,6 +34,8 @@ It needs `twodb-holder` and `decode-acp` next to it or in the `PATH`. `SIGTERM`,
 |---|---|
 | `name` | Of this machine, for the apps |
 | `listen`, `commands` | As the options. `"commands": false` counts also without the option, never the other way round |
+| `remote` | Where apps on other machines connect. `auto` (usual): port 4821 of the address in a private network such as NetBird or Tailscale (100.64.0.0/10), if there is one. `off`, or an address. Only while it is signed in to a TwoDB server |
+| `remote_address` | What apps use instead of `remote`, if that is inside of a container |
 | `origins` | Web pages that may connect. Apps send no origin and are not in this list |
 | `root` | Only folders in here can be used |
 | `decode` | Settings of [`decode-acp`](../decode-acp) |
@@ -54,11 +56,25 @@ It needs `twodb-holder` and `decode-acp` next to it or in the `PATH`. `SIGTERM`,
 - **A lost connection** ends what streams, but no call that was started: a commit is finished. An app comes back and says what it has: the number in the log, or how many bytes of an output.
 - What is typed into a terminal and the messages of a session are done in the order in which they come. Other calls run at the same time.
 
+### From other machines
+
+```text
+app ── "a ticket for this worker" ──► TwoDB server
+app ── ticket ──► worker ── "whose is it?" ──► TwoDB server
+```
+
+- **Always encrypted**, with a certificate that the worker makes itself. The list of workers on the server has its fingerprint, and [`worker-client`](../worker-client) accepts no other.
+- **Only the owner of the worker** comes in, and an app never shows it a key that would work elsewhere. The key of the worker itself does not count here.
+- A ticket counts for 10 minutes, then the app sends another one over the open connection. So a device that was removed on the server is soon out.
+- **When the worker cannot reach the server**, an app gets in with the key from an earlier visit, up to 30 days after its last ticket. A key without a fresh ticket is worth nothing while the server can be reached.
+- After signing out or signing in again, all these keys are over.
+- The website of Decode comes through the server, which passes everything on without keeping it.
+
 | Limit | |
 |---|---|
 | One message | 28 MB, before signing in 8 KB |
 | Signing in | 10 seconds |
-| Connections | 100, and 20 that have not signed in |
+| Connections | 100, and 20 that have not signed in, the same number again from other machines |
 | Requests at once | 64 for each connection |
 | Silence | 90 seconds. The worker pings every 30 |
 
@@ -92,7 +108,8 @@ Another way of signing in belongs in [`wire/door.rs`](src/wire/door.rs), the onl
 
 | | |
 |---|---|
-| `id`, `key`, `lock`, `address` | Of this worker. `address` is there while it runs |
+| `id`, `key`, `lock`, `address`, `certificate.pem` | Of this worker. `address` is there while it runs |
+| `apps.json` | Which apps on other machines have a key, only with the hash of it |
 | `sessions` | All sessions with their log. **There is no other copy**, so back it up |
 | `folders` | List of folders, uploads |
 | `hub` | Copy of the shared settings and the memory; the key of this worker in a file only for this user |

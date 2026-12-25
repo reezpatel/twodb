@@ -1,17 +1,33 @@
 import { HostError, type SpaceId } from "@twodb/app-kit/lib";
 import { webHost } from "@twodb/app-kit/web";
+import { ApiError, codeOf, risky } from "@twodb/session";
 import type { Area, DecodeHost, HubMethods, Line } from "@twodb/decode-ui";
 
 const AREAS: Area[] = ["shared", "memory"];
 
 /** Everything goes through the server, also to the workers, as a browser cannot check their certificates. */
 export function decodeHost(workspace: string, spaces: SpaceId[]): DecodeHost {
+  /** The user did not want to confirm, so they are only asked again when they want to connect. */
+  let declined = false;
   const hub = webHost<HubMethods, Area>(workspace, spaces, AREAS);
   return {
     hub,
     own: [],
     reaches: (w) => w.address !== null,
-    connect: (worker, stop) => connect(`/api/decode/ws?${new URLSearchParams({ workspace, worker })}`, stop),
+    async connect(worker, stop, asked) {
+      const go = () => connect(`/api/decode/ws?${new URLSearchParams({ workspace, worker })}`, stop);
+      if (declined && !asked) return go();
+      try {
+        // A worker can do everything on its machine, so the user has to show once that it is them.
+        const line = await risky(go);
+        declined = false;
+        return line;
+      } catch (e) {
+        if (codeOf(e) !== "cancelled") throw e;
+        declined = true;
+        throw new HostError("session.confirm", "Please confirm that it is you.");
+      }
+    },
     openPage: (address) => void window.open(address, "_blank", "noopener,noreferrer"),
     badge: (n) => void (document.title = `${n ? `(${n}) ` : ""}Decode`),
     notify(title, body, open) {
@@ -28,15 +44,15 @@ function connect(address: string, stop: AbortSignal): Promise<Line> {
   return new Promise((done, fail) => {
     const ws = new WebSocket(address);
     let over = false;
-    let why = "The worker cannot be reached.";
+    let problem: { code: string; message: string } | undefined;
     let opened = false;
     const gone: (() => void)[] = [];
     const abort = () => ws.close();
     stop.addEventListener("abort", abort, { once: true });
     // It says itself once the worker is there.
     ws.onmessage = ({ data }) => {
-      const m = JSON.parse(data as string) as { method?: string; params?: { message?: string } };
-      if (m.method === "decode.failed") why = m.params?.message ?? why;
+      const m = JSON.parse(data as string) as { method?: string; params?: { code: string; message: string } };
+      if (m.method === "decode.failed") problem = m.params;
       if (m.method !== "decode.connected") return;
       opened = true;
       done({
@@ -49,7 +65,8 @@ function connect(address: string, stop: AbortSignal): Promise<Line> {
     ws.onclose = () => {
       over = true;
       stop.removeEventListener("abort", abort);
-      if (!opened) fail(new HostError("offline", why));
+      // `risky` knows its own errors.
+      if (!opened) fail(problem?.code === "session.confirm" ? new ApiError(problem.code, problem.message) : new HostError(problem?.code ?? "offline", problem?.message ?? "The worker cannot be reached."));
       for (const g of gone) g();
     };
   });

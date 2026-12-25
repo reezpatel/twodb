@@ -4,7 +4,7 @@ import type { Id } from "./client.ts";
 /** Can be called from outside. */
 export interface Methods {
   /** The first message of a connection, unless the header `Authorization` had the key. Until then nothing else is answered. */
-  "worker.sign_in": { params: SignIn; result: WorkerInfo; error: never };
+  "worker.sign_in": { params: SignIn; result: SignedIn; error: never };
   /** About this worker. */
   "worker.info": { params: Record<string, never>; result: WorkerInfo; error: never };
   /** The agents this worker knows, whether they are installed or not. */
@@ -773,7 +773,12 @@ export type SetOption = {
 export type SignIn = {
   /** The name of the device, to show who wrote or answered something. */
   device?: string | null;
-  key: string;
+  /** With a ticket: gives a key for the next time. */
+  keep?: boolean;
+  /** On the same machine, that of the worker (`twodb-worker key`). From elsewhere, the one from the last [`SignedIn`]: alone it only counts while the worker cannot reach the hub, or for a few minutes after the last ticket. */
+  key?: string | null;
+  /** From elsewhere: from `decode.ticket.create`, with which the hub tells the worker who this is. An open connection has to send another one every few minutes, as the device may have been removed meanwhile. */
+  ticket?: string | null;
 };
 
 /** Starts to sign in. The code is allowed in the settings of TwoDB, and then `worker.hub.state` has a home. */
@@ -784,6 +789,12 @@ export type SignInHub = {
 
 /** Shared settings and memory go from this machine. Sessions stay. */
 export type SignOutHub = null;
+
+export type SignedIn = {
+  /** Only for this device and this worker, if it was asked for and the old one does not count any more. It lasts 30 days after the last ticket. */
+  key: string | null;
+  worker: WorkerInfo;
+};
 
 export type StartJob = {
   command: string;

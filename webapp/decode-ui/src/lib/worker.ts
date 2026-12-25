@@ -29,6 +29,7 @@ export class Worker {
   private stop: AbortController | undefined;
   private wire: Wire | undefined;
   private tries = 0;
+  private asked = false;
   /** Those who wait until there is a connection. */
   private waiting = new Set<(w: Wire) => void>();
   private skip: (() => void) | undefined;
@@ -63,6 +64,7 @@ export class Worker {
   /** Tries at once. */
   again = () => {
     this.tries = 0;
+    this.asked = true;
     this.skip?.();
   };
 
@@ -101,7 +103,9 @@ export class Worker {
   private async run(stop: AbortSignal) {
     while (!stop.aborted) {
       try {
-        const wire = new Wire(await this.host.connect(this.place.id, stop));
+        const asked = this.asked;
+        this.asked = false;
+        const wire = new Wire(await this.host.connect(this.place.id, stop, asked));
         if (stop.aborted) return wire.close();
         const info = await wire.call("worker.info", {});
         this.wire = wire;

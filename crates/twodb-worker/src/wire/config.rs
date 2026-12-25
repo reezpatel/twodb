@@ -10,6 +10,10 @@ pub struct Config {
     /// Of this machine, for the apps.
     pub name: Option<String>,
     pub listen: Option<SocketAddr>,
+    /// Where apps on other machines connect: `auto` (usual), `off`, or an address.
+    pub remote: Option<String>,
+    /// What they use instead of that address, e.g. if it is inside of a container.
+    pub remote_address: Option<String>,
     /// Web pages that may connect.
     pub origins: Vec<String>,
     /// Only folders in here can be used.
@@ -58,9 +62,6 @@ impl Config {
             Err(e) if e.kind() == io::ErrorKind::NotFound && !must => return Ok(Config::default()),
             t => t.map_err(|e| format!("The settings in {shown} cannot be read: {e}."))?,
         };
-        if fs::metadata(path).is_ok_and(|m| m.mode() & 0o077 != 0) {
-            tracing::warn!("Others can read the settings in {shown}. If there is a key in it, change that with `chmod 600`.");
-        }
         let wrong = |e: serde_json::Error| {
             let why = e.to_string();
             // Such a message quotes the value.
@@ -68,6 +69,11 @@ impl Config {
             format!("The settings in {shown} are wrong at line {}, column {}: {why}.", e.line(), e.column())
         };
         serde_json::from_str(&text).map_err(wrong)
+    }
+    pub fn warn_if_others_can_read(path: &Path) {
+        if fs::metadata(path).is_ok_and(|m| m.mode() & 0o077 != 0) {
+            tracing::warn!("Others can read the settings in {}. If there is a key in it, change that with `chmod 600`.", path.display());
+        }
     }
     /// The part that can change while the worker runs.
     pub fn sessions(&self, commands: bool) -> Sessions {

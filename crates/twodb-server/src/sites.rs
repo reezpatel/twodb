@@ -40,6 +40,7 @@ macro_rules! sites {
 }
 sites! {
     Cord: "cord", "Cord", "../../webapp/cord/dist", Calls;
+    DecodeSite: "decode", "Decode", "../../webapp/decode/dist", Nothing;
     Engage: "engage", "Engage", "../../webapp/engage/dist", Nothing;
     Tacktick: "tacktick", "Tacktick", "../../webapp/tacktick/dist", Nothing;
 }

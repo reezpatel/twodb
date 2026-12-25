@@ -6,6 +6,7 @@ mod secrets;
 mod shared;
 
 pub use memory::{Memory, Place};
+pub use secrets::write_file;
 pub use shared::{HubFolder, Models, Shared};
 
 use crate::sessions::SavedPrompt;

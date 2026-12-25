@@ -60,6 +60,7 @@ pub(crate) fn router(server: Server, sign_in: Router) -> Router {
         .route("/ws", get(ws))
         .layer(DefaultBodyLimit::max(LARGEST))
         .route("/sync", post(sync))
+        .route("/decode/ws", get(crate::workers::ws))
         .route("/x/{plugin}/{*path}", any(plugin))
         .route("/health", get(health))
         .fallback(async || nothing());
@@ -84,7 +85,7 @@ fn too_many(wait: Duration) -> Error {
     let seconds = wait.as_secs() + 1;
     Error { data: Some(json!({ "seconds": seconds })), ..Error::new("too_many_requests", "Too many requests. Wait a little.") }
 }
-fn refuse(status: StatusCode, e: Error) -> Response {
+pub(crate) fn refuse(status: StatusCode, e: Error) -> Response {
     let wait = e.data.as_ref().and_then(|d| d["seconds"].as_u64()).filter(|_| status == StatusCode::TOO_MANY_REQUESTS);
     let mut r = (status, Json(reply(&Value::Null, Err(Error { detail: None, ..e })))).into_response();
     if let Some(wait) = wait {
@@ -102,7 +103,7 @@ async fn sign_in_limit(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<S
 }
 
 /// Who it is, if the request may go on.
-fn enter(s: &Server, peer: SocketAddr, headers: &HeaderMap) -> Result<Who, Response> {
+pub(crate) fn caller_of(s: &Server, peer: SocketAddr, headers: &HeaderMap) -> Result<Who, Response> {
     s.0.address_limit.take(caller(s, peer, headers), 1).map_err(|w| refuse(StatusCode::TOO_MANY_REQUESTS, too_many(w)))?;
     if let Some(origin) = headers.get(header::ORIGIN) {
         // Browsers send this. Apps use their Rust side, so it can only be the hub.
@@ -124,7 +125,7 @@ fn enter(s: &Server, peer: SocketAddr, headers: &HeaderMap) -> Result<Who, Respo
 }
 /// For what the hub does not use. Gives back the key.
 fn enter_app(s: &Server, peer: SocketAddr, headers: &HeaderMap) -> Result<String, Response> {
-    match enter(s, peer, headers)? {
+    match caller_of(s, peer, headers)? {
         Who::Key(key) => Ok(key),
         Who::Nobody => Err(refuse(StatusCode::UNAUTHORIZED, Error::new("key.required", "Send a key: \"Authorization: Bearer tdb_..\"."))),
         Who::Browser(_) => Err(refuse(StatusCode::FORBIDDEN, Error::new("wrong_origin", "Only for apps."))),
@@ -132,7 +133,7 @@ fn enter_app(s: &Server, peer: SocketAddr, headers: &HeaderMap) -> Result<String
 }
 
 async fn rpc(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: Bytes) -> Response {
-    let who = match enter(&s, peer, &headers) {
+    let who = match caller_of(&s, peer, &headers) {
         Ok(who) => who,
         Err(r) => return r,
     };

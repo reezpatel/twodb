@@ -38,24 +38,32 @@ const AT_ONCE: usize = 64;
 const PING_EVERY: Duration = Duration::from_secs(30);
 /// A connection that says nothing for so long is gone.
 const SILENCE: Duration = Duration::from_secs(90);
+/// Whether an app on another machine may still be here.
+const LOOK_AGAIN: Duration = Duration::from_secs(15);
 const SEND_LIMIT: Duration = Duration::from_secs(30);
 
 pub(super) struct Limits {
     connections: Arc<Semaphore>,
     /// Those that did not show a key yet, so they cannot shut out others.
     unknown: Arc<Semaphore>,
+    /// The same, from other machines.
+    strangers: Arc<Semaphore>,
     /// Calls go on after their connection, so they are counted for all together.
     calls: Arc<Semaphore>,
 }
 impl Default for Limits {
     fn default() -> Self {
         let new = |n| Arc::new(Semaphore::new(n));
-        Limits { connections: new(100), unknown: new(20), calls: new(200) }
+        Limits { connections: new(100), unknown: new(20), strangers: new(20), calls: new(200) }
     }
 }
 
 pub(super) fn router(w: Worker) -> Router {
     Router::new().route("/api/ws", get(ws)).route("/mcp", post(mcp)).layer(DefaultBodyLimit::max(LARGEST_MCP)).route("/api/health", get(async || StatusCode::OK)).with_state(w)
+}
+/// For other machines. Nothing but the connection is there, and no web page can use it.
+pub(super) fn remote(w: Worker) -> Router {
+    Router::new().route("/api/ws", get(ws_from_elsewhere)).route("/api/health", get(async || StatusCode::OK)).with_state(w)
 }
 fn refuse(status: StatusCode, e: Error) -> Response {
     (status, Json(json!({ "error": e }))).into_response()
@@ -74,10 +82,23 @@ async fn ws(State(w): State<Worker>, headers: HeaderMap, ws: WebSocketUpgrade) -
     let Ok(place) = if caller.is_some() { &limits.connections } else { &limits.unknown }.clone().try_acquire_owned() else {
         return refuse(StatusCode::TOO_MANY_REQUESTS, Error::new("too_many_requests", "There are too many connections."));
     };
+    upgrade(w, caller, place, ws, false)
+}
+/// Keys only come in a message: the first one of all must be a ticket anyway.
+async fn ws_from_elsewhere(State(w): State<Worker>, headers: HeaderMap, ws: WebSocketUpgrade) -> Response {
+    if headers.contains_key(header::ORIGIN) {
+        return refuse(StatusCode::FORBIDDEN, Error::new("wrong_origin", "Web pages cannot use this."));
+    }
+    let Ok(place) = w.0.limits.strangers.clone().try_acquire_owned() else {
+        return refuse(StatusCode::TOO_MANY_REQUESTS, Error::new("too_many_requests", "There are too many connections."));
+    };
+    upgrade(w, None, place, ws, true)
+}
+fn upgrade(w: Worker, caller: Option<Caller>, place: OwnedSemaphorePermit, ws: WebSocketUpgrade, elsewhere: bool) -> Response {
     let ws = ws.max_message_size(LARGEST).max_frame_size(LARGEST);
     ws.on_upgrade(move |socket| async move {
         let connections = w.0.connections.clone();
-        connections.track_future(connection(w, caller, place, socket)).await;
+        connections.track_future(connection(w, caller, place, socket, elsewhere)).await;
     })
 }
 
@@ -103,7 +124,7 @@ fn closing(code: u16, reason: &'static str) -> Message {
     Message::Close(Some(CloseFrame { code, reason: reason.into() }))
 }
 
-async fn connection(w: Worker, caller: Option<Caller>, place: OwnedSemaphorePermit, socket: WebSocket) {
+async fn connection(w: Worker, caller: Option<Caller>, place: OwnedSemaphorePermit, socket: WebSocket, elsewhere: bool) {
     let (mut sink, mut incoming) = socket.split();
     let (out, mut waiting) = mpsc::channel::<Message>(16);
     let write = async move {
@@ -121,7 +142,7 @@ async fn connection(w: Worker, caller: Option<Caller>, place: OwnedSemaphorePerm
         };
         let (caller, _place) = match caller {
             Some(c) => (c, place),
-            None => match timeout(SIGN_IN_LIMIT, sign_in(&w, &mut incoming, &out)).await {
+            None => match timeout(SIGN_IN_LIMIT, sign_in(&w, &mut incoming, &out, elsewhere)).await {
                 Ok(Some(c)) => match w.0.limits.connections.clone().try_acquire_owned() {
                     Ok(place) => (c, place),
                     Err(_) => return end(closing(1013, "too_many_requests")).await,
@@ -130,6 +151,16 @@ async fn connection(w: Worker, caller: Option<Caller>, place: OwnedSemaphorePerm
                 Err(_) => return end(closing(4401, "key.required")).await,
             },
         };
+        let app = caller.app.clone();
+        let over = async {
+            match app {
+                Some(app) => while w.still_counts(&app).await {
+                    tokio::time::sleep(LOOK_AGAIN).await;
+                },
+                None => std::future::pending().await,
+            }
+        };
+        tokio::pin!(over);
         let mut c = Connection { w: &w, caller, out: &out, tasks: JoinSet::new(), running: HashMap::new(), before: HashMap::new() };
         let mut heard = Instant::now();
         let mut ping = tokio::time::interval(PING_EVERY);
@@ -157,6 +188,7 @@ async fn connection(w: Worker, caller: Option<Caller>, place: OwnedSemaphorePerm
                     // If the queue is full, the app hears from us anyway.
                     let _ = out.try_send(Message::Ping(Default::default()));
                 }
+                _ = &mut over => break Some(closing(4401, super::door::TICKET)),
                 _ = w.0.stop.cancelled() => break Some(closing(1001, "server.stopping")),
             }
         };
@@ -173,7 +205,7 @@ async fn connection(w: Worker, caller: Option<Caller>, place: OwnedSemaphorePerm
 }
 
 /// The first message, if there was no key in the headers. `None`: it was not a good one, and this was told.
-async fn sign_in(w: &Worker, incoming: &mut (impl StreamExt<Item = Result<Message, axum::Error>> + Unpin), out: &Out) -> Option<Caller> {
+async fn sign_in(w: &Worker, incoming: &mut (impl StreamExt<Item = Result<Message, axum::Error>> + Unpin), out: &Out, elsewhere: bool) -> Option<Caller> {
     let first = loop {
         match incoming.next().await? {
             Ok(Message::Text(t)) => break t,
@@ -184,7 +216,14 @@ async fn sign_in(w: &Worker, incoming: &mut (impl StreamExt<Item = Result<Messag
     let required = || Error::new("key.required", "Send worker.sign_in first, or a key in the header Authorization.");
     let r = if first.len() > LARGEST_FIRST { Err(reply(&Value::Null, Err(required()))) } else { Request::read(&first) };
     let (id, done) = match r {
-        Ok(r) if r.method == SignIn::NAME => (r.id, super::rpc::params::<SignIn>(r.params).and_then(|s| w.0.door.key(&s.key, s.device))),
+        Ok(r) if r.method == SignIn::NAME => {
+            let done = match super::rpc::params::<SignIn>(r.params) {
+                Ok(s) if elsewhere => w.from_elsewhere(s, None).await,
+                Ok(s) => w.here(s),
+                Err(e) => Err(e),
+            };
+            (r.id, done)
+        }
         Ok(r) => (r.id, Err(required())),
         Err(e) => {
             let _ = out.send(text(&e)).await;
@@ -192,7 +231,7 @@ async fn sign_in(w: &Worker, incoming: &mut (impl StreamExt<Item = Result<Messag
         }
     };
     let (caller, result) = match done {
-        Ok(c) => (Some(c), Ok(methods::json(w.info()))),
+        Ok((c, s)) => (Some(c), Ok(methods::json(s))),
         Err(e) => (None, Err(e)),
     };
     let _ = out.send(text(&reply(&id.unwrap_or_default(), result))).await;
@@ -237,10 +276,12 @@ impl Connection<'_> {
             return;
         }
         let id = r.id.clone().unwrap_or_default();
-        if r.method == SignIn::NAME {
+        if r.method == SignIn::NAME && self.caller.app.is_none() {
             // Also after a key in the headers, to tell the name of the device.
-            let done = super::rpc::params::<SignIn>(r.params).and_then(|s| self.w.0.door.key(&s.key, s.device));
-            let done = done.map(|c| self.caller = c).map(|_| methods::json(self.w.info()));
+            let done = super::rpc::params::<SignIn>(r.params).and_then(|s| self.w.here(s)).map(|(c, s)| {
+                self.caller = c;
+                methods::json(s)
+            });
             return self.send(reply(&id, done)).await;
         }
         // Without an id, a name nobody can choose: it is not JSON.
@@ -257,7 +298,13 @@ impl Connection<'_> {
         });
         let (w, caller, out, task) = (self.w.clone(), self.caller.clone(), self.out.clone(), name.clone());
         let handle = self.tasks.spawn(async move {
-            let result = if methods::streams(&r.method) { stream(&w, r.method, r.params, &id, &out).await } else { call(&w, caller, r.method, r.params, turn).await };
+            let result = if r.method == SignIn::NAME {
+                // The next ticket. The hub is asked, so nothing else waits for it.
+                match super::rpc::params::<SignIn>(r.params) {
+                    Ok(s) => w.from_elsewhere(s, caller.app).await.map(|(_, s)| methods::json(s)),
+                    Err(e) => Err(e),
+                }
+            } else if methods::streams(&r.method) { stream(&w, r.method, r.params, &id, &out).await } else { call(&w, caller, r.method, r.params, turn).await };
             if r.id.is_some() {
                 let _ = out.send(text(&reply(&id, result))).await;
             }

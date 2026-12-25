@@ -1,0 +1,18 @@
+[package]
+name = "worker-client"
+description = "A connection to a twodb-worker, for apps and for the server"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+async-trait = "0.1"
+futures-util = { workspace = true, features = ["sink"] }
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
+tokio-tungstenite = "0.29"
+tracing.workspace = true
+twodb-contract.workspace = true
+worker-api.workspace = true

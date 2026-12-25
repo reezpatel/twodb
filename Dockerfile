@@ -30,6 +30,7 @@ COPY contracts contracts
 COPY plugins plugins
 COPY --from=hub /app/webapp/twodb-hub/dist webapp/twodb-hub/dist
 COPY --from=hub /app/webapp/cord/dist webapp/cord/dist
+COPY --from=hub /app/webapp/decode/dist webapp/decode/dist
 COPY --from=hub /app/webapp/engage/dist webapp/engage/dist
 COPY --from=hub /app/webapp/tacktick/dist webapp/tacktick/dist
 RUN cargo build --release --locked -p twodb-server

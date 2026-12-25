@@ -30,8 +30,11 @@ export interface DecodeHost {
   own: readonly WorkerPlace[];
   /** Whether workers from the list of the hub can be reached from here. */
   reaches(worker: WorkerPlace & { address: string | null }): boolean;
-  /** Fails with a `HostError`, `offline` if it cannot be reached. */
-  connect(worker: string, stop: AbortSignal): Promise<Line>;
+  /**
+   * Fails with a `HostError`, `offline` if it cannot be reached. `asked`: the user wants it now. Otherwise it is one of many tries, which
+   * must not bother them again and again.
+   */
+  connect(worker: string, stop: AbortSignal, asked: boolean): Promise<Line>;
   openPage(address: string): void;
   /** Tells the user, if the program can do that and may. `open` is called when it is clicked. */
   notify?(title: string, text: string, open: () => void): void;

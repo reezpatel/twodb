@@ -29,13 +29,28 @@ contract!(
 /// The first message of a connection, unless the header `Authorization` had the key. Until then nothing else is answered.
 #[method("worker.sign_in", public)]
 pub struct SignIn {
-    pub key: String,
+    /// On the same machine, that of the worker (`twodb-worker key`). From elsewhere, the one from the last [`SignedIn`]: alone it only
+    /// counts while the worker cannot reach the hub, or for a few minutes after the last ticket.
+    pub key: Option<String>,
+    /// From elsewhere: from `decode.ticket.create`, with which the hub tells the worker who this is. An open connection has to send
+    /// another one every few minutes, as the device may have been removed meanwhile.
+    pub ticket: Option<String>,
+    /// With a ticket: gives a key for the next time.
+    #[serde(default)]
+    pub keep: bool,
     /// The name of the device, to show who wrote or answered something.
     pub device: Option<String>,
 }
 impl Returns for SignIn {
-    type Output = WorkerInfo;
+    type Output = SignedIn;
     type Error = Error;
+}
+#[data]
+pub struct SignedIn {
+    pub worker: WorkerInfo,
+    /// Only for this device and this worker, if it was asked for and the old one does not count any more. It lasts 30 days after the
+    /// last ticket.
+    pub key: Option<String>,
 }
 /// About this worker.
 #[method("worker.info", public)]

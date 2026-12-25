@@ -1,13 +1,19 @@
 //! Who may come in. The only place that knows how: other ways of signing in belong here.
+use super::{Worker, apps};
 use axum::http::{HeaderMap, header};
+use decode_api::CheckTicket;
+use serde_json::json;
 use std::{
     fs::{self, OpenOptions},
     io::{self, Write},
     os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::Path,
+    time::Duration,
 };
 use subtle::ConstantTimeEq;
+use tokio::time::timeout;
 use twodb_contract::{Error, Result};
+use worker_api::{SignIn, SignedIn};
 
 pub(super) struct Door {
     key: String,
@@ -19,6 +25,12 @@ pub(super) struct Door {
 pub(super) struct Caller {
     /// Told by the app, only for showing it.
     pub device: Option<String>,
+    /// On another machine: the hash of its key, see [`super::apps`].
+    pub app: Option<String>,
+}
+/// The name of a device, as somebody may have made it up.
+fn named(device: Option<String>) -> Option<String> {
+    device.map(|d| d.trim().chars().filter(|c| !c.is_control()).take(100).collect()).filter(|d: &String| !d.is_empty())
 }
 
 impl Door {
@@ -43,8 +55,61 @@ impl Door {
         if !bool::from(key.as_bytes().ct_eq(self.key.as_bytes())) {
             return Err(Error::new("key.invalid", "The key is wrong. `twodb-worker key` shows it."));
         }
-        let device = device.map(|d| d.trim().chars().filter(|c| !c.is_control()).take(100).collect()).filter(|d: &String| !d.is_empty());
-        Ok(Caller { device })
+        Ok(Caller { device: named(device), app: None })
+    }
+}
+
+/// Ends the connection of an app that has to show a new ticket.
+pub(super) const TICKET: &str = "worker.ticket_required";
+/// How long the hub may take to say something.
+const HUB: Duration = Duration::from_secs(10);
+fn ticket() -> Error {
+    Error::new(TICKET, "The hub has to confirm once more who this is.")
+}
+
+impl Worker {
+    /// Somebody on this machine shows the key of the worker.
+    pub(super) fn here(&self, s: SignIn) -> Result<(Caller, SignedIn)> {
+        let caller = self.0.door.key(s.key.as_deref().unwrap_or_default(), s.device)?;
+        Ok((caller, SignedIn { worker: self.info(), key: None }))
+    }
+    /// Somebody on another machine shows a ticket, or a key that came with an earlier one. `app`: who it was until now.
+    pub(super) async fn from_elsewhere(&self, s: SignIn, app: Option<String>) -> Result<(Caller, SignedIn)> {
+        let hub = &self.0.together.hub;
+        let (Some(me), Some(w)) = (hub.worker(), hub.workspace()) else {
+            return Err(Error::new("worker.no_hub", "This worker is not signed in to a server, so nobody can come in from elsewhere."));
+        };
+        let me = me.to_string();
+        let app = app.or_else(|| s.key.as_deref().map(apps::hash));
+        let caller = |app| Caller { device: named(s.device), app: Some(app) };
+        if let Some(t) = s.ticket {
+            let user = timeout(HUB, w.call_in(CheckTicket { ticket: t }, &[])).await.unwrap_or_else(|_| Err(Error::new("server.unreachable", "The server does not answer.")));
+            match user {
+                Ok(user) if user == w.home().user => {
+                    let (app, key) = self.0.apps.confirm(app, s.keep, &me, apps::now())?;
+                    return Ok((caller(app), SignedIn { worker: self.info(), key }));
+                }
+                Ok(_) => return Err(Error::new("forbidden", "This worker belongs to somebody else.")),
+                // The app reached the hub, but we do not. Then its key has to do.
+                Err(e) if e.code.starts_with("server.") => {}
+                Err(e) => return Err(e),
+            }
+        }
+        let app = app.ok_or_else(ticket)?;
+        if self.still_counts(&app).await { Ok((caller(app), SignedIn { worker: self.info(), key: None })) } else { Err(ticket()) }
+    }
+    /// Without a new ticket only for a few minutes, or while there is no way to the hub: then nobody could get one checked.
+    pub(super) async fn still_counts(&self, app: &str) -> bool {
+        let hub = &self.0.together.hub;
+        let (Some(me), Some(w)) = (hub.worker(), hub.workspace()) else { return false };
+        match self.0.apps.confirmed(app, &me.to_string(), apps::now()) {
+            None => false,
+            Some(at) if apps::now() - at < apps::FRESH => true,
+            Some(_) => match timeout(HUB, w.call_json_in("kernel.me", json!({}), &[])).await {
+                Ok(r) => r.is_err_and(|e| e.code.starts_with("server.")),
+                Err(_) => true,
+            },
+        }
     }
 }
 

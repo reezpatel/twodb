@@ -1,14 +1,17 @@
 //! Connections of apps, and which method does what. Here the parts come together: sessions, folders and runs do not know each other.
+mod apps;
 mod around;
 pub mod config;
 mod door;
 mod methods;
+mod remote;
 mod rpc;
 mod runs;
 mod server;
 mod together;
 
 pub use door::key;
+pub use remote::Remote;
 
 use crate::{
     folder::{FolderSettings, Folders},
@@ -49,6 +52,8 @@ pub struct Settings {
     pub sessions: sessions::Settings,
     /// Where it will listen: agents on this machine ask there for the memory.
     pub address: std::net::SocketAddr,
+    /// Where apps on other machines reach it.
+    pub remote: Remote,
 }
 
 #[derive(Clone)]
@@ -63,6 +68,7 @@ struct Inner {
     runs: Runs,
     together: Arc<Together>,
     door: door::Door,
+    apps: apps::Apps,
     limits: server::Limits,
     connections: TaskTracker,
     calls: TaskTracker,
@@ -90,10 +96,15 @@ impl Worker {
         })
         .await;
         let door = door::Door::new(s.key, s.origins);
+        let apps = apps::Apps::open(s.data.join("apps.json")).map_err(|e| format!("The keys of apps cannot be read: {e}."))?;
+        let cert = remote::certificate(&s.data)?;
         let w = Worker(Arc::new(Inner {
-            id, name, commands, root, sessions, folders, runs, together, door, limits: Default::default(), connections: TaskTracker::new(), calls: TaskTracker::new(), stop: CancellationToken::new(),
+            id, name, commands, root, sessions, folders, runs, together, door, apps, limits: Default::default(), connections: TaskTracker::new(), calls: TaskTracker::new(), stop: CancellationToken::new(),
         }));
         w.0.calls.spawn(together::follow(w.clone()));
+        if s.remote != Remote::Off {
+            w.0.calls.spawn(remote::run(w.clone(), s.remote, cert));
+        }
         Ok(w)
     }
     pub async fn change_settings(&self, s: sessions::Settings) {

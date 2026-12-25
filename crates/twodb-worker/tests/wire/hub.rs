@@ -9,19 +9,20 @@ use serde_json::{Value, json};
 use std::{collections::HashMap, fs, time::Duration};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
-use twodb_client::contract::{Id, Method};
+use twodb_client::contract::{Id, Method, Result, UserId};
 use twodb_identity::{Login, SignIn, Ticket as SetUp};
 use twodb_kernel::{OutsideCall, SignedIn};
 use twodb_server::Server;
 
-struct Hub {
-    server: Server,
-    root: SignIn,
-    url: String,
-    _folder: TempDir,
+pub struct Hub {
+    pub server: Server,
+    pub root: SignIn,
+    pub url: String,
+    stop: Option<tokio::sync::oneshot::Sender<()>>,
+    folder: TempDir,
 }
 impl Hub {
-    async fn start() -> Hub {
+    pub async fn start() -> Hub {
         let folder = tempfile::tempdir().unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://localhost:{}", listener.local_addr().unwrap().port());
@@ -32,16 +33,33 @@ impl Hub {
         let login = Login { provider: "test".into(), subject: "asha".into(), name: "Asha".into(), verified_email: None, passkey: None };
         let root = i.sign_in(login, SetUp::Setup(i.setup_code().await.unwrap().unwrap())).await.unwrap();
         let s = server.clone();
-        tokio::spawn(async move { s.run(listener, std::future::pending()).await });
-        Hub { server, root, url, _folder: folder }
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        tokio::spawn(async move { s.run(listener, async { drop(stopped.await) }).await });
+        Hub { server, root, url, stop: Some(stop), folder }
+    }
+    /// All browsers have signed in half an hour ago.
+    pub fn a_while_later(&self) {
+        let c = rusqlite::Connection::open(self.folder.path().join("server.sqlite")).unwrap();
+        c.busy_timeout(Duration::from_secs(5)).unwrap();
+        assert!(c.execute("UPDATE browser SET created = created - 1800000", []).unwrap() > 0);
+    }
+    /// Nobody reaches it any more.
+    pub async fn ends(&mut self) {
+        drop(self.stop.take());
+        let address = self.url.strip_prefix("http://").unwrap();
+        while tokio::net::TcpStream::connect(address).await.is_ok() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
     }
     /// As the user, in an app.
-    async fn call<M: Method>(&self, q: M) -> M::Output {
-        let call = OutsideCall { signed_in: SignedIn::User(self.root.account.user()), workspace: self.root.open, spaces: vec![], method: M::NAME, params: serde_json::to_value(q).unwrap() };
-        let r = self.server.kernel().call_from_outside(call).await.unwrap_or_else(|e| panic!("{}: {e} {:?}", M::NAME, e.detail));
-        serde_json::from_value(r).unwrap()
+    pub async fn call<M: Method>(&self, q: M) -> M::Output {
+        self.call_as(self.root.account.user(), q).await.unwrap_or_else(|e| panic!("{}: {e} {:?}", M::NAME, e.detail))
     }
-    async fn sign_in(&self, a: &mut App) {
+    pub async fn call_as<M: Method>(&self, user: UserId, q: M) -> Result<M::Output> {
+        let call = OutsideCall { signed_in: SignedIn::User(user), workspace: self.root.open, spaces: vec![], method: M::NAME, params: serde_json::to_value(q).unwrap() };
+        self.server.kernel().call_from_outside(call).await.map(|r| serde_json::from_value(r).unwrap())
+    }
+    pub async fn sign_in(&self, a: &mut App) {
         let code = a.call("worker.hub.sign_in", json!({ "server": self.url })).await["code"].as_str().unwrap().to_string();
         let by = self.server.identity().add_device(&self.root.account, None, "Phone", &[self.root.open]).await.unwrap().remove(0).key;
         let by = self.server.identity().check_key(&by).await.unwrap();
@@ -66,7 +84,7 @@ impl Hub {
         Shared::Instruction { row: InstructionRow { id: InstructionRow::the_id(), text: text.into(), edited_at: 0, edited_by: self.root.account.user() } }
     }
 }
-async fn until(a: &mut App, method: &str, params: Value, good: impl Fn(&Value) -> bool) -> Value {
+pub async fn until(a: &mut App, method: &str, params: Value, good: impl Fn(&Value) -> bool) -> Value {
     for _ in 0..300 {
         let v = a.call(method, params.clone()).await;
         if good(&v) {

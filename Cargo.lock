@@ -3357,6 +3357,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "if-addrs"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66e27d2dfde140aa27f47efd755d684f7149e8144084b1ccca0c09870b1fca05"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "ignore"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5308,7 +5318,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -6779,6 +6789,7 @@ dependencies = [
 name = "twodb-server"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "cord",
  "cord-api",
@@ -6794,6 +6805,7 @@ dependencies = [
  "rust-embed",
  "rusty-s3",
  "schemars 1.2.3",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "tacktick",
@@ -6816,6 +6828,7 @@ dependencies = [
  "twodb-workspace",
  "tworouter",
  "worker-api",
+ "worker-client",
 ]
 
 [[package]]
@@ -6860,10 +6873,12 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "gix",
+ "if-addrs",
  "ignore",
  "lexopt",
  "notify",
  "nucleo-matcher",
+ "rcgen",
  "rusqlite",
  "rustix",
  "serde",
@@ -6873,6 +6888,7 @@ dependencies = [
  "subtle",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "tokio-tungstenite",
  "tokio-util",
  "tracing",
@@ -6884,6 +6900,7 @@ dependencies = [
  "twodb-kernel",
  "twodb-server",
  "worker-api",
+ "worker-client",
 ]
 
 [[package]]
@@ -7571,6 +7588,22 @@ dependencies = [
  "serde",
  "serde_json",
  "twodb-contract",
+]
+
+[[package]]
+name = "worker-client"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tracing",
+ "twodb-contract",
+ "worker-api",
 ]
 
 [[package]]

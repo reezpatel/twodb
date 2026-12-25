@@ -9,6 +9,7 @@ mod rpc;
 mod settings;
 mod sites;
 pub mod typescript;
+mod workers;
 
 pub use program::program;
 pub use settings::Settings;
@@ -41,6 +42,7 @@ struct Inner {
     call_limit: limits::Limit<String>,
     address_limit: limits::Limit<IpAddr>,
     sign_in_limit: limits::Limit<IpAddr>,
+    workers: workers::Workers,
     stop: watch::Receiver<bool>,
     stopper: watch::Sender<bool>,
 }
@@ -104,6 +106,7 @@ impl Server {
             call_limit: limits::Limit::new(50.0, 300.0),
             address_limit: limits::Limit::new(100.0, 1000.0),
             sign_in_limit: limits::Limit::new(2.0, 100.0),
+            workers: Default::default(),
             stop,
             stopper,
         })))
