@@ -4,6 +4,7 @@ Decode as a website at `/decode` of a TwoDB server. The screens are in [decode-u
 
 - **Everything goes through the server**, also to the workers: a browser would not accept their certificates.
 - Nothing of a chat is stored in the browser.
+- `public/sw.js` shows notifications while Decode is closed. They are switched on in the settings, under *You*.
 
 ```sh
 pnpm --filter decode build

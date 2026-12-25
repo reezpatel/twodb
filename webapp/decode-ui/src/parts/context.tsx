@@ -79,6 +79,10 @@ export function DecodeProvider({ host, me, spaces, shared, children }: Pick<Deco
   const connecting = !workers || states.some((s) => s.link === "connecting");
   const sessions = useMemo(() => (workers ?? NO_WORKERS).flatMap((w, i) => [...(states[i]?.sessions.values() ?? [])].map((session) => ({ worker: w.place.id, session, gone: states[i]!.link !== "open" }))), [workers, states]);
 
+  // Addresses for notifications change, so the server is told again each time.
+  useEffect(() => void host.push?.state().catch(() => {}), [host]);
+  useEffect(() => host.onOpen?.((path) => void navigate(path)), [host, navigate]);
+
   const count = needsUser(sessions);
   useEffect(() => host.badge?.(count), [host, count]);
   useEffect(() => {

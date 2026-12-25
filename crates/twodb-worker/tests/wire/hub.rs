@@ -31,7 +31,7 @@ impl Hub {
         let editor = url.replace("localhost", "127.0.0.1");
         let all: HashMap<_, _> = [("TWODB_EDITOR_URL", editor.as_str()), ("TWODB_DATA_DIR", folder.path().to_str().unwrap()), ("TWODB_PUBLIC_URL", &url), ("TWODB_MASTER_KEY", &"ab".repeat(32))].map(|(k, v)| (k.to_string(), v.to_string())).into();
         let settings = twodb_server::Settings::read(|n| all.get(n).cloned()).unwrap_or_else(|e| panic!("{e:?}"));
-        let server = Server::new(settings, |k| k.plugin::<Decode>().plugin::<dispatch::Dispatch>()).await.unwrap_or_else(|e| panic!("{e:?}"));
+        let server = Server::new(settings, |k| k.record_pushes().plugin::<Decode>().plugin::<dispatch::Dispatch>()).await.unwrap_or_else(|e| panic!("{e:?}"));
         let i = server.identity();
         let login = Login { provider: "test".into(), subject: "asha".into(), name: "Asha".into(), verified_email: None, passkey: None };
         let root = i.sign_in(login, SetUp::Setup(i.setup_code().await.unwrap().unwrap())).await.unwrap();
@@ -234,4 +234,38 @@ async fn from_the_command_line() {
     w.stop("-TERM").await;
     let (runs, why) = run(&w, &["status"]);
     assert!(!runs && why.contains("No worker is running"), "{why}");
+}
+
+/// Nobody has the session open, so the owner is told. What was seen in time is no news.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_owner_is_told_when_a_session_needs_them() {
+    let hub = Hub::start().await;
+    let (w, _model) = started(&[], json!([])).await;
+    let mut a = w.app().await;
+    hub.sign_in(&mut a).await;
+    let told = async |n: usize| {
+        for _ in 0..200 {
+            let all = hub.server.kernel().pushed();
+            if all.len() >= n {
+                return all.iter().map(|p| format!("{} {} {}", p.user == hub.root.account.user(), p.body["session"].as_str().unwrap(), p.body["body"].as_str().unwrap())).collect::<Vec<_>>();
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("nobody is told: {:?}\n{}", hub.server.kernel().pushed(), w.log());
+    };
+    let (one, two) = (session(&mut a, &w).await, session(&mut a, &w).await);
+    // An app shows the second one in front.
+    let (_, n) = say(&mut a, &two, "p1", "say Hi", 0).await;
+    a.call("worker.session.seen", json!({ "session": two, "n": n })).await;
+    say(&mut a, &one, "p1", "say Hi", 0).await;
+    assert_eq!(told(1).await, [format!("true {one} Is done")]);
+    // A question, also in the one that was seen before.
+    prompt(&mut a, &two, "p2", text("ask Which?")).await;
+    assert_eq!(told(2).await[1], format!("true {two} Has a question"));
+    // Only once each, also if something else about it changes.
+    a.call("worker.session.rename", json!({ "session": one, "title": "Another" })).await;
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    assert_eq!(told(2).await.len(), 2);
+    let text = format!("{:?}", hub.server.kernel().pushed());
+    assert!(!text.contains("Which?"), "{text}");
 }

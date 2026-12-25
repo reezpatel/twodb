@@ -2,6 +2,7 @@
 use decode::Decode;
 use decode_api::*;
 use std::{collections::BTreeMap, time::Duration};
+use serde_json::json;
 use twodb_sdk::{Error, Id, Json, Result};
 use twodb_sdk_test::{Caller, TestDevice, TestKernel, user};
 
@@ -270,6 +271,27 @@ async fn a_worker_owns_its_entry() {
     other.call(register(Id::new())).await.unwrap();
     t.asha().call(RemoveWorker { id: t.overview("asha").await.workers[0].id }).await.unwrap();
     assert!(t.overview("asha").await.workers.is_empty());
+}
+
+#[tokio::test]
+async fn a_worker_tells_its_owner() {
+    let t = T::start().await;
+    let id = Id::new();
+    let q = |title: &str, what| NotifyOwner { session: "s1".into(), title: title.into(), what };
+    refused(t.worker().call(q("x", Notice::Done)).await, "forbidden");
+    t.worker().call(register(id)).await.unwrap();
+    t.worker().call(q(" Fix\n the login ", Notice::Waiting)).await.unwrap();
+    t.worker().call(q("", Notice::Done)).await.unwrap();
+    let all = t.0.kernel().pushed();
+    let body = |title: &str, body: &str| json!({ "title": title, "body": body, "workspace": t.0.workspace().id(), "worker": id, "session": "s1" });
+    let sent = |b: serde_json::Value, urgent| twodb_kernel::Pushed { user: user("asha"), plugin: "decode", body: b, urgent, replaces: Some(format!("{id}/s1")) };
+    assert_eq!(all, [sent(body("Fix the login", "Has a question"), true), sent(body("Session", "Is done"), false)]);
+    // Only with the key of a worker, and only its owner.
+    refused(t.asha().call(q("x", Notice::Done)).await, "forbidden");
+    refused(t.who("bob").api_key().call(q("x", Notice::Done)).await, "forbidden");
+    refused(t.asha().api_key_named("script").call(q("x", Notice::Done)).await, "forbidden");
+    refused(t.worker().call(NotifyOwner { session: "s".repeat(101), ..q("x", Notice::Done) }).await, "decode.invalid");
+    assert_eq!(t.0.kernel().pushed().len(), 2);
 }
 
 #[tokio::test]

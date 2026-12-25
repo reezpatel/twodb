@@ -346,7 +346,7 @@ async fn answer(c: TcpStream, all: Arc<Mutex<Vec<Value>>>) -> std::io::Result<()
     let last = r["messages"].as_array().unwrap().last().unwrap().clone();
     all.lock().unwrap().push(r);
     c.write_all(b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n").await?;
-    let order = user.lines().rev().find(|l| ["say ", "slow ", "run "].iter().any(|o| l.starts_with(o))).unwrap_or("say Fine.").to_owned();
+    let order = user.lines().rev().find(|l| ["say ", "slow ", "run ", "ask "].iter().any(|o| l.starts_with(o))).unwrap_or("say Fine.").to_owned();
     let (what, rest) = order.split_once(' ').unwrap();
     let mut pieces = vec![];
     let mut end = "stop";
@@ -355,6 +355,10 @@ async fn answer(c: TcpStream, all: Arc<Mutex<Vec<Value>>>) -> std::io::Result<()
     } else if what == "run" {
         let input = json!({ "command": rest }).to_string();
         pieces.push(json!({ "tool_calls": [{ "index": 0, "id": format!("c{}", all.lock().unwrap().len()), "type": "function", "function": { "name": "shell", "arguments": input } }] }));
+        end = "tool_calls";
+    } else if what == "ask" {
+        let input = json!({ "questions": [{ "question": rest, "options": ["yes", "no"] }] }).to_string();
+        pieces.push(json!({ "tool_calls": [{ "index": 0, "id": format!("c{}", all.lock().unwrap().len()), "type": "function", "function": { "name": "ask_user", "arguments": input } }] }));
         end = "tool_calls";
     } else if what == "slow" {
         pieces.extend((0..rest.trim().parse::<u32>().unwrap()).map(|i| json!({ "content": format!("{i} ") })));

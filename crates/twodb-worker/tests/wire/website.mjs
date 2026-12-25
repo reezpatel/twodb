@@ -5,7 +5,7 @@ const { TOKEN, URL_START, PROJECT, WIDTH = "1280" } = process.env;
 const phone = Number(WIDTH) < 600;
 
 await browser(
-  async ({ cdp, run, until, see, gone, press, type, open, picture }) => {
+  async ({ cdp, on, run, until, see, gone, press, type, open, picture }) => {
     await cdp("Network.enable");
     await cdp("Network.setCookie", { name: "twodb-hub", value: TOKEN, url: URL_START, httpOnly: true, sameSite: "Strict" });
     if (phone) await cdp("Emulation.setDeviceMetricsOverride", { width: Number(WIDTH), height: 800, deviceScaleFactor: 1, mobile: true });
@@ -83,6 +83,42 @@ await browser(
     await open("/decode/settings/workers");
     await see("Divine");
     await picture(p("workers"));
+    // Notifications while Decode is closed. The service of the browser cannot be reached here, so its part is made up.
+    const pretend = `(() => { const real = window.fetch; window.asked = []; let has = null;
+      window.fetch = (u, o) => { if (o?.body?.includes?.('"kernel.push.')) asked.push(JSON.parse(o.body)); return real(u, o); };
+      Notification.requestPermission = async () => "granted";
+      const made = { endpoint: "https://push.example.com/1", toJSON: () => ({ keys: { p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", auth: "BTBZMqHH6r4Tts7J_aSIgg" } }), unsubscribe: async () => ((has = null), true) };
+      PushManager.prototype.getSubscription = async () => has;
+      PushManager.prototype.subscribe = async () => (has = made); })()`;
+    await cdp("Browser.grantPermissions", { permissions: ["notifications"], origin: URL_START });
+    const { identifier } = await cdp("Page.addScriptToEvaluateOnNewDocument", { source: pretend });
+    await open("/decode/settings/you");
+    const on_ = `[...document.querySelectorAll("[role=switch]")].find((s) => s.id === "notifications")?.getAttribute("aria-checked")`;
+    await until("the switch", `${on_} === "false"`);
+    await picture(p("notifications"));
+    await run(`document.getElementById("notifications").click()`);
+    await until("it is on", `${on_} === "true"`);
+    if (!(await run(`asked.some((r) => r.method === "kernel.push.add" && r.params.plugin === "decode" && r.params.address === "https://push.example.com/1")`))) throw new Error("the server was not told");
+    await run(`document.getElementById("notifications").click()`);
+    await until("it is off", `${on_} === "false" && asked.at(-1).method === "kernel.push.remove"`);
+    await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    // The real service worker shows what the server sends, and a click opens the session.
+    await open("/decode/settings/you");
+    await until("the service worker", `navigator.serviceWorker.getRegistration("/decode/").then((r) => r?.active?.state === "activated")`);
+    const [, , , worker, session] = at.split("/");
+    const registration = await new Promise((ok) => {
+      on("ServiceWorker.workerRegistrationUpdated", ({ registrations: [r] }) => r && ok(r.registrationId));
+      void cdp("ServiceWorker.enable");
+    });
+    const shown = `navigator.serviceWorker.getRegistration("/decode/").then((r) => r.getNotifications()).then((all) => JSON.stringify(all.map((n) => [n.title, n.body, n.data?.session])))`;
+    const push = (data) => cdp("ServiceWorker.deliverPushMessage", { origin: URL_START, registrationId: registration, data });
+    await push(JSON.stringify({ title: "Fix it", body: "Is done", workspace: null, worker, session }));
+    await until("the notification", `${shown}.then((t) => t === ${JSON.stringify(JSON.stringify([["Fix it", "Is done", session]]))})`);
+    // What a click tells an open page.
+    await run(`navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { open: "https://evil.example" } }))`);
+    await run(`navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { open: "/s/${worker}/${session}" } }))`);
+    await until("the session", `location.pathname === ${JSON.stringify(at)}`);
+    await see("Good day Asha");
     void gone;
   },
   { width: Number(WIDTH), strict: true },

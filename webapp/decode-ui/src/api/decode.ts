@@ -28,6 +28,8 @@ export interface Methods {
   "decode.memory.delete": { params: DeleteMemory; result: null; error: never };
   /** Only for a worker, with its own key: when it has signed in, when it starts, and every few minutes. One key is one worker: after signing in again, `decode.worker_taken` means that it needs a new id. */
   "decode.worker.register": { params: RegisterWorker; result: WorkerRow; error: never };
+  /** Only for a worker, with its own key: a notification for its owner in browsers, also when Decode is closed there. It passes the push services of the browsers, encrypted, and says nothing of the chat but its name. */
+  "decode.worker.notify": { params: NotifyOwner; result: null; error: never };
   /** Not with an API key. */
   "decode.worker.rename": { params: RenameWorker; result: null; error: never };
   /** Its folders leave the list too. Nothing is deleted on the machine, but no app can connect any more. Not with an API key. */
@@ -181,6 +183,15 @@ export type MemoryRow = {
 export type MoveFolder = {
   id: Id<"FolderRow">;
   space: Id<"Space">;
+};
+
+export type Notice = ("done" | "failed" | "waiting");
+
+/** Only for a worker, with its own key: a notification for its owner in browsers, also when Decode is closed there. It passes the push services of the browsers, encrypted, and says nothing of the chat but its name. */
+export type NotifyOwner = {
+  session: string;
+  title: string;
+  what: Notice;
 };
 
 export type Overview = {

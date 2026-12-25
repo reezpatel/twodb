@@ -6,6 +6,7 @@ mod dispatch;
 mod door;
 mod editor;
 mod methods;
+mod notices;
 mod remote;
 mod rpc;
 mod runs;
@@ -108,6 +109,7 @@ impl Worker {
             id, name, commands, root, sessions, folders, runs, editor, together, door, apps, limits: Default::default(), connections: TaskTracker::new(), calls: TaskTracker::new(), stop: CancellationToken::new(),
         }));
         w.0.calls.spawn(together::follow(w.clone()));
+        w.0.calls.spawn(notices::run(w.clone()));
         if commands {
             w.0.calls.spawn(dispatch::run(w.clone(), s.data.join("dispatch")));
         }

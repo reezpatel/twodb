@@ -118,6 +118,20 @@ pub struct RegisterWorker {
     pub commands: bool,
 }
 impl Returns for RegisterWorker { type Output = WorkerRow; type Error = Error; }
+/// Only for a worker, with its own key: a notification for its owner in browsers, also when Decode is closed there. It passes the push
+/// services of the browsers, encrypted, and says nothing of the chat but its name.
+#[method("decode.worker.notify", public, spaces = "none")]
+pub struct NotifyOwner { pub session: String, pub title: String, pub what: Notice }
+impl Returns for NotifyOwner { type Output = (); type Error = Error; }
+#[data]
+#[derive(Copy, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Notice {
+    /// It has a question.
+    Waiting,
+    Done,
+    Failed,
+}
 #[method("decode.worker.rename", public, interactive_only, spaces = "none")]
 pub struct RenameWorker { pub id: Id<WorkerRow>, pub name: String }
 impl Returns for RenameWorker { type Output = (); type Error = Error; }

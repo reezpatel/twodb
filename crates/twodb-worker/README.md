@@ -105,6 +105,8 @@ An app calls `worker.hub.sign_in` with the address of the server and shows the c
 
 `decode-acp` gets shared settings as its settings. Other agents get the MCP servers through ACP, and the shared instructions with the memory server.
 
+A session that waits, is done or failed, and that nobody looked at within 8 seconds, is told to the server, which sends its owner a [notification](../../plugins/decode/server/README.md#workers). It gets the title, nothing else of the chat.
+
 ## Parts
 
 | Folder | |

@@ -1,5 +1,5 @@
 import { HostError, type SpaceId } from "@twodb/app-kit/lib";
-import { webHost } from "@twodb/app-kit/web";
+import { onOpened, webHost, webPush } from "@twodb/app-kit/web";
 import { ApiError, codeOf, risky, send } from "@twodb/session";
 import type { Area, DecodeHost, HubMethods, Line } from "@twodb/decode-ui";
 
@@ -10,6 +10,14 @@ export function decodeHost(workspace: string, spaces: SpaceId[]): DecodeHost {
   /** The user did not want to confirm, so they are only asked again when they want to connect. */
   let declined = false;
   const hub = webHost<HubMethods, Area>(workspace, spaces, AREAS);
+  const push = webPush("decode", workspace);
+  /** Then the server tells it, also about workers that this page has no connection to. */
+  let pushed = false;
+  const known = async <T,>(state: Promise<T>) => {
+    const s = await state;
+    pushed = s === "on";
+    return s;
+  };
   return {
     hub,
     own: [],
@@ -36,8 +44,10 @@ export function decodeHost(workspace: string, spaces: SpaceId[]): DecodeHost {
       }),
     openPage: (address) => void window.open(address, "_blank", "noopener,noreferrer"),
     badge: (n) => void (document.title = `${n ? `(${n}) ` : ""}Decode`),
+    push: { state: () => known(push.state()), ask: () => known(push.ask()), stop: () => known(push.stop()) },
+    onOpen: (go) => onOpened("decode", workspace, go),
     notify(title, body, open) {
-      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      if (pushed || !("Notification" in window) || Notification.permission !== "granted") return;
       const n = new Notification(title, { body, icon: "/icon.svg", tag: title });
       n.onclick = () => (window.focus(), open(), n.close());
     },

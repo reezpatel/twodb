@@ -1,7 +1,7 @@
 id = "decode"
 version = "0.1.0"
 hosts = ["server"]
-capabilities = ["bus", "db", "kv.encrypted", "scheduler"]
+capabilities = ["bus", "db", "kv.encrypted", "push", "scheduler"]
 
 [scope]
 spaces = "multi"

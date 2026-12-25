@@ -26,6 +26,8 @@ What can be asked is in [decode-api](../../../contracts/decode-api/README.md), a
 
 `decode.worker.remove` takes it from the list and gives it no more tickets, and it cannot come back with the same key. The key itself is ended where all devices are removed, in the hub.
 
+4. `decode.worker.notify`: a session needs the owner. They are told in each browser where they switched that on, also when Decode is closed. A notification has the title of the session and "Has a question", "Is done" or "Failed", nothing of the chat.
+
 ## Memory
 
 The id of a memory comes from its owner and title. If two machines **add** the same title while offline, the first that arrives stays and the other text is lost. If both **change** an entry, the later change counts. To rename one, it is deleted and added again.

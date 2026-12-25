@@ -21,7 +21,7 @@ export interface SettingsPage {
   page: () => ReactNode;
 }
 const PAGES: Record<string, SettingsPage> = {
-  you: { name: "You", about: "Away mode", icon: <SlidersHorizontal />, page: YouPage },
+  you: { name: "You", about: "Away mode, notifications", icon: <SlidersHorizontal />, page: YouPage },
   workers: { name: "Workers", about: "Machines on which agents work", icon: <Laptop />, page: WorkersPage },
   folders: { name: "Folders", about: "Their names and spaces", icon: <FolderCog />, page: FoldersPage },
   instructions: { name: "Instructions", about: "What every agent is told", icon: <FileText />, page: InstructionsPage },

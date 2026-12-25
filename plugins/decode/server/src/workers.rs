@@ -3,6 +3,7 @@ use crate::{Cx, Decode, Tx, error, key, missing, now, tables::{RemovedRow, Ticke
 use decode_api::*;
 use decode_core::Check;
 use sha2::{Digest, Sha256};
+use std::time::Duration;
 use twodb_sdk::{kernel::MemberRemoved, prelude::*};
 
 const TICKET: i64 = 60_000;
@@ -13,6 +14,7 @@ pub fn register(r: &mut Registrar<Decode>) {
     r.method(register_worker);
     r.method(async |cx: Cx, q: RenameWorker| cx.db().edit(q.id, |w: &mut WorkerRow| w.name = q.name).await.map(drop));
     r.method(remove);
+    r.method(notify);
     r.method(async |cx: Cx, q: RenameFolder| cx.db().edit(q.id, |f: &mut FolderRow| f.name = q.name).await.map(drop));
     r.method(async |cx: Cx, q: MoveFolder| cx.db().tx(move |tx| tx.set_spaces::<FolderRow>(&q.id, &[q.space])).await);
     r.method(async |cx: Cx, q: RemoveFolder| cx.db().delete::<FolderRow>(q.id).await);
@@ -67,6 +69,35 @@ async fn register_worker(cx: Cx, q: RegisterWorker) -> Result<WorkerRow> {
             Ok(row)
         })
         .await
+}
+/// What the service worker of the website gets, see `webapp/decode/public/sw.js`.
+#[derive(serde::Serialize)]
+struct ForBrowser {
+    title: String,
+    body: &'static str,
+    workspace: WorkspaceId,
+    worker: Id<WorkerRow>,
+    session: String,
+}
+/// For a device that is off. Later nobody wants to know.
+const KEEP: Duration = Duration::from_secs(24 * 3600);
+async fn notify(cx: Cx, q: NotifyOwner) -> Result<()> {
+    let (user, key) = (cx.user()?, key(cx.caller()).ok_or_else(only_workers)?);
+    if q.session.is_empty() || q.session.len() > 100 {
+        return Err(error("decode.invalid", "This is no session."));
+    }
+    let mine = WorkerRow::query().filter(WorkerRow::USER_ID.eq(user));
+    let worker = cx.db().unfiltered("a worker tells its owner something").all(mine).await?.into_iter().find(|w| w.key == key).ok_or_else(only_workers)?;
+    let title: String = q.title.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(100).collect();
+    let body = match q.what {
+        Notice::Waiting => "Has a question",
+        Notice::Done => "Is done",
+        Notice::Failed => "Failed",
+    };
+    let about = format!("{}/{}", worker.id, q.session);
+    let n = ForBrowser { title: if title.is_empty() { "Session".into() } else { title }, body, workspace: cx.scope().workspace, worker: worker.id, session: q.session };
+    let push = Push::new(&n).keep(KEEP).replaces(about);
+    cx.push(user, if q.what == Notice::Done { push } else { push.urgent() }).await.map(drop)
 }
 async fn remove(cx: Cx, q: RemoveWorker) -> Result<()> {
     let user = cx.user()?;
