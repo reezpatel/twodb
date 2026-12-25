@@ -34,6 +34,9 @@ abstract interface class InventoryRepository {
   Future<PhotoSource> openPhoto(ItemPhoto photo, {String version = 'large'});
   Future<SyncSummary> syncNow();
   Future<String> beginSignIn(String server);
+  Future<PairingCode> beginPairing(String server);
+  Future<void> waitForPairing(PairingCode pairing);
+  Future<void> cancelPairing();
   Future<void> finishSignIn(Uri link);
   Future<void> signOut({bool loseUnsent = false});
   Future<void> setInFront(bool value);

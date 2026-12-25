@@ -204,6 +204,13 @@ class NormalizedImage {
 }
 
 @immutable
+class PairingCode {
+  const PairingCode({required this.code, required this.expires});
+  final String code;
+  final int expires;
+}
+
+@immutable
 class SyncSummary {
   const SyncSummary({
     this.running = false,

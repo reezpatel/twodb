@@ -24,6 +24,7 @@ class InventoryController extends ChangeNotifier with WidgetsBindingObserver {
         summary = const SyncSummary(contractVersion: 'demo', server: 'Demo only · no server') {
     WidgetsBinding.instance.addObserver(this);
     startingDemo = repository.isDemo;
+    needsSignIn = !repository.isDemo;
     _changes = repository.changes.listen((_) => refresh());
     refresh();
   }
@@ -155,9 +156,25 @@ class InventoryController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> signIn(String server) => action(() async {
+        await repository.cancelPairing();
         final url = await repository.beginSignIn(server);
         await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
       });
+
+  Future<PairingCode> pairWithCode(String server) => repository.beginPairing(server);
+
+  Future<void> waitForPairing(PairingCode pairing) async {
+    await repository.waitForPairing(pairing);
+    needsSignIn = false;
+    error = null;
+    await refresh();
+  }
+
+  Future<void> cancelPairing() async {
+    await repository.cancelPairing();
+    error = null;
+    _notify();
+  }
 
   Future<void> signOut({bool loseUnsent = false}) => action(() => repository.signOut(loseUnsent: loseUnsent)).then((_) {
         needsSignIn = true;

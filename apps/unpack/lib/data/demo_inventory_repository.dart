@@ -157,6 +157,12 @@ class DemoInventoryRepository implements InventoryRepository {
   @override
   Future<String> beginSignIn(String server) async => throw UnsupportedError('Demo has no sign-in');
   @override
+  Future<PairingCode> beginPairing(String server) async => throw UnsupportedError('Demo has no sign-in');
+  @override
+  Future<void> waitForPairing(PairingCode pairing) async => throw UnsupportedError('Demo has no sign-in');
+  @override
+  Future<void> cancelPairing() async {}
+  @override
   Future<void> finishSignIn(Uri link) async => throw UnsupportedError('Demo has no sign-in');
   @override
   Future<void> signOut({bool loseUnsent = false}) async {}

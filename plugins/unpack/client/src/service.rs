@@ -14,9 +14,9 @@ use std::{
     time::Duration,
 };
 use tokio::sync::Notify;
-use twodb_client::{Client, FileVersion, RowAt, ScreenQuery, Settings, Watch, Workspace};
 #[cfg(feature = "unpack-contract")]
 use twodb_client::ScreenEdit;
+use twodb_client::{Client, FileVersion, Pairing, RowAt, ScreenQuery, Settings, Watch, Workspace};
 #[cfg(feature = "unpack-contract")]
 use twodb_contract::Id;
 #[cfg(feature = "unpack-contract")]
@@ -98,12 +98,19 @@ struct NativeWatch {
 pub struct NativeService {
     client: Mutex<Option<Client>>,
     workspace: Mutex<Option<Workspace>>,
+    pairing: Mutex<Option<Arc<Pairing>>>,
     watchers: Mutex<HashMap<u64, Arc<NativeWatch>>>,
     next_watch: AtomicU64,
 }
 impl Default for NativeService {
     fn default() -> Self {
-        Self { client: Mutex::new(None), workspace: Mutex::new(None), watchers: Mutex::new(HashMap::new()), next_watch: AtomicU64::new(1) }
+        Self {
+            client: Mutex::new(None),
+            workspace: Mutex::new(None),
+            pairing: Mutex::new(None),
+            watchers: Mutex::new(HashMap::new()),
+            next_watch: AtomicU64::new(1),
+        }
     }
 }
 
@@ -138,12 +145,42 @@ impl NativeService {
                 Ok(json!({ "url": url }))
             }
             "finishSignIn" => {
+                self.cancel_pairing();
                 let signed_in = runtime().block_on(self.client()?.finish_sign_in(text(&args, "link")?))?;
                 if let Some(id) = signed_in.open.or_else(|| signed_in.homes.first().copied()) {
                     let w = runtime().block_on(self.client()?.workspace(id))?;
                     *lock(&self.workspace) = Some(w);
                 }
                 Ok(json!(signed_in))
+            }
+            "startPairing" => {
+                self.cancel_pairing();
+                let pairing = runtime().block_on(self.client()?.start_pairing(text(&args, "server")?, text(&args, "deviceName")?))?;
+                let answer = json!({ "code": pairing.code, "expires": pairing.expires });
+                *lock(&self.pairing) = Some(Arc::new(pairing));
+                Ok(answer)
+            }
+            "waitForPairing" => loop {
+                let pairing = lock(&self.pairing).clone().ok_or_else(|| bad("The pairing attempt was cancelled."))?;
+                if pairing.code != text(&args, "code")? {
+                    return Err(bad("The pairing attempt was replaced."));
+                }
+                match runtime().block_on(self.client()?.finish_pairing(&pairing))? {
+                    Some(id) => {
+                        let w = runtime().block_on(self.client()?.workspace(id))?;
+                        let mut answer = self.status(&w)?;
+                        self.cancel_watchers();
+                        *lock(&self.workspace) = Some(w);
+                        *lock(&self.pairing) = None;
+                        answer["homes"] = json!(self.client()?.homes());
+                        return Ok(answer);
+                    }
+                    None => pairing_pause(),
+                }
+            },
+            "cancelPairing" => {
+                self.cancel_pairing();
+                Ok(Json::Null)
             }
             "signOut" => {
                 let id = self.workspace()?.home().id;
@@ -352,7 +389,11 @@ impl NativeService {
             native.close.notify_waiters();
         }
     }
+    fn cancel_pairing(&self) {
+        *lock(&self.pairing) = None;
+    }
     pub fn close(&self) {
+        self.cancel_pairing();
         self.cancel_watchers();
         if let Some(client) = lock(&self.client).take() {
             client.close();
@@ -387,6 +428,11 @@ impl NativeService {
         }
         Ok(json!({ "path": path, "kind": decrypted.kind, "size": size }))
     }
+}
+
+fn pairing_pause() {
+    // Timers must be created inside the runtime, not on the Kotlin worker thread.
+    runtime().block_on(async { tokio::time::sleep(Duration::from_secs(2)).await })
 }
 
 fn contract_configured() -> bool {
@@ -500,6 +546,13 @@ mod tests {
         let error = Response::err(required()).error.unwrap();
         assert_eq!(error.code, "contract.required");
         assert!(!error.retriable);
+    }
+
+    #[test]
+    fn pairing_timer_is_created_inside_the_runtime() {
+        // JNI calls do not carry Tokio's thread-local runtime context.
+        assert!(tokio::runtime::Handle::try_current().is_err());
+        pairing_pause();
     }
 
     #[cfg(not(feature = "unpack-contract"))]

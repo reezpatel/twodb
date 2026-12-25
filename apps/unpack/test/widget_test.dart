@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:unpack/data/demo_inventory_repository.dart';
@@ -78,6 +81,57 @@ void main() {
     await tester.pump();
     expect(find.text('9 piece'), findsOneWidget);
   });
+  testWidgets('code pairing shows only the short code and can be cancelled', (tester) async {
+    final repository = _PairingRepository();
+    final controller = InventoryController.test(repository);
+    await tester.pumpWidget(ChangeNotifierProvider<InventoryController>.value(value: controller, child: const UnpackApp()));
+    await tester.enterText(find.byType(TextField), 'https://app.twodb.io');
+    await tester.tap(find.text('Use a code instead'));
+    await tester.pump();
+    expect(find.textContaining('V0QG-RGYC'), findsOneWidget);
+    expect(repository.server, 'https://app.twodb.io');
+    expect(repository.pairingSecret, isNull);
+    await tester.ensureVisible(find.text('Cancel', skipOffstage: false));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(repository.cancelled, isTrue);
+    expect(find.text('Use a code instead'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    repository.completer.completeError(StateError('cancelled'));
+    await tester.pump();
+  });
+}
+
+class _PairingRepository extends DemoInventoryRepository {
+  String? server;
+  bool cancelled = false;
+  final completer = Completer<void>();
+  // A secret is never part of the repository response.
+  String? get pairingSecret => null;
+
+  @override
+  bool get isDemo => false;
+
+  @override
+  Future<SyncSummary> status() async => const SyncSummary(server: null);
+
+  @override
+  Future<PairingCode> beginPairing(String server) async {
+    this.server = server;
+    return PairingCode(code: 'V0QG-RGYC', expires: DateTime.now().millisecondsSinceEpoch + 600000);
+  }
+
+  @override
+  Future<void> waitForPairing(PairingCode pairing) => completer.future;
+
+  @override
+  Future<void> cancelPairing() async {
+    cancelled = true;
+  }
 }
 
 // Build the controller without opening Android native code in a widget test.

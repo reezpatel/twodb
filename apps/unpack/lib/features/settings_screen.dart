@@ -137,11 +137,23 @@ class SignInScreen extends StatefulWidget {
 class _SignInScreenState extends State<SignInScreen> {
   final _server = TextEditingController(text: 'https://');
   bool _working = false;
+  PairingCode? _pairing;
+  String? _problem;
+  InventoryController? _controller;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller = context.read<InventoryController>();
+  }
+
   @override
   void dispose() {
+    _controller?.cancelPairing().catchError((_) {});
     _server.dispose();
     super.dispose();
   }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Connect Unpack')),
@@ -150,17 +162,30 @@ class _SignInScreenState extends State<SignInScreen> {
           const SizedBox(height: 20),
           Text('Your inventory, available offline', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 12),
-          const Text('Sign in through the system browser. The server decides which workspaces this device may access.'),
+          const Text('Use the system browser, or approve a short-lived code in your signed-in TwoDB hub. The server decides which workspaces this device may access.'),
           const SizedBox(height: 24),
-          TextField(controller: _server, keyboardType: TextInputType.url, autocorrect: false, decoration: const InputDecoration(labelText: 'TwoDB server address')),
+          TextField(controller: _server, enabled: _pairing == null, keyboardType: TextInputType.url, autocorrect: false, decoration: const InputDecoration(labelText: 'TwoDB server address')),
           const SizedBox(height: 16),
-          FilledButton.icon(onPressed: _working ? null : _signIn, icon: _working ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.open_in_browser), label: const Text('Sign in')),
+          if (_pairing == null) ...[
+            FilledButton.icon(onPressed: _working ? null : _signIn, icon: const Icon(Icons.open_in_browser), label: const Text('Sign in with browser')),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(onPressed: _working ? null : _pair, icon: const Icon(Icons.pin_outlined), label: const Text('Use a code instead')),
+          ] else ...[
+            const Text('In your signed-in TwoDB hub, open Account → Sign in a device. Choose the workspace for this phone, then approve:'),
+            const SizedBox(height: 16),
+            Semantics(label: 'Pairing code ${_pairing!.code}', child: ExcludeSemantics(child: SelectableText(_pairing!.code, textAlign: TextAlign.center, style: Theme.of(context).textTheme.displaySmall?.copyWith(letterSpacing: 3)))),
+            const SizedBox(height: 12),
+            const Row(children: [SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)), SizedBox(width: 12), Expanded(child: Text('Waiting for approval. Only approve a code shown on your own device.'))]),
+            const SizedBox(height: 16),
+            OutlinedButton(onPressed: _working ? null : _cancel, child: const Text('Cancel')),
+          ],
+          if (_problem != null) ...[const SizedBox(height: 16), Text(_problem!, style: TextStyle(color: Theme.of(context).colorScheme.error))],
           if (context.watch<InventoryController>().error != null) ...[const SizedBox(height: 16), Text(errorMessage(context.read<InventoryController>().error!))],
         ]),
       );
 
   Future<void> _signIn() async {
-    setState(() => _working = true);
+    setState(() { _working = true; _problem = null; });
     try {
       await context.read<InventoryController>().signIn(_server.text);
     } catch (e) {
@@ -168,5 +193,25 @@ class _SignInScreenState extends State<SignInScreen> {
     } finally {
       if (mounted) setState(() => _working = false);
     }
+  }
+
+  Future<void> _pair() async {
+    setState(() { _working = true; _problem = null; });
+    try {
+      final pairing = await context.read<InventoryController>().pairWithCode(_server.text);
+      if (!mounted) return;
+      setState(() { _pairing = pairing; _working = false; });
+      await context.read<InventoryController>().waitForPairing(pairing);
+    } catch (e) {
+      if (mounted && context.read<InventoryController>().needsSignIn) setState(() { _problem = errorMessage(e); _pairing = null; });
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _cancel() async {
+    setState(() { _working = true; _pairing = null; });
+    await context.read<InventoryController>().cancelPairing().catchError((_) {});
+    if (mounted) setState(() => _working = false);
   }
 }

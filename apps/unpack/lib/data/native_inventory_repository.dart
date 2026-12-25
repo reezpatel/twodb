@@ -338,6 +338,23 @@ class NativeInventoryRepository implements InventoryRepository {
   }
 
   @override
+  Future<PairingCode> beginPairing(String server) async {
+    final result = await _bridge.call('startPairing', {'server': server, 'deviceName': 'Unpack Android'});
+    return PairingCode(code: result['code'] as String, expires: (result['expires'] as num).toInt());
+  }
+
+  @override
+  Future<void> waitForPairing(PairingCode pairing) async {
+    final status = await _bridge.call('waitForPairing', {'code': pairing.code});
+    _status = SyncSummary.fromJson(Map<String, dynamic>.from(status as Map));
+    await _startWatch();
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> cancelPairing() => _bridge.call('cancelPairing');
+
+  @override
   Future<void> finishSignIn(Uri link) async {
     await _bridge.call('finishSignIn', {'link': link.toString()});
     await status();

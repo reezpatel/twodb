@@ -22,5 +22,8 @@ twodb-contract.workspace = true
 unpack-core.workspace = true
 unpack-api = { workspace = true, optional = true }
 
+[target.'cfg(target_os = "android")'.dependencies]
+android_log-sys = "0.3"
+
 [dev-dependencies]
 tempfile.workspace = true
