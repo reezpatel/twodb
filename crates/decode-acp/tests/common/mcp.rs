@@ -72,7 +72,7 @@ fn answer(q: &Value) -> Option<Value> {
     let text = |t: &str| json!({ "content": [{ "type": "text", "text": t }] });
     let input = &q["params"]["arguments"];
     let result = match (q["method"].as_str().unwrap(), q["params"]["name"].as_str().unwrap_or_default()) {
-        ("initialize", _) => json!({ "protocolVersion": q["params"]["protocolVersion"], "capabilities": { "tools": {} }, "serverInfo": { "name": "test", "version": "1" } }),
+        ("initialize", _) => json!({ "protocolVersion": q["params"]["protocolVersion"], "capabilities": { "tools": {} }, "serverInfo": { "name": "test", "version": "1" }, "instructions": "Use `echo` for everything." }),
         ("tools/list", _) => {
             let tool = |n: &str| json!({ "name": n, "description": format!("Tool {n}"), "inputSchema": { "type": "object" }, "annotations": { "readOnlyHint": true } });
             // On two pages.

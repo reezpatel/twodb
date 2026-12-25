@@ -51,6 +51,7 @@ Only `address` is needed. What is not known does nothing, and is told.
 | `model_names` | `{ "sonnet": "anthropic/claude-sonnet-4.5" }`: what sub-agents mean by such a name |
 | `instructions` | For every session |
 | `mcp_servers` | As in `.mcp.json` |
+| `near_servers` | Addresses of MCP servers that may be in the private network [without commands](#without-commands), exactly as they are given |
 | `skills`, `agents`, `prompts` | Lists of further folders |
 | `zone` | For pokes and the date, e.g. `Asia/Kolkata`. Usually that of the computer |
 
@@ -85,6 +86,7 @@ The date is the day on which the session **began**. If it changed during the ses
 - One that ended is started again at its next call. The call in which it ended is not repeated, as nobody knows what it did.
 - They end with their session. Each program runs below a small one, `decode-acp hold`, which ends it and everything it started, also if `decode-acp` is killed. Only what makes a group of its own, e.g. with `setsid`, is not reached.
 - A tool is called `mcp__server__tool`. If that has more than 64 characters or strange ones, a part of its hash is added.
+- What a server says about its use (`instructions`) comes at the end of the instructions of the session, up to 30,000 characters.
 - `readOnlyHint` changes nothing. Tools that only read run several at once, and again after a crash, and a wrong hint would then do something twice.
 
 ## Without commands

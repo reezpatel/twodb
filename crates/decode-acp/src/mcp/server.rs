@@ -101,15 +101,17 @@ impl Server {
     pub fn new(s: McpServer, rules: Rules) -> Self {
         Server { name: s.name, secrets: Secrets::of(&s.how), how: s.how, rules, now: Slow::default() }
     }
-    /// Starts it and gives its tools.
-    pub async fn first(&self, within: Duration) -> Result<Vec<Tool>, String> {
+    /// Starts it and gives its tools, and what it says about their use.
+    pub async fn first(&self, within: Duration) -> Result<(Vec<Tool>, String), String> {
         let get = async {
             let live = self.live().await?;
             // Without tools there is nothing to use.
             if live.peer.peer_info().is_some_and(|i| i.capabilities.tools.is_none()) {
                 return Err("it has no tools".into());
             }
-            live.peer.list_all_tools_with_max_pages(PAGES).await.map(|l| l.items).map_err(|e| format!("it does not tell its tools: {}", self.said(&e)))
+            let about = live.peer.peer_info().and_then(|i| i.instructions.clone()).unwrap_or_default().trim().to_owned();
+            let tools = live.peer.list_all_tools_with_max_pages(PAGES).await.map_err(|e| format!("it does not tell its tools: {}", self.said(&e)))?;
+            Ok((tools.items, about))
         };
         let tools = tokio::time::timeout(within, get).await.unwrap_or_else(|_| Err(format!("it was not ready after {} seconds", within.as_secs())));
         if tools.is_err() {
@@ -221,7 +223,7 @@ impl Server {
                 }
             }
             McpHow::Http { url, headers } => {
-                let transport = StreamableHttpClientTransport::with_client(http::client(url, self.rules.private)?, config(url, headers)?);
+                let transport = StreamableHttpClientTransport::with_client(http::client(url, self.rules.may_be_private(url))?, config(url, headers)?);
                 let service = handler.serve(transport).await.map_err(|e| format!("it does not answer: {}", self.clean(&innermost(&e))))?;
                 (service, None, None)
             }

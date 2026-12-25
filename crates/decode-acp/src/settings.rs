@@ -38,6 +38,8 @@ pub struct Settings {
     /// As in `.mcp.json`.
     #[serde(alias = "mcpServers")]
     pub mcp_servers: Map<String, Value>,
+    /// Addresses of MCP servers that may be in the private network, also without commands.
+    pub near_servers: Vec<String>,
     /// Folders, each with a folder for each skill.
     pub skills: Vec<PathBuf>,
     /// Folders with sub-agents.

@@ -18,6 +18,8 @@ const START: Duration = Duration::from_secs(15);
 /// Every request pays for the descriptions.
 const DESCRIPTION: usize = 4000;
 const NAME: usize = 64;
+/// What a server says about its use, in characters.
+const ABOUT: usize = 30_000;
 
 #[derive(Clone)]
 pub struct Rules {
@@ -28,8 +30,16 @@ pub struct Rules {
     pub programs: bool,
     /// Servers may be in the private network.
     pub private: bool,
+    /// Addresses of servers that may be there anyway.
+    pub near: Vec<String>,
     /// For long results.
     pub tools: Tools,
+}
+
+impl Rules {
+    fn may_be_private(&self, url: &str) -> bool {
+        self.private || self.near.iter().any(|n| n == url)
+    }
 }
 
 /// The servers of a session.
@@ -37,16 +47,17 @@ pub struct Rules {
 pub struct Servers {
     all: Vec<Arc<Server>>,
     pub tools: Vec<Arc<dyn Tool>>,
+    /// What the servers say about their use, for the model.
+    pub about: Vec<(String, String)>,
 }
 impl Servers {
     /// Starts all at the same time. One that does not work becomes a note.
     pub async fn start(servers: Vec<McpServer>, rules: &Rules, notes: &mut Vec<String>) -> Self {
         let mut jobs = vec![];
         for s in servers {
-            let private = rules.private;
             let refused = match &s.how {
                 McpHow::Program { .. } if !rules.programs => Some("it is a program, and commands are switched off".to_owned()),
-                McpHow::Http { url, .. } => http::client(url, private).err(),
+                McpHow::Http { url, .. } => http::client(url, rules.may_be_private(url)).err(),
                 _ => None,
             };
             if let Some(why) = refused {
@@ -60,7 +71,10 @@ impl Servers {
         let mut names = HashSet::new();
         for (server, job) in jobs {
             match job.await.unwrap_or_else(|_| Err("it failed".into())) {
-                Ok(tools) => {
+                Ok((tools, about)) => {
+                    if !about.is_empty() {
+                        out.about.push((server.name.clone(), about));
+                    }
                     for t in tools {
                         let name = unique(&server.name, &t.name, &mut names);
                         out.tools.push(Arc::new(One { info: info(name, &t), tool: t.name.into_owned(), server: server.clone() }));
@@ -79,6 +93,15 @@ impl Servers {
             let _ = j.await;
         }
     }
+}
+
+/// For the instructions of a session.
+pub fn about(all: &[(String, String)]) -> String {
+    let one = |(name, text): &(String, String)| {
+        let cut = text.char_indices().nth(ABOUT).map_or(text.as_str(), |(i, _)| &text[..i]);
+        format!("## {name}\n\n{cut}")
+    };
+    if all.is_empty() { String::new() } else { format!("# What MCP servers say about their tools\n\n{}", all.iter().map(one).collect::<Vec<_>>().join("\n\n")) }
 }
 
 struct One {

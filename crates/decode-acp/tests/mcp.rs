@@ -26,7 +26,7 @@ impl Bench {
         let temp = tempfile::tempdir().unwrap();
         let folder = temp.path().canonicalize().unwrap();
         let tools = Tools::new(ToolSettings::new(&folder, folder.join("outputs"))).unwrap();
-        let rules = Rules { holder: PROGRAM.into(), folder, programs: true, private: true, tools };
+        let rules = Rules { holder: PROGRAM.into(), folder, programs: true, private: true, near: vec![], tools };
         Bench { temp, rules, servers: Servers::default(), notes: vec![], cancel: CancellationToken::new(), progress: Arc::default() }
     }
     async fn start(&mut self, all: &[(&str, Value)]) {
@@ -63,6 +63,7 @@ async fn results_of_all_kinds() {
     let mut b = Bench::new();
     b.roles(&["good"]).await;
     assert_eq!((b.notes.len(), b.servers.tools.len()), (0, 8), "{:?}", b.notes);
+    assert_eq!(b.servers.about, [("good".to_string(), "Use `echo` for everything.".to_string())]);
     // `readOnlyHint` does not count.
     assert!(b.servers.tools.iter().all(|t| !t.reads_only()));
     assert_eq!(b.run("mcp__good__echo", json!({ "text": "hé" })).await, Output::text("hé"));
@@ -157,7 +158,8 @@ async fn nothing_is_left() {
     b.servers.close().await;
     assert!(start.elapsed() < Duration::from_secs(4), "{:?}", start.elapsed());
     b.has_ended("stubborn");
-    assert!(!runs(&child));
+    // One that was killed is still in the list for a moment.
+    wait_for(|| (!runs(&child)).then_some(()));
 }
 
 #[tokio::test(flavor = "multi_thread")]

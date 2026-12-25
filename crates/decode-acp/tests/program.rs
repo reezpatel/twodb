@@ -286,6 +286,15 @@ fn without_commands() {
     assert!(text.contains("Commands are switched off here") && text.contains("Read this.") && !text.contains("do not read this"));
     assert!(!tools(&api.chat(0)).iter().any(|t| t == "read_skill" || t.starts_with("mcp__")));
     drop(c);
+    // One that the settings allow by its address. The project cannot do that.
+    p.settings["near_servers"] = json!([web]);
+    let mut c = p.start();
+    let s = c.open(&p.path("project"));
+    assert_eq!(c.prompt(&s, "/x"), "end_turn");
+    let last = api.chat(api.count() - 1);
+    assert!(tools(&last).iter().any(|t| t == "mcp__near__echo") && !tools(&last).iter().any(|t| t.starts_with("mcp__b__")));
+    assert!(system(&last).ends_with("# What MCP servers say about their tools\n\n## near\n\nUse `echo` for everything."), "{}", system(&last));
+    drop(c);
     // The key cannot come from a program either.
     p.settings["key"] = json!("");
     p.settings["key_command"] = json!(format!("touch {}", p.path("project/ran").display()));

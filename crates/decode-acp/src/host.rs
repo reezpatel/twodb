@@ -4,7 +4,7 @@ use crate::{
     found::{self, Offer, Places},
     inspector::Inspector,
     instructions::{self, About},
-    mcp::{Rules, Servers, config},
+    mcp::{self, Rules, Servers, config},
     model::Provider,
     running::Running,
     settings::Settings,
@@ -59,7 +59,7 @@ impl Machine {
         let mut notes = self.settings.notes.clone();
         let tools = self.tools(&folder)?;
         let reach = Reach { only: (!self.commands).then(|| folder.clone()) };
-        let rules = Rules { holder: self.holder.clone(), folder: folder.clone(), programs: self.commands, private: self.commands, tools: tools.clone() };
+        let rules = Rules { holder: self.holder.clone(), folder: folder.clone(), programs: self.commands, private: self.commands, near: self.settings.near_servers.clone(), tools: tools.clone() };
         let servers = Servers::start(self.servers(o, &folder, &reach, &mut notes), &rules, &mut notes).await;
 
         let own_home = std::env::home_dir().filter(|_| self.commands);
@@ -71,9 +71,10 @@ impl Machine {
         let project = instructions::of_folder(&folder, &reach, &mut notes);
         let global = self.settings.instructions.trim();
         let global = if global.is_empty() { String::new() } else { format!("# Instructions of the user\n\n{global}") };
+        let servers_say = mcp::about(&servers.about);
         let join = |parts: &[&str]| parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join("\n\n");
 
-        let mut s = agent_core::Settings::new(self.usual_model().await?, join(&[instructions::ours(), &around, &global, &project]));
+        let mut s = agent_core::Settings::new(self.usual_model().await?, join(&[instructions::ours(), &around, &global, &project, &servers_say]));
         s.effort = self.settings.effort;
         s.zone = zone;
         s.tools = tools.all().into_iter().chain(servers.tools.iter().cloned()).map(|t| self.running.tool(t)).collect();
@@ -82,7 +83,7 @@ impl Machine {
         let models = if found.agents.iter().any(|a| a.wants_model()) { self.provider.ids().await } else { vec![] };
         let offer = Offer { tools: &names, names: &self.settings.model_names, models: &models };
         // A sub-agent has its own text, but works in the same place.
-        let more = join(&[&around, &global, &project]);
+        let more = join(&[&around, &global, &project, &servers_say]);
         s.agents = found.agents.into_iter().map(|a| a.ready(&offer, &more, &mut notes)).collect();
         Ok((Opened { settings: s, commands: found.commands, notes }, Sitting { tools, servers: Arc::new(servers) }))
     }
