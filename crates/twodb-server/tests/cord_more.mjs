@@ -40,9 +40,14 @@ await browser(async (b) => {
   await asha.fill("Name of the group", " ", { enter: true });
   await asha.untilSame("an empty name is not saved", () => asha.value("Name of the group"), "Garden plan");
   same("the old name", await asha.value("Name of the group"), "Garden plan");
-  await asha.press("Add");
-  await asha.press("Cleo Diaz", "[role=dialog] [role=checkbox]");
-  await asha.press("Add", "[role=dialog] button");
+  // Ben is no admin, and adds somebody. He changes nothing else.
+  await ben.click("about this chat", `document.querySelector('[data-pane=main] [aria-label^="About this chat"], [data-pane=main] [title="About this chat"]')`);
+  await ben.until("beside Ben's chat", `document.querySelector("[data-pane=side]")?.innerText.includes("2 members")`);
+  await ben.is("Ben cannot rename", `!byName("input", "Name of the group")`);
+  await ben.press("Add");
+  await ben.press("Cleo Diaz", "[role=dialog] [role=checkbox]");
+  await ben.press("Add", "[role=dialog] button");
+  await asha.see("Ben Okri added Cleo Diaz");
   await asha.until("three", `document.querySelector("[data-pane=side]").innerText.includes("3 members")`);
   await asha.press("Only admins write", "[role=switch]");
   await ben.until("Ben cannot write", `!${ben.field} && document.body.innerText.includes("Only the admins write in this group.")`);

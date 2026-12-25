@@ -97,7 +97,7 @@ export function InfoPane({ chat, onCall }: { chat: ChatInfo; onCall: (chat: Chat
       {dialog === "add" ? <GroupDialog title="Add members" submit="Add" chat={{ id, members: chat.members.map((m) => m.user_id) }} onClose={close} /> : null}
       {dialog === "leave" ? (
         <AskDialog title={`Leave ${title}?`} submit="Leave" areas={[]} run={() => store.host.call("cord.chat.leave", { chat: id })} leave={leave} onClose={close}>
-          The chat disappears for you. To come back, an admin has to add you.{chat.members.length > 1 && chat.members.filter((m) => m.admin).length === 1 && chat.members.some((m) => m.user_id === me.user && m.admin) ? " You are the only admin; somebody else becomes one." : ""}
+          The chat disappears for you. To come back, a member has to add you.{chat.members.length > 1 && chat.members.filter((m) => m.admin).length === 1 && chat.members.some((m) => m.user_id === me.user && m.admin) ? " You are the only admin; somebody else becomes one." : ""}
         </AskDialog>
       ) : null}
       {dialog === "delete" ? (
@@ -180,11 +180,9 @@ function Members({ chat, onAdd }: { chat: ChatInfo; onAdd: () => void }) {
     <Section
       title={chat.members.length === 1 ? "Only you" : `${chat.members.length} members`}
       actions={
-        admin ? (
-          <Button size="sm" variant="secondary" onClick={onAdd}>
-            <UserPlus /> Add
-          </Button>
-        ) : null
+        <Button size="sm" variant="secondary" onClick={onAdd}>
+          <UserPlus /> Add
+        </Button>
       }
     >
       <OpenRows label="Members">

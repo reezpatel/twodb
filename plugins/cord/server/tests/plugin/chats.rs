@@ -34,14 +34,15 @@ async fn a_group_and_its_admins() {
 
     let ben = t.who("ben");
     let chat = |title: &str| ChatRow { title: title.into(), ..c.chat.clone() };
-    refused(ben.call(AddMembers { chat: g, users: vec![user("cleo")] }).await, "cord.not_admin");
     refused(ben.call(RemoveMember { chat: g, user: user("asha") }).await, "cord.not_admin");
     refused(ben.call(SetAdmin { chat: g, user: user("ben"), admin: true }).await, "cord.not_admin");
     refused(ben.call(SaveChat { chat: chat("Mine") }).await, "cord.not_admin");
     refused(ben.call(DeleteChat { chat: g }).await, "cord.not_admin");
 
     let asha = t.who("asha");
-    asha.call(AddMembers { chat: g, users: vec![user("cleo"), user("ben")] }).await.unwrap();
+    // Every member adds others.
+    ben.call(AddMembers { chat: g, users: vec![user("cleo"), user("ben")] }).await.unwrap();
+    refused(ben.call(RemoveMember { chat: g, user: user("cleo") }).await, "cord.not_admin");
     asha.call(SaveChat { chat: chat("  Family ") }).await.unwrap();
     asha.call(SaveChat { chat: ChatRow { picture: Some(FileId::new()), about: "About us".into(), ..chat("Family") } }).await.unwrap();
     asha.call(SetAdmin { chat: g, user: user("ben"), admin: true }).await.unwrap();
@@ -50,7 +51,7 @@ async fn a_group_and_its_admins() {
     asha.call(LeaveChat { chat: g }).await.unwrap();
     assert_eq!(
         t.chat("ben", g).await,
-        ["asha created", "asha added ben", "asha added cleo", "asha titled Family", "asha pictured", "asha made ben admin", "ben removed cleo", "asha left"]
+        ["asha created", "asha added ben", "ben added cleo", "asha titled Family", "asha pictured", "asha made ben admin", "ben removed cleo", "asha left"]
     );
     let numbers: Vec<_> = ben.call(list(g)).await.unwrap().messages.iter().rev().map(|m| m.message.number.unwrap()).collect();
     assert_eq!(numbers, [1, 2, 3, 4, 5, 6, 7, 8]);

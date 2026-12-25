@@ -128,7 +128,8 @@ async fn the_same_rules_as_for_methods() {
     no(&|d| d.insert(&message(g, "asha", "fake"), &[]), &["message cord.not_yours"]).await;
     no(&|d| d.insert(&MessageRow { number: Some(1), ..msg("first!") }, &[]), &["message cord.server_only"]).await;
     no(&|d| d.insert(&MessageRow { via: Some("x".into()), ..msg("x") }, &[]), &["message cord.server_only"]).await;
-    no(&|d| d.insert(&member_row(g, "cleo", "ben", false), &[]), &["member cord.not_admin"]).await;
+    // Members add others, but no admins.
+    no(&|d| d.insert(&member_row(g, "cleo", "ben", true), &[]), &["member cord.not_admin"]).await;
     no(&|d| d.insert(&member_row(g, "cleo", "asha", false), &[]), &["member cord.not_yours"]).await;
     no(&|d| d.insert(&PersonRow { id: user("nobody"), kind: "person".into(), name: "x".into(), about: String::new(), picture: None, active: true, made_by: None }, &[]), &["person cord.server_only"]).await;
     let (asha, ben) = (user("asha"), user("ben"));
@@ -315,4 +316,24 @@ async fn written_before_the_others_were_there() {
     assert_eq!(t.info("cleo", row.id).await.unread, 0);
     t.say("asha", row.id, "3").await;
     assert_eq!((t.info("ben", row.id).await.unread, t.info("cleo", row.id).await.unread), (3, 1));
+}
+
+#[tokio::test]
+async fn every_member_adds_others_but_nobody_themselves() {
+    let t = T::start().await;
+    let g = t.group(&["asha", "ben"]).await;
+    let mut b = t.phone("ben").await;
+    b.insert(&member_row(g, "cleo", "ben", false), &[]);
+    assert_eq!(codes(&b.sync().await), [""; 0]);
+    assert_eq!(t.chat("asha", g).await[2..], ["ben added cleo"]);
+
+    // Whoever was removed knows the id of the group, and cannot come back or bring somebody.
+    t.who("asha").call(RemoveMember { chat: g, user: user("cleo") }).await.unwrap();
+    let mut c = t.phone("cleo").await;
+    for (who, admin) in [("cleo", false), ("cleo", true), ("dan", false)] {
+        c.insert(&member_row(g, who, "cleo", admin), &[]);
+        let report = c.sync().await;
+        assert_eq!(codes(&report).len(), 1, "{who} {admin}");
+        assert_eq!(t.info("asha", g).await.members.len(), 2);
+    }
 }

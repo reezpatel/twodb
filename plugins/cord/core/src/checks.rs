@@ -162,7 +162,9 @@ fn member(s: &impl Rows, c: Change<MemberRow>) -> Result<()> {
                 1 if new.user_id == me && new.admin && chat.created_by == me => Ok(()),
                 1 => Err(invalid("Whoever makes a group is its first member and an admin.")),
                 n if n > MOST_MEMBERS => Err(too_many(format!("A group has at most {MOST_MEMBERS} members."))),
-                _ if is_admin(s, chat.id)? => Ok(()),
+                _ if is_admin(s, chat.id)? && new.user_id != me => Ok(()),
+                // Every member adds others, but no admins. The new row is there already, so nobody can add themselves with it.
+                _ if new.user_id != me && !new.admin && s.get::<MemberRow>(&(chat.id, me))?.is_some() => Ok(()),
                 _ => Err(not_admin()),
             }
         }

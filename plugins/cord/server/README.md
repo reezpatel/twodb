@@ -21,6 +21,7 @@ All of it is saved together with the change, no matter whether a method or an ap
 
 - **Number:** the next of its chat, set when it arrives here. `sent_at` stays what the device says, but is never later than now.
 - **Notices** in groups: made, title, picture, added, removed, left, new admin, pinned.
+- **Members:** everybody in a group adds others. Only admins remove people, make admins and change the group.
 - **Admins:** if the last one leaves, whoever is there the longest becomes one. If nobody is left, the group is deleted.
 - **Threads:** the author, whoever answers and whoever is mentioned follow it, until they switch it off. A new mention switches it on again.
 - **Deleted messages** lose their text, files, reactions, stars and pin. If the last file of a message without text is deleted, the message is too.
