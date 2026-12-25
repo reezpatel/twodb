@@ -250,7 +250,7 @@ impl Inner {
         let servers: Vec<McpServer> = servers.filter(|s| http || !matches!(s, McpServer::Http(_))).collect();
         let can = &l.init.agent_capabilities;
         let gone = |_| E::AgentFailed { why: "The agent ended.".into() };
-        let sign_in = |e: Error| if i32::from(e.code) == -32000 { self.not_signed_in(&k.agent, &e) } else { failed(e) };
+        let sign_in = |e: Error| if i32::from(e.code) == -32000 { self.not_signed_in(l, &k.agent, &e) } else { failed(e) };
         let (config, modes, turn);
         let remote = match &k.remote {
             None => {
@@ -301,13 +301,15 @@ impl Inner {
         self.tell_waiting(&k.id);
         Ok(())
     }
-    fn not_signed_in(&self, agent: &str, e: &Error) -> E {
+    fn not_signed_in(&self, l: &Link, agent: &str, e: &Error) -> E {
         let why = match agent {
             CLAUDE => "You are not signed in. Run `claude` on that machine and sign in.".to_owned(),
             "antigravity" => "You are not signed in. Run `agy acp --login` on that machine.".into(),
             _ => format!("You are not signed in at this agent: {}", say::error(e)),
         };
         lock(&self.known).entry(agent.into()).or_default().1 = Some(why.clone());
+        // This program may not notice a sign-in. The next message gets a new one.
+        l.old.store(true, SeqCst);
         E::AgentNotReady { agent: agent.into(), why }
     }
     /// What the user chose, and that the agent asks for no permission.
@@ -486,7 +488,7 @@ impl Inner {
                     Err(e) if code(&e) == "turn.left" || code(&e) == "session.closed" => return,
                     // Claude Code opens a session without a sign-in, and only says it here.
                     Err(e) if i32::from(e.code) == -32000 && !ours => {
-                        let why = if let E::AgentNotReady { why, .. } = me.not_signed_in(&agent, &e) { Some(why) } else { None };
+                        let why = if let E::AgentNotReady { why, .. } = me.not_signed_in(&l, &agent, &e) { Some(why) } else { None };
                         break (Status::Failed, why);
                     }
                     r => break end_of(r),

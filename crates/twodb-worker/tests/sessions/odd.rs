@@ -44,6 +44,7 @@ async fn ways_to_end() {
         ("refuse", Status::Failed, Some("The model refused to answer.")),
         ("error", Status::Failed, Some("Internal error: the model is gone")),
         ("signin", Status::Failed, Some("You are not signed in at this agent: Authentication required")),
+        // By a new program, which knows of a sign-in since then.
         ("begin work\nsay x", Status::Done, None),
         ("odd\nsay still here", Status::Done, None),
         ("late", Status::Done, None),
@@ -53,6 +54,7 @@ async fn ways_to_end() {
         let i = until(&s, &id, say_, |i| i.last > last + 1 && !matches!(i.status, Status::Working)).await;
         assert_eq!((i.status, i.about.as_deref()), (status, about), "{say_}");
     }
+    assert_eq!(w.got("start").len(), 2);
     // What came after the end is not lost, and changes nothing.
     let done = async {
         while !told(&s, &id).await.contains(&"text after the end".to_owned()) {
@@ -72,7 +74,7 @@ async fn ways_to_end() {
     assert_eq!(all[all.len() - 3..all.len() - 1], ["tool x Running", "tool x Failed"]);
     say(&s, &id, "say back").await;
     is(&s, &id, Status::Done).await;
-    assert_eq!((w.got("start").len(), w.got("session/resume").len(), w.got("session/new").len()), (2, 1, 1));
+    assert_eq!((w.got("start").len(), w.got("session/resume").len(), w.got("session/new").len()), (3, 2, 1));
     s.close().await;
 }
 
