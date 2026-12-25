@@ -66,9 +66,12 @@ impl Identity {
         let hash = secret::hash(token);
         self.tx(move |c, _| run(c, "DELETE FROM browser WHERE hash = ?1", [hash]).map(|_| ())).await
     }
-    /// All of the user, also the one that asks.
+    /// All of the user, also the one that asks. They get no notifications any more either.
     pub async fn end_browsers(&self, account: &Account) -> Result<()> {
         let user = account.user;
+        for home in self.homes(account).await? {
+            self.0.workspaces.get(home.id)?.remove_push(user, None).await?;
+        }
         self.tx(move |c, now| {
             run(c, "DELETE FROM browser WHERE user = ?1", [user.to_string()])?;
             audit(c, now, Some(user), "browsers.signed_out", user)

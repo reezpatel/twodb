@@ -84,6 +84,7 @@ A method that streams stops when its caller goes away, and waits when its caller
 | Its tables | `cx.db()`, see [Tables](#tables). Needs the capability `db` |
 | Work for later | `cx.enqueue(..)`, see [Jobs and events](#jobs-and-events). Needs `queue` |
 | Who is in the workspace | `cx.members().await?`, with id and name. In a transaction `tx.members()?` and `tx.is_member(user)?`. For later changes, react to `kernel::MemberAdded` and `MemberRemoved` |
+| Reach users whose app is closed | `cx.push(user, Push::new(&note)).await?`, see [Notifications](#notifications). Needs `push` |
 | Tell other plugins | `cx.emit(..)`. Needs `bus` |
 | Files | `cx.files()`, see [Files](#files). Needs `blob` |
 | Settings and other small values | `cx.kv()`, see [Key-value stores](#key-value-stores). Needs `kv` |
@@ -366,6 +367,21 @@ loop {
 - Telling never waits. 256 news wait for a slow listener; what comes then is left out, and it gets `Heard::Missed` once.
 - `cx.listening()` gives the users who listen at the moment.
 - It works within one server process, and only within one plugin and workspace.
+
+## Notifications
+
+For apps that are closed. Needs the capability `push`, and a job, because it can take half a minute.
+
+```rust,ignore
+let what = Push::new(&Note { title, body, chat }).urgent().replaces(format!("chat/{chat}"));
+let browsers = cx.push(reader, what).await?; // 0 if the user has allowed none
+```
+
+- **The service worker of the plugin's website gets the JSON** and shows it. It must show something each time, or the browser takes the permission away.
+- **The plugin says who gets it.** Whoever left the workspace gets nothing.
+- Only the browser can read it. The services of Google, Mozilla and Apple see when it came and how large it is.
+- The website asks the user, then calls `kernel.push.key`, `pushManager.subscribe` and `kernel.push.add`, the last one each time it is opened.
+- For phones without a browser (Firebase) nothing is built yet.
 
 ## Mistakes the compiler finds
 

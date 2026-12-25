@@ -32,6 +32,7 @@ twodb-workspace.workspace = true
 tworouter.workspace = true
 
 [dev-dependencies]
+twodb-push.workspace = true
 engage-api.workspace = true
 engage-core.workspace = true
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }

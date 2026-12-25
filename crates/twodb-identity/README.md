@@ -61,6 +61,7 @@ The hub, the website of the server, has no keys. After signing in, `start_browse
 
 - It ends an hour after it was last used, and 12 hours after signing in.
 - `fresh_browser` is for risky changes: it gives `session.confirm` 10 minutes after signing in.
+- When it ends, notifications go on: a chat has to reach people who are not looking. `end_browsers` ("sign out everywhere") ends those as well.
 - Disabling a user and `twodb admin sign-out` end theirs.
 
 ## Who can create an account

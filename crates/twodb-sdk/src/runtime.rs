@@ -38,6 +38,8 @@ pub trait Host: Send + Sync {
     /// Saves a job in the open transaction.
     fn enqueue(&self, db: &Connection, context: &Context, job: OutJob) -> Result<(), Error>;
     fn emit(&self, db: &Connection, context: &Context, event: OutEvent) -> Result<(), Error>;
+    /// How many browsers it was sent to.
+    fn push(&self, workspace: WorkspaceId, plugin: &'static str, user: UserId, n: Notification) -> BoxFuture<'static, Result<u32, Error>>;
     fn live(&self) -> &crate::live::Live;
     fn restart_worker(&self, workspace: WorkspaceId, plugin: &str, name: &str);
     /// The small version, and whether it is a PNG instead of a JPEG.
@@ -76,6 +78,14 @@ pub trait Storage: Send + Sync {
     fn delete<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<(), Error>>;
     /// Some of the keys that start with `prefix`; empty only if there are none.
     fn list<'a>(&'a self, prefix: &'a str) -> BoxFuture<'a, Result<Vec<String>, Error>>;
+}
+
+/// See [`Push`](crate::Push).
+pub struct Notification {
+    pub body: Vec<u8>,
+    pub urgent: bool,
+    pub keep: Duration,
+    pub replaces: Option<String>,
 }
 
 /// Something for users who listen now.

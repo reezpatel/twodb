@@ -1,0 +1,11 @@
+[package]
+name = "twodb-push"
+description = "Encrypts and signs notifications for closed browsers"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
+base64 = "0.22"
+serde_json.workspace = true

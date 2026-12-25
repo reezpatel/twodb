@@ -5511,6 +5511,7 @@ dependencies = [
  "trybuild",
  "twodb-contract",
  "twodb-http",
+ "twodb-push",
  "twodb-sdk",
  "twodb-sdk-test",
  "twodb-workspace",
@@ -5526,6 +5527,15 @@ dependencies = [
  "serde",
  "syn 2.0.119",
  "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "twodb-push"
+version = "0.1.0"
+dependencies = [
+ "aws-lc-rs",
+ "base64 0.22.1",
+ "serde_json",
 ]
 
 [[package]]
@@ -5590,6 +5600,7 @@ dependencies = [
  "twodb-http",
  "twodb-identity",
  "twodb-kernel",
+ "twodb-push",
  "twodb-sdk",
  "twodb-signin",
  "twodb-workspace",

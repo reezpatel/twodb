@@ -156,6 +156,7 @@ impl Workspace {
                 return Err(Error::new("owner_must_stay", "The owner must hand over the workspace first."));
             }
             c.execute("DELETE FROM kernel__member WHERE user = ?1", [user.to_string()]).map_err(Error::internal)?;
+            c.execute("DELETE FROM _kernel_push WHERE user = ?1", [user.to_string()]).map_err(Error::internal)?;
             w.all.0.tell(c, w.id(), &MemberRemoved { user }, None)
         })
         .await

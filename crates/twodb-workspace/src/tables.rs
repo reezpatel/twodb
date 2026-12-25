@@ -1,5 +1,5 @@
 //! Creates the tables of the kernel and of all plugins, and changes them when they have grown.
-use crate::{jobs::{self, Schedule}, search};
+use crate::{push, jobs::{self, Schedule}, search};
 use db_sync::{Schema, Table, Type};
 use rusqlite::{Connection, OptionalExtension};
 use std::{collections::{HashMap, HashSet}, time::Duration};
@@ -116,6 +116,7 @@ impl Tables {
              CREATE TABLE IF NOT EXISTS _kernel_file(id TEXT PRIMARY KEY, plugin TEXT NOT NULL, place TEXT NOT NULL, kind TEXT NOT NULL DEFAULT '',
                size INTEGER NOT NULL DEFAULT 0, stored INTEGER NOT NULL DEFAULT 0, link_until INTEGER, deleted INTEGER) STRICT;")?;
         tx.execute_batch(jobs::TABLES)?;
+        tx.execute_batch(push::TABLES)?;
         let outdated = search::outdated(&tx, &self.searches)?;
         drop_extras(&tx, "trigger")?;
         for (plugin, steps) in &self.migrations {

@@ -99,6 +99,9 @@ async fn who_may_do_what() {
         assert_eq!(s.call(&script, method, file.clone()).await, Err("interactive_only".into()), "{method}");
         assert_ne!(s.call(&s.key, method, file.clone()).await, Err("interactive_only".into()), "{method}");
     }
+    let b = twodb_push::FakeBrowser::default();
+    let push = json!({ "plugin": "example", "address": "https://push.example.com/1", "public": b.p256dh(), "secret": b.auth() });
+    assert_eq!(s.call(&script, "kernel.push.add", push).await, Err("interactive_only".into()));
     s.call(&s.key, "example.owner", Value::Null).await.unwrap();
     assert_eq!(s.call(&s.key, "example.admin", Value::Null).await, Err("forbidden".into()));
     let admin = |key: String, session: String| {
@@ -156,6 +159,19 @@ async fn the_methods_of_the_server() {
     s.call(k, "kernel.member.remove", json!({ "user": ben.account.user() })).await.unwrap();
     assert_eq!(s.call(k, "kernel.member.add", json!({ "who": ben.account.user() })).await, Ok(json!(ben.account.user())));
     s.call(k, "kernel.member.remove", json!({ "user": ben.account.user() })).await.unwrap();
+
+    assert_eq!(s.call(k, "kernel.push.key", Value::Null).await.unwrap().as_str().unwrap().len(), 87);
+    let browser = twodb_push::FakeBrowser::default();
+    let address = json!({ "plugin": "example", "address": "https://push.example.com/1", "public": browser.p256dh(), "secret": browser.auth() });
+    s.call(k, "kernel.push.add", address.clone()).await.unwrap();
+    let home = s.server.kernel().workspaces().get(s.root.open).unwrap();
+    let count = async || home.push_addresses(s.root.account.user(), "example").await.unwrap().len();
+    assert_eq!(count().await, 1);
+    s.call(k, "kernel.push.remove", json!({ "plugin": "example", "address": address["address"] })).await.unwrap();
+    assert_eq!(count().await, 0);
+    s.call(k, "kernel.push.add", address).await.unwrap();
+    i.end_browsers(&s.root.account).await.unwrap();
+    assert_eq!(count().await, 0, "signed out everywhere");
 
     let key = s.call(k, "kernel.api_key.create", json!({ "name": "x", "days": 1 })).await.unwrap();
     assert!(s.call(k, "kernel.api_keys", Value::Null).await.unwrap()[0]["expires"].is_i64());

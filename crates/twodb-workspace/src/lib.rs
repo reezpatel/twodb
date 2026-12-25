@@ -2,6 +2,7 @@
 mod files;
 pub mod jobs;
 mod people;
+mod push;
 mod search;
 mod secrets;
 mod shared;
@@ -11,6 +12,7 @@ pub mod upkeep;
 
 pub use files::{Workspace, Workspaces};
 pub use people::{Info, Member, SpaceInfo};
+pub use push::PushAddress;
 pub use secrets::{Keys, MasterKey};
 pub use tables::{Tables, app_schema, version_number};
 

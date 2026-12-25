@@ -40,6 +40,8 @@ pub struct Builder<H> {
     time_zone: String,
     jobs_at_once: usize,
     record_events: bool,
+    record_pushes: bool,
+    contact: String,
     host: PhantomData<H>,
 }
 
@@ -76,6 +78,8 @@ impl<H> Builder<H> {
             time_zone: "UTC".into(),
             jobs_at_once: 8,
             record_events: false,
+            record_pushes: false,
+            contact: "https://localhost".into(),
             host: PhantomData,
         }
     }
@@ -142,6 +146,16 @@ impl<H> Builder<H> {
         self.record_events = true;
         self
     }
+    /// For tests: notifications are not sent, but kept for [`Kernel::pushed`].
+    pub fn record_pushes(mut self) -> Self {
+        self.record_pushes = true;
+        self
+    }
+    /// The address of this server, or `mailto:`. The services that pass on notifications want to know whom to ask.
+    pub fn contact(mut self, address: &str) -> Self {
+        self.contact = address.into();
+        self
+    }
 
     /// Takes this plugin away if it needs files and there is no [storage](Self::files). Says whether it did. For a server
     /// that should start without it; all others make `start` fail.
@@ -184,6 +198,9 @@ impl<H> Builder<H> {
             }
             if p.manifest.capabilities.contains(&"kv.encrypted") && self.keys.current.is_none() {
                 problems.push(format!("{id} uses kv.encrypted, which needs a master key"));
+            }
+            if p.manifest.capabilities.contains(&"push") && self.keys.current.is_none() {
+                problems.push(format!("{id} uses push, which needs a master key"));
             }
             if p.manifest.capabilities.contains(&"kv.server") && self.keys.current.is_none() {
                 problems.push(format!("{id} uses kv.server, which needs a master key"));
@@ -309,6 +326,8 @@ impl<H> Builder<H> {
             running: Default::default(),
             jobs_at_once: self.jobs_at_once,
             record_events: self.record_events,
+            pushed: self.record_pushes.then(Default::default),
+            contact: self.contact.into(),
             time_moved: Default::default(),
             workspaces,
             storage: self.storage,

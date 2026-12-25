@@ -6,7 +6,7 @@ use tokio::sync::mpsc;
 use tracing::Instrument;
 use twodb_sdk::{
     ApiKeyId, CallError, Error, Id, Method, Manifest, MethodInfo, Only, Pieces, Principal, Scope, SpaceId, Spaces, StreamMethod, TraceId, UserId, WorkspaceId,
-    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, HttpHandler, Origin, OutEvent, OutJob, RawFiles, RawTx, Storage, Untold, Work, open},
+    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, HttpHandler, Notification, Origin, OutEvent, OutJob, RawFiles, RawTx, Storage, Untold, Work, open},
     FileId, HttpReply, HttpRequest, ImageSize, SearchInfo, TableInfo, UploadLink,
 };
 use crate::work::{JobEntry, Running, WorkerEntry};
@@ -56,6 +56,8 @@ pub struct Kernel {
     pub(crate) running: Arc<Running>,
     pub(crate) jobs_at_once: usize,
     pub(crate) record_events: bool,
+    pub(crate) pushed: Option<Arc<std::sync::Mutex<Vec<crate::Pushed>>>>,
+    pub(crate) contact: Arc<str>,
     pub(crate) time_moved: Arc<AtomicI64>,
     pub(crate) workspaces: Workspaces,
     pub(crate) storage: Option<Arc<dyn Storage>>,
@@ -393,6 +395,9 @@ impl Host for Kernel {
         async move { all.shared(move |c| if work(c) { Ok(()) } else { Err(Error::new("undone", "The change was undone.")) }).await }.boxed()
     }
 
+    fn push(&self, workspace: WorkspaceId, plugin: &'static str, user: UserId, n: Notification) -> BoxFuture<'static, Result<u32, Error>> {
+        Kernel::push(self, workspace, plugin, user, n)
+    }
     fn live(&self) -> &twodb_sdk::live::Live {
         &self.live
     }

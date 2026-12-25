@@ -62,7 +62,7 @@ impl Server {
         tworouter::configure(s.antigravity_secret);
         let google = s.providers.iter().find(|p| p.id == "google").map(|p| (p.client_id.clone(), p.client_secret.clone()));
         ::engage::configure(&s.public_url, google);
-        let mut kernel = Kernel::server().master_key(s.master_key).file_limits(s.file_limits).time_zone(s.time_zone).private_hosts(s.private_hosts);
+        let mut kernel = Kernel::server().master_key(s.master_key).file_limits(s.file_limits).time_zone(s.time_zone).private_hosts(s.private_hosts).contact(&s.public_url);
         let changed = s.old_master_key.is_some();
         if let Some(old) = s.old_master_key {
             kernel = kernel.old_master_key(old);

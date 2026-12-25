@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 mod images;
+mod push;
 mod registry;
 mod router;
 mod upkeep;
@@ -9,7 +10,8 @@ mod work;
 #[doc(hidden)]
 pub const RECORDER: &str = "(test)";
 
+pub use push::Pushed;
 pub use registry::{Builder, ContractDescription, StartError};
 pub use twodb_sdk::runtime::{FileLimits, Storage};
-pub use twodb_workspace::MasterKey;
+pub use twodb_workspace::{MasterKey, PushAddress};
 pub use router::{FileOf, Kernel, OutsideCall, PluginStatus, SignedIn};

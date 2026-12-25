@@ -11,6 +11,7 @@ import { Navigate, Outlet, useLocation, useNavigate, useParams } from "react-rou
 import { auth, codeOf, messageOf } from "../api/client.ts";
 import { useAccount, useQuickAction, useRead } from "./data.ts";
 import { Loaded } from "./Loaded.tsx";
+import { endNotifications } from "./notifications.ts";
 import { appsOf, forAdmins, home, inWorkspace, isSite, placeIn, placeOf, wayTo, type Place } from "./places.tsx";
 
 /** The frame around all pages of somebody who is signed in. */
@@ -23,6 +24,7 @@ export function Shell() {
   const client = useQueryClient();
   const leave = useQuickAction(async () => {
     await auth("leave", {});
+    await endNotifications();
     client.clear();
     navigate("/sign-in?new");
   });

@@ -141,7 +141,7 @@ pub mod example_api {
 }
 use example_api::{Admin, Broken, Count, Create, ExampleError, Hidden, Item, Owner, Slow, Work};
 
-twodb_sdk::plugin!(Example, inline = "id = 'example'\nversion = '0.1.0'\ncapabilities = ['db', 'http.api', 'queue']\nscope.spaces = 'none'");
+twodb_sdk::plugin!(Example, inline = "id = 'example'\nversion = '0.1.0'\ncapabilities = ['db', 'http.api', 'push', 'queue']\nscope.spaces = 'none'");
 impl Plugin for Example {
     fn register(r: &mut Registrar<Self>) {
         r.method(create);

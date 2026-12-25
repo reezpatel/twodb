@@ -49,6 +49,7 @@ mod kv;
 #[doc(hidden)]
 pub mod live;
 mod plugin;
+mod push;
 mod registrar;
 mod stream;
 #[doc(hidden)]
@@ -65,6 +66,7 @@ pub use {bytes, ::http as http_types};
 pub use live::{Heard, Listener};
 pub use kv::{EncryptedKv, Kv, Secret, ServerEncryptedKv, ServerKv, TxEncryptedKv, TxKv};
 pub use plugin::*;
+pub use push::Push;
 pub use registrar::{Registrar, Search};
 pub use stream::{Out, Pieces};
 pub use twodb_contract::*;
@@ -73,7 +75,7 @@ pub use twodb_macros::plugin;
 pub use tracing;
 
 pub mod prelude {
-    pub use crate::{CallError, Change, Cx, Error, FileId, Heard, Id, ImageSize, Job, Json, Out, Plugin, Principal, Registrar, Result, Row, Secret, SpaceId, Tx, UploadLink, UserId, WorkspaceId, table};
+    pub use crate::{CallError, Change, Cx, Error, FileId, Heard, Id, ImageSize, Job, Json, Out, Plugin, Principal, Push, Registrar, Result, Row, Secret, SpaceId, Tx, UploadLink, UserId, WorkspaceId, table};
     pub use std::time::Duration;
     pub use tracing::{debug, error, info, warn};
 }

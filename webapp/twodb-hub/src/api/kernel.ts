@@ -37,6 +37,11 @@ export interface Methods {
   /** The name of the device that shows this code. Ask the user before allowing it. */
   "kernel.pairing.preview": { params: PreviewPairing; result: string; error: never };
   "kernel.pairing.approve": { params: ApprovePairing; result: null; error: never };
+  /** What a website gives the browser to get an address for notifications, as `applicationServerKey`. */
+  "kernel.push.key": { params: PushKey; result: string; error: never };
+  /** Notifications of this plugin come to this browser, also when the website is closed. Again each time it is opened, because addresses change. */
+  "kernel.push.add": { params: AddPush; result: null; error: never };
+  "kernel.push.remove": { params: RemovePush; result: null; error: never };
   /** Ends the key that is used for this call. */
   "kernel.sign_out": { params: SignOut; result: null; error: never };
   "kernel.account": { params: Account; result: AccountInfo; error: never };
@@ -82,6 +87,17 @@ export type AccountInfo = {
 export type AddMember = {
   /** The email address or the id. */
   who: string;
+};
+
+/** Notifications of this plugin come to this browser, also when the website is closed. Again each time it is opened, because addresses change. */
+export type AddPush = {
+  /** `endpoint` of the browser's `PushSubscription`. */
+  address: string;
+  plugin: string;
+  /** Its key `p256dh`. */
+  public: string;
+  /** Its key `auth`. */
+  secret: string;
 };
 
 export type ApiKey = {
@@ -292,6 +308,9 @@ export type PreviewPairing = {
   code: string;
 };
 
+/** What a website gives the browser to get an address for notifications, as `applicationServerKey`. */
+export type PushKey = Record<string, never>;
+
 export type RemoveLogin = {
   provider: string;
   subject: string;
@@ -300,6 +319,11 @@ export type RemoveLogin = {
 /** The owner removes somebody, or a member leaves. */
 export type RemoveMember = {
   user: Id<"User">;
+};
+
+export type RemovePush = {
+  address: string;
+  plugin: string;
 };
 
 export type RenameAccount = {

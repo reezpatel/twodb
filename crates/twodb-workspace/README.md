@@ -52,7 +52,7 @@ home.check(Some(asha), &[work], true).await?; // may she use this space?
 - Plugins are told with `MemberAdded` and `MemberRemoved`, in the same transaction. The owner of a new workspace counts as added.
 - There is always exactly one owner. A new workspace has its owner as the only member, and a space called "General".
 - Two spaces cannot have the same name, also not with different capitals.
-- What a member made stays when they leave.
+- What a member made stays when they leave. Their notifications end.
 - `delete` does not ask who wants it. The caller must check that.
 - Strangers get `workspace.not_found`, as if the workspace did not exist.
 

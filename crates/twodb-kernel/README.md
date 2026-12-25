@@ -20,7 +20,7 @@ The kernel refuses to start, and lists everything that is wrong, if
 - a plugin was added twice,
 - a table needs another one that is not registered, or a member table is not described correctly,
 - a search uses a table that other people may see, or one that is not registered,
-- a plugin uses `kv.encrypted` or `kv.server` and there is no master key,
+- a plugin uses `kv.encrypted`, `kv.server` or `push` and there is no master key,
 - a plugin uses `blob` and there is no storage for files, unless `files_are_optional` names it,
 - another server already uses the folder.
 
@@ -65,6 +65,15 @@ The kernel knows only ids. `kernel.workspaces().set_user_names(..)` tells it the
 ## Files
 
 `.files(S3::new(config)?)` says where files are kept, see [twodb-files](../twodb-files/README.md). `.file_limits(..)` changes the limits: 2 GB per file by default, and none for all files of a workspace together. A workspace can have its own: `workspace.set_file_limit(..)`. Links that were given out count as well, so many uploads at once cannot get past it.
+
+## Notifications
+
+`cx.push` of a plugin reaches closed browsers. `add_push` keeps the address of a browser, for one user and plugin; `push_key` is what a browser needs to make one.
+
+- The key of the server is made when it is first needed, and kept encrypted in `shared.sqlite`. **If that file is lost, everybody has to allow notifications again.**
+- An address that the service calls gone is forgotten, as are those of somebody who leaves the workspace. A user has at most 20 browsers for each plugin; the one not opened for longest goes first.
+- If the service has a problem, it is asked twice more within 5 seconds. Then this notification is lost, and the log says why.
+- `.contact("https://..")` is the address that the services get to see. In tests, `.record_pushes()` keeps notifications for `pushed()` instead of sending them.
 
 ## Work in the background
 

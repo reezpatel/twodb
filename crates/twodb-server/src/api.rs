@@ -82,6 +82,20 @@ methods! {
     /// The name of the device that shows this code. Ask the user before allowing it.
     fn "kernel.pairing.preview" PreviewPairing { code: String } -> String;
     fn "kernel.pairing.approve" ApprovePairing { code: String } -> ();
+    /// What a website gives the browser to get an address for notifications, as `applicationServerKey`.
+    fn "kernel.push.key" PushKey {} -> String;
+    /// Notifications of this plugin come to this browser, also when the website is closed. Again each time it is opened, because addresses
+    /// change.
+    fn "kernel.push.add" AddPush {
+        plugin: String,
+        /// `endpoint` of the browser's `PushSubscription`.
+        address: String,
+        /// Its key `p256dh`.
+        public: String,
+        /// Its key `auth`.
+        secret: String
+    } -> ();
+    fn "kernel.push.remove" RemovePush { plugin: String, address: String } -> ();
     /// Ends the key that is used for this call.
     fn "kernel.sign_out" SignOut {} -> ();
 

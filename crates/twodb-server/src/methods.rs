@@ -5,7 +5,7 @@ use serde_json::Value;
 use std::{collections::HashMap, future::Future, time::Duration};
 use twodb_contract::{ContractInfo, Error, FileId, Method, Result, WorkspaceId};
 use twodb_identity as id;
-use twodb_kernel::FileOf;
+use twodb_kernel::{FileOf, PushAddress};
 use twodb_sdk::ImageSize;
 
 /// What came with a call.
@@ -122,6 +122,12 @@ impl Methods {
         });
         m.key(|s, by, r: PreviewPairing| async move { s.0.identity.preview_pairing(&by, &r.code).await });
         m.key(|s, by, r: ApprovePairing| async move { s.0.identity.approve_pairing(&by, &r.code).await });
+        m.key(|s, _, _: PushKey| async move { s.0.kernel.push_key().await });
+        m.key(|s, by, r: AddPush| async move {
+            let a = PushAddress { address: r.address, public: r.public, secret: r.secret };
+            s.0.kernel.add_push(by.person()?, by.workspace(), &r.plugin, a).await
+        });
+        m.key(|s, by, r: RemovePush| async move { s.0.kernel.remove_push(by.person()?, by.workspace(), &r.plugin, r.address).await });
         m.key(|s, by, _: SignOut| async move { s.0.identity.sign_out(&by).await });
 
         m.session(|s, by, _: Account| async move {
