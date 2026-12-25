@@ -220,7 +220,7 @@ async fn a_job_survives_the_end_and_an_update_of_the_worker() {
     assert_eq!(a.any_end().await, Some((1001, "server.stopping".into())));
     let bin = w.path("bin/twodb-worker");
     fs::rename(&bin, w.path("bin/old")).unwrap();
-    fs::copy(w.path("bin/old"), &bin).unwrap();
+    world::copy_program(&w.path("bin/old"), &bin);
     w.start().await;
     let (rest, state) = w.app().await.output(&id, all.len(), None).await;
     all += &rest;

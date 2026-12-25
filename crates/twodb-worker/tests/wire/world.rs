@@ -23,6 +23,12 @@ use tokio_tungstenite::{
 
 const LIMIT: Duration = Duration::from_secs(30);
 
+/// By another program: if this one had the copy open for writing while another test starts something, that would keep it open too, and
+/// Linux does not start a program that is open for writing ("Text file busy").
+pub fn copy_program(from: &Path, to: &Path) {
+    assert!(Command::new("cp").args([from, to]).status().unwrap().success(), "run `cargo build -p twodb-worker --examples` first");
+}
+
 pub struct World {
     pub dir: TempDir,
     worker: Option<Child>,
@@ -36,11 +42,11 @@ impl World {
             fs::create_dir(dir.path().join(f)).unwrap();
         }
         let worker = Path::new(env!("CARGO_BIN_EXE_twodb-worker"));
-        fs::copy(worker, dir.path().join("bin/twodb-worker")).unwrap();
+        copy_program(worker, &dir.path().join("bin/twodb-worker"));
         // `cargo test --test wire` alone does not build these, or leaves old ones: `cargo build -p twodb-worker --examples` before it.
         for other in ["twodb-holder", "decode-acp"] {
             let built = worker.parent().unwrap().join("examples").join(other);
-            fs::copy(built, dir.path().join("bin").join(other)).expect("run `cargo build -p twodb-worker --examples` first");
+            copy_program(&built, &dir.path().join("bin").join(other));
         }
         World { dir, worker: None, more: options.iter().map(|o| o.to_string()).collect() }
     }

@@ -10,6 +10,7 @@
 !pnpm-workspace.yaml
 !blocks
 !webapp
+!apps/decode/package.json
 **/node_modules
 **/dist
 **/target
