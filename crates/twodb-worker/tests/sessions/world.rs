@@ -18,8 +18,8 @@ pub const PATIENCE: Duration = Duration::from_secs(40);
 
 /// Cargo builds the examples of a crate with its tests.
 pub fn program(name: &str) -> PathBuf {
-    let me = std::env::current_exe().unwrap();
-    let p = me.parent().unwrap().parent().unwrap().join("examples").join(name);
+    // Not next to this test: since Rust 1.101 each of them is in a folder of its own.
+    let p = Path::new(env!("CARGO_BIN_EXE_twodb-worker")).parent().unwrap().join("examples").join(name);
     assert!(p.exists(), "{} is not built", p.display());
     p
 }

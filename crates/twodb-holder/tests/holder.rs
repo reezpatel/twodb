@@ -453,7 +453,8 @@ async fn ends_in_order() {
     until(&mut watch, "bye").await;
     assert!(matches!(next(&mut watch).await, Some(Piece::Over { state: State::Ended { code: Some(7), .. } })));
     let (out, state) = w.output("a").await;
-    assert!(out == "ready\nbye\n" && matches!(state, State::Ended { code: Some(7), .. }), "{out} {state:?}");
+    // `sleep` gets the signal too, and some shells then write "Terminated".
+    assert!(out.starts_with("ready\n") && out.ends_with("bye\n") && matches!(state, State::Ended { code: Some(7), .. }), "{out} {state:?}");
 }
 
 /// What a newer worker does: `Leave` is refused while something runs, and then the next one takes over the same runs.
