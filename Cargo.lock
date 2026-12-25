@@ -1151,6 +1151,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "decode"
+version = "0.1.0"
+dependencies = [
+ "decode-api",
+ "decode-core",
+ "getrandom 0.3.4",
+ "serde",
+ "sha2 0.10.9",
+ "tokio",
+ "twodb-contract",
+ "twodb-kernel",
+ "twodb-sdk",
+ "twodb-sdk-test",
+]
+
+[[package]]
 name = "decode-acp"
 version = "0.1.0"
 dependencies = [
@@ -1177,6 +1193,22 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "twodb-http",
+]
+
+[[package]]
+name = "decode-api"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "twodb-contract",
+]
+
+[[package]]
+name = "decode-core"
+version = "0.1.0"
+dependencies = [
+ "decode-api",
+ "twodb-contract",
 ]
 
 [[package]]
@@ -5576,6 +5608,8 @@ name = "twodb-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "decode",
+ "decode-api",
  "engage",
  "engage-api",
  "engage-core",

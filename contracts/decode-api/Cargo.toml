@@ -1,0 +1,10 @@
+[package]
+name = "decode-api"
+description = "What Decode keeps for all machines: tables and methods"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+twodb-contract.workspace = true
+serde_json.workspace = true

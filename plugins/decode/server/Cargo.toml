@@ -1,0 +1,20 @@
+[package]
+name = "decode"
+description = "What Decode shares between all machines: settings, memory and the list of workers"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+decode-api.workspace = true
+decode-core.workspace = true
+getrandom.workspace = true
+serde.workspace = true
+sha2.workspace = true
+twodb-contract.workspace = true
+twodb-sdk.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+twodb-kernel.workspace = true
+twodb-sdk-test.workspace = true

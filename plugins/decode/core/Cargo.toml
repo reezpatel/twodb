@@ -1,0 +1,10 @@
+[package]
+name = "decode-core"
+description = "What names, texts and settings of Decode may look like, for the server and for workers"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+decode-api.workspace = true
+twodb-contract.workspace = true

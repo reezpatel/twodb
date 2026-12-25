@@ -81,7 +81,7 @@ impl TestKernel {
     /// Calls as an app does: through JSON, and only public methods. The user becomes a member.
     pub fn as_user(&self, name: &str) -> Caller<'_> {
         self.kernel.workspaces().set_user_name(user(name), name);
-        Caller { test: self, user: Some(user(name)), spaces: vec![], inside: false, how: SignedIn::User }
+        Caller { test: self, user: Some(user(name)), spaces: vec![], inside: false, how: How::Person }
     }
     /// The same for the owner of the workspace.
     pub fn as_owner(&self) -> Caller<'_> {
@@ -89,7 +89,7 @@ impl TestKernel {
     }
     /// Calls as the server does for its own work, without a user.
     pub fn as_system(&self) -> Caller<'_> {
-        Caller { test: self, user: None, spaces: vec![], inside: true, how: SignedIn::User }
+        Caller { test: self, user: None, spaces: vec![], inside: true, how: How::Person }
     }
 }
 
@@ -101,7 +101,7 @@ pub struct TestDevice<'a> {
     limits: Option<twodb_kernel::SyncLimits>,
 }
 impl TestDevice<'_> {
-    /// From now on it syncs with a key that has limits.
+    /// From now on it syncs with a key that has limits. It is the same key as that of `api_key`.
     pub fn limit(&mut self, reads: &[&str], changes: &[&str]) {
         let all = |l: &[&str]| l.iter().map(|s| s.to_string()).collect();
         self.limits = Some(twodb_kernel::SyncLimits { reads: all(reads), changes: all(changes) });
@@ -154,7 +154,7 @@ impl TestDevice<'_> {
             let request = self.device.request().map_err(Error::internal)?;
             let reply = match &self.limits {
                 None => self.test.kernel.sync(self.user, self.test.workspace.id(), request).await?,
-                Some(l) => self.test.kernel.sync_limited(Id::new(), self.user, self.test.workspace.id(), request, l.clone()).await?,
+                Some(l) => self.test.kernel.sync_limited(key_of(self.user, ""), self.user, self.test.workspace.id(), request, l.clone()).await?,
             };
             match self.device.receive(&reply).map_err(Error::internal)? {
                 Outcome::Done(r) => {
@@ -199,7 +199,25 @@ pub struct Caller<'a> {
     user: Option<UserId>,
     spaces: Vec<String>,
     inside: bool,
-    how: fn(UserId) -> SignedIn,
+    how: How,
+}
+#[derive(Clone)]
+enum How {
+    Person,
+    SuperAdmin,
+    ApiKey(String),
+}
+impl How {
+    fn sign(&self, user: UserId) -> SignedIn {
+        match self {
+            How::Person => SignedIn::User(user),
+            How::SuperAdmin => SignedIn::SuperAdmin(user),
+            How::ApiKey(name) => SignedIn::ApiKey { key: key_of(user, name), user },
+        }
+    }
+}
+fn key_of(user: UserId, name: &str) -> ApiKeyId {
+    ApiKeyId::derived("test.key", &format!("{user}/{name}"))
 }
 
 impl Caller<'_> {
@@ -216,12 +234,16 @@ impl Caller<'_> {
 
     /// As a super admin who has just signed in.
     pub fn super_admin(mut self) -> Self {
-        self.how = SignedIn::SuperAdmin;
+        self.how = How::SuperAdmin;
         self
     }
     /// As a script with an API key of this user.
-    pub fn api_key(mut self) -> Self {
-        self.how = |user| SignedIn::ApiKey { key: ApiKeyId::derived("test.key", &user.to_string()), user };
+    pub fn api_key(self) -> Self {
+        self.api_key_named("")
+    }
+    /// With another key of the same user.
+    pub fn api_key_named(mut self, name: &str) -> Self {
+        self.how = How::ApiKey(name.into());
         self
     }
 
@@ -232,7 +254,7 @@ impl Caller<'_> {
         match self.user {
             Some(user) if !self.inside => {
                 let params = serde_json::to_value(request).map_err(Error::internal)?;
-                let reply = kernel.call_from_outside(OutsideCall { signed_in: (self.how)(user), workspace, spaces, method: M::NAME, params }).await?;
+                let reply = kernel.call_from_outside(OutsideCall { signed_in: self.how.sign(user), workspace, spaces, method: M::NAME, params }).await?;
                 serde_json::from_value(reply).map_err(Error::internal)
             }
             user => Ok(kernel.call_inside(Scope { workspace, user, spaces, trace: Id::new() }, request).await?),
@@ -249,7 +271,7 @@ impl Caller<'_> {
                 Some(user) if !self.inside => {
                     let params = serde_json::to_value(request).map_err(Error::internal)?;
                     let (to, mut from) = tokio::sync::mpsc::channel(1);
-                    let call = OutsideCall { signed_in: (self.how)(user), workspace, spaces, method: M::NAME, params };
+                    let call = OutsideCall { signed_in: self.how.sign(user), workspace, spaces, method: M::NAME, params };
                     let read = async {
                         while let Some(piece) = from.recv().await {
                             pieces.push(serde_json::from_value(piece).map_err(Error::internal)?);

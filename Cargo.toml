@@ -12,6 +12,9 @@ agent-acp = { path = "crates/agent-acp" }
 agent-core = { path = "crates/agent-core" }
 agent-tools = { path = "crates/agent-tools" }
 db-sync = { path = "crates/db-sync" }
+decode = { path = "plugins/decode/server" }
+decode-api = { path = "contracts/decode-api" }
+decode-core = { path = "plugins/decode/core" }
 twodb-client = { path = "crates/twodb-client" }
 twodb-contract = { path = "crates/twodb-contract" }
 twodb-files = { path = "crates/twodb-files" }
