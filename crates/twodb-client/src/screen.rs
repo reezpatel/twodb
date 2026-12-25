@@ -138,7 +138,7 @@ impl ScreenEdit {
 
 impl Tx<'_> {
     /// Which row it was.
-    pub(crate) fn screen_edit(&self, e: &ScreenEdit) -> Result<RowAt> {
+    pub fn screen_edit(&self, e: &ScreenEdit) -> Result<RowAt> {
         let t = self.tables.to_write(e.table())?;
         let at = |key: &[String]| RowAt { table: t.name.clone(), key: key.to_vec() };
         match e {

@@ -1,0 +1,7 @@
+id = "unpack"
+version = "0.1.0"
+hosts = ["server"]
+capabilities = ["blob", "db"]
+
+[scope]
+spaces = "none"

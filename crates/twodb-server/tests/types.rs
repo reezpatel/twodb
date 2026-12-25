@@ -27,7 +27,7 @@ fn up_to_date(folder: &str, files: Vec<(String, String)>) {
 #[test]
 fn the_types_of_the_hub_are_up_to_date() {
     // These have websites of their own.
-    let contracts: Vec<_> = twodb_server::plugins(Kernel::server()).contracts().into_iter().filter(|c| !["cord", "decode", "engage", "tacktick"].contains(&c.id)).collect();
+    let contracts: Vec<_> = twodb_server::plugins(Kernel::server()).contracts().into_iter().filter(|c| !["cord", "decode", "engage", "tacktick", "unpack"].contains(&c.id)).collect();
     up_to_date("twodb-hub/src/api", typescript::files(&contracts));
 }
 /// What all apps share, and the contract of each. From the contract alone, so the screens do not need the plugin.
@@ -40,6 +40,7 @@ fn the_types_of_the_apps_are_up_to_date() {
         ("agent-chat/src/api", typescript::of::<worker_api::Contract>()),
         ("engage-ui/src/api", typescript::of::<engage_api::Contract>()),
         ("tacktick-ui/src/api", typescript::of::<tacktick_api::Contract>()),
+        ("unpack-ui/src/api", typescript::of::<unpack_api::Contract>()),
     ];
     for (folder, contract) in apps {
         up_to_date(folder, typescript::files(&[contract]).into_iter().filter(|f| f.0 != "kernel.ts").collect());

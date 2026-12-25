@@ -16,6 +16,8 @@ COPY webapp/engage/package.json webapp/engage/
 COPY webapp/engage-ui/package.json webapp/engage-ui/
 COPY webapp/tacktick/package.json webapp/tacktick/
 COPY webapp/tacktick-ui/package.json webapp/tacktick-ui/
+COPY webapp/unpack/package.json webapp/unpack/
+COPY webapp/unpack-ui/package.json webapp/unpack-ui/
 COPY webapp/twodb-hub/package.json webapp/twodb-hub/
 COPY webapp/twodb-session/package.json webapp/twodb-session/
 RUN pnpm install --frozen-lockfile
@@ -34,6 +36,7 @@ COPY --from=hub /app/webapp/cord/dist webapp/cord/dist
 COPY --from=hub /app/webapp/decode/dist webapp/decode/dist
 COPY --from=hub /app/webapp/engage/dist webapp/engage/dist
 COPY --from=hub /app/webapp/tacktick/dist webapp/tacktick/dist
+COPY --from=hub /app/webapp/unpack/dist webapp/unpack/dist
 RUN cargo build --release --locked -p twodb-server
 
 FROM debian:bookworm-slim

@@ -44,6 +44,10 @@ tacktick = { path = "plugins/tacktick/server" }
 tworouter = { path = "plugins/tworouter/server" }
 tworouter-api = { path = "contracts/tworouter-api" }
 tworouter-core = { path = "plugins/tworouter/core" }
+unpack = { path = "plugins/unpack/server" }
+unpack-api = { path = "contracts/unpack-api" }
+unpack-client = { path = "plugins/unpack/client" }
+unpack-core = { path = "plugins/unpack/core" }
 worker-api = { path = "contracts/worker-api" }
 worker-client = { path = "crates/worker-client" }
 bytes = "1"

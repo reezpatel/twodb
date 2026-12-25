@@ -1,0 +1,13 @@
+@import "@twodb/blocks/styles.css";
+@source ".";
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overscroll-behavior: none;
+}

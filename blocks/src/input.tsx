@@ -70,17 +70,19 @@ export interface InputProps extends Omit<React.ComponentProps<"input">, "size" |
   startIcon?: React.ReactNode;
   /** Icon (or control) shown inside the field, after the value. */
   endIcon?: React.ReactNode;
+  ref?: React.Ref<HTMLInputElement>;
 }
 
-function Input({ className, type, size, font, appearance, emphasis, span, numeric, startIcon, endIcon, ...props }: InputProps) {
+function Input({ ref, className, type, size, font, appearance, emphasis, span, numeric, startIcon, endIcon, ...props }: InputProps) {
   if (!startIcon && !endIcon) {
-    return <input type={type} data-slot="input" className={cn(inputVariants({ size, font, appearance, emphasis, span, numeric }), className)} {...props} />;
+    return <input ref={ref} type={type} data-slot="input" className={cn(inputVariants({ size, font, appearance, emphasis, span, numeric }), className)} {...props} />;
   }
   const key = (size ?? "md") as keyof typeof ADORNMENT_PADDING.start;
   const pad = ADORNMENT_PADDING.start[key] !== undefined ? key : "md";
   return (
     <span data-slot="input-wrapper" className={inputWrapperVariants({ span })}>
       <input
+        ref={ref}
         type={type}
         data-slot="input"
         className={cn(inputVariants({ size, font, appearance, emphasis, span: "full", numeric }), startIcon && ADORNMENT_PADDING.start[pad], endIcon && ADORNMENT_PADDING.end[pad], className)}

@@ -1,0 +1,27 @@
+name: unpack
+description: Offline-first inventory for TwoDB, with a native Rust data bridge.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  app_links: ^6.4.1
+  image: ^4.7.0
+  image_picker: ^1.2.1
+  mobile_scanner: ^7.1.4
+  path: ^1.9.1
+  path_provider: ^2.1.5
+  provider: ^6.1.5
+  url_launcher: ^6.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

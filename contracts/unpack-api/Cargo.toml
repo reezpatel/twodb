@@ -1,0 +1,9 @@
+[package]
+name = "unpack-api"
+description = "Tables and methods of the Unpack personal inventory"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+twodb-contract.workspace = true

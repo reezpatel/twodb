@@ -1,0 +1,13 @@
+[package]
+name = "unpack-core"
+description = "Inventory validation shared by the Unpack server and apps"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+unpack-api.workspace = true
+twodb-contract.workspace = true
+
+[dev-dependencies]
+serde.workspace = true

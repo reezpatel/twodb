@@ -1,6 +1,6 @@
 //! The websites are part of the program, so build it again when they were.
 fn main() {
-    for site in ["twodb-hub", "cord", "decode", "engage", "tacktick"] {
+    for site in ["twodb-hub", "cord", "decode", "engage", "tacktick", "unpack"] {
         println!("cargo:rerun-if-changed=../../webapp/{site}/dist");
     }
 }

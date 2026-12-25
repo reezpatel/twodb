@@ -55,7 +55,7 @@ fn detail(e: twodb_contract::Error) -> String {
 
 /// All plugins of the server program.
 pub fn plugins(k: Builder<host::Server>) -> Builder<host::Server> {
-    k.plugin::<tworouter::TwoRouter>().plugin::<::engage::Engage>().plugin::<tacktick::Tacktick>().plugin::<cord::Cord>().plugin::<decode::Decode>()
+    k.plugin::<tworouter::TwoRouter>().plugin::<::engage::Engage>().plugin::<tacktick::Tacktick>().plugin::<cord::Cord>().plugin::<decode::Decode>().plugin::<unpack::Unpack>()
 }
 
 impl Server {
@@ -80,7 +80,7 @@ impl Server {
             kernel = kernel.files(files);
         }
         // A server that ran without a storage so far still starts.
-        let (kernel, less) = plugins(kernel).files_are_optional("tacktick").files_are_optional("cord").leave_out_without_files("engage");
+        let (kernel, less) = plugins(kernel).files_are_optional("unpack").files_are_optional("tacktick").files_are_optional("cord").leave_out_without_files("engage");
         if less {
             tracing::warn!("engage is missing on this server, because it needs a file storage: set TWODB_S3_ENDPOINT and the others");
         }

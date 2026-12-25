@@ -45,6 +45,7 @@ sites! {
     DecodeSite: "decode", "Decode", "../../webapp/decode/dist", Editor;
     Engage: "engage", "Engage", "../../webapp/engage/dist", Nothing;
     Tacktick: "tacktick", "Tacktick", "../../webapp/tacktick/dist", Nothing;
+    Unpack: "unpack", "Unpack", "../../webapp/unpack/dist", Nothing;
 }
 
 /// `storage` is where browsers send and fetch files, e.g. `https://s3.example.com`. No other address can

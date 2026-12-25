@@ -35,6 +35,8 @@ twodb-sdk.workspace = true
 twodb-signin.workspace = true
 twodb-workspace.workspace = true
 tworouter.workspace = true
+unpack.workspace = true
+unpack-api.workspace = true
 worker-client.workspace = true
 
 [dev-dependencies]
