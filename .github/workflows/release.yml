@@ -94,8 +94,9 @@ jobs:
         working-directory: apps/decode
         run: |
           export NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
-          # OpenSSL looks for a name that the NDK does not have any more.
-          export RANLIB_aarch64_linux_android="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib"
+          # OpenSSL's Configure reads RANLIB for this cross build. The NDK has llvm-ranlib,
+          # not the old aarch64-linux-android-ranlib name.
+          export RANLIB="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib"
           pnpm tauri android build --apk --target aarch64 --config "{\"version\":\"${GITHUB_REF_NAME#v}\"}"
       - name: Sign and publish
         env:
