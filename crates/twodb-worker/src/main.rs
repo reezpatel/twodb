@@ -126,6 +126,7 @@ fn start(o: Options) -> Result<(), String> {
     let ours = ["twodb_worker", "agent_core", "agent_tools"].map(|c| (c, o.log));
     let line = tracing_subscriber::fmt::layer().with_writer(io::stderr).with_ansi(false);
     tracing_subscriber::registry().with(line.with_filter(Targets::new().with_targets(ours))).init();
+    twodb_worker::allow_more_files();
     let rt = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
     let done = rt.block_on(serve(o));
     rt.shutdown_timeout(Duration::from_secs(1));

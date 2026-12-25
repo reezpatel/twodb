@@ -30,6 +30,8 @@ pub enum Msg {
     Ready { session: String, turn: Option<Value>, done: oneshot::Sender<()> },
     /// The turn with this number is over.
     Over { session: String, no: u64, status: Status, why: Option<String> },
+    /// Everything before this was heard.
+    Heard { done: oneshot::Sender<()> },
     /// It was closed at the agent.
     Closed { session: String },
     Gone { why: String },
@@ -74,12 +76,14 @@ struct Ear {
     runs: Option<bool>,
     /// Something was said about the entry that is being told.
     said: bool,
+    /// A poke was told, and not yet the end of its turn.
+    poked: bool,
     late: bool,
 }
 impl Ear {
     fn new(history: bool) -> Self {
         Ear {
-            tag: super::id(), count: 0, history, text: None, user: None, tools: HashMap::new(), before: HashMap::new(), plan: vec![], items: vec![], alone: false, runs: None, said: false, late: false,
+            tag: super::id(), count: 0, history, text: None, user: None, tools: HashMap::new(), before: HashMap::new(), plan: vec![], items: vec![], alone: false, runs: None, said: false, poked: false, late: false,
         }
     }
     fn push(&mut self, item: LogItem) {
@@ -211,6 +215,7 @@ impl Hearing {
                 }
                 self.over(&session, Some(no), status, why).await;
             }
+            Msg::Heard { done } => drop(done.send(())),
             Msg::Closed { session } => {
                 let mut gone = vec![session];
                 while let Some(id) = gone.pop() {
@@ -345,6 +350,7 @@ impl Hearing {
                     Some(p) => Sender::Poke { id: p["id"].as_str().unwrap_or_default().into() },
                     None => Sender::Person { device: None },
                 };
+                e.poked |= matches!(from, Sender::Poke { .. });
                 let part = PromptPart::Text { text: say::text(&c.content) };
                 match &mut e.user {
                     Some((mid, m)) if *mid == c.message_id => m.parts.push(part),
@@ -668,6 +674,12 @@ impl Hearing {
                 let (status, why) = say::ended(&turn);
                 self.over(id, None, status, why).await;
             }
+            // A poke was faster than the opening of the session, and is done already.
+            None if self.ears.get(id).is_some_and(|e| e.poked) => {
+                let (status, why) = say::ended(&turn);
+                self.state(id, begin).await;
+                self.over(id, None, status, why).await;
+            }
             None => {}
         }
         if !open {
@@ -692,6 +704,7 @@ impl Hearing {
         if let Some(e) = self.ears.get_mut(id) {
             e.before = std::mem::take(&mut e.tools);
             e.plan.clear();
+            e.poked = false;
         }
         let saved = self.save(id, move |w, s| over(w, s, status, why)).await;
         self.a.view.void_all(id);

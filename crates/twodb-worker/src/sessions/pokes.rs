@@ -1,10 +1,10 @@
 //! Prompts for later. Our agent keeps its own, and is started here when one is due. For the others, and for those that wait for a job,
 //! they are kept here and sent as a normal message.
-use super::{DAY, Inner, Sessions, id, kept::{Kept, Message, time}, lock, now, run, wrong};
+use super::{DAY, Inner, Sessions, hear::Msg, id, kept::{Kept, Message, time}, lock, now, run, wrong};
 use agent_core::{Checked, Clock, Poke, SystemClock, When, due};
 use serde_json::{Value, json};
 use std::{collections::HashMap, sync::Arc, time::Duration};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 use worker_api::{WorkerError as E, *};
 
@@ -156,10 +156,14 @@ impl Inner {
     async fn their_pokes(&self, id: &str, mut r: Value) -> Result<(), E> {
         let l = self.ensure_open(id).await?;
         r["sessionId"] = json!(self.kept(id)?.remote);
-        let done = l.own("_io.twodb/poke", r, Duration::from_secs(20)).await.map_err(|e| wrong(super::say::error(&e)))?;
-        let all: Vec<Poke> = serde_json::from_value(done["pokes"].clone()).map_err(super::internal)?;
-        let id = id.to_owned();
-        self.store.change(move |w| w.session(&id).map(|k| k.theirs = all)).await
+        l.own("_io.twodb/poke", r, Duration::from_secs(20)).await.map_err(|e| wrong(super::say::error(&e)))?;
+        // It tells the new list before it replies. The one in the reply is not used: a poke may be given since it was made, which was then
+        // told already.
+        let (done, heard) = oneshot::channel();
+        if l.to.send(Msg::Heard { done }).await.is_ok() {
+            let _ = heard.await;
+        }
+        Ok(())
     }
     /// The agent does not run, so nobody else does it.
     pub async fn pause_theirs(&self, id: &str) {

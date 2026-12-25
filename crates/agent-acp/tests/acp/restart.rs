@@ -227,3 +227,57 @@ async fn a_log_goes_on_after_any_mark() {
         assert!(n < last || rest.is_empty(), "{rest:#?}");
     }
 }
+/// A poke that is due when the session is opened again can be done before the client hears of turns. It has to know of its end anyway,
+/// and that the poke is gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_poke_that_is_faster_than_the_opening() {
+    let hello = json!({ "protocolVersion": 1, "clientCapabilities": { "_meta": { "io.twodb/saved": true } } });
+    let mut late = 0;
+    for i in 0..60u64 {
+        let rig = Rig::new(Script::answering(|_| Say::text("Yes.")));
+        let mut c = Raw::new(&rig, 64 * 1024);
+        c.call(1, "initialize", hello.clone()).await;
+        let id = c.call(2, "session/new", json!({ "cwd": "/work", "mcpServers": [] })).await.pop().unwrap()["result"]["sessionId"].as_str().unwrap().to_owned();
+        c.call(3, "session/prompt", json!({ "sessionId": id, "prompt": [{ "type": "text", "text": "Go" }] })).await;
+        // A moment ago, so it is done at different moments of the opening.
+        let before = rig.store.entries(&id, 0).await.unwrap().last().unwrap().n;
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+        let poke = agent_core::due::new_poke("p".into(), "Look".into(), agent_core::When::After { ms: 1000 }, 1, now - 999).unwrap();
+        drop(c.gone().await);
+        rig.store.save(&id, now, agent_core::Change { pokes: Some(vec![poke]), ..Default::default() }).await.unwrap();
+        let next = Rig::with(Script::answering(|_| Say::text("Yes.")), rig.store.clone(), |b| b.clock(std::sync::Arc::new(agent_core::SystemClock)));
+        let mut d = Raw::new(&next, 64 * 1024);
+        d.call(1, "initialize", hello.clone()).await;
+        tokio::time::sleep(std::time::Duration::from_micros(i * 37 % 1500)).await;
+        let r = d.call(2, "session/resume", json!({ "sessionId": id, "cwd": "/work", "mcpServers": [], "_meta": { "io.twodb/after": { id.clone(): before } } })).await.pop().unwrap();
+        let turn = &r["result"]["_meta"]["io.twodb/turn"];
+        // User, reply, end.
+        let mut ended = turn["open"] == false && turn["last"] == before + 3;
+        late += u32::from(!ended);
+        let mut pokes = json!([1]);
+        while !ended || pokes != json!([]) {
+            let v = d.next().await.unwrap();
+            match v["method"].as_str() {
+                Some("_io.twodb/turn") if v["params"]["state"] == "ended" => ended = true,
+                Some("_io.twodb/pokes") => pokes = v["params"]["pokes"].clone(),
+                _ => {}
+            }
+        }
+    }
+    assert!(late > 0);
+}
+/// The new list comes before the reply to what changed it, so a client that keeps it never goes back to an older one.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_list_of_pokes_comes_before_the_reply() {
+    let rig = Rig::new(Script::answering(|_| Say::text("Yes.")));
+    let mut c = Raw::new(&rig, 64 * 1024);
+    c.call(1, "initialize", json!({ "protocolVersion": 1, "clientCapabilities": {} })).await;
+    let id = c.call(2, "session/new", json!({ "cwd": "/work", "mcpServers": [] })).await.pop().unwrap()["result"]["sessionId"].as_str().unwrap().to_owned();
+    for n in 1..=20 {
+        let mut all = c.call(2 + n, "_io.twodb/poke", json!({ "sessionId": id, "action": "add", "prompt": "Later", "when": { "after": "1h" } })).await;
+        let reply = all.pop().unwrap()["result"]["pokes"].clone();
+        assert_eq!(reply.as_array().unwrap().len(), n as usize);
+        let told = all.iter().rfind(|v| v["method"] == "_io.twodb/pokes").map(|v| v["params"]["pokes"].clone());
+        assert_eq!(told, Some(reply), "poke {n}");
+    }
+}

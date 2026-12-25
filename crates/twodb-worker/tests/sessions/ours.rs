@@ -257,7 +257,8 @@ async fn pokes_and_stop() {
         let (s, q) = (s.clone(), AddPoke { session: id.clone(), prompt: prompt.into(), when, times });
         async move { s.add_poke(q).await }
     };
-    assert_eq!(add(&s, "P1", PokeWhen::Now, 1).await.unwrap().len(), 1);
+    // It may be given before the list comes.
+    assert!(add(&s, "P1", PokeWhen::Now, 1).await.unwrap().len() < 2);
     until(&s, &id, "the first poke", |i| i.status == Status::Done && i.pokes == 0).await;
     let all = told(&s, &id).await;
     assert_eq!(all, ["poke [Poke 1 of 1]\nP1", "text got [Poke 1 of 1] P1", "end Done"]);
@@ -282,7 +283,7 @@ async fn pokes_and_stop() {
     s.close().await;
     let s = w.open().await;
     assert!(programs(&w).is_empty());
-    until(&s, &id, "the second poke", |i| i.status == Status::Done && i.last == n + 3).await;
+    until(&s, &id, "the second poke", |i| i.status == Status::Done && i.last == n + 3 && i.pokes == 0).await;
     assert!(told(&s, &id).await[n as usize].contains("P2"));
     s.archive(Archive { session: id.clone(), archived: true }).await.unwrap();
     s.close().await;

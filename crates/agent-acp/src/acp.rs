@@ -413,14 +413,16 @@ impl Inner {
     pub async fn turn_now(&self, o: &Opened) -> Result<serde_json::Value, Error> {
         let open = !matches!(o.agent.state(), State::Idle(_)) || o.agent.open_turn().await.map_err(error)? != Open::Nothing;
         let entries = self.store.entries(o.agent.id(), 0).await.map_err(error)?;
+        // A poke may have begun a turn since.
+        let open = open || !is_over(&entries);
         let mut now = json!({ "open": open, "last": entries.last().map_or(0, |e| e.n) });
         if let Some(end) = last_end(&entries).filter(|_| !open) {
             tell::put_end(&mut now, &end);
         }
         Ok(now)
     }
-    /// What the client gets after the reply to its request. Then an open turn goes on.
-    pub async fn greet(&self, line: &Arc<Line>, o: &Arc<Opened>) {
+    /// What the client gets after the reply to its request. Then an open turn goes on. `told`: what [`Inner::turn_now`] said for that reply.
+    pub async fn greet(&self, line: &Arc<Line>, o: &Arc<Opened>, told: Option<serde_json::Value>) {
         let id = o.agent.id();
         line.tell(id, commands(o));
         o.notes.iter().for_each(|n| line.warn(id, n));
@@ -437,10 +439,15 @@ impl Inner {
                 }
             }
         }
-        if let Ok(pokes) = o.agent.pokes().await
-            && !pokes.is_empty()
+        // Also none, for a client that kept the list: the last one may have been given before it heard of pokes.
+        let mut list: Option<Vec<_>> = None;
+        while let Ok(pokes) = o.agent.pokes().await
+            && list.as_ref() != Some(&pokes)
         {
-            line.pokes(id, pokes);
+            if list.is_some() || !pokes.is_empty() || line.can().saved {
+                line.pokes(id, pokes.clone());
+            }
+            list = Some(pokes);
         }
         let state = o.agent.state();
         if !matches!(state, State::Idle(_)) {
@@ -454,6 +461,15 @@ impl Inner {
                 line.ended(id, why, end.as_ref());
             }
             return;
+        }
+        // A turn, e.g. of a poke, may have come to its end after the reply was made, but before the client heard of turns.
+        if let Some(told) = told
+            && let Ok(entries) = self.store.entries(id, 0).await
+            && is_over(&entries)
+            && let Some((n, end)) = entries.iter().rev().find_map(|e| if let Item::End { end } = &e.item { Some((e.n, end)) } else { None })
+            && (told["open"] == true || told["last"].as_u64().is_some_and(|last| n > last))
+        {
+            line.missed_end(id, *lock(&o.why), end);
         }
         let _door = o.door.lock().await;
         if o.closed.load(SeqCst) {
@@ -689,6 +705,15 @@ fn commands(o: &Opened) -> tell::Tell {
     let all = own.chain(hosts.map(|c| one(&c.name, &c.description, c.hint.as_deref()))).collect();
     let update = SessionUpdate::AvailableCommandsUpdate(AvailableCommandsUpdate::new(all));
     tell::Tell { key: Some(tell::Key::Commands), update }
+}
+/// No turn is open.
+fn is_over(all: &[Entry]) -> bool {
+    all.iter().rev().find_map(|e| match e.item {
+        Item::End { .. } => Some(true),
+        Item::User { .. } => Some(false),
+        _ => None,
+    })
+    .unwrap_or(true)
 }
 fn last_end(all: &[Entry]) -> Option<End> {
     all.iter().rev().find_map(|e| if let Item::End { end } = &e.item { Some(end.clone()) } else { None })

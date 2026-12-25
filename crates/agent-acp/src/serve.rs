@@ -85,9 +85,9 @@ fn enter<T: JsonRpcResponse>(
         match opened.await {
             Err(e) => line.after(move |_| drop(to.respond_with_error(e))),
             Ok((o, options, now)) => {
-                let r = f(o.agent.id(), options, now);
+                let r = f(o.agent.id(), options, now.clone());
                 line.after(move |_| drop(to.respond(r)));
-                a.greet(&line, &o).await;
+                a.greet(&line, &o, now).await;
                 if line.gone.is_cancelled() {
                     line.leave(o.agent.id());
                     a.release(o.agent.id()).await;
@@ -306,7 +306,12 @@ async fn connect(a: Arc<Inner>, line: Arc<Line>, transport: impl agent_client_pr
         .on_receive_request(
             with!(|a, line, r: PokeRequest, to| {
                 let (a, l) = (a.clone(), line.clone());
-                answer(&line, to, async move { a.poke(&*a.of(&l, &r.session_id)?, r).await })
+                answer(&line, to, async move {
+                    let o = a.of(&l, &r.session_id)?;
+                    // It has the session open, so it hears of what changes now before the reply.
+                    l.ready(&r.session_id);
+                    a.poke(&o, r).await
+                })
             }),
             on_receive_request!(),
         )

@@ -66,6 +66,8 @@ struct Seat {
     parting: bool,
     /// It was told that a turn has started, so it has to hear of its end.
     noted: bool,
+    /// It heard of the end of a turn, or asked for one itself, since it opened the session.
+    heard: bool,
     parent: Option<String>,
 }
 /// A sub-agent as a part of the call that started it, for clients that do not know child sessions.
@@ -223,7 +225,8 @@ impl Line {
         let mut q = lock(&self.q);
         // It may open a session that it has open already.
         let (asked, waiting) = q.seats.remove(session).map(|s| (s.asked, s.waiting)).unwrap_or_default();
-        let seat = Seat { seen: teller.n, teller, behind: true, missed: false, before: vec![], ready: false, asked, waiting, parting: false, noted: false, parent: None };
+        let heard = !matches!(asked, Asked::No);
+        let seat = Seat { seen: teller.n, teller, behind: true, missed: false, before: vec![], ready: false, asked, waiting, parting: false, noted: false, heard, parent: None };
         q.seats.insert(session.into(), seat);
     }
     fn teller(&self, folder: Option<PathBuf>, parent: Option<String>, knows: Option<&[Entry]>) -> Teller {
@@ -291,7 +294,7 @@ impl Line {
         let mut q = lock(&self.q);
         let Some(s) = q.seats.get_mut(session).filter(|s| matches!(s.asked, Asked::No)) else { return Err(reply) };
         let n = self.says.fetch_add(1, SeqCst);
-        s.asked = Asked::Soon(n, reply);
+        (s.asked, s.heard) = (Asked::Soon(n, reply), true);
         Ok(n)
     }
     /// If it was not answered.
@@ -368,8 +371,12 @@ impl Line {
         if !q.seats.get(session).is_some_and(|s| s.ready) {
             return;
         }
-        q.out.retain(|o| !matches!(o, Out::Pokes { session: s, .. } if s == session));
-        q.out.push_back(Out::Pokes { session: session.into(), pokes });
+        // In the place of the older list, so that it still comes before the reply to what changed it.
+        let old = q.out.iter_mut().find_map(|o| if let Out::Pokes { session: s, pokes } = o { (s == session).then_some(pokes) } else { None });
+        match old {
+            Some(old) => *old = pokes,
+            None => q.out.push_back(Out::Pokes { session: session.into(), pokes }),
+        }
         drop(q);
         self.wake.notify_one();
     }
@@ -384,7 +391,7 @@ impl Line {
     }
     pub fn ended(&self, session: &str, why: &str, end: Option<&End>) {
         match lock(&self.q).seats.get_mut(session) {
-            Some(s) if s.noted => s.noted = false,
+            Some(s) if s.noted => (s.noted, s.heard) = (false, true),
             _ => return,
         }
         let mut params = json!({ "sessionId": session, "state": "ended", "why": why });
@@ -392,6 +399,15 @@ impl Line {
             tell::put_end(&mut params, end);
         }
         self.note("_io.twodb/turn", params);
+    }
+    /// A turn that began and ended while the client could not hear of it.
+    pub fn missed_end(&self, session: &str, why: &str, end: &End) {
+        match lock(&self.q).seats.get_mut(session) {
+            Some(s) if !s.noted && !s.heard => s.noted = true,
+            _ => return,
+        }
+        self.note("_io.twodb/turn", json!({ "sessionId": session, "state": "started", "why": why }));
+        self.ended(session, why, Some(end));
     }
 
     /// Called while the agent works, so it only puts something into the queue.
@@ -516,7 +532,7 @@ impl Line {
         q.push(parent, SessionUpdate::SubagentUpdate(u).into());
         let mut teller = self.teller(folder, Some(parent.clone()), knows);
         teller.pieces = live;
-        let seat = Seat { seen: teller.n, teller, behind: !live, missed: false, before: vec![], ready: true, asked: Asked::No, waiting: false, parting: false, noted: false, parent: Some(parent.clone()) };
+        let seat = Seat { seen: teller.n, teller, behind: !live, missed: false, before: vec![], ready: true, asked: Asked::No, waiting: false, parting: false, noted: false, heard: false, parent: Some(parent.clone()) };
         q.seats.insert(c.id.clone(), seat);
     }
     /// One that is in the store. `end`: `None` if it still works. Then come [`Line::catch_up`] and [`Line::child_now`].
@@ -604,7 +620,10 @@ impl Line {
                 }
                 Some(Out::Update { session, tell, .. }) => self.send(&session, tell).await,
                 Some(Out::Pokes { session, pokes }) => {
-                    self.note("_io.twodb/pokes", json!({ "sessionId": session, "pokes": pokes }));
+                    // Not at the end of the queue, where the reply may be already.
+                    if let (Some(cx), Ok(m)) = (self.cx.get(), UntypedMessage::new("_io.twodb/pokes", json!({ "sessionId": session, "pokes": pokes }))) {
+                        let _ = cx.send_notification(m);
+                    }
                     true
                 }
                 Some(Out::Do(f)) => {

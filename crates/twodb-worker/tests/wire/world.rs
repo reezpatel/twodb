@@ -26,6 +26,10 @@ const LIMIT: Duration = Duration::from_secs(30);
 /// By another program: if this one had the copy open for writing while another test starts something, that would keep it open too, and
 /// Linux does not start a program that is open for writing ("Text file busy").
 pub fn copy_program(from: &Path, to: &Path) {
+    // Rather a link: a Mac examines each new copy when it starts first, one after the other, which takes too long for all tests together.
+    if fs::hard_link(from, to).is_ok() {
+        return;
+    }
     assert!(Command::new("cp").args([from, to]).status().unwrap().success(), "run `cargo build -p twodb-worker --examples` first");
 }
 
@@ -37,6 +41,7 @@ pub struct World {
 impl World {
     /// With more options. The settings can be written before `start`.
     pub fn new(options: &[&str]) -> Self {
+        twodb_worker::allow_more_files();
         let dir = tempfile::tempdir().unwrap();
         for f in ["bin", "home", "project"] {
             fs::create_dir(dir.path().join(f)).unwrap();
@@ -74,9 +79,12 @@ impl World {
         c
     }
     pub async fn start(&mut self) {
+        let c = self.command(&["serve", "--listen", "127.0.0.1:0", "--log", "debug"]);
+        self.start_as(c).await;
+    }
+    pub async fn start_as(&mut self, mut c: Command) {
         let log = fs::OpenOptions::new().create(true).append(true).open(self.path("log")).unwrap();
         let _ = fs::remove_file(self.path("data/address"));
-        let mut c = self.command(&["serve", "--listen", "127.0.0.1:0", "--log", "debug"]);
         self.worker = Some(c.args(&self.more).stdin(Stdio::null()).stdout(Stdio::null()).stderr(log).spawn().unwrap());
         let start = Instant::now();
         while !self.path("data/address").exists() {

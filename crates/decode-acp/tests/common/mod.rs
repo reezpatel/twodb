@@ -197,7 +197,12 @@ impl Place {
         // The shell opens the pipe as number 7, as a worker would do it.
         let start = if config { "exec \"$0\" \"$@\"" } else { "exec \"$0\" --settings-fd 7 \"$@\" 7<\"$SETTINGS\"" };
         if !config {
-            c.env("SETTINGS", self.put("settings.json", self.settings.to_string()));
+            // Only if it is new: one that was started just now may still be reading it.
+            let (file, text) = (self.path("settings.json"), self.settings.to_string());
+            if std::fs::read_to_string(&file).ok().as_ref() != Some(&text) {
+                self.put("settings.json", &text);
+            }
+            c.env("SETTINGS", file);
         }
         c.args(["-c", start, PROGRAM]).args(&self.args).arg("--data").arg(self.path("data"));
         c.env("HOME", self.path("home")).env_remove("XDG_CONFIG_HOME").env_remove("XDG_DATA_HOME").envs(self.env.iter().cloned());
@@ -254,8 +259,14 @@ impl Client {
     pub fn tell(&mut self, method: &str, params: Value) {
         self.write(json!({ "jsonrpc": "2.0", "method": method, "params": params }));
     }
+    #[track_caller]
     fn write(&mut self, v: Value) {
-        writeln!(self.to.as_mut().unwrap(), "{v}").unwrap();
+        if let Err(e) = writeln!(self.to.as_mut().unwrap(), "{v}") {
+            // What it said comes from another thread.
+            let end = self.child.wait();
+            std::thread::sleep(Duration::from_millis(200));
+            panic!("{e}, {end:?}. Log:\n{}", self.log.lock().unwrap());
+        }
     }
     #[track_caller]
     fn read(&mut self) -> Value {

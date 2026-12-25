@@ -221,12 +221,28 @@ async fn a_job_survives_the_end_and_an_update_of_the_worker() {
     assert_eq!(a.any_end().await, Some((1001, "server.stopping".into())));
     let bin = w.path("bin/twodb-worker");
     fs::rename(&bin, w.path("bin/old")).unwrap();
-    world::copy_program(&w.path("bin/old"), &bin);
+    // A new file, as after an update.
+    assert!(std::process::Command::new("cp").args([w.path("bin/old"), bin]).status().unwrap().success());
     w.start().await;
     let (rest, state) = w.app().await.output(&id, all.len(), None).await;
     all += &rest;
     assert_eq!(all, (0..400).map(|i| format!("line {i}\n")).collect::<String>());
     assert_eq!(state["code"], 0);
+}
+
+/// A Mac starts it with 256, which is not enough for everything it does.
+#[tokio::test(flavor = "multi_thread")]
+async fn many_files_can_be_open() {
+    let mut w = World::new(&[]);
+    let plain = w.command(&["serve", "--listen", "127.0.0.1:0"]);
+    let mut c = std::process::Command::new("sh");
+    c.args(["-c", "ulimit -S -n 256; exec \"$0\" \"$@\""]).arg(plain.get_program()).args(plain.get_args()).env_clear().current_dir(w.path("home"));
+    c.envs(plain.get_envs().filter_map(|(k, v)| Some((k, v?))));
+    w.start_as(c).await;
+    let mut a = w.app().await;
+    let run = a.call("worker.run.start_job", json!({ "folder": w.project(), "command": "ulimit -n" })).await;
+    let (out, _) = a.output(run["id"].as_str().unwrap(), 0, None).await;
+    assert!(out.trim().parse::<u64>().unwrap() > 1000, "{out}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
