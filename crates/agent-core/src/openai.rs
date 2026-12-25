@@ -169,6 +169,10 @@ impl OpenAi {
         all.sort_by_key(|(_, k)| k.place);
         all.into_iter().map(|(id, k)| (id.clone(), k.name.clone())).collect()
     }
+    /// What is sent to `/chat/completions` if nothing is known about the provider. For those who bring it there themselves, see [`Replies`].
+    pub fn plain_body(r: &ModelRequest, sees_images: bool) -> Value {
+        body(r, Refused::default(), !sees_images)
+    }
     /// What is sent to `/chat/completions` for this request, as far as it is known by now which options the provider refuses.
     pub fn body(&self, r: &ModelRequest) -> Value {
         body(r, lock(&self.refused).get(&r.model).copied().unwrap_or_default(), self.is_blind(&r.model))
@@ -200,6 +204,28 @@ impl Model for OpenAi {
     }
     async fn info(&self, model: &str) -> Option<ModelInfo> {
         self.kept().await.get(model).map(|k| k.info.clone())
+    }
+}
+
+/// Reads the pieces of one reply, `chat.completion.chunk`, that came some other way than over HTTP, e.g. by a call inside of a server.
+pub struct Replies(reply::Decoder);
+impl Default for Replies {
+    fn default() -> Self {
+        Replies(reply::Decoder::new())
+    }
+}
+impl Replies {
+    pub fn piece(&mut self, v: &Value) -> Result<Vec<crate::ModelEvent>, ModelError> {
+        self.0.piece(v)
+    }
+    /// Nothing more comes, and nothing went wrong.
+    pub fn end(mut self) -> Result<Vec<crate::ModelEvent>, ModelError> {
+        self.0.done = true;
+        self.0.end()
+    }
+    /// `code`: one of those that an API like that of OpenAI has, e.g. `rate_limit_exceeded`.
+    pub fn error(code: &str, message: &str) -> ModelError {
+        ModelError::new(problem(None, code, message), message)
     }
 }
 

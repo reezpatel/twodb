@@ -33,12 +33,15 @@ await browser(
     await gone("For a command that asks");
     await start("exit 4");
     await press("Run");
+    // The list may show the one of the run before.
+    await until("the page of the job", `location.pathname.includes("/dispatch/jobs/")`);
     await see("Failed with 4");
     await open(`/w/${WORKSPACE}/dispatch`);
     await see("Failed with 4");
     await see("Stopped");
     await picture(p("list"));
     await press("exit 4");
+    await until("the page of the job", `location.pathname.includes("/dispatch/jobs/")`);
     await see("Failed with 4");
     // Loaded again, all of it is still there.
     const first = await run(`fetch("/api/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "dispatch.job.list", params: {}, scope: { workspace: ${JSON.stringify(WORKSPACE)} } }) }).then((r) => r.json()).then((r) => r.result.find((j) => j.command.startsWith("echo made")).id)`);

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } fr
 import { Ask } from "./Ask.tsx";
 import { addFiles, draftOf, grouped, Log, openQuestion, watchDrafts, type AppAction, type ChatHost, type ChatInfo } from "./lib/index.ts";
 import { GroupRow, RowView, type RowActions } from "./Rows.tsx";
-import { span } from "./words.ts";
+import { reached, span } from "./words.ts";
 import { Write } from "./Write.tsx";
 
 export interface ChatProps {
@@ -63,13 +63,13 @@ export function Chat({ chat, host, actions = NONE, onChat, onFile, readOnly = fa
   const inside = (
     <>
       <AgentLog label="Conversation" onOlder={older} onEnd={setAtEnd}>
-        {rows.length ? null : shown.ready ? empty : <Text variant="muted">{shown.offline ? "The worker cannot be reached. It is tried again." : "Loading…"}</Text>}
+        {rows.length ? null : shown.ready ? empty : <Text variant="muted">{shown.offline ? `${reached(host)} cannot be reached. It is tried again.` : "Loading…"}</Text>}
         {older ? <LogNote>Older messages are loaded</LogNote> : null}
         {items.map((r) => ("tools" in r ? <GroupRow key={r.key} group={r} actions={rowActions} /> : <RowView key={r.key} row={r} actions={rowActions} />))}
         {working ? <Doing chat={chat} host={host} /> : null}
       </AgentLog>
       <ComposerPlace>
-        {shown.offline && rows.length ? <Alert tone="warning">{shown.error ?? "The worker cannot be reached. This is what was seen last; it connects again by itself."}</Alert> : null}
+        {shown.offline && rows.length ? <Alert tone="warning">{shown.error ?? `${reached(host)} cannot be reached. This is what was seen last; it connects again by itself.`}</Alert> : null}
         {error ? <Alert tone="danger">{error}</Alert> : null}
         {plan.some((s) => s.state !== "completed") ? (
           <Disclosure label={`Plan: ${plan.filter((s) => s.state === "completed").length} of ${plan.length} done`} defaultOpen>

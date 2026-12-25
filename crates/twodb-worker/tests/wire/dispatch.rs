@@ -268,6 +268,16 @@ async fn in_the_browser() {
         let mut test = tokio::process::Command::new("node");
         test.arg(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/wire/jobs.mjs"));
         test.env("URL_START", &b.hub.url).env("TOKEN", &token).env("PROJECT", b.w.project()).env("WORKSPACE", b.hub.root.open.to_string()).env("WIDTH", width).env("FOLDER", profile.path());
-        assert!(test.status().await.unwrap().success(), "{width}");
+        if !test.status().await.unwrap().success() {
+            // Whose fault it is: that of the page, the server or the worker.
+            for _ in 0..2 {
+                let all = std::process::Command::new("ps").args(["-eLo", "pid,ppid,tid,stat,wchan:32,etimes,args"]).output().unwrap();
+                let dir = b.w.path("data").to_str().unwrap().to_string();
+                eprintln!("{}\n--", String::from_utf8_lossy(&all.stdout).lines().filter(|l| l.contains(&dir) || l.contains("exit 4")).collect::<Vec<_>>().join("\n"));
+                sleep(Duration::from_secs(25)).await;
+            }
+            eprintln!("holder: {}", fs::read_to_string(b.w.path("data/holder/log")).unwrap_or_default());
+            panic!("{width}: {:#?}\n{:?}\n{}", b.hub.call(ListJobs { worker: None, before: None }).await, b.hub.call(ListMachines {}).await, b.w.log());
+        }
     }
 }

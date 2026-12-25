@@ -64,7 +64,8 @@ pub(crate) fn input(raw: &str) -> Result<Value, String> {
 fn read<T: DeserializeOwned>(input: Value) -> Result<T, String> {
     serde_json::from_value(input).map_err(|e| format!("The input is wrong: {e}."))
 }
-pub(crate) fn questions(input: Value) -> Result<Vec<Question>, String> {
+/// What a call of `ask_user` asks. An error is a text for the model.
+pub fn questions(input: Value) -> Result<Vec<Question>, String> {
     #[derive(Deserialize)]
     struct In {
         questions: Vec<Question>,

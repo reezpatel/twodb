@@ -10,14 +10,13 @@ use twodb_sdk::prelude::*;
 
 /// A job or a worker of a workspace.
 type Place = (WorkspaceId, String);
-struct Connected {
-    number: u64,
-    load: Option<Load>,
-}
 #[derive(Default)]
 struct All {
     bells: HashMap<Place, watch::Sender<()>>,
-    workers: HashMap<Place, Connected>,
+    /// The number of the connection.
+    workers: HashMap<Place, u64>,
+    /// It may come before the connection is known here.
+    loads: HashMap<Place, Load>,
     last: u64,
 }
 static ALL: LazyLock<Mutex<All>> = LazyLock::new(Mutex::default);
@@ -51,30 +50,29 @@ impl Online {
         let mut a = all();
         a.last += 1;
         let number = a.last;
-        let load = a.workers.remove(&place).and_then(|w| w.load);
-        a.workers.insert(place.clone(), Connected { number, load });
+        a.workers.insert(place.clone(), number);
         drop(a);
         ring(workspace, worker);
         Online { place, number }
     }
     pub fn is_newest(&self) -> bool {
-        all().workers.get(&self.place).is_some_and(|w| w.number == self.number)
+        all().workers.get(&self.place) == Some(&self.number)
     }
 }
 impl Drop for Online {
     fn drop(&mut self) {
         let mut a = all();
-        if a.workers.get(&self.place).is_some_and(|w| w.number == self.number) {
+        if a.workers.get(&self.place) == Some(&self.number) {
             a.workers.remove(&self.place);
+            a.loads.remove(&self.place);
         }
     }
 }
 /// `None`: it is not connected.
 pub fn online(workspace: WorkspaceId, worker: Id<WorkerRow>) -> Option<Option<Load>> {
-    all().workers.get(&(workspace, worker.to_string())).map(|w| w.load.clone())
+    let (a, place) = (all(), (workspace, worker.to_string()));
+    a.workers.contains_key(&place).then(|| a.loads.get(&place).cloned())
 }
 pub fn set_load(workspace: WorkspaceId, worker: Id<WorkerRow>, load: Load) {
-    if let Some(w) = all().workers.get_mut(&(workspace, worker.to_string())) {
-        w.load = Some(load);
-    }
+    all().loads.insert((workspace, worker.to_string()), load);
 }

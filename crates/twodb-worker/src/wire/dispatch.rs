@@ -143,6 +143,7 @@ fn order(w: &Worker, notes: &Notes, now: &Now, hub: &Workspace, o: Order) {
         // After a new connection all come again. Those that are taken care of go on by themselves.
         Order::Job { id, .. } if all.contains_key(&id) => {}
         Order::Job { id, command, title, folder, env, have, late } => {
+            tracing::debug!(job = %id, "a job of the hub");
             let (to, told) = mpsc::unbounded_channel();
             all.insert(id, to);
             let folder = if folder.is_empty() { std::env::var("HOME").unwrap_or_else(|_| "/".into()) } else { folder };
@@ -196,6 +197,7 @@ impl One {
                     Ok(()) => self.runs.job_as(id.clone(), new.start, &env).await.map(drop),
                     Err(e) => Err(e),
                 };
+                tracing::debug!(job = id, ok = started.is_ok(), "it was given to the holder");
                 if let Err(e) = started {
                     // It may have been started although the answer was lost.
                     if let Err(WorkerError::Missing { .. }) = self.runs.get(&id).await {

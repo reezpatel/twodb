@@ -19,3 +19,5 @@ export function span(ms: number): string {
 const short = (n: number) => (n < 1000 ? String(n) : n < 100_000 ? `${(n / 1000).toFixed(1)}k` : n < 1_000_000 ? `${Math.round(n / 1000)}k` : `${(n / 1_000_000).toFixed(1)}M`);
 export const contextText = (c: ContextUse) => `${short(c.used)} of ${short(c.size)}${c.cost ? ` · $${c.cost.toFixed(2)}` : ""}`;
 export const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+/** Who answers the calls of a chat. */
+export const reached = (host: { machine?: boolean }) => (host.machine === false ? "The server" : "The worker");

@@ -1,6 +1,6 @@
 import { Alert, Button, Field, Input, PageHeader, Stack, TerminalView, Text, type TerminalControl } from "@twodb/blocks";
 import { Square } from "lucide-react";
-import { useCallback, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { call, codeOf, messageOf, stream } from "../api/client.ts";
 import type { JobInfo } from "../api/dispatch.ts";
@@ -27,36 +27,50 @@ function Job({ first }: { first: JobInfo }) {
   const input = useId();
   const { id } = first;
   const { workspace } = me;
+  const screen = useRef<{ terminal?: TerminalControl; waiting: ((c: TerminalControl) => void)[] }>({ waiting: [] }).current;
   const ready = useCallback(
     (c: TerminalControl) => {
-      const end = new AbortController();
-      let after = 0;
-      void (async () => {
-        while (!end.signal.aborted) {
-          try {
-            for await (const p of stream("dispatch.job.watch", { id, after }, workspace, end.signal)) {
-              setProblem(undefined);
-              if (p.kind === "job") setJob(p.job);
-              if (p.kind !== "output") continue;
-              const bytes = Uint8Array.from(atob(p.data), (x) => x.charCodeAt(0));
-              // The beginning is not kept any more, so this does not follow what is shown.
-              if (p.at > after && after > 0) c.reset();
-              c.write(bytes);
-              after = p.at + bytes.length;
-            }
-            return;
-          } catch (e) {
-            if (end.signal.aborted) return;
-            if (codeOf(e) !== "offline" && !codeOf(e)?.startsWith("server.")) return setProblem(messageOf(e));
-            setProblem("The connection was lost. It comes back by itself.");
-            await new Promise((ok) => setTimeout(ok, 1_000));
-          }
-        }
-      })();
-      return () => end.abort();
+      screen.terminal = c;
+      for (const f of screen.waiting.splice(0)) f(c);
+      return () => {
+        screen.terminal = undefined;
+      };
     },
-    [id, workspace],
+    [screen],
   );
+  // How the job goes is shown without waiting for the terminal, which has to be loaded first.
+  useEffect(() => {
+    const show = (f: (c: TerminalControl) => void) => void (screen.terminal ? f(screen.terminal) : screen.waiting.push(f));
+    const end = new AbortController();
+    let after = 0;
+    show((c) => c.reset());
+    void (async () => {
+      while (!end.signal.aborted) {
+        try {
+          for await (const p of stream("dispatch.job.watch", { id, after }, workspace, end.signal)) {
+            setProblem(undefined);
+            if (p.kind === "job") setJob(p.job);
+            if (p.kind !== "output") continue;
+            const bytes = Uint8Array.from(atob(p.data), (x) => x.charCodeAt(0));
+            // The beginning is not kept any more, so this does not follow what is shown.
+            const gap = p.at > after && after > 0;
+            show((c) => {
+              if (gap) c.reset();
+              c.write(bytes);
+            });
+            after = p.at + bytes.length;
+          }
+          return;
+        } catch (e) {
+          if (end.signal.aborted) return;
+          if (codeOf(e) !== "offline" && !codeOf(e)?.startsWith("server.")) return setProblem(messageOf(e));
+          setProblem("The connection was lost. It comes back by itself.");
+          await new Promise((ok) => setTimeout(ok, 1_000));
+        }
+      }
+    })();
+    return () => end.abort();
+  }, [id, workspace, screen]);
   const machine = machines.data?.find((m) => m.id === job.worker)?.name ?? "a machine that was removed";
   const who = members.data?.find((m) => m.user === job.user)?.name ?? "somebody who left";
   return (

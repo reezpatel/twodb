@@ -6,7 +6,7 @@ pub fn method(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     let item: ItemStruct = syn::parse2(item)?;
     let settings = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(settings)?;
     let mut settings = settings.into_iter();
-    let Some(Expr::Lit(ExprLit { lit: Lit::Str(name), .. })) = settings.next() else {
+    let Some(name) = settings.next().as_ref().and_then(name_of) else {
         return Err(Error::new(item.ident.span(), "the method needs a name: #[method(\"example.create\")]"));
     };
     check_name(&name)?;
@@ -76,7 +76,7 @@ pub fn method(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
 pub fn job(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     let item: ItemStruct = syn::parse2(item)?;
     let mut settings = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(settings)?.into_iter();
-    let Some(Expr::Lit(ExprLit { lit: Lit::Str(name), .. })) = settings.next() else {
+    let Some(name) = settings.next().as_ref().and_then(name_of) else {
         return Err(Error::new(item.ident.span(), "the job needs a name: #[job(\"example.index\")]"));
     };
     check_name(&name)?;
@@ -147,6 +147,21 @@ pub fn spaces_kind(s: &str) -> Option<syn::Ident> {
 pub fn camel(s: &str) -> String {
     let word = |w: &str| w[..1].to_uppercase() + &w[1..];
     s.split(['.', '_', '-']).filter(|w| !w.is_empty()).map(word).collect()
+}
+
+/// `"example.create"`, or `concat!("example", ".create")` for macros that write a contract, e.g. that of a chat.
+fn name_of(e: &Expr) -> Option<LitStr> {
+    match e {
+        Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) => Some(s.clone()),
+        Expr::Group(g) => name_of(&g.expr),
+        Expr::Macro(m) if m.mac.path.is_ident("concat") => {
+            let parts = m.mac.parse_body_with(Punctuated::<Expr, Token![,]>::parse_terminated).ok()?;
+            let parts: Option<Vec<_>> = parts.iter().map(name_of).collect();
+            let parts = parts.filter(|p| !p.is_empty())?;
+            Some(LitStr::new(&parts.iter().map(LitStr::value).collect::<String>(), parts[0].span()))
+        }
+        _ => None,
+    }
 }
 
 fn check_name(name: &LitStr) -> Result<()> {

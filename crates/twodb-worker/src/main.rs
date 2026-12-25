@@ -174,7 +174,9 @@ async fn serve(o: Options) -> Result<(), String> {
     let worker = Worker::open(settings).await?;
     // For an app on this machine.
     let told = data.join("address");
-    fs::write(&told, address.to_string()).map_err(|e| e.to_string())?;
+    // In one step, as somebody may be waiting for it.
+    let part = data.join("address.new");
+    fs::write(&part, address.to_string()).and_then(|()| fs::rename(&part, &told)).map_err(|e| e.to_string())?;
     tracing::info!("Listens on {address}. The data is in {}.", data.display());
     tokio::spawn(look(worker.clone(), file, config, commands));
     let done = worker.serve(listener, ended()).await;

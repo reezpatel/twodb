@@ -33,6 +33,8 @@ export interface ChatHost {
   find?(text: string): Promise<Found>;
   /** Gives the id of the file. Without it, files cannot be added. */
   upload?(file: File): Promise<string>;
+  /** `false`: the agent works in a server, not on a machine with files and git. */
+  machine?: boolean;
   /** Opens a page outside of the app. */
   openPage(address: string): void;
 }

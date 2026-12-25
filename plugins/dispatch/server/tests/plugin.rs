@@ -107,6 +107,31 @@ async fn shown(t: &T) -> String {
     format!("{:?}", t.who("asha").call(ListJobs { worker: None, before: None }).await.unwrap())
 }
 
+/// E.g. a page that is closed. As soon as the job is saved, the worker has to hear of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn whoever_starts_it_goes_away() {
+    let t = T::start().await;
+    let w = t.machine("divine", "asha", true).await;
+    let mut work = t.work("divine", "asha").await;
+    while !t.who("bob").call(ListMachines {}).await.unwrap()[0].online {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let mut saved = 0;
+    for i in 0..150 {
+        let j = job(w, "true");
+        // Polled until some moment, then dropped.
+        let _ = tokio::time::timeout(Duration::from_micros(i * 20), t.who("bob").call(StartJob { job: j.clone() })).await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        if t.who("bob").call(GetJob { id: j.id }).await.is_ok() {
+            saved += 1;
+            let order = tokio::time::timeout(Duration::from_secs(5), work.next()).await.unwrap_or_else(|_| panic!("nobody told the worker, at {i}"));
+            assert!(matches!(order, Order::Job { id, .. } if id == j.id), "{order:?}");
+            t.report("divine", "asha", j.id, 0, "", Some(JobState::Ended { code: Some(0) })).await.unwrap();
+        }
+    }
+    assert!(saved > 10, "{saved}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_job_from_start_to_end() {
     let t = T::start().await;
@@ -122,11 +147,13 @@ async fn a_job_from_start_to_end() {
     assert!(!shown(&t).await.contains("very-secret"));
 
     assert!(!t.who("bob").call(ListMachines {}).await.unwrap()[0].online);
+    // A worker sends it right after it asks for work, so it may be here first.
+    let load = Load { cpus: 8, busy: 1.5, memory: 10, memory_used: 5, disk: 20, disk_used: 7 };
+    t.who("asha").api_key_named("divine").call(TellLoad { load }).await.unwrap();
+    assert!(t.who("bob").call(ListMachines {}).await.unwrap()[0].load.is_none());
     let mut work = t.work("divine", "asha").await;
     let Order::Job { id, command, env, have, late, .. } = work.next().await else { panic!() };
     assert_eq!((id, &*command, &*env["TOKEN"], have, late), (j.id, "make\nmore", "very-secret", 0, false));
-    let load = Load { cpus: 8, busy: 1.5, memory: 10, memory_used: 5, disk: 20, disk_used: 7 };
-    t.who("asha").api_key_named("divine").call(TellLoad { load }).await.unwrap();
     let m = t.who("bob").call(ListMachines {}).await.unwrap().remove(0);
     assert_eq!((m.online, m.load.unwrap().cpus, &*m.name), (true, 8, "divine"));
 

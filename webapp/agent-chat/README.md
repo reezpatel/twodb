@@ -6,6 +6,7 @@ The window for a chat with an agent: what it does, its questions, and where one 
 <Chat key={id} chat={info} host={host} actions={[{ name: "terminal", description: "Opens one", run }]} onChat={open} />
 ```
 
+- In Decode, a worker is the host. For a chat in a plugin, see [`twodb-agent`](../../crates/twodb-agent), `pluginChat("money", id, calls)` makes one.
 - `host` must stay the same object for the same chat. For another chat, give another `key`.
 - `readOnly` is for sub-agents. `hasDraft()` says whether something was written and not sent.
 

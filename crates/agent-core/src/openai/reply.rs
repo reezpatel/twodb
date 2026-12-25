@@ -105,14 +105,14 @@ impl Reader {
     }
 }
 
-struct Decoder {
+pub(super) struct Decoder {
     key: Key,
     calls: Vec<Open>,
     more: Map<String, Value>,
     usage: Option<Usage>,
     finish: Option<Finish>,
     something: bool,
-    done: bool,
+    pub(super) done: bool,
 }
 struct Open {
     /// The index of the provider.
@@ -125,10 +125,10 @@ struct Open {
     told: bool,
 }
 impl Decoder {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Decoder { key: Key("".into()), calls: vec![], more: Map::new(), usage: None, finish: None, something: false, done: false }
     }
-    fn piece(&mut self, v: &Value) -> Result<Vec<ModelEvent>, ModelError> {
+    pub(super) fn piece(&mut self, v: &Value) -> Result<Vec<ModelEvent>, ModelError> {
         let choice = &v["choices"][0];
         for with in [v, choice] {
             if with.get("error").is_some_and(|e| !e.is_null()) {
@@ -224,7 +224,7 @@ impl Decoder {
     }
 
     /// Nothing more comes.
-    fn end(&mut self) -> Result<Vec<ModelEvent>, ModelError> {
+    pub(super) fn end(&mut self) -> Result<Vec<ModelEvent>, ModelError> {
         let finish = match self.finish {
             Some(f) => f,
             // Not all say how it ended.

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CommandInfo, Found } from "./api/worker.ts";
 import { addFiles, changeDraft, commandOf, DIFF, draftOf, filter, mentionOf, offers, partsOf, typing, writtenOf, type AppAction, type ChatHost, type ChatInfo, type Draft, type NewFile } from "./lib/index.ts";
 import { PromptText } from "./Rows.tsx";
-import { contextText } from "./words.ts";
+import { contextText, reached } from "./words.ts";
 
 export interface WriteProps {
   chat: ChatInfo;
@@ -67,7 +67,7 @@ export function Write({ chat, host, draft, actions, offline, onStop }: WriteProp
         },
       });
   } else if (word?.sign === "@") {
-    if ("diff".startsWith(word.text.toLowerCase())) list.push({ id: "diff", name: "diff", description: "All changes in git", icon: <GitCompare />, pick: () => put(word.from, "@diff ", DIFF) });
+    if (host.machine !== false && "diff".startsWith(word.text.toLowerCase())) list.push({ id: "diff", name: "diff", description: "All changes in git", icon: <GitCompare />, pick: () => put(word.from, "@diff ", DIFF) });
     for (const f of found?.files ?? []) {
       const folder = f.path.endsWith("/");
       list.push({
@@ -75,7 +75,7 @@ export function Write({ chat, host, draft, actions, offline, onStop }: WriteProp
         name: f.path,
         matched: f.matched,
         badge: f.ignored ? "Ignored by git" : f.outside ? "Outside of the folder" : undefined,
-        icon: folder ? <Folder /> : <File />,
+        icon: host.machine === false ? undefined : folder ? <Folder /> : <File />,
         pick: () => {
           const m = mentionOf(f);
           put(word.from, `${m.written} `, m);
@@ -112,7 +112,7 @@ export function Write({ chat, host, draft, actions, offline, onStop }: WriteProp
       // Something may have been added meanwhile.
       if (draftOf(id).text === text) changeDraft(id, { text: "", mentions: [], files: [], changing: undefined });
     } catch (e) {
-      setError(codeOf(e) === "offline" ? "The worker cannot be reached. The message was kept; send it again later." : messageOf(e));
+      setError(codeOf(e) === "offline" ? `${reached(host)} cannot be reached. The message was kept; send it again later.` : messageOf(e));
     } finally {
       setSending(false);
     }

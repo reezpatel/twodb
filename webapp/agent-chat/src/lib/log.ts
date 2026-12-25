@@ -264,7 +264,7 @@ export class Log {
         if (!stop.signal.aborted && !wrong) return this.change({ deleted: true });
       } catch (e) {
         if (stop.signal.aborted) return;
-        if (codeOf(e) === "worker.session_missing") return this.change({ deleted: true });
+        if (["worker.session_missing", "chat.missing"].includes(codeOf(e) ?? "")) return this.change({ deleted: true });
         if (!wrong) this.change({ offline: true, error: codeOf(e) === "offline" ? undefined : messageOf(e) });
       }
       await new Promise<void>((r) => {

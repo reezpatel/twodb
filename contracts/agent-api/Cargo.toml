@@ -1,0 +1,10 @@
+[package]
+name = "agent-api"
+description = "The methods of a chat with an agent, for the contract of any plugin"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+twodb-contract.workspace = true
+worker-api.workspace = true

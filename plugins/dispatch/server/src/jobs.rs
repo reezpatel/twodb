@@ -22,16 +22,21 @@ pub const LOOK: Duration = Duration::from_secs(20);
 
 pub fn register(r: &mut Registrar<Dispatch>) {
     r.method(machines);
-    r.method(async |cx: Cx, q: StartJob| start(&cx, q.job).await);
+    r.method(async |cx: Cx, q: StartJob| to_the_end(async move { start(&cx, q.job).await }).await);
     r.stream(run);
     r.method(list);
     r.method(async |cx: Cx, q: GetJob| look(&cx, q.id).await.map(JobRow::info));
     r.stream(async |cx: Cx, q: WatchJob, mut out: Out<JobPiece>| follow(&cx, q.id, q.after, &mut out).await);
-    r.method(write);
-    r.method(async |cx: Cx, q: StopJob| stop(&cx, q.id).await);
+    r.method(async |cx: Cx, q: WriteJob| to_the_end(write(cx, q)).await);
+    r.method(async |cx: Cx, q: StopJob| to_the_end(async move { stop(&cx, q.id).await }).await);
     r.on(member_removed);
     r.every("late", Duration::from_secs(60), late);
     r.cron("tidy", "41 3 * * *", tidy);
+}
+
+/// If the caller goes away after the change is saved, the worker still has to be told, or it finds out only when it looks again.
+async fn to_the_end<T: Send + 'static>(work: impl Future<Output = Result<T>> + Send + 'static) -> Result<T> {
+    tokio::spawn(work).await.map_err(Error::internal)?
 }
 
 pub fn env_key(id: Id<Job>) -> String {

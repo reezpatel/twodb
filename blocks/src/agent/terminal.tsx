@@ -99,7 +99,8 @@ export function TerminalView({ label, height = "fill", onReady, onInput, onSize 
     const paint = () => t && box.current && (t.options.theme = colors(box.current));
     void (async () => {
       const [{ Terminal }, { FitAddon }] = await Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit")]);
-      await document.fonts?.load("13px 'JetBrains Mono Variable'").catch(() => {});
+      // A font that does not come may not keep the terminal from coming.
+      await Promise.race([document.fonts?.load("13px 'JetBrains Mono Variable'").catch(() => {}), new Promise((ok) => setTimeout(ok, 2_000))]);
       if (gone || !box.current) return;
       t = new Terminal({ fontFamily: "'JetBrains Mono Variable', monospace", fontSize: 13, lineHeight: 1.2, scrollback: 10_000, cursorBlink: true, theme: colors(box.current), minimumContrastRatio: 4.5 });
       const fit: FitAddon = new FitAddon();

@@ -9,6 +9,7 @@ version = "0.1.0"
 
 [workspace.dependencies]
 agent-acp = { path = "crates/agent-acp" }
+agent-api = { path = "contracts/agent-api" }
 agent-core = { path = "crates/agent-core" }
 agent-tools = { path = "crates/agent-tools" }
 cord = { path = "plugins/cord/server" }
@@ -22,6 +23,7 @@ decode-client = { path = "plugins/decode/client" }
 decode-core = { path = "plugins/decode/core" }
 dispatch = { path = "plugins/dispatch/server" }
 dispatch-api = { path = "contracts/dispatch-api" }
+twodb-agent = { path = "crates/twodb-agent" }
 twodb-client = { path = "crates/twodb-client" }
 twodb-contract = { path = "crates/twodb-contract" }
 twodb-files = { path = "crates/twodb-files" }

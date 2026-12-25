@@ -4,5 +4,6 @@ export * from "./compose.ts";
 export * from "./draft.ts";
 export * from "./host.ts";
 export * from "./log.ts";
+export * from "./plugin.ts";
 export * from "./questions.ts";
 export * from "./tools.ts";

@@ -1,0 +1,33 @@
+[package]
+name = "twodb-agent"
+description = "A chat with an agent for any plugin on the server"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+agent-api.workspace = true
+agent-core.workspace = true
+async-trait = "0.1"
+decode-api.workspace = true
+futures-util.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tracing.workspace = true
+twodb-contract.workspace = true
+twodb-sdk.workspace = true
+tworouter-api.workspace = true
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+decode.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "process", "rt-multi-thread", "time"] }
+twodb-identity.workspace = true
+twodb-kernel.workspace = true
+twodb-sdk-test.workspace = true
+twodb-server.workspace = true
+tworouter.workspace = true
+tworouter-core.workspace = true
