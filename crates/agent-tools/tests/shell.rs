@@ -16,10 +16,9 @@ async fn number(p: &Path) -> i32 {
 }
 /// Also `true` for nobody's number. A zombie does not run.
 fn gone(pid: i32) -> bool {
-    match fs::read_to_string(format!("/proc/{pid}/stat")) {
-        Err(_) => true,
-        Ok(s) => s.rsplit(") ").next().unwrap().starts_with('Z'),
-    }
+    let o = std::process::Command::new("ps").args(["-o", "stat=", "-p", &pid.to_string()]).output().unwrap();
+    let state = String::from_utf8(o.stdout).unwrap();
+    state.trim().is_empty() || state.trim().starts_with('Z')
 }
 
 #[tokio::test]
@@ -78,7 +77,7 @@ async fn shows_output_while_it_runs() {
 async fn time_over_stops_everything() {
     let b = bench();
     let start = Instant::now();
-    let command = "echo begun; (trap '' TERM; bash -c 'trap \"\" TERM; echo $BASHPID > deep; while :; do sleep 0.2; done' & wait) & sleep 100";
+    let command = "echo begun; (trap '' TERM; bash -c 'trap \"\" TERM; sh -c \"echo \\$PPID\" > deep; while :; do sleep 0.2; done' & wait) & sleep 100";
     let text = b.fails("shell", json!({ "command": command, "timeout": 1 })).await;
     has(&text, "begun");
     has(&text, "not finished after 1 seconds");
@@ -135,7 +134,7 @@ async fn background_does_not_hang() {
 
     // Another group is not ours, so it is told, and does not hang.
     let start = Instant::now();
-    let text = b.ok("shell", json!({ "command": "setsid bash -c 'echo $$ > pid3; exec sleep 8' & while [ ! -s pid3 ]; do sleep 0.02; done" })).await;
+    let text = b.ok("shell", json!({ "command": "perl -e 'use POSIX; POSIX::setsid(); exec @ARGV' bash -c 'echo $$ > pid3; exec sleep 8' & while [ ! -s pid3 ]; do sleep 0.02; done" })).await;
     has(&text, "still runs, and was not stopped");
     assert!(start.elapsed() < Duration::from_secs(4));
     assert!(!gone(number(&b.dir.join("pid3")).await));

@@ -89,7 +89,8 @@ fn pass_on(id: Pid, to: ChildStdin) {
     let mut rest: Range<usize> = 0..0;
     let mut closed: Option<Instant> = None;
     while !ended(id) && closed.is_none_or(|at| at.elapsed() < GRACE) {
-        let mut look = vec![PollFd::new(&from, if rest.is_empty() { PollFlags::IN } else { PollFlags::empty() })];
+        // Linux tells of the end in any case, a Mac only if it was asked.
+        let mut look = vec![PollFd::new(&from, if rest.is_empty() { PollFlags::IN } else { PollFlags::HUP })];
         if let Some(to) = to.as_ref().filter(|_| !rest.is_empty()) {
             look.push(PollFd::new(to, PollFlags::OUT));
         }
@@ -102,9 +103,9 @@ fn pass_on(id: Pid, to: ChildStdin) {
                 Some(Err(e)) if [ErrorKind::WouldBlock, ErrorKind::Interrupted].contains(&e.kind()) => {
                     if seen.contains(PollFlags::HUP) {
                         closed.get_or_insert_with(Instant::now);
-                        // `poll` returns at once now.
-                        std::thread::sleep(LOOK / 5);
                     }
+                    // `poll` can return at once now.
+                    std::thread::sleep(LOOK / 5);
                 }
                 // It reads no more, but may still work.
                 _ => (to, rest) = (None, 0..0),

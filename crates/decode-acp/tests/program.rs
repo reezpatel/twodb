@@ -223,9 +223,13 @@ fn a_sub_agent_has_its_own_text_model_and_tools() {
     assert!(last(seen.last().unwrap()["messages"].as_array().unwrap()).contains("I helped."));
 }
 
+#[cfg(target_os = "linux")]
+const LOOK: &str = "env; cat /proc/$PPID/environ /proc/$PPID/cmdline | tr '\\0' '\\n'; ls -l /proc/self/fd /proc/$PPID/fd";
+#[cfg(not(target_os = "linux"))]
+const LOOK: &str = "env; /bin/ps -wwE -o command= -p $PPID; /usr/sbin/lsof -p $PPID | sed 's/ PIPE / pipe:[ /'; ls -l /dev/fd/";
 #[test]
 fn the_key_goes_nowhere() {
-    let api = calls("shell", json!({ "command": "env; cat /proc/$PPID/environ /proc/$PPID/cmdline | tr '\\0' '\\n'; ls -l /proc/self/fd /proc/$PPID/fd" }));
+    let api = calls("shell", json!({ "command": LOOK }));
     let mut p = Place::new(&api);
     p.settings["mcpServers"] = json!({ "good": mcp::entry("good", &p.path("")) });
     p.settings["speling"] = json!(1);
@@ -236,7 +240,7 @@ fn the_key_goes_nowhere() {
     let result = last(api.chat(1)["messages"].as_array().unwrap()).to_owned();
     assert!(result.contains("--settings-fd") && result.contains("pipe:["));
     // Not in the environment, and the pipe is closed.
-    assert!(!result.contains(KEY) && !result.contains(&format!("-> {}", p.path("settings.json").display())));
+    assert!(!result.contains(KEY) && !result.lines().any(|l| l.contains("settings.json") && (l.contains("-> ") || l.contains(" REG "))));
     let shown = c.shown();
     let (_, log) = c.end();
     assert!(log.contains("`speling`") && log.contains("I begin with [secret]"), "{log}");
@@ -331,7 +335,8 @@ fn settings_from_a_file() {
     };
     fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
     assert!(run(&[]).status.success());
-    assert!(p.path("home/.local/share/decode-acp/sessions.db").exists());
+    let data = if cfg!(target_os = "macos") { "home/Library/Application Support" } else { "home/.local/share" };
+    assert!(p.path(data).join("decode-acp/sessions.db").exists());
     let mut c = p.start();
     c.open(&p.path("project"));
     c.until(|v| v.to_string().contains("chmod 600"));

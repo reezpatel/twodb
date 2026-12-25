@@ -12,7 +12,7 @@ use std::{
 };
 use subtle::ConstantTimeEq;
 use tokio::time::timeout;
-use twodb_contract::{Error, Result};
+use twodb_contract::{Error, Result, UserId};
 use worker_api::{SignIn, SignedIn};
 
 pub(super) struct Door {
@@ -63,6 +63,10 @@ impl Door {
 pub(super) const TICKET: &str = "worker.ticket_required";
 /// How long the hub may take to say something.
 const HUB: Duration = Duration::from_secs(10);
+/// The hub gives nobody else a ticket. This is for the day when it does.
+fn only_owner(who: UserId, owner: UserId) -> Result<()> {
+    if who == owner { Ok(()) } else { Err(Error::new("forbidden", "This worker belongs to somebody else.")) }
+}
 fn ticket() -> Error {
     Error::new(TICKET, "The hub has to confirm once more who this is.")
 }
@@ -85,11 +89,11 @@ impl Worker {
         if let Some(t) = s.ticket {
             let user = timeout(HUB, w.call_in(CheckTicket { ticket: t }, &[])).await.unwrap_or_else(|_| Err(Error::new("server.unreachable", "The server does not answer.")));
             match user {
-                Ok(user) if user == w.home().user => {
+                Ok(user) => {
+                    only_owner(user, w.home().user)?;
                     let (app, key) = self.0.apps.confirm(app, s.keep, &me, apps::now())?;
                     return Ok((caller(app), SignedIn { worker: self.info(), key }));
                 }
-                Ok(_) => return Err(Error::new("forbidden", "This worker belongs to somebody else.")),
                 // The app reached the hub, but we do not. Then its key has to do.
                 Err(e) if e.code.starts_with("server.") => {}
                 Err(e) => return Err(e),
@@ -164,6 +168,12 @@ mod tests {
         key(d.path()).unwrap_err();
     }
 
+    #[test]
+    fn a_ticket_of_somebody_else() {
+        let (one, other) = (UserId::new(), UserId::new());
+        assert!(only_owner(one, one).is_ok());
+        assert_eq!(only_owner(other, one).unwrap_err().code, "forbidden");
+    }
     #[test]
     fn only_the_right_key_and_known_pages() {
         let door = Door::new("twk_secret".into(), vec!["https://app.example".into()]);

@@ -1,6 +1,6 @@
 name: Release
 
-# Push vX.Y.Z to test everything and publish ghcr.io/<owner>/twodb-server:X.Y.Z.
+# Push vX.Y.Z to test everything and publish ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z.
 # Never publish it as ghcr.io/<owner>/twodb: the old server pulls that by itself.
 
 on:
@@ -38,6 +38,11 @@ jobs:
     needs: test
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { name: twodb-server, file: Dockerfile }
+          - { name: twodb-worker, file: crates/twodb-worker/docker/Dockerfile }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -51,8 +56,9 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
+          file: ${{ matrix.file }}
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/twodb-server:${{ steps.version.outputs.version }}
+          tags: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ steps.version.outputs.version }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

@@ -1,0 +1,6 @@
+{
+  "name": "TwoDB",
+  "root": "/projects",
+  "remote": "0.0.0.0:4821",
+  "remote_address": "worker:4821"
+}

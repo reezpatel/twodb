@@ -1,5 +1,4 @@
 //! The real program with real programs in it. Everything a test starts is gone afterwards, see `World::drop`.
-#![cfg(target_os = "linux")]
 use std::{
     fs,
     os::unix::fs::PermissionsExt,
@@ -73,6 +72,25 @@ impl Drop for World {
         }
     }
 }
+/// Without `/proc`: from what `ps` and `lsof` tell.
+#[cfg(not(target_os = "linux"))]
+fn processes(folder: &str) -> Vec<u32> {
+    let out = |c: &str, a: &[&str]| String::from_utf8_lossy(&Command::new(c).args(a).output().unwrap().stdout).into_owned();
+    let mut all: Vec<u32> = out("/bin/ps", &["-axwwo", "pid=,command="]).lines().filter(|l| l.contains(folder)).filter_map(|l| l.split_whitespace().next()?.parse().ok()).collect();
+    let mut p = 0;
+    for l in out("/usr/sbin/lsof", &["-a", "-d", "cwd", "-F", "pn"]).lines() {
+        match l.split_at(1) {
+            ("p", n) => p = n.parse().unwrap(),
+            ("n", at) if at.contains(folder) => all.push(p),
+            _ => {}
+        }
+    }
+    all.retain(|p| *p != std::process::id());
+    all.sort();
+    all.dedup();
+    all
+}
+#[cfg(target_os = "linux")]
 fn processes(folder: &str) -> Vec<u32> {
     let all = fs::read_dir("/proc").unwrap().flatten().filter_map(|e| e.file_name().to_str()?.parse::<u32>().ok());
     all.filter(|p| {
@@ -104,8 +122,9 @@ async fn until(w: &mut Watching, text: &str) -> String {
     out
 }
 fn alive(pid: &str) -> bool {
-    let stat = fs::read_to_string(format!("/proc/{}/stat", pid.trim())).unwrap_or_default();
-    stat.rsplit(')').next().unwrap().split_whitespace().next().is_some_and(|s| s != "Z" && s != "X")
+    let o = Command::new("ps").args(["-o", "stat=", "-p", pid.trim()]).output().unwrap();
+    let state = String::from_utf8(o.stdout).unwrap();
+    !state.trim().is_empty() && !state.trim().starts_with(['Z', 'X'])
 }
 async fn written(file: &Path) -> String {
     for _ in 0..500 {
@@ -172,7 +191,10 @@ async fn gets_only_the_given_environment() {
     let w = World::new();
     // The holder itself has none of ours either.
     let about = w.holder.about().await.unwrap();
+    #[cfg(target_os = "linux")]
     assert_eq!(fs::read(format!("/proc/{}/environ", about.process)).unwrap(), b"");
+    #[cfg(not(target_os = "linux"))]
+    assert!(!String::from_utf8_lossy(&Command::new("/bin/ps").args(["-wwE", "-o", "command=", "-p", &about.process.to_string()]).output().unwrap().stdout).contains("PATH="));
     w.job("a", "env").await;
     let (out, _) = w.output("a").await;
     let given = |out: &str| {
@@ -306,7 +328,7 @@ async fn what_a_job_leaves_behind_is_stopped() {
     assert!(start.elapsed() < Duration::from_secs(8));
     assert!(!alive(&written(&w.file("child")).await));
     // It has left the session and holds the pipe open. This is told as the end all the same.
-    w.job("b", "setsid sleep 6 & echo over").await;
+    w.job("b", "perl -e 'use POSIX; POSIX::setsid(); exec @ARGV' sleep 6 & echo over").await;
     let start = Instant::now();
     assert_eq!(w.output("b").await.0, "over\n");
     assert!(start.elapsed() < Duration::from_secs(4), "{:?}", start.elapsed());
@@ -363,9 +385,8 @@ async fn goes_on_without_whoever_started_it() {
     let before = w.holder.about().await.unwrap();
     w.job("a", "echo here; read x; echo got $x").await;
     // Not in our session and not in our group, so nothing that ends us ends it.
-    let stat = fs::read_to_string(format!("/proc/{}/stat", before.process)).unwrap();
-    let session = stat.rsplit(')').next().unwrap().split_whitespace().nth(3).unwrap().to_owned();
-    assert_eq!(session, before.process.to_string());
+    let its = rustix::process::Pid::from_raw(before.process as i32);
+    assert_eq!(rustix::process::getsid(its).ok(), its);
     let other = w.again();
     assert_eq!(other.about().await.unwrap().process, before.process);
     other.write("a", b"it\n", false).await.unwrap();
@@ -522,7 +543,10 @@ async fn an_older_holder_goes_on_until_it_holds_nothing() {
 async fn nothing_stays_open_after_the_end() {
     let w = World::new();
     let pid = w.holder.about().await.unwrap().process;
+    #[cfg(target_os = "linux")]
     let open = || fs::read_dir(format!("/proc/{pid}/fd")).unwrap().count();
+    #[cfg(not(target_os = "linux"))]
+    let open = || String::from_utf8_lossy(&Command::new("/usr/sbin/lsof").args(["-p", &pid.to_string()]).output().unwrap().stdout).lines().count();
     let before = open();
     for i in 0..5 {
         w.holder.start(Start { terminal: Some(Size { columns: 80, rows: 24 }), ..w.sh(&format!("t{i}"), "echo x") }).await.unwrap();

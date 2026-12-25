@@ -42,9 +42,7 @@ fn child() {
 /// Until the agents of the killed worker are gone.
 fn settled(path: &str) {
     for _ in 0..400 {
-        let all = std::fs::read_dir("/proc").unwrap().flatten();
-        let left = all.filter(|e| std::fs::read(e.path().join("cmdline")).is_ok_and(|c| String::from_utf8_lossy(&c).contains(path))).count();
-        if left == 0 {
+        if !crate::world::all_programs().iter().any(|p| p.1.contains(path)) {
             return;
         }
         std::thread::sleep(Duration::from_millis(25));

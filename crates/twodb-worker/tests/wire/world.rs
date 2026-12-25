@@ -136,6 +136,26 @@ impl Drop for World {
         }
     }
 }
+/// Without `/proc`: from what `ps` and `lsof` tell.
+#[cfg(not(target_os = "linux"))]
+pub fn processes(folder: &Path) -> Vec<u32> {
+    let folder = folder.to_str().unwrap();
+    let out = |c: &str, a: &[&str]| String::from_utf8_lossy(&Command::new(c).args(a).output().unwrap().stdout).into_owned();
+    let mut all: Vec<u32> = out("/bin/ps", &["-axwwo", "pid=,command="]).lines().filter(|l| l.contains(folder)).filter_map(|l| l.split_whitespace().next()?.parse().ok()).collect();
+    let mut p = 0;
+    for l in out("/usr/sbin/lsof", &["-a", "-d", "cwd", "-F", "pn"]).lines() {
+        match l.split_at(1) {
+            ("p", n) => p = n.parse().unwrap(),
+            ("n", at) if at.contains(folder) => all.push(p),
+            _ => {}
+        }
+    }
+    all.retain(|p| *p != std::process::id());
+    all.sort();
+    all.dedup();
+    all
+}
+#[cfg(target_os = "linux")]
 pub fn processes(folder: &Path) -> Vec<u32> {
     let shown = folder.to_str().unwrap();
     let all = fs::read_dir("/proc").unwrap().flatten().filter_map(|e| e.file_name().to_str()?.parse::<u32>().ok());

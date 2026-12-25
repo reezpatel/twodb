@@ -37,6 +37,7 @@ lexopt = "0.3"
 subtle.workspace = true
 tracing-subscriber = "0.3"
 twodb-holder.workspace = true
+worker-client.workspace = true
 
 # hub
 decode-api.workspace = true
@@ -50,7 +51,6 @@ agent-client-protocol = "5.10"
 rusqlite.workspace = true
 
 [dev-dependencies]
-worker-client.workspace = true
 decode-acp.workspace = true
 decode.workspace = true
 twodb-identity.workspace = true

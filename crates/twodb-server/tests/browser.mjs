@@ -115,7 +115,9 @@ export async function browser(test, { width = 1280, strict = false, args = [] } 
       };
       const cdp = (method, params = {}) =>
         new Promise((ok, no) => {
-          waiting.set(++last, (m) => (m.error ? no(new Error(method + ": " + m.error.message)) : ok(m.result)));
+          // Rather an error than waiting for ever.
+          const late = setTimeout(() => no(new Error(`the browser does not answer to ${method}`)), 90_000);
+          waiting.set(++last, (m) => (clearTimeout(late), m.error ? no(new Error(method + ": " + m.error.message)) : ok(m.result)));
           ws.send(JSON.stringify({ id: last, method, params }));
         });
       const run = async (expression) => {
@@ -293,7 +295,16 @@ export async function browser(test, { width = 1280, strict = false, args = [] } 
       ws.close();
       return connect((await list()).find((p) => p.id === targetId));
     };
-    await test({ ...(await connect((await list())[0])), another });
+    // The page is in the list before it is really there. Without an address yet, it would never answer.
+    const first = async () => {
+      for (let i = 0; i < 200; i++) {
+        const page = (await list()).find((p) => p.url);
+        if (page) return page;
+        await new Promise((ok) => setTimeout(ok, 50));
+      }
+      throw new Error("the browser shows no page");
+    };
+    await test({ ...(await connect(await first())), another });
     if (problems.length) throw new Error(problems.join("\n"));
     end(0);
   } catch (e) {

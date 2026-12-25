@@ -136,6 +136,8 @@ impl Held {
         // Otherwise our copies of their ends would keep the pipes open.
         drop(c);
         let _ = fs::write(folder.join("process"), child.id().to_string());
+        #[cfg(not(target_os = "linux"))]
+        let _ = fs::write(folder.join("began"), began(child.id() as i32));
         let held = Arc::new(Self::new(folder, run, output, s.terminal, terminal.then(|| from.clone())));
         tokio::spawn(held.clone().keep_writing(to));
         tokio::spawn(held.clone().hold(child, from));
@@ -348,37 +350,65 @@ fn signal_all(id: Pid, signal: Signal) {
         let _ = kill_process_group(group, signal);
     }
 }
-#[cfg(target_os = "linux")]
 fn others(id: Pid) -> bool {
     !groups(id).is_empty()
 }
 /// Of a holder that was ended by force. The number could belong to somebody else by now, so the mark has to be there too.
-#[cfg(target_os = "linux")]
 fn end_leftover(folder: &Path, run: &str) {
     let Some(id) = fs::read_to_string(folder.join("process")).ok().and_then(|p| Pid::from_raw(p.parse().ok()?)) else { return };
     let mark = format!("{MARK}={run}");
-    for (p, _) in members(id) {
-        if fs::read(format!("/proc/{p}/environ")).is_ok_and(|e| e.split(|b| *b == 0).any(|v| v == mark.as_bytes()))
+    let all = members(id);
+    #[cfg(target_os = "linux")]
+    let ours = |p| has(p, &mark);
+    // Here nobody can see the environment of programs that belong to the system, so one with the mark is enough for its session. So is
+    // the time when the first one began.
+    #[cfg(not(target_os = "linux"))]
+    let ours = {
+        let first = began(id.as_raw_nonzero().get());
+        let same = !first.is_empty() && fs::read_to_string(folder.join("began")).is_ok_and(|t| t == first);
+        let ours = same || all.iter().any(|m| has(m.0, &mark));
+        move |_: i32| ours
+    };
+    for (p, _) in all {
+        if ours(p)
             && let Some(p) = Pid::from_raw(p)
         {
             let _ = rustix::process::kill_process(p, Signal::KILL);
         }
     }
 }
-#[cfg(not(target_os = "linux"))]
-fn end_leftover(_: &Path, _: &str) {}
-/// Here the system does not count programs that have ended.
-#[cfg(not(target_os = "linux"))]
-fn others(id: Pid) -> bool {
-    rustix::process::test_kill_process_group(id).is_ok()
-}
-#[cfg(target_os = "linux")]
 fn groups(session: Pid) -> std::collections::BTreeSet<i32> {
     members(session).into_iter().map(|m| m.1).collect()
 }
+/// Whether this is in the environment of the program.
+#[cfg(target_os = "linux")]
+fn has(p: i32, mark: &str) -> bool {
+    fs::read(format!("/proc/{p}/environ")).is_ok_and(|e| e.split(|b| *b == 0).any(|v| v == mark.as_bytes()))
+}
 #[cfg(not(target_os = "linux"))]
-fn groups(_: Pid) -> Vec<i32> {
-    vec![]
+fn has(p: i32, mark: &str) -> bool {
+    ps(&["-wwE", "-o", "command=", "-p", &p.to_string()]).split_whitespace().any(|v| v == mark)
+}
+#[cfg(not(target_os = "linux"))]
+fn ps(args: &[&str]) -> String {
+    let o = std::process::Command::new("/bin/ps").args(args).envs([("LC_ALL", "C"), ("TZ", "UTC")]).stdin(std::process::Stdio::null()).output();
+    o.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
+}
+#[cfg(not(target_os = "linux"))]
+fn began(p: i32) -> String {
+    ps(&["-o", "lstart=", "-p", &p.to_string()])
+}
+#[cfg(not(target_os = "linux"))]
+fn members(session: Pid) -> Vec<(i32, i32)> {
+    let text = ps(&["-axo", "pid=,pgid=,stat="]);
+    let of = |l: &str| {
+        let parts: Vec<_> = l.split_whitespace().collect();
+        let [p, group, state] = parts[..] else { return None };
+        let p: i32 = p.parse().ok()?;
+        let its = rustix::process::getsid(Pid::from_raw(p)).ok()?;
+        (its == session && !state.starts_with('Z')).then_some((p, group.parse().ok()?))
+    };
+    text.lines().filter_map(of).collect()
 }
 /// What runs in this session, each with its group.
 #[cfg(target_os = "linux")]

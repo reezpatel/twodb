@@ -225,12 +225,16 @@ impl Hub {
         self.enter(id).await
     }
     pub async fn sign_out(&self) -> Result<(), WorkerError> {
+        self.end(None).await
+    }
+    /// `why` is there as soon as the worker is seen to be signed out.
+    async fn end(&self, why: Option<String>) -> Result<(), WorkerError> {
         let open = {
             let mut n = lock(&self.0.now);
             if let Some((_, waiting)) = n.code.take() {
                 waiting.cancel();
             }
-            n.problem = None;
+            n.problem = why;
             n.open.clone()
         };
         if let Some(o) = open {
@@ -279,8 +283,8 @@ impl Hub {
                 gone = self.0.client.next_removed() => {
                     // Only if it was the one in use.
                     if lock(&self.0.now).open.as_ref().is_some_and(|o| o.id == gone.home.id) {
-                        self.leave();
                         lock(&self.0.now).problem = Some("The access of this worker was taken away, or it did not reach the server for 30 days. Sign in again.".into());
+                        self.leave();
                         let _ = self.keep(|k| *k = Kept::default());
                     }
                 }
@@ -393,8 +397,7 @@ impl Hub {
                     TELL
                 }
                 Err(e) if e.code == "decode.worker_removed" => {
-                    let _ = self.sign_out().await;
-                    lock(&self.0.now).problem = Some("This worker was removed. Sign in again to use it with the hub.".into());
+                    let _ = self.end(Some("This worker was removed. Sign in again to use it with the hub.".into())).await;
                     return;
                 }
                 Err(e) => {

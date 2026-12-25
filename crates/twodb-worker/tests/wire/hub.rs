@@ -61,10 +61,14 @@ impl Hub {
     }
     pub async fn sign_in(&self, a: &mut App) {
         let code = a.call("worker.hub.sign_in", json!({ "server": self.url })).await["code"].as_str().unwrap().to_string();
+        self.allow(&code).await;
+        until(a, "worker.hub.state", json!({}), |v| v["home"]["synced"].is_number() && v["home"]["problem"].is_null()).await;
+    }
+    /// The user enters the code of a worker.
+    async fn allow(&self, code: &str) {
         let by = self.server.identity().add_device(&self.root.account, None, "Phone", &[self.root.open]).await.unwrap().remove(0).key;
         let by = self.server.identity().check_key(&by).await.unwrap();
-        self.server.identity().approve_pairing(&by, &code).await.unwrap();
-        until(a, "worker.hub.state", json!({}), |v| v["home"]["synced"].is_number() && v["home"]["problem"].is_null()).await;
+        self.server.identity().approve_pairing(&by, code).await.unwrap();
     }
     /// Once there are some.
     async fn folders(&self) -> Vec<FolderInfo> {
@@ -187,4 +191,38 @@ async fn the_memory_is_only_for_agents() {
         c.read_to_string(&mut reply).await.unwrap();
         assert!(reply.starts_with("HTTP/1.1 401"), "{key}: {reply}");
     }
+}
+
+/// On a machine without a screen.
+#[tokio::test(flavor = "multi_thread")]
+async fn from_the_command_line() {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+    let mut w = World::started(&[]).await;
+    let run = |w: &World, args: &[&str]| {
+        let o = w.command(args).output().unwrap();
+        (o.status.success(), String::from_utf8([o.stdout, o.stderr].concat()).unwrap())
+    };
+    assert_eq!(run(&w, &["status"]), (true, "It is running. It is not signed in to a server.\n".into()));
+    assert!(run(&w, &["login"]).1.contains("Say where"));
+    assert!(!run(&w, &["login", "http://localhost:1"]).0);
+    let hub = Hub::start().await;
+    let mut login = tokio::process::Command::from(w.command(&["login", &hub.url])).stdout(std::process::Stdio::piped()).spawn().unwrap();
+    let mut lines = BufReader::new(login.stdout.take().unwrap()).lines();
+    let mut next = async || tokio::time::timeout(Duration::from_secs(30), lines.next_line()).await.unwrap().unwrap().unwrap();
+    assert!(next().await.contains(&hub.url));
+    next().await;
+    let code = next().await.trim().to_string();
+    hub.allow(&code).await;
+    next().await;
+    next().await;
+    let done = next().await;
+    assert!(done.starts_with("Signed in to") && done.contains("as Asha"), "{done}");
+    assert!(login.wait().await.unwrap().success());
+    assert!(run(&w, &["status"]).1.contains("Asha"));
+    let (again, why) = run(&w, &["login", &hub.url]);
+    assert!(!again && why.contains("logout"), "{why}");
+    assert!(run(&w, &["logout"]).0 && run(&w, &["status"]).1.contains("not signed in"));
+    w.stop("-TERM").await;
+    let (runs, why) = run(&w, &["status"]);
+    assert!(!runs && why.contains("No worker is running"), "{why}");
 }

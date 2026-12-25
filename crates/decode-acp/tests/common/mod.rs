@@ -157,8 +157,9 @@ pub fn wait_for<T>(mut f: impl FnMut() -> Option<T>) -> T {
     }
 }
 pub fn runs(pid: &str) -> bool {
-    let stat = std::fs::read_to_string(format!("/proc/{}/stat", pid.trim())).unwrap_or_default();
-    !stat.is_empty() && !stat.contains(") Z ")
+    let o = std::process::Command::new("ps").args(["-o", "stat=", "-p", pid.trim()]).output().unwrap();
+    let state = String::from_utf8(o.stdout).unwrap();
+    !state.trim().is_empty() && !state.trim().starts_with('Z')
 }
 
 /// A home, a project and data of their own, so nothing of the real user is touched.

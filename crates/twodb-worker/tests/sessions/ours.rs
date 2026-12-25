@@ -17,8 +17,7 @@ fn is_result(m: &[Value]) -> bool {
 /// The programs of our agent that use this folder.
 fn programs(w: &World) -> Vec<i32> {
     let data = w.path.join("sessions/decode-acp");
-    let all = std::fs::read_dir("/proc").unwrap().flatten().filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok());
-    all.filter(|p| std::fs::read_to_string(format!("/proc/{p}/cmdline")).is_ok_and(|c| c.contains("--settings-fd") && c.contains(data.to_str().unwrap()))).collect()
+    crate::world::all_programs().into_iter().filter(|(_, c)| c.contains("--settings-fd") && c.contains(data.to_str().unwrap())).map(|p| p.0).collect()
 }
 fn kill(pid: i32) {
     rustix::process::kill_process(rustix::process::Pid::from_raw(pid).unwrap(), rustix::process::Signal::KILL).unwrap();
@@ -40,6 +39,8 @@ async fn a_turn_and_the_inspector() {
     assert_eq!((model.value.as_str(), model.choices.len()), ("m", 2));
     // The key is only in the pipe.
     let p = programs(&w)[0];
+    assert!(crate::world::all_programs().iter().any(|a| a.0 == p && !a.1.contains("sk-secret")));
+    #[cfg(target_os = "linux")]
     for f in ["cmdline", "environ"] {
         assert!(!std::fs::read_to_string(format!("/proc/{p}/{f}")).unwrap().contains("sk-secret"));
     }

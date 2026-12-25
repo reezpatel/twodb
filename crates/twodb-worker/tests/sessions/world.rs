@@ -254,3 +254,10 @@ pub fn last(m: &[Value]) -> &str {
 pub fn exists(p: &Path) -> bool {
     std::fs::metadata(p).is_ok()
 }
+
+/// Everything that runs on this machine, with its arguments.
+pub fn all_programs() -> Vec<(i32, String)> {
+    let o = std::process::Command::new("ps").args(["-axwwo", "pid=,command="]).output().unwrap();
+    let text = String::from_utf8_lossy(&o.stdout).into_owned();
+    text.lines().filter_map(|l| l.trim_start().split_once(' ')).filter_map(|(p, c)| Some((p.parse().ok()?, c.to_string()))).collect()
+}

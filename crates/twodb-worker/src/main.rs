@@ -1,4 +1,6 @@
 //! See the README.
+mod login;
+
 use lexopt::prelude::*;
 use rustix::fs::{FlockOperation, flock};
 use std::{
@@ -24,6 +26,9 @@ Runs the coding agents of this machine and serves them to the apps of Decode.
 
 twodb-worker [serve] [options]
 twodb-worker key [options]     prints the key that an app needs
+twodb-worker login <server>    signs the worker that is running in to a TwoDB server, e.g. app.twodb.io
+twodb-worker logout            signs it out
+twodb-worker status            whether it runs, and where it is signed in
 
   --data <folder>     sessions, uploads, the key (usual: ~/.local/share/twodb-worker, on a Mac ~/Library/Application Support/twodb-worker)
   --config <file>     the settings (usual: ~/.config/twodb-worker/settings.json)
@@ -35,8 +40,15 @@ const LISTEN: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Ad
 /// How often the settings are read again.
 const LOOK: Duration = Duration::from_secs(5);
 
+enum Command {
+    Serve,
+    Key,
+    Login(String),
+    Logout,
+    Status,
+}
 struct Options {
-    key: bool,
+    command: Command,
     data: PathBuf,
     config: Option<PathBuf>,
     listen: Option<SocketAddr>,
@@ -47,8 +59,13 @@ struct Options {
 fn main() -> ExitCode {
     let done = match options(env::args_os().skip(1)) {
         Ok(None) => Ok(()),
-        Ok(Some(o)) if o.key => folder(&o.data).and_then(|d| key(&d)).map(|k| println!("{k}")).map_err(|e| format!("The key cannot be read: {e}.")),
-        Ok(Some(o)) => start(o),
+        Ok(Some(o)) => match &o.command {
+            Command::Serve => start(o),
+            Command::Key => folder(&o.data).and_then(|d| key(&d)).map(|k| println!("{k}")).map_err(|e| format!("The key cannot be read: {e}.")),
+            Command::Login(server) => login::login(&o.data, server),
+            Command::Logout => login::logout(&o.data),
+            Command::Status => login::status(&o.data),
+        },
         Err(e) => Err(format!("{e}\nSee twodb-worker --help.")),
     };
     match done {
@@ -80,13 +97,25 @@ fn options(args: impl Iterator<Item = OsString> + 'static) -> Result<Option<Opti
                 println!("twodb-worker {}", env!("CARGO_PKG_VERSION"));
                 return Ok(None);
             }
-            Value(v) if command.is_none() && (v == "serve" || v == "key") => command = Some(v == "key"),
+            Value(v) if command.is_none() => {
+                command = Some(match v.to_str() {
+                    Some("serve") => Command::Serve,
+                    Some("key") => Command::Key,
+                    Some("login") => match p.next().map_err(wrong)? {
+                        Some(Value(server)) => Command::Login(server.string().map_err(wrong)?),
+                        _ => return Err("Say where, e.g. `twodb-worker login app.twodb.io`.".into()),
+                    },
+                    Some("logout") => Command::Logout,
+                    Some("status") => Command::Status,
+                    _ => return Err(wrong(Value(v).unexpected())),
+                });
+            }
             other => return Err(wrong(other.unexpected())),
         }
     }
     let usual = if cfg!(target_os = "macos") { "Library/Application Support/twodb-worker" } else { ".local/share/twodb-worker" };
     let data = data.or_else(|| Some(home()?.join(usual))).ok_or("There is no home folder. Use --data.")?;
-    Ok(Some(Options { key: command == Some(true), data, config, listen, commands, log }))
+    Ok(Some(Options { command: command.unwrap_or(Command::Serve), data, config, listen, commands, log }))
 }
 fn home() -> Option<PathBuf> {
     env::var_os("HOME").map(PathBuf::from).filter(|h| h.is_absolute())

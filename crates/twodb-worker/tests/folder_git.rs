@@ -117,13 +117,18 @@ async fn the_same_as_git() {
 #[tokio::test(flavor = "multi_thread")]
 async fn strange_names() {
     let w = World::with(&[("start", "")]);
-    let names: [&[u8]; 9] = [b"with space", b"line\nbreak", b"quote\"\\", b"-rf", b"*", b":(top)x", "ümläut 🦀".as_bytes(), b"not\xfftext", b" "];
-    for n in names {
+    let mut names: Vec<&[u8]> = vec![b"with space", b"line\nbreak", b"quote\"\\", b"-rf", b"*", b":(top)x", "ümläut 🦀".as_bytes(), b" "];
+    // A Mac takes only text.
+    let bytes = cfg!(target_os = "linux");
+    if bytes {
+        names.push(b"not\xfftext");
+    }
+    for n in &names {
         w.write(OsStr::from_bytes(n), "1\n");
     }
     let files = w.changes().await.files;
     let shown: BTreeSet<&str> = files.iter().map(|f| &f.path[..]).collect();
-    assert!(shown.contains("not\\xFFtext") && shown.contains("line\nbreak") && shown.len() == names.len(), "{shown:?}");
+    assert!(shown.contains("not\\xFFtext") == bytes && shown.contains("line\nbreak") && shown.len() == names.len(), "{shown:?}");
     // Each one alone, so that a name with a `*` does not take the others too.
     for (i, f) in files.iter().enumerate() {
         w.try_commit(&[&f.path]).await.unwrap();

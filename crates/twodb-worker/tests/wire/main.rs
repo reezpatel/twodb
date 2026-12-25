@@ -1,5 +1,4 @@
 //! A small app over the real WebSocket against the real program.
-#![cfg(target_os = "linux")]
 mod hub;
 mod remote;
 mod sessions;

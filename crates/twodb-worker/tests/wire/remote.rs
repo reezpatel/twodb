@@ -128,10 +128,8 @@ async fn an_app_on_another_machine() {
     assert_eq!(code(r.visit(offline(), Some("twa_wrong"))).await, "worker.ticket_required");
 
     // The worker signs out: whoever is still there has to go.
-    let start = Instant::now();
     r.w.app().await.call("worker.hub.sign_out", json!({})).await;
-    assert_eq!(c.next().await, None);
-    assert!(start.elapsed() < Duration::from_secs(30));
+    assert_eq!(tokio::time::timeout(Duration::from_secs(30), c.next()).await.expect("it is still connected"), None);
     assert_eq!(code(r.visit(offline(), Some(&key))).await, "worker.unreachable");
     let log = r.w.log();
     assert!(!log.contains("twa_") && !log.contains(&key[4..]), "{log}");

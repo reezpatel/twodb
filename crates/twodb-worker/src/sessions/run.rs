@@ -571,12 +571,9 @@ impl Inner {
         .await?;
         self.tell_waiting(id);
         let room = self.room(id);
-        let link = {
+        let (link, question) = {
             let mut now = lock(&room.now);
-            if let Some(q) = now.question.take() {
-                let _ = q.to.respond(CreateElicitationResponse::new(ElicitationAction::Cancel));
-            }
-            now.link.clone()
+            (now.link.clone(), now.question.take())
         };
         match (link, no) {
             // The pokes of our agent are paused with it.
@@ -587,6 +584,10 @@ impl Inner {
                 tokio::spawn(async move { me.pause_theirs(&id).await });
             }
             _ => {}
+        }
+        // Only after the stop. Otherwise the agent goes on, and may be done before it hears of the stop.
+        if let Some(q) = question {
+            let _ = q.to.respond(CreateElicitationResponse::new(ElicitationAction::Cancel));
         }
         self.kick(id);
         if let Some(no) = no {

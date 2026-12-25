@@ -179,12 +179,13 @@ fn can() -> ClientCapabilities {
 /// The program finds the text behind this number. Nothing else can read it.
 fn pass(c: &mut tokio::process::Command, text: String) -> std::io::Result<(File, String)> {
     use std::os::fd::AsRawFd;
-    let (from, to) = rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC)?;
+    // No program that starts at the same time gets it.
+    let (from, to) = std::io::pipe()?;
     c.arg("--settings-fd").arg(from.as_raw_fd().to_string());
     let open = move || rustix::io::fcntl_setfd(&from, rustix::io::FdFlags::empty()).map_err(Into::into);
     // SAFETY: one system call, nothing is allocated. Only this program inherits the pipe.
     unsafe { c.pre_exec(open) };
-    Ok((File::from(to), text))
+    Ok((File::from(std::os::fd::OwnedFd::from(to)), text))
 }
 /// Its last words are shown if it fails.
 async fn listen(agent: String, errors: tokio::process::ChildStderr, said: Arc<Mutex<VecDeque<String>>>) {

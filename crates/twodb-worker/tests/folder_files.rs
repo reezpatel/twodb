@@ -247,7 +247,8 @@ async fn looks_at_files() {
     }
     let f = w.no_commands();
     symlink("/etc/passwd", w.path("link")).unwrap();
-    for p in ["/etc/passwd", "link", "../../../../../../etc/passwd"] {
+    let up = format!("{}etc/passwd", "../".repeat(30));
+    for p in ["/etc/passwd", "link", &up] {
         assert!(read(p).await.is_ok());
         assert!(matches!(f.read(ReadFile { folder: w.folder(), path: p.into() }).await, Err(WorkerError::PathWrong { .. })), "{p}");
     }

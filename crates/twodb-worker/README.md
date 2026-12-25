@@ -5,6 +5,8 @@ The program of Decode on each machine. It runs coding agents, keeps their sessio
 ```sh
 twodb-worker                # listens on 127.0.0.1:4820
 twodb-worker key            # prints the key that an app needs
+twodb-worker login app.twodb.io    # signs in the one that is running; shows a code to enter in the browser
+twodb-worker status, logout
 ```
 
 | Option | |
@@ -115,6 +117,24 @@ Another way of signing in belongs in [`wire/door.rs`](src/wire/door.rs), the onl
 | `hub` | Copy of the shared settings and the memory; the key of this worker in a file only for this user |
 | `holder` | Terminals and jobs, see [`twodb-holder`](../twodb-holder) |
 | `outputs` | Long outputs of commands for pokes |
+
+## In a container beside the server
+
+[`docker/Dockerfile`](docker/Dockerfile) is the worker for the website of Decode: `--no-commands`, only files below `/projects`, a user of its own, and nothing of the server in it. Without commands an agent reads, searches and changes files, but no program can be started, whatever a setting or skill says.
+
+```yaml
+services:
+  worker:
+    image: ghcr.io/<owner>/twodb-worker:X.Y.Z
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2g
+    volumes: [worker-data:/data, worker-projects:/projects]
+```
+
+Once: `docker compose exec worker twodb-worker --data /data login app.twodb.io`.
 
 ## Run it as a service
 
