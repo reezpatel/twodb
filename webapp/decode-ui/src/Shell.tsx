@@ -13,7 +13,7 @@ import { NewSession } from "./NewSession.tsx";
 import { DecodeProvider, sessionPath, useDecode } from "./parts/context.tsx";
 import { useRead } from "./parts/data.ts";
 import { SessionPage } from "./session/SessionPage.tsx";
-import { Settings } from "./settings/Settings.tsx";
+import { Settings, type SettingsPage } from "./settings/Settings.tsx";
 
 export interface DecodeProps {
   /** Must stay the same object while the workspace and the spaces are the same. */
@@ -24,6 +24,8 @@ export interface DecodeProps {
   above?: ReactNode;
   /** At the end of the menu, such as the way back to the hub. */
   links?: { id: string; label: string; icon: ReactNode; onSelect: () => void }[];
+  /** More pages of the settings, by their id, such as those of an app. */
+  pages?: Record<string, SettingsPage>;
 }
 
 /** All of Decode. It needs a router and a `QueryClientProvider` around it. For another workspace, give it another `key`. */
@@ -58,7 +60,7 @@ function WithHub({ host, ...rest }: DecodeProps) {
   );
 }
 
-function Frame({ above, links = [], offline = false }: Omit<DecodeProps, "host"> & { offline?: boolean }) {
+function Frame({ above, links = [], pages, offline = false }: Omit<DecodeProps, "host"> & { offline?: boolean }) {
   const { sessions, workers, connecting, shared, spaces } = useDecode();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -141,7 +143,7 @@ function Frame({ above, links = [], offline = false }: Omit<DecodeProps, "host">
             <Route path="s/:worker/:session/:part?" element={<SessionPage menu={button} />} />
             <Route path="new" element={page("New session", <NewSession />)} />
             <Route path="archive" element={page("Archive", <ArchivePage />)} />
-            <Route path="settings/:page?" element={page("Settings", <Settings />)} />
+            <Route path="settings/:page?" element={page("Settings", <Settings more={pages} />)} />
             <Route path="/" element={shown.length ? page("Decode", <EmptyState size="fill" icon={<MessageSquare />} title="Choose a session" action={large ? undefined : <Button onClick={() => setMenu(true)}>Show the sessions</Button>} />) : connecting ? page("Decode", <EmptyState size="fill" title="Connecting…" />) : page("New session", <NewSession />)} />
             <Route path="*" element={page("Decode", <EmptyState size="fill" title="There is no such page" />)} />
           </Routes>

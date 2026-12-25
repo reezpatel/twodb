@@ -1283,6 +1283,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "decode-client"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "decode",
+ "decode-api",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "twodb-client",
+ "twodb-contract",
+ "twodb-identity",
+ "twodb-kernel",
+ "twodb-server",
+ "twodb-worker",
+ "worker-api",
+ "worker-client",
+]
+
+[[package]]
 name = "decode-core"
 version = "0.1.0"
 dependencies = [

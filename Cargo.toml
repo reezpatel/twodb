@@ -18,6 +18,7 @@ db-sync = { path = "crates/db-sync" }
 decode = { path = "plugins/decode/server" }
 decode-acp = { path = "crates/decode-acp" }
 decode-api = { path = "contracts/decode-api" }
+decode-client = { path = "plugins/decode/client" }
 decode-core = { path = "plugins/decode/core" }
 twodb-client = { path = "crates/twodb-client" }
 twodb-contract = { path = "crates/twodb-contract" }

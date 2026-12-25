@@ -1,0 +1,27 @@
+[package]
+name = "decode-client"
+description = "Decode in an app for Mac or Android: shared settings from the copy on the device, and connections to workers"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+async-trait = "0.1"
+decode-api.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["process", "rt", "sync", "time"] }
+twodb-client.workspace = true
+twodb-contract.workspace = true
+worker-api.workspace = true
+worker-client.workspace = true
+
+[dev-dependencies]
+decode.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }
+twodb-identity.workspace = true
+twodb-kernel.workspace = true
+twodb-server.workspace = true
+twodb-worker = { path = "../../../crates/twodb-worker" }

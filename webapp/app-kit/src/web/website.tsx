@@ -1,10 +1,11 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, CenteredPage, Checkbox, FormDialog, Label, Popover, PopoverContent, PopoverTrigger, Select, Stack, Text } from "@twodb/blocks";
+import { Alert, Button, CenteredPage, FormDialog, Text } from "@twodb/blocks";
 import { ApiError, ConfirmItIsYou, rpc } from "@twodb/session";
-import { Boxes, ChevronDown, LayoutGrid } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 import { StrictMode, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, useLocation, useNavigate } from "react-router";
+import { Place } from "../Place.tsx";
 import { codeOf, messageOf, type Kernel, type Me, type Space, type SpaceId } from "../lib/index.ts";
 
 /** What the screens of an app are given. */
@@ -165,46 +166,11 @@ function Workspace<H>({ site, id, all, onChange, ended }: { site: Website<H>; id
     forget();
     setChosen(next);
   };
-  const above = (
-    <Stack gap="sm">
-      <Select
-        aria-label="Workspace"
-        value={id}
-        onValueChange={(w) => {
-          forget();
-          onChange(w);
-        }}
-        options={all.map((w) => ({ value: w.id, label: w.name }))}
-        searchable={all.length > 8}
-      />
-      {known.length > 1 ? (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="control" size="compact" width="full" align="start" aria-label="Spaces">
-              <Boxes />
-              <Text as="span" truncate grow>
-                {selected.length === known.length ? "All spaces" : selected.map((s) => s.name).join(", ")}
-              </Text>
-              <ChevronDown />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent>
-            <Stack gap="sm">
-              {known.map((s) => {
-                const on = selected.some((x) => x.id === s.id);
-                return (
-                  <Stack key={s.id} direction="row" gap="sm" align="center">
-                    <Checkbox id={`space-${s.id}`} checked={on} disabled={on && selected.length === 1} onCheckedChange={() => choose(on ? selected.filter((x) => x.id !== s.id).map((x) => x.id) : [...selected, s].map((x) => x.id))} />
-                    <Label htmlFor={`space-${s.id}`}>{s.name}</Label>
-                  </Stack>
-                );
-              })}
-            </Stack>
-          </PopoverContent>
-        </Popover>
-      ) : null}
-    </Stack>
-  );
+  const switchTo = (w: string) => {
+    forget();
+    onChange(w);
+  };
+  const above = <Place workspaces={all} workspace={id} onWorkspace={switchTo} spaces={known} selected={selected} onSpaces={choose} />;
   const Screen = site.screen;
   return <Screen key={key} host={host} me={me.data} spaces={selected} allSpaces={known} above={above} ended={ended} links={[{ id: "hub", label: "TwoDB", icon: <LayoutGrid />, onSelect: () => location.assign(`/w/${id}`) }]} />;
 }

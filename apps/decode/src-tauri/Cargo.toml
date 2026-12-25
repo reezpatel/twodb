@@ -1,0 +1,45 @@
+[package]
+name = "decode-app"
+description = "Decode for Mac and Android"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# A workspace of its own: the server is built and tested on machines without a web view.
+[workspace]
+
+[lib]
+name = "decode_app"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+decode-client = { path = "../../../plugins/decode/client" }
+getrandom = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-deep-link = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+tokio = { version = "1", features = ["sync", "time"] }
+twodb-client = { path = "../../../crates/twodb-client" }
+twodb-contract = { path = "../../../crates/twodb-contract" }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

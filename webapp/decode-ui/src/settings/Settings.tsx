@@ -13,7 +13,14 @@ import { SubagentsPage } from "./Subagents.tsx";
 import { WorkersPage } from "./Workers.tsx";
 import { YouPage } from "./You.tsx";
 
-const PAGES: Record<string, { name: string; about: string; icon: ReactNode; page: () => ReactNode }> = {
+/** A page of the settings. */
+export interface SettingsPage {
+  name: string;
+  about: string;
+  icon: ReactNode;
+  page: () => ReactNode;
+}
+const PAGES: Record<string, SettingsPage> = {
   you: { name: "You", about: "Away mode", icon: <SlidersHorizontal />, page: YouPage },
   workers: { name: "Workers", about: "Machines on which agents work", icon: <Laptop />, page: WorkersPage },
   folders: { name: "Folders", about: "Their names and spaces", icon: <FolderCog />, page: FoldersPage },
@@ -25,20 +32,22 @@ const PAGES: Record<string, { name: string; about: string; icon: ReactNode; page
   memory: { name: "Memory", about: "What agents remember", icon: <Brain />, page: MemoryPage },
 };
 
-export function Settings() {
+/** `more`: pages of the program around the screens, by their id. */
+export function Settings({ more = {} }: { more?: Record<string, SettingsPage> }) {
   const { page } = useParams();
   const { shared } = useDecode();
   const navigate = useNavigate();
-  const it = page ? PAGES[page] : undefined;
-  if (!shared && page !== "workers") return <WorkersPage />;
+  // Without the hub, nothing is shared.
+  const pages = { ...more, ...(shared ? PAGES : { workers: PAGES.workers! }) };
+  const it = page ? pages[page] : undefined;
   if (it) return <Page as="div" width="narrow"><it.page /></Page>;
   if (page) return <EmptyState size="fill" icon={<Sign />} title="There is no such page" />;
   return (
     <Page as="div" width="narrow">
-      <PageHeader title="Settings" description="Everything but “You” is shared by all members of the workspace and used on all of their machines." />
+      <PageHeader title="Settings" description={shared ? "Instructions, prompts, skills, servers, sub-agents and memory are shared by all members of the workspace and used on all of their machines." : undefined} />
       <Stack>
         <OpenRows label="Settings">
-          {Object.entries(PAGES).map(([id, p]) => (
+          {Object.entries(pages).map(([id, p]) => (
             <OpenRow key={id} title={p.name} description={p.about} media={p.icon} onOpen={() => void navigate(`/settings/${id}`)} />
           ))}
         </OpenRows>

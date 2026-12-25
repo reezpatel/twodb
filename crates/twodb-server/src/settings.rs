@@ -6,7 +6,7 @@ use twodb_kernel::{FileLimits, MasterKey};
 use twodb_signin::Provider;
 
 /// Where the browser returns to after signing in, unless `TWODB_APPS` says something else.
-const APP: &str = "twodb://signed-in";
+const APP: &str = "twodb://signed-in,twodb-decode://signed-in";
 
 pub struct Settings {
     pub folder: PathBuf,

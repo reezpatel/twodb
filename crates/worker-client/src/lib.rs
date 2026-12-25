@@ -16,7 +16,7 @@ use tokio_tungstenite::{
     WebSocketStream, client_async_with_config,
     tungstenite::{Message, client::IntoClientRequest, protocol::WebSocketConfig},
 };
-use twodb_contract::{Error, Request, Result};
+use twodb_contract::{Error, Method, Request, Result};
 use worker_api::{SignIn, SignedIn};
 
 /// The worker gives up a little later.
@@ -74,6 +74,19 @@ impl Connection {
     pub fn sender(&self) -> Sender {
         Sender(self.to.clone())
     }
+    /// Asks one thing. Only while nothing else is asked: any other message that comes before the answer is lost.
+    pub async fn ask<M: Method>(&mut self, q: M) -> Result<M::Output> {
+        let gone = || Error::new(UNREACHABLE, "The worker has ended the connection.");
+        let m = json!({ "jsonrpc": "2.0", "id": 1, "method": M::NAME, "params": serde_json::to_value(q).map_err(Error::internal)? });
+        self.to.send(m.to_string()).await.map_err(|_| gone())?;
+        loop {
+            let mut reply: Value = serde_json::from_str(&self.next().await.ok_or_else(gone)?).map_err(Error::internal)?;
+            if reply["id"] != 1 {
+                continue;
+            }
+            return if reply["error"].is_object() { Err(problem(&reply["error"])) } else { serde_json::from_value(reply["result"].take()).map_err(Error::internal) };
+        }
+    }
     /// The next message of the worker. `None`: the connection is over.
     pub async fn next(&mut self) -> Option<String> {
         self.from.recv().await
@@ -117,6 +130,10 @@ async fn plain(address: &str) -> Result<TcpStream> {
     let _ = c.set_nodelay(true);
     Ok(c)
 }
+fn problem(e: &Value) -> Error {
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+    Error { data: Some(e["data"]["data"].clone()).filter(|d| !d.is_null()), ..Error::new(text(&e["data"]["code"]), text(&e["message"])) }
+}
 fn asks(s: &SignIn) -> String {
     json!({ "jsonrpc": "2.0", "id": OURS, "method": SignIn::NAME, "params": s }).to_string()
 }
@@ -136,8 +153,7 @@ async fn start<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(stream: S, ad
     };
     let mut reply: Value = serde_json::from_str(&reply).map_err(|e| unreachable(address, e))?;
     if let Some(e) = reply.get("error") {
-        let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
-        return Err(Error::new(text(&e["data"]["code"]), text(&e["message"])));
+        return Err(problem(e));
     }
     let signed: SignedIn = serde_json::from_value(reply["result"].take()).map_err(|e| unreachable(address, e))?;
     let (to, out) = mpsc::channel(16);

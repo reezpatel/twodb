@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
  * What an eye would see at once: text that is cut off without dots, lies on other text, or can hardly be read.
  * Runs in the page. `box` is what is on top.
  */
-function looks(box) {
+export function looks(box) {
   const out = [];
   const canvas = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
   const rgba = (color) => {

@@ -1,7 +1,6 @@
 //! For a machine without a screen: signs in the worker that is running there.
-use serde_json::{Value, json};
 use std::{fs, path::Path, time::Duration};
-use twodb_contract::Request;
+use twodb_contract::Method;
 use worker_api::{HubCode, HubState, ReadHub, SignInHub, SignOutHub};
 use worker_client::{Connection, Place, open};
 
@@ -16,22 +15,12 @@ async fn connect(data: &Path) -> Result<Connection, String> {
     let (Ok(address), Ok(key)) = (read("address"), read("key")) else { return Err(format!("No worker is running with the data in {}.", data.display())) };
     open(&Place::Here { address, key }, None, "Command line").await.map(|c| c.0).map_err(|e| e.message.into_owned())
 }
-async fn call<M: Request>(c: &mut Connection, q: M) -> Result<Value, String> {
-    let m = json!({ "jsonrpc": "2.0", "id": 1, "method": M::NAME, "params": serde_json::to_value(q).map_err(|e| e.to_string())? });
-    let gone = || "The worker has ended.".to_string();
-    if !c.sender().send(m.to_string()).await {
-        return Err(gone());
-    }
-    let mut reply: Value = serde_json::from_str(&c.next().await.ok_or_else(gone)?).map_err(|e| e.to_string())?;
-    if let Some(e) = reply.get("error") {
-        // The reason, if there is one: the message alone only says that something is wrong.
-        let why = e["data"]["data"]["why"].as_str().or(e["message"].as_str());
-        return Err(why.unwrap_or("It did not work.").to_string());
-    }
-    Ok(reply["result"].take())
+async fn call<M: Method>(c: &mut Connection, q: M) -> Result<M::Output, String> {
+    // The reason, if there is one: the message alone only says that something is wrong.
+    c.ask(q).await.map_err(|e| e.data.as_ref().and_then(|d| d["why"].as_str()).map_or_else(|| e.message.to_string(), String::from))
 }
 async fn state(c: &mut Connection) -> Result<HubState, String> {
-    serde_json::from_value(call(c, ReadHub).await?).map_err(|e| e.to_string())
+    call(c, ReadHub).await
 }
 fn told(s: &HubState) -> Option<String> {
     s.home.as_ref().map(|h| format!("Signed in to {} as {}, workspace {}.", h.server, h.user_name, h.workspace_name))
@@ -43,7 +32,7 @@ pub fn login(data: &Path, server: &str) -> Result<(), String> {
         if let Some(t) = told(&state(&mut c).await?) {
             return Err(format!("{t} Use `twodb-worker logout` first."));
         }
-        let code: HubCode = serde_json::from_value(call(&mut c, SignInHub { server: server.into() }).await?).map_err(|e| e.to_string())?;
+        let code: HubCode = call(&mut c, SignInHub { server: server.into() }).await?;
         println!("Open {server} in a browser. In your account, choose “Enter a code” beside Devices, and enter this one:\n\n    {}\n\nWaiting ..", code.code);
         loop {
             tokio::time::sleep(LOOK).await;

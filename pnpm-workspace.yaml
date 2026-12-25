@@ -1,3 +1,4 @@
 packages:
   - "blocks"
   - "webapp/*"
+  - "apps/decode"
