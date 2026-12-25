@@ -31,7 +31,7 @@ struct Inner {
 }
 
 /// What a run gives out. If the holder ends in between, the next one tells the rest.
-struct Pieces {
+pub(super) struct Pieces {
     holder: Holder,
     id: String,
     after: u64,
@@ -39,7 +39,7 @@ struct Pieces {
     tries: u32,
 }
 impl Pieces {
-    async fn next(&mut self) -> Result<Option<Piece>, WorkerError> {
+    pub async fn next(&mut self) -> Result<Option<Piece>, WorkerError> {
         loop {
             match self.read().await {
                 Err(Problem::Failed(_)) if self.tries < TRIES => (self.tries, self.watching) = (self.tries + 1, None),
@@ -109,7 +109,7 @@ impl Runs {
         }
         self.0.holder.list().await.map_err(problem)
     }
-    async fn get(&self, id: &str) -> Result<Run, WorkerError> {
+    pub async fn get(&self, id: &str) -> Result<Run, WorkerError> {
         self.all().await?.into_iter().find(|r| r.id == id).ok_or_else(|| problem(Problem::Missing))
     }
     pub async fn list(&self, session: Option<&str>) -> Result<Vec<RunInfo>, WorkerError> {
@@ -117,6 +117,10 @@ impl Runs {
     }
 
     pub async fn job(&self, s: StartJob) -> Result<RunInfo, WorkerError> {
+        self.job_as(Id::<()>::new().to_string(), s, &[]).await
+    }
+    /// `more` is added to its environment.
+    pub async fn job_as(&self, id: String, s: StartJob, more: &[(&str, &str)]) -> Result<RunInfo, WorkerError> {
         if s.command.trim().is_empty() {
             return Err(WorkerError::Wrong { why: "The command is empty.".into() });
         }
@@ -126,8 +130,9 @@ impl Runs {
         };
         // Nobody can turn pages. `git` would ask for a password at a terminal that is not there.
         let env = [("PAGER", "cat"), ("GIT_PAGER", "cat"), ("GIT_TERMINAL_PROMPT", "0"), ("TERM", "dumb")];
+        let env: Vec<_> = env.into_iter().filter(|e| !more.iter().any(|m| m.0 == e.0)).chain(more.iter().copied()).collect();
         let title = s.title.filter(|t| !t.trim().is_empty()).unwrap_or_else(|| s.command.lines().next().unwrap_or_default().chars().take(100).collect());
-        self.start(Start { id: String::new(), terminal: None, folder: s.folder, program, env: self.env(&env), session: s.session, title, command: s.command }).await
+        self.start(Start { id, terminal: None, folder: s.folder, program, env: self.env(&env), session: s.session, title, command: s.command }).await
     }
     pub async fn terminal(&self, t: OpenTerminal) -> Result<RunInfo, WorkerError> {
         let shell = std::env::var("SHELL").ok().filter(|s| Path::new(s).is_file()).unwrap_or_else(|| if find("bash") { "bash" } else { "sh" }.into());
@@ -135,7 +140,7 @@ impl Runs {
         let env = [("TERM", "xterm-256color"), ("COLORTERM", "truecolor")];
         let size = Size { columns: t.columns, rows: t.rows };
         let program = vec![shell.clone(), "-l".into()];
-        self.start(Start { id: String::new(), terminal: Some(size), folder: t.folder, program, env: self.env(&env), session: t.session, title: name, command: shell }).await
+        self.start(Start { id: Id::<()>::new().to_string(), terminal: Some(size), folder: t.folder, program, env: self.env(&env), session: t.session, title: name, command: shell }).await
     }
     pub fn env(&self, more: &[(&str, &str)]) -> Vec<(String, String)> {
         let hidden = hidden(&self.0.hide);
@@ -147,8 +152,7 @@ impl Runs {
         if !self.0.commands {
             return Err(WorkerError::CommandsOff);
         }
-        let id = Id::<()>::new().to_string();
-        let run = self.0.holder.start(Start { id, ..s }).await.map_err(problem)?;
+        let run = self.0.holder.start(s).await.map_err(problem)?;
         self.follow(&run);
         Ok(info(run))
     }
@@ -180,7 +184,7 @@ impl Runs {
         }
         None
     }
-    fn pieces(&self, id: &str, after: u64) -> Pieces {
+    pub fn pieces(&self, id: &str, after: u64) -> Pieces {
         Pieces { holder: self.0.holder.clone(), id: id.into(), after, watching: None, tries: 0 }
     }
 

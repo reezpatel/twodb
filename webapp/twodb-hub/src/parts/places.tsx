@@ -1,4 +1,4 @@
-import { Bot, Boxes, Building2, CalendarDays, ChartColumn, Contact, House, KeyRound, Mail, MessageSquare, MessagesSquare, PackageOpen, Plug, Repeat, Route as RouteIcon, ScrollText, Settings, SquareKanban, Users } from "lucide-react";
+import { Bot, Boxes, Building2, CalendarDays, ChartColumn, Contact, House, KeyRound, Mail, MessageSquare, MessagesSquare, PackageOpen, Plug, Repeat, Route as RouteIcon, ScrollText, Server, Settings, SquareKanban, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -37,6 +37,13 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
       { path: "", site: "/decode", label: "Sessions", about: "Agents that work on your machines", icon: <Bot /> },
       { path: "", site: "/decode/settings", label: "Shared settings", about: "Instructions, prompts, skills and MCP servers for all agents", icon: <Settings /> },
     ],
+  },
+  {
+    id: "dispatch",
+    label: "Dispatch",
+    about: "Commands and jobs on your machines",
+    icon: <Server />,
+    pages: [{ path: "/dispatch", label: "Machines", about: "Which are online, and what runs there", icon: <Server /> }],
   },
   {
     id: "engage",
@@ -90,7 +97,7 @@ export const placeIn = (workspace: WorkspaceId, p: Pick<Place, "path" | "site">)
 export const isSite = (to: string) => apps.some((a) => a.pages.some((p) => p.site && to.split(/[/?#]/)[1] === p.site.split("/")[1]));
 export const appsOf = (plugins?: PluginInfo[]) => apps.filter((a) => plugins?.some((p) => p.id === a.id && p.enabled));
 /** Pages without a place of their own belong to the one above. */
-export const placeOf = (pathname: string) => pathname.replace(/\/connections\/.*/, "").replace(/\/+$/, "");
+export const placeOf = (pathname: string) => pathname.replace(/\/(connections|jobs)\/.*/, "").replace(/\/+$/, "");
 
 /** The way to a page, for the top of the screen. */
 export function wayTo(pathname: string, workspaces: { id: string; name: string }[]): { label: string; href?: string }[] {

@@ -87,10 +87,13 @@ impl World {
     pub fn runs(&mut self) -> bool {
         self.worker.as_mut().is_some_and(|w| w.try_wait().unwrap().is_none())
     }
+    pub fn signal(&self, signal: &str) {
+        assert!(Command::new("kill").args([signal, &self.worker.as_ref().unwrap().id().to_string()]).status().unwrap().success());
+    }
     /// With a signal, such as `-TERM`. Gives the exit code.
     pub async fn stop(&mut self, signal: &str) -> Option<i32> {
+        self.signal(signal);
         let mut w = self.worker.take().unwrap();
-        assert!(Command::new("kill").args([signal, &w.id().to_string()]).status().unwrap().success());
         let start = Instant::now();
         loop {
             if let Some(s) = w.try_wait().unwrap() {

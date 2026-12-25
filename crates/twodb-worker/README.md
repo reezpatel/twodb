@@ -93,7 +93,7 @@ app ── ticket ──► worker ── "whose is it?" ──► TwoDB server
 
 ## Signed in to a TwoDB server
 
-An app calls `worker.hub.sign_in` with the address of the server and shows the code; the user allows it there. The worker gets a key that is [limited](../../contracts/decode-api) to `decode` and `tworouter`, and keeps a copy of what it needs, so everything works offline too.
+An app calls `worker.hub.sign_in` with the address of the server and shows the code; the user allows it there. The worker gets a key that is [limited](../../contracts/decode-api) to `decode`, `tworouter` and receiving jobs of `dispatch`, and keeps a copy of what it needs, so everything works offline too.
 
 | What it brings | |
 |---|---|
@@ -101,6 +101,7 @@ An app calls `worker.hub.sign_in` with the address of the server and shows the c
 | Models | TwoRouter of the server, unless `decode.address` is set here |
 | Memory | An MCP server on this machine, `/mcp`. Each session has a key of its own for it, so it reaches only its folder and itself |
 | Folders | They are in the list of the server. One that is removed there: its sessions go to the archive |
+| Jobs | Every member of the workspace can run commands here through [Dispatch](../../plugins/dispatch), unless commands are off. The worker notes each one before it starts it, so none is started twice |
 
 `decode-acp` gets shared settings as its settings. Other agents get the MCP servers through ACP, and the shared instructions with the memory server.
 
@@ -128,6 +129,7 @@ Another way of signing in belongs in [`wire/door.rs`](src/wire/door.rs), the onl
 | `hub` | Copy of the shared settings and the memory; the key of this worker in a file only for this user |
 | `holder` | Terminals and jobs, see [`twodb-holder`](../twodb-holder) |
 | `outputs` | Long outputs of commands for pokes |
+| `dispatch` | Which jobs of the server were started here, for 30 days |
 
 ## In a container beside the server
 

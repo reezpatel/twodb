@@ -70,6 +70,8 @@ struct Ear {
     items: Vec<Item>,
     /// A turn that nobody here asked for is running.
     alone: bool,
+    /// Whether a turn runs, as the agent said last since it was opened.
+    runs: Option<bool>,
     /// Something was said about the entry that is being told.
     said: bool,
     late: bool,
@@ -77,7 +79,7 @@ struct Ear {
 impl Ear {
     fn new(history: bool) -> Self {
         Ear {
-            tag: super::id(), count: 0, history, text: None, user: None, tools: HashMap::new(), before: HashMap::new(), plan: vec![], items: vec![], alone: false, said: false, late: false,
+            tag: super::id(), count: 0, history, text: None, user: None, tools: HashMap::new(), before: HashMap::new(), plan: vec![], items: vec![], alone: false, runs: None, said: false, late: false,
         }
     }
     fn push(&mut self, item: LogItem) {
@@ -629,16 +631,17 @@ impl Hearing {
             }
             "_io.twodb/turn" if p["state"] == "started" => {
                 if let Some(e) = self.ears.get_mut(id) {
-                    e.alone = true;
+                    (e.alone, e.runs) = (true, Some(true));
                 }
                 self.state(id, begin).await;
             }
             "_io.twodb/turn" => {
                 if let Some(e) = self.ears.get_mut(id) {
-                    e.alone = false;
+                    (e.alone, e.runs) = (false, Some(false));
                 }
-                // Our own message waits for the end of this one.
-                if lock(&self.a.room(id).now).asking == 0 {
+                // Our own message waits for the end of this one, also if it was not sent yet.
+                let ours = self.a.view.kept(id).and_then(|k| k.turn.clone()).is_some_and(|t| t.sent.is_some() && !t.began);
+                if !ours && lock(&self.a.room(id).now).asking == 0 {
                     let (status, why) = say::ended(&p);
                     self.over(id, None, status, why).await;
                 }
@@ -649,7 +652,8 @@ impl Hearing {
     /// After our agent opened the session again.
     async fn found(&mut self, id: &str, turn: Value) {
         let Some(k) = self.a.view.kept(id) else { return };
-        let open = turn["open"] == true;
+        // It went on at once, and may have been done before this was read.
+        let open = self.ears.get(id).and_then(|e| e.runs).unwrap_or(turn["open"] == true);
         match &k.turn {
             // It did not get the message. It is sent again.
             Some(t) if t.sent.is_some() && !t.began => {}

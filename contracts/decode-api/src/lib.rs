@@ -9,7 +9,7 @@ contract!(
     methods = [
         Start, SaveShared, DeleteShared, SkillFiles, SaveSkillFile, DeleteSkillFile, SetSecret, ServerSecrets, SavePreference,
         ListMemories, ReadMemory, SaveMemory, DeleteMemory,
-        RegisterWorker, RenameWorker, RemoveWorker, RenameFolder, MoveFolder, RemoveFolder, CreateTicket, CheckTicket
+        RegisterWorker, RenameWorker, RemoveWorker, RenameFolder, MoveFolder, RemoveFolder, CreateTicket, CheckTicket, Machines
     ],
     tables = [InstructionRow, PromptRow, SkillRow, SkillFileRow, McpServerRow, SubagentRow, MemoryRow, SessionMemoryRow, WorkerRow, FolderRow, PreferenceRow]
 );

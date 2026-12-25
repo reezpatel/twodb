@@ -19,7 +19,10 @@ async fn work(path: PathBuf, agent: &str, address: &str) -> (Sessions, String) {
     let prompts = if agent == "odd" { ["say one\ntool t", "say two"] } else { ["first", "second"] };
     for (i, p) in prompts.iter().enumerate() {
         say_as(&s, &id, &format!("prompt{i}"), p).await;
-        until(&s, &id, "it rests", |i| !matches!(i.status, Status::Working | Status::New)).await;
+        let rests = until(&s, &id, "it rests", |i| !matches!(i.status, Status::Working | Status::New));
+        if tokio::time::timeout(Duration::from_secs(20), rests).await.is_err() {
+            panic!("{p} hangs: {:?}\n{:#?}", s.list(true), told(&s, &id).await);
+        }
     }
     (s, id)
 }
@@ -76,7 +79,7 @@ async fn at_every_save(agent: &'static str, step: usize, check: impl Fn(&str, &[
             assert!(again.0.is_none() || again.0 == Some(7), "at {n}: {}", again.1);
         }
         settled(path.to_str().unwrap());
-        let (s, id) = soon("work", work(path.clone(), agent, &api.address)).await;
+        let (s, id) = soon(&format!("work at {n}"), work(path.clone(), agent, &api.address)).await;
         let all = told(&s, &id).await;
         let ran = std::fs::read_to_string(path.join("work/ran")).unwrap_or_default();
         check(&format!("at {n}"), &all, &ran);

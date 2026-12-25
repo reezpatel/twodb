@@ -15,6 +15,8 @@ export interface TerminalControl {
 }
 export interface TerminalViewProps {
   label: string;
+  /** `fill` takes the room that is left, `page` stands between other things of a page. */
+  height?: "fill" | "page";
   /** Called once, when it can be written to. What it gives is called at the end. */
   onReady: (control: TerminalControl) => void | (() => void);
   onInput?: (text: string) => void;
@@ -75,7 +77,7 @@ function takeFromKeyboard(t: Terminal) {
 }
 
 /** The screen of a terminal. The program for it is loaded only when one is shown. */
-export function TerminalView({ label, onReady, onInput, onSize }: TerminalViewProps) {
+export function TerminalView({ label, height = "fill", onReady, onInput, onSize }: TerminalViewProps) {
   const box = React.useRef<HTMLDivElement>(null);
   const [failed, setFailed] = React.useState(false);
   const now = React.useRef({ onReady, onInput, onSize, touch: false });
@@ -133,7 +135,7 @@ export function TerminalView({ label, onReady, onInput, onSize }: TerminalViewPr
   // The keyboard of the phone stays only as long as the terminal has the focus.
   const stay = (e: React.PointerEvent) => e.preventDefault();
   return (
-    <div role="group" aria-label={label} data-slot="terminal" className="flex min-h-0 flex-1 flex-col bg-elevation-3">
+    <div role="group" aria-label={label} data-slot="terminal" className={cn("flex flex-col bg-elevation-3", height === "fill" ? "min-h-0 flex-1" : "h-[60dvh] overflow-hidden rounded-[10px] border border-outline")}>
       <div className="min-h-0 flex-1 overflow-hidden p-2">{failed ? <p className="font-sans text-sm text-destructive">The terminal could not be loaded.</p> : <div ref={box} className="h-full" />}</div>
       {touch && onInput && !failed ? (
         <div role="toolbar" aria-label="Keys" onPointerDown={stay} onMouseDown={(e) => e.preventDefault()} className="flex shrink-0 overflow-x-auto border-t border-outline">

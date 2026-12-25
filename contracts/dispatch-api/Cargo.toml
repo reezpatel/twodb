@@ -1,0 +1,10 @@
+[package]
+name = "dispatch-api"
+description = "Commands and jobs on the machines of a workspace: types and methods"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+decode-api.workspace = true
+twodb-contract.workspace = true

@@ -1,0 +1,22 @@
+[package]
+name = "dispatch"
+description = "Runs commands and jobs on the machines of a workspace"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+base64 = "0.22"
+decode-api.workspace = true
+dispatch-api.workspace = true
+serde.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+twodb-contract.workspace = true
+twodb-sdk.workspace = true
+
+[dev-dependencies]
+decode.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+twodb-kernel.workspace = true
+twodb-sdk-test.workspace = true

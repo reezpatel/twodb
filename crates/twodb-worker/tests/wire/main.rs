@@ -1,4 +1,5 @@
 //! A small app over the real WebSocket against the real program.
+mod dispatch;
 mod editor;
 mod hub;
 mod remote;

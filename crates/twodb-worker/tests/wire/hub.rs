@@ -31,7 +31,7 @@ impl Hub {
         let editor = url.replace("localhost", "127.0.0.1");
         let all: HashMap<_, _> = [("TWODB_EDITOR_URL", editor.as_str()), ("TWODB_DATA_DIR", folder.path().to_str().unwrap()), ("TWODB_PUBLIC_URL", &url), ("TWODB_MASTER_KEY", &"ab".repeat(32))].map(|(k, v)| (k.to_string(), v.to_string())).into();
         let settings = twodb_server::Settings::read(|n| all.get(n).cloned()).unwrap_or_else(|e| panic!("{e:?}"));
-        let server = Server::new(settings, |k| k.plugin::<Decode>()).await.unwrap_or_else(|e| panic!("{e:?}"));
+        let server = Server::new(settings, |k| k.plugin::<Decode>().plugin::<dispatch::Dispatch>()).await.unwrap_or_else(|e| panic!("{e:?}"));
         let i = server.identity();
         let login = Login { provider: "test".into(), subject: "asha".into(), name: "Asha".into(), verified_email: None, passkey: None };
         let root = i.sign_in(login, SetUp::Setup(i.setup_code().await.unwrap().unwrap())).await.unwrap();
@@ -45,6 +45,12 @@ impl Hub {
         let c = rusqlite::Connection::open(self.folder.path().join("server.sqlite")).unwrap();
         c.busy_timeout(Duration::from_secs(5)).unwrap();
         assert!(c.execute("UPDATE browser SET created = created - 1800000", []).unwrap() > 0);
+    }
+    /// Which secrets of a plugin are saved in the workspace.
+    pub fn secrets(&self, plugin: &str) -> Vec<String> {
+        let c = rusqlite::Connection::open(self.folder.path().join(self.root.open.to_string()).join("db.sqlite")).unwrap();
+        let mut q = c.prepare("SELECT key FROM _kernel_kv WHERE plugin = ?1 AND secret = 1").unwrap();
+        q.query_map([plugin], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
     }
     /// Nobody reaches it any more.
     pub async fn ends(&mut self) {

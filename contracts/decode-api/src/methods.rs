@@ -6,11 +6,16 @@ use twodb_contract::prelude::*;
 /// What the key of a worker may do, as `twodb_identity::Limits`.
 pub fn worker_limits() -> serde_json::Value {
     serde_json::json!({
-        "calls": ["decode", "tworouter"],
+        "calls": ["decode", "tworouter", "dispatch.worker.work", "dispatch.worker.report", "dispatch.worker.load"],
         "reads": ["decode"],
         "changes": ["decode__memory", "decode__session_memory", "decode__folder"],
     })
 }
+
+/// All workers, for other plugins of the server.
+#[method("decode.workers", spaces = "none", allow_system)]
+pub struct Machines {}
+impl Returns for Machines { type Output = Vec<WorkerRow>; type Error = Error; }
 
 /// Everything the screens need, without files of skills and without memory.
 #[method("decode.start", public, spaces = "none")]

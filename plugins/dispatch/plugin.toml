@@ -1,0 +1,8 @@
+id = "dispatch"
+version = "0.1.0"
+hosts = ["server"]
+requires = ["decode-api@^0"]
+capabilities = ["bus", "db", "kv.encrypted", "scheduler"]
+
+[scope]
+spaces = "none"

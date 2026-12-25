@@ -1,8 +1,9 @@
 import { ApiError, rpc } from "@twodb/session";
+import type { Methods as Dispatch } from "./dispatch.ts";
 import type { Methods as Kernel } from "./kernel.ts";
 import type { Methods as TwoRouter } from "./tworouter.ts";
 
-export type Methods = Kernel & TwoRouter;
+export type Methods = Kernel & TwoRouter & Dispatch;
 /** Those that send their result piece by piece. */
 type Streams = { [K in keyof Methods]: Methods[K] extends { piece: unknown } ? K : never }[keyof Methods];
 export type Calls = Exclude<keyof Methods, Streams>;

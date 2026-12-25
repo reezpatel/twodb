@@ -4,6 +4,8 @@ import { AdminLog } from "./pages/AdminLog.tsx";
 import { AdminPlugins } from "./pages/AdminPlugins.tsx";
 import { AdminUsers } from "./pages/AdminUsers.tsx";
 import { AdminWorkspaces } from "./pages/AdminWorkspaces.tsx";
+import { JobPage } from "./dispatch/JobPage.tsx";
+import { JobsPage } from "./dispatch/JobsPage.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
 import { KeysPage } from "./pages/KeysPage.tsx";
 import { MembersPage } from "./pages/MembersPage.tsx";
@@ -30,6 +32,10 @@ export function App() {
           <Route path="members" element={<MembersPage />} />
           <Route path="keys" element={<KeysPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="dispatch">
+            <Route index element={<JobsPage />} />
+            <Route path="jobs/:job" element={<JobPage />} />
+          </Route>
           <Route path="tworouter">
             <Route index element={<ConnectionsPage />} />
             <Route path="connections/:connection" element={<ConnectionPage />} />

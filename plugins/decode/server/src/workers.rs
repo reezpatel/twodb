@@ -16,6 +16,7 @@ pub fn register(r: &mut Registrar<Decode>) {
     r.method(async |cx: Cx, q: RenameFolder| cx.db().edit(q.id, |f: &mut FolderRow| f.name = q.name).await.map(drop));
     r.method(async |cx: Cx, q: MoveFolder| cx.db().tx(move |tx| tx.set_spaces::<FolderRow>(&q.id, &[q.space])).await);
     r.method(async |cx: Cx, q: RemoveFolder| cx.db().delete::<FolderRow>(q.id).await);
+    r.method(async |cx: Cx, _: Machines| cx.db().unfiltered("the list of workers is for all members").all(WorkerRow::query()).await);
     r.method(create_ticket);
     r.method(check_ticket);
     r.on(member_removed);

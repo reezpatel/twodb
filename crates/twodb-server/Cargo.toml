@@ -15,6 +15,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "json",
 cord.workspace = true
 decode.workspace = true
 decode-api.workspace = true
+dispatch.workspace = true
 engage.workspace = true
 futures-util = { workspace = true, features = ["sink"] }
 rust-embed = "8.9"
