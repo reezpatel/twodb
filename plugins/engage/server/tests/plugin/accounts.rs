@@ -55,7 +55,7 @@ async fn a_certificate_of_its_own_is_remembered() {
     assert_eq!(t.asha().call(Start {}).await.unwrap().accounts[0].state, "ready");
 }
 
-async fn set_up(t: &T) {
+pub async fn set_up(t: &T) {
     let setup = |id: &str, secret: Option<&str>| SaveGoogle { client_id: id.into(), secret: secret.map(Into::into) };
     refused(t.asha().call(setup("me", Some("secret"))).await, "forbidden");
     let admin = t.asha().super_admin();
@@ -69,15 +69,15 @@ async fn set_up(t: &T) {
 }
 /// Goes to the page of Google and comes back.
 async fn sign_in(t: &T, who: &Caller<'_>, account: Option<Id<AccountRow>>, address: &str) -> Result<AccountRow> {
-    let b = who.call(BeginAccount { provider: "gmail".into(), account, from_app: false }).await?;
+    let b = who.call(BeginAccount { provider: "gmail".into(), account, from_app: false, calendars: None, contacts: None }).await?;
     t.k.workspace().id();
     who.call(FinishAccount { state: state_of(&b.url), code: format!("code:{address}") }).await
 }
-fn state_of(url: &str) -> String {
+pub fn state_of(url: &str) -> String {
     url.split("state=").nth(1).unwrap().split('&').next().unwrap().into()
 }
-fn begin() -> BeginAccount {
-    BeginAccount { provider: "gmail".into(), account: None, from_app: false }
+pub fn begin() -> BeginAccount {
+    BeginAccount { provider: "gmail".into(), account: None, from_app: false, calendars: None, contacts: None }
 }
 
 #[tokio::test]

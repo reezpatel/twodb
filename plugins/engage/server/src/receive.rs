@@ -1,7 +1,7 @@
 //! Takes over mails: finds the conversation, applies the rules, saves the original.
-use crate::{Cx, Engage, MINUTE, from_core, now, own_addresses, plain, tables::{BinRow, FetchedRow, HeadRow, MentionRow}, thinking, to_core};
+use crate::{Cx, Engage, MINUTE, from_core, invites, now, own_addresses, plain, tables::{BinRow, FetchedRow, HeadRow, MentionRow}, thinking, to_core};
 use engage_api::*;
-use engage_core::{calendar::Method, mail::{self, Head, Near, Parsed, Threads}, provider::{Place, Raw}};
+use engage_core::{calendar::{Invitation, Method}, mail::{self, Head, Near, Parsed, Threads}, provider::{Place, Raw}};
 use futures_util::StreamExt;
 use std::{collections::{BTreeMap, BTreeSet}, sync::Arc};
 use twodb_sdk::prelude::*;
@@ -214,9 +214,14 @@ impl<'t, 'a> Taking<'t, 'a> {
         self.remember(p, &header_id, thread, place)?;
         effect.apply(tx, thread)?;
         let bcc = if let How::Sent { draft, .. } = how { draft.bcc.0.clone() } else { people(&p.bcc) };
+        // Anybody can write anything into a mail, so one that says a wrong sender changes nothing.
+        let event_id = match &p.invitation {
+            Some(i) if !out && !is_bin(place) && p.verified.as_str() != "fail" && (is_new || matters(i)) => invites::received(tx, &self.account, id, &p.sender.address, at, i)?,
+            _ => None,
+        };
         let invite = p.invitation.as_ref().filter(|i| matches!(i.method, Method::Request | Method::Cancel)).and_then(|i| {
             let e = i.events.first()?;
-            Some(Invite { uid: e.uid.clone(), cancelled: matches!(i.method, Method::Cancel), title: e.title.clone(), starts_at: e.starts_at, event_id: None })
+            Some(Invite { uid: e.uid.clone(), cancelled: matches!(i.method, Method::Cancel), title: e.title.clone(), starts_at: e.starts_at, event_id })
         });
         let file = FileId::new();
         let message = MessageRow {
@@ -424,6 +429,10 @@ impl<'t, 'a> Taking<'t, 'a> {
         }
         Ok(())
     }
+}
+/// Of old mail, only invitations to what is not over. Answers in it are old news.
+fn matters(i: &Invitation) -> bool {
+    matches!(i.method, Method::Request | Method::Cancel) && i.events.iter().any(|e| e.over_at > now())
 }
 fn people(all: &[mail::Person]) -> Vec<Person> {
     all.iter().cloned().map(from_core).collect()

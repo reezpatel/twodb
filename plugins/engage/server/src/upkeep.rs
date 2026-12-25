@@ -1,5 +1,5 @@
 //! What happens by itself: snoozed conversations come back, trash is emptied, and removed accounts are cleared.
-use crate::{Cx, DAY, Engage, MINUTE, now, providers::{self, place}, receive::{self, is_bin}, tables::{BinRow, CursorRow, FetchedRow, HeadRow, MentionRow, RemoteContactRow, SendRow}};
+use crate::{Cx, DAY, Engage, MINUTE, calendar, contacts, now, providers::{self, place}, receive::{self, is_bin}, send, sms, tables::{BinRow, CursorRow, FetchedRow, HeadRow, InviteRow, MentionRow, SendRow}};
 use engage_api::*;
 use std::time::Instant;
 use twodb_contract::Planned;
@@ -16,8 +16,14 @@ pub fn register(r: &mut Registrar<Engage>) {
     r.every("access", Duration::from_secs(3600), access);
     r.cron("tidy", "17 3 * * *", tidy);
     r.on(space_deleting);
-    r.on(async |cx: Cx, _: MemberAdded| Ok::<_, Error>(cx.restart_worker("watch")));
-    r.on(async |cx: Cx, _: MemberRemoved| Ok::<_, Error>(cx.restart_worker("watch")));
+    r.on(async |cx: Cx, e: MemberAdded| {
+        cx.restart_worker("watch");
+        calendar::joined(cx, e).await
+    });
+    r.on(async |cx: Cx, e: MemberRemoved| {
+        cx.restart_worker("watch");
+        calendar::left(cx, e).await
+    });
 }
 pub fn clear_job<T>(what: &str, id: Id<T>) -> Planned<Clear> {
     Clear { what: what.into(), id: id.to_string() }.key(format!("clear/{id}")).low_priority()
@@ -25,7 +31,7 @@ pub fn clear_job<T>(what: &str, id: Id<T>) -> Planned<Clear> {
 
 async fn wake(cx: Cx) -> Result<()> {
     cx.db()
-        .unfiltered("snoozed conversations come back")
+        .unfiltered("snoozed conversations, and SMS that wait too long")
         .tx(|tx| {
             // For each user, as the index begins with the owner.
             for m in tx.members()? {
@@ -39,7 +45,7 @@ async fn wake(cx: Cx) -> Result<()> {
                     })?;
                 }
             }
-            Ok(())
+            sms::check(tx)
         })
         .await
 }
@@ -117,6 +123,7 @@ async fn tidy(cx: Cx) -> Result<()> {
         // Apps that are offline see for a while that it was sent.
         for d in tx.all(DraftRow::query().filter(DraftRow::STATE.eq("sent")).filter(DraftRow::EDITED_AT.lt(now() - 7 * DAY)))? {
             if tx.get::<SendRow>(&d.id)?.is_none_or(|s| s.state == "done") {
+                send::drop_invite(tx, d.id)?;
                 tx.delete::<DraftRow>(&d.id)?;
             }
         }
@@ -154,7 +161,7 @@ fn empty(tx: &Tx<Engage>, b: BinRow, until: i64) -> Result<()> {
 }
 
 /// Deletes some of these rows, and says whether there may be more.
-fn some<R: Row<Contract = Contract>>(tx: &Tx<Engage>, q: Query<R>, delete: impl Fn(&Tx<Engage>, R) -> Result<()>) -> Result<bool> {
+pub fn some<R: Row<Contract = Contract>>(tx: &Tx<Engage>, q: Query<R>, delete: impl Fn(&Tx<Engage>, R) -> Result<()>) -> Result<bool> {
     let rows = tx.all(q.limit(SOME))?;
     let more = rows.len() == SOME as usize;
     rows.into_iter().try_for_each(|r| delete(tx, r))?;
@@ -171,7 +178,14 @@ async fn clear(cx: Cx, job: Clear) -> Result<()> {
             .tx(move |tx| match &*what {
                 "account" => clear_account(tx, id.parse().map_err(wrong)?),
                 "label" => some(tx, ThreadLabelRow::query().filter(ThreadLabelRow::LABEL_ID.eq(id.parse::<Id<LabelRow>>().map_err(wrong)?)), |tx, l| tx.delete::<ThreadLabelRow>(&(l.thread_id, l.label_id))),
-                // Step 2 clears calendars.
+                "calendar" => calendar::clear(tx, id.parse().map_err(wrong)?),
+                "contacts" => {
+                    let account = id.parse().map_err(wrong)?;
+                    // They were switched on again.
+                    if tx.get(&account)?.is_some_and(|a: AccountRow| a.contacts && a.state != "removing") { Ok(false) } else { contacts::clear(tx, account) }
+                }
+                "line" => sms::clear_line(tx, id.parse().map_err(wrong)?),
+                "sms_thread" => sms::clear_thread(tx, id.parse().map_err(wrong)?),
                 _ => Ok(false),
             })
             .await?;
@@ -187,6 +201,7 @@ async fn clear(cx: Cx, job: Clear) -> Result<()> {
 }
 fn clear_account(tx: &Tx<Engage>, id: Id<AccountRow>) -> Result<bool> {
     tx.encrypted_kv().delete(&place(id))?;
+    calendar::remove_all_of(tx, id)?;
     let owner = match tx.get::<AccountRow>(&id)? {
         Some(a) => Some(a.owner_id),
         None => tx.first(ThreadRow::query().filter(ThreadRow::ACCOUNT_ID.eq(id)))?.map(|t| t.owner_id),
@@ -195,13 +210,15 @@ fn clear_account(tx: &Tx<Engage>, id: Id<AccountRow>) -> Result<bool> {
         if tx.get::<SendRow>(&d.id)?.is_some() {
             tx.delete::<SendRow>(&d.id)?;
         }
+        send::drop_invite(tx, d.id)?;
         tx.delete::<DraftRow>(&d.id)
     })? || some(tx, ThreadRow::query().filter(ThreadRow::ACCOUNT_ID.eq(id)), |tx, t| delete_thread(tx, &t))?
         || some(tx, HeadRow::query().filter(HeadRow::ACCOUNT_ID.eq(id)), |tx, h| delete_message(tx, h.id))?
         || some(tx, MentionRow::query().filter(MentionRow::ACCOUNT_ID.eq(id)), |tx, m| tx.delete::<MentionRow>(&(m.account_id, m.header_id)))?
         || some(tx, FetchedRow::query().filter(FetchedRow::ACCOUNT_ID.eq(id)), |tx, f| tx.delete::<FetchedRow>(&(f.account_id, f.remote_id)))?
         || some(tx, CursorRow::query().filter(CursorRow::ACCOUNT_ID.eq(id)), |tx, c| tx.delete::<CursorRow>(&(c.account_id, c.what)))?
-        || some(tx, RemoteContactRow::query().filter(RemoteContactRow::ACCOUNT_ID.eq(id)), |tx, c| tx.delete::<RemoteContactRow>(&(c.account_id, c.remote_id)))?;
+        || some(tx, InviteRow::query().filter(InviteRow::ACCOUNT_ID.eq(id)), |tx, i| tx.delete::<InviteRow>(&i.id))?
+        || contacts::clear(tx, id)?;
     if more {
         return Ok(true);
     }
@@ -236,6 +253,18 @@ async fn space_deleting(cx: Cx, e: SpaceDeleting) -> Result<()> {
                 tx.encrypted_kv().delete(&place(a.id))?;
                 tx.enqueue(clear_job("account", a.id))?;
                 gone.push(a.id);
+            }
+            // Those of accounts are among them.
+            for c in tx.all(CalendarRow::query().in_spaces(&[e.space]))? {
+                if tx.spaces_of::<CalendarRow>(&c.id)?.iter().all(|s| *s == e.space) {
+                    calendar::remove(tx, c.id)?;
+                }
+            }
+            for l in tx.all(SmsLineRow::query().in_spaces(&[e.space]))? {
+                if tx.spaces_of::<SmsLineRow>(&l.id)?.iter().all(|s| *s == e.space) {
+                    tx.delete::<SmsLineRow>(&l.id)?;
+                    tx.enqueue(clear_job("line", l.id))?;
+                }
             }
             Ok::<_, Error>(gone)
         })

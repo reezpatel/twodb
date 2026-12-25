@@ -116,3 +116,7 @@ fn offset_at(changes: &[Change], wall: NaiveDateTime, budget: &mut Budget) -> Op
     };
     changes.iter().filter_map(|c| Some((latest(c)?, c.offset))).max_by_key(|(at, _)| *at).map(|(_, o)| o)
 }
+/// When a whole day begins for somebody in this zone. `day` is its midnight in UTC, as in an event.
+pub fn local_start(day: i64, zone: &str) -> i64 {
+    wall(day, chrono_tz::UTC).map_or(day, |w| instant(w, or_utc(zone)))
+}

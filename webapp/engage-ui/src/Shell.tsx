@@ -20,7 +20,8 @@ import { MailPage, mailPath, VIEWS } from "./mail/MailPage.tsx";
 import { SearchPage } from "./mail/SearchPage.tsx";
 import { EngageProvider, useEngage } from "./parts/context.tsx";
 import { useQuickAction, useRead } from "./parts/data.ts";
-import { SHORTCUTS } from "./parts/keys.ts";
+import { Reminders } from "./calendar/Reminders.tsx";
+import { shortcuts } from "./parts/keys.ts";
 import { useGo } from "./parts/nav.ts";
 import { refresh } from "./parts/refresh.ts";
 import { AccountsPage } from "./settings/AccountsPage.tsx";
@@ -116,6 +117,8 @@ function Frame({ above, links = [], offline }: Pick<EngageProps, "above" | "link
   const area = pathname.split("/")[1] || "mail";
 
   useEffect(() => host.onChange((areas) => void refresh(client, areas)), [host, client]);
+  // Tells the server the address of this browser again, as it may be new.
+  useEffect(() => void host.push?.state().catch(() => {}), [host]);
   const look = useQuickAction(async () => {
     await host.call("engage.account.refresh", { account: query.get("account") });
     await refresh(client, AREAS);
@@ -126,7 +129,7 @@ function Frame({ above, links = [], offline }: Pick<EngageProps, "above" | "link
   }, [start]);
 
   const openSearch = useCallback(() => go("/search"), [go]);
-  useKeys({ c: () => write(), "/": openSearch, "?": () => setHelp(true), z: runLast, "g i": () => go("/mail/inbox"), "g c": () => go("/calendar"), "g p": () => go("/contacts"), "g m": () => go("/sms") });
+  useKeys({ c: () => write(), "/": openSearch, "?": () => setHelp(true), z: runLast, "g i": () => go("/mail/inbox"), "g c": () => go("/calendar"), "g p": () => go("/contacts"), "g m": () => (start.lines.length ? go("/sms") : undefined) });
   useFirstKey();
 
   const to = (path: string) => {
@@ -137,7 +140,8 @@ function Frame({ above, links = [], offline }: Pick<EngageProps, "above" | "link
     { id: "/mail", label: "Mail", icon: <Mail />, badge: number(unreadMail(start)) },
     { id: "/calendar", label: "Calendar", icon: <CalendarDays /> },
     { id: "/contacts", label: "Contacts", icon: <Contact /> },
-    { id: "/sms", label: "SMS", icon: <MessageSquare />, badge: number(unreadSms(start)) },
+    // Only once a phone has sent its messages here.
+    ...(start.lines.length ? [{ id: "/sms", label: "SMS", icon: <MessageSquare />, badge: number(unreadSms(start)) }] : []),
   ].map((a) => ({ ...a, active: a.id === `/${area}`, onSelect: () => to(a.id) }));
 
   const [calendars, dialogs] = useCalendarMenu();
@@ -194,19 +198,21 @@ function Frame({ above, links = [], offline }: Pick<EngageProps, "above" | "link
             </IconButton>
           </AppShellHeader>
           <Stack as="main" grow fill>
+            <Reminders />
             {start.accounts.length === 0 && (area === "mail" || area === "search") ? <NoAccounts /> : <Pages />}
           </Stack>
         </AppShellMain>
         {writing ? <WritePanel key={writing} id={writing} /> : null}
       </AppShellBody>
       {dialogs}
-      {help ? <KeysHelp shortcuts={SHORTCUTS} onClose={() => setHelp(false)} /> : null}
+      {help ? <KeysHelp shortcuts={shortcuts(start.lines.length > 0)} onClose={() => setHelp(false)} /> : null}
       <Mailto onOpen={(rest) => void navigate(`${pathname}${rest}`, { replace: true })} />
     </AppShell>
   );
 }
 
 function Pages() {
+  const { start } = useEngage();
   const page = (content: ReactNode) => (
     <Page width="narrow" padding="lg">
       {content}
@@ -218,7 +224,7 @@ function Pages() {
       <Route path="search" element={<SearchPage />} />
       <Route path="calendar/:view?/:date?" element={<CalendarPage />} />
       <Route path="contacts/:id?" element={<ContactsPage />} />
-      <Route path="sms/:id?" element={<SmsPage />} />
+      {start.lines.length ? <Route path="sms/:id?" element={<SmsPage />} /> : null}
       <Route path="settings/accounts" element={page(<AccountsPage />)} />
       <Route path="settings/labels" element={page(<LabelsPage />)} />
       <Route path="settings/rules" element={page(<RulesPage />)} />

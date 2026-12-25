@@ -1,5 +1,5 @@
 //! Notes for talking to providers. Nobody sees them but this plugin.
-use engage_api::{AccountRow, CalendarRow, ContactRow, Contract, DraftRow, EventRow, MessageRow, ThreadRow};
+use engage_api::{AccountRow, CalendarRow, ContactGroupRow, ContactRow, Contract, DraftRow, EventRow, MessageRow, ThreadRow};
 use twodb_contract::prelude::*;
 
 /// Which mails were taken over already. Stays when the mail is deleted here, so it does not come back.
@@ -23,7 +23,8 @@ pub struct FetchedRow {
 pub struct CursorRow {
     #[id]
     pub account_id: Id<AccountRow>,
-    /// mail, old_mail, compare; later calendar/<id>, contacts
+    /// mail, old_mail, compare, calendars (only when they were read), contacts, access. And `refused/..`: when the provider
+    /// did not take a change
     #[id]
     pub what: String,
     /// `None`: from the beginning.
@@ -60,10 +61,10 @@ pub struct HeadRow {
     pub refers_to: Json<Vec<String>>,
 }
 
-/// Since when something is in the trash or in spam.
+/// Since when something is in the trash or in spam, or an SMS is being sent.
 #[table(visible = "server")]
 pub struct BinRow {
-    /// thread, message
+    /// thread, message, sms
     #[id]
     pub what: String,
     #[id]
@@ -97,7 +98,7 @@ pub struct SendRow {
     pub next_at: i64,
 }
 
-/// An event, and what it is at the provider or behind a link.
+/// An event, and what it is at the provider or behind a link. With an empty version, it is being made there.
 #[table(visible = "server")]
 pub struct RemoteEventRow {
     #[id]
@@ -121,4 +122,83 @@ pub struct RemoteContactRow {
     pub contact_id: Id<ContactRow>,
     pub version: String,
     pub hash: String,
+    /// The address of the picture that was fetched last, and of one that still has to be.
+    pub photo: Option<String>,
+    pub new_photo: Option<String>,
+}
+
+/// Where a calendar comes from: a provider, or a link. The link itself is in the encrypted store.
+#[table(visible = "server")]
+pub struct SourceRow {
+    pub id: Id<CalendarRow>,
+    #[index]
+    pub account_id: Option<Id<AccountRow>>,
+    /// The id at the provider.
+    pub remote_id: String,
+    /// How far it was read. Of a link: the `etag`.
+    pub cursor: Option<String>,
+    /// Of a link: not before this time.
+    pub next_at: i64,
+}
+
+/// What was changed here and still has to go to the provider.
+#[table(visible = "server")]
+pub struct PushRow {
+    /// event, contact: the id is that of the row. no_event, no_contact: it was deleted, and the id is one of ours.
+    #[id]
+    pub what: String,
+    #[id]
+    pub id: String,
+    #[index]
+    pub account_id: Id<AccountRow>,
+    pub calendar_id: Option<Id<CalendarRow>>,
+    /// Of an event, also after it was deleted here.
+    #[index]
+    pub event_id: Option<Id<EventRow>>,
+    /// Of something that was deleted.
+    pub remote_id: String,
+    /// When the user changed it. The later change wins.
+    pub at: i64,
+    /// Another one after each change, so that one made meanwhile is not taken for sent.
+    pub turn: i64,
+    /// The guests get a mail.
+    pub tell: bool,
+    /// A new contact was handed over, and nobody knows whether it arrived.
+    pub began: bool,
+    pub failures: i64,
+    pub next_at: i64,
+}
+
+/// A group at the provider, and the one it is here.
+#[table(visible = "server")]
+pub struct RemoteGroupRow {
+    #[id]
+    pub account_id: Id<AccountRow>,
+    #[id]
+    pub remote_id: String,
+    #[index]
+    pub group_id: Id<ContactGroupRow>,
+    pub name: String,
+}
+
+/// An invitation that came by mail. Has the id of its message.
+#[table(visible = "server", index = "owner_id, uid, at")]
+pub struct InviteRow {
+    pub id: Id<MessageRow>,
+    pub owner_id: UserId,
+    #[index]
+    pub account_id: Id<AccountRow>,
+    pub uid: String,
+    /// Who sent the mail. Only they can change it later.
+    pub sender: String,
+    pub sequence: i64,
+    pub at: i64,
+}
+
+/// The part for calendar programs in a mail that is being sent. Has the id of its draft.
+#[table(visible = "server")]
+pub struct DraftInviteRow {
+    pub id: Id<DraftRow>,
+    pub method: String,
+    pub text: String,
 }

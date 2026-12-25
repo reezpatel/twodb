@@ -68,6 +68,15 @@ impl Contacts for GoogleContacts {
         Ok(Changes { items, cursor, more })
     }
 
+    async fn get(&self, id: &str) -> Result<Option<Remote<Contact>>> {
+        match self.access.ask(Call::get(self.url(id, "")?).with("personFields", FIELDS).with("sources", OWN)).await {
+            Ok(p) if p["metadata"]["deleted"] == true => Ok(None),
+            Ok(p) => remote(&p).map(Some).ok_or_else(odd),
+            Err(w) if w.is(404) => Ok(None),
+            Err(w) => Err(w.into()),
+        }
+    }
+
     async fn insert(&self, contact: &Contact) -> Result<Remote<Contact>> {
         let mut body = changes(&Value::Null, contact);
         body.retain(|_, v| v.as_array().is_none_or(|a| !a.is_empty()));
@@ -155,7 +164,8 @@ fn changes(now: &Value, c: &Contact) -> Map<String, Value> {
         // What Google made of the parts has to go, or it would count.
         let old: &[_] = if now.is_null() { &[] } else { &[("displayName", ""), ("displayNameLastFirst", ""), ("unstructuredName", "")] };
         out.insert("names".into(), edited("names", &[&[("givenName", &*c.first_name), ("familyName", &*c.last_name)], old].concat()));
-    } else if (&is.name, &is.first_name, &is.last_name) != (&c.name, &c.first_name, &c.last_name) {
+    } else if c.first_name.is_empty() && c.last_name.is_empty() && (&is.name, &is.first_name, &is.last_name) != (&c.name, &c.first_name, &c.last_name) {
+        // With the same parts, the whole name is only written in another way, e.g. with a title.
         out.insert("names".into(), if c.name.is_empty() { json!([]) } else { json!([{ "unstructuredName": c.name }]) });
     }
     if (&is.company, &is.job) != (&c.company, &c.job) {
@@ -179,7 +189,9 @@ fn changes(now: &Value, c: &Contact) -> Map<String, Value> {
     for (kind, field, name) in KINDS {
         let of = |c: &Contact| c.values.iter().filter(|v| v.kind == kind).cloned().collect::<Vec<_>>();
         let wanted = of(c);
-        if of(&is) == wanted {
+        let sorted = |mut all: Vec<ContactValue>| { all.sort_by(|a, b| (&a.value, &a.label).cmp(&(&b.value, &b.label))); all };
+        // Their order says which is the main one. We do not keep it, so it is not changed either.
+        if sorted(of(&is)) == sorted(wanted.clone()) {
             continue;
         }
         let old = now[field].as_array();

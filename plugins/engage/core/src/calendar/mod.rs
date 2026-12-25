@@ -6,8 +6,8 @@ mod zone;
 
 pub use read::{Calendar, Invitation, Method, NotACalendar, invitation, read};
 pub use rule::RuleError;
-pub use write::{Head, reply, sequence, write};
-pub use zone::{day_start, zone};
+pub use write::{Head, day, reply, sequence, when, write};
+pub use zone::{day_start, local_start, zone};
 
 use crate::mail::Person;
 use rule::{Budget, Rule, Series, Until};
@@ -178,6 +178,22 @@ pub fn split(event: &Event, at: i64) -> Option<(Event, Event)> {
     before.over_at = over_at(&before);
     after.over_at = over_at(&after);
     Some((before, after))
+}
+
+/// Whether the series has something at this time, also if that is left out.
+pub fn is_in_series(event: &Event, at: i64) -> bool {
+    event.series().is_some_and(|s| s.index(at, &mut Budget(5_000_000)).is_some())
+}
+/// Where one occurrence is after all of them were changed, e.g. to another hour. `at` is [`Occurrence::original`].
+/// `None` if the new series has nothing there.
+pub fn moved(old: &Event, new: &Event, at: i64) -> Option<i64> {
+    let zone = |e: &Event| if e.all_day { chrono_tz::UTC } else { zone::or_utc(&e.time_zone) };
+    if !is_in_series(old, at) {
+        return None;
+    }
+    let by = zone::wall(new.starts_at, zone(new))? - zone::wall(old.starts_at, zone(old))?;
+    let to = zone::instant(zone::wall(at, zone(old))?.checked_add_signed(by)?, zone(new));
+    is_in_series(new, to).then_some(to)
 }
 
 /// For an event made here.

@@ -59,7 +59,7 @@ pub struct World {
 pub fn account(owner_id: UserId, address: &str, name: &str, color: &str) -> AccountRow {
     AccountRow {
         id: Id::new(), owner_id, provider: "imap".into(), address: address.into(), name: name.into(), color: color.into(), signature: String::new(), calendars: false,
-        contacts: false, notify: "all".into(), state: "ready".into(), problem: None, access_until: None, imported: 0, to_import: 0, created_at: now(),
+        contacts: false, notify: "all".into(), state: "ready".into(), problem: None, calendars_problem: None, contacts_problem: None, access_until: None, imported: 0, to_import: 0, created_at: now(),
     }
 }
 pub fn calendar(owner_id: UserId, name: &str, color: &str) -> CalendarRow {

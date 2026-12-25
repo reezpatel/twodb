@@ -14,6 +14,7 @@ import { useEngage } from "../parts/context.tsx";
 import { useQuickAction, useRead } from "../parts/data.ts";
 import { usePhoto } from "../parts/names.ts";
 import { useGo } from "../parts/nav.ts";
+import { PartWarnings, useGoogle } from "../settings/connect.tsx";
 import { useWrite } from "../write/open.tsx";
 import { EditContact } from "./EditContact.tsx";
 
@@ -45,6 +46,8 @@ export function ContactsPage() {
   const all = useMemo(() => list.data?.pages.flatMap((p) => p.contacts) ?? [], [list.data]);
   const here = start.groups.find((g) => g.id === group);
   const chosen = [...picked.values()];
+  const google = useGoogle();
+  const from = start.accounts.find((a) => a.provider === "gmail" && !a.contacts && a.state !== "removing");
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
   const more = () => void (hasNextPage && !isFetchingNextPage && fetchNextPage());
   return (
@@ -90,6 +93,7 @@ export function ContactsPage() {
                 </DropdownMenuContent>
               </DropdownMenu>
             </Toolbar>
+            <PartWarnings accounts={start.accounts} part="contacts" />
             <Loaded of={list}>
               {() =>
                 all.length ? (
@@ -118,7 +122,7 @@ export function ContactsPage() {
                     }}
                   </VirtualList>
                 ) : (
-                  <EmptyState size="fill" icon={<Users />} title={words ? "Nobody found" : "No contacts yet"} />
+                  <EmptyState size="fill" icon={<Users />} title={words ? "Nobody found" : "No contacts yet"} action={from && !words && !group ? <Button onClick={() => google.run({ account: from, contacts: true })}>Use those of {from.address}</Button> : undefined} />
                 )
               }
             </Loaded>

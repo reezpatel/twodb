@@ -1,7 +1,7 @@
 //! Sends drafts. What was handed to a provider is in `send`, so that no mail goes out twice.
-use crate::{Cx, DAY, Engage, HOUR, MINUTE, drafts::{self, files_of}, fetch, not_found, now, order::undo_time, providers, receive::{self, How}, tables::{FetchedRow, HeadRow, SendRow}, thinking};
+use crate::{Cx, DAY, Engage, HOUR, MINUTE, drafts::{self, files_of}, fetch, not_found, now, order::undo_time, providers, receive::{self, How}, tables::{DraftInviteRow, FetchedRow, HeadRow, SendRow}, thinking};
 use engage_api::{Send, *};
-use engage_core::{mail::{self, NewFile, NewMail}, provider::{Outgoing, Place, ProviderError, Raw, Sent}};
+use engage_core::{mail::{self, CalendarPart, NewFile, NewMail}, provider::{Outgoing, Place, ProviderError, Raw, Sent}};
 use twodb_sdk::prelude::*;
 
 /// Jobs that begin later than this are started by `check`, so that none is left over when the user changes the time.
@@ -23,6 +23,9 @@ fn set(tx: &Tx<Engage>, id: Id<DraftRow>, f: impl FnOnce(&mut SendRow)) -> Resul
     f(&mut s);
     tx.insert(&s)
 }
+pub fn drop_invite(tx: &Tx<Engage>, id: Id<DraftRow>) -> Result<()> {
+    if tx.get::<DraftInviteRow>(&id)?.is_some() { tx.delete::<DraftInviteRow>(&id) } else { Ok(()) }
+}
 pub fn is_making(tx: &Tx<Engage>, id: Id<DraftRow>) -> Result<bool> {
     Ok(row(tx, id)?.is_some_and(|r| r.state == "making"))
 }
@@ -38,6 +41,9 @@ pub fn draft_changed(tx: &Tx<Engage>, c: &Change<DraftRow>) -> Result<()> {
     let queued = |d: &&DraftRow| d.state == "queued";
     let Some(new) = c.new.as_ref().filter(queued) else {
         let Some(d) = c.new.as_ref().or(c.old.as_ref()) else { return Ok(()) };
+        if c.new.is_none() {
+            drop_invite(tx, d.id)?;
+        }
         if row(tx, d.id)?.is_some_and(|r| ["waiting", "making", "began"].contains(&&*r.state)) {
             set(tx, d.id, |s| s.state = "idle".into())?;
         }
@@ -91,6 +97,7 @@ struct Ready {
     sender: Person,
     in_reply_to: Option<String>,
     references: Vec<String>,
+    invite: Option<DraftInviteRow>,
     row: SendRow,
 }
 impl Ready {
@@ -105,7 +112,7 @@ impl Ready {
             None => None,
         };
         let references = about.as_ref().map(|m| tx.get::<HeadRow>(&m.id)).transpose()?.flatten().map(|h| h.refers_to.0).unwrap_or_default();
-        Ok(Box::new(Ready { files: files_of(tx, draft.id)?, sender, in_reply_to: about.map(|m| m.header_id), references, row, draft }))
+        Ok(Box::new(Ready { files: files_of(tx, draft.id)?, sender, in_reply_to: about.map(|m| m.header_id), references, invite: tx.get(&draft.id)?, row, draft }))
     }
 }
 
@@ -221,7 +228,7 @@ async fn written(cx: &Cx, r: &Ready, at: i64) -> Result<Vec<u8>, Stop> {
     let d = &r.draft;
     let mail = NewMail {
         header_id: r.row.header_id.clone(), at, sender: crate::to_core(&r.sender), recipients: people(&d.recipients.0), cc: people(&d.cc.0), subject: d.subject.clone(), html: Some(d.html.clone()),
-        files, in_reply_to: r.in_reply_to.clone(), references: r.references.clone(), hidden_only: d.recipients.0.is_empty() && d.cc.0.is_empty(), ..NewMail::default()
+        files, in_reply_to: r.in_reply_to.clone(), references: r.references.clone(), calendar: r.invite.as_ref().map(|i| CalendarPart { method: i.method.clone(), text: i.text.clone() }), hidden_only: d.recipients.0.is_empty() && d.cc.0.is_empty(), ..NewMail::default()
     };
     let done = thinking(move || mail::write(&mail)).await;
     done.map_err(|_| Stop::Fail("The mail could not be written.".into()))?.map_err(|e| Stop::Fail(e.to_string()))

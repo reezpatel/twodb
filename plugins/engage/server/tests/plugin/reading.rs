@@ -367,18 +367,3 @@ async fn labels_and_people() {
     refused(asha.call(SaveSender { address: "x".into(), show_images: Some(true), blocked: None }).await, "engage.invalid");
     assert_eq!(asha.call(ListSenders {}).await.unwrap().len(), 2);
 }
-
-/// What comes later answers with nothing, so the screens work.
-#[tokio::test]
-async fn what_comes_with_the_next_step() {
-    let t = T::start().await;
-    let asha = t.asha();
-    assert!(asha.call(ListEvents { from: 0, until: 1, calendars: vec![] }).await.unwrap().is_empty());
-    let p = asha.call(ListSmsThreads { lines: vec![], view: "inbox".into(), after: None, count: 5 }).await.unwrap();
-    assert!(p.threads.is_empty());
-    let phone = t.k.device::<engage_api::Contract>("asha").await;
-    let c = ContactGroupRow { id: Id::new(), owner_id: user("asha"), name: "x".into() };
-    phone.insert(&c, &[]);
-    let mut phone = phone;
-    assert_eq!(phone.sync().await.refused[0].code, "engage.not_yet");
-}

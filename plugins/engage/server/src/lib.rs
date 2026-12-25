@@ -4,14 +4,21 @@ mod calendar;
 mod checks;
 mod contacts;
 mod drafts;
+mod events;
 mod fetch;
 mod files;
+mod google_calendar;
+mod google_contacts;
+mod invites;
+mod links;
 mod order;
+mod outbox;
 mod providers;
 mod receive;
 mod search;
 mod send;
 mod sms;
+mod soon;
 mod tables;
 mod threads;
 mod upkeep;
@@ -41,12 +48,20 @@ impl Plugin for Engage {
         r.table::<tables::SendRow>();
         r.table::<tables::RemoteEventRow>();
         r.table::<tables::RemoteContactRow>();
+        r.table::<tables::SourceRow>();
+        r.table::<tables::PushRow>();
+        r.table::<tables::RemoteGroupRow>();
+        r.table::<tables::InviteRow>();
+        r.table::<tables::DraftInviteRow>();
         r.search::<MessageRow>()
             .text(MessageRow::SUBJECT)
             .text(MessageRow::SENDER)
             .text(MessageRow::RECIPIENTS)
             .text(MessageRow::CC)
             .text(MessageBodyRow::TEXT);
+        r.search::<EventRow>().text(EventRow::TITLE).text(EventRow::LOCATION).text(EventRow::DESCRIPTION).text(EventRow::GUESTS).text(EventRow::ORGANIZER);
+        r.search::<ContactRow>().text(ContactRow::NAME).text(ContactRow::COMPANY).text(ContactRow::JOB).text(ContactRow::NOTES);
+        r.search::<SmsRow>().text(SmsRow::BODY).text(SmsRow::NUMBER);
         checks::register(r);
         accounts::register(r);
         threads::register(r);
@@ -56,7 +71,13 @@ impl Plugin for Engage {
         send::register(r);
         order::register(r);
         calendar::register(r);
+        events::register(r);
+        invites::register(r);
+        links::register(r);
+        google_calendar::register(r);
+        soon::register(r);
         contacts::register(r);
+        google_contacts::register(r);
         sms::register(r);
         fetch::register(r);
         upkeep::register(r);
@@ -75,18 +96,21 @@ fn not_found() -> Error {
 fn invalid(why: impl Into<Cow<'static, str>>) -> Error {
     error("engage.invalid", why)
 }
-/// For what step 2 brings: calendars, contacts and SMS.
-fn not_yet() -> Error {
-    error("engage.not_yet", "This is not possible yet.")
-}
 /// The codes of the framework mean the same as ours.
 fn ours(e: Error) -> Error {
     if e.code == "not_found" { not_found() } else { e }
+}
+fn needs_permission() -> Error {
+    error("engage.needs_permission", "This was not allowed at Google yet. Sign in again and allow it.")
+}
+fn read_only() -> Error {
+    error("engage.read_only", "This can only be read here.")
 }
 /// For the person who asked.
 fn told(e: ProviderError) -> Error {
     match e {
         ProviderError::SignIn => error("engage.needs_sign_in", "This account has to be connected again."),
+        ProviderError::NotAllowed => needs_permission(),
         e => error("engage.cannot_connect", e.to_string()),
     }
 }
@@ -104,6 +128,20 @@ fn my_account(tx: &Tx<Engage>, user: UserId, id: Id<AccountRow>) -> Result<Accou
 fn own_addresses(tx: &Tx<Engage>, a: &AccountRow) -> Result<Vec<String>> {
     let more = tx.all(IdentityRow::query().filter(IdentityRow::ACCOUNT_ID.eq(a.id)))?;
     Ok(std::iter::once(plain(&a.address)).chain(more.iter().map(|i| plain(&i.address))).collect())
+}
+/// All addresses of a user, for comparing.
+fn addresses_of(tx: &Tx<Engage>, user: UserId) -> Result<Vec<String>> {
+    let mut all = vec![];
+    for a in tx.all(AccountRow::query().all_spaces().filter(AccountRow::OWNER_ID.eq(user)).order(AccountRow::CREATED_AT.asc()))? {
+        if a.state != "removing" {
+            all.extend(own_addresses(tx, &a)?);
+        }
+    }
+    Ok(all)
+}
+/// When the user has changed something. Clocks of apps can be wrong, and some forget to say it.
+fn edited(old: Option<i64>, new: i64) -> i64 {
+    if new <= 0 || Some(new) == old || new > now() { now() } else { new }
 }
 fn plain(address: &str) -> String {
     address.trim().to_lowercase()

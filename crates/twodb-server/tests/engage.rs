@@ -30,5 +30,5 @@ async fn mail_and_writing() {
 #[test]
 fn the_made_up_plugin_has_the_contract() {
     let contracts = Kernel::server().plugin::<Engage>().contracts();
-    assert_eq!(contracts[0].methods.len(), 61);
+    assert_eq!(contracts[0].methods.len(), 62);
 }

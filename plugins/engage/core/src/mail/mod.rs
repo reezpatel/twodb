@@ -15,7 +15,7 @@ pub use parse::{Attachment, File, Parsed, attachment, parse};
 pub use quote::{quoted_at, snippet};
 pub use rule::{Condition, Field, RuleMail, matches};
 pub use search::{Query, Word, search_words};
-pub use sms::{plain_number, sign_in_code};
+pub use sms::{country_of, plain_number, sign_in_code};
 pub use thread::{Head, Near, Placed, Threads, place, plain_subject};
 pub use verify::{Mailto, Unsubscribe, Verified};
 pub use write::{CalendarPart, NewFile, NewMail, WriteError, new_header_id, unsubscribe_mail, write};

@@ -20,6 +20,10 @@ pub struct AccountRow {
     /// Server: connecting, importing, ready, needs_sign_in, failed, removing
     pub state: String,
     pub problem: Option<String>,
+    /// Server: why calendars or contacts are not kept the same: `needs_permission` if the user has not allowed it at the
+    /// provider, or a text for the user. Mail goes on working.
+    pub calendars_problem: Option<String>,
+    pub contacts_problem: Option<String>,
     /// Server: when the access ends, if the provider limits it.
     pub access_until: Option<i64>,
     /// Server: how many old mails are here, of how many.
@@ -245,8 +249,9 @@ pub struct CalendarMemberRow {
     pub reminders: Json<Vec<u32>>,
 }
 
-#[table(sync, visible = "members(CalendarMemberRow, calendar_id)")]
+#[table(sync, visible = "members(CalendarMemberRow, calendar_id)", index = "calendar_id, over_at")]
 pub struct EventRow {
+    /// Of a changed occurrence: `EventRow::occurrence_id`.
     pub id: Id<EventRow>,
     pub calendar_id: Id<CalendarRow>,
     /// The id the event has in every calendar program.
@@ -268,7 +273,9 @@ pub struct EventRow {
     /// The end of the last one, far in the future if it never ends. For finding a week quickly.
     #[index]
     pub over_at: i64,
-    /// One changed occurrence: the event it belongs to, and when it should have started.
+    /// One changed occurrence: the event it belongs to, and when it should have started. If its state is `cancelled`, this
+    /// day is left out, as in `skipped`.
+    #[index]
     pub series_id: Option<Id<EventRow>>,
     pub instead_of: Option<i64>,
     /// confirmed, tentative, cancelled
@@ -346,13 +353,14 @@ pub struct SmsLineRow {
     pub seen_at: i64,
 }
 
-#[table(sync, visible = "owner", owner = "owner_id")]
+#[table(sync, visible = "owner", owner = "owner_id", index = "owner_id, place, last_at")]
 pub struct SmsThreadRow {
-    /// `Id::derived` from line and numbers, so phone and server make the same one.
+    /// `SmsThreadRow::id_of`, so phone and server make the same one.
     pub id: Id<SmsThreadRow>,
     pub owner_id: UserId,
     #[index]
     pub line_id: Id<SmsLineRow>,
+    /// In the form for comparing, such as +919876543210, and in order.
     pub numbers: Json<Vec<String>>,
     pub snippet: String,
     #[index]
@@ -368,9 +376,9 @@ pub struct SmsThreadRow {
     pub muted: bool,
 }
 
-#[table(sync, visible = "owner", owner = "owner_id")]
+#[table(sync, visible = "owner", owner = "owner_id", index = "owner_id, at", index = "state, at")]
 pub struct SmsRow {
-    /// `Id::derived` from line, number, time and text, so importing twice does nothing.
+    /// Of one that the phone has: `SmsRow::id_of`, so importing twice does nothing.
     pub id: Id<SmsRow>,
     pub owner_id: UserId,
     pub line_id: Id<SmsLineRow>,
@@ -378,6 +386,7 @@ pub struct SmsRow {
     pub thread_id: Id<SmsThreadRow>,
     /// in, out
     pub direction: String,
+    /// Who wrote it, or who gets it. If it goes to several, all of them with commas.
     pub number: String,
     pub body: String,
     #[index]
@@ -414,6 +423,27 @@ pub struct PreferenceRow {
     pub week_starts: String,
     pub swipe_left: String,
     pub swipe_right: String,
+}
+
+impl EventRow {
+    /// The id of the changed occurrence of a series that should have started at this time. The same on all devices.
+    pub fn occurrence_id(series: Id<EventRow>, instead_of: i64) -> Id<EventRow> {
+        Id::derived("engage.occurrence", &format!("{series}/{instead_of}"))
+    }
+}
+impl SmsThreadRow {
+    /// `numbers` in the form for comparing. Their order makes no difference.
+    pub fn id_of(line: Id<SmsLineRow>, numbers: &[String]) -> Id<SmsThreadRow> {
+        let mut all = numbers.to_vec();
+        all.sort();
+        all.dedup();
+        Id::derived("engage.sms_thread", &format!("{line}/{}", all.join(",")))
+    }
+}
+impl SmsRow {
+    pub fn id_of(line: Id<SmsLineRow>, direction: &str, number: &str, at: i64, body: &str) -> Id<SmsRow> {
+        Id::derived("engage.sms", &format!("{line}/{direction}/{number}/{at}/{body}"))
+    }
 }
 
 #[data]

@@ -1,7 +1,7 @@
 //! What a user may change. Runs for methods and for edits that an app made offline. What follows from a change is here too.
-use crate::{Engage, error, invalid, is_address, order::{self, preference_id}, plain, receive::sender_id, send, threads};
+use crate::{Engage, accounts, error, invalid, is_address, order::{self, preference_id}, plain, receive::sender_id, send, threads};
 use engage_api::*;
-use engage_core::calendar::zone;
+use engage_core::{calendar::zone, provider::google::Scope};
 use twodb_sdk::prelude::*;
 
 /// All files of a mail together. In the mail they need a third more, and providers take about 35 MB.
@@ -24,6 +24,7 @@ pub fn register(r: &mut Registrar<Engage>) {
     r.check(sender);
     r.check(preference);
 
+    r.on_change(accounts::changed);
     r.on_change(|tx, c: &Change<LabelRow>| match c {
         Change { old: Some(old), new: None } => order::label_deleted(tx, old),
         _ => Ok(()),
@@ -46,19 +47,19 @@ fn already_sent() -> Error {
     error("engage.already_sent", "This mail is on its way already.")
 }
 /// Not empty, one line, and not too long.
-fn name(text: &str, what: &str) -> Result<()> {
+pub fn name(text: &str, what: &str) -> Result<()> {
     if text.trim().is_empty() {
         return Err(invalid(format!("{what} is missing.")));
     }
     line(text, what)
 }
-fn line(text: &str, what: &str) -> Result<()> {
+pub fn line(text: &str, what: &str) -> Result<()> {
     if text.chars().count() > 200 || text.contains(|c: char| c.is_control()) {
         return Err(invalid(format!("{what} is too long, or has more than one line.")));
     }
     Ok(())
 }
-fn color(text: &str) -> Result<()> {
+pub fn color(text: &str) -> Result<()> {
     let ok = text.len() == 7 && text.starts_with('#') && text[1..].bytes().all(|b| b.is_ascii_hexdigit());
     if ok { Ok(()) } else { Err(invalid("A color looks like #4f63ad.")) }
 }
@@ -66,7 +67,7 @@ fn html(text: &str) -> Result<()> {
     if text.len() > MOST_HTML { Err(error("engage.too_large", "The text is too long.")) } else { Ok(()) }
 }
 
-fn account(_: &Tx<Engage>, c: &Change<AccountRow>) -> Result<()> {
+fn account(tx: &Tx<Engage>, c: &Change<AccountRow>) -> Result<()> {
     let (Some(old), Some(new)) = (&c.old, &c.new) else { return Err(server_only()) };
     // Then only its spaces change.
     if old == new {
@@ -80,6 +81,12 @@ fn account(_: &Tx<Engage>, c: &Change<AccountRow>) -> Result<()> {
     }
     if !["all", "important", "none"].contains(&&*new.notify) {
         return Err(invalid("Notifications can be all, important or none."));
+    }
+    if new.calendars && !old.calendars {
+        accounts::may(tx, new, Scope::Calendars)?;
+    }
+    if new.contacts && !old.contacts {
+        accounts::may(tx, new, Scope::Contacts)?;
     }
     name(&new.name, "The name")?;
     color(&new.color)?;
@@ -267,6 +274,12 @@ fn preference(tx: &Tx<Engage>, c: &Change<PreferenceRow>) -> Result<()> {
     }
     line(&new.swipe_left, "What swiping does")?;
     line(&new.swipe_right, "What swiping does")?;
+    if let Some(c2) = new.default_calendar
+        && c.old.as_ref().is_none_or(|o| o.default_calendar != Some(c2))
+        && tx.get::<CalendarRow>(&c2)?.is_none()
+    {
+        return Err(invalid("The calendar does not exist."));
+    }
     match new.default_account {
         Some(a) if c.old.as_ref().is_none_or(|o| o.default_account != Some(a)) && tx.get::<AccountRow>(&a)?.is_none() => Err(invalid("The account does not exist.")),
         _ => Ok(()),

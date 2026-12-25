@@ -2,7 +2,7 @@
 use crate::{Cx, Engage, error, failed};
 use async_trait::async_trait;
 use engage_api::AccountRow;
-use engage_core::provider::{Mail, ProviderError, google::{self, Access, Gmail, Scope, Setup, Tokens}, imap::{CheckFailed, Imap, ImapAccount}};
+use engage_core::provider::{Mail, ProviderError, google::{self, Access, Gmail, GoogleCalendars, GoogleContacts, Scope, Setup, Tokens}, imap::{CheckFailed, Imap, ImapAccount}};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, fmt, sync::{Arc, LazyLock, Mutex, MutexGuard, RwLock}};
 use twodb_sdk::{Connector, Error, Id, Result, Secret, Tx, WorkspaceId};
@@ -114,6 +114,8 @@ pub(crate) struct Live {
     pub mail: Arc<dyn Mail>,
     /// Old mail, so that it does not hold up the others.
     pub old: Arc<dyn Mail>,
+    calendars: Option<GoogleCalendars>,
+    contacts: Option<GoogleContacts>,
     google: Option<(Access, Arc<Mutex<Tokens>>)>,
 }
 impl fmt::Debug for Live {
@@ -147,15 +149,21 @@ pub(crate) async fn live(cx: &Cx, id: Id<AccountRow>) -> Result<Live, ProviderEr
     let live = match (keys.way, setup) {
         (Way::Google { tokens, .. }, Some((setup, _))) => {
             let access = Access::new(cx.http(), setup, tokens.clone());
-            Live { version, mail: p.gmail(access.clone()), old: p.gmail(access.clone()), google: Some((access, Arc::new(Mutex::new(tokens)))) }
+            Live { version, mail: p.gmail(access.clone()), old: p.gmail(access.clone()), calendars: Some(GoogleCalendars::new(access.clone())), contacts: Some(GoogleContacts::new(access.clone())), google: Some((access, Arc::new(Mutex::new(tokens)))) }
         }
-        (Way::Imap(a), _) => Live { version, mail: p.imap(cx.connect(), a.clone()), old: p.imap(cx.connect(), a), google: None },
+        (Way::Imap(a), _) => Live { version, mail: p.imap(cx.connect(), a.clone()), old: p.imap(cx.connect(), a), calendars: None, contacts: None, google: None },
         (Way::Google { .. }, None) => return Err(ProviderError::SignIn),
     };
     all.insert(place, live.clone());
     Ok(live)
 }
 impl Live {
+    pub fn calendars(&self) -> Result<&GoogleCalendars, ProviderError> {
+        self.calendars.as_ref().ok_or(ProviderError::NotAllowed)
+    }
+    pub fn contacts(&self) -> Result<&GoogleContacts, ProviderError> {
+        self.contacts.as_ref().ok_or(ProviderError::NotAllowed)
+    }
     /// Saves the tokens if Google gave new ones. Not if the user has signed in again or removed the account meanwhile.
     pub async fn save_tokens(&self, cx: &Cx, id: Id<AccountRow>) -> Result<()> {
         let Some((access, last)) = &self.google else { return Ok(()) };

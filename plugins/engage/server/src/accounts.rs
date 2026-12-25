@@ -1,5 +1,5 @@
 //! Accounts: signing in, settings, removing. And what the menus need.
-use crate::{Cx, DAY, Engage, MINUTE, calendar, contacts, error, failed, invalid, is_address, my_account, not_found, now, ours, plain, providers::{self, GoogleKeys, Keys, Way, google_keys, google_setup, own_google_keys, place, read_keys}, sms, tables::CursorRow, threads, told};
+use crate::{Cx, DAY, Engage, MINUTE, calendar, contacts, error, failed, fetch::NEEDS_PERMISSION, google_calendar, google_contacts, invalid, is_address, my_account, needs_permission, not_found, now, ours, plain, providers::{self, GoogleKeys, Keys, Way, google_keys, google_setup, own_google_keys, place, read_keys}, sms, tables::CursorRow, threads, told};
 use engage_api::{Security, *};
 use engage_core::provider::{ProviderError, google::{Scope, Started}, imap::{self, CheckFailed, ImapAccount, Server}};
 use serde::{Deserialize, Serialize};
@@ -76,7 +76,7 @@ fn waiting_place(state: &str) -> String {
 fn in_time(began: i64, now: i64) -> bool {
     now - began < SIGN_IN
 }
-fn one_space(cx: &Cx) -> Result<SpaceId> {
+pub fn one_space(cx: &Cx) -> Result<SpaceId> {
     cx.scope().spaces.first().copied().ok_or_else(|| error("scope.space_required", "Select a space first."))
 }
 
@@ -91,8 +91,8 @@ async fn begin(cx: Cx, r: BeginAccount) -> Result<Begun> {
         None => None,
     };
     let mut scopes = vec![Scope::Mail];
-    scopes.extend(old.as_ref().is_none_or(|a| a.calendars).then_some(Scope::Calendars));
-    scopes.extend(old.as_ref().is_some_and(|a| a.contacts).then_some(Scope::Contacts));
+    scopes.extend(r.calendars.unwrap_or(old.as_ref().is_none_or(|a| a.calendars)).then_some(Scope::Calendars));
+    scopes.extend(r.contacts.unwrap_or(old.as_ref().is_some_and(|a| a.contacts)).then_some(Scope::Contacts));
     let started = setup.start(&scopes, old.as_ref().map(|a| &*a.address)).map_err(told)?;
     let (place, url) = (waiting_place(&started.state), started.url.clone());
     let id = place.clone();
@@ -127,8 +127,12 @@ async fn finish(cx: Cx, r: FinishAccount) -> Result<AccountRow> {
     let w = found.filter(|w| in_time(w.at, now())).ok_or_else(|| error("engage.sign_in_expired", "This sign-in took too long, or somebody else began it. Start again."))?;
     let (setup, _) = google_setup(&cx).await?;
     let grant = setup.finish(&cx.http(), &w.started, &r.state, &r.code).await.map_err(told)?;
-    let has = |s| grant.scopes.contains(&s);
-    let (calendars, contacts) = (has(Scope::Calendars), has(Scope::Contacts));
+    let part = |s| match (w.started.scopes.contains(&s), grant.scopes.contains(&s)) {
+        (false, _) => Part::Off,
+        (true, true) => Part::On,
+        (true, false) => Part::Refused,
+    };
+    let (calendars, contacts) = (part(Scope::Calendars), part(Scope::Contacts));
     let until = grant.tokens.ends.unwrap_or(now() + 7 * DAY);
     let new = New { provider: "gmail", address: grant.address.clone(), name: grant.address.clone(), access_until: Some(until), google: Some((calendars, contacts)) };
     connect(&cx, w.account, w.space, new, Way::Google { tokens: grant.tokens, scopes: grant.scopes }).await
@@ -224,8 +228,23 @@ struct New {
     address: String,
     name: String,
     access_until: Option<i64>,
-    /// Whether calendars and contacts were allowed.
-    google: Option<(bool, bool)>,
+    /// Calendars and contacts.
+    google: Option<(Part, Part)>,
+}
+#[derive(Clone, Copy)]
+enum Part {
+    /// It was not asked for.
+    Off,
+    On,
+    /// The user did not tick its box.
+    Refused,
+}
+impl Part {
+    fn set(self, on: &mut bool, problem: &mut Option<String>) {
+        // An account that has it already goes on with what is here, and says what is missing.
+        *problem = (*on && matches!(self, Part::Refused)).then(|| NEEDS_PERMISSION.into());
+        *on = matches!(self, Part::On) || (*on && matches!(self, Part::Refused));
+    }
 }
 /// Saves how to sign in, for a new account, for the one with this id, or for the one that has this address already.
 async fn connect(cx: &Cx, account: Option<Id<AccountRow>>, space: SpaceId, new: New, way: Way) -> Result<AccountRow> {
@@ -253,7 +272,7 @@ async fn connect(cx: &Cx, account: Option<Id<AccountRow>>, space: SpaceId, new: 
                     let color = COLORS.iter().find(|c| !used(c)).unwrap_or(&COLORS[all.len() % COLORS.len()]);
                     let a = AccountRow {
                         id: Id::new(), owner_id: user, provider: new.provider.into(), address: new.address, name: new.name, color: (*color).into(), signature: String::new(),
-                        calendars: false, contacts: false, notify: "all".into(), state: "connecting".into(), problem: None, access_until: None, imported: 0, to_import: 0,
+                        calendars: false, contacts: false, notify: "all".into(), state: "connecting".into(), problem: None, calendars_problem: None, contacts_problem: None, access_until: None, imported: 0, to_import: 0,
                         created_at: now(),
                     };
                     tx.insert_in(&a, &[space])?;
@@ -265,12 +284,15 @@ async fn connect(cx: &Cx, account: Option<Id<AccountRow>>, space: SpaceId, new: 
                 tx.edit(&(id, c.what), |c: &mut CursorRow| (c.failures, c.next_at) = (0, 0))?;
             }
             let state = crate::fetch::usual_state(tx, id)?;
+            let before: AccountRow = tx.get(&id)?.ok_or_else(not_found)?;
             let row = tx.edit(&id, |a: &mut AccountRow| {
                 (a.state, a.problem, a.access_until) = (state, None, new.access_until);
                 if let Some((calendars, contacts)) = new.google {
-                    (a.calendars, a.contacts) = (calendars, contacts);
+                    calendars.set(&mut a.calendars, &mut a.calendars_problem);
+                    contacts.set(&mut a.contacts, &mut a.contacts_problem);
                 }
             })?;
+            follow(tx, &before, &row)?;
             tx.enqueue(crate::fetch::job(id))?;
             Ok(row)
         })
@@ -292,6 +314,48 @@ async fn save(cx: Cx, r: SaveAccount) -> Result<AccountRow> {
     cx.db().edit(r.id, change).await.map_err(ours)
 }
 
+/// Whether this part of an account can be switched on.
+pub fn may(tx: &Tx<Engage>, a: &AccountRow, scope: Scope) -> Result<()> {
+    match read_keys(tx, a.id)?.map(|k| k.way) {
+        Some(Way::Google { scopes, .. }) if scopes.contains(&scope) => Ok(()),
+        Some(Way::Google { .. }) => Err(needs_permission()),
+        _ if a.provider == "gmail" => Err(needs_permission()),
+        _ => Err(invalid("Calendars and contacts are there only for Google.")),
+    }
+}
+/// With all rows, after a change by the user.
+pub fn changed(tx: &Tx<Engage>, c: &Change<AccountRow>) -> Result<()> {
+    match (&c.old, &c.new) {
+        (Some(old), Some(new)) => {
+            if (new.calendars && !old.calendars && new.calendars_problem.is_some()) || (new.contacts && !old.contacts && new.contacts_problem.is_some()) {
+                tx.edit(&new.id, |a: &mut AccountRow| {
+                    a.calendars_problem = a.calendars_problem.take().filter(|_| old.calendars);
+                    a.contacts_problem = a.contacts_problem.take().filter(|_| old.contacts);
+                })?;
+            }
+            follow(tx, old, new)
+        }
+        _ => Ok(()),
+    }
+}
+/// Reads what was switched on, and takes away what was switched off.
+fn follow(tx: &Tx<Engage>, old: &AccountRow, new: &AccountRow) -> Result<()> {
+    if new.calendars && new.calendars_problem.is_none() {
+        tx.enqueue(google_calendar::job(new.id))?;
+    } else if old.calendars && !new.calendars {
+        calendar::remove_all_of(tx, new.id)?;
+    }
+    if new.contacts && new.contacts_problem.is_none() {
+        tx.enqueue(google_contacts::job(new.id))?;
+    } else if old.contacts && !new.contacts {
+        if crate::fetch::cursor(tx, new.id, "contacts")?.is_some() {
+            crate::fetch::change(tx, new.id, "contacts", |c| c.cursor = None)?;
+        }
+        tx.enqueue(crate::upkeep::clear_job("contacts", new.id))?;
+    }
+    Ok(())
+}
+
 async fn refresh(cx: Cx, r: RefreshAccounts) -> Result<()> {
     cx.db()
         .tx(move |tx| {
@@ -303,6 +367,13 @@ async fn refresh(cx: Cx, r: RefreshAccounts) -> Result<()> {
                 let last: Option<CursorRow> = tx.get(&(a.id, "mail".into()))?;
                 if last.is_none_or(|c| (now() - c.checked_at).abs() > 10_000) {
                     tx.enqueue(crate::fetch::job(a.id))?;
+                }
+                let long_ago = |what: &str| Ok::<_, Error>(crate::fetch::cursor(tx, a.id, what)?.is_none_or(|c| (now() - c.checked_at).abs() > 10_000));
+                if a.calendars && a.calendars_problem.as_deref() != Some(NEEDS_PERMISSION) && long_ago("calendars")? {
+                    tx.enqueue(google_calendar::job(a.id))?;
+                }
+                if a.contacts && a.contacts_problem.as_deref() != Some(NEEDS_PERMISSION) && long_ago("contacts")? {
+                    tx.enqueue(google_contacts::job(a.id))?;
                 }
             }
             Ok(())

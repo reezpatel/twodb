@@ -14,7 +14,7 @@ export interface Methods {
   "engage.account.add_imap": { params: AddImap; result: AccountRow; error: never };
   /** How it was signed in, to fill in the form when the password has changed. Not with an API key. */
   "engage.account.servers": { params: GetServers; result: ImapServers; error: never };
-  /** Empty fields stay as they are. */
+  /** Empty fields stay as they are. `engage.needs_permission` if calendars or contacts were not allowed at Google yet: then begin to sign in again with them. */
   "engage.account.save": { params: SaveAccount; result: AccountRow; error: never };
   /** Looks for new mail now, also in calendars and contacts. For the refresh button. Asking again within 10 seconds does nothing. */
   "engage.account.refresh": { params: RefreshAccounts; result: null; error: never };
@@ -76,9 +76,11 @@ export interface Methods {
   /** Up to 400 days. Events that repeat are there once for each time. */
   "engage.event.list": { params: ListEvents; result: Occurrence[]; error: never };
   "engage.event.get": { params: GetEvent; result: EventRow; error: never };
+  /** What the user wants to be reminded of since `after`, up to one day ago. For apps that are open. */
+  "engage.event.reminders": { params: ListReminders; result: Reminder[]; error: never };
   "engage.event.save": { params: SaveEvent; result: EventRow; error: never };
   "engage.event.delete": { params: DeleteEvent; result: null; error: never };
-  /** Answers an invitation and tells the organizer. */
+  /** Answers an invitation and tells the organizer. Google does not take a note. */
   "engage.event.answer": { params: AnswerInvite; result: null; error: never };
   "engage.contact.list": { params: ListContacts; result: ContactPage; error: never };
   "engage.contact.get": { params: GetContact; result: Contact; error: never };
@@ -136,8 +138,11 @@ export type AccountRow = {
   access_until: number | null;
   address: string;
   calendars: boolean;
+  /** Server: why calendars or contacts are not kept the same: `needs_permission` if the user has not allowed it at the provider, or a text for the user. Mail goes on working. */
+  calendars_problem: string | null;
   color: string;
   contacts: boolean;
+  contacts_problem: string | null;
   created_at: number;
   id: Id<"AccountRow">;
   /** Server: how many old mails are here, of how many. */
@@ -182,7 +187,7 @@ export type AddImap = {
 
 export type Answer = "Waiting" | "Yes" | "No" | "Maybe";
 
-/** Answers an invitation and tells the organizer. */
+/** Answers an invitation and tells the organizer. Google does not take a note. */
 export type AnswerInvite = {
   answer: Answer;
   id: Id<"EventRow">;
@@ -212,6 +217,9 @@ export type AttachmentRow = {
 export type BeginAccount = {
   /** To sign in again. */
   account?: Id<"AccountRow"> | null;
+  /** Also asks for these. Otherwise for what the account has now; a new one asks for its calendars. */
+  calendars?: boolean | null;
+  contacts?: boolean | null;
   /** So the browser returns to the app that asked. */
   from_app: boolean;
   provider: string;
@@ -505,6 +513,7 @@ export type EventRow = {
   edited_at: number;
   ends_at: number;
   guests: Guest[];
+  /** Of a changed occurrence: `EventRow::occurrence_id`. */
   id: Id<"EventRow">;
   instead_of: number | null;
   link: string | null;
@@ -515,7 +524,7 @@ export type EventRow = {
   reminders: number[] | null;
   /** RRULE, e.g. `FREQ=WEEKLY;BYDAY=MO` */
   repeats: string | null;
-  /** One changed occurrence: the event it belongs to, and when it should have started. */
+  /** One changed occurrence: the event it belongs to, and when it should have started. If its state is `cancelled`, this day is left out, as in `skipped`. */
   series_id: Id<"EventRow"> | null;
   /** Starts of the days that are left out. */
   skipped: number[];
@@ -537,6 +546,7 @@ export type EventRowInput = {
   edited_at: number;
   ends_at: number;
   guests: Guest[];
+  /** Of a changed occurrence: `EventRow::occurrence_id`. */
   id: Id<"EventRow">;
   instead_of?: number | null;
   link?: string | null;
@@ -547,7 +557,7 @@ export type EventRowInput = {
   reminders: number[] | null;
   /** RRULE, e.g. `FREQ=WEEKLY;BYDAY=MO` */
   repeats?: string | null;
-  /** One changed occurrence: the event it belongs to, and when it should have started. */
+  /** One changed occurrence: the event it belongs to, and when it should have started. If its state is `cancelled`, this day is left out, as in `skipped`. */
   series_id?: Id<"EventRow"> | null;
   /** Starts of the days that are left out. */
   skipped: number[];
@@ -689,6 +699,11 @@ export type ListEvents = {
   calendars: Id<"CalendarRow">[];
   from: number;
   until: number;
+};
+
+/** What the user wants to be reminded of since `after`, up to one day ago. For apps that are open. */
+export type ListReminders = {
+  after: number;
 };
 
 export type ListRules = Record<string, never>;
@@ -860,6 +875,13 @@ export type RefreshAccounts = {
   account?: Id<"AccountRow"> | null;
 };
 
+export type Reminder = {
+  /** When to remind */
+  at: number;
+  event: EventRow;
+  starts_at: number;
+};
+
 /** Deletes its mail, calendars and contacts here. Nothing changes at the provider. */
 export type RemoveAccount = {
   id: Id<"AccountRow">;
@@ -894,7 +916,7 @@ export type RunRule = {
   id: Id<"RuleRow">;
 };
 
-/** Empty fields stay as they are. */
+/** Empty fields stay as they are. `engage.needs_permission` if calendars or contacts were not allowed at Google yet: then begin to sign in again with them. */
 export type SaveAccount = {
   calendars?: boolean | null;
   color?: string | null;
@@ -1069,9 +1091,10 @@ export type SmsRow = {
   code: string | null;
   /** in, out */
   direction: string;
-  /** `Id::derived` from line, number, time and text, so importing twice does nothing. */
+  /** Of one that the phone has: `SmsRow::id_of`, so importing twice does nothing. */
   id: Id<"SmsRow">;
   line_id: Id<"SmsLineRow">;
+  /** Who wrote it, or who gets it. If it goes to several, all of them with commas. */
   number: string;
   owner_id: Id<"User">;
   problem: string | null;
@@ -1081,17 +1104,20 @@ export type SmsRow = {
 };
 
 export type SmsThreadPage = {
+  /** Only for `codes`: the newest one of each conversation */
+  codes: SmsRow[];
   next: string | null;
   threads: SmsThreadRow[];
 };
 
 export type SmsThreadRow = {
-  /** `Id::derived` from line and numbers, so phone and server make the same one. */
+  /** `SmsThreadRow::id_of`, so phone and server make the same one. */
   id: Id<"SmsThreadRow">;
   last_at: number;
   last_in_at: number;
   line_id: Id<"SmsLineRow">;
   muted: boolean;
+  /** In the form for comparing, such as +919876543210, and in order. */
   numbers: string[];
   owner_id: Id<"User">;
   /** inbox, archive, spam, trash */
@@ -1191,6 +1217,7 @@ export type ViewCalendar = {
   view: CalendarMemberRowInput;
 };
 
+/** `starts_at` is when it should start in its series. */
 export type Which = ("All" | {
   OnlyThis: {
     starts_at: number;

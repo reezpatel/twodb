@@ -7,6 +7,7 @@ import type { Occurrence } from "../api/engage.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useRead } from "../parts/data.ts";
 import { useGo } from "../parts/nav.ts";
+import { PartWarnings } from "../settings/connect.tsx";
 import { daysOf, idOf, isView, lookOf, myCalendars, place, type View } from "./data.ts";
 import { DeleteEvent, EditEvent, EventDetails, nextHour, type NewEvent } from "./EventDialog.tsx";
 
@@ -120,6 +121,7 @@ export function CalendarPage() {
           <Plus /> Event
         </Button>
       </Toolbar>
+      <PartWarnings accounts={start.accounts} part="calendars" />
       <Loaded of={events}>{grid}</Loaded>
       {open?.kind === "see" ? <EventDetails of={events.data?.find((o) => idOf(o) === idOf(open.of)) ?? open.of} onEdit={() => setOpen({ kind: "edit", of: open.of })} onDelete={() => setOpen({ kind: "delete", of: open.of })} onClose={() => setOpen(undefined)} /> : null}
       {open?.kind === "edit" ? <EditEvent of={open.of} onClose={() => setOpen(undefined)} /> : null}

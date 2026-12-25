@@ -65,3 +65,9 @@ pub fn plain_number(number: &str, country: &str) -> String {
     }
     if text.starts_with('+') { format!("+{digits}") } else { digits }
 }
+
+/// Where a number with `+` is from, such as `IN`.
+pub fn country_of(number: &str) -> Option<String> {
+    let n = phonenumber::parse(None, super::line(number, 60)).ok()?;
+    n.country().id().map(|c| c.as_ref().to_string())
+}

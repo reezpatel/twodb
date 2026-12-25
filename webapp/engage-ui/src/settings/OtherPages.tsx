@@ -1,10 +1,11 @@
 import { Loaded, localZone, messageOf, newId } from "@twodb/app-kit";
 import { Alert, Button, ColorDot, ColorPicker, CopyField, Disclosure, Field, FormDialog, IconButton, Input, PageHeader, Row, Rows, Section, Select, Stack, Text } from "@twodb/blocks";
 import { Pencil } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { GoogleSetup, PreferenceRow, SmsLineRow } from "../api/engage.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useAction, useQuickAction, useRead } from "../parts/data.ts";
+import { Toggle } from "./AccountsPage.tsx";
 
 const NOTIFY = [{ value: "all", label: "All mail" }, { value: "important", label: "People you wrote to" }, { value: "none", label: "None" }];
 
@@ -13,17 +14,33 @@ export function NotificationsPage() {
   const save = useQuickAction(({ id, notify }: { id: string; notify: string }) => host.call("engage.account.save", { id, notify, name: null, color: null, signature: null, calendars: null, contacts: null }), ["settings"]);
   return (
     <>
-      <PageHeader title="Notifications" description="What the apps on your Mac and phone tell you about. This website sends none." />
-      {start.accounts.length ? (
-        <Rows>
-          {start.accounts.map((a) => (
-            <Row key={a.id} media={<ColorDot color={a.color} />} title={a.name} description={a.address} actions={<Select span="lg" aria-label={`Notifications for ${a.address}`} value={a.notify} onValueChange={(notify) => save.run({ id: a.id, notify })} options={NOTIFY} />} />
-          ))}
-        </Rows>
-      ) : (
-        <Text variant="muted">No accounts yet.</Text>
-      )}
+      <PageHeader title="Notifications" />
+      <EventReminders />
+      <Section title="New mail" description="What the apps on your Mac and phone tell you about. This website tells you of events only.">
+        {start.accounts.length ? (
+          <Rows>
+            {start.accounts.map((a) => (
+              <Row key={a.id} media={<ColorDot color={a.color} />} title={a.name} description={a.address} actions={<Select span="lg" aria-label={`Notifications for ${a.address}`} value={a.notify} onValueChange={(notify) => save.run({ id: a.id, notify })} options={NOTIFY} />} />
+            ))}
+          </Rows>
+        ) : (
+          <Text variant="muted">No accounts yet.</Text>
+        )}
+      </Section>
     </>
+  );
+}
+function EventReminders() {
+  const { host } = useEngage();
+  const [state, setState] = useState<"on" | "off" | "refused">();
+  const { push } = host;
+  useEffect(() => void push?.state().then(setState, () => {}), [push]);
+  const change = useQuickAction(async (on: boolean) => setState(await (on ? push!.ask() : push!.stop())), []);
+  return (
+    <Section title="Events" description="When you are reminded is said in the settings of a calendar, or in the event. An open page of Engage always tells you.">
+      {state === "refused" ? <Alert tone="warning">This browser does not allow notifications of Engage. Change it in the settings of the browser.</Alert> : null}
+      {state === "on" || state === "off" ? <Toggle label="Reminders on this device" hint="Also when Engage is closed." on={state === "on"} onChange={(on) => change.run(on)} /> : null}
+    </Section>
   );
 }
 

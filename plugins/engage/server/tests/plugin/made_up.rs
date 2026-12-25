@@ -1,6 +1,7 @@
 //! Providers that are made up. Each address has a world of its own, so tests do not disturb each other.
+use super::google_things::{self, Things, broken};
 use async_trait::async_trait;
-use axum::{Router, body::Bytes, extract::RawQuery, http::{HeaderMap, StatusCode, Uri}, response::{IntoResponse, Response}};
+use axum::{Router, body::Bytes, extract::RawQuery, http::{HeaderMap, Method, StatusCode, Uri}, response::{IntoResponse, Response}};
 use base64::{Engine, engine::general_purpose::URL_SAFE};
 use engage::Providers;
 use engage_core::provider::{Batch, Mail, Outgoing, Place, ProviderError, Raw, Result, Sent, google::Service, imap::{CheckFailed, ImapAccount, Imap}};
@@ -57,6 +58,15 @@ pub struct World {
     pub refresh_ended: u32,
     /// Google needs a moment to tell what is new.
     pub slow: bool,
+    /// The same for calls that contain this: it does what was asked, but the answer takes a while.
+    pub slow_answer: Option<&'static str>,
+    pub calendar: Things,
+    pub people: Things,
+    /// What Google says to a request that contains this, and how often: method and path, status (0 breaks the connection), reason.
+    pub says: Vec<(&'static str, u16, &'static str, u32)>,
+    /// A calendar behind `/ics/<address>`, or a status instead.
+    pub ics: String,
+    pub ics_says: Option<u16>,
 }
 static WORLDS: LazyLock<Mutex<HashMap<String, Arc<Mutex<World>>>>> = LazyLock::new(Mutex::default);
 fn of(address: &str) -> Arc<Mutex<World>> {
@@ -205,7 +215,15 @@ fn no(status: u16, reason: &str) -> Response {
     let v = json!({ "error": { "code": status, "message": reason, "errors": [{ "reason": reason }] } });
     (StatusCode::from_u16(status).unwrap(), v.to_string()).into_response()
 }
-async fn google(uri: Uri, RawQuery(q): RawQuery, h: HeaderMap, body: Bytes) -> Response {
+async fn google(method: Method, uri: Uri, q: RawQuery, h: HeaderMap, body: Bytes) -> Response {
+    let (asked, who) = (format!("{method} {}", uri.path()), h.get("authorization").and_then(|v| v.to_str().ok()?.split(':').nth(1)).map(String::from));
+    let answer = answer(method, uri, q, h, body).await;
+    if who.is_some_and(|w| world(&w, |w| w.slow_answer.is_some_and(|s| asked.contains(s)))) {
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    }
+    answer
+}
+async fn answer(method: Method, uri: Uri, RawQuery(q): RawQuery, h: HeaderMap, body: Bytes) -> Response {
     let (path, q) = (uri.path(), parts(&q.unwrap_or_default()));
     let ok = |v: Value| v.to_string().into_response();
     // Pictures and mailing lists on the internet.
@@ -214,6 +232,18 @@ async fn google(uri: Uri, RawQuery(q): RawQuery, h: HeaderMap, body: Bytes) -> R
         "/page" => return "<svg></svg>".into_response(),
         "/moved" => return (StatusCode::FOUND, [("location", "/picture.png")]).into_response(),
         "/inside" => return (StatusCode::FOUND, [("location", "http://10.0.0.1/x")]).into_response(),
+        p if p.starts_with("/ics/") => {
+            return world(&p[5..], |w| {
+                w.calls.push(p.into());
+                let etag = format!("\"{:x}\"", <sha2::Sha256 as sha2::Digest>::digest(&w.ics));
+                match w.ics_says {
+                    Some(0) => broken(),
+                    Some(s) => StatusCode::from_u16(s).unwrap().into_response(),
+                    None if h.get("if-none-match").is_some_and(|e| *e == *etag) => StatusCode::NOT_MODIFIED.into_response(),
+                    None => ([("etag", etag), ("content-type", "text/calendar".into())], w.ics.clone()).into_response(),
+                }
+            });
+        }
         "/leave" => return (if body == "List-Unsubscribe=One-Click" { StatusCode::OK } else { StatusCode::BAD_REQUEST }).into_response(),
         _ => {}
     }
@@ -245,6 +275,23 @@ async fn google(uri: Uri, RawQuery(q): RawQuery, h: HeaderMap, body: Bytes) -> R
             return no(401, "authError");
         }
         w.calls.push(path.into());
+        let asked = format!("{method} {path}");
+        if let Some(i) = w.says.iter().position(|s| s.3 > 0 && asked.contains(s.0)) {
+            w.says[i].3 -= 1;
+            return if w.says[i].1 == 0 { broken() } else { no(w.says[i].1, w.says[i].2) };
+        }
+        if path.starts_with("/calendar") || path.starts_with("/people") {
+            let plain = path.replace("%40", "@").replace("%23", "#");
+            w.calls.pop();
+            w.calls.push(format!("{method} {plain}{}", q.get("sendUpdates").map(|s| format!(" {s}")).unwrap_or_default()));
+            let sent: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+            let things = if path.starts_with("/calendar") { &mut w.calendar } else { &mut w.people };
+            (things.address, things.clock) = (address.clone(), Some(now as fn() -> i64));
+            return match plain.strip_prefix("/calendar/").map(|_| &plain[9..]) {
+                Some(rest) => google_things::calendar(things, &method, rest, &q, &h, sent),
+                None => google_things::people(things, &method, &plain[7..], &q, sent),
+            };
+        }
         let label = |p: Place| match p {
             Place::Inbox => vec!["INBOX"],
             Place::Sent => vec!["SENT"],

@@ -64,6 +64,7 @@ let new = mail.new(start.as_deref()).await?;      // and from time to time
 | `Contacts` | `contacts` |
 
 - If the access has ended or was withdrawn, everything answers `SignIn`, without trying again.
+- If only calendars or contacts were not allowed, those answer `NotAllowed`, and mail goes on.
 - A mail that Google cannot give is tried again for 30 minutes (`Service::skip_after`). After that it is left out, with a line in the log, but only if Google gives us other mails. `Access` knows since when, so keep it.
 - Old mail uses at most two thirds of the 6,000 units a minute.
 - Events and contacts: only what is different is written, so Google keeps what we do not know. If the `etag` is another one by now, the error is `Changed`.

@@ -1,5 +1,5 @@
 //! Asks the providers for new and old mail. How far it came is in `cursor`, and moves only when the mails are here.
-use crate::{Cx, Engage, HOUR, MINUTE, accounts::with, failed, now, providers::{self, Live}, receive::{self, How}, tables::{CursorRow, FetchedRow, HeadRow}};
+use crate::{Cx, DAY, Engage, HOUR, MINUTE, accounts::with, failed, google_calendar, google_contacts, now, providers::{self, Live}, receive::{self, How}, tables::{CursorRow, FetchedRow, HeadRow}};
 use engage_api::*;
 use engage_core::provider::{Batch, ProviderError};
 use std::time::Instant;
@@ -30,11 +30,11 @@ fn import_job(account: Id<AccountRow>) -> Planned<Import> {
     Import { account }.once(format!("import/{account}")).low_priority()
 }
 
-fn cursor(tx: &Tx<Engage>, id: Id<AccountRow>, what: &str) -> Result<Option<CursorRow>> {
+pub fn cursor(tx: &Tx<Engage>, id: Id<AccountRow>, what: &str) -> Result<Option<CursorRow>> {
     tx.get(&(id, what.to_string()))
 }
 /// Changes the row, or adds it.
-fn change(tx: &Tx<Engage>, id: Id<AccountRow>, what: &str, f: impl FnOnce(&mut CursorRow)) -> Result<()> {
+pub fn change(tx: &Tx<Engage>, id: Id<AccountRow>, what: &str, f: impl FnOnce(&mut CursorRow)) -> Result<()> {
     match cursor(tx, id, what)? {
         Some(c) => tx.edit(&(id, c.what), f).map(drop),
         None => {
@@ -107,8 +107,49 @@ pub async fn went_wrong(cx: &Cx, id: Id<AccountRow>, what: &'static str, e: Prov
     }
     Ok(())
 }
+/// After calendars or contacts were asked for. Mail goes on, whatever happened to them.
+pub async fn part_done(cx: &Cx, id: Id<AccountRow>, what: &'static str, done: Result<(), ProviderError>) -> Result<()> {
+    if let Err(ProviderError::SignIn) = done {
+        return went_wrong(cx, id, what, ProviderError::SignIn).await;
+    }
+    if let Err(e) = &done {
+        info!(account = %id, what, "the provider said: {}", e.code());
+    }
+    cx.db()
+        .unfiltered("calendars or contacts were asked for")
+        .tx(move |tx| {
+            match &done {
+                Ok(()) => change(tx, id, what, |c| (c.checked_at, c.failures, c.next_at) = (now(), 0, 0))?,
+                Err(e) => note(tx, id, what, e)?,
+            }
+            let tried = cursor(tx, id, what)?.map_or(0, |c| c.failures);
+            let problem = match done {
+                Ok(()) if cursor(tx, id, &refused(what))?.is_some_and(|c| c.checked_at > now() - DAY) => return Ok(()),
+                Ok(()) => None,
+                Err(ProviderError::NotAllowed) => Some(NEEDS_PERMISSION.to_string()),
+                Err(e @ ProviderError::Refused { .. }) => Some(e.to_string()),
+                Err(e @ ProviderError::Connection { .. }) if tried >= PATIENCE => Some(e.to_string()),
+                Err(_) => return Ok(()),
+            };
+            set_problem(tx, id, what, problem)
+        })
+        .await
+}
+/// In `calendars_problem` and `contacts_problem`, if the user has to allow it first.
+pub const NEEDS_PERMISSION: &str = "needs_permission";
+/// Since when the provider does not take a change. The user sees it for a day, or until the next change works.
+pub fn refused(what: impl std::fmt::Display) -> String {
+    format!("refused/{what}")
+}
+pub fn set_problem(tx: &Tx<Engage>, id: Id<AccountRow>, what: &str, problem: Option<String>) -> Result<()> {
+    let of = |a: &AccountRow| if what == "contacts" { a.contacts_problem.clone() } else { a.calendars_problem.clone() };
+    if tx.get(&id)?.is_some_and(|a: AccountRow| of(&a) != problem) {
+        tx.edit(&id, |a: &mut AccountRow| *(if what == "contacts" { &mut a.contacts_problem } else { &mut a.calendars_problem }) = problem)?;
+    }
+    Ok(())
+}
 /// The account, if it can be asked.
-fn usable(tx: &Tx<Engage>, id: Id<AccountRow>) -> Result<Option<AccountRow>> {
+pub fn usable(tx: &Tx<Engage>, id: Id<AccountRow>) -> Result<Option<AccountRow>> {
     let a = tx.get(&id)?.filter(|a: &AccountRow| !["removing", "needs_sign_in"].contains(&&*a.state));
     Ok(match a {
         // Those who left the workspace keep their rows, but nobody asks for their mail any more.
@@ -350,10 +391,30 @@ async fn check(cx: Cx) -> Result<()> {
                     None if waits(cursor(tx, a.id, OLD)?) => tx.enqueue(import_job(a.id))?,
                     _ => {}
                 }
+                other_parts(tx, &a)?;
             }
-            crate::send::check(tx)
+            crate::send::check(tx)?;
+            crate::links::check(tx)
         })
         .await
+}
+
+/// Calendars and contacts, if they were not asked for in the last minutes, or if something waits to be sent.
+fn other_parts(tx: &Tx<Engage>, a: &AccountRow) -> Result<()> {
+    let due = |what: &str, on: bool, problem: &Option<String>, pause: i64| -> Result<bool> {
+        if !on || problem.as_deref() == Some(NEEDS_PERMISSION) {
+            return Ok(false);
+        }
+        let Some(c) = cursor(tx, a.id, what)? else { return Ok(true) };
+        Ok(c.next_at <= now() && (c.checked_at <= now() - pause || crate::outbox::waits(tx, a.id, what)?))
+    };
+    if due("calendars", a.calendars, &a.calendars_problem, 2 * MINUTE - 5_000)? {
+        tx.enqueue(google_calendar::job(a.id))?;
+    }
+    if due("contacts", a.contacts, &a.contacts_problem, 10 * MINUTE - 5_000)? {
+        tx.enqueue(google_contacts::job(a.id))?;
+    }
+    Ok(())
 }
 
 /// Waits at all accounts that can tell when something is new.

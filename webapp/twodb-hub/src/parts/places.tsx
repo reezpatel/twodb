@@ -1,4 +1,4 @@
-import { Bot, Boxes, Building2, ChartColumn, House, KeyRound, Mail, MessageSquare, MessagesSquare, Plug, Repeat, Route as RouteIcon, ScrollText, Settings, SquareKanban, Users } from "lucide-react";
+import { Bot, Boxes, Building2, CalendarDays, ChartColumn, Contact, House, KeyRound, Mail, MessageSquare, MessagesSquare, Plug, Repeat, Route as RouteIcon, ScrollText, Settings, SquareKanban, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -41,11 +41,12 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
   {
     id: "engage",
     label: "Engage",
-    about: "Mail of all your accounts",
+    about: "Mail, calendar and contacts of all your accounts",
     icon: <Mail />,
     pages: [
       { path: "", site: "/engage/mail/inbox", label: "Mail", about: "All your accounts in one inbox", icon: <Mail /> },
-      // Calendar, contacts and SMS follow, once the server can do them.
+      { path: "", site: "/engage/calendar", label: "Calendar", about: "Events here and at Google, and calendars by link", icon: <CalendarDays /> },
+      { path: "", site: "/engage/contacts", label: "Contacts", about: "People, here and at Google", icon: <Contact /> },
     ],
   },
   {

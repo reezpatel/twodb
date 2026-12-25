@@ -50,6 +50,24 @@ pub fn reply(event: &Event, me: &Person, answer: Answer, note: Option<&str>, seq
     }
     out + "END:VEVENT\r\nEND:VCALENDAR\r\n"
 }
+/// When an event is, for people: `Mon 5 Jan 2026, 09:00 - 10:00 (Europe/Berlin)`.
+pub fn when(e: &Event) -> String {
+    let tz = if e.all_day { chrono_tz::UTC } else { zone::or_utc(&e.time_zone) };
+    // The end of whole days is the day after.
+    let last = if e.all_day { (e.ends_at - 1).max(e.starts_at) } else { e.ends_at };
+    let (Some(from), Some(to)) = (zone::wall(e.starts_at, tz), zone::wall(last, tz)) else { return String::new() };
+    let (day, time) = ("%a %-d %b %Y", "%H:%M");
+    match (e.all_day, from.date() == to.date()) {
+        (true, true) => from.format(day).to_string(),
+        (true, false) => format!("{} - {}", from.format(day), to.format(day)),
+        (false, true) => format!("{}, {} - {} ({})", from.format(day), from.format(time), to.format(time), zone::plain_name(tz)),
+        (false, false) => format!("{}, {} - {}, {} ({})", from.format(day), from.format(time), to.format(day), to.format(time), zone::plain_name(tz)),
+    }
+}
+/// The day of a time in a time zone, such as `2026-01-05`.
+pub fn day(at: i64, tz: &str) -> String {
+    zone::wall(at, zone::or_utc(tz)).map(|t| t.format("%Y-%m-%d").to_string()).unwrap_or_default()
+}
 impl Method {
     /// For `method=` in the mail as well.
     pub fn as_str(self) -> &'static str {

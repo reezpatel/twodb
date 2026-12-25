@@ -22,7 +22,7 @@ impl GoogleCalendars {
     fn url(&self, calendar: &str, more: &str) -> String {
         format!("{}/calendars/{}/events{more}", self.access.service().calendar, escaped(calendar))
     }
-    async fn get(&self, calendar: &str, id: &str) -> std::result::Result<Value, Wrong> {
+    async fn read(&self, calendar: &str, id: &str) -> std::result::Result<Value, Wrong> {
         self.access.ask(Call::get(self.url(calendar, &format!("/{}", escaped(id))))).await
     }
 
@@ -51,7 +51,7 @@ impl GoogleCalendars {
         }
         // This is how Google makes their ids.
         let id = format!("{series}_{}", when.replace(['-', ':'], ""));
-        match self.get(calendar, &id).await {
+        match self.read(calendar, &id).await {
             Ok(v) if is_it(&v) => Ok(v),
             Ok(_) | Err(Wrong::Status { .. }) => Err(ProviderError::Refused { why: "This event does not take place on that day any more.".into() }),
             Err(w) => Err(w.into()),
@@ -60,6 +60,9 @@ impl GoogleCalendars {
 }
 fn tells(tell: bool) -> &'static str {
     if tell { "all" } else { "none" }
+}
+fn id_for(uid: &str) -> String {
+    Sha256::digest(uid).iter().take(16).map(|b| format!("{b:02x}")).collect()
 }
 fn odd() -> ProviderError {
     ProviderError::Connection { why: "Google sent an event that cannot be read".into() }
@@ -107,15 +110,27 @@ impl Calendars for GoogleCalendars {
         Ok(Changes { items, cursor, more })
     }
 
+    async fn get(&self, calendar: &str, id: &str) -> Result<Option<Remote<Event>>> {
+        match self.read(calendar, id).await {
+            // A day that is left out is still something.
+            Ok(v) if v["status"] == "cancelled" && v["recurringEventId"].is_null() => Ok(None),
+            Ok(v) => remote(&v, "UTC").map(Some).ok_or_else(odd),
+            Err(w) if w.is(404) || w.is(410) => Ok(None),
+            Err(w) => Err(w.into()),
+        }
+    }
+    fn new_id(&self, uid: &str) -> Option<String> {
+        Some(id_for(uid))
+    }
     async fn insert(&self, calendar: &str, event: &Event, tell: bool) -> Result<Remote<Event>> {
         if let Some(series) = &event.series {
             let start = event.instead_of.ok_or_else(|| ProviderError::Refused { why: "It is not known which day this is about.".into() })?;
-            let all_day = time(&self.get(calendar, series).await?["start"]).is_some_and(|t| t.1);
+            let all_day = time(&self.read(calendar, series).await?["start"]).is_some_and(|t| t.1);
             let now = self.occurrence(calendar, series, start, all_day).await?;
             return self.patch(calendar, &now, None, event, tell).await;
         }
         // The same id each time, so that trying again does not make a second one.
-        let id: String = Sha256::digest(&event.uid).iter().take(16).map(|b| format!("{b:02x}")).collect();
+        let id = id_for(&event.uid);
         let mut body = changes(&Value::Null, event);
         body.retain(|_, v| !v.is_null());
         body.insert("id".into(), id.as_str().into());
@@ -123,7 +138,7 @@ impl Calendars for GoogleCalendars {
             Ok(v) => remote(&v, &event.time_zone).ok_or_else(odd),
             // It is there already, or was deleted: then it comes back.
             Err(w) if w.is(409) => {
-                let now = self.get(calendar, &id).await?;
+                let now = self.read(calendar, &id).await?;
                 self.patch(calendar, &now, None, event, tell).await
             }
             Err(w) => Err(w.into()),
@@ -131,7 +146,7 @@ impl Calendars for GoogleCalendars {
     }
 
     async fn change(&self, calendar: &str, id: &str, etag: Option<&str>, event: &Event, tell: bool) -> Result<Remote<Event>> {
-        let now = self.get(calendar, id).await?;
+        let now = self.read(calendar, id).await?;
         self.patch(calendar, &now, etag, event, tell).await
     }
 

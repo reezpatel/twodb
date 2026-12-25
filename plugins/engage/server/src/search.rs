@@ -1,5 +1,5 @@
-//! Search over mail. Contacts, events and SMS come with step 2.
-use crate::{Cx, Engage, calendar, contacts, ours, read_token, receive::is_bin, sms, threads::{self, Wanted}, token};
+//! Search over mail, and what `calendar`, `contacts` and `sms` find.
+use crate::{Cx, Engage, contacts, events, ours, read_token, receive::is_bin, sms, threads::{self, Wanted}, token};
 use engage_api::*;
 use engage_core::mail::{Query as Asked, search_words};
 use std::{collections::{BTreeSet, HashMap}, time::Instant};
@@ -21,7 +21,7 @@ pub async fn search(cx: Cx, r: Search) -> Result<Found> {
             let all = |yes| yes && !again;
             Ok::<_, Error>((
                 zone,
-                if all(events) { calendar::search(tx, &text, count)? } else { vec![] },
+                if all(events) { events::search(tx, &text, count)? } else { vec![] },
                 if all(contacts) { contacts::search(tx, &text, count)? } else { vec![] },
                 if all(sms) { sms::search(tx, &text, count)? } else { vec![] },
             ))

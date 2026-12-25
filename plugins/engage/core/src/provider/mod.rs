@@ -14,6 +14,8 @@ pub type Result<T, E = ProviderError> = std::result::Result<T, E>;
 pub enum ProviderError {
     /// The user has to sign in again.
     SignIn,
+    /// The user has not allowed this part, e.g. calendars. The rest works.
+    NotAllowed,
     Later { seconds: u64 },
     /// The provider forgot what the cursor means. Compare all ids.
     CursorGone,
@@ -28,6 +30,7 @@ impl ProviderError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::SignIn => "sign_in",
+            Self::NotAllowed => "not_allowed",
             Self::Later { .. } => "later",
             Self::CursorGone => "cursor_gone",
             Self::Changed => "changed",
@@ -40,6 +43,7 @@ impl fmt::Display for ProviderError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Self::SignIn => write!(f, "Sign in to this account again."),
+            Self::NotAllowed => write!(f, "The access to this was not allowed."),
             Self::Later { seconds } => write!(f, "The provider asks to wait {seconds} seconds."),
             Self::CursorGone => write!(f, "The provider forgot where we were."),
             Self::Changed => write!(f, "This was changed at the provider meanwhile."),
@@ -209,6 +213,10 @@ pub enum Answer {
 pub trait Calendars: Send + Sync {
     async fn calendars(&self) -> Result<Vec<Calendar>>;
     async fn changes(&self, calendar: &str, cursor: Option<&str>) -> Result<Changes<Remote<Event>>>;
+    /// One event as it is now. `None` if it is gone.
+    async fn get(&self, calendar: &str, id: &str) -> Result<Option<Remote<Event>>>;
+    /// The id a new event with this `uid` gets, if that is known before. So it is found again if the answer gets lost.
+    fn new_id(&self, uid: &str) -> Option<String>;
     /// Doing it twice with the same `uid` makes only one event. With `series`, it changes one occurrence.
     async fn insert(&self, calendar: &str, event: &Event, tell: bool) -> Result<Remote<Event>>;
     /// `etag` is that of the event as we know it. `Changed` if it is another one by now.
@@ -259,6 +267,8 @@ pub struct Group {
 pub trait Contacts: Send + Sync {
     async fn groups(&self) -> Result<Vec<Group>>;
     async fn changes(&self, cursor: Option<&str>) -> Result<Changes<Remote<Contact>>>;
+    /// One contact as it is now. `None` if it is gone.
+    async fn get(&self, id: &str) -> Result<Option<Remote<Contact>>>;
     /// After `Connection` it may be there nevertheless. `changes` tells.
     async fn insert(&self, contact: &Contact) -> Result<Remote<Contact>>;
     async fn change(&self, id: &str, etag: Option<&str>, contact: &Contact) -> Result<Remote<Contact>>;

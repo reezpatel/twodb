@@ -130,7 +130,7 @@ Apps are not told when something new happens; they have to ask with `/api/sync`.
 
 ## Tests
 
-They start real servers. Some need more: the TypeScript compiler, and a browser with the websites built. Engage is tested with a made-up plugin (`tests/made_up`); `cord`, `engage_real` and `tacktick` use the real ones and need `RUSTFS`, the path of a file storage. `engage_real` also needs `DOVECOT`, and the calls of `cord` need `LIVEKIT`, the path of a LiveKit server.
+They start real servers. Some need more: the TypeScript compiler, and a browser with the websites built. Engage is tested with a made-up plugin (`tests/made_up`); `cord`, `engage_plan`, `engage_real` and `tacktick` use the real ones and need `RUSTFS`, the path of a file storage. `engage_real` also needs `DOVECOT`, and the calls of `cord` need `LIVEKIT`, the path of a LiveKit server.
 
 ```sh
 TSC=$(which tsc) CHROMIUM=$(which chromium) cargo test -p twodb-server

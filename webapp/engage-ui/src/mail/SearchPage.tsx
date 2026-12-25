@@ -13,12 +13,14 @@ const KINDS = [["mail", "Mail"], ["events", "Events"], ["contacts", "Contacts"],
 const HELP = [["from:asha", "From somebody"], ["to:asha", "To somebody"], ["subject:plan", "In the subject"], ["label:invoices", "With a label"], ["has:file", "With files"], ["before:2026-01-31", "Before a day"], ["after:2026-01-01", "After a day"], ["in:trash", "Also in the trash"]];
 
 export function SearchPage() {
-  const { host, show, zone } = useEngage();
+  const { host, show, start, zone } = useEngage();
+  // Only once a phone has sent its messages here.
+  const kinds = KINDS.filter(([k]) => k !== "sms" || start.lines.length);
   const { search } = useLocation();
   const go = useGo();
   const q = new URLSearchParams(search);
   const asked = q.get("q") ?? "";
-  const kind = KINDS.find((k) => k[0] === q.get("in"))?.[0] ?? "mail";
+  const kind = kinds.find((k) => k[0] === q.get("in"))?.[0] ?? "mail";
   const [text, setText] = useState(asked);
   const settled = useSettled(text.trim(), 300);
   const to = (words: string, k: string, replace = false) => go(`/search?q=${encodeURIComponent(words)}${k === "mail" ? "" : `&in=${k}`}`, { replace });
@@ -52,7 +54,7 @@ export function SearchPage() {
       <Toolbar label="Search" wrap>
         <Input type="search" aria-label="Search" placeholder="Search" size="lg" startIcon={<Search />} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
         <ButtonGroup aria-label="Search in">
-          {KINDS.map(([value, label]) => (
+          {kinds.map(([value, label]) => (
             <Button key={value} size="sm" variant="secondary" active={kind === value} aria-pressed={kind === value} onClick={() => to(text.trim(), value)}>
               {label}
             </Button>

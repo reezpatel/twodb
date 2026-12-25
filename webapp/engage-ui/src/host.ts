@@ -11,4 +11,13 @@ export const AREAS: Area[] = ["mail", "calendar", "contacts", "sms", "settings"]
 export interface Host extends AnyHost<Methods, Area> {
   /** Asks to open `mailto:` links with Engage. Missing if that is not possible, or set by the program itself. */
   handleMailto?(): void;
+  /** Reminders while Engage is closed. Missing if the program around has none. */
+  push?: Push;
+}
+export interface Push {
+  /** `undefined` if it is not possible here, `refused` if the user has forbidden it to the browser. */
+  state(): Promise<"on" | "off" | "refused" | undefined>;
+  /** Asks the user. */
+  ask(): Promise<"on" | "off" | "refused">;
+  stop(): Promise<"off">;
 }

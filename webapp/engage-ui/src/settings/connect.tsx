@@ -19,11 +19,11 @@ export function useFirstSpace() {
   return useState<SpaceId>(useEngage().spaces[0]?.id ?? "");
 }
 
-/** Goes to Google to sign in, for a new account or an old one. */
+/** Goes to Google to sign in, for a new account or an old one. `calendars` and `contacts` ask to allow these too. */
 export function useGoogle() {
   const { host } = useEngage();
-  return useQuickAction(async ({ account, space }: { account?: AccountRow; space?: SpaceId }) => {
-    const begun = await host.call("engage.account.begin", { provider: "gmail", account: account?.id ?? null, from_app: false }, space);
+  return useQuickAction(async ({ account, space, calendars, contacts }: { account?: AccountRow; space?: SpaceId; calendars?: boolean; contacts?: boolean }) => {
+    const begun = await host.call("engage.account.begin", { provider: "gmail", account: account?.id ?? null, from_app: false, calendars: calendars ?? null, contacts: contacts ?? null }, space);
     host.openPage(begun.url, true);
   }, []);
 }
@@ -176,4 +176,23 @@ export function AccountWarnings({ accounts }: { accounts: AccountRow[] }) {
       {again ? <ImapDialog account={again} onClose={() => setAgain(undefined)} /> : null}
     </>
   );
+}
+
+/** Why the calendars or contacts of Google accounts are not kept the same, with the way to allow it. Mail does not need them. */
+export function PartWarnings({ accounts, part }: { accounts: AccountRow[]; part: "calendars" | "contacts" }) {
+  const google = useGoogle();
+  return accounts.map((a) => {
+    const problem = part === "calendars" ? a.calendars_problem : a.contacts_problem;
+    // Without a connection, that is said already.
+    if (!problem || !a[part] || a.state === "needs_sign_in") return null;
+    return problem === "needs_permission" ? (
+      <Alert key={a.id} tone="warning" icon action={{ label: "Allow at Google", onClick: () => google.run({ account: a, [part]: true }) }}>
+        {`Google does not let TwoDB use the ${part} of ${a.address}. What is here stays, but nothing new comes in or goes out.`}
+      </Alert>
+    ) : (
+      <Alert key={a.id} tone="warning" icon>
+        {`The ${part} of ${a.address}: ${problem}`}
+      </Alert>
+    );
+  });
 }

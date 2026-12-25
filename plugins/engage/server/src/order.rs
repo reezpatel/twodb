@@ -1,5 +1,5 @@
 //! Labels, rules, senders, and the settings of a user.
-use crate::{Cx, Engage, MINUTE, invalid, is_address, not_found, ours, plain, receive::{self, Effect, sender_id}};
+use crate::{Cx, Engage, MINUTE, invalid, is_address, not_found, ours, plain, receive::{self, Effect, sender_id}, sms};
 use engage_api::*;
 use engage_core::mail::{self, RuleMail};
 use std::time::Instant;
@@ -150,7 +150,7 @@ async fn suggest(cx: Cx, r: SuggestPeople) -> Result<Vec<Person>> {
             let q = q.filter(SenderRow::NAME.starts_with(&text).or(SenderRow::ADDRESS.starts_with(&text)));
             let known = tx.all(q.order(SenderRow::WRITTEN.desc()).order(SenderRow::LAST_AT.desc()).limit(10))?;
             let mut all = crate::contacts::suggest(tx, &text)?;
-            for s in known {
+            for s in known.into_iter().filter(|s| is_address(&s.address)) {
                 if !all.iter().any(|p| plain(&p.address) == s.address) {
                     all.push(Person { name: s.name, address: s.address });
                 }
@@ -166,15 +166,15 @@ async fn list_senders(cx: Cx, _: ListSenders) -> Result<Vec<SenderRow>> {
 }
 async fn save_sender(cx: Cx, r: SaveSender) -> Result<()> {
     let (user, address) = (cx.user()?, plain(&r.address));
-    if !is_address(&address) {
-        return Err(invalid("This is not a mail address."));
-    }
     let change = move |s: &mut SenderRow| {
         s.show_images = r.show_images.unwrap_or(s.show_images);
         s.blocked = r.blocked.unwrap_or(s.blocked);
     };
     cx.db()
         .tx(move |tx| {
+            if !is_address(&address) && !sms::is_sender(tx, &address)? {
+                return Err(invalid("This is not a mail address."));
+            }
             let id = sender_id(user, &address);
             if tx.get::<SenderRow>(&id)?.is_some() {
                 return tx.edit(&id, change).map(drop);

@@ -260,9 +260,9 @@ await browser(
     await press("Undo");
     await gone("1 mail in the trash");
 
-    // Nothing of it is kept in the browser.
-    const kept = await run(`(async () => ({ local: Object.keys(localStorage).filter((k) => !k.startsWith("engage-")), session: Object.keys(sessionStorage).filter((k) => k !== "twodb-back"), db: (await indexedDB.databases()).map((d) => d.name), caches: await caches.keys(), workers: (await navigator.serviceWorker.getRegistrations()).length, values: Object.entries(localStorage).filter(([k]) => k.startsWith("engage-")).map(([, v]) => v).join(" ") }))()`);
-    same("nothing is kept", [kept.local, kept.session, kept.db, kept.caches, kept.workers], [[], [], [], [], 0]);
+    // Nothing of it is kept in the browser. The worker is only for reminders, and stores nothing.
+    const kept = await run(`(async () => ({ local: Object.keys(localStorage).filter((k) => !k.startsWith("engage-")), session: Object.keys(sessionStorage).filter((k) => k !== "twodb-back"), db: (await indexedDB.databases()).map((d) => d.name), caches: await caches.keys(), workers: (await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname), values: Object.entries(localStorage).filter(([k]) => k.startsWith("engage-")).map(([, v]) => v).join(" ") }))()`);
+    same("nothing is kept", [kept.local, kept.session, kept.db, kept.caches, kept.workers], [[], [], [], [], ["/engage/"]]);
     if (!/^[0-9A-Z ]*$/.test(kept.values)) throw new Error("more than ids is kept: " + kept.values);
   },
   { width: 1440, strict: true },

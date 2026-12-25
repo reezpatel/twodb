@@ -1,12 +1,20 @@
 //! The whole plugin with providers that are made up, and with Dovecot.
 mod accounts;
 mod background;
+mod calendar;
+mod contacts;
 mod dovecot;
+mod google;
+#[path = "../../../core/tests/provider/google_things.rs"]
+mod google_things;
+mod invites;
+mod links;
 mod made_up;
 mod reading;
 mod receiving;
 mod sending;
 mod servers;
+mod sms;
 
 use engage::{Engage, use_providers};
 use engage_api::*;
@@ -131,10 +139,11 @@ impl T {
     async fn pass(&self, ms: i64) {
         let all = [
             ("cursor", "next_at"), ("cursor", "checked_at"), ("send", "next_at"), ("send", "first_at"), ("send", "began_at"), ("draft", "send_at"), ("bin", "since"),
-            ("thread", "snoozed_until"), ("account", "access_until"),
+            ("thread", "snoozed_until"), ("account", "access_until"), ("push", "next_at"), ("source", "next_at"),
         ];
         let sql: Vec<_> = all.iter().map(|(t, c)| format!("UPDATE engage__{t} SET {c} = {c} - {ms} WHERE {c} > 0")).collect();
         self.sql(&sql.join(";")).await;
+        self.sql(&format!("UPDATE engage__sms SET at = at - {ms}; UPDATE _kernel_kv SET value = CAST(CAST(CAST(CAST(value AS TEXT) AS INTEGER) - {ms} AS TEXT) AS BLOB) WHERE key = 'soon'")).await;
         self.k.wait(Duration::from_millis(ms as u64));
     }
     /// Does all work, but stops after so many steps, as if the server had crashed. `false` if it was done before.

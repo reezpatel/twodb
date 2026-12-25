@@ -127,7 +127,7 @@ async fn open(cx: Cx, r: OpenAttachment) -> Result<String> {
 // ---- Pictures from the internet ----
 
 /// What it is, by its first bytes. SVG is not a picture but a page.
-fn picture(b: &[u8]) -> Option<&'static str> {
+pub fn picture(b: &[u8]) -> Option<&'static str> {
     Some(match b {
         [0x89, b'P', b'N', b'G', ..] => "image/png",
         [0xff, 0xd8, 0xff, ..] => "image/jpeg",
@@ -158,7 +158,7 @@ async fn image(cx: Cx, r: LoadImage) -> Result<LoadedImage> {
 fn no_picture(why: &str) -> Error {
     error("engage.cannot_connect", format!("The picture cannot be loaded: {why}."))
 }
-async fn load(cx: &Cx, url: &str) -> Result<Vec<u8>> {
+pub async fn load(cx: &Cx, url: &str) -> Result<Vec<u8>> {
     let mut url = cx.http().check(url)?;
     // The addresses that follow are checked in the same way.
     for _ in 0..5 {

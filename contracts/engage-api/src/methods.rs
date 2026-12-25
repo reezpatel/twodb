@@ -44,6 +44,9 @@ pub struct BeginAccount {
     pub account: Option<Id<AccountRow>>,
     /// So the browser returns to the app that asked.
     pub from_app: bool,
+    /// Also asks for these. Otherwise for what the account has now; a new one asks for its calendars.
+    pub calendars: Option<bool>,
+    pub contacts: Option<bool>,
 }
 impl Returns for BeginAccount { type Output = Begun; type Error = Error; }
 #[data]
@@ -75,7 +78,8 @@ impl Returns for GetServers { type Output = ImapServers; type Error = Error; }
 #[data]
 pub struct ImapServers { pub user: String, pub imap: MailServer, pub smtp: MailServer }
 
-/// Empty fields stay as they are.
+/// Empty fields stay as they are. `engage.needs_permission` if calendars or contacts were not allowed at Google yet:
+/// then begin to sign in again with them.
 #[method("engage.account.save", public, spaces = "none")]
 pub struct SaveAccount {
     pub id: Id<AccountRow>,
@@ -301,6 +305,14 @@ pub struct Occurrence { pub event: EventRow, pub starts_at: i64, pub ends_at: i6
 pub struct GetEvent { pub id: Id<EventRow> }
 impl Returns for GetEvent { type Output = EventRow; type Error = Error; }
 
+/// What the user wants to be reminded of since `after`, up to one day ago. For apps that are open.
+#[method("engage.event.reminders", public, spaces = "none")]
+pub struct ListReminders { pub after: i64 }
+impl Returns for ListReminders { type Output = Vec<Reminder>; type Error = Error; }
+#[data]
+pub struct Reminder { pub event: EventRow, pub starts_at: i64, /** When to remind */ pub at: i64 }
+
+/// `starts_at` is when it should start in its series.
 #[data]
 pub enum Which { All, OnlyThis { starts_at: i64 }, FromHere { starts_at: i64 } }
 #[method("engage.event.save", public, spaces = "none")]
@@ -309,7 +321,7 @@ impl Returns for SaveEvent { type Output = EventRow; type Error = Error; }
 #[method("engage.event.delete", public, spaces = "none")]
 pub struct DeleteEvent { pub id: Id<EventRow>, pub which: Which, pub tell_guests: bool }
 impl Returns for DeleteEvent { type Output = (); type Error = Error; }
-/// Answers an invitation and tells the organizer.
+/// Answers an invitation and tells the organizer. Google does not take a note.
 #[method("engage.event.answer", public, spaces = "none")]
 pub struct AnswerInvite { pub id: Id<EventRow>, pub answer: Answer, pub note: Option<String> }
 impl Returns for AnswerInvite { type Output = (); type Error = Error; }
@@ -345,7 +357,7 @@ impl Returns for DeleteGroup { type Output = (); type Error = Error; }
 pub struct ListSmsThreads { /** inbox, archive, spam, trash, codes */ pub view: String, pub lines: Vec<Id<SmsLineRow>>, pub after: Option<String>, pub count: u32 }
 impl Returns for ListSmsThreads { type Output = SmsThreadPage; type Error = Error; }
 #[data]
-pub struct SmsThreadPage { pub threads: Vec<SmsThreadRow>, pub next: Option<String> }
+pub struct SmsThreadPage { pub threads: Vec<SmsThreadRow>, /** Only for `codes`: the newest one of each conversation */ pub codes: Vec<SmsRow>, pub next: Option<String> }
 #[method("engage.sms.list", public, spaces = "none")]
 pub struct ListSms { pub thread: Id<SmsThreadRow>, pub after: Option<String>, pub count: u32 }
 impl Returns for ListSms { type Output = SmsPage; type Error = Error; }
@@ -399,6 +411,7 @@ pub struct MailReceived { pub message: Id<MessageRow>, pub thread: Id<ThreadRow>
 pub struct MailSent { pub draft: Id<DraftRow>, pub message: Id<MessageRow> }
 #[event("engage.sms_received")]
 pub struct SmsReceived { pub sms: Id<SmsRow> }
+/// Once for each time that somebody wants to be reminded at.
 #[event("engage.event_soon")]
 pub struct EventSoon { pub event: Id<EventRow>, pub starts_at: i64 }
 #[event("engage.account_failed")]
@@ -412,12 +425,19 @@ pub struct Import { pub account: Id<AccountRow> }
 /// `retry = 0`: the job decides itself what is safe to repeat.
 #[job("engage.send", retry = 0, minutes = 10)]
 pub struct Send { pub draft: Id<DraftRow> }
-#[job("engage.push_event")]
-pub struct PushEvent { pub calendar: Id<CalendarRow>, pub event: Id<EventRow> }
-#[job("engage.push_contact")]
-pub struct PushContact { pub account: Id<AccountRow>, pub contact: Id<ContactRow> }
+/// Calendars at the provider: takes over what is new there, then sends what was changed here.
+#[job("engage.calendars", minutes = 10)]
+pub struct SyncCalendars { pub account: Id<AccountRow> }
+#[job("engage.contacts", minutes = 10)]
+pub struct SyncContacts { pub account: Id<AccountRow> }
+/// A calendar that is followed by its link.
+#[job("engage.read_link", minutes = 10)]
+pub struct ReadLink { pub calendar: Id<CalendarRow> }
+/// Tells the browsers of a user about an event that begins soon.
+#[job("engage.remind")]
+pub struct Remind { pub user: UserId, pub event: Id<EventRow>, pub starts_at: i64 }
 #[job("engage.apply_rule", minutes = 10)]
 pub struct ApplyRule { pub rule: Id<RuleRow>, pub after: Option<Id<MessageRow>> }
-/// Deletes the rows of an account, label or calendar in steps.
+/// Deletes the rows of an account, label, calendar or phone line in steps.
 #[job("engage.clear", minutes = 10)]
 pub struct Clear { pub what: String, pub id: String }

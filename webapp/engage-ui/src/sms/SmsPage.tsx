@@ -44,10 +44,9 @@ export function SmsPage() {
     getNextPageParam: (p) => p.next,
   });
   const threads = useMemo(() => list.data?.pages.flatMap((p) => p.threads) ?? [], [list.data]);
+  const codes = useMemo(() => new Map(list.data?.pages.flatMap((p) => p.codes.map((s) => [s.thread_id as string, s] as const))), [list.data]);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
   const to = (thread: string) => go(`/sms${thread ? `/${thread}` : ""}${view === "inbox" ? "" : `?view=${view}`}`);
-  if (!start.lines.length)
-    return <EmptyState size="fill" icon={<MessageSquare />} title="No phone yet" description="Install Engage on your Android phone and make it the SMS app there. Your messages then appear here, and you can send from here through the phone." />;
   return (
     <SplitView
       width="sm"
@@ -64,7 +63,7 @@ export function SmsPage() {
             {() =>
               threads.length ? (
                 <VirtualList label="Messages" count={threads.length} rowHeight={INBOX_ROW_HEIGHT} keyOf={(i) => threads[i]!.id} onNearEnd={() => void (hasNextPage && !isFetchingNextPage && fetchNextPage())}>
-                  {(i) => <Line of={threads[i]!} active={threads[i]!.id === id} code={view === "codes"} onOpen={() => to(threads[i]!.id)} />}
+                  {(i) => <Line of={threads[i]!} active={threads[i]!.id === id} code={view === "codes" ? codes.get(threads[i]!.id) : undefined} onOpen={() => to(threads[i]!.id)} />}
                 </VirtualList>
               ) : (
                 <EmptyState size="fill" icon={<MessageSquare />} title="No messages here" />
@@ -85,18 +84,18 @@ function Names({ numbers, children }: { numbers: string[]; children: (names: str
   return children(numbers.map((n, i) => people[i]?.name || n).join(", ") || "Unknown");
 }
 
-function Line({ of: t, active, code, onOpen }: { of: SmsThreadRow; active: boolean; code: boolean; onOpen: () => void }) {
+function Line({ of: t, active, code, onOpen }: { of: SmsThreadRow; active: boolean; code?: SmsRow; onOpen: () => void }) {
   const { start, show } = useEngage();
   const copy = useCopy();
   const line = start.lines.find((l) => l.id === t.line_id);
-  const found = code ? t.snippet.match(/\b\d{4,8}\b/)?.[0] : undefined;
+  const found = code?.code;
   return (
     <Names numbers={t.numbers}>
       {(names) => (
         <InboxRow
           title={names}
-          snippet={t.snippet}
-          time={show.short(t.last_at)}
+          snippet={code?.body ?? t.snippet}
+          time={show.short(code?.at ?? t.last_at)}
           unread={t.last_in_at > t.seen_at}
           active={active}
           onOpen={onOpen}

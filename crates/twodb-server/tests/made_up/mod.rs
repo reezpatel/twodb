@@ -78,8 +78,10 @@ impl Plugin for Engage {
         r.job(async |_: Cx<Engage>, _: Fetch| Ok::<_, Error>(()));
         r.job(async |_: Cx<Engage>, _: Import| Ok::<_, Error>(()));
         r.job(async |_: Cx<Engage>, _: engage_api::Send| Ok::<_, Error>(()));
-        r.job(async |_: Cx<Engage>, _: PushEvent| Ok::<_, Error>(()));
-        r.job(async |_: Cx<Engage>, _: PushContact| Ok::<_, Error>(()));
+        r.job(async |_: Cx<Engage>, _: SyncCalendars| Ok::<_, Error>(()));
+        r.job(async |_: Cx<Engage>, _: SyncContacts| Ok::<_, Error>(()));
+        r.job(async |_: Cx<Engage>, _: ReadLink| Ok::<_, Error>(()));
+        r.job(async |_: Cx<Engage>, _: Remind| Ok::<_, Error>(()));
         r.job(async |_: Cx<Engage>, _: ApplyRule| Ok::<_, Error>(()));
         r.job(async |_: Cx<Engage>, _: Clear| Ok::<_, Error>(()));
     }
@@ -466,6 +468,7 @@ fn calendar(r: &mut Registrar<Engage>) {
         Ok(all)
     });
     r.method(async |cx: Cx<Engage>, q: GetEvent| open(&cx)?.events.iter().find(|e| e.id == q.id).cloned().ok_or_else(missing));
+    r.method(async |_: Cx<Engage>, _: ListReminders| Ok(vec![]));
     r.method(async |cx: Cx<Engage>, q: SaveEvent| {
         let mut w = open(&cx)?;
         let e = q.event;
@@ -565,7 +568,9 @@ fn sms(r: &mut Registrar<Engage>) {
         all.retain(|t| q.lines.is_empty() || q.lines.contains(&t.line_id));
         all.sort_by_key(|t| -t.last_at);
         let (threads, next) = page(all, |t| t.id, q.after, q.count);
-        Ok(SmsThreadPage { threads, next })
+        let newest = |t: &SmsThreadRow| w.sms.iter().filter(|s| s.thread_id == t.id && s.code.is_some()).max_by_key(|s| s.at).cloned();
+        let codes = if q.view == "codes" { threads.iter().filter_map(newest).collect() } else { vec![] };
+        Ok(SmsThreadPage { threads, codes, next })
     });
     r.method(async |cx: Cx<Engage>, q: ListSms| {
         let mms = open(&cx)?.mms.take();

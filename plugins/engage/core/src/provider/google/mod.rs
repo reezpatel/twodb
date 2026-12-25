@@ -205,7 +205,11 @@ impl Access {
             match status {
                 401 if refused.is_none() => refused = Some(token),
                 401 => return Err(ProviderError::SignIn.into()),
-                403 if ["insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"].contains(&&*reason) => return Err(ProviderError::SignIn.into()),
+                403 if ["insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"].contains(&&*reason) => {
+                    // Without its mail, an account is of no use. Calendars and contacts can be left out.
+                    let more = [&self.service().calendar, &self.service().people].iter().any(|s| call.url.starts_with(&***s));
+                    return Err(if more { ProviderError::NotAllowed } else { ProviderError::SignIn }.into());
+                }
                 _ if status == 429 || (status == 403 && ["rateLimitExceeded", "userRateLimitExceeded", "RATE_LIMIT_EXCEEDED"].contains(&&*reason)) => {
                     tries += 1;
                     if tries >= TRIES || wait.is_some_and(|w| w > 60) {

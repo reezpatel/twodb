@@ -1,13 +1,14 @@
-import { AskDialog, messageOf, newId } from "@twodb/app-kit";
-import { Badge, Button, ColorDot, ColorPicker, Field, FormDialog, IconButton, Input, Meter, PageHeader, RichEditor, Row, Rows, Select, Stack, Switch, Text } from "@twodb/blocks";
+import { AskDialog, codeOf, messageOf, newId } from "@twodb/app-kit";
+import { Alert, Badge, Button, ColorDot, ColorPicker, Field, FormDialog, IconButton, Input, Meter, PageHeader, RichEditor, Row, Rows, Select, Stack, Switch, Text } from "@twodb/blocks";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { AccountRow, IdentityRow } from "../api/engage.ts";
 import { isAddress } from "../lib/people.ts";
 import { useEngage } from "../parts/context.tsx";
 import { useAction, useQuickAction } from "../parts/data.ts";
-import { AccountWarnings, AddAccount } from "./connect.tsx";
+import { AccountWarnings, AddAccount, PartWarnings, useGoogle } from "./connect.tsx";
 
+const missing = (a: AccountRow) => (a.calendars ? "contacts" : a.contacts ? "calendars" : "calendars and contacts");
 const states: Record<string, string> = { connecting: "Connecting", importing: "Reading old mail", needs_sign_in: "Not connected", failed: "Problem", removing: "Being removed" };
 
 export function AccountsPage() {
@@ -16,6 +17,7 @@ export function AccountsPage() {
   const [edit, setEdit] = useState<AccountRow>();
   const [remove, setRemove] = useState<AccountRow>();
   const [identity, setIdentity] = useState<{ account: AccountRow; of?: IdentityRow }>();
+  const google = useGoogle();
   const drop = useQuickAction((i: IdentityRow) => host.call("engage.account.delete_identity", { account: i.account_id, id: i.id }), ["settings"], "The address was removed.");
   return (
     <>
@@ -30,6 +32,8 @@ export function AccountsPage() {
       />
       <Stack gap="lg">
         <AccountWarnings accounts={start.accounts} />
+        <PartWarnings accounts={start.accounts} part="calendars" />
+        <PartWarnings accounts={start.accounts} part="contacts" />
         {start.accounts.length === 0 ? <Text variant="muted">No accounts yet.</Text> : null}
         {start.accounts.map((a) => (
           <Rows key={a.id}>
@@ -80,6 +84,16 @@ export function AccountsPage() {
                 </Button>
               }
             />
+            {a.provider === "gmail" && a.state !== "removing" && !(a.calendars && a.contacts) ? (
+              <Row
+                title={
+                  <Button size="xs" variant="quiet" aria-label={`Also use ${missing(a)} of ${a.address}`} disabled={google.busy} onClick={() => google.run({ account: a, calendars: true, contacts: true })}>
+                    <Plus /> Also use its {missing(a)}
+                  </Button>
+                }
+                description="Google asks you to allow it. They are then kept the same here and there."
+              />
+            ) : null}
           </Rows>
         ))}
       </Stack>
@@ -102,9 +116,11 @@ function EditAccount({ of: a, onClose }: { of: AccountRow; onClose: () => void }
   const [signature, setSignature] = useState(a.signature);
   const [calendars, setCalendars] = useState(a.calendars);
   const [contacts, setContacts] = useState(a.contacts);
+  const google = useGoogle();
   const save = useAction(() => host.call("engage.account.save", { id: a.id, name: name.trim(), color, signature, calendars, contacts, notify: null }), ["settings", "calendar", "contacts"]);
+  const ask = codeOf(save.error) === "engage.needs_permission";
   return (
-    <FormDialog open onOpenChange={onClose} size="lg" title={a.address} submitLabel="Save" busy={save.isPending} submitDisabled={!name.trim()} error={save.error && messageOf(save.error)} onSubmit={() => save.mutate(undefined, { onSuccess: onClose })}>
+    <FormDialog open onOpenChange={onClose} size="lg" title={a.address} submitLabel="Save" busy={save.isPending} submitDisabled={!name.trim()} error={save.error && !ask && messageOf(save.error)} onSubmit={() => save.mutate(undefined, { onSuccess: onClose })}>
       <Field label="Name" hint="People you write to see it.">
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
       </Field>
@@ -118,6 +134,11 @@ function EditAccount({ of: a, onClose }: { of: AccountRow; onClose: () => void }
         <>
           <Toggle label="Calendars" hint="Kept the same here and at Google." on={calendars} onChange={setCalendars} />
           <Toggle label="Contacts" hint="Kept the same here and at Google." on={contacts} onChange={setContacts} />
+          {ask ? (
+            <Alert tone="warning" icon action={{ label: "Allow at Google", onClick: () => google.run({ account: a, calendars, contacts }) }}>
+              You have not allowed this at Google yet. Nothing of this account was changed.
+            </Alert>
+          ) : null}
         </>
       ) : null}
     </FormDialog>
