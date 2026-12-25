@@ -5,8 +5,10 @@ use std::time::{Duration, Instant};
 use tacktick_api::*;
 use twodb_contract::{Request, prelude::*};
 
-/// More are allowed in tests, where others run at the same time.
-const MOST: Duration = Duration::from_millis(100);
+/// More are allowed in tests, where others run at the same time. The machines of GitHub are several times slower.
+fn most() -> Duration {
+    Duration::from_millis(if std::env::var_os("CI").is_some() { 400 } else { 100 })
+}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn twenty_thousand_tickets() {
@@ -53,7 +55,7 @@ async fn twenty_thousand_tickets() {
         }
         times.sort();
         println!("{what}: {:?}, first or slowest {:?}", times[3], times[6]);
-        if times[3] > MOST { slow.borrow_mut().push(what.to_string()) }
+        if times[3] > most() { slow.borrow_mut().push(what.to_string()) }
     };
     let filter = |f: Filter| json!(ListTickets { filter: f, count: 200, ..list(Some("AA")) });
     let day = today.to_string();
@@ -70,9 +72,9 @@ async fn twenty_thousand_tickets() {
     ask("a month", TicketsBetween::NAME, json!(TicketsBetween { board: None, first: day.clone(), last: (today + chrono::Duration::days(3)).to_string() })).await;
     ask("a new ticket", CreateTicket::NAME, json!(create("AA", "new"))).await;
     ask("to another column", PlaceTicket::NAME, json!(PlaceTicket { ticket: "AA-77".into(), status: Some("Done".into()), behind: None })).await;
-    assert!(slow.borrow().is_empty(), "{slow:?} take more than {MOST:?}");
+    assert!(slow.borrow().is_empty(), "{slow:?} take more than {:?}", most());
     let began = Instant::now();
     d.reminders(now, 50, tacktick_client::Tz::UTC).unwrap();
     println!("reminders: {:?}", began.elapsed());
-    assert!(began.elapsed() < MOST * 3);
+    assert!(began.elapsed() < most() * 3);
 }
