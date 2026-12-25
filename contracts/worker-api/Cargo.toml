@@ -1,0 +1,11 @@
+[package]
+name = "worker-api"
+description = "What a worker of Decode offers to its apps: sessions with agents, files, terminals and jobs"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json.workspace = true
+twodb-contract.workspace = true

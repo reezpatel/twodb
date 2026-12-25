@@ -5641,6 +5641,7 @@ dependencies = [
  "twodb-signin",
  "twodb-workspace",
  "tworouter",
+ "worker-api",
 ]
 
 [[package]]
@@ -6318,6 +6319,15 @@ dependencies = [
  "group",
  "hybrid-array",
  "primefield",
+]
+
+[[package]]
+name = "worker-api"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "twodb-contract",
 ]
 
 [[package]]

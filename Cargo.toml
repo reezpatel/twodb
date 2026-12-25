@@ -38,6 +38,7 @@ tacktick = { path = "plugins/tacktick/server" }
 tworouter = { path = "plugins/tworouter/server" }
 tworouter-api = { path = "contracts/tworouter-api" }
 tworouter-core = { path = "plugins/tworouter/core" }
+worker-api = { path = "contracts/worker-api" }
 bytes = "1"
 chacha20poly1305 = "0.10"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }

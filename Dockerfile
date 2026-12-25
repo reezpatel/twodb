@@ -5,7 +5,10 @@ WORKDIR /app
 RUN npm install -g pnpm@12.9.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY blocks/package.json blocks/
+COPY webapp/agent-chat/package.json webapp/agent-chat/
 COPY webapp/app-kit/package.json webapp/app-kit/
+COPY webapp/decode/package.json webapp/decode/
+COPY webapp/decode-ui/package.json webapp/decode-ui/
 COPY webapp/engage/package.json webapp/engage/
 COPY webapp/engage-ui/package.json webapp/engage-ui/
 COPY webapp/tacktick/package.json webapp/tacktick/

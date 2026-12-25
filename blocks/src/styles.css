@@ -6,6 +6,7 @@
 @import "@fontsource-variable/outfit";
 @import "@fontsource-variable/jetbrains-mono/wght.css";
 @import "@fontsource-variable/jetbrains-mono/wght-italic.css";
+@import "@xterm/xterm/css/xterm.css";
 
 /*
  * Isometric Lab theme — the full specification is in archived-v3/blocks/THEME.MD.

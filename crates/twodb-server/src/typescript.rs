@@ -132,7 +132,9 @@ fn ts(s: &Value, names: &dyn Fn(&str) -> String, indent: &str) -> String {
         if seen.len() > 1 { format!("({})", seen.join(with)) } else { seen.join(with) }
     };
     if let Some(r) = o.get("$ref").and_then(Value::as_str) {
-        return names(last(r));
+        // A variant with a type of its own: the tag stands beside it.
+        let more = o.get("properties").map(|_| object(o, names, indent));
+        return more.map_or(names(last(r)), |m| format!("({m} & {})", names(last(r))));
     }
     if let Some(id) = o.get("x-id").and_then(Value::as_str) {
         let null = matches!(o.get("type"), Some(Value::Array(k)) if k.contains(&json!("null")));
