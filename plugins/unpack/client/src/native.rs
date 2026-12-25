@@ -1,117 +1,51 @@
-//! No second bridge implementation: all JNI calls enter `NativeService`.
-
-#![allow(improper_ctypes_definitions)] // jni::Env is the safe lifetime wrapper around JNIEnv* at these exports.
-
-use jni::{
-    Env,
-    objects::{JClass, JString},
-    sys::{JNI_VERSION_1_6, JavaVM as RawJavaVM, jint},
-};
+//! Raw pointers at JNI exports; safe jni wrappers are created only inside a call.
+use jni::{Env, EnvUnowned, Outcome, objects::JString, sys::{JNI_VERSION_1_6, JavaVM as RawJavaVM, jint, jobject}};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, atomic::{AtomicU64, Ordering}};
 use twodb_contract::Error;
-
 use crate::service::NativeService;
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 static SERVICES: OnceLock<Mutex<std::collections::HashMap<u64, Arc<NativeService>>>> = OnceLock::new();
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> { m.lock().unwrap_or_else(PoisonError::into_inner) }
+fn services() -> &'static Mutex<std::collections::HashMap<u64, Arc<NativeService>>> { SERVICES.get_or_init(|| Mutex::new(std::collections::HashMap::new())) }
+#[unsafe(no_mangle)] pub extern "system" fn JNI_OnLoad(_vm: *mut RawJavaVM, _reserved: *mut std::ffi::c_void) -> jint { JNI_VERSION_1_6 }
 
-fn services() -> &'static Mutex<std::collections::HashMap<u64, Arc<NativeService>>> {
-    SERVICES.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+fn string(env: &Env, object: jobject) -> Result<String, Error> {
+    if object.is_null() { return Err(Error::new("bridge.invalid", "A JNI string is null")); }
+    unsafe { JString::from_raw(env, object) }.try_to_string(env).map_err(Error::internal)
 }
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn JNI_OnLoad(_vm: *mut RawJavaVM, _reserved: *mut std::ffi::c_void) -> jint {
-    JNI_VERSION_1_6
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_io_twodb_unpack_NativeRust_newService<'local>(mut env: Env<'local>, _class: JClass<'local>) -> JString<'local> {
-    respond(&mut env, Ok(NativeService::default()))
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_io_twodb_unpack_NativeRust_call<'local>(
-    mut env: Env<'local>,
-    _class: JClass<'local>,
-    service: JString<'local>,
-    method: JString<'local>,
-    args: JString<'local>,
-) -> JString<'local> {
-    let result = (|| {
-        let id = parse_id(&env, &service)?;
-        let method = method.try_to_string(&env).map_err(Error::internal)?;
-        let args = args.try_to_string(&env).map_err(Error::internal)?;
-        let service = lookup_service(id)?;
-        Ok(service.handle(&method, &args, None))
-    })();
-    respond_result(&mut env, result)
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_io_twodb_unpack_NativeRust_openAndroid<'local>(
-    mut env: Env<'local>,
-    _class: JClass<'local>,
-    service: JString<'local>,
-    args: JString<'local>,
-) -> JString<'local> {
-    let result = (|| {
-        let id = parse_id(&env, &service)?;
-        let args = args.try_to_string(&env).map_err(Error::internal)?;
-        let vm = env.get_java_vm().map_err(Error::internal)?;
-        Ok(lookup_service(id)?.open_android(vm, &args))
-    })();
-    respond_result(&mut env, result)
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_io_twodb_unpack_NativeRust_closeService<'local>(
-    mut env: Env<'local>,
-    _class: JClass<'local>,
-    service: JString<'local>,
-) -> JString<'local> {
-    let result = (|| {
-        let id = parse_id(&env, &service)?;
-        if let Some(service) = lock(services()).remove(&id) {
-            service.close();
-        }
-        Ok(crate::Response::empty())
-    })();
-    respond_result(&mut env, result)
-}
-
-fn lookup_service(id: u64) -> Result<Arc<NativeService>, Error> {
+fn lookup(id: &str) -> Result<Arc<NativeService>, Error> {
+    let id: u64 = id.parse().map_err(|_| Error::new("bridge.invalid", "Invalid native service id"))?;
     lock(services()).get(&id).cloned().ok_or_else(|| Error::new("bridge.closed", "The native client is closed."))
 }
-
-fn parse_id(env: &Env, service: &JString) -> Result<u64, Error> {
-    let id = service.try_to_string(env).map_err(Error::internal)?;
-    id.parse().map_err(|_| Error::new("bridge.invalid", "Invalid native service id"))
+fn call(raw: *mut jni::sys::JNIEnv, work: impl FnOnce(&mut Env) -> Result<crate::Response, Error>) -> jobject {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let mut unowned = unsafe { EnvUnowned::from_raw(raw) };
+        let outcome = unowned.with_env_no_catch(|env| Ok::<_, jni::errors::Error>({ let result = work(env); respond_result(env, result).into_raw() } as jobject)).into_outcome();
+        match outcome { Outcome::Ok(v) => v, _ => std::ptr::null_mut() }
+    }));
+    result.unwrap_or(std::ptr::null_mut())
 }
 
-fn respond<'local>(env: &mut Env<'local>, service: Result<NativeService, Error>) -> JString<'local> {
-    let result = service.map(|service| {
-        let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        lock(services()).insert(id, Arc::new(service));
-        crate::Response::empty_value(id)
-    });
-    respond_result(env, result)
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_twodb_unpack_NativeRust_newService<'local>(raw: *mut jni::sys::JNIEnv, _class: jobject) -> jobject {
+    call(raw, |env| { let _ = env; let service = NativeService::default(); let id = NEXT.fetch_add(1, Ordering::Relaxed); lock(services()).insert(id, Arc::new(service)); Ok(crate::Response::empty_value(id)) })
 }
-
-/// A panic cannot cross JNI and abort the app. It is returned as a typed bridge error instead.
-fn respond_result<'local>(env: &mut Env<'local>, result: Result<crate::Response, Error>) -> JString<'local> {
-    let result = catch_unwind(AssertUnwindSafe(|| result))
-        .unwrap_or_else(|_| Err(Error::new("bridge.panic", "The native client stopped unexpectedly.")));
-    let response = match result {
-        Ok(response) => response,
-        Err(error) => crate::Response::from(Err(error)),
-    };
-    let text = serde_json::to_string(&response).unwrap_or_else(|_| {
-        r#"{"ok":false,"error":{"code":"bridge.invalid","message":"The native reply could not be encoded.","retriable":false,"offline":false}}"#.into()
-    });
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_twodb_unpack_NativeRust_call<'local>(raw: *mut jni::sys::JNIEnv, _class: jobject, service: jobject, method: jobject, args: jobject) -> jobject {
+    call(raw, |env| { let id = string(env, service)?; let method = string(env, method)?; let args = string(env, args)?; Ok(lookup(&id)?.handle(&method, &args, None)) })
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_twodb_unpack_NativeRust_openAndroid<'local>(raw: *mut jni::sys::JNIEnv, _class: jobject, service: jobject, args: jobject) -> jobject {
+    call(raw, |env| { let id = string(env, service)?; let args = string(env, args)?; let vm = env.get_java_vm().map_err(Error::internal)?; Ok(lookup(&id)?.open_android(vm, &args)) })
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_twodb_unpack_NativeRust_closeService<'local>(raw: *mut jni::sys::JNIEnv, _class: jobject, service: jobject) -> jobject {
+    call(raw, |env| { let id = string(env, service)?; if let Some(service) = lock(services()).remove(&id.parse().unwrap_or(0)) { service.close(); } Ok(crate::Response::empty()) })
+}
+fn respond_result<'a>(env: &mut Env<'a>, result: Result<crate::Response, Error>) -> JString<'a> {
+    let response = match result { Ok(response) => response, Err(error) => crate::Response::from(Err(error)) };
+    let text = serde_json::to_string(&response).unwrap_or_else(|_| r#"{"ok":false,"error":{"code":"bridge.invalid","message":"The native reply could not be encoded.","retriable":false,"offline":false}}"#.into());
     env.new_string(text).unwrap_or_default()
 }

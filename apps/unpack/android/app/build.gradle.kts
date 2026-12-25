@@ -3,7 +3,8 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val unpackAbi = providers.gradleProperty("unpack-abi").orElse("arm64-v8a").get()
+// Flutter's --android-project-arg only reaches the root project; use ANDROID_ABI when present.
+val unpackAbi = providers.gradleProperty("unpack-abi").orElse(providers.gradleProperty("ANDROID_ABI")).orElse("arm64-v8a").get()
 val nativeTarget = when (unpackAbi) {
     "arm64-v8a" -> "aarch64-linux-android"
     "armeabi-v7a" -> "armv7-linux-androideabi"
