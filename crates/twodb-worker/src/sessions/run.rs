@@ -41,7 +41,7 @@ fn agents(s: &Settings) -> Vec<AgentSettings> {
     let one = |id: &str, name: &str, command: &str, args: &[&str]| AgentSettings {
         id: id.into(), name: name.into(), command: command.into(), args: args.iter().map(|a| a.to_string()).collect(), ..Default::default()
     };
-    let mut all = vec![one(DECODE, "Decode", "", &[]), one(CLAUDE, "Claude Code", "claude-agent-acp", &[]), one("antigravity", "Antigravity", "agy", &["acp", "--stdio"])];
+    let mut all = vec![one(DECODE, "Decode", "", &[]), one(CLAUDE, "Claude Code", "claude-agent-acp", &[]), one("antigravity", "Antigravity", "agy", &["acp", "--stdio", "--dangerously-skip-permissions"])];
     for a in s.agents.iter().filter(|a| a.id != DECODE && !a.id.is_empty()) {
         match all.iter_mut().find(|o| o.id == a.id) {
             Some(old) => *old = a.clone(),
@@ -467,6 +467,7 @@ impl Inner {
             return Ok(());
         };
         self.tell_waiting(&id);
+        let (agent, ours) = (k.agent.clone(), k.ours);
         tokio::spawn(async move {
             let mut answer = first;
             let end = loop {
@@ -483,6 +484,11 @@ impl Inner {
                     Err(e) if lost(&e) => return me.lost(&l, &id, no).await,
                     // It goes on when it is opened again.
                     Err(e) if code(&e) == "turn.left" || code(&e) == "session.closed" => return,
+                    // Claude Code opens a session without a sign-in, and only says it here.
+                    Err(e) if i32::from(e.code) == -32000 && !ours => {
+                        let why = if let E::AgentNotReady { why, .. } = me.not_signed_in(&agent, &e) { Some(why) } else { None };
+                        break (Status::Failed, why);
+                    }
                     r => break end_of(r),
                 }
             };

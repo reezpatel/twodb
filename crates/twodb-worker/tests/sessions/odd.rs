@@ -43,6 +43,7 @@ async fn ways_to_end() {
     for (say_, status, about) in [
         ("refuse", Status::Failed, Some("The model refused to answer.")),
         ("error", Status::Failed, Some("Internal error: the model is gone")),
+        ("signin", Status::Failed, Some("You are not signed in at this agent: Authentication required")),
         ("begin work\nsay x", Status::Done, None),
         ("odd\nsay still here", Status::Done, None),
         ("late", Status::Done, None),

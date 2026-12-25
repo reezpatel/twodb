@@ -115,6 +115,7 @@ impl Odd {
             }
             "refuse" => return Err(Some("refusal")),
             "error" => return Err(Some("error")),
+            "signin" => return Err(Some("signin")),
             _ => text(s, "agent_message_chunk", &format!("[{l}]")),
         }
         Ok(())
@@ -140,6 +141,9 @@ impl Odd {
                 why = "cancelled";
                 break;
             }
+        }
+        if why == "signin" {
+            return send(json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32000, "message": "Authentication required" } }));
         }
         if why == "error" {
             return send(json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32603, "message": "Internal error", "data": { "details": "the model is gone" } } }));
