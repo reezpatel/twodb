@@ -1,6 +1,7 @@
 use crate::{Entry, Item, Result};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 /// Keeps sessions.
 #[async_trait]
@@ -8,6 +9,10 @@ pub trait Store: Send + Sync {
     /// An error if the id exists.
     async fn create(&self, s: &Session) -> Result<()>;
     async fn session(&self, id: &str) -> Result<Option<Session>>;
+    /// All that are not sub-agents, each with the time of its last entry if it has one. The one that was used last comes first.
+    async fn sessions(&self) -> Result<Vec<(Session, Option<i64>)>>;
+    /// Replaces [`Session::about`].
+    async fn set_about(&self, id: &str, about: &Map<String, Value>) -> Result<()>;
     /// All sub-agents started by this session, the oldest first.
     async fn children(&self, id: &str) -> Result<Vec<Session>>;
     /// With everything that belongs to it, also its children.
@@ -40,6 +45,9 @@ pub struct Session {
     pub agent: Option<String>,
     pub title: String,
     pub created: i64,
+    /// For the program around it, e.g. the folder. The loop does not look at it.
+    #[serde(default)]
+    pub about: Map<String, Value>,
 }
 
 /// A prompt that is given to the agent later, once its turn is over.

@@ -392,6 +392,8 @@ async fn options_that_are_refused_are_left_out_and_remembered() {
     }
     assert_eq!(s.count(), 4);
     let has = |n: usize| ["reasoning_effort", "stream_options", "prompt_cache_key"].map(|k| s.body(n).get(k).is_some());
+    // What an inspector shows is what was sent.
+    assert_eq!(m.body(&r), s.body(3));
     assert_eq!([has(0), has(1), has(2), has(3)], [[true, true, true], [false, true, true], [false, false, true], [false, false, true]]);
     // Another model may take them.
     read(&m, ModelRequest { model: "other".into(), ..r.clone() }).await;
@@ -470,7 +472,7 @@ async fn what_is_known_of_models() {
     let list = json!({ "data": [
         { "id": "router", "context_window": 200_000, "max_output_tokens": 32_000, "input_modalities": ["text", "image"] },
         { "id": "open", "context_length": 9, "architecture": { "input_modalities": ["text"] }, "top_provider": { "context_length": 1000, "max_completion_tokens": 100 } },
-        { "id": "vllm", "max_model_len": 4096 }, { "id": "none", "context_window": null, "input_modalities": [] }, { "name": "no id" },
+        { "id": "vllm", "max_model_len": 4096, "name": "V" }, { "id": "none", "context_window": null, "input_modalities": [] }, { "name": "no id" },
     ] });
     let good = || ok(&[finish("stop")]);
     let s = Server::new(vec![status("200 OK", list), good(), good()]).await;
@@ -481,6 +483,8 @@ async fn what_is_known_of_models() {
     assert_eq!(m.info("vllm").await, info(Some(4096), None, false));
     assert_eq!(m.info("none").await, info(None, None, false));
     assert_eq!(m.info("other").await, None);
+    let names: Vec<_> = m.models().await.into_iter().map(|(id, name)| format!("{id}={name}")).collect();
+    assert_eq!(names, ["router=router", "open=open", "vllm=V", "none=none"]);
     // Asked only once.
     assert_eq!(s.count(), 1);
     assert!(s.seen.lock().unwrap()[0].0.starts_with("GET /v1/models "));
@@ -493,5 +497,5 @@ async fn what_is_known_of_models() {
     // No list is no problem, and is not asked for each time.
     let s = Server::new(vec![status("404 Not Found", json!({}))]).await;
     let m = s.model();
-    assert_eq!((m.info("a").await, m.info("a").await, s.count()), (None, None, 1));
+    assert_eq!((m.info("a").await, m.models().await, s.count()), (None, vec![], 1));
 }

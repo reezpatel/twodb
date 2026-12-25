@@ -33,6 +33,31 @@ async fn after_a_time() {
     assert_eq!(a.cancel_poke(&p.id).await.unwrap_err().code, "poke.missing");
 }
 
+/// Whoever keeps the messages of the user says when the last one is gone.
+#[tokio::test(start_paused = true)]
+async fn looked_for_when_no_message_waits_any_more() {
+    let r = rig(done());
+    let a = r.agent(settings()).await;
+    r.queue.store(true, SeqCst);
+    a.poke("Look", When::Now, 1).await.unwrap();
+    a_moment().await;
+    assert!(r.model.requests().is_empty());
+    r.queue.store(false, SeqCst);
+    let before = tokio::time::Instant::now();
+    a.look_for_pokes();
+    until(|| r.model.requests().len() == 1).await;
+    assert!(before.elapsed().as_millis() < 500, "{:?}", before.elapsed());
+}
+
+#[test]
+fn a_time_as_the_tool_takes_it() {
+    let read = |v| When::parse(v, "Asia/Kolkata", START);
+    assert_eq!(read(json!({})), Ok(When::Now));
+    assert_eq!(read(json!({ "after": "10m" })), Ok(When::After { ms: 600_000 }));
+    assert_eq!(read(json!({ "cron": "0 9 * * *" })), Ok(When::Cron { cron: "0 9 * * *".into(), zone: "Asia/Kolkata".into() }));
+    assert!(read(json!({ "after": "soon" })).is_err() && read(json!({ "after": "1m", "cron": "0 9 * * *" })).is_err());
+}
+
 #[tokio::test(start_paused = true)]
 async fn waits_for_the_turn_and_for_messages() {
     let p = Probe::new("probe", false);

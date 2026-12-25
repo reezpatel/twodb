@@ -132,6 +132,12 @@ struct WhenIn {
     every: Option<String>,
     until: Option<String>,
 }
+impl When {
+    /// Reads it as the tool `poke` takes it, e.g. `{ "after": "10m" }`. The error is a text for whoever wrote it.
+    pub fn parse(input: Value, zone: &str, now: i64) -> Result<When, String> {
+        read::<WhenIn>(input)?.read(zone, now)
+    }
+}
 impl WhenIn {
     fn read(self, zone: &str, now: i64) -> Result<When, String> {
         if self.command.is_none() && (self.every.is_some() || self.until.is_some()) {

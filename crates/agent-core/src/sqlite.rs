@@ -1,12 +1,15 @@
 //! Sessions in a SQLite file.
 use crate::{Change, Entry, Error, Poke, Result, Session, Store, memory::{exists, missing}};
 use async_trait::async_trait;
-use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, TransactionBehavior, params};
+use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, TransactionBehavior, params, types::Type};
 use serde::{Serialize, de::DeserializeOwned};
+use serde_json::{Map, Value};
 use std::{path::Path, sync::{Arc, Mutex}, time::{Duration, Instant}};
 
 /// Grows with each change of the tables. An older program must not write into a newer file.
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
+/// What each version changed, from an empty file on.
+const STEPS: [&str; VERSION as usize] = [TABLES, "ALTER TABLE session ADD COLUMN about TEXT NOT NULL DEFAULT '{}'"];
 const TABLES: &str = "
     CREATE TABLE session(id TEXT PRIMARY KEY, parent TEXT, parent_call TEXT, agent TEXT, title TEXT NOT NULL, created INTEGER NOT NULL) STRICT;
     CREATE INDEX session_parent ON session(parent) WHERE parent IS NOT NULL;
@@ -30,8 +33,8 @@ impl SqliteStore {
         wal(&c)?;
         c.execute_batch("PRAGMA synchronous=FULL; PRAGMA fullfsync=1;").map_err(Error::store)?;
         let t = c.transaction_with_behavior(TransactionBehavior::Immediate).map_err(Error::store)?;
-        if not_newer(&t)? < 1 {
-            t.execute_batch(TABLES).map_err(Error::store)?;
+        for step in &STEPS[not_newer(&t)? as usize..] {
+            t.execute_batch(step).map_err(Error::store)?;
         }
         t.pragma_update(None, "user_version", VERSION).map_err(Error::store)?;
         t.commit().map_err(Error::store)?;
@@ -82,8 +85,10 @@ fn known<T: DeserializeOwned>(session: &str, what: &str, text: &str) -> Result<T
         Error::new("store.unknown", why)
     })
 }
+const SESSION: &str = "id, parent, parent_call, agent, title, created, about";
 fn session(r: &Row) -> rusqlite::Result<Session> {
-    Ok(Session { id: r.get(0)?, parent: r.get(1)?, parent_call: r.get(2)?, agent: r.get(3)?, title: r.get(4)?, created: r.get(5)? })
+    let about = serde_json::from_str(r.get_ref(6)?.as_str()?).map_err(|e| rusqlite::Error::FromSqlConversionFailure(6, Type::Text, e.into()))?;
+    Ok(Session { id: r.get(0)?, parent: r.get(1)?, parent_call: r.get(2)?, agent: r.get(3)?, title: r.get(4)?, created: r.get(5)?, about })
 }
 fn must_exist(c: &Connection, id: &str) -> Result<()> {
     let there = c.prepare_cached("SELECT 1 FROM session WHERE id=?1").and_then(|mut q| q.exists([id])).map_err(Error::store)?;
@@ -100,21 +105,36 @@ impl Store for SqliteStore {
                 return Err(exists(&s.id));
             }
             s.parent.as_ref().map_or(Ok(()), |p| must_exist(&t, p))?;
-            let values = params![s.id, s.parent, s.parent_call, s.agent, s.title, s.created];
-            t.execute("INSERT INTO session(id, parent, parent_call, agent, title, created) VALUES(?1,?2,?3,?4,?5,?6)", values).map_err(Error::store)?;
+            let values = params![s.id, s.parent, s.parent_call, s.agent, s.title, s.created, json(&s.about)?];
+            t.execute("INSERT INTO session(id, parent, parent_call, agent, title, created, about) VALUES(?1,?2,?3,?4,?5,?6,?7)", values).map_err(Error::store)?;
             t.commit().map_err(Error::store)
         }).await
     }
     async fn session(&self, id: &str) -> Result<Option<Session>> {
         let id = id.to_string();
-        let sql = "SELECT id, parent, parent_call, agent, title, created FROM session WHERE id=?1";
-        self.run(move |c| c.query_row(sql, [id], session).optional().map_err(Error::store)).await
+        let sql = format!("SELECT {SESSION} FROM session WHERE id=?1");
+        self.run(move |c| c.query_row(&sql, [id], session).optional().map_err(Error::store)).await
+    }
+    async fn sessions(&self) -> Result<Vec<(Session, Option<i64>)>> {
+        let last = "(SELECT at FROM entry WHERE session=s.id ORDER BY n DESC LIMIT 1)";
+        let sql = format!("SELECT {SESSION}, {last} AS last FROM session s WHERE parent IS NULL ORDER BY coalesce(last, created) DESC, id DESC");
+        self.run(move |c| {
+            let mut q = c.prepare_cached(&sql).map_err(Error::store)?;
+            q.query_map([], |r| Ok((session(r)?, r.get(7)?))).and_then(|all| all.collect()).map_err(Error::store)
+        }).await
+    }
+    async fn set_about(&self, id: &str, about: &Map<String, Value>) -> Result<()> {
+        let (id, about) = (id.to_string(), json(about)?);
+        self.run(move |c| match c.execute("UPDATE session SET about=?2 WHERE id=?1", params![id, about]).map_err(Error::store)? {
+            0 => Err(missing(&id)),
+            _ => Ok(()),
+        }).await
     }
     async fn children(&self, id: &str) -> Result<Vec<Session>> {
         let id = id.to_string();
-        let sql = "SELECT id, parent, parent_call, agent, title, created FROM session WHERE parent=?1 ORDER BY created, id";
+        let sql = format!("SELECT {SESSION} FROM session WHERE parent=?1 ORDER BY created, id");
         self.run(move |c| {
-            let mut q = c.prepare_cached(sql).map_err(Error::store)?;
+            let mut q = c.prepare_cached(&sql).map_err(Error::store)?;
             q.query_map([id], session).and_then(|all| all.collect()).map_err(Error::store)
         }).await
     }

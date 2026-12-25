@@ -1,4 +1,4 @@
-use crate::{Field, Provider, auth, models, quota, signin, wire::{Anthropic, CloudCode, EffortStyle, OpenAi, Responses}};
+use crate::{Field, Provider, auth, models, quota, signin, wire::{Anthropic, CloudCode, EffortStyle, OpenAi, OpenRouter, Responses}};
 
 /// What the admin of the server decides.
 #[derive(Debug, Clone, Default)]
@@ -8,6 +8,11 @@ pub struct Settings {
 
 const KEY: Field = Field::secret("api_key", "API key");
 const CLAUDE: &[&str] = &["claude-sonnet-4-6", "claude-opus-4-8", "claude-haiku-4-5"];
+/// Much less than the same models have with a key. From `models-manager/models.json` of Codex.
+const CODEX: &[(&str, Option<u64>)] = &[
+    ("gpt-5.5", Some(272_000)), ("gpt-5.6-luna", Some(272_000)), ("gpt-5.6-sol", Some(272_000)), ("gpt-5.6-terra", Some(272_000)), ("gpt-6-astra", Some(272_000)),
+    ("gpt-6-luna", Some(272_000)), ("gpt-6-sol", Some(272_000)), ("gpt-5.3-codex-spark", None),
+];
 const KIMI: &[&str] = &["kimi-k2-0905-preview", "kimi-k2-turbo-preview", "kimi-latest"];
 
 /// In the order users see them. A new one with the API of OpenAI is one line.
@@ -26,8 +31,8 @@ pub(crate) fn all(s: &Settings) -> Vec<Provider> {
             .sign_in(signin::codex())
             .wire(Responses)
             .auth(auth::Codex)
-            .no_list()
-            .models(&["gpt-5.5", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-6-astra", "gpt-6-luna", "gpt-6-sol", "gpt-5.3-codex-spark"])
+            .list(models::Known(CODEX))
+            .public_list()
             .models_dev(Some("openai"))
             .quota(quota::Codex),
         openai("antigravity", "Antigravity (Google)", "https://daily-cloudcode-pa.googleapis.com")
@@ -46,9 +51,9 @@ pub(crate) fn all(s: &Settings) -> Vec<Provider> {
             .fields([KEY, Field::plain("organization", "Organization").optional().hint("org-...")])
             .models(&["gpt-5.2", "gpt-5.2-mini", "gpt-5.1"])
             .transcribes(),
-        openai("openrouter", "OpenRouter", "https://openrouter.ai/api/v1").public_list().quota(quota::OpenRouter),
+        openai("openrouter", "OpenRouter", "https://openrouter.ai/api/v1").wire(OpenRouter::default()).public_list().quota(quota::OpenRouter),
         openai("google", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai").models(&["gemini-2.5-pro", "gemini-2.5-flash"]),
-        openai("kilo-code", "Kilo Code", "https://api.kilo.ai/api/gateway").public_list().models_dev(Some("kilo")).quota(quota::Kilo),
+        openai("kilo-code", "Kilo Code", "https://api.kilo.ai/api/gateway").wire(OpenRouter::default()).public_list().models_dev(Some("kilo")).quota(quota::Kilo),
         openai("cline", "Cline", "https://api.cline.bot/api/v1")
             .fields([
                 Field::secret("api_key", "API key").hint("From the settings of your Cline account"),

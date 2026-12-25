@@ -1,5 +1,5 @@
-use super::{Decode, Part, Wire, failed, inline, part};
-use crate::{Account, ChatEvent, ChatRequest, Finish, Result, Usage, chat::Effort, random};
+use super::{Decode, Part, Wire, failed, inline, kept::{self, FIELD}, part, pictures_after, role};
+use crate::{Account, ChatEvent, ChatRequest, Finish, Result, RouterError, Usage, chat::Effort, random};
 use serde_json::{Map, Value, json};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,7 +30,7 @@ impl Wire for OpenAi {
         let mut b = r.more.clone();
         b.insert("model".into(), r.model.clone().into());
         b.insert("stream".into(), true.into());
-        b.insert("messages".into(), r.messages.iter().map(message).collect());
+        b.insert("messages".into(), pictures_after(&r.messages).into_iter().map(message).collect());
         if self.usage {
             b.insert("stream_options".into(), json!({ "include_usage": true }));
         }
@@ -62,14 +62,100 @@ impl Wire for OpenAi {
         }
         Ok(b.into())
     }
+    fn mend(&self, _: &ChatRequest, b: &mut Value, e: &RouterError) -> bool {
+        let about = e.message.to_lowercase().replace('_', " ");
+        about.contains("signature") && mend(b["messages"].as_array_mut().map_or(&mut [][..], |m| m))
+    }
     fn decoder(&self) -> Box<dyn Decode> {
-        Box::new(Decoder { calls: vec![], finish: false })
+        Box::new(Decoder { calls: vec![], thinking: None, finish: false })
+    }
+}
+/// Leaves out thinking that was refused. Gemini also refuses calls without a signature, and has a word for that.
+fn mend(messages: &mut [Value]) -> bool {
+    let mut found = false;
+    for m in messages.iter_mut().filter_map(Value::as_object_mut) {
+        found |= m.remove("reasoning_details").is_some();
+    }
+    if found {
+        return true;
+    }
+    for m in messages.iter_mut() {
+        let Some(c) = m["tool_calls"].get_mut(0).and_then(Value::as_object_mut).filter(|c| !c.contains_key("extra_content")) else { continue };
+        c.insert("extra_content".into(), json!({ "google": { "thought_signature": super::cloudcode::NO_SIGNATURE } }));
+        found = true;
+    }
+    found
+}
+
+/// The same for sellers of many models, such as OpenRouter. Models of Claude keep a request only up to the marks in it.
+#[derive(Default)]
+pub struct OpenRouter(OpenAi);
+impl Wire for OpenRouter {
+    fn path(&self) -> &'static str {
+        self.0.path()
+    }
+    fn body(&self, a: &Account, r: &ChatRequest, ignored: &mut Vec<String>) -> Result<Value> {
+        let mut b = self.0.body(a, r, ignored)?;
+        let marked = |v: &Value| v.get("cache_control").is_some();
+        let own = |m: &Value| marked(m) || m["content"].as_array().is_some_and(|c| c.iter().any(marked));
+        let asked = marked(&b) || r.messages.iter().any(own) || r.tools().any(|t| t.cache.is_some());
+        if r.model.contains("claude") && !asked && (r.messages.len() > 1 || r.tools().next().is_some()) {
+            mark(b["messages"].as_array_mut().map_or(&mut [][..], |m| m));
+        }
+        Ok(b)
+    }
+    fn mend(&self, r: &ChatRequest, b: &mut Value, e: &RouterError) -> bool {
+        self.0.mend(r, b, e)
+    }
+    fn decoder(&self) -> Box<dyn Decode> {
+        self.0.decoder()
+    }
+}
+/// The system prompt, where the last request ended, and the end.
+fn mark(all: &mut [Value]) {
+    let answered = all.iter().rposition(|m| role(m) == "assistant").unwrap_or(0);
+    let last = |to: usize, all: &[Value], roles: &[&str]| all[..to].iter().rposition(|m| roles.contains(&role(m)));
+    let asks = ["user", "tool"];
+    let places = [last(all.len(), all, &["system", "developer"]), last(answered, all, &asks), last(all.len(), all, &asks)];
+    for m in places.into_iter().flatten().collect::<std::collections::BTreeSet<_>>() {
+        let (m, mark) = (&mut all[m], json!({ "type": "ephemeral" }));
+        let said = m["content"].as_str().map(String::from);
+        if role(m) == "tool" {
+            m["cache_control"] = mark;
+        } else if let Some(t) = said {
+            if !t.is_empty() {
+                m["content"] = json!([{ "type": "text", "text": t, "cache_control": mark }]);
+            }
+        } else if let Some(p) = m["content"].as_array_mut().and_then(|c| c.last_mut()) {
+            p["cache_control"] = mark;
+        }
     }
 }
 
+/// Thinking gets the name back under which it came.
+fn thinking(m: &mut Value) {
+    let Some(mut own) = m.as_object_mut().and_then(|m| m.remove(FIELD)) else { return };
+    if own.get("inner").is_some() {
+        m[FIELD] = own["inner"].take();
+    }
+    let Some(how) = own["thinking_as"].as_str() else { return };
+    let Some(Value::String(t)) = m.as_object_mut().and_then(|m| m.remove("reasoning_content")) else { return };
+    if how != "part" {
+        m[how] = t.into();
+        return;
+    }
+    let mut all = vec![json!({ "type": "thinking", "thinking": [{ "type": "text", "text": t }] })];
+    match m["content"].take() {
+        Value::String(s) if !s.is_empty() => all.push(json!({ "type": "text", "text": s })),
+        Value::Array(parts) => all.extend(parts),
+        _ => {}
+    }
+    m["content"] = all.into();
+}
+
 /// Some servers refuse `null`, and none knows `document_text`.
-fn message(m: &Value) -> Value {
-    let mut m = m.clone();
+fn message(mut m: Value) -> Value {
+    thinking(&mut m);
     match &mut m["content"] {
         c @ Value::Null => *c = "".into(),
         Value::Array(all) => {
@@ -87,9 +173,29 @@ fn message(m: &Value) -> Value {
 struct Decoder {
     /// The provider's index and id of each call.
     calls: Vec<(u64, String)>,
+    /// Under which name the thinking comes.
+    thinking: Option<&'static str>,
     finish: bool,
 }
 impl Decoder {
+    fn thought(&mut self, name: &'static str, t: &str, out: &mut Vec<ChatEvent>) {
+        if !t.is_empty() {
+            // The usual one counts, if it is there.
+            self.thinking = if name == "reasoning_content" { Some(name) } else { self.thinking.or(Some(name)) };
+            out.push(ChatEvent::Thinking(t.into()));
+        }
+    }
+    /// Text and thinking in one list, as Mistral sends it.
+    fn parts(&mut self, all: &[Value], out: &mut Vec<ChatEvent>) {
+        for p in all {
+            if p["type"] == "thinking" {
+                let texts = p["thinking"].as_array().into_iter().flatten().filter_map(|t| t["text"].as_str());
+                self.thought("part", p["thinking"].as_str().map(String::from).unwrap_or_else(|| texts.collect()).as_str(), out);
+            } else if let Some(t) = p["text"].as_str().filter(|t| !t.is_empty()) {
+                out.push(ChatEvent::Text(t.into()));
+            }
+        }
+    }
     fn call(&mut self, c: &Value, out: &mut Vec<ChatEvent>) {
         let id = c["id"].as_str().unwrap_or_default();
         let name = c["function"]["name"].as_str().unwrap_or_default();
@@ -124,7 +230,7 @@ impl Decode for Decoder {
         let e = &v["error"];
         if !e.is_null() {
             let code = [&e["code"], &e["type"]].into_iter().find_map(Value::as_str).unwrap_or("error");
-            return Err(failed(code, e["message"].as_str().or(e.as_str()).unwrap_or_default()));
+            return Err(failed(code, e));
         }
         let mut out = vec![];
         let choice = &v["choices"][0];
@@ -135,10 +241,11 @@ impl Decode for Decoder {
             match (&**k, v) {
                 ("role" | "tool_calls", _) => {}
                 ("content", Value::String(s)) => out.extend(Some(s).filter(|s| !s.is_empty()).map(|s| ChatEvent::Text(s.clone()))),
-                ("reasoning_content", Value::String(s)) => out.extend(Some(s).filter(|s| !s.is_empty()).map(|s| ChatEvent::Thinking(s.clone()))),
+                ("content", Value::Array(all)) => self.parts(all, &mut out),
+                ("reasoning_content", Value::String(s)) => self.thought("reasoning_content", s, &mut out),
                 // The same under another name.
                 ("reasoning", Value::String(s)) if delta.is_some_and(|d| d.get("reasoning_content").is_none_or(Value::is_null)) => {
-                    out.extend(Some(s).filter(|s| !s.is_empty()).map(|s| ChatEvent::Thinking(s.clone())))
+                    self.thought("reasoning", s, &mut out)
                 }
                 ("reasoning", _) => {}
                 _ => drop(more.insert(k.clone(), v.clone())),
@@ -172,8 +279,10 @@ impl Decode for Decoder {
         Ok(out)
     }
     fn end(&mut self) -> Result<Vec<ChatEvent>> {
+        let name = self.thinking.filter(|n| *n != "reasoning_content").map(|n| kept::more(FIELD, json!({ "thinking_as": n })));
         // Not all say how it ended.
         let calls = !self.calls.is_empty();
-        Ok(if self.finish { vec![] } else { vec![ChatEvent::Finish(if calls { Finish::ToolCalls } else { Finish::Stop })] })
+        let finish = (!self.finish).then_some(ChatEvent::Finish(if calls { Finish::ToolCalls } else { Finish::Stop }));
+        Ok(name.into_iter().chain(finish).collect())
     }
 }

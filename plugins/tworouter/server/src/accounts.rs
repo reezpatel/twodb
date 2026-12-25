@@ -216,7 +216,7 @@ pub async fn test(cx: Cx, r: TestConnection) -> Result<Connection> {
         match chat::whole(&cx, body).await {
             Ok(_) => {}
             // The account is fine then.
-            Err(e) if matches!(e.kind, Kind::ModelNotFound | Kind::Request) => return Err(told(e)),
+            Err(e) if matches!(e.kind, Kind::ModelNotFound | Kind::Request) && e.status != Some(403) => return Err(told(e)),
             Err(e) => note(&cx, r.id, Some(&e)).await?,
         }
     }

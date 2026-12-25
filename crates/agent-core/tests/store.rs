@@ -4,7 +4,7 @@ use rusqlite::Connection;
 use std::{io::{BufRead, BufReader}, path::Path, process::{Child, Command, Stdio}, sync::Arc, time::Duration};
 
 fn session(id: &str, parent: Option<&str>, created: i64) -> Session {
-    Session { id: id.into(), parent: parent.map(Into::into), parent_call: parent.map(|_| "c1".into()), agent: Some("tester".into()), title: "T".into(), created }
+    Session { id: id.into(), parent: parent.map(Into::into), parent_call: parent.map(|_| "c1".into()), agent: Some("tester".into()), title: "T".into(), created, about: Default::default() }
 }
 fn user(text: &str) -> Item {
     Item::User { parts: vec![Part::Text { text: text.into() }], from: Origin::Person }
@@ -20,12 +20,14 @@ fn code<T: std::fmt::Debug>(r: agent_core::Result<T>) -> &'static str {
 #[tokio::test]
 async fn memory() {
     all(&MemoryStore::new()).await;
+    list(&MemoryStore::new()).await;
     at_once(Arc::new(MemoryStore::new())).await;
 }
 #[tokio::test(flavor = "multi_thread")]
 async fn sqlite() {
     let dir = tempfile::tempdir().unwrap();
     all(&SqliteStore::open(dir.path().join("a.db")).unwrap()).await;
+    list(&SqliteStore::open(dir.path().join("c.db")).unwrap()).await;
     at_once(Arc::new(SqliteStore::open(dir.path().join("b.db")).unwrap())).await;
 }
 
@@ -37,6 +39,15 @@ async fn all(s: &dyn Store) {
     assert_eq!(code(s.create(&session("x", Some("nobody"), 9)).await), "session.missing");
     assert_eq!(s.session("one").await.unwrap(), Some(one));
     assert_eq!(s.session("two").await.unwrap(), None);
+    // What belongs to the program around it.
+    let about = serde_json::json!({ "folder": "/a 'b'", "list": [1, null] }).as_object().unwrap().clone();
+    s.set_about("one", &about).await.unwrap();
+    assert_eq!(s.session("one").await.unwrap().unwrap().about, about);
+    assert_eq!(code(s.set_about("two", &about).await), "session.missing");
+    let made = Session { about: about.clone(), ..session("made", None, 1) };
+    s.create(&made).await.unwrap();
+    assert_eq!(s.session("made").await.unwrap(), Some(made));
+    s.delete("made").await.unwrap();
     // Entries.
     assert_eq!(s.entries("one", 0).await.unwrap(), []);
     let items = vec![user("a 'quoted' ü\0"), Item::Reply(Reply { model: "m".into(), ..Reply::default() }), Item::Result { call: "c".into(), output: Output::failed("no") }];
@@ -88,6 +99,19 @@ async fn all(s: &dyn Store) {
     assert_eq!(s.entries("one", 0).await.unwrap(), []);
     s.create(&session("k1", None, 0)).await.unwrap();
     assert_eq!(s.pokes("k1").await.unwrap(), []);
+}
+
+/// The one that was used last comes first, without sub-agents.
+async fn list(s: &dyn Store) {
+    for (id, parent, created) in [("a", None, 10), ("b", None, 20), ("c", None, 30), ("d", None, 30), ("kid", Some("a"), 99)] {
+        s.create(&session(id, parent, created)).await.unwrap();
+    }
+    s.save("a", 40, vec![user("x")].into()).await.unwrap();
+    s.save("b", 5, vec![user("x")].into()).await.unwrap();
+    s.save("b", 25, vec![user("x")].into()).await.unwrap();
+    s.save("kid", 100, vec![user("x")].into()).await.unwrap();
+    let all: Vec<_> = s.sessions().await.unwrap().into_iter().map(|(s, at)| (s.id, at)).collect();
+    assert_eq!(all, [("a".into(), Some(40)), ("d".into(), None), ("c".into(), None), ("b".into(), Some(25))]);
 }
 
 async fn at_once(s: Arc<dyn Store>) {
@@ -148,12 +172,37 @@ async fn a_newer_file_is_refused_and_not_changed() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("s.db");
     let c = Connection::open(&path).unwrap();
-    c.execute_batch("CREATE TABLE future(x); PRAGMA user_version=2;").unwrap();
+    c.execute_batch("CREATE TABLE future(x); PRAGMA user_version=3;").unwrap();
     drop(c);
     let before = std::fs::read(&path).unwrap();
     let e = SqliteStore::open(&path).err().unwrap();
     assert_eq!(e.code, "store.newer");
     assert_eq!(std::fs::read(&path).unwrap(), before);
+}
+
+#[tokio::test]
+async fn an_older_file_is_brought_up_to_date() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("s.db");
+    let c = Connection::open(&path).unwrap();
+    // As version 1 made it.
+    c.execute_batch(
+        r#"CREATE TABLE session(id TEXT PRIMARY KEY, parent TEXT, parent_call TEXT, agent TEXT, title TEXT NOT NULL, created INTEGER NOT NULL) STRICT;
+        CREATE INDEX session_parent ON session(parent) WHERE parent IS NOT NULL;
+        CREATE TABLE entry(session TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL, item TEXT NOT NULL, PRIMARY KEY(session, n)) STRICT, WITHOUT ROWID;
+        CREATE TABLE poke(session TEXT NOT NULL, place INTEGER NOT NULL, poke TEXT NOT NULL, PRIMARY KEY(session, place)) STRICT, WITHOUT ROWID;
+        INSERT INTO session VALUES('one', NULL, NULL, 'tester', 'T', 5);
+        INSERT INTO entry VALUES('one', 1, 7, '{"type":"started","call":"c"}');
+        PRAGMA user_version=1;"#,
+    )
+    .unwrap();
+    drop(c);
+    for _ in 0..2 {
+        let s = SqliteStore::open(&path).unwrap();
+        assert_eq!(s.session("one").await.unwrap(), Some(session("one", None, 5)));
+        assert_eq!(s.entries("one", 0).await.unwrap()[0].item, Item::Started { call: "c".into() });
+        s.set_about("one", &Default::default()).await.unwrap();
+    }
 }
 
 #[tokio::test]

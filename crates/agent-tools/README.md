@@ -13,7 +13,7 @@ let names: Vec<_> = tools.all().iter().map(|t| t.info().name).collect();
 assert_eq!(names, ["read", "list", "glob", "grep", "edit", "write", "shell", "fetch"]);
 ```
 
-`tools.conditions()` is for pokes that wait for a command.
+`tools.conditions()` is for pokes that wait for a command. `tools.shorten()` treats long results of other tools, e.g. of an MCP server, in the same way.
 
 ## Tools
 

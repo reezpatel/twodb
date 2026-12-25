@@ -52,10 +52,30 @@ impl ListModels for AnthropicList {
     }
 }
 
+/// What is known of models of a provider that gives no list: the id and the size of the context.
+pub struct Known(pub &'static [(&'static str, Option<u64>)]);
+#[async_trait]
+impl ListModels for Known {
+    async fn list(&self, _: Live<'_>) -> Result<Vec<Model>> {
+        Ok(self.0.iter().map(|(id, context)| Model { context: *context, ..Model::named(*id) }).collect())
+    }
+}
+
+/// `text` and `image`, if the provider says whether the model sees images.
+fn sees(m: &Value) -> Vec<String> {
+    let c = &m["capabilities"];
+    let all = [&c["image_input"]["supported"], &c["vision"], &m["supports_image_in"], &m["supports_image_input"]];
+    match all.into_iter().find_map(Value::as_bool) {
+        Some(true) => vec!["text".into(), "image".into()],
+        Some(false) => vec!["text".into()],
+        None => vec![],
+    }
+}
 fn read_list(v: &Value) -> Result<Vec<Model>> {
     let all = v["data"].as_array().or(v.as_array()).ok_or_else(|| RouterError::provider("The provider sent no list of models."))?;
     let number = |v: &Value| v.as_f64().or_else(|| v.as_str()?.trim().parse().ok());
     let whole = |v: &Value| number(v).filter(|n| *n > 0.0).map(|n| n as u64);
+    let first = |m: &Value, all: &[&str]| all.iter().find_map(|k| whole(m.pointer(k)?));
     // -1 stands for "it varies".
     let price = |v: &Value| number(v).filter(|n| *n >= 0.0).map(|n| (n * 1e12).round() / 1e6);
     let texts = |v: &Value| v.as_array().into_iter().flatten().filter_map(|t| t.as_str().map(String::from)).collect::<Vec<_>>();
@@ -64,12 +84,13 @@ fn read_list(v: &Value) -> Result<Vec<Model>> {
             // Google puts `models/` in front.
             id: m["id"].as_str().filter(|i| !i.is_empty())?.trim_start_matches("models/").into(),
             name: m["display_name"].as_str().or(m["name"].as_str()).filter(|n| !n.is_empty()).map(String::from),
-            context: whole(&m["context_length"]).or(whole(&m["context_window"])).or(whole(&m["max_input_tokens"])),
-            max_output: whole(&m["top_provider"]["max_completion_tokens"]).or(whole(&m["per_request_limits"]["completion_tokens"])).or(whole(&m["max_tokens"])),
-            thinks: m["supported_parameters"].as_array().is_some_and(|p| p.iter().any(|p| p == "reasoning")) || m["capabilities"]["thinking"]["supported"] == true,
-            efforts: vec![],
-            input: texts(&m["architecture"]["input_modalities"]),
-            output: texts(&m["architecture"]["output_modalities"]),
+            context: first(m, &["/top_provider/context_length", "/context_length", "/context_window", "/max_input_tokens", "/max_context_length", "/max_model_len"]),
+            max_output: first(m, &["/top_provider/max_completion_tokens", "/per_request_limits/completion_tokens", "/max_output_tokens", "/max_completion_tokens", "/max_tokens"]),
+            thinks: m["supported_parameters"].as_array().is_some_and(|p| p.iter().any(|p| p == "reasoning"))
+                || ["/capabilities/thinking/supported", "/capabilities/reasoning", "/supports_reasoning", "/thinking"].iter().any(|k| m.pointer(k) == Some(&true.into())),
+            efforts: ["low", "medium", "high", "xhigh", "max"].iter().filter(|e| m["capabilities"]["effort"][e]["supported"] == true).map(|e| e.to_string()).collect(),
+            input: [texts(&m["architecture"]["input_modalities"]), texts(&m["input_modalities"]), sees(m)].into_iter().find(|i| !i.is_empty()).unwrap_or_default(),
+            output: [texts(&m["architecture"]["output_modalities"]), texts(&m["output_modalities"])].into_iter().find(|i| !i.is_empty()).unwrap_or_default(),
             price_input: price(&m["pricing"]["prompt"]),
             price_output: price(&m["pricing"]["completion"]),
             price_cached: price(&m["pricing"]["input_cache_read"]),
@@ -191,7 +212,8 @@ impl ModelsDev {
         let Some(known) = all.get(provider) else { return };
         for m in models {
             // `gpt-oss:120b` may only be there as `gpt-oss`.
-            if let Some(d) = known.models.get(&m.id).or_else(|| known.models.get(m.id.split_once(':')?.0)) {
+            let other_case = || known.models.iter().find(|(id, _)| id.eq_ignore_ascii_case(&m.id)).map(|(_, d)| d);
+            if let Some(d) = known.models.get(&m.id).or_else(|| known.models.get(m.id.split_once(':')?.0)).or_else(other_case) {
                 complete(m, d);
             }
         }
@@ -202,7 +224,8 @@ fn complete(m: &mut Model, d: &DevModel) {
     m.name = m.name.take().or(d.name.clone());
     m.context = m.context.or(whole(d.limit.context));
     m.max_output = m.max_output.or(whole(d.limit.output));
-    let efforts = d.reasoning_options.iter().flat_map(|o| o["values"].as_array()).flatten().filter_map(Value::as_str);
+    let said = !m.efforts.is_empty();
+    let efforts = d.reasoning_options.iter().filter(|_| !said).flat_map(|o| o["values"].as_array()).flatten().filter_map(Value::as_str);
     m.efforts.extend(efforts.map(String::from));
     m.efforts.dedup();
     m.thinks |= d.reasoning || !m.efforts.is_empty();
@@ -232,6 +255,27 @@ mod tests {
         assert_eq!((all[1].price_input, all[1].price_output, all[1].price_cached), (Some(1.6), None, Some(0.0)));
         assert_eq!((all[1].context, all[1].input.len()), (Some(1000), 2));
         assert!(read_list(&json!({ "error": "no" })).is_err());
+    }
+
+    /// As the documentation of each provider shows it.
+    #[test]
+    fn sizes_and_eyes() {
+        let one = |v: Value| read_list(&json!([v])).unwrap().remove(0);
+        let yes = json!({ "supported": true });
+        let m = one(json!({ "id": "claude", "max_input_tokens": 1_000_000, "max_tokens": 128_000, "capabilities": { "image_input": yes, "thinking": yes, "effort": { "low": yes, "max": yes, "xhigh": null } } }));
+        assert_eq!((m.context, m.max_output, m.thinks, m.input.join(","), m.efforts.join(",")), (Some(1_000_000), Some(128_000), true, "text,image".into(), "low,max".into()));
+        let m = one(json!({ "id": "mistral", "max_context_length": 9, "capabilities": { "vision": false, "reasoning": true } }));
+        assert_eq!((m.context, m.input.join(","), m.thinks), (Some(9), "text".into(), true));
+        let m = one(json!({ "id": "kimi", "context_length": 9, "supports_image_in": true }));
+        assert_eq!((m.context, m.input.join(",")), (Some(9), "text,image".into()));
+        let m = one(json!({ "id": "groq", "context_window": 9, "max_completion_tokens": 4 }));
+        assert_eq!((m.context, m.max_output, m.input.len()), (Some(9), Some(4), 0));
+        assert_eq!(one(json!({ "id": "vllm", "max_model_len": 9 })).context, Some(9));
+        // The one that is used counts, not the largest.
+        assert_eq!(one(json!({ "id": "x", "context_length": 9, "top_provider": { "context_length": 5 } })).context, Some(5));
+        // Another TwoRouter.
+        let m = one(json!({ "id": "a/b", "context_window": 9, "max_output_tokens": 4, "thinking": true, "input_modalities": ["text"], "output_modalities": ["text"] }));
+        assert_eq!((m.context, m.max_output, m.thinks, m.input.len(), m.output.len()), (Some(9), Some(4), true, 1, 1));
     }
 
     #[test]

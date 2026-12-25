@@ -39,6 +39,12 @@ async fn three_at_once_and_one_fails() {
     assert!(a.pokes().await.unwrap().is_empty());
     let s = r.store.inner.children(a.id()).await.unwrap().into_iter().find(|s| s.title == "one").unwrap();
     let id = s.id.clone();
+    // Told by the parent, before anything of the sub-agent.
+    let events = r.events.lock().unwrap().clone();
+    let told = events.iter().position(|(from, e)| from == a.id() && *e == Event::Child(s.clone())).unwrap();
+    assert!(told < events.iter().position(|(from, _)| *from == id).unwrap());
+    let names: Vec<String> = a.tools().iter().map(|t| t.name.clone()).collect();
+    assert_eq!(names, r.model.requests()[0].tools.iter().map(|t| t.name.clone()).collect::<Vec<_>>());
     assert_eq!((s.parent.as_deref(), s.parent_call.as_deref(), s.title.as_str()), (Some(a.id()), Some("a"), "one"));
     assert!(matches!(&r.items(&id).await[0], Item::User { from: Origin::Parent, .. }));
     let all = r.model.requests();

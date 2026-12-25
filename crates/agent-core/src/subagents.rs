@@ -187,8 +187,9 @@ impl Inner {
         let ready = self.agents.ready(s, self.level + 1)?;
         let id = new_id(&*self.parts().clock);
         let session =
-            Session { id: id.clone(), parent: Some(self.id.clone()), parent_call: Some(call.into()), agent: kind, title, created: self.now() };
+            Session { id: id.clone(), parent: Some(self.id.clone()), parent_call: Some(call.into()), agent: kind, title, created: self.now(), about: Default::default() };
         self.parts().store.create(&session).await?;
+        self.event(crate::Event::Child(session));
         let child = Inner::new(self.agents.clone(), id.clone(), self.level + 1, ready, 0, State::Idle(None));
         child.save(vec![Item::User { parts: vec![Part::Text { text: task }], from: Origin::Parent }]).await?;
         self.agents.register(&child);

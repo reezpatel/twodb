@@ -77,7 +77,7 @@ Each can be replaced:
 
 ## Nothing is lost or done twice
 
-A session is a list of entries that only grows, and what comes next follows from it. Each step is saved before it is told and before the next one begins.
+A session is a list of entries that only grows, and what comes next follows from it. `Session::about` has room for what the program around it keeps, e.g. the folder. Each step is saved before it is told and before the next one begins.
 
 After a crash, open the session again with the same settings. `open_turn` tells what is open, and `resume` goes on:
 

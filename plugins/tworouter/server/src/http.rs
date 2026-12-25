@@ -12,6 +12,7 @@ type Cx = twodb_sdk::prelude::Cx<TwoRouter>;
 /// Images are in the request.
 const CHAT: usize = 32 << 20;
 const RECORDING: usize = 50 << 20;
+const QUIET: Duration = Duration::from_secs(15);
 
 pub async fn answer(cx: Cx, r: HttpRequest) -> HttpReply {
     let path = r.path.trim_end_matches('/').to_string();
@@ -40,10 +41,16 @@ fn told(e: &RouterError) -> Value {
         s if s < 500 => "invalid_request_error",
         _ => "server_error",
     };
-    json!({ "error": { "message": e.message, "type": kind, "code": e.code(), "provider_status": e.status } })
+    let mut v = json!({ "error": { "message": e.message, "type": kind, "code": e.code(), "provider_status": e.status } });
+    // Inside a reply there are no headers any more.
+    if let Some(s) = e.retry_after {
+        v["error"]["resets_in_seconds"] = s.into();
+    }
+    v
 }
 fn unreadable(e: Error) -> RouterError {
-    RouterError::new(Kind::Request, e.message)
+    // Then a caller can shorten the conversation.
+    RouterError::new(if e.code == "body.too_large" { Kind::TooLong } else { Kind::Request }, e.message)
 }
 
 async fn completions(cx: Cx, r: HttpRequest) -> Result<HttpReply, RouterError> {
@@ -67,7 +74,11 @@ async fn sse(state: Option<(chat::Reply, Pieces)>) -> Option<(Result<Bytes>, Opt
     let line = |v: &Value| format!("data: {v}\n\n");
     let (mut reply, mut pieces) = state?;
     loop {
-        match reply.next().await {
+        // Some models think for minutes without a word, and callers or proxies would give up.
+        let Ok(next) = tokio::time::timeout(QUIET, reply.next()).await else {
+            return Some((Ok(": still working\n\n".into()), Some((reply, pieces))));
+        };
+        match next {
             Some(Ok(e)) => {
                 if let Some(p) = pieces.event(e) {
                     return Some((Ok(line(&p).into()), Some((reply, pieces))));

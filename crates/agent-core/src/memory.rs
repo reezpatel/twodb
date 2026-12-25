@@ -1,6 +1,7 @@
 //! Sessions in memory, for tests and short tasks.
 use crate::{Change, Entry, Error, Poke, Result, Session, Store};
 use async_trait::async_trait;
+use serde_json::{Map, Value};
 use std::{collections::HashMap, sync::{Mutex, MutexGuard}};
 
 /// Everything is gone when it is dropped.
@@ -41,6 +42,17 @@ impl Store for MemoryStore {
     }
     async fn session(&self, id: &str) -> Result<Option<Session>> {
         Ok(self.all().get(id).map(|k| k.session.clone()))
+    }
+    async fn sessions(&self) -> Result<Vec<(Session, Option<i64>)>> {
+        let all = self.all();
+        let top = all.values().filter(|k| k.session.parent.is_none());
+        let mut found: Vec<_> = top.map(|k| (k.session.clone(), k.entries.last().map(|e| e.at))).collect();
+        found.sort_by(|(a, x), (b, y)| (y.unwrap_or(b.created), &b.id).cmp(&(x.unwrap_or(a.created), &a.id)));
+        Ok(found)
+    }
+    async fn set_about(&self, id: &str, about: &Map<String, Value>) -> Result<()> {
+        self.all().get_mut(id).ok_or_else(|| missing(id))?.session.about = about.clone();
+        Ok(())
     }
     async fn children(&self, id: &str) -> Result<Vec<Session>> {
         let mut found: Vec<_> = self.all().values().map(|k| &k.session).filter(|s| s.parent.as_deref() == Some(id)).cloned().collect();

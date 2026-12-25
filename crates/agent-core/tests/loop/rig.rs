@@ -38,6 +38,12 @@ impl Store for Breaks {
     async fn session(&self, id: &str) -> Result<Option<Session>> {
         self.inner.session(id).await
     }
+    async fn sessions(&self) -> Result<Vec<(Session, Option<i64>)>> {
+        self.inner.sessions().await
+    }
+    async fn set_about(&self, id: &str, about: &serde_json::Map<String, Value>) -> Result<()> {
+        self.inner.set_about(id, about).await
+    }
     async fn children(&self, id: &str) -> Result<Vec<Session>> {
         self.inner.children(id).await
     }

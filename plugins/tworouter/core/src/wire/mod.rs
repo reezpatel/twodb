@@ -1,12 +1,14 @@
 //! The formats providers speak. Each builds a request, and turns the reply into [`ChatEvent`]s.
 mod anthropic;
+mod cache;
 mod cloudcode;
+pub(crate) mod kept;
 mod openai;
 mod responses;
 
 pub use anthropic::Anthropic;
 pub use cloudcode::CloudCode;
-pub use openai::{EffortStyle, OpenAi};
+pub use openai::{EffortStyle, OpenAi, OpenRouter};
 pub use responses::Responses;
 
 use crate::{Account, ChatEvent, ChatRequest, Kind, Result, RouterError};
@@ -22,6 +24,19 @@ pub trait Wire: Send + Sync {
     }
     /// `ignored` gets the names of options that were left out. What cannot be left out is an error.
     fn body(&self, a: &Account, r: &ChatRequest, ignored: &mut Vec<String>) -> Result<Value>;
+    /// Besides `headers`, for this request.
+    fn more_headers(&self, _body: &Value) -> Vec<(&'static str, String)> {
+        vec![]
+    }
+    /// Who understands the thinking of this model. What came from others is not sent to it.
+    fn maker(&self, provider: &str, model: &str) -> String {
+        format!("{provider}/{model}")
+    }
+    /// The provider refused the request. If that is because of thinking that came back to it, repairs the body and
+    /// gives `true`. Then it is sent again.
+    fn mend(&self, _: &ChatRequest, _body: &mut Value, _: &RouterError) -> bool {
+        false
+    }
     /// For one reply.
     fn decoder(&self) -> Box<dyn Decode>;
 }
@@ -37,17 +52,8 @@ fn broke_off() -> RouterError {
     RouterError::provider("The reply of the provider broke off.")
 }
 /// An error inside a reply that began well.
-fn failed(code: &str, message: &str) -> RouterError {
-    let has = |words: &[&str]| words.iter().any(|w| code.to_ascii_lowercase().contains(w));
-    let kind = match () {
-        _ if has(&["insufficient_quota", "usage_limit"]) => Kind::Empty,
-        _ if has(&["rate_limit", "resource_exhausted"]) => Kind::RateLimit,
-        _ if has(&["invalid", "context_length"]) => Kind::Request,
-        _ if has(&["authentication", "unauthenticated"]) => Kind::SignIn,
-        _ => Kind::Provider,
-    };
-    let message = if message.is_empty() { code } else { message };
-    RouterError::new(kind, format!("The provider stopped with an error: {}", crate::error::short(message)))
+fn failed(code: &str, e: &Value) -> RouterError {
+    RouterError::inside(code, e["message"].as_str().or(e.as_str()).unwrap_or_default(), e)
 }
 
 /// One part of a message.
@@ -116,6 +122,34 @@ fn inline(name: &str, text: &str) -> String {
 fn omitted(what: &str, ignored: &mut Vec<String>) -> String {
     ignored.push(what.into());
     format!("[{what} omitted: this provider cannot accept it]")
+}
+
+/// Pictures and files in the results of tools, for providers that take only text there: they follow as a message of the
+/// user, once all results are there.
+fn pictures_after(messages: &[Value]) -> Vec<Value> {
+    let mut all: Vec<Value> = vec![];
+    let mut waiting = vec![];
+    let names: HashMap<_, _> = messages.iter().flat_map(calls).map(|(id, name, ..)| (id, name)).collect();
+    let user = |parts: &mut Vec<Value>| (!parts.is_empty()).then(|| json!({ "role": "user", "content": std::mem::take(parts) }));
+    for m in messages {
+        if role(m) != "tool" {
+            all.extend(user(&mut waiting));
+            all.push(m.clone());
+            continue;
+        }
+        let mut m = m.clone();
+        let (texts, others): (Vec<_>, Vec<_>) = m["content"].as_array().into_iter().flatten().cloned().partition(|p| p["type"] == "text");
+        if !others.is_empty() {
+            let id = m["tool_call_id"].as_str().unwrap_or_default();
+            waiting.push(json!({ "type": "text", "text": format!("Images in the result of `{}`, call {id}:", names.get(id).unwrap_or(&"a tool")) }));
+            waiting.extend(others);
+            let said = text(&texts.into());
+            m["content"] = if said.is_empty() { "[see the images below]".into() } else { said.into() };
+        }
+        all.push(m);
+    }
+    all.extend(user(&mut waiting));
+    all
 }
 
 fn role(m: &Value) -> &str {

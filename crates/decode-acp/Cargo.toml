@@ -1,0 +1,33 @@
+[package]
+name = "decode-acp"
+description = "Our coding agent as a program for editors and for the worker: agent-acp with files, commands and MCP servers"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+agent-acp.workspace = true
+agent-core.workspace = true
+agent-tools.workspace = true
+async-trait = "0.1"
+base64 = "0.22"
+chrono.workspace = true
+chrono-tz.workspace = true
+iana-time-zone = "0.1"
+lexopt = "0.3"
+reqwest = { workspace = true, features = ["rustls"] }
+rmcp = { version = "3.17", default-features = false, features = ["client", "transport-async-rw", "transport-streamable-http-client-reqwest"] }
+rusqlite.workspace = true
+rustix = { version = "1", features = ["event", "fs", "process"] }
+serde.workspace = true
+serde-saphyr = { version = "3.1", default-features = false, features = ["deserialize"] }
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tracing.workspace = true
+tracing-subscriber = "0.3"
+twodb-http.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

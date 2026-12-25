@@ -32,6 +32,9 @@ pub struct OpenAi {
     blind: Mutex<Arc<HashMap<String, Known>>>,
 }
 struct Known {
+    /// In the list of the provider.
+    place: usize,
+    name: String,
     info: ModelInfo,
     blind: bool,
 }
@@ -122,8 +125,7 @@ impl OpenAi {
     }
     /// The reply, or the error with the whole text of the provider.
     async fn ask(&self, r: &ModelRequest, without: Refused) -> Result<Response, (ModelError, String)> {
-        let blind = lock(&self.blind).get(&r.model).is_some_and(|k| k.blind);
-        let post = self.http.post(format!("{}/chat/completions", self.address)).json(&body(r, without, blind));
+        let post = self.http.post(format!("{}/chat/completions", self.address)).json(&body(r, without, self.is_blind(&r.model)));
         let reply = self.send(post).await.map_err(|e| (e, String::new()))?;
         if reply.status().is_success() {
             return Ok(reply);
@@ -142,7 +144,37 @@ impl OpenAi {
         }
         let v: Value = serde_json::from_str(&whole(&self.key, r, MODELS).await?).unwrap_or_default();
         let all = v["data"].as_array().or(v.as_array()).into_iter().flatten();
-        Ok(all.filter_map(|m| Some((m["id"].as_str()?.to_string(), known(m)))).collect())
+        Ok(all.enumerate().filter_map(|(place, m)| Some((m["id"].as_str()?.to_string(), known(place, m)))).collect())
+    }
+    /// The list of the provider is kept for an hour.
+    async fn kept(&self) -> Arc<HashMap<String, Known>> {
+        let mut kept = self.models.lock().await;
+        if let Some((at, valid, all)) = &*kept
+            && at.elapsed() <= *valid
+        {
+            return all.clone();
+        }
+        let (valid, all) = match self.list().await {
+            Ok(all) => (HOUR, Arc::new(all)),
+            Err(_) => (MINUTE, kept.take().map(|k| k.2).unwrap_or_default()),
+        };
+        *lock(&self.blind) = all.clone();
+        *kept = Some((Instant::now(), valid, all.clone()));
+        all
+    }
+    /// Id and name of each model, in the order of the provider. Empty if there is no list.
+    pub async fn models(&self) -> Vec<(String, String)> {
+        let all = self.kept().await;
+        let mut all: Vec<_> = all.iter().collect();
+        all.sort_by_key(|(_, k)| k.place);
+        all.into_iter().map(|(id, k)| (id.clone(), k.name.clone())).collect()
+    }
+    /// What is sent to `/chat/completions` for this request, as far as it is known by now which options the provider refuses.
+    pub fn body(&self, r: &ModelRequest) -> Value {
+        body(r, lock(&self.refused).get(&r.model).copied().unwrap_or_default(), self.is_blind(&r.model))
+    }
+    fn is_blind(&self, model: &str) -> bool {
+        lock(&self.blind).get(model).is_some_and(|k| k.blind)
     }
 }
 
@@ -166,19 +198,8 @@ impl Model for OpenAi {
             }
         }
     }
-    /// The list of the provider is kept for an hour.
     async fn info(&self, model: &str) -> Option<ModelInfo> {
-        let mut kept = self.models.lock().await;
-        if kept.as_ref().is_none_or(|(at, valid, _)| at.elapsed() > *valid) {
-            let old = kept.as_ref().map(|k| k.2.clone());
-            let (valid, all) = match self.list().await {
-                Ok(all) => (HOUR, Arc::new(all)),
-                Err(_) => (MINUTE, old.unwrap_or_default()),
-            };
-            *lock(&self.blind) = all.clone();
-            *kept = Some((Instant::now(), valid, all));
-        }
-        kept.as_ref()?.2.get(model).map(|k| k.info.clone())
+        self.kept().await.get(model).map(|k| k.info.clone())
     }
 }
 
@@ -285,7 +306,7 @@ fn reply(r: &Reply) -> Value {
 }
 
 /// The names of TwoRouter, OpenRouter, vLLM and Mistral.
-fn known(m: &Value) -> Known {
+fn known(place: usize, m: &Value) -> Known {
     let first = |all: &[&Value]| all.iter().find_map(|v| v.as_u64()).filter(|n| *n > 0);
     let input = [&m["input_modalities"], &m["architecture"]["input_modalities"]].into_iter().find_map(Value::as_array);
     let sees = input.map(|i| i.iter().any(|v| v == "image")).or(m["capabilities"]["vision"].as_bool());
@@ -295,7 +316,8 @@ fn known(m: &Value) -> Known {
         sees_images: sees == Some(true),
     };
     // TwoRouter has an empty list if it does not know.
-    Known { info, blind: sees == Some(false) && input.is_none_or(|i| !i.is_empty()) }
+    let name = [&m["name"], &m["display_name"], &m["id"]].into_iter().filter_map(Value::as_str).find(|n| !n.trim().is_empty()).unwrap_or_default();
+    Known { place, name: name.into(), info, blind: sees == Some(false) && input.is_none_or(|i| !i.is_empty()) }
 }
 
 fn silent() -> ModelError {

@@ -17,7 +17,7 @@ use std::{
     collections::HashMap,
     fs::{self, File},
     hash::{BuildHasher, RandomState},
-    io,
+    io::{self, Write},
     os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError},
@@ -82,6 +82,23 @@ impl Tools {
     /// For pokes that wait for a command. `None` if commands are switched off.
     pub fn conditions(&self) -> Option<Arc<dyn Conditions>> {
         self.0.commands.then(|| Arc::new(self.clone()) as Arc<dyn Conditions>)
+    }
+    /// For results of tools that are not from here: at most as long as those from here, with all of it in a file if it is longer.
+    pub async fn shorten(&self, session: &str, call: &str, text: String) -> String {
+        if text::start(&text, text::LIMIT).len() == text.len() {
+            return text;
+        }
+        let (t, session, call) = (self.0.clone(), session.to_owned(), call.to_owned());
+        let work = tokio::task::spawn_blocking(move || {
+            let saved = t.new_output(&session, &call).and_then(|(mut f, path)| f.write_all(text.as_bytes()).map(|_| path));
+            let place = saved.map_or_else(|e| format!("It could not be saved: {e}"), |p| format!("All of it is in {}", p.display()));
+            text::middle_out(&text, &text, &format!("[Here a part was left out. The result has {} bytes. {place}.]", text.len()))
+        });
+        work.await.unwrap_or_else(|_| "The result was too long to show.".into())
+    }
+    /// Where the long outputs of a session are, for deleting them.
+    pub fn outputs_of(outputs: &Path, session: &str) -> PathBuf {
+        outputs.join(place::file_name(session))
     }
     /// When a session is closed. It then has to read files again before it changes them.
     pub fn forget(&self, session: &str) {

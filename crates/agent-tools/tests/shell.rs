@@ -201,3 +201,16 @@ async fn conditions() {
     let (out, pid) = tokio::join!(c.command("s", "echo $$ > pid; sleep 100", cancel.clone()), stop);
     assert!(out.is_none() && gone(pid));
 }
+
+/// For results of tools from elsewhere, e.g. of an MCP server.
+#[tokio::test]
+async fn long_results_of_others_are_saved() {
+    let b = bench();
+    assert_eq!(b.tools.shorten("s", "c", "ä".repeat(20_000)).await, "ä".repeat(20_000));
+    let long: String = (0..5000).map(|n| format!("zeile {n} ä\n")).collect();
+    let short = b.tools.shorten("s/1", "c", long.clone()).await;
+    assert!(short.chars().count() <= 20_000 && short.starts_with("zeile 0 ä\n") && short.ends_with("zeile 4999 ä\n"));
+    let file = short.split("All of it is in ").nth(1).unwrap().split(".]").next().unwrap();
+    assert!(std::path::Path::new(file).starts_with(agent_tools::Tools::outputs_of(&b.outputs, "s/1")));
+    assert_eq!(std::fs::read_to_string(file).unwrap(), long);
+}

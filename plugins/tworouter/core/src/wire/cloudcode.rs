@@ -1,11 +1,11 @@
-use super::{Decode, Memory, Part, ToolChoice, Wire, broke_off, calls, failed, format, inline, omitted, parts, role, system, text, tool_choice};
+use super::{Decode, Memory, Part, ToolChoice, Wire, broke_off, calls, failed, format, inline, kept::{self, Order, Place}, omitted, parts, pictures_after, role, system, text, tool_choice};
 use crate::{Account, ChatEvent, ChatRequest, Finish, Kind, Result, RouterError, Usage, chat::Effort, random};
 use serde_json::{Map, Value, json};
 use std::{collections::HashMap, sync::Arc};
 
 const IDENTITY: &str = "You are Antigravity, a powerful agentic AI coding assistant designed by the Google DeepMind team working on Advanced Agentic Coding.\nYou are pair programming with a USER to solve their coding task.";
 /// Gemini wants a signature with each call. This one stands for "I do not have it".
-const NO_SIGNATURE: &str = "skip_thought_signature_validator";
+pub(super) const NO_SIGNATURE: &str = "skip_thought_signature_validator";
 
 /// Gemini inside an envelope, for Antigravity.
 #[derive(Default)]
@@ -66,9 +66,35 @@ impl Wire for CloudCode {
             "requestId": format!("agent-{}", random(16)), "request": request,
         }))
     }
-    fn decoder(&self) -> Box<dyn Decode> {
-        Box::new(Decoder { signatures: self.signatures.clone(), tools: 0, finish: None })
+    fn maker(&self, provider: &str, model: &str) -> String {
+        format!("{provider}/{}", if model.contains("claude") { "claude" } else { "gemini" })
     }
+    fn mend(&self, r: &ChatRequest, b: &mut Value, e: &RouterError) -> bool {
+        if !e.message.to_lowercase().replace('_', " ").contains("signature") {
+            return false;
+        }
+        let parts = b["request"]["contents"].as_array_mut().into_iter().flatten().filter_map(|c| c["parts"].as_array_mut()).flatten();
+        let mut found = false;
+        for p in parts.filter_map(Value::as_object_mut).filter(|p| p.get("thoughtSignature").is_some_and(|s| s != NO_SIGNATURE)) {
+            found = true;
+            if p.contains_key("functionCall") && !r.model.contains("claude") {
+                p.insert("thoughtSignature".into(), NO_SIGNATURE.into());
+            } else {
+                p.remove("thoughtSignature");
+            }
+        }
+        found
+    }
+    fn decoder(&self) -> Box<dyn Decode> {
+        Box::new(Decoder { signatures: self.signatures.clone(), order: Order::default(), said: None, tools: 0, finish: None })
+    }
+}
+/// As Google itself does it in its API for clients of OpenAI.
+fn signature(m: &Value) -> Option<Value> {
+    Some(&m["extra_content"]["google"]["thought_signature"]).filter(|s| s.is_string()).cloned()
+}
+fn signed(s: &Value) -> Value {
+    json!({ "google": { "thought_signature": s } })
 }
 
 fn thinking(model: &str, effort: Option<Effort>) -> Option<Value> {
@@ -100,7 +126,8 @@ impl CloudCode {
             Some(last) if last.0 == role => last.1.append(&mut parts),
             _ => all.push((role, parts)),
         };
-        for m in &r.messages {
+        let messages = pictures_after(&r.messages);
+        for m in &messages {
             match role(m) {
                 "tool" => {
                     let id = m["tool_call_id"].as_str().unwrap_or_default();
@@ -110,19 +137,30 @@ impl CloudCode {
                     }
                 }
                 "assistant" => {
-                    let said = text(&m["content"]);
-                    let mut parts: Vec<_> = (!said.is_empty()).then(|| json!({ "text": said })).into_iter().collect();
-                    let mut missing = vec![];
-                    for (id, name, args, _) in calls(m) {
-                        let mut p = json!({ "functionCall": { "name": name, "args": args, "id": id } });
-                        if let Some(s) = self.signatures.get(id).or((!claude).then(|| NO_SIGNATURE.into())) {
+                    let (said, calls) = (text(&m["content"]), calls(m).collect::<Vec<_>>());
+                    // What the caller sends counts before what is remembered.
+                    let own: Vec<_> = calls.iter().map(|c| signature(c.3).or_else(|| self.signatures.get(c.0))).collect();
+                    // Only the first of several calls at once has one.
+                    let none = (!claude && own.iter().all(Option::is_none)).then(|| NO_SIGNATURE.into());
+                    let mut mark = signature(m);
+                    let mut parts = vec![];
+                    let places = kept::places(&m[kept::FIELD]["order"], 0, &said, calls.len());
+                    let last = places.iter().rposition(|p| matches!(p, Place::Text(..)));
+                    for (i, p) in places.iter().enumerate() {
+                        let (mut p, s) = match p {
+                            Place::Text(t, _) => (json!({ "text": t }), if Some(i) == last { mark.take() } else { None }),
+                            Place::Call(c) => (json!({ "functionCall": { "name": calls[*c].1, "args": calls[*c].2, "id": calls[*c].0 } }), own[*c].clone().or(none.clone())),
+                            Place::Block(_) => continue,
+                        };
+                        if let Some(s) = s {
                             p["thoughtSignature"] = s;
                         }
                         parts.push(p);
-                        if !results.contains_key(id) {
-                            missing.push(json!({ "functionResponse": { "name": name, "id": id, "response": { "output": "[no result recorded]" } } }));
-                        }
                     }
+                    // It came without a text.
+                    parts.extend(mark.filter(|_| !parts.is_empty()).map(|s| json!({ "text": "", "thoughtSignature": s })));
+                    let missing = calls.iter().filter(|c| !results.contains_key(c.0));
+                    let missing = missing.map(|(id, name, ..)| json!({ "functionResponse": { "name": name, "id": id, "response": { "output": "[no result recorded]" } } })).collect();
                     add("model", parts);
                     add("user", missing);
                 }
@@ -186,6 +224,9 @@ fn clean(schema: &Value) -> Value {
 
 struct Decoder {
     signatures: Arc<Memory>,
+    order: Order,
+    /// The signature of the text.
+    said: Option<Value>,
     tools: usize,
     finish: Option<Finish>,
 }
@@ -193,25 +234,39 @@ impl Decode for Decoder {
     fn event(&mut self, v: &Value) -> Result<Vec<ChatEvent>> {
         let e = &v["error"];
         if e.is_object() {
-            return Err(failed(e["status"].as_str().unwrap_or("error"), e["message"].as_str().unwrap_or_default()));
+            return Err(failed(e["status"].as_str().unwrap_or("error"), e));
         }
         let v = v.get("response").unwrap_or(v);
         if let Some(why) = v["promptFeedback"]["blockReason"].as_str() {
-            return Err(failed("invalid", &format!("the request was blocked ({why})")));
+            return Err(failed("invalid", &format!("the request was blocked ({why})").into()));
         }
         let mut out = vec![];
         for p in v["candidates"][0]["content"]["parts"].as_array().into_iter().flatten() {
             if let Some(call) = p.get("functionCall") {
                 let id = call["id"].as_str().map_or_else(|| format!("call_{}", random(18)), String::from);
+                let mut more = Map::new();
                 if p["thoughtSignature"].is_string() {
                     self.signatures.keep(&id, p["thoughtSignature"].clone());
+                    more.insert("extra_content".into(), signed(&p["thoughtSignature"]));
                 }
+                self.order.call();
                 let index = self.tools;
                 self.tools += 1;
-                out.push(ChatEvent::ToolStart { index, id, name: call["name"].as_str().unwrap_or_default().into(), more: Map::new() });
+                out.push(ChatEvent::ToolStart { index, id, name: call["name"].as_str().unwrap_or_default().into(), more });
                 out.push(ChatEvent::ToolArgs { index, text: call.get("args").map_or("{}".into(), Value::to_string) });
-            } else if let Some(t) = p["text"].as_str().filter(|t| !t.is_empty()) {
-                out.push(if p["thought"] == true { ChatEvent::Thinking(t.into()) } else { ChatEvent::Text(t.into()) });
+                continue;
+            }
+            let t = p["text"].as_str().unwrap_or_default();
+            if p["thought"] == true {
+                out.extend((!t.is_empty()).then(|| ChatEvent::Thinking(t.into())));
+                continue;
+            }
+            if p["thoughtSignature"].is_string() {
+                self.said = Some(p["thoughtSignature"].clone());
+            }
+            if !t.is_empty() {
+                self.order.text(t);
+                out.push(ChatEvent::Text(t.into()));
             }
         }
         if let Some(why) = v["candidates"][0]["finishReason"].as_str() {
@@ -230,10 +285,13 @@ impl Decode for Decoder {
         Ok(out)
     }
     fn end(&mut self) -> Result<Vec<ChatEvent>> {
-        match self.finish {
-            None => Err(broke_off()),
-            Some(Finish::Stop) if self.tools > 0 => Ok(vec![ChatEvent::Finish(Finish::ToolCalls)]),
-            Some(f) => Ok(vec![ChatEvent::Finish(f)]),
-        }
+        let finish = match self.finish {
+            None => return Err(broke_off()),
+            Some(Finish::Stop) if self.tools > 0 => Finish::ToolCalls,
+            Some(f) => f,
+        };
+        let mark = self.said.take().map(|s| kept::more("extra_content", signed(&s)));
+        let order = self.order.told().map(|o| kept::more(kept::FIELD, json!({ "order": o })));
+        Ok(mark.into_iter().chain(order).chain([ChatEvent::Finish(finish)]).collect())
     }
 }

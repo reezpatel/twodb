@@ -8,6 +8,7 @@ edition = "2024"
 version = "0.1.0"
 
 [workspace.dependencies]
+agent-acp = { path = "crates/agent-acp" }
 agent-core = { path = "crates/agent-core" }
 agent-tools = { path = "crates/agent-tools" }
 db-sync = { path = "crates/db-sync" }

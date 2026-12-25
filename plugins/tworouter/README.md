@@ -23,7 +23,7 @@ curl https://twodb.example.com/api/x/tworouter/v1/chat/completions \
 | Address | What |
 |---|---|
 | `POST /v1/chat/completions` | Chats, with tools, images, thinking and `stream` |
-| `GET /v1/models`, `/v1/models/<id>` | All models, with size and price |
+| `GET /v1/models`, `/v1/models/<id>` | All models, with size, price, and whether they see images. An empty `input_modalities` means that it is not known |
 | `POST /v1/audio/transcriptions` | Turns speech into text, if the provider can. Without `stream` |
 
 `model` can be:
@@ -33,6 +33,38 @@ curl https://twodb.example.com/api/x/tworouter/v1/chat/completions \
 3. The id of a model. A connection that works is preferred, then the oldest
 
 The header `x-tworouter-connection` says which one was used, `x-tworouter-ignored` which options the provider does not know. If a stream breaks off, it ends with an error and without `[DONE]`.
+
+## Long conversations
+
+Send every message of the assistant back **with all its fields**, also those you do not know. Then nothing of the thinking is lost, even if TwoRouter was started again meanwhile. These can be in a message or a `delta`:
+
+| Field | From | What |
+|---|---|---|
+| `reasoning_content` | all | The thinking as text, to show it |
+| `thinking_blocks` | Claude | Its blocks with their signatures, also `redacted_thinking`. Each has an `index`, and comes whole |
+| `response_items` | Codex | The encrypted thinking |
+| `extra_content` in a call or message | Gemini | `{"google": {"thought_signature": ".."}}` |
+| `tworouter` | all of these | `from`: which model understands it. `order`: where it stood among text and calls, if that was not the usual order |
+
+In a stream, lists are joined and other values replaced. What came from another model is left out, so the model can be changed at any time. If a provider refuses old thinking, the request is sent again without it, and `x-tworouter-ignored` has `thinking`.
+
+- **Cache:** Claude keeps the tools, the system prompt and the conversation, without any marks from you. Your own `cache_control` counts first, on a tool, a message or a part of it. For OpenAI, send the same `prompt_cache_key` for a whole conversation. `prompt_tokens_details.cached_tokens` says how much was found.
+- **Images in results** of tools: a list with `image_url` as `content`. Claude sees them in the result, others in a message after all results.
+- While a model thinks without a word, a stream sends comments (`: ..`), so that nobody gives up.
+
+## Errors
+
+`{"error": {"message", "type", "code", "provider_status", "resets_in_seconds"}}`, the last one only if it is known. It is also in the header `retry-after`.
+
+| `code` | Status | What helps |
+|---|---|---|
+| `context_length_exceeded` | 400 | A shorter conversation |
+| `invalid_request`, `unsupported_parameter` | 400 | Another request |
+| `model_not_found` | 404 | Another model |
+| `rate_limit_exceeded` | 429 | Waiting |
+| `insufficient_quota` | 429 | Nothing is left on the account |
+| `provider_sign_in_required` | 502 | A new key or sign-in for the connection |
+| `provider_error`, `provider_timeout` | 502, 504 | Another try |
 
 ## Good to know
 

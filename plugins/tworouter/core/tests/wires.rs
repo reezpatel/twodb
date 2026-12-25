@@ -4,7 +4,7 @@ use futures_util::{StreamExt, stream};
 use serde_json::{Value, json};
 use tworouter_core::{
     Account, ChatEvent, ChatRequest, Finish, Fold, Kind, Pieces, Result, RouterError, chat,
-    wire::{Anthropic, CloudCode, EffortStyle, OpenAi, Responses, Wire},
+    wire::{Anthropic, CloudCode, EffortStyle, OpenAi, OpenRouter, Responses, Wire},
 };
 
 fn request(v: Value) -> ChatRequest {
@@ -202,7 +202,9 @@ fn claude_code_says_who_it_is() {
     assert_eq!(b["system"][0]["text"], "You are Claude Code, Anthropic's official CLI for Claude.");
     assert_eq!(b["system"][1]["text"], "be brief\n\nand nice");
     assert_eq!(b["messages"][2]["content"][2]["cache_control"], json!({ "type": "ephemeral" }));
-    assert_eq!(b.to_string().matches("cache_control").count(), 1);
+    assert_eq!(b["system"][1]["cache_control"], json!({ "type": "ephemeral" }));
+    assert_eq!(b["messages"][0]["content"][1]["cache_control"], json!({ "type": "ephemeral" }));
+    assert_eq!(b.to_string().matches("cache_control").count(), 3);
     assert_eq!(body(&Anthropic::claude_code(), hi(json!({}))).0["system"].as_array().unwrap().len(), 1);
 }
 
@@ -230,7 +232,7 @@ async fn anthropic_replies() {
     assert_eq!(both(all), json!({
         "id": null, "created": null, "object": "chat.completion", "model": "x/m",
         "choices": [{ "index": 0, "finish_reason": "tool_calls", "message": {
-            "role": "assistant", "content": "héllo 🎉", "reasoning_content": "hm",
+            "role": "assistant", "content": "héllo 🎉", "reasoning_content": "hm", "thinking_blocks": [{ "type": "thinking", "thinking": "hm", "signature": "sig", "index": 0 }],
             "tool_calls": [{ "id": "t1", "type": "function", "function": { "name": "ls", "arguments": "{\"dir\":\"/\"}" } }, { "id": "t2", "type": "function", "function": { "name": "pwd", "arguments": "" } }],
         } }],
         "usage": { "prompt_tokens": 125, "completion_tokens": 42, "total_tokens": 167, "prompt_tokens_details": { "cached_tokens": 100 } },
@@ -406,8 +408,283 @@ async fn antigravity() {
         json!({ "response": { "usageMetadata": { "promptTokenCount": 5, "candidatesTokenCount": 2, "thoughtsTokenCount": 1 } } }),
     ];
     let v = both(read(&w, &events, "").await.0);
-    assert_eq!(v["choices"], json!([{ "index": 0, "finish_reason": "tool_calls", "message": { "role": "assistant", "content": "hello", "reasoning_content": "hm", "tool_calls": [{ "id": "c9", "type": "function", "function": { "name": "ls", "arguments": "{\"a\":1}" } }] } }]));
+    assert_eq!(v["choices"], json!([{ "index": 0, "finish_reason": "tool_calls", "message": { "role": "assistant", "content": "hello", "reasoning_content": "hm", "tool_calls": [{ "id": "c9", "type": "function", "extra_content": { "google": { "thought_signature": "sig" } }, "function": { "name": "ls", "arguments": "{\"a\":1}" } }] } }]));
     assert_eq!((&v["usage"]["prompt_tokens"], &v["usage"]["completion_tokens"]), (&json!(5), &json!(3)));
     let (b, _) = body(&w, json!({ "model": "gemini-3-pro", "messages": [{ "role": "user", "content": "x" }, { "role": "assistant", "tool_calls": [{ "id": "c9", "function": { "name": "ls", "arguments": { "a": 1 } } }] }] }));
     assert_eq!(b["request"]["contents"][1]["parts"][0]["thoughtSignature"], "sig");
+}
+
+/// The reply as a message of the caller, without what only a whole reply has.
+async fn message(w: &dyn Wire, events: &[Value]) -> Value {
+    let (all, wrong) = read(w, events, "").await;
+    assert_eq!(wrong, None);
+    both(all)["choices"][0]["message"].take()
+}
+fn ask(m: &Value, more: Value) -> Value {
+    let mut all = vec![json!({ "role": "user", "content": "x" }), m.clone()];
+    all.extend(m["tool_calls"].as_array().into_iter().flatten().map(|c| json!({ "role": "tool", "tool_call_id": c["id"], "content": "ok" })));
+    let mut r = json!({ "messages": all });
+    r.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    r
+}
+
+/// Blocks between texts and calls, one that is redacted, one without a text, and one that was cut off.
+fn claude_events() -> Vec<Value> {
+    let start = |i: u64, b: Value| json!({ "type": "content_block_start", "index": i, "content_block": b });
+    let delta = |i: u64, d: Value| json!({ "type": "content_block_delta", "index": i, "delta": d });
+    let stop = |i: u64| json!({ "type": "content_block_stop", "index": i });
+    vec![
+        json!({ "type": "message_start", "message": { "usage": { "input_tokens": 5 } } }),
+        start(0, json!({ "type": "thinking", "thinking": "", "signature": "" })), delta(0, json!({ "type": "thinking_delta", "thinking": "a" })),
+        delta(0, json!({ "type": "thinking_delta", "thinking": "b" })), delta(0, json!({ "type": "signature_delta", "signature": "s0" })), stop(0),
+        start(1, json!({ "type": "redacted_thinking", "data": "R" })), stop(1),
+        start(2, json!({ "type": "redacted_thinking", "data": "S" })), stop(2),
+        start(3, json!({ "type": "text", "text": "" })), delta(3, json!({ "type": "text_delta", "text": "hé🎉" })), stop(3),
+        start(4, json!({ "type": "thinking", "thinking": "", "signature": "" })), delta(4, json!({ "type": "signature_delta", "signature": "s4" })), stop(4),
+        start(5, json!({ "type": "tool_use", "id": "t1", "name": "ls", "input": {} })), delta(5, json!({ "type": "input_json_delta", "partial_json": "{}" })), stop(5),
+        start(6, json!({ "type": "thinking", "thinking": "", "signature": "" })), delta(6, json!({ "type": "thinking_delta", "thinking": "c" })), delta(6, json!({ "type": "signature_delta", "signature": "s6" })), stop(6),
+        start(7, json!({ "type": "tool_use", "id": "t2", "name": "ls", "input": {} })), stop(7),
+        start(8, json!({ "type": "thinking", "thinking": "cut", "signature": "" })),
+        json!({ "type": "message_delta", "delta": { "stop_reason": "tool_use" }, "usage": { "output_tokens": 1, "output_tokens_details": { "thinking_tokens": 7 } } }),
+    ]
+}
+fn claude_blocks() -> Value {
+    json!([
+        { "type": "thinking", "thinking": "ab", "signature": "s0" }, { "type": "redacted_thinking", "data": "R" }, { "type": "redacted_thinking", "data": "S" }, { "type": "text", "text": "hé🎉" },
+        { "type": "thinking", "thinking": "", "signature": "s4" }, { "type": "tool_use", "id": "t1", "name": "ls", "input": {} },
+        { "type": "thinking", "thinking": "c", "signature": "s6" }, { "type": "tool_use", "id": "t2", "name": "ls", "input": {} },
+    ])
+}
+
+#[tokio::test]
+async fn thinking_of_claude_goes_back_to_its_place() {
+    let first = Anthropic::first_party();
+    let m = message(&first, &claude_events()).await;
+    assert_eq!(m["tworouter"], json!({ "order": ["block", "block", "block", 3, "block", "call", "block", "call"] }));
+    assert_eq!(m["thinking_blocks"].as_array().unwrap().iter().map(|b| b["index"].as_u64().unwrap()).collect::<Vec<_>>(), [0, 1, 2, 4, 6]);
+    // After a restart, nothing is remembered.
+    let (b, _) = body(&Anthropic::first_party(), ask(&m, json!({ "model": "claude-opus-5-6", "effort": "high" })));
+    assert_eq!(b["messages"][1]["content"], claude_blocks());
+    // For callers that send nothing back, the memory has the same.
+    let mut plain = m.clone();
+    plain.as_object_mut().unwrap().retain(|k, _| ["role", "content", "tool_calls"].contains(&&**k));
+    assert_eq!(body(&first, ask(&plain, json!({ "model": "claude-opus-5-6" }))).0["messages"][1]["content"], claude_blocks());
+    // What the caller sends counts first.
+    let mut other = m.clone();
+    other["thinking_blocks"] = json!([{ "type": "thinking", "thinking": "mine", "signature": "z" }, { "type": "thinking", "thinking": "no signature" }, { "type": "text", "text": "no" }]);
+    let (b, _) = body(&first, ask(&other, json!({ "model": "claude-opus-5-6" })));
+    assert_eq!(b["messages"][1]["content"], json!([
+        { "type": "thinking", "thinking": "mine", "signature": "z" }, { "type": "text", "text": "hé🎉" }, claude_blocks()[5], claude_blocks()[7],
+    ]));
+    // Thinking at the very end is refused.
+    let (b, _) = body(&first, json!({ "model": "claude-opus-5-6", "messages": [{ "role": "user", "content": "x" }, { "role": "assistant", "content": null, "thinking_blocks": other["thinking_blocks"] }] }));
+    assert_eq!(b["messages"].as_array().unwrap().len(), 1);
+    let usage = both(read(&first, &claude_events(), "").await.0)["usage"].take();
+    assert_eq!(usage["completion_tokens_details"]["reasoning_tokens"], 7);
+
+    // A copy of the format does not need signatures.
+    let events = [
+        json!({ "type": "content_block_start", "index": 0, "content_block": { "type": "thinking", "thinking": "" } }),
+        json!({ "type": "content_block_delta", "index": 0, "delta": { "type": "thinking_delta", "thinking": "hm" } }),
+        json!({ "type": "content_block_start", "index": 1, "content_block": { "type": "tool_use", "id": "k", "name": "ls", "input": {} } }),
+        json!({ "type": "message_delta", "delta": { "stop_reason": "tool_use" }, "usage": {} }),
+    ];
+    let m = message(&Anthropic::default(), &events).await;
+    let (b, _) = body(&Anthropic::default(), ask(&m, json!({ "model": "kimi" })));
+    assert_eq!(b["messages"][1]["content"][0], json!({ "type": "thinking", "thinking": "hm" }));
+    assert!(!b.to_string().contains("cache_control"), "it may not know marks");
+}
+
+#[test]
+fn caching_of_claude() {
+    let mark = json!({ "type": "ephemeral" });
+    let w = Anthropic::first_party();
+    let (b, _) = body(&w, json!({ "model": "claude-opus-5-6", "messages": odd_history(), "tools": tools() }));
+    assert_eq!((&b["tools"][1]["cache_control"], &b["system"][0]["cache_control"]), (&mark, &mark));
+    assert_eq!((&b["messages"][0]["content"][1]["cache_control"], &b["messages"][2]["content"][2]["cache_control"]), (&mark, &mark));
+    assert_eq!(b.to_string().matches("cache_control").count(), 4);
+    assert!(!body(&w, hi(json!({}))).0.to_string().contains("cache_control"), "a single question is not worth it");
+
+    // Those of the caller, wherever they are.
+    let hour = json!({ "type": "ephemeral", "ttl": "1h" });
+    let (b, _) = body(&w, json!({ "model": "claude-opus-5-6", "tools": [{ "type": "function", "function": { "name": "ls" }, "cache_control": hour }], "messages": [
+        { "role": "system", "content": [{ "type": "text", "text": "a" }, { "type": "text", "text": "b", "cache_control": hour }, { "type": "text", "text": "c" }] },
+        { "role": "user", "content": "q" },
+        { "role": "assistant", "content": "w", "tool_calls": [{ "id": "a", "function": { "name": "ls" } }] },
+        { "role": "tool", "tool_call_id": "a", "content": [{ "type": "text", "text": "x", "cache_control": mark }] },
+    ] }));
+    assert_eq!(b["system"], json!([{ "type": "text", "text": "ab", "cache_control": hour }, { "type": "text", "text": "c", "cache_control": mark }]));
+    assert_eq!(b["tools"][0]["cache_control"], hour);
+    assert_eq!(b["messages"][2]["content"][0], json!({ "type": "tool_result", "tool_use_id": "a", "content": "x", "cache_control": mark }));
+    assert_eq!(b.to_string().matches("cache_control").count(), 4);
+    let (b, ignored) = body(&w, hi(json!({ "cache_control": hour })));
+    assert_eq!((&b["messages"][0]["content"][0]["cache_control"], ignored.len()), (&hour, 0));
+}
+
+fn picture() -> Value {
+    json!({ "type": "image_url", "image_url": { "url": "data:image/png;base64,REVG" } })
+}
+fn with_pictures() -> Value {
+    let call = |id: &str| json!({ "id": id, "type": "function", "function": { "name": "look", "arguments": "{}" } });
+    json!([
+        { "role": "user", "content": "q" }, { "role": "assistant", "content": null, "tool_calls": [call("a"), call("b")] },
+        { "role": "tool", "tool_call_id": "a", "content": [{ "type": "text", "text": "here" }, picture()] },
+        { "role": "tool", "tool_call_id": "b", "content": [picture()] },
+        { "role": "user", "content": "and?" },
+    ])
+}
+
+#[test]
+fn pictures_in_results() {
+    let image = json!({ "type": "image", "source": { "type": "base64", "media_type": "image/png", "data": "REVG" } });
+    let (b, _) = body(&Anthropic::default(), json!({ "model": "claude", "messages": with_pictures() }));
+    assert_eq!(b["messages"][2]["content"], json!([
+        { "type": "tool_result", "tool_use_id": "a", "content": [{ "type": "text", "text": "here" }, image] }, { "type": "tool_result", "tool_use_id": "b", "content": [image] },
+        { "type": "text", "text": "and?" },
+    ]));
+    // For others after all results.
+    let (b, _) = body(&OpenAi::default(), json!({ "model": "m", "messages": with_pictures() }));
+    let note = |id: &str| json!({ "type": "text", "text": format!("Images in the result of `look`, call {id}:") });
+    assert_eq!(b["messages"].as_array().unwrap()[2..], [
+        json!({ "role": "tool", "tool_call_id": "a", "content": "here" }), json!({ "role": "tool", "tool_call_id": "b", "content": "[see the images below]" }),
+        json!({ "role": "user", "content": [note("a"), picture(), note("b"), picture()] }), json!({ "role": "user", "content": "and?" }),
+    ]);
+    let (b, _) = body(&Responses, json!({ "model": "gpt", "messages": with_pictures() }));
+    assert_eq!((&b["input"][3]["output"], &b["input"][4]["output"]), (&json!("here"), &json!("[see the images below]")));
+    assert_eq!(b["input"][5]["content"][1], json!({ "type": "input_image", "image_url": "data:image/png;base64,REVG" }));
+    let (b, _) = body(&CloudCode::default(), json!({ "model": "gemini-3-pro", "messages": with_pictures() }));
+    let p = b["request"]["contents"][2]["parts"].as_array().unwrap();
+    assert!(p[0].get("functionResponse").is_some() && p[1].get("functionResponse").is_some());
+    assert_eq!(p[3], json!({ "inlineData": { "mimeType": "image/png", "data": "REVG" } }));
+}
+
+#[tokio::test]
+async fn thinking_of_codex_goes_back_to_its_place() {
+    let item = |kind: &str, at: u64, i: Value| json!({ "type": format!("response.output_item.{kind}"), "output_index": at, "item": i });
+    let thought = |n: u64| json!({ "type": "reasoning", "id": format!("rs_{n}"), "summary": [{ "type": "summary_text", "text": "hm" }], "encrypted_content": format!("E{n}"), "status": null });
+    let said = |t: &str| json!({ "type": "response.output_text.delta", "output_index": 1, "delta": t });
+    let call = |id: &str| json!({ "type": "function_call", "call_id": id, "name": "ls", "arguments": "{}" });
+    let events = [
+        item("added", 0, thought(0)), item("done", 0, thought(0)),
+        item("added", 1, json!({ "type": "message", "role": "assistant", "phase": "commentary" })), said("I "), said("löok"), item("done", 1, json!({ "type": "message", "phase": "commentary" })),
+        item("done", 2, call("a")), item("done", 3, thought(3)), item("done", 4, call("b")),
+        item("done", 5, json!({ "type": "reasoning", "id": "rs_5", "summary": [] })),
+        json!({ "type": "response.completed", "response": { "usage": { "input_tokens": 1 } } }),
+    ];
+    let m = message(&Responses, &events).await;
+    assert_eq!(m["tworouter"]["order"], json!(["block", { "text": 6, "phase": "commentary" }, "call", "block", "call"]));
+    let (b, ignored) = body(&Responses, ask(&m, json!({ "model": "gpt-6-sol", "prompt_cache_key": "s1" })));
+    let back = |n: u64| json!({ "type": "reasoning", "id": format!("rs_{n}"), "summary": [{ "type": "summary_text", "text": "hm" }], "encrypted_content": format!("E{n}") });
+    assert_eq!(b["input"].as_array().unwrap()[1..6], [back(0), json!({ "role": "assistant", "content": "I löok", "phase": "commentary" }), call("a"), back(3), call("b")]);
+    assert_eq!((&b["prompt_cache_key"], ignored.len()), (&json!("s1"), 0));
+    assert_eq!(Responses.more_headers(&b), [("session-id", "s1".to_string())]);
+    let long = body(&Responses, hi(json!({ "prompt_cache_key": "x".repeat(65) }))).0["prompt_cache_key"].as_str().unwrap().to_string();
+    assert!(long.len() == 43 && !long.contains("xxx"));
+}
+
+#[test]
+fn where_codex_gets_the_instructions() {
+    let with = |model: &str| body(&Responses, json!({ "model": model, "messages": [{ "role": "system", "content": "s" }, { "role": "user", "content": "x" }] })).0;
+    for m in ["gpt-5.6-sol", "gpt-6-sol", "gpt-6.1-terra", "other"] {
+        assert_eq!((&with(m)["instructions"], with(m)["input"].as_array().unwrap().len()), (&json!("s"), 1), "{m}");
+    }
+    for m in ["gpt-6.2-astra", "gpt-6.10", "gpt-7"] {
+        assert_eq!((with(m).get("instructions"), &with(m)["input"][0]), (None, &json!({ "role": "developer", "content": [{ "type": "input_text", "text": "s" }] })), "{m}");
+    }
+}
+
+#[tokio::test]
+async fn signatures_of_gemini() {
+    let of = |parts: Value, finish: Value| json!({ "response": { "candidates": [{ "content": { "parts": parts }, "finishReason": finish }] } });
+    let call = |id: &str| json!({ "id": id, "name": "ls", "args": {} });
+    let events = [of(json!([{ "functionCall": call("a"), "thoughtSignature": "A" }, { "functionCall": call("b") }]), json!("STOP"))];
+    let m = message(&CloudCode::default(), &events).await;
+    let part = |b: &Value, m: usize, p: usize| b["request"]["contents"][m]["parts"][p].clone();
+    let (b, _) = body(&CloudCode::default(), ask(&m, json!({ "model": "gemini-3-pro" })));
+    assert_eq!((part(&b, 1, 0)["thoughtSignature"].clone(), part(&b, 1, 1).get("thoughtSignature")), (json!("A"), None), "only the first call has one");
+    let w = CloudCode::default();
+    read(&w, &events, "").await;
+    let mut own = m.clone();
+    own["tool_calls"][0]["extra_content"]["google"]["thought_signature"] = "MINE".into();
+    assert_eq!(part(&body(&w, ask(&own, json!({ "model": "gemini-3-pro" }))).0, 1, 0)["thoughtSignature"], "MINE", "what the caller sends counts first");
+
+    // That of a text comes in a part of its own, after the text.
+    let events = [of(json!([{ "text": "hello" }]), Value::Null), of(json!([{ "text": "", "thoughtSignature": "T" }]), json!("STOP"))];
+    let m = message(&CloudCode::default(), &events).await;
+    let (b, _) = body(&CloudCode::default(), json!({ "model": "gemini-3-pro", "messages": [{ "role": "user", "content": "x" }, m, { "role": "user", "content": "y" }] }));
+    assert_eq!(part(&b, 1, 0), json!({ "text": "hello", "thoughtSignature": "T" }));
+}
+
+#[tokio::test]
+async fn thinking_keeps_its_name() {
+    let piece = |delta: Value| json!({ "choices": [{ "index": 0, "delta": delta }] });
+    let back = |m: Value| body(&OpenAi::default(), json!({ "model": "m", "messages": [m] })).0["messages"][0].take();
+    let m = message(&OpenAi::default(), &[piece(json!({ "reasoning": "a" })), piece(json!({ "reasoning": "b", "content": "x" }))]).await;
+    assert_eq!((&m["reasoning_content"], &m["tworouter"]), (&json!("ab"), &json!({ "thinking_as": "reasoning" })));
+    assert_eq!(back(m), json!({ "role": "assistant", "content": "x", "reasoning": "ab" }));
+    let m = message(&OpenAi::default(), &[piece(json!({ "reasoning_content": "a", "content": "x" }))]).await;
+    assert_eq!(back(m), json!({ "role": "assistant", "content": "x", "reasoning_content": "a" }));
+    // Mistral
+    let thinking = |t: &str| json!({ "type": "thinking", "thinking": [{ "type": "text", "text": t }] });
+    let m = message(&OpenAi::default(), &[piece(json!({ "content": [thinking("a")] })), piece(json!({ "content": [thinking("b")] })), piece(json!({ "content": [{ "type": "text", "text": "x" }] })), piece(json!({ "content": "y" }))]).await;
+    assert_eq!((&m["reasoning_content"], &m["content"]), (&json!("ab"), &json!("xy")));
+    assert_eq!(back(m), json!({ "role": "assistant", "content": [thinking("ab"), { "type": "text", "text": "xy" }] }));
+}
+
+#[test]
+fn marks_for_sellers_of_claude() {
+    let mark = json!({ "type": "ephemeral" });
+    let r = |model: &str| json!({ "model": model, "prompt_cache_key": "s1", "messages": [
+        { "role": "system", "content": "s" }, { "role": "user", "content": "one" }, { "role": "assistant", "content": "a" }, { "role": "user", "content": "two" },
+        { "role": "assistant", "content": null, "tool_calls": [{ "id": "a", "function": { "name": "ls" } }] }, { "role": "tool", "tool_call_id": "a", "content": "x" },
+    ] });
+    let (b, _) = body(&OpenRouter::default(), r("anthropic/claude-opus-5.6"));
+    assert_eq!(b["prompt_cache_key"], "s1");
+    let m = &b["messages"];
+    assert_eq!(m[0]["content"], json!([{ "type": "text", "text": "s", "cache_control": mark }]));
+    assert_eq!(m[3]["content"], json!([{ "type": "text", "text": "two", "cache_control": mark }]), "where the last request ended");
+    assert_eq!(m[5], json!({ "role": "tool", "tool_call_id": "a", "content": "x", "cache_control": mark }));
+    assert_eq!(b.to_string().matches("cache_control").count(), 3);
+    assert!(!body(&OpenRouter::default(), r("openai/gpt-6")).0.to_string().contains("cache_control"));
+    assert!(!body(&OpenAi::default(), r("claude")).0.to_string().contains("cache_control"));
+    let mut own = r("anthropic/claude-opus-5.6");
+    own["messages"][1]["content"] = json!([{ "type": "text", "text": "one", "cache_control": mark }]);
+    assert_eq!(body(&OpenRouter::default(), own).0.to_string().matches("cache_control").count(), 1, "the caller knows better");
+}
+
+#[test]
+fn what_is_refused_is_left_out() {
+    let e = |t: &str| RouterError { status: Some(400), ..RouterError::new(Kind::Request, t) };
+    let m = json!({ "role": "assistant", "content": "x", "thinking_blocks": [{ "type": "thinking", "thinking": "a", "signature": "s" }], "tool_calls": [{ "id": "a", "function": { "name": "ls" } }] });
+    let bound = e("messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block");
+    let w = Anthropic::first_party();
+    let r = request(ask(&m, json!({ "model": "claude-opus-5-6", "effort": "high", "prompt_cache_key": "s1" })));
+    let mut b = w.body(&account(), &r, &mut vec![]).unwrap();
+    assert_eq!(w.more_headers(&b), []);
+    assert!(w.mend(&r, &mut b, &bound));
+    assert_eq!(b["thinking"]["block_binding"], json!({ "prefix_mismatch_behavior": "drop_block" }));
+    assert_eq!(w.more_headers(&b), [("anthropic-beta", "thinking-binding-controls-2026-08-01".to_string())]);
+    assert!(b["messages"].to_string().contains("signature"), "the provider decides what does not fit");
+    // The next request of the conversation knows it already, others do not.
+    assert!(w.body(&account(), &r, &mut vec![]).unwrap()["thinking"].get("block_binding").is_some());
+    let other = request(ask(&m, json!({ "model": "claude-opus-5-6", "effort": "high", "prompt_cache_key": "s2" })));
+    assert!(w.body(&account(), &other, &mut vec![]).unwrap()["thinking"].get("block_binding").is_none());
+    // If that did not help, all of it goes.
+    assert!(w.mend(&r, &mut b, &bound));
+    assert!(!b.to_string().contains("signature") && b["thinking"] == json!({ "type": "adaptive", "display": "summarized" }), "{b}");
+    assert!(!w.mend(&r, &mut b, &bound) && !w.mend(&r, &mut b, &e("`tools` is wrong")));
+
+    let mut b = json!({ "input": [{ "type": "reasoning" }, { "role": "user" }] });
+    assert!(!Responses.mend(&r, &mut b, &e("`tools` is wrong")));
+    assert!(Responses.mend(&r, &mut b, &e("The encrypted content could not be verified.")));
+    assert_eq!(b["input"], json!([{ "role": "user" }]));
+
+    let w = CloudCode::default();
+    let mut signed = m.clone();
+    signed["tool_calls"][0]["extra_content"] = json!({ "google": { "thought_signature": "A" } });
+    let r = request(ask(&signed, json!({ "model": "gemini-3-pro" })));
+    let mut b = w.body(&account(), &r, &mut vec![]).unwrap();
+    assert!(w.mend(&r, &mut b, &e("Corrupted thought signature.")));
+    assert_eq!(b["request"]["contents"][1]["parts"][1]["thoughtSignature"], "skip_thought_signature_validator");
+    assert!(!w.mend(&r, &mut b, &e("Corrupted thought signature.")), "only once");
 }

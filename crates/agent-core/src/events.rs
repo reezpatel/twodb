@@ -1,4 +1,4 @@
-use crate::{End, Entry, Poke, Question};
+use crate::{End, Entry, Poke, Question, Session};
 use std::sync::Arc;
 
 /// Told to whoever shows the session. Must not block. The first argument is the session, also of a sub-agent.
@@ -17,6 +17,8 @@ pub enum Event {
     /// The pieces of the reply so far are void: it is asked again, at `at`.
     Again { why: String, at: i64 },
     State(State),
+    /// The session started this sub-agent. Comes before everything of the sub-agent itself.
+    Child(Session),
     /// All pokes of the session.
     Pokes(Vec<Poke>),
 }

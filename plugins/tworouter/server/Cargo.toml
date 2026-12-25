@@ -19,8 +19,9 @@ tworouter-api.workspace = true
 tworouter-core.workspace = true
 
 [dev-dependencies]
+agent-core.workspace = true
 async-trait = "0.1"
-tokio = { workspace = true, features = ["io-util", "macros", "net"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread"] }
 twodb-kernel.workspace = true
 twodb-sdk-test.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }

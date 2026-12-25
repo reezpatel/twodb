@@ -29,6 +29,12 @@ impl Store for Deadly {
     async fn session(&self, id: &str) -> Result<Option<Session>> {
         self.inner.session(id).await
     }
+    async fn sessions(&self) -> Result<Vec<(Session, Option<i64>)>> {
+        self.inner.sessions().await
+    }
+    async fn set_about(&self, id: &str, about: &serde_json::Map<String, serde_json::Value>) -> Result<()> {
+        self.inner.set_about(id, about).await
+    }
     async fn children(&self, id: &str) -> Result<Vec<Session>> {
         self.inner.children(id).await
     }
@@ -78,7 +84,7 @@ fn child() {
     let (dir, at) = (Path::new(&dir), std::env::var(AT).unwrap().parse().unwrap());
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let inner = SqliteStore::open(dir.join("s.db")).unwrap();
-        let s = Session { id: "one".into(), parent: None, parent_call: None, agent: None, title: "Repair".into(), created: 0 };
+        let s = Session { id: "one".into(), parent: None, parent_call: None, agent: None, title: "Repair".into(), created: 0, about: Default::default() };
         if inner.session("one").await.unwrap().is_none() {
             inner.create(&s).await.unwrap();
         }

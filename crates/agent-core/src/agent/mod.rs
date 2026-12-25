@@ -15,7 +15,7 @@ use crate::pokes::{self, Pokes};
 use crate::subagents::Live;
 use crate::{
     Answer, Ask, Change, Clock, Conditions, Effort, End, Entry, Error, Event, Events, Item, Model, Origin, Part, Poke, Question, Result, Session,
-    State, Store, SystemClock, When, new_id, silent,
+    State, Store, SystemClock, ToolInfo, When, new_id, silent,
 };
 use calls::Why;
 use std::collections::HashMap;
@@ -100,7 +100,7 @@ impl Agents {
     pub async fn create(&self, title: impl Into<String>, settings: Settings) -> Result<Agent> {
         let clock = &self.0.parts.clock;
         let (id, title) = (new_id(&**clock), title.into());
-        let s = Session { id, parent: None, parent_call: None, agent: None, title, created: clock.now() };
+        let s = Session { id, parent: None, parent_call: None, agent: None, title, created: clock.now(), about: Default::default() };
         // Wrong settings must not leave a session behind.
         self.ready(settings.clone(), 0)?;
         self.0.parts.store.create(&s).await?;
@@ -344,6 +344,10 @@ impl Agent {
         let (a, call) = (self.0.clone(), call.to_owned());
         detached(async move { a.answer(call, answers).await }).await
     }
+    /// All tools as the model gets them, also those of the loop.
+    pub fn tools(&self) -> Arc<[ToolInfo]> {
+        self.0.ready().infos
+    }
     /// Counts from the next request.
     pub fn set_model(&self, model: impl Into<String>) {
         lock(&self.0.ready).s.model = model.into();
@@ -370,6 +374,11 @@ impl Agent {
     /// Pauses all pokes, or lets them go on. The next message lets them go on too.
     pub async fn pause_pokes(&self, paused: bool) -> Result<()> {
         self.0.pause(paused).await
+    }
+    /// Looks for pokes that are due, because no message of the user waits any more, see [`AgentsBuilder::queue`]. Otherwise it takes a
+    /// few seconds.
+    pub fn look_for_pokes(&self) {
+        self.0.look.notify_one();
     }
     /// Gives a poke as soon as no turn is running, whatever it waits for.
     pub async fn poke_now(&self, id: &str) -> Result<()> {
