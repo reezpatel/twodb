@@ -8,7 +8,7 @@ export const useMachine = (on = true) => useQuery({ enabled: on, queryKey: ["mac
 
 /** What the user should do about the worker of this machine. */
 export function needs(m: Machine | undefined, me: Me | undefined): { text: string; action: string } | undefined {
-  if (!m || m.installed === null) return;
+  if (!m || (m.installed === null && !m.state)) return;
   if (m.installed === "no") return { text: "Agents can also work on this machine.", action: "Set up" };
   if (m.installed === "other") return { text: "There is a new version of the worker.", action: "Update" };
   if (!m.state) return { text: "The worker of this machine does not run.", action: "Look" };

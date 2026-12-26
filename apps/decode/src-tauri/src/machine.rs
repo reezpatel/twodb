@@ -8,7 +8,7 @@ use twodb_contract::{Error, Result};
 
 #[derive(Serialize)]
 pub struct Machine {
-    /// `null` if this app cannot install one.
+    /// `null` if this app cannot install one, or if one runs that something else has installed, such as Nix.
     installed: Option<Installed>,
     /// `null` if it does not run.
     state: Option<OwnState>,
@@ -31,7 +31,8 @@ pub async fn machine() -> Result<Machine> {
         Some(o) => o.state().await.ok(),
         None => None,
     };
-    Ok(Machine { installed: service().map(|s| s.installed()).transpose()?, state })
+    let installed = service().map(|s| s.installed()).transpose()?;
+    Ok(Machine { installed: installed.filter(|i| *i != Installed::No || state.is_none()), state })
 }
 /// Installs or updates it, and starts it. This interrupts its agents.
 #[tauri::command]

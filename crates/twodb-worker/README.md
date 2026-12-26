@@ -155,4 +155,4 @@ Once: `docker compose exec worker twodb-worker --data /data login app.twodb.io`.
 
 ## Run it as a service
 
-systemd stops everything that a service has started, also `twodb-holder`, unless told otherwise. So either the holder gets a service of its own (`twodb-holder --data <data>/holder`), or the one of the worker gets `KillMode=process`.
+systemd stops everything that a service has started, also `twodb-holder`, unless told otherwise. So either the holder gets a service of its own (`twodb-holder --data <data>/holder`), or the one of the worker gets `KillMode=process`. Each release has the three programs for Linux and Mac as `twodb-worker-<version>-<system>.tar.gz`.

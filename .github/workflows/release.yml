@@ -1,7 +1,7 @@
 name: Release
 
 # Push vX.Y.Z to test everything and publish ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z,
-# and the Decode app for Android, decode-X.Y.Z.apk, beside the release.
+# the Decode app for Android, decode-X.Y.Z.apk, and the worker for Linux and Mac, twodb-worker-X.Y.Z-<system>.tar.gz, beside the release.
 # Never publish it as ghcr.io/<owner>/twodb: the old server pulls that by itself.
 
 on:
@@ -64,6 +64,36 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
+  # Programs for machines that run the worker themselves, e.g. with Nix.
+  worker:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        include:
+          - { system: x86_64-linux, on: ubuntu-24.04 }
+          - { system: aarch64-linux, on: ubuntu-24.04-arm }
+          - { system: aarch64-darwin, on: macos-14 }
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --locked -p twodb-worker -p twodb-holder -p decode-acp
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          out="twodb-worker-${GITHUB_REF_NAME#v}-${{ matrix.system }}.tar.gz"
+          for p in twodb-worker twodb-holder decode-acp; do "target/release/$p" --version; done
+          tar czf "$out" -C target/release twodb-worker twodb-holder decode-acp
+          # Another job may make it at the same moment.
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "" || gh release view "$GITHUB_REF_NAME" >/dev/null
+          gh release upload "$GITHUB_REF_NAME" "$out" --clobber
+
   android:
     needs: test
     if: startsWith(github.ref, 'refs/tags/v')
@@ -116,5 +146,6 @@ jobs:
           "$tools/zipalign" -P 16 -f 4 apps/decode/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk "$out"
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD "$out"
           "$tools/apksigner" verify "$out"
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes ""
+          # Another job may make it at the same moment.
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "" || gh release view "$GITHUB_REF_NAME" >/dev/null
           gh release upload "$GITHUB_REF_NAME" "$out" --clobber
