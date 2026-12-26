@@ -276,7 +276,7 @@ async fn members() {
         assert!(!cx.db().tx(|tx| tx.is_member(user("ben"))).await.unwrap());
     }).await;
     // As a job or schedule does it, and with a user whose name the server does not know.
-    t.workspace().add_member(user("asha"), user("nameless")).await.unwrap();
+    t.workspace().add_member(user("asha"), user("data::members without a known name")).await.unwrap();
     let ask = add(|cx| async move { assert_eq!(cx.members().await.unwrap().last().unwrap().name, "") });
     t.as_system().in_space("work").call(Run(ask)).await.unwrap();
 }

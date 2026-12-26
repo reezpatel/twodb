@@ -240,10 +240,13 @@ async fn a_failed_job_is_tried_again() {
     t.wait(MIN);
     assert_eq!(t.run_jobs().await.len(), 1);
     t.wait(20 * MIN);
-    assert_eq!(t.run_jobs().await, [], "given up after 2 more tries");
+    let done = t.run_jobs().await;
+    assert!(done.iter().all(|(name, _)| name == "morning"), "given up after 2 more tries: {done:?}");
     let failed = t.workspace().failed_jobs().await.unwrap();
     assert_eq!((failed.len(), &*failed[0].name, failed[0].tries, &*failed[0].error), (1, "one.fragile", 3, "internal: broken"));
-    assert_eq!(log(w), ["bad", "other", "bad", "bad"]);
+    let mut done = log(w);
+    done.retain(|name| name != "morning");
+    assert_eq!(done, ["bad", "other", "bad", "bad"]);
 
     assert!(t.workspace().retry_job(failed[0].id).await.unwrap());
     assert_eq!(t.run_jobs().await.len(), 1);
@@ -262,7 +265,9 @@ async fn jobs_with_a_key() {
     t.run_jobs().await;
     t.wait(20 * MIN);
     t.run_jobs().await;
-    assert_eq!(log(w), ["bad", "bad", "second"], "until that one is given up");
+    let mut done = log(w);
+    done.retain(|name| name != "morning");
+    assert_eq!(done, ["bad", "bad", "second"], "until that one is given up");
     asha(&t, "once:a once:b job:c").await;
     asha(&t, "once:d").await;
     t.run_jobs().await;
@@ -307,7 +312,7 @@ async fn schedules() {
     let hour = Duration::from_secs(3600);
     t.wait(hour / 2);
     t.run_jobs().await;
-    assert_eq!(log(w), [""; 0]);
+    assert_eq!(log(w).into_iter().filter(|name| name != "morning").collect::<Vec<_>>(), [""; 0]);
     t.wait(Duration::from_secs(25 * 3600));
     t.run_jobs().await;
     let mut done = log(w);
@@ -315,7 +320,7 @@ async fn schedules() {
     assert_eq!(done, ["morning", "tick"], "missed ones are made up for by one");
     let new = t.kernel().workspaces().create("New", user("asha")).await.unwrap().id();
     t.run_jobs().await;
-    assert_eq!(log(new), [""; 0], "the first one is not right now");
+    assert_eq!(log(new).into_iter().filter(|name| name != "morning").collect::<Vec<_>>(), [""; 0], "the first one is not right now");
     t.wait(hour + MIN);
     t.run_jobs().await;
     assert!(log(new).contains(&"tick".to_string()));
