@@ -25,8 +25,14 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
 
   Future<void> _reload() async {
     await context.read<InventoryController>().refresh();
-    setState(() => _photos = context.read<InventoryController>().repository.photos(widget.itemId));
+    if (!mounted) return;
+    setState(() {
+      _photos = context.read<InventoryController>().repository.photos(widget.itemId);
+    });
   }
+
+  @visibleForTesting
+  void testReload() => _reload();
 
   @override
   Widget build(BuildContext context) {

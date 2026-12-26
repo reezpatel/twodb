@@ -11,12 +11,16 @@ if ! command -v unzip >/dev/null; then
 fi
 ../../archived-v3/.work/flutter/bin/flutter build apk --debug -PANDROID_ABI="$ABI"
 APK=build/app/outputs/flutter-apk/app-debug.apk
-"$ANDROID_HOME/platform-tools/adb" install -r "$APK"
-adb logcat -c
-adb shell am start -n io.twodb.unpack/.MainActivity
+ADB=(adb)
+if [ -n "${ANDROID_SERIAL:-}" ]; then
+  ADB=(adb -s "$ANDROID_SERIAL")
+fi
+"${ADB[@]}" install -r "$APK"
+"${ADB[@]}" logcat -c
+"${ADB[@]}" shell am start -n io.twodb.unpack/.MainActivity
 sleep 6
-adb shell pidof io.twodb.unpack >/dev/null
-if adb logcat -d | grep -E 'Fatal signal|libunpack_client.so.*not found' >/tmp/unpack-native-errors; then
+"${ADB[@]}" shell pidof io.twodb.unpack >/dev/null
+if "${ADB[@]}" logcat -d | grep -E 'Fatal signal|libunpack_client.so.*not found' >/tmp/unpack-native-errors; then
   cat /tmp/unpack-native-errors
   exit 1
 fi

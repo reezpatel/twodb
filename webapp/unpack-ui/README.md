@@ -22,3 +22,8 @@ pnpm --filter @twodb/unpack-ui test
 ```
 
 The package needs a React Router and TanStack `QueryClientProvider`, normally supplied by `startWebsite`.
+
+The test command runs nine domain tests and a React/jsdom regression for the first selected photo,
+including metadata creation, upload-link acquisition, byte upload and finish-upload ordering. The
+Vite server has no file watcher and is closed explicitly so the test exits cleanly. Production web
+file APIs require an interactive browser session; an API key cannot substitute for that acceptance.

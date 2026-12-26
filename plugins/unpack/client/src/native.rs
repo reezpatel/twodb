@@ -128,7 +128,9 @@ pub unsafe extern "system" fn Java_io_twodb_unpack_NativeRust_openAndroid<'local
         let id = string(env, service)?;
         let args = string(env, args)?;
         let vm = env.get_java_vm().map_err(Error::internal)?;
-        Ok(lookup(&id)?.open_android(vm, &args))
+        let class = env.find_class(jni::jni_str!("io/twodb/unpack/NativeSecrets")).map_err(Error::internal)?;
+        let class = env.new_global_ref(class).map_err(Error::internal)?;
+        Ok(lookup(&id)?.open_android(vm, class, &args))
     })
 }
 #[unsafe(no_mangle)]

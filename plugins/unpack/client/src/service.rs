@@ -1,6 +1,9 @@
 #[cfg(feature = "unpack-contract")]
 use crate::checks;
-use jni::JavaVM;
+use jni::{
+    JavaVM,
+    objects::{Global, JClass},
+};
 use serde::Serialize;
 use serde_json::{Value as Json, json};
 use std::{
@@ -115,18 +118,21 @@ impl Default for NativeService {
 }
 
 impl NativeService {
-    pub fn open_android(&self, vm: JavaVM, args: &str) -> Response {
-        self.handle("open", args, Some(vm))
+    pub fn open_android(&self, vm: JavaVM, class: Global<JClass<'static>>, args: &str) -> Response {
+        self.handle("open", args, Some((vm, class)))
     }
 
-    pub fn handle(&self, method: &str, args: &str, vm: Option<JavaVM>) -> Response {
+    pub fn handle(&self, method: &str, args: &str, vm: Option<(JavaVM, Global<JClass<'static>>)>) -> Response {
         self.run(method, args, vm).into()
     }
 
-    fn run(&self, method: &str, args: &str, vm: Option<JavaVM>) -> Result<Json> {
+    fn run(&self, method: &str, args: &str, vm: Option<(JavaVM, Global<JClass<'static>>)>) -> Result<Json> {
         let args: Json = if args.is_empty() { json!({}) } else { serde_json::from_str(args).map_err(Error::internal)? };
         match method {
-            "open" => self.open(&args, vm.ok_or_else(|| bad("Android VM is required"))?),
+            "open" => {
+                let (vm, class) = vm.ok_or_else(|| bad("Android VM is required"))?;
+                self.open(&args, vm, class)
+            }
             "close" => {
                 self.close();
                 Ok(Json::Null)
@@ -329,25 +335,30 @@ impl NativeService {
         }
     }
 
-    fn open(&self, args: &Json, vm: JavaVM) -> Result<Json> {
+    fn open(&self, args: &Json, vm: JavaVM, class: Global<JClass<'static>>) -> Result<Json> {
         self.close();
         let folder = PathBuf::from(required_text(args, "folder")?);
         let app_link = args["appLink"].as_str().unwrap_or("unpack://signed-in");
-        let settings = Settings::new(folder, Arc::new(AndroidSecrets::new(vm)), app_link);
+        let settings = Settings::new(folder, Arc::new(AndroidSecrets::new(vm, class)), app_link);
         #[cfg(feature = "unpack-contract")]
         let settings = settings.contract::<unpack_api::Contract>();
         let client = runtime().block_on(Client::open(settings))?;
         let first = client.homes().first().map(|home| home.id);
         *lock(&self.client) = Some(client.clone());
-        if let Some(id) = first {
-            let workspace = runtime().block_on(client.workspace(id))?;
-            *lock(&self.workspace) = Some(workspace);
-        }
-        Ok(json!({
+        let mut status = json!({
             "contractConfigured": contract_configured(),
             "contractVersion": contract_version(),
             "homes": client.homes(),
-        }))
+        });
+        if let Some(id) = first {
+            let workspace = runtime().block_on(client.workspace(id))?;
+            // The saved home is also a session while the server is unreachable. Opening it must
+            // not depend on sync: the local SQLCipher database is the offline source of truth.
+            status = self.status(&workspace)?;
+            status["homes"] = json!(client.homes());
+            *lock(&self.workspace) = Some(workspace);
+        }
+        Ok(status)
     }
 
     fn status(&self, workspace: &Workspace) -> Result<Json> {

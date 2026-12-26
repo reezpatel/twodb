@@ -4,7 +4,7 @@
 
 use jni::{
     Env, JavaVM, jni_sig, jni_str,
-    objects::{JObject, JString, JValue},
+    objects::{Global, JClass, JObject, JString, JValue},
 };
 use std::sync::{Mutex, PoisonError};
 use twodb_client::Secrets;
@@ -12,13 +12,15 @@ use twodb_contract::{Error, Result};
 
 pub(crate) struct AndroidSecrets {
     vm: JavaVM,
-    // Also protects against accidentally clearing a pending Java exception between calls.
+    // Native worker threads use the VM's bootstrap loader, which cannot see app classes.
+    // Resolve the class on Flutter's thread and retain it for those workers.
+    class: Global<JClass<'static>>,
     lock: Mutex<()>,
 }
 
 impl AndroidSecrets {
-    pub(crate) fn new(vm: JavaVM) -> Self {
-        Self { vm, lock: Mutex::new(()) }
+    pub(crate) fn new(vm: JavaVM, class: Global<JClass<'static>>) -> Self {
+        Self { vm, class, lock: Mutex::new(()) }
     }
 
     fn run<T>(&self, call: impl FnOnce(&mut Env) -> Result<T>) -> Result<T> {
@@ -27,6 +29,7 @@ impl AndroidSecrets {
     }
 
     fn failure(why: impl std::fmt::Display) -> Error {
+        // The JNI error identifies the operation, never a secret or its value.
         Error { detail: Some(why.to_string()), ..Error::new("secrets.unavailable", "Android Keystore is not available right now.") }
     }
 }
@@ -37,7 +40,7 @@ impl Secrets for AndroidSecrets {
             let name = env.new_string(name).map_err(Self::failure)?;
             let result = env
                 .call_static_method(
-                    jni_str!("io/twodb/unpack/NativeSecrets"),
+                    &self.class,
                     jni_str!("get"),
                     jni_sig!("(Ljava/lang/String;)Ljava/lang/String;"),
                     &[JValue::Object(name.as_ref())],
@@ -59,7 +62,7 @@ impl Secrets for AndroidSecrets {
             let name = env.new_string(name).map_err(Self::failure)?;
             let value = env.new_string(value).map_err(Self::failure)?;
             env.call_static_method(
-                jni_str!("io/twodb/unpack/NativeSecrets"),
+                &self.class,
                 jni_str!("set"),
                 jni_sig!("(Ljava/lang/String;Ljava/lang/String;)V"),
                 &[JValue::Object(name.as_ref()), JValue::Object(value.as_ref())],
@@ -72,13 +75,8 @@ impl Secrets for AndroidSecrets {
     fn delete(&self, name: &str) -> Result<()> {
         self.run(|env| {
             let name = env.new_string(name).map_err(Self::failure)?;
-            env.call_static_method(
-                jni_str!("io/twodb/unpack/NativeSecrets"),
-                jni_str!("delete"),
-                jni_sig!("(Ljava/lang/String;)V"),
-                &[JValue::Object(name.as_ref())],
-            )
-            .map_err(Self::failure)?;
+            env.call_static_method(&self.class, jni_str!("delete"), jni_sig!("(Ljava/lang/String;)V"), &[JValue::Object(name.as_ref())])
+                .map_err(Self::failure)?;
             Ok(())
         })
     }

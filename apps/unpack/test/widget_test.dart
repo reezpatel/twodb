@@ -10,6 +10,7 @@ import 'package:unpack/app_state.dart';
 import 'package:unpack/data/inventory_repository.dart';
 import 'package:unpack/main.dart';
 import 'package:unpack/features/scan/scan_matcher.dart';
+import 'package:unpack/features/items/item_details_screen.dart';
 import 'package:unpack/models.dart';
 
 void main() {
@@ -81,6 +82,26 @@ void main() {
     await tester.pump();
     expect(find.text('9 piece'), findsOneWidget);
   });
+  testWidgets('item details photo reload awaits work and tolerates disposal', (tester) async {
+    final repository = DemoInventoryRepository();
+    final controller = InventoryController.test(repository);
+    await tester.pumpWidget(ChangeNotifierProvider<InventoryController>.value(value: controller, child: MaterialApp(home: Builder(builder: (context) => ItemDetailsScreen(itemId: controller.items.first.id)))));
+    await tester.pump();
+    expect(find.text('No photos yet. Camera and gallery are available offline.'), findsOneWidget);
+
+    await repository.addPhoto(controller.items.first.id, NormalizedImage(bytes: Uint8List.fromList([1, 2, 3]), kind: 'image/jpeg', name: 'one.jpg'));
+    final state = tester.state(find.byType(ItemDetailsScreen));
+    (state as dynamic).testReload();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+
+    (state as dynamic).testReload();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+    await repository.close();
+  });
+
   testWidgets('code pairing shows only the short code and can be cancelled', (tester) async {
     final repository = _PairingRepository();
     final controller = InventoryController.test(repository);

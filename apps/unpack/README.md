@@ -9,6 +9,8 @@ A standalone Flutter app whose durable inventory, sync and encrypted files are o
 - `android/.../MainActivity.kt` dispatches calls to I/O workers, never the Android UI thread.
 - `android/.../NativeSecrets.kt` implements Rust `Secrets` with AES-GCM values protected by an
   Android Keystore non-exportable key. Secret values and inventory arguments are never logged.
+  JNI resolves and retains the app class on Flutter's thread so Rust worker threads can use it;
+  their bootstrap class loader cannot find app classes.
 - `plugins/unpack/client` exposes the JNI ABI and wraps real `Client`, `Workspace`,
   `ScreenQuery`/`ScreenEdit`, `Watch`, sync and file operations. Rust checks all table/column
   names. No raw SQL crosses the bridge.
@@ -69,11 +71,16 @@ The initial real cross-build was verified on divine with Flutter 3.50.1, SDK 37 
 prefixed binary expected by OpenSSL. Release signing is intentionally not production-ready; the
 scaffold still uses debug signing until the public identity is decided.
 
-## Still needs a real phone/hub
+## Acceptance status
 
-No Android device was attached while this foundation was built. Building an APK does not prove
-camera formats/permission behavior, browser return, Keystore behavior across reboot, offline
-restart, convergence or upload retries. Those require phase-0/4/5 device acceptance tests.
-Workspace chooser UI is minimal (the first existing workspace opens; sign-in uses the server-selected
-workspace). Dart row models currently mirror the contract by hand and should be generated or
-version-tested alongside future contract changes.
+On 26 December 2026, an Android 15 x86_64 emulator verified pairing and Keystore access against
+`app.twodb.io`, existing Testing inventory sync, an offline item edit, saved-workspace restoration
+after an offline process restart, subsequent sync, camera-permission denial, and a gallery photo
+upload whose queue completed. The corrected photo screen shows the uploaded photo without a stale
+waiting overlay. These are emulator results, not physical-device acceptance.
+
+A physical phone still needs camera capture, browser sign-in return, Keystore across a device
+reboot, two-phone convergence, and interrupted-upload tests. Release signing/minification/splits
+remain unconfigured. Workspace chooser UI is minimal (the first existing workspace opens; sign-in
+uses the server-selected workspace). Dart row models currently mirror the contract by hand and
+should be generated or version-tested alongside future contract changes.

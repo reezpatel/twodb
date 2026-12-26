@@ -108,10 +108,13 @@ export function PhotoManager({ item, compact = false }: { item: ItemRow; compact
         URL.revokeObjectURL(entry.url);
         continue;
       }
-      setPending((all) => new Map(all).set(photo.id, entry));
+      // A zero-delay callback can run before React has committed the state update.
+      // Keep the ref and the visible state in step, and use the entry we just prepared.
+      const next = new Map(pendingRef.current).set(photo.id, entry);
+      pendingRef.current = next;
+      setPending(next);
       window.setTimeout(() => {
-        const current = pendingRef.current.get(photo.id);
-        if (current) void upload(current);
+        if (pendingRef.current.get(photo.id) === entry) void upload(entry);
       }, 0);
     }
   };
