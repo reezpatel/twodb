@@ -23,7 +23,7 @@ assert_eq!((&*wrong.at, &*wrong.why), ("bars", "At least 1 are needed."));
 | `findings` | What does not look good, for every type |
 | `scene` | Shapes with roles instead of colors, and SVG |
 | `icons` | About 7,400 icons in five sets: `aws`, `azure`, `gcp`, `logo`, `general`. `find("aws/s3")`, `search("azure queue", 10)` |
-| `text`, `theme`, `png` | Width of texts without a browser, five themes, pictures |
+| `text`, `theme`, `png` | Width of texts without a browser, seven themes, pictures |
 
 - **A new type** needs a file in `types`, a line in `types!`, an example in `examples`, and random data in `tests/draw.rs`.
 - **Look at drawings:** `cargo run -p layers-core --example draw -- /tmp/out`. After a change on purpose: `UPDATE=1 cargo test -p layers-core`.
