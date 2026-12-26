@@ -81,16 +81,6 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
     ],
   },
   {
-    id: "keeper",
-    label: "Keeper",
-    about: "Private bookmarks and shared pin boards",
-    icon: <Bookmark />,
-    pages: [
-      { path: "", site: "/keeper", label: "Boards", about: "Curated links and notes", icon: <Bookmark /> },
-      { path: "", site: "/keeper/bookmarks", label: "Bookmarks", about: "Your private library and Chrome sync", icon: <Bookmark /> },
-    ],
-  },
-  {
     id: "publish",
     label: "Publish",
     about: "Static websites on your own domain",
