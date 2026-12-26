@@ -29,12 +29,14 @@ val cargoAndroid by tasks.registering(Exec::class) {
     environment("CC_${nativeTarget.replace('-', '_')}", clang)
     environment("AR_${nativeTarget.replace('-', '_')}", "$ndkHome/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar")
     environment("RANLIB_${nativeTarget.replace('-', '_')}", "$ndkHome/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib")
-    commandLine(cargoCommand, "build", "--target", nativeTarget)
+    commandLine(cargoCommand, "build", "--locked", "--target", nativeTarget)
     if (rustProfile == "release") args("--release")
 }
 
 val copyNative by tasks.registering(Copy::class) {
     dependsOn(cargoAndroid)
+    // This directory is generated. Remove stale ABI copies from earlier local builds.
+    doFirst { delete(layout.projectDirectory.dir("src/main/jniLibs")) }
     from(rootDir.resolve("build/unpack-rust/$nativeTarget/$rustProfile/libunpack_client.so"))
     into(layout.projectDirectory.dir("src/main/jniLibs/$unpackAbi"))
     rename { "libunpack_client.so" }
@@ -54,15 +56,18 @@ android {
         applicationId = "io.twodb.unpack"
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
+        // Release tags carry an upgrade-safe integer; ordinary local debug builds do not need it.
+        versionCode = providers.environmentVariable("UNPACK_VERSION_CODE").orNull?.toIntOrNull() ?: flutter.versionCode
         versionName = flutter.versionName
         ndk { abiFilters += unpackAbi }
     }
 
     buildTypes {
         release {
-            // A public release must provide its own signing configuration.
-            signingConfig = signingConfigs.getByName("debug")
+            // Never sign a public build with the debug key. The release workflow
+            // aligns this APK and signs it with the protected Android keystore.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

@@ -1,7 +1,9 @@
 name: Release
 
 # Push vX.Y.Z to test everything and publish ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z,
-# the Decode app for Android, decode-X.Y.Z.apk, and the worker for Linux and Mac, twodb-worker-X.Y.Z-<system>.tar.gz, beside the release.
+# the Decode app for Android, decode-X.Y.Z.apk, the signed ARM64 Unpack app,
+# unpack-X.Y.Z.apk, and the worker for Linux and Mac, twodb-worker-X.Y.Z-<system>.tar.gz,
+# beside the release.
 # Never publish it as ghcr.io/<owner>/twodb: the old server pulls that by itself.
 
 on:
@@ -90,6 +92,86 @@ jobs:
           out="twodb-worker-${GITHUB_REF_NAME#v}-${{ matrix.system }}.tar.gz"
           for p in twodb-worker twodb-holder decode-acp; do "target/release/$p" --version; done
           tar czf "$out" -C target/release twodb-worker twodb-holder decode-acp
+          # Another job may make it at the same moment.
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "" || gh release view "$GITHUB_REF_NAME" >/dev/null
+          gh release upload "$GITHUB_REF_NAME" "$out" --clobber
+
+  unpack-android:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+      # The Flutter project uses Android SDK 36, while the NDK version is fixed in Flutter 3.50.1.
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;37.0.0 ndk;28.2.13676358"
+      - run: flutter pub get
+        working-directory: apps/unpack
+      - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android && rustup default stable
+      - name: Build unsigned ARM64 release
+        working-directory: apps/unpack
+        env:
+          NDK_HOME: "$ANDROID_HOME/ndk/28.2.13676358"
+        run: |
+          set -euo pipefail
+          # The Rust bridge is release-built too. The NDK has llvm-ranlib, not a prefixed ranlib.
+          export ANDROID_NDK_ROOT="$NDK_HOME"
+          export RANLIB="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib"
+          IFS=. read -r major minor patch <<< "${GITHUB_REF_NAME#v}"
+          [[ "$major" =~ ^[0-9]+$ && "$minor" =~ ^[0-9]+$ && "$patch" =~ ^[0-9]+$ ]]
+          export UNPACK_VERSION_CODE=$((major * 1000000 + minor * 1000 + patch))
+          flutter build apk --release --target-platform android-arm64 \
+            --android-project-arg=-PANDROID_ABI=arm64-v8a \
+            --android-project-arg=-Punpack-rust-profile=release \
+            --build-name="${GITHUB_REF_NAME#v}"
+      - name: Sign, verify and publish Unpack
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${KEYSTORE:?The Android keystore is required}"
+          : "${KEYSTORE_PASSWORD:?The Android keystore password is required}"
+          : "${KEY_PASSWORD:?The Android key password is required}"
+          : "${KEY_ALIAS:?The Android key alias is required}"
+          key="$RUNNER_TEMP/unpack-release.jks"
+          unsigned="$RUNNER_TEMP/unpack-unsigned.apk"
+          out="unpack-${GITHUB_REF_NAME#v}.apk"
+          trap 'rm -f "$key" "$unsigned"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$key"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          cp apps/unpack/build/app/outputs/flutter-apk/app-release.apk "$unsigned"
+          if "$tools/apksigner" verify "$unsigned" >/dev/null 2>&1; then
+            echo "Gradle must leave the Unpack release unsigned" >&2
+            exit 1
+          fi
+          unzip -l "$unsigned" | grep -F 'lib/arm64-v8a/libunpack_client.so'
+          if unzip -l "$unsigned" | grep -E 'lib/(armeabi-v7a|x86|x86_64)/libunpack_client.so'; then
+            echo "Only the ARM64 Unpack native bridge belongs in this APK" >&2
+            exit 1
+          fi
+          "$tools/zipalign" -P 16 -f 4 "$unsigned" "$out"
+          "$tools/zipalign" -c -P 16 4 "$out"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD "$out"
+          "$tools/apksigner" verify --verbose "$out"
+          "$tools/aapt" dump badging "$out" | grep -F "package: name='io.twodb.unpack'" | grep -F "versionName='${GITHUB_REF_NAME#v}'"
           # Another job may make it at the same moment.
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "" || gh release view "$GITHUB_REF_NAME" >/dev/null
           gh release upload "$GITHUB_REF_NAME" "$out" --clobber
