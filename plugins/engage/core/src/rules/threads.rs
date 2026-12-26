@@ -279,6 +279,12 @@ pub fn change(s: &impl Changes, r: ChangeThreads) -> Result<()> {
     }
     Ok(())
 }
+pub fn mail(s: &impl Rows, r: GetMail) -> Result<Mail> {
+    let message = s.get::<MessageRow>(&r.id)?.ok_or_else(not_found)?;
+    let text = s.get::<MessageBodyRow>(&r.id)?.map(|b| b.text).unwrap_or_default();
+    let attachments = s.all(AttachmentRow::query().filter(AttachmentRow::MESSAGE_ID.eq(r.id)))?;
+    Ok(Mail { message, text, attachments })
+}
 pub fn trash(s: &impl Changes, r: TrashMessage) -> Result<()> {
     s.edit(&r.id, |m: &mut MessageRow| m.trashed = !r.back).map(drop).map_err(ours)
 }

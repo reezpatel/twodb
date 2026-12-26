@@ -243,7 +243,15 @@ pub struct Attach { pub file: TicketFileRow, pub remove: bool }
 impl Returns for Attach { type Output = (); type Error = Error; }
 
 #[method("tacktick.ticket.comment", public, spaces = "none")]
-pub struct Comment { pub ticket: String, /** To change one */ pub id: Option<Id<CommentRow>>, pub text: String }
+pub struct Comment {
+    pub ticket: String,
+    /// To change one.
+    pub id: Option<Id<CommentRow>>,
+    pub text: String,
+    /// For a new one. The same id again does nothing.
+    #[serde(default)]
+    pub new_id: Option<Id<CommentRow>>,
+}
 impl Returns for Comment { type Output = CommentRow; type Error = Error; }
 
 #[method("tacktick.ticket.delete_comment", public, spaces = "none")]

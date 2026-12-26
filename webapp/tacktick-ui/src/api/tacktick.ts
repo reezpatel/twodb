@@ -155,8 +155,10 @@ export type ChecklistItemRow = {
 };
 
 export type Comment = {
-  /** To change one */
+  /** To change one. */
   id?: Id<"CommentRow"> | null;
+  /** For a new one. The same id again does nothing. */
+  new_id?: Id<"CommentRow"> | null;
   text: string;
   ticket: string;
 };

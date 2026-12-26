@@ -75,6 +75,7 @@ impl<P: PluginInfo> Cx<P> {
             scope,
             ignore_spaces: P::MANIFEST.spaces == crate::Spaces::None,
             about: None,
+            job: None,
             origin: crate::runtime::Origin::Other,
             admin_method: false,
             out: None,
@@ -82,6 +83,32 @@ impl<P: PluginInfo> Cx<P> {
             depth: c.depth,
         };
         Ok(Cx::new(context))
+    }
+
+    /// Goes on without the user of this call, with only what the server itself may do. Its jobs are not given up if this user leaves the
+    /// workspace.
+    pub fn as_server(&self) -> Self
+    where
+        P: Has<capability::ActAsUser>,
+    {
+        let c = &self.context;
+        let context = Context {
+            caller: Principal::Plugin(P::MANIFEST.id),
+            scope: Scope { user: None, ..c.scope.clone() },
+            ignore_spaces: true,
+            origin: crate::runtime::Origin::Other,
+            admin_method: false,
+            out: None,
+            news: Default::default(),
+            ..c.clone()
+        };
+        Cx::new(context)
+    }
+
+    /// In a job, or while reacting to an event: a number that stays the same if the work is repeated, and that no other work of
+    /// this workspace has. For doing something only once.
+    pub fn work_number(&self) -> Option<i64> {
+        self.context.job
     }
 
     /// Whether this server has the plugin and it is switched on. For those in `optional`.

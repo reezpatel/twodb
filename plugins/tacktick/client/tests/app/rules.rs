@@ -23,7 +23,7 @@ async fn a_day_without_a_network() {
     let id = new.ticket.id.to_string();
     let quick = d.quick_add(QuickAdd { today: "2030-01-01".into(), ..quick("Water plants every day !high @ben /aa") }).await.unwrap();
     assert_eq!((quick.ticket.assignee_id, quick.ticket.priority.as_deref(), quick.ticket.due_on.as_deref()), (Some(ben.id), Some("high"), Some("2030-01-01")), "{quick:?}");
-    d.comment(Comment { ticket: id.clone(), id: None, text: "By bank transfer".into() }).await.unwrap();
+    d.comment(Comment { ticket: id.clone(), id: None, text: "By bank transfer".into(), new_id: None }).await.unwrap();
     d.change_tickets(change(&id, status("Done"))).await.unwrap();
     let done = d.change_tickets(change(&quick.ticket.id.to_string(), status("Done"))).await.unwrap();
     assert_eq!(done.len(), 1);
@@ -95,7 +95,7 @@ async fn what_the_server_would_refuse_is_refused_at_once() {
     web(create("BB", "other")).await.unwrap();
     let on_old = web(create("OLD", "x")).await.unwrap().ticket.id;
     s.web(&s.asha, &[home], LinkTickets { ticket: "AA-1".into(), kind: "blocks".into(), other: "AA-2".into(), remove: false }).await.unwrap();
-    s.web(&ben, &[home], Comment { ticket: "AA-1".into(), id: None, text: "by Ben".into() }).await.unwrap();
+    s.web(&ben, &[home], Comment { ticket: "AA-1".into(), id: None, text: "by Ben".into(), new_id: None }).await.unwrap();
     let theirs = habit(ben.id, "Ben runs");
     s.web(&ben, &[home], SaveHabit { habit: theirs.clone() }).await.unwrap();
     s.web(&s.asha, &[home], SaveBoard { board: BoardRow { archived: true, ..old.board.clone() } }).await.unwrap();
@@ -134,8 +134,8 @@ async fn what_the_server_would_refuse_is_refused_at_once() {
         link("AA-2", "blocks", "AA-1"),
         link("AA-1", "blocks", "AA-1"),
         link("AA-1", "likes", "AA-2"),
-        json(Comment { ticket: "AA-1".into(), id: None, text: " ".into() }),
-        json(Comment { ticket: "AA-1".into(), id: Some(bens), text: "changed".into() }),
+        json(Comment { ticket: "AA-1".into(), id: None, text: " ".into(), new_id: None }),
+        json(Comment { ticket: "AA-1".into(), id: Some(bens), text: "changed".into(), new_id: None }),
         json(DeleteComment { ticket: "AA-1".into(), id: bens }),
         url("javascript:alert(1)"),
         json(CreateBoard { name: "A".into(), prefix: "aa".into(), mode: "task".into() }),
@@ -258,7 +258,7 @@ async fn refused_later_with_a_message() {
     s.net.set(Mode::Off);
     d.change_tickets(change("AA-1", Values { description: Some("The new account".into()), ..Default::default() })).await.unwrap();
     d.create_ticket(CreateTicket { items: vec!["shovel".into()], values: Values { description: Some("Behind the house".into()), ..Default::default() }, ..create("AA", "Dig") }).await.unwrap();
-    d.comment(Comment { ticket: "AA-1".into(), id: None, text: "By bank".into() }).await.unwrap();
+    d.comment(Comment { ticket: "AA-1".into(), id: None, text: "By bank".into(), new_id: None }).await.unwrap();
     // Meanwhile somebody archives the board.
     s.web(&s.asha, &[home], SaveBoard { board: BoardRow { archived: true, ..a.board.clone() } }).await.unwrap();
     s.net.set(Mode::Works);

@@ -65,7 +65,7 @@ async fn sees_nothing(t: &T, who: &str, s: &Secret) {
         AnswerCall { id: s.call, device: "x".into() },
         EndCall { id: s.call, why: "ended".into() },
     );
-    refused(t.who(who).inside().call(Post { chat: s.chat, text: "x".into() }).await, "cord.not_found");
+    refused(t.who(who).inside().call(Post { chat: s.chat, text: "x".into(), id: None }).await, "cord.not_found");
     c.call(MarkArrived { chats: vec![Arrived { chat: s.chat, number: 1 }] }).await.unwrap();
     // With one's own chat, but the message of the other.
     let own = t.group(&[who]).await;

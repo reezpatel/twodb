@@ -51,6 +51,7 @@ pub fn register(r: &mut Registrar<Cord>) {
     r.method(forward::forward);
     r.job(forward::copy_file);
     r.method(post);
+    r.method(async |cx: Cx, r: GetMessage| run(&cx, move |s| messages::info(s, r.id)).await);
 }
 
 async fn delete_chat(cx: Cx, r: DeleteChat) -> Result<()> {
@@ -80,7 +81,7 @@ async fn uploaded(cx: Cx, r: Uploaded) -> Result<()> {
 /// `via` is set in `follow`, for everything that a plugin writes.
 async fn post(cx: Cx, r: Post) -> Result<Id<MessageRow>> {
     let me = cx.user()?;
-    let id = Id::new();
+    let id = r.id.unwrap_or_else(Id::new);
     run(&cx, move |s| messages::send(s, SendMessage { message: text_of(id, r.chat, me, r.text), attachments: vec![] })).await?;
     Ok(id)
 }

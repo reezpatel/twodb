@@ -5,7 +5,7 @@ pub use methods::*;
 pub use tables::*;
 use twodb_contract::prelude::*;
 contract!("cord",
- methods = [Start, OpenDirect, CreateGroup, GetChat, SaveChat, AddMembers, RemoveMember, SetAdmin, LeaveChat, DeleteChat, SaveMine, ListMedia, ListMessages, SendMessage, Uploaded, EditMessage, DeleteMessage, React, Star, Pin, Forward, GetReceipts, ListStarred, MarkRead, MarkArrived, Search, ListThreads, FollowThread, SavePerson, SavePreference, Live, Looking, Typing, StartCall, AnswerCall, EndCall, ListCalls, Post],
+ methods = [Start, OpenDirect, CreateGroup, GetChat, SaveChat, AddMembers, RemoveMember, SetAdmin, LeaveChat, DeleteChat, SaveMine, ListMedia, ListMessages, SendMessage, Uploaded, EditMessage, DeleteMessage, React, Star, Pin, Forward, GetReceipts, ListStarred, MarkRead, MarkArrived, Search, ListThreads, FollowThread, SavePerson, SavePreference, Live, Looking, Typing, StartCall, AnswerCall, EndCall, ListCalls, Post, GetMessage],
  jobs = [Notify, Ring, WatchCall, CopyFile, Clear], events = [MessageSent, CallEnded],
  tables = [PersonRow, ChatRow, MemberRow, MessageRow, ReactionRow, AttachmentRow, PinRow, ReceiptRow, MyChatRow, MyThreadRow, StarRow, PreferenceRow, CallRow]);
 

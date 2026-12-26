@@ -93,6 +93,7 @@ A method that streams stops when its caller goes away, and waits when its caller
 | Ask other servers | `cx.http()`, see [twodb-http](../twodb-http/README.md). Needs `http.fetch` |
 | Talk to servers that are not HTTP, e.g. for mail | `cx.connect()`, see [twodb-http](../twodb-http/README.md). Needs `net.connect` |
 | Work for a user who is not there, e.g. in a schedule | `cx.as_user(user, &spaces, trace, "why").await?` gives a `cx` with exactly their access. **Take the user only from something they have agreed to.** Needs `act_as_user` |
+| Start work that goes on if the user leaves | `cx.as_server()` gives a `cx` without a user, also for the jobs it starts. Needs `act_as_user` |
 | In which space something happened that an event tells of | `cx.row_spaces::<BoardRow>(&event.board).await?` |
 | Answer other services | `r.webhook(answer)`, for `/api/hooks/<plugin>/<workspace>/..`. Nobody has signed in, so check a secret part of the path or a signature. Needs `http.inbound` |
 | Offer an API that programs expect | `r.http_api(answer)` with `async fn answer(cx: Cx<Example>, r: HttpRequest) -> HttpReply`. It gets everything below `/api/x/<plugin>/`, with a key of the workspace. Needs `http.api` |
@@ -326,6 +327,7 @@ They are saved together with the other changes: either all of it happens, or not
 
 - **If it fails or crashes**, it is tried again after 10 seconds, 1 minute, 10 minutes, 1 hour and 6 hours. Then it is given up and kept for 30 days. The other listeners of an event do not notice.
 - **It runs for the same user and spaces.** If the user has left the workspace, a job is given up; an event arrives without a user.
+- `cx.work_number()` stays the same if a job or event is repeated. Use it to do something only once.
 - `cx.caller()` says which plugin asked for the job. Do not assume it was your own: check in the job what has to be checked.
 
 ### Events about private rows

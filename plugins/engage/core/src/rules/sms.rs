@@ -93,6 +93,9 @@ pub fn codes(s: &impl Rows, user: UserId, lines: &[Id<SmsLineRow>], after: Optio
         }
     }
 }
+pub fn get(s: &impl Rows, r: GetSms) -> Result<SmsRow> {
+    s.get::<S>(&r.id)?.ok_or_else(not_found)
+}
 pub fn list(s: &impl Rows, r: ListSms) -> Result<SmsPage> {
     let count = r.count.clamp(1, 500);
     s.get::<T>(&r.thread)?.ok_or_else(not_found)?;

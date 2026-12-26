@@ -215,10 +215,14 @@ nothing!(Uploaded, MarkArrived, Looking, SaveChat, AddMembers, RemoveMember, Set
 //== For other plugins
 /// Writes into a chat the user is in, e.g. "Ticket TT-42 is done". Shown as from the user, by this plugin.
 #[method("cord.post", spaces = "none")]
-pub struct Post { pub chat: Id<ChatRow>, pub text: String }
+pub struct Post { pub chat: Id<ChatRow>, pub text: String, /** The same one again does nothing */ pub id: Option<Id<MessageRow>> }
 impl Returns for Post { type Output = Id<MessageRow>; type Error = Error; }
 
 //== Events. Without the text: whoever needs it asks for it.
+/// For plugins that react to `MessageSent`.
+#[method("cord.message.get", spaces = "none")]
+pub struct GetMessage { pub id: Id<MessageRow> }
+impl Returns for GetMessage { type Output = MessageInfo; type Error = Error; }
 #[event("cord.message_sent")]
 pub struct MessageSent { pub message: Id<MessageRow>, pub chat: Id<ChatRow>, pub sender: UserId }
 #[event("cord.call_ended")]

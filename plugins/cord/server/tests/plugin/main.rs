@@ -91,7 +91,7 @@ mod board_api {
 }
 impl twodb_sdk::prelude::Plugin for Board {
     fn register(r: &mut twodb_sdk::prelude::Registrar<Self>) {
-        r.method(async |cx: Cx<Board>, d: board_api::Done| cx.call(Post { chat: d.chat, text: "Ticket TT-42 is done".into() }).await.map(drop).map_err(Error::from));
+        r.method(async |cx: Cx<Board>, d: board_api::Done| cx.call(Post { chat: d.chat, text: "Ticket TT-42 is done".into(), id: None }).await.map(drop).map_err(Error::from));
     }
 }
 

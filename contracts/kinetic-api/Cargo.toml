@@ -1,0 +1,11 @@
+[package]
+name = "kinetic-api"
+description = "What Kinetic offers: workflows, runs and approvals"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+decode-api.workspace = true
+serde_json.workspace = true
+twodb-contract.workspace = true

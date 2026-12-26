@@ -1,0 +1,38 @@
+[package]
+name = "kinetic"
+description = "Workflows with triggers, steps and approvals: the plugin on the server"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+base64 = "0.22"
+cord-api.workspace = true
+decode-api.workspace = true
+dispatch-api.workspace = true
+engage-api.workspace = true
+futures-util.workspace = true
+getrandom.workspace = true
+hmac = "0.12"
+kinetic-api.workspace = true
+kinetic-core.workspace = true
+reqwest = { workspace = true, features = ["json", "query"] }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tacktick-api.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+twodb-contract.workspace = true
+twodb-sdk.workspace = true
+tworouter-api.workspace = true
+
+[dev-dependencies]
+cord.workspace = true
+decode.workspace = true
+dispatch.workspace = true
+tacktick.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+twodb-kernel.workspace = true
+twodb-sdk-test.workspace = true
+tworouter.workspace = true

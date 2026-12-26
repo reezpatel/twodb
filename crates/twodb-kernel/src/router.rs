@@ -436,6 +436,7 @@ impl Kernel {
             scope,
             ignore_spaces: false,
             about: None,
+            job: None,
             origin: Origin::Other,
             admin_method: false,
             out: None,

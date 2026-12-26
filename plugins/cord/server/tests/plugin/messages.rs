@@ -300,10 +300,10 @@ async fn forwarding_what_is_gone() {
 async fn from_another_plugin() {
     let t = T::start().await;
     let g = t.group(&["asha", "ben"]).await;
-    let id = t.who("asha").inside().call(Post { chat: g, text: "Ticket TT-42 is done".into() }).await.unwrap();
+    let id = t.who("asha").inside().call(Post { chat: g, text: "Ticket TT-42 is done".into(), id: None }).await.unwrap();
     assert_eq!(t.one("ben", id).await.message.text, "Ticket TT-42 is done");
-    refused(t.who("cleo").inside().call(Post { chat: g, text: "x".into() }).await, "cord.not_found");
-    refused(t.who("asha").call(Post { chat: g, text: "x".into() }).await, "method_not_found");
+    refused(t.who("cleo").inside().call(Post { chat: g, text: "x".into(), id: None }).await, "cord.not_found");
+    refused(t.who("asha").call(Post { chat: g, text: "x".into(), id: None }).await, "method_not_found");
     assert_eq!(t.k.emitted::<MessageSent>().await.iter().map(|e| (e.message, e.chat, e.sender)).collect::<Vec<_>>(), [(id, g, user("asha"))]);
     // It is shown which plugin wrote it.
     t.who("asha").call(board_api::Done { chat: g }).await.unwrap();

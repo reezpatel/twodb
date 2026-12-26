@@ -278,6 +278,8 @@ pub struct Context {
     pub ignore_spaces: bool,
     /// The row that the event is about, as in `OutEvent`.
     pub about: Option<Arc<str>>,
+    /// The job or event that is worked on.
+    pub job: Option<i64>,
     pub origin: Origin,
     /// The method that runs is only for super admins, so it may change values of the whole server.
     pub admin_method: bool,

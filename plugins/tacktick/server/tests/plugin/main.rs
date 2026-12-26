@@ -134,7 +134,7 @@ fn list(board: Option<&str>) -> ListTickets {
     ListTickets { board: board.map(Into::into), filter: Filter::default(), sort: String::new(), after: None, count: 0 }
 }
 fn say(ticket: &str, text: &str) -> Comment {
-    Comment { ticket: ticket.into(), id: None, text: text.into() }
+    Comment { ticket: ticket.into(), id: None, text: text.into(), new_id: None }
 }
 fn titles(p: &TicketPage) -> Vec<&str> {
     p.tickets.iter().map(|t| &*t.ticket.title).collect()

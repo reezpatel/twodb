@@ -1,0 +1,19 @@
+[package]
+name = "kinetic-core"
+description = "The rules of Kinetic without kernel or database: graphs, what comes next, expressions, schedules"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+chrono.workspace = true
+chrono-tz.workspace = true
+croner.workspace = true
+kinetic-api.workspace = true
+minijinja = { version = "3.1", default-features = false, features = ["adjacent_loop_items", "builtins", "debug", "fuel", "json", "serde", "std_collections"] }
+serde_json.workspace = true
+stacker = "0.1"
+twodb-contract.workspace = true
+
+[dev-dependencies]
+getrandom.workspace = true

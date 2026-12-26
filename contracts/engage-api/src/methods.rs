@@ -405,6 +405,16 @@ pub struct SaveGoogle { pub client_id: String, pub secret: Option<String> }
 impl Returns for SaveGoogle { type Output = (); type Error = Error; }
 
 /// Not for old mail that is imported.
+/// For plugins that react to an event.
+#[method("engage.mail.get", spaces = "none")]
+pub struct GetMail { pub id: Id<MessageRow> }
+impl Returns for GetMail { type Output = Mail; type Error = Error; }
+#[data]
+pub struct Mail { pub message: MessageRow, pub text: String, pub attachments: Vec<AttachmentRow> }
+#[method("engage.sms.get", spaces = "none")]
+pub struct GetSms { pub id: Id<SmsRow> }
+impl Returns for GetSms { type Output = SmsRow; type Error = Error; }
+
 #[event("engage.mail_received")]
 pub struct MailReceived { pub message: Id<MessageRow>, pub thread: Id<ThreadRow>, pub account: Id<AccountRow> }
 #[event("engage.mail_sent")]

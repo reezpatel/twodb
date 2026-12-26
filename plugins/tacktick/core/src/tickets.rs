@@ -353,7 +353,11 @@ pub fn comment(s: &impl Changes, r: Comment) -> Result<CommentRow> {
         let old = s.get::<CommentRow>(&(t.id, id))?.ok_or_else(gone)?;
         return if old.text == text { Ok(old) } else { s.edit(&(t.id, id), |c: &mut CommentRow| (c.text, c.edited_at) = (text, Some(now()))) };
     }
-    let c = CommentRow { ticket_id: t.id, id: Id::new(), author_id: user, automatic, text, created_at: now(), edited_at: None };
+    let id = r.new_id.unwrap_or_else(Id::new);
+    if let Some(old) = s.get::<CommentRow>(&(t.id, id))? {
+        return Ok(old);
+    }
+    let c = CommentRow { ticket_id: t.id, id, author_id: user, automatic, text, created_at: now(), edited_at: None };
     s.insert(&c).map(|_| c)
 }
 pub fn delete_comment(s: &impl Changes, r: DeleteComment) -> Result<()> {

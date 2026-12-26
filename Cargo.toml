@@ -62,6 +62,9 @@ layers-core = { path = "plugins/layers/core" }
 twodrive = { path = "plugins/twodrive/server" }
 twodrive-api = { path = "contracts/twodrive-api" }
 twodb-mounts = { path = "crates/twodb-mounts" }
+kinetic = { path = "plugins/kinetic/server" }
+kinetic-api = { path = "contracts/kinetic-api" }
+kinetic-core = { path = "plugins/kinetic/core" }
 tacktick-api = { path = "contracts/tacktick-api" }
 tacktick-client = { path = "plugins/tacktick/client" }
 tacktick-core = { path = "plugins/tacktick/core" }

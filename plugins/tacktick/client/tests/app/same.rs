@@ -146,10 +146,10 @@ impl Known {
             20 => return call(DeleteTickets { tickets: vec![self.ticket(dice)] }),
             21..=23 => return call(LinkTickets { ticket: self.ticket(dice), kind: dice.one(&["blocks", "blocked_by", "relates", "duplicates", "likes"]).to_string(), other: self.ticket(dice), remove: dice.roll(4) == 0 }),
             24 => return call(WatchTicket { ticket: self.ticket(dice), on: dice.roll(2) == 0 }),
-            25..=27 => return call(Comment { ticket: self.ticket(dice), id: None, text: format!("{title} @{}", dice.one(&self.people)) }),
+            25..=27 => return call(Comment { ticket: self.ticket(dice), id: None, text: format!("{title} @{}", dice.one(&self.people)), new_id: None }),
             28 if !self.comments.is_empty() => {
                 let c = dice.one(&self.comments);
-                return if dice.roll(2) == 0 { call(DeleteComment { ticket: c.ticket_id.to_string(), id: c.id }) } else { call(Comment { ticket: c.ticket_id.to_string(), id: Some(c.id), text: title }) };
+                return if dice.roll(2) == 0 { call(DeleteComment { ticket: c.ticket_id.to_string(), id: c.id }) } else { call(Comment { ticket: c.ticket_id.to_string(), id: Some(c.id), text: title, new_id: None }) };
             }
             29 | 30 => {
                 if let Some(old) = dice.some(2, |d| (!self.items.is_empty()).then(|| d.one(&self.items).clone())).flatten() {

@@ -226,7 +226,7 @@ impl Kernel {
         };
         let scope = Scope { workspace: w.id(), user, spaces, trace: job.trace };
         let caller = self.plugins.iter().find(|p| **p == job.caller).map_or(Principal::System, |p| Principal::Plugin(p));
-        let context = Context { ignore_spaces: entry.ignore_spaces, about: job.about.map(Into::into), ..self.context(caller, scope) };
+        let context = Context { ignore_spaces: entry.ignore_spaces, job: Some(job.id), about: job.about.map(Into::into), ..self.context(caller, scope) };
         let work = match (entry.handler.run)(context, &job.payload) {
             Ok(work) => work,
             Err(e) => return Outcome::GiveUp(e.0),

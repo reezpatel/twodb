@@ -16,13 +16,13 @@ pub fn register(r: &mut Registrar<Engage>) {
     }
     methods! {
         accounts::save accounts::save_identity accounts::delete_identity
-        threads::list threads::get threads::change threads::trash
+        threads::list threads::get threads::change threads::trash threads::mail
         drafts::list drafts::save drafts::undo drafts::delete
         order::save_preference order::save_label order::delete_label order::list_rules order::save_rule order::delete_rule order::suggest order::list_senders order::save_sender
         calendars::save calendars::delete calendars::share calendars::view
         events::get events::save events::delete
         contacts::list contacts::get contacts::save contacts::delete contacts::save_group contacts::delete_group
-        sms::threads sms::list sms::send sms::change sms::delete sms::save_line
+        sms::threads sms::list sms::get sms::send sms::change sms::delete sms::save_line
     }
     r.method(list_events);
     r.method(list_reminders);
