@@ -1,11 +1,16 @@
 #![doc = include_str!("../README.md")]
+mod columns;
 mod copy;
+mod databases;
 mod files;
 mod here;
 mod later;
 mod live;
 mod pages;
+mod rows;
 mod search;
+mod store;
+mod table;
 mod tables;
 mod trash;
 mod upkeep;
@@ -24,6 +29,9 @@ impl Plugin for Folio {
         tables::register(r);
         pages::register(r);
         write::register(r);
+        databases::register(r);
+        columns::register(r);
+        rows::register(r);
         trash::register(r);
         copy::register(r);
         files::register(r);

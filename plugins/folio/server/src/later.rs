@@ -13,7 +13,6 @@ pub fn register(r: &mut Registrar<Folio>) {
     }
     later! {
         StartExport GetExport
-        CreateDatabase GetDatabase AddColumn ChangeColumn PreviewColumn ConvertColumn DeleteColumn UndoColumn SaveChoices SaveView DeleteView
-        ListRows GroupRows SaveRows TrashRows RestoreRows OpenRow CheckFormula RunSql
+        CheckFormula RunSql
     }
 }

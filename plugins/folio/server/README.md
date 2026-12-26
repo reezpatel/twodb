@@ -2,13 +2,18 @@
 
 The Folio plugin on the server: pages in spaces. What it offers is in [folio-api](../../../contracts/folio-api/README.md), its rules without a database are in [folio-core](../core/README.md).
 
-**Built so far: pages.** Databases, properties, own SQL and export answer `folio.not_yet`; the list is in `src/later.rs`. A `cell` in `folio.file.add` gives the same.
+**Built so far: pages, databases and their views.** Formulas, relations, rollups, own SQL and export answer `folio.not_yet`; the methods are in `src/later.rs`.
 
 | File | Contains |
 |---|---|
 | `here` | One space, and the only way to anything in it |
 | `tables` | All tables. None is synced |
 | `pages` | The tree, favourites, links to a page |
+| `databases` | Databases and their views |
+| `columns` | Adding, converting, deleting, and undoing that |
+| `rows` | Lists, groups, saving |
+| `table` | A database as it is now: its columns, and reading rows |
+| `store` | The only place that writes rows |
 | `write` | Text, history |
 | `trash` | Deleting and bringing back |
 | `copy` | Copying with everything below |
@@ -25,6 +30,21 @@ The Folio plugin on the server: pages in spaces. What it offers is in [folio-api
 - Every id from outside goes through `Here::in_space`, also those inside of a request: parents, targets of links, files. One of another space gives the same error as one that does not exist.
 - Lists have `home_id` in their condition. Everything hangs below one `HomeRow` for each space.
 - `tests/plugin/spaces.rs` goes through all methods of the contract, and tries each id in each request with one of another space. A new method fails there until it has a request.
+
+## Databases
+
+- **Each database is a table of SQLite**, `folio__t_<number>`, with a column `c_<number>` for each of its own. Cells with several values (choices, people, files) are pairs in a table of their own, `(row, value)`. No number is ever used twice.
+- **Ordinary pages are rows too**, of the database "All pages" of their space. So every page can have properties.
+- A row becomes a page when somebody opens it. Until then it has no `PageRow`.
+- What belongs to a row is in several tables: the row, the pairs, the uses of files, the page, and the text for the search. Only `store` writes them, and `structure_fits` in the tests compares them.
+- Lists and groups are read beside the transaction, so a slow one holds up nobody who writes. The next page of a list starts after the values of the last row, not at a number, so nothing is skipped when others write meanwhile.
+- **Saving cells:** each says what the user saw. If somebody else changed one of them, nothing is saved, and `Conflict` has the rows as they are now. Different cells of a row do not disturb each other.
+
+### Changing a column
+
+- Converting writes the new values into a new place and leaves the old ones. Undoing only means to look there again. That works for 30 days, then the old values are removed.
+- `folio.column.preview` says how many values would be lost, with examples. The change gets this number as `agreed`; if more would be lost by then, it does nothing and gives `folio.more_lost`.
+- A database can have 1,000 columns in its life, also counting those that are gone.
 
 ## Saving text
 
@@ -70,4 +90,4 @@ When a space is deleted, its rows are removed in the same small steps.
 
 ## Tests
 
-`cargo test -p folio`. More rounds of random edits: `ROUNDS=200 cargo test -p folio random`. The times with 20,000 pages and 5,000 blocks: `cargo test -p folio speed -- --nocapture`.
+`cargo test -p folio`. More rounds of what happens by chance: `ROUNDS=200 cargo test -p folio random`, and the same with `chance`. The times with 20,000 pages, 5,000 blocks and 100,000 rows: `cargo test -p folio speed -- --nocapture`.

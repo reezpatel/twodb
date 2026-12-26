@@ -55,21 +55,28 @@ async fn a_space_is_deleted() {
     }
     let of_work = t.get(first[0]).await;
     let home = t.k.space("home").await;
-    t.sql("CREATE TABLE folio__t_1(id TEXT PRIMARY KEY) STRICT; CREATE TABLE folio__t_2(id TEXT PRIMARY KEY) STRICT").await;
-    let number = |space, n| format!("UPDATE folio__database SET number = {n} WHERE id = (SELECT d.id FROM folio__database d JOIN folio__page p ON p.id = d.page_id JOIN folio__home__space s ON s.item = p.home_id WHERE s.space = '{space}')");
-    t.sql(&format!("{}; {}", number(t.k.space("work").await, 1), number(home, 2))).await;
+    // Databases, one of them in the trash, with a table for a column.
+    for who in [t.asha(), t.at_home()] {
+        let (db, c) = t.database_in(&who, "d", &[ColumnKind::Choices]).await;
+        let row = NewRow { id: Id::new(), place: "a0".into(), cells: Default::default(), from: None, template: false };
+        who.call(SaveRows { database: db, add: vec![row], edit: vec![], today: "2026-12-31".into() }).await.unwrap();
+        who.call(ConvertColumn { id: c[0], to: ColumnKind::People, agreed: 0 }).await.unwrap();
+        let (_, page) = (db, who.call(GetDatabase { id: db }).await.unwrap().page.id);
+        who.call(TrashPages { ids: vec![page] }).await.unwrap();
+    }
     t.k.workspace().delete_space(user("the owner"), home).await.unwrap();
     t.k.run_jobs().await;
-    assert_eq!(t.rows("SELECT name FROM sqlite_schema WHERE name GLOB 'folio__t_[0-9]*'").await, ["folio__t_1"], "without waiting for the night");
+    let tables = "SELECT name FROM sqlite_schema WHERE type = 'table' AND name GLOB 'folio__t_[0-9]*'";
+    assert_eq!(t.rows(tables).await.len(), 4, "those of the other space, without waiting for the night");
     // The jobs for the space that is gone fail, which harms nobody.
     for _ in 0..8 {
         t.k.run_jobs().await;
         t.k.wait(Duration::from_secs(7 * 3600));
     }
     t.k.workspace().finish_deleting().await.unwrap();
-    for table in ["home", "database"] { assert_eq!(t.count(table).await, 1, "{table}"); }
-    // The page, its copy, and "All pages" of the other space.
-    assert_eq!((t.count("page").await, t.count("block").await, t.count("file").await, t.count("favorite").await, t.count("gone").await), (3, 904, 2, 1, 0));
+    assert_eq!((t.count("home").await, t.count("database").await, t.count("column").await, t.count("old_column").await), (1, 2, 3, 1));
+    // The page, its copy, the database, and "All pages" of the other space.
+    assert_eq!((t.count("page").await, t.count("block").await, t.count("file").await, t.count("favorite").await, t.count("gone").await), (4, 904, 2, 1, 0));
     assert_eq!(t.rows("SELECT CAST(count(*) AS TEXT) FROM _kernel_file WHERE deleted IS NULL").await, ["2"]);
     assert_eq!(shown(&t.get(first[0]).await), shown(&of_work));
     t.fits().await;
@@ -80,7 +87,10 @@ async fn a_space_is_deleted() {
 async fn tables_without_a_database() {
     let t = T::start().await;
     t.page("a", None).await;
-    t.sql("CREATE TABLE folio__t_3(id TEXT PRIMARY KEY) STRICT; CREATE TABLE folio__t_4(id TEXT PRIMARY KEY) STRICT; UPDATE folio__database SET number = 4").await;
+    t.database("d", &[ColumnKind::People]).await;
+    let tables = "SELECT name FROM sqlite_schema WHERE type = 'table' AND name GLOB 'folio__t_[0-9]*' ORDER BY name";
+    let before = t.rows(tables).await;
+    t.sql("CREATE TABLE folio__t_77(id TEXT PRIMARY KEY) STRICT").await;
     t.night().await;
-    assert_eq!(t.rows("SELECT name FROM sqlite_schema WHERE name GLOB 'folio__t_[0-9]*'").await, ["folio__t_4"]);
+    assert_eq!((t.rows(tables).await, before.len()), (before, 3));
 }

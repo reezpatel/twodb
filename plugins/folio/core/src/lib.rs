@@ -1,7 +1,11 @@
 #![doc = include_str!("../README.md")]
 pub mod block;
+pub mod cell;
+pub mod day;
 pub mod pack;
+pub mod query;
 pub mod text;
+pub mod view;
 pub mod write;
 
 pub use twodb_order as order;
@@ -11,6 +15,9 @@ use twodb_contract::prelude::*;
 
 pub const MINUTE: i64 = 60_000;
 pub const DAY: i64 = 24 * 60 * MINUTE;
+
+/// How long something can be brought back: pages and rows from the trash, and columns.
+pub const KEPT: i64 = 30 * DAY;
 
 pub const BLOCKS: usize = 5_000;
 /// The content of all blocks of a page, as JSON.

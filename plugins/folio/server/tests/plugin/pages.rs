@@ -19,7 +19,7 @@ async fn a_tree() {
     let c = t.page("C", Some(b)).await;
     let text = t.get(c).await;
     assert_eq!(text.path.iter().map(|p| &*p.title).collect::<Vec<_>>(), ["Plans 2027", "B"]);
-    assert!(text.row.is_some_and(|r| r.id == c && !r.text) && text.columns.is_empty());
+    assert!(text.row.is_some_and(|r| r.id == c && !r.text) && text.columns.len() == 1);
     for (id, parent) in [(a.id, a.id), (a.id, b), (a.id, c), (b, c)] {
         refused(t.asha().call(mv(id, Some(parent), "a0")).await, "folio.into_itself");
         refused(t.asha().call(PreviewMove { id, parent: Some(parent) }).await, "folio.into_itself");

@@ -21,7 +21,7 @@ async fn a_file() {
     assert_eq!(t.open(id).await, b"abc");
     refused(t.asha().call(FileLink { id, image: Some("huge".into()) }).await, "folio.value");
     refused(t.asha().call(FileLink { id, image: Some("small".into()) }).await, "file.not_an_image");
-    refused(t.asha().call(AddFile { cell: Some((Id::new(), p)), id: Id::new(), ..req(3) }).await, "folio.not_yet");
+    refused(t.asha().call(AddFile { cell: Some((Id::new(), p)), id: Id::new(), ..req(3) }).await, "folio.not_found");
     // What the storage refuses leaves no row.
     let n = t.count("file").await;
     refused(t.asha().call(AddFile { id: Id::new(), size: u64::MAX / 4, ..req(3) }).await, "file.too_large");

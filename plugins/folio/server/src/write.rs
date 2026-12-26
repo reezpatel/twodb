@@ -1,5 +1,5 @@
 //! The text of a page: reading, writing, and how it was before.
-use crate::{Cx, Folio, here::*, pages::{row, titles}, tables::*};
+use crate::{Cx, Folio, here::*, pages::titles, store, table::RowNow, tables::*};
 use folio_api::{Block as BlockName, *};
 use folio_core::{BLOCKS, MINUTE, block::Links, limit, not_found, now, pack::{pack, unpack}, write::{self, Around, Block, Blocks, Stamp, Step}};
 use std::collections::BTreeSet;
@@ -31,8 +31,14 @@ pub fn blocks(h: &Here, page: Id<Page>) -> Result<Blocks> {
 pub fn page_text(h: &Here, page: PageRow) -> Result<PageText> {
     let path = h.path(&page)?.iter().map(info).collect();
     let on = blocks(h, page.id)?;
-    let titles = titles(h, on.links().pages())?;
-    Ok(PageText { page: info(&page), path, blocks: on.sorted().into_iter().map(Block::info).collect(), row: row(&page, !on.is_empty()), columns: vec![], titles })
+    let mut titles = titles(h, on.links().pages())?;
+    let (mut row, mut columns) = (None, vec![]);
+    // A page that is still copied may have no row yet.
+    if page.kind == "page" && let Ok((t, r)) = h.row(page.id) {
+        titles.extend(t.file_names(&h.tx.runtime(), [&r])?);
+        (row, columns) = (Some(RowNow::info(&r)), t.infos());
+    }
+    Ok(PageText { page: info(&page), path, blocks: on.sorted().into_iter().map(Block::info).collect(), row, columns, titles })
 }
 
 /// The rest of the space, for the rules in `folio-core`.
@@ -41,18 +47,17 @@ impl Around for Space<'_, '_, '_> {
     fn elsewhere(&self, id: Id<BlockName>) -> Result<bool> {
         Ok(self.0.tx.get::<BlockRow>(&id)?.is_some())
     }
-    /// Pages may be in the trash, as they can come back. A file may be on another page, e.g. if the block was pasted.
+    /// Pages and rows may be in the trash, as they can come back. A file may be on another page, e.g. if the block was pasted.
     fn known(&self, links: &Links) -> Result<()> {
         for page in &links.pages {
-            self.0.in_space::<PageRow>(*page)?;
+            self.0.is_here(*page)?;
         }
         if let Some(file) = links.file {
             self.0.in_space::<FileRow>(file)?;
         }
         if let Some((database, view)) = links.database {
             self.0.in_space::<DatabaseRow>(database)?;
-            // There are no views yet.
-            if view.is_some() {
+            if let Some(view) = view && self.0.in_space::<ViewRow>(view)?.database_id != database {
                 return Err(not_found());
             }
         }
@@ -152,9 +157,18 @@ fn written(h: &Here, page: PageRow, on: &Blocks, at: i64, changed: BTreeSet<Id<B
             p.writers.0.push(me);
         }
     })?;
-    let (id, text) = (text_id(page.id), on.text());
-    h.tx.edit(&id, |t: &mut TextRow| t.edited_at = at)?;
-    h.tx.edit(&id, |w: &mut WordsRow| w.text = text)?;
+    if page.kind == "page" {
+        store::edited(h, &h.any_table(page.database_id.ok_or_else(not_found)?)?, page.id, at)?;
+        let (t, row) = h.row(page.id)?;
+        store::index(h, &t, &row, Some(on))?;
+        if !t.is_home {
+            store::tell(h, &t, vec![page.id])?;
+        }
+    } else {
+        let (id, text) = (text_id(page.id), on.text());
+        h.tx.edit(&id, |t: &mut TextRow| t.edited_at = at)?;
+        h.tx.edit(&id, |w: &mut WordsRow| w.text = text)?;
+    }
     h.tell(if changed.len() > TOLD { News::LoadAgain } else { News::Page { id: page.id, blocks: changed.into_iter().collect() } })
 }
 

@@ -1,11 +1,13 @@
 [package]
 name = "folio-core"
-description = "The rules of Folio, without kernel or database: what is in a block, its links and its text"
+description = "The rules of Folio, without kernel or database: blocks, cells, and the SQL for filters, sorting and groups"
 edition.workspace = true
 version.workspace = true
 publish = false
 
 [dependencies]
+chrono.workspace = true
+chrono-tz.workspace = true
 flate2 = "1"
 folio-api.workspace = true
 serde_json.workspace = true

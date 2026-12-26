@@ -6,6 +6,10 @@ The rules of Folio that need neither kernel nor database. The plugin is in [foli
 |---|---|
 | `block` | Checks what is in a block and brings it into its only form; its links and its text; links of a copy |
 | `write` | What a group of changes does to a page: all of it, or nothing and the reason. Also restoring an old state |
+| `cell` | What is in a cell of each type, and turning it into another type |
+| `day` | Days, times, and periods in the time zone of the user |
+| `view` | Checks the settings of a view, and leaves out what is gone |
+| `query` | The SQL for filters, sorting, groups and totals. Values are always bound, and names are numbers |
 | `text` | A key for comparing texts, the words somebody looks for, and the line in which they are |
 | `pack` | Compresses the blocks of a version |
 | `order` | Places in a list, from [twodb-order](../../../crates/twodb-order/README.md) |

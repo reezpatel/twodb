@@ -1,7 +1,6 @@
 use folio_api::*;
-use folio_core::{block::{KINDS, links, normal, relink, text}, pack::{pack, unpack}, text::{Wanted, key, short, still_typing}, *};
+use folio_core::{block::{Copies, KINDS, links, normal, relink, text}, pack::{pack, unpack}, text::{Wanted, key, short, still_typing}, *};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 use twodb_contract::Id;
 
 fn ok(kind: &str, v: Value) -> Value {
@@ -112,13 +111,13 @@ fn links_text_and_copies() {
     let mut line = json!({ "text": [t("see"), { "page": a }, { "page": b }, { "break": true }, t("end")] });
     assert_eq!(links("text", &line).pages, [a, b].into());
     assert_eq!(text("text", &line, &|p| (p == a).then(|| " A".into())), "see A \nend");
-    relink("text", &mut line, &[(a, c)].into(), &BTreeMap::new());
+    relink("text", &mut line, &Copies { pages: [(a, c)].into(), ..Default::default() });
     assert_eq!(line["text"].as_array().unwrap()[1..3], [json!({ "page": c }), json!({ "page": b })]);
     let mut page = json!({ "page": a });
-    relink("page", &mut page, &[(a, c)].into(), &BTreeMap::new());
+    relink("page", &mut page, &Copies { pages: [(a, c)].into(), ..Default::default() });
     assert_eq!(links("page", &page).pages, [c].into());
     let mut image = json!({ "file": f, "name": "x.png" });
-    relink("image", &mut image, &BTreeMap::new(), &[(f, g)].into());
+    relink("image", &mut image, &Copies { files: [(f, g)].into(), ..Default::default() });
     assert_eq!(links("image", &image).file, Some(g));
     assert_eq!(text("image", &image, &|_| None), "x.png");
     let d = Id::<Database>::new();

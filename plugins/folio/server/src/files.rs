@@ -1,11 +1,13 @@
-//! Files of blocks.
-use crate::{Cx, Folio, here::*, later::not_yet, tables::*};
+//! Files of blocks and cells.
+use crate::{Cx, Folio, here::*, tables::*};
 use folio_api::*;
 use folio_core::{invalid, limit, not_found, now};
 use twodb_sdk::prelude::*;
 
 /// Files on one page, also those that no block has yet.
 const MOST: u64 = 10_000;
+/// Those of all cells of a database.
+const MOST_IN_CELLS: u64 = 100_000;
 
 pub fn register(r: &mut Registrar<Folio>) {
     r.method(add);
@@ -18,19 +20,19 @@ async fn add(cx: Cx, r: AddFile) -> Result<UploadLink> {
     let size = i64::try_from(r.size).map_err(|_| Error::new("file.too_large", "This file is too large."))?;
     let kind = r.kind.clone();
     let (file, fresh) = run(&cx, move |h| {
-        let page = h.own_page(r.page)?;
-        if r.cell.is_some() {
-            return Err(not_yet());
-        }
+        let (page, most) = match r.cell {
+            None => (h.own_page(r.page)?.id, MOST),
+            Some((column, row)) => (of_cell(h, r.page, column, row)?, MOST_IN_CELLS),
+        };
         if h.tx.get::<FileRow>(&r.id)?.is_some() {
             // The link was lost or has ended.
             let old = h.in_space::<FileRow>(r.id)?;
-            return if (old.page_id, old.size, &old.kind) == (page.id, size, &r.kind) { Ok((old, false)) } else { Err(invalid("There is another file with this id.")) };
+            return if (old.page_id, old.size, &old.kind) == (page, size, &r.kind) { Ok((old, false)) } else { Err(invalid("There is another file with this id.")) };
         }
-        if h.tx.count(FileRow::query().filter(FileRow::PAGE_ID.eq(page.id)))? >= MOST {
-            return Err(limit(format!("A page has at most {MOST} files.")));
+        if h.tx.count(FileRow::query().filter(FileRow::PAGE_ID.eq(page)))? >= most {
+            return Err(limit(format!("A page has at most {MOST} files, and a database {MOST_IN_CELLS}.")));
         }
-        let file = FileRow { id: r.id, page_id: page.id, file: FileId::new(), name, size, kind: r.kind, added_by: h.me, added_at: now() };
+        let file = FileRow { id: r.id, page_id: page, file: FileId::new(), name, size, kind: r.kind, added_by: h.me, added_at: now() };
         h.tx.insert(&file)?;
         Ok((file, true))
     })
@@ -41,6 +43,17 @@ async fn add(cx: Cx, r: AddFile) -> Result<UploadLink> {
         let _ = cx.db().delete::<FileRow>(file.id).await;
     }
     link
+}
+
+/// The file then belongs to the page of the database, as not every row has a page. It is in the cell when `folio.row.save` puts it there.
+/// `page` is that of the database or of the row.
+fn of_cell(h: &Here, page: Id<Page>, column: Id<Column>, row: Id<Page>) -> Result<Id<Page>> {
+    let t = h.own_table(h.in_space::<ColumnRow>(column)?.database_id)?;
+    let there = t.row(&h.tx.runtime(), row)?.is_some_and(|r| r.trashed_with.is_none());
+    if !there || page != row && page != t.page {
+        return Err(not_found());
+    }
+    if matches!(t.column(column)?.kind, ColumnKind::Files) { Ok(t.page) } else { Err(invalid("This column has no files.")) }
 }
 
 async fn finish(cx: Cx, r: FinishFile) -> Result<()> {

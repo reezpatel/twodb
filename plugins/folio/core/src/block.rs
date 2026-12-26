@@ -53,12 +53,12 @@ impl<'a> Fields<'a> {
 }
 
 /// Text without control characters. New lines and tabs stay.
-fn clean(text: &str) -> String {
+pub(crate) fn clean(text: &str) -> String {
     text.replace("\r\n", "\n").chars().map(|c| if matches!(c, '\r' | '\u{2028}' | '\u{2029}') { '\n' } else { c }).filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect()
 }
 
 /// Only addresses that a browser opens without running anything.
-fn link(text: &str) -> Result<String> {
+pub(crate) fn link(text: &str) -> Result<String> {
     let t = text.trim();
     let scheme = t.split(':').next().unwrap_or_default().to_ascii_lowercase();
     let rest = t.get(scheme.len() + 1..).unwrap_or_default();
@@ -232,8 +232,15 @@ pub fn links(kind: &str, content: &Value) -> Links {
     }
     all
 }
+/// What was copied, and the copy of it.
+#[derive(Debug, Clone, Default)]
+pub struct Copies {
+    pub pages: BTreeMap<Id<Page>, Id<Page>>,
+    pub files: BTreeMap<Id<Attached>, Id<Attached>>,
+    pub databases: BTreeMap<(Id<Database>, Option<Id<View>>), (Id<Database>, Option<Id<View>>)>,
+}
 /// The content of a copy: links to what was copied too go to the copies.
-pub fn relink(kind: &str, content: &mut Value, pages: &BTreeMap<Id<Page>, Id<Page>>, files: &BTreeMap<Id<Attached>, Id<Attached>>) {
+pub fn relink(kind: &str, content: &mut Value, Copies { pages, files, databases }: &Copies) {
     let page = |v: &mut Value| {
         if let Some(new) = id_in(v, "page").and_then(|p| pages.get(&p)) {
             v["page"] = json!(new);
@@ -247,6 +254,14 @@ pub fn relink(kind: &str, content: &mut Value, pages: &BTreeMap<Id<Page>, Id<Pag
         "image" | "file" => {
             if let Some(new) = id_in(content, "file").and_then(|f| files.get(&f)) {
                 content["file"] = json!(new);
+            }
+        }
+        "database" => {
+            if let Some((database, view)) = id_in(content, "database").and_then(|d| databases.get(&(d, id_in(content, "view")))) {
+                *content = json!({ "database": database });
+                if let Some(v) = view {
+                    content["view"] = json!(v);
+                }
             }
         }
         _ => {}

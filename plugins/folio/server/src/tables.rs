@@ -1,6 +1,6 @@
 //! All of it stays on the server. Everything hangs below one row of [`HomeRow`] for each space.
 use crate::Contract;
-use folio_api::{Attached, Block, Database, Page, PageVersion};
+use folio_api::{Attached, Block, Choice, Column, Database, Page, PageVersion, View};
 use serde_json::Value;
 use twodb_sdk::prelude::*;
 
@@ -63,15 +63,79 @@ pub struct BlockRow {
 pub struct DatabaseRow {
     pub id: Id<Database>,
     pub page_id: Id<Page>,
-    /// Its rows are in `folio__t_<number>`. None as long as there is no such table.
+    /// Its rows are in `folio__t_<number>`. None only in "All pages" of a space that was made before there were such tables.
     #[index]
     pub number: Option<i64>,
+    /// Its name in own SQL, unique in the space.
     pub sql_name: String,
-    /// The number of the next column in that table. Never used twice.
+    /// The number of the next column in that table, or of the next list of choices. Never used twice.
     pub next_column: i64,
 }
 
-/// A file of a block. It stays as long as a [`FileUseRow`] has it, also if that is on another page.
+/// The next number of a table. There is one row.
+#[table(visible = "server")]
+pub struct NumberRow {
+    pub id: Id<NumberRow>,
+    pub next: i64,
+}
+
+#[table(visible = "parent(DatabaseRow, database_id)")]
+pub struct ColumnRow {
+    pub id: Id<Column>,
+    pub database_id: Id<Database>,
+    pub name: String,
+    pub sql_name: String,
+    /// Its values are in `c_<number>` of the table. None if they are elsewhere.
+    pub number: Option<i64>,
+    /// `folio__t_<number>(row, value)`, for several choices, people or files.
+    pub pairs: Option<i64>,
+    /// Which [`ChoiceRow`]s are its choices.
+    pub list: Option<i64>,
+    /// A `ColumnKind`.
+    pub settings: Json<Value>,
+    pub place: String,
+    pub deleted_at: Option<i64>,
+}
+/// What a column was before its type changed. Its values stay where they were until then. The newest is the one that comes back first.
+#[table(visible = "parent(ColumnRow, column_id)")]
+pub struct OldColumnRow {
+    pub id: Id<OldColumnRow>,
+    pub column_id: Id<Column>,
+    pub number: Option<i64>,
+    pub pairs: Option<i64>,
+    pub list: Option<i64>,
+    pub settings: Json<Value>,
+    pub changed_by: UserId,
+    #[index]
+    pub until: i64,
+}
+/// Where values were that nobody can bring back. The next night removes it, as that writes the whole table again.
+#[table(visible = "parent(DatabaseRow, database_id)")]
+pub struct SpareRow {
+    pub id: Id<SpareRow>,
+    pub database_id: Id<Database>,
+    pub number: Option<i64>,
+    pub pairs: Option<i64>,
+}
+#[table(visible = "parent(ColumnRow, column_id)")]
+pub struct ChoiceRow {
+    pub id: Id<Choice>,
+    pub column_id: Id<Column>,
+    /// A column that became a choice twice has two lists, and an old one can come back.
+    pub list: i64,
+    pub name: String,
+    pub color: String,
+    pub place: String,
+}
+#[table(visible = "parent(DatabaseRow, database_id)")]
+pub struct ViewRow {
+    pub id: Id<View>,
+    pub database_id: Id<Database>,
+    /// A `ViewInfo`.
+    pub settings: Json<Value>,
+}
+
+/// A file of a block or of a cell. That of a cell belongs to the page of the database. It stays as long as a [`FileUseRow`] has it, also if that is on another page.
 #[table(visible = "parent(PageRow, page_id)")]
 pub struct FileRow {
     pub id: Id<Attached>,
@@ -84,12 +148,12 @@ pub struct FileRow {
     #[index]
     pub added_at: i64,
 }
-/// A block or a version of the page has this file.
+/// A block or a version of the page has this file, or a cell of the database.
 #[table(visible = "parent(PageRow, page_id)")]
 pub struct FileUseRow {
     #[id]
     pub page_id: Id<Page>,
-    /// The id of the block or version.
+    /// The id of the block or version. For a cell: the number of its table with pairs, `/`, and the row.
     #[id]
     pub user: String,
     #[id]
@@ -97,18 +161,17 @@ pub struct FileUseRow {
     pub file_id: Id<Attached>,
 }
 
-/// What can be found: one for each page. It has the id of the page.
-#[table(visible = "parent(PageRow, page_id)")]
+/// What can be found: one for each page and each row, and with the same id. So this also says where a row is.
+#[table(visible = "parent(HomeRow, home_id)")]
 pub struct TextRow {
     pub id: Id<TextRow>,
-    #[index]
-    pub page_id: Id<Page>,
-    /// So that a search only gives what is in this space.
-    #[index]
     pub home_id: Id<HomeRow>,
+    /// Where its properties are. A database has its own id here.
+    #[index]
+    pub database_id: Id<Database>,
     pub title: String,
     pub edited_at: i64,
-    /// In the trash, or not copied completely.
+    /// In the trash, or not copied completely. Rows of a database that is in the trash do not have this mark.
     pub hidden: bool,
 }
 /// Apart from the rest, so that sorting what was found does not have to read it.
@@ -169,16 +232,32 @@ pub struct GoneRow {
 pub struct CopyRow {
     pub id: Id<Page>,
     pub from_page: Id<Page>,
+    /// Also the rows of databases.
+    pub rows: bool,
+    /// The last row that was copied of the database that it is at.
+    pub last_row: Option<Id<Page>>,
     /// When it last got on.
     #[index]
     pub at: i64,
 }
 
 pub fn register(r: &mut Registrar<crate::Folio>) {
+    // From before databases: the texts belonged to a page each.
+    r.migration(
+        "ALTER TABLE folio__text ADD COLUMN database_id TEXT NOT NULL DEFAULT '';
+         UPDATE folio__text SET database_id = coalesce((SELECT p.database_id FROM folio__page p WHERE p.id = folio__text.id), '');
+         ALTER TABLE folio__text DROP COLUMN page_id;",
+    );
     r.table::<HomeRow>();
     r.table::<PageRow>();
     r.table::<BlockRow>();
     r.table::<DatabaseRow>();
+    r.table::<NumberRow>();
+    r.table::<ColumnRow>();
+    r.table::<OldColumnRow>();
+    r.table::<SpareRow>();
+    r.table::<ChoiceRow>();
+    r.table::<ViewRow>();
     r.table::<FileRow>();
     r.table::<FileUseRow>();
     r.table::<TextRow>();

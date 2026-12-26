@@ -1,10 +1,14 @@
 //! The whole plugin, with people in two spaces.
 mod background;
+mod columns;
 mod copying;
+mod databases;
 mod files;
+mod lists;
 mod live;
 mod pages;
 mod random;
+mod rows;
 mod spaces;
 mod speed;
 mod trash;
@@ -162,10 +166,10 @@ impl T {
             ("a page under nothing", "SELECT id FROM folio__page p WHERE parent_id IS NOT NULL AND trashed_with IS NULL AND NOT EXISTS(SELECT 1 FROM folio__page o WHERE o.id = p.parent_id AND o.trashed_with IS NULL)"),
             ("a page in another space than the one above it", "SELECT p.id FROM folio__page p JOIN folio__page o ON o.id = p.parent_id WHERE o.home_id <> p.home_id"),
             ("half of a mark", "SELECT id FROM folio__page WHERE (trashed_with IS NULL) <> (trashed_at IS NULL)"),
-            ("a page without text", "SELECT id FROM folio__page p WHERE kind = 'page' AND copy_from IS NULL AND NOT EXISTS(SELECT 1 FROM folio__text t JOIN folio__words w ON w.id = t.id WHERE t.id = p.id AND t.page_id = p.id AND t.title = p.title AND t.home_id = p.home_id)"),
+            ("a page without text", "SELECT id FROM folio__page p WHERE kind = 'page' AND copy_from IS NULL AND NOT EXISTS(SELECT 1 FROM folio__text t JOIN folio__words w ON w.id = t.id WHERE t.id = p.id AND t.database_id = p.database_id AND t.title = p.title AND t.home_id = p.home_id)"),
             ("the search finds something else", "SELECT p.id FROM folio__page p JOIN folio__text t ON t.id = p.id WHERE t.hidden <> (p.trashed_with IS NOT NULL OR p.copying IS NOT NULL)"),
             ("a file of a block or version is gone", "SELECT user FROM folio__file_use u WHERE NOT EXISTS(SELECT 1 FROM folio__file f JOIN _kernel_file k ON k.id = f.file AND k.deleted IS NULL WHERE f.id = u.file_id)"),
-            ("a use by nothing", "SELECT user FROM folio__file_use u WHERE NOT EXISTS(SELECT 1 FROM folio__block b WHERE b.id = u.user AND b.page_id = u.page_id) AND NOT EXISTS(SELECT 1 FROM folio__version v WHERE v.id = u.user AND v.page_id = u.page_id)"),
+            ("a use by nothing", "SELECT user FROM folio__file_use u WHERE instr(user, '/') = 0 AND NOT EXISTS(SELECT 1 FROM folio__block b WHERE b.id = u.user AND b.page_id = u.page_id) AND NOT EXISTS(SELECT 1 FROM folio__version v WHERE v.id = u.user AND v.page_id = u.page_id)"),
             ("a file that is not known", "SELECT b.id FROM folio__block b WHERE kind IN ('image', 'file') AND NOT EXISTS(SELECT 1 FROM folio__file_use u WHERE u.user = b.id AND u.file_id = json_extract(content, '$.file'))"),
             ("a link by nothing", "SELECT block FROM folio__page_link l WHERE NOT EXISTS(SELECT 1 FROM folio__block b WHERE b.id = l.block AND b.page_id = l.from_page AND instr(b.content, l.to_page))"),
             ("a link that is not known", "SELECT b.id FROM folio__block b, json_tree(b.content) j WHERE j.key = 'page' AND NOT EXISTS(SELECT 1 FROM folio__page_link l WHERE l.block = b.id AND l.to_page = j.value)"),

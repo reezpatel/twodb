@@ -1,8 +1,8 @@
 //! What happens by itself, in small steps, so that others who want to write do not wait long.
-use crate::{Contract, Cx, Folio, Tx, here::home_of, live::Told, tables::*, trash::KEPT};
-use folio_api::{Attached, News, Page};
-use folio_core::{DAY, MINUTE, now};
-use std::time::Instant;
+use crate::{Contract, Cx, Folio, Tx, columns::unused_choices, here::{home_of, text_id}, live::Told, store::{all_pairs, remove_row}, table::{Values, text}, tables::*};
+use folio_api::{Attached, Database, News, Page};
+use folio_core::{DAY, KEPT, MINUTE, now, query::table};
+use std::{collections::BTreeSet, time::Instant};
 use twodb_sdk::{ColumnValue, ListedJob, Planned, Value, kernel::SpaceDeleting, prelude::*};
 
 /// So many rows go in one transaction.
@@ -42,8 +42,91 @@ async fn clean(cx: Cx) -> Result<()> {
     // It may take longer than a schedule can.
     cx.enqueue(clean_soon()).await?;
     steps(&cx, "old versions", old_versions).await?;
+    for (database, number) in databases(&cx).await? {
+        steps(&cx, "rows that are in the trash for 30 days", move |tx| old_rows(tx, database, number)).await?;
+    }
+    steps(&cx, "values that nobody can bring back", old_columns).await?;
     unused_files(&cx).await?;
-    cx.db().unfiltered("tables that belong to no database").tx(lost_tables).await
+    cx.db().unfiltered("tables that belong to no database").tx(lost_tables).await?;
+    compare_titles(&cx).await
+}
+async fn databases(cx: &Cx) -> Result<Vec<(Id<Database>, i64)>> {
+    let all = cx.read(|q| q.query("SELECT id, number FROM folio__database WHERE number IS NOT NULL", &[])).await?;
+    all.into_iter().map(|r| { let mut v = Values::of(r); Ok((v.next()?, v.next()?)) }).collect()
+}
+
+/// Rows that are pages go like other pages, see [`ended`].
+fn old_rows(tx: &Tx, database: Id<Database>, number: i64) -> Result<bool> {
+    let Some(d) = tx.get::<DatabaseRow>(&database)? else { return Ok(false) };
+    let sql = format!("SELECT id FROM {} r WHERE trashed_at < ?1 AND NOT EXISTS(SELECT 1 FROM folio__page p WHERE p.id = r.id) LIMIT ?2", table(number));
+    let old = tx.runtime().query(&sql, &[Value::Integer(now() - KEPT), Value::Integer(SOME.into())])?;
+    let more = old.len() == SOME as usize;
+    for id in old.into_iter().flatten() {
+        row_and_text(tx, &d, Id::from_value(id)?)?;
+    }
+    Ok(more)
+}
+fn row_and_text(tx: &Tx, d: &DatabaseRow, id: Id<Page>) -> Result<()> {
+    if let Some(n) = d.number {
+        remove_row(tx, d.id, d.page_id, n, id)?;
+    }
+    if tx.get::<TextRow>(&text_id(id))?.is_some() { tx.delete::<TextRow>(&text_id(id)) } else { Ok(()) }
+}
+
+/// One at a time, as each writes the whole table again.
+fn old_columns(tx: &Tx) -> Result<bool> {
+    // Where the values are, and in which database.
+    let drop_values = |database: Id<Database>, number: Option<i64>, pairs: Option<i64>| {
+        let Some(d) = tx.get::<DatabaseRow>(&database)? else { return Ok(()) };
+        if let (Some(t), Some(c)) = (d.number, number) {
+            tx.runtime().drop_column(t, c)?;
+        }
+        if let Some(p) = pairs {
+            tx.runtime().drop(p)?;
+            let start = format!("{p}/");
+            tx.runtime().execute("DELETE FROM folio__file_use WHERE page_id = ?1 AND substr(user, 1, length(?2)) = ?2", &[text(d.page_id), Value::Text(start)])?;
+        }
+        Ok::<_, Error>(())
+    };
+    if let Some(s) = tx.first(SpareRow::query())? {
+        drop_values(s.database_id, s.number, s.pairs)?;
+        tx.delete::<SpareRow>(&s.id)?;
+        return Ok(true);
+    }
+    if let Some(o) = tx.first(OldColumnRow::query().filter(OldColumnRow::UNTIL.lt(now())))? {
+        if let Some(c) = tx.get::<ColumnRow>(&o.column_id)? {
+            drop_values(c.database_id, o.number, o.pairs)?;
+        }
+        tx.delete::<OldColumnRow>(&o.id)?;
+        unused_choices(tx, o.column_id)?;
+        return Ok(true);
+    }
+    let Some(c) = tx.first(ColumnRow::query().filter(ColumnRow::DELETED_AT.lt(now() - KEPT)))? else { return Ok(false) };
+    if let Some(o) = tx.first(OldColumnRow::query().filter(OldColumnRow::COLUMN_ID.eq(c.id)))? {
+        drop_values(c.database_id, o.number, o.pairs)?;
+        tx.delete::<OldColumnRow>(&o.id)?;
+        return Ok(true);
+    }
+    drop_values(c.database_id, c.number, c.pairs)?;
+    tx.delete::<ColumnRow>(&c.id)?;
+    Ok(true)
+}
+
+/// The title is in the page and in its row. If they ever differ, something is wrong here.
+async fn compare_titles(cx: &Cx) -> Result<()> {
+    for (database, number) in databases(cx).await? {
+        let wrong = cx.read(move |q| {
+            let column = q.query("SELECT number FROM folio__column WHERE id = ?1", &[text(crate::table::title_id(database))])?;
+            let Some(column) = column.into_iter().flatten().next().map(i64::from_value).transpose()? else { return Ok(vec![]) };
+            // The table may be gone by now.
+            let sql = format!("SELECT p.id FROM folio__page p JOIN {} r ON r.id = p.id WHERE p.database_id = ?1 AND p.title <> coalesce(r.c_{column}, '') LIMIT 5", table(number));
+            Ok::<_, Error>(q.query(&sql, &[text(database)]).unwrap_or_default())
+        }).await?;
+        if !wrong.is_empty() {
+            warn!(%database, ?wrong, "pages have another title than their rows");
+        }
+    }
+    Ok(())
 }
 
 fn ended(tx: &Tx) -> Result<bool> {
@@ -96,6 +179,10 @@ fn gone_step(tx: &Tx, top: Id<Page>) -> Result<bool> {
     if pages.is_empty() {
         // Something may still be copied from there: the next night.
         if tx.first(PageRow::query().filter(PageRow::TRASHED_WITH.eq(top)))?.is_none() && tx.get::<GoneRow>(&top)?.is_some() {
+            // A row that never was a page.
+            if let Some(d) = tx.get::<TextRow>(&text_id(top))?.map(|t| tx.get::<DatabaseRow>(&t.database_id)).transpose()?.flatten() {
+                row_and_text(tx, &d, top)?;
+            }
             tx.delete::<GoneRow>(&top)?;
         }
         return Ok(false);
@@ -132,9 +219,37 @@ fn take_apart(tx: &Tx, id: Id<Page>, keep_files: bool, room: &mut usize) -> Resu
             }
         }
     }
-    if *room > 0 && tx.get::<PageRow>(&id)?.is_some() {
+    let database = tx.first(DatabaseRow::query().filter(DatabaseRow::PAGE_ID.eq(id)))?;
+    if let Some(d) = &database {
+        // What the search has of its rows, and of itself.
+        some(tx, TextRow::query().filter(TextRow::DATABASE_ID.eq(d.id)), room)?;
+    }
+    if *room == 0 {
+        return Ok(());
+    }
+    if let Some(d) = database {
+        // Rows that were deleted earlier can only come back into their database, so they go too, with what is under them.
+        let sql = "INSERT INTO folio__gone(id) SELECT id FROM folio__page WHERE database_id = ?1 AND trashed_with = id ON CONFLICT DO NOTHING";
+        tx.runtime().execute(sql, &[text(d.id)])?;
+        drop_tables(tx, &d)?;
+    }
+    if let Some(p) = tx.get::<PageRow>(&id)? {
         *room -= 1;
+        if let Some(d) = p.database_id.map(|d| tx.get::<DatabaseRow>(&d)).transpose()?.flatten() {
+            row_and_text(tx, &d, id)?;
+        } else if tx.get::<TextRow>(&text_id(id))?.is_some() {
+            tx.delete::<TextRow>(&text_id(id))?;
+        }
         tx.delete::<PageRow>(&id)?;
+    }
+    Ok(())
+}
+fn drop_tables(tx: &Tx, d: &DatabaseRow) -> Result<()> {
+    for n in all_pairs(tx, d.id)?.into_iter().chain(d.number) {
+        tx.runtime().drop(n)?;
+    }
+    if d.number.is_some() {
+        tx.edit(&d.id, |d: &mut DatabaseRow| d.number = None)?;
     }
     Ok(())
 }
@@ -172,12 +287,13 @@ async fn unused_files(cx: &Cx) -> Result<()> {
     Ok(())
 }
 
-/// Tables of relations and of columns with several values also have numbers. Look for them here too, once they are built.
-///
-/// A table is made and dropped together with its row in `folio__database`, but the kernel does not know that when it deletes a space.
+/// A table is made and dropped together with the row that has its number, but the kernel does not know that when it deletes a space.
 fn lost_tables(tx: &Tx) -> Result<()> {
+    let sql = "SELECT number FROM folio__database WHERE number IS NOT NULL UNION SELECT pairs FROM folio__column WHERE pairs IS NOT NULL
+               UNION SELECT pairs FROM folio__old_column WHERE pairs IS NOT NULL UNION SELECT pairs FROM folio__spare WHERE pairs IS NOT NULL";
+    let known = tx.runtime().query(sql, &[])?.into_iter().flatten().map(i64::from_value).collect::<Result<BTreeSet<_>>>()?;
     for n in tx.runtime().tables()? {
-        if tx.first(DatabaseRow::query().filter(DatabaseRow::NUMBER.eq(n)))?.is_none() {
+        if !known.contains(&n) {
             tx.runtime().drop(n)?;
         }
     }
@@ -195,9 +311,6 @@ async fn space_deleting(cx: Cx, e: SpaceDeleting) -> Result<()> {
         let pages = tx.all(PageRow::query().filter(PageRow::HOME_ID.eq(home_of(space))).limit(SOME))?;
         let mut room = SOME as usize;
         for p in &pages {
-            for d in tx.all(DatabaseRow::query().filter(DatabaseRow::PAGE_ID.eq(p.id)))? {
-                d.number.map(|n| tx.runtime().drop(n)).transpose()?;
-            }
             if tx.get::<GoneRow>(&p.id)?.is_some() {
                 tx.delete::<GoneRow>(&p.id)?;
             }

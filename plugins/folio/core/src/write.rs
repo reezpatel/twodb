@@ -48,6 +48,9 @@ impl AllLinks {
     pub fn files(&self) -> impl Iterator<Item = Id<Attached>> {
         self.files.keys().copied()
     }
+    pub fn databases(&self) -> impl Iterator<Item = (Id<Database>, Option<Id<View>>)> {
+        self.databases.keys().copied()
+    }
     fn count(&mut self, l: &Links, more: bool) {
         fn one<K: Ord>(all: &mut BTreeMap<K, usize>, key: K, more: bool) {
             let n = all.get(&key).copied().unwrap_or(0);
