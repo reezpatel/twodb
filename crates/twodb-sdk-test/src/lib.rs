@@ -2,16 +2,11 @@
 mod memory;
 
 pub use memory::MemoryFiles;
+pub use twodb_workspace::sync::{Reason, Refused, Report, Waiting};
 use tempfile::TempDir;
 use twodb_kernel::{Builder, Kernel, MasterKey, OutsideCall, SignedIn};
-use twodb_sdk::{
-    ApiKeyId, ContractInfo, Error, Event, Id, Method, Result, Row, Scope, SpaceId, StreamMethod, TableInfo, UserId, Value, host::Server,
-};
-pub use twodb_workspace::sync::{Reason, Refused, Report, Waiting};
-use twodb_workspace::{
-    Workspace, app_schema,
-    sync::{Device, Outcome},
-};
+use twodb_sdk::{ApiKeyId, ContractInfo, Row, TableInfo, Value, Error, Event, Id, Method, Result, Scope, SpaceId, StreamMethod, UserId, host::Server};
+use twodb_workspace::{Workspace, app_schema, sync::{Device, Outcome}};
 
 const OWNER: &str = "the owner";
 
@@ -28,9 +23,7 @@ impl TestKernel {
     pub async fn start(plugins: impl FnOnce(Builder<Server>) -> Builder<Server>) -> Self {
         let files = MemoryFiles::default();
         let folder = tempfile::tempdir().expect("a temporary folder");
-        let kernel = plugins(Kernel::server().master_key(MasterKey::new([7; 32])).files(files.clone()).record_events().record_pushes())
-            .start(folder.path())
-            .unwrap_or_else(|e| panic!("{e}"));
+        let kernel = plugins(Kernel::server().master_key(MasterKey::new([7; 32])).files(files.clone()).record_events().record_pushes()).start(folder.path()).unwrap_or_else(|e| panic!("{e}"));
         kernel.workspaces().set_user_name(user(OWNER), OWNER);
         let workspace = kernel.workspaces().create("Test", user(OWNER)).await.expect("a workspace");
         TestKernel { kernel, workspace, files, _folder: folder }
@@ -54,43 +47,6 @@ impl TestKernel {
         }
     }
 
-    /// Starts a test kernel with installation-approved host roots.
-    pub async fn start_with_mounts(plugins: impl FnOnce(Builder<Server>) -> Builder<Server>, roots: Vec<twodb_mounts::RootConfig>) -> Self {
-        let files = MemoryFiles::default();
-        let folder = tempfile::tempdir().expect("a temporary folder");
-        let kernel = plugins(
-            Kernel::server().master_key(MasterKey::new([7; 32])).files(files.clone()).mounts(roots).record_events().record_pushes(),
-        )
-        .start(folder.path())
-        .unwrap_or_else(|e| panic!("{e}"));
-        kernel.workspaces().set_user_name(user(OWNER), OWNER);
-        let workspace = kernel.workspaces().create("Test", user(OWNER)).await.expect("a workspace");
-        TestKernel { kernel, workspace, files, _folder: folder }
-    }
-
-    /// Runs the actual browser file route with the signed-in context of `name`.
-    pub async fn browser_bytes(&self, name: &str, link: &str) -> Result<Vec<u8>> {
-        let url = link.split_once('?').map_or((link, ""), |p| (p.0, p.1));
-        let path = url.0.split_once("/api/b/twodrive").map(|p| p.1).unwrap_or(url.0).to_owned();
-        let request = twodb_sdk::HttpRequest {
-            method: twodb_sdk::http_types::Method::GET,
-            path,
-            query: url.1.into(),
-            headers: Default::default(),
-            browser_credential: None,
-            body: Box::pin(futures_util::stream::empty()),
-        };
-        let mut reply = self.kernel.http_browser("twodrive", Some(SignedIn::User(user(name))), self.workspace.id(), request).await?;
-        let mut bytes = Vec::new();
-        while let Some(piece) = futures_util::StreamExt::next(&mut reply.body).await {
-            bytes.extend_from_slice(&piece?);
-        }
-        if !reply.status.is_success() {
-            return Err(Error::internal(format!("browser route returned {}: {}", reply.status, String::from_utf8_lossy(&bytes))));
-        }
-        Ok(bytes)
-    }
-
     /// Runs all jobs, events and schedules that are due, and those they start. Gives back the name of each
     /// and what went wrong. Without this, nothing runs in the background.
     pub async fn run_jobs(&self) -> Vec<(String, Option<String>)> {
@@ -103,8 +59,7 @@ impl TestKernel {
     /// All events of this type so far, also if no plugin listens.
     pub async fn emitted<E: Event>(&self) -> Vec<E> {
         let read = |c: &twodb_sdk::runtime::Connection| {
-            let mut q =
-                c.prepare("SELECT payload FROM _kernel_job WHERE plugin = ?1 AND name = ?2 ORDER BY id").map_err(Error::internal)?;
+            let mut q = c.prepare("SELECT payload FROM _kernel_job WHERE plugin = ?1 AND name = ?2 ORDER BY id").map_err(Error::internal)?;
             let rows = q.query_map([twodb_kernel::RECORDER, E::NAME], |r| r.get::<_, String>(0)).map_err(Error::internal)?;
             rows.map(|p| serde_json::from_str(&p.map_err(Error::internal)?).map_err(Error::internal)).collect::<Result<_>>()
         };
@@ -119,8 +74,7 @@ impl TestKernel {
     pub async fn device_with(&self, name: &str, version: &str, tables: &[fn() -> TableInfo]) -> TestDevice<'_> {
         self.kernel.workspaces().set_user_name(user(name), name);
         self.workspace.add_member(user(OWNER), user(name)).await.expect("a member");
-        let device = Device::open(rusqlite::Connection::open_in_memory().expect("a database"), app_schema(&[(version, tables)]))
-            .expect("the tables fit");
+        let device = Device::open(rusqlite::Connection::open_in_memory().expect("a database"), app_schema(&[(version, tables)])).expect("the tables fit");
         TestDevice { test: self, user: user(name), device, limits: None }
     }
 
@@ -165,21 +119,15 @@ impl TestDevice<'_> {
         let id = values[t.columns.iter().position(|c| c.id).expect("an id")].clone();
         c.execute(&sql, rusqlite::params_from_iter(values)).unwrap_or_else(|e| panic!("{sql}: {e}"));
         for s in spaces {
-            c.execute(&format!("INSERT INTO {} (item, space) VALUES(?1, ?2)", t.space_table()), rusqlite::params![id, s.to_string()])
-                .expect("a space");
+            c.execute(&format!("INSERT INTO {} (item, space) VALUES(?1, ?2)", t.space_table()), rusqlite::params![id, s.to_string()]).expect("a space");
         }
     }
     /// All rows the device has, by id.
     pub fn all<R: Row>(&self) -> Vec<R> {
         let t = R::info();
         let (names, ids): (Vec<_>, Vec<_>) = (t.columns.iter().map(|c| c.name).collect(), t.id_columns().collect());
-        let mut q = self
-            .device
-            .conn()
-            .prepare(&format!("SELECT {} FROM {} ORDER BY {}", names.join(","), t.full_name(), ids.join(",")))
-            .expect("the table");
-        let rows =
-            q.query_map([], |r| (0..names.len()).map(|i| r.get(i).map(row_value)).collect::<rusqlite::Result<Vec<_>>>()).expect("the rows");
+        let mut q = self.device.conn().prepare(&format!("SELECT {} FROM {} ORDER BY {}", names.join(","), t.full_name(), ids.join(","))).expect("the table");
+        let rows = q.query_map([], |r| (0..names.len()).map(|i| r.get(i).map(row_value)).collect::<rusqlite::Result<Vec<_>>>()).expect("the rows");
         rows.map(|v| R::from_values(v.expect("a row")).expect("a row")).collect()
     }
     /// One value as text; "null" if there is none.
@@ -206,9 +154,7 @@ impl TestDevice<'_> {
             let request = self.device.request().map_err(Error::internal)?;
             let reply = match &self.limits {
                 None => self.test.kernel.sync(self.user, self.test.workspace.id(), request).await?,
-                Some(l) => {
-                    self.test.kernel.sync_limited(key_of(self.user, ""), self.user, self.test.workspace.id(), request, l.clone()).await?
-                }
+                Some(l) => self.test.kernel.sync_limited(key_of(self.user, ""), self.user, self.test.workspace.id(), request, l.clone()).await?,
             };
             match self.device.receive(&reply).map_err(Error::internal)? {
                 Outcome::Done(r) => {
@@ -308,9 +254,7 @@ impl Caller<'_> {
         match self.user {
             Some(user) if !self.inside => {
                 let params = serde_json::to_value(request).map_err(Error::internal)?;
-                let reply = kernel
-                    .call_from_outside(OutsideCall { signed_in: self.how.sign(user), workspace, spaces, method: M::NAME, params })
-                    .await?;
+                let reply = kernel.call_from_outside(OutsideCall { signed_in: self.how.sign(user), workspace, spaces, method: M::NAME, params }).await?;
                 serde_json::from_value(reply).map_err(Error::internal)
             }
             user => Ok(kernel.call_inside(Scope { workspace, user, spaces, trace: Id::new() }, request).await?),

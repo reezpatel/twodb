@@ -13,7 +13,6 @@ const CAPABILITIES: &[(&str, bool)] = &[
     ("fs.mount", false),
     ("fs.workdir", true),
     ("http.api", false),
-    ("http.browser", false),
     ("http.fetch", true),
     ("http.inbound", false),
     ("http.public", false),
@@ -72,9 +71,7 @@ fn server_only() -> Vec<Host> {
 }
 
 fn is_id(s: &str) -> bool {
-    s.starts_with(|c: char| c.is_ascii_lowercase())
-        && !s.ends_with('-')
-        && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    s.starts_with(|c: char| c.is_ascii_lowercase()) && !s.ends_with('-') && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
 impl Manifest {

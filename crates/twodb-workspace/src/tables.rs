@@ -18,8 +18,6 @@ pub struct Tables {
     pub functions: Vec<SqlFunction>,
     /// Plugin id, and its SQL in the order it was written. See `Registrar::migration`.
     pub migrations: Vec<(&'static str, Vec<&'static str>)>,
-    /// Invariants of server-private tables, run on fresh and existing workspaces.
-    pub schema: Vec<&'static str>,
     /// Which plugins react to an event, by its name.
     pub listeners: HashMap<&'static str, Vec<&'static str>>,
     pub schedules: Vec<Schedule>,
@@ -149,10 +147,6 @@ impl Tables {
             }
         }
         let mut wanted = HashSet::new();
-        // Plugin migrations run before these invariants; the synced tables already exist.
-        for sql in &self.schema {
-            tx.execute_batch(sql).map_err(|e| format!("schema invariant: {sql}: {e}"))?;
-        }
         for t in &self.tables {
             extras(&tx, t, &mut wanted)?;
             follow_files(&tx, t)?;
@@ -249,23 +243,15 @@ fn follow_files(c: &Connection, t: &TableInfo) -> Result<(), Fail> {
     let (name, plugin) = (t.full_name(), t.plugin);
     for f in t.file_columns() {
         let (old, new) = (t.file_place_sql("OLD", f), t.file_place_sql("NEW", f));
-        // A pending file can be promoted within its own row in the same statement. Ownership
-        // cannot be taken from another row or from a column which did not already own it.
-        let move_within_row = t.file_columns().map(|other| {
-            let place = t.file_place_sql("OLD", other);
-            format!("OLD.{other} = excluded.id AND _kernel_file.place = {place}")
-        }).collect::<Vec<_>>().join(" OR ");
-        let acquire = |previous: &str| format!(
+        // The first row that has a file keeps it. Whether that was this one is checked by `files_sql`.
+        let take = format!(
             "INSERT INTO _kernel_file(id, plugin, place) SELECT NEW.{f}, '{plugin}', {new} WHERE coalesce(NEW.{f}, '') <> ''
-             ON CONFLICT(id) DO UPDATE SET deleted = NULL, place = excluded.place
-               WHERE place = excluded.place{previous};"
+             ON CONFLICT(id) DO UPDATE SET deleted = NULL WHERE place = excluded.place;"
         );
-        let take = acquire("");
-        let transfer = acquire(&format!(" OR ({move_within_row})"));
         c.execute_batch(&format!(
             "CREATE TRIGGER _kernel_{name}_{f}_new AFTER INSERT ON {name} BEGIN {take} END;
              CREATE TRIGGER _kernel_{name}_{f}_changed AFTER UPDATE OF {f} ON {name} WHEN NEW.{f} IS NOT OLD.{f} BEGIN
-               UPDATE _kernel_file SET deleted = unixepoch() WHERE id = OLD.{f} AND place = {old}; {transfer} END;
+               UPDATE _kernel_file SET deleted = unixepoch() WHERE id = OLD.{f} AND place = {old}; {take} END;
              CREATE TRIGGER _kernel_{name}_{f}_gone AFTER DELETE ON {name} BEGIN
                UPDATE _kernel_file SET deleted = unixepoch(), place = '' WHERE id = OLD.{f} AND place = {old}; END;"
         ))?;

@@ -36,13 +36,11 @@ struct Inner {
     identity: Identity,
     methods: methods::Methods,
     public_url: String,
-    public_cookie_secure: bool,
     behind_proxy: bool,
     page: Arc<SignInPage>,
     /// For the pages of all plugins.
     site_policy: axum::http::HeaderValue,
     image_policy: axum::http::HeaderValue,
-    file_policy: axum::http::HeaderValue,
     /// The methods of plugins that only super admins can call.
     for_admins: HashSet<&'static str>,
     call_limit: limits::Limit<String>,
@@ -63,7 +61,7 @@ fn detail(e: twodb_contract::Error) -> String {
 
 /// All plugins of the server program.
 pub fn plugins(k: Builder<host::Server>) -> Builder<host::Server> {
-    k.plugin::<tworouter::TwoRouter>().plugin::<::engage::Engage>().plugin::<tacktick::Tacktick>().plugin::<cord::Cord>().plugin::<decode::Decode>().plugin::<dispatch::Dispatch>().plugin::<unpack::Unpack>().plugin::<folio::Folio>().plugin::<layers::Layers>().plugin::<keeper::Keeper>().plugin::<publish::Publish>().plugin::<twodrive::TwoDrive>()
+    k.plugin::<tworouter::TwoRouter>().plugin::<::engage::Engage>().plugin::<tacktick::Tacktick>().plugin::<cord::Cord>().plugin::<decode::Decode>().plugin::<dispatch::Dispatch>().plugin::<unpack::Unpack>().plugin::<folio::Folio>().plugin::<layers::Layers>().plugin::<keeper::Keeper>().plugin::<publish::Publish>()
 }
 
 impl Server {
@@ -81,29 +79,17 @@ impl Server {
             kernel = kernel.old_master_key(old);
         }
         let editors = s.editor_url.map(|e| editors::Editors::new(&e, &s.public_url)).transpose().map_err(one)?;
-        let storage = s.s3.as_ref().map(|c| c.public_endpoint.as_deref().unwrap_or(&c.endpoint));
-        let site_policy = sites::policy(storage);
-        let image_policy = sites::policy_with_images(&site_policy);
-        let file_policy = sites::policy_with_files(&site_policy, storage);
+        let image_policy = sites::policy_with_images(&sites::policy(s.s3.as_ref().map(|c| c.public_endpoint.as_deref().unwrap_or(&c.endpoint))));
+        let site_policy = sites::policy(s.s3.as_ref().map(|c| c.public_endpoint.as_deref().unwrap_or(&c.endpoint)));
         if let Some(config) = s.s3 {
             let files = S3::new(config).map_err(|e| one(detail(e)))?;
             files.check().await.map_err(|e| one(detail(e)))?;
             kernel = kernel.files(files);
         }
         // A server that ran without a storage so far still starts.
-        let kernel = plugins(kernel.mounts(s.mount_roots))
-            .files_are_optional("unpack")
-            .files_are_optional("keeper")
-            .files_are_optional("tacktick")
-            .files_are_optional("cord")
-            .files_are_optional("folio");
-        let (kernel, engage_less) = kernel.leave_out_without_files("engage");
-        let (kernel, drive_less) = kernel.leave_out_without_files("twodrive");
-        if engage_less {
+        let (kernel, less) = plugins(kernel).files_are_optional("unpack").files_are_optional("keeper").files_are_optional("tacktick").files_are_optional("cord").files_are_optional("folio").leave_out_without_files("engage");
+        if less {
             tracing::warn!("engage is missing on this server, because it needs a file storage: set TWODB_S3_ENDPOINT and the others");
-        }
-        if drive_less {
-            tracing::warn!("TwoDrive is missing on this server, because it needs a file storage: set TWODB_S3_ENDPOINT and the others");
         }
         let for_admins = kernel.contracts().iter().flat_map(|c| c.methods).filter(|m| matches!(m.only, Some(Only::SuperAdmin))).map(|m| m.name).collect();
         let kernel = kernel.start(&s.folder).map_err(|e| e.0)?;
@@ -122,13 +108,11 @@ impl Server {
             kernel,
             identity,
             methods: methods::Methods::new(),
-            public_cookie_secure: s.public_url.starts_with("https://"),
             public_url: s.public_url.trim_end_matches('/').to_string(),
             behind_proxy: s.behind_proxy,
             page: Arc::new(page),
             site_policy,
             image_policy,
-            file_policy,
             for_admins,
             call_limit: limits::Limit::new(50.0, 300.0),
             address_limit: limits::Limit::new(100.0, 1000.0),

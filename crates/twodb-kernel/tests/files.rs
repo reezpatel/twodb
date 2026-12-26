@@ -254,31 +254,6 @@ async fn files_go_with_their_row() {
 }
 
 #[tokio::test]
-async fn a_pending_file_can_become_current_only_in_its_own_row() {
-    let (t, _) = start().await;
-    let b = board();
-    let pending = FileId::new();
-    let row = CardRow { board_id: b.id, name: "replacement".into(), file: Some(FileId::new()), second: Some(pending) };
-    let (original, storage) = (row.file.unwrap(), t.files().clone());
-    within(&t, "asha", "work", move |cx| async move {
-        let (db, files) = (cx.db(), cx.files());
-        db.insert(&b).await.unwrap();
-        db.insert(&row).await.unwrap();
-        files.save(&row, original, "text/plain", b"old".to_vec()).await.unwrap();
-        let link = files.upload_link(&row, pending, 3, "text/plain").await.unwrap();
-        storage.upload(&link, b"new").unwrap();
-        db.edit((b.id, row.name.clone()), move |r: &mut CardRow| {
-            r.file = Some(pending);
-            r.second = None;
-        }).await.unwrap();
-        assert_eq!(files.read(&row, pending).await.unwrap(), b"new");
-        // Copying another column's id cannot take that column's ownership.
-        refused(db.edit((b.id, row.name.clone()), move |r: &mut CardRow| r.second = Some(original)).await, "file.not_yours");
-    }).await;
-}
-
-
-#[tokio::test]
 async fn a_deleted_space_takes_its_rows_along() {
     let (t, s3) = start().await;
     let (work, home) = (t.space("work").await, t.space("home").await);

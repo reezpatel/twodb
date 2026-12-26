@@ -30,8 +30,6 @@ enum More {
     Calls,
     /// Authenticated image previews; no active uploaded content.
     Images,
-    /// Same-origin file previews; active uploads remain untrusted.
-    Files,
 }
 macro_rules! sites {
     ($($files:ident: $id:literal, $name:literal, $folder:literal, $more:ident;)*) => {
@@ -54,7 +52,6 @@ sites! {
     PublishSite: "publish", "Publish", "../../webapp/publish/dist", Nothing;
     Tacktick: "tacktick", "Tacktick", "../../webapp/tacktick/dist", Nothing;
     Unpack: "unpack", "Unpack", "../../webapp/unpack/dist", Nothing;
-    TwoDriveSite: "twodrive", "TwoDrive", "../../webapp/twodrive/dist", Files;
 }
 
 /// `storage` is where browsers send and fetch files, e.g. `https://s3.example.com`. No other address can
@@ -73,39 +70,19 @@ pub(crate) fn policy_with_images(rules: &HeaderValue) -> HeaderValue {
     rules.to_str().unwrap_or_default().replace("img-src 'self' data: blob:;", "img-src 'self' data: blob: https:;").parse().expect("safe image policy")
 }
 
-pub(crate) fn policy_with_files(rules: &HeaderValue, storage: Option<&str>) -> HeaderValue {
-    let storage = storage.and_then(origin).map(|o| format!(" {o}")).unwrap_or_default();
-    let text = rules
-        .to_str()
-        .unwrap_or_default()
-        .replace("img-src 'self' data: blob:;", &format!("img-src 'self' data: blob:{storage};"))
-        .replace("frame-src 'none'", "frame-src 'self'");
-    format!("{text}; media-src 'self' blob:{storage}; worker-src 'self'").parse().expect("safe preview policy")
-}
-
 /// The rules of `policy`, and what `Calls` needs besides them. `calls` is the address of LiveKit, e.g. `wss://calls.example.com`. It
 /// is asked by HTTP as well, to say why a connection failed.
 fn policy_with_calls(rules: &HeaderValue, calls: Option<&str>) -> HeaderValue {
     let text = rules.to_str().unwrap_or_default();
     let storage = text.split_once("connect-src 'self'").and_then(|(_, rest)| rest.split_once(';')).map(|(o, _)| o).unwrap_or_default();
-    let calls = calls
-        .and_then(|c| origin(&c.replacen("ws", "http", 1)))
-        .map(|o| format!(" {o} {}", o.replacen("http", "ws", 1)))
-        .unwrap_or_default();
+    let calls = calls.and_then(|c| origin(&c.replacen("ws", "http", 1))).map(|o| format!(" {o} {}", o.replacen("http", "ws", 1))).unwrap_or_default();
     let text = text.replace(&format!("connect-src 'self'{storage};"), &format!("connect-src 'self'{storage}{calls};"));
-    format!("{text}; worker-src 'self'; manifest-src 'self'; media-src blob:{storage}")
-        .parse()
-        .expect("only letters that are allowed in a header")
+    format!("{text}; worker-src 'self'; manifest-src 'self'; media-src blob:{storage}").parse().expect("only letters that are allowed in a header")
 }
 
 fn policy_with_editor(rules: &HeaderValue, editor: Option<&str>) -> HeaderValue {
     let Some(at) = editor.and_then(origin) else { return rules.clone() };
-    rules
-        .to_str()
-        .unwrap_or_default()
-        .replace("frame-src 'none'", &format!("frame-src {at}"))
-        .parse()
-        .expect("only letters that are allowed in a header")
+    rules.to_str().unwrap_or_default().replace("frame-src 'none'", &format!("frame-src {at}")).parse().expect("only letters that are allowed in a header")
 }
 
 /// The first part of an address. None if it could change the meaning of the policy.
@@ -135,18 +112,10 @@ fn file(s: &Server, site: &Site, method: &Method, uri: &Uri) -> Response {
     let (rules, devices) = match site.more {
         More::Images => (s.0.image_policy.clone(), "camera=(), microphone=(), display-capture=()"),
         More::Nothing => (s.0.site_policy.clone(), "camera=(), microphone=(), display-capture=()"),
-        More::Editor => (
-            policy_with_editor(&s.0.site_policy, s.0.editors.as_ref().map(|e| &*e.address)),
-            "camera=(), microphone=(), display-capture=()",
-        ),
-        More::Calls => {
-            (policy_with_calls(&s.0.site_policy, cord::calls_address().as_deref()), "camera=(self), microphone=(self), display-capture=()")
-        }
-        More::Files => (s.0.file_policy.clone(), "camera=(), microphone=(), display-capture=()"),
+        More::Editor => (policy_with_editor(&s.0.site_policy, s.0.editors.as_ref().map(|e| &*e.address)), "camera=(), microphone=(), display-capture=()"),
+        More::Calls => (policy_with_calls(&s.0.site_policy, cord::calls_address().as_deref()), "camera=(self), microphone=(self), display-capture=()"),
     };
-    let Some(mut r) = hub::answer(method, path, site.file, rules) else {
-        return no(format!("This server was built without {name}. Build webapp/{id} first."));
-    };
+    let Some(mut r) = hub::answer(method, path, site.file, rules) else { return no(format!("This server was built without {name}. Build webapp/{id} first.")) };
     r.headers_mut().insert("permissions-policy", HeaderValue::from_static(devices));
     r
 }
@@ -161,15 +130,7 @@ mod tests {
         assert!(text(None).contains("connect-src 'self'; "));
         assert!(text(Some("https://s3.example.com/x")).contains("connect-src 'self' https://s3.example.com; "));
         assert!(text(Some("http://127.0.0.1:9000")).contains("connect-src 'self' http://127.0.0.1:9000; "));
-        for odd in [
-            "https://a.com;script-src *",
-            "https://a.com https://b.com",
-            "https://*",
-            "javascript://x",
-            "https://",
-            "s3.example.com",
-            "https://a.com\n",
-        ] {
+        for odd in ["https://a.com;script-src *", "https://a.com https://b.com", "https://*", "javascript://x", "https://", "s3.example.com", "https://a.com\n"] {
             assert!(text(Some(odd)).contains("connect-src 'self'; "), "{odd}");
         }
     }
@@ -207,10 +168,7 @@ mod tests {
         // Otherwise `pnpm install` in the Dockerfile does not know them.
         for f in std::fs::read_dir(format!("{root}webapp")).unwrap() {
             let name = f.unwrap().file_name().into_string().unwrap();
-            assert!(
-                docker.contains(&format!("COPY webapp/{name}/package.json webapp/{name}/")),
-                "the package.json of {name} is not in the Dockerfile"
-            );
+            assert!(docker.contains(&format!("COPY webapp/{name}/package.json webapp/{name}/")), "the package.json of {name} is not in the Dockerfile");
         }
     }
 }

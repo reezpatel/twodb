@@ -63,7 +63,7 @@ impl TableInfo {
         let one = |c| {
             let place = self.file_place_sql("r", c);
             format!(
-                "(r.{c} IS NULL OR r.{c} = '' OR (length(r.{c}) = 26 AND r.{c} < '8' AND r.{c} NOT GLOB '*[^0-9A-HJKMNP-TV-Z]*'
+                "(coalesce(r.{c}, '') = '' OR (length(r.{c}) = 26 AND r.{c} < '8' AND r.{c} NOT GLOB '*[^0-9A-HJKMNP-TV-Z]*'
                   AND EXISTS(SELECT 1 FROM _kernel_file f WHERE f.id = r.{c} AND f.place = {place})))"
             )
         };

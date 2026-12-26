@@ -7509,7 +7509,6 @@ dependencies = [
  "twodb-contract",
  "twodb-domains",
  "twodb-http",
- "twodb-mounts",
  "twodb-push",
  "twodb-sdk",
  "twodb-sdk-test",
@@ -7548,19 +7547,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "twodb-mounts"
-version = "0.1.0"
-dependencies = [
- "futures-util",
- "getrandom 0.3.4",
- "libc",
- "sha2 0.10.9",
- "subtle",
- "tempfile",
- "tokio",
-]
-
-[[package]]
 name = "twodb-order"
 version = "0.1.0"
 
@@ -7579,7 +7565,6 @@ version = "0.1.0"
 dependencies = [
  "bytes",
  "futures-util",
- "getrandom 0.3.4",
  "hex",
  "http",
  "rusqlite",
@@ -7592,7 +7577,6 @@ dependencies = [
  "twodb-domains",
  "twodb-http",
  "twodb-macros",
- "twodb-mounts",
 ]
 
 [[package]]
@@ -7605,7 +7589,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "twodb-kernel",
- "twodb-mounts",
  "twodb-sdk",
  "twodb-workspace",
 ]
@@ -7656,13 +7639,10 @@ dependencies = [
  "twodb-http",
  "twodb-identity",
  "twodb-kernel",
- "twodb-mounts",
  "twodb-push",
  "twodb-sdk",
  "twodb-signin",
  "twodb-workspace",
- "twodrive",
- "twodrive-api",
  "tworouter",
  "unpack",
  "unpack-api",
@@ -7764,36 +7744,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
- "twodb-contract",
-]
-
-[[package]]
-name = "twodrive"
-version = "0.1.0"
-dependencies = [
- "futures-util",
- "getrandom 0.3.4",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "tokio",
- "tokio-util",
- "twodb-contract",
- "twodb-kernel",
- "twodb-mounts",
- "twodb-sdk",
- "twodb-sdk-test",
- "twodrive-api",
- "unicode-normalization",
-]
-
-[[package]]
-name = "twodrive-api"
-version = "0.1.0"
-dependencies = [
- "serde_json",
  "twodb-contract",
 ]
 

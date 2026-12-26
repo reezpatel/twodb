@@ -1,5 +1,0 @@
-{
-  "extends": "../../blocks/tsconfig.json",
-  "compilerOptions": { "types": ["node"], "noUncheckedIndexedAccess": true },
-  "include": ["src"]
-}

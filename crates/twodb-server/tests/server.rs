@@ -705,7 +705,6 @@ async fn the_websites_of_plugins() {
     switch(true).await;
     // Engage needs a storage for files, which this server does not have. Tacktick also works without one.
     assert_eq!(get(&url, "/engage/mail").await.text().await.unwrap(), "Engage is not installed on this server.");
-    assert_eq!(get(&url, "/twodrive").await.text().await.unwrap(), "TwoDrive is not installed on this server.");
     let r = get(&url, "/tacktick/a/b").await;
     if r.status() == 404 {
         let why = r.text().await.unwrap();

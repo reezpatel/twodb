@@ -12,6 +12,5 @@ serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "sync"] }
 twodb-kernel.workspace = true
-twodb-mounts.workspace = true
 twodb-sdk.workspace = true
 twodb-workspace.workspace = true

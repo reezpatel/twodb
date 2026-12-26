@@ -1,9 +1,8 @@
 use crate::{
-    CallError, Db, EncryptedKv, Error, Files, Has, Kv, Member, Method, Pieces, PluginInfo, Principal, Requires, Result, Scope,
-    ServerEncryptedKv, ServerKv, SpaceId, StreamMethod, UserId, capability,
+    CallError, Db, EncryptedKv, Member, Error, Files, Has, Kv, Method, Pieces, PluginInfo, Principal, Requires, Result, Scope, ServerEncryptedKv, ServerKv, StreamMethod, SpaceId, UserId, capability,
     runtime::{Context, open},
 };
-use std::{marker::PhantomData, sync::Arc};
+use std::marker::PhantomData;
 
 /// Everything plugin `P` can use while it answers one call.
 pub struct Cx<P> {
@@ -32,17 +31,39 @@ impl<P: PluginInfo> Cx<P> {
     pub fn caller(&self) -> &Principal {
         &self.context.caller
     }
-    /// The origin established by the host. A UI-provided capability flag is never authority.
-    pub fn caller_origin(&self) -> crate::runtime::Origin {
-        self.context.origin
-    }
-    pub fn scope(&self) -> &Scope {
-        &self.context.scope
+    /// Raw content-addressed objects below this plugin's workspace prefix.
+    pub fn bucket(&self) -> crate::Bucket
+    where
+        P: Has<capability::BlobBucket>,
+    {
+        crate::Bucket::new(self.context.clone(), P::MANIFEST.id)
     }
 
-    /// The workspace owner, resolved by the host rather than by a browser-provided role.
-    pub async fn workspace_owner(&self) -> Result<UserId> {
-        self.context.host.workspace_owner(self.context.scope.workspace).await
+    /// Installation-level DNS and certificate management. Credentials never enter workspace rows.
+    pub fn domains(&self) -> &twodb_domains::ServerDomains
+    where
+        P: Has<capability::Domains>,
+    {
+        self.context.host.domains()
+    }
+
+    /// The kernel's current timestamp. Tests may advance it with `TestKernel::wait`.
+    pub fn now(&self) -> i64 {
+        self.context.host.now()
+    }
+
+    /// Bounded, aggregate-only request counters. No visitor or raw request attributes are retained.
+    pub fn traffic(&self) -> &crate::runtime::TrafficBuffer {
+        self.context.host.traffic()
+    }
+
+    /// Real workspace member names, for attribution only; never a permission decision.
+    pub async fn user_name(&self, user: UserId) -> String {
+        self.members().await.ok().and_then(|all| all.into_iter().find(|m| m.user == user).map(|m| m.name)).unwrap_or_else(|| "Workspace member".into())
+    }
+
+    pub fn scope(&self) -> &Scope {
+        &self.context.scope
     }
 
     /// The same context with fewer spaces, e.g. to call a method that takes only one.
@@ -67,14 +88,6 @@ impl<P: PluginInfo> Cx<P> {
         P: Has<capability::Db>,
     {
         Db::new(self.context.clone())
-    }
-
-    /// Raw content-addressed objects below this plugin's workspace prefix.
-    pub fn bucket(&self) -> crate::Bucket
-    where
-        P: Has<capability::BlobBucket>,
-    {
-        crate::Bucket::new(self.context.clone(), P::MANIFEST.id)
     }
 
     /// Small values that need no table, such as settings and sync positions. Each plugin has its own
@@ -115,56 +128,6 @@ impl<P: PluginInfo> Cx<P> {
         P: Has<capability::Blob>,
     {
         Files::new(self.context.clone())
-    }
-
-    /// Installation-level DNS and certificate management. Credentials never enter workspace rows.
-    pub fn domains(&self) -> &twodb_domains::ServerDomains
-    where
-        P: Has<capability::Domains>,
-    {
-        self.context.host.domains()
-    }
-
-    pub fn file_limits(&self) -> crate::runtime::FileLimits {
-        self.context.host.file_limits()
-    }
-    pub async fn shrink_image(&self, bytes: Vec<u8>, side: u32) -> Result<(Vec<u8>, bool)> {
-        self.context.host.shrink_image(bytes, side).await
-    }
-    /// The kernel's current timestamp. Tests may advance it with `TestKernel::wait`.
-    pub fn now(&self) -> i64 {
-        self.context.host.now()
-    }
-    /// Bounded, aggregate-only request counters. No visitor or raw request attributes are retained.
-    pub fn traffic(&self) -> &crate::runtime::TrafficBuffer {
-        self.context.host.traffic()
-    }
-    /// Real workspace member names, for attribution only; never a permission decision.
-    pub async fn user_name(&self, user: UserId) -> String {
-        self.members()
-            .await
-            .ok()
-            .and_then(|all| all.into_iter().find(|m| m.user == user).map(|m| m.name))
-            .unwrap_or_else(|| "Workspace member".into())
-    }
-    /// Approved host mount roots, available only to explicitly server-hosted plugins.
-    pub fn mounts(&self) -> Result<Arc<twodb_mounts::Mounts>>
-    where
-        P: Has<capability::FsMount>,
-    {
-        self.context
-            .host
-            .mounts()
-            .ok_or_else(|| Error::new("mount.not_configured", "No approved mount roots are configured on this server."))
-    }
-
-    /// Encrypt/decrypt a small plugin-owned value, such as a scoped transfer ticket.
-    /// The master key is held by the host; the plugin never sees it.
-    pub fn seal(&self, key: &str, plain: &[u8]) -> Result<Vec<u8>> {
-        self.context.host.seal(self.context.scope.workspace, P::MANIFEST.id, key, plain)
-    }
-    pub fn unseal(&self, key: &str, sealed: &[u8]) -> Result<Vec<u8>> {
-        self.context.host.unseal(self.context.scope.workspace, P::MANIFEST.id, key, sealed)
     }
 
     /// Requests to other servers. Addresses in the network of this server are refused.

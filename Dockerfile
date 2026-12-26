@@ -29,8 +29,6 @@ COPY webapp/unpack/package.json webapp/unpack/
 COPY webapp/unpack-ui/package.json webapp/unpack-ui/
 COPY webapp/twodb-hub/package.json webapp/twodb-hub/
 COPY webapp/twodb-session/package.json webapp/twodb-session/
-COPY webapp/twodrive/package.json webapp/twodrive/
-COPY webapp/twodrive-ui/package.json webapp/twodrive-ui/
 RUN pnpm install --frozen-lockfile
 COPY blocks blocks
 COPY webapp webapp
@@ -52,7 +50,6 @@ COPY --from=hub /app/webapp/publish/dist webapp/publish/dist
 COPY --from=hub /app/webapp/keeper/dist webapp/keeper/dist
 COPY --from=hub /app/webapp/tacktick/dist webapp/tacktick/dist
 COPY --from=hub /app/webapp/unpack/dist webapp/unpack/dist
-COPY --from=hub /app/webapp/twodrive/dist webapp/twodrive/dist
 RUN cargo build --release --locked -p twodb-server
 
 FROM debian:bookworm-slim

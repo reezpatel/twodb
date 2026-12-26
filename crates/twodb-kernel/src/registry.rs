@@ -6,15 +6,8 @@ use crate::{
 };
 use semver::{Version, VersionReq};
 use std::{collections::HashMap, fmt, marker::PhantomData, path::Path, sync::Arc, time::Duration};
-use twodb_sdk::{
-    ContractInfo, Manifest, MethodInfo, Plugin, PluginInfo, Registrar, RunsOn, Spaces, TableInfo, Visible, host,
-    runtime::{Check, FileLimits, JobKind, Offer, Storage, When},
-};
-use twodb_workspace::{
-    Keys, MasterKey, Tables, Workspaces,
-    jobs::{EVENT, JOB, Rule, SCHEDULE, Schedule},
-    version_number,
-};
+use twodb_sdk::{ContractInfo, Manifest, MethodInfo, Plugin, PluginInfo, Registrar, RunsOn, host, TableInfo, Visible, Spaces, runtime::{Check, FileLimits, JobKind, Offer, Storage, When}};
+use twodb_workspace::{Keys, MasterKey, Tables, Workspaces, version_number, jobs::{EVENT, JOB, Rule, SCHEDULE, Schedule}};
 
 struct Added {
     manifest: Manifest,
@@ -41,7 +34,6 @@ pub struct Builder<H> {
     time_limit: Duration,
     keys: Keys,
     storage: Option<Arc<dyn Storage>>,
-    mounts: Option<Arc<twodb_mounts::Mounts>>,
     without_files: Vec<&'static str>,
     file_limits: FileLimits,
     private_hosts: Vec<String>,
@@ -82,7 +74,6 @@ impl<H> Builder<H> {
             time_limit: Duration::from_secs(60),
             keys: Keys::default(),
             storage: None,
-            mounts: Some(Arc::new(twodb_mounts::Mounts::new(vec![]).expect("empty mount configuration"))),
             without_files: vec![],
             file_limits: FileLimits { one_file: 2 << 30, workspace: None },
             private_hosts: vec![],
@@ -133,14 +124,6 @@ impl<H> Builder<H> {
         self.storage = Some(Arc::new(storage));
         self
     }
-    /// Root names and host paths are installation configuration, not plugin request data.
-    pub fn mounts(mut self, roots: Vec<twodb_mounts::RootConfig>) -> Self {
-        match twodb_mounts::Mounts::new(roots) {
-            Ok(mounts) => self.mounts = Some(Arc::new(mounts)),
-            Err(_) => self.mounts = None,
-        }
-        self
-    }
     /// By default 2 GB per file, and no limit for all files of a workspace together.
     pub fn file_limits(mut self, limits: FileLimits) -> Self {
         self.file_limits = limits;
@@ -153,12 +136,13 @@ impl<H> Builder<H> {
         self
     }
     /// For schedules at fixed times, e.g. `Europe/Berlin`. `UTC` by default.
-    /// Real ACME is opt-in and configured by the host. Tests can use a local directory URL.
+    /// Real ACME is opt-in and configured by the host.
     pub fn acme(mut self, directory: Option<String>, contact: Option<String>) -> Self {
         self.acme_directory = directory;
         self.acme_contact = contact;
         self
     }
+
     pub fn time_zone(mut self, name: impl Into<String>) -> Self {
         self.time_zone = name.into();
         self
@@ -209,9 +193,6 @@ impl<H> Builder<H> {
     /// `folder` holds the database files of all workspaces.
     pub fn start(self, folder: impl AsRef<Path>) -> Result<Kernel, StartError> {
         let mut problems = vec![];
-        if self.mounts.is_none() {
-            problems.push("invalid configured mount roots".into());
-        }
         let versions: HashMap<_, _> = self.plugins.iter().map(|p| (p.manifest.id, p.contract_version)).collect();
         let mut entries = HashMap::new();
         let mut websites = vec![];
@@ -253,7 +234,6 @@ impl<H> Builder<H> {
             Default::default()
         });
         let mut http = HashMap::new();
-        let mut http_browser = HashMap::new();
         let (mut jobs, mut workers): (HashMap<_, _>, Vec<WorkerEntry>) = Default::default();
         let plugins: Vec<_> = self.plugins.iter().map(|p| p.manifest.id).collect();
         let manifests: Vec<_> = self.plugins.iter().map(|p| p.manifest).collect();
@@ -300,7 +280,6 @@ impl<H> Builder<H> {
             }
             tables.tables.extend(own);
             tables.migrations.push((p.manifest.id, p.offer.migrations));
-            tables.schema.extend(p.offer.schema);
             let (plugin, ignore_spaces) = (p.manifest.id, p.manifest.spaces == Spaces::None);
             for (name, when) in p.offer.schedules {
                 let rule = match when {
@@ -341,18 +320,8 @@ impl<H> Builder<H> {
                     problems.push(format!("{plugin} registers http_api twice"));
                 }
             }
-            for h in p.offer.http_browser {
-                if !ignore_spaces {
-                    problems.push(format!("{plugin} has http_browser, which needs spaces = \"none\""));
-                }
-                if http_browser.insert(plugin, h).is_some() {
-                    problems.push(format!("{plugin} registers http_browser twice"));
-                }
-            }
             for h in p.offer.websites {
-                if websites.len() >= 1 {
-                    problems.push("only one plugin may serve public hosts".into());
-                }
+                if !websites.is_empty() { problems.push("only one plugin may serve public hosts".into()); }
                 websites.push(h);
             }
             for h in p.offer.handlers {
@@ -376,7 +345,6 @@ impl<H> Builder<H> {
             methods: Arc::new(entries),
             http: Arc::new(http),
             websites: Arc::new(websites),
-            http_browser: Arc::new(http_browser),
             client,
             domains,
             connector,
@@ -396,7 +364,6 @@ impl<H> Builder<H> {
             time_moved: Default::default(),
             workspaces,
             storage: self.storage,
-            mounts: self.mounts,
             file_limits: self.file_limits,
             time_limit: self.time_limit,
             live: Default::default(),

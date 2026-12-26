@@ -1,10 +1,8 @@
 //! The connection between plugins and the kernel. Plugins do not use this.
-use crate::{
-    Error, ForeignReply, ForeignSql, MethodInfo, Principal, Scope, SearchInfo, SqlFunction, TableInfo, UploadLink, UserId, WorkspaceId,
-};
+use crate::{Error, MethodInfo, ForeignReply, ForeignSql, Principal, Scope, SearchInfo, SqlFunction, TableInfo, UploadLink, UserId, WorkspaceId};
 pub use crate::{db::RawTx, files::RawFiles};
-use futures_util::future::BoxFuture;
 pub use rusqlite::Connection;
+use futures_util::future::BoxFuture;
 use serde_json::Value;
 use std::{any::Any, pin::Pin, sync::Arc, time::Duration};
 
@@ -28,12 +26,7 @@ pub trait Host: Send + Sync {
     fn transaction(&self, workspace: WorkspaceId, work: Work, news: Untold) -> BoxFuture<'static, Result<(), Error>>;
     /// Runs `work` on a connection that can only read, beside the transactions.
     fn read(&self, workspace: WorkspaceId, work: ReadWork) -> BoxFuture<'static, Result<(), Error>>;
-    fn foreign_sql(
-        &self,
-        workspace: WorkspaceId,
-        plugin: &'static str,
-        query: ForeignSql,
-    ) -> BoxFuture<'static, Result<ForeignReply, Error>>;
+    fn foreign_sql(&self, workspace: WorkspaceId, plugin: &'static str, query: ForeignSql) -> BoxFuture<'static, Result<ForeignReply, Error>>;
     /// The same as `transaction` for the values of the whole server. The connection has no other tables.
     fn shared(&self, work: Work) -> BoxFuture<'static, Result<(), Error>>;
     /// The checks for a table, by its full name.
@@ -56,14 +49,11 @@ pub trait Host: Send + Sync {
     fn shrink_image(&self, bytes: Vec<u8>, side: u32) -> BoxFuture<'static, Result<(Vec<u8>, bool), Error>>;
     fn storage(&self) -> Option<Arc<dyn Storage>>;
     fn domains(&self) -> &twodb_domains::ServerDomains;
-    fn mounts(&self) -> Option<Arc<twodb_mounts::Mounts>>;
+    fn now(&self) -> i64;
     fn traffic(&self) -> &TrafficBuffer;
     fn file_limits(&self) -> FileLimits;
-    fn workspace_owner(&self, workspace: WorkspaceId) -> BoxFuture<'static, Result<UserId, Error>>;
     /// Encrypts a value of the encrypted key-value store.
     fn seal(&self, workspace: WorkspaceId, plugin: &str, key: &str, plain: &[u8]) -> Result<Vec<u8>, Error>;
-    /// The kernel's clock; test hosts may move it without sleeping in real time.
-    fn now(&self) -> i64;
     fn unseal(&self, workspace: WorkspaceId, plugin: &str, key: &str, sealed: &[u8]) -> Result<Vec<u8>, Error>;
 }
 
@@ -102,9 +92,7 @@ pub struct TrafficBuffer(std::sync::Mutex<std::collections::BTreeMap<TrafficKey,
 impl TrafficBuffer {
     pub fn add(&self, key: TrafficKey, status: u16, bytes: u64, hit: bool) {
         let mut map = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if map.len() >= 512 && !map.contains_key(&key) {
-            return;
-        }
+        if map.len() >= 512 && !map.contains_key(&key) { return; }
         let row = map.entry(key).or_default();
         row.requests += 1;
         row.status_2xx += u64::from((200..300).contains(&status));
@@ -121,18 +109,16 @@ impl TrafficBuffer {
     }
     pub fn restore(&self, rows: Vec<(TrafficKey, TrafficCount)>) {
         let mut map = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        for (key, row) in rows {
-            map.entry(key).or_default().merge(&row);
-        }
+        for (key, row) in rows { map.entry(key).or_default().merge(&row); }
     }
     pub fn snapshot(&self) -> Vec<(TrafficKey, TrafficCount)> {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|(key, row)| (key.clone(), row.clone())).collect()
     }
 }
 
-/// The keys of all smaller versions a file may have.
 pub type StoredStream = Pin<Box<dyn futures_util::Stream<Item = Result<bytes::Bytes, Error>> + Send>>;
 
+/// The keys of all smaller versions a file may have.
 pub fn image_versions(key: &str) -> Vec<String> {
     use crate::ImageSize::{Large, Small};
     [Small, Large].into_iter().flat_map(|s| [false, true].map(|png| crate::files::version(key, s as u32, png))).collect()
@@ -146,15 +132,12 @@ pub trait Storage: Send + Sync {
     /// None if there is no such file.
     fn size<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Option<u64>, Error>>;
     fn put<'a>(&'a self, key: &'a str, bytes: Vec<u8>) -> BoxFuture<'a, Result<(), Error>>;
-    /// Create one exact-size object from a bounded stream. The storage must not accept a truncated
-    /// or oversized body, nor silently replace an object created by another upload.
+    /// Create one exact-size object from a bounded stream, without replacing an existing object.
     fn put_stream<'a>(&'a self, key: &'a str, size: u64, body: StoredStream) -> BoxFuture<'a, Result<(), Error>>;
     fn get<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Vec<u8>, Error>>;
     /// No error if there is no such file.
     fn delete<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<(), Error>>;
-    /// Independently copy an object inside the same managed storage.
     fn copy<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<(), Error>>;
-    /// Stream a whole object or one inclusive byte range, without buffering the entire file.
     fn stream<'a>(&'a self, key: &'a str, range: Option<(u64, Option<u64>)>) -> BoxFuture<'a, Result<StoredStream, Error>>;
     /// Some of the keys that start with `prefix`; empty only if there are none.
     fn list<'a>(&'a self, prefix: &'a str) -> BoxFuture<'a, Result<Vec<String>, Error>>;
@@ -233,7 +216,6 @@ pub struct Offer {
     pub handlers: Vec<Handler>,
     pub tables: Vec<TableInfo>,
     pub migrations: Vec<&'static str>,
-    pub schema: Vec<&'static str>,
     pub searches: Vec<SearchInfo>,
     pub functions: Vec<SqlFunction>,
     /// With the full name of the table.
@@ -244,10 +226,9 @@ pub struct Offer {
     pub jobs: Vec<JobHandler>,
     pub schedules: Vec<(&'static str, When)>,
     pub workers: Vec<WorkerHandler>,
-    /// At most one each.
+    /// At most one.
     pub http: Vec<HttpHandler>,
-    pub http_browser: Vec<HttpHandler>,
-    /// Anonymous host-routed public websites. At most one per plugin.
+    /// Anonymous host-routed public websites.
     pub websites: Vec<HttpHandler>,
 }
 pub struct HttpHandler {
