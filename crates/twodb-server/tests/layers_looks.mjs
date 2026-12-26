@@ -64,28 +64,21 @@ await browser(async (b) => {
   await dark(false);
 
   // Every type and variant on one board: all are there, no id is used twice, and the page stays fast.
-  /** So many at once are more than the server takes from one person, so it waits as an agent would. */
-  const patient = async (ask) => {
-    for (let i = 0; ; i++) {
-      try {
-        return await ask();
-      } catch (e) {
-        if (i > 60 || !String(e).includes("Too many requests")) throw e;
-        await wait(1000);
-      }
-    }
-  };
-  const guide = await patient(() => call("layers.guide"));
-  const big = (await patient(() => call("layers.board.create", { name: "Everything" }))).id;
+  const guide = await call("layers.guide");
+  const big = (await call("layers.board.create", { name: "Everything" })).id;
   const names = [];
   for (const { kind, form } of guide.types.flatMap((x) => (x.forms ?? [x]))) {
-    const { detail } = await patient(() => call("layers.guide", { kind, form: form || null }));
+    const { detail } = await call("layers.guide", { kind, form: form || null });
     const title = [kind, form].filter(Boolean).join(" ");
-    const { findings } = await patient(() => draw(big, title.replaceAll(" ", "-").toLowerCase(), { kind, title, data: detail.example }));
+    const { findings } = await draw(big, title.replaceAll(" ", "-").toLowerCase(), { kind, title, data: detail.example });
     if (findings.length) throw new Error(`${title}: ${JSON.stringify(findings)}`);
     names.push(title);
+    await wait(200); // each `call` is three requests, and one person may do 50 a second
   }
   if (names.length < 72) throw new Error(`only ${names.length} types and variants`);
+  // Somebody who asked too much: the page waits a little and then loads by itself.
+  const refused = await run(`Promise.all(Array.from({ length: 450 }, () => fetch("/api/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "kernel.account", params: {} }) }).then((r) => r.status))).then((all) => all.filter((s) => s === 429).length)`);
+  if (!refused) throw new Error("nothing was refused");
   await open(`/layers/b/${big}`);
   await until("all diagrams", `document.querySelectorAll("[data-scene]").length === ${names.length}`);
   same("all titles", (await titles()).toSorted(), names.toSorted());

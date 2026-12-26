@@ -65,7 +65,7 @@ export function startWebsite<H>(site: Website<H>) {
   const client = new QueryClient({
     queryCache: new QueryCache({ onError: ended }),
     mutationCache: new MutationCache({ onError: ended }),
-    defaultOptions: { queries: { retry: (n, e) => n < 2 && code(e) === "offline", staleTime: 5_000, gcTime: 5 * 60_000, refetchOnWindowFocus: false } },
+    defaultOptions: { queries: { retry: (n, e) => n < (code(e) === "too_many_requests" ? 5 : code(e) === "offline" ? 2 : 0), staleTime: 5_000, gcTime: 5 * 60_000, refetchOnWindowFocus: false } },
   });
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
