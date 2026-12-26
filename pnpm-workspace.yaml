@@ -2,3 +2,5 @@ packages:
   - "blocks"
   - "webapp/*"
   - "apps/decode"
+onlyBuiltDependencies:
+  - esbuild
