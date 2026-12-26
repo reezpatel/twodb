@@ -35,9 +35,10 @@ pub fn colors(theme: &str) -> Result<&'static Theme> {
 }
 fn info(tx: &Tx, b: BoardRow) -> Result<BoardInfo> {
     let diagrams = tx.count(DiagramRow::query().filter(DiagramRow::BOARD_ID.eq(b.id)).all_spaces())? as u32;
+    let open_comments = tx.count(CommentRow::query().filter(CommentRow::BOARD_ID.eq(b.id)).filter(CommentRow::ANSWER_TO.is_null()).filter(CommentRow::DONE.eq(false)).all_spaces())? as u32;
     let mut spaces = tx.spaces_of::<BoardRow>(&b.id)?;
     spaces.sort();
-    Ok(BoardInfo { id: b.id, name: b.name, theme: b.theme, archived: b.archived, spaces, diagrams, created_by: b.created_by, created_at: b.created_at, edited_by: b.edited_by, edited_at: b.edited_at })
+    Ok(BoardInfo { id: b.id, name: b.name, theme: b.theme, archived: b.archived, spaces, diagrams, open_comments, created_by: b.created_by, created_at: b.created_at, edited_by: b.edited_by, edited_at: b.edited_at })
 }
 fn name(text: &str) -> Result<String> {
     let t = line("A name", text, 200)?;

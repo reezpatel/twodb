@@ -79,6 +79,8 @@ pub struct PutDiagram {
     #[serde(default)] pub text: Option<String>,
     /// For a new one: the key of the diagram to its left.
     #[serde(default)] pub beside: Option<String>,
+    /// The same new word for everything that belongs to one request, e.g. `rename-api-7f3`. Then people undo it all at once.
+    #[serde(default)] pub request: String,
     /// What you did, in a few words. People see it in the list of changes.
     #[serde(default)] pub label: String,
     /// The name of your program, e.g. `Claude Code`. People see it.
@@ -95,7 +97,7 @@ pub struct MoveDiagram { pub board: Id<Board>, pub key: String, pub x: f64, pub 
 /// Can be undone.
 #[method("layers.diagram.delete", public, spaces = "none")]
 #[serde(deny_unknown_fields)]
-pub struct DeleteDiagram { pub board: Id<Board>, pub key: String, #[serde(default)] pub label: String, #[serde(default)] pub agent: String }
+pub struct DeleteDiagram { pub board: Id<Board>, pub key: String, #[serde(default)] pub request: String, #[serde(default)] pub label: String, #[serde(default)] pub agent: String }
 
 /// What is on a board, or in one diagram, as text for an agent.
 #[method("layers.describe", public, spaces = "none")]
@@ -120,13 +122,53 @@ pub struct ListChanges { pub board: Id<Board>, /** Only of this diagram. */ #[se
 /// Only the newest one of a diagram that is not undone yet, else `layers.not_next`.
 #[method("layers.change.undo", public, spaces = "none")]
 #[serde(deny_unknown_fields)]
-pub struct UndoChange { pub id: Id<Change> }
+pub struct UndoChange { pub id: Id<Change>, /** Also all others of the same `request`, or nothing. */ #[serde(default)] pub whole: bool }
 /// Brings back one that was undone, in the opposite order. Not any more if the diagram was changed since.
 #[method("layers.change.redo", public, spaces = "none")]
 #[serde(deny_unknown_fields)]
-pub struct RedoChange { pub id: Id<Change> }
+pub struct RedoChange { pub id: Id<Change>, /** Also all others of the same `request`, or nothing. */ #[serde(default)] pub whole: bool }
+
+/// Wishes of people about a board, a diagram or a part of it, each with its answers. Work through the open ones: change the diagram, then `layers.comment.finish`.
+#[method("layers.comment.list", public, spaces = "none")]
+#[serde(deny_unknown_fields)]
+pub struct ListComments {
+    pub board: Id<Board>,
+    /// Also those that are done.
+    #[serde(default)] pub done: bool,
+}
+/// A comment, or with `answer_to` an answer.
+#[method("layers.comment.add", public, spaces = "none")]
+#[serde(deny_unknown_fields)]
+pub struct AddComment {
+    pub board: Id<Board>,
+    /// If the caller chooses it, sending it again is safe.
+    #[serde(default)] pub id: Option<Id<Comment>>,
+    /// Of the diagram. None: about the board.
+    #[serde(default)] pub key: Option<String>,
+    /// The key of a part of that diagram.
+    #[serde(default)] pub part: Option<String>,
+    #[serde(default)] pub answer_to: Option<Id<Comment>>,
+    pub text: String,
+    /// The name of your program. People see it.
+    #[serde(default)] pub agent: String,
+}
+/// Marks a comment as done, or as open again. With `text` it gets an answer first: say what you changed.
+#[method("layers.comment.finish", public, spaces = "none")]
+#[serde(deny_unknown_fields)]
+pub struct FinishComment {
+    pub id: Id<Comment>,
+    /// `false`: open again.
+    #[serde(default = "yes")] pub done: bool,
+    #[serde(default)] pub text: String,
+    #[serde(default)] pub agent: String,
+}
+fn yes() -> bool { true }
+/// Only by who wrote it. Its answers go too.
+#[method("layers.comment.delete", public, interactive_only, spaces = "none")]
+#[serde(deny_unknown_fields)]
+pub struct DeleteComment { pub id: Id<Comment> }
 
 gives!(ReadGuide => Guide, SearchIcons => Vec<String>);
 gives!(ListBoards => Vec<BoardInfo>, CreateBoard => BoardInfo, ChangeBoard => BoardInfo, DeleteBoard => (), GetBoard => BoardContent);
 gives!(PutDiagram => PutReply, GetDiagram => DiagramData, MoveDiagram => (), DeleteDiagram => (), Describe => String, GetPicture => Picture);
-gives!(ListChanges => Vec<ChangeInfo>, UndoChange => Swapped, RedoChange => Swapped);
+gives!(ListChanges => Vec<ChangeInfo>, UndoChange => Vec<Swapped>, RedoChange => Vec<Swapped>, ListComments => Vec<CommentInfo>, AddComment => (), FinishComment => (), DeleteComment => ());

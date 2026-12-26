@@ -1,0 +1,5 @@
+/* The fonts of drawings in a SceneView. The server measured the texts with them, so others would not fit. */
+@font-face { font-family: "Geist"; font-weight: 400; font-display: swap; src: url("./scene-fonts/Geist-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-weight: 600; font-display: swap; src: url("./scene-fonts/Geist-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-weight: 400; font-display: swap; src: url("./scene-fonts/GeistMono-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-weight: 600; font-display: swap; src: url("./scene-fonts/GeistMono-SemiBold.woff2") format("woff2"); }

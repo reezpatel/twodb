@@ -1,0 +1,183 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { codeOf, Loaded, useKeys, useToasts } from "@twodb/app-kit";
+import { Alert, AppShellHeader, Avatar, Badge, Button, EmptyState, IconButton, SceneView, Select, SidePanel, Spacer, Stack, Text, useLargeViewport, type Scene, type SceneChoice, type SceneMark, type SceneViewHandle } from "@twodb/blocks";
+import { PanelRight, SearchX, WifiOff, Workflow } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router";
+import type { BoardContent, BoardInfo, ChangeInfo, CommentInfo } from "../api/layers.ts";
+import { summary } from "../lib/changes.ts";
+import { BoardMenu } from "../parts/BoardMenu.tsx";
+import { useLayers } from "../parts/context.tsx";
+import { changed, useHost, useQuickAction } from "../parts/data.ts";
+import { useColors } from "./colors.ts";
+import { CopyForAgent } from "./CopyForAgent.tsx";
+import { useBoard } from "./live.ts";
+import { Beside, type Tab } from "./Beside.tsx";
+
+/** Arrow keys come fast; only the last place is saved. */
+const SETTLE = 350;
+
+export function BoardScreen({ id, menu, ended }: { id: BoardInfo["id"]; menu: ReactNode; ended?: (e: unknown) => void }) {
+  const { board, comments, changes, here, offline } = useBoard(id, ended);
+  const navigate = useNavigate();
+  if (codeOf(board.error) === "layers.not_found")
+    return (
+      <>
+        <AppShellHeader size="lg">{menu}</AppShellHeader>
+        <EmptyState size="fill" icon={<SearchX />} title="This board does not exist" description="Maybe it was deleted, or it belongs to another workspace." action={<Button onClick={() => void navigate("/")}>All boards</Button>} />
+      </>
+    );
+  return <Loaded of={board}>{(content) => <Open content={content} comments={comments.data ?? []} changes={changes.data} here={here} offline={offline} menu={menu} />}</Loaded>;
+}
+
+function Open({ content, comments, changes, here, offline, menu }: { content: BoardContent; comments: CommentInfo[]; changes: ChangeInfo[] | undefined; here: string[]; offline: boolean; menu: ReactNode }) {
+  const { board, diagrams, themes } = content;
+  const host = useHost();
+  const { me, nameOf, knows } = useLayers();
+  const client = useQueryClient();
+  const { toast } = useToasts();
+  const navigate = useNavigate();
+  const large = useLargeViewport();
+  const colors = useColors(content);
+  const view = useRef<SceneViewHandle>(null);
+  const [chosen, setChosen] = useState<SceneChoice>();
+  const [tab, setTab] = useState<Tab>("text");
+  const [panel, setPanel] = useState(large);
+  useEffect(() => setPanel(large), [large]);
+  useEffect(() => {
+    document.title = `${board.name} \u00b7 Layers`;
+  }, [board.name]);
+
+  // After a place that could not be saved, the drawings go back to where they are.
+  const [again, setAgain] = useState(0);
+  const scenes = useMemo<Scene[]>(() => diagrams.map((d) => ({ id: d.id, title: d.title || d.key, x: d.x, y: d.y, width: d.width, height: d.height, svg: d.svg })), [diagrams, again]); // eslint-disable-line react-hooks/exhaustive-deps
+  const diagram = diagrams.find((d) => d.id === chosen?.scene);
+  const part = diagram && chosen?.part !== undefined ? diagram.parts.find((p) => p.key === chosen.part) : undefined;
+
+  const marks = useMemo<SceneMark[]>(() => {
+    const all = new Map<string, SceneMark>();
+    for (const c of comments) {
+      const d = c.done || !c.key ? undefined : diagrams.find((d) => d.key === c.key);
+      if (!d) continue;
+      // Of a part that is gone, it belongs to the diagram.
+      const part = c.part !== null && d.parts.find((p) => p.key === c.part);
+      const id = `${d.id} ${part ? part.key : ""}`;
+      const count = (all.get(id)?.count ?? 0) + 1;
+      all.set(id, { scene: d.id, ...(part ? { part: part.key } : {}), count, label: `${count} open ${count === 1 ? "comment" : "comments"} on ${part ? part.name : d.title || d.key}` });
+    }
+    return [...all.values()];
+  }, [comments, diagrams]);
+
+  const swap = useQuickAction(({ id, redo }: { id: ChangeInfo["id"]; redo?: boolean }) => host.call(redo ? "layers.change.redo" : "layers.change.undo", { id, whole: true }), ["board", "changes", "comments"]);
+  // People cannot make a change, so every new one is told.
+  const seen = useRef<Set<string>>(undefined);
+  const undo = useRef(swap.run);
+  undo.current = swap.run;
+  useEffect(() => {
+    if (!changes) return;
+    const old = seen.current;
+    seen.current = new Set(changes.map((c) => c.id));
+    if (!old) return;
+    const fresh = changes.filter((c) => !old.has(c.id) && !c.undone);
+    if (!fresh.length) return;
+    const one = fresh.every((c) => c.id === fresh[0]!.id || (c.request && c.request === fresh[0]!.request));
+    toast(summary(fresh), { action: one ? { label: "Undo", run: () => undo.current({ id: fresh[0]!.id }) } : { label: "Show", run: () => (setTab("changes"), setPanel(true)), undoes: false } });
+  }, [changes, toast]);
+
+  const move = useQuickAction(({ key, x, y }: { key: string; x: number; y: number }) => host.call("layers.diagram.move", { board: board.id, key, x, y }), ["board"]);
+  const waiting = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const onMove = useCallback(
+    (id: string, x: number, y: number) => {
+      const key = diagrams.find((d) => d.id === id)?.key;
+      if (key === undefined) return;
+      clearTimeout(waiting.current.get(id));
+      waiting.current.set(id, setTimeout(() => void move.start({ key, x, y }).catch(() => setAgain((n) => n + 1)), SETTLE));
+    },
+    [diagrams, move.start],
+  );
+  const theme = useQuickAction((theme: string) => host.call("layers.board.change", { id: board.id, theme }), ["board"]);
+
+  const choose = (what: SceneChoice | undefined) => {
+    setChosen(what);
+    if (!what?.part) return;
+    setTab("comments");
+    setPanel(true);
+  };
+  useKeys({ Escape: () => (chosen ? setChosen(undefined) : false) });
+  const others = here.filter((u) => u !== me.user);
+  // Somebody joined the workspace after this page was opened. Asked once for each, as others have left it.
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    const strangers = [...here, ...comments.flatMap((c) => [c.by, ...c.answers.map((a) => a.by)]), ...(changes ?? []).map((c) => c.by)].filter((u) => !knows(u) && !asked.current.has(u));
+    if (!strangers.length) return;
+    strangers.forEach((u) => asked.current.add(u));
+    void changed(client, "people");
+  }, [here, comments, changes, knows, client]);
+  const go = (to: SceneChoice) => {
+    setChosen(to);
+    view.current?.show(to.scene);
+    if (!large) setPanel(false);
+  };
+
+  return (
+    <>
+      <AppShellHeader bordered size="lg" inset="compact">
+        {menu}
+        <Text as="h1" variant="heading" truncate>
+          {board.name}
+        </Text>
+        <BoardMenu board={board} onGone={() => void navigate("/")} />
+        {board.archived ? (
+          <Badge size="sm" tone="neutral">
+            Archive
+          </Badge>
+        ) : null}
+        <Spacer />
+        {offline ? (
+          <Badge size="sm" tone="warning" icon={<WifiOff />}>
+            Offline
+          </Badge>
+        ) : null}
+        <Stack direction="row" gap="xs" align="center" role="group" aria-label="Also here">
+          {others.slice(0, 4).map((u) => (
+            <Avatar key={u} size="sm" name={nameOf(u)} title={nameOf(u)} />
+          ))}
+          {others.length > 4 ? <Text variant="caption">+{others.length - 4}</Text> : null}
+        </Stack>
+        {large ? (
+          <Select aria-label="Theme" size="compact" value={board.theme} disabled={board.archived || theme.busy} onValueChange={theme.run} options={[{ value: "twodb", label: "Like the app" }, ...themes.map((t) => ({ value: t.id, label: t.name }))]} />
+        ) : null}
+        <IconButton label="Text, comments and changes" size="lg" active={panel} aria-pressed={panel} onClick={() => setPanel(!panel)}>
+          <PanelRight />
+        </IconButton>
+      </AppShellHeader>
+      {board.archived ? (
+        <Alert layout="banner" tone="neutral">
+          This board is in the archive, so nothing on it changes.
+        </Alert>
+      ) : null}
+      <Stack direction="row" grow fill as="main">
+        {diagrams.length ? (
+          <SceneView
+            ref={view}
+            label={`Diagrams of ${board.name}`}
+            scenes={scenes}
+            colors={Object.fromEntries(Object.entries(colors).map(([role, c]) => [`--layers-${role}`, c]))}
+            ground={colors["paper"]!}
+            ink={colors["ink"]!}
+            chosen={diagram ? chosen : undefined}
+            onChoose={choose}
+            marks={marks}
+            onMark={(m) => choose({ scene: m.scene, part: m.part }) ?? (setTab("comments"), setPanel(true))}
+            onMove={board.archived ? undefined : onMove}
+          />
+        ) : (
+          <EmptyState size="fill" icon={<Workflow />} title="Nothing here yet" description="Ask an agent with access to TwoDB to draw on this board. What it draws appears here at once." action={board.archived ? undefined : <CopyForAgent board={board} work="Draw on" label="Copy a request for an agent" />} />
+        )}
+        <SidePanel side="right" mode={large ? "push" : "overlay"} open={panel} onOpenChange={setPanel} defaultWidth={360} minWidth={300} maxWidth={640} resizeLabel="Width of the panel" aria-label="Text, comments and changes">
+          <Beside tab={tab} onTab={setTab} content={content} comments={comments} changes={changes} diagram={diagram} part={part} onGo={go} onChoose={setChosen} swap={swap} />
+        </SidePanel>
+      </Stack>
+    </>
+  );
+}

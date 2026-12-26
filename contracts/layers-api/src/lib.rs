@@ -10,5 +10,6 @@ contract!("layers", methods = [
     ListBoards, CreateBoard, ChangeBoard, DeleteBoard, GetBoard, Live,
     PutDiagram, GetDiagram, MoveDiagram, DeleteDiagram,
     Describe, GetPicture,
-    ListChanges, UndoChange, RedoChange
+    ListChanges, UndoChange, RedoChange,
+    ListComments, AddComment, FinishComment, DeleteComment
 ]);

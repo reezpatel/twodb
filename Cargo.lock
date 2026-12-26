@@ -7451,6 +7451,7 @@ dependencies = [
  "folio-api",
  "futures-util",
  "layers",
+ "layers-api",
  "publish",
  "rcgen",
  "reqwest",

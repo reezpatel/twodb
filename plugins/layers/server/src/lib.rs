@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 mod boards;
 mod changes;
+mod comments;
 mod diagrams;
 mod live;
 mod look;
@@ -22,6 +23,7 @@ impl Plugin for Layers {
         boards::register(r);
         diagrams::register(r);
         changes::register(r);
+        comments::register(r);
         live::register(r);
         upkeep::register(r);
     }

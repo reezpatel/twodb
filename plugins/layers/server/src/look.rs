@@ -1,5 +1,5 @@
 //! What agents read: the guide, icons, a board as text or as a picture.
-use crate::{Cx, Layers, boards, diagrams, invalid, slow, tables::DiagramRow};
+use crate::{Cx, Layers, boards, diagrams, invalid, slow, tables::{CommentRow, DiagramRow}};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use layers_api::*;
 use layers_core::{TYPES, Type, board::{Placed, board_svg}, icons, png::png};
@@ -17,7 +17,8 @@ To change a diagram send only what is different, with the same keys. Parts are f
 A new part comes after the one you sent before it, else at the end. A field with null is removed, `remove` takes parts away with their arrows, `replace` starts anew. \
 An arrow is called `from->to` if it has no key. \
 Undo with layers.change.undo and the `change` of the reply, bring it back with layers.change.redo. Older ones are in layers.change.list; `next` says which can be undone or brought back now. \
-Each diagram has its own changes. \
+Each diagram has its own changes; if one request needs several, give them the same new `request`, and undo with `whole` takes them all. \
+People write what they want in comments: layers.comment.list has the open ones with the part they are about. Change the diagram, then layers.comment.finish with a short answer. \
 Keep names short, mark at most two parts as important, and rather make two diagrams than a crowded one. Ids of icons come from layers.icon.search.";
 
 /// From the contract, so none is forgotten. Those that agents cannot call, or do not need, are left out.
@@ -69,13 +70,16 @@ fn cut(text: &str, most: usize) -> String {
 }
 async fn describe(cx: Cx, r: Describe) -> Result<String> {
     let key = r.key.clone();
-    let (board, all) = cx.db().tx(move |tx| Ok::<_, Error>((boards::board(tx, r.board)?, match &r.key {
+    let (board, comments, all) = cx.db().tx(move |tx| Ok::<_, Error>((boards::board(tx, r.board)?, tx.count(CommentRow::query().filter(CommentRow::BOARD_ID.eq(r.board)).filter(CommentRow::ANSWER_TO.is_null()).filter(CommentRow::DONE.eq(false)).all_spaces())?, match &r.key {
         Some(k) => vec![diagrams::find(tx, r.board, k)?],
         None => diagrams::of(tx, r.board)?,
     }))).await?;
     let mut o = format!("# {}\n", board.name);
     if board.archived {
         o += "This board is in the archive.\n";
+    }
+    if comments > 0 {
+        o += &format!("Open comments: {comments}, see layers.comment.list.\n");
     }
     if all.is_empty() {
         o += "There are no diagrams yet.\n";

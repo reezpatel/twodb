@@ -49,6 +49,7 @@ worker-client.workspace = true
 
 [dev-dependencies]
 folio-api.workspace = true
+layers-api.workspace = true
 twodb-push.workspace = true
 cord-api.workspace = true
 engage-api.workspace = true

@@ -50,7 +50,7 @@ fn refused<X>(r: Result<X>, code: &str) -> Error {
     }
 }
 fn put(board: Id<Board>, key: &str, data: Value) -> PutDiagram {
-    PutDiagram { board, key: key.into(), kind: None, title: None, data: Some(data), remove: vec![], replace: false, text: None, beside: None, label: String::new(), agent: String::new() }
+    PutDiagram { board, key: key.into(), kind: None, title: None, data: Some(data), remove: vec![], replace: false, text: None, beside: None, request: String::new(), label: String::new(), agent: String::new() }
 }
 fn flow(board: Id<Board>, key: &str) -> PutDiagram {
     PutDiagram { kind: Some("architecture".into()), title: Some("Checkout".into()), agent: "Claude Code".into(), label: "First draft".into(), ..put(board, key, json!({
@@ -73,7 +73,7 @@ async fn an_agent_draws_a_board() {
     let g = t.agent().call(ReadGuide { kind: None, form: None }).await.unwrap();
     assert_eq!((g.types.len(), g.detail.is_none()), (TYPES.len(), true));
     let of = |name: &str| g.methods.iter().find(|m| m.method == name).unwrap_or_else(|| panic!("{name} is missing")).clone();
-    assert_eq!((of("layers.change.undo").fields, of("layers.icon.search").fields), (vec!["id".to_string()], vec!["words".to_string(), "most?".into()]));
+    assert_eq!((of("layers.change.undo").fields, of("layers.icon.search").fields), (vec!["id".to_string(), "whole?".into()], vec!["words".to_string(), "most?".into()]));
     assert!(of("layers.diagram.put").fields.starts_with(&["board".into(), "key".into()]) && g.methods.iter().all(|m| !m.about.is_empty()), "{:?}", g.methods);
     // A name that is wrong must not look like success.
     let ask = |params| t.k.kernel().call_from_outside(OutsideCall { signed_in: SignedIn::User(user("asha")), workspace: t.k.workspace().id(), spaces: vec![], method: "layers.guide", params });
@@ -137,7 +137,7 @@ async fn changes_by_key() {
     assert_eq!(d["nodes"].as_array().unwrap().iter().map(|n| n["name"].as_str().unwrap()).collect::<Vec<_>>(), ["Website", "Payments", "Log", "Database"]);
     let r = t.put(PutDiagram { data: None, title: Some("".into()), ..put(b, "flow", json!({})) }).await;
     assert_eq!((r.words_changed, r.changed, &*r.findings[0].code), (true, 0, "no_title"));
-    t.asha().call(UndoChange { id: r.change.unwrap() }).await.unwrap();
+    t.asha().call(UndoChange { id: r.change.unwrap(), whole: false }).await.unwrap();
     // The same again is no change.
     let r = t.put(put(b, "flow", d.clone())).await;
     assert_eq!((r.change, r.added, r.changed), (None, 0, 0));
@@ -180,7 +180,7 @@ async fn what_is_refused() {
     let put_away = |archived| ChangeBoard { id: b, name: None, theme: None, archived: Some(archived), spaces: None };
     t.asha().call(put_away(true)).await.unwrap();
     refused(t.agent().call(flow(b, "y")).await, "layers.archived");
-    refused(t.agent().call(UndoChange { id: t.changes(b).await[0].id }).await, "layers.archived");
+    refused(t.agent().call(UndoChange { id: t.changes(b).await[0].id, whole: false }).await, "layers.archived");
     assert_eq!(t.all(b).await.diagrams.len(), 1);
     t.asha().call(put_away(false)).await.unwrap();
     // An agent cannot delete a board, a person can.
@@ -200,14 +200,14 @@ async fn undo_and_redo() {
         states.push(t.data(b, "flow").await);
     }
     t.asha().call(MoveDiagram { board: b, key: "flow".into(), x: 700.0, y: -50.0 }).await.unwrap();
-    t.agent().call(DeleteDiagram { board: b, key: "flow".into(), label: String::new(), agent: String::new() }).await.unwrap();
+    t.agent().call(DeleteDiagram { board: b, key: "flow".into(), request: String::new(), label: String::new(), agent: String::new() }).await.unwrap();
     let all = t.changes(b).await;
     assert_eq!(all.iter().map(|c| (c.what, c.next)).collect::<Vec<_>>(), [(ChangeKind::Deleted, true), (ChangeKind::Changed, false), (ChangeKind::Changed, false), (ChangeKind::Changed, false), (ChangeKind::Created, false)]);
-    refused(t.asha().call(UndoChange { id: all[1].id }).await, "layers.not_next");
+    refused(t.asha().call(UndoChange { id: all[1].id, whole: false }).await, "layers.not_next");
     // Back to the empty board, one step after the other. The deleted one comes back where it was moved to.
     for (i, c) in all.iter().enumerate() {
-        let r = t.asha().call(UndoChange { id: c.id }).await.unwrap();
-        assert_eq!((&*r.key, r.there), ("flow", i < states.len()));
+        let r = t.asha().call(UndoChange { id: c.id, whole: false }).await.unwrap();
+        assert_eq!((&*r[0].key, r[0].there), ("flow", i < states.len()));
         match states.len().checked_sub(i + 1) {
             Some(s) => {
                 let d = t.agent().call(GetDiagram { board: b, key: "flow".into() }).await.unwrap();
@@ -216,19 +216,78 @@ async fn undo_and_redo() {
             None => assert!(t.all(b).await.diagrams.is_empty()),
         }
     }
-    refused(t.asha().call(UndoChange { id: all[4].id }).await, "layers.not_next");
-    refused(t.asha().call(RedoChange { id: all[0].id }).await, "layers.not_next");
+    refused(t.asha().call(UndoChange { id: all[4].id, whole: false }).await, "layers.not_next");
+    refused(t.asha().call(RedoChange { id: all[0].id, whole: false }).await, "layers.not_next");
     for (c, state) in all.iter().rev().zip(&states) {
-        t.asha().call(RedoChange { id: c.id }).await.unwrap();
+        t.asha().call(RedoChange { id: c.id, whole: false }).await.unwrap();
         assert_eq!(&t.data(b, "flow").await, state);
     }
     assert_eq!(t.all(b).await.diagrams[0].text, "text 2");
     // After a new change what was undone cannot come back.
     let now = t.changes(b).await;
-    t.asha().call(UndoChange { id: now[1].id }).await.unwrap();
+    t.asha().call(UndoChange { id: now[1].id, whole: false }).await.unwrap();
     t.put(put(b, "flow", json!({ "nodes": [{ "key": "web", "name": "Shop" }] }))).await;
     assert_eq!(t.changes(b).await.len(), 4);
-    refused(t.asha().call(RedoChange { id: now[1].id }).await, "layers.not_found");
+    refused(t.asha().call(RedoChange { id: now[1].id, whole: false }).await, "layers.not_found");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_request_is_undone_at_once() {
+    let t = T::start().await;
+    let b = t.board("Shop").await;
+    t.put(flow(b, "one")).await;
+    let before = t.data(b, "one").await;
+    let rename = |key: &str, name: &str| PutDiagram { request: "r1".into(), ..put(b, key, json!({ "nodes": [{ "key": "api", "name": name }] })) };
+    t.put(rename("one", "Orders")).await;
+    t.put(PutDiagram { request: "r1".into(), ..flow(b, "two") }).await;
+    let last = t.put(rename("one", "Order API")).await.change.unwrap();
+    let after = t.data(b, "one").await;
+    let undo = |whole| UndoChange { id: last, whole };
+    let r = t.asha().call(undo(true)).await.unwrap();
+    assert_eq!(r.iter().map(|s| (&*s.key, s.there)).collect::<Vec<_>>(), [("one", true), ("two", false)]);
+    assert_eq!((t.data(b, "one").await, t.all(b).await.diagrams.len()), (before.clone(), 1));
+    t.asha().call(RedoChange { id: last, whole: true }).await.unwrap();
+    assert_eq!((t.data(b, "one").await, t.all(b).await.diagrams.len()), (after, 2));
+    // If one of them cannot be undone any more, none is.
+    t.put(put(b, "two", json!({ "nodes": [{ "key": "web", "name": "New" }] }))).await;
+    let now = t.data(b, "one").await;
+    refused(t.asha().call(undo(true)).await, "layers.not_next");
+    assert_eq!((t.data(b, "one").await, t.changes(b).await.iter().any(|c| c.undone)), (now, false));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn comments_for_agents() {
+    let t = T::start().await;
+    let b = t.board("Shop").await;
+    t.put(flow(b, "flow")).await;
+    let add = |key: Option<&str>, part: Option<&str>, text: &str| AddComment { board: b, id: None, key: key.map(Into::into), part: part.map(Into::into), answer_to: None, text: text.into(), agent: String::new() };
+    let list = async |done| t.agent().call(ListComments { board: b, done }).await.unwrap();
+    let id = Id::new();
+    let first = AddComment { id: Some(id), ..add(Some("flow"), Some("api"), " Rename this to Billing ") };
+    t.asha().call(first.clone()).await.unwrap();
+    t.asha().call(first).await.unwrap();
+    t.asha().call(add(Some("flow"), Some("web->api"), "Is this safe?")).await.unwrap();
+    t.asha().call(add(None, None, "Add a diagram of the database")).await.unwrap();
+    for (r, code) in [(add(Some("no"), None, "x"), "layers.not_found"), (add(Some("flow"), Some("no"), "x"), "layers.not_found"), (add(None, Some("api"), "x"), "layers.value"), (add(None, None, " "), "layers.value")] {
+        refused(t.asha().call(r).await, code);
+    }
+    let all = list(false).await;
+    assert_eq!(all.iter().map(|c| (&*c.text, &*c.part_name)).collect::<Vec<_>>(), [("Rename this to Billing", "API"), ("Is this safe?", "HTTPS"), ("Add a diagram of the database", "")]);
+    assert_eq!(all[0].about.as_ref().unwrap()["name"], json!("API"));
+    assert_eq!(t.all(b).await.board.open_comments, 3);
+    assert!(t.agent().call(Describe { board: b, key: None }).await.unwrap().contains("Open comments: 3"));
+    // The agent does it, answers, and is done.
+    t.put(PutDiagram { remove: vec!["api".into()], ..put(b, "flow", json!({ "nodes": [{ "key": "billing", "name": "Billing" }] })) }).await;
+    t.agent().call(FinishComment { id, done: true, text: "Done, it is Billing now.".into(), agent: "Claude Code".into() }).await.unwrap();
+    assert_eq!(list(false).await.len(), 2);
+    let all = list(true).await;
+    // It stays although its part is gone.
+    assert_eq!((all[0].done, &all[0].about, &*all[0].answers[0].agent), (true, &None, "Claude Code"));
+    let bob = t.k.as_user("bob").in_space("work");
+    refused(bob.call(DeleteComment { id }).await, "layers.not_yours");
+    refused(t.agent().call(DeleteComment { id }).await, "interactive_only");
+    t.asha().call(DeleteComment { id }).await.unwrap();
+    assert_eq!(list(true).await.len(), 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -242,7 +301,7 @@ async fn agents_at_the_same_time_lose_nothing() {
     let all = t.changes(b).await;
     assert_eq!(all.len(), 6);
     for c in all {
-        t.asha().call(UndoChange { id: c.id }).await.unwrap();
+        t.asha().call(UndoChange { id: c.id, whole: false }).await.unwrap();
     }
     assert!(t.all(b).await.diagrams.is_empty());
 }
@@ -259,7 +318,7 @@ async fn a_growing_diagram_makes_room() {
     let arrows: Vec<Value> = (1..12).map(|i| json!({ "from": format!("x{}", i - 1), "to": format!("x{i}") })).collect();
     let r = t.put(put(b, "d0", json!({ "nodes": nodes, "arrows": arrows }))).await;
     no_covers(&t.all(b).await.diagrams);
-    t.asha().call(UndoChange { id: r.change.unwrap() }).await.unwrap();
+    t.asha().call(UndoChange { id: r.change.unwrap(), whole: false }).await.unwrap();
     no_covers(&t.all(b).await.diagrams);
 }
 
@@ -299,7 +358,7 @@ async fn old_changes_go() {
     }
     let all = t.changes(b).await;
     assert_eq!(all.iter().map(|c| c.what).collect::<Vec<_>>(), [ChangeKind::Changed]);
-    t.asha().call(UndoChange { id: all[0].id }).await.unwrap();
+    t.asha().call(UndoChange { id: all[0].id, whole: false }).await.unwrap();
     assert_eq!(t.data(b, "flow").await["nodes"][1]["name"], json!("API"));
 }
 

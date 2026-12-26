@@ -1,6 +1,6 @@
 //! All of it stays on the server, and hangs below a board.
 use crate::{Contract, Layers};
-use layers_api::{Board, Change, Diagram};
+use layers_api::{Board, Change, Comment, Diagram};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use twodb_sdk::prelude::*;
@@ -56,6 +56,7 @@ pub struct ChangeRow {
     pub added: u32,
     pub changed: u32,
     pub removed: u32,
+    pub request: String,
     pub label: String,
     pub made_by: UserId,
     pub agent: String,
@@ -64,6 +65,24 @@ pub struct ChangeRow {
     pub undone: bool,
     /// What was before, or what was after if it is undone: a [`State`] as JSON. None if there was no diagram.
     pub state: Option<String>,
+}
+/// It stays if its diagram or part is deleted, as that can come back.
+#[table(visible = "parent(BoardRow, board_id)")]
+pub struct CommentRow {
+    pub id: Id<Comment>,
+    pub board_id: Id<Board>,
+    /// The comment that this answers.
+    #[index]
+    pub answer_to: Option<Id<Comment>>,
+    /// Of the diagram.
+    pub key: Option<String>,
+    pub part: Option<String>,
+    pub part_name: String,
+    pub text: String,
+    pub made_by: UserId,
+    pub agent: String,
+    pub at: i64,
+    pub done: bool,
 }
 /// Everything of a diagram that a change can change. The drawing is made from it again.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -80,6 +99,7 @@ pub fn register(r: &mut Registrar<Layers>) {
     r.table::<BoardRow>();
     r.table::<DiagramRow>();
     r.table::<ChangeRow>();
+    r.table::<CommentRow>();
     r.search::<BoardRow>().text(BoardRow::NAME);
     r.search::<DiagramRow>().text(DiagramRow::TITLE).text(DiagramRow::TEXT).text(DiagramRow::WORDS);
 }

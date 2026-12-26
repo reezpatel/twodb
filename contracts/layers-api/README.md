@@ -13,4 +13,6 @@ An agent draws like this:
 - A part of a diagram has a `key` too. `put` changes what is sent and keeps the rest. A field with `null` is removed, `remove` takes parts away together with their arrows, and `replace` starts anew.
 - If one part is wrong nothing is saved. The error `layers.data` says where: `{"at": "arrows[2].to"}`.
 - Each change can be undone for 30 days, one after the other for each diagram, the newest first.
+- Several changes with the same `request` are one for people: `whole` undoes them all, or none.
+- People write what they want in comments. An agent reads the open ones, changes the diagram, and finishes them with an answer.
 - Only the list and a new board need a selected space. All others work with the id of the board.

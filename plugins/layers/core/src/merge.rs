@@ -104,6 +104,50 @@ fn take(v: &mut Value, keys: &[String], found: &mut HashSet<String>) {
     }
 }
 
+/// The part with this key, wherever it is.
+pub fn find<'a>(data: &'a Value, key: &str) -> Option<&'a Value> {
+    match data {
+        Value::Array(all) => all.iter().find(|v| identity(v).as_deref() == Some(key)).or_else(|| all.iter().find_map(|v| find(v, key))),
+        Value::Object(all) => all.values().find_map(|v| find(v, key)),
+        _ => None,
+    }
+}
+/// What people call a part.
+pub fn name(part: &Value) -> Option<String> {
+    let all = part.as_object()?;
+    if let Some(t) = ["name", "label", "text", "title", "action"].iter().find_map(|k| all.get(*k).and_then(Value::as_str)).filter(|t| !t.trim().is_empty()) {
+        return Some(t.trim().into());
+    }
+    let mut inner = all.values();
+    match (inner.next(), inner.next()) {
+        (Some(one), None) => name(one),
+        _ => None,
+    }
+}
+/// Key and name of every part, in their order.
+pub fn all(data: &Value) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = vec![];
+    fn walk(v: &Value, out: &mut Vec<(String, String)>) {
+        match v {
+            Value::Array(all) => {
+                for v in all {
+                    if let Some(k) = identity(v)
+                        && !out.iter().any(|o| o.0 == k)
+                    {
+                        let n = name(v).unwrap_or_else(|| k.clone());
+                        out.push((k, n));
+                    }
+                    walk(v, out);
+                }
+            }
+            Value::Object(all) => all.values().for_each(|v| walk(v, out)),
+            _ => {}
+        }
+    }
+    walk(data, &mut out);
+    out
+}
+
 /// How many parts are new, different and gone.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Counts {
@@ -173,6 +217,17 @@ mod tests {
         assert_eq!(v, json!({ "groups": [{ "key": "g", "nodes": [{ "key": "b" }] }], "arrows": [{ "from": "b", "to": "c" }] }));
         assert!(remove(&mut v, &["b->c".into()]).is_empty());
         assert_eq!(v["arrows"], json!([]));
+    }
+
+    #[test]
+    fn parts_have_names() {
+        let v = json!({ "steps": [{ "message": { "key": "m", "text": "Pays" } }], "arrows": [{ "from": "a", "to": "b" }, { "from": "b", "to": "c", "label": "HTTPS" }] });
+        let mut names: Vec<_> = all(&v).into_iter().map(|(k, n)| format!("{k}={n}")).collect();
+        // Lists of one object come in the order that serde_json keeps, which depends on the build.
+        names.sort();
+        assert_eq!(names, ["a->b=a->b", "b->c=HTTPS", "m=Pays"]);
+        assert_eq!(find(&v, "b->c").unwrap()["label"], json!("HTTPS"));
+        assert!(find(&v, "x").is_none());
     }
 
     /// Sending all of it again must change nothing, for every type.

@@ -76,6 +76,7 @@ export * from "./use-large-viewport";
 export * from "./use-touch";
 export * from "./use-long-press";
 export * from "./virtual-list";
+export * from "./scene-view";
 export * from "./voice";
 export * from "./web-frame";
 export * from "./work-panel";

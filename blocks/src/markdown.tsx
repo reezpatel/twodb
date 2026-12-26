@@ -18,6 +18,8 @@ export interface MarkdownProps {
   onMention?: (id: string) => void;
   /** `lg` for a few emoji alone. */
   size?: "md" | "lg";
+  /** Of the largest headings: one below the title above the text. */
+  level?: 2 | 3 | 4;
 }
 
 /** Without what a chat does not know. */
@@ -38,17 +40,18 @@ class Chat extends Tokenizer {
  * Text with Markdown that somebody else may have written. HTML in it is shown as text, pictures are only links, and links
  * open in a new window.
  */
-export function Markdown({ children, mention, dialect = "full", me, onMention, size = "md" }: MarkdownProps) {
+export function Markdown({ children, mention, dialect = "full", me, onMention, size = "md", level = 4 }: MarkdownProps) {
   const chat = dialect === "chat";
   const tokens = React.useMemo(() => withLevels(new Lexer({ gfm: true, breaks: true, ...(chat && { tokenizer: new Chat() }) }).lex(children)), [children, chat]);
   return (
     <div data-slot="markdown" className={cn("flex min-w-0 flex-col font-sans text-ink [overflow-wrap:anywhere]", size === "lg" ? "text-4xl leading-tight" : chat ? "text-sm leading-5" : "text-sm leading-6", chat ? "gap-1.5 whitespace-pre-wrap" : "gap-2")}>
-      {blocks(tokens, { mention, chat, me, onMention })}
+      {blocks(tokens, { mention, chat, me, onMention, level })}
     </div>
   );
 }
 interface How extends Pick<MarkdownProps, "mention" | "me" | "onMention"> {
   chat: boolean;
+  level: number;
 }
 
 /** People begin with any kind of heading. For screen readers, none is left out between two of them. */
@@ -73,7 +76,7 @@ function block(token: Token, how: How): React.ReactNode {
     case "def":
       return null;
     case "heading": {
-      const Tag = `h${Math.min(6, 3 + ((t["level"] as number | undefined) ?? 1))}` as "h4";
+      const Tag = `h${Math.min(6, how.level - 1 + ((t["level"] as number | undefined) ?? 1))}` as "h4";
       return <Tag className={t.depth === 1 ? "text-base font-semibold" : "text-sm font-semibold"}>{inline(t.tokens, how)}</Tag>;
     }
     case "paragraph":

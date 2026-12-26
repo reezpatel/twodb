@@ -1,6 +1,6 @@
 use crate::{Cx, Layers, Tx, boards, changes, invalid, limit, line, live, slow, tables::*};
 use layers_api::*;
-use layers_core::{Drawing, Finding, Paint, TYPES, Type, Wrong, board, merge, scene::Rect};
+use layers_core::{Drawing, Finding, Paint, TYPES, Type, Wrong, board, merge, scene::{Rect, escape}};
 use serde_json::{Value, json};
 use twodb_sdk::prelude::*;
 
@@ -22,8 +22,20 @@ pub fn register(r: &mut Registrar<Layers>) {
 pub fn id(board: Id<Board>, key: &str) -> Id<Diagram> {
     Id::derived("layers.diagram", &format!("{board}/{key}"))
 }
+/// As one reads them: row by row, from the left.
 pub fn of(tx: &Tx, board: Id<Board>) -> Result<Vec<DiagramRow>> {
-    tx.all(DiagramRow::query().filter(DiagramRow::BOARD_ID.eq(board)).all_spaces())
+    let mut left = tx.all(DiagramRow::query().filter(DiagramRow::BOARD_ID.eq(board)).all_spaces())?;
+    left.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
+    let mut out = Vec::with_capacity(left.len());
+    while let Some(first) = left.first() {
+        // Placed by hand, they are never at exactly the same height.
+        let middle = first.y + first.height / 2.0;
+        let (mut row, rest): (Vec<_>, Vec<_>) = left.into_iter().partition(|d| d.y <= middle);
+        row.sort_by(|a, b| a.x.total_cmp(&b.x));
+        out.append(&mut row);
+        left = rest;
+    }
+    Ok(out)
 }
 pub fn find(tx: &Tx, board: Id<Board>, key: &str) -> Result<DiagramRow> {
     boards::board(tx, board)?;
@@ -40,8 +52,10 @@ fn form(data: &Value) -> String {
     data.get("form").and_then(Value::as_str).unwrap_or_default().replace('_', "-")
 }
 pub fn info(d: DiagramRow) -> Result<DiagramInfo> {
-    let form = form(&json_of(&d)?);
-    Ok(DiagramInfo { id: d.id, key: d.key, kind: d.kind, form, title: d.title, text: d.text, x: d.x, y: d.y, width: d.width, height: d.height, svg: d.svg, version: d.version, edited_by: d.edited_by, agent: d.agent, edited_at: d.edited_at })
+    let data = json_of(&d)?;
+    let form = form(&data);
+    let parts = merge::all(&data).into_iter().filter(|(k, _)| d.svg.contains(&format!("data-part=\"{}\"", escape(k)))).map(|(key, name)| PartInfo { key, name }).collect();
+    Ok(DiagramInfo { id: d.id, key: d.key, kind: d.kind, form, title: d.title, text: d.text, x: d.x, y: d.y, width: d.width, height: d.height, svg: d.svg, parts, version: d.version, edited_by: d.edited_by, agent: d.agent, edited_at: d.edited_at })
 }
 pub fn state(d: &DiagramRow) -> Result<State> {
     Ok(State { kind: d.kind.clone(), title: d.title.clone(), data: json_of(d)?, text: d.text.clone(), x: d.x, y: d.y })
@@ -162,7 +176,7 @@ fn wanted(r: &PutDiagram, old: Option<&State>) -> Result<State> {
 
 async fn put(cx: Cx, r: PutDiagram) -> Result<PutReply> {
     check(&r)?;
-    let (label, agent) = (line("The label", &r.label, 200)?, agent(&cx, &r.agent)?);
+    let (label, agent, request) = (line("The label", &r.label, 200)?, agent(&cx, &r.agent)?, line("The request", &r.request, 100)?);
     let (me, id) = (cx.user()?, id(r.board, &r.key));
     for _ in 0..TRIES {
         let board = r.board;
@@ -176,7 +190,7 @@ async fn put(cx: Cx, r: PutDiagram) -> Result<PutReply> {
         }
         let words_changed = before.as_ref().is_some_and(|s| (&s.title, &s.text) != (&new.title, &new.text));
         let counts = merge::compare(before.as_ref().map_or(&Value::Null, |s| &s.data), &new.data);
-        let (key, beside, label, agent) = (r.key.clone(), r.beside.clone(), label.clone(), agent.clone());
+        let (key, beside, label, agent, request) = (r.key.clone(), r.beside.clone(), label.clone(), agent.clone(), request.clone());
         let done = cx.db().tx(move |tx| {
             boards::open(tx, board)?;
             let now_there = tx.get::<DiagramRow>(&id)?;
@@ -203,7 +217,7 @@ async fn put(cx: Cx, r: PutDiagram) -> Result<PutReply> {
             let version = now_there.as_ref().map_or(now, |d| now.max(d.version + 1));
             let new = row(id, board, &key, &new, &drawn, version, (me, agent.clone()), now)?;
             let told = save(tx, &new, now_there.as_ref())?;
-            let change = changes::add(tx, &new, now_there.as_ref(), if now_there.is_some() { ChangeKind::Changed } else { ChangeKind::Created }, counts, (label, me, agent))?;
+            let change = changes::add(tx, &new, now_there.as_ref(), if now_there.is_some() { ChangeKind::Changed } else { ChangeKind::Created }, counts, changes::Who { request, label, by: me, agent })?;
             live::tell(tx, board, News::Diagrams { ids: told })?;
             Ok(Some((change, now_there.is_none())))
         }).await?;
@@ -232,12 +246,12 @@ async fn move_it(cx: Cx, r: MoveDiagram) -> Result<()> {
     }).await
 }
 async fn delete(cx: Cx, r: DeleteDiagram) -> Result<()> {
-    let (label, agent, me) = (line("The label", &r.label, 200)?, agent(&cx, &r.agent)?, cx.user()?);
+    let who = changes::Who { request: line("The request", &r.request, 100)?, label: line("The label", &r.label, 200)?, by: cx.user()?, agent: agent(&cx, &r.agent)? };
     cx.db().tx(move |tx| {
         boards::open(tx, r.board)?;
         let d = find(tx, r.board, &r.key)?;
         let counts = merge::compare(&json_of(&d)?, &Value::Null);
-        changes::add(tx, &d, Some(&d), ChangeKind::Deleted, counts, (label, me, agent))?;
+        changes::add(tx, &d, Some(&d), ChangeKind::Deleted, counts, who)?;
         tx.delete::<DiagramRow>(&d.id)?;
         boards::edited(tx, r.board)?;
         live::tell(tx, r.board, News::Diagrams { ids: vec![d.id] })

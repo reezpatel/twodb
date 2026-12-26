@@ -5,6 +5,7 @@ use twodb_contract::prelude::*;
 pub struct Board;
 pub struct Diagram;
 pub struct Change;
+pub struct Comment;
 
 #[data]
 pub struct Guide {
@@ -50,6 +51,7 @@ pub struct BoardInfo {
     pub archived: bool,
     pub spaces: Vec<SpaceId>,
     pub diagrams: u32,
+    pub open_comments: u32,
     pub created_by: UserId,
     pub created_at: i64,
     pub edited_by: UserId,
@@ -84,6 +86,8 @@ pub struct DiagramInfo {
     pub height: f64,
     /// With roles instead of colors, e.g. `var(--layers-ink)`. Every part has its key in `data-part`.
     pub svg: String,
+    /// Those that can be seen in it.
+    pub parts: Vec<PartInfo>,
     pub version: i64,
     pub edited_by: UserId,
     /// The program that changed it last. Empty if it did not say.
@@ -95,6 +99,11 @@ pub struct DiagramData {
     pub diagram: DiagramInfo,
     pub data: Value,
     pub findings: Vec<FindingInfo>,
+}
+#[data]
+pub struct PartInfo {
+    pub key: String,
+    pub name: String,
 }
 /// Something that does not look good.
 #[data]
@@ -144,6 +153,8 @@ pub struct ChangeInfo {
     pub added: u32,
     pub changed: u32,
     pub removed: u32,
+    /// The same for all changes of one request, which can be undone together.
+    pub request: String,
     /// In the words of the agent. May be empty.
     pub label: String,
     pub by: UserId,
@@ -157,6 +168,35 @@ pub struct ChangeInfo {
 #[derive(Copy, Eq)]
 pub enum ChangeKind { Created, Changed, Deleted }
 
+/// What somebody wants, or says about it. Agents work through those that are not done.
+#[data]
+pub struct CommentInfo {
+    pub id: Id<Comment>,
+    /// Of the diagram. None: about the board.
+    pub key: Option<String>,
+    /// The key of the part of that diagram.
+    pub part: Option<String>,
+    /// What the part was called when this was written.
+    pub part_name: String,
+    /// The part as it is now, from `data` of the diagram. None if it is gone, or if it is about more than a part.
+    pub about: Option<Value>,
+    pub text: String,
+    pub by: UserId,
+    /// The program that wrote it. Empty if it was a person.
+    pub agent: String,
+    pub at: i64,
+    pub done: bool,
+    pub answers: Vec<Answer>,
+}
+#[data]
+pub struct Answer {
+    pub id: Id<Comment>,
+    pub text: String,
+    pub by: UserId,
+    pub agent: String,
+    pub at: i64,
+}
+
 /// What `layers.live` says. Nothing in it but what to load again.
 #[data]
 pub enum News {
@@ -166,6 +206,8 @@ pub enum News {
     Board,
     /// These are new, different, moved or gone.
     Diagrams { ids: Vec<Id<Diagram>> },
+    /// Something about comments.
+    Comments,
     /// Who has the board open.
     Here { users: Vec<UserId> },
     /// Something was missed: read the board again.
