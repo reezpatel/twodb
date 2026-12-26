@@ -77,7 +77,7 @@ jobs:
         include:
           - { system: x86_64-linux, on: ubuntu-24.04 }
           - { system: aarch64-linux, on: ubuntu-24.04-arm }
-          - { system: aarch64-darwin, on: macos-14 }
+          - { system: aarch64-darwin, on: macos-15 }
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal && rustup default stable
