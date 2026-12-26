@@ -11,11 +11,13 @@ use std::{
     fs::File,
     hash::{BuildHasher, RandomState},
     io::{self, Read, Write},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// Bigger files are not changed, only read.
 pub const MAX_FILE: u64 = 50_000_000;
+/// A save takes some milliseconds, on a slow and busy disk perhaps a second.
+const PATIENCE: Duration = Duration::from_secs(30);
 
 /// The whole file, for changing it.
 pub fn load(spot: &Spot, shown: &str) -> Result<(File, Vec<u8>), String> {
@@ -41,7 +43,7 @@ fn save_with(spot: &Spot, shown: &str, old: Option<(&File, &[u8])>, new: &[u8], 
         return Err(format!("{shown} is read-only. Nothing was changed."));
     }
     // One after the other. Otherwise somebody could build on a version that is just being taken back.
-    let _turn = turn(&spot.dir);
+    let _turn = turn(&spot.dir, PATIENCE).map_err(|()| format!("Others are saving files in the folder of {shown} all the time. Nothing was changed. Try it again."))?;
     let mut temp = Temp::new(&spot.dir, if old.is_some() { 0o600 } else { 0o666 })
         .map_err(|e| format!("No file can be made in the folder of {shown}, which is needed to save it safely: {e}. Nothing was changed."))?;
     temp.file.write_all(new).map_err(failed)?;
@@ -85,17 +87,19 @@ fn save_with(spot: &Spot, shown: &str, old: Option<(&File, &[u8])>, new: &[u8], 
     }
     Err(format!("{shown} was changed by somebody else at the same time. Another version of it is in the file {} beside it. Look at both.", temp.name))
 }
-/// Holds a lock on the folder, which other programs with these tools respect too. If it cannot be had soon, it goes on without.
-fn turn(dir: &OwnedFd) -> Option<OwnedFd> {
-    let dir = open_folder(dir, OsStr::new(".")).ok()?;
-    for _ in 0..400 {
+/// Holds a lock on the folder, which other programs with these tools respect too. An error if others have it for too long: without it,
+/// one of the changes could be lost. `None` if there are no locks on this disk.
+fn turn(dir: &OwnedFd, patience: Duration) -> Result<Option<OwnedFd>, ()> {
+    let Ok(dir) = open_folder(dir, OsStr::new(".")) else { return Ok(None) };
+    let end = Instant::now() + patience;
+    loop {
         match flock(&dir, FlockOperation::NonBlockingLockExclusive) {
-            Ok(()) => return Some(dir),
-            Err(Errno::WOULDBLOCK | Errno::INTR) => std::thread::sleep(Duration::from_millis(5)),
-            Err(_) => return None,
+            Ok(()) => return Ok(Some(dir)),
+            Err(Errno::WOULDBLOCK | Errno::INTR) if Instant::now() < end => std::thread::sleep(Duration::from_millis(5)),
+            Err(Errno::WOULDBLOCK | Errno::INTR) => return Err(()),
+            Err(_) => return Ok(None),
         }
     }
-    None
 }
 fn cannot(e: Errno) -> bool {
     [Errno::INVAL, Errno::NOSYS, Errno::NOTSUP, Errno::OPNOTSUPP, Errno::PERM].contains(&e)
@@ -173,6 +177,18 @@ mod tests {
     #[test]
     fn rights_of_another_owner() {
         assert_eq!((rights(0o104755, true), rights(0o106755, false)), (0o4755, 0o755));
+    }
+    /// Nobody goes on without the lock.
+    #[test]
+    fn waits_for_its_turn() {
+        let t = tempfile::tempdir().unwrap();
+        let places = Places::new(t.path(), t.path().join("out"), false).unwrap();
+        let spot = places.find("a", "s", For::Writing).unwrap();
+        let first = turn(&spot.dir, Duration::ZERO).unwrap();
+        assert!(first.is_some());
+        assert!(turn(&spot.dir, Duration::from_millis(20)).is_err());
+        drop(first);
+        assert!(turn(&spot.dir, Duration::ZERO).unwrap().is_some());
     }
     /// Somebody saves between our look and our save.
     #[test]
