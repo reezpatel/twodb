@@ -55,6 +55,10 @@ impl Theme {
     pub fn find(id: &str) -> Option<&'static Theme> {
         THEMES.iter().find(|t| t.id == id)
     }
+    /// Gives a drawing with roles, [`Paint::Roles`](crate::Paint::Roles), the colors of this theme.
+    pub fn paint(&self, svg: &str) -> String {
+        ROLES.iter().fold(svg.to_string(), |s, (role, name)| s.replace(&format!("var(--layers-{name})"), self.color(*role)))
+    }
 }
 /// The first five are those of diagram-design (MIT). The last two are the app in light and dark, from `blocks/src/styles.css`:
 /// elevation-1, elevation-4, ink, neutral-700 (dark: 200), ink-muted, ion-deep, success, ink (dark: neutral-950).

@@ -1,0 +1,7 @@
+id = "layers"
+version = "0.1.0"
+hosts = ["server"]
+capabilities = ["bus", "db", "realtime", "scheduler"]
+
+[scope]
+spaces = "multi"

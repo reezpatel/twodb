@@ -4053,6 +4053,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "layers"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "layers-api",
+ "layers-core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "twodb-contract",
+ "twodb-kernel",
+ "twodb-sdk",
+ "twodb-sdk-test",
+]
+
+[[package]]
+name = "layers-api"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "twodb-contract",
+]
+
+[[package]]
 name = "layers-core"
 version = "0.1.0"
 dependencies = [
@@ -7425,6 +7450,7 @@ dependencies = [
  "folio",
  "folio-api",
  "futures-util",
+ "layers",
  "publish",
  "rcgen",
  "reqwest",

@@ -1,0 +1,112 @@
+use crate::*;
+use serde_json::Value;
+
+macro_rules! gives { ($($t:ty => $o:ty),* $(,)?) => { $(impl Returns for $t { type Output = $o; type Error = Error; })* } }
+
+/// Which types of diagrams there are. With `kind`, everything needed to draw one of them. Begin here.
+#[method("layers.guide", public, spaces = "none")]
+pub struct ReadGuide {
+    /// Such as `sequence`.
+    #[serde(default)] pub kind: Option<String>,
+    /// Such as `stacked`, for types that have forms.
+    #[serde(default)] pub form: Option<String>,
+}
+/// The ids of icons, the best first: `azure queue` finds `azure/storage-queue`. For the field `icon` of parts.
+#[method("layers.icon.search", public, spaces = "none")]
+pub struct SearchIcons { pub words: String, /** 20 if left out, at most 100. */ #[serde(default)] pub most: Option<u32> }
+
+/// Boards of the selected spaces, the newest change first.
+#[method("layers.board.list", public)]
+pub struct ListBoards {
+    /** Those in the archive instead of the others. */ #[serde(default)] pub archived: bool,
+    /// Finds names of boards, and titles and all texts of their diagrams.
+    #[serde(default)] pub words: Option<String>,
+}
+#[method("layers.board.create", public)]
+pub struct CreateBoard {
+    /// If the caller chooses it, sending it again is safe.
+    #[serde(default)] pub id: Option<Id<Board>>,
+    pub name: String,
+    /// `twodb` if left out: light or dark like the app.
+    #[serde(default)] pub theme: Option<String>,
+}
+#[method("layers.board.change", public, spaces = "none")]
+pub struct ChangeBoard {
+    pub id: Id<Board>,
+    #[serde(default)] pub name: Option<String>,
+    #[serde(default)] pub theme: Option<String>,
+    #[serde(default)] pub archived: Option<bool>,
+    #[serde(default)] pub spaces: Option<Vec<SpaceId>>,
+}
+/// For good, with all its diagrams.
+#[method("layers.board.delete", public, interactive_only, spaces = "none")]
+pub struct DeleteBoard { pub id: Id<Board> }
+/// Everything on a board, for showing it. Agents use `layers.describe`, which is much shorter.
+#[method("layers.board.get", public, spaces = "none")]
+pub struct GetBoard { pub id: Id<Board> }
+/// News of one board while it is open. Ends with `layers.not_found` if it is deleted.
+#[method("layers.live", public, stream, spaces = "none")]
+pub struct Live { pub board: Id<Board> }
+impl Streams for Live { type Item = News; type Error = Error; }
+
+/// Draws a diagram, or changes the one with this key. Without positions: everything is placed for you.
+#[method("layers.diagram.put", public, spaces = "none")]
+pub struct PutDiagram {
+    pub board: Id<Board>,
+    /// Your name for it on this board: small letters, digits and `-`, e.g. `checkout-flow`.
+    pub key: String,
+    /// The type, from `layers.guide`. Needed for a new one.
+    #[serde(default)] pub kind: Option<String>,
+    #[serde(default)] pub title: Option<String>,
+    /// As in the guide of the type. For one that is there only what is different: parts are found by their `key`.
+    #[serde(default)] pub data: Option<Value>,
+    /// Keys of parts to take away. Arrows from and to them go too.
+    #[serde(default)] pub remove: Vec<String>,
+    /// `data` is all of it. What is not in it is gone.
+    #[serde(default)] pub replace: bool,
+    /// Markdown beside the diagram.
+    #[serde(default)] pub text: Option<String>,
+    /// For a new one: the key of the diagram to its left.
+    #[serde(default)] pub beside: Option<String>,
+    /// What you did, in a few words. People see it in the list of changes.
+    #[serde(default)] pub label: String,
+    /// The name of your program, e.g. `Claude Code`. People see it.
+    #[serde(default)] pub agent: String,
+}
+/// One diagram with its data, and what does not look good.
+#[method("layers.diagram.get", public, spaces = "none")]
+pub struct GetDiagram { pub board: Id<Board>, pub key: String }
+#[method("layers.diagram.move", public, spaces = "none")]
+pub struct MoveDiagram { pub board: Id<Board>, pub key: String, pub x: f64, pub y: f64 }
+/// Can be undone.
+#[method("layers.diagram.delete", public, spaces = "none")]
+pub struct DeleteDiagram { pub board: Id<Board>, pub key: String, #[serde(default)] pub label: String, #[serde(default)] pub agent: String }
+
+/// What is on a board, or in one diagram, as text for an agent.
+#[method("layers.describe", public, spaces = "none")]
+pub struct Describe { pub board: Id<Board>, #[serde(default)] pub key: Option<String> }
+/// A diagram or the whole board as PNG, so an agent can look at its work.
+#[method("layers.picture", public, spaces = "none")]
+pub struct GetPicture {
+    pub board: Id<Board>,
+    #[serde(default)] pub key: Option<String>,
+    /// That of the board if left out.
+    #[serde(default)] pub theme: Option<String>,
+    /// Of the longer side. 1600 if left out, at most 4096.
+    #[serde(default)] pub pixels: Option<u32>,
+}
+
+/// Of the last 30 days, the newest first.
+#[method("layers.change.list", public, spaces = "none")]
+pub struct ListChanges { pub board: Id<Board>, /** Only of this diagram. */ #[serde(default)] pub key: Option<String> }
+/// Only the newest one of a diagram that is not undone yet, else `layers.not_next`.
+#[method("layers.change.undo", public, spaces = "none")]
+pub struct UndoChange { pub id: Id<Change> }
+/// Brings back one that was undone, in the opposite order. Not any more if the diagram was changed since.
+#[method("layers.change.redo", public, spaces = "none")]
+pub struct RedoChange { pub id: Id<Change> }
+
+gives!(ReadGuide => Guide, SearchIcons => Vec<String>);
+gives!(ListBoards => Vec<BoardInfo>, CreateBoard => BoardInfo, ChangeBoard => BoardInfo, DeleteBoard => (), GetBoard => BoardContent);
+gives!(PutDiagram => PutReply, GetDiagram => DiagramData, MoveDiagram => (), DeleteDiagram => (), Describe => String, GetPicture => Picture);
+gives!(ListChanges => Vec<ChangeInfo>, UndoChange => (), RedoChange => ());

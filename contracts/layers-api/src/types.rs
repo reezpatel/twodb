@@ -1,0 +1,155 @@
+use serde_json::Value;
+use twodb_contract::prelude::*;
+
+/// Names for ids only.
+pub struct Board;
+pub struct Diagram;
+pub struct Change;
+
+#[data]
+pub struct Guide {
+    /// How to work with boards.
+    pub how: String,
+    /// All types, or only the one that was asked for with its forms.
+    pub types: Vec<TypeInfo>,
+    /// Of the type that was asked for.
+    pub detail: Option<TypeGuide>,
+}
+#[data]
+pub struct TypeInfo {
+    pub kind: String,
+    /// Another way to draw it: `"form": "stacked"` in the data. Empty for the usual one.
+    pub form: String,
+    pub name: String,
+    /// When to use it.
+    pub about: String,
+}
+#[data]
+pub struct TypeGuide {
+    pub rules: Vec<String>,
+    /// The JSON schema of `data`.
+    pub schema: Value,
+    pub example: Value,
+}
+
+#[data]
+pub struct BoardInfo {
+    pub id: Id<Board>,
+    pub name: String,
+    /// `twodb` is light or dark like the app. The others are the ids of `layers.board.get`.
+    pub theme: String,
+    pub archived: bool,
+    pub spaces: Vec<SpaceId>,
+    pub diagrams: u32,
+    pub created_by: UserId,
+    pub created_at: i64,
+    pub edited_by: UserId,
+    pub edited_at: i64,
+}
+#[data]
+pub struct BoardContent {
+    pub board: BoardInfo,
+    pub diagrams: Vec<DiagramInfo>,
+    pub themes: Vec<ThemeInfo>,
+}
+#[data]
+pub struct ThemeInfo {
+    pub id: String,
+    pub name: String,
+    /// Role and color, e.g. `ink` and `#18181b`. The page sets them as `--layers-ink`.
+    pub colors: Vec<(String, String)>,
+}
+/// A diagram as it is shown. Its data are in `layers.diagram.get`.
+#[data]
+pub struct DiagramInfo {
+    pub id: Id<Diagram>,
+    pub key: String,
+    pub kind: String,
+    pub form: String,
+    pub title: String,
+    /// Markdown beside it.
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    /// With roles instead of colors, e.g. `var(--layers-ink)`. Every part has its key in `data-part`.
+    pub svg: String,
+    pub version: i64,
+    pub edited_by: UserId,
+    /// The program that changed it last. Empty if it did not say.
+    pub agent: String,
+    pub edited_at: i64,
+}
+#[data]
+pub struct DiagramData {
+    pub diagram: DiagramInfo,
+    pub data: Value,
+    pub findings: Vec<FindingInfo>,
+}
+/// Something that does not look good.
+#[data]
+pub struct FindingInfo {
+    pub code: String,
+    /// Keys of the parts it is about.
+    pub parts: Vec<String>,
+    pub text: String,
+}
+#[data]
+pub struct PutReply {
+    pub id: Id<Diagram>,
+    /// Whether it is new on the board.
+    pub created: bool,
+    /// Parts that are new, different and gone.
+    pub added: u32,
+    pub changed: u32,
+    pub removed: u32,
+    /// Correct these if you can. None: it looks good.
+    pub findings: Vec<FindingInfo>,
+    /// For `layers.change.undo`. None if nothing is different.
+    pub change: Option<Id<Change>>,
+}
+#[data]
+pub struct Picture {
+    /// `image/png`
+    pub kind: String,
+    /// base64
+    pub data: String,
+}
+#[data]
+pub struct ChangeInfo {
+    pub id: Id<Change>,
+    pub key: String,
+    pub title: String,
+    pub what: ChangeKind,
+    pub added: u32,
+    pub changed: u32,
+    pub removed: u32,
+    /// In the words of the agent. May be empty.
+    pub label: String,
+    pub by: UserId,
+    pub agent: String,
+    pub at: i64,
+    pub undone: bool,
+    /// Whether it is the next one to undo, or to bring back if it is undone.
+    pub next: bool,
+}
+#[data]
+#[derive(Copy, Eq)]
+pub enum ChangeKind { Created, Changed, Deleted }
+
+/// What `layers.live` says. Nothing in it but what to load again.
+#[data]
+pub enum News {
+    /// From here on nothing is missed: now read the board.
+    Ready,
+    /// Its name, theme or spaces.
+    Board,
+    /// These are new, different, moved or gone.
+    Diagrams { ids: Vec<Id<Diagram>> },
+    /// Who has the board open.
+    Here { users: Vec<UserId> },
+    /// Something was missed: read the board again.
+    LoadAgain,
+    StillHere,
+}

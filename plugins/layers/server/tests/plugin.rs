@@ -1,0 +1,344 @@
+//! The whole plugin, as agents and windows use it.
+use layers::Layers;
+use layers_api::*;
+use layers_core::TYPES;
+use serde_json::{Value, json};
+use std::time::Duration;
+use tokio::sync::mpsc;
+use twodb_kernel::{OutsideCall, SignedIn};
+use twodb_sdk::{Error, Id, Result};
+use twodb_sdk_test::{Caller, TestKernel, user};
+
+const DAY: u64 = 24 * 3600;
+
+struct T {
+    k: TestKernel,
+}
+impl T {
+    async fn start() -> T {
+        T { k: TestKernel::start(|k| k.plugin::<Layers>()).await }
+    }
+    fn asha(&self) -> Caller<'_> {
+        self.k.as_user("asha").in_space("work")
+    }
+    /// An agent of Asha.
+    fn agent(&self) -> Caller<'_> {
+        self.asha().api_key()
+    }
+    async fn board(&self, name: &str) -> Id<Board> {
+        self.asha().call(CreateBoard { id: None, name: name.into(), theme: None }).await.unwrap().id
+    }
+    async fn put(&self, r: PutDiagram) -> PutReply {
+        self.agent().call(r).await.unwrap()
+    }
+    async fn all(&self, id: Id<Board>) -> BoardContent {
+        self.asha().call(GetBoard { id }).await.unwrap()
+    }
+    async fn data(&self, board: Id<Board>, key: &str) -> Value {
+        self.agent().call(GetDiagram { board, key: key.into() }).await.unwrap().data
+    }
+    async fn changes(&self, board: Id<Board>) -> Vec<ChangeInfo> {
+        self.asha().call(ListChanges { board, key: None }).await.unwrap()
+    }
+}
+#[track_caller]
+fn refused<X>(r: Result<X>, code: &str) -> Error {
+    match r {
+        Err(e) if e.code == code => e,
+        Err(e) => panic!("{} instead of {code}: {e} {:?}", e.code, e.detail),
+        Ok(_) => panic!("it worked instead of {code}"),
+    }
+}
+fn put(board: Id<Board>, key: &str, data: Value) -> PutDiagram {
+    PutDiagram { board, key: key.into(), kind: None, title: None, data: Some(data), remove: vec![], replace: false, text: None, beside: None, label: String::new(), agent: String::new() }
+}
+fn flow(board: Id<Board>, key: &str) -> PutDiagram {
+    PutDiagram { kind: Some("architecture".into()), title: Some("Checkout".into()), agent: "Claude Code".into(), label: "First draft".into(), ..put(board, key, json!({
+        "nodes": [{ "key": "web", "name": "Website" }, { "key": "api", "name": "API" }, { "key": "db", "name": "Database" }],
+        "arrows": [{ "from": "web", "to": "api", "label": "HTTPS" }, { "from": "api", "to": "db" }]
+    })) }
+}
+fn covers(a: &DiagramInfo, b: &DiagramInfo) -> bool {
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+fn no_covers(all: &[DiagramInfo]) {
+    for (i, a) in all.iter().enumerate() {
+        all[i + 1..].iter().for_each(|b| assert!(!covers(a, b), "{} and {}", a.key, b.key));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_draws_a_board() {
+    let t = T::start().await;
+    let g = t.agent().call(ReadGuide { kind: None, form: None }).await.unwrap();
+    assert_eq!((g.types.len(), g.detail.is_none()), (TYPES.len(), true));
+    let g = t.agent().call(ReadGuide { kind: Some("bar".into()), form: Some("stacked".into()) }).await.unwrap();
+    assert_eq!(g.types.len(), 4);
+    assert_eq!(g.detail.unwrap().example["form"], json!("stacked"));
+    let e = refused(t.agent().call(ReadGuide { kind: Some("bar".into()), form: Some("x".into()) }).await, "layers.value");
+    assert!(e.message.contains("grouped, stacked, dumbbell"), "{e}");
+    let icons = t.agent().call(SearchIcons { words: "s3".into(), most: Some(3) }).await.unwrap();
+    assert!(icons.len() <= 3 && icons.iter().any(|i| i.starts_with("aws/")), "{icons:?}");
+
+    let b = t.board("Shop").await;
+    let r = t.put(flow(b, "flow")).await;
+    assert_eq!((r.created, r.added, r.changed, r.removed), (true, 5, 0, 0));
+    assert!(r.findings.is_empty() && r.change.is_some(), "{r:?}");
+    t.put(PutDiagram { kind: Some("sequence".into()), beside: Some("flow".into()), text: Some("## Steps".into()), ..put(b, "steps", serde_json::from_str(TYPES.iter().find(|t| t.id == "sequence").unwrap().example).unwrap()) }).await;
+    let all = t.all(b).await;
+    assert_eq!((&*all.board.theme, all.board.diagrams, all.themes.len()), ("twodb", 2, 7));
+    no_covers(&all.diagrams);
+    let (a, c) = (all.diagrams.iter().find(|d| d.key == "flow").unwrap(), all.diagrams.iter().find(|d| d.key == "steps").unwrap());
+    assert!(c.x > a.x + a.width && c.y == a.y && c.text == "## Steps");
+    assert!(a.svg.contains("data-part=\"api\"") && a.svg.contains("var(--layers-ink)") && a.agent == "Claude Code");
+
+    let text = t.agent().call(Describe { board: b, key: None }).await.unwrap();
+    assert!(text.contains("# Shop") && text.contains("key: flow, type: architecture") && text.contains("Website"), "{text}");
+    let text = t.agent().call(Describe { board: b, key: Some("flow".into()) }).await.unwrap();
+    assert!(text.contains("\"name\": \"Database\""), "{text}");
+    for (key, theme) in [(Some("flow".to_string()), None), (None, Some("twodb-dark".to_string()))] {
+        let p = t.agent().call(GetPicture { board: b, key, theme, pixels: Some(800) }).await.unwrap();
+        assert!(p.kind == "image/png" && p.data.starts_with("iVBORw0KGgo") && p.data.len() > 5_000);
+    }
+    refused(t.agent().call(GetPicture { board: b, key: None, theme: Some("pink".into()), pixels: None }).await, "layers.value");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_type_can_be_put_and_shown() {
+    let t = T::start().await;
+    let b = t.board("All").await;
+    for y in TYPES {
+        let r = t.put(PutDiagram { kind: Some(y.id.into()), ..put(b, &y.key(), serde_json::from_str(y.example).unwrap()) }).await;
+        assert!(r.created && r.findings.is_empty(), "{}: {r:?}", y.key());
+    }
+    let all = t.all(b).await.diagrams;
+    assert_eq!(all.len(), TYPES.len());
+    no_covers(&all);
+    assert!(all.iter().any(|d| d.kind == "bar" && d.form == "stacked"));
+    let p = t.agent().call(GetPicture { board: b, key: None, theme: None, pixels: None }).await.unwrap();
+    assert!(p.data.len() > 50_000);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn changes_by_key() {
+    let t = T::start().await;
+    let b = t.board("Shop").await;
+    t.put(flow(b, "flow")).await;
+    // Only what is different is sent.
+    let r = t.put(put(b, "flow", json!({ "nodes": [{ "key": "api", "name": "Payments" }, { "key": "log", "name": "Log" }], "arrows": [{ "from": "api", "to": "log" }] }))).await;
+    assert_eq!((r.created, r.added, r.changed, r.removed), (false, 2, 1, 0));
+    let d = t.data(b, "flow").await;
+    assert_eq!(d["nodes"].as_array().unwrap().iter().map(|n| n["name"].as_str().unwrap()).collect::<Vec<_>>(), ["Website", "Payments", "Log", "Database"]);
+    // The same again is no change.
+    let r = t.put(put(b, "flow", d.clone())).await;
+    assert_eq!((r.change, r.added, r.changed), (None, 0, 0));
+    assert_eq!(t.changes(b).await.len(), 2);
+    // Taking a part away takes its arrows along.
+    let r = t.put(PutDiagram { data: None, remove: vec!["db".into()], ..put(b, "flow", json!({})) }).await;
+    assert_eq!(r.removed, 2);
+    refused(t.agent().call(PutDiagram { data: None, remove: vec!["db".into()], ..put(b, "flow", json!({})) }).await, "layers.data");
+    // One wrong part refuses all, and says where.
+    let before = t.data(b, "flow").await;
+    let e = refused(t.agent().call(put(b, "flow", json!({ "nodes": [{ "key": "api", "name": "X" }], "arrows": [{ "from": "api", "to": "nowhere" }] }))).await, "layers.data");
+    assert!(e.data.unwrap()["at"].as_str().unwrap().starts_with("arrows["));
+    assert_eq!(t.data(b, "flow").await, before);
+    // All of it anew.
+    let r = t.put(PutDiagram { replace: true, ..put(b, "flow", json!({ "nodes": [{ "key": "web", "name": "Website" }] })) }).await;
+    assert_eq!((r.added, r.changed, r.removed), (0, 0, 4));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_refused() {
+    let t = T::start().await;
+    let b = t.board("Shop").await;
+    for (r, code) in [
+        (put(b, "new", json!({})), "layers.value"),
+        (PutDiagram { kind: Some("nonsense".into()), ..put(b, "new", json!({})) }, "layers.data"),
+        (PutDiagram { key: "Big Key".into(), ..flow(b, "x") }, "layers.value"),
+        (PutDiagram { data: Some(json!([1])), ..flow(b, "x") }, "layers.value"),
+        (PutDiagram { data: None, replace: true, ..flow(b, "x") }, "layers.value"),
+        (PutDiagram { text: Some("x".repeat(100_001)), ..flow(b, "x") }, "layers.limit"),
+        (PutDiagram { beside: Some("nothing".into()), ..flow(b, "x") }, "layers.not_found"),
+        (flow(Id::new(), "x"), "layers.not_found"),
+    ] {
+        refused(t.agent().call(r).await, code);
+    }
+    assert!(t.all(b).await.diagrams.is_empty() && t.changes(b).await.is_empty());
+    refused(t.asha().call(CreateBoard { id: None, name: "  ".into(), theme: None }).await, "layers.value");
+    refused(t.asha().call(CreateBoard { id: None, name: "a".into(), theme: Some("pink".into()) }).await, "layers.value");
+    // Nothing changes in the archive, but it can be read.
+    t.put(flow(b, "x")).await;
+    let put_away = |archived| ChangeBoard { id: b, name: None, theme: None, archived: Some(archived), spaces: None };
+    t.asha().call(put_away(true)).await.unwrap();
+    refused(t.agent().call(flow(b, "y")).await, "layers.archived");
+    refused(t.agent().call(UndoChange { id: t.changes(b).await[0].id }).await, "layers.archived");
+    assert_eq!(t.all(b).await.diagrams.len(), 1);
+    t.asha().call(put_away(false)).await.unwrap();
+    // An agent cannot delete a board, a person can.
+    refused(t.agent().call(DeleteBoard { id: b }).await, "interactive_only");
+    t.asha().call(DeleteBoard { id: b }).await.unwrap();
+    refused(t.asha().call(GetBoard { id: b }).await, "layers.not_found");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn undo_and_redo() {
+    let t = T::start().await;
+    let b = t.board("Shop").await;
+    t.put(flow(b, "flow")).await;
+    let mut states = vec![t.data(b, "flow").await];
+    for i in 0..3 {
+        t.put(PutDiagram { label: format!("Step {i}"), text: Some(format!("text {i}")), ..put(b, "flow", json!({ "nodes": [{ "key": "api", "name": format!("API {i}") }] })) }).await;
+        states.push(t.data(b, "flow").await);
+    }
+    t.asha().call(MoveDiagram { board: b, key: "flow".into(), x: 700.0, y: -50.0 }).await.unwrap();
+    t.agent().call(DeleteDiagram { board: b, key: "flow".into(), label: String::new(), agent: String::new() }).await.unwrap();
+    let all = t.changes(b).await;
+    assert_eq!(all.iter().map(|c| (c.what, c.next)).collect::<Vec<_>>(), [(ChangeKind::Deleted, true), (ChangeKind::Changed, false), (ChangeKind::Changed, false), (ChangeKind::Changed, false), (ChangeKind::Created, false)]);
+    refused(t.asha().call(UndoChange { id: all[1].id }).await, "layers.not_next");
+    // Back to the empty board, one step after the other. The deleted one comes back where it was moved to.
+    for (i, c) in all.iter().enumerate() {
+        t.asha().call(UndoChange { id: c.id }).await.unwrap();
+        match states.len().checked_sub(i + 1) {
+            Some(s) => {
+                let d = t.agent().call(GetDiagram { board: b, key: "flow".into() }).await.unwrap();
+                assert_eq!((d.data, d.diagram.x, d.diagram.y), (states[s].clone(), 700.0, -50.0), "{i}");
+            }
+            None => assert!(t.all(b).await.diagrams.is_empty()),
+        }
+    }
+    refused(t.asha().call(UndoChange { id: all[4].id }).await, "layers.not_next");
+    refused(t.asha().call(RedoChange { id: all[0].id }).await, "layers.not_next");
+    for (c, state) in all.iter().rev().zip(&states) {
+        t.asha().call(RedoChange { id: c.id }).await.unwrap();
+        assert_eq!(&t.data(b, "flow").await, state);
+    }
+    assert_eq!(t.all(b).await.diagrams[0].text, "text 2");
+    // After a new change what was undone cannot come back.
+    let now = t.changes(b).await;
+    t.asha().call(UndoChange { id: now[1].id }).await.unwrap();
+    t.put(put(b, "flow", json!({ "nodes": [{ "key": "web", "name": "Shop" }] }))).await;
+    assert_eq!(t.changes(b).await.len(), 4);
+    refused(t.asha().call(RedoChange { id: now[1].id }).await, "layers.not_found");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn agents_at_the_same_time_lose_nothing() {
+    let t = T::start().await;
+    let b = t.board("Shop").await;
+    t.put(flow(b, "flow")).await;
+    let one = |i: usize| t.put(put(b, "flow", json!({ "nodes": [{ "key": format!("n{i}"), "name": format!("Part {i}") }] })));
+    tokio::join!(one(0), one(1), one(2), one(3), one(4));
+    assert_eq!(t.data(b, "flow").await["nodes"].as_array().unwrap().len(), 8);
+    let all = t.changes(b).await;
+    assert_eq!(all.len(), 6);
+    for c in all {
+        t.asha().call(UndoChange { id: c.id }).await.unwrap();
+    }
+    assert!(t.all(b).await.diagrams.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_growing_diagram_makes_room() {
+    let t = T::start().await;
+    let b = t.board("Shop").await;
+    for i in 0..5 {
+        t.put(flow(b, &format!("d{i}"))).await;
+    }
+    no_covers(&t.all(b).await.diagrams);
+    let nodes: Vec<Value> = (0..12).map(|i| json!({ "key": format!("x{i}"), "name": format!("Another service {i}") })).collect();
+    let arrows: Vec<Value> = (1..12).map(|i| json!({ "from": format!("x{}", i - 1), "to": format!("x{i}") })).collect();
+    let r = t.put(put(b, "d0", json!({ "nodes": nodes, "arrows": arrows }))).await;
+    no_covers(&t.all(b).await.diagrams);
+    t.asha().call(UndoChange { id: r.change.unwrap() }).await.unwrap();
+    no_covers(&t.all(b).await.diagrams);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn lists_and_search() {
+    let t = T::start().await;
+    let (a, b) = (t.board("Checkout").await, t.board("Payroll").await);
+    t.put(PutDiagram { text: Some("Runs in Dublin".into()), ..flow(b, "flow") }).await;
+    let list = async |words: &str| -> Vec<Id<Board>> { t.asha().call(ListBoards { archived: false, words: (!words.is_empty()).then(|| words.into()) }).await.unwrap().into_iter().map(|b| b.id).collect() };
+    assert_eq!(list("").await, [b, a]);
+    // The name of a board, the title of a diagram, a part in it, and the text beside it.
+    assert_eq!(list("checkout").await, [b, a]);
+    assert_eq!((list("payroll").await, list("database").await, list("dublin").await, list("nothing").await), (vec![b], vec![b], vec![b], vec![]));
+    let home = t.k.as_user("asha").in_space("home");
+    assert!(home.call(ListBoards { archived: false, words: None }).await.unwrap().is_empty());
+    let space = t.k.space("home").await;
+    let moved = t.asha().call(ChangeBoard { id: a, name: Some("Till".into()), theme: Some("blueprint".into()), archived: None, spaces: Some(vec![space]) }).await.unwrap();
+    assert_eq!((&*moved.name, &*moved.theme, moved.spaces), ("Till", "blueprint", vec![space]));
+    assert_eq!(home.call(ListBoards { archived: false, words: None }).await.unwrap().len(), 1);
+    // Its diagrams can still be read and changed by its id, from any space.
+    t.put(flow(a, "flow")).await;
+    assert_eq!(home.call(ListBoards { archived: false, words: None }).await.unwrap()[0].diagrams, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn old_changes_go() {
+    let t = T::start().await;
+    let b = t.board("Shop").await;
+    t.put(flow(b, "flow")).await;
+    // From the first run on, a schedule counts.
+    t.k.run_jobs().await;
+    t.k.wait(Duration::from_secs(20 * DAY));
+    t.put(put(b, "flow", json!({ "nodes": [{ "key": "api", "name": "New" }] }))).await;
+    t.k.wait(Duration::from_secs(11 * DAY));
+    for (name, error) in t.k.run_jobs().await {
+        assert_eq!(error, None, "{name}");
+    }
+    let all = t.changes(b).await;
+    assert_eq!(all.iter().map(|c| c.what).collect::<Vec<_>>(), [ChangeKind::Changed]);
+    t.asha().call(UndoChange { id: all[0].id }).await.unwrap();
+    assert_eq!(t.data(b, "flow").await["nodes"][1]["name"], json!("API"));
+}
+
+/// An open window.
+struct Window {
+    from: mpsc::Receiver<Value>,
+    task: tokio::task::JoinHandle<Result<()>>,
+}
+impl Window {
+    async fn open(t: &T, who: &str, board: Id<Board>) -> Window {
+        t.k.as_user(who).in_space("work").call(GetBoard { id: board }).await.unwrap();
+        let (k, w, space) = (t.k.kernel().clone(), t.k.workspace().id(), t.k.space("work").await);
+        let (to, from) = mpsc::channel(1);
+        let who = user(who);
+        let task = tokio::spawn(async move { k.stream_from_outside(OutsideCall { signed_in: SignedIn::User(who), workspace: w, spaces: vec![space], method: "layers.live", params: json!({ "board": board }) }, to).await });
+        let mut w = Window { from, task };
+        assert_eq!(w.next().await, json!("Ready"));
+        w
+    }
+    async fn next(&mut self) -> Value {
+        tokio::time::timeout(Duration::from_secs(5), self.from.recv()).await.expect("some news").expect("it is open")
+    }
+    async fn here(&mut self, who: &[&str]) {
+        let mut all: Vec<_> = who.iter().map(|w| user(w)).collect();
+        all.sort();
+        assert_eq!(self.next().await, json!({ "Here": { "users": all } }));
+    }
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn windows_see_changes_and_each_other() {
+    let t = T::start().await;
+    let (b, other) = (t.board("Shop").await, t.board("Other").await);
+    let mut asha = Window::open(&t, "asha", b).await;
+    asha.here(&["asha"]).await;
+    let mut bob = Window::open(&t, "bob", b).await;
+    bob.here(&["asha", "bob"]).await;
+    asha.here(&["asha", "bob"]).await;
+    // Nothing of another board.
+    t.put(flow(other, "flow")).await;
+    let id = t.put(flow(b, "flow")).await.id;
+    assert_eq!(bob.next().await, json!({ "Diagrams": { "ids": [id] } }));
+    // The page is closed.
+    bob.task.abort();
+    drop(bob.from);
+    assert_eq!(asha.next().await, json!({ "Diagrams": { "ids": [id] } }));
+    asha.here(&["asha"]).await;
+    t.asha().call(ChangeBoard { id: b, name: Some("Till".into()), theme: None, archived: None, spaces: None }).await.unwrap();
+    assert_eq!(asha.next().await, json!("Board"));
+    t.asha().call(DeleteBoard { id: b }).await.unwrap();
+    refused(asha.task.await.unwrap(), "layers.not_found");
+}
+

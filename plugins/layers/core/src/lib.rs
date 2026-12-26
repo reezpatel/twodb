@@ -1,6 +1,8 @@
 #![doc = include_str!("../README.md")]
+pub mod board;
 pub mod findings;
 pub mod icons;
+pub mod merge;
 pub mod place;
 pub mod png;
 pub mod route;
@@ -68,6 +70,18 @@ fn missing(scene: &Scene) -> Vec<char> {
 impl Drawing {
     pub fn svg(&self, title: &str, about: &str, prefix: &str, paint: Paint) -> String {
         scene::svg(&self.scene, self.view, title, about, prefix, paint)
+    }
+    /// Every text in it once, for a search and a short description.
+    pub fn words(&self) -> String {
+        let mut all: Vec<&str> = vec![];
+        for i in self.scene.items.iter().filter(|i| i.depth != scene::Depth::Back) {
+            if let scene::Shape::Text { text, .. } = &i.shape
+                && !all.contains(&text.trim())
+            {
+                all.push(text.trim());
+            }
+        }
+        all.join(" · ")
     }
     pub fn findings(&self) -> &[Finding] {
         &self.scene.findings

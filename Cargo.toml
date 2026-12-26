@@ -49,6 +49,9 @@ publish-core = { path = "plugins/publish/core" }
 folio = { path = "plugins/folio/server" }
 folio-api = { path = "contracts/folio-api" }
 folio-core = { path = "plugins/folio/core" }
+layers = { path = "plugins/layers/server" }
+layers-api = { path = "contracts/layers-api" }
+layers-core = { path = "plugins/layers/core" }
 tacktick-api = { path = "contracts/tacktick-api" }
 tacktick-client = { path = "plugins/tacktick/client" }
 tacktick-core = { path = "plugins/tacktick/core" }
