@@ -1,5 +1,5 @@
 use folio_api::*;
-use folio_core::{block::{Copies, KINDS, links, normal, relink, text}, pack::{pack, unpack}, text::{Wanted, key, short, still_typing}, *};
+use folio_core::{block::{Copies, FillIn, KINDS, links, normal, relink, text}, pack::{pack, unpack}, text::{Wanted, key, short, still_typing}, *};
 use serde_json::{Value, json};
 use twodb_contract::Id;
 
@@ -166,6 +166,30 @@ fn comparing_and_finding() {
     for n in 0..200 { w.part(&format!("{}ü crème", "ä€".repeat(n))); }
     let huge = "ä ".repeat(200_000);
     w.part(&huge);
+}
+
+#[test]
+fn templates() {
+    let day = folio_core::day::parse("2026-12-31").unwrap();
+    let f = FillIn::new(day, "  Asha\n\"}{{today}} ");
+    for (from, to) in [
+        ("{{today}}", "2026-12-31"), ("a {{ me }}, {{me}}!", "a Asha \"}{{today}}, Asha \"}{{today}}!"), ("{{{today}}}", "{2026-12-31}"), ("{{today", "{{today"), ("{{x}} {{today}}", "{{x}} 2026-12-31"), ("{today}", "{today}"), ("", ""),
+        ("{{{{me", "{{{{me"), ("{{ü{{today}}", "{{ü2026-12-31"), ("{{Today}}", "{{Today}}"),
+    ] {
+        assert_eq!(f.text(from), to, "{from}");
+    }
+    assert_eq!(FillIn::new(day, " \n").text("{{me}}"), "somebody");
+    // Marks and links stay, whatever the name is. Code and SQL are not touched.
+    let evil = FillIn::new(day, "\"], \"marks\": [\"x\"]\nnew\u{0}");
+    let old = json!({ "text": [{ "text": "By {{me}}", "marks": ["bold"], "link": "https://x.y/{{me}}" }, { "break": true }, { "text": "{{today}}" }], "level": 2 });
+    let new = evil.content("heading", 0, &old);
+    assert_eq!(new, json!({ "text": [{ "text": "By \"], \"marks\": [\"x\"] new", "marks": ["bold"], "link": "https://x.y/{{me}}" }, { "break": true }, { "text": "2026-12-31" }], "level": 2 }));
+    for (kind, c) in [("code", json!({ "code": "{{me}}", "language": "" })), ("sql", json!({ "sql": "SELECT '{{me}}'", "title": "{{me}}" }))] { assert_eq!(f.content(kind, 0, &c), c); }
+    // Too long: it stays.
+    let long = json!({ "text": [{ "text": "{{me}}".repeat(16_000) }] });
+    assert_eq!(FillIn::new(day, &"x".repeat(100)).content("text", 0, &long), long);
+    let title = "{{me}}".repeat(40);
+    assert_eq!(FillIn::new(day, &"x".repeat(100)).title(&title), title);
 }
 
 #[test]

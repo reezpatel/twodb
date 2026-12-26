@@ -25,7 +25,7 @@ class Server {
   constructor(count: number) {
     spread(undefined, undefined, count).forEach((place, i) => this.rows.set(idOf(i), this.row(idOf(i), place, i)));
   }
-  row = (id: string, place: string, n: number): RowInfo => ({ id, place, cells: { [N]: { Number: n } }, icon: "", text: false });
+  row = (id: string, place: string, n: number): RowInfo => ({ id, place, cells: { [N]: { Number: n } }, icon: "", text: false, picture: null });
   number = (id: string) => (this.rows.get(id)?.cells[N] as { Number: number } | undefined)?.Number;
   set(id: string, cell?: Cell) {
     const r = structuredClone(this.rows.get(id)!);
@@ -44,7 +44,7 @@ class Server {
     const there = edit.flatMap((e) => this.rows.get(e.id) ?? []);
     const conflict = there.length < edit.length || edit.some((e) => Object.entries(e.cells).some(([c, x]) => ((now) => !sameCell(now, x.to) && !sameCell(now, x.from))(this.rows.get(e.id)!.cells[c])));
     if (conflict) return structuredClone({ Conflict: { now: there } });
-    for (const a of add) this.rows.set(a.id, { id: a.id, place: a.place, cells: a.cells, icon: "", text: false });
+    for (const a of add) this.rows.set(a.id, { id: a.id, place: a.place, cells: a.cells, icon: "", text: false, picture: null });
     for (const e of edit) {
       const r = structuredClone(this.rows.get(e.id)!);
       if (e.place) r.place = e.place;

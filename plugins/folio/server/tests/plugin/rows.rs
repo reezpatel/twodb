@@ -236,7 +236,7 @@ async fn trash_by_chance() {
             let wanted: BTreeSet<P> = rows.iter().filter(|r| *r.1).map(|r| *r.0).collect();
             assert_eq!(t.all(db).await.into_keys().collect::<BTreeSet<_>>(), wanted, "round {round}, step {step}");
             assert_eq!(t.trashed(db).await.into_iter().collect::<BTreeSet<_>>(), rows.keys().copied().filter(|r| !wanted.contains(r)).collect());
-            assert_eq!(t.asha().call(GetPage { id: below }).await.is_ok(), rows[&ids[0]], "it goes with its row");
+            assert_eq!(t.asha().call(GetPage { id: below, today: None }).await.is_ok(), rows[&ids[0]], "it goes with its row");
             structure_fits(&t).await;
         }
         for (id, _) in rows.iter().filter(|r| !r.1) {
@@ -289,7 +289,7 @@ async fn files_in_cells() {
     let f = t.cell_file(db, c[0], rows[0], b"abc").await;
     t.save(db, vec![], vec![edit_cell(rows[0], c[0], None, Some(many(&[f])))]).await;
     let database = t.info(db).await.page.id;
-    t.asha().call(CopyPage { from: database, id: Id::new(), parent: None, place: "a0".into(), rows: true }).await.unwrap();
+    t.asha().call(CopyPage { from: database, id: Id::new(), parent: None, place: "a0".into(), rows: true, today: None }).await.unwrap();
     t.work().await;
     t.asha().call(TrashPages { ids: vec![database] }).await.unwrap();
     t.asha().call(DeletePage { id: database }).await.unwrap();
@@ -324,7 +324,7 @@ async fn copies() {
         t.put(top, "text", json!({ "text": [{ "page": rows[0].id }, { "page": rows[1].id }] })).await;
         for with_rows in [true, false] {
             let new = Id::new();
-            let r = CopyPage { from: top, id: new, parent: None, place: "a7".into(), rows: with_rows };
+            let r = CopyPage { from: top, id: new, parent: None, place: "a7".into(), rows: with_rows, today: None };
             t.asha().call(r.clone()).await.unwrap_or_else(|e| panic!("{e} {:?}", e.detail));
             t.work().await;
             t.asha().call(r).await.unwrap();

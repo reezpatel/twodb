@@ -8,6 +8,8 @@ use twodb_contract::{Kind, Value, prelude::*};
 const TEXT: usize = 20_000;
 /// People or files in a cell.
 const MANY: usize = 500;
+/// Linked rows that are saved in one cell. From the other side there can be more.
+pub const LINKED: usize = 5_000;
 const UNIT: usize = 20;
 /// Letters in the name of a choice, and of a column.
 const NAME: usize = 200;
@@ -22,6 +24,8 @@ pub enum Is {
     Time(i64),
     /// Ids.
     Many(BTreeSet<String>),
+    /// A calculated cell without a result, and why.
+    Problem(String),
 }
 impl Is {
     pub fn cell(&self) -> Cell {
@@ -31,6 +35,7 @@ impl Is {
             Is::Yes => Cell::Yes(true),
             Is::Time(t) => Cell::Time(*t),
             Is::Many(ids) => Cell::Many(ids.iter().cloned().collect()),
+            Is::Problem(why) => Cell::Problem(why.clone()),
         }
     }
     /// What a column in the table of the database has. Several ids are in a table of their own.
@@ -40,7 +45,7 @@ impl Is {
             Is::Number(n) => Value::Real(*n),
             Is::Yes => Value::Integer(1),
             Is::Time(t) => Value::Integer(*t),
-            Is::Many(_) => Value::Null,
+            Is::Many(_) | Is::Problem(_) => Value::Null,
         }
     }
 }
@@ -48,9 +53,12 @@ impl Is {
 pub fn same_type(a: &ColumnKind, b: &ColumnKind) -> bool {
     std::mem::discriminant(a) == std::mem::discriminant(b)
 }
-/// Relations, rollups and formulas are not built.
-pub fn is_built(kind: &ColumnKind) -> bool {
-    !matches!(kind, ColumnKind::Relation { .. } | ColumnKind::Rollup { .. } | ColumnKind::Formula { .. })
+/// The server calculates it whenever it is read.
+pub fn is_calculated(kind: &ColumnKind) -> bool {
+    matches!(kind, ColumnKind::Rollup { .. } | ColumnKind::Formula { .. })
+}
+pub fn is_relation(kind: &ColumnKind) -> bool {
+    matches!(kind, ColumnKind::Relation { .. })
 }
 /// The server fills it in, from what each row has anyway. This is where.
 pub fn filled_in(kind: &ColumnKind) -> Option<&'static str> {
@@ -62,7 +70,7 @@ pub fn filled_in(kind: &ColumnKind) -> Option<&'static str> {
         _ => None,
     }
 }
-/// Several ids in a cell, so they are in a table of their own.
+/// Several ids in a cell, so they are in a table of their own. Linked rows are too, but see [`Links`](crate::query::Links).
 pub fn has_many(kind: &ColumnKind) -> bool {
     matches!(kind, ColumnKind::Choices | ColumnKind::People | ColumnKind::Files)
 }
@@ -76,6 +84,9 @@ pub fn stored_as(kind: &ColumnKind) -> Option<Kind> {
     }
 }
 
+/// The ways of a rollup.
+pub const ROLLUPS: [&str; 10] = ["count", "filled", "empty", "unique", "sum", "average", "smallest", "largest", "percent_checked", "all"];
+
 /// Settings of a column in their only form.
 pub fn settings(kind: ColumnKind) -> Result<ColumnKind> {
     match kind {
@@ -86,6 +97,7 @@ pub fn settings(kind: ColumnKind) -> Result<ColumnKind> {
             }
             Ok(ColumnKind::Number { decimals, unit })
         }
+        ColumnKind::Rollup { ref how, .. } if !ROLLUPS.contains(&&**how) => Err(invalid(format!("A rollup is one of these: {}.", ROLLUPS.join(", ")))),
         kind => Ok(kind),
     }
 }
@@ -116,7 +128,7 @@ pub fn read(kind: &ColumnKind, cell: &Cell) -> Result<Option<Is>> {
             let t = crate::title(t)?;
             (!t.is_empty()).then_some(Is::Text(t))
         }
-        (_, Cell::Text(t)) if t.is_empty() && !matches!(kind, ColumnKind::Number { .. } | ColumnKind::Checkbox | ColumnKind::Time) && !has_many(kind) => None,
+        (_, Cell::Text(t)) if t.is_empty() && !matches!(kind, ColumnKind::Number { .. } | ColumnKind::Checkbox | ColumnKind::Time) && !has_many(kind) && !is_relation(kind) && !is_calculated(kind) => None,
         (ColumnKind::Text, Cell::Text(t)) => {
             if t.chars().count() > TEXT {
                 return Err(limit(format!("A cell has at most {TEXT} letters.")));
@@ -130,14 +142,18 @@ pub fn read(kind: &ColumnKind, cell: &Cell) -> Result<Option<Is>> {
         (ColumnKind::Number { .. }, Cell::Number(n)) => Some(Is::Number(number(*n).ok_or_else(|| invalid("This number is too large."))?)),
         (ColumnKind::Checkbox, Cell::Yes(yes)) => yes.then_some(Is::Yes),
         (ColumnKind::Time, Cell::Time(t)) if day::is_time(*t) => Some(Is::Time(*t)),
-        (_, Cell::Many(ids)) if has_many(kind) => {
+        (_, Cell::Many(ids)) if has_many(kind) || is_relation(kind) => {
             let ids = ids.iter().map(|i| id::<()>(i)).collect::<Result<BTreeSet<_>>>()?;
-            if ids.len() > MANY {
-                return Err(limit(format!("A cell has at most {MANY} entries.")));
+            let most = if is_relation(kind) { LINKED } else { MANY };
+            if ids.len() > most {
+                return Err(limit(format!("A cell has at most {most} entries.")));
+            }
+            if matches!(kind, ColumnKind::Relation { one: true, .. }) && ids.len() > 1 {
+                return Err(invalid("Only one row can be linked here."));
             }
             (!ids.is_empty()).then_some(Is::Many(ids))
         }
-        _ if filled_in(kind).is_some() => return Err(invalid("The server fills in this column.")),
+        _ if filled_in(kind).is_some() || is_calculated(kind) => return Err(invalid("The server fills in this column.")),
         _ => return Err(invalid("This value does not fit the type of the column.")),
     };
     Ok(is)
@@ -192,6 +208,7 @@ pub fn shown(kind: &ColumnKind, is: &Is, name: Names) -> (String, bool) {
         (_, Is::Yes) => ("yes".into(), true),
         (_, Is::Time(t)) => (day::show_time(*t), true),
         (_, Is::Many(ids)) => names(ids.iter().collect()),
+        (_, Is::Problem(_)) => (String::new(), false),
     }
 }
 

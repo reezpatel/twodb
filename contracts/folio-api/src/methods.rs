@@ -33,11 +33,12 @@ pub struct LostProperty { pub name: String, pub pages: u64 }
 /// `agreed`: how many values may be lost.
 #[method("folio.page.move", public)]
 pub struct MovePage { pub id: Id<Page>, pub parent: Option<Id<Page>>, pub place: String, pub agreed: u64 }
-/// A page with what is under it. Also makes a page from a template. `rows`: with the rows of its databases.
+/// A page with what is under it. Also makes a page from a template: then `{{today}}` and `{{me}}` in titles and text are replaced. `rows`: with
+/// the rows of its databases.
 #[method("folio.page.copy", public)]
-pub struct CopyPage { pub from: Id<Page>, pub id: Id<Page>, pub parent: Option<Id<Page>>, pub place: String, pub rows: bool }
+pub struct CopyPage { pub from: Id<Page>, pub id: Id<Page>, pub parent: Option<Id<Page>>, pub place: String, pub rows: bool, /** For `{{today}}`. Without it, the day in UTC */ pub today: Option<String> }
 #[method("folio.page.get", public)]
-pub struct GetPage { pub id: Id<Page> }
+pub struct GetPage { pub id: Id<Page>, /** For `today()` in its properties. Without it, the day in UTC */ pub today: Option<String> }
 #[data]
 pub struct PageText { pub page: PageInfo, pub path: Vec<PageInfo>, pub blocks: Vec<BlockInfo>, /** Its properties. None for databases. */ pub row: Option<RowInfo>, /** Of its properties. */ pub columns: Vec<ColumnInfo>, /** Of all pages and rows that the text and the properties link to. One that is missing is gone or in the trash. */ pub titles: BTreeMap<Id<Page>, String> }
 /// Each group is saved completely or not at all, so a block that was split is never saved by half. Groups do not wait for each other.
@@ -126,15 +127,19 @@ pub struct ColumnPreview {
     pub lost: u64,
     /// Up to 5 values that would be lost.
     pub examples: Vec<String>,
-    /// Views, formulas and rollups that use it, by name.
+    /// Views, formulas and rollups that use it, by name. If one is in another database, that is behind it in brackets.
     pub used_by: Vec<String>,
+    /// The other side of a relation, which goes too.
+    pub other_side: Option<OtherSide>,
 }
+#[data]
+pub struct OtherSide { pub database: String, pub column: String }
 /// Refused with `folio.more_lost` if more would be lost than the user agreed to.
 #[method("folio.column.convert", public)]
 pub struct ConvertColumn { pub id: Id<Column>, pub to: ColumnKind, pub agreed: u64 }
 #[method("folio.column.delete", public)]
 pub struct DeleteColumn { pub id: Id<Column>, pub agreed: u64 }
-/// Brings a deleted column back, or the old type with the old values.
+/// Brings a deleted column back, or the old type with the old values. Both sides of a relation come and go together.
 #[method("folio.column.undo", public)]
 pub struct UndoColumn { pub id: Id<Column>, pub agreed: u64 }
 /// All choices of the column. One that is missing is taken out of the cells.
@@ -166,7 +171,7 @@ pub struct ListRows {
 #[data]
 pub struct RowPage {
     pub rows: Vec<RowInfo>,
-    /// Titles of rows of other databases that are linked here.
+    /// Titles of the rows that are linked here, and names of files. Those of rows in the trash are missing, as these are not linked now.
     pub titles: BTreeMap<Id<Page>, String>,
     pub next: Option<String>,
 }
@@ -179,7 +184,7 @@ pub struct RowGroup { /** None: rows without a value */ pub value: Option<Cell>,
 #[method("folio.row.save", public)]
 pub struct SaveRows { pub database: Id<Database>, pub add: Vec<NewRow>, pub edit: Vec<RowEdit>, pub today: String }
 #[data]
-pub struct NewRow { pub id: Id<Page>, pub place: String, pub cells: BTreeMap<Id<Column>, Cell>, /** The page of a row or template: its text and values are copied. */ pub from: Option<Id<Page>>, /** Makes a template instead of a row. */ pub template: bool }
+pub struct NewRow { pub id: Id<Page>, pub place: String, pub cells: BTreeMap<Id<Column>, Cell>, /** The page of a row or template: its text and values are copied. If a template becomes a row, `{{today}}` and `{{me}}` in its title and text are replaced. */ pub from: Option<Id<Page>>, /** Makes a template instead of a row. */ pub template: bool }
 #[data]
 pub struct RowEdit { pub id: Id<Page>, /** Dragged to another place. */ pub place: Option<String>, pub cells: BTreeMap<Id<Column>, CellEdit> }
 /// None: an empty cell.
@@ -205,9 +210,10 @@ pub struct OpenRow { pub database: Id<Database>, pub id: Id<Page>, pub today: St
 #[data]
 pub struct OpenedRow { pub row: RowInfo, pub text: PageText }
 #[method("folio.formula.check", public)]
-pub struct CheckFormula { pub database: Id<Database>, pub text: String }
+pub struct CheckFormula { pub database: Id<Database>, /** If it is there already, to find circles */ pub column: Option<Id<Column>>, pub text: String, pub today: String }
+/// Either `gives` with `examples`, or `problem` with `at`, the place in the text as JavaScript counts.
 #[data]
-pub struct FormulaCheck { /** text, number, checkbox, day, time */ pub gives: Option<String>, pub problem: Option<String>, pub at: Option<u32> }
+pub struct FormulaCheck { /** text, number, checkbox, day, time */ pub gives: Option<String>, pub problem: Option<String>, pub at: Option<u32>, /** The results for the first three rows. None: empty */ pub examples: Vec<Option<Cell>> }
 /// One SELECT over the databases of the space, 2 seconds and 1,000 rows at most.
 #[method("folio.sql.run", public)]
 pub struct RunSql { pub sql: String, /** Can be used as `:today` */ pub today: String }

@@ -1,5 +1,5 @@
 //! The text of a page: reading, writing, and how it was before.
-use crate::{Cx, Folio, here::*, pages::titles, store, table::RowNow, tables::*};
+use crate::{Cx, Folio, calc, here::*, pages::titles, store, table::RowNow, tables::*};
 use folio_api::{Block as BlockName, *};
 use folio_core::{BLOCKS, MINUTE, block::Links, limit, not_found, now, pack::{pack, unpack}, write::{self, Around, Block, Blocks, Stamp, Step}};
 use std::collections::BTreeSet;
@@ -14,7 +14,10 @@ pub fn register(r: &mut Registrar<Folio>) {
     r.method(async |cx: Cx, r: WriteBlocks| run(&cx, move |h| write(h, r)).await);
     r.method(async |cx: Cx, r: ListVersions| run(&cx, move |h| versions(h, r.page)).await);
     r.method(async |cx: Cx, r: GetVersion| run(&cx, move |h| version(h, r.id)).await);
-    r.method(async |cx: Cx, r: RestoreVersion| run(&cx, move |h| restore(h, r.id)).await);
+    r.method(async |cx: Cx, r: RestoreVersion| {
+        let text = run(&cx, move |h| restore(h, r.id)).await?;
+        calc::complete_page(&cx, calc::day(None)?, text).await
+    });
 }
 
 fn block(b: BlockRow) -> Block {
@@ -27,7 +30,7 @@ pub fn blocks(h: &Here, page: Id<Page>) -> Result<Blocks> {
     Ok(h.tx.all(BlockRow::query().filter(BlockRow::PAGE_ID.eq(page)))?.into_iter().map(block).collect())
 }
 
-/// Everything that is shown of a page.
+/// Everything that is shown of a page, but no calculated cells: see [`calc::complete_page`].
 pub fn page_text(h: &Here, page: PageRow) -> Result<PageText> {
     let path = h.path(&page)?.iter().map(info).collect();
     let on = blocks(h, page.id)?;
@@ -35,8 +38,8 @@ pub fn page_text(h: &Here, page: PageRow) -> Result<PageText> {
     let (mut row, mut columns) = (None, vec![]);
     // A page that is still copied may have no row yet.
     if page.kind == "page" && let Ok((t, r)) = h.row(page.id) {
-        titles.extend(t.file_names(&h.tx.runtime(), [&r])?);
-        (row, columns) = (Some(RowNow::info(&r)), t.infos());
+        titles.extend(t.titles(&h.tx.runtime(), [&r])?);
+        (row, columns) = (Some(RowNow::info(&r)), t.infos(&h.tx.runtime(), h.home)?);
     }
     Ok(PageText { page: info(&page), path, blocks: on.sorted().into_iter().map(Block::info).collect(), row, columns, titles })
 }
@@ -163,6 +166,8 @@ fn written(h: &Here, page: PageRow, on: &Blocks, at: i64, changed: BTreeSet<Id<B
         store::index(h, &t, &row, Some(on))?;
         if !t.is_home {
             store::tell(h, &t, vec![page.id])?;
+        } else {
+            h.tell_linked(t.id, false)?;
         }
     } else {
         let (id, text) = (text_id(page.id), on.text());

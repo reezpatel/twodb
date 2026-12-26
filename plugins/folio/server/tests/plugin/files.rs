@@ -1,4 +1,4 @@
-use crate::*;
+use crate::{databases::*, *};
 
 fn image(file: Id<Attached>) -> Value {
     json!({ "file": file, "name": "a.txt" })
@@ -79,4 +79,27 @@ async fn on_two_pages() {
     t.asha().call(DeletePage { id: q }).await.unwrap();
     t.work().await;
     assert_eq!(t.count("file").await, 0);
+}
+
+/// The picture of a card, if it does not come from a column.
+#[tokio::test]
+async fn the_first_picture_in_a_text() {
+    let t = T::start().await;
+    let (db, _) = t.database("Cards", &[]).await;
+    let ids = t.fill(db, t.title_of(db).await, &[text("a"), text("b")]).await;
+    let picture = async |t: &T| t.asha().call(lists::request(db)).await.unwrap().rows.iter().find(|r| r.id == ids[0]).unwrap().picture;
+    t.asha().call(OpenRow { database: db, id: ids[0], today: "2026-12-31".into() }).await.unwrap();
+    assert_eq!(picture(&t).await, None);
+    let mut files = vec![];
+    for name in ["file", "second", "first"] { files.push(t.file(ids[0], name, name.as_bytes()).await); }
+    let at = |kind: &str, place: &str, f: Id<Attached>| add(&block(kind, place, json!({ "file": f, "name": "x" })));
+    versions(&t.write(ids[0], vec![at("file", "a0", files[0]), at("image", "a2", files[1]), at("image", "a1", files[2])]).await);
+    assert_eq!(picture(&t).await, Some(files[2]));
+    assert_eq!(t.asha().call(lists::request(db)).await.unwrap().rows.iter().find(|r| r.id == ids[1]).unwrap().picture, None);
+    assert!(!t.open(files[2]).await.is_empty());
+    // One that only an old version has does not count.
+    let on = t.get(ids[0]).await.blocks;
+    t.sql("UPDATE folio__version SET at = 0").await;
+    t.write(ids[0], vec![BlockChange::Delete { id: on[1].id, version: on[1].version }]).await;
+    assert_eq!(picture(&t).await, Some(files[1]));
 }

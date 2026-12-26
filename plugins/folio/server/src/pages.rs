@@ -1,5 +1,5 @@
 //! The tree of pages.
-use crate::{Cx, Folio, databases::row_of, here::*, live::Told, rows, store, table::{Cells, RowNow, Table}, tables::*, write::page_text};
+use crate::{Cx, Folio, calc, databases::row_of, here::*, links, live::Told, rows, store, table::{Cells, RowNow, Table}, tables::*, write::page_text};
 use folio_api::*;
 use folio_core::{block, not_found, now, text};
 use std::collections::{BTreeMap, BTreeSet};
@@ -14,7 +14,11 @@ pub fn register(r: &mut Registrar<Folio>) {
     r.method(async |cx: Cx, r: ChangePage| run(&cx, move |h| change(h, r)).await);
     r.method(async |cx: Cx, r: PreviewMove| run(&cx, move |h| Ok(MovePreview { lost: may_move(h, r.id, r.parent)?.lost })).await);
     r.method(async |cx: Cx, r: MovePage| run(&cx, move |h| move_page(h, r)).await);
-    r.method(async |cx: Cx, r: GetPage| run(&cx, move |h| page_text(h, h.opened(r.id)?)).await);
+    r.method(async |cx: Cx, r: GetPage| {
+        let today = calc::day(r.today.as_deref())?;
+        let text = run(&cx, move |h| page_text(h, h.opened(r.id)?)).await?;
+        calc::complete_page(&cx, today, text).await
+    });
     r.method(async |cx: Cx, r: SetFavorite| run(&cx, move |h| favorite(h, r)).await);
     r.method(async |cx: Cx, r: Backlinks| run(&cx, move |h| backlinks(h, r.id)).await);
 }
@@ -145,7 +149,10 @@ fn may_move(h: &Here, id: Id<Page>, parent: Option<Id<Page>>) -> Result<Moving> 
         return Ok(Moving { from: Some((from, row)), to: None, cells: Cells::new(), lost: vec![] });
     }
     let to = h.own_table(to)?;
-    let (cells, lost) = store::carried(&from, &to, &row.cells);
+    let (mut cells, mut lost) = store::carried(&from, &to, &row.cells);
+    let whole = cells.clone();
+    links::only_free(h, &to, &mut cells)?;
+    lost.extend(whole.iter().filter(|(c, is)| cells.get(c) != Some(is)).filter_map(|(c, _)| to.column(*c).ok()).map(|c| c.name.clone()));
     let lost = lost.into_iter().map(|name| LostProperty { name, pages: 1 }).collect();
     Ok(Moving { from: Some((from, row)), to: Some(to), cells, lost })
 }
@@ -233,7 +240,7 @@ fn backlinks(h: &Here, id: Id<Page>) -> Result<Vec<Backlink>> {
     }
     let shown = PageRow::query().filter(PageRow::ID.is_in(by_page.keys().copied())).filter(PageRow::HOME_ID.eq(h.home)).filter(PageRow::TRASHED_WITH.is_null());
     let mut all = vec![];
-    for page in h.tx.all(shown.order(PageRow::EDITED_AT.desc()).limit(LINKED as u32))? {
+    for page in h.tx.all(shown.order(PageRow::EDITED_AT.desc()).order(PageRow::ID.desc()).limit(LINKED as u32))? {
         // The first one on the page.
         let block = BlockRow::query().filter(BlockRow::ID.is_in(by_page[&page.id].iter().copied())).order(BlockRow::PLACE.asc());
         let Some(b) = h.tx.first(block)? else { continue };

@@ -1,7 +1,7 @@
-use crate::*;
+use crate::{databases::*, *};
 
 fn copy(from: P, id: P, parent: Option<P>) -> CopyPage {
-    CopyPage { from, id, parent, place: "a7".into(), rows: true }
+    CopyPage { from, id, parent, place: "a7".into(), rows: true, today: None }
 }
 /// Everything under a page: titles and text with depth, in order.
 async fn tree(t: &T, top: P) -> Vec<String> {
@@ -148,7 +148,7 @@ async fn it_never_ends() {
     t.pass(2 * DAY).await;
     t.k.wait(Duration::from_secs(86_400));
     t.work().await;
-    refused(t.asha().call(GetPage { id: new }).await, "folio.not_found");
+    refused(t.asha().call(GetPage { id: new, today: None }).await, "folio.not_found");
     assert_eq!((t.count("page").await, t.count("copy").await, t.count("file").await), (5, 0, 1));
     assert_eq!((tree(&t, a).await, t.open(f).await), (wanted, b"abc".to_vec()));
     t.fits().await;
@@ -173,7 +173,7 @@ async fn deleted_meanwhile() {
         // No file is copied for something that is gone.
         assert_eq!(t.k.files().keys().len(), if what == 0 || what == 2 { 1 } else { 2 }, "{what}");
         match what {
-            0 | 2 => refused(t.asha().call(GetPage { id: new }).await, "folio.not_found"),
+            0 | 2 => refused(t.asha().call(GetPage { id: new, today: None }).await, "folio.not_found"),
             1 => assert_eq!(tree(&t, new).await, wanted),
             _ => {
                 t.asha().call(RestorePages { ids: vec![out] }).await.unwrap();
@@ -225,7 +225,7 @@ async fn the_server_starts_again() {
     drop((k, w));
     let k = start();
     for (name, e) in k.run_due_jobs().await { assert_eq!(e, None, "{name}"); }
-    let page: PageText = serde_json::from_value(call(&k, "folio.page.get", json!(GetPage { id: new })).await).unwrap();
+    let page: PageText = serde_json::from_value(call(&k, "folio.page.get", json!(GetPage { id: new, today: None })).await).unwrap();
     assert!(!page.page.copying);
     assert_eq!(shown(&page), (0..300).map(|n| n.to_string()).collect::<Vec<_>>());
 }
@@ -268,4 +268,75 @@ async fn half_a_copy_in_the_trash() {
     t.asha().call(TrashPages { ids: vec![out] }).await.unwrap();
     t.asha().call(RestorePages { ids: vec![out] }).await.unwrap();
     t.fits().await;
+}
+
+/// `{{today}}` and `{{me}}` in what is made from a template, and nowhere else.
+#[tokio::test]
+async fn placeholders() {
+    let t = T::start().await;
+    let top = t.page("Week of {{today}}", None).await;
+    let below = t.page("Notes of {{me}}", Some(top)).await;
+    let (nested, under) = (t.page("Template {{me}}", Some(top)).await, Id::new());
+    let place = |id: P, title: &str, parent| CreatePage { id, parent: Some(parent), title: title.into(), icon: "".into(), place: "a0".into() };
+    t.asha().call(place(under, "Under {{me}}", nested)).await.unwrap();
+    for p in [top, below, nested, under] {
+        t.put(p, "text", json!({ "text": [{ "text": "{{me}} on ", "marks": ["bold"] }, { "text": "{{today}}", "link": "https://x.y/{{today}}" }, { "page": top }] })).await;
+    }
+    t.put(top, "code", json!({ "code": "{{today}}", "language": "" })).await;
+    // A database with a row that is no page, one that is, and a template of its own.
+    let (db, _) = t.database("Tasks {{today}}", &[]).await;
+    let (db_page, title) = (t.info(db).await.page.id, t.title_of(db).await);
+    let row = |n: &str, template| NewRow { template, ..new_row(&[(title, text(n))]) };
+    let rows = vec![row("{{me}} plain", false), row("{{me}} page", false), row("{{me}} template", true)];
+    let ids: Vec<_> = rows.iter().map(|r| r.id).collect();
+    t.save(db, rows, vec![]).await;
+    t.asha().call(OpenRow { database: db, id: ids[1], today: "2026-12-31".into() }).await.unwrap();
+    for id in &ids[1..] { t.say(*id, "from {{me}}").await; }
+    t.asha().call(MovePage { id: db_page, parent: Some(top), place: "a0".into(), agreed: 0 }).await.unwrap();
+    for id in [top, nested] { t.asha().call(ChangePage { id, title: None, icon: None, template: Some(true) }).await.unwrap(); }
+
+    let made = async |from: P, today: Option<&str>, who: Caller<'_>| {
+        let id = Id::new();
+        who.call(CopyPage { from, id, parent: None, place: "a0".into(), rows: true, today: today.map(Into::into) }).await.unwrap();
+        t.work().await;
+        let all = t.asha().call(Start {}).await.unwrap().pages;
+        let child = |parent: P, start: &str| all.iter().find(|p| p.parent == Some(parent) && p.title.starts_with(start)).unwrap_or_else(|| panic!("{start}")).id;
+        (id, child(id, "Notes"), child(child(id, "Template"), "Under"), child(id, "Tasks"))
+    };
+    let (a, notes, under, tasks) = made(top, Some("2027-01-02 Asia/Kolkata"), t.bob()).await;
+    let page = t.get(a).await;
+    assert_eq!((&*page.page.title, page.page.template), ("Week of 2027-01-02", false));
+    assert_eq!(page.blocks[0].content, json!({ "text": [{ "text": "bob on ", "marks": ["bold"] }, { "text": "2027-01-02", "link": "https://x.y/{{today}}" }, { "page": a }] }));
+    assert_eq!(shown(&page)[1], "{{today}}", "code");
+    assert_eq!((&*t.get(notes).await.page.title, &*shown(&t.get(notes).await)[0]), ("Notes of bob", "bob on 2027-01-02[Week of 2027-01-02]"));
+    assert_eq!((&*t.get(under).await.page.title, &*shown(&t.get(under).await)[0]), ("Under {{me}}", "{{me}} on {{today}}[Week of 2027-01-02]"), "it is a part of a template");
+    let info = t.info(Id::from_bytes(tasks.to_bytes())).await;
+    assert_eq!((&*info.page.title, &*info.templates[0].title), ("Tasks 2027-01-02", "{{me}} template"));
+    let rows = t.asha().call(lists::request(info.id)).await.unwrap().rows;
+    let mut titles: Vec<_> = rows.iter().map(|r| json!(r.cells[&info.columns[0].id])).collect();
+    titles.sort_by_key(|t| t.to_string());
+    assert_eq!(titles, [json!(text("bob page")), json!(text("bob plain"))]);
+    let opened = rows.iter().find(|r| r.text).unwrap().id;
+    assert_eq!((&*t.get(opened).await.page.title, shown(&t.get(opened).await)), ("bob page", vec!["from bob".to_string()]));
+    assert_eq!(shown(&t.get(info.templates[0].id).await), ["from {{me}}"]);
+    assert_eq!(t.found("bob").await.len(), 4, "found with the new words");
+    // Sent again, and the next day: nothing changes.
+    let again = t.bob().call(CopyPage { from: top, id: a, parent: None, place: "a0".into(), rows: true, today: Some("2028-01-01".into()) }).await.unwrap();
+    assert_eq!(again.title, "Week of 2027-01-02");
+    refused(t.asha().call(CopyPage { from: top, id: Id::new(), parent: None, place: "a0".into(), rows: true, today: Some("soon".into()) }).await, "folio.value");
+    // An ordinary copy replaces nothing, also if there are templates in it.
+    t.asha().call(ChangePage { id: top, title: None, icon: None, template: Some(false) }).await.unwrap();
+    let (b, notes, ..) = made(top, Some("2027-01-02"), t.bob()).await;
+    assert_eq!((&*t.get(b).await.page.title, &*t.get(notes).await.page.title, &*shown(&t.get(b).await)[0]), ("Week of {{today}}", "Notes of {{me}}", "{{me}} on {{today}}[Week of {{today}}]"));
+
+    // Rows from the template of a database.
+    let from = |from, template| NewRow { from: Some(from), template, ..new_row(&[]) };
+    let new = [from(ids[2], false), from(ids[2], true), from(ids[1], false), NewRow { cells: [(title, text("{{me}} typed"))].into(), ..from(ids[2], false) }];
+    t.bob().call(SaveRows { database: db, add: new.to_vec(), edit: vec![], today: "2027-01-02".into() }).await.unwrap();
+    let mut got = vec![];
+    for n in &new { let p = t.get(n.id).await; got.push((p.page.title.clone(), shown(&p).join(""))); }
+    let wanted = [("bob template", "from bob"), ("{{me}} template", "from {{me}}"), ("{{me}} page", "from {{me}}"), ("{{me}} typed", "from bob")];
+    assert_eq!(got, wanted.map(|(a, b)| (a.to_string(), b.to_string())));
+    t.fits().await;
+    structure_fits(&t).await;
 }

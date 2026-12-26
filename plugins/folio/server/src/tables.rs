@@ -1,6 +1,6 @@
 //! All of it stays on the server. Everything hangs below one row of [`HomeRow`] for each space.
 use crate::Contract;
-use folio_api::{Attached, Block, Choice, Column, Database, Page, PageVersion, View};
+use folio_api::{Attached, Block, Choice, Column, Database, Export, Page, PageVersion, View};
 use serde_json::Value;
 use twodb_sdk::prelude::*;
 
@@ -236,9 +236,39 @@ pub struct CopyRow {
     pub rows: bool,
     /// The last row that was copied of the database that it is at.
     pub last_row: Option<Id<Page>>,
+    /// Only if it is made from a template: the day where the user is.
+    pub today: Option<String>,
     /// When it last got on.
     #[index]
     pub at: i64,
+}
+
+/// What somebody has exported, for a day.
+#[table(visible = "parent(PageRow, page_id)")]
+pub struct ExportRow {
+    pub id: Id<Export>,
+    pub page_id: Id<Page>,
+    /// Only for this person.
+    #[index]
+    pub user_id: UserId,
+    #[index]
+    pub at: i64,
+    /// When it last got on.
+    pub touched: i64,
+    pub below: bool,
+    pub view: Option<Id<View>>,
+    pub today: String,
+    /// working, ready, failed
+    pub state: String,
+    pub pages: i64,
+    pub tries: i64,
+    /// Names of files that did not fit.
+    pub left_out: Json<Vec<String>>,
+    /// Another one in each try.
+    pub file: Option<FileId>,
+    pub name: String,
+    /// Why it failed, for the user.
+    pub message: String,
 }
 
 pub fn register(r: &mut Registrar<crate::Folio>) {
@@ -268,4 +298,5 @@ pub fn register(r: &mut Registrar<crate::Folio>) {
     r.table::<FavoriteRow>();
     r.table::<CopyRow>();
     r.table::<GoneRow>();
+    r.table::<ExportRow>();
 }

@@ -21,7 +21,7 @@ async fn there_and_back() {
     for _ in 0..2 { t.asha().call(trash(&[a])).await.unwrap(); }
     assert_eq!((t.titles().await, list(&t).await.len()), (vec![], 2));
     assert!(list(&t).await.contains(&("a".into(), 2)));
-    for id in [a, b, c, d] { refused(t.asha().call(GetPage { id }).await, "folio.not_found"); }
+    for id in [a, b, c, d] { refused(t.asha().call(GetPage { id, today: None }).await, "folio.not_found"); }
     // Only what was deleted itself comes back, not something with it.
     refused(t.asha().call(back(&[b])).await, "folio.not_found");
     refused(t.asha().call(DeletePage { id: b }).await, "folio.not_found");
@@ -31,8 +31,8 @@ async fn there_and_back() {
     refused(t.asha().call(MovePage { id: d, parent: Some(c), place: "a0".into(), agreed: 0 }).await, "folio.not_found");
     refused(t.asha().call(MovePage { id: c, parent: Some(d), place: "a0".into(), agreed: 0 }).await, "folio.not_found");
     refused(t.asha().call(CreatePage { id: Id::new(), parent: Some(c), title: "".into(), icon: "".into(), place: "a0".into() }).await, "folio.not_found");
-    refused(t.asha().call(CopyPage { from: d, id: Id::new(), parent: Some(c), place: "a0".into(), rows: false }).await, "folio.not_found");
-    refused(t.asha().call(CopyPage { from: c, id: Id::new(), parent: None, place: "a0".into(), rows: false }).await, "folio.not_found");
+    refused(t.asha().call(CopyPage { from: d, id: Id::new(), parent: Some(c), place: "a0".into(), rows: false, today: None }).await, "folio.not_found");
+    refused(t.asha().call(CopyPage { from: c, id: Id::new(), parent: None, place: "a0".into(), rows: false, today: None }).await, "folio.not_found");
     // The one above it is in the trash: it comes back at the top, after the others.
     t.asha().call(trash(&[b])).await.unwrap();
     t.asha().call(back(&[c])).await.unwrap();

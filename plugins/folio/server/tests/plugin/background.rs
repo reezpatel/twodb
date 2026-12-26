@@ -50,7 +50,7 @@ async fn a_space_is_deleted() {
         who.call(TrashPages { ids: vec![b] }).await.unwrap();
         who.call(DeletePage { id: b }).await.unwrap();
         who.call(SetFavorite { page: a, place: Some("a0".into()) }).await.unwrap();
-        who.call(CopyPage { from: a, id: Id::new(), parent: None, place: "a0".into(), rows: false }).await.unwrap();
+        who.call(CopyPage { from: a, id: Id::new(), parent: None, place: "a0".into(), rows: false, today: None }).await.unwrap();
         first.push(a);
     }
     let of_work = t.get(first[0]).await;

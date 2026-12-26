@@ -1,12 +1,8 @@
 //! Two spaces know nothing of each other.
 use crate::{databases::*, *};
 use folio_api::Contract;
-use std::collections::BTreeSet;
 use twodb_kernel::{OutsideCall, SignedIn};
 use twodb_sdk::ContractInfo;
-
-/// Answered with `folio.not_yet`. Whoever builds one has to take it out here and write its request below.
-const LATER: [&str; 4] = ["folio.export.start", "folio.export.get", "folio.formula.check", "folio.sql.run"];
 
 /// What is in one space. Both have the same, with other ids.
 struct Side {
@@ -34,6 +30,16 @@ struct Side {
     /// One that is a page too.
     opened: P,
     trashed_row: P,
+    /// Another database with one row, its number, the relation of `db` to it, and the other side.
+    projects: D,
+    project: P,
+    cost: C,
+    relation: C,
+    back: C,
+    formula: C,
+    rollup: C,
+    /// One that is ready.
+    export: Id<Export>,
 }
 async fn side(t: &T, who: &Caller<'_>) -> Side {
     let home = who.call(Start {}).await.unwrap().home;
@@ -44,7 +50,7 @@ async fn side(t: &T, who: &Caller<'_>) -> Side {
     t.k.files().upload(&link, *b"abc").unwrap();
     let text = block("text", "a0", line("secret words"));
     who.call(WriteBlocks { page: a, groups: vec![vec![add(&text)]] }).await.unwrap();
-    let text = who.call(GetPage { id: a }).await.unwrap().blocks.remove(0);
+    let text = who.call(GetPage { id: a, today: None }).await.unwrap().blocks.remove(0);
     let version = who.call(ListVersions { page: a }).await.unwrap()[0].id;
     let (db, c) = t.database_in(who, "Tasks", &[ColumnKind::Choice, ColumnKind::Files, ColumnKind::Text, ColumnKind::Text, ColumnKind::Text]).await;
     let choice = Id::new();
@@ -64,8 +70,21 @@ async fn side(t: &T, who: &Caller<'_>) -> Side {
     let link = who.call(AddFile { id: cell_file, page: info.page.id, cell: Some((c[1], row)), name: "secret file".into(), size: 3, kind: "text/plain".into() }).await.unwrap();
     t.k.files().upload(&link, *b"abc").unwrap();
     who.call(SaveRows { database: db, add: vec![], edit: vec![edit_cell(row, c[1], None, Some(Cell::Many(vec![cell_file.to_string()])))], today: "2026-12-31".into() }).await.unwrap();
+    let (projects, n) = t.database_in(who, "Projects", &[ColumnKind::Number { decimals: 0, unit: "".into() }]).await;
+    let project = new_row(&[(n[0], Cell::Number(7.0))]);
+    who.call(SaveRows { database: projects, add: vec![project.clone()], edit: vec![], today: "2026-12-31".into() }).await.unwrap();
+    let (relation, back, formula, rollup) = (Id::new(), Id::new(), Id::new(), Id::new());
+    let new = |id, name: &str, settings| AddColumn { database: db, column: NewColumn { id, name: name.into(), settings, place: "a9".into() } };
+    who.call(new(relation, "Project", ColumnKind::Relation { database: projects, other: back, one: false })).await.unwrap();
+    who.call(new(rollup, "Cost", ColumnKind::Rollup { relation, column: n[0], how: "sum".into() })).await.unwrap();
+    who.call(new(formula, "Formula", ColumnKind::Formula { text: format!("concat({{{title}}}, {{{rollup}}})") })).await.unwrap();
+    let link = edit_cell(opened, relation, None, Some(Cell::Many(vec![project.id.to_string()])));
+    who.call(SaveRows { database: db, add: vec![], edit: vec![link], today: "2026-12-31".into() }).await.unwrap();
+    let export = Id::new();
+    who.call(StartExport { id: export, page: a, below: false, view: None, today: "2026-12-31".into() }).await.unwrap();
+    t.work().await;
     Side {
-        a, b, trashed, text, file, version, home, db, db_page: info.page.id, title, choice_column: c[0], files_column: c[1], text_column: c[2], converted: c[3], deleted: c[4], choice, cell_file, view: info.views[0].id, row, opened,
+        export, projects, project: project.id, cost: n[0], relation, back, formula, rollup, a, b, trashed, text, file, version, home, db, db_page: info.page.id, title, choice_column: c[0], files_column: c[1], text_column: c[2], converted: c[3], deleted: c[4], choice, cell_file, view: info.views[0].id, row, opened,
         trashed_row,
     }
 }
@@ -77,7 +96,8 @@ impl Side {
     fn ids(&self) -> Vec<String> {
         vec![self.a.to_string(), self.b.to_string(), self.trashed.to_string(), self.text.id.to_string(), self.file.to_string(), self.version.to_string(), self.home.to_string(),
             self.db.to_string(), self.db_page.to_string(), self.title.to_string(), self.choice_column.to_string(), self.files_column.to_string(), self.text_column.to_string(), self.converted.to_string(), self.deleted.to_string(),
-            self.choice.to_string(), self.cell_file.to_string(), self.view.to_string(), self.row.to_string(), self.opened.to_string(), self.trashed_row.to_string()]
+            self.choice.to_string(), self.cell_file.to_string(), self.view.to_string(), self.row.to_string(), self.opened.to_string(), self.trashed_row.to_string(),
+            self.projects.to_string(), self.project.to_string(), self.cost.to_string(), self.relation.to_string(), self.back.to_string(), self.formula.to_string(), self.rollup.to_string(), self.export.to_string()]
     }
     /// Requests that work in this space and have every id that is possible. New ids are those of `new`, for the caller to exchange too.
     fn requests(&self, method: &str) -> Vec<Value> {
@@ -86,28 +106,38 @@ impl Side {
         let content = |kind: &str, content: Value| write(add(&block(kind, "a5", content)));
         let (db, row, opened, today) = (self.db, self.row, self.opened, "2026-12-31".to_string());
         let choice = || Cell::Text(self.choice.to_string());
+        let project = || Cell::Many(vec![self.project.to_string()]);
+        let relation = |other| ColumnKind::Relation { database: self.projects, other, one: false };
+        let formula = || ColumnKind::Formula { text: format!("concat({{{}}}, {{{}}}, \"x\")", self.text_column, self.rollup) };
+        let rollup = |how: &str| ColumnKind::Rollup { relation: self.relation, column: self.cost, how: how.into() };
+        let kinds = || [relation(Id::new()), formula(), rollup("average")];
         let filter = || Some(Filter::Any(vec![
+            Filter::One { column: self.relation, how: "any_of".into(), value: Some(FilterValue::Fixed(project())) },
+            Filter::One { column: self.rollup, how: "more".into(), value: Some(FilterValue::Fixed(Cell::Number(1.0))) },
             Filter::One { column: self.choice_column, how: "any_of".into(), value: Some(FilterValue::Fixed(Cell::Many(vec![self.choice.to_string()]))) },
             Filter::All(vec![Filter::One { column: self.text_column, how: "empty".into(), value: None }]),
         ]));
         let group = || Group { column: self.choice_column, by: None, hide_empty: false };
-        let sort = || vec![Sort { column: self.title, down: true }, Sort { column: self.choice_column, down: false }];
+        let sort = || vec![Sort { column: self.title, down: true }, Sort { column: self.relation, down: true }, Sort { column: self.formula, down: true }, Sort { column: self.choice_column, down: false }];
         let shown = || vec![ShownColumn { column: self.text_column, width: 5, total: Some("filled".into()) }];
         let list = || ListRows { database: db, filter: filter(), sort: sort(), group: Some((group(), Some(choice()))), typed: None, trashed: false, today: today.clone(), after: None, count: 5 };
         let view = |kind| json!(SaveView { database: db, view: ViewInfo { id: Id::new(), name: "x".into(), kind, filter: filter(), sort: sort(), group: Some(group()), columns: shown(), place: "a0".into() } });
-        let column = || NewColumn { id: Id::new(), name: "x".into(), settings: ColumnKind::Text, place: "a0".into() };
+        let new_column = |settings| NewColumn { id: Id::new(), name: "x".into(), settings, place: "a0".into() };
+        let column = || new_column(ColumnKind::Text);
+        let change = |id, settings| json!(ChangeColumn { id, name: None, sql_name: None, place: None, settings: Some(settings) });
         let save = |add, edit| json!(SaveRows { database: db, add, edit, today: today.clone() });
         match method {
-            "folio.database.create" => vec![json!(with_page(page("x", Some(a)), vec![column()]))],
+            "folio.database.create" => vec![json!(with_page(page("x", Some(a)), vec![column()])), json!(with_page(page("x", Some(a)), vec![new_column(relation(Id::new()))]))],
             "folio.database.get" => vec![json!(GetDatabase { id: db }), json!(GetDatabase { id: self.home })],
-            "folio.column.add" => vec![json!(AddColumn { database: db, column: column() })],
-            "folio.column.change" => vec![json!(ChangeColumn { id: self.text_column, name: Some("x".into()), sql_name: None, place: None, settings: None })],
-            "folio.column.preview" => vec![
+            "folio.column.add" => [column()].into_iter().chain(kinds().map(new_column)).map(|column| json!(AddColumn { database: db, column })).collect(),
+            "folio.column.change" => vec![json!(ChangeColumn { id: self.text_column, name: Some("x".into()), sql_name: None, place: None, settings: None }), change(self.relation, ColumnKind::Relation { database: self.projects, other: self.back, one: true }), change(self.formula, formula()), change(self.rollup, rollup("average"))],
+            "folio.column.preview" => kinds().map(|k| json!(PreviewColumn { id: self.choice_column, step: ColumnStep::Convert(k) })).into_iter().chain([
+                json!(PreviewColumn { id: self.relation, step: ColumnStep::Delete }),
                 json!(PreviewColumn { id: self.text_column, step: ColumnStep::Delete }), json!(PreviewColumn { id: self.text_column, step: ColumnStep::Convert(ColumnKind::Day) }), json!(PreviewColumn { id: self.converted, step: ColumnStep::Undo }),
                 json!(PreviewColumn { id: self.deleted, step: ColumnStep::Undo }),
-            ],
-            "folio.column.convert" => vec![json!(ConvertColumn { id: self.choice_column, to: ColumnKind::Text, agreed: 0 })],
-            "folio.column.delete" => vec![json!(DeleteColumn { id: self.text_column, agreed: 0 })],
+            ]).collect(),
+            "folio.column.convert" => [ColumnKind::Text].into_iter().chain(kinds()).map(|to| json!(ConvertColumn { id: self.choice_column, to, agreed: 9 })).collect(),
+            "folio.column.delete" => vec![json!(DeleteColumn { id: self.text_column, agreed: 0 }), json!(DeleteColumn { id: self.back, agreed: 9 })],
             "folio.column.undo" => vec![json!(UndoColumn { id: self.converted, agreed: 0 }), json!(UndoColumn { id: self.deleted, agreed: 0 })],
             "folio.column.choices" => vec![json!(SaveChoices { column: self.choice_column, choices: vec![ChoiceInfo { id: Id::new(), name: "x".into(), color: "".into(), place: "a0".into() }] })],
             "folio.view.save" => vec![view(ViewKind::Board), view(ViewKind::Gallery { picture: Some(self.files_column) })],
@@ -118,8 +148,10 @@ impl Side {
                 save(vec![NewRow { from: Some(opened), ..new_row(&[(self.choice_column, choice())]) }], vec![]), save(vec![NewRow { from: Some(a), ..new_row(&[]) }], vec![]),
                 save(vec![], vec![edit_cell(opened, self.choice_column, Some(choice()), None), edit_cell(row, self.text_column, None, Some(text_cell("x")))]),
                 save(vec![], vec![edit_cell(opened, self.files_column, None, Some(Cell::Many(vec![self.cell_file.to_string()])))]),
+                save(vec![new_row(&[(self.relation, project())])], vec![]), save(vec![], vec![edit_cell(opened, self.relation, Some(project()), None), edit_cell(row, self.relation, None, Some(project()))]),
                 save(vec![new_row(&[(self.files_column, Cell::Many(vec![self.file.to_string()]))])], vec![]),
             ],
+            "folio.formula.check" => vec![json!(CheckFormula { database: db, column: Some(self.formula), text: format!("concat({{{}}}, {{{}}})", self.text_column, self.rollup), today: today.clone() })],
             "folio.row.trash" => vec![json!(TrashRows { database: db, ids: vec![row, opened] })],
             "folio.row.restore" => vec![json!(RestoreRows { database: db, ids: vec![self.trashed_row] })],
             "folio.row.open" => vec![json!(OpenRow { database: db, id: row, today: today.clone() }), json!(OpenRow { database: db, id: opened, today: today.clone() })],
@@ -127,8 +159,8 @@ impl Side {
             "folio.page.change" => vec![json!(ChangePage { id: row, title: Some("x".into()), icon: None, template: None }), json!(ChangePage { id: self.db_page, title: Some("x".into()), icon: None, template: None }), json!(ChangePage { id: a, title: Some("x".into()), icon: None, template: None })],
             "folio.page.preview_move" => vec![json!(PreviewMove { id: row, parent: Some(b) }), json!(PreviewMove { id: a, parent: Some(self.db_page) }), json!(PreviewMove { id: a, parent: Some(b) })],
             "folio.page.move" => vec![json!(MovePage { id: opened, parent: Some(b), place: "a0".into(), agreed: 9 }), json!(MovePage { id: a, parent: Some(self.db_page), place: "a0".into(), agreed: 9 }), json!(MovePage { id: self.db_page, parent: Some(b), place: "a0".into(), agreed: 0 }), json!(MovePage { id: a, parent: Some(b), place: "a0".into(), agreed: 0 })],
-            "folio.page.copy" => vec![json!(CopyPage { from: row, id: new, parent: Some(self.db_page), place: "a0".into(), rows: true }), json!(CopyPage { from: self.db_page, id: new, parent: Some(b), place: "a0".into(), rows: true }), json!(CopyPage { from: a, id: new, parent: Some(b), place: "a0".into(), rows: true })],
-            "folio.page.get" => vec![json!(GetPage { id: row }), json!(GetPage { id: self.db_page }), json!(GetPage { id: a })],
+            "folio.page.copy" => vec![json!(CopyPage { from: row, id: new, parent: Some(self.db_page), place: "a0".into(), rows: true, today: None }), json!(CopyPage { from: self.db_page, id: new, parent: Some(b), place: "a0".into(), rows: true, today: None }), json!(CopyPage { from: a, id: new, parent: Some(b), place: "a0".into(), rows: true, today: None })],
+            "folio.page.get" => vec![json!(GetPage { id: row, today: None }), json!(GetPage { id: self.db_page, today: None }), json!(GetPage { id: a, today: None })],
             "folio.page.write" => vec![
                 write(add(&block("text", "a5", line("x")))),
                 write(edit(self.text.id, self.text.version, "x")),
@@ -152,8 +184,13 @@ impl Side {
             "folio.file.add" => vec![json!(AddFile { id: Id::new(), page: self.db_page, cell: Some((self.files_column, row)), name: "g".into(), size: 3, kind: "text/plain".into() }), json!(AddFile { id: Id::new(), page: a, cell: None, name: "g".into(), size: 3, kind: "text/plain".into() })],
             "folio.file.finish" => vec![json!(FinishFile { id: self.file })],
             "folio.file.link" => vec![json!(FileLink { id: self.file, image: None }), json!(FileLink { id: self.cell_file, image: None })],
+            "folio.export.start" => {
+                let start = |page, below, view| json!(StartExport { id: Id::new(), page, below, view, today: today.clone() });
+                vec![start(a, true, None), start(row, false, None), start(self.db_page, false, Some(self.view)), start(self.db_page, true, None)]
+            }
+            "folio.export.get" => vec![json!(GetExport { id: self.export })],
             // These have no ids. What they give is looked at in the other tests here.
-            "folio.start" | "folio.trash.list" | "folio.search" | "folio.live" => vec![],
+            "folio.start" | "folio.trash.list" | "folio.search" | "folio.sql.run" | "folio.live" => vec![],
             m => panic!("{m} is not tested with ids of another space. Add a request with each id it can have."),
         }
     }
@@ -169,6 +206,14 @@ fn ids_in(v: &mut Value, path: &str, at: Option<usize>, new: &str, out: &mut Vec
         }
     };
     match v {
+        // The columns in a formula.
+        Value::String(s) if s.contains('{') => {
+            let mut parts: Vec<String> = s.split_inclusive(['{', '}']).map(String::from).collect();
+            for p in &mut parts {
+                if let Some(id) = p.strip_suffix('}') { let mut id = id.to_string(); found(&mut id, format!("{path} (formula)"), out); *p = id + "}"; }
+            }
+            *s = parts.concat();
+        }
         Value::String(s) => found(s, path.into(), out),
         Value::Array(a) => a.iter_mut().enumerate().for_each(|(i, v)| ids_in(v, &format!("{path}/{i}"), at, new, out)),
         Value::Object(o) => {
@@ -195,7 +240,6 @@ async fn each_id_of_each_method() {
     let swap: BTreeMap<String, String> = own.ids().into_iter().zip(other.ids()).collect();
     let (before, mut tried) = (t.everything().await, 0);
     for m in Contract::METHODS {
-        if LATER.contains(&m.name) { continue; }
         for request in own.requests(m.name) {
             let mut all = vec![];
             ids_in(&mut request.clone(), "", None, "", &mut all);
@@ -210,11 +254,12 @@ async fn each_id_of_each_method() {
                     (Some(o), _) => vec![o.clone()],
                     (None, "folio.file.add") => vec![other.file.to_string(), other.cell_file.to_string()],
                     (None, "folio.page.write") => vec![other.text.id.to_string()],
-                    (None, "folio.column.add") => vec![other.text_column.to_string(), other.deleted.to_string()],
+                    (None, "folio.column.add" | "folio.column.preview" | "folio.column.convert") => vec![other.relation.to_string(), other.back.to_string(), other.text_column.to_string(), other.deleted.to_string()],
                     (None, "folio.column.choices") => vec![other.choice.to_string()],
+                    (None, "folio.export.start") => vec![other.export.to_string()],
                     (None, "folio.view.save") => vec![other.view.to_string()],
                     (None, "folio.database.create") if at == "/id" => vec![other.db.to_string(), other.home.to_string()],
-                    (None, "folio.database.create") if at.starts_with("/columns") => vec![other.text_column.to_string()],
+                    (None, "folio.database.create") if at.starts_with("/columns") => vec![other.relation.to_string(), other.back.to_string(), other.text_column.to_string()],
                     (None, _) => [other.a, other.b, other.trashed, other.db_page, other.row, other.opened, other.trashed_row].map(|p| p.to_string()).to_vec(),
                 };
                 for f in foreign {
@@ -225,6 +270,8 @@ async fn each_id_of_each_method() {
                     }
                     match reply {
                         Err(e) => assert_eq!(e.code, "folio.not_found", "{what}"),
+                        // Says that there is no such column, as for any other id.
+                        Ok(v) if at.ends_with("(formula)") && v["problem"].as_str().is_some_and(|p| p.contains("does not exist")) && v["gives"].is_null() => {}
                         Ok(v) if v[0]["Refused"]["code"] == "folio.not_found" => {}
                         // A block that is not on this page counts as deleted. So it is, no matter where else it is.
                         Ok(_) if m.name == "folio.page.write" && id == own.text.id.to_string() => {}
@@ -240,7 +287,7 @@ async fn each_id_of_each_method() {
     }
     assert!(tried > 150, "{tried}");
     // So that the requests above are not refused for another reason: each of them works with its own ids.
-    for m in Contract::METHODS.iter().filter(|m| !LATER.contains(&m.name)) {
+    for m in Contract::METHODS {
         for n in 0..own.requests(m.name).len() {
             let t = T::start().await;
             let own = side(&t, &t.asha()).await;
@@ -248,26 +295,6 @@ async fn each_id_of_each_method() {
             assert!(m.name != "folio.page.write" || v[0].get("Saved").is_some(), "{v}");
         }
     }
-}
-
-/// The list above is right: exactly these are not built.
-#[tokio::test]
-async fn what_comes_later() {
-    let t = T::start().await;
-    let own = side(&t, &t.asha()).await;
-    let id = own.a;
-    let mut left: BTreeSet<_> = LATER.into_iter().collect();
-    for m in Contract::METHODS {
-        if !left.remove(m.name) { continue; }
-        let all = json!({ "id": id, "page": id, "database": id, "below": true, "today": "2026-12-31", "text": "1", "sql": "SELECT 1" });
-        let mut r = all.clone();
-        match m.name {
-            "folio.export.start" => r["view"] = json!(null),
-            _ => {}
-        }
-        refused(call(&t, m.name, r).await, "folio.not_yet");
-    }
-    assert!(left.is_empty(), "not in the contract: {left:?}");
 }
 
 #[tokio::test]
@@ -280,7 +307,8 @@ async fn lists_and_search() {
         let all = [json!(who.call(Start {}).await.unwrap()), json!(who.call(ListTrash {}).await.unwrap()), json!(who.call(Search { typed: "secret".into(), count: 50 }).await.unwrap()),
             json!(who.call(Search { typed: "pl".into(), count: 50 }).await.unwrap()), json!(who.call(GetDatabase { id: own.home }).await.unwrap()), json!(who.call(GetDatabase { id: own.db }).await.unwrap()),
             json!(who.call(lists::request(own.home)).await.unwrap()), json!(who.call(lists::request(own.db)).await.unwrap()), json!(who.call(ListRows { typed: Some("secret".into()), ..lists::request(own.db) }).await.unwrap()),
-            json!(who.call(GetPage { id: own.opened }).await.unwrap())];
+            json!(who.call(GetPage { id: own.opened, today: None }).await.unwrap()), json!(who.call(GetDatabase { id: own.projects }).await.unwrap()), json!(who.call(lists::request(own.projects)).await.unwrap()),
+            json!(who.call(PreviewColumn { id: own.back, step: ColumnStep::Delete }).await.unwrap()).as_object().map(|o| json!([o, own.back])).unwrap()];
         for (n, v) in all.iter().enumerate() {
             let text = v.to_string();
             assert!(own.ids().iter().any(|i| text.contains(i)), "{n} has something");
@@ -302,4 +330,23 @@ async fn a_link_that_should_not_be_there() {
     t.sql(&format!("UPDATE folio__block SET content = replace(content, '{0}', '{1}') WHERE id = '{b}'; UPDATE folio__page_link SET to_page = '{1}' WHERE block = '{b}'", own.a, other.a)).await;
     assert!(t.get(own.b).await.titles.is_empty());
     assert!(t.at_home().call(Backlinks { id: other.a }).await.unwrap().is_empty());
+}
+
+/// Relations, rollups and formulas that lead to another space by mistake show nothing of it.
+#[tokio::test]
+async fn columns_that_should_not_be_there() {
+    let t = T::start().await;
+    let (own, other) = (side(&t, &t.asha()).await, side(&t, &t.at_home()).await);
+    t.sql(&format!(
+        "UPDATE folio__column SET settings = replace(replace(settings, '{}', '{}'), '{}', '{}') WHERE id = '{}'; UPDATE folio__column SET settings = replace(settings, '{}', '{}') WHERE id = '{}';
+         UPDATE folio__column SET settings = replace(settings, '{}', '{}') WHERE id = '{}'",
+        own.projects, other.projects, own.back, other.back, own.relation, own.cost, other.cost, own.rollup, own.title, other.title, own.formula,
+    )).await;
+    let list = json!(t.asha().call(lists::request(own.db)).await.unwrap()).to_string();
+    let page = t.asha().call(GetPage { id: own.opened, today: None }).await.unwrap();
+    for shown in [list, json!([page.row, page.titles]).to_string()] {
+        assert!(shown.contains("was deleted") && shown.contains("does not exist any more"), "{shown}");
+        for i in other.ids() { assert!(!shown.contains(&i), "{shown}"); }
+        assert!(!shown.contains("7.0"), "{shown}");
+    }
 }

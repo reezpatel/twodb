@@ -1,10 +1,10 @@
 //! The SQL for filters, sorting, pages, groups and totals. **Nothing that a user wrote becomes part of it:** names are numbers, and values
-//! are bound.
+//! are bound. Until [`Sql::finish`] there are marks for them, as in [`make`].
 //!
 //! `r` is a row of the database. An empty cell is NULL, or there is no pair of it.
-use crate::{cell::{self, Is}, day::{self, PERIODS, Today}, invalid, limit, not_found, text};
+use crate::{cell::{self, Is}, day::{self, PERIODS, Today}, functions::TOO_LARGE, invalid, limit, make::{self, Calc}, not_found, text};
 use folio_api::{Cell, ColumnKind as K, Filter, FilterValue, Group, ShownColumn, Sort};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use twodb_contract::{Value, prelude::*};
 
 const CONDITIONS: usize = 100;
@@ -15,6 +15,12 @@ pub const GROUPS: usize = 1_000;
 const CURSOR: usize = 1_000_000;
 /// The length of an id as text.
 const ID: usize = 26;
+/// SQLite takes no statement over 1,000,000.
+const BYTES: usize = 900_000;
+/// And 32,766 values.
+const VALUES: usize = 30_000;
+/// Lists that take longer than this are given up, in milliseconds.
+pub const LONGEST: i64 = 10_000;
 
 /// Where the values of a column are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,15 +30,62 @@ pub enum At {
     Fixed(&'static str),
     /// `folio__t_<number>(row, value)`
     Pairs(i64),
+    Links(Links),
+    /// Calculated, see [`Calc`].
+    Calc,
+}
+/// The rows that a relation links to. Both sides of it have the same table of pairs, `folio__t_<number>(row, other)`, so they are always
+/// equal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Links {
+    pub pairs: i64,
+    /// Whether the rows of this database are in `row`, and not in `other`.
+    pub first: bool,
+    /// The number of the other database, and of its title.
+    pub table: i64,
+    pub title: i64,
+    /// Not if the other database is in the trash.
+    pub there: bool,
+}
+impl Links {
+    /// The side of a column: that with the smaller id has its rows in `row`.
+    pub fn is_first(id: Id<folio_api::Column>, other: Id<folio_api::Column>) -> bool {
+        id < other
+    }
+    /// The name of the column with the ids of this database, and of the other one.
+    pub fn mine(&self) -> &'static str {
+        if self.first { "row" } else { "other" }
+    }
+    pub fn theirs(&self) -> &'static str {
+        if self.first { "other" } else { "row" }
+    }
+    /// Tables and conditions for the rows `q` that are linked with `row`, by the pairs `p`. Those in the trash and templates are not shown,
+    /// but keep their links. `CROSS` keeps SQLite from beginning with all rows of the other database.
+    pub fn to(&self, p: &str, q: &str, row: &str) -> (String, String) {
+        let pairs = table(self.pairs);
+        if !self.there {
+            return (format!("{pairs} {p} CROSS JOIN (SELECT '' AS id, '' AS place, NULL AS c_{}) {q}", self.title), "0".into());
+        }
+        let conditions = format!("{p}.{} = {row}.id AND {q}.id = {p}.{} AND +{q}.trashed_at IS NULL AND {q}.template = 0 AND {q}.copying = 0", self.mine(), self.theirs());
+        (format!("{pairs} {p} CROSS JOIN {} {q}", table(self.table)), conditions)
+    }
+    /// SQL that is 1 if `row` is linked with any.
+    pub fn any(&self, row: &str) -> String {
+        let (tables, conditions) = self.to("p", "q", row);
+        format!("EXISTS(SELECT 1 FROM {tables} WHERE {conditions})")
+    }
 }
 /// A column that a query can use.
 #[derive(Debug, Clone)]
 pub struct Column {
     pub id: Id<folio_api::Column>,
+    /// If it is calculated, that of a column which looks the same.
     pub kind: K,
     pub at: At,
-    /// The ids of its choices in their order, one after the other. For people, those of all members sorted by name.
+    /// The ids of its choices in their order, one after the other. For people, those of all members sorted by name. For a relation, those of
+    /// the rows that conditions may name.
     pub order: String,
+    pub calc: Option<Calc>,
 }
 pub fn table(number: i64) -> String {
     format!("folio__t_{number}")
@@ -45,7 +98,20 @@ impl Column {
             At::Number(n) => format!("r.c_{n}"),
             At::Fixed(name) => format!("r.{name}"),
             At::Pairs(_) => "p.value".into(),
+            At::Links(l) => make::titles(&l, "r"),
+            At::Calc => self.calc.as_ref().and_then(|c| c.sql.clone().ok()).unwrap_or("NULL".into()),
         }
+    }
+    /// Not if it is calculated and has a problem.
+    fn works(&self) -> Result<()> {
+        match &self.calc {
+            Some(Calc { sql: Err(why), .. }) => Err(invalid(format!("This column has no values. {why}"))),
+            _ => Ok(()),
+        }
+    }
+    /// Several in a cell, which are counted in a statement of their own.
+    pub fn is_apart(&self) -> bool {
+        matches!(self.at, At::Pairs(_) | At::Links(_))
     }
     fn is_text(&self) -> bool {
         matches!(self.kind, K::Title | K::Text | K::Link)
@@ -54,7 +120,10 @@ impl Column {
         self.kind.is_day()
     }
     fn has_ids(&self) -> bool {
-        self.has_choices() || self.has_people()
+        self.has_choices() || self.has_people() || self.is_relation()
+    }
+    fn is_relation(&self) -> bool {
+        matches!(self.at, At::Links(_))
     }
     fn has_choices(&self) -> bool {
         matches!(self.kind, K::Choice | K::Choices)
@@ -73,6 +142,7 @@ impl Column {
     pub fn filled(&self) -> String {
         match (self.at, &self.kind) {
             (At::Pairs(t), _) => format!("EXISTS(SELECT 1 FROM {} p WHERE p.row = r.id)", table(t)),
+            (At::Links(l), _) => l.any("r"),
             // Also 0, which would come from an older version.
             (_, K::Checkbox) => format!("coalesce({} <> 0, 0)", self.value()),
             _ => format!("({} IS NOT NULL)", self.value()),
@@ -88,20 +158,69 @@ impl IsDay for K {
     }
 }
 
+/// Names of members for calculations: a line for each with the id, a space, and the name, sorted by name.
+pub fn people(all: &[(String, String)]) -> String {
+    all.iter().map(|(id, name)| format!("{id} {}\n", crate::line(name))).collect()
+}
+/// SQL as SQLite takes it, with exactly the values that it has.
+#[derive(Debug, Clone)]
+pub struct Statement {
+    pub sql: String,
+    pub values: Vec<Value>,
+}
+
 /// What the parts of a statement have in common: its values, and who asks when.
 pub struct Sql<'a> {
     pub columns: &'a [Column],
-    pub values: Vec<Value>,
+    values: Vec<Value>,
     pub today: Today,
     pub me: UserId,
+    /// See [`people`]. Only needed if a calculated column [says so](needs_people).
+    pub people: String,
+    now: i64,
+}
+/// Whether a calculated column shows names of people.
+pub fn needs_people(columns: &[Column]) -> bool {
+    columns.iter().any(|c| matches!(&c.calc, Some(Calc { sql: Ok(sql), .. }) if sql.contains(make::PEOPLE)))
 }
 impl<'a> Sql<'a> {
     pub fn new(columns: &'a [Column], today: Today, me: UserId) -> Self {
-        Sql { columns, values: vec![], today, me }
+        Sql { columns, values: vec![], today, me, people: String::new(), now: crate::now() }
     }
     pub fn bind(&mut self, v: Value) -> String {
         self.values.push(v);
-        format!("?{}", self.values.len())
+        format!("\u{1}b{};", self.values.len() - 1)
+    }
+    /// Numbers the values in the order in which they stand there.
+    pub fn finish(&self, sql: &str) -> Result<Statement> {
+        let pool = self.columns.iter().find_map(|c| c.calc.as_ref()).map(|c| c.pool.clone()).unwrap_or_default();
+        let wrong = |mark: &str| Error::internal(format!("there is no value for the mark {mark}"));
+        let (mut known, mut values, mut parts) = (BTreeMap::new(), vec![], sql.split('\u{1}'));
+        let mut out = parts.next().unwrap_or_default().to_string();
+        for part in parts {
+            let (mark, rest) = part.split_once(';').ok_or_else(|| wrong(part))?;
+            let n = match known.get(mark) {
+                Some(n) => *n,
+                None => {
+                    values.push(match mark {
+                        "t" => Value::Text(day::show(self.today.day)),
+                        "z" => Value::Text(self.today.zone.name().into()),
+                        "n" => Value::Integer(self.now),
+                        "d" => Value::Integer(self.now + LONGEST),
+                        "p" => Value::Text(self.people.clone()),
+                        _ => {
+                            let (from, n) = mark.strip_prefix('b').map_or((&*pool, mark), |n| (&self.values, n));
+                            n.parse().ok().and_then(|n: usize| from.get(n)).cloned().ok_or_else(|| wrong(mark))?
+                        }
+                    });
+                    known.insert(mark, values.len());
+                    values.len()
+                }
+            };
+            out.push_str(&format!("?{n}"));
+            out.push_str(rest);
+        }
+        if out.len() > BYTES || values.len() > VALUES { Err(limit("These formulas are too large together. Use fewer of them at once for filters, sorting and totals.")) } else { Ok(Statement { sql: out, values }) }
     }
     fn text(&mut self, t: impl Into<String>) -> String {
         self.bind(Value::Text(t.into()))
@@ -132,6 +251,7 @@ impl<'a> Sql<'a> {
 
     /// Always 0 or 1, never NULL. "Not" also has the rows with an empty cell.
     fn one(&mut self, c: &Column, how: &str, value: Option<&FilterValue>) -> Result<String> {
+        c.works()?;
         match how {
             "empty" => return Ok(format!("(NOT {})", c.filled())),
             "not_empty" => return Ok(c.filled()),
@@ -186,12 +306,12 @@ impl<'a> Sql<'a> {
             return Ok(None);
         }
         // Choices belong to one column. People are the same in all spaces, and one who has left may still be in a cell.
-        if c.has_choices() && !ids.iter().all(|i| c.knows(i)) {
+        if (c.has_choices() || c.is_relation()) && !ids.iter().all(|i| c.knows(i)) {
             return Err(not_found());
         }
         let count = ids.len();
-        if !matches!(c.at, At::Pairs(_)) && count > 1 && matches!(how, "all_of" | "is") {
-            // One value is never two. Nothing may be bound here that the statement does not have.
+        if !c.is_apart() && count > 1 && matches!(how, "all_of" | "is") {
+            // One value is never two.
             return Ok(Some("0".into()));
         }
         let marks = ids.into_iter().map(|i| self.text(i)).collect::<Vec<_>>().join(", ");
@@ -199,6 +319,15 @@ impl<'a> Sql<'a> {
             (At::Pairs(t), "contains" | "any_of") => format!("EXISTS(SELECT 1 FROM {} p WHERE p.row = r.id AND p.value IN ({marks}))", table(t)),
             (At::Pairs(t), "all_of") => format!("((SELECT count(*) FROM {} p WHERE p.row = r.id AND p.value IN ({marks})) = {count})", table(t)),
             (At::Pairs(t), "is") => format!("((SELECT sum(CASE WHEN p.value IN ({marks}) THEN 1 ELSE 1000000 END) FROM {} p WHERE p.row = r.id) IS {count})", table(t)),
+            (At::Links(l), "contains" | "any_of" | "all_of" | "is") => {
+                let ((tables, conditions), theirs) = (l.to("p", "q", "r"), l.theirs());
+                let named = format!("p.{theirs} IN ({marks})");
+                match how {
+                    "all_of" => format!("((SELECT count(*) FROM {tables} WHERE {conditions} AND {named}) = {count})"),
+                    "is" => format!("((SELECT sum(CASE WHEN {named} THEN 1 ELSE 1000000 END) FROM {tables} WHERE {conditions}) IS {count})"),
+                    _ => format!("EXISTS(SELECT 1 FROM {tables} WHERE {conditions} AND {named})"),
+                }
+            }
             (At::Pairs(_), _) => return Ok(None),
             (_, "contains" | "any_of" | "all_of" | "is") => format!("coalesce({} IN ({marks}), 0)", c.value()),
             _ => return Ok(None),
@@ -241,8 +370,11 @@ impl<'a> Sql<'a> {
     //== Sorting
     /// What it is sorted by. NULL for empty cells, which always come last.
     fn key(&mut self, c: &Column) -> Result<String> {
+        c.works()?;
         let x = c.value();
         Ok(match c.at {
+            // By the titles of all of them.
+            At::Links(_) => format!("folio_key({x})"),
             At::Pairs(_) if !c.has_ids() => return Err(invalid("This column cannot be sorted.")),
             At::Pairs(t) => {
                 // The first of them counts.
@@ -273,7 +405,7 @@ impl<'a> Sql<'a> {
         Ok(keys)
     }
     /// The statement for one page of a list. It gives the id and the [`Keys`], from which [`cursor`] makes the start of the next page.
-    pub fn page(&mut self, number: i64, conditions: &[String], keys: &Keys, after: Option<&str>, count: u32) -> Result<String> {
+    pub fn page(&mut self, number: i64, conditions: &[String], keys: &Keys, after: Option<&str>, count: u32) -> Result<Statement> {
         let t = table(number);
         let conditions = if conditions.is_empty() { "1".into() } else { conditions.join(" AND ") };
         if keys.0.len() == 2 {
@@ -284,7 +416,7 @@ impl<'a> Sql<'a> {
                 start = format!("(r.place, r.id) > ({}, {})", self.text(last.0), self.text(last.1));
             }
             let count = self.bind(Value::Integer(count.into()));
-            return Ok(format!("SELECT r.id, r.place, r.id FROM {t} r WHERE {conditions} AND {start} ORDER BY r.place, r.id LIMIT {count}"));
+            return self.finish(&format!("SELECT r.id, r.place, r.id FROM {t} r WHERE {conditions} AND {start} ORDER BY r.place, r.id LIMIT {count}"));
         }
         let names: Vec<_> = keys.0.iter().enumerate().map(|(i, k)| format!("{} AS k{i}", k.0)).collect();
         let after = match after {
@@ -295,7 +427,7 @@ impl<'a> Sql<'a> {
         let count = self.bind(Value::Integer(count.into()));
         let shown: Vec<_> = (0..names.len()).map(|i| format!("k{i}")).collect();
         // Materialized, or each key would be calculated again wherever it is used.
-        Ok(format!(
+        self.finish(&format!(
             "WITH x AS MATERIALIZED (SELECT r.id, {} FROM {t} r WHERE {conditions}) SELECT id, {} FROM x WHERE {after} ORDER BY {} LIMIT {count}",
             names.join(", "), shown.join(", "), order.join(", ")
         ))
@@ -334,6 +466,7 @@ impl<'a> Sql<'a> {
     /// What a row is grouped by, and the table that is needed for it. With several values in a cell, the row is in several groups.
     pub fn group(&mut self, g: &Group) -> Result<Grouped> {
         let c = self.column(g.column)?;
+        c.works()?;
         let by = match (g.by.as_deref(), c.is_day()) {
             (None, true) => "day",
             (None, false) => "",
@@ -342,6 +475,7 @@ impl<'a> Sql<'a> {
         };
         let x = c.value();
         let (sql, join) = match c.at {
+            At::Links(_) => return Err(invalid("This column cannot be grouped. A formula with it can, which has the titles of the linked rows.")),
             At::Pairs(_) if !c.has_ids() => return Err(invalid("This column cannot be grouped.")),
             At::Pairs(t) => (x, format!("LEFT JOIN {} p ON p.row = r.id", table(t))),
             _ if c.is_day() => {
@@ -357,6 +491,7 @@ impl<'a> Sql<'a> {
     /// Rows of one group, by the value that [`groups`] gave.
     pub fn in_group(&mut self, g: &Group, value: Option<&Cell>) -> Result<String> {
         let c = self.column(g.column)?;
+        c.works()?;
         let Some(value) = value else { return Ok(format!("(NOT {})", c.filled())) };
         let grouped = self.group(g)?;
         let wrong = || invalid("There is no such group.");
@@ -379,7 +514,7 @@ impl<'a> Sql<'a> {
         Ok(format!("coalesce({} = {v}, 0)", grouped.sql))
     }
     /// The statement for all groups: what it is grouped by, a text as it is written, the number of rows, and the totals.
-    pub fn groups(&mut self, number: i64, conditions: &[String], group: Option<&Group>, totals: &[ShownColumn]) -> Result<Vec<String>> {
+    pub fn groups(&mut self, number: i64, conditions: &[String], group: Option<&Group>, totals: &[ShownColumn]) -> Result<Vec<Statement>> {
         let t = table(number);
         let text = match group {
             Some(g) if self.column(g.column)?.is_text() => format!("min({})", self.column(g.column)?.value()),
@@ -412,13 +547,18 @@ impl<'a> Sql<'a> {
                         more.push(format!("SELECT {}, NULL, count(DISTINCT u.value) FROM {t} r {} JOIN {} u ON u.row = r.id WHERE {conditions} {end}", grouped.sql, grouped.join, table(p)));
                         "0".into()
                     }
+                    At::Links(l) => {
+                        let (tables, linked) = l.to("u", "q", "r");
+                        more.push(format!("SELECT {}, NULL, count(DISTINCT u.{}) FROM {t} r {} CROSS JOIN {tables} WHERE {conditions} AND {linked} {end}", grouped.sql, l.theirs(), grouped.join));
+                        "0".into()
+                    }
                     _ => format!("count(DISTINCT {x})"),
                 },
             });
         }
         let parts: String = parts.iter().map(|p| format!(", {p}")).collect();
         let first = format!("SELECT {}, {text}, count(*){parts} FROM {t} r {} WHERE {conditions} {end}", grouped.sql, grouped.join);
-        Ok([first].into_iter().chain(more).collect())
+        [first].iter().chain(&more).map(|sql| self.finish(sql)).collect()
     }
 }
 
@@ -465,6 +605,8 @@ pub fn cursor(keys: &[Value]) -> Result<String> {
 /// Whether this can stand below a column.
 pub fn total_fits(kind: &K, how: &str) -> bool {
     match how {
+        // It has a problem, or it would look like another column here.
+        _ if cell::is_calculated(kind) => how == "count",
         "count" | "filled" | "empty" => true,
         "unique" => !matches!(kind, K::Checkbox | K::Files),
         "sum" | "average" => matches!(kind, K::Number { .. }),
@@ -479,7 +621,7 @@ pub fn total(kind: &K, how: &str, v: Value) -> Result<Option<Cell>> {
         Value::Null => None,
         Value::Integer(n) if matches!(how, "smallest" | "largest") && kind.is_day() => Some(Cell::Time(n)),
         Value::Integer(n) => Some(Cell::Number(n as f64)),
-        Value::Real(n) => Some(cell::number(n).map_or(Cell::Problem("These numbers are too large.".into()), Cell::Number)),
+        Value::Real(n) => Some(cell::number(n).filter(|n| n.abs() < TOO_LARGE).map_or(Cell::Problem("These numbers are too large.".into()), Cell::Number)),
         Value::Text(t) => Some(Cell::Text(t)),
         Value::Blob(_) => return Err(Error::internal("a total has bytes")),
     })
@@ -552,9 +694,13 @@ pub fn sql_period(v: &[Value]) -> Result<Value> {
 }
 
 //== Reading rows
-/// Columns and ids for reading cells of rows of `folio__t_<number>`: see [`cells`].
+/// Columns and ids for reading cells of rows of `folio__t_<number>`: see [`cells`]. If one is calculated, [`Sql::finish`] is needed.
 pub fn cells_sql(columns: &[Column]) -> String {
     let all = columns.iter().map(|c| match c.at {
+        At::Links(l) => {
+            let (tables, conditions) = l.to("p", "q", "r");
+            format!(", (SELECT group_concat(p.{}, ' ') FROM {tables} WHERE {conditions})", l.theirs())
+        }
         At::Pairs(t) => format!(", (SELECT group_concat(p.value, ' ') FROM {} p WHERE p.row = r.id)", table(t)),
         _ => format!(", {}", c.value()),
     });
@@ -565,17 +711,20 @@ pub fn cells(columns: &[Column], values: impl IntoIterator<Item = Value>) -> Res
     let mut all = vec![];
     for (c, v) in columns.iter().zip(values) {
         let is = match (c.at, v) {
-            (At::Pairs(_), Value::Text(ids)) => Some(Is::Many(ids.split(' ').map(String::from).collect())),
+            (At::Calc, _) if let Some(Calc { sql: Err(why), .. }) = &c.calc => Some(Is::Problem(why.clone())),
+            (At::Calc, Value::Real(n)) if n.abs() >= TOO_LARGE => Some(Is::Problem("This number is too large.".into())),
+            (At::Pairs(_) | At::Links(_), Value::Text(ids)) => Some(Is::Many(ids.split(' ').map(String::from).collect())),
             (_, v) => cell::from_value(&c.kind, v)?,
         };
         all.extend(is.map(|is| (c.id, is)));
     }
     Ok(all)
 }
-/// Where a kind of column keeps its values. `number` and `pairs` are those of the column.
+/// Where a kind of column keeps its values. `number` and `pairs` are those of the column. Not for relations: see [`Links`].
 pub fn at(kind: &K, number: Option<i64>, pairs: Option<i64>) -> Result<At> {
     match (cell::filled_in(kind), number, pairs) {
         (Some(name), ..) => Ok(At::Fixed(name)),
+        (_, None, None) if cell::is_calculated(kind) => Ok(At::Calc),
         (_, Some(n), None) if cell::stored_as(kind).is_some() => Ok(At::Number(n)),
         (_, None, Some(p)) if cell::has_many(kind) => Ok(At::Pairs(p)),
         _ => Err(Error::internal(format!("a column of kind {kind:?} has no place for its values"))),

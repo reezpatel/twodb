@@ -268,6 +268,58 @@ pub fn relink(kind: &str, content: &mut Value, Copies { pages, files, databases 
     }
 }
 
+/// Puts today and the name of whoever does it in the place of `{{today}}` and `{{me}}`.
+#[derive(Debug, Clone)]
+pub struct FillIn {
+    pub today: String,
+    pub me: String,
+}
+impl FillIn {
+    /// The day as it is written in cells. A name can be anything, so it becomes one line. Without a name there is something that can be found.
+    pub fn new(today: chrono::NaiveDate, name: &str) -> FillIn {
+        let name = crate::line(name).trim().to_string();
+        FillIn { today: crate::day::show(today), me: if name.is_empty() { "somebody".into() } else { name } }
+    }
+    /// One pass, so what was put in is not looked at again.
+    pub fn text(&self, text: &str) -> String {
+        let (mut out, mut rest) = (String::new(), text);
+        while let Some((before, after)) = rest.split_once("{{") {
+            out.push_str(before);
+            let word = after.split_once("}}").and_then(|(w, r)| match w.trim() {
+                "today" => Some((&self.today, r)),
+                "me" => Some((&self.me, r)),
+                _ => None,
+            });
+            match word {
+                Some((new, r)) => {
+                    out.push_str(new);
+                    rest = r;
+                }
+                // Of `{{{today}}`, the last two count.
+                None => {
+                    out.push('{');
+                    rest = &rest[before.len() + 1..];
+                }
+            }
+        }
+        out + rest
+    }
+    /// If it became too long, it stays as it is.
+    pub fn title(&self, title: &str) -> String {
+        crate::title(&self.text(title)).unwrap_or(title.into())
+    }
+    /// The content of a block. Only the text of pieces changes, never marks, links, code or SQL. So a name can break nothing.
+    pub fn content(&self, kind: &str, depth: u32, content: &Value) -> Value {
+        let mut new = content.clone();
+        for piece in new.get_mut("text").and_then(Value::as_array_mut).into_iter().flatten() {
+            if let Some(Value::String(t)) = piece.get_mut("text") {
+                *t = self.text(t);
+            }
+        }
+        normal(kind, depth, new).unwrap_or(content.clone())
+    }
+}
+
 /// What can be read in a block. `title` says what stands for a link to a page.
 pub fn text(kind: &str, content: &Value, title: &dyn Fn(Id<Page>) -> Option<String>) -> String {
     let of = |name: &str| content.get(name).and_then(Value::as_str).unwrap_or_default().to_string();

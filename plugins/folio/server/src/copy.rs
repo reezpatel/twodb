@@ -3,9 +3,9 @@
 //! First all new pages are made, in one statement, so the tree is that of one moment. They are marked with `copying`, and each says where
 //! its text comes from. Then each gets its text in a transaction of its own, which takes `copy_from` away. So it can stop at any point and
 //! go on. New ids are calculated from the old ones, so a second try finds what the first has made.
-use crate::{Contract, Cx, Folio, databases::*, here::*, store, table::{RowNow, Values}, tables::*, write::{block_row, blocks, link}};
+use crate::{Contract, Cx, Folio, calc, databases::*, here::*, links, store, table::{RowNow, Values}, tables::*, write::{block_row, blocks, link}};
 use folio_api::{Attached, Block as BlockName, CopyPage, Database, News, Page, PageInfo};
-use folio_core::{MINUTE, block::{Copies, relink}, busy, not_found, now, places_of_copy, query::table, write::Blocks};
+use folio_core::{MINUTE, cell::Is, block::{Copies, FillIn, relink}, busy, day, not_found, now, places_of_copy, query::table, write::Blocks};
 use std::{collections::BTreeMap, time::Instant};
 use twodb_sdk::{ColumnValue, ListedJob, Value, prelude::*};
 
@@ -49,6 +49,7 @@ fn copy(h: &Here, r: CopyPage) -> Result<PageInfo> {
     if h.taken(r.id)? {
         return Err(not_found());
     }
+    let today = calc::day(r.today.as_deref())?;
     let from = h.own_page(r.from)?;
     let database = if from.kind == "database" { h.under_for_database(r.parent).map(|_| None)? } else { Some(h.under(r.parent)?) };
     if let Some(d) = database {
@@ -74,7 +75,18 @@ fn copy(h: &Here, r: CopyPage) -> Result<PageInfo> {
     let at = now();
     let values = tree.into_iter().chain([t(r.id), r.parent.to_value(), database.to_value(), Value::Text(r.place), h.me.to_value(), Value::Integer(at)]).collect::<Vec<_>>();
     let pages = h.tx.runtime().execute(&sql, &values)? as i64;
-    h.tx.insert(&CopyRow { id: r.id, from_page: from.id, rows: r.rows, last_row: None, at })?;
+    h.tx.insert(&CopyRow { id: r.id, from_page: from.id, rows: r.rows, last_row: None, today: from.template.then(|| day::show(today.day)), at })?;
+    if let Some(fill) = filled(h, r.id)? {
+        let sql = "SELECT id, title FROM folio__page WHERE copying = ?1 AND template = 0 AND instr(title, '{{')";
+        for row in h.tx.runtime().query(sql, &[t(r.id)])? {
+            let mut v = Values::of(row);
+            let (id, title) = (v.next::<Id<Page>>()?, v.next::<String>()?);
+            if in_template(h, id, r.id)? {
+                continue;
+            }
+            h.tx.edit(&id, |p: &mut PageRow| p.title = fill.title(&title))?;
+        }
+    }
 
     let small = pages <= AT_ONCE && {
         let sql = "SELECT count(*), coalesce(sum(kind IN ('image', 'file')), 0) FROM
@@ -92,6 +104,25 @@ fn copy(h: &Here, r: CopyPage) -> Result<PageInfo> {
         h.tell(News::Tree)?;
     }
     h.page(r.id).map(|p| info(&p))
+}
+
+/// What stands for `{{today}}` and `{{me}}` if this copy is made from a template. Templates in it stay templates.
+fn filled(h: &Here, top: Id<Page>) -> Result<Option<FillIn>> {
+    let today = h.tx.get::<CopyRow>(&top)?.and_then(|c| c.today);
+    today.map(|t| h.fill_in(day::parse(&t).ok_or_else(|| Error::internal("a copy has no day"))?)).transpose()
+}
+
+/// Whether a page of a copy is a template itself, or under one.
+fn in_template(h: &Here, page: Id<Page>, top: Id<Page>) -> Result<bool> {
+    let mut next = Some(page);
+    while let Some(id) = next.filter(|id| *id != top) {
+        let Some(p) = h.tx.get::<PageRow>(&id)? else { break };
+        if p.template {
+            return Ok(true);
+        }
+        next = p.parent_id;
+    }
+    Ok(false)
 }
 
 /// Whether the databases in this copy have only few rows.
@@ -156,12 +187,14 @@ fn database(h: &Here, copy: &CopyRow, page: &PageRow) -> Result<bool> {
     // The old one may be in the trash by now, but it cannot be gone.
     let from = h.any_table(h.database_on(source)?.id)?;
     let new_id = |id: Id<Page>| copy_id(copy.from_page, copy.id, id);
+    let made = |id: Id<Page>| Ok(h.tx.get::<PageRow>(&id)?.is_some_and(|p| p.copying == Some(copy.id)));
+    let copied = Copied { id: &new_id, made: &made };
     let id: Id<Database> = Id::from_bytes(new_id(Id::from_bytes(from.id.to_bytes())).to_bytes());
     if h.tx.get::<DatabaseRow>(&id)?.is_none() {
-        copy_structure(h, &from, id, page)?;
+        copy_structure(h, &from, id, page, &copied)?;
     }
     let to = h.any_table(id)?;
-    let last = copy_rows(h, &from, &to, copy.last_row, AT_ONCE as usize, copy.rows, &new_id)?;
+    let last = copy_rows(h, &from, &to, copy.last_row, AT_ONCE as usize, copy.rows, &copied, filled(h, copy.id)?.as_ref())?;
     h.tx.edit(&copy.id, |c: &mut CopyRow| (c.last_row, c.at) = (last, now()))?;
     if last.is_none() {
         rows_for_pages(h, &to)?;
@@ -169,7 +202,7 @@ fn database(h: &Here, copy: &CopyRow, page: &PageRow) -> Result<bool> {
     Ok(last.is_none())
 }
 /// Gives an ordinary page, or a row in a database that is not copied, its properties.
-fn row(h: &Here, copy: Id<Page>, page: &PageRow, source: Id<Page>) -> Result<()> {
+fn row(h: &Here, from_page: Id<Page>, copy: Id<Page>, page: &PageRow, source: Id<Page>) -> Result<()> {
     // Rows of a database that is copied come with that, before or after this.
     let Some(t) = page.database_id.map(|d| h.any_table(d)).filter(|t| t.is_ok()).transpose()? else { return Ok(()) };
     let with_it = h.tx.get::<PageRow>(&t.page)?.is_some_and(|p| p.copying == Some(copy));
@@ -180,6 +213,15 @@ fn row(h: &Here, copy: Id<Page>, page: &PageRow, source: Id<Page>) -> Result<()>
             new.cells = if from.id == t.id { old.cells } else { store::carried(&from, &t, &old.cells).0 };
             new.cells.retain(|c, _| t.column(*c).is_ok_and(|c| !matches!(c.at, folio_core::query::At::Fixed(_))));
             set_title(&mut new.cells, &t, &page.title)?;
+            // Pages that are copied together are linked with each other, and not with the old ones.
+            let made = |id: Id<Page>| Ok(h.tx.get::<PageRow>(&id)?.is_some_and(|p| p.copying == Some(copy)));
+            let copied = Copied { id: &|id| copy_id(from_page, copy, id), made: &made };
+            for c in &t.columns {
+                if let (Some((to, _)), Some(Is::Many(ids))) = (links::side(&c.kind), new.cells.get_mut(&c.id)) && to == all_pages(h.space) {
+                    *ids = copied.links(h, to, ids)?;
+                }
+            }
+            links::only_free(h, &t, &mut new.cells)?;
         }
         store::insert(h, &t, &new)?;
     }
@@ -215,20 +257,26 @@ fn text(h: &Here, from: &Id<Page>, top: Id<Page>, page: PageRow) -> Result<()> {
             copies.databases.insert((old, view), (new, view.map(|v| copied_view(new, v))));
         }
     }
-    let at = now();
+    let (at, mut fill) = (now(), filled(h, top)?);
+    if fill.is_some() && in_template(h, page.id, top)? {
+        fill = None;
+    }
     let sorted = on.sorted();
     let places = places_of_copy(&sorted.iter().map(|b| &*b.place).collect::<Vec<_>>());
     for (b, place) in sorted.into_iter().zip(places) {
         let id: Id<BlockName> = Id::derived("folio.copy.block", &format!("{top}/{}", b.id));
         let mut new = folio_core::write::Block { id, place, version: 1, edited_by: h.me, edited_at: at, ..b.clone() };
         relink(&new.kind, &mut new.content, &copies);
+        if let Some(f) = &fill {
+            new.content = f.content(&new.kind, new.depth, &new.content);
+        }
         let links = new.links();
         h.tx.insert(&block_row(new, page.id))?;
         link(h, page.id, id, &Default::default(), &links)?;
     }
     match h.tx.first(DatabaseRow::query().filter(DatabaseRow::PAGE_ID.eq(page.id)))? {
-        Some(d) => insert_text(h.tx, &page, d.id, on.text())?,
-        None => row(h, top, &page, source)?,
+        Some(d) => insert_text(h.tx, &page, d.id, blocks(h, page.id)?.text())?,
+        None => row(h, *from, top, &page, source)?,
     }
     let me = h.me;
     h.tx.edit(&page.id, |p: &mut PageRow| {
@@ -254,6 +302,11 @@ fn finish(h: &Here, top: Id<Page>) -> Result<()> {
         if !t.is_home {
             store::tell(h, &t, vec![top])?;
         }
+        links::after_copy(h, database, false)?;
+    }
+    let sql = "SELECT d.id FROM folio__database d JOIN folio__page p ON p.id = d.page_id WHERE p.copying = ?1";
+    for d in h.tx.runtime().query(sql, &id)?.into_iter().flatten() {
+        links::after_copy(h, Id::from_value(d)?, true)?;
     }
     h.tx.runtime().execute("UPDATE folio__page SET copying = NULL WHERE copying = ?1", &id)?;
     h.tx.delete::<CopyRow>(&top)?;
@@ -269,6 +322,10 @@ async fn go_on(cx: &Cx, id: Id<Page>) -> Result<()> {
 }
 
 async fn copy_on(cx: Cx, job: CopyOn) -> Result<()> {
+    // The space was deleted meanwhile.
+    if cx.scope().spaces.is_empty() {
+        return Ok(());
+    }
     let began = Instant::now();
     loop {
         // The next page, and those of its files that have no copy yet.

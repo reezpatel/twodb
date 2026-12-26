@@ -1,9 +1,9 @@
 //! The table of a database: its columns, and what the framework does not know about it.
 //!
 //! Rows are in `folio__t_<number>`. All SQL here has only numbers in it, values are bound.
-use crate::{Folio, here::*, later::not_yet, tables::*};
-use folio_api::{Choice, ChoiceInfo, Column, ColumnInfo, ColumnKind, Database, Page, PageInfo, RowInfo, View, ViewInfo, ViewKind};
-use folio_core::{cell::{self, Is}, KEPT, limit, not_found, query::{self, At, table}};
+use crate::{Folio, calc, here::*, links, tables::*};
+use folio_api::{Attached, Choice, ChoiceInfo, Column, ColumnInfo, ColumnKind, Database, Page, PageInfo, RowInfo, View, ViewInfo, ViewKind};
+use folio_core::{cell::{self, Is}, KEPT, limit, not_found, query::{self, At, Links, table}};
 use std::collections::{BTreeMap, BTreeSet};
 use twodb_sdk::{ColumnValue, Kind, NewTable, Reading, Runtime, Value, prelude::*};
 
@@ -11,10 +11,7 @@ pub const COLUMNS: usize = 200;
 /// Also those that were deleted.
 const EVER: i64 = 1_000;
 pub const ROWS: i64 = 200_000;
-/// A row that everybody sees, not one in the trash or a template.
-///
-/// The `+` keeps SQLite from using the index of `trashed_at`, in which nearly all rows are the same.
-pub const SHOWN: &str = "+r.trashed_at IS NULL AND r.template = 0 AND r.copying = 0";
+pub use folio_core::own::SHOWN;
 
 /// Reading in a transaction and beside it.
 pub trait Reads {
@@ -65,6 +62,8 @@ pub struct Col {
     pub choices: Vec<ChoiceInfo>,
     pub deleted_at: Option<i64>,
     pub undo_until: Option<i64>,
+    /// Of a relation: at most one row in a cell of the other side.
+    pub other_one: bool,
 }
 impl Col {
     pub fn info(&self) -> ColumnInfo {
@@ -76,6 +75,7 @@ impl Col {
             place: self.place.clone(),
             choices: self.choices.clone(),
             undo_until: self.deleted_at.map(|d| d + KEPT).or(self.undo_until),
+            gives: None,
         }
     }
     pub fn is_title(&self) -> bool {
@@ -90,8 +90,23 @@ pub fn number_and_pairs(at: At) -> (Option<i64>, Option<i64>) {
     match at {
         At::Number(n) => (Some(n), None),
         At::Pairs(p) => (None, Some(p)),
-        At::Fixed(_) => (None, None),
+        At::Links(l) => (None, Some(l.pairs)),
+        At::Fixed(_) | At::Calc => (None, None),
     }
+}
+/// Where the values of a column are, and for relations whether the other side has at most one row in a cell.
+pub fn place_of(q: &impl Reads, database: Id<Database>, id: Id<Column>, kind: &ColumnKind, number: Option<i64>, pairs: Option<i64>) -> Result<(At, bool)> {
+    let ColumnKind::Relation { database: to, other, .. } = kind else { return Ok((query::at(kind, number, pairs)?, false)) };
+    let pairs = pairs.ok_or_else(|| Error::internal("a relation has no table"))?;
+    let mut l = Links { pairs, first: Links::is_first(id, *other), table: 0, title: 1, there: false };
+    // Only in the same space, also if something went wrong before.
+    let sql = "SELECT d.number, t.number, p.trashed_with IS NULL, (SELECT o.settings FROM folio__column o WHERE o.id = ?4) FROM folio__database d JOIN folio__page p ON p.id = d.page_id JOIN folio__column t ON t.id = ?2
+               WHERE d.id = ?1 AND d.number IS NOT NULL AND p.home_id = (SELECT p.home_id FROM folio__database d JOIN folio__page p ON p.id = d.page_id WHERE d.id = ?3)";
+    let Some(row) = q.read(sql, &[text(to), text(title_id(*to)), text(database), text(other)])?.pop() else { return Ok((At::Links(l), false)) };
+    let mut v = Values::of(row);
+    (l.table, l.title, l.there) = (v.next()?, v.next()?, v.next()?);
+    let other = v.next::<Option<String>>()?.map(|s| kind_of(&s)).transpose()?;
+    Ok((At::Links(l), matches!(other, Some(ColumnKind::Relation { one: true, .. }))))
 }
 
 /// A database with its columns.
@@ -129,8 +144,8 @@ impl Table {
         for row in q.read(sql, &[text(id)])? {
             let mut v = Values::of(row);
             let (id, name, sql_name, kind) = (v.next()?, v.next()?, v.next()?, kind_of(&v.next::<String>()?)?);
-            let at = query::at(&kind, v.next()?, v.next()?)?;
-            let c = Col { id, name, sql_name, kind, at, place: v.next()?, list: v.next()?, choices: choices.remove(&id).unwrap_or_default(), deleted_at: v.next()?, undo_until: v.next()? };
+            let (at, other_one) = place_of(q, t.id, id, &kind, v.next()?, v.next()?)?;
+            let c = Col { id, name, sql_name, kind, at, other_one, place: v.next()?, list: v.next()?, choices: choices.remove(&id).unwrap_or_default(), deleted_at: v.next()?, undo_until: v.next()? };
             if c.deleted_at.is_some() { t.deleted.push(c) } else { t.columns.push(c) }
         }
         t.columns.sort_by_key(|c| !c.is_title());
@@ -146,17 +161,46 @@ impl Table {
     pub fn title(&self) -> Result<&Col> {
         self.columns.first().filter(|c| c.is_title()).ok_or_else(|| Error::internal("a database has no title"))
     }
-    pub fn infos(&self) -> Vec<ColumnInfo> {
-        self.columns.iter().map(Col::info).collect()
+    /// Also what the calculated ones give.
+    pub fn infos(&self, q: &impl Reads, home: Id<HomeRow>) -> Result<Vec<ColumnInfo>> {
+        let all = calc::of(q, home, self)?;
+        Ok(self.columns.iter().map(|c| ColumnInfo { gives: all.get(&c.id).and_then(|c| c.gives).map(|g| g.name().into()), ..c.info() }).collect())
+    }
+    /// The databases that its relations lead to.
+    pub fn linked(&self) -> Vec<Id<Database>> {
+        self.columns.iter().filter_map(|c| links::side(&c.kind)).map(|s| s.0).collect()
+    }
+    /// The title of its page.
+    pub fn shown_name(&self, h: &Here) -> Result<String> {
+        Ok(h.tx.get::<PageRow>(&self.page)?.map(|p| p.title).filter(|t| !t.trim().is_empty()).unwrap_or("Untitled".into()))
+    }
+    /// Names in SQL that its columns have.
+    pub fn sql_names(&self) -> BTreeSet<String> {
+        self.columns.iter().chain(&self.deleted).map(|c| c.sql_name.clone()).collect()
+    }
+    pub fn is_calculated(&self) -> bool {
+        self.columns.iter().any(|c| c.at == At::Calc)
     }
     /// For the SQL that `folio-core` builds. `people` are the ids of all members, sorted by name.
-    pub fn query(&self, people: &str) -> Vec<query::Column> {
-        let order = |c: &Col| match c.kind {
+    pub fn query(&self, q: &impl Reads, home: Id<HomeRow>, people: &str) -> Result<Vec<query::Column>> {
+        let mut calcs = calc::of(q, home, self)?;
+        Ok(self.columns.iter().map(|c| {
+            let calc = calcs.remove(&c.id);
+            // Like a column that has such values.
+            let kind = calc.as_ref().and_then(|c| c.gives).map_or(c.kind.clone(), |g| g.like());
+            query::Column { id: c.id, kind, at: c.at, order: self.order(c, people), calc }
+        }).collect())
+    }
+    /// The same without the calculated ones.
+    fn stored(&self) -> Vec<query::Column> {
+        self.columns.iter().filter(|c| c.at != At::Calc).map(|c| query::Column { id: c.id, kind: c.kind.clone(), at: c.at, order: self.order(c, ""), calc: None }).collect()
+    }
+    fn order(&self, c: &Col, people: &str) -> String {
+        match c.kind {
             ColumnKind::Choice | ColumnKind::Choices => c.choices.iter().map(|c| c.id.to_string()).collect(),
             ColumnKind::People | ColumnKind::CreatedBy | ColumnKind::EditedBy => people.to_string(),
             _ => String::new(),
-        };
-        self.columns.iter().map(|c| query::Column { id: c.id, kind: c.kind.clone(), at: c.at, order: order(c) }).collect()
+        }
     }
 
     pub fn views(&self, q: &impl Reads) -> Result<Vec<ViewInfo>> {
@@ -172,15 +216,16 @@ impl Table {
         Values::of(q.read(&format!("SELECT count(*) FROM {} r WHERE {SHOWN}", self.name()), &[])?.remove(0)).next()
     }
 
-    /// Those that exist, in the order of `ids`, also from the trash.
+    /// Those that exist, in the order of `ids`, also from the trash. **Without calculated cells,** which can take long: see
+    /// [`calc::fill_in`].
     pub fn rows(&self, q: &impl Reads, ids: &[Id<Page>]) -> Result<Vec<RowNow>> {
         if ids.is_empty() {
             return Ok(vec![]);
         }
-        let columns = self.query("");
+        let columns = self.stored();
         let sql = format!(
             "SELECT r.id, r.place, r.template, r.copying, r.trashed_with, r.trashed_at, r.created_by, r.created_at, r.edited_by, r.edited_at, (SELECT p.icon FROM folio__page p WHERE p.id = r.id), (SELECT p.parent_id FROM folio__page p WHERE p.id = r.id),
-               EXISTS(SELECT 1 FROM folio__block b WHERE b.page_id = r.id){} FROM {} r WHERE r.id IN ({})",
+               EXISTS(SELECT 1 FROM folio__block b WHERE b.page_id = r.id), (SELECT u.file_id FROM folio__file_use u CROSS JOIN folio__block b ON b.id = u.user WHERE u.page_id = r.id AND b.kind = 'image' ORDER BY b.place, b.id LIMIT 1){} FROM {} r WHERE r.id IN ({})",
             query::cells_sql(&columns), self.name(), marks(1, ids.len())
         );
         let mut all = BTreeMap::new();
@@ -189,7 +234,7 @@ impl Table {
             let id = v.next()?;
             all.insert(id, RowNow {
                 id, place: v.next()?, template: v.next()?, copying: v.next()?, trashed_with: v.next()?, trashed_at: v.next()?, created_by: v.next()?, created_at: v.next()?,
-                edited_by: v.next()?, edited_at: v.next()?, icon: v.next()?, parent: v.next::<Option<_>>()?.or((!self.is_home).then_some(self.page)), text: v.next()?, cells: query::cells(&columns, v.rest())?.into_iter().collect(),
+                edited_by: v.next()?, edited_at: v.next()?, icon: v.next()?, parent: v.next::<Option<_>>()?.or((!self.is_home).then_some(self.page)), text: v.next()?, picture: v.next()?, cells: query::cells(&columns, v.rest())?.into_iter().collect(),
             });
         }
         Ok(ids.iter().filter_map(|i| all.remove(i)).collect())
@@ -206,22 +251,26 @@ impl Table {
         });
         all.collect()
     }
-    /// The names of files that are in these rows.
-    pub fn file_names<'a>(&self, q: &impl Reads, rows: impl IntoIterator<Item = &'a RowNow>) -> Result<BTreeMap<Id<Page>, String>> {
-        let columns: Vec<_> = self.columns.iter().filter(|c| matches!(c.kind, ColumnKind::Files)).map(|c| c.id).collect();
-        let mut ids = BTreeSet::new();
-        for r in rows {
-            for c in &columns {
-                if let Some(Is::Many(files)) = r.cells.get(c) {
-                    ids.extend(files.iter().cloned());
+    /// The names of files in these rows, and the titles of linked rows.
+    pub fn titles<'a>(&self, q: &impl Reads, rows: impl IntoIterator<Item = &'a RowNow> + Clone) -> Result<BTreeMap<Id<Page>, String>> {
+        let mut all = BTreeMap::new();
+        for c in &self.columns {
+            let sql = match c.at {
+                At::Pairs(_) if matches!(c.kind, ColumnKind::Files) => "SELECT id, name FROM folio__file WHERE id IN".to_string(),
+                At::Links(l) if l.there => format!("SELECT id, coalesce(c_{}, '') FROM {} WHERE id IN", l.title, table(l.table)),
+                _ => continue,
+            };
+            let mut ids = BTreeSet::new();
+            for r in rows.clone() {
+                if let Some(Is::Many(some)) = r.cells.get(&c.id) {
+                    ids.extend(some.iter());
                 }
             }
-        }
-        let (ids, mut all) = (ids.into_iter().collect::<Vec<_>>(), BTreeMap::new());
-        for some in ids.chunks(1_000) {
-            for row in q.read(&format!("SELECT id, name FROM folio__file WHERE id IN ({})", marks(1, some.len())), &some.iter().map(text).collect::<Vec<_>>())? {
-                let mut v = Values::of(row);
-                all.insert(v.next()?, v.next()?);
+            for some in ids.into_iter().collect::<Vec<_>>().chunks(1_000) {
+                for row in q.read(&format!("{sql} ({})", marks(1, some.len())), &some.iter().map(text).collect::<Vec<_>>())? {
+                    let mut v = Values::of(row);
+                    all.insert(v.next()?, v.next()?);
+                }
             }
         }
         Ok(all)
@@ -246,6 +295,8 @@ pub struct RowNow {
     pub icon: Option<String>,
     pub parent: Option<Id<Page>>,
     pub text: bool,
+    /// The first one in the text. Found over the files of the page, as these are few, and a text can have thousands of blocks.
+    pub picture: Option<Id<Attached>>,
     pub cells: Cells,
 }
 impl RowNow {
@@ -254,6 +305,7 @@ impl RowNow {
             id: self.id,
             cells: self.cells.iter().map(|(c, is)| (*c, is.cell())).collect(),
             text: self.text,
+            picture: self.picture,
             icon: self.icon.clone().unwrap_or_default(),
             place: self.place.clone(),
         }
@@ -285,7 +337,7 @@ pub fn title_id(database: Id<Database>) -> Id<Column> {
 
 //== Making tables
 /// The number of a new table. None is ever used twice.
-fn next_number(h: &Here) -> Result<i64> {
+pub fn next_number(h: &Here) -> Result<i64> {
     let id = Id::from_bytes([1; 16]);
     if h.tx.get::<NumberRow>(&id)?.is_none() {
         let last = h.tx.runtime().tables()?.pop().unwrap_or(0);
@@ -326,16 +378,14 @@ pub fn first_view(h: &Here, database: Id<Database>) -> Result<()> {
     let view = ViewInfo { id, name: "Table".into(), kind: ViewKind::Table, filter: None, sort: vec![], group: None, columns: vec![], place: "a0".into() };
     h.tx.insert(&ViewRow { id, database_id: database, settings: json(&view)? })
 }
-/// The settings of a new type, if it is one that is built.
+/// The settings of a new type.
 pub fn checked(kind: ColumnKind) -> Result<ColumnKind> {
-    let kind = cell::settings(kind)?;
-    match kind {
+    match cell::settings(kind)? {
         ColumnKind::Title => Err(folio_core::invalid("A database has exactly one title.")),
-        k if cell::is_built(&k) => Ok(k),
-        _ => Err(not_yet()),
+        kind => Ok(kind),
     }
 }
-/// Room for the values of a new column.
+/// Room for the values of a new column. Not for relations, see [`links::make`].
 pub fn make_place(h: &Here, database: Id<Database>, table: i64, kind: &ColumnKind) -> Result<At> {
     // Also counts those that need no number, so that there is a limit.
     let n = next_column(h, database)?;

@@ -33,7 +33,7 @@ export function useRowActions() {
         const own = !list?.list.o.asked.sort.length;
         // Without its own order, it goes behind all others.
         const place = !own || (at === "end" && !list?.more) ? between(rows.reduce<string | undefined>((a, r) => (a === undefined || compare(r.place, a) > 0 ? r.place : a), undefined)) : between(undefined, rows[0]?.place);
-        list?.list.insert({ id: row, place, cells, icon: "", text: false }, at === "end" ? rows.at(-1)?.id : undefined);
+        list?.list.insert({ id: row, place, cells, icon: "", text: false, picture: null }, at === "end" ? rows.at(-1)?.id : undefined);
         return { id: row, saved: table.add([draft({ id: row, place, cells, from: from ?? null })]) };
       },
       /** Several at the end, in this order, together with changes of others. */
@@ -41,7 +41,7 @@ export function useRowActions() {
         const last = (list?.rows ?? []).reduce<string | undefined>((a, r) => (a === undefined || compare(r.place, a) > 0 ? r.place : a), undefined);
         const places = spread(last, undefined, all.length);
         const made = all.map((cells, i) => draft({ id: newId<"Page">(), place: places[i]!, cells }));
-        made.reduce((after, r) => (list?.list.insert({ id: r.id, place: r.place, cells: r.cells, icon: "", text: false }, after), r.id as string), list?.rows.at(-1)?.id as string | undefined as string);
+        made.reduce((after, r) => (list?.list.insert({ id: r.id, place: r.place, cells: r.cells, icon: "", text: false, picture: null }, after), r.id as string), list?.rows.at(-1)?.id as string | undefined as string);
         return table.add(made, changes);
       },
       /** Puts it before another row, or at the end. */

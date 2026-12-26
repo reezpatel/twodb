@@ -1,5 +1,5 @@
 //! What happens by itself, in small steps, so that others who want to write do not wait long.
-use crate::{Contract, Cx, Folio, Tx, columns::unused_choices, here::{home_of, text_id}, live::Told, store::{all_pairs, remove_row}, table::{Values, text}, tables::*};
+use crate::{Contract, Cx, Folio, Tx, columns::unused_choices, here::{home_of, text_id}, links, live::Told, store::{all_pairs, remove_row}, table::{Values, text}, tables::*};
 use folio_api::{Attached, Database, News, Page};
 use folio_core::{DAY, KEPT, MINUTE, now, query::table};
 use std::{collections::BTreeSet, time::Instant};
@@ -42,6 +42,7 @@ async fn clean(cx: Cx) -> Result<()> {
     // It may take longer than a schedule can.
     cx.enqueue(clean_soon()).await?;
     steps(&cx, "old versions", old_versions).await?;
+    steps(&cx, "exports that are older than a day", |tx| crate::export::old(tx, SOME)).await?;
     for (database, number) in databases(&cx).await? {
         steps(&cx, "rows that are in the trash for 30 days", move |tx| old_rows(tx, database, number)).await?;
     }
@@ -93,22 +94,19 @@ fn old_columns(tx: &Tx) -> Result<bool> {
         tx.delete::<SpareRow>(&s.id)?;
         return Ok(true);
     }
+    // The rest only makes more of these.
     if let Some(o) = tx.first(OldColumnRow::query().filter(OldColumnRow::UNTIL.lt(now())))? {
         if let Some(c) = tx.get::<ColumnRow>(&o.column_id)? {
-            drop_values(c.database_id, o.number, o.pairs)?;
+            links::spare(tx, c.database_id, o.number, o.pairs)?;
         }
         tx.delete::<OldColumnRow>(&o.id)?;
         unused_choices(tx, o.column_id)?;
+        let kind = serde_json::from_value(o.settings.0).map_err(Error::internal)?;
+        links::tell_gone(tx, links::forget_other(tx, &kind, o.column_id)?)?;
         return Ok(true);
     }
     let Some(c) = tx.first(ColumnRow::query().filter(ColumnRow::DELETED_AT.lt(now() - KEPT)))? else { return Ok(false) };
-    if let Some(o) = tx.first(OldColumnRow::query().filter(OldColumnRow::COLUMN_ID.eq(c.id)))? {
-        drop_values(c.database_id, o.number, o.pairs)?;
-        tx.delete::<OldColumnRow>(&o.id)?;
-        return Ok(true);
-    }
-    drop_values(c.database_id, c.number, c.pairs)?;
-    tx.delete::<ColumnRow>(&c.id)?;
+    links::tell_gone(tx, links::forget(tx, c.id)?)?;
     Ok(true)
 }
 
@@ -245,6 +243,14 @@ fn take_apart(tx: &Tx, id: Id<Page>, keep_files: bool, room: &mut usize) -> Resu
     Ok(())
 }
 fn drop_tables(tx: &Tx, d: &DatabaseRow) -> Result<()> {
+    // Relations go from the other databases too. Their pairs become spare, and are dropped with the rest.
+    let columns = tx.runtime().query("SELECT DISTINCT c.id FROM folio__column c LEFT JOIN folio__old_column o ON o.column_id = c.id WHERE c.database_id = ?1 AND (instr(c.settings, 'Relation') OR instr(o.settings, 'Relation'))", &[text(d.id)])?;
+    let mut others = BTreeSet::new();
+    for c in columns.into_iter().flatten() {
+        others.extend(links::forget(tx, Id::from_value(c)?)?);
+    }
+    others.remove(&d.id);
+    links::tell_gone(tx, others)?;
     for n in all_pairs(tx, d.id)?.into_iter().chain(d.number) {
         tx.runtime().drop(n)?;
     }

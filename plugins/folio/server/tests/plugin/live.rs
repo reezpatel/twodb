@@ -3,12 +3,12 @@ use tokio::sync::mpsc;
 use twodb_kernel::{OutsideCall, SignedIn};
 
 /// An open window.
-struct Window {
+pub struct Window {
     from: mpsc::Receiver<Value>,
     task: tokio::task::JoinHandle<Result<()>>,
 }
 impl Window {
-    async fn open(t: &T, who: &str, space: &str) -> Window {
+    pub async fn open(t: &T, who: &str, space: &str) -> Window {
         t.k.as_user(who).in_space(space).call(Start {}).await.unwrap();
         let (k, w, space) = (t.k.kernel().clone(), t.k.workspace().id(), t.k.space(space).await);
         let (to, from) = mpsc::channel(1);
@@ -22,7 +22,7 @@ impl Window {
         tokio::time::timeout(Duration::from_secs(5), self.from.recv()).await.expect("some news").expect("it is open")
     }
     /// Whatever came until now.
-    async fn all(&mut self) -> Vec<Value> {
+    pub async fn all(&mut self) -> Vec<Value> {
         let mut all = vec![];
         while let Ok(Some(v)) = tokio::time::timeout(Duration::from_millis(150), self.from.recv()).await { all.push(v); }
         all
@@ -47,7 +47,7 @@ async fn only_what_is_in_this_space() {
         match step {
             0 => { t.page("q", Some(p)).await; }
             1 => t.asha().call(MovePage { id: p, parent: None, place: "a3".into(), agreed: 0 }).await.unwrap(),
-            2 => { t.asha().call(CopyPage { from: p, id: Id::new(), parent: None, place: "a4".into(), rows: false }).await.unwrap(); }
+            2 => { t.asha().call(CopyPage { from: p, id: Id::new(), parent: None, place: "a4".into(), rows: false, today: None }).await.unwrap(); }
             3 => t.asha().call(TrashPages { ids: vec![p] }).await.unwrap(),
             _ => t.asha().call(RestorePages { ids: vec![p] }).await.unwrap(),
         }

@@ -3,14 +3,18 @@ mod background;
 mod columns;
 mod copying;
 mod databases;
+mod export;
 mod files;
+mod formulas;
 mod lists;
 mod live;
 mod pages;
 mod random;
+mod relations;
 mod rows;
 mod spaces;
 mod speed;
+mod sql;
 mod trash;
 mod writing;
 
@@ -86,7 +90,7 @@ impl T {
         id
     }
     async fn get(&self, id: P) -> PageText {
-        self.asha().call(GetPage { id }).await.unwrap()
+        self.asha().call(GetPage { id, today: None }).await.unwrap()
     }
     async fn write(&self, page: P, changes: Vec<BlockChange>) -> Written {
         self.asha().call(WriteBlocks { page, groups: vec![changes] }).await.unwrap().remove(0)

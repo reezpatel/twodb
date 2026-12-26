@@ -12,7 +12,7 @@ export interface Methods {
   "folio.page.preview_move": { params: PreviewMove; result: MovePreview; error: never };
   /** `agreed`: how many values may be lost. */
   "folio.page.move": { params: MovePage; result: null; error: never };
-  /** A page with what is under it. Also makes a page from a template. `rows`: with the rows of its databases. */
+  /** A page with what is under it. Also makes a page from a template: then `{{today}}` and `{{me}}` in titles and text are replaced. `rows`: with the rows of its databases. */
   "folio.page.copy": { params: CopyPage; result: PageInfo; error: never };
   "folio.page.get": { params: GetPage; result: PageText; error: never };
   /** Each group is saved completely or not at all, so a block that was split is never saved by half. Groups do not wait for each other. */
@@ -43,7 +43,7 @@ export interface Methods {
   /** Refused with `folio.more_lost` if more would be lost than the user agreed to. */
   "folio.column.convert": { params: ConvertColumn; result: ColumnInfo; error: never };
   "folio.column.delete": { params: DeleteColumn; result: null; error: never };
-  /** Brings a deleted column back, or the old type with the old values. */
+  /** Brings a deleted column back, or the old type with the old values. Both sides of a relation come and go together. */
   "folio.column.undo": { params: UndoColumn; result: ColumnInfo; error: never };
   /** All choices of the column. One that is missing is taken out of the cells. */
   "folio.column.choices": { params: SaveChoices; result: ColumnInfo; error: never };
@@ -171,8 +171,11 @@ export type ChangePage = {
 };
 
 export type CheckFormula = {
+  /** If it is there already, to find circles */
+  column?: Id<"Column"> | null;
   database: Id<"Database">;
   text: string;
+  today: string;
 };
 
 export type ChoiceInfo = {
@@ -184,6 +187,8 @@ export type ChoiceInfo = {
 
 export type ColumnInfo = {
   choices: ChoiceInfo[];
+  /** Only of rollups and formulas: text, number, checkbox, day or time. So it has the filters, groups and totals of such a column. None if it has no result, then each of its cells is a `Problem` with the reason. */
+  gives: string | null;
   id: Id<"Column">;
   name: string;
   place: string;
@@ -223,7 +228,9 @@ export type ColumnPreview = {
   examples: string[];
   filled: number;
   lost: number;
-  /** Views, formulas and rollups that use it, by name. */
+  /** The other side of a relation, which goes too. */
+  other_side: (OtherSide | null);
+  /** Views, formulas and rollups that use it, by name. If one is in another database, that is behind it in brackets. */
   used_by: string[];
 };
 
@@ -238,13 +245,15 @@ export type ConvertColumn = {
   to: ColumnKind;
 };
 
-/** A page with what is under it. Also makes a page from a template. `rows`: with the rows of its databases. */
+/** A page with what is under it. Also makes a page from a template: then `{{today}}` and `{{me}}` in titles and text are replaced. `rows`: with the rows of its databases. */
 export type CopyPage = {
   from: Id<"Page">;
   id: Id<"Page">;
   parent?: Id<"Page"> | null;
   place: string;
   rows: boolean;
+  /** For `{{today}}`. Without it, the day in UTC */
+  today?: string | null;
 };
 
 /** Makes a page with a database that has the columns "Name" and those given here. Both have the same id. Only "All pages" has another one than its page. */
@@ -350,8 +359,11 @@ export type FinishFile = {
   id: Id<"Attached">;
 };
 
+/** Either `gives` with `examples`, or `problem` with `at`, the place in the text as JavaScript counts. */
 export type FormulaCheck = {
   at: number | null;
+  /** The results for the first three rows. None: empty */
+  examples: (Cell | null)[];
   /** text, number, checkbox, day, time */
   gives: string | null;
   problem: string | null;
@@ -376,6 +388,8 @@ export type GetExport = {
 
 export type GetPage = {
   id: Id<"Page">;
+  /** For `today()` in its properties. Without it, the day in UTC */
+  today?: string | null;
 };
 
 export type GetVersion = {
@@ -457,7 +471,7 @@ export type NewColumn = {
 
 export type NewRow = {
   cells: Record<string, Cell>;
-  /** The page of a row or template: its text and values are copied. */
+  /** The page of a row or template: its text and values are copied. If a template becomes a row, `{{today}}` and `{{me}}` in its title and text are replaced. */
   from?: Id<"Page"> | null;
   id: Id<"Page">;
   place: string;
@@ -496,6 +510,11 @@ export type OpenRow = {
 export type OpenedRow = {
   row: RowInfo;
   text: PageText;
+};
+
+export type OtherSide = {
+  column: string;
+  database: string;
 };
 
 export type Overview = {
@@ -580,6 +599,8 @@ export type RowInfo = {
   cells: Record<string, Cell>;
   icon: string;
   id: Id<"Page">;
+  /** The first picture in this text, for `folio.file.link`. A gallery without a column for its picture shows it. */
+  picture: Id<"Attached"> | null;
   place: string;
   /** The row is also a page. This says whether something is written on it. */
   text: boolean;
@@ -588,7 +609,7 @@ export type RowInfo = {
 export type RowPage = {
   next: string | null;
   rows: RowInfo[];
-  /** Titles of rows of other databases that are linked here. */
+  /** Titles of the rows that are linked here, and names of files. Those of rows in the trash are missing, as these are not linked now. */
   titles: Record<string, string>;
 };
 
@@ -693,7 +714,7 @@ export type Trashed = {
   until: number;
 };
 
-/** Brings a deleted column back, or the old type with the old values. */
+/** Brings a deleted column back, or the old type with the old values. Both sides of a relation come and go together. */
 export type UndoColumn = {
   agreed: number;
   id: Id<"Column">;

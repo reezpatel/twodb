@@ -1,6 +1,6 @@
 //! The only place that writes rows. What belongs together is in several tables: the row, pairs of several ids, uses of files, the page with
 //! the same id, and what the search finds.
-use crate::{here::*, table::*, tables::*};
+use crate::{here::*, links, table::*, tables::*};
 use folio_api::{Attached, Column, News, Page};
 use folio_core::{cell::Is, limit, not_found, query::{self, At}, write::Blocks};
 use std::collections::BTreeSet;
@@ -33,7 +33,8 @@ fn use_files(h: &Here, t: &Table, pairs: i64, all: &[(String, String)]) -> Resul
 /// Writes one value into each of these rows, which have none there yet.
 pub fn fill(h: &Here, t: &Table, at: At, files: bool, all: Vec<(Id<Page>, Is)>) -> Result<()> {
     match at {
-        At::Fixed(_) => {}
+        At::Fixed(_) | At::Calc => {}
+        At::Links(l) => links::fill(h, l, all)?,
         At::Number(n) => {
             for some in all.chunks(AT_ONCE / 2) {
                 let rows: Vec<_> = (0..some.len()).map(|i| format!("(?{}, ?{})", 2 * i + 1, 2 * i + 2)).collect();
@@ -111,7 +112,8 @@ pub fn change(h: &Here, t: &Table, r: &mut RowNow, cells: Vec<(Id<Column>, Optio
                     fill_later(h, t, id, c.at, r.id, is)?;
                 }
             }
-            At::Fixed(_) => return Err(Error::internal("the server fills in this column")),
+            At::Links(_) => links::put(h, c, r.id, r.cells.get(&id), is.as_ref())?,
+            At::Fixed(_) | At::Calc => return Err(Error::internal("the server fills in this column")),
         }
         match is {
             Some(is) => r.cells.insert(id, is),
@@ -147,6 +149,9 @@ pub fn put(h: &Here, t: &Table, r: &mut RowNow, place: String) -> Result<()> {
     Ok(())
 }
 pub fn set_template(h: &Here, t: &Table, id: Id<Page>, template: bool) -> Result<()> {
+    if !template {
+        links::not_a_template(h, t, id)?;
+    }
     h.tx.runtime().execute(&format!("UPDATE {} SET template = ?2 WHERE id = ?1", t.name()), &[text(id), template.to_value()]).map(drop)
 }
 /// What is written on its page counts as a change of the row.
@@ -158,18 +163,23 @@ pub fn remove(h: &Here, t: &Table, id: Id<Page>) -> Result<()> {
     remove_row(h.tx, t.id, t.page, t.number, id)
 }
 pub fn remove_row(tx: &crate::Tx, database: Id<folio_api::Database>, page: Id<Page>, number: i64, id: Id<Page>) -> Result<()> {
+    for (p, side) in links::all_links(tx, database)? {
+        tx.runtime().execute(&format!("DELETE FROM {} WHERE {side} = ?1", query::table(p)), &[text(id)])?;
+    }
     for p in all_pairs(tx, database)? {
         tx.runtime().execute(&format!("DELETE FROM {} WHERE row = ?1", query::table(p)), &[text(id)])?;
         tx.runtime().execute("DELETE FROM folio__file_use WHERE page_id = ?1 AND user = ?2", &[text(page), Value::Text(user_of(p, id))])?;
     }
     tx.runtime().execute(&format!("DELETE FROM {} WHERE id = ?1", query::table(number)), &[text(id)]).map(drop)
 }
-/// The numbers of all tables with pairs, also those of what can be undone, and of what the next night removes.
+/// The numbers of all tables with pairs but those of relations, also those of what can be undone, and of what the next night removes.
 pub fn all_pairs(tx: &crate::Tx, database: Id<folio_api::Database>) -> Result<BTreeSet<i64>> {
+    let links: BTreeSet<_> = links::all_links(tx, database)?.into_iter().map(|l| l.0).collect();
     let sql = "SELECT pairs FROM folio__column WHERE database_id = ?1 AND pairs IS NOT NULL
                UNION SELECT o.pairs FROM folio__old_column o JOIN folio__column c ON c.id = o.column_id WHERE c.database_id = ?1 AND o.pairs IS NOT NULL
                UNION SELECT pairs FROM folio__spare WHERE database_id = ?1 AND pairs IS NOT NULL";
-    tx.runtime().query(sql, &[text(database)])?.into_iter().flatten().map(i64::from_value).collect()
+    let all = tx.runtime().query(sql, &[text(database)])?.into_iter().flatten().map(i64::from_value).collect::<Result<BTreeSet<_>>>()?;
+    Ok(all.difference(&links).copied().collect())
 }
 
 /// Writes what the search finds of a row: its title and texts, and what is on its page. `on`: if the caller has that already.
@@ -216,9 +226,10 @@ pub fn tell(h: &Here, t: &Table, ids: Vec<Id<Page>>) -> Result<()> {
 /// completely.
 pub fn carried(from: &Table, to: &Table, cells: &Cells) -> (Cells, Vec<String>) {
     let (mut all, mut lost, mut taken) = (Cells::new(), vec![], BTreeSet::new());
+    let leads_to = |c: &Col| links::side(&c.kind).map(|s| s.0);
     for c in &from.columns {
         let Some(is) = cells.get(&c.id).filter(|_| !matches!(c.at, At::Fixed(_))) else { continue };
-        let there = to.columns.iter().find(|o| (o.is_title() && c.is_title() || o.name == c.name && folio_core::cell::same_type(&o.kind, &c.kind)) && !taken.contains(&o.id));
+        let there = to.columns.iter().find(|o| (o.is_title() && c.is_title() || o.name == c.name && folio_core::cell::same_type(&o.kind, &c.kind) && leads_to(o) == leads_to(c)) && !taken.contains(&o.id));
         let Some(there) = there else {
             lost.push(c.name.clone());
             continue;
@@ -254,6 +265,9 @@ pub fn known(h: &Here, c: &Col, is: &Is, had: Option<&Is>) -> Result<()> {
         Is::Text(id) if c.has_choices() => vec![id],
         _ => return Ok(()),
     };
+    if let At::Links(l) = c.at {
+        return if links::known(h, l, &ids)? { Ok(()) } else { Err(not_found()) };
+    }
     for id in ids {
         let there = match c.kind {
             K::Choice | K::Choices => c.choices.iter().any(|x| x.id.to_string() == *id),

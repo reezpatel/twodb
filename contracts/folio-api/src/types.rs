@@ -58,6 +58,9 @@ pub struct ColumnInfo {
     pub choices: Vec<ChoiceInfo>,
     /// Until when the last change of type can be undone.
     pub undo_until: Option<i64>,
+    /// Only of rollups and formulas: text, number, checkbox, day or time. So it has the filters, groups and totals of such a column. None
+    /// if it has no result, then each of its cells is a `Problem` with the reason.
+    pub gives: Option<String>,
 }
 #[data]
 pub enum ColumnKind {
@@ -74,11 +77,12 @@ pub enum ColumnKind {
     People,
     Link,
     Files,
-    /// `other` is the column in the other database that shows the same links.
+    /// `other` is the column in the other database that shows the same links. For a new relation it is a new id, and that column is made too.
+    /// Only `one` can be changed later.
     Relation { database: Id<Database>, other: Id<Column>, /** At most one row in a cell of this column. */ one: bool },
     /// count, filled, empty, unique, sum, average, smallest, largest, percent_checked, all (every value, as text)
     Rollup { relation: Id<Column>, column: Id<Column>, how: String },
-    /// Columns are written as `{id}`, so renaming one changes nothing.
+    /// Columns are written as `{id}`, so renaming one changes nothing. See the README for the language.
     Formula { text: String },
     CreatedAt,
     CreatedBy,
@@ -140,6 +144,8 @@ pub struct RowInfo {
     pub cells: BTreeMap<Id<Column>, Cell>,
     /// The row is also a page. This says whether something is written on it.
     pub text: bool,
+    /// The first picture in this text, for `folio.file.link`. A gallery without a column for its picture shows it.
+    pub picture: Option<Id<Attached>>,
     pub icon: String,
     pub place: String,
 }

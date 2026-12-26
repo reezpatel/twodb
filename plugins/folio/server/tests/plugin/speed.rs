@@ -44,7 +44,7 @@ async fn twenty_thousand_pages() {
     let some: Vec<P> = (0..25).map(|n| format!("{:026}", 1000 + n).parse().unwrap()).collect();
     let mut version = 1;
     time!("start", |_| Start {});
-    time!("get, 5,000 blocks", |_| GetPage { id: long });
+    time!("get, 5,000 blocks", |_| GetPage { id: long, today: None });
     time!("write one of them", |n: usize| { version += 1; WriteBlocks { page: long, groups: vec![vec![edit(blocks[7].id, if n == 0 { 1 } else { version - 1 }, &n.to_string())]] } });
     assert_eq!(shown(&t.get(long).await)[7], (version - 2).to_string(), "it was written each time");
     time!("versions", |_| ListVersions { page: long });
@@ -66,7 +66,7 @@ async fn twenty_thousand_pages() {
     t.asha().call(RestorePages { ids: vec![top] }).await.unwrap();
     eprintln!("{:>28} {:6.1} ms", "restore 20,000", began.elapsed().as_secs_f64() * 1000.0);
     let began = Instant::now();
-    t.asha().call(CopyPage { from: top, id: Id::new(), parent: None, place: "a0".into(), rows: false }).await.unwrap();
+    t.asha().call(CopyPage { from: top, id: Id::new(), parent: None, place: "a0".into(), rows: false, today: None }).await.unwrap();
     eprintln!("{:>28} {:6.1} ms", "begin to copy 20,000", began.elapsed().as_secs_f64() * 1000.0);
     assert!(slow.is_empty(), "{slow:?}");
 }
@@ -150,5 +150,104 @@ async fn a_hundred_thousand_rows() {
     once!("number to text", ConvertColumn { id: c[0], to: ColumnKind::Text, agreed: 0 });
     once!("undo that", UndoColumn { id: c[0], agreed: 0 });
     once!("delete a column", DeleteColumn { id: c[1], agreed: 100_000 });
+    assert!(slow.is_empty(), "{slow:?}");
+}
+
+/// 100,000 tasks with as many links to 5,000 projects, and calculated columns on both sides.
+#[tokio::test]
+async fn a_hundred_thousand_links() {
+    use crate::{databases::*, formulas::{formula, rollup}, lists::{TODAY, request}, relations::{many, other, relation}};
+    let t = T::start().await;
+    let (projects, _) = t.database("Projects", &[]).await;
+    let (tasks, c) = t.database("Tasks", &[number(), ColumnKind::Day]).await;
+    let kind = relation(projects, false);
+    let project = t.add_column(tasks, "Project", kind.clone()).await;
+    let of = other(&kind);
+    let value = async |sql: String| t.rows(&sql).await.remove(0);
+    let table = async |d: D| value(format!("SELECT number || '' FROM folio__database WHERE id = '{d}'")).await;
+    let place = async |c: C| value(format!("SELECT coalesce(number, pairs) || '' FROM folio__column WHERE id = '{c}'")).await;
+    let (tt, pt, pairs) = (table(tasks).await, table(projects).await, place(project).await);
+    let (title, ptitle) = (t.title_of(tasks).await, t.title_of(projects).await);
+    let (home, asha) = (value("SELECT home_id FROM folio__page LIMIT 1".into()).await, user("asha"));
+    let (row, to) = if project < of { ("row", "other") } else { ("other", "row") };
+    t.sql(&format!(
+        "WITH n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100000)
+         INSERT INTO folio__t_{tt}(id, place, created_at, created_by, edited_at, edited_by, c_{}, c_{}, c_{}) SELECT printf('%026d', i), printf('d%05d', i), i, '{asha}', i, '{asha}', 'Task ' || i, (i * 7919 % 100003) / 8.0, date('2020-01-01', '+' || (i % 2500) || ' days') FROM n;
+         INSERT INTO folio__t_{pt}(id, place, created_at, created_by, edited_at, edited_by, c_{}) SELECT printf('%026d', 900000 + i), printf('d%05d', i), i, '{asha}', i, '{asha}', 'Project ' || i FROM (SELECT rowid AS i FROM folio__t_{tt} WHERE rowid <= 5000);
+         INSERT INTO folio__t_{pairs}({row}, {to}) SELECT id, printf('%026d', 900001 + rowid % 5000) FROM folio__t_{tt};
+         INSERT INTO folio__text(id, database_id, home_id, title, edited_at, hidden) SELECT id, '{tasks}', '{home}', id, 1, 0 FROM folio__t_{tt} UNION ALL SELECT id, '{projects}', '{home}', id, 1, 0 FROM folio__t_{pt};
+         INSERT INTO folio__words(id, text) SELECT id, title FROM folio__text WHERE id NOT IN (SELECT id FROM folio__words)",
+        place(title).await, place(c[0]).await, place(c[1]).await, place(ptitle).await,
+    )).await;
+    let sum = t.add_column(projects, "Sum", rollup(of, c[0], "sum")).await;
+    let all = t.add_column(projects, "All", rollup(of, title, "all")).await;
+    let shown = t.add_column(projects, "Shown", formula(format!("concat({{{sum}}}, \" €\")"))).await;
+    let twice = t.add_column(tasks, "Twice", formula(format!("if({{{}}} < today(), {{{}}} * 2, 0)", c[1], c[0]))).await;
+    let share = t.add_column(tasks, "Share", rollup(project, sum, "sum")).await;
+    let limit = Duration::from_millis(if std::env::var_os("CI").is_some() { 1_500 } else { 500 });
+    let mut slow = vec![];
+    macro_rules! time {
+        ($name:literal, $limit:expr, $call:expr) => {{
+            let mut best = Duration::MAX;
+            for n in 0..25usize {
+                if n >= 3 && best <= $limit || n >= 5 && best > $limit * 3 { break; }
+                let request = $call(n);
+                let began = Instant::now();
+                t.asha().call(request).await.unwrap_or_else(|e| panic!("{}: {e} {:?}", $name, e.detail));
+                best = best.min(began.elapsed());
+            }
+            eprintln!("{:>40} {:6.1} ms", $name, best.as_secs_f64() * 1000.0);
+            if best > $limit { slow.push(($name, best)) }
+        }};
+    }
+    let sort = |column| vec![Sort { column, down: true }];
+    let row = |n: usize| -> P { format!("{:026}", 1000 + n).parse().unwrap() };
+    let project_row = |n: usize| -> P { format!("{:026}", 900_001 + (1000 + n) % 5000).parse().unwrap() };
+    time!("100 projects with rollups", limit, |_| ListRows { count: 100, ..request(projects) });
+    time!("100 tasks with a rollup of a rollup", limit, |_| ListRows { count: 100, ..request(tasks) });
+    time!("projects sorted by a sum", limit, |_| ListRows { sort: sort(sum), count: 100, ..request(projects) });
+    time!("projects sorted by a formula of it", limit, |_| ListRows { sort: sort(shown), count: 100, ..request(projects) });
+    time!("projects sorted by all titles", limit * 2, |_| ListRows { sort: sort(all), count: 100, ..request(projects) });
+    time!("tasks sorted by a formula", limit * 2, |_| ListRows { sort: sort(twice), count: 100, ..request(tasks) });
+    time!("tasks sorted by their projects", limit * 4, |_| ListRows { sort: sort(project), count: 100, ..request(tasks) });
+    time!("tasks of a project", limit, |n| ListRows { filter: Some(Filter::One { column: project, how: "contains".into(), value: Some(FilterValue::Fixed(many(&[project_row(n)]))) }), ..request(tasks) });
+    time!("tasks without a project", limit, |_| ListRows { filter: Some(Filter::One { column: project, how: "empty".into(), value: None }), ..request(tasks) });
+    time!("sum of the sums", limit, |_| GroupRows { database: projects, filter: None, group: None, totals: vec![ShownColumn { column: sum, width: 0, total: Some("sum".into()) }], today: TODAY.into() });
+    let sql = |sql: &str| RunSql { sql: sql.into(), today: TODAY.into() };
+    time!("own SQL: one number", limit, |_| sql("SELECT sum(c_2) FROM (SELECT column_0 AS c_2 FROM tasks)"));
+    time!("own SQL: the example of the plan", limit * 2, |_| sql("SELECT p.name, sum(t.column_0) AS total FROM tasks t JOIN tasks_project l ON l.row = t.id JOIN projects p ON p.id = l.other WHERE t.column_1 < :today GROUP BY p.name ORDER BY total DESC LIMIT 20"));
+    time!("own SQL: rollups of all projects", limit * 2, |_| sql("SELECT avg(sum), max(shown) FROM projects"));
+    time!("own SQL: everything of 1,000 tasks", limit * 2, |_| sql("SELECT * FROM tasks LIMIT 1000"));
+    let began = Instant::now();
+    let export = Id::new();
+    t.asha().call(StartExport { id: export, page: Id::from_bytes(tasks.to_bytes()), below: true, view: None, today: TODAY.into() }).await.unwrap();
+    let page = t.page("x", None).await;
+    let mut held = Duration::ZERO;
+    {
+        let mut work = Box::pin(t.k.run_jobs());
+        // Others write meanwhile.
+        while tokio::time::timeout(Duration::from_millis(50), &mut work).await.is_err() {
+            let began = Instant::now();
+            t.say(page, "meanwhile").await;
+            held = held.max(began.elapsed());
+        }
+    }
+    let ExportState::Ready { link, .. } = t.asha().call(GetExport { id: export }).await.unwrap() else { panic!("not ready") };
+    let size = t.k.files().download(&link).len();
+    eprintln!("{:>40} {:6.1} ms, {size} bytes; the longest write meanwhile took {:.1} ms", "export of 100,000 tasks", began.elapsed().as_secs_f64() * 1000.0, held.as_secs_f64() * 1000.0);
+    if began.elapsed() > limit * 120 { slow.push(("export", began.elapsed())) }
+    if held > limit * 4 { slow.push(("a write during the export", held)) }
+    time!("change a price", limit, |n| SaveRows { database: tasks, add: vec![], edit: vec![edit_cell(row(n), c[1], Some(text(&match folio_core::day::When::Day(folio_core::day::parse("2020-01-01").unwrap()).plus((1000 + n) as f64, "day").unwrap() { folio_core::day::When::Day(d) => folio_core::day::show(d), _ => panic!() })), None)], today: TODAY.into() });
+    time!("link a task", limit, |n| SaveRows { database: tasks, add: vec![], edit: vec![edit_cell(row(n), project, Some(many(&[project_row(n)])), Some(many(&[project_row(n), project_row(n + 7)])))], today: TODAY.into() });
+    time!("trash a project", limit, |n| TrashRows { database: projects, ids: vec![project_row(200 + n)] });
+    time!("what goes with the relation", limit * 8, |_| PreviewColumn { id: project, step: ColumnStep::Delete });
+    // Each task has 20 others over its project, and each of those again. That is too much, and says so instead of holding up others.
+    t.link(projects, project_row(0), of, &(0..5000).map(|n| row(50_000 + n)).collect::<Vec<_>>()).await;
+    let filter = Some(Filter::One { column: share, how: "more".into(), value: Some(FilterValue::Fixed(Cell::Number(1.0))) });
+    let began = Instant::now();
+    let r = t.asha().call(ListRows { filter, sort: sort(share), ..request(tasks) }).await;
+    eprintln!("{:>40} {:6.1} ms, {}", "tasks sorted by a rollup of a rollup", began.elapsed().as_secs_f64() * 1000.0, r.as_ref().err().map_or("done".into(), |e| e.code.clone()));
+    if let Err(e) = r { assert_eq!(e.code, "folio.slow", "{:?}", e.detail); }
+    assert!(began.elapsed() < Duration::from_secs(15), "{:?}", began.elapsed());
     assert!(slow.is_empty(), "{slow:?}");
 }

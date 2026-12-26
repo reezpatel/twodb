@@ -2,7 +2,7 @@
 use crate::invalid;
 use chrono::{DateTime, Datelike, Days, Months, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, TimeZone, Utc};
 use chrono_tz::Tz;
-use twodb_contract::prelude::*;
+use twodb_contract::{Value, prelude::*};
 
 pub const PERIODS: [&str; 4] = ["day", "week", "month", "year"];
 
@@ -124,6 +124,148 @@ pub fn parse_time(text: &str) -> Option<i64> {
     is_time(ms).then_some(ms)
 }
 
+//== For formulas
+/// A day, or a moment with the zone in which its day is looked for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum When {
+    Day(NaiveDate),
+    Time(i64, Tz),
+}
+/// For `dateadd` and `datebetween`, also with an `s` at the end. A day has no hours.
+pub const UNITS: [&str; 6] = ["year", "month", "week", "day", "hour", "minute"];
+
+impl When {
+    /// A day is a text in SQL, and a time a whole number. None if it is empty.
+    pub fn of(v: &Value, zone: &str) -> Result<Option<When>> {
+        match v {
+            Value::Null => Ok(None),
+            Value::Text(t) => Ok(parse(t).map(When::Day)),
+            Value::Integer(ms) => Ok(Some(When::Time(*ms, zone.parse().map_err(Error::internal)?)).filter(|_| is_time(*ms))),
+            _ => Err(Error::internal(format!("{v:?} is no day"))),
+        }
+    }
+    pub fn value(self) -> Value {
+        match self {
+            When::Day(d) => Value::Text(show(d)),
+            When::Time(ms, _) => Value::Integer(ms),
+        }
+    }
+    pub fn day(self) -> NaiveDate {
+        match self {
+            When::Day(d) => d,
+            When::Time(ms, zone) => of(ms, zone).unwrap_or(first()),
+        }
+    }
+    /// What a clock there shows. A day begins at midnight.
+    fn clock(self) -> NaiveDateTime {
+        match self {
+            When::Day(d) => d.and_time(NaiveTime::MIN),
+            When::Time(ms, zone) => DateTime::<Utc>::from_timestamp_millis(ms).unwrap_or_default().with_timezone(&zone).naive_local(),
+        }
+    }
+    /// So many whole units later. The end of a month stays in the month: 31 January and a month is 28 February. A day later the clock
+    /// shows the same, also if the day had 23 hours. None if this is before year 1 or after year 9999.
+    pub fn plus(self, n: f64, unit: &str) -> Option<When> {
+        let n = n.trunc();
+        // Far more than fits, and still exact.
+        if !(-1e12..=1e12).contains(&n) {
+            return None;
+        }
+        let n = n as i64;
+        if let (When::Time(ms, zone), "hour" | "minute") = (self, unit) {
+            let ms = ms.checked_add(n.checked_mul(if unit == "hour" { 60 * crate::MINUTE } else { crate::MINUTE })?)?;
+            return is_time(ms).then_some(When::Time(ms, zone));
+        }
+        let day = self.clock().date();
+        let months = |n: i64| {
+            let by = Months::new(u32::try_from(n.unsigned_abs()).ok()?);
+            if n < 0 { day.checked_sub_months(by) } else { day.checked_add_months(by) }
+        };
+        let new = match unit {
+            "year" => months(n.checked_mul(12)?)?,
+            "month" => months(n)?,
+            "week" => day.checked_add_signed(TimeDelta::try_days(n.checked_mul(7)?)?)?,
+            "day" => day.checked_add_signed(TimeDelta::try_days(n)?)?,
+            _ => return None,
+        };
+        if !(first()..=last()).contains(&new) {
+            return None;
+        }
+        let When::Time(ms, zone) = self else { return Some(When::Day(new)) };
+        if new == day {
+            return Some(self);
+        }
+        // Where the clock jumps over this time, it is as much later as it jumped.
+        let wanted = new.and_time(self.clock().time());
+        let new = match zone.from_local_datetime(&wanted) {
+            chrono::LocalResult::Single(t) | chrono::LocalResult::Ambiguous(t, _) => t.timestamp_millis(),
+            chrono::LocalResult::None => {
+                let before = zone.from_local_datetime(&(wanted - TimeDelta::days(1))).earliest().map_or(ms, |t| t.timestamp_millis());
+                before + crate::DAY
+            }
+        };
+        is_time(new).then_some(When::Time(new, zone))
+    }
+    /// Whole units from `from` to this, negative if it is earlier. If one of them is a day, a time counts as its day, except for hours and
+    /// minutes. So nothing is ever half: from 31 January to 28 February it is a month.
+    pub fn since(self, from: When, unit: &str) -> f64 {
+        if let "hour" | "minute" = unit {
+            let zone = |w: When| if let When::Time(_, z) = w { Some(z) } else { None };
+            let z = zone(self).or(zone(from)).unwrap_or(Tz::UTC);
+            let ms = |w: When| match w { When::Day(d) => start(d, z), When::Time(ms, _) => ms };
+            return ((ms(self) - ms(from)) / if unit == "hour" { 60 * crate::MINUTE } else { crate::MINUTE }) as f64;
+        }
+        let days = matches!(self, When::Day(_)) || matches!(from, When::Day(_));
+        let clock = |w: When| if days { w.day().and_time(NaiveTime::MIN) } else { w.clock() };
+        let (a, b) = (clock(from), clock(self));
+        let (a, b, sign) = if a <= b { (a, b, 1.0) } else { (b, a, -1.0) };
+        let whole = match unit {
+            "week" => (b - a).num_days() / 7,
+            "day" => (b - a).num_days(),
+            _ => {
+                let all = (i64::from(b.year()) - i64::from(a.year())) * 12 + i64::from(b.month()) - i64::from(a.month());
+                let there = u32::try_from(all).ok().and_then(|m| a.checked_add_months(Months::new(m)));
+                let all = all - i64::from(there.is_none_or(|t| t > b));
+                if unit == "year" { all / 12 } else { all }
+            }
+        };
+        // Not -0.
+        whole as f64 * sign + 0.0
+    }
+    /// A number that belongs to its day. Monday is 1.
+    pub fn part(self, part: &str) -> f64 {
+        let d = self.day();
+        match part {
+            "year" => f64::from(d.year()),
+            "month" => f64::from(d.month()),
+            "weekday" => f64::from(d.weekday().number_from_monday()),
+            _ => f64::from(d.day()),
+        }
+    }
+    /// `YYYY`, `YY`, `MMMM` (December), `MMM` (Dec), `MM`, `M`, `DD`, `D`, `dddd` (Thursday), `ddd` (Thu), `HH`, `H`, `mm`, `ss`. Everything
+    /// else stays, and so does what is in `[` and `]`.
+    pub fn format(self, pattern: &str) -> String {
+        const PARTS: [(&str, &str); 14] = [
+            ("YYYY", "%Y"), ("YY", "%y"), ("MMMM", "%B"), ("MMM", "%b"), ("MM", "%m"), ("M", "%-m"), ("DD", "%d"), ("D", "%-d"), ("dddd", "%A"), ("ddd", "%a"), ("HH", "%H"), ("H", "%-H"),
+            ("mm", "%M"), ("ss", "%S"),
+        ];
+        let (t, mut out, mut rest) = (self.clock(), String::new(), pattern);
+        while let Some(c) = rest.chars().next() {
+            if let Some((inside, after)) = rest.strip_prefix('[').and_then(|r| r.split_once(']')) {
+                out.push_str(inside);
+                rest = after;
+            } else if let Some((name, format)) = PARTS.iter().find(|p| rest.starts_with(p.0)) {
+                out.push_str(&t.format(format).to_string());
+                rest = &rest[name.len()..];
+            } else {
+                out.push(c);
+                rest = &rest[c.len_utf8()..];
+            }
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -173,5 +315,49 @@ mod tests {
             assert_eq!(utc(bad), None, "{bad}");
         }
     }
-}
 
+    #[test]
+    fn adding() {
+        let zone: Tz = "Europe/Berlin".parse().unwrap();
+        let d = |t: &str| When::Day(parse(t).unwrap());
+        for (from, n, unit, wanted) in [
+            ("2026-01-31", 1.0, "month", Some("2026-02-28")), ("2024-01-31", 1.0, "month", Some("2024-02-29")), ("2026-03-31", -1.0, "month", Some("2026-02-28")), ("2024-02-29", 1.0, "year", Some("2025-02-28")),
+            ("2026-12-31", 1.0, "day", Some("2027-01-01")), ("2026-12-31", 2.9, "week", Some("2027-01-14")), ("2026-01-01", -1.0, "day", Some("2025-12-31")), ("9999-12-31", 1.0, "day", None),
+            ("0001-01-01", -1.0, "month", None), ("2026-01-01", 1e300, "day", None), ("2026-01-01", -1e11, "year", None), ("2026-01-01", 1.0, "hour", None), ("2026-01-01", f64::NAN, "day", None),
+        ] {
+            assert_eq!(d(from).plus(n, unit), wanted.map(d), "{from} {n} {unit}");
+        }
+        let t = |t: &str| When::Time(parse_time(t).unwrap(), zone);
+        // The clocks go forward on 29 March at 2 and back on 25 October at 3.
+        assert_eq!(t("2026-03-28 11:00").plus(1.0, "day"), Some(t("2026-03-29 10:00")));
+        assert_eq!(t("2026-03-28 11:00").plus(24.0, "hour"), Some(t("2026-03-29 11:00")));
+        assert_eq!(t("2026-03-28 01:30").plus(1.0, "day"), Some(t("2026-03-29 01:30")), "02:30 does not exist, so it is 03:30");
+        assert_eq!(t("2026-10-24 22:30").plus(1.0, "day"), Some(t("2026-10-25 23:30")));
+        assert_eq!(t("2026-12-31 23:30").plus(0.0, "month"), Some(t("2026-12-31 23:30")));
+    }
+
+    #[test]
+    fn between() {
+        let zone: Tz = "Asia/Kolkata".parse().unwrap();
+        let d = |t: &str| if t.len() == 10 { When::Day(parse(t).unwrap()) } else { When::Time(parse_time(t).unwrap(), zone) };
+        for (a, b, unit, wanted) in [
+            ("2026-12-31", "2027-01-01", "day", 1.0), ("2026-12-31", "2027-01-01", "month", 0.0), ("2026-12-31", "2027-01-31", "month", 1.0), ("2026-01-31", "2026-02-28", "month", 1.0), ("2026-01-31", "2026-02-27", "month", 0.0),
+            ("2024-02-29", "2025-02-28", "year", 1.0), ("2024-02-29", "2025-02-27", "year", 0.0), ("2026-01-01", "2026-01-15", "week", 2.0), ("0001-01-01", "9999-12-31", "year", 9998.0),
+            ("2026-01-01", "2026-01-02", "hour", 24.0), ("2026-01-01 10:00", "2026-01-02 09:59", "day", 0.0), ("2026-01-01 10:00", "2026-01-02 09:59", "minute", 1439.0),
+            // In Kolkata it is the next day already.
+            ("2026-12-31", "2026-12-31 19:00", "day", 1.0), ("2027-01-01", "2026-12-31 19:30", "hour", 1.0),
+        ] {
+            assert_eq!(d(b).since(d(a), unit), wanted, "{a} {b} {unit}");
+            assert_eq!(d(a).since(d(b), unit), -wanted, "{b} {a} {unit}");
+        }
+    }
+
+    #[test]
+    fn formats() {
+        let t = When::Time(parse_time("2026-12-31 19:05:09").unwrap(), "Asia/Kolkata".parse().unwrap());
+        assert_eq!(t.format("YYYY-MM-DD HH:mm:ss"), "2027-01-01 00:35:09");
+        assert_eq!(t.format("dddd, D MMMM YY [at] H % é ["), "Friday, 1 January 27 at 0 % é [");
+        assert_eq!(["year", "month", "day", "weekday"].map(|p| t.part(p)), [2027.0, 1.0, 1.0, 5.0]);
+        assert_eq!(When::Day(parse("0007-03-01").unwrap()).format("YYYY M ddd MMM"), "0007 3 Thu Mar");
+    }
+}

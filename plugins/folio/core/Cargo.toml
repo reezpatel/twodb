@@ -14,3 +14,10 @@ serde_json.workspace = true
 twodb-contract.workspace = true
 twodb-order.workspace = true
 unicode-normalization = "0.1"
+
+[dev-dependencies]
+csv = "1"
+pulldown-cmark = { version = "0.13", default-features = false }
+rusqlite.workspace = true
+serde_yaml = "0.9"
+zip = { version = "4", default-features = false, features = ["deflate"] }

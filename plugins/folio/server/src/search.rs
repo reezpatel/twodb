@@ -24,13 +24,13 @@ async fn search(cx: Cx, r: Search) -> Result<Vec<Found>> {
     let (space, typed) = (space(&cx)?, still_typing(&r.typed));
     let count = r.count.clamp(1, MOST);
     // This looks at each title, so nobody has to wait for it.
-    let sql = format!("SELECT id FROM folio__text WHERE home_id = ?1 AND hidden = 0 AND +database_id IN ({OPEN}) AND folio_in_title(title, ?2) ORDER BY edited_at DESC, id LIMIT ?3");
+    let sql = format!("SELECT id FROM folio__text WHERE home_id = ?1 AND hidden = 0 AND +database_id IN ({OPEN}) AND folio_in_title(title, ?2) ORDER BY edited_at DESC, id DESC LIMIT ?3");
     let values = [Value::Text(home_of(space).to_string()), Value::Text(typed.clone()), Value::Integer(count.into())];
     let titles = cx.read(move |r| r.query(&sql, &values)).await?;
     run(&cx, move |h| {
         let titles = titles.into_iter().flatten().map(Id::from_value).collect::<Result<Vec<Id<TextRow>>>>()?;
         let open = h.tx.runtime().query(OPEN, &[h.home.to_value()])?.into_iter().flatten().map(Id::from_value).collect::<Result<BTreeSet<Id<Database>>>>()?;
-        let here = || TextRow::query().filter(TextRow::HOME_ID.eq(h.home)).filter(TextRow::HIDDEN.eq(false)).order(TextRow::EDITED_AT.desc());
+        let here = || TextRow::query().filter(TextRow::HOME_ID.eq(h.home)).filter(TextRow::HIDDEN.eq(false)).order(TextRow::EDITED_AT.desc()).order(TextRow::ID.desc());
         // Asked again, as they were read before this transaction.
         let mut found = h.tx.all(here().filter(TextRow::ID.is_in(titles)))?;
         if found.len() < count as usize {

@@ -1,12 +1,20 @@
 #![doc = include_str!("../README.md")]
 pub mod block;
 pub mod cell;
+pub mod csv;
 pub mod day;
+pub mod formula;
+pub mod functions;
+pub mod make;
+pub mod markdown;
+pub mod names;
+pub mod own;
 pub mod pack;
 pub mod query;
 pub mod text;
 pub mod view;
 pub mod write;
+pub mod zip;
 
 pub use twodb_order as order;
 

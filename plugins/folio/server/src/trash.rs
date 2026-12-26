@@ -1,5 +1,5 @@
 //! Deleting pages and bringing them back.
-use crate::{Cx, Folio, here::*, store, table::{RowNow, Table, Values, text}, tables::*};
+use crate::{Cx, Folio, here::*, links, store, table::{RowNow, Table, Values, text}, tables::*};
 use folio_api::*;
 use folio_core::{KEPT, busy, limit, not_found, now, query::table};
 use std::collections::{BTreeMap, BTreeSet};
@@ -61,6 +61,7 @@ fn trash(h: &Here, ids: Vec<Id<Page>>) -> Result<()> {
             return Err(busy());
         }
         mark(h, id)?;
+        changed.databases.extend(links::trashed_with(h, id)?);
         changed.add(&page);
     }
     changed.tell(h)
@@ -69,6 +70,8 @@ fn trash(h: &Here, ids: Vec<Id<Page>>) -> Result<()> {
 #[derive(Default)]
 struct Changed {
     any: bool,
+    /// Went or came with them. What is linked with these looks different now.
+    databases: BTreeSet<Id<Database>>,
     rows: BTreeMap<Id<Database>, Vec<Id<Page>>>,
 }
 impl Changed {
@@ -82,6 +85,7 @@ impl Changed {
         for (database, ids) in self.rows.into_iter().filter(|r| r.0 != all_pages(h.space)) {
             store::tell(h, &h.any_table(database)?, ids)?;
         }
+        self.databases.into_iter().try_for_each(|d| h.tell_linked(d, true))?;
         if self.any { h.tell(News::Tree) } else { Ok(()) }
     }
 }
@@ -142,6 +146,7 @@ fn restore_pages(h: &Here, ids: Vec<Id<Page>>) -> Result<()> {
         for (_, number) in databases_of(h, id)? {
             unmark(h, number, id)?;
         }
+        changed.databases.extend(links::trashed_with(h, id)?);
         // What is still being copied is shown to the search when it is complete.
         h.tx.runtime().execute("UPDATE folio__text SET hidden = 0 WHERE id IN (SELECT id FROM folio__page WHERE trashed_with = ?1 AND +copying IS NULL)", &[text(id)])?;
         h.tx.runtime().execute("UPDATE folio__page SET trashed_with = NULL, trashed_at = NULL WHERE trashed_with = ?1", &[text(id)])?;

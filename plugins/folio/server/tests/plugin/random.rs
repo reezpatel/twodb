@@ -66,7 +66,7 @@ async fn two_people_on_one_page() {
             if roll(12) == 0 {
                 t.pass(11 * MINUTE).await;
             }
-            let page = who.call(GetPage { id: p }).await.unwrap();
+            let page = who.call(GetPage { id: p, today: None }).await.unwrap();
             let mut wanted: Vec<_> = model.iter().map(|(id, (place, text))| (place.clone(), *id, text.clone())).collect();
             wanted.sort();
             assert_eq!(page.blocks.iter().map(|b| (b.place.clone(), b.id, b.content["text"][0]["text"].as_str().unwrap().to_string())).collect::<Vec<_>>(), wanted, "round {round}, step {step}");

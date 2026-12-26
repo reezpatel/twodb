@@ -33,7 +33,7 @@ async fn a_tree() {
     refused(t.asha().call(CreatePage { id: Id::new(), parent: None, title: "x".repeat(1001), icon: "".into(), place: "a0".into() }).await, "folio.limit");
     refused(t.asha().call(CreatePage { id: Id::new(), parent: None, title: "x".into(), icon: "".into(), place: "?".into() }).await, "folio.value");
     refused(t.asha().call(CreatePage { id: Id::new(), parent: Some(Id::new()), title: "x".into(), icon: "".into(), place: "a0".into() }).await, "folio.not_found");
-    refused(t.asha().call(GetPage { id: Id::new() }).await, "folio.not_found");
+    refused(t.asha().call(GetPage { id: Id::new(), today: None }).await, "folio.not_found");
     t.fits().await;
 }
 
@@ -50,7 +50,7 @@ async fn all_pages_stays() {
     refused(t.asha().call(TrashPages { ids: vec![home] }).await, "folio.fixed");
     refused(t.asha().call(WriteBlocks { page: home, groups: vec![] }).await, "folio.fixed");
     refused(t.asha().call(CreatePage { id: Id::new(), parent: Some(home), title: "x".into(), icon: "".into(), place: "a0".into() }).await, "folio.fixed");
-    refused(t.asha().call(CopyPage { from: home, id: Id::new(), parent: None, place: "a0".into(), rows: false }).await, "folio.fixed");
+    refused(t.asha().call(CopyPage { from: home, id: Id::new(), parent: None, place: "a0".into(), rows: false, today: None }).await, "folio.fixed");
     assert_eq!(t.everything().await, before);
     let shown = t.get(home).await;
     assert_eq!((&*shown.page.kind, shown.page.database, shown.row.is_none()), ("home", None, true));
@@ -83,6 +83,8 @@ async fn linked_from() {
     t.say(b, "nothing").await;
     let one = t.put(b, "text", link(a)).await;
     t.put(b, "page", json!({ "page": a })).await;
+    // In the same millisecond the ids would decide.
+    tokio::time::sleep(Duration::from_millis(3)).await;
     t.put(c, "todo", { let mut l = link(a); l["done"] = json!(false); l }).await;
     t.put(a, "text", link(a)).await;
     let list = async || t.asha().call(Backlinks { id: a }).await.unwrap().into_iter().map(|b| (b.page.title, b.part)).collect::<Vec<_>>();
@@ -92,6 +94,7 @@ async fn linked_from() {
     t.asha().call(ChangePage { id: a, title: Some("Trees".into()), icon: None, template: None }).await.unwrap();
     assert_eq!(list().await[1].1, "look at Trees please");
     // The first is edited away, the second stays.
+    tokio::time::sleep(Duration::from_millis(3)).await;
     t.write(b, vec![edit(one, 2, "no link")]).await;
     assert_eq!(list().await[0], ("b".to_string(), "Trees".to_string()), "written last, so it is the first");
     t.asha().call(TrashPages { ids: vec![c] }).await.unwrap();

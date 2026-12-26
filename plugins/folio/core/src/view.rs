@@ -91,8 +91,8 @@ fn fits(f: Filter, columns: &[Column]) -> Option<Filter> {
         Filter::Any(all) => Some(all.into_iter().filter_map(|f| fits(f, columns)).collect::<Vec<_>>()).filter(|a| !a.is_empty()).map(Filter::Any),
         Filter::One { column, how, mut value } => {
             let c = columns.iter().find(|c| c.id == column)?;
-            // Of several choices, those that are left still count.
-            if let (K::Choice | K::Choices, Some(FilterValue::Fixed(Cell::Many(ids)))) = (&c.kind, &mut value) {
+            // Of several choices or linked rows, those that are left still count.
+            if let (K::Choice | K::Choices | K::Relation { .. }, Some(FilterValue::Fixed(Cell::Many(ids)))) = (&c.kind, &mut value) {
                 ids.retain(|i| c.order.as_bytes().chunks(26).any(|o| o == i.as_bytes()));
             }
             let f = Filter::One { column, how, value };

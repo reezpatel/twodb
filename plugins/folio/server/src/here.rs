@@ -1,7 +1,7 @@
 //! One space, and the only way to anything in it.
-use crate::{Contract, Cx, Tx, live::Told, store, table::{self, RowNow, Table}, tables::*};
+use crate::{Contract, Cx, Tx, links, live::Told, store, table::{self, RowNow, Table}, tables::*};
 use folio_api::{Database, News, Page, PageInfo};
-use folio_core::{busy, invalid, not_found, now, order};
+use folio_core::{block::FillIn, busy, invalid, not_found, now, order};
 use twodb_sdk::prelude::*;
 
 /// What a method works with: a transaction, and the one space that is selected.
@@ -66,7 +66,7 @@ macro_rules! on_page {
         }
     })* };
 }
-on_page!(BlockRow DatabaseRow FileRow VersionRow);
+on_page!(BlockRow DatabaseRow FileRow VersionRow ExportRow);
 impl Inside for ColumnRow {
     fn home(&self, tx: &Tx) -> Result<Option<Id<HomeRow>>> {
         tx.get::<DatabaseRow>(&self.database_id)?.map_or(Ok(None), |d| d.home(tx))
@@ -170,6 +170,12 @@ impl Here<'_, '_> {
         all.reverse();
         Ok(all)
     }
+    /// For what this user makes from a template.
+    pub fn fill_in(&self, today: chrono::NaiveDate) -> Result<FillIn> {
+        let name = self.tx.members()?.into_iter().find(|m| m.user == self.me).map(|m| m.name).unwrap_or_default();
+        Ok(FillIn::new(today, &name))
+    }
+
     /// A place after all others at the top.
     pub fn end_of_top(&self) -> Result<String> {
         let top = PageRow::query().filter(PageRow::HOME_ID.eq(self.home)).filter(PageRow::PARENT_ID.is_null());
@@ -208,8 +214,23 @@ impl Here<'_, '_> {
         self.tx.runtime().execute(&sql, &[table::text(self.home)]).map(drop)
     }
 
-    /// Tells every open window of this space, once it is saved.
+    /// Tells every open window of this space, once it is saved. What changes in a database can also be seen in those that are linked with it.
     pub fn tell(&self, news: News) -> Result<()> {
+        let linked = match &news {
+            News::Database { id } | News::Rows { database: id, .. } => Some(*id),
+            // Titles of pages.
+            News::Tree => Some(all_pages(self.space)),
+            _ => None,
+        };
+        let whole = matches!(news, News::Database { .. });
+        self.say(news)?;
+        if let Some(d) = linked { self.tell_linked(d, whole) } else { Ok(()) }
+    }
+    /// `whole`: windows with this database load it again anyway.
+    pub fn tell_linked(&self, database: Id<Database>, whole: bool) -> Result<()> {
+        links::linked(self, database)?.into_iter().filter(|d| !whole || *d != database).try_for_each(|id| self.say(News::Database { id }))
+    }
+    fn say(&self, news: News) -> Result<()> {
         let all = self.tx.members()?.into_iter().map(|m| m.user);
         self.tx.tell(all, Told::News(self.space, news));
         Ok(())

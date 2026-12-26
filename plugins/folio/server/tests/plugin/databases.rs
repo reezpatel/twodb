@@ -112,6 +112,7 @@ pub async fn structure_fits(t: &T) {
         }
         for p in t.rows(&format!("SELECT pairs || ' ' || settings FROM folio__column WHERE database_id = '{id}' AND pairs IS NOT NULL")).await {
             let (p, kind) = p.split_once(' ').unwrap();
+            if kind.contains("Relation") { continue; }
             t.none("pairs without a row", &format!("SELECT row FROM folio__t_{p} p WHERE NOT EXISTS(SELECT 1 FROM folio__t_{n} r WHERE r.id = p.row)")).await;
             if kind.contains("Files") {
                 let used = t.rows(&format!("SELECT user || file_id FROM folio__file_use WHERE user GLOB '{p}/*' AND page_id = '{page}' ORDER BY 1")).await;
@@ -119,8 +120,40 @@ pub async fn structure_fits(t: &T) {
             }
         }
     }
+    relations_fit(t).await;
     t.none("a text without a database", "SELECT x.id FROM folio__text x WHERE NOT EXISTS(SELECT 1 FROM folio__database d WHERE d.id = x.database_id)").await;
     t.none("a choice of nothing", "SELECT c.id FROM folio__choice c WHERE NOT EXISTS(SELECT 1 FROM folio__column k WHERE k.id = c.column_id AND k.list = c.list) AND NOT EXISTS(SELECT 1 FROM folio__old_column o WHERE o.column_id = c.column_id AND o.list = c.list)").await;
+}
+
+/// Each relation has two sides that name each other, share their pairs, and come and go together. The pairs have rows on both sides, and only
+/// one where it can be only one.
+async fn relations_fit(t: &T) {
+    let all = t.rows("SELECT json_array(c.id, c.database_id, c.pairs, c.settings, c.deleted_at IS NOT NULL, d.number) FROM folio__column c JOIN folio__database d ON d.id = c.database_id WHERE instr(c.settings, 'Relation')").await;
+    let all: Vec<Value> = all.iter().map(|r| serde_json::from_str(r).unwrap()).collect();
+    let mut old: Vec<Value> = vec![];
+    for o in t.rows("SELECT json_array(c.id, o.settings, o.pairs) FROM folio__old_column o JOIN folio__column c ON c.id = o.column_id WHERE instr(o.settings, 'Relation')").await { old.push(serde_json::from_str(&o).unwrap()); }
+    let settings = |v: &Value| serde_json::from_str::<Value>(v.as_str().unwrap()).unwrap()["Relation"].clone();
+    for c in &all {
+        let (s, table) = (settings(&c[3]), &c[2]);
+        let Some(o) = all.iter().find(|o| o[0] == s["other"]) else {
+            assert!(c[4] == json!(1), "deleted, as the other side was converted: {c}");
+            assert!(old.iter().any(|o| o[0] == s["other"] && o[2] == *table), "a side without the other: {c}");
+            continue;
+        };
+        let back = settings(&o[3]);
+        // It may be a relation to another one since.
+        if back["other"] != c[0] { assert!(old.iter().any(|x| x[0] == o[0] && x[2] == *table)); continue; }
+        assert_eq!((&back["other"], &back["database"], &s["database"], &o[2], &o[4]), (&c[0], &c[1], &o[1], &c[2], &c[4]), "{c} and {o}");
+        let (mine, theirs) = if c[0].as_str() < o[0].as_str() { ("row", "other") } else { ("other", "row") };
+        t.none("a pair without a row", &format!("SELECT {mine} FROM folio__t_{table} WHERE {mine} NOT IN (SELECT id FROM folio__t_{})", c[5])).await;
+        if s["one"] == json!(true) {
+            let own = |x: &str, n: &Value| format!("(SELECT id FROM folio__t_{n} WHERE template = 0) /* {x} */");
+            t.none("several where there can be one", &format!("SELECT {mine} FROM folio__t_{table} WHERE {theirs} IN {} GROUP BY {mine} HAVING count(*) > 1", own("rows", &o[5]))).await;
+        }
+    }
+    for i in t.rows("SELECT name FROM sqlite_schema WHERE type = 'table' AND name GLOB 'folio__t_[0-9]*' AND instr(sql, 'other')").await {
+        assert_eq!(t.rows(&format!("SELECT count(*) || '' FROM pragma_index_list('{i}') WHERE origin = 'c'")).await, ["1"], "the index of {i}");
+    }
 }
 
 #[tokio::test]
@@ -144,9 +177,6 @@ async fn a_database() {
     assert_eq!(t.asha().call(add("Price", ColumnKind::Text)).await.unwrap().sql_name, "price_2");
     assert_eq!(t.asha().call(add("Id", ColumnKind::Text)).await.unwrap().sql_name, "id_2");
     for (name, kind) in [("x", ColumnKind::Title), ("  ", ColumnKind::Text), ("x", ColumnKind::Number { decimals: 7, unit: "".into() })] { refused(t.asha().call(add(name, kind)).await, "folio.value"); }
-    for k in [ColumnKind::Formula { text: "1".into() }, ColumnKind::Rollup { relation: Id::new(), column: Id::new(), how: "sum".into() }, ColumnKind::Relation { database: d.id, other: Id::new(), one: false }] {
-        refused(t.asha().call(add("x", k)).await, "folio.not_yet");
-    }
     let change = |name: Option<&str>, sql: Option<&str>, settings| ChangeColumn { id: column.id, name: name.map(Into::into), sql_name: sql.map(Into::into), place: None, settings };
     let c = t.asha().call(change(Some("Cost"), None, Some(ColumnKind::Number { decimals: 0, unit: " kg ".into() }))).await.unwrap();
     assert_eq!((&*c.name, &*c.sql_name, json!(c.settings)), ("Cost", "price", json!({ "Number": { "decimals": 0, "unit": "kg" } })), "the name in SQL stays");
