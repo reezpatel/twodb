@@ -31,7 +31,8 @@ impl Plugin for Example {
     fn register(r: &mut Registrar<Self>) {
         r.search::<ItemRow>().text(OtherRow::TEXT); // it has another id
         r.search::<ItemRow>().text(ItemRow::MADE_AT);
-        r.search::<LocalRow>().text(LocalRow::TEXT);
+        r.search::<LocalRow>().text(LocalRow::TEXT); // possible
+        r.search::<LocalRow>().text(ItemRow::TITLE);
     }
 }
 

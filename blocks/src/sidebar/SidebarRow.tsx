@@ -61,7 +61,8 @@ export interface SidebarRowProps extends VariantProps<typeof sidebarRowVariants>
   expanded?: boolean;
   hasChildren?: boolean;
   onToggle?: () => void;
-  onSelect?: () => void;
+  /** `newTab`: with Ctrl, Cmd or Shift. */
+  onSelect?: (newTab: boolean) => void;
   onDoubleClick?: () => void;
   actions?: ReactNode;
   actionsPinned?: boolean;
@@ -154,8 +155,8 @@ function SidebarRow({
     else setDraft(typeof label === "string" ? label : "");
   };
 
-  const select = () => {
-    if (!disabled) onSelect?.();
+  const select = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
+    if (!disabled) onSelect?.(e.ctrlKey || e.metaKey || e.shiftKey);
   };
 
   const primaryContent = (
@@ -190,6 +191,7 @@ function SidebarRow({
   const primaryProps = {
     "aria-current": active ? ("page" as const) : undefined,
     "aria-label": accessibleLabel,
+    "data-row-open": "",
     className: cn(
       "flex min-w-0 flex-1 items-center gap-2 rounded-sm px-1.5 text-left outline-none focus-visible:outline-2 focus-visible:outline-ion-deep",
       currentVariant === "compact" ? "min-h-8 py-1" : currentVariant === "detailed" ? "min-h-12 py-2" : "min-h-9 py-1.5",

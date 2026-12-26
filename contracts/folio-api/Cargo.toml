@@ -1,0 +1,10 @@
+[package]
+name = "folio-api"
+description = "What Folio offers: methods and their types"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+serde_json.workspace = true
+twodb-contract.workspace = true

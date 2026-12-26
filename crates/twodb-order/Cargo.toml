@@ -1,0 +1,6 @@
+[package]
+name = "twodb-order"
+description = "Places in a list that people sort by hand: moving something changes one row"
+edition.workspace = true
+version.workspace = true
+publish = false

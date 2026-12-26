@@ -2,10 +2,10 @@ use crate::{
     CallError, ContractError, Cx, Out, Request, StreamMethod, Error, Has, Method, MethodInfo, Plugin, Row, ServerOnly, capability,
     db::{Change, Tx},
     runtime::{Check, Failure, Handler, Offer, open},
-    Column, SearchColumn, SearchInfo, SearchText, Synced,
+    Column, SearchColumn, SearchInfo, SearchText, SqlFunction,
 };
 use serde_json::{Map, Value};
-use std::{future::Future, marker::PhantomData};
+use std::{future::Future, marker::PhantomData, sync::Arc};
 
 /// Collects what a plugin offers.
 pub struct Registrar<P> {
@@ -86,9 +86,19 @@ impl<P: Plugin + Has<capability::Db>> Registrar<P> {
     ///
     /// It follows every change, also those of apps that were offline. Changing the columns makes it anew for all
     /// rows when a workspace is opened.
-    pub fn search<R: Synced<Contract = P::Contract>>(&mut self) -> Search<'_, R> {
+    pub fn search<R: Row<Contract = P::Contract>>(&mut self) -> Search<'_, R> {
         self.offer.searches.push(SearchInfo { table: R::info(), columns: vec![] });
         Search { info: self.offer.searches.last_mut().expect("just added"), row: PhantomData }
+    }
+
+    /// A function for SQL that the plugin builds itself, and for that of users:
+    ///
+    /// `r.sql_function("example_key", 1, |v| Ok(..))`
+    ///
+    /// The name starts with the id of the plugin. `f` gets `args` values. It must only calculate, and always give the same for the
+    /// same values. An error or a crash in it ends the statement with an error.
+    pub fn sql_function(&mut self, name: &'static str, args: usize, f: impl Fn(&[crate::Value]) -> Result<crate::Value, Error> + Send + Sync + 'static) {
+        self.offer.functions.push(SqlFunction { plugin: P::MANIFEST.id, name, args, run: Arc::new(f) });
     }
 
     /// Refuses changes that the table's `visible` allows. Runs after each change that is made for a
@@ -131,12 +141,12 @@ pub struct Search<'a, R> {
     info: &'a mut SearchInfo,
     row: PhantomData<fn() -> R>,
 }
-impl<R: Synced> Search<'_, R> {
+impl<R: Row> Search<'_, R> {
     /// A column of `R`, or of another table with the same id and the same `visible`. A child with the id of `R`
     /// as its only id works too. In a `Json` column, only the texts count.
     pub fn text<O, T>(self, column: Column<O, T>) -> Self
     where
-        O: Synced<Contract = R::Contract, Key = R::Key>,
+        O: Row<Contract = R::Contract, Key = R::Key>,
         T: SearchText,
     {
         self.info.columns.push(SearchColumn { table: O::info(), name: column.name(), json: T::JSON });

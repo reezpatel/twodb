@@ -7,7 +7,7 @@ interface File {
   id: string;
   name: string;
   kind: string;
-  size: number;
+  size?: number;
 }
 export const isPicture = (f: Pick<File, "kind">) => /^image\/(png|jpe?g|gif|webp)$/i.test(f.kind);
 const isPdf = (f: File) => f.kind.toLowerCase() === "application/pdf" || (f.kind === "application/octet-stream" && /\.pdf$/i.test(f.name));
@@ -24,7 +24,7 @@ export function FilePreview({ of: f, read, onSave, onClose }: { of: File; read: 
           <Stack direction="row" align="center" gap="sm" inset="bar" divider="bottom">
             <Stack grow>
               <DialogTitle>{f.name}</DialogTitle>
-              <DialogDescription>{fileSize(f.size)}</DialogDescription>
+              <DialogDescription>{f.size === undefined ? "File" : fileSize(f.size)}</DialogDescription>
             </Stack>
             <IconButton label="Save the file" size="lg" onClick={onSave}>
               <Download />

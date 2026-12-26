@@ -8,7 +8,8 @@ export interface FileCardProps {
   name: string;
   /** E.g. `image/png`. */
   kind: string;
-  size: number;
+  /** Missing if it is not known. */
+  size?: number;
   /** From 0 to 1 while it is sent. */
   progress?: number;
   error?: string;
@@ -27,7 +28,7 @@ export function FileCard({ name, kind, size, progress, error, picture, onOpen, a
       <span className="min-w-0 flex-1 text-left">
         <span className="block truncate text-[13px] leading-4 text-ink">{name || "Without a name"}</span>
         <span className={error ? "block truncate text-xs text-destructive" : "block text-xs text-ink-muted"}>
-          {error ?? (progress !== undefined && progress < 1 ? `${Math.round(progress * 100)}% of ${fileSize(size)}` : fileSize(size))}
+          {error ?? (progress !== undefined && progress < 1 ? `${Math.round(progress * 100)}%${size === undefined ? "" : ` of ${fileSize(size)}`}` : size === undefined ? "" : fileSize(size))}
         </span>
       </span>
     </>

@@ -2035,6 +2035,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "folio"
+version = "0.1.0"
+dependencies = [
+ "folio-api",
+ "folio-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "twodb-contract",
+ "twodb-kernel",
+ "twodb-sdk",
+ "twodb-sdk-test",
+]
+
+[[package]]
+name = "folio-api"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "twodb-contract",
+]
+
+[[package]]
+name = "folio-core"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "folio-api",
+ "serde_json",
+ "twodb-contract",
+ "twodb-order",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "form_urlencoded"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6663,6 +6699,7 @@ dependencies = [
  "serde_json",
  "tacktick-api",
  "twodb-contract",
+ "twodb-order",
 ]
 
 [[package]]
@@ -7323,6 +7360,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "twodb-order"
+version = "0.1.0"
+
+[[package]]
 name = "twodb-push"
 version = "0.1.0"
 dependencies = [
@@ -7379,6 +7420,8 @@ dependencies = [
  "engage",
  "engage-api",
  "engage-core",
+ "folio",
+ "folio-api",
  "futures-util",
  "publish",
  "rcgen",

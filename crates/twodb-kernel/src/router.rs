@@ -5,8 +5,8 @@ use std::{any::Any, collections::{BTreeSet, HashMap}, panic::AssertUnwindSafe, s
 use tokio::sync::mpsc;
 use tracing::Instrument;
 use twodb_sdk::{
-    ApiKeyId, CallError, Error, Id, Method, Manifest, MethodInfo, Only, Pieces, Principal, Scope, SpaceId, Spaces, StreamMethod, TraceId, UserId, WorkspaceId,
-    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, HttpHandler, Notification, Origin, OutEvent, OutJob, RawFiles, RawTx, Storage, Untold, Work, open},
+    ApiKeyId, CallError, Error, ForeignReply, ForeignSql, Id, Method, Manifest, MethodInfo, Only, Pieces, Principal, Scope, SpaceId, Spaces, StreamMethod, TraceId, UserId, WorkspaceId,
+    runtime::{Boxed, Check, Context, Failure, FileLimits, Handler, Host, HttpHandler, Notification, Origin, OutEvent, OutJob, RawFiles, RawTx, ReadWork, Storage, Untold, Work, open},
     FileId, HttpReply, HttpRequest, ImageSize, SearchInfo, TableInfo, UploadLink,
 };
 use crate::work::{JobEntry, Running, WorkerEntry};
@@ -410,6 +410,15 @@ impl Host for Kernel {
         let (to, live) = (self.workspaces.get(workspace), self.live.clone());
         let work = move |c: &Connection| if work(c) { Ok(()) } else { Err(Error::new("undone", "The change was undone.")) };
         async move { to?.transaction_then(work, move || tell(&live, workspace, &news)).await }.boxed()
+    }
+
+    fn read(&self, workspace: WorkspaceId, work: ReadWork) -> BoxFuture<'static, Result<(), Error>> {
+        let of = self.workspaces.get(workspace);
+        async move { of?.read(move |c| Ok(work(c))).await }.boxed()
+    }
+    fn foreign_sql(&self, workspace: WorkspaceId, plugin: &'static str, query: ForeignSql) -> BoxFuture<'static, Result<ForeignReply, Error>> {
+        let of = self.workspaces.get(workspace);
+        async move { of?.foreign_sql(plugin, query).await }.boxed()
     }
 
     fn shared(&self, work: Work) -> BoxFuture<'static, Result<(), Error>> {

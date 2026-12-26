@@ -37,7 +37,7 @@ const dialogContentVariants = cva(
   "fixed top-1/2 left-1/2 z-50 grid w-full grid-cols-[minmax(0,1fr)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[10px] border border-outline bg-paper p-6",
   {
     variants: {
-      size: { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl", xl: "max-w-4xl", app: "flex h-[min(820px,92vh)] w-[min(1240px,96vw)] max-w-none gap-0 overflow-hidden p-0" },
+      size: { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl", xl: "max-w-4xl", app: "flex h-[min(820px,92vh)] w-[min(1240px,96vw)] max-w-none gap-0 overflow-hidden p-0", /** Near the top, so that it does not jump while the list below the field changes. */ find: "top-[12dvh] flex max-h-[min(30rem,70dvh)] w-[min(40rem,calc(100vw-1.5rem))] max-w-none translate-y-0 flex-col gap-0 overflow-hidden p-0" },
       scroll: { none: "", body: "max-h-[85dvh] overflow-y-auto" },
     },
     defaultVariants: { size: "md", scroll: "none" },

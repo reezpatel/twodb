@@ -15,7 +15,7 @@ const stackVariants = cva("", {
     scroll: { none: "", y: "min-h-0 overflow-y-auto", hidden: "min-h-0 overflow-hidden" },
     padding: { none: "", sm: "p-2", md: "p-4", lg: "p-6" },
     divider: { none: "", top: "border-t border-outline", bottom: "border-b border-outline" },
-    inset: { none: "", bar: "px-4 py-1.5" },
+    inset: { none: "", bar: "px-4 py-1.5", /** In line with the text of a `PageEditor`, which has its handles at the left. */ handles: "pl-7 sm:pl-13" },
     fill: { true: "h-full min-h-0", false: "" },
   },
   defaultVariants: { direction: "col", gap: "none", align: "stretch", justify: "start", wrap: false, grow: false, scroll: "none", padding: "none", divider: "none", inset: "none", fill: false },

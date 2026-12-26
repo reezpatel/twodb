@@ -8,6 +8,7 @@ const CAPABILITIES: &[(&str, bool)] = &[
     ("blob.bucket", false),
     ("bus", true),
     ("db", true),
+    ("db.ddl", true),
     ("domains", false),
     ("fs.mount", false),
     ("fs.workdir", true),

@@ -264,6 +264,20 @@ impl<H> Builder<H> {
                 }
             }
             tables.searches.extend(p.offer.searches);
+            for f in p.offer.functions {
+                let start = p.manifest.id.replace('-', "_") + "_";
+                let good = f.name.strip_prefix(&start).is_some_and(|n| !n.is_empty() && !n.starts_with('_')) && f.name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+                if !good {
+                    problems.push(format!("the SQL function {:?} must have a name like {start}key", f.name));
+                }
+                if f.args > 100 {
+                    problems.push(format!("the SQL function {} has more than 100 values", f.name));
+                }
+                if tables.functions.iter().any(|o| o.name == f.name && o.args == f.args) {
+                    problems.push(format!("the SQL function {} is registered twice", f.name));
+                }
+                tables.functions.push(f);
+            }
             tables.tables.extend(own);
             tables.migrations.push((p.manifest.id, p.offer.migrations));
             let (plugin, ignore_spaces) = (p.manifest.id, p.manifest.spaces == Spaces::None);
@@ -365,6 +379,9 @@ fn check_tables(all: &[TableInfo]) -> Vec<String> {
         let name = t.full_name();
         if all[..i].iter().any(|o| o.full_name() == name) {
             problems.push(format!("{name} is registered twice"));
+        }
+        if t.name.strip_prefix("t_").is_some_and(|n| n.chars().all(|c| c.is_ascii_digit())) {
+            problems.push(format!("{name}: such names are for tables that are made while the server runs"));
         }
         let known = |other: &TableInfo| all.iter().any(|o| o.full_name() == other.full_name());
         match t.visible {

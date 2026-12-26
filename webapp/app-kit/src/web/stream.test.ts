@@ -48,3 +48,11 @@ test("an end without a reply is a lost connection, and stopping is not", async (
   answer("<h1>Bad gateway</h1>", "text/html");
   assert.deepEqual(await run(), [[], "offline"]);
 });
+test("a page that was left lets go of its connection", async () => {
+  const page = new EventTarget();
+  Object.assign(globalThis, { addEventListener: page.addEventListener.bind(page), removeEventListener: page.removeEventListener.bind(page) });
+  answer(piece(1), undefined, true);
+  const running = run();
+  setTimeout(() => page.dispatchEvent(new Event("pagehide")), 20);
+  assert.deepEqual(await running, [[1], "offline"]);
+});

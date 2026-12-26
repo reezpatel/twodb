@@ -1,0 +1,5 @@
+{
+  "extends": "../../blocks/tsconfig.json",
+  "compilerOptions": { "types": ["vite/client", "node"], "noUncheckedIndexedAccess": true },
+  "include": ["src", "vite.config.ts"]
+}

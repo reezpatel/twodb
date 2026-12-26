@@ -16,9 +16,9 @@ fn who(t: &TableInfo) -> Option<&'static str> {
         Visible::Workspace | Visible::Server => None,
     }
 }
-/// They have the same id, and `db-sync` wants the parent's id in that of the child. So there is only one child.
+/// They have the same id, and that of the child is also what names its parent. So there is only one child.
 fn is_child_of(t: &TableInfo, of: &TableInfo) -> bool {
-    matches!(t.visible, Visible::Parent { parent, .. } if parent().full_name() == of.full_name())
+    matches!(t.visible, Visible::Parent { parent, own } if parent().full_name() == of.full_name() && t.id_columns().any(|c| c == own))
 }
 
 /// Whoever finds a row by a word may see the text it is in. So all of it must be visible to the same people.
@@ -33,9 +33,13 @@ pub(crate) fn problems(s: &SearchInfo) -> Vec<String> {
             problems.push(format!("the search of {name} has {}.{} twice", c.table.full_name(), c.name));
         }
     }
+    // Otherwise `rowid` would not be the number of the row.
+    if !s.table.sync && s.table.columns.iter().any(|c| c.name == "rowid") {
+        problems.push(format!("{name} has a search, so no column can be called rowid"));
+    }
     for o in s.others() {
         let same = match (s.table.visible, o.visible) {
-            (Visible::Workspace, Visible::Workspace) | (Visible::Owner, Visible::Owner) => true,
+            (Visible::Workspace, Visible::Workspace) | (Visible::Server, Visible::Server) | (Visible::Owner, Visible::Owner) => true,
             (Visible::Members { members: a, theirs: x, .. }, Visible::Members { members: b, theirs: y, .. }) => a().full_name() == b().full_name() && x == y,
             (Visible::Parent { parent: a, .. }, Visible::Parent { parent: b, .. }) => a().full_name() == b().full_name(),
             _ => false,
@@ -57,7 +61,7 @@ struct Plan {
 
 fn plan(s: &SearchInfo) -> Plan {
     let (name, t, others) = (s.index_name(), &s.table, s.others());
-    let main = t.full_name();
+    let (main, row_number) = (t.full_name(), t.row_number());
     let texts: Vec<_> = s.columns.iter().map(|c| {
         let of = others.iter().position(|o| o.name == c.table.name).map_or("m".into(), |i| format!("o{i}"));
         let column = format!("{of}.{}", c.name);
@@ -74,7 +78,7 @@ fn plan(s: &SearchInfo) -> Plan {
         from += &format!(" LEFT JOIN {} o{i} ON {}", o.full_name(), on.join(" AND "));
     }
     let columns: Vec<_> = (0..texts.len()).map(|i| format!("t{i}")).collect();
-    let fill = format!("INSERT INTO {name}(rowid, {}) SELECT m._id, {} FROM {from}", columns.join(", "), texts.join(", "));
+    let fill = format!("INSERT INTO {name}(rowid, {}) SELECT m.{row_number}, {} FROM {from}", columns.join(", "), texts.join(", "));
 
     let mut triggers = vec![];
     let mut add = |table: &TableInfo, when: &str, event: &str, condition: &str, work: String| {
@@ -84,7 +88,7 @@ fn plan(s: &SearchInfo) -> Plan {
     };
     for table in std::iter::once(t).chain(&others) {
         let row = |of: &str| t.id_columns().zip(table.id_columns()).map(|(a, b)| format!("m.{a} = {of}.{b}")).collect::<Vec<_>>().join(" AND ");
-        let again = |of: &str| format!("DELETE FROM {name} WHERE rowid IN (SELECT m._id FROM {main} m WHERE {0}); {fill} WHERE {0};", row(of));
+        let again = |of: &str| format!("DELETE FROM {name} WHERE rowid IN (SELECT m.{row_number} FROM {main} m WHERE {0}); {fill} WHERE {0};", row(of));
         let mut watched: Vec<_> = s.columns.iter().filter(|c| c.table.name == table.name).map(|c| c.name).collect();
         watched.extend(who(table).filter(|c| !watched.contains(c) && !table.id_columns().any(|i| i == *c)));
         if !watched.is_empty() {
@@ -92,8 +96,8 @@ fn plan(s: &SearchInfo) -> Plan {
             add(table, "changed", &format!("UPDATE OF {}", watched.join(", ")), &format!(" WHEN {}", changed.join(" OR ")), again("NEW"));
         }
         if table.name == t.name {
-            add(table, "new", "INSERT", "", format!("{fill} WHERE m._id = NEW._id;"));
-            add(table, "gone", "DELETE", "", format!("DELETE FROM {name} WHERE rowid = OLD._id;"));
+            add(table, "new", "INSERT", "", format!("{fill} WHERE m.{row_number} = NEW.{row_number};"));
+            add(table, "gone", "DELETE", "", format!("DELETE FROM {name} WHERE rowid = OLD.{row_number};"));
         } else {
             add(table, "new", "INSERT", "", again("NEW"));
             add(table, "gone", "DELETE", "", again("OLD"));

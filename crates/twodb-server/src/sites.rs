@@ -44,6 +44,7 @@ sites! {
     Cord: "cord", "Cord", "../../webapp/cord/dist", Calls;
     DecodeSite: "decode", "Decode", "../../webapp/decode/dist", Editor;
     Engage: "engage", "Engage", "../../webapp/engage/dist", Nothing;
+    FolioSite: "folio", "Folio", "../../webapp/folio/dist", Nothing;
     PublishSite: "publish", "Publish", "../../webapp/publish/dist", Nothing;
     Tacktick: "tacktick", "Tacktick", "../../webapp/tacktick/dist", Nothing;
     Unpack: "unpack", "Unpack", "../../webapp/unpack/dist", Nothing;

@@ -12,6 +12,7 @@ export {
 export { SidebarRow, sidebarRowVariants, type SidebarRowProps } from "./SidebarRow";
 export { SidebarSearch } from "./SidebarSearch";
 export { SidebarTabs, type SidebarTabsProps } from "./SidebarTabs";
+export { SidebarTree, type SidebarTreeProps, type TreeRow, type TreeSpot } from "./SidebarTree";
 export { SidebarEmpty } from "./SidebarEmpty";
 export type {
   SidebarAction,

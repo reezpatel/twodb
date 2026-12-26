@@ -6,6 +6,7 @@ export { canShow, FilePreview, isPicture } from "./FilePreview.tsx";
 export { useFirstKey, useKeys } from "./keys.ts";
 export { KeysHelp, type Shortcuts } from "./KeysHelp.tsx";
 export { Loaded } from "./Loaded.tsx";
+export { OneSpace, SpacePicker, type InSpace, type OneSpaceProps, type SpacePickerProps } from "./OneSpace.tsx";
 export { Place, type PlaceProps } from "./Place.tsx";
 export { useSettled } from "./settled.ts";
 export { ToastProvider, useToasts } from "./toasts.tsx";

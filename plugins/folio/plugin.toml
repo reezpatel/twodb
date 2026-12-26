@@ -1,0 +1,7 @@
+id = "folio"
+version = "0.1.0"
+hosts = ["server"]
+capabilities = ["blob", "bus", "db", "db.ddl", "queue", "realtime", "scheduler"]
+
+[scope]
+spaces = "single"

@@ -1,4 +1,4 @@
-import { Bot, Boxes, Building2, CalendarDays, ChartColumn, Contact, House, KeyRound, Mail, MessageSquare, MessagesSquare, PackageOpen, Plug, Repeat, Route as RouteIcon, ScrollText, Server, Settings, SquareKanban, Users } from "lucide-react";
+import { Bot, Boxes, Building2, CalendarDays, ChartColumn, Contact, FileText, House, KeyRound, Mail, MessageSquare, MessagesSquare, PackageOpen, Plug, Repeat, Route as RouteIcon, ScrollText, Server, Settings, SquareKanban, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -55,6 +55,13 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
       { path: "", site: "/engage/calendar", label: "Calendar", about: "Events here and at Google, and calendars by link", icon: <CalendarDays /> },
       { path: "", site: "/engage/contacts", label: "Contacts", about: "People, here and at Google", icon: <Contact /> },
     ],
+  },
+  {
+    id: "folio",
+    label: "Folio",
+    about: "Pages for notes and documents",
+    icon: <FileText />,
+    pages: [{ path: "", site: "/folio", label: "Pages", about: "Written alone or together, space by space", icon: <FileText /> }],
   },
   {
     id: "tacktick",

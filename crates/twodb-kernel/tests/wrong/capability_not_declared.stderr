@@ -1,3 +1,92 @@
+error[E0599]: the method `runtime` exists for reference `&twodb_sdk::Tx<'_, Second>`, but its trait bounds were not satisfied
+  --> tests/wrong/capability_not_declared.rs:22:8
+   |
+ 6 | twodb_sdk::plugin!(Second, inline = "id = 'second'\nversion = '0.1.0'\ncapabilities = ['kv']\nscope.spaces = 'none'");
+   | ------------------------- doesn't satisfy `Second: Has<DbDdl>`
+...
+22 |     tx.runtime();
+   |        ^^^^^^^ method cannot be called on `&twodb_sdk::Tx<'_, Second>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `Second: Has<DbDdl>`
+note: the trait `Has` must be implemented
+  --> $WORKSPACE/crates/twodb-sdk/src/plugin.rs
+   |
+   | pub trait Has<C> {}
+   | ^^^^^^^^^^^^^^^^
+
+error[E0277]: the plugin `Second` does not declare the capability `DbDdl`
+  --> tests/wrong/capability_not_declared.rs:23:16
+   |
+23 |     let _ = cx.foreign_sql(Default::default()).await;
+   |                ^^^^^^^^^^^ needs a capability that is not declared
+   |
+   = note: add it to `capabilities` in plugin.toml
+help: the trait `Has<DbDdl>` is not implemented for `Second`
+      but trait `Has<twodb_sdk::capability::Kv>` is implemented for it
+  --> tests/wrong/capability_not_declared.rs:6:1
+   |
+ 6 | twodb_sdk::plugin!(Second, inline = "id = 'second'\nversion = '0.1.0'\ncapabilities = ['kv']\nscope.spaces = 'none'");
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `twodb_sdk::capability::Kv`, found `DbDdl`
+note: required by a bound in `twodb_sdk::sql::<impl twodb_sdk::Cx<P>>::foreign_sql`
+  --> $WORKSPACE/crates/twodb-sdk/src/sql.rs
+   |
+   |     pub async fn foreign_sql(&self, query: ForeignSql) -> Result<ForeignReply>
+   |                  ----------- required by a bound in this associated function
+   |     where
+   |         P: Has<capability::DbDdl>,
+   |            ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `twodb_sdk::sql::<impl Cx<P>>::foreign_sql`
+   = note: this error originates in the macro `twodb_sdk::plugin` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the plugin `Second` does not declare the capability `DbDdl`
+  --> tests/wrong/capability_not_declared.rs:23:13
+   |
+23 |     let _ = cx.foreign_sql(Default::default()).await;
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ needs a capability that is not declared
+   |
+   = note: add it to `capabilities` in plugin.toml
+help: the trait `Has<DbDdl>` is not implemented for `Second`
+      but trait `Has<twodb_sdk::capability::Kv>` is implemented for it
+  --> tests/wrong/capability_not_declared.rs:6:1
+   |
+ 6 | twodb_sdk::plugin!(Second, inline = "id = 'second'\nversion = '0.1.0'\ncapabilities = ['kv']\nscope.spaces = 'none'");
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `twodb_sdk::capability::Kv`, found `DbDdl`
+note: required by a bound in `twodb_sdk::sql::<impl twodb_sdk::Cx<P>>::foreign_sql`
+  --> $WORKSPACE/crates/twodb-sdk/src/sql.rs
+   |
+   |     pub async fn foreign_sql(&self, query: ForeignSql) -> Result<ForeignReply>
+   |                  ----------- required by a bound in this associated function
+   |     where
+   |         P: Has<capability::DbDdl>,
+   |            ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `twodb_sdk::sql::<impl Cx<P>>::foreign_sql`
+   = note: this error originates in the macro `twodb_sdk::plugin` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the plugin `Second` does not declare the capability `DbDdl`
+  --> tests/wrong/capability_not_declared.rs:23:48
+   |
+23 |     let _ = cx.foreign_sql(Default::default()).await;
+   |                                                ^^^^^ needs a capability that is not declared
+   |
+   = note: add it to `capabilities` in plugin.toml
+help: the trait `Has<DbDdl>` is not implemented for `Second`
+      but trait `Has<twodb_sdk::capability::Kv>` is implemented for it
+  --> tests/wrong/capability_not_declared.rs:6:1
+   |
+ 6 | twodb_sdk::plugin!(Second, inline = "id = 'second'\nversion = '0.1.0'\ncapabilities = ['kv']\nscope.spaces = 'none'");
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `twodb_sdk::capability::Kv`, found `DbDdl`
+note: required by a bound in `twodb_sdk::sql::<impl twodb_sdk::Cx<P>>::foreign_sql`
+  --> $WORKSPACE/crates/twodb-sdk/src/sql.rs
+   |
+   |     pub async fn foreign_sql(&self, query: ForeignSql) -> Result<ForeignReply>
+   |                  ----------- required by a bound in this associated function
+   |     where
+   |         P: Has<capability::DbDdl>,
+   |            ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `twodb_sdk::sql::<impl Cx<P>>::foreign_sql`
+   = note: this error originates in the macro `twodb_sdk::plugin` (in Nightly builds, run with -Z macro-backtrace for more info)
+
 error[E0277]: the plugin `Second` does not declare the capability `NetConnect`
   --> tests/wrong/capability_not_declared.rs:17:8
    |

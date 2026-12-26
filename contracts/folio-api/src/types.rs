@@ -1,0 +1,145 @@
+//! What several methods use.
+use serde_json::Value;
+use std::collections::BTreeMap;
+use twodb_contract::prelude::*;
+
+//== Ids and shared types
+/// Only names for ids. The tables themselves stay on the server.
+pub struct Page;
+pub struct Block;
+pub struct Database;
+pub struct Column;
+pub struct Choice;
+pub struct View;
+/// A file of a block or cell.
+pub struct Attached;
+pub struct PageVersion;
+pub struct Export;
+
+#[data]
+pub struct PageInfo {
+    pub id: Id<Page>,
+    /// page, database, or home: the hidden database "All pages" of the space.
+    pub kind: String,
+    /// The page it is under. For a row: the page of its database.
+    pub parent: Option<Id<Page>>,
+    /// Where its properties are: the database it is a row of, else "All pages". None for databases.
+    pub database: Option<Id<Database>>,
+    pub title: String,
+    pub icon: String,
+    pub place: String,
+    pub template: bool,
+    /// Not complete yet, and cannot be edited.
+    pub copying: bool,
+    pub edited_by: UserId,
+    pub edited_at: i64,
+}
+#[data]
+pub struct BlockInfo {
+    pub id: Id<Block>,
+    /// text, heading, bullet, number, todo, toggle, quote, callout, code, divider, image, file, page, database, sql
+    pub kind: String,
+    /// How far it is moved in, 0 to 8. Lists are not nested, so two people can edit two points of one list.
+    pub depth: u32,
+    pub place: String,
+    /// Depends on `kind`, see the README. Checked by the server.
+    pub content: Value,
+    pub version: i64,
+    pub edited_by: UserId,
+}
+#[data]
+pub struct ColumnInfo {
+    pub id: Id<Column>,
+    pub name: String,
+    /// The name in own SQL. Stays when the column is renamed.
+    pub sql_name: String,
+    pub settings: ColumnKind,
+    pub place: String,
+    pub choices: Vec<ChoiceInfo>,
+    /// Until when the last change of type can be undone.
+    pub undo_until: Option<i64>,
+}
+#[data]
+pub enum ColumnKind {
+    Title,
+    Text,
+    Number { decimals: u32, unit: String },
+    Checkbox,
+    /// `2026-12-31`
+    Day,
+    /// Milliseconds since 1970.
+    Time,
+    Choice,
+    Choices,
+    People,
+    Link,
+    Files,
+    /// `other` is the column in the other database that shows the same links.
+    Relation { database: Id<Database>, other: Id<Column>, /** At most one row in a cell of this column. */ one: bool },
+    /// count, filled, empty, unique, sum, average, smallest, largest, percent_checked, all (every value, as text)
+    Rollup { relation: Id<Column>, column: Id<Column>, how: String },
+    /// Columns are written as `{id}`, so renaming one changes nothing.
+    Formula { text: String },
+    CreatedAt,
+    CreatedBy,
+    EditedAt,
+    EditedBy,
+}
+#[data]
+pub struct ChoiceInfo { pub id: Id<Choice>, pub name: String, pub color: String, pub place: String }
+/// The value of a cell. Empty cells are left out.
+#[data]
+pub enum Cell { Text(String), Number(f64), Yes(bool), Time(i64), Many(Vec<String>), Problem(String) }
+#[data]
+pub enum Filter {
+    All(Vec<Filter>),
+    Any(Vec<Filter>),
+    /// is, is_not, contains, contains_not, starts_with, less, more, from, to, any_of, all_of, none_of, empty, not_empty
+    One { column: Id<Column>, how: String, value: Option<FilterValue> },
+}
+#[data]
+pub enum FilterValue {
+    Fixed(Cell),
+    /// So many days after today, or before it if negative. "Due this week" stays right tomorrow.
+    FromToday(i32),
+    /// Whoever looks at it.
+    Me,
+}
+#[data]
+pub struct Sort { pub column: Id<Column>, pub down: bool }
+#[data]
+pub struct ShownColumn { pub column: Id<Column>, pub width: u32, /** Below the column: like the `how` of a rollup. */ pub total: Option<String> }
+#[data]
+pub struct ViewInfo {
+    pub id: Id<View>,
+    pub name: String,
+    pub kind: ViewKind,
+    pub filter: Option<Filter>,
+    /// Empty: the order the users have made by dragging.
+    pub sort: Vec<Sort>,
+    pub group: Option<Group>,
+    pub columns: Vec<ShownColumn>,
+    pub place: String,
+}
+#[data]
+pub enum ViewKind {
+    Table,
+    /// Needs `group`.
+    Board,
+    List,
+    /// The picture is the first of this column, or the first in the text.
+    Gallery { picture: Option<Id<Column>> },
+    /// `from` and `to` are days or times.
+    Calendar { from: Id<Column>, to: Option<Id<Column>> },
+}
+#[data]
+pub struct Group { pub column: Id<Column>, /** day, week, month, year; only for days and times */ pub by: Option<String>, pub hide_empty: bool }
+#[data]
+pub struct RowInfo {
+    pub id: Id<Page>,
+    pub cells: BTreeMap<Id<Column>, Cell>,
+    /// The row is also a page. This says whether something is written on it.
+    pub text: bool,
+    pub icon: String,
+    pub place: String,
+}

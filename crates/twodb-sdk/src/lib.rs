@@ -52,6 +52,7 @@ pub mod live;
 mod plugin;
 mod push;
 mod registrar;
+mod sql;
 mod stream;
 #[doc(hidden)]
 pub mod runtime;
@@ -70,6 +71,7 @@ pub use kv::{EncryptedKv, Kv, Secret, ServerEncryptedKv, ServerKv, TxEncryptedKv
 pub use plugin::*;
 pub use push::Push;
 pub use registrar::{Registrar, Search};
+pub use sql::{Col, FoundColumn, NewTable, Reading, Runtime};
 pub use stream::{Out, Pieces};
 pub use twodb_contract::*;
 pub use twodb_macros::plugin;

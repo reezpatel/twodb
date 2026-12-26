@@ -32,6 +32,7 @@ twodb-holder = { path = "crates/twodb-holder" }
 twodb-http = { path = "crates/twodb-http" }
 twodb-identity = { path = "crates/twodb-identity" }
 twodb-kernel = { path = "crates/twodb-kernel" }
+twodb-order = { path = "crates/twodb-order" }
 twodb-macros = { path = "crates/twodb-macros" }
 twodb-push = { path = "crates/twodb-push" }
 twodb-sdk = { path = "crates/twodb-sdk" }
@@ -45,6 +46,9 @@ engage-core = { path = "plugins/engage/core" }
 publish = { path = "plugins/publish/server" }
 publish-api = { path = "contracts/publish-api" }
 publish-core = { path = "plugins/publish/core" }
+folio = { path = "plugins/folio/server" }
+folio-api = { path = "contracts/folio-api" }
+folio-core = { path = "plugins/folio/core" }
 tacktick-api = { path = "contracts/tacktick-api" }
 tacktick-client = { path = "plugins/tacktick/client" }
 tacktick-core = { path = "plugins/tacktick/core" }
@@ -63,7 +67,7 @@ chacha20poly1305 = "0.10"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 http = "1"
 reqwest = { version = "0.13", default-features = false }
-rusqlite = { version = "=0.44.0", features = ["bundled"] }
+rusqlite = { version = "=0.44.0", features = ["bundled", "functions", "hooks", "limits"] }
 getrandom = "0.3"
 regex = "1"
 schemars = "1.2"

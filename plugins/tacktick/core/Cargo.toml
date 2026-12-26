@@ -11,6 +11,7 @@ chrono-tz.workspace = true
 serde_json.workspace = true
 tacktick-api.workspace = true
 twodb-contract.workspace = true
+twodb-order.workspace = true
 
 [dev-dependencies]
 serde.workspace = true

@@ -59,7 +59,7 @@ The server has all of them.
 
 | Also on the desktop | Only on the server |
 |---|---|
-| `blob`, `bus`, `db`, `fs.workdir`, `http.fetch`, `kv`, `kv.encrypted`, `queue`, `realtime`, `sandbox.worker`, `scheduler`, `workers` | `blob.bucket`, `domains`, `fs.mount`, `http.api`, `http.inbound`, `http.public`, `kv.server`, `net.connect`, `push`, `rtc` |
+| `blob`, `bus`, `db`, `db.ddl`, `fs.workdir`, `http.fetch`, `kv`, `kv.encrypted`, `queue`, `realtime`, `sandbox.worker`, `scheduler`, `workers` | `blob.bucket`, `domains`, `fs.mount`, `http.api`, `http.inbound`, `http.public`, `kv.server`, `net.connect`, `push`, `rtc` |
 
 The names are fixed and checked, but the features behind them are still being built.
 
@@ -158,11 +158,11 @@ let found = db
 | `creme` | Also `Crème`. Capitals and accents make no difference |
 
 - It finds only what the user may see, like every other query, and works with `filter`, `order`, `limit`, `skip` and `count`. **Add an `order`**; without one, rows come by id.
-- Only for synced tables. Columns are `String`, `Option<String>` or `Json<..>`, of which the texts count.
+- For every table of the plugin, synced or not. Columns are `String`, `Option<String>` or `Json<..>`, of which the texts count.
 - Another table must have the same id and the same `visible`, or be a child whose only id is that of the parent. If both have an owner, it must be the same person. The kernel checks the settings at start.
 - Triggers follow every change in the same transaction, also from apps that were offline.
 - The text is not stored again, only which words are where. With made-up mails this was about two thirds of the size of the text, and syncing 20,000 of them took two to three times as long. Tables without a search are not slower.
-- Adding a search or changing its columns reads all rows once, when the workspace is opened. It cannot be used meanwhile.
+- Adding a search or changing its columns reads all rows once, when the workspace is opened. For tables without `sync`, a migration of the plugin does too. It cannot be used meanwhile.
 - Chinese, Japanese and Thai are written without spaces, so only the start of a run of text is found. At most 20 words count.
 
 ### Tables that stay on the server
@@ -175,6 +175,93 @@ r.table::<ImportRow>(); // in `register`
 ```
 
 New tables and columns are added by themselves. New columns are empty or 0 in old rows. Any other change needs a migration: `r.migration("ALTER TABLE ..")`. Each runs once per workspace, in the order they are registered. Never change or remove one, and never use them for synced tables.
+
+### Own SQL
+
+For what `query()` cannot do. The plugin builds the SQL; **no text of a user belongs in it**, only in the values.
+
+```rust,ignore
+use twodb_sdk::{Col, ForeignSql, Kind, NamedRows, NewTable, Value};
+
+// in `register`: a function for SQL, here to compare texts. Its name starts with the id of the plugin.
+r.sql_function("example_key", 1, |v: &[Value]| Ok(match &v[0] {
+    Value::Text(s) => Value::Text(s.to_lowercase()),
+    other => other.clone(),
+}));
+
+// reads beside the open transaction, so a slow query holds up nobody who writes
+let rows: Vec<Vec<Value>> = cx.read(|r| r.query("SELECT id, title FROM example__item WHERE views > ?1", &[Value::Integer(5)])).await?;
+```
+
+- A function gets as many values as it says, and must only calculate: the same values always give the same. Its error or crash ends the statement with an error.
+- `cx.read` sees everything that was saved before it began, and one state from beginning to end. It ends with `timeout` after 30 seconds. Four run at once for each workspace.
+- **Nothing looks at `visible` or spaces here.** The plugin has to do that itself.
+- Only tables of the plugin can be named. Names of others give an error, also inside of a text in the SQL. This prevents mistakes; it is no protection against a harmful plugin.
+
+### Tables made while the server runs
+
+Needs the capability `db.ddl`, besides `db`.
+
+```rust,ignore
+db.tx(move |tx| {
+    let t = tx.runtime();
+    t.create(12, NewTable::new("id").needed("place", Kind::Text).optional("trashed_at", Kind::Integer).preset("template", 0).column(1, Kind::Text))?;
+    t.create(14, NewTable::keyed(&["row", "other"]))?; // two or three ids, WITHOUT ROWID
+    t.add_column(12, 7, Kind::Real)?;                  // c_7
+    t.add_index(12, &[Col::Number(7), Col::Fixed("id")])?;
+    t.execute("INSERT INTO example__t_12(id, place, c_7) VALUES(?1, ?2, ?3)", &values)?;
+    let rows = t.query("SELECT id, c_7 FROM example__t_12 ORDER BY c_7", &[])?;
+    t.drop_column(12, 7)?; // with its indexes
+    t.drop(14)
+}).await?;
+```
+
+| Function of `tx.runtime()` | |
+|---|---|
+| `create(table: i64, NewTable)` | Fails if it exists |
+| `add_column(table, column: i64, Kind)`, `drop_column(table, column)` | |
+| `add_index(table, &[Col])`, `drop_index(table, &[Col])` | Nothing happens if it is there already, or not there |
+| `drop(table)` | Nothing happens if it is not there |
+| `tables() -> Vec<i64>`, `columns(table) -> Vec<FoundColumn>`, `indexes(table) -> Vec<Vec<String>>` | |
+| `name(table) -> String` | `example__t_12` |
+| `execute(sql, &[Value]) -> usize`, `query(sql, &[Value]) -> Vec<Vec<Value>>` | `INSERT`, `UPDATE`, `DELETE`; and reading in the transaction |
+
+- **The structure belongs to the transaction too.** If it fails, everything is as before.
+- Tables and columns have numbers from 1 on: `example__t_12`, `c_7`. Never use one twice, or something old may hit something new. Other columns have a fixed name.
+- `execute` also changes the plugin's other tables. Files, search and sync follow, but no check and no `on_change`.
+- They are in no space. If a space is deleted, react to `kernel::SpaceDeleting` and drop them.
+- `drop_column` writes all rows again. Everybody who writes waits for that.
+
+### SQL that a user wrote
+
+Needs `db.ddl`. Runs one `SELECT` over run-time tables, although the file also has the private data of other plugins.
+
+```rust,ignore
+let reply = cx.foreign_sql(ForeignSql {
+    sql: "SELECT p.name, count(*) FROM tasks t JOIN people p ON p.id = t.who WHERE t.due < :today GROUP BY 1".into(),
+    params: vec![("today".into(), Value::Text(today))],
+    tables: vec![12],                                                    // that the views may read
+    views: vec![("tasks".into(), "SELECT id, c_1 AS name, c_3 AS due, c_4 AS who FROM main.example__t_12 WHERE trashed_at IS NULL".into())],
+    rows: vec![NamedRows { name: "people".into(), columns: vec!["id".into(), "name".into()], rows: people }],
+    ..Default::default()                                                 // `limits`
+}).await?;
+// reply.columns: Vec<String>, reply.rows: Vec<Vec<Value>>, reply.more: bool
+```
+
+| Error | |
+|---|---|
+| `sql.mistake` | With SQLite's message, and `data.at`: the place in the text, in UTF-16 units as in JavaScript, if it is known |
+| `sql.forbidden` | Another table, a function that is not on the list, or no `SELECT` |
+| `sql.too_slow` | After 2 seconds |
+| `sql.too_large` | More than 50 KB of SQL, a value that is too large, or too many parts |
+| `sql.busy` | 2 run in this workspace, or 8 on the server, and none was done within 5 seconds |
+
+- Limits: 1,000 rows, 5 MB for one value, 10 MB for the reply. What is above the limit for rows or for the reply is left out, and `more` is true. A query with very many functions gets less for each value.
+- **Nothing in the `tables` may be private, also not in rows or columns that the views leave out.** The user cannot name such a table, but can learn about hidden rows in other ways: by how long a query takes, or by an error that comes from one of them. So give only tables of which the user may see everything.
+- `views` are SQL of the plugin and may name only the `tables`, `rows` and other views. A mistake in them is an `internal` error.
+- Names of views and rows: `good_foreign_name(name)` says whether one is possible. Letters of all languages, digits and `_`, but not `__`. Capital letters make no difference.
+- Functions: the usual ones of SQLite for texts, numbers, dates and groups, and those the plugin registered. Without JSON, `random`, `zeroblob` and everything that reads something.
+- [twodb-workspace](../twodb-workspace/README.md#sql-of-users) says how the other data is protected.
 
 ### Checks
 
@@ -394,6 +481,7 @@ let browsers = cx.push(reader, what).await?; // 0 if the user has allowed none
 | A table that does not say who can see it | While compiling |
 | Comparing columns of different tables or types, or searching a number | While compiling |
 | A search over tables that different people may see | At start |
+| An SQL function whose name does not start with the id of the plugin | At start |
 | Wrong request, reply or kind of id | While compiling |
 | A method or job of the contract that is not registered | At start |
 | A server table that is needed by another one but not registered | At start |

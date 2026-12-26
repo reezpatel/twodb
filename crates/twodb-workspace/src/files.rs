@@ -3,6 +3,8 @@
 use crate::{
     Keys, Tables,
     jobs::{self, Waker},
+    read::{FOREIGN_ON_SERVER, Readers, WAL_LIMIT},
+    sql,
 };
 use db_sync::{Hub, Schema};
 use rusqlite::Connection;
@@ -17,6 +19,7 @@ use std::{
     },
     time::Instant,
 };
+use tokio::sync::Semaphore;
 use twodb_contract::{Error, Id, Result, UserId, WorkspaceId};
 
 pub(crate) const FILE: &str = "db.sqlite";
@@ -35,7 +38,10 @@ pub(crate) struct Inner {
     pub(crate) waker: Waker,
     known: Mutex<HashMap<WorkspaceId, Arc<Slot>>>,
     clock: AtomicU64,
-    max_open: usize,
+    pub(crate) max_open: usize,
+    /// Queries of users.
+    pub(crate) foreign: Arc<Semaphore>,
+    pub(crate) wal_limit: u64,
     pub(crate) shared: Mutex<Connection>,
     pub(crate) disabled: RwLock<HashSet<UserId>>,
     pub(crate) names: RwLock<HashMap<UserId, String>>,
@@ -47,7 +53,9 @@ pub(crate) struct Inner {
 
 pub(crate) struct Slot {
     id: WorkspaceId,
-    state: Mutex<State>,
+    pub(crate) state: Mutex<State>,
+    /// Those who only read, beside `state`. Whoever needs both locks takes `state` first, but never waits for readers with it.
+    pub(crate) readers: Readers,
     used: AtomicU64,
     /// Jobs that ran when the server stopped are looked at once.
     recovered: AtomicBool,
@@ -55,7 +63,7 @@ pub(crate) struct Slot {
     pub(crate) failing: Mutex<HashMap<(UserId, String), Instant>>,
 }
 
-enum State {
+pub(crate) enum State {
     Closed,
     Open(Box<Hub>),
     Deleted,
@@ -117,14 +125,16 @@ impl Workspaces {
         }
         // Finds mistakes in the tables now, not when the first workspace is opened.
         let schema = tables.schema();
-        let trial = Hub::open(Connection::open_in_memory().map_err(io::Error::other)?, schema.clone()).map_err(io::Error::other)?;
+        let trial = Connection::open_in_memory().map_err(io::Error::other)?;
+        sql::add_functions(&trial, &tables.functions).map_err(io::Error::other)?;
+        let trial = Hub::open(trial, schema.clone()).map_err(io::Error::other)?;
         tables.install(trial.conn()).map_err(io::Error::other)?;
         let shared = crate::shared::open(&folder, &keys, |id| known.contains_key(id)).map_err(|e| io::Error::other(e.detail.unwrap_or_default()))?;
         let off = crate::shared::plugins_off(&shared).map_err(|e| io::Error::other(e.detail.unwrap_or_default()))?;
         let waker = Waker::default();
         known.keys().for_each(|id| waker.look_again(*id, 0));
         let inner =
-            Inner { folder, schema, tables, keys, waker, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, shared: Mutex::new(shared), disabled: Default::default(), names: Default::default(), off: RwLock::new(off), _lock: lock };
+            Inner { folder, schema, tables, keys, waker, known: Mutex::new(known), clock: AtomicU64::new(1), max_open: 64, foreign: Arc::new(Semaphore::new(FOREIGN_ON_SERVER)), wal_limit: WAL_LIMIT, shared: Mutex::new(shared), disabled: Default::default(), names: Default::default(), off: RwLock::new(off), _lock: lock };
         Ok(Workspaces(Arc::new(inner)))
     }
 
@@ -181,6 +191,7 @@ impl Workspaces {
     pub async fn delete(&self, id: WorkspaceId) -> Result<()> {
         let w = self.get(id)?;
         blocking(move || {
+            let paused = w.slot.readers.pause(); // queries end at once
             let mut state = lock(&w.slot.state); // waits for work that has begun
             if let State::Deleted = *state {
                 return Err(not_found());
@@ -188,6 +199,7 @@ impl Workspaces {
             // Its files are removed later, see `Kernel::clean_up`.
             w.all.remember_gone(id).map_err(Error::internal)?;
             *state = State::Closed;
+            paused.closed();
             let inner = &w.all.0;
             let tmp = inner.folder.join(format!("{LEFTOVER}{id}"));
             fs::rename(inner.path(id), &tmp).and_then(|_| inner.save_folder()).map_err(Error::internal)?;
@@ -205,7 +217,7 @@ impl Workspaces {
 }
 
 impl Inner {
-    fn path(&self, id: WorkspaceId) -> PathBuf {
+    pub(crate) fn path(&self, id: WorkspaceId) -> PathBuf {
         self.folder.join(id.to_string())
     }
 
@@ -218,6 +230,7 @@ impl Inner {
         let conn = Connection::open(path).map_err(Error::internal)?;
         // FULL, because devices would otherwise know of changes the server lost in a power failure.
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;").map_err(Error::internal)?;
+        sql::add_functions(&conn, &self.tables.functions).map_err(Error::internal)?;
         let hub = Hub::open(conn, self.schema.clone()).map_err(Error::internal)?;
         self.tables.install(hub.conn()).map_err(Error::internal)?;
         self.keys.renew(hub.conn(), id)?;
@@ -232,6 +245,9 @@ impl Inner {
         for s in slots.iter().take(slots.len().saturating_sub(self.max_open)) {
             if let Ok(mut state) = s.state.try_lock() {
                 if let State::Open(_) = *state {
+                    if !s.readers.close_unused() {
+                        continue;
+                    }
                     *state = State::Closed;
                 }
                 s.used.store(0, Relaxed);
@@ -242,7 +258,7 @@ impl Inner {
 
 impl Slot {
     fn new(id: WorkspaceId) -> Self {
-        Slot { id, state: Mutex::new(State::Closed), used: AtomicU64::new(0), recovered: AtomicBool::new(false), failing: Mutex::default() }
+        Slot { id, state: Mutex::new(State::Closed), readers: Readers::default(), used: AtomicU64::new(0), recovered: AtomicBool::new(false), failing: Mutex::default() }
     }
 }
 
@@ -258,28 +274,32 @@ impl Workspace {
         F: FnOnce(&mut Hub) -> Result<T, E> + Send + 'static,
     {
         let w = self.clone();
-        blocking(move || {
-            let inner = &w.all.0;
-            let (result, opened) = {
-                let mut state = lock(&w.slot.state);
-                let opened = matches!(*state, State::Closed);
-                if opened {
-                    *state = State::Open(Box::new(inner.open_file(w.slot.id, &inner.path(w.slot.id).join(FILE))?));
-                }
-                let State::Open(hub) = &mut *state else { return Err(not_found().into()) };
-                if !w.slot.recovered.load(Relaxed) {
-                    jobs::recover(hub.conn(), &inner.tables.schedules)?;
-                    w.slot.recovered.store(true, Relaxed);
-                }
-                w.slot.used.store(inner.clock.fetch_add(1, Relaxed), Relaxed);
-                (f(hub), opened)
-            };
+        blocking(move || w.with_hub_now(f)).await
+    }
+    pub(crate) fn with_hub_now<T, E: From<Error>>(&self, f: impl FnOnce(&mut Hub) -> Result<T, E>) -> Result<T, E> {
+        let (inner, slot) = (&self.all.0, &self.slot);
+        let (result, opened) = {
+            let mut state = lock(&slot.state);
+            let opened = matches!(*state, State::Closed);
             if opened {
-                inner.close_unused();
+                *state = State::Open(Box::new(inner.open_file(slot.id, &inner.path(slot.id).join(FILE))?));
+                slot.readers.opened();
             }
-            result
-        })
-        .await
+            let State::Open(hub) = &mut *state else { return Err(not_found().into()) };
+            if !slot.recovered.load(Relaxed) {
+                jobs::recover(hub.conn(), &inner.tables.schedules)?;
+                slot.recovered.store(true, Relaxed);
+            }
+            self.mark_used();
+            (f(hub), opened)
+        };
+        if opened {
+            inner.close_unused();
+        }
+        result
+    }
+    pub(crate) fn mark_used(&self) {
+        self.slot.used.store(self.all.0.clock.fetch_add(1, Relaxed), Relaxed);
     }
 
     /// Runs `f` in one transaction: if it fails or crashes, nothing is saved. Only one runs at a

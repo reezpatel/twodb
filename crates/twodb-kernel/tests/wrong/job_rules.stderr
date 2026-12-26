@@ -198,11 +198,30 @@ help: the trait `ListedJob` is not implemented for `ForgottenJob`
 11 |     pub struct ForgottenJob;
    |     ^^^^^^^^^^^^^^^^^^^^^^^
    = note: add it: contract!("..", jobs = [ForgottenJob, ..])
-help: the trait `ListedJob` is implemented for `example_api::Index`
+help: the following other types implement trait `ListedJob`
   --> tests/wrong/job_rules.rs:3:5
    |
- 3 |     contract!("example", jobs = [Index], events = [Created]);
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 3 |       contract!("example", jobs = [Index], events = [Created]);
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `example_api::Index`
+   |
+  ::: $WORKSPACE/crates/twodb-contract/src/method.rs
+   |
+   |           $($(impl $crate::ListedJob for $job {})*)?
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |               |
+   |               `publish_api::methods::CleanUp`
+   |               `publish_api::methods::PrepareRelease`
+   |
+  ::: $WORKSPACE/contracts/publish-api/src/lib.rs
+   |
+   | / contract!(
+   | |     "publish",
+   | |     methods = [
+   | |         OverviewCall,
+...  |
+   | |     events = [ReleaseReady, ReleasePromoted, DomainChanged]
+   | | );
+   | |_- in this macro invocation
 note: required by a bound in `twodb_sdk::listed_job`
   --> $WORKSPACE/crates/twodb-contract/src/work.rs
    |
@@ -230,6 +249,8 @@ help: the trait `ListedEvent` is not implemented for `ForgottenEvent`
              SpaceDeleting
              SpaceRenamed
              example_api::Created
+             publish_api::methods::DomainChanged
+           and $N others
 note: required by a bound in `twodb_sdk::listed_event`
   --> $WORKSPACE/crates/twodb-contract/src/work.rs
    |

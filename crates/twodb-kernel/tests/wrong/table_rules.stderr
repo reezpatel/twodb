@@ -63,7 +63,7 @@ help: the trait `Synced` is not implemented for `LocalRow`
    |
 39 | struct LocalRow {
    | ^^^^^^^^^^^^^^^
-   = note: only synced tables belong in `contract!` and can have a search; register others with r.table::<LocalRow>()
+   = note: only synced tables belong in `contract!`; register others with r.table::<LocalRow>()
 help: the trait `Synced` is implemented for `ForgottenRow`
   --> tests/wrong/table_rules.rs:31:1
    |

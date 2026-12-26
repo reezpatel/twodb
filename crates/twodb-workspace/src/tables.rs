@@ -3,7 +3,7 @@ use crate::{push, jobs::{self, Schedule}, search};
 use db_sync::{Schema, Table, Type};
 use rusqlite::{Connection, OptionalExtension};
 use std::{collections::{HashMap, HashSet}, time::Duration};
-use twodb_contract::{ColumnInfo, Kind, Merge, SearchInfo, TableInfo, Visible};
+use twodb_contract::{ColumnInfo, Kind, Merge, SearchInfo, SqlFunction, TableInfo, Visible};
 
 /// `0` is never true, so every edit from a device is refused.
 const SERVER_ONLY: &str = "0";
@@ -15,6 +15,7 @@ pub(crate) type Fail = Box<dyn std::error::Error + Send + Sync>;
 pub struct Tables {
     pub tables: Vec<TableInfo>,
     pub searches: Vec<SearchInfo>,
+    pub functions: Vec<SqlFunction>,
     /// Plugin id, and its SQL in the order it was written. See `Registrar::migration`.
     pub migrations: Vec<(&'static str, Vec<&'static str>)>,
     /// Which plugins react to an event, by its name.
@@ -117,7 +118,7 @@ impl Tables {
                size INTEGER NOT NULL DEFAULT 0, stored INTEGER NOT NULL DEFAULT 0, link_until INTEGER, deleted INTEGER) STRICT;")?;
         tx.execute_batch(jobs::TABLES)?;
         tx.execute_batch(push::TABLES)?;
-        let outdated = search::outdated(&tx, &self.searches)?;
+        let mut outdated = search::outdated(&tx, &self.searches)?;
         drop_extras(&tx, "trigger")?;
         for (plugin, steps) in &self.migrations {
             let done = tx.query_row("SELECT done FROM _kernel_migration WHERE plugin = ?1", [plugin], |r| r.get(0)).optional()?;
@@ -129,6 +130,10 @@ impl Tables {
             if done < steps.len() {
                 // They would get in the way, e.g. a column with an index cannot be removed.
                 drop_extras(&tx, "index")?;
+            }
+            if done < steps.len() {
+                // Without triggers, the searches do not notice what it does.
+                outdated.extend(self.searches.iter().filter(|s| s.table.plugin == *plugin && s.uses_server_table()).map(|s| s.index_name()));
             }
             for sql in &steps[done..] {
                 tx.execute_batch(sql).map_err(|e| format!("migration of {plugin}: {sql}: {e}"))?;
@@ -175,22 +180,13 @@ fn add(t: Table, c: &ColumnInfo) -> Table {
     }
 }
 
-fn kind_sql(k: Kind) -> &'static str {
-    match k {
-        Kind::Text => "TEXT",
-        Kind::Integer => "INTEGER",
-        Kind::Real => "REAL",
-        Kind::Blob => "BLOB",
-    }
-}
-
 fn column_sql(c: &ColumnInfo) -> String {
     let rest = match c.kind {
         _ if c.nullable => "",
         Kind::Text => " NOT NULL DEFAULT ''",
         _ => " NOT NULL DEFAULT 0",
     };
-    format!("{} {}{rest}", c.name, kind_sql(c.kind))
+    format!("{} {}{rest}", c.name, c.kind.sql())
 }
 
 fn create_or_extend(c: &Connection, t: &TableInfo) -> Result<(), Fail> {
@@ -207,7 +203,7 @@ fn create_or_extend(c: &Connection, t: &TableInfo) -> Result<(), Fail> {
     for (column, kind, not_null, id) in &found {
         match t.columns.iter().find(|c| c.name == column) {
             None => return Err(format!("{name}.{column} is in the database but not in the table; remove it with a migration").into()),
-            Some(c) if kind_sql(c.kind) != kind || c.nullable == *not_null || c.id != *id => {
+            Some(c) if c.kind.sql() != kind || c.nullable == *not_null || c.id != *id => {
                 return Err(format!("{name}.{column} has another type in the database; change it with a migration").into());
             }
             Some(_) => {}

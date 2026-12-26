@@ -17,6 +17,11 @@ fn f(cx: Cx<Second>) {
     cx.connect();
     database(cx);
 }
+// `db` alone is not enough for these.
+async fn g(cx: Cx<Second>, tx: &Tx<'_, Second>) {
+    tx.runtime();
+    let _ = cx.foreign_sql(Default::default()).await;
+}
 fn main() {
-    let _ = f;
+    let _ = (f, g);
 }

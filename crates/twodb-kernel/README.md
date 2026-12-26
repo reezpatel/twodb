@@ -20,6 +20,7 @@ The kernel refuses to start, and lists everything that is wrong, if
 - a plugin was added twice,
 - a table needs another one that is not registered, or a member table is not described correctly,
 - a search uses a table that other people may see, or one that is not registered,
+- an SQL function has a name that does not start with the id of the plugin,
 - a plugin uses `kv.encrypted`, `kv.server` or `push` and there is no master key,
 - a plugin uses `blob` and there is no storage for files, unless `files_are_optional` names it,
 - another server already uses the folder.

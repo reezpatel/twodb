@@ -34,10 +34,14 @@ pub struct SearchColumn {
     pub json: bool,
 }
 impl SearchInfo {
-    /// The FTS5 table. Its `rowid` is the `_id` of the row.
+    /// The FTS5 table. Its `rowid` is the [`row_number`](TableInfo::row_number) of the row.
     pub fn index_name(&self) -> String {
         // No table of a plugin starts with `_`, so nothing else has this name.
         format!("_kernel__search_{}", self.table.full_name())
+    }
+    #[doc(hidden)]
+    pub fn uses_server_table(&self) -> bool {
+        !self.table.sync || self.columns.iter().any(|c| !c.table.sync)
     }
     /// The other tables it looks into, each once.
     pub fn others(&self) -> Vec<TableInfo> {

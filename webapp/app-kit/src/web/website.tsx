@@ -5,6 +5,7 @@ import { LayoutGrid } from "lucide-react";
 import { StrictMode, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, useLocation, useNavigate } from "react-router";
+import { OneSpace, type InSpace } from "../OneSpace.tsx";
 import { Place } from "../Place.tsx";
 import { codeOf, messageOf, type Kernel, type Me, type Space, type SpaceId } from "../lib/index.ts";
 
@@ -23,6 +24,10 @@ export interface ScreenProps<H> {
   links: { id: string; label: string; icon: ReactNode; onSelect: () => void }[];
   /** For what is not read with a query: goes to the sign-in page if this error says that the session is over. */
   ended: (e: unknown) => void;
+  /** With `spaces: "one"`: what every address begins with, `/<space>`. Else empty. */
+  base: string;
+  /** With `spaces: "one"`: looks whether the space is still there, after an error that may mean that it is not. */
+  check: () => void;
 }
 export interface Website<H> {
   /** The website is at `/<id>`. */
@@ -33,8 +38,10 @@ export interface Website<H> {
   screen: (props: ScreenProps<H>) => ReactNode;
   /** Whether something was written that is only on this page. */
   unsaved?: () => boolean;
-  /** Without a choice of spaces, for an app that is the same in all of them. */
-  spaces?: false;
+  /** `false`: without a choice of spaces, for an app that is the same in all of them. `"one"`: always exactly one, which its addresses begin with. */
+  spaces?: false | "one";
+  /** For `spaces: "one"`: saves what is only on this page, before another space is shown. Gives false if that did not work. */
+  save?: () => Promise<boolean>;
   /** Pages that belong to no workspace, by their address below `/<id>`. */
   pages?: Record<string, (props: { workspaces: string[] }) => ReactNode>;
 }
@@ -86,7 +93,7 @@ const keep = (key: string, value: string) => {
   }
 };
 /** What is remembered in this browser: which workspace and spaces were open. Only ids. */
-const keys = (id: string) => ({ workspace: `${id}-workspace`, spaces: (workspace: string) => `${id}-spaces ${workspace}` });
+const keys = (id: string) => ({ workspace: `${id}-workspace`, space: (workspace: string) => `${id}-space ${workspace}`, spaces: (workspace: string) => `${id}-spaces ${workspace}` });
 
 function App<H>({ site, signedOut, ended }: { site: Website<H>; signedOut: { ask?: () => void }; ended: (e: unknown) => void }) {
   const account = useQuery({ queryKey: ["account"], queryFn: () => rpc("kernel.account", {}) as Promise<Kernel.AccountInfo>, staleTime: 60_000 });
@@ -108,7 +115,23 @@ function App<H>({ site, signedOut, ended }: { site: Website<H>; signedOut: { ask
   };
   return (
     <>
-      <Workspace key={here.id} site={site} id={here.id} all={workspaces} onChange={change} ended={ended} />
+      {site.spaces === "one" ? (
+        <OneSpace
+          name={site.name}
+          workspaces={workspaces}
+          workspace={here.id}
+          onWorkspace={(id) => (keep(keys(site.id).workspace, id), setChosen(id))}
+          spacesOf={(id) => rpc("kernel.spaces", {}, { workspace: id }) as Promise<Kernel.Space[]>}
+          last={{ get: (w) => read(keys(site.id).space(w)), set: (w, space) => keep(keys(site.id).space(w), space) }}
+          unsaved={() => site.unsaved?.() ?? false}
+          save={async () => (await site.save?.()) ?? true}
+          onManage={(w) => location.assign(`/w/${w}/spaces`)}
+        >
+          {(at) => <SpaceOf site={site} at={at} ended={ended} />}
+        </OneSpace>
+      ) : (
+        <Workspace key={here.id} site={site} id={here.id} all={workspaces} onChange={change} ended={ended} />
+      )}
       <SignedOut asked={signedOut} />
       <ConfirmItIsYou user={user.id} onAnotherWay={() => location.assign("/sign-in?back=" + encodeURIComponent(`/${site.id}${pathname}`))} />
     </>
@@ -172,5 +195,15 @@ function Workspace<H>({ site, id, all, onChange, ended }: { site: Website<H>; id
   };
   const above = <Place workspaces={all} workspace={id} onWorkspace={switchTo} spaces={known} selected={selected} onSpaces={choose} />;
   const Screen = site.screen;
-  return <Screen key={key} host={host} me={me.data} spaces={selected} allSpaces={known} above={above} ended={ended} links={[{ id: "hub", label: "TwoDB", icon: <LayoutGrid />, onSelect: () => location.assign(`/w/${id}`) }]} />;
+  return <Screen key={key} host={host} me={me.data} spaces={selected} allSpaces={known} above={above} ended={ended} base="" check={() => void spaces.refetch()} links={toHub(id)} />;
+}
+const toHub = (workspace: string) => [{ id: "hub", label: "TwoDB", icon: <LayoutGrid />, onSelect: () => location.assign(`/w/${workspace}`) }];
+
+/** An app in exactly one space. */
+function SpaceOf<H>({ site, at: { workspace, space, spaces, base, above, check }, ended }: { site: Website<H>; at: InSpace; ended: (e: unknown) => void }) {
+  const me = useQuery({ queryKey: ["me", workspace], queryFn: () => rpc("kernel.me", {}, { workspace }) as Promise<Me>, staleTime: Infinity });
+  const host = useMemo(() => site.host(workspace, [space.id]), [site, workspace, space.id]);
+  if (!me.data) return <Problem name={site.name} of={me.error} again={() => void me.refetch()} />;
+  const Screen = site.screen;
+  return <Screen host={host} me={me.data} spaces={[space]} allSpaces={spaces} above={above} ended={ended} base={base} check={check} links={toHub(workspace)} />;
 }

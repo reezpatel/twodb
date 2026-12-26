@@ -50,6 +50,7 @@ export * from "./meter";
 export * from "./multi-select";
 export * from "./nav-rail";
 export * from "./open-row";
+export * from "./page-editor";
 export * from "./page-header";
 export * from "./panel";
 export * from "./panes";

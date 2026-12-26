@@ -39,6 +39,34 @@ home.check(Some(asha), &[work], true).await?; // may she use this space?
 - **One at a time per workspace.** Do nothing slow in it, such as a request to another server. Workspaces do not wait for each other.
 - It runs to the end even if the caller stops waiting.
 
+## Reading beside the transactions
+
+`workspace.read(|db| ..)` uses a second connection that can only read. It never waits for a transaction, and none waits for it.
+
+- It sees everything that was saved before, and one state from beginning to end.
+- At most 4 at once for each workspace. Queries end with an error after 30 seconds, when the caller stops waiting, and when the workspace is deleted.
+- These connections are closed before the file is closed or deleted. A file is not closed while somebody reads.
+- SQLite cannot shorten the WAL file while somebody reads. If it gets larger than 64 MB, each new reader first tries to cut it back, and waits up to 3 seconds for the others. If that fails, nobody tries again for a minute.
+
+## SQL of users
+
+`workspace.foreign_sql(plugin, query)` runs one `SELECT` that a user wrote. The same file has private data of all plugins, so there are three locks that look at different things (`src/foreign.rs`):
+
+| Lock | Looks at | Refuses |
+|---|---|---|
+| Text | Every word of the query | Names of all tables that were not given, also those below the views |
+| List | What SQLite asks for while it prepares the query | Other tables, all functions that are not on a list, everything but `SELECT` |
+| Program | The finished program (`EXPLAIN`) | Opening pages of other tables or indexes, and every step that is not on a list |
+
+- **SQLite does not ask about a table of which only the columns that join are used** (`NATURAL JOIN`, `USING`). So the list alone is not enough. Text and program each hold alone.
+- Nothing can be written: the file is opened for reading, `query_only` is on, and list and program refuse it.
+- Each query has a new connection with one open transaction, so nothing changes between the check and running it. A program that SQLite prepared again is an error.
+- The tables given may have nothing private. By name the user reaches only the views, but by time or by errors he can learn about rows that a view leaves out.
+- SQLite looks at the clock only between steps. So a query with many functions or copies gets less room for each value, and `instr`, `replace` and `trim` are own versions that need one pass.
+- **What is sorted goes to files in the temporary folder.** In tests, one query wrote about 1 GB in 0.7 seconds. The files are gone when it ends, but the disk needs room.
+
+Tests: `src/foreign_tests.rs` runs each attack on two files that differ only in the tables of others. Every difference between the replies is a leak. **After an update of SQLite, run it with more random queries:** `QUERIES=200000 SEED=7 cargo test --release -p twodb-workspace random_queries`.
+
 ## Who may do what
 
 | Action | Who |
@@ -106,6 +134,8 @@ The server uses the same rules as SQL conditions (`TableInfo::visible_sql`). **I
 
 **Indexes** are made when a file is opened, and those that are no longer in the settings are dropped. `db-sync` does not know them. The `owner`, `parent` and `members` columns always have one of their own, as devices get their rows page by page through it.
 
-**Search:** `_kernel__search_<table>` is an FTS5 table without the text (`contentless_delete`). Its `rowid` is the `_id` of the row. Triggers on all tables it uses keep it up to date. It is made again if its settings or triggers are not the expected ones, e.g. after an older version of the server ran.
+**Search:** `_kernel__search_<table>` is an FTS5 table without the text (`contentless_delete`). Its `rowid` is the `_id` of the row, or the `rowid` if the table is not synced. Triggers on all tables it uses keep it up to date. It is made again if its settings or triggers are not the expected ones, e.g. after an older version of the server ran.
+
+**Made while the server runs:** tables called `<plugin>__t_<number>` belong to the plugin alone. Opening a file leaves them as they are.
 
 Tables that stay on the server are ordinary SQLite tables. `_kernel_migration` remembers how many migrations of each plugin have run. Going back to an older plugin version is refused if a migration has run since.

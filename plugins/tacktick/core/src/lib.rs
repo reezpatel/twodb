@@ -7,13 +7,14 @@ pub mod habits;
 pub mod info;
 pub mod lists;
 pub mod notices;
-pub mod order;
 pub mod place;
 pub mod quick;
 pub mod reminders;
 pub mod repeat;
 pub mod store;
 pub mod tickets;
+
+pub use twodb_order as order;
 
 use chrono::{DateTime, Datelike, Days, Months, NaiveDate, NaiveTime, Utc, Weekday};
 use chrono_tz::Tz;

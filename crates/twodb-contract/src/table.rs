@@ -20,6 +20,17 @@ pub enum Kind {
     Text,
     Blob,
 }
+impl Kind {
+    #[doc(hidden)]
+    pub fn sql(self) -> &'static str {
+        match self {
+            Kind::Integer => "INTEGER",
+            Kind::Real => "REAL",
+            Kind::Text => "TEXT",
+            Kind::Blob => "BLOB",
+        }
+    }
+}
 
 /// How offline edits of the same column are combined.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,6 +97,12 @@ impl TableInfo {
     /// The table that says in which spaces a row is. Columns: `item`, `space`.
     pub fn space_table(&self) -> String {
         self.full_name() + "__space"
+    }
+    /// The column with the number SQLite has for a row. That of a synced table is written out. That of others stays the same
+    /// too, also after a `VACUUM`, as they have an index for their ids. There is a test for this.
+    #[doc(hidden)]
+    pub fn row_number(&self) -> &'static str {
+        if self.sync { "_id" } else { "rowid" }
     }
     /// SQL that is true if user `?1` may see row `row`.
     #[doc(hidden)]
@@ -289,7 +306,7 @@ pub trait Row: Clone + Send + 'static {
 }
 
 /// A table with `sync`.
-#[diagnostic::on_unimplemented(message = "`{Self}` has no `sync`", note = "only synced tables belong in `contract!` and can have a search; register others with r.table::<{Self}>()")]
+#[diagnostic::on_unimplemented(message = "`{Self}` has no `sync`", note = "only synced tables belong in `contract!`; register others with r.table::<{Self}>()")]
 pub trait Synced: Row {}
 /// A table without `sync`.
 #[diagnostic::on_unimplemented(message = "`{Self}` is synced", note = "synced tables come from `contract!`; they are not registered")]

@@ -41,7 +41,7 @@ A plugin that keeps files needs a file storage (`TWODB_S3_..`); without one, the
 | `/` and everything else | [The hub](../../webapp/twodb-hub/README.md): the website to sign in and manage the server |
 | `/api/decode/ws` | A connection to a worker of Decode, only for the website: a browser cannot reach it itself. The server gets the ticket for it. Once in each browser session, the user has to have signed in just now, as a worker can do everything on its machine. Nothing is kept or logged |
 | `POST /api/decode/editor` | Starts the editor (code-server) of a worker for the website and gives its address, with the same rules. It is at `TWODB_EDITOR_URL`, which needs another name than the server: a page or an extension in the editor must be a stranger to it. Nothing else is there. The address has a secret in it and counts as long as this browser is signed in, at most 10 minutes after the last use. Without the setting there is no editor on the website |
-| `/cord/..`, `/decode/..`, `/engage/..`, `/tacktick/..` | Websites of plugins ([Cord](../../webapp/cord/README.md), [Decode](../../webapp/decode/README.md), [Engage](../../webapp/engage/README.md), [Tacktick](../../webapp/tacktick/README.md)), with page rules of their own. That of Cord may also have a service worker, use camera and microphone, and reach LiveKit. 404 while the plugin is missing or switched off. The list is in `src/sites.rs` |
+| `/cord/..`, `/decode/..`, `/engage/..`, `/folio/..`, `/tacktick/..` | Websites of plugins ([Cord](../../webapp/cord/README.md), [Decode](../../webapp/decode/README.md), [Engage](../../webapp/engage/README.md), [Folio](../../webapp/folio/README.md), [Tacktick](../../webapp/tacktick/README.md)), with page rules of their own. That of Cord may also have a service worker, use camera and microphone, and reach LiveKit. 404 while the plugin is missing or switched off. The list is in `src/sites.rs` |
 | `POST /api/rpc` | One call, or up to 50 in a list |
 | `/api/ws` | The same calls over one connection |
 | `POST /api/sync` | Offline tables: one request of `db_sync::Device`, packed. Needs the key of a device; API keys give `interactive_only`. One with limits gets only the plugins it reads, and other changes are refused with `key.limited` |
@@ -130,7 +130,7 @@ Apps are not told when something new happens; they have to ask with `/api/sync`.
 
 ## Tests
 
-They start real servers. Some need more: the TypeScript compiler, and a browser with the websites built. Engage is tested with a made-up plugin (`tests/made_up`); `cord`, `engage_plan`, `engage_real` and `tacktick` use the real ones and need `RUSTFS`, the path of a file storage. `engage_real` also needs `DOVECOT`, and the calls of `cord` need `LIVEKIT`, the path of a LiveKit server.
+They start real servers. Some need more: the TypeScript compiler, and a browser with the websites built. Engage is tested with a made-up plugin (`tests/made_up`); `cord`, `engage_plan`, `engage_real`, `folio` and `tacktick` use the real ones and need `RUSTFS`, the path of a file storage. `engage_real` also needs `DOVECOT`, and the calls of `cord` need `LIVEKIT`, the path of a LiveKit server.
 
 ```sh
 TSC=$(which tsc) CHROMIUM=$(which chromium) cargo test -p twodb-server

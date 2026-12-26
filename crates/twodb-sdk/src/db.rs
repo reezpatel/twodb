@@ -261,7 +261,15 @@ pub(crate) fn to_sql(v: &Value) -> types::Value {
         Value::Blob(b) => types::Value::Blob(b.clone()),
     }
 }
-fn row_values(r: &rusqlite::Row, count: usize) -> rusqlite::Result<Vec<Value>> {
+pub(crate) fn changed_nothing(e: rusqlite::Error) -> Error {
+    match e.sqlite_error() {
+        Some(s) if s.code == ErrorCode::ConstraintViolation && [1555, 2067].contains(&s.extended_code.get()) => {
+            Error::new("already_exists", "There is already an entry with this id.")
+        }
+        _ => Error::internal(e),
+    }
+}
+pub(crate) fn row_values(r: &rusqlite::Row, count: usize) -> rusqlite::Result<Vec<Value>> {
     (0..count)
         .map(|i| {
             Ok(match r.get(i)? {
@@ -299,12 +307,7 @@ impl RawTx<'_> {
     }
     fn run(&self, sql: &str, values: &[Value]) -> Result<usize> {
         let mut q = self.db.prepare_cached(sql).map_err(Error::internal)?;
-        q.execute(params_from_iter(values.iter().map(to_sql))).map_err(|e| match e.sqlite_error() {
-            Some(s) if s.code == ErrorCode::ConstraintViolation && [1555, 2067].contains(&s.extended_code.get()) => {
-                Error::new("already_exists", "There is already an entry with this id.")
-            }
-            _ => Error::internal(e),
-        })
+        q.execute(params_from_iter(values.iter().map(to_sql))).map_err(changed_nothing)
     }
 
     /// Adds a condition that has the user as `?1`. The other values are numbered by their order.
@@ -346,7 +349,7 @@ impl RawTx<'_> {
             match crate::search_words(text) {
                 Some(words) => {
                     let index = search.index_name();
-                    sql.push_str(&format!(" AND r._id IN (SELECT rowid FROM {index} WHERE {index} MATCH ?)"));
+                    sql.push_str(&format!(" AND r.{} IN (SELECT rowid FROM {index} WHERE {index} MATCH ?)", t.row_number()));
                     values.push(Value::Text(words));
                 }
                 None => sql.push_str(" AND 0"),

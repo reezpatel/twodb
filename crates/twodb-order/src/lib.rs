@@ -1,8 +1,4 @@
-//! Places in a list: texts that sort between their neighbours, so moving something changes one row.
-//!
-//! `a0` is an integer, its first letter says how many digits it has: `a` one, `b` two, and `Z` one below zero,
-//! `Y` two. So adding at an end does not make places longer. After it comes a fraction for what is in between.
-
+#![doc = include_str!("../README.md")]
 const DIGITS: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 /// Longer ones only come from thousands of moves to the same spot. Then number the list again with [`spread`].
 pub const LONG: usize = 200;

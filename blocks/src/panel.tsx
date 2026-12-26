@@ -10,8 +10,9 @@ export interface SidePanelProps extends Omit<React.ComponentProps<"aside">, "onR
    * "overlay" floats above the content with a backdrop, leaving layout width untouched —
    * use this for a transient/narrow viewport panel. Requires a `relative` ancestor
    * (e.g. `AppShellBody`, which is `relative` by default).
+   * "screen" takes all the room, for a phone that shows one thing after the other. With `open` false it is hidden and keeps its place.
    */
-  mode?: "push" | "overlay";
+  mode?: "push" | "overlay" | "screen";
   /**
    * "responsive" docks with push behavior on lg+ screens and floats as an
    * overlay (togglable via `open`) below lg — the common desktop-dock /
@@ -176,6 +177,13 @@ function SidePanel({
       />
     ) : null;
 
+  if (mode === "screen")
+    return (
+      // It is all there is to see then.
+      <main data-slot="sidebar" data-side={side} data-mode="screen" className={cn("min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-stone", open ? "flex" : "hidden", className)} style={style} {...props}>
+        {children}
+      </main>
+    );
   if (isOverlay) {
     return (
       <>

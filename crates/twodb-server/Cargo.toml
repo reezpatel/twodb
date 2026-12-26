@@ -17,6 +17,7 @@ decode.workspace = true
 decode-api.workspace = true
 dispatch.workspace = true
 engage.workspace = true
+folio.workspace = true
 futures-util = { workspace = true, features = ["sink"] }
 rusqlite.workspace = true
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
@@ -46,6 +47,7 @@ unpack-api.workspace = true
 worker-client.workspace = true
 
 [dev-dependencies]
+folio-api.workspace = true
 twodb-push.workspace = true
 cord-api.workspace = true
 engage-api.workspace = true

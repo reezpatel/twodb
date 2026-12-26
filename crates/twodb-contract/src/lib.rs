@@ -9,6 +9,7 @@ pub mod kernel;
 mod method;
 mod scope;
 mod search;
+mod sql;
 mod table;
 mod work;
 
@@ -18,6 +19,7 @@ pub use file::{File, FileId, UploadLink};
 pub use id::{Id, InvalidId};
 pub use method::{ContractInfo, Listed, Method, MethodInfo, Only, Request, Returns, Spaces, StreamMethod, Streams};
 pub use scope::*;
+pub use sql::{ForeignLimits, ForeignReply, ForeignSql, NamedRows, SqlFunction, good_foreign_name};
 pub use search::{SearchColumn, SearchInfo, SearchText, search_words};
 pub use table::{
     Column, ColumnInfo, ColumnValue, Filter, Json, Key, Kind, ListedTable, Merge, Order, Query, Row, ServerOnly, Synced, TableInfo, Value, Visible,
@@ -30,6 +32,8 @@ pub use method::{check_name, listed};
 pub use file::not_uploaded;
 #[doc(hidden)]
 pub use work::{listed_event, listed_job};
+#[doc(hidden)]
+pub use sql::{SQLITE_TABLES, runtime_table, sql_words};
 #[doc(hidden)]
 pub use table::{listed_table, same_type, synced};
 #[doc(hidden)]

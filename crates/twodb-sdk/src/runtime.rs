@@ -1,5 +1,5 @@
 //! The connection between plugins and the kernel. Plugins do not use this.
-use crate::{Error, MethodInfo, Principal, Scope, SearchInfo, TableInfo, UploadLink, UserId, WorkspaceId};
+use crate::{Error, MethodInfo, ForeignReply, ForeignSql, Principal, Scope, SearchInfo, SqlFunction, TableInfo, UploadLink, UserId, WorkspaceId};
 pub use crate::{db::RawTx, files::RawFiles};
 pub use rusqlite::Connection;
 use futures_util::future::BoxFuture;
@@ -24,7 +24,10 @@ pub trait Host: Send + Sync {
     /// Runs `work` in one transaction, which is saved if it returns true. Then tells what is in `news`, also if the caller
     /// has stopped waiting.
     fn transaction(&self, workspace: WorkspaceId, work: Work, news: Untold) -> BoxFuture<'static, Result<(), Error>>;
-    /// The same for the values of the whole server. The connection has no other tables.
+    /// Runs `work` on a connection that can only read, beside the transactions.
+    fn read(&self, workspace: WorkspaceId, work: ReadWork) -> BoxFuture<'static, Result<(), Error>>;
+    fn foreign_sql(&self, workspace: WorkspaceId, plugin: &'static str, query: ForeignSql) -> BoxFuture<'static, Result<ForeignReply, Error>>;
+    /// The same as `transaction` for the values of the whole server. The connection has no other tables.
     fn shared(&self, work: Work) -> BoxFuture<'static, Result<(), Error>>;
     /// The checks for a table, by its full name.
     fn checks(&self, table: &str) -> &[Check];
@@ -158,6 +161,7 @@ pub struct News {
 pub type Untold = Arc<std::sync::Mutex<Vec<News>>>;
 
 pub type Work = Box<dyn FnOnce(&Connection) -> bool + Send>;
+pub type ReadWork = Box<dyn FnOnce(&Connection) + Send>;
 /// Gets the old and the new values of the row.
 pub type Check = Box<dyn Fn(&RawTx, Option<Vec<crate::Value>>, Option<Vec<crate::Value>>) -> Result<(), Error> + Send + Sync>;
 
@@ -213,6 +217,7 @@ pub struct Offer {
     pub tables: Vec<TableInfo>,
     pub migrations: Vec<&'static str>,
     pub searches: Vec<SearchInfo>,
+    pub functions: Vec<SqlFunction>,
     /// With the full name of the table.
     pub checks: Vec<(String, Check)>,
     pub changes: Vec<(String, Check)>,

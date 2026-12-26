@@ -17,7 +17,8 @@ function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
         {items.map((item, i) => (
           <React.Fragment key={i}>
             {i > 0 ? <ChevronRight aria-hidden className="size-3 shrink-0 text-ink-muted/60" /> : null}
-            <li className="min-w-0 truncate text-ink-muted last:shrink-0 last:text-ink" aria-current={i === items.length - 1 ? "page" : undefined}>
+            {/* What is above gives way first. */}
+            <li className="min-w-0 shrink-[20] truncate text-ink-muted last:shrink last:text-ink" aria-current={i === items.length - 1 ? "page" : undefined}>
               {item.href ? (
                 <a
                   href={item.href}

@@ -29,26 +29,39 @@ export async function stream(method: string, params: unknown, scope: { workspace
     if (m.params) tell(m.params.piece);
     else over = m.error ? { error: new HostError(m.error.data?.code ?? "internal", m.error.message) } : {};
   });
-  let reply: Response;
+  // Browsers keep a page that was left, for the way back, together with its connections. They only have six for one server, so
+  // after a few pages nothing would be left for the one that is seen. When it comes back, whoever listens connects again.
+  const left = new AbortController();
+  const leave = () => left.abort();
+  globalThis.addEventListener?.("pagehide", leave);
   try {
-    reply = await fetch("/api/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params, scope }), signal: stop, cache: "no-store" });
-  } catch {
-    throw stop.aborted ? cancelled() : offline();
-  }
-  if (!reply.headers.get("content-type")?.startsWith("text/event-stream")) {
-    const m = (await reply.json().catch(() => ({}))) as Reply;
-    throw m.error ? new HostError(m.error.data?.code ?? "internal", m.error.message) : offline(`The server answered with ${reply.status}.`);
-  }
-  const body = reply.body!.pipeThrough(new TextDecoderStream()).getReader();
-  try {
-    while (!over) {
-      const { done, value } = await body.read().catch(() => Promise.reject(stop.aborted ? cancelled() : offline("The connection was lost.")));
-      if (done) throw stop.aborted ? cancelled() : offline("The connection was lost.");
-      heard?.();
-      read(value);
-    }
+    await listen();
   } finally {
-    void body.cancel().catch(() => {});
+    globalThis.removeEventListener?.("pagehide", leave);
   }
-  if (over.error) throw over.error;
+  if (over?.error) throw over.error;
+
+  async function listen() {
+    let reply: Response;
+    try {
+      reply = await fetch("/api/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params, scope }), signal: AbortSignal.any([stop, left.signal]), cache: "no-store" });
+    } catch {
+      throw stop.aborted ? cancelled() : offline();
+    }
+    if (!reply.headers.get("content-type")?.startsWith("text/event-stream")) {
+      const m = (await reply.json().catch(() => ({}))) as Reply;
+      throw m.error ? new HostError(m.error.data?.code ?? "internal", m.error.message) : offline(`The server answered with ${reply.status}.`);
+    }
+    const body = reply.body!.pipeThrough(new TextDecoderStream()).getReader();
+    try {
+      while (!over) {
+        const { done, value } = await body.read().catch(() => Promise.reject(stop.aborted ? cancelled() : offline("The connection was lost.")));
+        if (done) throw stop.aborted ? cancelled() : offline("The connection was lost.");
+        heard?.();
+        read(value);
+      }
+    } finally {
+      void body.cancel().catch(() => {});
+    }
+  }
 }

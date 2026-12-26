@@ -108,7 +108,7 @@ export function tools(b, own = "tacktick-workspace") {
   const look = async (name) => {
     step = "look at " + name;
     await picture(name);
-    if (!(await run("!!window.axe"))) await run(AXE + ";0");
+    if (!(await run("!!window.axe"))) await run(AXE + `;axe.configure({ rules: [{ id: "scrollable-region-focusable", selector: "*:not([contenteditable=true] *):not([role=listbox])" }] });0`); // the cursor and the arrow keys scroll them
     const found = await run(`axe.run([...document.querySelectorAll("[role=menu]")].at(-1) ?? document, { resultTypes: ["violations"], rules: { "page-has-heading-one": { enabled: false }, region: { enabled: false }, "label-content-name-mismatch": { enabled: false } } }).then((r) => r.violations.map((v) => v.id + ": " + v.nodes.slice(0, 4).map((n) => n.target.join(" ") + " " + n.html.slice(0, 160)).join(" | ")))`);
     if (!found.length) return;
     if (process.env.GO_ON) console.error(`AXE ${name}:\n   ${found.join("\n   ")}`);
