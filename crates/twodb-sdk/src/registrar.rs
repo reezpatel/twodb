@@ -1,8 +1,8 @@
 use crate::{
-    CallError, ContractError, Cx, Out, Request, StreamMethod, Error, Has, Method, MethodInfo, Plugin, Row, ServerOnly, capability,
+    CallError, Column, ContractError, Cx, Error, Has, Method, MethodInfo, Out, Plugin, Request, Row, SearchColumn, SearchInfo, SearchText,
+    ServerOnly, SqlFunction, StreamMethod, capability,
     db::{Change, Tx},
     runtime::{Check, Failure, Handler, Offer, open},
-    Column, SearchColumn, SearchInfo, SearchText, SqlFunction,
 };
 use serde_json::{Map, Value};
 use std::{future::Future, marker::PhantomData, sync::Arc};
@@ -97,7 +97,12 @@ impl<P: Plugin + Has<capability::Db>> Registrar<P> {
     ///
     /// The name starts with the id of the plugin. `f` gets `args` values. It must only calculate, and always give the same for the
     /// same values. An error or a crash in it ends the statement with an error.
-    pub fn sql_function(&mut self, name: &'static str, args: usize, f: impl Fn(&[crate::Value]) -> Result<crate::Value, Error> + Send + Sync + 'static) {
+    pub fn sql_function(
+        &mut self,
+        name: &'static str,
+        args: usize,
+        f: impl Fn(&[crate::Value]) -> Result<crate::Value, Error> + Send + Sync + 'static,
+    ) {
         self.offer.functions.push(SqlFunction { plugin: P::MANIFEST.id, name, args, run: Arc::new(f) });
     }
 
@@ -133,6 +138,13 @@ impl<P: Plugin + Has<capability::Db>> Registrar<P> {
     /// once per workspace, in the order of registration. Never change or remove one.
     pub fn migration(&mut self, sql: &'static str) {
         self.offer.migrations.push(sql);
+    }
+
+    /// Schema invariants for server-only tables, run on both fresh and existing workspaces.
+    /// Keep this idempotent (`CREATE UNIQUE INDEX IF NOT EXISTS`, triggers, etc.). A migration
+    /// must make existing data valid before a later schema version adds the invariant.
+    pub fn schema(&mut self, sql: &'static str) {
+        self.offer.schema.push(sql);
     }
 }
 
@@ -170,7 +182,9 @@ pub(crate) fn read<M: Request>(v: Value) -> Result<M, Error> {
         Value::Object(o) if o.is_empty() => Some(Value::Null),
         _ => None,
     };
-    M::deserialize(v).or_else(|e| other.and_then(|v| M::deserialize(v).ok()).ok_or(e)).map_err(|e| Error::new("invalid_params", e.to_string()))
+    M::deserialize(v)
+        .or_else(|e| other.and_then(|v| M::deserialize(v).ok()).ok_or(e))
+        .map_err(|e| Error::new("invalid_params", e.to_string()))
 }
 
 impl<E> From<Failure> for CallError<E>

@@ -368,6 +368,7 @@ async fn router() -> String {
                 path: head.uri.path().into(),
                 query: String::new(),
                 headers: head.headers,
+                browser_credential: None,
                 body: body.into_data_stream().map(|b| b.map_err(|e| twodb_sdk::prelude::Error::new("body", e.to_string()))).boxed(),
             };
             let by = SignedIn::ApiKey { key: Id::derived("key", "1"), user: user("asha") };

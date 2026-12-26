@@ -59,6 +59,9 @@ folio-core = { path = "plugins/folio/core" }
 layers = { path = "plugins/layers/server" }
 layers-api = { path = "contracts/layers-api" }
 layers-core = { path = "plugins/layers/core" }
+twodrive = { path = "plugins/twodrive/server" }
+twodrive-api = { path = "contracts/twodrive-api" }
+twodb-mounts = { path = "crates/twodb-mounts" }
 tacktick-api = { path = "contracts/tacktick-api" }
 tacktick-client = { path = "plugins/tacktick/client" }
 tacktick-core = { path = "plugins/tacktick/core" }

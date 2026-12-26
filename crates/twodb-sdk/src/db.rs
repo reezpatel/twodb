@@ -1,7 +1,7 @@
 //! Reads and writes the plugin's tables. Who may see and change a row is decided here, by the
 //! table's `visible` setting.
 use crate::{
-    Error, Filter, Has, PluginInfo, Principal, Query, Result, Row, SpaceId, TableInfo, UserId, Value, Visible, capability,
+    Error, Filter, Has, PluginInfo, Principal, Query, Result, Row, SpaceId, TableInfo, UserId, Value, Visible, WorkspaceId, capability,
     kv::{TxEncryptedKv, TxKv},
     runtime::Context,
 };
@@ -144,6 +144,9 @@ impl<'a, P: PluginInfo> Tx<'a, P> {
     pub fn now(&self) -> i64 {
         self.raw.context.host.now()
     }
+    pub fn workspace_id(&self) -> WorkspaceId {
+        self.raw.context.scope.workspace
+    }
     /// Who made the call, as [`Cx::caller`](crate::Cx::caller). An app that was offline counts as its user. In a check or
     /// `on_change`, it tells a person from a script.
     pub fn caller(&self) -> &Principal {
@@ -248,7 +251,12 @@ impl<'a, P: PluginInfo> Tx<'a, P> {
 pub(crate) fn is_member(db: &Connection, user: UserId) -> Result<bool> {
     Ok(one(db, "SELECT 1 FROM kernel__member WHERE user = ?1", [user.to_string()], |_| Ok(()))?.is_some())
 }
-pub(crate) fn one<T>(db: &Connection, sql: &str, values: impl rusqlite::Params, f: impl FnOnce(&rusqlite::Row) -> rusqlite::Result<T>) -> Result<Option<T>> {
+pub(crate) fn one<T>(
+    db: &Connection,
+    sql: &str,
+    values: impl rusqlite::Params,
+    f: impl FnOnce(&rusqlite::Row) -> rusqlite::Result<T>,
+) -> Result<Option<T>> {
     let mut q = db.prepare_cached(sql).map_err(Error::internal)?;
     q.query_row(values, f).optional().map_err(Error::internal)
 }
@@ -307,7 +315,20 @@ impl RawTx<'_> {
     }
     fn run(&self, sql: &str, values: &[Value]) -> Result<usize> {
         let mut q = self.db.prepare_cached(sql).map_err(Error::internal)?;
-        q.execute(params_from_iter(values.iter().map(to_sql))).map_err(changed_nothing)
+        q.execute(params_from_iter(values.iter().map(to_sql))).map_err(|e| {
+            // SQLite identifies the columns of a unique index, not its name. Only the TwoDrive
+            // display-name invariants become a user-facing conflict; ids and operation keys keep
+            // the ordinary `already_exists` behavior of every other plugin.
+            if matches!(self.context.caller, Principal::Plugin("twodrive") | Principal::Agent { plugin: "twodrive", .. })
+                && e.sqlite_error().is_some_and(|s| s.code == ErrorCode::ConstraintViolation && s.extended_code.get() == 2067)
+            {
+                let message = e.to_string();
+                if message.contains("twodrive__drive.name_key") || message.contains("twodrive__node.drive_id, twodrive__node.parent_id, twodrive__node.name_key") {
+                    return Error::new("twodrive.name_conflict", "Another item with this name is already in this folder.");
+                }
+            }
+            changed_nothing(e)
+        })
     }
 
     /// Adds a condition that has the user as `?1`. The other values are numbered by their order.
@@ -345,7 +366,8 @@ impl RawTx<'_> {
         }
         if let Some(text) = q.searched() {
             let name = t.full_name();
-            let search = self.context.host.search(&name).ok_or_else(|| Error::internal(format!("{name} has no search; add r.search::<..>()")))?;
+            let search =
+                self.context.host.search(&name).ok_or_else(|| Error::internal(format!("{name} has no search; add r.search::<..>()")))?;
             match crate::search_words(text) {
                 Some(words) => {
                     let index = search.index_name();
@@ -476,7 +498,10 @@ impl RawTx<'_> {
     fn spaces_of(&self, t: &TableInfo, id: &[Value]) -> Result<Vec<SpaceId>> {
         self.need_spaces(t)?;
         self.get(t, id)?.ok_or_else(not_found)?;
-        let mut q = self.db.prepare_cached(&format!("SELECT space FROM {} WHERE item = ? ORDER BY space", t.space_table())).map_err(Error::internal)?;
+        let mut q = self
+            .db
+            .prepare_cached(&format!("SELECT space FROM {} WHERE item = ? ORDER BY space", t.space_table()))
+            .map_err(Error::internal)?;
         let found = q.query_map(params_from_iter(id.iter().map(to_sql)), |r| r.get::<_, String>(0)).map_err(Error::internal)?;
         found.map(|s| s.map_err(Error::internal)?.parse().map_err(Error::internal)).collect()
     }
@@ -503,7 +528,10 @@ impl RawTx<'_> {
             if self.one("SELECT 1 FROM kernel__space WHERE id = ?", std::slice::from_ref(&space), |_| Ok(()))?.is_none() {
                 return Err(Error::new("scope.space_not_found", "There is no such space."));
             }
-            self.run(&format!("INSERT INTO {}(item, space) VALUES(?, ?) ON CONFLICT DO NOTHING", t.space_table()), &[id[0].clone(), space])?;
+            self.run(
+                &format!("INSERT INTO {}(item, space) VALUES(?, ?) ON CONFLICT DO NOTHING", t.space_table()),
+                &[id[0].clone(), space],
+            )?;
         }
         Ok(())
     }

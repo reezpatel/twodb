@@ -96,12 +96,46 @@ impl<P: PluginInfo> Files<P> {
         storage.put(&self.raw.key(&t, id), bytes).await?;
         self.raw.mark(id, size).await
     }
+    /// Store a known-length stream without loading the whole object into memory.
+    pub async fn save_stream<R: Row<Contract = P::Contract>>(
+        &self,
+        row: &R,
+        id: FileId,
+        kind: &str,
+        size: u64,
+        bytes: crate::runtime::StoredStream,
+    ) -> Result<()> {
+        let (storage, t) = (self.raw.storage()?, R::info());
+        self.raw.reserve(&t, row.key().values(), id, size, kind).await?;
+        storage.put_stream(&self.raw.key(&t, id), size, bytes).await?;
+        self.raw.mark(id, size).await
+    }
     /// Reads a file of up to 64 MB into memory.
     pub async fn read<R: Row<Contract = P::Contract>>(&self, row: &R, id: FileId) -> Result<Vec<u8>> {
         self.raw.read(&R::info(), row.key().values(), id).await
     }
-}
+    /// Streams a stored file with the same row access check as `download_link`.
+    pub async fn stream<R: Row<Contract = P::Contract>>(
+        &self,
+        row: &R,
+        id: FileId,
+        range: Option<(u64, Option<u64>)>,
+    ) -> Result<crate::runtime::StoredStream> {
+        self.raw.arrived(&R::info(), row.key().values(), id).await?;
+        self.raw.storage()?.stream(&self.raw.key(&R::info(), id), range).await
+    }
 
+    /// Copy into a new file id already placed in `to`. Source visibility and destination ownership
+    /// are checked, and the destination reservation participates in normal workspace limits.
+    pub async fn copy<R: Row<Contract = P::Contract>>(&self, from_row: &R, from: FileId, to_row: &R, to: FileId) -> Result<()> {
+        let (t, key) = (R::info(), to_row.key().values());
+        let source = self.raw.arrived(&t, from_row.key().values(), from).await?;
+        self.raw.reserve(&t, key, to, source.size, &source.kind).await?;
+        let storage = self.raw.storage()?;
+        storage.copy(&self.raw.key(&t, from), &self.raw.key(&t, to)).await?;
+        self.raw.mark(to, source.size).await
+    }
+}
 impl RawFiles {
     pub fn new(context: Context) -> Self {
         RawFiles { context, unfiltered: false }
@@ -165,7 +199,8 @@ impl RawFiles {
     pub async fn image_link(&self, t: &TableInfo, row: Vec<Value>, id: FileId, size: ImageSize) -> Result<String> {
         self.arrived(t, row.clone(), id).await?;
         let (storage, key, side) = (self.storage()?, self.key(t, id), size as u32);
-        let link = |png| storage.download_link(&version(&key, side, png), "image", if png { "image/png" } else { "image/jpeg" }, DOWNLOAD_SECONDS);
+        let link =
+            |png| storage.download_link(&version(&key, side, png), "image", if png { "image/png" } else { "image/jpeg" }, DOWNLOAD_SECONDS);
         for png in [false, true] {
             if storage.size(&version(&key, side, png)).await?.is_some() {
                 return link(png);
@@ -215,15 +250,28 @@ impl RawTx<'_> {
         self.check(t, row.as_ref(), row.as_ref())?;
         let limits = self.context.host.file_limits();
         if size > limits.one_file {
-            return Err(Error { data: Some(serde_json::json!({ "most": limits.one_file })), ..Error::new("file.too_large", "This file is too large.") });
+            return Err(Error {
+                data: Some(serde_json::json!({ "most": limits.one_file })),
+                ..Error::new("file.too_large", "This file is too large.")
+            });
         }
-        let own = one(self.db, "SELECT CAST(value AS TEXT) FROM _kernel_kv WHERE plugin = 'kernel' AND secret = 0 AND key = 'file_limit'", [], |r| r.get::<_, String>(0))?;
+        let own = one(
+            self.db,
+            "SELECT CAST(value AS TEXT) FROM _kernel_kv WHERE plugin = 'kernel' AND secret = 0 AND key = 'file_limit'",
+            [],
+            |r| r.get::<_, String>(0),
+        )?;
         let most = match own {
             Some(own) => Some(own.parse::<u64>().map_err(Error::internal)?),
             None => limits.workspace,
         };
         if let Some(most) = most {
-            let used = one(self.db, "SELECT coalesce(sum(size), 0) FROM _kernel_file WHERE deleted IS NULL AND id <> ?1", [id.to_string()], |r| r.get::<_, i64>(0))?;
+            let used = one(
+                self.db,
+                "SELECT coalesce(sum(size), 0) FROM _kernel_file WHERE deleted IS NULL AND id <> ?1",
+                [id.to_string()],
+                |r| r.get::<_, i64>(0),
+            )?;
             if used.unwrap_or(0) as u64 + size > most {
                 return Err(Error::new("storage_full", "There is no room left for files in this workspace."));
             }

@@ -1,12 +1,31 @@
 //! The HTTP routes of a plugin, for programs that expect a certain API.
-use crate::{Error, Has, Plugin, Registrar, Result, Cx, capability, runtime::HttpHandler};
+use crate::{Cx, Error, Has, Plugin, Registrar, Result, capability, runtime::HttpHandler};
 use bytes::{Bytes, BytesMut};
-use futures_util::{Stream, StreamExt, stream::{self, BoxStream}};
+use futures_util::{
+    Stream, StreamExt,
+    stream::{self, BoxStream},
+};
 use http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use serde::{Serialize, de::DeserializeOwned};
 use std::future::Future;
 
 pub type Body = BoxStream<'static, Result<Bytes>>;
+
+/// A credential established by the server edge for an anonymous browser request.
+/// It is deliberately separate from headers and the query so it cannot appear in access logs.
+#[derive(Clone)]
+pub enum BrowserCredential {
+    Public { workspace: crate::WorkspaceId, link_id: String, secret: String },
+}
+impl std::fmt::Debug for BrowserCredential {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Public { workspace, link_id, .. } => {
+                f.debug_struct("Public").field("workspace", workspace).field("link_id", link_id).field("secret", &"[redacted]").finish()
+            }
+        }
+    }
+}
 
 /// A request with an API key or device key of the workspace, which was checked already.
 pub struct HttpRequest {
@@ -17,6 +36,8 @@ pub struct HttpRequest {
     pub query: String,
     /// Without the key.
     pub headers: HeaderMap,
+    /// An anonymous grant checked at the edge. Never put its secret in `query` or `headers`.
+    pub browser_credential: Option<BrowserCredential>,
     pub body: Body,
 }
 impl HttpRequest {
@@ -74,12 +95,27 @@ impl<P: Plugin + Has<capability::HttpApi>> Registrar<P> {
 }
 
 impl<P: Plugin + Has<capability::HttpPublic>> Registrar<P> {
-    /// Serves an anonymous website selected by canonical Host. No cookie, API key or user is supplied.
+    /// Serves anonymous websites selected by canonical Host. The handler must resolve its own host
+    /// claims and workspace; no cookie, API key, user, or space selection is supplied.
     pub fn website<F, R>(&mut self, f: F)
     where
         F: Fn(Cx<P>, HttpRequest) -> R + Send + Sync + 'static,
         R: Future<Output = HttpReply> + Send + 'static,
     {
         self.offer.websites.push(HttpHandler { run: Box::new(move |context, request| Box::pin(f(Cx::new(context), request))) });
+    }
+}
+
+impl<P: Plugin + Has<capability::HttpBrowser>> Registrar<P> {
+    /// Streams browser files below `/api/b/<plugin>/`. The server checks the TwoDB origin and hub cookie;
+    /// a public request instead carries a plugin-issued, narrowly scoped public ticket and no user identity.
+    /// The handler must validate the requested operation/ticket itself. There is no default body limit beyond
+    /// the ticket's announced byte limit, so handlers must count streamed bytes.
+    pub fn http_browser<F, R>(&mut self, f: F)
+    where
+        F: Fn(Cx<P>, HttpRequest) -> R + Send + Sync + 'static,
+        R: Future<Output = HttpReply> + Send + 'static,
+    {
+        self.offer.http_browser.push(HttpHandler { run: Box::new(move |context, request| Box::pin(f(Cx::new(context), request))) });
     }
 }

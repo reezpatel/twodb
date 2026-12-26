@@ -41,6 +41,7 @@ pub struct Kernel {
     /// By plugin.
     pub(crate) http: Arc<HashMap<&'static str, HttpHandler>>,
     pub(crate) websites: Arc<Vec<HttpHandler>>,
+    pub(crate) http_browser: Arc<HashMap<&'static str, HttpHandler>>,
     pub(crate) client: twodb_http::Http,
     pub(crate) domains: Arc<crate::domains::ServerDomains>,
     pub(crate) connector: twodb_http::Connector,
@@ -63,6 +64,7 @@ pub struct Kernel {
     pub(crate) time_moved: Arc<AtomicI64>,
     pub(crate) workspaces: Workspaces,
     pub(crate) storage: Option<Arc<dyn Storage>>,
+    pub(crate) mounts: Option<Arc<twodb_mounts::Mounts>>,
     pub(crate) file_limits: FileLimits,
     pub(crate) time_limit: Duration,
     pub(crate) live: twodb_sdk::live::Live,
@@ -83,7 +85,10 @@ pub enum SignedIn {
     User(UserId),
     /// The same, and it was checked that they are a super admin and signed in just now.
     SuperAdmin(UserId),
-    ApiKey { key: ApiKeyId, user: UserId },
+    ApiKey {
+        key: ApiKeyId,
+        user: UserId,
+    },
 }
 
 /// The sign-in must be checked before this is made.
@@ -109,8 +114,9 @@ pub struct FileOf {
 }
 
 impl Kernel {
-    pub fn domains(&self) -> &Arc<crate::domains::ServerDomains> { &self.domains }
-
+    pub fn domains(&self) -> &Arc<crate::domains::ServerDomains> {
+        &self.domains
+    }
     pub fn workspaces(&self) -> &Workspaces {
         &self.workspaces
     }
@@ -139,11 +145,17 @@ impl Kernel {
     /// `plugin_disabled`, its jobs, events and schedules wait, and its workers are stopped. What runs
     /// at this moment is finished. Its data stays. Whoever may do this is checked by the caller.
     pub async fn set_plugin_enabled(&self, id: &str, on: bool) -> Result<(), Error> {
-        let me = self.manifests.iter().find(|m| m.id == id).copied().ok_or_else(|| Error::new("plugin.not_found", "There is no such plugin."))?;
+        let me = self
+            .manifests
+            .iter()
+            .find(|m| m.id == id)
+            .copied()
+            .ok_or_else(|| Error::new("plugin.not_found", "There is no such plugin."))?;
         let all = self.manifests.clone();
         let check = move |off: &BTreeSet<String>| {
             let needs = |m: &Manifest, other: &str| m.requires.iter().any(|r| r.0 == other);
-            let in_the_way = |m: &&Manifest| if on { needs(&me, m.id) && off.contains(m.id) } else { needs(m, me.id) && !off.contains(m.id) };
+            let in_the_way =
+                |m: &&Manifest| if on { needs(&me, m.id) && off.contains(m.id) } else { needs(m, me.id) && !off.contains(m.id) };
             let names: Vec<_> = all.iter().filter(in_the_way).map(|m| m.id).collect();
             match (names.is_empty(), on) {
                 (true, _) => Ok(()),
@@ -198,9 +210,12 @@ impl Kernel {
         self.answer(entry, trace, work.await).map(|_| ()).map_err(hide)
     }
 
-    /// Serves an anonymous host-routed website. The host has already resolved its global claim.
+    /// Serves an anonymous host-routed website. The caller has already excluded the hub/API host
+    /// and normalized the original Host. The handler resolves its own global claim to a workspace.
     pub async fn website_from_outside(&self, workspace: WorkspaceId, request: HttpRequest) -> Result<HttpReply, Error> {
-        if self.workspaces.is_plugin_off("publish") { return Err(Error::new("address.not_found", "This website is offline.")); }
+        if self.workspaces.is_plugin_off("publish") {
+            return Err(Error::new("address.not_found", "This website is offline."));
+        }
         let handler = self.websites.first().ok_or_else(|| Error::new("address.not_found", "No public website is installed."))?;
         let scope = Scope { workspace, user: None, spaces: vec![], trace: Id::new() };
         let context = Context { ignore_spaces: true, ..self.context(Principal::System, scope) };
@@ -210,8 +225,15 @@ impl Kernel {
 
     /// Answers a request to the HTTP routes of a plugin. The sign-in must be checked before. Dropping the
     /// reply stops the work.
-    pub async fn http_from_outside(&self, plugin: &str, signed_in: SignedIn, workspace: WorkspaceId, request: HttpRequest) -> Result<HttpReply, Error> {
-        let (&plugin, handler) = self.http.get_key_value(plugin).ok_or_else(|| Error::new("address.not_found", "There is nothing at this address."))?;
+    pub async fn http_from_outside(
+        &self,
+        plugin: &str,
+        signed_in: SignedIn,
+        workspace: WorkspaceId,
+        request: HttpRequest,
+    ) -> Result<HttpReply, Error> {
+        let (&plugin, handler) =
+            self.http.get_key_value(plugin).ok_or_else(|| Error::new("address.not_found", "There is nothing at this address."))?;
         if self.workspaces.is_plugin_off(plugin) {
             return Err(plugin_disabled(plugin));
         }
@@ -226,6 +248,40 @@ impl Kernel {
         let run = AssertUnwindSafe(async { (handler.run)(context, request).await }).catch_unwind().instrument(span);
         run.await.map_err(|panic| {
             tracing::error!(%trace, plugin, detail = text(&*panic), "an http request crashed");
+            hide(Error::internal("crashed"))
+        })
+    }
+
+    /// Browser file streams. `signed_in = None` is only for an explicitly public plugin grant: the
+    /// workspace id and secret come from that grant, never from an ambient user session.
+    pub async fn http_browser(
+        &self,
+        plugin: &str,
+        signed_in: Option<SignedIn>,
+        workspace: WorkspaceId,
+        request: HttpRequest,
+    ) -> Result<HttpReply, Error> {
+        let (&plugin, handler) =
+            self.http_browser.get_key_value(plugin).ok_or_else(|| Error::new("address.not_found", "There is nothing at this address."))?;
+        if self.workspaces.is_plugin_off(plugin) {
+            return Err(plugin_disabled(plugin));
+        }
+        let trace = Id::new();
+        let context = match signed_in {
+            Some(who) => {
+                let call = OutsideCall { signed_in: who, workspace, spaces: vec![], method: "", params: Value::Null };
+                self.outside_context(call, trace).await.map_err(|e| match e {
+                    Failure::Other(e) => hide(e),
+                    Failure::Method(_) => Error::internal("no method was called"),
+                })?
+            }
+            None => self.context(Principal::Public, Scope { workspace, user: None, spaces: vec![], trace }),
+        };
+        let context = Context { ignore_spaces: true, ..context };
+        let span = tracing::info_span!("http_browser", plugin, %trace);
+        let run = AssertUnwindSafe(async { (handler.run)(context, request).await }).catch_unwind().instrument(span);
+        run.await.map_err(|panic| {
+            tracing::error!(%trace, plugin, detail = text(&*panic), "a browser file request crashed");
             hide(Error::internal("crashed"))
         })
     }
@@ -266,10 +322,25 @@ impl Kernel {
         self.sync_as(Principal::User(user), Origin::Person, user, workspace, request, None).await
     }
     /// For a key with limits, which does not count as a person.
-    pub async fn sync_limited(&self, key: ApiKeyId, user: UserId, workspace: WorkspaceId, request: Vec<u8>, limits: SyncLimits) -> Result<Vec<u8>, Error> {
+    pub async fn sync_limited(
+        &self,
+        key: ApiKeyId,
+        user: UserId,
+        workspace: WorkspaceId,
+        request: Vec<u8>,
+        limits: SyncLimits,
+    ) -> Result<Vec<u8>, Error> {
         self.sync_as(Principal::ApiKey { key, user }, Origin::Other, user, workspace, request, Some(limits)).await
     }
-    async fn sync_as(&self, by: Principal, origin: Origin, user: UserId, workspace: WorkspaceId, request: Vec<u8>, limits: Option<SyncLimits>) -> Result<Vec<u8>, Error> {
+    async fn sync_as(
+        &self,
+        by: Principal,
+        origin: Origin,
+        user: UserId,
+        workspace: WorkspaceId,
+        request: Vec<u8>,
+        limits: Option<SyncLimits>,
+    ) -> Result<Vec<u8>, Error> {
         let scope = Scope { workspace, user: Some(user), spaces: vec![], trace: Id::new() };
         let trace = scope.trace;
         let context = Context { origin, ..self.context(by, scope) };
@@ -342,7 +413,18 @@ impl Kernel {
     }
 
     pub(crate) fn context(&self, caller: Principal, scope: Scope) -> Context {
-        Context { host: Arc::new(self.clone()), caller, scope, ignore_spaces: false, about: None, origin: Origin::Other, admin_method: false, out: None, news: Default::default(), depth: 0 }
+        Context {
+            host: Arc::new(self.clone()),
+            caller,
+            scope,
+            ignore_spaces: false,
+            about: None,
+            origin: Origin::Other,
+            admin_method: false,
+            out: None,
+            news: Default::default(),
+            depth: 0,
+        }
     }
 }
 
@@ -368,10 +450,22 @@ impl Follow for Plugins {
         let name = t.full_name();
         self.kernel.checks.contains_key(&name) || self.kernel.changes.contains_key(&name)
     }
-    fn check(&mut self, db: &Connection, t: &TableInfo, old: Option<Vec<twodb_sdk::Value>>, new: Option<Vec<twodb_sdk::Value>>) -> Result<(), Error> {
+    fn check(
+        &mut self,
+        db: &Connection,
+        t: &TableInfo,
+        old: Option<Vec<twodb_sdk::Value>>,
+        new: Option<Vec<twodb_sdk::Value>>,
+    ) -> Result<(), Error> {
         self.run(t, || RawTx::new(db, self.context.clone()).check(t, old.as_ref(), new.as_ref()))
     }
-    fn changed(&mut self, db: &Connection, t: &TableInfo, old: Option<Vec<twodb_sdk::Value>>, new: Option<Vec<twodb_sdk::Value>>) -> Result<(), Error> {
+    fn changed(
+        &mut self,
+        db: &Connection,
+        t: &TableInfo,
+        old: Option<Vec<twodb_sdk::Value>>,
+        new: Option<Vec<twodb_sdk::Value>>,
+    ) -> Result<(), Error> {
         self.run(t, || RawTx::new(db, self.context.clone()).changed(t, old.as_ref(), new.as_ref()))
     }
     fn begin(&mut self) {
@@ -435,10 +529,12 @@ impl Host for Kernel {
     fn http(&self) -> twodb_http::Http {
         self.client.clone()
     }
-    fn connect(&self) -> twodb_http::Connector { self.connector.clone() }
-    fn domains(&self) -> &crate::domains::ServerDomains { &self.domains }
-    fn now(&self) -> i64 { Kernel::now(self) }
-    fn traffic(&self) -> &twodb_sdk::runtime::TrafficBuffer { &self.traffic }
+    fn connect(&self) -> twodb_http::Connector {
+        self.connector.clone()
+    }
+    fn domains(&self) -> &crate::domains::ServerDomains {
+        &self.domains
+    }
     fn seal(&self, workspace: WorkspaceId, plugin: &str, key: &str, plain: &[u8]) -> Result<Vec<u8>, Error> {
         self.workspaces.keys().seal(workspace, plugin, key, plain)
     }
@@ -446,6 +542,12 @@ impl Host for Kernel {
         self.workspaces.keys().unseal(workspace, plugin, key, sealed)
     }
 
+    fn now(&self) -> i64 {
+        Kernel::now(self)
+    }
+    fn traffic(&self) -> &twodb_sdk::runtime::TrafficBuffer {
+        &self.traffic
+    }
     fn table(&self, name: &str) -> Option<&TableInfo> {
         self.tables.get(name)
     }
@@ -457,19 +559,51 @@ impl Host for Kernel {
     }
     fn enqueue(&self, db: &Connection, context: &Context, j: OutJob) -> Result<(), Error> {
         let s = &context.scope;
-        self.workspaces.add_job(db, s.workspace, &NewJob {
-            kind: JOB, plugin: j.plugin, name: j.name, payload: j.payload, caller: j.caller, user: s.user, spaces: &s.spaces, trace: s.trace,
-            about: None, key: j.key, once: j.once, low: j.low, due: self.now() + j.after.as_millis() as i64, retry: j.retry,
-        })
+        self.workspaces.add_job(
+            db,
+            s.workspace,
+            &NewJob {
+                kind: JOB,
+                plugin: j.plugin,
+                name: j.name,
+                payload: j.payload,
+                caller: j.caller,
+                user: s.user,
+                spaces: &s.spaces,
+                trace: s.trace,
+                about: None,
+                key: j.key,
+                once: j.once,
+                low: j.low,
+                due: self.now() + j.after.as_millis() as i64,
+                retry: j.retry,
+            },
+        )
     }
     /// One copy for each plugin that listens, so each can fail and be tried again alone.
     fn emit(&self, db: &Connection, context: &Context, e: OutEvent) -> Result<(), Error> {
         let s = &context.scope;
         for plugin in self.workspaces.listeners(e.name).iter().copied().chain(self.record_events.then_some(crate::RECORDER)) {
-            self.workspaces.add_job(db, s.workspace, &NewJob {
-                kind: EVENT, plugin, name: e.name, payload: e.payload.clone(), caller: e.caller, user: s.user, spaces: &s.spaces, trace: s.trace,
-                about: e.about.clone(), key: None, once: false, low: false, due: self.now(), retry: RETRY,
-            })?;
+            self.workspaces.add_job(
+                db,
+                s.workspace,
+                &NewJob {
+                    kind: EVENT,
+                    plugin,
+                    name: e.name,
+                    payload: e.payload.clone(),
+                    caller: e.caller,
+                    user: s.user,
+                    spaces: &s.spaces,
+                    trace: s.trace,
+                    about: e.about.clone(),
+                    key: None,
+                    once: false,
+                    low: false,
+                    due: self.now(),
+                    retry: RETRY,
+                },
+            )?;
         }
         Ok(())
     }
@@ -483,8 +617,15 @@ impl Host for Kernel {
     fn storage(&self) -> Option<Arc<dyn Storage>> {
         self.storage.clone()
     }
+    fn mounts(&self) -> Option<Arc<twodb_mounts::Mounts>> {
+        self.mounts.clone()
+    }
     fn file_limits(&self) -> FileLimits {
         self.file_limits
+    }
+    fn workspace_owner(&self, workspace: WorkspaceId) -> BoxFuture<'static, Result<UserId, Error>> {
+        let workspace = self.workspaces.get(workspace);
+        Box::pin(async move { workspace?.info().await.map(|info| info.owner) })
     }
 
     fn changes(&self, table: &str) -> &[Check] {
@@ -497,7 +638,10 @@ impl Host for Kernel {
 
 fn check(info: &MethodInfo, spaces: Spaces, context: &Context) -> Result<(), Error> {
     if context.depth >= MAX_DEPTH {
-        return Err(Error::internal(format!("{} was called through {MAX_DEPTH} other calls; do plugins call each other in a circle?", info.name)));
+        return Err(Error::internal(format!(
+            "{} was called through {MAX_DEPTH} other calls; do plugins call each other in a circle?",
+            info.name
+        )));
     }
     if context.scope.user.is_none() && !info.allow_system {
         return Err(Error::new("user_required", "This needs a signed-in user."));

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Private bookmarks, pin boards, and selected-root Chrome sync on your TwoDB hub.",
   "minimum_chrome_version": "116",
-  "permissions": ["bookmarks", "storage", "alarms", "contextMenus", "sidePanel", "tabs"],
+  "permissions": ["bookmarks", "storage", "alarms", "contextMenus", "tabs"],
   "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": { "default_title": "Keeper", "default_popup": "popup.html", "default_icon": { "16": "icons/16.png", "32": "icons/32.png" } },

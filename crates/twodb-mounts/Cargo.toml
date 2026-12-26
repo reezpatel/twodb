@@ -1,0 +1,19 @@
+[package]
+name = "twodb-mounts"
+description = "No-follow host mounts and scoped browser-transfer tickets for TwoDrive"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[dependencies]
+getrandom.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+futures-util.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+
+[dev-dependencies]
+tempfile.workspace = true

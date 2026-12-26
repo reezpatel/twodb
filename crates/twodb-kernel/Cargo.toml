@@ -13,11 +13,12 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing.workspace = true
 twodb-contract.workspace = true
+twodb-domains.workspace = true
 twodb-http.workspace = true
 twodb-push.workspace = true
 twodb-sdk.workspace = true
 twodb-workspace.workspace = true
-twodb-domains.workspace = true
+twodb-mounts.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
