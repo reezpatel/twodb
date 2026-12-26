@@ -75,9 +75,52 @@ pub(crate) fn router(server: Server, sign_in: Router) -> Router {
         .route("/health", get(health))
         .fallback(async || nothing());
     let editors = middleware::from_fn_with_state(server.clone(), crate::editors::at_its_address);
-    let all = Router::new().nest("/api", api).route("/api/", any(async || nothing())).merge(crate::sites::router()).fallback(crate::hub::file).with_state(server).merge(sign_in.layer(limit));
+    let all = Router::new().nest("/api", api).route("/api/", any(async || nothing())).merge(crate::sites::router()).fallback(crate::hub::file).with_state(server.clone()).merge(sign_in.layer(limit));
     // Outside of everything: also signing in is not at that address.
-    Router::new().fallback_service(all).layer(editors)
+    Router::new().fallback_service(all).layer(editors).layer(middleware::from_fn_with_state(server, public_host))
+}
+
+/// Hosts claimed by Publish are a different plane. Management and local hosts never enter it.
+async fn public_host(State(s): State<Server>, request: axum::extract::Request, next: Next) -> Response {
+    let Some(host) = request.headers().get(header::HOST).and_then(|h| h.to_str().ok()).and_then(canonical_host) else { return next.run(request).await };
+    let reserved = s.0.public_url.split("://").nth(1).and_then(canonical_host) == Some(host.clone())
+        || host.parse::<std::net::IpAddr>().is_ok() || !host.contains('.') || ["localhost", "localhost.localdomain"].contains(&host.as_str());
+    if reserved { return next.run(request).await }
+    let found = s.0.kernel.workspaces().shared({
+        let host = host.clone();
+        move |db| {
+            use rusqlite::OptionalExtension;
+            db.query_row("SELECT workspace FROM _kernel_claim WHERE plugin = 'publish' AND name = ?1", [&host], |r| r.get::<_, String>(0)).optional().map_err(Error::internal)
+        }
+    }).await;
+    let workspace = match found {
+        Ok(Some(id)) => match id.parse() { Ok(id) => id, Err(_) => return public_error(StatusCode::NOT_FOUND, "Nothing is published here.") },
+        Ok(None) => return next.run(request).await,
+        Err(_) => return public_error(StatusCode::SERVICE_UNAVAILABLE, "This website is temporarily unavailable."),
+    };
+    let (mut head, body) = request.into_parts();
+    head.headers.remove(header::COOKIE);
+    head.headers.remove(header::AUTHORIZATION);
+    let body = body.into_data_stream().map(|p| p.map_err(|e| Error::new("body.broken", e.to_string()))).boxed();
+    let public = HttpRequest { method: head.method, path: head.uri.path().into(), query: head.uri.query().unwrap_or_default().into(), headers: head.headers, body };
+    match s.0.kernel.website_from_outside(workspace, public).await {
+        Ok(reply) => {
+            let mut response = Response::new(axum::body::Body::from_stream(reply.body));
+            (*response.status_mut(), *response.headers_mut()) = (reply.status, reply.headers);
+            response
+        }
+        Err(e) if e.code == "address.not_found" => public_error(StatusCode::NOT_FOUND, "Nothing is published here."),
+        Err(_) => public_error(StatusCode::BAD_GATEWAY, "This website is temporarily unavailable."),
+    }
+}
+
+fn canonical_host(value: &str) -> Option<String> {
+    let value = value.trim().trim_end_matches('.').to_ascii_lowercase();
+    let host = value.strip_prefix('[').and_then(|v| v.split_once(']')).map(|v| v.0).unwrap_or_else(|| value.split(':').next().unwrap_or(&value));
+    (!host.is_empty() && host.len() <= 253 && host.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._".contains(&b))).then(|| host.to_string())
+}
+fn public_error(status: StatusCode, message: &'static str) -> Response {
+    (status, [(header::CONTENT_TYPE, "text/plain; charset=utf-8"), (header::CACHE_CONTROL, "no-store"), (header::X_CONTENT_TYPE_OPTIONS, "nosniff")], message).into_response()
 }
 
 fn nothing() -> Response {

@@ -1,0 +1,16 @@
+[package]
+name = "publish-core"
+description = "Pure static-site manifest validation and request resolution for Publish"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+idna = "1"
+serde.workspace = true
+serde_json.workspace = true
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+schemars.workspace = true
+sha2.workspace = true

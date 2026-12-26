@@ -51,12 +51,49 @@ impl Storage for MemoryFiles {
         self.all().insert(key.into(), bytes);
         Box::pin(ready(Ok(())))
     }
+    fn put_stream<'a>(&'a self, key: &'a str, size: u64, body: twodb_sdk::runtime::StoredStream) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            use futures_util::StreamExt;
+            if self.all().contains_key(key) { return Err(Error::new("upload_refused", "The object already exists.")); }
+            let mut bytes = Vec::new();
+            let mut body = body;
+            while let Some(piece) = body.next().await {
+                let piece = piece?;
+                if (bytes.len() + piece.len()) as u64 > size { return Err(Error::new("upload_refused", "The streamed upload is larger than announced.")); }
+                bytes.extend_from_slice(&piece);
+            }
+            if bytes.len() as u64 != size { return Err(Error::new("upload_refused", "The streamed upload is shorter than announced.")); }
+            self.all().insert(key.into(), bytes);
+            Ok(())
+        })
+    }
     fn get<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Vec<u8>>> {
         Box::pin(ready(self.all().get(key).cloned().ok_or_else(|| Error::internal("no such file"))))
     }
     fn delete<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<()>> {
         self.all().remove(key);
         Box::pin(ready(Ok(())))
+    }
+    fn copy<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        let result = self.all().get(from).cloned().ok_or_else(|| Error::internal("no such file"));
+        let result = result.map(|bytes| { self.all().insert(to.into(), bytes); });
+        Box::pin(ready(result))
+    }
+    fn stream<'a>(&'a self, key: &'a str, range: Option<(u64, Option<u64>)>) -> BoxFuture<'a, Result<twodb_sdk::runtime::StoredStream>> {
+        let result = self.all().get(key).cloned().ok_or_else(|| Error::new("file.not_uploaded", "This file has not arrived."));
+        let result = result.and_then(|bytes| {
+            let slice = match range {
+                None => bytes,
+                Some((from, to)) => {
+                    let from = usize::try_from(from).map_err(|_| Error::internal("range too large"))?;
+                    let end = to.map_or(bytes.len(), |n| usize::try_from(n).unwrap_or(usize::MAX).saturating_add(1).min(bytes.len()));
+                    if from > end || from > bytes.len() { return Err(Error::new("file.range_invalid", "This byte range is not in the file.")); }
+                    bytes[from..end].to_vec()
+                }
+            };
+            Ok(slice)
+        });
+        Box::pin(ready(result.map(|bytes| Box::pin(futures_util::stream::once(async { Ok(bytes.into()) })) as _)))
     }
     fn list<'a>(&'a self, prefix: &'a str) -> BoxFuture<'a, Result<Vec<String>>> {
         Box::pin(ready(Ok(self.all().keys().filter(|k| k.starts_with(prefix)).take(2).cloned().collect())))

@@ -38,6 +38,8 @@ pub struct Builder<H> {
     file_limits: FileLimits,
     private_hosts: Vec<String>,
     time_zone: String,
+    acme_directory: Option<String>,
+    acme_contact: Option<String>,
     jobs_at_once: usize,
     record_events: bool,
     record_pushes: bool,
@@ -76,6 +78,8 @@ impl<H> Builder<H> {
             file_limits: FileLimits { one_file: 2 << 30, workspace: None },
             private_hosts: vec![],
             time_zone: "UTC".into(),
+            acme_directory: None,
+            acme_contact: None,
             jobs_at_once: 8,
             record_events: false,
             record_pushes: false,
@@ -132,6 +136,13 @@ impl<H> Builder<H> {
         self
     }
     /// For schedules at fixed times, e.g. `Europe/Berlin`. `UTC` by default.
+    /// Real ACME is opt-in and configured by the host.
+    pub fn acme(mut self, directory: Option<String>, contact: Option<String>) -> Self {
+        self.acme_directory = directory;
+        self.acme_contact = contact;
+        self
+    }
+
     pub fn time_zone(mut self, name: impl Into<String>) -> Self {
         self.time_zone = name.into();
         self
@@ -184,6 +195,7 @@ impl<H> Builder<H> {
         let mut problems = vec![];
         let versions: HashMap<_, _> = self.plugins.iter().map(|p| (p.manifest.id, p.contract_version)).collect();
         let mut entries = HashMap::new();
+        let mut websites = vec![];
         for (i, p) in self.plugins.iter().enumerate() {
             let id = p.manifest.id;
             if self.plugins[..i].iter().any(|o| o.manifest.id == id) {
@@ -294,6 +306,10 @@ impl<H> Builder<H> {
                     problems.push(format!("{plugin} registers http_api twice"));
                 }
             }
+            for h in p.offer.websites {
+                if !websites.is_empty() { problems.push("only one plugin may serve public hosts".into()); }
+                websites.push(h);
+            }
             for h in p.offer.handlers {
                 let name = h.info.name;
                 let spaces = h.info.spaces.unwrap_or(p.manifest.spaces);
@@ -310,10 +326,13 @@ impl<H> Builder<H> {
         let by_name = tables.tables.iter().map(|t| (t.full_name(), *t)).collect();
         let folder = folder.as_ref();
         let workspaces = Workspaces::open(folder, tables, self.keys).map_err(|e| StartError(vec![format!("{}: {e}", folder.display())]))?;
+        let domains = Arc::new(crate::domains::ServerDomains::new(workspaces.clone(), self.acme_directory, self.acme_contact));
         Ok(Kernel {
             methods: Arc::new(entries),
             http: Arc::new(http),
+            websites: Arc::new(websites),
             client,
+            domains,
             connector,
             checks: Arc::new(checks),
             changes: Arc::new(changes),
@@ -334,6 +353,7 @@ impl<H> Builder<H> {
             file_limits: self.file_limits,
             time_limit: self.time_limit,
             live: Default::default(),
+            traffic: Arc::new(Default::default()),
         })
     }
 }

@@ -17,6 +17,7 @@ twodb-http.workspace = true
 twodb-push.workspace = true
 twodb-sdk.workspace = true
 twodb-workspace.workspace = true
+twodb-domains.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

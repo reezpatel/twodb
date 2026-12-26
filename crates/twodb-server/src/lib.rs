@@ -11,11 +11,13 @@ mod settings;
 mod sites;
 pub mod typescript;
 mod workers;
+mod tls;
 
 pub use program::program;
 pub use settings::Settings;
 use std::{collections::HashSet, future::Future, net::{IpAddr, SocketAddr}, sync::Arc, time::Duration};
 use tokio::{net::TcpListener, sync::watch};
+use axum::serve::ListenerExt;
 use twodb_contract::Only;
 use twodb_files::S3;
 use twodb_identity::Identity;
@@ -47,6 +49,9 @@ struct Inner {
     editors: Option<editors::Editors>,
     stop: watch::Receiver<bool>,
     stopper: watch::Sender<bool>,
+    sites_listen: Option<SocketAddr>,
+    sites_tls_certificate: Option<std::path::PathBuf>,
+    sites_tls_key: Option<std::path::PathBuf>,
 }
 
 fn detail(e: twodb_contract::Error) -> String {
@@ -55,7 +60,7 @@ fn detail(e: twodb_contract::Error) -> String {
 
 /// All plugins of the server program.
 pub fn plugins(k: Builder<host::Server>) -> Builder<host::Server> {
-    k.plugin::<tworouter::TwoRouter>().plugin::<::engage::Engage>().plugin::<tacktick::Tacktick>().plugin::<cord::Cord>().plugin::<decode::Decode>().plugin::<dispatch::Dispatch>().plugin::<unpack::Unpack>()
+    k.plugin::<tworouter::TwoRouter>().plugin::<::engage::Engage>().plugin::<tacktick::Tacktick>().plugin::<cord::Cord>().plugin::<decode::Decode>().plugin::<dispatch::Dispatch>().plugin::<unpack::Unpack>().plugin::<publish::Publish>()
 }
 
 impl Server {
@@ -67,7 +72,7 @@ impl Server {
         let google = s.providers.iter().find(|p| p.id == "google").map(|p| (p.client_id.clone(), p.client_secret.clone()));
         ::engage::configure(&s.public_url, google);
         cord::configure(s.livekit);
-        let mut kernel = Kernel::server().master_key(s.master_key).file_limits(s.file_limits).time_zone(s.time_zone).private_hosts(s.private_hosts).contact(&s.public_url);
+        let mut kernel = Kernel::server().acme(s.acme_directory.clone(), s.acme_contact.clone()).master_key(s.master_key).file_limits(s.file_limits).time_zone(s.time_zone).private_hosts(s.private_hosts).contact(&s.public_url);
         let changed = s.old_master_key.is_some();
         if let Some(old) = s.old_master_key {
             kernel = kernel.old_master_key(old);
@@ -113,6 +118,9 @@ impl Server {
             editors,
             stop,
             stopper,
+            sites_listen: s.sites_listen,
+            sites_tls_certificate: s.sites_tls_certificate,
+            sites_tls_key: s.sites_tls_key,
         })))
     }
 
@@ -134,7 +142,21 @@ impl Server {
         }
         let app = http::router(self.clone(), routes(self.0.page.clone())).into_make_service_with_connect_info::<SocketAddr>();
         let stopped = |mut s: watch::Receiver<bool>| async move { drop(s.wait_for(|s| *s).await) };
-        let web = axum::serve(listener, app).with_graceful_shutdown(stopped(self.0.stop.clone()));
+        let web = axum::serve(listener, app.clone()).with_graceful_shutdown(stopped(self.0.stop.clone()));
+        let sites = match self.0.sites_listen {
+            Some(address) => {
+                let (chain, key) = match (&self.0.sites_tls_certificate, &self.0.sites_tls_key) {
+                    (Some(chain), Some(key)) => (Some(std::fs::read_to_string(chain)?), Some(std::fs::read_to_string(key)?)),
+                    (None, None) => (None, None),
+                    _ => return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "Set both TWODB_SITES_TLS_CERTIFICATE and TWODB_SITES_TLS_KEY for the optional built-in wildcard")),
+                };
+                let certs = tls::SiteCertificates::new(self.0.kernel.domains().clone(), chain.as_deref(), key.as_deref()).map_err(std::io::Error::other)?;
+                let listener = TcpListener::bind(address).await?;
+                let listener = tls::TlsListener { listener, certificates: certs }.tap_io(|_| {});
+                Some(axum::serve(listener, app).with_graceful_shutdown(stopped(self.0.stop.clone())).into_future())
+            }
+            None => None,
+        };
         let web = async {
             tokio::select! {
                 r = web.into_future() => r,
@@ -154,7 +176,10 @@ impl Server {
             stop.await;
             let _ = self.0.stopper.send(true);
         };
-        let work = async { tokio::join!(web, self.0.kernel.run(stopped(self.0.stop.clone())), signal).0 };
+        let work = async {
+            if let Some(sites) = sites { tokio::join!(web, sites, self.0.kernel.run(stopped(self.0.stop.clone())), signal).0 }
+            else { tokio::join!(web, self.0.kernel.run(stopped(self.0.stop.clone())), signal).0 }
+        };
         tokio::select! {
             r = work => r,
             _ = clean => Ok(()),

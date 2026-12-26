@@ -72,3 +72,14 @@ impl<P: Plugin + Has<capability::HttpApi>> Registrar<P> {
         self.offer.http.push(HttpHandler { run: Box::new(move |context, request| Box::pin(f(Cx::new(context), request))) });
     }
 }
+
+impl<P: Plugin + Has<capability::HttpPublic>> Registrar<P> {
+    /// Serves an anonymous website selected by canonical Host. No cookie, API key or user is supplied.
+    pub fn website<F, R>(&mut self, f: F)
+    where
+        F: Fn(Cx<P>, HttpRequest) -> R + Send + Sync + 'static,
+        R: Future<Output = HttpReply> + Send + 'static,
+    {
+        self.offer.websites.push(HttpHandler { run: Box::new(move |context, request| Box::pin(f(Cx::new(context), request))) });
+    }
+}

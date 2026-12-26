@@ -40,7 +40,9 @@ pub struct Kernel {
     pub(crate) methods: Arc<HashMap<&'static str, Entry>>,
     /// By plugin.
     pub(crate) http: Arc<HashMap<&'static str, HttpHandler>>,
+    pub(crate) websites: Arc<Vec<HttpHandler>>,
     pub(crate) client: twodb_http::Http,
+    pub(crate) domains: Arc<crate::domains::ServerDomains>,
     pub(crate) connector: twodb_http::Connector,
     /// By the full name of the table.
     pub(crate) checks: Arc<HashMap<String, Vec<Check>>>,
@@ -64,6 +66,7 @@ pub struct Kernel {
     pub(crate) file_limits: FileLimits,
     pub(crate) time_limit: Duration,
     pub(crate) live: twodb_sdk::live::Live,
+    pub(crate) traffic: Arc<twodb_sdk::runtime::TrafficBuffer>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -106,6 +109,8 @@ pub struct FileOf {
 }
 
 impl Kernel {
+    pub fn domains(&self) -> &Arc<crate::domains::ServerDomains> { &self.domains }
+
     pub fn workspaces(&self) -> &Workspaces {
         &self.workspaces
     }
@@ -191,6 +196,16 @@ impl Kernel {
             }
         };
         self.answer(entry, trace, work.await).map(|_| ()).map_err(hide)
+    }
+
+    /// Serves an anonymous host-routed website. The host has already resolved its global claim.
+    pub async fn website_from_outside(&self, workspace: WorkspaceId, request: HttpRequest) -> Result<HttpReply, Error> {
+        if self.workspaces.is_plugin_off("publish") { return Err(Error::new("address.not_found", "This website is offline.")); }
+        let handler = self.websites.first().ok_or_else(|| Error::new("address.not_found", "No public website is installed."))?;
+        let scope = Scope { workspace, user: None, spaces: vec![], trace: Id::new() };
+        let context = Context { ignore_spaces: true, ..self.context(Principal::System, scope) };
+        let run = AssertUnwindSafe(async { (handler.run)(context, request).await }).catch_unwind();
+        run.await.map_err(|panic| Error::internal(format!("website crashed: {}", text(&*panic))))
     }
 
     /// Answers a request to the HTTP routes of a plugin. The sign-in must be checked before. Dropping the
@@ -411,9 +426,10 @@ impl Host for Kernel {
     fn http(&self) -> twodb_http::Http {
         self.client.clone()
     }
-    fn connect(&self) -> twodb_http::Connector {
-        self.connector.clone()
-    }
+    fn connect(&self) -> twodb_http::Connector { self.connector.clone() }
+    fn domains(&self) -> &crate::domains::ServerDomains { &self.domains }
+    fn now(&self) -> i64 { Kernel::now(self) }
+    fn traffic(&self) -> &twodb_sdk::runtime::TrafficBuffer { &self.traffic }
     fn seal(&self, workspace: WorkspaceId, plugin: &str, key: &str, plain: &[u8]) -> Result<Vec<u8>, Error> {
         self.workspaces.keys().seal(workspace, plugin, key, plain)
     }

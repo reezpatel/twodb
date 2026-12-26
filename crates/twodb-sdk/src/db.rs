@@ -140,6 +140,10 @@ impl<'a, P: PluginInfo> Tx<'a, P> {
     pub fn user(&self) -> Result<UserId> {
         self.raw.user()
     }
+    /// The host clock, shared by jobs and request handlers.
+    pub fn now(&self) -> i64 {
+        self.raw.context.host.now()
+    }
     /// Who made the call, as [`Cx::caller`](crate::Cx::caller). An app that was offline counts as its user. In a check or
     /// `on_change`, it tells a person from a script.
     pub fn caller(&self) -> &Principal {

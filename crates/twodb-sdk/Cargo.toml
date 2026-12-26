@@ -16,4 +16,7 @@ tokio = { workspace = true, features = ["macros", "sync"] }
 tracing.workspace = true
 twodb-contract.workspace = true
 twodb-http.workspace = true
+twodb-domains.workspace = true
+sha2.workspace = true
+hex = "0.4"
 twodb-macros.workspace = true

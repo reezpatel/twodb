@@ -66,8 +66,8 @@ enum Stage {
 }
 
 impl Kernel {
-    /// Milliseconds since 1970. Tests can move it.
-    pub(crate) fn now(&self) -> i64 {
+    /// Milliseconds since 1970, including the test clock offset.
+    pub fn now(&self) -> i64 {
         now_ms() + self.time_moved.load(Relaxed)
     }
     #[doc(hidden)]

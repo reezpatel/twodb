@@ -1,0 +1,15 @@
+[package]
+name = "twodb-domains"
+description = "Installation-level DNS verification, ACME and encrypted certificate storage"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+instant-acme = { version = "0.8", default-features = false, features = ["aws-lc-rs", "time", "hyper-rustls"] }
+x509-parser = "0.18"
+serde.workspace = true
+serde_json.workspace = true
+twodb-contract.workspace = true
+twodb-workspace.workspace = true
+twodb-http.workspace = true
+publish-api.workspace = true

@@ -31,6 +31,37 @@ impl<P: PluginInfo> Cx<P> {
     pub fn caller(&self) -> &Principal {
         &self.context.caller
     }
+    /// Raw content-addressed objects below this plugin's workspace prefix.
+    pub fn bucket(&self) -> crate::Bucket
+    where
+        P: Has<capability::BlobBucket>,
+    {
+        crate::Bucket::new(self.context.clone(), P::MANIFEST.id)
+    }
+
+    /// Installation-level DNS and certificate management. Credentials never enter workspace rows.
+    pub fn domains(&self) -> &twodb_domains::ServerDomains
+    where
+        P: Has<capability::Domains>,
+    {
+        self.context.host.domains()
+    }
+
+    /// The kernel's current timestamp. Tests may advance it with `TestKernel::wait`.
+    pub fn now(&self) -> i64 {
+        self.context.host.now()
+    }
+
+    /// Bounded, aggregate-only request counters. No visitor or raw request attributes are retained.
+    pub fn traffic(&self) -> &crate::runtime::TrafficBuffer {
+        self.context.host.traffic()
+    }
+
+    /// Real workspace member names, for attribution only; never a permission decision.
+    pub async fn user_name(&self, user: UserId) -> String {
+        self.members().await.ok().and_then(|all| all.into_iter().find(|m| m.user == user).map(|m| m.name)).unwrap_or_else(|| "Workspace member".into())
+    }
+
     pub fn scope(&self) -> &Scope {
         &self.context.scope
     }

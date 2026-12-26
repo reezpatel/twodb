@@ -6,7 +6,8 @@ use rusty_s3::{
     actions::{DeleteObject, GetObject, HeadObject, ListObjectsV2, PutObject},
 };
 use std::{fmt, time::Duration};
-use twodb_sdk::{Error, Result, UploadLink, runtime::Storage};
+use twodb_sdk::{Error, Result, UploadLink, runtime::{Storage, StoredStream}};
+use futures_util::StreamExt;
 
 /// For the server's own requests.
 const SHORT: Duration = Duration::from_secs(60);
@@ -114,6 +115,21 @@ impl Storage for S3 {
         })
     }
 
+    fn put_stream<'a>(&'a self, key: &'a str, size: u64, body: twodb_sdk::runtime::StoredStream) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let mut put = PutObject::new(&self.inside, Some(&self.credentials), key);
+            for (name, value) in [("content-length", size.to_string()), ("if-none-match", "*".to_owned())] { put.headers_mut().insert(name, value); }
+            let url = put.sign(SHORT);
+            let body = reqwest::Body::wrap_stream(body.map(|piece| piece.map_err(|e| std::io::Error::other(e.to_string()))));
+            let response = self.http.put(url).header("content-length", size).header("if-none-match", "*").body(body).send().await.map_err(hide)?;
+            good(response).await?;
+            match self.size(key).await? {
+                Some(actual) if actual == size => Ok(()),
+                _ => Err(Error::internal("file storage: streamed upload has the wrong size")),
+            }
+        })
+    }
+
     fn get<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Vec<u8>>> {
         Box::pin(async move {
             let url = GetObject::new(&self.inside, Some(&self.credentials), key).sign(SHORT);
@@ -127,6 +143,37 @@ impl Storage for S3 {
             let url = DeleteObject::new(&self.inside, Some(&self.credentials), key).sign(SHORT);
             let r = self.http.delete(url).send().await.map_err(hide)?;
             if r.status() == StatusCode::NOT_FOUND { Ok(()) } else { good(r).await.map(|_| ()) }
+        })
+    }
+
+    fn copy<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let source = format!("{}/{}", self.inside.name(), from.trim_start_matches('/'));
+            let mut put = PutObject::new(&self.inside, Some(&self.credentials), to);
+            put.headers_mut().insert("x-amz-copy-source", source.clone());
+            let url = put.sign(SHORT);
+            let r = self.http.put(url).header("x-amz-copy-source", format!("/{source}")).send().await.map_err(hide)?;
+            good(r).await.map(|_| ())
+        })
+    }
+
+    fn stream<'a>(&'a self, key: &'a str, range: Option<(u64, Option<u64>)>) -> BoxFuture<'a, Result<StoredStream>> {
+        Box::pin(async move {
+            let url = GetObject::new(&self.inside, Some(&self.credentials), key).sign(SHORT);
+            let request = self.http.get(url);
+            let request = match range {
+                Some((from, to)) => request.header("range", format!("bytes={from}-{}", to.map(|n| n.to_string()).unwrap_or_default())),
+                None => request,
+            };
+            let r = request.send().await.map_err(hide)?;
+            if r.status() == StatusCode::NOT_FOUND {
+                return Err(Error::new("file.not_uploaded", "This file has not arrived."));
+            }
+            if range.is_some() && r.status() != StatusCode::PARTIAL_CONTENT {
+                return Err(Error::internal("file storage: range request was not honored"));
+            }
+            let r = good(r).await?;
+            Ok(r.bytes_stream().map(|p| p.map_err(hide)).boxed())
         })
     }
 

@@ -26,6 +26,7 @@ dispatch-api = { path = "contracts/dispatch-api" }
 twodb-agent = { path = "crates/twodb-agent" }
 twodb-client = { path = "crates/twodb-client" }
 twodb-contract = { path = "crates/twodb-contract" }
+twodb-domains = { path = "crates/twodb-domains" }
 twodb-files = { path = "crates/twodb-files" }
 twodb-holder = { path = "crates/twodb-holder" }
 twodb-http = { path = "crates/twodb-http" }
@@ -41,6 +42,9 @@ twodb-workspace = { path = "crates/twodb-workspace" }
 engage-api = { path = "contracts/engage-api" }
 engage = { path = "plugins/engage/server" }
 engage-core = { path = "plugins/engage/core" }
+publish = { path = "plugins/publish/server" }
+publish-api = { path = "contracts/publish-api" }
+publish-core = { path = "plugins/publish/core" }
 tacktick-api = { path = "contracts/tacktick-api" }
 tacktick-client = { path = "plugins/tacktick/client" }
 tacktick-core = { path = "plugins/tacktick/core" }

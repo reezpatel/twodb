@@ -4,7 +4,7 @@ pub use crate::{db::RawTx, files::RawFiles};
 pub use rusqlite::Connection;
 use futures_util::future::BoxFuture;
 use serde_json::Value;
-use std::{any::Any, sync::Arc, time::Duration};
+use std::{any::Any, pin::Pin, sync::Arc, time::Duration};
 
 /// A request, reply or error whose type only the two plugins know. Calls between plugins are not
 /// turned into JSON.
@@ -45,6 +45,9 @@ pub trait Host: Send + Sync {
     /// The small version, and whether it is a PNG instead of a JPEG.
     fn shrink_image(&self, bytes: Vec<u8>, side: u32) -> BoxFuture<'static, Result<(Vec<u8>, bool), Error>>;
     fn storage(&self) -> Option<Arc<dyn Storage>>;
+    fn domains(&self) -> &twodb_domains::ServerDomains;
+    fn now(&self) -> i64;
+    fn traffic(&self) -> &TrafficBuffer;
     fn file_limits(&self) -> FileLimits;
     /// Encrypts a value of the encrypted key-value store.
     fn seal(&self, workspace: WorkspaceId, plugin: &str, key: &str, plain: &[u8]) -> Result<Vec<u8>, Error>;
@@ -58,6 +61,59 @@ pub struct FileLimits {
     /// All files of a workspace together. A workspace can have a limit of its own.
     pub workspace: Option<u64>,
 }
+
+pub type TrafficKey = (String, i64, String);
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct TrafficCount {
+    pub requests: u64,
+    pub status_2xx: u64,
+    pub status_3xx: u64,
+    pub status_4xx: u64,
+    pub status_5xx: u64,
+    pub response_bytes: u64,
+    pub cache_hits: u64,
+}
+impl TrafficCount {
+    fn merge(&mut self, other: &Self) {
+        self.requests += other.requests;
+        self.status_2xx += other.status_2xx;
+        self.status_3xx += other.status_3xx;
+        self.status_4xx += other.status_4xx;
+        self.status_5xx += other.status_5xx;
+        self.response_bytes += other.response_bytes;
+        self.cache_hits += other.cache_hits;
+    }
+}
+#[derive(Default)]
+pub struct TrafficBuffer(std::sync::Mutex<std::collections::BTreeMap<TrafficKey, TrafficCount>>);
+impl TrafficBuffer {
+    pub fn add(&self, key: TrafficKey, status: u16, bytes: u64, hit: bool) {
+        let mut map = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if map.len() >= 512 && !map.contains_key(&key) { return; }
+        let row = map.entry(key).or_default();
+        row.requests += 1;
+        row.status_2xx += u64::from((200..300).contains(&status));
+        row.status_3xx += u64::from((300..400).contains(&status));
+        row.status_4xx += u64::from((400..500).contains(&status));
+        row.status_5xx += u64::from(status >= 500);
+        row.response_bytes = row.response_bytes.saturating_add(bytes);
+        row.cache_hits += u64::from(hit);
+    }
+    pub fn take(&self) -> Vec<(TrafficKey, TrafficCount)> {
+        let mut map = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let keys = map.keys().cloned().collect::<Vec<_>>();
+        keys.into_iter().filter_map(|key| map.remove(&key).map(|row| (key, row))).collect()
+    }
+    pub fn restore(&self, rows: Vec<(TrafficKey, TrafficCount)>) {
+        let mut map = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        for (key, row) in rows { map.entry(key).or_default().merge(&row); }
+    }
+    pub fn snapshot(&self) -> Vec<(TrafficKey, TrafficCount)> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|(key, row)| (key.clone(), row.clone())).collect()
+    }
+}
+
+pub type StoredStream = Pin<Box<dyn futures_util::Stream<Item = Result<bytes::Bytes, Error>> + Send>>;
 
 /// The keys of all smaller versions a file may have.
 pub fn image_versions(key: &str) -> Vec<String> {
@@ -73,9 +129,13 @@ pub trait Storage: Send + Sync {
     /// None if there is no such file.
     fn size<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Option<u64>, Error>>;
     fn put<'a>(&'a self, key: &'a str, bytes: Vec<u8>) -> BoxFuture<'a, Result<(), Error>>;
+    /// Create one exact-size object from a bounded stream, without replacing an existing object.
+    fn put_stream<'a>(&'a self, key: &'a str, size: u64, body: StoredStream) -> BoxFuture<'a, Result<(), Error>>;
     fn get<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Vec<u8>, Error>>;
     /// No error if there is no such file.
     fn delete<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<(), Error>>;
+    fn copy<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<(), Error>>;
+    fn stream<'a>(&'a self, key: &'a str, range: Option<(u64, Option<u64>)>) -> BoxFuture<'a, Result<StoredStream, Error>>;
     /// Some of the keys that start with `prefix`; empty only if there are none.
     fn list<'a>(&'a self, prefix: &'a str) -> BoxFuture<'a, Result<Vec<String>, Error>>;
 }
@@ -163,6 +223,8 @@ pub struct Offer {
     pub workers: Vec<WorkerHandler>,
     /// At most one.
     pub http: Vec<HttpHandler>,
+    /// Anonymous host-routed public websites.
+    pub websites: Vec<HttpHandler>,
 }
 pub struct HttpHandler {
     #[allow(clippy::type_complexity)]

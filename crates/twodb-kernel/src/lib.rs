@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 mod images;
+pub use twodb_domains as domains;
 mod push;
 mod registry;
 mod router;

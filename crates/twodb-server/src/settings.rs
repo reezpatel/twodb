@@ -31,6 +31,12 @@ pub struct Settings {
     pub time_zone: String,
     /// The address of a caller is the last one in `X-Forwarded-For`.
     pub behind_proxy: bool,
+    /// Optional separate public-site TLS listener; the normal hub listener stays unchanged.
+    pub sites_listen: Option<SocketAddr>,
+    pub sites_tls_certificate: Option<PathBuf>,
+    pub sites_tls_key: Option<PathBuf>,
+    pub acme_directory: Option<String>,
+    pub acme_contact: Option<String>,
 }
 
 impl Settings {
@@ -84,6 +90,11 @@ impl Settings {
         let one_file = parse(&mut wrong, "TWODB_MAX_FILE_BYTES", get("TWODB_MAX_FILE_BYTES")).unwrap_or(2 << 30);
         let workspace = parse(&mut wrong, "TWODB_MAX_WORKSPACE_BYTES", get("TWODB_MAX_WORKSPACE_BYTES"));
         let behind_proxy = parse(&mut wrong, "TWODB_BEHIND_PROXY", get("TWODB_BEHIND_PROXY")).unwrap_or(false);
+        let sites_listen = parse(&mut wrong, "TWODB_SITES_LISTEN", get("TWODB_SITES_LISTEN"));
+        let sites_tls_certificate = get("TWODB_SITES_TLS_CERTIFICATE").map(PathBuf::from);
+        let sites_tls_key = get("TWODB_SITES_TLS_KEY").map(PathBuf::from);
+        let acme_directory = get("TWODB_ACME_DIRECTORY");
+        let acme_contact = get("TWODB_ACME_CONTACT");
         let registration = get("ALLOW_REGISTRATION").unwrap_or("false".into()).parse().map_err(|e| wrong.push(e)).unwrap_or_default();
         let apps = get("TWODB_APPS").unwrap_or(APP.into()).split(',').map(|a| a.trim().to_string()).collect();
         let private_hosts = get("TWODB_PRIVATE_HOSTS").unwrap_or_default().split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect();
@@ -109,6 +120,11 @@ impl Settings {
                 editor_url,
                 time_zone,
                 behind_proxy,
+                sites_listen,
+                sites_tls_certificate,
+                sites_tls_key,
+                acme_directory,
+                acme_contact,
             }),
             _ => Err(wrong),
         }

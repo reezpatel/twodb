@@ -40,6 +40,7 @@
 //! }
 //! ```
 pub mod capability;
+mod bucket;
 mod cx;
 #[doc(hidden)]
 pub mod db;
@@ -56,6 +57,7 @@ mod stream;
 pub mod runtime;
 mod work;
 
+pub use bucket::Bucket;
 pub use cx::Cx;
 pub use db::{Change, Db, Member, Tx};
 pub use files::{Files, ImageSize};
