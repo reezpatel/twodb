@@ -45,6 +45,18 @@ export interface Methods {
   "layers.comment.finish": { params: FinishComment; result: null; error: never };
   /** Only by who wrote it. Its answers go too. Not with an API key. */
   "layers.comment.delete": { params: DeleteComment; result: null; error: never };
+  /** A diagram or the whole board as a file. For a picture use `layers.picture`. */
+  "layers.export": { params: Export; result: Exported; error: never };
+  /** Secret links with which people without an account look at this board. Those that have ended are not in it. Not with an API key. */
+  "layers.link.list": { params: ListLinks; result: LinkInfo[]; error: never };
+  /** Whoever has the link sees everything on the board now and later, but no comments, changes or names of members. Not with an API key. */
+  "layers.link.create": { params: CreateLink; result: NewLink; error: never };
+  /** It stops working at once. Not with an API key. */
+  "layers.link.remove": { params: RemoveLink; result: null; error: never };
+  /** Whether boards of this workspace can be shared with links. Not with an API key. */
+  "layers.sharing.get": { params: GetSharing; result: Sharing; error: never };
+  /** Without it no link works, also none that is there already. Only for the owner of the workspace. */
+  "layers.sharing.change": { params: ChangeSharing; result: Sharing; error: never };
 }
 
 /** A comment, or with `answer_to` an answer. */
@@ -86,6 +98,8 @@ export type BoardInfo = {
   id: Id<"Board">;
   name: string;
   open_comments: number;
+  /** Whether people without an account can see it with a link. */
+  shared: boolean;
   spaces: Id<"Space">[];
   /** `twodb` is light or dark like the app. The others are the ids of `layers.board.get`. */
   theme: string;
@@ -122,6 +136,11 @@ export type ChangeInfo = {
 
 export type ChangeKind = "Created" | "Changed" | "Deleted";
 
+/** Without it no link works, also none that is there already. */
+export type ChangeSharing = {
+  allowed: boolean;
+};
+
 /** What somebody wants, or says about it. Agents work through those that are not done. */
 export type CommentInfo = {
   /** The part as it is now, from `data` of the diagram. None if it is gone, or if it is about more than a part. */
@@ -149,6 +168,15 @@ export type CreateBoard = {
   name: string;
   /** `twodb` if left out: light or dark like the app. */
   theme?: string | null;
+};
+
+/** Whoever has the link sees everything on the board now and later, but no comments, changes or names of members. */
+export type CreateLink = {
+  board: Id<"Board">;
+  /** It ends after so many days, at most 365. Never if left out. */
+  days?: number | null;
+  /** For whom it is. Only members see it. */
+  name?: string;
 };
 
 /** For good, with all its diagrams. */
@@ -206,6 +234,21 @@ export type DiagramInfo = {
   y: number;
 };
 
+/** A diagram or the whole board as a file. For a picture use `layers.picture`. */
+export type Export = {
+  board: Id<"Board">;
+  format: Format;
+  key?: string | null;
+  /** For `Svg`. That of the board if left out. */
+  theme?: string | null;
+};
+
+export type Exported = {
+  /** Such as `image/svg+xml` */
+  kind: string;
+  text: string;
+};
+
 /** Something that does not look good. */
 export type FindingInfo = {
   code: string;
@@ -222,6 +265,8 @@ export type FinishComment = {
   id: Id<"Comment">;
   text?: string;
 };
+
+export type Format = ("Svg" | "Json" | "Markdown");
 
 /** Everything on a board, for showing it. Agents use `layers.describe`, which is much shorter. */
 export type GetBoard = {
@@ -244,6 +289,9 @@ export type GetPicture = {
   theme?: string | null;
 };
 
+/** Whether boards of this workspace can be shared with links. */
+export type GetSharing = Record<string, never>;
+
 export type Guide = {
   /** Of the type that was asked for. */
   detail: (TypeGuide | null);
@@ -253,6 +301,15 @@ export type Guide = {
   methods: MethodGuide[];
   /** All types, or only the one that was asked for with its forms. */
   types: TypeInfo[];
+};
+
+export type LinkInfo = {
+  at: number;
+  by: Id<"User">;
+  id: Id<"Link">;
+  name: string;
+  /** None: never. */
+  until: number | null;
 };
 
 /** Boards of the selected spaces, the newest change first. */
@@ -277,6 +334,11 @@ export type ListComments = {
   done?: boolean;
 };
 
+/** Secret links with which people without an account look at this board. Those that have ended are not in it. */
+export type ListLinks = {
+  board: Id<"Board">;
+};
+
 /** News of one board while it is open. Ends with `layers.not_found` if it is deleted. */
 export type Live = {
   board: Id<"Board">;
@@ -295,6 +357,12 @@ export type MoveDiagram = {
   key: string;
   x: number;
   y: number;
+};
+
+export type NewLink = {
+  link: LinkInfo;
+  /** Only now; the server keeps nothing from which it could be made again. */
+  secret: string;
 };
 
 /** What `layers.live` says. Nothing in it but what to load again. */
@@ -377,11 +445,22 @@ export type RedoChange = {
   whole?: boolean;
 };
 
+/** It stops working at once. */
+export type RemoveLink = {
+  id: Id<"Link">;
+};
+
 /** The ids of icons, the best first: `azure queue` finds `azure/storage-queue`. For the field `icon` of parts. */
 export type SearchIcons = {
   /** 20 if left out, at most 100. */
   most?: number | null;
   words: string;
+};
+
+export type Sharing = {
+  allowed: boolean;
+  /** Only the owner of the workspace. */
+  can_change: boolean;
 };
 
 /** What undoing, or bringing back, did. */

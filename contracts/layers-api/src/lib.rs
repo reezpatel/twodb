@@ -11,5 +11,6 @@ contract!("layers", methods = [
     PutDiagram, GetDiagram, MoveDiagram, DeleteDiagram,
     Describe, GetPicture,
     ListChanges, UndoChange, RedoChange,
-    ListComments, AddComment, FinishComment, DeleteComment
+    ListComments, AddComment, FinishComment, DeleteComment,
+    Export, ListLinks, CreateLink, RemoveLink, GetSharing, ChangeSharing
 ]);

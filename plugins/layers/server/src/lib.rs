@@ -3,6 +3,8 @@ mod boards;
 mod changes;
 mod comments;
 mod diagrams;
+mod guests;
+mod links;
 mod live;
 mod look;
 mod tables;
@@ -24,6 +26,8 @@ impl Plugin for Layers {
         diagrams::register(r);
         changes::register(r);
         comments::register(r);
+        links::register(r);
+        guests::register(r);
         live::register(r);
         upkeep::register(r);
     }

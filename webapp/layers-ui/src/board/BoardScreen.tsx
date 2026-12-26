@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { codeOf, Loaded, useKeys, useToasts } from "@twodb/app-kit";
-import { Alert, AppShellHeader, Avatar, Badge, Button, EmptyState, IconButton, SceneView, Select, SidePanel, Spacer, Stack, Text, useLargeViewport, type Scene, type SceneChoice, type SceneMark, type SceneViewHandle } from "@twodb/blocks";
-import { PanelRight, SearchX, WifiOff, Workflow } from "lucide-react";
+import { Alert, AppShellHeader, Avatar, Badge, Button, EmptyState, IconButton, Select, SidePanel, Spacer, Stack, Text, useLargeViewport, type SceneChoice, type SceneMark, type SceneViewHandle } from "@twodb/blocks";
+import { Download, PanelRight, SearchX, Share2, WifiOff, Workflow } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import type { BoardContent, BoardInfo, ChangeInfo, CommentInfo } from "../api/layers.ts";
@@ -9,7 +9,9 @@ import { summary } from "../lib/changes.ts";
 import { BoardMenu } from "../parts/BoardMenu.tsx";
 import { useLayers } from "../parts/context.tsx";
 import { changed, useHost, useQuickAction } from "../parts/data.ts";
-import { useColors } from "./colors.ts";
+import { Drawings } from "./Drawings.tsx";
+import { ExportDialog, memberFiles } from "./ExportDialog.tsx";
+import { ShareDialog } from "./ShareDialog.tsx";
 import { CopyForAgent } from "./CopyForAgent.tsx";
 import { useBoard } from "./live.ts";
 import { Beside, type Tab } from "./Beside.tsx";
@@ -38,11 +40,11 @@ function Open({ content, comments, changes, here, offline, menu }: { content: Bo
   const { toast } = useToasts();
   const navigate = useNavigate();
   const large = useLargeViewport();
-  const colors = useColors(content);
   const view = useRef<SceneViewHandle>(null);
   const [chosen, setChosen] = useState<SceneChoice>();
   const [tab, setTab] = useState<Tab>("text");
   const [panel, setPanel] = useState(large);
+  const [dialog, setDialog] = useState<"share" | "export">();
   useEffect(() => setPanel(large), [large]);
   useEffect(() => {
     document.title = `${board.name} \u00b7 Layers`;
@@ -50,7 +52,6 @@ function Open({ content, comments, changes, here, offline, menu }: { content: Bo
 
   // After a place that could not be saved, the drawings go back to where they are.
   const [again, setAgain] = useState(0);
-  const scenes = useMemo<Scene[]>(() => diagrams.map((d) => ({ id: d.id, title: d.title || d.key, x: d.x, y: d.y, width: d.width, height: d.height, svg: d.svg })), [diagrams, again]); // eslint-disable-line react-hooks/exhaustive-deps
   const diagram = diagrams.find((d) => d.id === chosen?.scene);
   const part = diagram && chosen?.part !== undefined ? diagram.parts.find((p) => p.key === chosen.part) : undefined;
 
@@ -126,7 +127,7 @@ function Open({ content, comments, changes, here, offline, menu }: { content: Bo
         <Text as="h1" variant="heading" truncate>
           {board.name}
         </Text>
-        <BoardMenu board={board} onGone={() => void navigate("/")} />
+        <BoardMenu board={board} onGone={() => void navigate("/")} onExport={diagrams.length ? () => setDialog("export") : undefined} />
         {board.archived ? (
           <Badge size="sm" tone="neutral">
             Archive
@@ -147,6 +148,18 @@ function Open({ content, comments, changes, here, offline, menu }: { content: Bo
         {large ? (
           <Select aria-label="Theme" size="compact" value={board.theme} disabled={board.archived || theme.busy} onValueChange={theme.run} options={[{ value: "twodb", label: "Like the app" }, ...themes.map((t) => ({ value: t.id, label: t.name }))]} />
         ) : null}
+        {large ? (
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setDialog("share")}>
+              <Share2 /> {board.shared ? "Shared" : "Share"}
+            </Button>
+            {diagrams.length ? (
+              <IconButton label="Export" size="lg" onClick={() => setDialog("export")}>
+                <Download />
+              </IconButton>
+            ) : null}
+          </>
+        ) : null}
         <IconButton label="Text, comments and changes" size="lg" active={panel} aria-pressed={panel} onClick={() => setPanel(!panel)}>
           <PanelRight />
         </IconButton>
@@ -158,13 +171,13 @@ function Open({ content, comments, changes, here, offline, menu }: { content: Bo
       ) : null}
       <Stack direction="row" grow fill as="main">
         {diagrams.length ? (
-          <SceneView
+          <Drawings
             ref={view}
-            label={`Diagrams of ${board.name}`}
-            scenes={scenes}
-            colors={Object.fromEntries(Object.entries(colors).map(([role, c]) => [`--layers-${role}`, c]))}
-            ground={colors["paper"]!}
-            ink={colors["ink"]!}
+            name={board.name}
+            diagrams={diagrams}
+            theme={board.theme}
+            themes={themes}
+            again={again}
             chosen={diagram ? chosen : undefined}
             onChoose={choose}
             marks={marks}
@@ -178,6 +191,8 @@ function Open({ content, comments, changes, here, offline, menu }: { content: Bo
           <Beside tab={tab} onTab={setTab} content={content} comments={comments} changes={changes} diagram={diagram} part={part} onGo={go} onChoose={setChosen} swap={swap} />
         </SidePanel>
       </Stack>
+      {dialog === "share" ? <ShareDialog board={board} onClose={() => setDialog(undefined)} /> : null}
+      {dialog === "export" ? <ExportDialog name={board.name} diagrams={diagrams} first={diagram?.key} files={memberFiles(host, board.id)} onClose={() => setDialog(undefined)} /> : null}
     </>
   );
 }

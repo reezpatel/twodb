@@ -168,7 +168,45 @@ fn yes() -> bool { true }
 #[serde(deny_unknown_fields)]
 pub struct DeleteComment { pub id: Id<Comment> }
 
+/// A diagram or the whole board as a file. For a picture use `layers.picture`.
+#[method("layers.export", public, spaces = "none")]
+#[serde(deny_unknown_fields)]
+pub struct Export {
+    pub board: Id<Board>,
+    #[serde(default)] pub key: Option<String>,
+    pub format: Format,
+    /// For `Svg`. That of the board if left out.
+    #[serde(default)] pub theme: Option<String>,
+}
+/// Secret links with which people without an account look at this board. Those that have ended are not in it.
+#[method("layers.link.list", public, interactive_only, spaces = "none")]
+#[serde(deny_unknown_fields)]
+pub struct ListLinks { pub board: Id<Board> }
+/// Whoever has the link sees everything on the board now and later, but no comments, changes or names of members.
+#[method("layers.link.create", public, interactive_only, spaces = "none")]
+#[serde(deny_unknown_fields)]
+pub struct CreateLink {
+    pub board: Id<Board>,
+    /// For whom it is. Only members see it.
+    #[serde(default)] pub name: String,
+    /// It ends after so many days, at most 365. Never if left out.
+    #[serde(default)] pub days: Option<u32>,
+}
+/// It stops working at once.
+#[method("layers.link.remove", public, interactive_only, spaces = "none")]
+#[serde(deny_unknown_fields)]
+pub struct RemoveLink { pub id: Id<Link> }
+/// Whether boards of this workspace can be shared with links.
+#[method("layers.sharing.get", public, interactive_only, spaces = "none")]
+#[serde(deny_unknown_fields)]
+pub struct GetSharing {}
+/// Without it no link works, also none that is there already.
+#[method("layers.sharing.change", public, only = "workspace_owner", interactive_only, spaces = "none")]
+#[serde(deny_unknown_fields)]
+pub struct ChangeSharing { pub allowed: bool }
+
 gives!(ReadGuide => Guide, SearchIcons => Vec<String>);
 gives!(ListBoards => Vec<BoardInfo>, CreateBoard => BoardInfo, ChangeBoard => BoardInfo, DeleteBoard => (), GetBoard => BoardContent);
 gives!(PutDiagram => PutReply, GetDiagram => DiagramData, MoveDiagram => (), DeleteDiagram => (), Describe => String, GetPicture => Picture);
 gives!(ListChanges => Vec<ChangeInfo>, UndoChange => Vec<Swapped>, RedoChange => Vec<Swapped>, ListComments => Vec<CommentInfo>, AddComment => (), FinishComment => (), DeleteComment => ());
+gives!(Export => Exported, ListLinks => Vec<LinkInfo>, CreateLink => NewLink, RemoveLink => (), GetSharing => Sharing, ChangeSharing => Sharing);

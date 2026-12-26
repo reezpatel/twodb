@@ -1,9 +1,10 @@
-import { Avatar, Badge, Button, EmptyState, Feed, FeedItem, Markdown, OpenRow, OpenRows, SidebarTabs, SidePanelContent, SidePanelHeader, Stack, Text, type SceneChoice } from "@twodb/blocks";
-import { Bot, FileText, History, Redo2, Undo2, Workflow } from "lucide-react";
+import { Avatar, Badge, Button, EmptyState, Feed, FeedItem, SidebarTabs, SidePanelContent, SidePanelHeader, Stack, Text, type SceneChoice } from "@twodb/blocks";
+import { Bot, History, Redo2, Undo2 } from "lucide-react";
 import type { BoardContent, ChangeInfo, CommentInfo, DiagramInfo, PartInfo } from "../api/layers.ts";
 import { groups, said } from "../lib/changes.ts";
 import { useLayers } from "../parts/context.tsx";
 import { Comments } from "./Comments.tsx";
+import { Texts } from "./Texts.tsx";
 
 export type Tab = "text" | "comments" | "changes";
 
@@ -22,6 +23,7 @@ export interface BesideProps {
 }
 /** Beside the board: the text of a diagram, comments, and what agents changed. */
 export function Beside(p: BesideProps) {
+  const { nameOf, shows } = useLayers();
   const open = p.comments.filter((c) => !c.done).length;
   return (
     <>
@@ -37,45 +39,8 @@ export function Beside(p: BesideProps) {
           ]}
         />
       </SidePanelHeader>
-      <SidePanelContent>{p.tab === "text" ? <Texts {...p} /> : p.tab === "comments" ? <Comments {...p} /> : <Changes {...p} />}</SidePanelContent>
+      <SidePanelContent>{p.tab === "text" ? <Texts diagrams={p.content.diagrams} diagram={p.diagram} onGo={p.onGo} onChoose={p.onChoose} by={(d) => `${d.agent || nameOf(d.edited_by)}, ${shows.short(d.edited_at)}`} /> : p.tab === "comments" ? <Comments {...p} /> : <Changes {...p} />}</SidePanelContent>
     </>
-  );
-}
-
-function Texts({ content: { diagrams }, diagram, onGo, onChoose }: BesideProps) {
-  const { nameOf, shows } = useLayers();
-  if (!diagrams.length) return <EmptyState icon={<FileText />} title="No diagrams yet" />;
-  if (!diagram)
-    return (
-      <Stack gap="sm">
-        <Text variant="muted">Choose a diagram to read about it.</Text>
-        <OpenRows label="Diagrams">
-          {diagrams.map((d) => (
-            <OpenRow key={d.id} media={<Workflow />} title={d.title || d.key} description={d.kind + (d.form && `, ${d.form}`)} onOpen={() => onGo({ scene: d.id })} />
-          ))}
-        </OpenRows>
-      </Stack>
-    );
-  return (
-    <Stack gap="md">
-      <Stack gap="xs">
-        <Text as="h2" variant="heading">
-          {diagram.title || diagram.key}
-        </Text>
-        <Text variant="caption">
-          {diagram.agent || nameOf(diagram.edited_by)}, {shows.short(diagram.edited_at)}
-        </Text>
-      </Stack>
-      {diagram.text.trim() ? <Markdown level={3}>{diagram.text}</Markdown> : <Text variant="muted">There is no text beside this diagram. An agent can write one.</Text>}
-      <Stack direction="row" gap="sm">
-        <Button variant="secondary" size="sm" onClick={() => onGo({ scene: diagram.id })}>
-          Show it
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => onChoose(undefined)}>
-          All diagrams
-        </Button>
-      </Stack>
-    </Stack>
   );
 }
 

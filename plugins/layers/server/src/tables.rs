@@ -1,6 +1,6 @@
 //! All of it stays on the server, and hangs below a board.
 use crate::{Contract, Layers};
-use layers_api::{Board, Change, Comment, Diagram};
+use layers_api::{Board, Change, Comment, Diagram, Link};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use twodb_sdk::prelude::*;
@@ -84,6 +84,19 @@ pub struct CommentRow {
     pub at: i64,
     pub done: bool,
 }
+/// Lets people without an account look at a board.
+#[table(visible = "parent(BoardRow, board_id)")]
+pub struct LinkRow {
+    pub id: Id<Link>,
+    pub board_id: Id<Board>,
+    pub name: String,
+    /// SHA-256 of the secret, which itself is nowhere.
+    #[index]
+    pub hash: String,
+    pub made_by: UserId,
+    pub at: i64,
+    pub until: Option<i64>,
+}
 /// Everything of a diagram that a change can change. The drawing is made from it again.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct State {
@@ -100,6 +113,7 @@ pub fn register(r: &mut Registrar<Layers>) {
     r.table::<DiagramRow>();
     r.table::<ChangeRow>();
     r.table::<CommentRow>();
+    r.table::<LinkRow>();
     r.search::<BoardRow>().text(BoardRow::NAME);
     r.search::<DiagramRow>().text(DiagramRow::TITLE).text(DiagramRow::TEXT).text(DiagramRow::WORDS);
 }

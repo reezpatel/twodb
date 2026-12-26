@@ -32,6 +32,11 @@ async fn in_a_browser(script: &str) {
 async fn on_a_board() {
     in_a_browser("layers.mjs").await;
 }
+/// Somebody without an account, and all kinds of files.
+#[tokio::test(flavor = "multi_thread")]
+async fn guests_and_files() {
+    in_a_browser("layers_guests.mjs").await;
+}
 /// Wide and as on a phone, light and dark, and every type of diagram.
 #[tokio::test(flavor = "multi_thread")]
 async fn how_it_looks() {

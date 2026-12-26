@@ -1,6 +1,6 @@
 import { Loaded, useSettled } from "@twodb/app-kit";
 import { Badge, Button, EmptyState, Input, OpenRow, OpenRows, Page, PageHeader, Stack } from "@twodb/blocks";
-import { Archive, MessageSquare, Plus, Workflow } from "lucide-react";
+import { Archive, MessageSquare, Plus, Share2, Workflow } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { BoardMenu } from "./parts/BoardMenu.tsx";
@@ -41,6 +41,11 @@ export function BoardsPage({ archived = false, onNew }: { archived?: boolean; on
                     description={`${b.diagrams} ${b.diagrams === 1 ? "diagram" : "diagrams"} \u00b7 ${nameOf(b.edited_by)}, ${shows.short(b.edited_at)}`}
                     actions={
                       <>
+                        {b.shared ? (
+                          <Badge size="sm" tone="neutral" icon={<Share2 />}>
+                            Shared
+                          </Badge>
+                        ) : null}
                         {b.open_comments ? (
                           <Badge size="sm" tone="info" icon={<MessageSquare />}>
                             {b.open_comments} open

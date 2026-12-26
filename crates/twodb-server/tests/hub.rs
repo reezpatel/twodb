@@ -15,7 +15,8 @@ async fn the_hub_in_a_browser() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let settings = settings(folder.path(), port, &[("ALLOW_REGISTRATION", "false"), ("TWODB_PRIVATE_HOSTS", "127.0.0.1")]);
-    let server = Server::new(settings, |k| twodb_server::plugins(common::plugins(k))).await.unwrap_or_else(|e| panic!("{e:?}"));
+    // The real browser covers an installed file store, so TwoDrive is present too.
+    let server = Server::new(settings, |k| twodb_server::plugins(common::plugins(k)).files(twodb_sdk_test::MemoryFiles::default())).await.unwrap_or_else(|e| panic!("{e:?}"));
     let (s, code) = (server.clone(), server.identity().setup_code().await.unwrap().unwrap());
     let running = tokio::spawn(async move { s.run(listener, std::future::pending()).await });
     // Without it, browsers that know the app that used the domain before keep showing that app.

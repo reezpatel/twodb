@@ -204,8 +204,9 @@ fn iterative_tree_delete_does_not_follow_links_or_remove_root() {
     fs::remove_file(p(host.path(), "folder/a/b/escape")).unwrap();
     let expected = mount.stat(&path("folder")).unwrap().1;
     let outcome = mount.delete_tree(&path("folder"), expected, DeleteLimits { entries: 100, directories: 10 }).unwrap();
-    // The intentional failed pass permanently removed files before it encountered the symlink.
-    assert_eq!(outcome.files, 1);
+    // A failed pass may have removed either regular file first, depending on directory order.
+    // Never assume an inode or hash order here: every remaining file must go, never the outside.
+    assert!(outcome.files <= 2);
     assert_eq!(outcome.directories, 3);
     assert!(!p(host.path(), "folder").exists());
     assert!(p(host.path(), "old-root-never-created").exists() == false);

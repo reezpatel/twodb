@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { BoardContent } from "../api/layers.ts";
+import type { ThemeInfo } from "../api/layers.ts";
 
 const dark = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : undefined;
 const subscribe = (tell: () => void) => {
@@ -12,7 +12,7 @@ const subscribe = (tell: () => void) => {
 const isDark = () => (document.documentElement.dataset["theme"] ?? (dark?.matches ? "dark" : "light")) === "dark";
 
 /** The colors of a board, by their role. */
-export function useColors({ board, themes }: Pick<BoardContent, "board" | "themes">): Record<string, string> {
+export function useColors({ board, themes }: { board: { theme: string }; themes: ThemeInfo[] }): Record<string, string> {
   const now = useSyncExternalStore(subscribe, isDark);
   const id = board.theme === "twodb" ? (now ? "twodb-dark" : "twodb-light") : board.theme;
   return Object.fromEntries((themes.find((t) => t.id === id) ?? themes[0]!).colors);

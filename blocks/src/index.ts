@@ -61,6 +61,7 @@ export * from "./popover";
 export * from "./prose";
 export * from "./rich-editor";
 export * from "./rows";
+export * from "./print-pages";
 export * from "./scene-view";
 export * from "./section";
 export * from "./select";

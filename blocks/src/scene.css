@@ -3,3 +3,5 @@
 @font-face { font-family: "Geist"; font-weight: 600; font-display: swap; src: url("./scene-fonts/Geist-SemiBold.woff2") format("woff2"); }
 @font-face { font-family: "Geist Mono"; font-weight: 400; font-display: swap; src: url("./scene-fonts/GeistMono-Regular.woff2") format("woff2"); }
 @font-face { font-family: "Geist Mono"; font-weight: 600; font-display: swap; src: url("./scene-fonts/GeistMono-SemiBold.woff2") format("woff2"); }
+/* While PrintPages is there, nothing else is printed. */
+@media print { @page { margin: 14mm; } body:has(> [data-slot="print-pages"]) > :not([data-slot="print-pages"]) { display: none !important; } }

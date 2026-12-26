@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 use std::time::Duration;
 use tokio::sync::mpsc;
 use twodb_kernel::{OutsideCall, SignedIn};
-use twodb_sdk::{Error, Id, Result};
+use futures_util::StreamExt;
+use twodb_sdk::{Error, HttpReply, HttpRequest, Id, Result, WorkspaceId, http_types};
 use twodb_sdk_test::{Caller, TestKernel, user};
 
 const DAY: u64 = 24 * 3600;
@@ -411,3 +412,101 @@ async fn windows_see_changes_and_each_other() {
     refused(asha.task.await.unwrap(), "layers.not_found");
 }
 
+
+/// Asks as a page without an account does. Gives the status, what the page has now, and the body.
+async fn guest(t: &T, workspace: WorkspaceId, secret: &str, seen: &str, path: &str) -> (u16, String, Vec<u8>) {
+    let (path, query) = path.split_once('?').unwrap_or((path, ""));
+    let mut headers = http_types::HeaderMap::new();
+    headers.insert("x-layers-link", secret.parse().unwrap());
+    headers.insert("x-layers-seen", seen.parse().unwrap());
+    let r = HttpRequest { method: http_types::Method::GET, path: path.into(), query: query.into(), headers, browser_credential: None, body: HttpReply::new(http_types::StatusCode::OK, "", "").body };
+    let r = t.k.kernel().webhook_from_outside("layers", workspace, r).await.unwrap();
+    let seen = r.headers.get("x-layers-seen").map(|v| v.to_str().unwrap().to_string()).unwrap_or_default();
+    let body = r.body.fold(vec![], |mut all, p| async move { all.extend_from_slice(&p.unwrap()); all }).await;
+    (r.status.as_u16(), seen, body)
+}
+fn link(board: Id<Board>, days: Option<u32>) -> CreateLink {
+    CreateLink { board, name: "For Mia".into(), days }
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn guests_see_one_board_and_nothing_else() {
+    let t = T::start().await;
+    let w = t.k.workspace().id();
+    let (b, other) = (t.board("Shop").await, t.board("Secret plans").await);
+    t.put(PutDiagram { text: Some("How it **pays**".into()), ..flow(b, "flow") }).await;
+    t.put(flow(other, "hidden")).await;
+    t.asha().call(AddComment { board: b, id: None, key: None, part: None, answer_to: None, text: "Only for us".into(), agent: String::new() }).await.unwrap();
+    assert!(!t.all(b).await.board.shared);
+    let NewLink { link: l, secret } = t.asha().call(link(b, None)).await.unwrap();
+    assert!(secret.len() == 64 && t.all(b).await.board.shared && !t.all(other).await.board.shared);
+
+    let (status, seen, body) = guest(&t, w, &secret, "", "/board").await;
+    let text = String::from_utf8(body).unwrap();
+    let v: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!((status, v["name"].as_str(), v["diagrams"].as_array().unwrap().len()), (200, Some("Shop"), 1));
+    // Nothing about people, spaces, comments or what is elsewhere.
+    for hidden in ["Only for us", "Secret plans", "Claude Code", "edited_by", "created_by", "spaces", "agent", &user("asha").to_string(), &b.to_string(), &secret] {
+        assert!(!text.contains(hidden), "a guest sees {hidden}");
+    }
+    // The same again is not sent again, until something is different.
+    let (status, _, body) = guest(&t, w, &secret, &seen, "/board").await;
+    assert!(status == 204 && body.is_empty());
+    t.put(put(b, "flow", json!({ "nodes": [{ "key": "log", "name": "Log" }] }))).await;
+    assert_eq!(guest(&t, w, &secret, &seen, "/board").await.0, 200);
+
+    let (status, _, png) = guest(&t, w, &secret, "", "/picture?key=flow&theme=dark").await;
+    assert!(status == 200 && png.starts_with(b"\x89PNG"));
+    for (format, begins) in [("svg", "<svg"), ("json", "{"), ("markdown", "# Shop")] {
+        let (status, _, file) = guest(&t, w, &secret, "", &format!("/file?format={format}")).await;
+        assert!(status == 200 && file.starts_with(begins.as_bytes()), "{format}");
+    }
+
+    // Everything else is the same "nothing here".
+    let wrong = "0".repeat(64);
+    for (w, secret, path) in [
+        (w, &*wrong, "/board"), (w, "", "/board"), (w, &secret, "/"), (w, &secret, "/boards"), (w, &secret, "/file"), (w, &secret, "/file?format=pdf"),
+        (w, &secret, "/file?format=svg&key=hidden"), (w, &secret, "/picture?key=hidden"), (w, &secret, "/picture?theme=pink"),
+    ] {
+        let (status, _, body) = guest(&t, w, secret, "", path).await;
+        assert!(status == 404 && body.is_empty(), "{path}");
+    }
+    let elsewhere = t.k.kernel().workspaces().create("Elsewhere", user("eve")).await.unwrap().id();
+    assert_eq!(guest(&t, elsewhere, &secret, "", "/board").await.0, 404);
+
+    // Removed, ended, switched off, deleted.
+    refused(t.agent().call(link(b, None)).await, "interactive_only");
+    let short = t.asha().call(link(b, Some(7))).await.unwrap().secret;
+    refused(t.asha().call(link(b, Some(0))).await, "layers.limit");
+    refused(t.asha().call(ChangeSharing { allowed: false }).await, "forbidden");
+    assert!(!t.asha().call(GetSharing {}).await.unwrap().can_change);
+    t.k.as_owner().call(ChangeSharing { allowed: false }).await.unwrap();
+    assert!(guest(&t, w, &short, "", "/board").await.0 == 404 && !t.all(b).await.board.shared);
+    refused(t.asha().call(link(b, None)).await, "layers.sharing_off");
+    t.k.as_owner().call(ChangeSharing { allowed: true }).await.unwrap();
+    assert_eq!(guest(&t, w, &short, "", "/board").await.0, 200);
+    t.asha().call(RemoveLink { id: l.id }).await.unwrap();
+    assert_eq!(guest(&t, w, &secret, "", "/board").await.0, 404);
+    let forever = t.asha().call(link(b, None)).await.unwrap().secret;
+    t.k.wait(Duration::from_secs(8 * DAY));
+    assert_eq!((guest(&t, w, &short, "", "/board").await.0, guest(&t, w, &forever, "", "/board").await.0), (404, 200));
+    t.k.run_jobs().await;
+    assert_eq!(t.asha().call(ListLinks { board: b }).await.unwrap().len(), 1);
+    t.asha().call(DeleteBoard { id: b }).await.unwrap();
+    assert_eq!(guest(&t, w, &forever, "", "/board").await.0, 404);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_to_take_along() {
+    let t = T::start().await;
+    let b = t.board("Shop <script>").await;
+    t.put(PutDiagram { title: Some("<script>alert(1)</script>".into()), text: Some("Words".into()), ..flow(b, "flow") }).await;
+    let file = async |key: Option<&str>, format| t.agent().call(Export { board: b, key: key.map(Into::into), format, theme: Some("dark".into()) }).await.unwrap();
+    for key in [None, Some("flow")] {
+        let f = file(key, Format::Svg).await;
+        assert_eq!(f.kind, "image/svg+xml");
+        assert!(f.text.starts_with("<svg") && f.text.contains("@font-face") && !f.text.contains("var(--") && !f.text.contains("<script"), "{}", &f.text[..300]);
+    }
+    let json: Value = serde_json::from_str(&file(None, Format::Json).await.text).unwrap();
+    assert_eq!(json["diagrams"][0]["data"]["nodes"][2]["name"], "Database");
+    assert!(file(None, Format::Markdown).await.text.contains("\n\nWords\n"));
+}

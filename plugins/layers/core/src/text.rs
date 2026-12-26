@@ -20,6 +20,13 @@ pub const FILES: [&[u8]; 5] = [
     include_bytes!("../fonts/GeistMono-SemiBold.ttf"),
     include_bytes!("../fonts/InstrumentSerif-Italic.ttf"),
 ];
+/// The same for browsers: family, weight and file. For drawings that leave TwoDB.
+pub const WEB_FONTS: [(&str, u16, &[u8]); 4] = [
+    ("Geist", 400, include_bytes!("../fonts/Geist-Regular.woff2")),
+    ("Geist", 600, include_bytes!("../fonts/Geist-SemiBold.woff2")),
+    ("Geist Mono", 400, include_bytes!("../fonts/GeistMono-Regular.woff2")),
+    ("Geist Mono", 600, include_bytes!("../fonts/GeistMono-SemiBold.woff2")),
+];
 static FACES: LazyLock<Vec<Face<'static>>> =
     LazyLock::new(|| FILES.iter().map(|f| Face::parse(f, 0).expect("the fonts are part of the program")).collect());
 

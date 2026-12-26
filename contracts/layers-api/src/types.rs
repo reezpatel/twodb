@@ -6,6 +6,7 @@ pub struct Board;
 pub struct Diagram;
 pub struct Change;
 pub struct Comment;
+pub struct Link;
 
 #[data]
 pub struct Guide {
@@ -52,6 +53,8 @@ pub struct BoardInfo {
     pub spaces: Vec<SpaceId>,
     pub diagrams: u32,
     pub open_comments: u32,
+    /// Whether people without an account can see it with a link.
+    pub shared: bool,
     pub created_by: UserId,
     pub created_at: i64,
     pub edited_by: UserId,
@@ -213,4 +216,42 @@ pub enum News {
     /// Something was missed: read the board again.
     LoadAgain,
     StillHere,
+}
+
+#[data]
+#[derive(Copy, Eq)]
+pub enum Format {
+    /// With real colors and its fonts, so it looks the same everywhere.
+    Svg,
+    /// Names, texts and the data of the diagrams.
+    Json,
+    /// Only names and texts.
+    Markdown,
+}
+#[data]
+pub struct Exported {
+    /// Such as `image/svg+xml`
+    pub kind: String,
+    pub text: String,
+}
+#[data]
+pub struct LinkInfo {
+    pub id: Id<Link>,
+    pub name: String,
+    pub by: UserId,
+    pub at: i64,
+    /// None: never.
+    pub until: Option<i64>,
+}
+#[data]
+pub struct NewLink {
+    pub link: LinkInfo,
+    /// Only now; the server keeps nothing from which it could be made again.
+    pub secret: String,
+}
+#[data]
+pub struct Sharing {
+    pub allowed: bool,
+    /// Only the owner of the workspace.
+    pub can_change: bool,
 }

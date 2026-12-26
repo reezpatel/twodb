@@ -8,3 +8,4 @@ All screens of Layers: the list of boards, and a board with its diagrams, texts,
 - A new change always comes from an agent, as people cannot make one. So each is said, with "Undo".
 - A board with the theme `twodb` is light or dark like the app. The others look the same for everybody.
 - `src/api` is generated: `UPDATE=1 cargo test -p twodb-server --test types`.
+- `GuestPage` is for somebody with a secret link and without an account. It shares the drawings, texts and the export with the board, but has no `Host`: it asks only what `src/guest/ask.ts` can ask.

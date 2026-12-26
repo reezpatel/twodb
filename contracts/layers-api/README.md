@@ -16,3 +16,4 @@ An agent draws like this:
 - Several changes with the same `request` are one for people: `whole` undoes them all, or none.
 - People write what they want in comments. An agent reads the open ones, changes the diagram, and finishes them with an answer.
 - Only the list and a new board need a selected space. All others work with the id of the board.
+- `layers.export` gives SVG with its fonts, JSON or Markdown. The methods for links are only for people. What somebody with a link can ask is not here, see the [plugin](../../plugins/layers/server/README.md#guests).

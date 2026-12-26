@@ -1,4 +1,4 @@
-use crate::{Cx, Layers, Tx, diagrams, invalid, line, live, not_found, tables::*};
+use crate::{Cx, Layers, Tx, diagrams, invalid, line, links, live, not_found, tables::*};
 use layers_api::*;
 use layers_core::{THEMES, Theme, theme::ROLES};
 use std::collections::BTreeSet;
@@ -36,9 +36,10 @@ pub fn colors(theme: &str) -> Result<&'static Theme> {
 fn info(tx: &Tx, b: BoardRow) -> Result<BoardInfo> {
     let diagrams = tx.count(DiagramRow::query().filter(DiagramRow::BOARD_ID.eq(b.id)).all_spaces())? as u32;
     let open_comments = tx.count(CommentRow::query().filter(CommentRow::BOARD_ID.eq(b.id)).filter(CommentRow::ANSWER_TO.is_null()).filter(CommentRow::DONE.eq(false)).all_spaces())? as u32;
+    let shared = links::allowed(tx)? && !links::of(tx, b.id)?.is_empty();
     let mut spaces = tx.spaces_of::<BoardRow>(&b.id)?;
     spaces.sort();
-    Ok(BoardInfo { id: b.id, name: b.name, theme: b.theme, archived: b.archived, spaces, diagrams, open_comments, created_by: b.created_by, created_at: b.created_at, edited_by: b.edited_by, edited_at: b.edited_at })
+    Ok(BoardInfo { id: b.id, name: b.name, theme: b.theme, archived: b.archived, spaces, diagrams, open_comments, shared, created_by: b.created_by, created_at: b.created_at, edited_by: b.edited_by, edited_at: b.edited_at })
 }
 fn name(text: &str) -> Result<String> {
     let t = line("A name", text, 200)?;
@@ -103,11 +104,13 @@ async fn delete(cx: Cx, r: DeleteBoard) -> Result<()> {
         live::gone(tx, r.id)
     }).await
 }
+pub fn themes() -> Vec<ThemeInfo> {
+    THEMES.iter().map(|t| ThemeInfo { id: t.id.into(), name: t.name.into(), colors: ROLES.iter().map(|(r, n)| (n.to_string(), t.color(*r).into())).collect() }).collect()
+}
 async fn get(cx: Cx, r: GetBoard) -> Result<BoardContent> {
     cx.db().tx(move |tx| {
         let board = info(tx, board(tx, r.id)?)?;
         let diagrams = diagrams::of(tx, r.id)?.into_iter().map(diagrams::info).collect::<Result<_>>()?;
-        let themes = THEMES.iter().map(|t| ThemeInfo { id: t.id.into(), name: t.name.into(), colors: ROLES.iter().map(|(r, n)| (n.to_string(), t.color(*r).into())).collect() }).collect();
-        Ok(BoardContent { board, diagrams, themes })
+        Ok(BoardContent { board, diagrams, themes: themes() })
     }).await
 }

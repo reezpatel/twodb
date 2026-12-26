@@ -1,8 +1,8 @@
 //! What agents read: the guide, icons, a board as text or as a picture.
-use crate::{Cx, Layers, boards, diagrams, invalid, slow, tables::{CommentRow, DiagramRow}};
+use crate::{Cx, Layers, Tx, boards, diagrams, invalid, slow, tables::{BoardRow, CommentRow, DiagramRow}};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use layers_api::*;
-use layers_core::{TYPES, Type, board::{Placed, board_svg}, icons, png::png};
+use layers_core::{TYPES, Theme, Type, text::WEB_FONTS, board::{Placed, board_svg}, icons, png::png};
 use serde_json::{Value, json};
 use twodb_sdk::{ContractInfo, prelude::*, schemars::{SchemaGenerator, generate::SchemaSettings}};
 
@@ -42,6 +42,7 @@ pub fn register(r: &mut Registrar<Layers>) {
     r.method(search_icons);
     r.method(describe);
     r.method(picture);
+    r.method(export);
 }
 
 async fn guide(_: Cx, r: ReadGuide) -> Result<Guide> {
@@ -106,23 +107,76 @@ async fn describe(cx: Cx, r: Describe) -> Result<String> {
     Ok(o)
 }
 
+/// A board with one of its diagrams, or with all.
+pub struct Shown {
+    pub board: BoardRow,
+    pub all: Vec<DiagramRow>,
+    whole: bool,
+}
+pub fn shown(tx: &Tx, board: Id<Board>, key: Option<&str>) -> Result<Shown> {
+    let row = boards::board(tx, board)?;
+    let all = match key {
+        Some(k) => vec![diagrams::find(tx, board, k)?],
+        None => diagrams::of(tx, board)?,
+    };
+    Ok(Shown { board: row, all, whole: key.is_none() })
+}
+fn title(d: &DiagramRow) -> &str {
+    if d.title.is_empty() { &d.key } else { &d.title }
+}
+impl Shown {
+    fn svg(&self, theme: &Theme) -> String {
+        let drawn: Vec<String> = self.all.iter().map(|d| theme.paint(&d.svg)).collect();
+        if !self.whole {
+            return drawn.into_iter().next().unwrap_or_default();
+        }
+        let placed: Vec<Placed> = self.all.iter().zip(&drawn).map(|(d, svg)| Placed { at: diagrams::at(d), title: title(d), svg }).collect();
+        board_svg(&self.board.name, &placed, theme)
+    }
+    fn theme(&self, asked: Option<&str>) -> Result<&'static Theme> {
+        boards::colors(asked.unwrap_or(&self.board.theme))
+    }
+    pub async fn png(self, theme: Option<&str>, most: u32) -> Result<Vec<u8>> {
+        let theme = self.theme(theme)?;
+        slow(move || png(&self.svg(theme), 2.0, most)).await?.ok_or_else(|| Error::internal("a saved drawing cannot be made into a picture"))
+    }
+    pub async fn file(self, format: Format, theme: Option<&str>) -> Result<Exported> {
+        let theme = self.theme(theme)?;
+        slow(move || {
+            let (kind, text) = match format {
+                Format::Svg => ("image/svg+xml", with_fonts(&self.svg(theme))),
+                Format::Markdown => ("text/markdown", {
+                    let parts = self.all.iter().map(|d| format!("## {}\n\n{}\n", title(d), d.text.trim()));
+                    std::iter::once(format!("# {}\n", self.board.name)).chain(parts).collect::<Vec<_>>().join("\n")
+                }),
+                Format::Json => ("application/json", {
+                    let all = self.all.iter().map(|d| {
+                        let s = diagrams::state(d)?;
+                        Ok(json!({ "key": d.key, "kind": s.kind, "title": s.title, "text": s.text, "data": s.data }))
+                    }).collect::<Result<Vec<_>>>()?;
+                    serde_json::to_string_pretty(&json!({ "name": self.board.name, "diagrams": all })).map_err(Error::internal)?
+                }),
+            };
+            Ok(Exported { kind: kind.into(), text })
+        }).await?
+    }
+}
+/// The fonts it uses are inside, as other programs do not have them.
+fn with_fonts(svg: &str) -> String {
+    let used = WEB_FONTS.iter().filter(|(family, weight, _)| svg.contains(&format!("font-family=\"'{family}'")) && (*weight == 400 || svg.contains("font-weight=\"600\"")));
+    let faces: String = used.map(|(family, weight, file)| format!("@font-face{{font-family:'{family}';font-weight:{weight};src:url(data:font/woff2;base64,{}) format('woff2')}}", STANDARD.encode(file))).collect();
+    match svg.find('>') {
+        Some(end) if !faces.is_empty() => format!("{}<style>{faces}</style>{}", &svg[..=end], &svg[end + 1..]),
+        _ => svg.into(),
+    }
+}
+
 async fn picture(cx: Cx, r: GetPicture) -> Result<Picture> {
-    let most = r.pixels.unwrap_or(1600).clamp(64, 4096);
-    let whole = r.key.is_none();
-    let (board, all): (_, Vec<DiagramRow>) = cx.db().tx(move |tx| Ok::<_, Error>((boards::board(tx, r.board)?, match &r.key {
-        Some(k) => vec![diagrams::find(tx, r.board, k)?],
-        None => diagrams::of(tx, r.board)?,
-    }))).await?;
-    let theme = boards::colors(r.theme.as_deref().unwrap_or(&board.theme))?;
-    let bytes = slow(move || {
-        let drawn: Vec<String> = all.iter().map(|d| theme.paint(&d.svg)).collect();
-        let svg = if whole {
-            let placed: Vec<Placed> = all.iter().zip(&drawn).map(|(d, svg)| Placed { at: diagrams::at(d), title: if d.title.is_empty() { &d.key } else { &d.title }, svg }).collect();
-            board_svg(&board.name, &placed, theme)
-        } else {
-            drawn.into_iter().next().unwrap_or_default()
-        };
-        png(&svg, 2.0, most)
-    }).await?.ok_or_else(|| Error::internal("a saved drawing cannot be made into a picture"))?;
+    let shown = cx.db().tx(move |tx| shown(tx, r.board, r.key.as_deref())).await?;
+    let bytes = shown.png(r.theme.as_deref(), r.pixels.unwrap_or(1600).clamp(64, 4096)).await?;
     Ok(Picture { kind: "image/png".into(), data: STANDARD.encode(bytes) })
+}
+async fn export(cx: Cx, r: Export) -> Result<Exported> {
+    let shown = cx.db().tx(move |tx| shown(tx, r.board, r.key.as_deref())).await?;
+    shown.file(r.format, r.theme.as_deref()).await
 }
