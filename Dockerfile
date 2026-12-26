@@ -23,6 +23,7 @@ COPY webapp/publish/package.json webapp/publish/
 COPY webapp/publish-ui/package.json webapp/publish-ui/
 COPY webapp/keeper/package.json webapp/keeper/
 COPY webapp/keeper-ui/package.json webapp/keeper-ui/
+COPY webapp/keeper-extension/package.json webapp/keeper-extension/
 COPY webapp/tacktick/package.json webapp/tacktick/
 COPY webapp/tacktick-ui/package.json webapp/tacktick-ui/
 COPY webapp/unpack/package.json webapp/unpack/

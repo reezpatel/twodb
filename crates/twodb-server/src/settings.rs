@@ -160,7 +160,7 @@ mod tests {
             .unwrap_or_else(|e| panic!("{e:?}"))
             .apps
         };
-        let usual = ["twodb://signed-in", "twodb-decode://signed-in", "unpack://signed-in", "twodb-engage://signed-in", "twodb-cord://signed-in"];
+        let usual = ["twodb://signed-in", "twodb-decode://signed-in", "unpack://signed-in", "twodb-engage://signed-in", "twodb-cord://signed-in", "keeper://signed-in"];
         assert_eq!(read(None), usual);
         assert_eq!(read(Some(" ")), usual, "an empty line is as none");
         assert_eq!(read(Some("one://signed-in, two://signed-in")), ["one://signed-in", "two://signed-in"], "instead of ours");
