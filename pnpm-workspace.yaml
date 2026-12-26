@@ -4,3 +4,4 @@ packages:
   - "apps/decode"
 onlyBuiltDependencies:
   - esbuild
+strictDepBuilds: false
