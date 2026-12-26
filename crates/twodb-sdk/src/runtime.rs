@@ -1,6 +1,6 @@
 //! The connection between plugins and the kernel. Plugins do not use this.
 use crate::{
-    Error, ForeignReply, ForeignSql, MethodInfo, Principal, Scope, SearchInfo, SqlFunction, TableInfo, UploadLink, UserId, WorkspaceId,
+    Error, ForeignReply, ForeignSql, MethodInfo, Principal, Scope, SearchInfo, SpaceId, SqlFunction, TableInfo, UploadLink, UserId, WorkspaceId,
 };
 pub use crate::{db::RawTx, files::RawFiles};
 use futures_util::future::BoxFuture;
@@ -45,6 +45,9 @@ pub trait Host: Send + Sync {
     /// The search of a table, by its full name.
     fn search(&self, table: &str) -> Option<&SearchInfo>;
     fn user_name(&self, user: UserId) -> Option<String>;
+    /// For `Cx::as_user`. The spaces must exist.
+    fn check_user(&self, workspace: WorkspaceId, user: UserId, spaces: Vec<SpaceId>) -> BoxFuture<'static, Result<(), Error>>;
+    fn is_plugin_on(&self, id: &str) -> bool;
     /// Saves a job in the open transaction.
     fn enqueue(&self, db: &Connection, context: &Context, job: OutJob) -> Result<(), Error>;
     fn emit(&self, db: &Connection, context: &Context, event: OutEvent) -> Result<(), Error>;
@@ -247,6 +250,7 @@ pub struct Offer {
     /// At most one each.
     pub http: Vec<HttpHandler>,
     pub http_browser: Vec<HttpHandler>,
+    pub webhooks: Vec<HttpHandler>,
     /// Anonymous host-routed public websites. At most one per plugin.
     pub websites: Vec<HttpHandler>,
 }

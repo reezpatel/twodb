@@ -4,6 +4,7 @@ use serde::Deserialize;
 
 /// Every capability, and whether the desktop app has it. The server has all of them.
 const CAPABILITIES: &[(&str, bool)] = &[
+    ("act_as_user", false),
     ("blob", true),
     ("blob.bucket", false),
     ("bus", true),
@@ -39,6 +40,9 @@ pub struct Manifest {
     pub hosts: Vec<Host>,
     #[serde(default)]
     pub requires: Vec<String>,
+    /// Contracts of plugins that may be missing on a server.
+    #[serde(default)]
+    pub optional: Vec<String>,
     #[serde(default)]
     pub capabilities: Vec<String>,
     pub scope: ScopeSettings,
@@ -101,10 +105,10 @@ impl Manifest {
                 return Err(format!("the capability {c:?} is listed twice"));
             }
         }
-        let required = m.required()?;
+        let required: Vec<_> = m.required()?.into_iter().chain(m.optional()?).collect();
         for (i, (id, _)) in required.iter().enumerate() {
             if *id == m.id || required[..i].iter().any(|(other, _)| other == id) {
-                return Err(format!("requires lists {id}-api twice; the plugin's own contract is always included"));
+                return Err(format!("requires or optional lists {id}-api twice; the plugin's own contract is always included"));
             }
         }
         Ok(m)
@@ -112,14 +116,21 @@ impl Manifest {
 
     /// Plugin id and version of each required contract.
     pub fn required(&self) -> Result<Vec<(String, String)>, String> {
-        let one = |r: &String| {
-            let (name, version) = r.split_once('@')?;
-            VersionReq::parse(version).ok()?;
-            let id = name.strip_suffix("-api").filter(|id| is_id(id))?;
-            Some((id.to_string(), version.to_string()))
-        };
-        self.requires.iter().map(|r| one(r).ok_or_else(|| format!("requires = [{r:?}]: write it like \"example-api@^1\""))).collect()
+        contracts("requires", &self.requires)
     }
+    pub fn optional(&self) -> Result<Vec<(String, String)>, String> {
+        contracts("optional", &self.optional)
+    }
+}
+
+fn contracts(field: &str, all: &[String]) -> Result<Vec<(String, String)>, String> {
+    let one = |r: &String| {
+        let (name, version) = r.split_once('@')?;
+        VersionReq::parse(version).ok()?;
+        let id = name.strip_suffix("-api").filter(|id| is_id(id))?;
+        Some((id.to_string(), version.to_string()))
+    };
+    all.iter().map(|r| one(r).ok_or_else(|| format!("{field} = [{r:?}]: write it like \"example-api@^1\""))).collect()
 }
 
 #[cfg(test)]
@@ -146,6 +157,8 @@ mod tests {
             ("requires = ['tasks-api@new']", "write it like"),
             ("requires = ['example-api@^1']", "twice"),
             ("requires = ['tasks-api@^1', 'tasks-api@^2']", "twice"),
+            ("requires = ['tasks-api@^1']\noptional = ['tasks-api@^1']", "twice"),
+            ("optional = ['tasks']", "optional = [\"tasks\"]: write it like"),
             ("tables = []", "unknown field `tables`"),
         ] {
             let e = Manifest::read(&format!("{GOOD}{added}")).err().unwrap_or_default();

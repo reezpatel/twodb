@@ -377,6 +377,36 @@ async fn pieces_over_http() {
 }
 
 #[tokio::test]
+async fn webhooks_of_a_plugin() {
+    let s = start(&[]).await;
+    let w = s.root.open;
+    let ask = async |path: &str| {
+        let r = reqwest::Client::new().post(format!("{}/api/hooks/{path}", s.url)).body("hi").header("cookie", "x=y").header("authorization", "Bearer x").header("origin", "https://example.com");
+        let r = r.send().await.unwrap();
+        (r.status().as_u16(), r.text().await.unwrap())
+    };
+    let (status, text) = ask(&format!("example/{w}/a/b?c=d")).await;
+    let v: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!((status, v), (201, json!({ "method": "POST", "path": "/a/b", "query": "c=d", "body": "hi", "secret": false, "by_key": false, "user": false })));
+    let (status, text) = ask(&format!("example/{w}/crash")).await;
+    assert!(status == 500 && !text.contains("1234"), "{text}");
+
+    // Nobody learns which part is wrong.
+    let wrong = ask(&format!("example/{w}/wrong")).await;
+    assert_eq!(wrong.0, 404);
+    for path in ["example/nothing/a", &format!("other/{w}/a"), &format!("example/{}/a", twodb_sdk::Id::<()>::new())] {
+        assert_eq!(ask(path).await, wrong, "{path}");
+    }
+    // Each wrong one counts as many.
+    let mut n = 0;
+    while ask(&format!("example/{w}/wrong")).await.0 != 429 {
+        n += 1;
+        assert!(n < 100);
+    }
+    assert!(n > 20, "{n}");
+}
+
+#[tokio::test]
 async fn the_routes_of_a_plugin() {
     let s = start(&[]).await;
     let key = script(&s).await;

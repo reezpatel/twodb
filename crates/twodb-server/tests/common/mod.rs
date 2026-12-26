@@ -141,7 +141,7 @@ pub mod example_api {
 }
 use example_api::{Admin, Broken, Count, Create, ExampleError, Hidden, Item, Owner, Slow, Work};
 
-twodb_sdk::plugin!(Example, inline = "id = 'example'\nversion = '0.1.0'\ncapabilities = ['db', 'http.api', 'push', 'queue']\nscope.spaces = 'none'");
+twodb_sdk::plugin!(Example, inline = "id = 'example'\nversion = '0.1.0'\ncapabilities = ['db', 'http.api', 'http.inbound', 'push', 'queue']\nscope.spaces = 'none'");
 impl Plugin for Example {
     fn register(r: &mut Registrar<Self>) {
         r.method(create);
@@ -161,6 +161,7 @@ impl Plugin for Example {
         r.method(work);
         r.job(broken);
         r.http_api(web);
+        r.webhook(async |cx, r: HttpRequest| if r.path == "/wrong" { HttpReply::new(StatusCode::NOT_FOUND, "text/plain", "why") } else { web(cx, r).await });
     }
 }
 async fn create(cx: Cx<Example>, c: Create) -> Result<Item, ExampleError> {

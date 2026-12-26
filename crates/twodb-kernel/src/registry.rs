@@ -227,6 +227,11 @@ impl<H> Builder<H> {
                     Some(_) => {}
                 }
             }
+            for (other, wanted) in p.manifest.optional {
+                if let Some(found) = versions.get(other).filter(|f| !fits(wanted, f)) {
+                    problems.push(format!("{id} can use {other}-api {wanted}, but it is {found}"));
+                }
+            }
             if p.manifest.capabilities.contains(&"kv.encrypted") && self.keys.current.is_none() {
                 problems.push(format!("{id} uses kv.encrypted, which needs a master key"));
             }
@@ -254,6 +259,7 @@ impl<H> Builder<H> {
         });
         let mut http = HashMap::new();
         let mut http_browser = HashMap::new();
+        let mut webhooks = HashMap::new();
         let (mut jobs, mut workers): (HashMap<_, _>, Vec<WorkerEntry>) = Default::default();
         let plugins: Vec<_> = self.plugins.iter().map(|p| p.manifest.id).collect();
         let manifests: Vec<_> = self.plugins.iter().map(|p| p.manifest).collect();
@@ -349,6 +355,11 @@ impl<H> Builder<H> {
                     problems.push(format!("{plugin} registers http_browser twice"));
                 }
             }
+            for h in p.offer.webhooks {
+                if webhooks.insert(plugin, h).is_some() {
+                    problems.push(format!("{plugin} registers webhook twice"));
+                }
+            }
             for h in p.offer.websites {
                 if websites.len() >= 1 {
                     problems.push("only one plugin may serve public hosts".into());
@@ -377,6 +388,7 @@ impl<H> Builder<H> {
             http: Arc::new(http),
             websites: Arc::new(websites),
             http_browser: Arc::new(http_browser),
+            webhooks: Arc::new(webhooks),
             client,
             domains,
             connector,

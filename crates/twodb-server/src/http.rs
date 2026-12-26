@@ -73,6 +73,7 @@ pub(crate) fn router(server: Server, sign_in: Router) -> Router {
         .route("/decode/editor", post(crate::editors::open).layer(middleware::map_response(not_kept)))
         .route("/x/{plugin}/{*path}", any(plugin))
         .route("/b/{plugin}/{*path}", any(plugin_browser))
+        .route("/hooks/{plugin}/{workspace}/{*path}", any(webhook))
         .route("/health", get(health))
         .fallback(async || nothing());
     let editors = middleware::from_fn_with_state(server.clone(), crate::editors::at_its_address);
@@ -326,6 +327,38 @@ async fn plugin(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAd
     }
 }
 
+
+/// How many requests a wrong address of a webhook counts as.
+const WRONG_ADDRESS: usize = 20;
+/// Requests of other services. Whether one is genuine only the plugin can tell.
+async fn webhook(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, Path((plugin, workspace, path)): Path<(String, String, String)>, r: axum::extract::Request) -> Response {
+    let (mut head, body) = r.into_parts();
+    let from = caller(&s, peer, &head.headers);
+    if let Err(wait) = s.0.address_limit.take(from, 1) {
+        return refuse(StatusCode::TOO_MANY_REQUESTS, too_many(wait));
+    }
+    head.headers.remove(header::COOKIE);
+    head.headers.remove(header::AUTHORIZATION);
+    let body = body.into_data_stream().map(|p| p.map_err(|e| Error::new("body.broken", e.to_string()))).boxed();
+    let request = HttpRequest { method: head.method, path: format!("/{path}"), query: head.uri.query().unwrap_or_default().into(), headers: head.headers, browser_credential: None, body };
+    let result = match workspace.parse() {
+        Ok(workspace) => s.0.kernel.webhook_from_outside(&plugin, workspace, request).await,
+        Err(_) => Err(Error::new("address.not_found", "")),
+    };
+    match result {
+        Ok(reply) if reply.status != StatusCode::NOT_FOUND => {
+            let mut r = Response::new(axum::body::Body::from_stream(reply.body));
+            (*r.status_mut(), *r.headers_mut()) = (reply.status, reply.headers);
+            r
+        }
+        Err(e) if e.code != "address.not_found" => refuse(if e.code == "timeout" { StatusCode::GATEWAY_TIMEOUT } else { StatusCode::INTERNAL_SERVER_ERROR }, e),
+        // The same for all of them, so nobody learns which part was wrong.
+        _ => {
+            let _ = s.0.address_limit.take(from, WRONG_ADDRESS);
+            nothing()
+        }
+    }
+}
 
 /// Signed-in and explicitly public browser file transfers. Unlike `/api/x`, this never accepts an
 /// API key, never forwards ambient cookies to the plugin, and is limited to the TwoDB web origin.

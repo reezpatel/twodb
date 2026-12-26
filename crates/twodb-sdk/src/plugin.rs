@@ -17,12 +17,14 @@ pub struct Manifest {
     pub version: &'static str,
     /// Plugin id and version of each required contract.
     pub requires: &'static [(&'static str, &'static str)],
+    /// The same for those that may be missing. Then calls fail with `method_not_found`, and there are no events.
+    pub optional: &'static [(&'static str, &'static str)],
     /// As written in the manifest, e.g. `kv.encrypted`.
     pub capabilities: &'static [&'static str],
     pub spaces: Spaces,
 }
 
-/// The plugin may call the methods of contract `C`.
+/// The plugin may call the methods of contract `C`. It is in `requires` or `optional`.
 #[diagnostic::on_unimplemented(
     message = "the plugin `{Self}` does not require `{C}`",
     label = "belongs to a contract that is not required",

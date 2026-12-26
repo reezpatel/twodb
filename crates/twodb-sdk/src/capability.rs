@@ -4,6 +4,7 @@ macro_rules! capabilities {
     ($($name:ident)*) => { $(#[derive(Debug)] pub struct $name;)* };
 }
 capabilities! {
+    ActAsUser
     Blob BlobBucket Bus Db DbDdl Domains FsMount FsWorkdir HttpApi HttpBrowser HttpFetch HttpInbound HttpPublic
     Kv KvEncrypted KvServer NetConnect Push Queue Realtime Rtc SandboxWorker Scheduler Workers
 }

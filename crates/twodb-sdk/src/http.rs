@@ -94,6 +94,22 @@ impl<P: Plugin + Has<capability::HttpApi>> Registrar<P> {
     }
 }
 
+impl<P: Plugin + Has<capability::HttpInbound>> Registrar<P> {
+    /// Answers requests of other services at `/api/hooks/<plugin>/<workspace>/..`. **Nobody has signed in**, so there is no
+    /// user, and everything in the request can be made up: the plugin has to know a secret part of the path or a
+    /// signature. `path` begins after the workspace. Cookies and `Authorization` are not passed on.
+    ///
+    /// For everything that is not right, answer `404` without a reason. Such answers use up the limit of the sender. There
+    /// are 30 seconds, so save it and do the work in a job.
+    pub fn webhook<F, R>(&mut self, f: F)
+    where
+        F: Fn(Cx<P>, HttpRequest) -> R + Send + Sync + 'static,
+        R: Future<Output = HttpReply> + Send + 'static,
+    {
+        self.offer.webhooks.push(HttpHandler { run: Box::new(move |context, request| Box::pin(f(Cx::new(context), request))) });
+    }
+}
+
 impl<P: Plugin + Has<capability::HttpPublic>> Registrar<P> {
     /// Serves anonymous websites selected by canonical Host. The handler must resolve its own host
     /// claims and workspace; no cookie, API key, user, or space selection is supplied.

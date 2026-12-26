@@ -1,6 +1,6 @@
 use crate::{
     CallError, Db, EncryptedKv, Error, Files, Has, Kv, Member, Method, Pieces, PluginInfo, Principal, Requires, Result, Scope,
-    ServerEncryptedKv, ServerKv, SpaceId, StreamMethod, UserId, capability,
+    ServerEncryptedKv, ServerKv, SpaceId, StreamMethod, TraceId, UserId, capability,
     runtime::{Context, open},
 };
 use std::{marker::PhantomData, sync::Arc};
@@ -53,6 +53,40 @@ impl<P: PluginInfo> Cx<P> {
         let mut cx = self.clone();
         cx.context.scope.spaces = spaces.to_vec();
         Ok(cx)
+    }
+
+    /// Works for a user who is not there, e.g. in a schedule. From here on everything has exactly the access of this user:
+    /// tables, calls of other plugins, and jobs. **Take the user only from something that this user has agreed to**, never
+    /// from a request.
+    ///
+    /// `user_inactive` if they are not a member any more. Methods with `interactive_only` or `only` stay closed. `trace`
+    /// marks everything that follows; give the same one again when the work goes on. `reason` is for the log.
+    pub async fn as_user(&self, user: UserId, spaces: &[SpaceId], trace: TraceId, reason: &'static str) -> Result<Self>
+    where
+        P: Has<capability::ActAsUser>,
+    {
+        let c = &self.context;
+        c.host.check_user(c.scope.workspace, user, spaces.to_vec()).await?;
+        tracing::info!(plugin = P::MANIFEST.id, %user, workspace = %c.scope.workspace, %trace, from = %c.scope.trace, reason, "acts for a user");
+        let scope = Scope { workspace: c.scope.workspace, user: Some(user), spaces: spaces.to_vec(), trace };
+        let context = Context {
+            host: c.host.clone(),
+            caller: Principal::Plugin(P::MANIFEST.id),
+            scope,
+            ignore_spaces: P::MANIFEST.spaces == crate::Spaces::None,
+            about: None,
+            origin: crate::runtime::Origin::Other,
+            admin_method: false,
+            out: None,
+            news: Default::default(),
+            depth: c.depth,
+        };
+        Ok(Cx::new(context))
+    }
+
+    /// Whether this server has the plugin and it is switched on. For those in `optional`.
+    pub fn has_plugin(&self, id: &str) -> bool {
+        self.context.host.is_plugin_on(id)
     }
 
     /// Everybody in the workspace. In a transaction, use [`Tx::members`](crate::Tx::members) and

@@ -1,6 +1,6 @@
 //! Jobs, events, schedules and workers.
 use crate::{
-    ContractError, Cx, Db, Error, Event, Has, Job, Planned, Plugin, PluginInfo, Registrar, Requires, Result, Row, Tx, UserId, capability,
+    ContractError, Cx, Db, Error, Event, Has, Job, Planned, Plugin, PluginInfo, Registrar, Requires, Result, Row, SpaceId, Synced, Tx, UserId, capability,
     db::{is_member, one},
     runtime::{Context, JobError, JobHandler, JobKind, OutEvent, OutJob, When, WorkerHandler},
 };
@@ -89,6 +89,32 @@ impl<P: PluginInfo> Cx<P> {
                 let ids: Vec<_> = t.id_columns().enumerate().map(|(i, c)| format!("r.{c} = ?{}", i + 2)).collect();
                 let sql = format!("SELECT 1 FROM {table} r WHERE ?1 = ?1 AND {} AND {}", ids.join(" AND "), t.visible_sql("r"));
                 Ok(one(db, &sql, params_from_iter([user.to_string()].into_iter().chain(key)), |_| Ok(()))?.is_some())
+            })
+            .await
+    }
+
+    /// The spaces of a synced row, also of a plugin in `requires` or `optional`. For events, which do not say in which space
+    /// something happened: ask for the board of the ticket. Nothing if the row or its table does not exist. This does not
+    /// look at who may see the row.
+    pub async fn row_spaces<R>(&self, key: &R::Key) -> Result<Vec<SpaceId>>
+    where
+        R: Synced,
+        P: Requires<R::Contract>,
+    {
+        let id = crate::Key::values(key).into_iter().next();
+        if self.context.host.table(&R::info().full_name()).is_none() {
+            return Ok(vec![]);
+        }
+        Db::<P>::new(self.context.clone())
+            .tx(move |tx| {
+                let t = R::info();
+                if !t.spaces {
+                    return Err(Error::internal(format!("{} has no `spaces`", t.full_name())));
+                }
+                let Some(crate::Value::Text(id)) = id else { return Ok(vec![]) };
+                let mut q = tx.raw.db.prepare_cached(&format!("SELECT space FROM {} WHERE item = ?1 ORDER BY space", t.space_table())).map_err(Error::internal)?;
+                let found = q.query_map([id], |r| r.get::<_, String>(0)).map_err(Error::internal)?;
+                found.map(|s| s.map_err(Error::internal)?.parse().map_err(Error::internal)).collect()
             })
             .await
     }

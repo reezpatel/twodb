@@ -16,6 +16,7 @@ use twodb_workspace::{Workspaces, sync::{Follow, SyncLimits}, jobs::{EVENT, JOB,
 /// Plugins that call each other in a circle are stopped here.
 const MAX_DEPTH: u32 = 32;
 const LONGEST_SILENCE: Duration = Duration::from_secs(5 * 60);
+const LONGEST_WEBHOOK: Duration = Duration::from_secs(30);
 
 fn too_long() -> Error {
     Error::new("timeout", "This took too long.")
@@ -42,6 +43,7 @@ pub struct Kernel {
     pub(crate) http: Arc<HashMap<&'static str, HttpHandler>>,
     pub(crate) websites: Arc<Vec<HttpHandler>>,
     pub(crate) http_browser: Arc<HashMap<&'static str, HttpHandler>>,
+    pub(crate) webhooks: Arc<HashMap<&'static str, HttpHandler>>,
     pub(crate) client: twodb_http::Http,
     pub(crate) domains: Arc<crate::domains::ServerDomains>,
     pub(crate) connector: twodb_http::Connector,
@@ -221,6 +223,21 @@ impl Kernel {
         let context = Context { ignore_spaces: true, ..self.context(Principal::System, scope) };
         let run = AssertUnwindSafe(async { (handler.run)(context, request).await }).catch_unwind();
         run.await.map_err(|panic| Error::internal(format!("website crashed: {}", text(&*panic))))
+    }
+
+    /// A request of another service, from nobody who is known. `address.not_found` for everything that does not exist.
+    pub async fn webhook_from_outside(&self, plugin: &str, workspace: WorkspaceId, request: HttpRequest) -> Result<HttpReply, Error> {
+        let missing = || Error::new("address.not_found", "There is nothing at this address.");
+        let (&plugin, handler) = self.webhooks.get_key_value(plugin).filter(|(p, _)| !self.workspaces.is_plugin_off(p)).ok_or_else(missing)?;
+        self.workspaces.get(workspace).map_err(|_| missing())?;
+        let trace = Id::new();
+        let context = Context { ignore_spaces: true, ..self.context(Principal::System, Scope { workspace, user: None, spaces: vec![], trace }) };
+        let run = AssertUnwindSafe(async { (handler.run)(context, request).await }).catch_unwind();
+        let run = run.instrument(tracing::info_span!("webhook", plugin, %trace));
+        tokio::time::timeout(LONGEST_WEBHOOK, run).await.map_err(|_| too_long())?.map_err(|panic| {
+            tracing::error!(%trace, plugin, detail = text(&*panic), "a webhook crashed");
+            hide(Error::internal("crashed"))
+        })
     }
 
     /// Answers a request to the HTTP routes of a plugin. The sign-in must be checked before. Dropping the
@@ -553,6 +570,19 @@ impl Host for Kernel {
     }
     fn search(&self, table: &str) -> Option<&SearchInfo> {
         self.searches.get(table)
+    }
+    fn check_user(&self, workspace: WorkspaceId, user: UserId, spaces: Vec<SpaceId>) -> BoxFuture<'static, Result<(), Error>> {
+        let of = self.workspaces.get(workspace);
+        async move {
+            let of = of?;
+            of.check(None, &spaces, true).await?;
+            let gone = |e: Error| if e.code == "workspace.not_found" { Error::new("user_inactive", "This user is not a member any more.") } else { e };
+            of.check(Some(user), &[], false).await.map(drop).map_err(gone)
+        }
+        .boxed()
+    }
+    fn is_plugin_on(&self, id: &str) -> bool {
+        self.plugins.contains(&id) && !self.workspaces.is_plugin_off(id)
     }
     fn user_name(&self, user: UserId) -> Option<String> {
         self.workspaces.user_name(user)

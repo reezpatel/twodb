@@ -47,6 +47,7 @@ The type of the second parameter says which method the function answers.
 | `version` | Version of the plugin |
 | `hosts` | Where it can run: `["server"]` (default), `["desktop"]` or both |
 | `requires` | Contracts of other plugins, e.g. `["tasks-api@^1"]` |
+| `optional` | The same as `requires` for plugins that may be missing on a server. Ask `cx.has_plugin("tasks")` before calling one |
 | `capabilities` | Features it uses, e.g. `["db", "kv"]` |
 | `scope.spaces` | `none`: spaces do not matter. `single` or `multi`: the user must have selected one, or at least one |
 | `ui.bundle` | Its screens, if it has any in the TwoDB app |
@@ -59,7 +60,7 @@ The server has all of them.
 
 | Also on the desktop | Only on the server |
 |---|---|
-| `blob`, `bus`, `db`, `db.ddl`, `fs.workdir`, `http.fetch`, `kv`, `kv.encrypted`, `queue`, `realtime`, `sandbox.worker`, `scheduler`, `workers` | `blob.bucket`, `domains`, `fs.mount`, `http.api`, `http.inbound`, `http.public`, `kv.server`, `net.connect`, `push`, `rtc` |
+| `blob`, `bus`, `db`, `db.ddl`, `fs.workdir`, `http.fetch`, `kv`, `kv.encrypted`, `queue`, `realtime`, `sandbox.worker`, `scheduler`, `workers` | `act_as_user`, `blob.bucket`, `domains`, `fs.mount`, `http.api`, `http.inbound`, `http.public`, `kv.server`, `net.connect`, `push`, `rtc` |
 
 The names are fixed and checked, but the features behind them are still being built.
 
@@ -91,6 +92,9 @@ A method that streams stops when its caller goes away, and waits when its caller
 | Passwords, tokens, API keys | `cx.encrypted_kv()`. Needs `kv.encrypted` |
 | Ask other servers | `cx.http()`, see [twodb-http](../twodb-http/README.md). Needs `http.fetch` |
 | Talk to servers that are not HTTP, e.g. for mail | `cx.connect()`, see [twodb-http](../twodb-http/README.md). Needs `net.connect` |
+| Work for a user who is not there, e.g. in a schedule | `cx.as_user(user, &spaces, trace, "why").await?` gives a `cx` with exactly their access. **Take the user only from something they have agreed to.** Needs `act_as_user` |
+| In which space something happened that an event tells of | `cx.row_spaces::<BoardRow>(&event.board).await?` |
+| Answer other services | `r.webhook(answer)`, for `/api/hooks/<plugin>/<workspace>/..`. Nobody has signed in, so check a secret part of the path or a signature. Needs `http.inbound` |
 | Offer an API that programs expect | `r.http_api(answer)` with `async fn answer(cx: Cx<Example>, r: HttpRequest) -> HttpReply`. It gets everything below `/api/x/<plugin>/`, with a key of the workspace. Needs `http.api` |
 | Values for the whole server | `cx.server_kv()`, see [below](#values-for-the-whole-server). Needs `kv.server` |
 
