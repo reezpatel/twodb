@@ -1,0 +1,8 @@
+<resources>
+    <color name="icon">#18181b</color>
+    <!-- The color `paper`, until the first picture is drawn. -->
+    <color name="paper">#e4e4e7</color>
+    <style name="Engage" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+</resources>

@@ -16,7 +16,7 @@ export function NotificationsPage() {
     <>
       <PageHeader title="Notifications" />
       <EventReminders />
-      <Section title="New mail" description="What the apps on your Mac and phone tell you about. This website tells you of events only.">
+      <Section title="New mail" description={host.canWorkOffline ? "What the apps on your devices tell you about. This one does while it runs, also when its window is closed." : "What the apps on your Mac and phone tell you about. This website tells you of events only."}>
         {start.accounts.length ? (
           <Rows>
             {start.accounts.map((a) => (
@@ -37,7 +37,7 @@ function EventReminders() {
   useEffect(() => void push?.state().then(setState, () => {}), [push]);
   const change = useQuickAction(async (on: boolean) => setState(await (on ? push!.ask() : push!.stop())), []);
   return (
-    <Section title="Events" description="When you are reminded is said in the settings of a calendar, or in the event. An open page of Engage always tells you.">
+    <Section title="Events" description={`When you are reminded is said in the settings of a calendar, or in the event. ${host.canWorkOffline ? "This app tells you while it runs, also when its window is closed." : "An open page of Engage always tells you."}`}>
       {state === "refused" ? <Alert tone="warning">This browser does not allow notifications of Engage. Change it in the settings of the browser.</Alert> : null}
       {state === "on" || state === "off" ? <Toggle label="Reminders on this device" hint="Also when Engage is closed." on={state === "on"} onChange={(on) => change.run(on)} /> : null}
     </Section>
@@ -69,7 +69,7 @@ export function GeneralPage() {
           {host.handleMailto ? (
             <Stack direction="row">
               <Button variant="secondary" onClick={() => host.handleMailto?.()}>
-                Open mail links of other websites here
+                {host.canWorkOffline ? "Open mail links of other programs here" : "Open mail links of other websites here"}
               </Button>
             </Stack>
           ) : null}

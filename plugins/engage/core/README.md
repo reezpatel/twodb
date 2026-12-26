@@ -2,6 +2,17 @@
 
 Everything about mail, calendars and contacts that needs neither the kernel nor a database.
 
+## Rules
+
+[`rules`](src/rules/) has the answers of the methods, what a user may change, and what follows from it. The server and [engage-client](../client/README.md) both use them, so an app without a network does the same as the website.
+
+- They read and write through `Rows` and `Changes` ([`store`](src/rules/store.rs)). The server puts its transaction there, an app the copy on the device.
+- Each table is a `Table`: `check` says whether a change is allowed, `follow` does what comes after it.
+- What only the server can do afterwards, like telling Google or clearing up, is `also(..)`.
+- `ON_DEVICE` marks the few places where a device has to do something else, because the server comes later. **On the server nothing may depend on it.** Test a new rule with `same` and `offline` of engage-client.
+
+Apps leave out the feature `provider`, and with it the network.
+
 ## Providers
 
 A provider brings mail in and sends it. [`provider`](src/provider/mod.rs) has a trait for each area, so another provider is a new implementation:

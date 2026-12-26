@@ -11,6 +11,7 @@
 !blocks
 !webapp
 !apps/decode/package.json
+!apps/engage-mac/package.json
 **/node_modules
 **/dist
 **/target

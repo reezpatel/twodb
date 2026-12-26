@@ -29,6 +29,19 @@ pub fn unread_in_thread(s: &impl Rows, thread: Id<MessageRow>, above: i64) -> Re
     Ok(s.count(news(s.user()?, above).filter(MessageRow::THREAD_ID.eq(thread)))? as u32)
 }
 
+/// Messages that the server does not have yet, the newest first. They come after all others. None on the server.
+pub fn not_sent(s: &impl Rows, of: Filter<MessageRow>) -> Result<Vec<MessageRow>> {
+    if !s.on_device() {
+        return Ok(vec![]);
+    }
+    s.all(MessageRow::query().filter(of).filter(MessageRow::NUMBER.is_null()).order(MessageRow::SENT_AT.desc()).order(MessageRow::ID.desc()))
+}
+/// What the user did not clear. What was not sent yet is always newer.
+pub fn above(s: &impl Rows, number: i64) -> Filter<MessageRow> {
+    let numbered = MessageRow::NUMBER.gt(number);
+    if s.on_device() { numbered.or(MessageRow::NUMBER.is_null()) } else { numbered }
+}
+
 /// The settings of the user for all their chats.
 pub fn mine(s: &impl Rows) -> Result<HashMap<Id<ChatRow>, MyChatRow>> {
     Ok(s.all(MyChatRow::query())?.into_iter().map(|m| (m.chat_id, m)).collect())
@@ -38,7 +51,7 @@ pub fn cleared(s: &impl Rows, chat: Id<ChatRow>) -> Result<i64> {
 }
 /// Leaves out what the user cleared, in all chats.
 pub fn not_cleared(s: &impl Rows) -> Result<Option<Filter<MessageRow>>> {
-    let mut all: Vec<_> = mine(s)?.into_values().filter(|m| m.cleared > 0).map(|m| MessageRow::CHAT_ID.ne(m.chat_id).or(MessageRow::NUMBER.gt(m.cleared))).collect();
+    let mut all: Vec<_> = mine(s)?.into_values().filter(|m| m.cleared > 0).map(|m| MessageRow::CHAT_ID.ne(m.chat_id).or(above(s, m.cleared))).collect();
     // As a tree: SQLite does not take a long chain.
     while all.len() > 1 {
         let mut pairs = all.into_iter();
@@ -80,14 +93,15 @@ fn chat_infos(s: &impl Rows, chats: Vec<ChatRow>) -> Result<Vec<ChatInfo>> {
     let mut last = vec![];
     for c in &chats {
         let q = MessageRow::query().filter(MessageRow::CHAT_ID.eq(c.id)).filter(MessageRow::NUMBER.gt(hidden(&mine, c.id))).filter(in_chat());
-        last.extend(s.first(q.order(MessageRow::NUMBER.desc()))?);
+        let new = not_sent(s, MessageRow::CHAT_ID.eq(c.id).and(in_chat()))?.into_iter().next();
+        last.extend(new.map_or_else(|| s.first(q.order(MessageRow::NUMBER.desc())), |m| Ok(Some(m)))?);
     }
     let mut last: HashMap<_, _> = message_infos(s, last)?.into_iter().map(|m| (m.message.chat_id, m)).collect();
     let mut unread = HashMap::new();
     for c in &chats {
         let read = mine.get(&c.id).map_or(0, |m| m.read.max(m.cleared));
-        // Most chats have nothing new, and then the last message says so.
-        let new = last.get(&c.id).is_some_and(|m| m.message.number.is_some_and(|n| n > read));
+        // Most chats have nothing new, and then the last message says so. One's own that was not sent yet says nothing.
+        let new = last.get(&c.id).is_some_and(|m| m.message.number.is_none_or(|n| n > read));
         unread.insert(c.id, (read, if new { unread_in_chat(s, c.id, read)? } else { 0 }));
     }
     chats
@@ -102,7 +116,7 @@ fn chat_infos(s: &impl Rows, chats: Vec<ChatRow>) -> Result<Vec<ChatInfo>> {
             Ok(ChatInfo {
                 members: members.remove(&id).unwrap_or_default(),
                 receipts,
-                pins: pins.remove(&id).unwrap_or_default().iter().filter_map(|p| pinned.get(&p.message_id).cloned()).collect(),
+                pins: pins.remove(&id).unwrap_or_default().iter().filter_map(|p| pinned.get(&p.message_id).filter(|q| !q.deleted).cloned()).collect(),
                 mine: mine.remove(&id),
                 last: last.remove(&id),
                 unread,
@@ -137,13 +151,15 @@ pub fn message_infos(s: &impl Rows, messages: Vec<MessageRow>) -> Result<Vec<Mes
     messages
         .into_iter()
         .map(|m| {
+            // The server takes everything off a deleted message. A device shows it like that at once.
+            let there = m.deleted_at.is_none();
             Ok(MessageInfo {
-                attachments: files.remove(&m.id).unwrap_or_default(),
-                reactions: reactions.remove(&m.id).unwrap_or_default(),
+                attachments: files.remove(&m.id).filter(|_| there).unwrap_or_default(),
+                reactions: reactions.remove(&m.id).filter(|_| there).unwrap_or_default(),
                 quote: m.quote_id.and_then(|q| quoted.get(&q).cloned()),
                 thread: if m.thread_id.is_none() && m.kind != "notice" { thread_info(s, m.id, follows.get(&m.id))? } else { None },
                 call: m.call_id.and_then(|c| calls.get(&c).cloned()),
-                starred: stars.contains(&m.id),
+                starred: there && stars.contains(&m.id),
                 message: m,
             })
         })
@@ -153,7 +169,8 @@ pub fn message_infos(s: &impl Rows, messages: Vec<MessageRow>) -> Result<Vec<Mes
 fn thread_info(s: &impl Rows, top: Id<MessageRow>, mine: Option<&MyThreadRow>) -> Result<Option<ThreadInfo>> {
     let replies = || MessageRow::query().filter(MessageRow::THREAD_ID.eq(top));
     let mine = mine.filter(|t| t.follows);
-    let Some(last) = s.first(replies().order(MessageRow::NUMBER.desc()))? else {
+    let new = not_sent(s, MessageRow::THREAD_ID.eq(top))?.into_iter().next();
+    let Some(last) = new.map_or_else(|| s.first(replies().order(MessageRow::NUMBER.desc())), |m| Ok(Some(m)))? else {
         return Ok(mine.map(|_| ThreadInfo { replies: 0, last_at: 0, people: vec![], follows: true, unread: 0 }));
     };
     let mut people = vec![last.sender_id];

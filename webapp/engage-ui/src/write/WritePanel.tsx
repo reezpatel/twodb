@@ -70,17 +70,23 @@ function Writer({ start, fresh: isFresh, onReload }: { start: DraftDetails; fres
   const sending = useRef(files);
   sending.current = files;
   const touched = useRef(!!isFresh?.unsaved || !!isFresh?.saver);
+  const signedOut = useRef(false);
   useEffect(() => {
     saver.tell = () => {
       if (saver.state === "saved" && fresh.get(d.id)?.unsaved) keep();
+      // Reading something asks the user to sign in again. Once, and not only when the page looks for news.
+      const over = saver.state === "failed" && codeOf(saver.problem) === "session.ended";
+      if (over && !signedOut.current) void changed(client);
+      if (over || saver.state === "saved") signedOut.current = over;
       if (alive.current) draw((n) => n + 1);
     };
     // It could not be saved when it was closed, so try again.
     if (isFresh?.unsaved) saver.change({});
     const here = () => saver.unsaved || sending.current.some((f) => f.progress < 1 && !f.error);
     unsaved.current = here;
+    unsaved.save = () => saver.flush();
     return () => {
-      if (unsaved.current === here) unsaved.current = () => false;
+      if (unsaved.current === here) [unsaved.current, unsaved.save] = [() => false, async () => {}];
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once
   }, [saver]);
@@ -218,6 +224,27 @@ function Writer({ start, fresh: isFresh, onReload }: { start: DraftDetails; fres
     void (async () => {
       for (const row of rows) await copyOne(row);
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, []);
+
+  // Files that are dropped beside it.
+  const take = useRef(attach);
+  take.current = attach;
+  const canTake = ["draft", "failed", "unsure"].includes(d.state);
+  useEffect(() => {
+    if (!canTake) return;
+    const mine = (files: File[]) => void take.current(files);
+    unsaved.attach = mine;
+    return () => {
+      if (unsaved.attach === mine) unsaved.attach = undefined;
+    };
+  }, [unsaved, canTake]);
+  // Files that were dropped where no draft was open.
+  useEffect(() => {
+    const files = isFresh?.attach;
+    if (!files?.length) return;
+    isFresh!.attach = undefined;
+    void attach(files);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once
   }, []);
 

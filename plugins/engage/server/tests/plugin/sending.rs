@@ -87,7 +87,7 @@ async fn sending_and_undoing() {
     let o = world(&me, |w| w.sent.clone());
     assert_eq!((o.len(), &*o[0].sender, o[0].recipients.clone()), (1, &*me, vec!["x@y.example".into(), "c@y.example".into(), "hidden@y.example".to_string()]));
     let m = text(&o[0]);
-    assert!(m.contains("Hello") && m.contains("Subject: Hi") && !m.contains("hidden") && !m.to_lowercase().contains("bcc"), "{m}");
+    assert!(m.contains("Hello") && m.contains("Subject: Hi") && !m.contains("hidden") && !m.to_lowercase().contains("\nbcc:"), "{m}");
     for r in [asha.call(UndoSend { id: d.id }).await, asha.call(SendDraft { id: d.id, at: None }).await, asha.call(SaveDraft { draft: d.clone(), read_at: Some(d.edited_at) }).await] {
         refused(r, "engage.already_sent");
     }

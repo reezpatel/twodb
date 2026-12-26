@@ -130,7 +130,10 @@ impl Http {
         #[cfg(target_os = "android")]
         let b = {
             let roots = webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().map(|c| reqwest::Certificate::from_der(c));
-            b.tls_certs_only(roots.collect::<Result<Vec<_>, _>>().map_err(Error::internal)?)
+            let b = b.tls_certs_only(roots.collect::<Result<Vec<_>, _>>().map_err(Error::internal)?);
+            // An open connection wakes the radio with each sign of life, also while the phone has stopped the app. Streams notice
+            // by their silence that they are dead.
+            b.tcp_keepalive(None).pool_idle_timeout(Duration::from_secs(20))
         };
         b.build().map_err(Error::internal)
     }

@@ -1,0 +1,4 @@
+<paths>
+    <!-- Only where the camera app writes to. -->
+    <cache-path name="camera" path="sending/camera/" />
+</paths>

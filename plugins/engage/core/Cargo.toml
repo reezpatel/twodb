@@ -5,16 +5,22 @@ edition.workspace = true
 version.workspace = true
 publish = false
 
+[features]
+default = ["provider"]
+# Talking to providers. Apps leave it out.
+provider = ["dep:async-imap", "dep:async-trait", "dep:bytes", "dep:futures-util", "dep:tokio", "dep:tracing", "dep:twodb-http"]
+
 [dependencies]
 ammonia = "4"
-async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
-async-trait = "0.1"
+async-imap = { version = "0.12", optional = true, default-features = false, features = ["runtime-tokio"] }
+async-trait = { version = "0.1", optional = true }
 base64 = "0.22"
-bytes.workspace = true
+bytes = { workspace = true, optional = true }
 calcard = { version = "0.3", default-features = false }
 chrono.workspace = true
 chrono-tz.workspace = true
-futures-util.workspace = true
+engage-api.workspace = true
+futures-util = { workspace = true, optional = true }
 getrandom.workspace = true
 html5ever = "0.40"
 mail-builder = { version = "2", default-features = false }
@@ -24,9 +30,10 @@ regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
-tracing.workspace = true
-twodb-http.workspace = true
+tokio = { workspace = true, optional = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tracing = { workspace = true, optional = true }
+twodb-contract.workspace = true
+twodb-http = { workspace = true, optional = true }
 
 [dev-dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }

@@ -1,0 +1,6 @@
+[bindings.kotlin]
+package_name = "io.twodb.cord.rust"
+cdylib_name = "twodb_cord"
+android = true
+kotlin_target_version = "2.2.0"
+generate_immutable_records = true

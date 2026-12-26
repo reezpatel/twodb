@@ -1,6 +1,6 @@
 # cord-core
 
-The rules and answers of Cord, for the server and later for the app on Android, so that both say the same. It has neither the kernel nor a database: whoever uses it brings the rows, with the traits in `store`.
+The rules and answers of Cord, for the server and for the app on Android, so that both say the same. It has neither the kernel nor a database: whoever uses it brings the rows, with the traits in `store`.
 
 | Module | Does |
 |---|---|

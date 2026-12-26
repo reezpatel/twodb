@@ -6,7 +6,7 @@ use twodb_kernel::{FileLimits, MasterKey};
 use twodb_signin::Provider;
 
 /// Where the browser returns to after signing in, unless `TWODB_APPS` says something else.
-const APP: &str = "twodb://signed-in,twodb-decode://signed-in,unpack://signed-in";
+const APP: &str = "twodb://signed-in,twodb-decode://signed-in,unpack://signed-in,twodb-engage://signed-in,twodb-cord://signed-in";
 
 pub struct Settings {
     pub folder: PathBuf,
@@ -131,5 +131,30 @@ impl Settings {
             }),
             _ => Err(wrong),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Apps that are installed already would no longer get in.
+    #[test]
+    fn our_apps_can_sign_in() {
+        let read = |apps: Option<&str>| {
+            Settings::read(|n| match n {
+                "TWODB_DATA_DIR" => Some("/data".into()),
+                "TWODB_PUBLIC_URL" => Some("https://twodb.example.com".into()),
+                "TWODB_MASTER_KEY" => Some("ab".repeat(32)),
+                "TWODB_APPS" => apps.map(String::from),
+                _ => None,
+            })
+            .unwrap_or_else(|e| panic!("{e:?}"))
+            .apps
+        };
+        let usual = ["twodb://signed-in", "twodb-decode://signed-in", "unpack://signed-in", "twodb-engage://signed-in", "twodb-cord://signed-in"];
+        assert_eq!(read(None), usual);
+        assert_eq!(read(Some(" ")), usual, "an empty line is as none");
+        assert_eq!(read(Some("one://signed-in, two://signed-in")), ["one://signed-in", "two://signed-in"], "instead of ours");
     }
 }

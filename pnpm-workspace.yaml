@@ -2,6 +2,7 @@ packages:
   - "blocks"
   - "webapp/*"
   - "apps/decode"
+  - "apps/engage-mac"
 onlyBuiltDependencies:
   - esbuild
 strictDepBuilds: false

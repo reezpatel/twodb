@@ -6,6 +6,7 @@ RUN npm install -g pnpm@12.9.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY blocks/package.json blocks/
 COPY apps/decode/package.json apps/decode/
+COPY apps/engage-mac/package.json apps/engage-mac/
 COPY webapp/agent-chat/package.json webapp/agent-chat/
 COPY webapp/app-kit/package.json webapp/app-kit/
 COPY webapp/cord/package.json webapp/cord/

@@ -1,6 +1,7 @@
 //! What was changed here and still has to go to the provider. Only changes by the user get in, never what came from there. So
 //! nothing goes in circles.
-use crate::{Engage, HOUR, MINUTE, google_calendar, google_contacts, now, tables::{PushRow, RemoteContactRow, RemoteEventRow, SourceRow}};
+use crate::{Engage, google_calendar, google_contacts, tables::{PushRow, RemoteContactRow, RemoteEventRow, SourceRow}};
+use engage_core::rules::{HOUR, MINUTE, now};
 use engage_api::*;
 use twodb_sdk::prelude::*;
 

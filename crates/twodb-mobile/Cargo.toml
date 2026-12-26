@@ -1,0 +1,24 @@
+[package]
+name = "twodb-mobile"
+description = "The bridge from twodb-client to Kotlin, for all native apps"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+async-trait = "0.1"
+serde.workspace = true
+serde_json.workspace = true
+thiserror = "2"
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time"] }
+tracing.workspace = true
+twodb-client.workspace = true
+twodb-contract.workspace = true
+uniffi = { version = "=0.33.0", default-features = false }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "net"] }
+twodb-identity.workspace = true
+twodb-sdk.workspace = true
+twodb-server.workspace = true

@@ -1,6 +1,7 @@
 //! What happens by itself: snoozed conversations come back, trash is emptied, and removed accounts are cleared.
-use crate::{Cx, DAY, Engage, MINUTE, calendar, contacts, now, providers::{self, place}, receive::{self, is_bin}, send, sms, tables::{BinRow, CursorRow, FetchedRow, HeadRow, InviteRow, MentionRow, SendRow}};
+use crate::{Cx, Engage, calendar, contacts, providers::{self, place}, receive, send, sms, tables::{BinRow, CursorRow, FetchedRow, HeadRow, InviteRow, MentionRow, SendRow}};
 use engage_api::*;
+use engage_core::rules::{DAY, MINUTE, is_bin, now};
 use std::time::Instant;
 use twodb_contract::Planned;
 use twodb_sdk::{Query, kernel::{MemberAdded, MemberRemoved, SpaceDeleting}, prelude::*};
@@ -25,7 +26,7 @@ pub fn register(r: &mut Registrar<Engage>) {
         calendar::left(cx, e).await
     });
 }
-pub fn clear_job<T>(what: &str, id: Id<T>) -> Planned<Clear> {
+pub fn clear_job(what: &str, id: impl std::fmt::Display) -> Planned<Clear> {
     Clear { what: what.into(), id: id.to_string() }.key(format!("clear/{id}")).low_priority()
 }
 

@@ -1,0 +1,29 @@
+[package]
+name = "cord-client"
+description = "Cord in an app for Android: answers the methods from the copy on the device"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+cord-api.workspace = true
+cord-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
+tracing.workspace = true
+twodb-client.workspace = true
+twodb-contract.workspace = true
+
+[dev-dependencies]
+async-trait = "0.1"
+cord.workspace = true
+rusqlite.workspace = true
+rusty-s3 = "0.12"
+reqwest = { version = "0.13", default-features = false }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+twodb-identity.workspace = true
+twodb-kernel.workspace = true
+twodb-mobile.workspace = true
+twodb-server.workspace = true

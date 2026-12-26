@@ -120,12 +120,23 @@ fn a_broken_hook_saves_nothing_and_loses_nothing() {
     let request = a.d.request().unwrap();
     assert!(matches!(w.hub.handle_with("asha", &request, &mut h), Err(Error::Hook(e)) if e == "a bug"));
     assert_eq!(w.get("SELECT count(*) FROM ticket"), "0");
-    a.run("UPDATE ticket SET title='panic' WHERE id='t'");
-    let request = a.d.request().unwrap();
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.hub.handle_with("asha", &request, &mut h))).unwrap_err();
+    let b = w.phone("ben");
+    b.run("INSERT INTO ticket(id,title) VALUES('p','panic')");
+    let mut b = b;
+    let request = b.d.request().unwrap();
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.hub.handle_with("ben", &request, &mut h))).unwrap_err();
     assert_eq!(w.get("SELECT count(*) FROM ticket"), "0");
     w.hub.conn().execute_batch("BEGIN; COMMIT").unwrap(); // no transaction was left open
+    // The same is sent again, whatever is edited. So the server pauses the tables, and then they come with the next batch, as they
+    // are by then.
     a.run("UPDATE ticket SET title='repaired' WHERE id='t'");
+    let request = a.d.request().unwrap();
+    assert!(matches!(w.hub.handle_with("asha", &request, &mut h), Err(Error::Hook(_))));
+    w.hub.pause(["ticket".to_string(), "tag".to_string()]);
+    sync(&mut w, &mut a, &mut h);
+    assert_eq!(w.get("SELECT count(*) FROM ticket"), "0");
+    assert!(a.d.has_unsent().unwrap());
+    w.hub.pause([]);
     sync(&mut w, &mut a, &mut h);
     assert_eq!(w.get("SELECT title FROM ticket ORDER BY id"), "fine ; repaired");
 }
@@ -143,4 +154,34 @@ fn the_order_of_edits_does_not_matter() {
     let r = w.sync(&mut a);
     assert_eq!(r.refused.iter().map(|r| r.id[0].as_str()).collect::<Vec<_>>(), ["wrong"]);
     assert_eq!(w.get("SELECT id FROM line") + &a.get("SELECT id FROM line"), "ll");
+}
+
+/// What the hook made of the first batch must not beat what the device edited after it, only because the reply was late. Within
+/// one batch, the hook has the last word, and against others its time counts.
+#[test]
+fn later_edits_beat_what_followed_from_earlier_ones() {
+    let mut w = World::with(schema());
+    let (mut a, mut b, mut h) = (w.phone("asha"), w.phone("ben"), Rules::default());
+    for (id, arrived) in [("t", true), ("u", false)] {
+        a.run(&format!("INSERT INTO ticket(id,title,number) VALUES('{id}','one',50)"));
+        let request = a.d.request().unwrap();
+        w.time.pass(10);
+        a.run(&format!("UPDATE ticket SET number=70 WHERE id='{id}'"));
+        w.time.pass(10);
+        if arrived {
+            w.hub.handle_with("asha", &request, &mut h).unwrap();
+        }
+        w.time.pass(10);
+        for _ in 0..2 {
+            sync(&mut w, &mut a, &mut h);
+            sync(&mut w, &mut b, &mut h);
+        }
+        for p in [&a, &b] {
+            assert_eq!(p.get(&format!("SELECT number FROM ticket WHERE id='{id}'")), "70", "{arrived}");
+        }
+        assert_eq!(w.get(&format!("SELECT number FROM ticket WHERE id='{id}'")), "70");
+    }
+    a.run("INSERT INTO ticket(id,title,number) VALUES('v','one',5)");
+    sync(&mut w, &mut a, &mut h);
+    assert_eq!(w.get("SELECT number>5 FROM ticket WHERE id='v'"), "1");
 }

@@ -83,30 +83,37 @@ export function FilePicker({ onFiles, camera = false, children }: FilePickerProp
   );
 }
 
-/** Files can be dropped anywhere on it. */
-export function DropZone({ onFiles, children }: { onFiles: (files: File[]) => void; children: React.ReactNode }) {
+/** Events that an inner zone has taken. */
+const taken = new WeakSet<Event>();
+/** Files can be dropped anywhere on it. With one inside of another, the inner one takes them. */
+export function DropZone({ onFiles, label = "Drop files to attach them", children }: { onFiles: (files: File[]) => void; label?: string; children: React.ReactNode }) {
   const [over, setOver] = React.useState(false);
   const has = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
   return (
     <div
       data-slot="drop-zone"
-      className="relative flex min-h-0 flex-1 flex-col"
+      // A frame would keep the files for itself.
+      className={`relative flex min-h-0 flex-1 flex-col ${over ? "[&_iframe]:pointer-events-none" : ""}`}
       onDragOver={(e) => {
         if (!has(e)) return;
         e.preventDefault();
+        if (taken.has(e.nativeEvent)) return setOver(false);
+        taken.add(e.nativeEvent);
         setOver(true);
       }}
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
       onDrop={(e) => {
         if (!has(e)) return;
-        e.preventDefault();
         setOver(false);
+        e.preventDefault();
+        if (taken.has(e.nativeEvent)) return;
+        taken.add(e.nativeEvent);
         const files = [...e.dataTransfer.files];
         if (files.length) onFiles(files);
       }}
     >
       {children}
-      {over ? <div className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-[10px] border-2 border-dashed border-ion-deep bg-paper/90 font-sans text-sm text-ink">Drop files to attach them</div> : null}
+      {over ? <div className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-[10px] border-2 border-dashed border-ion-deep bg-paper/90 font-sans text-sm text-ink">{label}</div> : null}
     </div>
   );
 }

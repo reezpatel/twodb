@@ -1,0 +1,210 @@
+//! The Tauri part: one window with the page of the app, its commands, menu and menu bar.
+mod commands;
+mod desktop;
+
+pub use desktop::Entry;
+
+use crate::{App, Device, Event, Kind, System, app::lock, is_web_or_mail, secrets};
+use std::sync::{Arc, Mutex, OnceLock};
+use tauri::{AppHandle, Context, Emitter, Manager, RunEvent, Url, WebviewWindowBuilder, WindowEvent, Wry, async_runtime::{JoinHandle, spawn}, webview::NewWindowResponse};
+use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_opener::OpenerExt;
+use tokio::sync::Mutex as AsyncMutex;
+use twodb_contract::{Error, Result};
+
+/// Every event has this name.
+const EVENT: &str = "app";
+const MAIN: &str = "main";
+
+/// An app with its own entries in the menu, by the title of the menu. Titles `File`, `Edit` and `Window` add to those that are
+/// there anyway. The page gets [`Event::Menu`] with the id.
+pub struct Window {
+    pub kind: Kind,
+    pub menu: &'static [(&'static str, &'static [Entry])],
+}
+
+struct Tauri(AppHandle);
+impl System for Tauri {
+    fn tell(&self, e: Event) {
+        let _ = self.0.emit_to(MAIN, EVENT, e);
+    }
+    fn notify(&self, title: &str, text: &str) {
+        if let Err(e) = self.0.notification().builder().title(title).body(text).show() {
+            tracing::warn!("a notification was not shown: {e}");
+        }
+    }
+    fn badge(&self, count: u32) {
+        desktop::badge(&self.0, count);
+    }
+}
+/// Ends the app if the page does not answer.
+#[derive(Default)]
+struct Quitting(Mutex<Option<JoinHandle<()>>>);
+
+/// The app once it is open. If that does not work, e.g. because the disk is full, the window is there anyway: the page shows why,
+/// and each try opens it again.
+struct Running {
+    kind: Kind,
+    handle: AppHandle,
+    app: OnceLock<App>,
+    opening: AsyncMutex<()>,
+    /// Links that came before.
+    early: Mutex<Vec<String>>,
+}
+impl Running {
+    fn now(&self) -> Option<&App> {
+        self.app.get()
+    }
+    async fn app(&self) -> Result<App> {
+        if let Some(a) = self.now() {
+            return Ok(a.clone());
+        }
+        let _one = self.opening.lock().await;
+        if let Some(a) = self.now() {
+            return Ok(a.clone());
+        }
+        let device = device(&self.handle).map_err(Error::internal)?;
+        let a = App::open(self.kind, device, Arc::new(Tauri(self.handle.clone()))).await.inspect_err(|e| tracing::error!(detail = e.detail, "the app does not open: {e}"))?;
+        a.set_in_front(self.handle.get_webview_window(MAIN).is_none_or(|w| w.is_focused().unwrap_or(true)));
+        // With the lock, so that no link can come in between.
+        let mut early = lock(&self.early);
+        let _ = self.app.set(a.clone());
+        early.drain(..).for_each(|l| a.link(&l));
+        Ok(a)
+    }
+    fn link(&self, link: &str) {
+        let mut early = lock(&self.early);
+        match self.now() {
+            Some(a) => a.link(link),
+            None => early.push(link.into()),
+        }
+    }
+}
+
+fn device(app: &AppHandle) -> std::result::Result<Device, Box<dyn std::error::Error>> {
+    let folder = app.path().app_local_data_dir()?;
+    let secrets = secrets::of_this_system(&app.config().identifier, &folder)?;
+    let downloads = app.path().download_dir().or_else(|_| app.path().home_dir().map(|h| h.join("Downloads")))?;
+    Ok(Device { name: name(), folder, downloads, secrets })
+}
+fn name() -> String {
+    // `hostname` gives a name of the network, which changes with it.
+    let program = |p: &str, a: &[&str]| std::process::Command::new(p).args(a).output().ok().filter(|o| o.status.success()).and_then(|o| String::from_utf8(o.stdout).ok());
+    let found = if cfg!(target_os = "macos") { program("/usr/sbin/scutil", &["--get", "ComputerName"]) } else { program("hostname", &[]) };
+    let found: String = found.unwrap_or_default().trim().chars().take(60).collect();
+    if found.is_empty() { "this computer".into() } else { found }
+}
+
+/// The page itself, and the frames it fills in. A link of a stranger must never replace the page, as its commands would work there.
+fn may_show(url: &Url, dev: Option<&Url>) -> bool {
+    let own = url.scheme() == "tauri" && url.host_str() == Some("localhost");
+    own || matches!(url.as_str(), "about:blank" | "about:srcdoc") || dev.is_some_and(|d| d.origin() == url.origin())
+}
+
+impl Window {
+    /// Runs the app until it is quit. `context` is `tauri::generate_context!()`; the window in its settings needs `"create": false`
+    /// and the label `main`.
+    pub fn run(self, context: Context<Wry>) {
+        let Window { kind, menu } = self;
+        let app = tauri::Builder::default()
+            // First: a second start only brings this one to the front, with the link it was opened with.
+            .plugin(tauri_plugin_single_instance::init(|app, _, _| desktop::show(app)))
+            .plugin(tauri_plugin_deep_link::init())
+            .plugin(tauri_plugin_notification::init())
+            .plugin(tauri_plugin_opener::init())
+            .manage(Quitting::default())
+            .invoke_handler(commands::all())
+            .setup(move |app| {
+                let handle = app.handle().clone();
+                app.manage(Running { kind, handle: handle.clone(), app: OnceLock::new(), opening: AsyncMutex::default(), early: Mutex::default() });
+                app.deep_link().on_open_url({
+                    let handle = handle.clone();
+                    move |e| {
+                        e.urls().iter().for_each(|u| handle.state::<Running>().link(u.as_str()));
+                        desktop::show(&handle);
+                    }
+                });
+                // It was started by the link.
+                for u in app.deep_link().get_current().ok().flatten().into_iter().flatten() {
+                    handle.state::<Running>().link(u.as_str());
+                }
+                // Only our own: which program opens the others is up to the user.
+                #[cfg(target_os = "linux")]
+                app.deep_link().register(kind.link.split("://").next().unwrap_or_default())?;
+                desktop::menu(&handle, kind.name, menu)?;
+                desktop::tray(&handle, kind.name)?;
+                make_window(&handle, kind)?;
+                // Not waited for: the page asks as well. Only now, as the number at the icon needs the window.
+                spawn(async move { handle.state::<Running>().app().await.map(drop) });
+                Ok(())
+            })
+            .build(context)
+            .unwrap_or_else(|e| {
+                eprintln!("{} could not be started: {e}", kind.name);
+                std::process::exit(1)
+            });
+        app.run(|app, e| match e {
+            RunEvent::WindowEvent { event: WindowEvent::Focused(yes), .. } => {
+                if let Some(a) = app.try_state::<Running>().as_ref().and_then(|r| r.now()) {
+                    a.set_in_front(yes);
+                }
+            }
+            // It goes on in the menu bar, to tell what is new.
+            RunEvent::WindowEvent { event: WindowEvent::CloseRequested { api, .. }, .. } => {
+                api.prevent_close();
+                desktop::hide(app);
+            }
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => desktop::show(app),
+            RunEvent::Exit => {
+                if let Some(a) = app.try_state::<Running>().as_ref().and_then(|r| r.now()) {
+                    a.close();
+                }
+            }
+            _ => {}
+        });
+    }
+}
+
+fn make_window(handle: &AppHandle, kind: Kind) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let config = handle.config();
+    let window = config.app.windows.iter().find(|w| w.label == MAIN).ok_or("the settings have no window `main`")?;
+    let dev = if tauri::is_dev() { config.build.dev_url.clone() } else { None };
+    let opener = handle.clone();
+    WebviewWindowBuilder::from_config(handle, window)?
+        .on_navigation(move |url| may_show(url, dev.as_ref()))
+        // Links in mails open a new window. That is the browser of the system.
+        .on_new_window(move |url, _| {
+            open(&opener, &kind, url.as_str());
+            NewWindowResponse::Deny
+        })
+        .build()?;
+    Ok(())
+}
+/// A link that this app opens itself goes to the page.
+fn open(handle: &AppHandle, kind: &Kind, address: &str) -> bool {
+    let own = kind.links.iter().any(|l| address.to_ascii_lowercase().starts_with(l));
+    if own {
+        handle.state::<Running>().link(address);
+        return true;
+    }
+    is_web_or_mail(address) && handle.opener().open_url(address, None::<&str>).is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_replaces_the_page() {
+        let may = |u: &str, dev: Option<&str>| may_show(&u.parse().unwrap(), dev.map(|d| d.parse().unwrap()).as_ref());
+        for yes in ["tauri://localhost/", "tauri://localhost/mail/inbox", "about:srcdoc", "about:blank"] {
+            assert!(may(yes, None), "{yes}");
+        }
+        for no in ["https://example.com", "http://localhost:5179/", "file:///etc/passwd", "tauri://other/", "data:text/html,x", "javascript:alert(1)", "about:config"] {
+            assert!(!may(no, None), "{no}");
+        }
+        assert!(may("http://localhost:5179/mail", Some("http://localhost:5179")) && !may("http://localhost:1/", Some("http://localhost:5179")));
+    }
+}

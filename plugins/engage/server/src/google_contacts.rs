@@ -1,7 +1,8 @@
 //! Keeps the contacts of a Google account the same, both ways. The rules are those of `google_calendar`.
 //!
 //! Google gives a new contact its id. If its answer gets lost, the contact is found again by its content.
-use crate::{Cx, Engage, accounts::with, contacts::{self, touch_groups, write_values}, events::text_hash, failed, fetch, files::{load, picture, save}, google_calendar::note_refused, now, outbox::{self, CONTACT, NO_CONTACT, PATIENCE}, providers::Live, tables::{CursorRow, PushRow, RemoteContactRow, RemoteGroupRow}};
+use crate::{Cx, Engage, accounts::with, events::text_hash, failed, fetch, files::{load, picture, save}, google_calendar::note_refused, outbox::{self, CONTACT, NO_CONTACT, PATIENCE}, providers::Live, store::Store, tables::{CursorRow, PushRow, RemoteContactRow, RemoteGroupRow}};
+use engage_core::rules::{contacts::{self, touch_groups, write_values}, now};
 use engage_api::*;
 use engage_core::provider::{self, Change as Item, Contacts, ProviderError, Remote, ValueKind};
 use std::{collections::BTreeSet, time::Instant};
@@ -93,10 +94,10 @@ fn take_groups(tx: &Tx<Engage>, id: Id<AccountRow>, there: Vec<provider::Group>)
 /// As it should be there. Groups that Google does not know are only here.
 fn to_google(tx: &Tx<Engage>, account: Id<AccountRow>, c: &ContactRow) -> Result<provider::Contact> {
     let mut groups = vec![];
-    for g in contacts::groups_of(tx, c.id)? {
+    for g in contacts::groups_of(&Store(tx), c.id)? {
         groups.extend(tx.all(RemoteGroupRow::query().filter(RemoteGroupRow::GROUP_ID.eq(g)).filter(RemoteGroupRow::ACCOUNT_ID.eq(account)))?.into_iter().map(|r| r.remote_id));
     }
-    let values = contacts::values_of(tx, c.id)?.into_iter().map(|v| provider::ContactValue {
+    let values = contacts::values_of(&Store(tx), c.id)?.into_iter().map(|v| provider::ContactValue {
         kind: match &*v.kind {
             "email" => ValueKind::Email,
             "phone" => ValueKind::Phone,
@@ -142,10 +143,10 @@ fn write(tx: &Tx<Engage>, a: &AccountRow, id: Id<ContactRow>, c: &provider::Cont
         ValueKind::Web => "web",
     };
     let values = c.values.iter().map(|v| (kind(v.kind).to_string(), v.label.clone(), v.value.clone())).collect();
-    write_values(tx, a.owner_id, id, values)?;
+    write_values(&Store(tx), a.owner_id, id, values)?;
     // Groups that Google does not know stay.
     let mut groups = vec![];
-    for g in contacts::groups_of(tx, id)? {
+    for g in contacts::groups_of(&Store(tx), id)? {
         if tx.count(RemoteGroupRow::query().filter(RemoteGroupRow::GROUP_ID.eq(g)).filter(RemoteGroupRow::ACCOUNT_ID.eq(a.id)))? == 0 {
             groups.push(g);
         }
@@ -157,7 +158,7 @@ fn write(tx: &Tx<Engage>, a: &AccountRow, id: Id<ContactRow>, c: &provider::Cont
             groups.push(r.group_id);
         }
     }
-    touch_groups(tx, id, &groups)?;
+    touch_groups(&Store(tx), id, &groups)?;
     Ok(hash(&to_google(tx, a.id, &new)?))
 }
 fn waits(tx: &Tx<Engage>, id: Id<ContactRow>) -> Result<Option<PushRow>> {

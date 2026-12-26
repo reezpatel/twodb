@@ -14,10 +14,15 @@ interface Toasts {
   /** Does what the button of the newest message does, such as undo. */
   runLast: () => void;
 }
-const Context = createContext<Toasts>({ toast: () => () => {}, runLast: () => {} });
-export const useToasts = () => useContext(Context);
+const Context = createContext<Toasts | null>(null);
+const nowhere: Toasts = { toast: () => () => {}, runLast: () => {} };
+export const useToasts = () => useContext(Context) ?? nowhere;
 
+/** Inside of another one it does nothing, so all messages are in one place. */
 export function ToastProvider({ children }: { children: ReactNode }) {
+  return useContext(Context) ? children : <Own>{children}</Own>;
+}
+function Own({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastData[]>([]);
   const now = useRef(toasts);
   now.current = toasts;

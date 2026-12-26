@@ -1,5 +1,6 @@
 //! Sends drafts. What was handed to a provider is in `send`, so that no mail goes out twice.
-use crate::{Cx, DAY, Engage, HOUR, MINUTE, drafts::{self, files_of}, fetch, not_found, now, order::undo_time, providers, receive::{self, How}, tables::{DraftInviteRow, FetchedRow, HeadRow, SendRow}, thinking};
+use crate::{Cx, Engage, drafts, fetch, providers, receive::{self, How}, store::Store, tables::{DraftInviteRow, FetchedRow, HeadRow, SendRow}, thinking};
+use engage_core::rules::{DAY, HOUR, MINUTE, drafts::{files_of, undo_time}, not_found, now, to_core};
 use engage_api::{Send, *};
 use engage_core::{mail::{self, CalendarPart, NewFile, NewMail}, provider::{Outgoing, Place, ProviderError, Raw, Sent}};
 use twodb_sdk::prelude::*;
@@ -55,7 +56,7 @@ pub fn draft_changed(tx: &Tx<Engage>, c: &Change<DraftRow>) -> Result<()> {
     let at = match new.send_at {
         Some(at) => at,
         None => {
-            let at = now() + undo_time(tx, new.owner_id)?;
+            let at = now() + undo_time(&Store(tx), new.owner_id)?;
             tx.edit(&new.id, |d: &mut DraftRow| d.send_at = Some(at))?;
             at
         }
@@ -112,7 +113,7 @@ impl Ready {
             None => None,
         };
         let references = about.as_ref().map(|m| tx.get::<HeadRow>(&m.id)).transpose()?.flatten().map(|h| h.refers_to.0).unwrap_or_default();
-        Ok(Box::new(Ready { files: files_of(tx, draft.id)?, sender, in_reply_to: about.map(|m| m.header_id), references, invite: tx.get(&draft.id)?, row, draft }))
+        Ok(Box::new(Ready { files: files_of(&Store(tx), draft.id)?, sender, in_reply_to: about.map(|m| m.header_id), references, invite: tx.get(&draft.id)?, row, draft }))
     }
 }
 
@@ -224,10 +225,10 @@ async fn written(cx: &Cx, r: &Ready, at: i64) -> Result<Vec<u8>, Stop> {
         })?;
         files.push(NewFile { name: f.name.clone(), kind: f.kind.clone(), bytes, content_id: f.content_id.clone() });
     }
-    let people = |all: &[Person]| all.iter().map(crate::to_core).collect();
+    let people = |all: &[Person]| all.iter().map(to_core).collect();
     let d = &r.draft;
     let mail = NewMail {
-        header_id: r.row.header_id.clone(), at, sender: crate::to_core(&r.sender), recipients: people(&d.recipients.0), cc: people(&d.cc.0), subject: d.subject.clone(), html: Some(d.html.clone()),
+        header_id: r.row.header_id.clone(), at, sender: to_core(&r.sender), recipients: people(&d.recipients.0), cc: people(&d.cc.0), subject: d.subject.clone(), html: Some(d.html.clone()),
         files, in_reply_to: r.in_reply_to.clone(), references: r.references.clone(), calendar: r.invite.as_ref().map(|i| CalendarPart { method: i.method.clone(), text: i.text.clone() }), hidden_only: d.recipients.0.is_empty() && d.cc.0.is_empty(), ..NewMail::default()
     };
     let done = thinking(move || mail::write(&mail)).await;

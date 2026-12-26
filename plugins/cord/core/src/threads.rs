@@ -1,7 +1,7 @@
 //! Threads and who follows them.
 use crate::{
     checks::message_of,
-    info::{message_infos, mine, unread_in_thread},
+    info::{message_infos, mine, not_sent, unread_in_thread},
     page, read_token,
     store::{Changes, Rows},
     token,
@@ -27,10 +27,11 @@ pub fn list(s: &impl Rows, r: ListThreads) -> Result<MessagePage> {
     let mut all = vec![];
     for t in followed(s)? {
         let cleared = mine.get(&t.chat_id).map_or(0, |m| m.cleared);
-        let last = s.first(MessageRow::query().filter(MessageRow::THREAD_ID.eq(t.message_id)).order(MessageRow::NUMBER.desc()))?;
+        let new = not_sent(s, MessageRow::THREAD_ID.eq(t.message_id))?.into_iter().next();
+        let last = new.map_or_else(|| s.first(MessageRow::query().filter(MessageRow::THREAD_ID.eq(t.message_id)).order(MessageRow::NUMBER.desc())), |m| Ok(Some(m)))?;
         // Followed by hand, before anybody answered.
         let Some(last) = last.map_or_else(|| s.get(&t.message_id), |m| Ok(Some(m)))? else { continue };
-        if last.number.unwrap_or(0) > cleared && !(r.unread && unread_in_thread(s, t.message_id, t.read)? == 0) {
+        if last.number.is_none_or(|n| n > cleared) && !(r.unread && unread_in_thread(s, t.message_id, t.read)? == 0) {
             all.push((last.sent_at, t.message_id));
         }
     }

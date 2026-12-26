@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./lib": "./src/lib/index.ts",
+    "./native": "./src/native/index.ts",
     "./web": "./src/web/index.ts"
   },
   "scripts": {
@@ -14,6 +15,7 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",
+    "@tauri-apps/api": "^2.13.0",
     "@twodb/blocks": "workspace:*",
     "@twodb/session": "workspace:*",
     "lucide-react": "^1.29.0"

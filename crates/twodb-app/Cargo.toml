@@ -1,0 +1,45 @@
+[package]
+name = "twodb-app"
+description = "What the Tauri apps of TwoDB share: signing in, sync, files, notifications, window and menu"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# A workspace of its own: the server is built and tested on machines without a web view.
+[workspace]
+
+[features]
+default = ["window"]
+# Tauri. Everything else can be tested without a web view.
+window = ["dep:tauri", "dep:tauri-plugin-deep-link", "dep:tauri-plugin-notification", "dep:tauri-plugin-opener", "dep:tauri-plugin-single-instance"]
+
+[dependencies]
+if-addrs = "0.16"
+percent-encoding = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon", "image-png"], optional = true }
+tauri-plugin-deep-link = { version = "2", optional = true }
+tauri-plugin-notification = { version = "2", optional = true }
+tauri-plugin-opener = { version = "2", optional = true }
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"], optional = true }
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+tracing = "0.1"
+twodb-client = { path = "../twodb-client" }
+twodb-contract = { path = "../twodb-contract" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10"
+security-framework = "3"
+
+[dev-dependencies]
+reqwest = { version = "0.13", default-features = false }
+rusty-s3 = "0.12"
+tempfile = "3"
+tokio = { version = "1", features = ["io-util", "net", "rt-multi-thread"] }
+twodb-identity = { path = "../twodb-identity" }
+twodb-sdk = { path = "../twodb-sdk" }
+twodb-server = { path = "../twodb-server" }
+
+[profile.dev]
+opt-level = 1

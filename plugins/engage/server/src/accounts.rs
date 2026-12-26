@@ -1,6 +1,7 @@
 //! Accounts: signing in, settings, removing. And what the menus need.
-use crate::{Cx, DAY, Engage, MINUTE, calendar, contacts, error, failed, fetch::NEEDS_PERMISSION, google_calendar, google_contacts, invalid, is_address, my_account, needs_permission, not_found, now, ours, plain, providers::{self, GoogleKeys, Keys, Way, google_keys, google_setup, own_google_keys, place, read_keys}, sms, tables::CursorRow, threads, told};
+use crate::{Cx, Engage, calendar, failed, fetch::NEEDS_PERMISSION, google_calendar, google_contacts, my_account, needs_permission, providers::{self, GoogleKeys, Keys, Way, google_keys, google_setup, own_google_keys, place, read_keys}, store::Store, tables::CursorRow, told};
 use engage_api::{Security, *};
+use engage_core::rules::{DAY, MINUTE, accounts as rules, error, invalid, is_address, not_found, now, plain};
 use engage_core::provider::{ProviderError, google::{Scope, Started}, imap::{self, CheckFailed, ImapAccount, Server}};
 use serde::{Deserialize, Serialize};
 use twodb_sdk::prelude::*;
@@ -15,11 +16,8 @@ pub fn register(r: &mut Registrar<Engage>) {
     r.method(finish);
     r.method(add_imap);
     r.method(servers);
-    r.method(save);
     r.method(refresh);
     r.method(remove);
-    r.method(save_identity);
-    r.method(delete_identity);
     r.method(google);
     r.method(save_google);
 }
@@ -31,31 +29,7 @@ async fn start(cx: Cx, _: Start) -> Result<Overview> {
     }
     let presets = imap::presets().into_iter().map(|p| ImapPreset { id: p.id.into(), label: p.label.into(), imap: shown(&p.imap), smtp: shown(&p.smtp), hint: p.hint.into() });
     providers.push(ProviderInfo { id: "imap".into(), label: "Mail server".into(), ready: true, presets: presets.collect() });
-    cx.db()
-        .tx(move |tx| {
-            let accounts = tx.all(AccountRow::query().order(AccountRow::CREATED_AT.asc()))?;
-            let mut identities = vec![];
-            for a in &accounts {
-                identities.extend(tx.all(IdentityRow::query().filter(IdentityRow::ACCOUNT_ID.eq(a.id)))?);
-            }
-            let mut unread = threads::unread(tx, &accounts)?;
-            let (calendars, calendar_views) = calendar::all(tx)?;
-            let (lines, more) = sms::lines(tx)?;
-            unread.extend(more);
-            Ok(Overview {
-                identities,
-                labels: tx.all(LabelRow::query().order(LabelRow::POSITION.asc()))?,
-                calendars,
-                calendar_views,
-                lines,
-                groups: contacts::groups(tx)?,
-                preference: tx.get(&crate::order::preference_id(tx.user()?))?,
-                unread,
-                providers,
-                accounts,
-            })
-        })
-        .await
+    cx.db().tx(move |tx| rules::start(&Store(tx), providers)).await
 }
 
 // ---- Google ----
@@ -302,18 +276,6 @@ async fn connect(cx: &Cx, account: Option<Id<AccountRow>>, space: SpaceId, new: 
     Ok(row)
 }
 
-async fn save(cx: Cx, r: SaveAccount) -> Result<AccountRow> {
-    let change = move |a: &mut AccountRow| {
-        a.name = r.name.unwrap_or(std::mem::take(&mut a.name)).trim().into();
-        a.color = r.color.unwrap_or(std::mem::take(&mut a.color));
-        a.signature = r.signature.unwrap_or(std::mem::take(&mut a.signature));
-        a.notify = r.notify.unwrap_or(std::mem::take(&mut a.notify));
-        a.calendars = r.calendars.unwrap_or(a.calendars);
-        a.contacts = r.contacts.unwrap_or(a.contacts);
-    };
-    cx.db().edit(r.id, change).await.map_err(ours)
-}
-
 /// Whether this part of an account can be switched on.
 pub fn may(tx: &Tx<Engage>, a: &AccountRow, scope: Scope) -> Result<()> {
     match read_keys(tx, a.id)?.map(|k| k.way) {
@@ -323,23 +285,8 @@ pub fn may(tx: &Tx<Engage>, a: &AccountRow, scope: Scope) -> Result<()> {
         _ => Err(invalid("Calendars and contacts are there only for Google.")),
     }
 }
-/// With all rows, after a change by the user.
-pub fn changed(tx: &Tx<Engage>, c: &Change<AccountRow>) -> Result<()> {
-    match (&c.old, &c.new) {
-        (Some(old), Some(new)) => {
-            if (new.calendars && !old.calendars && new.calendars_problem.is_some()) || (new.contacts && !old.contacts && new.contacts_problem.is_some()) {
-                tx.edit(&new.id, |a: &mut AccountRow| {
-                    a.calendars_problem = a.calendars_problem.take().filter(|_| old.calendars);
-                    a.contacts_problem = a.contacts_problem.take().filter(|_| old.contacts);
-                })?;
-            }
-            follow(tx, old, new)
-        }
-        _ => Ok(()),
-    }
-}
 /// Reads what was switched on, and takes away what was switched off.
-fn follow(tx: &Tx<Engage>, old: &AccountRow, new: &AccountRow) -> Result<()> {
+pub fn follow(tx: &Tx<Engage>, old: &AccountRow, new: &AccountRow) -> Result<()> {
     if new.calendars && new.calendars_problem.is_none() {
         tx.enqueue(google_calendar::job(new.id))?;
     } else if old.calendars && !new.calendars {
@@ -405,23 +352,6 @@ async fn remove(cx: Cx, r: RemoveAccount) -> Result<()> {
         warn!(account = %r.id, "the access at Google could not be ended: {}", e.code());
     }
     Ok(())
-}
-
-async fn save_identity(cx: Cx, r: SaveIdentity) -> Result<()> {
-    let mut new = r.identity;
-    (new.address, new.name) = (new.address.trim().into(), new.name.trim().into());
-    cx.db()
-        .tx(move |tx| {
-            tx.get(&new.account_id)?.filter(|a: &AccountRow| a.state != "removing").ok_or_else(not_found)?;
-            match tx.get::<IdentityRow>(&(new.account_id, new.id))? {
-                Some(_) => tx.edit(&(new.account_id, new.id), |i: &mut IdentityRow| *i = new.clone()).map(drop),
-                None => tx.insert(&new),
-            }
-        })
-        .await
-}
-async fn delete_identity(cx: Cx, r: DeleteIdentity) -> Result<()> {
-    cx.db().delete::<IdentityRow>((r.account, r.id)).await.map_err(ours)
 }
 
 /// Runs `f` with the connection to an account, notes when the user has to sign in again, and saves new tokens.

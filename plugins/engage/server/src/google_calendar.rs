@@ -2,7 +2,8 @@
 //!
 //! What came from there is written without `on_change`, so it never goes back. What was sent comes back with the `etag` we know.
 //! If both sides changed something, the later change wins, and a change wins over deleting.
-use crate::{Cx, Engage, accounts::with, calendar::{self, EARLIEST, account_calendar, new_member}, events::{self, children, hash, one_of, over_at, remove_child}, failed, fetch, invites, now, outbox::{self, EVENT, NO_EVENT, PATIENCE}, own_addresses, plain, providers::Live, tables::{CursorRow, PushRow, RemoteEventRow, SourceRow}};
+use crate::{Cx, Engage, accounts::with, calendar, events::hash, failed, fetch, invites, outbox::{self, EVENT, NO_EVENT, PATIENCE}, providers::Live, store::Store, tables::{CursorRow, PushRow, RemoteEventRow, SourceRow}};
+use engage_core::rules::{calendars::{EARLIEST, account_calendar, new_member}, events::{self, children, one_of, over_at, remove_child}, now, own_addresses, plain};
 use engage_api::*;
 use engage_core::{calendar as core, provider::{self, Calendars, Change as Item, EventState, ProviderError, Remote}};
 use std::{collections::{BTreeMap, BTreeSet}, time::Instant};
@@ -57,7 +58,7 @@ fn take_calendars(tx: &Tx<Engage>, id: Id<AccountRow>, there: Vec<provider::Cale
     }
     let mut all = vec![];
     for c in there {
-        let color = if crate::checks::color(&c.color).is_ok() { c.color } else { a.color.clone() };
+        let color = if engage_core::rules::checks::color(&c.color).is_ok() { c.color } else { a.color.clone() };
         let time_zone: String = core::zone(&c.time_zone).unwrap_or("UTC").into();
         let name: String = c.name.chars().filter(|c| !c.is_control()).take(200).collect();
         let name = if name.trim().is_empty() { a.address.clone() } else { name };
@@ -205,7 +206,7 @@ impl<'t, 'a> Into<'t, 'a> {
     fn open(tx: &'t Tx<'a, Engage>, account: Id<AccountRow>, calendar: Id<CalendarRow>) -> Result<Option<Self>> {
         let Some(a) = tx.get(&account)?.filter(|a: &AccountRow| a.state != "removing" && a.calendars) else { return Ok(None) };
         let Some(s) = tx.get::<SourceRow>(&calendar)? else { return Ok(None) };
-        let mut own = own_addresses(tx, &a)?;
+        let mut own = own_addresses(&Store(tx), &a)?;
         own.push(plain(&s.remote_id));
         Ok(Some(Into { tx, owner: a.owner_id, calendar, own }))
     }
@@ -251,14 +252,14 @@ impl<'t, 'a> Into<'t, 'a> {
             && s.skipped.0.contains(&at)
         {
             return match tx.get::<EventRow>(&id)? {
-                Some(c) => remove_child(tx, &c),
+                Some(c) => remove_child(&Store(tx), &c),
                 None => Ok(()),
             };
         }
         // It stood alone before its series came, or the other way round.
         if let Some(k) = known.take_if(|k| k.event_id != id) {
             if let Some(old) = tx.get::<EventRow>(&k.event_id)? {
-                remove_child(tx, &old)?;
+                remove_child(&Store(tx), &old)?;
             } else {
                 tx.delete::<RemoteEventRow>(&(k.calendar_id, k.remote_id))?;
             }
@@ -302,10 +303,10 @@ impl<'t, 'a> Into<'t, 'a> {
         tx.edit(&row.id, |e: &mut EventRow| *e = row.clone())?;
         if old.repeats.is_some() {
             let series = events::to_calendar(&row);
-            for c in children(tx, row.id)? {
+            for c in children(&Store(tx), row.id)? {
                 // Google forgets changed days if they are not in the series any more.
                 if !c.instead_of.is_some_and(|at| core::is_in_series(&series, at)) {
-                    remove_child(tx, &c)?;
+                    remove_child(&Store(tx), &c)?;
                 }
             }
         }
@@ -322,10 +323,10 @@ impl<'t, 'a> Into<'t, 'a> {
             // It was changed here meanwhile, so it is made again.
             return tx.delete::<RemoteEventRow>(&(k.calendar_id, k.remote_id));
         }
-        for c in children(tx, e.id)? {
-            remove_child(tx, &c)?;
+        for c in children(&Store(tx), e.id)? {
+            remove_child(&Store(tx), &c)?;
         }
-        remove_child(tx, &e)
+        remove_child(&Store(tx), &e)
     }
 }
 

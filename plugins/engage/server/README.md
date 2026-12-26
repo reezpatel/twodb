@@ -2,7 +2,9 @@
 
 The plugin on the server: mail of Gmail and of mail servers (IMAP), calendars, contacts and SMS, for the website, apps, scripts and other plugins. What can be asked is in [engage-api](../../../contracts/engage-api/README.md), and how to talk to providers in [engage-core](../core/README.md).
 
-**There is no app for the phone yet.** Everything SMS needs on the server is here, and the website shows it once a phone has synced its first line.
+What the methods answer, and what a user may change, is in `rules` of engage-core, as [apps](../client/README.md) do the same without a network. Here is what needs the server.
+
+**There is no app for the phone yet.** Everything SMS needs is here and in engage-client, and the website shows it once a phone has synced its first line.
 
 ## Setting it up
 
@@ -22,18 +24,18 @@ The plugin on the server: mail of Gmail and of mail servers (IMAP), calendars, c
 | `providers` | The connection of each account, passwords and tokens. `use_providers` puts others there for tests |
 | `fetch` | New and old mail, waiting for mail, what to do when a provider fails |
 | `receive` | Takes a mail over: conversation, rules, original |
-| `threads`, `search`, `files`, `order` | Lists and changes; search; originals, attachments and pictures; labels, rules, senders, settings |
+| `methods`, `store` | The methods that need only the tables, and the tables as `engage-core` wants to see them |
+| `search`, `files`, `order` | Search in steps; originals, attachments and pictures; running a rule on old mail |
 | `drafts`, `send` | Writing, and sending once |
-| `checks` | What a user may change, by a method or offline |
 | `upkeep` | Snoozed mail, trash, the end of an access, clearing |
-| `calendar`, `events` | Calendars, who has them, events and those that repeat |
+| `calendar`, `events` | What becomes of calendars when an account or a member comes or goes, and where events came from |
 | `invites` | Invitations and answers by mail |
 | `links` | Calendars that are followed by their link (ICS) |
 | `soon` | Reminders |
-| `contacts` | Contacts, groups, merging |
+| `contacts` | Merging, clearing |
 | `google_calendar`, `google_contacts` | Both ways with Google |
 | `outbox` | What was changed here and still has to go to Google |
-| `sms` | Messages of the phone, and those that wait for it |
+| `sms` | Giving up messages that wait too long, clearing |
 
 ## How it works
 
@@ -43,7 +45,7 @@ The plugin on the server: mail of Gmail and of mail servers (IMAP), calendars, c
 - **An account that fails** is asked less and less often, up to once an hour. The user is told after 5 failures in a row, or at once if the provider refuses. `needs_sign_in` stops it until the next sign-in.
 - **If a provider forgets the cursor,** all ids are compared. What is newer than the newest mail counts as new; everything else comes in quietly.
 - **Clearing** an account goes in steps of 100 rows. The password goes first, in the same transaction that removes the account.
-- **Apps that were offline** write the tables. What has to follow is in `on_change`, so methods and offline edits do the same.
+- **Apps that were offline** write the tables. What has to follow is in `follow` of each table in `engage-core`, so methods and offline edits do the same.
 - Logs have ids and codes, never addresses, subjects or what a provider said.
 
 ### Calendars

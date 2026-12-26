@@ -1,13 +1,13 @@
 import { codeOf, HostProvider, KeysHelp, messageOf, type Space, ToastProvider, useFirstKey, useKeys, useToasts } from "@twodb/app-kit";
 import {
-  Alert, AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, Button, ColorDot, EmptyState, IconButton, Page, Sidebar, Spacer, Stack, Text,
+  Alert, AppShell, AppShellBody, AppShellHeader, AppShellMain, Badge, Button, ColorDot, DropZone, EmptyState, IconButton, Page, Sidebar, Spacer, Stack, Text,
   useLargeViewport, type SidebarItem, type SidebarSectionData,
 } from "@twodb/blocks";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Archive, Bell, CalendarDays, Clock, Contact, FileText, Filter, Inbox, Mail, Mails, Menu, MessageSquare, OctagonAlert, Pencil, Plus, RefreshCw, Search, Send, Server, Settings, SlidersHorizontal, Star, Tag, Trash2, TriangleAlert, UserRound, UserRoundX,
 } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import type { Overview } from "./api/engage.ts";
 import { CalendarPage } from "./calendar/CalendarPage.tsx";
@@ -23,6 +23,7 @@ import { useQuickAction, useRead } from "./parts/data.ts";
 import { Reminders } from "./calendar/Reminders.tsx";
 import { shortcuts } from "./parts/keys.ts";
 import { useGo } from "./parts/nav.ts";
+import { takeOrders, type Order } from "./parts/orders.ts";
 import { refresh } from "./parts/refresh.ts";
 import { AccountsPage } from "./settings/AccountsPage.tsx";
 import { AddAccount } from "./settings/connect.tsx";
@@ -44,23 +45,29 @@ export interface EngageProps {
   above?: ReactNode;
   /** At the end of the menu, such as the way back to the hub. */
   links?: { id: string; label: string; icon: ReactNode; onSelect: () => void }[];
+  /** Above the page: what the user should know, such as problems with the sync. */
+  notice?: ReactNode;
+  /** An app shows what is on the device, so only it knows that the server cannot be reached. */
+  offline?: boolean;
+  /** Files that are dropped anywhere begin a new mail. */
+  dropToWrite?: boolean;
 }
 
 /**
  * All of Engage. It needs a router (`BrowserRouter`, ..) and a `QueryClientProvider` around it. With another
  * workspace or other spaces, give it another `key`, so nothing goes to the wrong place.
  */
-export function Engage({ host, me, spaces, above, links }: EngageProps) {
+export function Engage({ host, ...rest }: EngageProps) {
   return (
     <HostProvider host={host}>
       <ToastProvider>
-        <Start {...{ me, spaces, above, links }} />
+        <Start {...rest} />
       </ToastProvider>
     </HostProvider>
   );
 }
 
-function Start({ me, spaces, above, links }: Omit<EngageProps, "host">) {
+function Start({ me, spaces, offline, ...frame }: Omit<EngageProps, "host">) {
   const start = useRead("start", "engage.start", {});
   if (!start.data) {
     return (
@@ -70,7 +77,7 @@ function Start({ me, spaces, above, links }: Omit<EngageProps, "host">) {
             <Alert tone="danger" icon action={{ label: "Try again", onClick: () => void start.refetch() }}>
               {messageOf(start.error)}
             </Alert>
-            {above}
+            {frame.above}
           </Stack>
         ) : (
           <Text variant="muted">Loading…</Text>
@@ -81,7 +88,7 @@ function Start({ me, spaces, above, links }: Omit<EngageProps, "host">) {
   return (
     <EngageProvider me={me} spaces={spaces} start={start.data}>
       <WriteProvider>
-        <Frame above={above} links={links} offline={codeOf(start.error) === "offline"} />
+        <Frame {...frame} offline={offline || codeOf(start.error) === "offline"} />
       </WriteProvider>
     </EngageProvider>
   );
@@ -100,14 +107,14 @@ const unreadMail = (s: Overview, account?: string) => s.unread.filter((u) => u.a
 const unreadSms = (s: Overview) => s.unread.filter((u) => u.line).reduce((n, u) => n + u.count, 0);
 const number = (n: number) => (n ? (n > 999 ? "999+" : String(n)) : undefined);
 
-function Frame({ above, links = [], offline }: Pick<EngageProps, "above" | "links"> & { offline: boolean }) {
+function Frame({ above, links = [], notice, offline, dropToWrite }: Omit<EngageProps, "host" | "me" | "spaces" | "offline"> & { offline: boolean }) {
   const { host, me, start } = useEngage();
   const client = useQueryClient();
   const large = useLargeViewport();
   const location = useLocation();
   const navigate = useNavigate();
   const go = useGo();
-  const { write } = useWrite();
+  const { write, mailto, drop } = useWrite();
   const { runLast } = useToasts();
   const [menu, setMenu] = useState(false);
   const [help, setHelp] = useState(false);
@@ -136,6 +143,20 @@ function Frame({ above, links = [], offline }: Pick<EngageProps, "above" | "link
     setMenu(false);
     go(path);
   };
+  const order = (o: Order) => {
+    if (typeof o === "object") return mailto(o.mailto);
+    setMenu(false);
+    if (o === "write") write();
+    else if (o === "look") look.run();
+    else if (o === "search") openSearch();
+    else if (o === "keys") setHelp(true);
+    else if (o === "settings") go("/settings/accounts");
+    else if (o !== "sms" || start.lines.length) go(o === "mail" ? "/mail/inbox" : `/${o}`);
+  };
+  const orders = useRef(order);
+  orders.current = order;
+  useEffect(() => takeOrders((o) => orders.current(o)), []);
+
   const areas = [
     { id: "/mail", label: "Mail", icon: <Mail />, badge: number(unreadMail(start)) },
     { id: "/calendar", label: "Calendar", icon: <CalendarDays /> },
@@ -151,59 +172,69 @@ function Frame({ above, links = [], offline }: Pick<EngageProps, "above" | "link
     setMenu(false);
     write();
   };
+  const body = (
+    <AppShellBody>
+      <Sidebar
+        title="Engage"
+        variant="responsive"
+        open={menu}
+        onOpenChange={setMenu}
+        resizable={false}
+        toolbar={
+          <Stack gap="sm">
+            {above}
+            <Button width="full" onClick={startWriting}>
+              <Pencil /> Write
+            </Button>
+          </Stack>
+        }
+        items={areas}
+        sections={sections}
+        footerItems={[
+          { id: "/settings", label: "Settings", icon: <Settings />, active: area === "settings", onSelect: () => to("/settings/accounts") },
+          ...links.map((l) => ({ ...l, active: false, onSelect: l.onSelect })),
+        ]}
+      />
+      <AppShellMain>
+        <AppShellHeader bordered size="lg">
+          {large ? null : (
+            <IconButton label="Menu" size="lg" onClick={() => setMenu(true)}>
+              <Menu />
+            </IconButton>
+          )}
+          {area === "search" ? null : (
+            <Button variant="control" size="compact" aria-label="Search everything" onClick={openSearch}>
+              <Search /> Search
+            </Button>
+          )}
+          <Spacer />
+          {offline ? (
+            <Badge size="sm" tone="warning" icon={<TriangleAlert />}>
+              Offline
+            </Badge>
+          ) : null}
+          <IconButton label="Look for new mail" size="lg" disabled={look.busy} aria-busy={look.busy} onClick={() => look.run()}>
+            <RefreshCw />
+          </IconButton>
+        </AppShellHeader>
+        {notice}
+        <Stack as="main" grow fill>
+          <Reminders />
+          {start.accounts.length === 0 && (area === "mail" || area === "search") ? <NoAccounts /> : <Pages />}
+        </Stack>
+      </AppShellMain>
+      {writing ? <WritePanel key={writing} id={writing} /> : null}
+    </AppShellBody>
+  );
   return (
     <AppShell>
-      <AppShellBody>
-        <Sidebar
-          title="Engage"
-          variant="responsive"
-          open={menu}
-          onOpenChange={setMenu}
-          resizable={false}
-          toolbar={
-            <Stack gap="sm">
-              {above}
-              <Button width="full" onClick={startWriting}>
-                <Pencil /> Write
-              </Button>
-            </Stack>
-          }
-          items={areas}
-          sections={sections}
-          footerItems={[
-            { id: "/settings", label: "Settings", icon: <Settings />, active: area === "settings", onSelect: () => to("/settings/accounts") },
-            ...links.map((l) => ({ ...l, active: false, onSelect: l.onSelect })),
-          ]}
-        />
-        <AppShellMain>
-          <AppShellHeader bordered size="lg">
-            {large ? null : (
-              <IconButton label="Menu" size="lg" onClick={() => setMenu(true)}>
-                <Menu />
-              </IconButton>
-            )}
-            {area === "search" ? null : (
-              <Button variant="control" size="compact" aria-label="Search everything" onClick={openSearch}>
-                <Search /> Search
-              </Button>
-            )}
-            <Spacer />
-            {offline ? (
-              <Badge size="sm" tone="warning" icon={<TriangleAlert />}>
-                Offline
-              </Badge>
-            ) : null}
-            <IconButton label="Look for new mail" size="lg" disabled={look.busy} aria-busy={look.busy} onClick={() => look.run()}>
-              <RefreshCw />
-            </IconButton>
-          </AppShellHeader>
-          <Stack as="main" grow fill>
-            <Reminders />
-            {start.accounts.length === 0 && (area === "mail" || area === "search") ? <NoAccounts /> : <Pages />}
-          </Stack>
-        </AppShellMain>
-        {writing ? <WritePanel key={writing} id={writing} /> : null}
-      </AppShellBody>
+      {dropToWrite ? (
+        <DropZone label="Drop files to send them" onFiles={drop}>
+          {body}
+        </DropZone>
+      ) : (
+        body
+      )}
       {dialogs}
       {help ? <KeysHelp shortcuts={shortcuts(start.lines.length > 0)} onClose={() => setHelp(false)} /> : null}
       <Mailto onOpen={(rest) => void navigate(`${pathname}${rest}`, { replace: true })} />
@@ -234,9 +265,14 @@ function Pages() {
       <Route path="settings/server" element={page(<ServerPage />)} />
       <Route path="settings/*" element={<Navigate to="/settings/accounts" replace />} />
       <Route path="write/:draft" element={<OldWrite />} />
-      <Route path="*" element={<Navigate to="/mail/inbox" replace />} />
+      <Route path="*" element={<ToInbox />} />
     </Routes>
   );
+}
+/** A link may open a draft before the first page is there. It stays open over the inbox. */
+function ToInbox() {
+  const id = new URLSearchParams(useLocation().search).get("write");
+  return <Navigate to={`/mail/inbox${id ? `?write=${id}` : ""}`} replace />;
 }
 /** `/write/<draft>` opens the draft over the inbox. */
 function OldWrite() {

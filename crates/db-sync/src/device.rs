@@ -135,6 +135,12 @@ fn triggers(s: &Schema, i: usize) -> String {
     q
 }
 
+/// What an entry of `_sync_sent` is.
+const START: i64 = 0;
+const GONE: i64 = 1;
+const EDITED: i64 = 2;
+const NEW: i64 = 3;
+
 /// Between scopes in one text. Ids cannot contain it.
 const SEPARATOR: &str = "\u{1f}";
 
@@ -179,6 +185,7 @@ impl Device {
              CREATE TABLE IF NOT EXISTS _sync_window(t INTEGER PRIMARY KEY, since INTEGER);
              CREATE TABLE IF NOT EXISTS _sync_load(n INTEGER PRIMARY KEY, t INTEGER, after INTEGER, scopes TEXT);
              CREATE TABLE IF NOT EXISTS _sync_stale(t INTEGER, id TEXT, PRIMARY KEY(t,id)) WITHOUT ROWID;
+             CREATE TABLE IF NOT EXISTS _sync_sent(n INTEGER PRIMARY KEY, batch INTEGER, schema INTEGER, kind INTEGER, t INTEGER, id TEXT, body BLOB);
              CREATE TABLE IF NOT EXISTS _sync_device(id BLOB, epoch INTEGER, cursor INTEGER, batch INTEGER, sent INTEGER);
              INSERT INTO _sync_device SELECT randomblob(16),0,0,1,0 WHERE NOT EXISTS(SELECT 1 FROM _sync_device);",
         )?;
@@ -276,6 +283,7 @@ impl Device {
                 tx.execute(&format!("UPDATE _sync_deleted SET batch=?1 WHERE t IN({waiting})"), [batch + 1])?;
             }
             tx.execute(&format!("UPDATE _sync_out SET sending=amount,amount=0 WHERE amount IS NOT NULL AND k>>56 NOT IN({waiting})"), [])?;
+            self.save_batch(batch)?;
             tx.commit()?;
             self.sent = batch;
             self.state.batch.store(batch + 1, Relaxed);
@@ -321,22 +329,78 @@ impl Device {
             w.strs(self.strings("SELECT s FROM _sync_scope")?.iter());
         }
         if self.sent > 0 {
-            self.write_batch(&mut w)?;
+            let kept = "SELECT EXISTS(SELECT 1 FROM _sync_sent WHERE batch=?1 AND schema=?2)";
+            if !self.q(kept)?.query_row([self.sent, self.description_hash as i64], |r| r.get(0))? {
+                // The app was updated since, and its tables have other numbers now.
+                self.save_batch(self.sent)?;
+            }
+            self.write_saved(&mut w)?;
         }
         Ok(w.pack())
     }
 
-    fn write_batch(&self, w: &mut Writer) -> Result<()> {
-        let deleted: Vec<(i64, String)> = self.q("SELECT t,id FROM _sync_deleted WHERE batch<=?1")?.query_map([self.sent], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
-        w.uint(deleted.len() as u64);
+    /// Keeps a batch as it is until it is confirmed. Made again later, it would lack the columns that were edited since, and new
+    /// rows could name others that only come with the next batch.
+    fn save_batch(&self, batch: i64) -> Result<()> {
+        self.q("DELETE FROM _sync_sent")?.execute([])?;
+        let schema = self.description_hash as i64;
+        let mut q = self.q("INSERT INTO _sync_sent(batch,schema,kind,t,id,body) VALUES(?1,?2,?3,?4,?5,?6)")?;
+        // Also for a batch with nothing in it.
+        q.execute(params![batch, schema, START, 0, "", b""])?;
+        self.write_batch(batch, |kind, t, id, body| Ok(q.execute(params![batch, schema, kind, t as i64, id, body]).map(drop)?))
+    }
+    /// What the user has deleted since then is left out, so that a message that was taken back is never sent. But a new row that
+    /// others here name has to come, or the hub would refuse those.
+    fn write_saved(&self, w: &mut Writer) -> Result<()> {
+        let (mut deleted, mut rows, mut gone) = (vec![], BTreeMap::new(), HashMap::new());
+        let mut q = self.q("SELECT n,kind,t,id,body FROM _sync_sent ORDER BY n")?;
+        let mut found = q.query([])?;
+        while let Some(r) = found.next()? {
+            let (n, kind, t, id, body) = (r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)? as usize, r.get::<_, String>(3)?, r.get::<_, Vec<u8>>(4)?);
+            match kind {
+                START => {}
+                GONE => deleted.push(body),
+                _ if self.find(t, &id)?.is_some() => _ = rows.insert(n, body),
+                // The hub has the row, and hears next that it was deleted.
+                EDITED => {}
+                _ => gone.entry(id.into_bytes()).or_insert_with(Vec::new).push((n, body)),
+            }
+        }
+        drop(found);
+        let mut look: Vec<i64> = rows.keys().copied().collect();
+        while !look.is_empty() && !gone.is_empty() {
+            // Ids have few different lengths. An id may also be somewhere inside a text.
+            let lengths: BTreeSet<usize> = gone.keys().map(Vec::len).filter(|l| *l > 0).collect();
+            let mut named = BTreeSet::new();
+            for body in look.iter().map(|n| &rows[n]) {
+                for l in &lengths {
+                    named.extend(body.windows(*l).filter(|x| gone.contains_key(*x)).map(<[u8]>::to_vec));
+                }
+            }
+            look.clear();
+            for (n, body) in named.iter().filter_map(|id| gone.remove(id)).flatten() {
+                look.push(n);
+                rows.insert(n, body);
+            }
+        }
+        for all in [deleted, rows.into_values().collect()] {
+            w.uint(all.len() as u64);
+            all.iter().for_each(|b| w.raw(b));
+        }
+        Ok(())
+    }
+    fn write_batch(&self, sent: i64, mut keep: impl FnMut(i64, usize, &str, &[u8]) -> Result<()>) -> Result<()> {
+        let deleted: Vec<(i64, String)> = self.q("SELECT t,id FROM _sync_deleted WHERE batch<=?1")?.query_map([sent], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
         for (t, id) in deleted {
+            let mut w = Writer::default();
             w.uint(t as u64);
             w.str(&id);
+            keep(GONE, t as usize, &id, &w.0)?;
         }
         // A sum column edited again since then still has its first part to send.
         let mut rows: Vec<((usize, i64), Vec<Unsent>)> = vec![];
         let mut q = self.q("SELECT k,time,base,sending FROM _sync_out WHERE batch<=?1 OR coalesce(sending,0)<>0 ORDER BY k")?;
-        let mut found = q.query([self.sent])?;
+        let mut found = q.query([sent])?;
         while let Some(r) = found.next()? {
             let (t, row, column) = split_key(r.get(0)?);
             let u = Unsent { column, time: r.get(1)?, base: r.get(2)?, amount: r.get(3)? };
@@ -345,15 +409,16 @@ impl Device {
                 _ => rows.push(((t, row), vec![u])),
             }
         }
-        w.uint(rows.len() as u64);
         for ((t, row), edits) in rows {
+            let mut w = Writer::default();
             let tb = &self.schema.tables[t];
             let count = tb.columns.len();
             let mut q = self.q(&format!("SELECT {},{} FROM {} r WHERE _id=?1", tb.names(&tb.all()), tb.id_sql("r"), tb.name))?;
             let mut found = q.query([row])?;
             let r = found.next()?.ok_or(Error::Sqlite(rusqlite::Error::QueryReturnedNoRows))?;
             let last = edits.last().expect("never empty");
-            if last.column == WHOLE_ROW {
+            let is_new = last.column == WHOLE_ROW;
+            if is_new {
                 // Additions made after this batch was closed are sent later, so take them off.
                 let mut later = HashMap::new();
                 let mut q = self.q("SELECT k&255,amount FROM _sync_out WHERE k BETWEEN ?1 AND ?2 AND amount<>0")?;
@@ -385,6 +450,7 @@ impl Device {
                     }
                 }
             }
+            keep(if is_new { NEW } else { EDITED }, t, text(r.get_ref(count)?), &w.0)?;
         }
         Ok(())
     }
@@ -561,6 +627,7 @@ impl Device {
             self.q("UPDATE _sync_out SET sending=NULL WHERE sending IS NOT NULL")?.execute([])?;
             self.q("DELETE FROM _sync_out WHERE batch<=?1")?.execute([confirmed])?;
             self.q("DELETE FROM _sync_deleted WHERE batch<=?1")?.execute([confirmed])?;
+            self.q("DELETE FROM _sync_sent")?.execute([])?;
         }
         // Edits made while this sync was running must survive it.
         let busy = self.has_unsent()?;
@@ -645,7 +712,11 @@ impl Device {
                 }
                 REMOVE => {
                     if let Some(row) = self.find(t, r.str()?)? {
-                        self.drop_row(t, row)?;
+                        // It was deleted, sent, and added again before the reply came. The hub gets the new one next.
+                        let again: bool = self.q("SELECT EXISTS(SELECT 1 FROM _sync_out WHERE k=?1)")?.query_row([key(t, row, WHOLE_ROW)], |r| r.get(0))?;
+                        if !again {
+                            self.drop_row(t, row)?;
+                        }
                     }
                 }
                 CLEAR_CHILDREN => {

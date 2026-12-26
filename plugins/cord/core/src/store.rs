@@ -1,4 +1,4 @@
-//! Where rows come from: the database of the server, or later the copy on a device. So both give the same answers.
+//! Where rows come from: the database of the server, or the copy on a device. So both give the same answers.
 use cord_api::*;
 use twodb_contract::{Id, Query, Result, Row, Synced, UserId};
 
@@ -12,6 +12,10 @@ pub trait Table: Synced<Contract = Contract> {
 /// What the user may see. All of it belongs to the same moment.
 pub trait Rows {
     fn user(&self) -> Result<UserId>;
+    /// Whether this is the copy on a device. Only there, messages can be without a `number`: the server does not have them yet.
+    fn on_device(&self) -> bool {
+        false
+    }
     fn get<R: Table>(&self, key: &R::Key) -> Result<Option<R>>;
     fn all<R: Table>(&self, q: Query<R>) -> Result<Vec<R>>;
     fn first<R: Table>(&self, q: Query<R>) -> Result<Option<R>> {

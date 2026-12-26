@@ -15,6 +15,8 @@ export interface Fresh {
   draft: DraftRow;
   /** Files of the mail it is about; the server copies them. */
   copies: { of: AttachmentRow; inside: boolean }[];
+  /** Files from outside that are attached once it is open. */
+  attach?: File[];
   /** It was closed, but could not be saved. */
   unsaved?: { why: string };
   files?: DraftFileRow[];
@@ -27,19 +29,33 @@ export interface Fresh {
  */
 const kept = new Map<string, ToldMap<string, Fresh>>();
 /** The open draft, whether it has something that is only here. */
-const openDraft = { current: () => false };
+interface OpenDraft {
+  current: () => boolean;
+  save: () => Promise<void>;
+  /** Missing if none is open, or if it cannot be changed. */
+  attach?: (files: File[]) => void;
+}
+const openDraft: OpenDraft = { current: () => false, save: async () => {} };
 /** Whether something that was written would be lost if the page went away now. */
 export const hasUnsaved = () => hasText() || openDraft.current() || [...kept.values()].some((m) => [...m.values()].some((f) => f.unsaved));
+/** Saves everything that can be saved, and waits for files on their way. What is left, `hasUnsaved` still says. */
+export async function saveAll(): Promise<void> {
+  const closed = [...kept.values()].flatMap((m) => [...m.values()].map((f) => f.saver?.flush()));
+  await Promise.allSettled([openDraft.save(), ...closed]);
+  for (let i = 0; i < 80 && openDraft.current(); i++) await new Promise((ok) => setTimeout(ok, 100));
+}
 interface Write {
   /** Opens a saved draft, or one from `fresh`. */
   open: (id: string) => void;
   close: () => void;
-  write: (start?: { recipients?: Person[]; cc?: Person[]; bcc?: Person[]; subject?: string; text?: string }) => void;
+  write: (start?: { recipients?: Person[]; cc?: Person[]; bcc?: Person[]; subject?: string; text?: string; files?: File[] }) => void;
   answer: (kind: "one" | "all" | "forward", m: MessageRow, d: ThreadDetails) => Promise<void>;
   mailto: (link: string) => void;
+  /** Into the open mail, or a new one. */
+  drop: (files: File[]) => void;
   fresh: ToldMap<string, Fresh>;
   /** Set by the open draft: whether it has something that is only here. */
-  busy: { current: () => boolean };
+  busy: OpenDraft;
 }
 const Context = createContext<Write | null>(null);
 export const useWrite = () => useContext(Context)!;
@@ -85,13 +101,13 @@ export function WriteProvider({ children }: { children: ReactNode }) {
         html: join({ text: "", signature: account.signature, quote: "" }), state: "draft", send_at: null, problem: null, edited_at: 0,
       };
     };
-    const begin = (draft: DraftRow, copies: Fresh["copies"] = []) => {
-      fresh.set(draft.id, { draft, copies });
+    const begin = (draft: DraftRow, copies: Fresh["copies"] = [], attach?: File[]) => {
+      fresh.set(draft.id, { draft, copies, attach });
       open(draft.id);
     };
     const write: Write["write"] = (s = {}) => {
       const d = blank();
-      if (d) begin({ ...d, recipients: s.recipients ?? [], cc: s.cc ?? [], bcc: s.bcc ?? [], subject: s.subject ?? "", html: textToHtml(s.text ?? "") + d.html });
+      if (d) begin({ ...d, recipients: s.recipients ?? [], cc: s.cc ?? [], bcc: s.bcc ?? [], subject: s.subject ?? "", html: textToHtml(s.text ?? "") + d.html }, [], s.files);
     };
     return {
       fresh,
@@ -100,6 +116,7 @@ export function WriteProvider({ children }: { children: ReactNode }) {
       close,
       write,
       mailto: (link) => write(readMailto(link)),
+      drop: (files) => (openDraft.attach ? openDraft.attach(files) : write({ files })),
       async answer(kind, m, d) {
         const base = blank();
         if (!base) return;

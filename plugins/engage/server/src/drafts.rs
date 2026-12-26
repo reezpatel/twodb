@@ -1,98 +1,25 @@
-//! Mails that are being written.
-use crate::{Cx, Engage, checks, error, files, invalid, is_address, not_found, now, order::undo_time, ours, send};
+//! Files of mails that are being written, and sending.
+use crate::{Cx, Engage, files, send, store::Store};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use engage_api::*;
-use engage_core::mail;
+use engage_core::{mail, rules::{checks, drafts::{self, files_of}, error, invalid, is_address, not_found, now}};
 use twodb_sdk::prelude::*;
 
 /// Of `engage.mail.send`, all files together.
 const SMALL: usize = 5 << 20;
 
 pub fn register(r: &mut Registrar<Engage>) {
-    r.method(list);
-    r.method(save);
     r.method(attach);
     r.method(send);
-    r.method(undo);
-    r.method(delete);
     r.method(send_mail);
-}
-fn already_sent() -> Error {
-    error("engage.already_sent", "This mail is on its way already.")
-}
-pub fn files_of(tx: &Tx<Engage>, id: Id<DraftRow>) -> Result<Vec<DraftFileRow>> {
-    tx.all(DraftFileRow::query().filter(DraftFileRow::DRAFT_ID.eq(id)))
-}
-
-async fn list(cx: Cx, _: ListDrafts) -> Result<Vec<DraftDetails>> {
-    cx.db()
-        .tx(|tx| {
-            let accounts: Vec<_> = tx.all(AccountRow::query())?.into_iter().map(|a| a.id).collect();
-            let all = tx.all(DraftRow::query().filter(DraftRow::STATE.ne("sent")).order(DraftRow::EDITED_AT.desc()))?;
-            let mine = all.into_iter().filter(|d| accounts.contains(&d.account_id));
-            mine.map(|draft| Ok(DraftDetails { files: files_of(tx, draft.id)?, draft })).collect()
-        })
-        .await
-}
-
-async fn save(cx: Cx, r: SaveDraft) -> Result<DraftRow> {
-    let user = cx.user()?;
-    cx.db()
-        .tx(move |tx| {
-            let old = tx.get::<DraftRow>(&r.draft.id)?;
-            let mut new = DraftRow { owner_id: user, state: "draft".into(), send_at: None, problem: None, edited_at: now(), ..r.draft };
-            // It may have been removed in the settings while this was written.
-            new.identity_id = new.identity_id.filter(|i| matches!(tx.get::<IdentityRow>(&(new.account_id, *i)), Ok(Some(_))));
-            let Some(old) = old else {
-                if r.read_at.is_some() || send::row(tx, new.id)?.is_some() {
-                    return Err(not_found());
-                }
-                tx.insert(&new)?;
-                return Ok(new);
-            };
-            if ["queued", "sending", "sent"].contains(&&*old.state) {
-                return Err(already_sent());
-            }
-            if r.read_at != Some(old.edited_at) {
-                // The answer to the last try may have got lost.
-                let same = DraftRow { edited_at: old.edited_at, ..new.clone() } == old;
-                return if same { Ok(old) } else { Err(error("engage.draft_changed", "This draft was changed on another device.")) };
-            }
-            new.edited_at = now().max(old.edited_at + 1);
-            tx.edit(&old.id, |d: &mut DraftRow| *d = new)
-        })
-        .await
 }
 
 async fn attach(cx: Cx, r: Attach) -> Result<()> {
     let key = (r.file.draft_id, r.file.id);
     if r.remove {
-        return cx
-            .db()
-            .tx(move |tx| match tx.get::<DraftFileRow>(&key)? {
-                Some(_) => tx.delete::<DraftFileRow>(&key),
-                // It never arrived.
-                None => Ok(()),
-            })
-            .await;
+        return cx.db().tx(move |tx| drafts::attach(&Store(tx), r)).await;
     }
-    let mut new = r.file;
-    let row = cx
-        .db()
-        .tx(move |tx| {
-            let draft: DraftRow = tx.get(&new.draft_id)?.ok_or_else(not_found)?;
-            if let Some(of) = new.copy_of {
-                // The size is the one of the file, whatever the caller says.
-                let a = checks::attachment(tx, draft.about, of)?.ok_or_else(not_found)?;
-                (new.size, new.kind, new.file) = (a.size, a.kind, Some(FileId::new()));
-            }
-            if let Some(old) = tx.get::<DraftFileRow>(&key)? {
-                return if (old.copy_of, old.size) == (new.copy_of, new.size) { Ok(old) } else { Err(invalid("There is another file with this id.")) };
-            }
-            tx.insert(&new)?;
-            Ok(new)
-        })
-        .await?;
+    let row = cx.db().tx(move |tx| drafts::add_file(&Store(tx), r.file)).await?;
     if row.copy_of.is_some()
         && let Err(e) = copy(&cx, &row).await
     {
@@ -108,7 +35,7 @@ pub async fn copy(cx: &Cx, f: &DraftFileRow) -> Result<Vec<u8>> {
     let a = db()
         .tx(move |tx| {
             let d: DraftRow = tx.get(&draft)?.ok_or_else(not_found)?;
-            let a = checks::attachment(tx, d.about, of)?.ok_or_else(not_found)?;
+            let a = checks::attachment(&Store(tx), d.about, of)?.ok_or_else(not_found)?;
             let mine = tx.get(&a.message_id)?.is_some_and(|m: MessageRow| m.owner_id == d.owner_id);
             if mine { Ok(a) } else { Err(not_found()) }
         })
@@ -122,44 +49,14 @@ pub async fn copy(cx: &Cx, f: &DraftFileRow) -> Result<Vec<u8>> {
 
 async fn send(cx: Cx, r: SendDraft) -> Result<DraftRow> {
     let id = r.id;
-    let (draft, files) = cx.db().tx(move |tx| Ok::<_, Error>((tx.get(&id)?.ok_or_else(not_found)?, files_of(tx, id)?))).await?;
+    let (draft, files) = cx.db().tx(move |tx| Ok::<_, Error>((tx.get(&id)?.ok_or_else(not_found)?, files_of(&Store(tx), id)?))).await?;
     checks::has_people(&draft)?;
     for f in files {
         if let Some(file) = f.file.filter(|_| f.copy_of.is_none()) {
             cx.files().finish(&f, file).await.map_err(|e| if e.code == "file.not_uploaded" { invalid(format!("{} was not uploaded yet.", f.name)) } else { e })?;
         }
     }
-    let user = cx.user()?;
-    cx.db()
-        .tx(move |tx| {
-            let old: DraftRow = tx.get(&id)?.ok_or_else(not_found)?;
-            if ["sending", "sent"].contains(&&*old.state) {
-                return Err(already_sent());
-            }
-            let at = match r.at {
-                Some(at) if at > now() + 366 * crate::DAY => return Err(invalid("A mail can wait for up to a year.")),
-                Some(at) => at.max(now()),
-                None => now() + undo_time(tx, user)?,
-            };
-            tx.edit(&id, |d: &mut DraftRow| (d.state, d.send_at, d.problem) = ("queued".into(), Some(at), None))
-        })
-        .await
-}
-async fn undo(cx: Cx, r: UndoSend) -> Result<DraftRow> {
-    cx.db()
-        .tx(move |tx| {
-            let old: DraftRow = tx.get(&r.id)?.ok_or_else(not_found)?;
-            match &*old.state {
-                "queued" => tx.edit(&r.id, |d: &mut DraftRow| (d.state, d.send_at, d.problem, d.edited_at) = ("draft".into(), None, None, now().max(d.edited_at + 1))),
-                "sending" | "sent" => Err(already_sent()),
-                // It is one already.
-                _ => Ok(old),
-            }
-        })
-        .await
-}
-async fn delete(cx: Cx, r: DeleteDraft) -> Result<()> {
-    cx.db().delete::<DraftRow>(r.id).await.map_err(ours)
+    cx.db().tx(move |tx| drafts::send(&Store(tx), r)).await
 }
 
 async fn send_mail(cx: Cx, r: SendMail) -> Result<DraftRow> {
@@ -195,7 +92,7 @@ async fn send_mail(cx: Cx, r: SendMail) -> Result<DraftRow> {
         .tx(move |tx| {
             if let Some(old) = tx.get::<DraftRow>(&id)? {
                 // Only one whose files were not all saved goes on.
-                return Ok(if send::is_making(tx, id)? { Err(files_of(tx, id)?) } else { Ok(old) });
+                return Ok(if send::is_making(tx, id)? { Err(files_of(&Store(tx), id)?) } else { Ok(old) });
             }
             match send::row(tx, id)? {
                 // Long ago.

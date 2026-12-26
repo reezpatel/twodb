@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["contracts/*", "crates/*", "plugins/*/core", "plugins/*/server", "plugins/*/client"]
-exclude = ["archived-v3"]
+exclude = ["archived-v3", "crates/twodb-app"]
 
 [workspace.package]
 edition = "2024"
@@ -14,6 +14,7 @@ agent-core = { path = "crates/agent-core" }
 agent-tools = { path = "crates/agent-tools" }
 cord = { path = "plugins/cord/server" }
 cord-api = { path = "contracts/cord-api" }
+cord-client = { path = "plugins/cord/client" }
 cord-core = { path = "plugins/cord/core" }
 db-sync = { path = "crates/db-sync" }
 decode = { path = "plugins/decode/server" }
@@ -33,6 +34,7 @@ twodb-http = { path = "crates/twodb-http" }
 twodb-identity = { path = "crates/twodb-identity" }
 twodb-kernel = { path = "crates/twodb-kernel" }
 twodb-order = { path = "crates/twodb-order" }
+twodb-mobile = { path = "crates/twodb-mobile" }
 twodb-macros = { path = "crates/twodb-macros" }
 twodb-push = { path = "crates/twodb-push" }
 twodb-sdk = { path = "crates/twodb-sdk" }
@@ -42,6 +44,7 @@ twodb-signin = { path = "crates/twodb-signin" }
 twodb-workspace = { path = "crates/twodb-workspace" }
 engage-api = { path = "contracts/engage-api" }
 engage = { path = "plugins/engage/server" }
+engage-client = { path = "plugins/engage/client" }
 engage-core = { path = "plugins/engage/core" }
 publish = { path = "plugins/publish/server" }
 publish-api = { path = "contracts/publish-api" }

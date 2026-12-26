@@ -1,7 +1,8 @@
 //! The original of a mail, its files, pictures from the internet, and leaving mailing lists.
-use crate::{Cx, Engage, accounts::with, error, invalid, not_found, now, receive::attachment_id, tables::FetchedRow, thinking, told};
+use crate::{Cx, Engage, accounts::with, receive::attachment_id, tables::FetchedRow, thinking, told};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use bytes::Bytes;
+use engage_core::rules::{error, invalid, not_found, now};
 use engage_api::*;
 use engage_core::mail::{self, Unsubscribe as Way};
 use twodb_http::reqwest::header::{ACCEPT, CONTENT_TYPE, LOCATION, USER_AGENT};

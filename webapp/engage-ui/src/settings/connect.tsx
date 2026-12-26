@@ -1,4 +1,4 @@
-import { DAY, Loaded, messageOf, type SpaceId } from "@twodb/app-kit";
+import { DAY, Loaded, messageOf, type SpaceId, useToasts } from "@twodb/app-kit";
 import { Alert, Button, Disclosure, Field, FormDialog, Input, Select, Stack, Text } from "@twodb/blocks";
 import { useState } from "react";
 import type { AccountRow, ImapPreset, MailServer, Security } from "../api/engage.ts";
@@ -22,9 +22,11 @@ export function useFirstSpace() {
 /** Goes to Google to sign in, for a new account or an old one. `calendars` and `contacts` ask to allow these too. */
 export function useGoogle() {
   const { host } = useEngage();
+  const { toast } = useToasts();
   return useQuickAction(async ({ account, space, calendars, contacts }: { account?: AccountRow; space?: SpaceId; calendars?: boolean; contacts?: boolean }) => {
     const begun = await host.call("engage.account.begin", { provider: "gmail", account: account?.id ?? null, from_app: false, calendars: calendars ?? null, contacts: contacts ?? null }, space);
     host.openPage(begun.url, true);
+    if (host.canWorkOffline) toast("Go on in your browser, where you have to be signed in to TwoDB as well. The account then comes here by itself.", { for: 20_000 });
   }, []);
 }
 

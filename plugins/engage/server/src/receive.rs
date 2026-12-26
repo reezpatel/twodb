@@ -1,5 +1,6 @@
 //! Takes over mails: finds the conversation, applies the rules, saves the original.
-use crate::{Cx, Engage, MINUTE, from_core, invites, now, own_addresses, plain, tables::{BinRow, FetchedRow, HeadRow, MentionRow}, thinking, to_core};
+use crate::{Cx, Engage, invites, store::Store, tables::{BinRow, FetchedRow, HeadRow, MentionRow}, thinking};
+use engage_core::rules::{MINUTE, is_bin, sender_id, threads::{add_label, has_files}, from_core, now, own_addresses, plain, to_core};
 use engage_api::*;
 use engage_core::{calendar::{Invitation, Method}, mail::{self, Head, Near, Parsed, Threads}, provider::{Place, Raw}};
 use futures_util::StreamExt;
@@ -55,9 +56,6 @@ fn signs_as(provider: &str, address: &str) -> &'static str {
 /// The same mail and place always give the same id, so nothing more needs to be remembered to find the file again.
 pub fn attachment_id(message: Id<MessageRow>, position: u32) -> Id<AttachmentRow> {
     Id::derived("engage.attachment", &format!("{message}/{position}"))
-}
-pub fn sender_id(user: UserId, address: &str) -> Id<SenderRow> {
-    Id::derived("engage.sender", &format!("{user}/{}", plain(address)))
 }
 
 /// Saves these mails, and then runs `finish` in a transaction, usually to move the cursor. If it is interrupted, it can be
@@ -131,7 +129,7 @@ impl<'t, 'a> Taking<'t, 'a> {
     fn new(tx: &'t Tx<'a, Engage>, account: AccountRow) -> Result<Self> {
         let rules = tx.all(RuleRow::query().filter(RuleRow::OWNER_ID.eq(account.owner_id)).filter(RuleRow::ACTIVE.eq(true)).order(RuleRow::POSITION.asc()))?;
         let rules = rules.into_iter().filter(|r| r.account_id.is_none_or(|a| a == account.id)).collect();
-        Ok(Taking { own: own_addresses(tx, &account)?, tx, account, rules, changed: BTreeSet::new() })
+        Ok(Taking { own: own_addresses(&Store(tx), &account)?, tx, account, rules, changed: BTreeSet::new() })
     }
     fn end(self) -> Result<()> {
         self.changed.iter().try_for_each(|t| count(self.tx, *t, false))
@@ -367,7 +365,7 @@ impl<'t, 'a> Taking<'t, 'a> {
             tx.edit(&(m.account_id, m.header_id), |m: &mut MentionRow| m.thread_id = into)?;
         }
         for l in tx.all(ThreadLabelRow::query().filter(ThreadLabelRow::THREAD_ID.eq(from)))? {
-            add_label(tx, into, l.label_id)?;
+            add_label(&Store(tx), into, l.label_id)?;
         }
         bin(tx, "thread", from, false)?;
         tx.delete::<ThreadRow>(&from)?;
@@ -408,7 +406,7 @@ impl<'t, 'a> Taking<'t, 'a> {
         let out = m.direction == "out";
         let all: Vec<&Person> = if out { m.recipients.0.iter().chain(&m.cc.0).chain(&m.bcc.0).collect() } else { vec![&m.sender.0] };
         let mut done = BTreeSet::new();
-        for p in all.into_iter().filter(|p| crate::is_address(&p.address)) {
+        for p in all.into_iter().filter(|p| engage_core::rules::is_address(&p.address)) {
             let address = plain(&p.address);
             if !done.insert(address.clone()) || self.own.contains(&address) {
                 continue;
@@ -483,17 +481,11 @@ impl Effect {
         for l in &self.labels {
             // It may be deleted by now.
             if tx.get::<LabelRow>(l)?.is_some() {
-                add_label(tx, thread, *l)?;
+                add_label(&Store(tx), thread, *l)?;
             }
         }
         Ok(())
     }
-}
-pub fn add_label(tx: &Tx<Engage>, thread_id: Id<ThreadRow>, label_id: Id<LabelRow>) -> Result<()> {
-    if tx.get::<ThreadLabelRow>(&(thread_id, label_id))?.is_some() {
-        return Ok(());
-    }
-    tx.insert(&ThreadLabelRow { thread_id, label_id })
 }
 
 struct Look<'t, 'a> {
@@ -544,9 +536,6 @@ impl Threads for Look<'_, '_> {
     }
 }
 
-pub fn is_bin(place: &str) -> bool {
-    place == "trash" || place == "spam"
-}
 /// Notes since when something is in trash or spam, or that it is not any more.
 pub fn bin(tx: &Tx<Engage>, what: &str, id: impl std::fmt::Display, is_in: bool) -> Result<()> {
     let key = (what.to_string(), id.to_string());
@@ -555,16 +544,6 @@ pub fn bin(tx: &Tx<Engage>, what: &str, id: impl std::fmt::Display, is_in: bool)
         (Some(_), false) => tx.delete::<BinRow>(&key),
         _ => Ok(()),
     }
-}
-
-/// Whether a mail has files, not counting pictures inside the text.
-pub fn has_files(tx: &Tx<Engage>, id: Id<MessageRow>) -> Result<bool> {
-    let files = tx.all(AttachmentRow::query().filter(AttachmentRow::MESSAGE_ID.eq(id)))?;
-    if files.is_empty() || files.iter().any(|f| f.content_id.is_none()) {
-        return Ok(!files.is_empty());
-    }
-    let html = tx.get::<MessageBodyRow>(&id)?.and_then(|b| b.html).unwrap_or_default().to_lowercase();
-    Ok(files.iter().filter_map(|f| f.content_id.as_ref()).any(|c| !html.contains(&format!("cid:{}", c.to_lowercase()))))
 }
 
 /// Writes into the conversation what follows from its mails. Those in the trash count only if all are there.
@@ -577,7 +556,7 @@ pub fn count(tx: &Tx<Engage>, id: Id<ThreadRow>, look_for_files: bool) -> Result
         return tx.delete::<ThreadRow>(&id);
     };
     let own = match tx.get(&t.account_id)? {
-        Some(a) => own_addresses(tx, &a)?,
+        Some(a) => own_addresses(&Store(tx), &a)?,
         None => vec![],
     };
     let to_me = |m: &MessageRow| m.recipients.0.iter().chain(&m.cc.0).chain(&m.bcc.0).any(|r| own.contains(&plain(&r.address)));
@@ -604,7 +583,7 @@ pub fn count(tx: &Tx<Engage>, id: Id<ThreadRow>, look_for_files: bool) -> Result
     if look_for_files {
         files = false;
         for m in &shown {
-            files |= has_files(tx, m.id)?;
+            files |= has_files(&Store(tx), m.id)?;
         }
     }
     let new = ThreadRow {

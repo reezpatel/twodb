@@ -234,8 +234,9 @@ Edits travel in numbered batches. The hub remembers the last batch of each devic
 | Extra table | Where | Holds |
 |---|---|---|
 | `_sync_log` | Hub | One small entry per change |
-| `_sync_clock` | Hub | Time and device of the last edit, only for columns edited after creation |
+| `_sync_clock` | Hub | Time and device of the last edit, only for columns edited after creation. What a hook wrote has the device that caused it, so later edits of that device win |
 | `_sync_out`, `_sync_deleted` | Device | Edits that still have to be sent |
+| `_sync_sent` | Device | What was sent last, until the hub has answered. Without an answer, the same is sent again, but for rows that were deleted since |
 
 A few small tables also hold the schema, devices, scopes, position, refused edits and unfinished downloads.
 

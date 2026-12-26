@@ -1,0 +1,53 @@
+[package]
+name = "engage-mac"
+description = "Engage for the Mac"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# A workspace of its own: the server is built and tested on machines without a web view.
+[workspace]
+
+[features]
+default = ["window"]
+# Tauri. Everything else can be tested without a web view.
+window = ["dep:tauri", "twodb-app/window"]
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+engage-client = { path = "../../../plugins/engage/client" }
+engage-core = { path = "../../../plugins/engage/core", default-features = false }
+serde = "1"
+serde_json = "1"
+tauri = { version = "2", features = ["custom-protocol"], optional = true }
+tokio = { version = "1", features = ["macros", "rt", "time"] }
+tracing = "0.1"
+twodb-app = { path = "../../../crates/twodb-app", default-features = false }
+twodb-contract = { path = "../../../crates/twodb-contract" }
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+engage = { path = "../../../plugins/engage/server" }
+engage-core = { path = "../../../plugins/engage/core" }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+reqwest = { version = "0.13", default-features = false }
+rusqlite = { version = "=0.44.0", features = ["bundled"] }
+rusty-s3 = "0.12"
+sha2 = "0.10"
+tempfile = "3"
+tokio = { version = "1", features = ["io-util", "net", "process", "rt-multi-thread", "sync"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
+twodb-http = { path = "../../../crates/twodb-http" }
+twodb-kernel = { path = "../../../crates/twodb-kernel" }
+twodb-identity = { path = "../../../crates/twodb-identity" }
+twodb-server = { path = "../../../crates/twodb-server" }
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

@@ -11,7 +11,8 @@ All screens of Engage. They know neither the browser nor Tauri: everything comes
 ```
 
 - `host` has to stay the same object while the workspace and the spaces are the same. For others, give another `key`.
-- `hasUnsaved()` says whether something was written that is only on this page. Ask before the page goes away.
+- `hasUnsaved()` says whether something was written that is only on this page. Ask before the page goes away. `saveAll()` saves what can be saved.
+- For an app: `notice` and `offline` say how the sync goes, `dropToWrite` begins a mail with dropped files, and `tellEngage(..)` does what a menu or a `mailto:` link asks for, also before the screens are there.
 
 | Folder | What |
 |---|---|

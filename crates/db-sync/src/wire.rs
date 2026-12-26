@@ -74,7 +74,7 @@ impl ToSql for V<'_> {
 }
 
 #[derive(Default)]
-pub(crate) struct Writer(Vec<u8>);
+pub(crate) struct Writer(pub Vec<u8>);
 
 impl Writer {
     pub fn byte(&mut self, b: u8) {
@@ -90,6 +90,10 @@ impl Writer {
     }
     pub fn int(&mut self, n: i64) {
         self.uint(((n << 1) ^ (n >> 63)) as u64);
+    }
+    /// What another writer made.
+    pub fn raw(&mut self, b: &[u8]) {
+        self.0.extend_from_slice(b);
     }
     pub fn bytes(&mut self, b: &[u8]) {
         self.uint(b.len() as u64);

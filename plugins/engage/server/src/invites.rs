@@ -1,6 +1,7 @@
 //! Invitations, also from and to people without TwoDB. For the calendars of a provider it is the provider who sends the mails.
 //! Otherwise they go out as drafts, like all mail, with the part for calendar programs in `draft_invite`.
-use crate::{Cx, Engage, calendar::{account_calendar, new_member}, events::{self, children, me_in, one_of, to_calendar}, invalid, not_found, now, order::preference_id, ours, own_addresses, outbox, plain, tables::{DraftInviteRow, InviteRow}, to_core};
+use crate::{Cx, Engage, outbox, store::Store, tables::{DraftInviteRow, InviteRow}};
+use engage_core::rules::{calendars::{account_calendar, new_member}, events::{self, children, me_in, one_of, to_calendar}, invalid, not_found, now, ours, own_addresses, plain, preference_id, to_core};
 use engage_api::*;
 use engage_core::{calendar::{self as core, Invitation, Method}, mail};
 use twodb_sdk::prelude::*;
@@ -102,13 +103,13 @@ pub fn tell(tx: &Tx<Engage>, user: UserId, old: Option<&EventRow>, new: &EventRo
             (a, None)
         }
     };
-    let mine = own_addresses(tx, &from.0)?;
+    let mine = own_addresses(&Store(tx), &from.0)?;
     let now_there = others(&new, &mine);
     let at = now().max(new.edited_at);
     if !now_there.is_empty() {
         let mut all = vec![to_calendar(&new)];
         if new.repeats.is_some() {
-            all.extend(children(tx, new.id)?.iter().map(to_calendar));
+            all.extend(children(&Store(tx), new.id)?.iter().map(to_calendar));
         }
         let changed = old.is_some_and(|o| !others(o, &mine).is_empty());
         let (what, first) = if changed { ("Changed", "An event you are invited to was changed") } else { ("Invitation", "You are invited to an event") };
@@ -138,10 +139,10 @@ pub fn call_off(tx: &Tx<Engage>, user: UserId, old: &EventRow) -> Result<()> {
         return Ok(());
     }
     if let Some(from) = sends_as(tx, user, &organizer.address)? {
-        let to = others(old, &own_addresses(tx, &from.0)?);
+        let to = others(old, &own_addresses(&Store(tx), &from.0)?);
         return if to.is_empty() { Ok(()) } else { not_any_more(tx, user, &from, to, old) };
     }
-    match me_in(tx, user, old)? {
+    match me_in(&Store(tx), user, old)? {
         Some(me) if !events::declined(old, &[plain(&me.address)]) => reply(tx, user, old, &me, &Answer::No, None),
         _ => Ok(()),
     }
@@ -156,7 +157,7 @@ fn newest(tx: &Tx<Engage>, user: UserId, uid: &str, sender: Option<&str>) -> Res
     tx.first(q.order(InviteRow::SEQUENCE.desc()).order(InviteRow::AT.desc()))
 }
 fn reply(tx: &Tx<Engage>, user: UserId, e: &EventRow, me: &Person, answer: &Answer, note: Option<&str>) -> Result<()> {
-    let Some(to) = e.organizer.0.clone().filter(|o| crate::is_address(&o.address)) else { return Err(invalid("It is not known who invited you.")) };
+    let Some(to) = e.organizer.0.clone().filter(|o| engage_core::rules::is_address(&o.address)) else { return Err(invalid("It is not known who invited you.")) };
     let from = sends_as(tx, user, &me.address)?.ok_or_else(not_found)?;
     let sequence = newest(tx, user, &e.uid, None)?.map_or(0, |i| i.sequence.clamp(0, i32::MAX.into()) as u32);
     let ics = core::reply(&to_calendar(e), &to_core(me), events::answer_to(answer), note, sequence, now());
@@ -185,7 +186,7 @@ async fn answer(cx: Cx, r: AnswerInvite) -> Result<()> {
             if old.state == "cancelled" {
                 return Err(invalid("This event does not take place."));
             }
-            let me = me_in(tx, user, &old)?.ok_or_else(|| invalid("You are not invited to this event."))?;
+            let me = me_in(&Store(tx), user, &old)?.ok_or_else(|| invalid("You are not invited to this event."))?;
             if matches!(r.answer, Answer::Waiting) {
                 return Err(invalid("Answer with yes, no or maybe."));
             }
@@ -195,7 +196,7 @@ async fn answer(cx: Cx, r: AnswerInvite) -> Result<()> {
                 return outbox::tell(tx, &new);
             }
             // Days that were changed have guests of their own.
-            for c in children(tx, old.id)? {
+            for c in children(&Store(tx), old.id)? {
                 tx.edit(&c.id, |e: &mut EventRow| (e.guests, e.edited_at) = (set(e), now()))?;
             }
             reply(tx, user, &new, &me, &r.answer, r.note.as_deref())
@@ -252,7 +253,7 @@ pub fn received(tx: &Tx<Engage>, a: &AccountRow, message: Id<MessageRow>, sender
         Method::Request | Method::Cancel => {}
         Method::Publish | Method::Other => return Ok(None),
     }
-    let mine = own_addresses(tx, a)?;
+    let mine = own_addresses(&Store(tx), a)?;
     let organizer = first.organizer.as_ref().map(|o| plain(&o.address));
     // The user invited, and this is a copy.
     if organizer.as_ref().is_some_and(|o| mine.contains(o)) {
@@ -325,8 +326,8 @@ fn take(tx: &Tx<Engage>, a: &AccountRow, mine: &[String], calendar: Id<CalendarR
             tx.edit(&id, |e: &mut EventRow| *e = row.clone())?;
             if part.is_none() && !same {
                 // The organizer sends the days again that are still different.
-                for c in children(tx, id)? {
-                    events::remove_child(tx, &c)?;
+                for c in children(&Store(tx), id)? {
+                    events::remove_child(&Store(tx), &c)?;
                 }
             }
         } else {
@@ -340,7 +341,7 @@ fn take(tx: &Tx<Engage>, a: &AccountRow, mine: &[String], calendar: Id<CalendarR
 }
 /// A guest has answered. Only for themselves.
 fn answered(tx: &Tx<Engage>, a: &AccountRow, e: &EventRow, sender: &str, i: &Invitation) -> Result<()> {
-    let mine = own_addresses(tx, a)?;
+    let mine = own_addresses(&Store(tx), a)?;
     // For its own calendars, the provider does it.
     if outbox::account_of(tx, e.calendar_id)?.is_some() || !e.organizer.0.as_ref().is_some_and(|o| mine.contains(&plain(&o.address))) {
         return Ok(());
@@ -379,8 +380,8 @@ pub fn linked(tx: &Tx<Engage>, owner: UserId, e: &EventRow) -> Result<()> {
         if let Some(old) = old.map(|o| tx.get::<EventRow>(&o)).transpose()?.flatten().filter(|o| o.uid == e.uid)
             && outbox::account_of(tx, old.calendar_id)?.is_none()
         {
-            for c in children(tx, old.id)? {
-                events::remove_child(tx, &c)?;
+            for c in children(&Store(tx), old.id)? {
+                events::remove_child(&Store(tx), &c)?;
             }
             tx.delete::<EventRow>(&old.id)?;
         }
@@ -398,7 +399,13 @@ mod tests {
 
     #[test]
     fn words() {
-        let mut e = events::tests::event();
+        // The first day of 2026 in Berlin.
+        let (starts_at, ends_at) = (1_767_258_000_000, 1_767_261_600_000);
+        let mut e = EventRow {
+            id: Id::new(), calendar_id: Id::new(), uid: "u".into(), title: "T".into(), description: String::new(), location: String::new(), link: None, all_day: false, starts_at, ends_at,
+            time_zone: "Europe/Berlin".into(), repeats: None, skipped: Json(vec![]), over_at: ends_at, series_id: None, instead_of: None, state: "confirmed".into(), busy: true, organizer: Json(None),
+            guests: Json(vec![]), reminders: Json(None), edited_at: 1,
+        };
         (e.location, e.link, e.repeats) = ("Room 1".into(), Some("https://a.example/x".into()), Some("FREQ=DAILY".into()));
         let words = in_words(&e, "Hello");
         assert_eq!(words, "Hello\n\nWhen: Thu 1 Jan 2026, 10:00 - 11:00 (Europe/Berlin)\nIt repeats.\nWhere: Room 1\nLink: https://a.example/x");

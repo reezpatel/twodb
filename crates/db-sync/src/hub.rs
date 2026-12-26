@@ -46,6 +46,8 @@ pub struct Hub {
     paused: HashSet<String>,
     max_request: usize,
     page: usize,
+    /// The newest change before the request that is being answered.
+    began: i64,
 }
 
 struct ColumnEdit<'a> {
@@ -169,7 +171,7 @@ fn triggers(s: &Schema, i: usize) -> String {
         q += &format!(
             "CREATE TRIGGER _sync_{n}_u{j} AFTER UPDATE OF {c} ON {n} WHEN _sync_on() AND NEW.{c} IS NOT OLD.{c} BEGIN {moved}
                INSERT INTO _sync_log(t,row,op,sender) VALUES({i},NEW._id,{EDITED},_sync_sender());
-               INSERT INTO _sync_clock VALUES({},_sync_now(),(SELECT max(v) FROM _sync_log),_sync_sender())
+               INSERT INTO _sync_clock VALUES({},_sync_now(),(SELECT max(v) FROM _sync_log),_sync_author())
                  ON CONFLICT DO UPDATE SET time=max(excluded.time,time+1), v=excluded.v, sender=excluded.sender; END;",
             key_sql(i, "NEW", j)
         );
@@ -200,7 +202,7 @@ impl Hub {
         )?;
         schema.install(&tx, triggers)?;
         tx.commit()?;
-        Ok(Hub { conn, schema, state, cache: HashMap::new(), apps: HashMap::new(), paused: HashSet::new(), max_request: 64 << 20, page: 4 << 20 })
+        Ok(Hub { conn, schema, state, cache: HashMap::new(), apps: HashMap::new(), paused: HashSet::new(), max_request: 64 << 20, began: 0, page: 4 << 20 })
     }
 
     /// For the server's own reads and writes. Changes made here are synced like any other.
@@ -284,7 +286,7 @@ impl Hub {
         self.conn.execute_batch("BEGIN IMMEDIATE")?;
         self.state.shown_at.store(self.state.now(), Relaxed);
         let result = catch_unwind(AssertUnwindSafe(|| self.answer(user, &raw, hook)));
-        for s in [&self.state.edit_time, &self.state.sender, &self.state.shown_at] {
+        for s in [&self.state.edit_time, &self.state.sender, &self.state.cause, &self.state.shown_at] {
             s.store(0, Relaxed);
         }
         let result = result.unwrap_or_else(|panic| {
@@ -357,6 +359,7 @@ impl Hub {
         let Some((mut req, app)) = self.read_request(user, raw)? else { return Ok(Answer::NeedSchema) };
         let (sender, done, skipped) = self.device(user, req.device)?;
         let start = self.version()?;
+        self.began = start;
         let mut follow = Followup::default();
         self.q("DELETE FROM _sync_refused WHERE sender=?1 AND batch<=?2")?.execute([sender, req.confirmed])?;
         if req.batch > 0 {
@@ -718,7 +721,9 @@ impl Hub {
     fn as_hub<T>(&self, sender: i64, f: impl FnOnce() -> T) -> Result<T> {
         self.state.sender.store(0, Relaxed);
         self.state.edit_time.store(0, Relaxed);
+        self.state.cause.store(sender, Relaxed);
         let result = f();
+        self.state.cause.store(0, Relaxed);
         self.state.sender.store(sender, Relaxed);
         Ok(result)
     }
@@ -862,10 +867,11 @@ impl Hub {
         }
     }
 
-    /// An edit wins if the device had seen the current value, or edited later, or wrote both.
+    /// An edit wins if the device had seen the current value, or edited later, or wrote both. The same if the current value is
+    /// what the hook made of an earlier batch of this device: that belongs to the time of that batch, and this edit came after it.
     fn wins(&self, k: i64, e: &ColumnEdit, sender: i64) -> Result<bool> {
         let current: Option<(i64, i64, i64)> = self.q("SELECT time,v,sender FROM _sync_clock WHERE k=?1")?.query_row([k], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
-        Ok(current.is_none_or(|(time, v, author)| v <= e.base || e.time > time || author == sender))
+        Ok(current.is_none_or(|(time, v, author)| v <= e.base || e.time > time || author == sender || (author == -sender && v <= self.began)))
     }
 
     // ---- changes for the device ----

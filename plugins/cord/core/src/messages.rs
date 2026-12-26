@@ -3,7 +3,7 @@ use crate::{
     MINUTE,
     checks::{chat_of, message_of},
     chats::new_mine,
-    info::{cleared, in_chat, message_infos, not_cleared},
+    info::{above, cleared, in_chat, message_infos, not_cleared, not_sent},
     invalid, not_found, now, page, people, read_token,
     store::{Changes, Rows, save, switch},
     text::has_link,
@@ -34,7 +34,9 @@ pub fn list(s: &impl Rows, r: ListMessages) -> Result<MessagePage> {
     let count = page(r.count);
     let mut found = match (r.around, r.after, r.before) {
         (Some(id), ..) => {
-            let at = s.get::<MessageRow>(&id)?.filter(|m| m.chat_id == r.chat).and_then(|m| m.number).ok_or_else(not_found)?;
+            let m = s.get::<MessageRow>(&id)?.filter(|m| m.chat_id == r.chat).ok_or_else(not_found)?;
+            // What was not sent yet is at the end.
+            let at = m.number.or(s.on_device().then_some(i64::MAX - 1)).ok_or_else(not_found)?;
             let mut found = newer(at, count / 2)?;
             found.reverse();
             found.extend(older(at + 1, count - count / 2)?);
@@ -54,6 +56,13 @@ pub fn list(s: &impl Rows, r: ListMessages) -> Result<MessagePage> {
     let newest = number(found.first(), r.after.or(r.before.map(|b| b.saturating_sub(1))).unwrap_or(i64::MAX));
     let oldest = number(found.last(), r.after.map(|a| a.saturating_add(1)).or(r.before).unwrap_or(0));
     let (more_before, more_after) = (!older(oldest, 1)?.is_empty(), !newer(newest, 1)?.is_empty());
+    if !more_after && r.before.is_none() {
+        let here = match r.thread {
+            Some(top) => MessageRow::THREAD_ID.eq(top).or(MessageRow::ID.eq(top)),
+            None => MessageRow::CHAT_ID.eq(r.chat).and(in_chat()),
+        };
+        found.splice(0..0, not_sent(s, here)?);
+    }
     Ok(MessagePage { messages: message_infos(s, found)?, more_before, more_after, next: None })
 }
 
@@ -85,7 +94,8 @@ pub fn edit(s: &impl Changes, r: EditMessage) -> Result<()> {
     if message_of(s, r.id)?.text == r.text {
         return Ok(());
     }
-    s.edit(&r.id, |m: &mut MessageRow| (m.text, m.edited_at) = (r.text, Some(now()))).map(drop)
+    // A new message has no such time. If the server has it already, it sets the time by itself.
+    s.edit(&r.id, |m: &mut MessageRow| (m.text, m.edited_at) = (r.text, m.number.map(|_| now()))).map(drop)
 }
 pub fn delete(s: &impl Changes, r: DeleteMessage) -> Result<()> {
     if message_of(s, r.id)?.deleted_at.is_some() {
@@ -183,6 +193,10 @@ fn links(s: &impl Rows, r: &ListMedia, hidden: i64, count: usize) -> Result<Mess
     }
     let next = (found.len() > count).then(|| found[count - 1].number.unwrap_or(0).to_string());
     found.truncate(count);
+    if r.after.is_none() {
+        let new = not_sent(s, MessageRow::CHAT_ID.eq(r.chat))?;
+        found.splice(0..0, new.into_iter().filter(|m| m.deleted_at.is_none() && has_link(&m.text)));
+    }
     pages(s, found, next)
 }
 fn files(s: &impl Rows, r: &ListMedia, hidden: i64, count: usize) -> Result<MessagePage> {
@@ -206,7 +220,7 @@ fn files(s: &impl Rows, r: &ListMedia, hidden: i64, count: usize) -> Result<Mess
         let messages: HashMap<_, _> = s.all(MessageRow::query().filter(MessageRow::ID.is_in(ids())))?.into_iter().map(|m| (m.id, m)).collect();
         for a in some.iter().filter(|a| newest.get(&a.message_id) == Some(&a.id)) {
             // Recordings are neither.
-            if let Some(m) = messages.get(&a.message_id).filter(|m| m.number > Some(hidden) && m.kind != "voice") {
+            if let Some(m) = messages.get(&a.message_id).filter(|m| m.number.map_or(s.on_device(), |n| n > hidden) && m.kind != "voice" && m.deleted_at.is_none()) {
                 found.push((a.id, m.clone()));
             }
         }
@@ -252,7 +266,7 @@ pub fn search(s: &impl Rows, r: Search) -> Result<MessagePage> {
             q = q.filter(MessageRow::SENDER_ID.eq(sender));
         }
         match r.chat {
-            Some(chat) => q = q.filter(MessageRow::CHAT_ID.eq(chat)).filter(MessageRow::NUMBER.gt(cleared(s, chat)?)),
+            Some(chat) => q = q.filter(MessageRow::CHAT_ID.eq(chat)).filter(above(s, cleared(s, chat)?)),
             None => {
                 if let Some(f) = not_cleared(s)? {
                     q = q.filter(f);

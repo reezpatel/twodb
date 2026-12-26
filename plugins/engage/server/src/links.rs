@@ -1,6 +1,7 @@
 //! Calendars that are followed by their link (ICS). They can only be read. The link is in the encrypted store, as it is often
 //! the only secret of the calendar.
-use crate::{Cx, Engage, HOUR, MINUTE, accounts::one_space, calendar::new_member, checks::{color, name}, error, events, invalid, now, order::preference_id, tables::{RemoteEventRow, SourceRow}, thinking};
+use crate::{Cx, Engage, accounts::one_space, events::hash, tables::{RemoteEventRow, SourceRow}, thinking};
+use engage_core::rules::{HOUR, MINUTE, calendars::new_member, events, checks::{color, name}, error, invalid, now, preference_id};
 use engage_api::*;
 use engage_core::{calendar as core, provider::{ProviderError, link::{self, Fetched}}};
 use std::collections::{BTreeMap, BTreeSet};
@@ -163,7 +164,7 @@ async fn save(cx: &Cx, id: Id<CalendarRow>, file: core::Calendar, etag: Option<S
     let (changed, gone) = thinking(move || {
         let rows = rows(file, id);
         let gone: Vec<_> = known.values().filter(|k| !rows.contains_key(&k.remote_id)).cloned().collect();
-        let new = rows.into_iter().map(|(remote, row)| (events::hash(&row), remote, row));
+        let new = rows.into_iter().map(|(remote, row)| (hash(&row), remote, row));
         let changed: Vec<_> = new.filter(|(hash, remote, _)| known.get(remote).is_none_or(|k| k.hash != *hash)).collect();
         (changed, gone)
     })

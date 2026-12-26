@@ -7,6 +7,7 @@ What the apps with a website of their own share: Engage, Tacktick, Cord, and wha
 | `@twodb/app-kit/lib` | Without React: the `Host` between screens and program, `HostError`, new ids, days and time zones |
 | `@twodb/app-kit` | For the screens: `hooksFor` (reading and changing), messages with "Undo", shortcuts, `AskDialog`, `TextDialog`, `FilePreview` |
 | `@twodb/app-kit/web` | For a website: `startWebsite` with sign-in, workspace and spaces, and `webHost` |
+| `@twodb/app-kit/native` | For an app with [twodb-app](../../crates/twodb-app/README.md): `startApp` with sign-in, workspaces, state of the sync and refused edits, and `nativeHost` |
 | `src/api` | Generated: `UPDATE=1 cargo test -p twodb-server --test types` |
 
 - **Screens** know only `Host` and the methods of their contract, never the browser, so an app for Mac or Android can use them.

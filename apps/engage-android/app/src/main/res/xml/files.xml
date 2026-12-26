@@ -1,0 +1,5 @@
+<paths>
+    <!-- Files that the user has opened in another app, and an MMS on its way from or to the phone. -->
+    <cache-path name="opened" path="opened/" />
+    <cache-path name="mms" path="mms/" />
+</paths>

@@ -22,6 +22,8 @@ pub(crate) struct State {
     /// Hub: the time and sender of the edit being applied; 0 = now / the hub itself.
     pub edit_time: AtomicI64,
     pub sender: AtomicI64,
+    /// Hub: whose edit the hook is following, while it runs.
+    pub cause: AtomicI64,
     /// Hub: the time that decides which rows are too old for devices.
     pub shown_at: AtomicI64,
     /// Device: the batch new edits belong to, and the hub version they were based on.
@@ -34,11 +36,16 @@ pub(crate) struct State {
 impl State {
     pub fn register(c: &Connection, clock: Clock) -> Result<Arc<State>> {
         let zero = || AtomicI64::new(0);
-        let s = Arc::new(State { recording: AtomicI64::new(1), edit_time: zero(), sender: zero(), shown_at: zero(), batch: zero(), base: zero(), last: zero(), clock });
-        let f: [(&str, fn(&State) -> i64); 5] = [
+        let s = Arc::new(State { recording: AtomicI64::new(1), edit_time: zero(), sender: zero(), cause: zero(), shown_at: zero(), batch: zero(), base: zero(), last: zero(), clock });
+        let f: [(&str, fn(&State) -> i64); 6] = [
             ("_sync_on", |s| s.recording.load(Relaxed)),
             ("_sync_now", |s| s.now()),
             ("_sync_sender", |s| s.sender.load(Relaxed)),
+            // Of what a hook wrote: whoever caused it, below zero.
+            ("_sync_author", |s| match s.cause.load(Relaxed) {
+                0 => s.sender.load(Relaxed),
+                c => -c,
+            }),
             ("_sync_batch", |s| s.batch.load(Relaxed)),
             ("_sync_base", |s| s.base.load(Relaxed)),
         ];

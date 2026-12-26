@@ -273,7 +273,7 @@ await browser(async (b) => {
   await fill("Write a comment", "Looks *good*");
   await keys("Enter", 2);
   await until("the comment", `[...document.querySelectorAll("[data-slot=feed-item] em")].some((e) => e.textContent === "good")`);
-  same("the field is empty", await value("Write a comment"), "");
+  await untilSame("the field is empty", () => value("Write a comment"), "");
   await press("Edit the comment");
   await fill("Comment", "Looks *very good*");
   await press("Save", "main button");
