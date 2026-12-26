@@ -427,9 +427,9 @@ dependencies = [
 
 [[package]]
 name = "async-trait"
-version = "0.1.92"
+version = "0.1.94"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "82f6aeea286b8eb4dd3431a1be1b59d290ace00f5bfd8e2a159bc2a05e2c1667"
+checksum = "194a8d183835329f39147f88da0e3c5ef20ede9034be0354e340b6fdd8ec539a"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1248,9 +1248,9 @@ dependencies = [
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.1.0"
+version = "5.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
+checksum = "6c9d0676e79dd3ef3a892be92b0f85c903a7a26b8ddd51f6af3eee884bfcdb57"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.2",
@@ -1843,8 +1843,8 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "html5ever",
- "mail-builder 2.0.2",
- "mail-parser 1.1.1",
+ "mail-builder 2.1.0",
+ "mail-parser 1.1.2",
  "phonenumber",
  "rcgen",
  "regex",
@@ -4091,6 +4091,71 @@ dependencies = [
 ]
 
 [[package]]
+name = "keeper"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "keeper-api",
+ "keeper-core",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "twodb-contract",
+ "twodb-http",
+ "twodb-kernel",
+ "twodb-sdk",
+ "twodb-sdk-test",
+ "url",
+]
+
+[[package]]
+name = "keeper-api"
+version = "0.1.0"
+dependencies = [
+ "twodb-contract",
+]
+
+[[package]]
+name = "keeper-client"
+version = "0.1.0"
+dependencies = [
+ "android_log-sys",
+ "base64 0.22.1",
+ "jni",
+ "keeper",
+ "keeper-api",
+ "keeper-core",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "twodb-client",
+ "twodb-contract",
+ "twodb-identity",
+ "twodb-kernel",
+ "twodb-order",
+ "twodb-sdk-test",
+ "twodb-server",
+]
+
+[[package]]
+name = "keeper-core"
+version = "0.1.0"
+dependencies = [
+ "keeper-api",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "twodb-contract",
+ "twodb-order",
+ "url",
+]
+
+[[package]]
 name = "kqueue"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4277,9 +4342,9 @@ checksum = "ccbc27cb02a58a311a404769a22f5abf63fe3173b290d80be7c534f9c7023151"
 
 [[package]]
 name = "mail-builder"
-version = "2.0.2"
+version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "066112dbd8dc56cfff1dac9b11af2fafbd6ecc178c9856e86d34389c61bb39c5"
+checksum = "956dd27aa9e2b5b77e8805bef47f9c54e72cd2927bc75cdf6b504665238f3a37"
 dependencies = [
  "encodify",
  "web-time",
@@ -4296,9 +4361,9 @@ dependencies = [
 
 [[package]]
 name = "mail-parser"
-version = "1.1.1"
+version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77017f93a46574a425c8d34ebbc751adee3f879dd0d9b02c92b6b3172765b701"
+checksum = "4829854403a7f51f98df2a6d82eb772f808bb5e47b00bf3d553b2bbe85d76475"
 dependencies = [
  "encodify",
  "encoding_rs",
@@ -5229,9 +5294,9 @@ dependencies = [
 
 [[package]]
 name = "proc-macro2"
-version = "1.0.109"
+version = "1.0.112"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34611df00ec4384840ce3db3961b9140195898b223594a99760834a95c39a2b0"
+checksum = "98498feb02bb59e43915480cf71e8e2f2fa2e787c29705f563aab7b4a7916263"
 dependencies = [
  "unicode-ident",
 ]
@@ -7545,6 +7610,8 @@ dependencies = [
  "folio",
  "folio-api",
  "futures-util",
+ "keeper",
+ "keeper-api",
  "layers",
  "layers-api",
  "publish",

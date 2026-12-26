@@ -21,6 +21,8 @@ COPY webapp/layers/package.json webapp/layers/
 COPY webapp/layers-ui/package.json webapp/layers-ui/
 COPY webapp/publish/package.json webapp/publish/
 COPY webapp/publish-ui/package.json webapp/publish-ui/
+COPY webapp/keeper/package.json webapp/keeper/
+COPY webapp/keeper-ui/package.json webapp/keeper-ui/
 COPY webapp/tacktick/package.json webapp/tacktick/
 COPY webapp/tacktick-ui/package.json webapp/tacktick-ui/
 COPY webapp/unpack/package.json webapp/unpack/
@@ -45,6 +47,7 @@ COPY --from=hub /app/webapp/engage/dist webapp/engage/dist
 COPY --from=hub /app/webapp/folio/dist webapp/folio/dist
 COPY --from=hub /app/webapp/layers/dist webapp/layers/dist
 COPY --from=hub /app/webapp/publish/dist webapp/publish/dist
+COPY --from=hub /app/webapp/keeper/dist webapp/keeper/dist
 COPY --from=hub /app/webapp/tacktick/dist webapp/tacktick/dist
 COPY --from=hub /app/webapp/unpack/dist webapp/unpack/dist
 RUN cargo build --release --locked -p twodb-server

@@ -28,6 +28,10 @@ twodb-agent = { path = "crates/twodb-agent" }
 twodb-client = { path = "crates/twodb-client" }
 twodb-contract = { path = "crates/twodb-contract" }
 twodb-domains = { path = "crates/twodb-domains" }
+keeper = { path = "plugins/keeper/server" }
+keeper-api = { path = "contracts/keeper-api" }
+keeper-client = { path = "plugins/keeper/client" }
+keeper-core = { path = "plugins/keeper/core" }
 twodb-files = { path = "crates/twodb-files" }
 twodb-holder = { path = "crates/twodb-holder" }
 twodb-http = { path = "crates/twodb-http" }

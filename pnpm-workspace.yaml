@@ -1,4 +1,7 @@
 packages:
+  - "webapp/keeper"
+  - "webapp/keeper-ui"
+  - "webapp/keeper-extension"
   - "blocks"
   - "webapp/*"
   - "apps/decode"

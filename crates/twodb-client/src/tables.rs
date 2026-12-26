@@ -199,6 +199,9 @@ impl Table {
         let all: Vec<_> = self.columns.iter().filter(|c| c.file).map(|c| format!("r.{} = ?", c.name)).collect();
         (!all.is_empty()).then(|| (format!("({})", all.join(" OR ")), all.len()))
     }
+    pub fn file_columns(&self) -> Vec<&'static str> {
+        self.columns.iter().filter(|c| c.file).map(|c| c.name).collect()
+    }
     pub fn key(&self, key: &[String]) -> Result<Vec<Value>> {
         let key: Vec<_> = key.iter().cloned().map(Value::Text).collect();
         self.check_key(&key).map(|_| key)

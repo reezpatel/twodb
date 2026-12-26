@@ -1,0 +1,38 @@
+[package]
+name = "keeper-client"
+description = "Keeper's offline native client over the real TwoDB synced workspace"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+keeper-api.workspace = true
+keeper-core.workspace = true
+rusqlite.workspace = true
+jni = "0.22.5"
+twodb-order.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+base64 = "0.22"
+sha2.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }
+twodb-client.workspace = true
+twodb-contract.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_log-sys = "0.3.2"
+
+[dev-dependencies]
+keeper.workspace = true
+rusqlite.workspace = true
+jni = "0.22.5"
+twodb-order.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+twodb-identity.workspace = true
+twodb-kernel.workspace = true
+twodb-server.workspace = true
+twodb-sdk-test.workspace = true

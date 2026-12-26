@@ -1,0 +1,9 @@
+[package]
+name = "keeper-api"
+description = "Keeper's private bookmark library, pin boards and browser protocol"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+twodb-contract.workspace = true

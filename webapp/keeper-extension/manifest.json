@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Keeper — TwoDB",
+  "version": "0.1.0",
+  "description": "Private bookmarks, pin boards, and selected-root Chrome sync on your TwoDB hub.",
+  "minimum_chrome_version": "116",
+  "permissions": ["bookmarks", "storage", "alarms", "contextMenus", "tabs"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Keeper", "default_popup": "popup.html", "default_icon": { "16": "icons/16.png", "32": "icons/32.png" } },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "omnibox": { "keyword": "kp" },
+  "commands": {
+    "bookmark-current-tab": { "suggested_key": { "default": "Alt+Shift+B" }, "description": "Bookmark the current tab" },
+    "pin-current-tab": { "suggested_key": { "default": "Alt+Shift+P" }, "description": "Save the current tab as a pin" },
+    "open-keeper-search": { "description": "Open Keeper search and recovery" }
+  },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'; img-src 'self' data: https:; style-src 'self'; connect-src https: http://localhost:* http://127.0.0.1:*;" }
+}

@@ -333,6 +333,11 @@ impl Workspace {
         self.0.selected()
     }
 
+    /// Names of application-owned notes by their unprefixed name.
+    pub fn notes(&self, prefix: &str) -> Result<Vec<(String, String)>> {
+        self.0.notes(prefix)
+    }
+
     // ---- calls ----
 
     /// The key of this workspace, for another program that calls the server itself. Never show or log it.

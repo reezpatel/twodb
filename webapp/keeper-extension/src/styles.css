@@ -1,0 +1,52 @@
+@import "@twodb/blocks/styles.css";
+@source "../../blocks/src";
+
+:root { font-family: "Outfit Variable", system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 360px; }
+button, input, textarea, select { font: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+.keeper-shell { min-height: 100vh; background: var(--paper); }
+.popup-shell { width: 400px; min-height: 480px; max-height: 590px; overflow-y: auto; }
+.keeper-container { width: min(100%, 760px); margin-inline: auto; padding: 24px; }
+.keeper-header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--outline); background: var(--elevation-2); }
+.keeper-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: white; background: var(--ink); }
+.keeper-title { font-weight: 650; font-size: 17px; letter-spacing: -.02em; }
+.keeper-subtitle { color: var(--ink-muted); font-size: 12px; }
+.keeper-content { display: grid; gap: 14px; padding: 16px; }
+.keeper-section { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--outline); border-radius: 8px; background: var(--elevation-2); }
+.keeper-section h2, .keeper-section h3 { margin: 0; font-size: 14px; }
+.keeper-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.keeper-stack { display: grid; gap: 8px; }
+.keeper-muted { color: var(--ink-muted); font-size: 12px; line-height: 1.5; }
+.keeper-error { color: var(--destructive); font-size: 12px; line-height: 1.45; }
+.keeper-success { color: var(--success); font-size: 12px; }
+.keeper-label { display: grid; gap: 5px; color: var(--ink-muted); font-size: 12px; }
+.keeper-label > input, .keeper-label > textarea, .keeper-label > select { color: var(--ink); }
+.keeper-native-input { width: 100%; min-height: 34px; border: 1px solid var(--outline); border-radius: 4px; background: var(--paper); padding: 6px 9px; outline-offset: 2px; }
+textarea.keeper-native-input { min-height: 64px; resize: vertical; }
+.keeper-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-muted); }
+.keeper-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-muted); }
+.keeper-dot.good { background: var(--success); }
+.keeper-dot.bad { background: var(--destructive); }
+.keeper-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.keeper-action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.keeper-result { display: grid; gap: 3px; padding: 9px 0; border-bottom: 1px solid var(--outline); }
+.keeper-result:last-child { border: 0; }
+.keeper-result button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keeper-code { font-family: "JetBrains Mono Variable", monospace; font-size: 25px; letter-spacing: .16em; text-align: center; padding: 15px; user-select: all; border: 1px dashed var(--outline); background: var(--paper); }
+.keeper-metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.keeper-metric { padding: 10px; background: var(--paper); border: 1px solid var(--outline); border-radius: 5px; }
+.keeper-metric strong { display: block; font-size: 20px; font-weight: 550; }
+.keeper-metric span { color: var(--ink-muted); font-size: 11px; }
+.keeper-root { display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: start; padding: 6px 0; }
+.keeper-root input { margin-top: 3px; accent-color: var(--ion-deep); }
+.keeper-backup { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--outline); }
+.keeper-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--outline); }
+.keeper-tabs button { border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; background: transparent; color: var(--ink-muted); }
+.keeper-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ion-deep); }
+.keeper-issue { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--warning); border-radius: 6px; }
+.keeper-danger-zone { border-color: color-mix(in srgb, var(--destructive) 40%, transparent); }
+.keeper-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; } }

@@ -28,6 +28,8 @@ enum More {
     /// It can be installed and has a service worker. It plays recordings and videos, uses camera and microphone, and reaches the
     /// server for calls.
     Calls,
+    /// Authenticated image previews; no active uploaded content.
+    Images,
 }
 macro_rules! sites {
     ($($files:ident: $id:literal, $name:literal, $folder:literal, $more:ident;)*) => {
@@ -46,6 +48,7 @@ sites! {
     Engage: "engage", "Engage", "../../webapp/engage/dist", Nothing;
     FolioSite: "folio", "Folio", "../../webapp/folio/dist", Nothing;
     LayersSite: "layers", "Layers", "../../webapp/layers/dist", Nothing;
+    KeeperSite: "keeper", "Keeper", "../../webapp/keeper/dist", Images;
     PublishSite: "publish", "Publish", "../../webapp/publish/dist", Nothing;
     Tacktick: "tacktick", "Tacktick", "../../webapp/tacktick/dist", Nothing;
     Unpack: "unpack", "Unpack", "../../webapp/unpack/dist", Nothing;
@@ -61,6 +64,10 @@ pub(crate) fn policy(storage: Option<&str>) -> HeaderValue {
          connect-src 'self'{storage}; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     );
     text.parse().expect("only letters that are allowed in a header")
+}
+
+pub(crate) fn policy_with_images(rules: &HeaderValue) -> HeaderValue {
+    rules.to_str().unwrap_or_default().replace("img-src 'self' data: blob:;", "img-src 'self' data: blob: https:;").parse().expect("safe image policy")
 }
 
 /// The rules of `policy`, and what `Calls` needs besides them. `calls` is the address of LiveKit, e.g. `wss://calls.example.com`. It
@@ -103,6 +110,7 @@ fn file(s: &Server, site: &Site, method: &Method, uri: &Uri) -> Response {
     }
     let path = uri.path().trim_start_matches('/').strip_prefix(id).unwrap_or_default().trim_start_matches('/');
     let (rules, devices) = match site.more {
+        More::Images => (s.0.image_policy.clone(), "camera=(), microphone=(), display-capture=()"),
         More::Nothing => (s.0.site_policy.clone(), "camera=(), microphone=(), display-capture=()"),
         More::Editor => (policy_with_editor(&s.0.site_policy, s.0.editors.as_ref().map(|e| &*e.address)), "camera=(), microphone=(), display-capture=()"),
         More::Calls => (policy_with_calls(&s.0.site_policy, cord::calls_address().as_deref()), "camera=(self), microphone=(self), display-capture=()"),

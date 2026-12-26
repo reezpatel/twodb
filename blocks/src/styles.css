@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@source ".";
 @import "tw-animate-css";
 /* Legacy TwoDB type: Outfit (variable). Loaded here so every app importing
    this stylesheet gets the font with no extra wiring. */
@@ -7,6 +6,7 @@
 @import "@fontsource-variable/jetbrains-mono/wght.css";
 @import "@fontsource-variable/jetbrains-mono/wght-italic.css";
 @import "@xterm/xterm/css/xterm.css";
+@source ".";
 
 /*
  * Isometric Lab theme — the full specification is in archived-v3/blocks/THEME.MD.

@@ -1,0 +1,17 @@
+[package]
+name = "keeper-core"
+description = "Keeper URL, tree, access, import and browser rules without a database"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+keeper-api.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+twodb-contract.workspace = true
+twodb-order.workspace = true
+url = "2"
+
+[dev-dependencies]

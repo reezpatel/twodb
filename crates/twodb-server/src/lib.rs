@@ -40,6 +40,7 @@ struct Inner {
     page: Arc<SignInPage>,
     /// For the pages of all plugins.
     site_policy: axum::http::HeaderValue,
+    image_policy: axum::http::HeaderValue,
     /// The methods of plugins that only super admins can call.
     for_admins: HashSet<&'static str>,
     call_limit: limits::Limit<String>,
@@ -60,7 +61,7 @@ fn detail(e: twodb_contract::Error) -> String {
 
 /// All plugins of the server program.
 pub fn plugins(k: Builder<host::Server>) -> Builder<host::Server> {
-    k.plugin::<tworouter::TwoRouter>().plugin::<::engage::Engage>().plugin::<tacktick::Tacktick>().plugin::<cord::Cord>().plugin::<decode::Decode>().plugin::<dispatch::Dispatch>().plugin::<unpack::Unpack>().plugin::<folio::Folio>().plugin::<layers::Layers>().plugin::<publish::Publish>()
+    k.plugin::<tworouter::TwoRouter>().plugin::<::engage::Engage>().plugin::<tacktick::Tacktick>().plugin::<cord::Cord>().plugin::<decode::Decode>().plugin::<dispatch::Dispatch>().plugin::<unpack::Unpack>().plugin::<folio::Folio>().plugin::<layers::Layers>().plugin::<keeper::Keeper>().plugin::<publish::Publish>()
 }
 
 impl Server {
@@ -78,6 +79,7 @@ impl Server {
             kernel = kernel.old_master_key(old);
         }
         let editors = s.editor_url.map(|e| editors::Editors::new(&e, &s.public_url)).transpose().map_err(one)?;
+        let image_policy = sites::policy_with_images(&sites::policy(s.s3.as_ref().map(|c| c.public_endpoint.as_deref().unwrap_or(&c.endpoint))));
         let site_policy = sites::policy(s.s3.as_ref().map(|c| c.public_endpoint.as_deref().unwrap_or(&c.endpoint)));
         if let Some(config) = s.s3 {
             let files = S3::new(config).map_err(|e| one(detail(e)))?;
@@ -85,7 +87,7 @@ impl Server {
             kernel = kernel.files(files);
         }
         // A server that ran without a storage so far still starts.
-        let (kernel, less) = plugins(kernel).files_are_optional("unpack").files_are_optional("tacktick").files_are_optional("cord").files_are_optional("folio").leave_out_without_files("engage");
+        let (kernel, less) = plugins(kernel).files_are_optional("unpack").files_are_optional("keeper").files_are_optional("tacktick").files_are_optional("cord").files_are_optional("folio").leave_out_without_files("engage");
         if less {
             tracing::warn!("engage is missing on this server, because it needs a file storage: set TWODB_S3_ENDPOINT and the others");
         }
@@ -110,6 +112,7 @@ impl Server {
             behind_proxy: s.behind_proxy,
             page: Arc::new(page),
             site_policy,
+            image_policy,
             for_admins,
             call_limit: limits::Limit::new(50.0, 300.0),
             address_limit: limits::Limit::new(100.0, 1000.0),

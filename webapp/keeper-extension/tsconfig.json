@@ -1,0 +1,11 @@
+{
+  "extends": "../../blocks/tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node", "chrome"],
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": false,
+    "useUnknownInCatchVariables": true
+  },
+  "include": ["src", "test", "vite.config.ts", "eslint.config.js"],
+  "exclude": ["src/**/*.test.ts"]
+}

@@ -16,7 +16,7 @@ mod workspace;
 pub use client::{Client, Pairing, Settings, SignedIn, Timing};
 pub use data::{Member, RowAt, Rows, Tx};
 pub use db_sync::{Clock, system_clock};
-pub use files::{FileVersion, NewFile, Upload, UploadState};
+pub use files::{CachedFile, FileVersion, NewFile, Upload, UploadState};
 pub use homes::{Home, HomeId, Removal, Removed, Unsent};
 pub use screen::{ScreenEdit, ScreenQuery};
 pub use search::Search;

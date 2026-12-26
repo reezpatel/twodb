@@ -1,0 +1,7 @@
+id = "keeper"
+version = "0.1.0"
+hosts = ["server"]
+capabilities = ["blob", "bus", "db", "queue", "http.fetch"]
+
+[scope]
+spaces = "none"

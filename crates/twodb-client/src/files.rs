@@ -7,10 +7,12 @@ use crate::{
     screen::ScreenEdit,
     server::{Asked, FAILED, UNREACHABLE, WRONG_CERTIFICATE, next_bytes},
     sync::pause,
+    tables::to_sql,
     vault::{OpenFile, PIECE, Sealer},
     workspace::Inner,
 };
 use bytes::Bytes;
+use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 use std::{
@@ -38,6 +40,14 @@ pub struct NewFile {
     kind: String,
     size: u64,
 }
+/// A downloaded encrypted file's stable cache identity.
+#[derive(Debug, Clone)]
+pub struct CachedFile {
+    pub id: FileId,
+    pub size: u64,
+    pub kind: String,
+}
+
 impl NewFile {
     /// In bytes.
     pub fn size(&self) -> u64 {
@@ -128,8 +138,15 @@ struct Waiting {
     message: String,
 }
 
-fn disk(e: impl std::fmt::Display) -> Error {
+pub(crate) fn disk(e: impl std::fmt::Display) -> Error {
     Error::internal(format!("a file on this device: {e}"))
+}
+/// A path inside the current workspace, never a user-supplied absolute path or traversal.
+pub(crate) fn private_file(folder: &std::path::Path, id: &str, name: &str) -> Result<std::path::PathBuf> {
+    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._".contains(&b)) {
+        return Err(Error::new("file.invalid", "The local file id is invalid."));
+    }
+    Ok(folder.join(format!("{id}-{name}")))
 }
 
 fn lost(detail: Option<String>) -> Error {
@@ -226,6 +243,136 @@ impl Workspace {
         Ok(())
     }
 
+    /// Removes downloaded cached bytes only. Local uploads are never evicted by this operation.
+    pub fn clear_download_cache(&self) -> Result<()> {
+        self.0.with_db(|db| {
+            let c = db.device.conn();
+            let tx = c.unchecked_transaction().map_err(Error::internal)?;
+            let names = tx
+                .prepare("SELECT name FROM _client_kept")
+                .map_err(Error::internal)?
+                .query_map([], |r| r.get::<_, String>(0))
+                .map_err(Error::internal)?
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .map_err(Error::internal)?;
+            tx.execute("DELETE FROM _client_kept", []).map_err(Error::internal)?;
+            tx.commit().map_err(Error::internal)?;
+            for name in names {
+                let _ = fs::remove_file(self.0.file(&name));
+            }
+            Ok(())
+        })
+    }
+    /// Number of bytes in downloaded cache. Unsent uploads are deliberately excluded.
+    pub fn download_cache_bytes(&self) -> Result<u64> {
+        self.0.with_db(|db| {
+            db.device
+                .conn()
+                .query_row("SELECT coalesce(sum(size), 0) FROM _client_kept", [], |r| r.get::<_, i64>(0))
+                .map(|n| n.max(0) as u64)
+                .map_err(Error::internal)
+        })
+    }
+    /// File ids currently attached to a checked row, and their cached download sizes.
+    pub fn cached_files(&self, at: &RowAt) -> Result<Vec<CachedFile>> {
+        self.0.with_db(|db| {
+            let c = db.device.conn();
+            let table = self.0.shared.tables.get(&at.table)?;
+            let files = table.file_columns();
+            if files.is_empty() {
+                return Ok(vec![]);
+            }
+            let columns = files.iter().map(|name| format!("r.{name}")).collect::<Vec<_>>().join(", ");
+            let keys = table.key(&at.key)?;
+            let mut q = c.prepare_cached(&format!("SELECT {columns} FROM {} r WHERE {}", table.name, table.ids_sql("r."))).map_err(Error::internal)?;
+            let ids = q
+                .query_row(rusqlite::params_from_iter(keys.iter().map(to_sql)), |r| {
+                    (0..files.len()).map(|n| r.get::<_, Option<String>>(n)).collect::<rusqlite::Result<Vec<_>>>()
+                })
+                .optional()
+                .map_err(Error::internal)?
+                .unwrap_or_default()
+                .into_iter()
+                .flatten();
+            let mut files = Vec::new();
+            for id in ids {
+                let file = id.parse().map_err(Error::internal)?;
+                let kept = c.query_row("SELECT size, kind FROM _client_kept WHERE file = ?1", [&id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))).optional().map_err(Error::internal)?;
+                if let Some((size, kind)) = kept {
+                    files.push(CachedFile { id: file, size: size.max(0) as u64, kind });
+                }
+            }
+            Ok(files)
+        })
+    }
+
+    pub async fn asset_bytes(&self, url: &str, max: usize) -> Result<(Vec<u8>, String)> {
+        self.0.shared.http.asset_bytes(url, max).await
+    }
+
+    /// Opens an application-owned encrypted file. The path is confined to this workspace.
+    pub fn read_private(&self, id: &str) -> Result<Option<OpenFile>> {
+        let path = private_file(&self.0.folder.join("files"), id, "private")?;
+        if !path.is_file() {
+            return Ok(None);
+        }
+        OpenFile::open(&self.0.database_key, id, &path, "application/octet-stream").map(Some)
+    }
+    /// Runs `write` and applies an optional encrypted payload in one SQLCipher transaction.
+    /// `None` deletes the application-owned payload. A failed write restores the previous bytes.
+    pub fn private_transaction<T>(&self, id: &str, content: Option<&[u8]>, write: impl FnOnce(&Tx) -> Result<T>) -> Result<T> {
+        let root = self.0.folder.join("files");
+        fs::create_dir_all(&root).map_err(disk)?;
+        let path = private_file(&root, id, "private")?;
+        let part = private_file(&root, &format!("{}.{}", id, FileId::new()), "private")?;
+        let backup = private_file(&root, &format!("{}.{}", id, FileId::new()), "backup")?;
+        if let Some(content) = content {
+            let mut sealed = Sealer::new(&self.0.database_key, id, &part)?;
+            sealed.write(content)?;
+            sealed.finish()?;
+            let mut checked = OpenFile::open(&self.0.database_key, id, &part, "application/octet-stream")?;
+            let mut decoded = Vec::new();
+            checked.read_to_end(&mut decoded).map_err(|_| Error::new("file.lost", "The encrypted file did not round-trip."))?;
+            if decoded != content {
+                let _ = fs::remove_file(part);
+                return Err(Error::internal("The encrypted file did not round-trip."));
+            }
+        }
+        let result = self.0.edit(|tx| {
+            let value = write(tx)?;
+            if content.is_some() {
+                tx.set_note(&format!("private.{id}"), Some("1"))?;
+            } else {
+                tx.set_note(&format!("private.{id}"), None)?;
+            }
+            let had_old = path.exists();
+            if had_old { fs::rename(&path, &backup).map_err(disk)?; }
+            let apply = (|| {
+                if content.is_some() { fs::rename(&part, &path).map_err(disk)?; }
+                save_folder(&root).map_err(disk)
+            })();
+            if let Err(error) = apply {
+                if had_old { let _ = fs::rename(&backup, &path); }
+                return Err(error);
+            }
+            Ok(value)
+        });
+        if result.is_err() { let _ = fs::rename(&backup, &path); }
+        let _ = fs::remove_file(&part);
+        let _ = fs::remove_file(&backup);
+        result
+    }
+
+    /// Removes one application-owned encrypted file and synchronizes the directory entry.
+    pub fn delete_private(&self, id: &str) -> Result<()> {
+        let path = private_file(&self.0.folder.join("files"), id, "private")?;
+        match fs::remove_file(path) {
+            Ok(()) => save_folder(&self.0.folder.join("files")).map_err(disk),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(disk(e)),
+        }
+    }
+
     /// Opens a file of a row. What is not on the device is fetched first, and kept until there is no more room
     /// for it ([`Settings::keep_files`](crate::Settings::keep_files)). A file that still waits to be sent opens
     /// too, always as the original. So does a smaller version without a network, if the original is here.
@@ -265,6 +412,21 @@ impl Workspace {
 impl Inner {
     fn file(&self, name: &str) -> PathBuf {
         self.folder.join("files").join(name)
+    }
+    /// Lists application-owned notes by their unprefixed name.
+    pub fn notes(&self, prefix: &str) -> Result<Vec<(String, String)>> {
+        self.with_db(|db| {
+            let c = db.device.conn();
+            let prefix = format!("app.{prefix}");
+            let mut q = c.prepare("SELECT name, value FROM _client_note WHERE name >= ?1 AND name < ?2 ORDER BY name").map_err(Error::internal)?;
+            let end = format!("{prefix}\u{10ffff}");
+            let rows = q
+                .query_map([prefix.clone(), end], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+                .map_err(Error::internal)?
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .map_err(Error::internal)?;
+            Ok(rows.into_iter().map(|(name, value)| (name.trim_start_matches("app.").to_owned(), value)).collect())
+        })
     }
     pub fn files_to_send(&self) -> Result<Vec<String>> {
         Ok(self.waiting_files()?.into_iter().map(|w| w.file).collect())
@@ -324,6 +486,8 @@ impl Inner {
     /// Removes what belongs to nothing, e.g. half of a download. Only at the start: later, it may be a file that
     /// is just being written.
     pub fn sweep_files(&self) -> Result<()> {
+        // Before `with_db`: both take the same lock.
+        let private: HashSet<String> = self.notes("private.")?.into_iter().map(|(name, _)| format!("{}-private", name.trim_start_matches("private."))).collect();
         let known: HashSet<String> = self.with_db(|db| {
             let mut q = db.device.conn().prepare("SELECT file FROM _client_upload UNION SELECT name FROM _client_kept").map_err(Error::internal)?;
             let all = q.query_map([], |r| r.get(0)).map_err(Error::internal)?;
@@ -331,7 +495,8 @@ impl Inner {
         })?;
         for entry in fs::read_dir(self.folder.join("files")).map_err(disk)? {
             let entry = entry.map_err(disk)?;
-            if !entry.file_name().to_str().is_some_and(|n| known.contains(n)) {
+            let name = entry.file_name();
+            if !name.to_str().is_some_and(|n| known.contains(n) || private.contains(n) || n.ends_with("-backup")) {
                 fs::remove_file(entry.path()).map_err(disk)?;
             }
         }
@@ -643,6 +808,32 @@ mod tests {
     use super::*;
     use crate::{Client, MemorySecrets, Settings, homes::Home, workspace::Inner};
     use twodb_contract::Id;
+
+    #[tokio::test]
+    async fn private_payloads_are_encrypted_and_roll_back_with_the_database() {
+        let folder = tempfile::tempdir().unwrap();
+        let c = Client::open(Settings::new(folder.path(), Arc::new(MemorySecrets::default()), "twodb://signed-in")).await.unwrap();
+        let me = Inner::open(c.shared(), Home::new("http://localhost:1", Id::new(), Id::new(), 0)).unwrap();
+        let w = Workspace(me.clone());
+        w.private_transaction("draft-1", Some(b"private text that must not be plaintext"), |tx| tx.set_note("test.draft", Some("bound"))).unwrap();
+        let mut file = w.read_private("draft-1").unwrap().unwrap();
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes, b"private text that must not be plaintext");
+        assert_eq!(w.read(|r| r.note("test.draft")).unwrap().as_deref(), Some("bound"));
+        assert_eq!(w.read(|r| r.note("private.draft-1")).unwrap().as_deref(), Some("1"));
+        let raw = std::fs::read(me.folder.join("files/draft-1-private")).unwrap();
+        assert!(!String::from_utf8_lossy(&raw).contains("private text"));
+        assert!(w.private_transaction("draft-1", Some(b"must not replace"), |_tx| Err::<(), _>(Error::new("test.refused", "rollback"))).is_err());
+        let mut old = w.read_private("draft-1").unwrap().unwrap();
+        let mut bytes = Vec::new();
+        old.read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes, b"private text that must not be plaintext");
+        w.private_transaction("draft-1", None, |tx| tx.set_note("test.draft", None)).unwrap();
+        assert!(w.read_private("draft-1").unwrap().is_none());
+        assert!(w.read_private("../outside").is_err());
+        c.close();
+    }
 
     /// The network may change between a failure and the moment it is noted. Nobody would try again for long.
     #[tokio::test]

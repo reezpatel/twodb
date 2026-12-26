@@ -194,6 +194,19 @@ impl Http {
         if status.is_success() { serde_json::from_slice(&body).map_err(failed) } else { Err(serde_json::from_slice::<Error>(&body).unwrap_or_else(|_| failed(status))) }
     }
 
+    pub async fn asset_bytes(&self, url: &str, max: usize) -> Result<(Vec<u8>, String)> {
+        let mut response = self.get(url).await?;
+        let kind = response.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("application/octet-stream").to_owned();
+        let mut bytes = Vec::new();
+        while let Some(part) = next_bytes(&mut response).await? {
+            if bytes.len() + part.len() > max {
+                return Err(Error::new("keeper.asset_too_large", "This image is larger than the app's cache limit."));
+            }
+            bytes.extend_from_slice(&part);
+        }
+        Ok((bytes, kind))
+    }
+
     pub async fn get(&self, url: &str) -> Result<Response> {
         let r = self.client.get(safe(url)?).send().await.map_err(unreachable)?;
         if r.status().is_success() { Ok(r) } else { Err(failed(format!("the file storage says {}", r.status()))) }
