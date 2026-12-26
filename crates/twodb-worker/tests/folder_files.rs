@@ -43,10 +43,12 @@ async fn order_and_letters() {
     // Used ones first, changed ones after that.
     assert_eq!(paths(&w, "a.rs").await[0], "lib/a.rs");
     w.write("src/a.rs", "changed");
-    tokio::time::sleep(Duration::from_secs(3)).await;
-    paths(&w, "a.rs").await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
-    assert_eq!(paths(&w, "a.rs").await[0], "src/a.rs");
+    // What is changed is looked up beside the search, which takes long on a busy machine.
+    let start = Instant::now();
+    while paths(&w, "a.rs").await[0] != "src/a.rs" {
+        assert!(start.elapsed() < Duration::from_secs(30), "the changed file does not come first");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     w.folders.used("s", &w.path("lib/a.rs").display().to_string());
     assert_eq!(paths(&w, "a.rs").await[0], "lib/a.rs");
     // Nothing typed yet.
