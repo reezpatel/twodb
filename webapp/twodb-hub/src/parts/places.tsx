@@ -1,4 +1,4 @@
-import { Bot, Boxes, Building2, CalendarDays, ChartColumn, Contact, FileText, Globe2, House, KeyRound, Mail, MessageSquare, MessagesSquare, PackageOpen, Plug, Repeat, Route as RouteIcon, ScrollText, Server, Settings, SquareKanban, Users, Workflow } from "lucide-react";
+import { Bookmark, Bot, Boxes, Building2, CalendarDays, ChartColumn, Contact, FileText, Folder, Globe2, House, KeyRound, Mail, MessageSquare, MessagesSquare, PackageOpen, Plug, Repeat, Route as RouteIcon, ScrollText, Server, Settings, SquareKanban, Users, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -71,6 +71,26 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
     pages: [{ path: "", site: "/layers", label: "Boards", about: "Look at diagrams, comment on them and undo changes", icon: <Workflow /> }],
   },
   {
+    id: "keeper",
+    label: "Keeper",
+    about: "Private bookmarks and shared pin boards",
+    icon: <Bookmark />,
+    pages: [
+      { path: "", site: "/keeper", label: "Boards", about: "Curated links and notes", icon: <Bookmark /> },
+      { path: "", site: "/keeper/bookmarks", label: "Bookmarks", about: "Your private library and Chrome sync", icon: <Bookmark /> },
+    ],
+  },
+  {
+    id: "keeper",
+    label: "Keeper",
+    about: "Private bookmarks and shared pin boards",
+    icon: <Bookmark />,
+    pages: [
+      { path: "", site: "/keeper", label: "Boards", about: "Curated links and notes", icon: <Bookmark /> },
+      { path: "", site: "/keeper/bookmarks", label: "Bookmarks", about: "Your private library and Chrome sync", icon: <Bookmark /> },
+    ],
+  },
+  {
     id: "publish",
     label: "Publish",
     about: "Static websites on your own domain",
@@ -93,6 +113,13 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
     about: "What you have and where it is",
     icon: <PackageOpen />,
     pages: [{ path: "", site: "/unpack", label: "Inventory", about: "Items, locations and quantities", icon: <PackageOpen /> }],
+  },
+  {
+    id: "twodrive",
+    label: "TwoDrive",
+    about: "Files, shared drives and server folders",
+    icon: <Folder />,
+    pages: [{ path: "", site: "/twodrive", label: "Files", about: "My Files, shared drives, mounts and public links", icon: <Folder /> }],
   },
   {
     id: "tworouter",
