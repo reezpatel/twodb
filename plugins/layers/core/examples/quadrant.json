@@ -1,0 +1,15 @@
+{
+  "x": { "low": "Low effort", "high": "High effort" },
+  "y": { "low": "Low impact", "high": "High impact" },
+  "fields": { "top_left": "Do first", "top_right": "Major projects", "bottom_left": "Quick wins", "bottom_right": "Avoid", "important": "top_left" },
+  "items": [
+    { "key": "skill", "name": "Schematic skill v4", "x": 0.13, "y": 0.82, "important": true },
+    { "key": "changelog", "name": "Update changelog", "x": 0.26, "y": 0.65 },
+    { "key": "design", "name": "Design v4 refresh", "x": 0.66, "y": 0.82 },
+    { "key": "publication", "name": "New publication", "x": 0.84, "y": 0.7 },
+    { "key": "footer", "name": "Fix footer link", "x": 0.18, "y": 0.3 },
+    { "key": "og", "name": "Update OG tags", "x": 0.32, "y": 0.12 },
+    { "key": "pipeline", "name": "Rewrite build pipeline", "x": 0.68, "y": 0.12 },
+    { "key": "nuxt", "name": "Port to Nuxt", "x": 0.87, "y": 0.3 }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "groups": [{ "key": "content", "name": "Content" }],
+  "nodes": [
+    { "key": "reader", "name": "Reader", "detail": "Browser", "tag": "ext", "kind": "external" },
+    { "key": "cloudflare", "name": "Cloudflare", "detail": "Pages · cache", "tag": "edge" },
+    { "key": "astro", "name": "Astro Origin", "detail": "SSR + MDX", "tag": "orig", "important": true },
+    { "key": "mdx", "name": "MDX Bundle", "detail": "src/content/*", "tag": "fs", "kind": "store", "group": "content" },
+    { "key": "cms", "name": "Content CMS", "detail": "Postgres", "tag": "db", "kind": "store", "group": "content" }
+  ],
+  "arrows": [
+    { "from": "reader", "to": "cloudflare", "label": "HTTPS", "kind": "call" },
+    { "from": "cloudflare", "to": "astro", "label": "SSR", "important": true },
+    { "from": "astro", "to": "mdx", "label": "read MDX" },
+    { "from": "astro", "to": "cms", "label": "query" }
+  ]
+}

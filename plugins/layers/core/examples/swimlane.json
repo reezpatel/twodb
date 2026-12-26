@@ -1,0 +1,25 @@
+{
+  "lanes": [
+    { "key": "author", "name": "Author" },
+    { "key": "reviewer", "name": "Reviewer" },
+    { "key": "editor", "name": "Editor" },
+    { "key": "ci", "name": "CI / CD" }
+  ],
+  "steps": [
+    { "key": "draft", "lane": "author", "name": "Draft MDX", "detail": "src/content/…" },
+    { "key": "pr", "lane": "author", "name": "Open PR", "detail": "gh pr create" },
+    { "key": "review", "lane": "reviewer", "name": "Review content", "detail": "comments" },
+    { "key": "polish", "lane": "editor", "name": "Polish copy", "detail": "style guide" },
+    { "key": "approve", "lane": "editor", "name": "Approve", "detail": "merge" },
+    { "key": "build", "lane": "ci", "name": "Build", "detail": "astro build" },
+    { "key": "deploy", "lane": "ci", "name": "Deploy", "detail": "Cloudflare Pages" }
+  ],
+  "arrows": [
+    { "from": "draft", "to": "pr" },
+    { "from": "pr", "to": "review", "label": "handoff" },
+    { "from": "review", "to": "polish", "label": "revise", "kind": "weak" },
+    { "from": "polish", "to": "approve" },
+    { "from": "approve", "to": "build", "label": "deploy trigger", "important": true },
+    { "from": "build", "to": "deploy" }
+  ]
+}

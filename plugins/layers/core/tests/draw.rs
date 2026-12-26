@@ -1,0 +1,333 @@
+use layers_core::{
+    Drawing, Paint, THEMES, TYPES, Type, Wrong, draw,
+    findings::look,
+    png::png,
+    scene::{Rect, Scene, Shape, What},
+    theme::{ROLES, Role},
+};
+use serde_json::{Value, json};
+use std::{env, fs, path::Path};
+
+fn good(kind: &str, data: Value) -> Drawing {
+    draw(kind, &data).unwrap_or_else(|e| panic!("{kind}: {e:?}\n{data}"))
+}
+fn wrong(kind: &str, data: Value) -> Wrong {
+    draw(kind, &data).err().unwrap_or_else(|| panic!("{kind} took {data}"))
+}
+fn codes(d: &Drawing) -> Vec<&str> {
+    d.findings().iter().map(|f| f.code).collect()
+}
+fn example(kind: &str) -> Value {
+    serde_json::from_str(Type::find(kind).unwrap().example).unwrap()
+}
+fn svg(d: &Drawing) -> String {
+    d.svg("Title", "About", "x", Paint::Roles)
+}
+fn boxes(s: &Scene) -> Vec<(String, Rect)> {
+    s.items.iter().filter(|i| i.what == What::Box).map(|i| (i.part.clone(), i.shape.bounds())).collect()
+}
+
+/// The same numbers every time, without another crate.
+struct Dice(u64);
+impl Dice {
+    fn next(&mut self, below: usize) -> usize {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((self.0 >> 33) as usize) % below
+    }
+    fn text(&mut self) -> String {
+        const WORDS: [&str; 14] = ["API", "Payment", "database", "a", "Überweisung", "支付服务", "भुगतान", "🚀", "<b>x</b>", "\"'&", "supercalifragilisticexpialidocious", "\u{0}\u{7}", "to", "9.5"];
+        (0..self.next(6)).map(|_| WORDS[self.next(WORDS.len())]).collect::<Vec<_>>().join(" ")
+    }
+    fn short(&mut self) -> String {
+        self.text().chars().take(40).collect()
+    }
+}
+
+#[test]
+fn examples_look_good_and_stay_the_same() {
+    let update = env::var("UPDATE").is_ok();
+    for t in TYPES {
+        let d = good(t.id, example(t.id));
+        assert_eq!(d.findings(), [], "{}", t.id);
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/drawings/{}.svg", t.id));
+        let now = d.svg(t.name, "", t.id, Paint::Theme(&THEMES[0]));
+        if update {
+            fs::write(&file, &now).unwrap();
+        }
+        assert!(fs::read_to_string(&file).unwrap_or_default() == now, "{} looks different. If that is right: UPDATE=1 cargo test -p layers-core", t.id);
+    }
+}
+
+#[test]
+fn the_guide_describes_every_field() {
+    for t in TYPES {
+        let text = (t.schema)().to_string();
+        assert!(!t.rules.is_empty() && !t.about.is_empty() && text.contains("properties"), "{}", t.id);
+        assert!(!text.contains("int64"), "{}: only plain numbers", t.id);
+    }
+}
+
+#[test]
+fn errors_say_where_and_what() {
+    let e = wrong("nothing", json!({}));
+    assert_eq!(e.at, "type");
+    let e = wrong("architecture", json!({ "nodes": [{ "key": "a", "name": "A" }], "arrows": [{ "from": "a", "to": "b" }] }));
+    assert_eq!((&*e.at, &*e.why), ("arrows[0].to", "There is nothing with the key \"b\". The keys are: a."));
+    let e = wrong("architecture", json!({ "nodes": [{ "key": "a", "name": "A", "color": "red" }] }));
+    assert!(e.at.starts_with("nodes[0]") && e.why.contains("color"), "{e:?}");
+    for (kind, at, data) in [
+        ("architecture", "nodes", json!({ "nodes": [] })),
+        ("architecture", "nodes[1].key", json!({ "nodes": [{ "key": "a", "name": "" }, { "key": "a", "name": "" }] })),
+        ("architecture", "groups[0].group", json!({ "nodes": [{ "key": "a", "name": "" }], "groups": [{ "key": "g", "name": "", "group": "h" }, { "key": "h", "name": "", "group": "g" }] })),
+        ("architecture", "arrows[0]", json!({ "nodes": [{ "key": "a", "name": "", "group": "g" }], "groups": [{ "key": "g", "name": "" }], "arrows": [{ "from": "g", "to": "a" }] })),
+        ("architecture", "arrows[1]", json!({ "nodes": [{ "key": "a", "name": "" }, { "key": "b", "name": "" }], "arrows": [{ "from": "a", "to": "b" }, { "from": "a", "to": "b" }] })),
+        ("swimlane", "steps[0].lane", json!({ "lanes": [{ "key": "l", "name": "" }], "steps": [{ "key": "s", "lane": "x", "name": "" }] })),
+        ("sequence", "steps[0].message.to", json!({ "actors": [{ "key": "a", "name": "" }], "steps": [{ "message": { "key": "m", "from": "a", "to": "b", "text": "" } }] })),
+        ("sequence", "steps[0].frame.parts", json!({ "actors": [{ "key": "a", "name": "" }], "steps": [{ "frame": { "key": "f", "kind": "alt", "parts": [] } }] })),
+        ("quadrant", "items[0].x", json!({ "x": { "low": "", "high": "" }, "y": { "low": "", "high": "" }, "items": [{ "key": "a", "name": "", "x": 1.1, "y": 0 }] })),
+        ("bar", "bars[0].value", json!({ "bars": [{ "key": "a", "name": "", "value": 1e300 }] })),
+        ("exploded", "parts[0].width", json!({ "parts": [{ "key": "a", "name": "", "width": 0 }] })),
+        ("exploded", "parts[0].top[0]", json!({ "parts": [{ "key": "a", "name": "", "top": [{ "width": 500, "depth": 5 }] }] })),
+    ] {
+        assert_eq!(wrong(kind, data).at, at, "{kind}");
+    }
+}
+
+#[test]
+fn each_finding_has_a_reason() {
+    let node = |k: &str| json!({ "key": k, "name": k });
+    let has = |kind: &str, code: &str, data: Value| {
+        let d = good(kind, data);
+        assert!(codes(&d).contains(&code), "{kind} without {code}: {:?}", d.findings());
+    };
+    let axes = |items: Value| json!({ "x": { "low": "", "high": "" }, "y": { "low": "", "high": "" }, "items": items });
+    has("architecture", "empty_group", json!({ "nodes": [node("a")], "groups": [{ "key": "g", "name": "G" }] }));
+    has("architecture", "too_much", json!({ "nodes": (0..16).map(|i| node(&format!("n{i}"))).collect::<Vec<_>>() }));
+    has("architecture", "too_many_important", json!({ "nodes": (0..3).map(|i| json!({ "key": format!("n{i}"), "name": "", "important": true })).collect::<Vec<_>>() }));
+    has("architecture", "text_cut", json!({ "nodes": [{ "key": "a", "name": "word ".repeat(40) }] }));
+    has("architecture", "letters", json!({ "nodes": [{ "key": "a", "name": "支付" }] }));
+    has("architecture", "simple_layout", json!({ "nodes": (0..301).map(|i| node(&format!("n{i}"))).collect::<Vec<_>>() }));
+    has("swimlane", "empty_lane", json!({ "lanes": [{ "key": "l", "name": "" }, { "key": "m", "name": "M" }], "steps": [{ "key": "s", "lane": "l", "name": "" }] }));
+    has("sequence", "silent_actor", json!({ "actors": [node("a"), node("b")], "steps": [{ "message": { "key": "m", "from": "a", "to": "a", "text": "" } }] }));
+    has("quadrant", "on_the_line", axes(json!([{ "key": "a", "name": "A", "x": 0.5, "y": 0.1 }])));
+    has("quadrant", "same_place", axes(json!([{ "key": "a", "name": "A", "x": 0.2, "y": 0.1 }, { "key": "b", "name": "B", "x": 0.2, "y": 0.1 }])));
+    has("quadrant", "name_covers", axes((0..30).map(|i| json!({ "key": format!("{i}"), "name": "A rather long name", "x": 0.2 + f64::from(i % 6) * 0.02, "y": 0.2 + f64::from(i / 6) * 0.03 })).collect()));
+    has("exploded", "parts_meet", json!({ "parts": [{ "key": "a", "name": "A" }, { "key": "b", "name": "B", "beside": true }] }));
+
+    // Those about the drawing itself, on one that is made to be bad.
+    use layers_core::{scene::{Depth, Head, Wire, p, stroke}, theme::Color};
+    let mut s = Scene::default();
+    let block = |x: f64, w: f64, h: f64| Shape::Rect { at: Rect::new(x, 0.0, w, h), round: 0.0, fill: Some(Color(Role::Ink, 1.0)), stroke: None };
+    let line = |points: Vec<_>| Shape::Wire(Wire { points, stroke: stroke(Role::Ink.full(), 1.0).unwrap(), head: Head::Full, hops: vec![], from: "a".into(), to: "c".into() });
+    s.add_as("a", Depth::Box, What::Box, block(0.0, 50.0, 50.0));
+    s.add_as("b", Depth::Box, What::Box, block(40.0, 50.0, 50.0));
+    s.add_as("c", Depth::Box, What::Box, block(200.0, 50.0, 50.0));
+    s.add("w", Depth::Wire, line(vec![p(50.0, 25.0), p(200.0, 25.0)]));
+    s.add("v", Depth::Wire, line(vec![p(50.0, 25.0), p(200.0, 25.0)]));
+    s.add_as("w", Depth::Label, What::Label, block(60.0, 80.0, 40.0));
+    s.add_as("v", Depth::Label, What::Label, block(120.0, 20.0, 40.0));
+    look(&mut s);
+    let found: Vec<&str> = s.findings.iter().map(|f| f.code).collect();
+    for code in ["boxes_meet", "label_on_box", "labels_meet", "label_on_arrow", "arrow_through_box", "arrows_meet"] {
+        assert!(found.contains(&code), "{code} is missing in {found:?}");
+    }
+}
+
+/// Everything an agent could send that is allowed.
+fn random(kind: &str, d: &mut Dice) -> Value {
+    let key = |i: usize| format!("k{i}");
+    let weights = ["normal", "call", "weak"];
+    let arrows = |d: &mut Dice, n: usize, count: usize, texts: bool| {
+        let all = (0..count).filter_map(|i| {
+            let (a, b) = (d.next(n), d.next(n));
+            let label = if texts { d.text().chars().take(60).collect() } else { ["", "HTTP", "query"][d.next(3)].to_string() };
+            (a != b).then(|| json!({ "key": format!("a{i}"), "from": key(a), "to": key(b), "label": label, "kind": weights[d.next(3)], "important": d.next(9) == 0 }))
+        });
+        all.collect::<Vec<_>>()
+    };
+    match kind {
+        "architecture" => {
+            let (n, g) = (1 + d.next(14), d.next(4));
+            let group = |d: &mut Dice, below: usize| if below > 0 && d.next(3) > 0 { json!(format!("g{}", d.next(below))) } else { Value::Null };
+            let groups: Vec<_> = (0..g).map(|i| json!({ "key": format!("g{i}"), "name": d.short(), "group": group(d, i) })).collect();
+            let nodes: Vec<_> = (0..n).map(|i| json!({ "key": key(i), "name": d.text(), "detail": d.text(), "tag": (["", "API", "DB"][d.next(3)]), "kind": (["service", "store", "external", "optional"][d.next(4)]), "group": group(d, g) })).collect();
+            let count = d.next(n + 4);
+            json!({ "direction": (["right", "down"][d.next(2)]), "nodes": nodes, "groups": groups, "arrows": arrows(d, n, count, true) })
+        }
+        "swimlane" => {
+            let (n, l) = (1 + d.next(14), 1 + d.next(5));
+            let steps: Vec<_> = (0..n).map(|i| json!({ "key": key(i), "lane": format!("l{}", d.next(l)), "name": d.text(), "detail": d.text() })).collect();
+            let count = d.next(n + 3);
+            json!({ "lanes": (0..l).map(|i| json!({ "key": format!("l{i}"), "name": d.short() })).collect::<Vec<_>>(), "steps": steps, "arrows": arrows(d, n, count, true) })
+        }
+        "sequence" => {
+            let n = 1 + d.next(6);
+            let mut id = 0;
+            fn steps(d: &mut Dice, n: usize, id: &mut usize, deep: usize) -> Vec<Value> {
+                (0..1 + d.next(5)).map(|_| {
+                    *id += 1;
+                    let me = *id;
+                    if deep < 3 && d.next(4) == 0 {
+                        let kind = d.next(3);
+                        let parts: Vec<_> = (0..if kind == 0 { 2 + d.next(3) } else { 1 }).map(|_| json!({ "when": d.short(), "steps": steps(d, n, id, deep + 1) })).collect();
+                        json!({ "frame": { "key": format!("f{me}"), "kind": (["alt", "opt", "loop"][kind]), "parts": parts } })
+                    } else {
+                        json!({ "message": { "key": format!("m{me}"), "from": format!("k{}", d.next(n)), "to": format!("k{}", d.next(n)), "text": d.short(), "kind": (["call", "return", "async"][d.next(3)]) } })
+                    }
+                }).collect()
+            }
+            let steps = steps(d, n, &mut id, 0);
+            json!({ "actors": (0..n).map(|i| json!({ "key": key(i), "name": d.short(), "detail": d.short() })).collect::<Vec<_>>(), "steps": steps })
+        }
+        "quadrant" => {
+            let items: Vec<_> = (0..1 + d.next(20)).map(|i| json!({ "key": key(i), "name": d.short(), "x": d.next(101) as f64 / 100.0, "y": d.next(101) as f64 / 100.0 })).collect();
+            json!({ "x": { "low": d.text().chars().take(40).collect::<String>(), "high": "" }, "y": { "low": "", "high": "Y" }, "fields": { "top_left": "Do", "important": "bottom_right" }, "items": items })
+        }
+        "bar" => {
+            let size = 10_f64.powi(d.next(12) as i32 - 5);
+            let bars: Vec<_> = (0..1 + d.next(20)).map(|i| json!({ "key": key(i), "name": d.short(), "value": (d.next(2001) as f64 - 700.0) * size })).collect();
+            json!({ "unit": d.text().chars().take(60).collect::<String>(), "direction": (["up", "across"][d.next(2)]), "bars": bars })
+        }
+        "exploded" => {
+            let parts: Vec<_> = (0..1 + d.next(6)).map(|i| {
+                let (w, h) = (20 + d.next(300), 20 + d.next(300));
+                json!({ "key": key(i), "name": d.text().chars().take(60).collect::<String>(), "detail": d.text().chars().take(100).collect::<String>(), "width": w, "depth": h, "height": 2 + d.next(60), "round": d.next(200), "beside": i > 0 && d.next(3) == 0, "x": d.next(100) as f64 - 50.0, "top": [{ "width": w / 2, "depth": h / 2, "round": d.next(9) }] })
+            }).collect();
+            json!({ "parts": parts })
+        }
+        other => panic!("{other} has no random data"),
+    }
+}
+
+#[test]
+fn random_data_never_break_anything() {
+    for t in TYPES {
+        let mut d = Dice(7);
+        for i in 0..150 {
+            let data = random(t.id, &mut d);
+            let one = good(t.id, data.clone());
+            let text = svg(&one);
+            assert_eq!(text, svg(&good(t.id, data.clone())), "{} {i} is not the same twice", t.id);
+            assert!(!text.contains("NaN") && !text.contains("inf\"") && !text.contains("<b>") && !text.contains('\u{0}'), "{} {i}: {data}", t.id);
+            for x in &one.scene.items {
+                assert!(one.view.holds(&x.shape.bounds()), "{} {i}: {x:?} is outside of {:?}", t.id, one.view);
+            }
+            if i % 15 == 0 {
+                let real = one.svg("T", "", "x", Paint::Theme(&THEMES[1]));
+                assert!(png(&real, 1.0, 2000).is_some(), "{} {i} has no picture", t.id);
+            }
+        }
+    }
+}
+
+/// What makes a drawing wrong rather than only not nice.
+#[test]
+fn boxes_and_arrows_never_get_in_each_others_way() {
+    let bad = ["boxes_meet", "arrow_through_box", "arrows_meet"];
+    for kind in ["architecture", "swimlane"] {
+        let mut d = Dice(3);
+        let mut worse = 0;
+        for i in 0..300 {
+            let data = random(kind, &mut d);
+            let one = good(kind, data.clone());
+            let found: Vec<_> = one.findings().iter().filter(|f| bad.contains(&f.code)).collect();
+            if !found.is_empty() {
+                worse += 1;
+                println!("{kind} {i}: {found:?}");
+            }
+            for x in &one.scene.items {
+                if let Shape::Wire(w) = &x.shape {
+                    assert!(w.points.windows(2).all(|p| (p[0].x - p[1].x).abs() < 0.01 || (p[0].y - p[1].y).abs() < 0.01), "{kind} {i} has an arrow that is not straight: {:?}", w.points);
+                }
+            }
+        }
+        println!("{kind}: {worse} of 300");
+        assert_eq!(worse, 0, "{kind}");
+    }
+}
+
+#[test]
+fn arrows_begin_and_end_at_their_boxes() {
+    for kind in ["architecture", "swimlane"] {
+        let mut d = Dice(11);
+        for i in 0..150 {
+            let one = good(kind, random(kind, &mut d));
+            let all = boxes(&one.scene);
+            for x in &one.scene.items {
+                let Shape::Wire(w) = &x.shape else { continue };
+                for (at, end) in [(w.points[0], &w.from), (w.points[w.points.len() - 1], &w.to)] {
+                    let b = all.iter().find(|b| b.0 == *end).unwrap().1;
+                    let edge = [(at.x - b.x).abs(), (at.x - b.right()).abs(), (at.y - b.y).abs(), (at.y - b.bottom()).abs()].into_iter().fold(f64::MAX, f64::min);
+                    assert!(b.grow(0.6).holds(&Rect::new(at.x, at.y, 0.0, 0.0)) && edge < 0.6, "{kind} {i}: {} is not at {end} {b:?} {at:?}", x.part);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn harmful_text_stays_text() {
+    let evil = "</text><script>alert(1)</script>\" onload=\"x";
+    let d = good("architecture", json!({ "nodes": [{ "key": evil, "name": evil, "detail": evil }], "groups": [] }));
+    let text = d.svg(evil, evil, evil, Paint::Theme(&THEMES[0]));
+    assert!(!text.contains("<script") && !text.contains("\" onload") && text.contains("&lt;script&gt;"));
+}
+
+#[test]
+fn every_theme_can_be_read() {
+    let part = |c: &str, i: usize| f64::from(u8::from_str_radix(&c[1 + 2 * i..3 + 2 * i], 16).unwrap()) / 255.0;
+    let light = |c: &str| {
+        let v: Vec<f64> = (0..3).map(|i| part(c, i)).map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }).collect();
+        0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+    };
+    for t in &THEMES {
+        for role in [Role::Ink, Role::Muted, Role::Soft, Role::Accent, Role::Link] {
+            let (a, b) = (light(t.color(role)), light(t.color(Role::Paper)));
+            let ratio = (a.max(b) + 0.05) / (a.min(b) + 0.05);
+            assert!(ratio >= 4.5, "{} on paper in {}: {ratio:.2}", role.name(), t.id);
+        }
+    }
+    assert!(ROLES.iter().enumerate().all(|(i, r)| r.0 as usize == i));
+}
+
+/// One box more should not throw everything around. It cannot be avoided completely: on 26 December 2026 it was 81% for these graphs,
+/// which are more tangled than real ones. Forcing the order gives 86%, but almost four times as many crossings.
+#[test]
+fn a_small_change_keeps_the_order() {
+    let mut d = Dice(5);
+    let (mut kept, mut all) = (0, 0);
+    for _ in 0..100 {
+        let mut data = random("architecture", &mut d);
+        let before = boxes(&good("architecture", data.clone()).scene);
+        data["nodes"].as_array_mut().unwrap().push(json!({ "key": "new", "name": "New" }));
+        data["arrows"].as_array_mut().unwrap().push(json!({ "key": "newer", "from": "k0", "to": "new" }));
+        let after = boxes(&good("architecture", data).scene);
+        let find = |k: &str| after.iter().find(|a| a.0 == k).unwrap().1.middle();
+        for (i, (a, x)) in before.iter().enumerate() {
+            for (b, y) in &before[i + 1..] {
+                // Whether two boxes still are on the same side of each other.
+                let (x, y, v, w) = (x.middle(), y.middle(), find(a), find(b));
+                let same = |a: f64, b: f64, c: f64, d: f64| (b - a).abs() < 30.0 || (b - a).signum() == (d - c).signum();
+                all += 1;
+                kept += usize::from(same(x.x, y.x, v.x, w.x) && same(x.y, y.y, v.y, w.y));
+            }
+        }
+    }
+    println!("{kept} of {all} pairs keep their order");
+    assert!(kept * 100 >= all * 80, "only {kept} of {all}");
+}
+
+#[test]
+fn the_largest_allowed_data_work() {
+    // 100 groups inside each other, and many arrows between few boxes.
+    let groups: Vec<_> = (0..100).map(|i| json!({ "key": format!("g{i}"), "name": "G", "group": if i > 0 { json!(format!("g{}", i - 1)) } else { Value::Null } })).collect();
+    let nodes: Vec<_> = (0..200).map(|i| json!({ "key": format!("n{i}"), "name": "N", "group": format!("g{}", i % 100) })).collect();
+    let arrows: Vec<_> = (0..200).map(|i| json!({ "key": format!("a{i}"), "from": format!("n{i}"), "to": format!("n{}", (i * 7 + 1) % 200) })).filter(|a| a["from"] != a["to"]).collect();
+    good("architecture", json!({ "nodes": nodes, "groups": groups, "arrows": arrows }));
+    let steps: Vec<_> = (0..200).map(|i| json!({ "key": format!("s{i}"), "lane": format!("l{}", i % 20), "name": "S" })).collect();
+    let arrows: Vec<_> = (0..200).map(|i| json!({ "key": format!("a{i}"), "from": format!("s{i}"), "to": format!("s{}", (i + 3) % 200) })).collect();
+    let start = std::time::Instant::now();
+    good("swimlane", json!({ "lanes": (0..20).map(|i| json!({ "key": format!("l{i}"), "name": "L" })).collect::<Vec<_>>(), "steps": steps, "arrows": arrows }));
+    println!("200 steps with 200 arrows took {:?}", start.elapsed());
+    assert!(start.elapsed().as_secs() < 10);
+}

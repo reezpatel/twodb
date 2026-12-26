@@ -1,0 +1,13 @@
+{
+  "unit": "Story points",
+  "bars": [
+    { "key": "s1", "name": "S1", "value": 72 },
+    { "key": "s2", "name": "S2", "value": 88 },
+    { "key": "s3", "name": "S3", "value": 95 },
+    { "key": "s4", "name": "S4", "value": 78 },
+    { "key": "s5", "name": "S5", "value": 110, "important": true },
+    { "key": "s6", "name": "S6", "value": 102 },
+    { "key": "s7", "name": "S7", "value": 85 },
+    { "key": "s8", "name": "S8", "value": 97 }
+  ]
+}

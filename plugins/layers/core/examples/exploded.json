@@ -1,0 +1,7 @@
+{
+  "parts": [
+    { "key": "data", "name": "Data", "detail": "postgres, object store" },
+    { "key": "logic", "name": "Logic", "detail": "api, workers, queue", "important": true },
+    { "key": "interface", "name": "Interface", "detail": "web, mobile, cli" }
+  ]
+}

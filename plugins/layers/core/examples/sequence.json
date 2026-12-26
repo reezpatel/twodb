@@ -1,0 +1,22 @@
+{
+  "actors": [
+    { "key": "client", "name": "Client", "detail": "web app" },
+    { "key": "api", "name": "API", "detail": "resource server", "important": true },
+    { "key": "auth", "name": "Auth", "detail": "token service" }
+  ],
+  "steps": [
+    { "message": { "key": "get", "from": "client", "to": "api", "text": "GET /resource + bearer" } },
+    { "frame": { "key": "valid", "kind": "alt", "parts": [
+      { "when": "token valid", "steps": [
+        { "message": { "key": "ok", "from": "api", "to": "client", "text": "200 · body", "kind": "return", "important": true } }
+      ] },
+      { "when": "else · 401", "steps": [
+        { "message": { "key": "no", "from": "api", "to": "client", "text": "401", "kind": "return" } },
+        { "message": { "key": "refresh", "from": "client", "to": "auth", "text": "POST /token · refresh" } },
+        { "message": { "key": "token", "from": "auth", "to": "client", "text": "access token", "kind": "return" } },
+        { "message": { "key": "retry", "from": "client", "to": "api", "text": "retry + new bearer" } },
+        { "message": { "key": "ok2", "from": "api", "to": "client", "text": "200 · body", "kind": "return" } }
+      ] }
+    ] } }
+  ]
+}
