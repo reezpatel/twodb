@@ -29,6 +29,8 @@ pub struct Settings {
     /// Where the editors of workers are shown, for the website of Decode. Another name than `public_url`.
     pub editor_url: Option<String>,
     pub time_zone: String,
+    /// Administrator-approved mount root names. Raw paths remain server-only.
+    pub mount_roots: Vec<twodb_mounts::RootConfig>,
     /// The address of a caller is the last one in `X-Forwarded-For`.
     pub behind_proxy: bool,
     /// Optional separate public-site TLS listener; the normal hub listener stays unchanged.
@@ -89,6 +91,10 @@ impl Settings {
         let listen = parse(&mut wrong, "TWODB_LISTEN", Some(get("TWODB_LISTEN").unwrap_or("0.0.0.0:4000".into())));
         let one_file = parse(&mut wrong, "TWODB_MAX_FILE_BYTES", get("TWODB_MAX_FILE_BYTES")).unwrap_or(2 << 30);
         let workspace = parse(&mut wrong, "TWODB_MAX_WORKSPACE_BYTES", get("TWODB_MAX_WORKSPACE_BYTES"));
+        let mount_roots = twodb_mounts::configured_roots(&get("TWODB_MOUNT_ROOTS").unwrap_or_default()).unwrap_or_else(|e| {
+            wrong.push(format!("TWODB_MOUNT_ROOTS: {e}"));
+            vec![]
+        });
         let behind_proxy = parse(&mut wrong, "TWODB_BEHIND_PROXY", get("TWODB_BEHIND_PROXY")).unwrap_or(false);
         let sites_listen = parse(&mut wrong, "TWODB_SITES_LISTEN", get("TWODB_SITES_LISTEN"));
         let sites_tls_certificate = get("TWODB_SITES_TLS_CERTIFICATE").map(PathBuf::from);
@@ -100,7 +106,8 @@ impl Settings {
         let _publish_environment = [get("TWODB_SITES_DOMAIN"), get("TWODB_DNS_OVER_HTTPS")];
         let registration = get("ALLOW_REGISTRATION").unwrap_or("false".into()).parse().map_err(|e| wrong.push(e)).unwrap_or_default();
         let apps = get("TWODB_APPS").unwrap_or(APP.into()).split(',').map(|a| a.trim().to_string()).collect();
-        let private_hosts = get("TWODB_PRIVATE_HOSTS").unwrap_or_default().split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect();
+        let private_hosts =
+            get("TWODB_PRIVATE_HOSTS").unwrap_or_default().split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect();
         let antigravity_secret = get("TWOROUTER_ANTIGRAVITY_SECRET");
         let editor_url = get("TWODB_EDITOR_URL");
         let time_zone = get("TWODB_TIME_ZONE").unwrap_or("UTC".into());
@@ -122,6 +129,7 @@ impl Settings {
                 livekit,
                 editor_url,
                 time_zone,
+                mount_roots,
                 behind_proxy,
                 sites_listen,
                 sites_tls_certificate,

@@ -40,4 +40,6 @@ pub enum Principal {
     Plugin(&'static str),
     /// The server itself.
     System,
+    /// A narrowly authorized anonymous browser request. There is deliberately no user identity.
+    Public,
 }

@@ -19,6 +19,7 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await at("/workspaces");
   const mine = "Root <b>x</b>'s workspace";
   await until("Publish in the workspace apps", `document.querySelector("main")?.innerText.includes("Publish")`);
+  await until("TwoDrive in the workspace apps", `document.querySelector("main")?.innerText.includes("TwoDrive")`);
   await until("the menu", `(() => { const m = document.querySelector("aside"); return !m.inert && m.getBoundingClientRect().width > 200 && getComputedStyle(m).opacity === "1"; })()`);
 
   // Spaces, on the first page and on that of the workspace.

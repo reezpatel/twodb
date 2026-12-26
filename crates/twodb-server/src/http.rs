@@ -72,6 +72,7 @@ pub(crate) fn router(server: Server, sign_in: Router) -> Router {
         .route("/decode/ws", get(crate::workers::ws))
         .route("/decode/editor", post(crate::editors::open).layer(middleware::map_response(not_kept)))
         .route("/x/{plugin}/{*path}", any(plugin))
+        .route("/b/{plugin}/{*path}", any(plugin_browser))
         .route("/health", get(health))
         .fallback(async || nothing());
     let editors = middleware::from_fn_with_state(server.clone(), crate::editors::at_its_address);
@@ -80,7 +81,12 @@ pub(crate) fn router(server: Server, sign_in: Router) -> Router {
     Router::new().fallback_service(all).layer(editors).layer(middleware::from_fn_with_state(server, public_host))
 }
 
-/// Hosts claimed by Publish are a different plane. Management and local hosts never enter it.
+fn nothing() -> Response {
+    refuse(StatusCode::NOT_FOUND, Error::new("address.not_found", "There is nothing at this address."))
+}
+
+/// Hosts claimed by Publish are a different plane. The management host and local/IP hosts never
+/// enter it, even when a stale claim exists.
 async fn public_host(State(s): State<Server>, request: axum::extract::Request, next: Next) -> Response {
     let Some(host) = request.headers().get(header::HOST).and_then(|h| h.to_str().ok()).and_then(canonical_host) else { return next.run(request).await };
     let reserved = s.0.public_url.split("://").nth(1).and_then(canonical_host) == Some(host.clone())
@@ -102,7 +108,7 @@ async fn public_host(State(s): State<Server>, request: axum::extract::Request, n
     head.headers.remove(header::COOKIE);
     head.headers.remove(header::AUTHORIZATION);
     let body = body.into_data_stream().map(|p| p.map_err(|e| Error::new("body.broken", e.to_string()))).boxed();
-    let public = HttpRequest { method: head.method, path: head.uri.path().into(), query: head.uri.query().unwrap_or_default().into(), headers: head.headers, body };
+    let public = HttpRequest { method: head.method, path: head.uri.path().into(), query: head.uri.query().unwrap_or_default().into(), headers: head.headers, browser_credential: None, body };
     match s.0.kernel.website_from_outside(workspace, public).await {
         Ok(reply) => {
             let mut response = Response::new(axum::body::Body::from_stream(reply.body));
@@ -121,10 +127,6 @@ fn canonical_host(value: &str) -> Option<String> {
 }
 fn public_error(status: StatusCode, message: &'static str) -> Response {
     (status, [(header::CONTENT_TYPE, "text/plain; charset=utf-8"), (header::CACHE_CONTROL, "no-store"), (header::X_CONTENT_TYPE_OPTIONS, "nosniff")], message).into_response()
-}
-
-fn nothing() -> Response {
-    refuse(StatusCode::NOT_FOUND, Error::new("address.not_found", "There is nothing at this address."))
 }
 
 async fn health(State(s): State<Server>) -> StatusCode {
@@ -304,7 +306,7 @@ async fn plugin(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAd
     // Not for the plugin.
     head.headers.remove(header::COOKIE);
     let body = body.into_data_stream().map(|p| p.map_err(|e| Error::new("body.broken", e.to_string()))).boxed();
-    let request = HttpRequest { method: head.method, path: format!("/{path}"), query: head.uri.query().unwrap_or_default().into(), headers: head.headers, body };
+    let request = HttpRequest { method: head.method, path: format!("/{path}"), query: head.uri.query().unwrap_or_default().into(), headers: head.headers, browser_credential: None, body };
     match s.0.kernel.http_from_outside(&plugin, signed_in, access.workspace(), request).await {
         Ok(reply) => {
             let ends = async move { s.access_ends(&who, None).await };
@@ -320,6 +322,92 @@ async fn plugin(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAd
                 _ => StatusCode::BAD_REQUEST,
             };
             fail(status, e)
+        }
+    }
+}
+
+
+/// Signed-in and explicitly public browser file transfers. Unlike `/api/x`, this never accepts an
+/// API key, never forwards ambient cookies to the plugin, and is limited to the TwoDB web origin.
+/// A public plugin receives no user id and must authorize its own narrowly scoped public ticket.
+async fn plugin_browser(State(s): State<Server>, ConnectInfo(peer): ConnectInfo<SocketAddr>, Path((plugin, path)): Path<(String, String)>, r: axum::extract::Request) -> Response {
+    let fail = |status: StatusCode, e: Error| refuse(status, e);
+    if let Err(wait) = s.0.address_limit.take(caller(&s, peer, r.headers()), 1) {
+        return fail(StatusCode::TOO_MANY_REQUESTS, too_many(wait));
+    }
+    if r.headers().contains_key(header::ORIGIN) && !s.0.page.is_from_hub(r.headers()) {
+        return fail(StatusCode::FORBIDDEN, Error::new("wrong_origin", "Other web pages cannot use this."));
+    }
+    let hub = s.0.page.hub_token(r.headers());
+    // Public cookies are namespaced by link id, never the workspace hub cookie. Only the public
+    // grant credential crosses the edge; ambient workspace cookies are not forwarded to the plugin.
+    let public_cookie = if s.0.public_cookie_secure { "__Host-twodrive-public" } else { "twodrive-public" };
+    let public = cookie(r.headers(), public_cookie);
+    let (mut head, body) = r.into_parts();
+    head.headers.remove(header::COOKIE);
+    head.headers.remove(header::AUTHORIZATION);
+    let body = body.into_data_stream().map(|p| p.map_err(|e| Error::new("body.broken", e.to_string()))).boxed();
+    let mut request = HttpRequest { method: head.method, path: format!("/{path}"), query: head.uri.query().unwrap_or_default().into(), headers: head.headers, browser_credential: None, body };
+    if let Some(grant) = public {
+        let Some((workspace, link_id, secret)) = grant.split_once(':').and_then(|(w, rest)| {
+            let (link, secret) = rest.split_once(':')?;
+            Some((w.parse().ok()?, link.to_string(), secret.to_string()))
+        }) else {
+            return fail(StatusCode::BAD_REQUEST, Error::new("public_link_invalid", "This public link is not valid."));
+        };
+        if link_id.parse::<twodb_contract::Id<()>>().is_err() || secret.len() != 43 || !secret.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b)) {
+            return fail(StatusCode::BAD_REQUEST, Error::new("public_link_invalid", "This public link is not valid."));
+        }
+        request.browser_credential = Some(twodb_sdk::BrowserCredential::Public { workspace, link_id, secret });
+        return browser_reply(&s, s.0.kernel.http_browser(&plugin, None, workspace, request).await);
+    }
+    let who = match hub {
+        Some(token) => Who::Browser(token),
+        None => return fail(StatusCode::UNAUTHORIZED, Error::new("session.ended", "Please sign in again.")),
+    };
+    let Some(workspace) = head.uri.query().unwrap_or_default().split('&').find_map(|p| p.strip_prefix("workspace=")).and_then(|id| id.parse().ok()) else {
+        return fail(StatusCode::BAD_REQUEST, Error::new("workspace.required", "Select a workspace first."));
+    };
+    let (signed_in, access) = match s.sign(&who, Some(workspace), None).await {
+        Ok(found) => found,
+        Err(e) => return fail(StatusCode::UNAUTHORIZED, e),
+    };
+    if let Err(e) = may_call(&access, &plugin) {
+        return fail(StatusCode::FORBIDDEN, e);
+    }
+    browser_reply(&s, s.0.kernel.http_browser(&plugin, Some(signed_in), access.workspace(), request).await)
+}
+
+fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers.get_all(header::COOKIE).iter().filter_map(|c| c.to_str().ok()).flat_map(|c| c.split(';')).filter_map(|p| p.trim().split_once('='))
+        .find(|(key, _)| *key == name).map(|(_, value)| value.to_string())
+}
+
+fn browser_reply(s: &Server, result: Result<twodb_sdk::HttpReply, Error>) -> Response {
+    match result {
+        Ok(reply) => {
+            let mut r = Response::new(axum::body::Body::from_stream(reply.body));
+            (*r.status_mut(), *r.headers_mut()) = (reply.status, reply.headers);
+            if let Some(raw) = r.headers_mut().remove("x-twodb-public-cookie") {
+                if !r.status().is_success() { return refuse(StatusCode::BAD_REQUEST, Error::new("public_link_invalid", "This public link is not valid.")); }
+                let mut cookie = raw.to_str().unwrap_or_default().to_owned();
+                if s.0.public_cookie_secure {
+                    cookie = cookie.replacen("twodrive-public=", "__Host-twodrive-public=", 1);
+                    cookie.push_str("; Secure");
+                }
+                let Ok(value) = HeaderValue::from_str(&cookie) else { return refuse(StatusCode::BAD_REQUEST, Error::new("public_link_invalid", "This public link is not valid.")); };
+                r.headers_mut().insert(header::SET_COOKIE, value);
+            }
+            ([NOT_KEPT_BACK], r).into_response()
+        }
+        Err(e) => {
+            let status = match &*e.code {
+                "address.not_found" | "not_found" => StatusCode::NOT_FOUND,
+                "plugin_disabled" => StatusCode::SERVICE_UNAVAILABLE,
+                "internal" | "crashed" => StatusCode::INTERNAL_SERVER_ERROR,
+                _ => StatusCode::BAD_REQUEST,
+            };
+            refuse(status, e)
         }
     }
 }

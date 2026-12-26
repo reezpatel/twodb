@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm --filter twodb-hub --filter cord --filter decode --filter engage --filter folio --filter layers --filter keeper --filter publish --filter tacktick --filter unpack build",
+    "build": "pnpm --filter twodb-hub --filter cord --filter decode --filter engage --filter folio --filter layers --filter keeper --filter publish --filter tacktick --filter unpack --filter twodrive build",
     "check": "pnpm -r check"
   },
   "devDependencies": {

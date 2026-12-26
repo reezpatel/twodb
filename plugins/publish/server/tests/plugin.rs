@@ -99,6 +99,7 @@ impl T {
             path: path.into(),
             query: "".into(),
             headers,
+            browser_credential: None,
             body: futures_util::stream::empty().boxed(),
         };
         let reply = self.k.kernel().website_from_outside(self.k.workspace().id(), request).await.unwrap();

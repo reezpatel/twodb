@@ -27,7 +27,11 @@ fn up_to_date(folder: &str, files: Vec<(String, String)>) {
 #[test]
 fn the_types_of_the_hub_are_up_to_date() {
     // These have websites of their own.
-    let contracts: Vec<_> = twodb_server::plugins(Kernel::server()).contracts().into_iter().filter(|c| !["cord", "decode", "engage", "folio", "layers", "tacktick", "unpack"].contains(&c.id)).collect();
+    let contracts: Vec<_> = twodb_server::plugins(Kernel::server())
+        .contracts()
+        .into_iter()
+        .filter(|c| !["cord", "decode", "engage", "folio", "keeper", "layers", "tacktick", "unpack", "twodrive"].contains(&c.id))
+        .collect();
     up_to_date("twodb-hub/src/api", typescript::files(&contracts));
 }
 /// What all apps share, and the contract of each. From the contract alone, so the screens do not need the plugin.
@@ -44,6 +48,7 @@ fn the_types_of_the_apps_are_up_to_date() {
         ("layers-ui/src/api", typescript::of::<layers_api::Contract>()),
         ("tacktick-ui/src/api", typescript::of::<tacktick_api::Contract>()),
         ("unpack-ui/src/api", typescript::of::<unpack_api::Contract>()),
+        ("twodrive-ui/src/api", typescript::of::<twodrive_api::Contract>()),
     ];
     for (folder, contract) in apps {
         up_to_date(folder, typescript::files(&[contract]).into_iter().filter(|f| f.0 != "kernel.ts").collect());
@@ -59,14 +64,30 @@ async fn a_script_in_typescript() {
     for hidden in ["example.hidden", "Broken"] {
         assert!(!text.contains(hidden), "{hidden} is not for the outside");
     }
-    for wanted in ["/** Creates an item. Not twice. */", "/** At most 20 letters. */", "Only for super admins", "\"example.note\": NoteRow"] {
+    for wanted in ["/** Creates an item. Not twice. */", "/** At most 20 letters. */", "Only for super admins", "\"example.note\": NoteRow"]
+    {
         assert!(text.contains(wanted), "{wanted} is not in\n{text}");
     }
     let Ok(tsc) = std::env::var("TSC") else { return eprintln!("skipped: TSC is not set") };
     fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/script.ts"), folder.path().join("script.ts")).unwrap();
     fs::write(folder.path().join("package.json"), r#"{ "type": "module" }"#).unwrap();
     fs::write(folder.path().join("node.d.ts"), "declare const process: { argv: string[] };").unwrap();
-    let options = ["--noEmit", "--strict", "--noUncheckedIndexedAccess", "--exactOptionalPropertyTypes", "--erasableSyntaxOnly", "--allowImportingTsExtensions", "--target", "es2024", "--module", "esnext", "--moduleResolution", "bundler", "--lib", "es2024,dom,dom.iterable,dom.asynciterable"];
+    let options = [
+        "--noEmit",
+        "--strict",
+        "--noUncheckedIndexedAccess",
+        "--exactOptionalPropertyTypes",
+        "--erasableSyntaxOnly",
+        "--allowImportingTsExtensions",
+        "--target",
+        "es2024",
+        "--module",
+        "esnext",
+        "--moduleResolution",
+        "bundler",
+        "--lib",
+        "es2024,dom,dom.iterable,dom.asynciterable",
+    ];
     run(Command::new(tsc).args(options).args(["script.ts", "node.d.ts"]).current_dir(folder.path()));
 
     let s = start(&[]).await;

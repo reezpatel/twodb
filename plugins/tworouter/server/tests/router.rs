@@ -165,7 +165,7 @@ fn ask(model: &str, text: &str) -> Value {
 }
 async fn send(t: &TestKernel, method: Method, path: &str, kind: &str, body: Vec<u8>) -> HttpReply {
     let headers = [("content-type".parse().unwrap(), kind.parse().unwrap())].into_iter().collect();
-    let r = HttpRequest { method, path: path.into(), query: String::new(), headers, body: stream::once(async { Ok(Bytes::from(body)) }).boxed() };
+    let r = HttpRequest { method, path: path.into(), query: String::new(), headers, browser_credential: None, body: stream::once(async { Ok(Bytes::from(body)) }).boxed() };
     let by = SignedIn::ApiKey { key: Id::derived("key", "1"), user: user("asha") };
     t.kernel().http_from_outside("tworouter", by, t.workspace().id(), r).await.unwrap()
 }
