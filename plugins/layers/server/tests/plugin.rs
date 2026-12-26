@@ -72,6 +72,12 @@ async fn an_agent_draws_a_board() {
     let t = T::start().await;
     let g = t.agent().call(ReadGuide { kind: None, form: None }).await.unwrap();
     assert_eq!((g.types.len(), g.detail.is_none()), (TYPES.len(), true));
+    let of = |name: &str| g.methods.iter().find(|m| m.method == name).unwrap_or_else(|| panic!("{name} is missing")).clone();
+    assert_eq!((of("layers.change.undo").fields, of("layers.icon.search").fields), (vec!["id".to_string()], vec!["words".to_string(), "most?".into()]));
+    assert!(of("layers.diagram.put").fields.starts_with(&["board".into(), "key".into()]) && g.methods.iter().all(|m| !m.about.is_empty()), "{:?}", g.methods);
+    // A name that is wrong must not look like success.
+    let ask = |params| t.k.kernel().call_from_outside(OutsideCall { signed_in: SignedIn::User(user("asha")), workspace: t.k.workspace().id(), spaces: vec![], method: "layers.guide", params });
+    assert!(ask(json!({ "kinds": "bar" })).await.is_err());
     let g = t.agent().call(ReadGuide { kind: Some("bar".into()), form: Some("stacked".into()) }).await.unwrap();
     assert_eq!(g.types.len(), 4);
     assert_eq!(g.detail.unwrap().example["form"], json!("stacked"));
@@ -108,7 +114,7 @@ async fn every_type_can_be_put_and_shown() {
     let t = T::start().await;
     let b = t.board("All").await;
     for y in TYPES {
-        let r = t.put(PutDiagram { kind: Some(y.id.into()), ..put(b, &y.key(), serde_json::from_str(y.example).unwrap()) }).await;
+        let r = t.put(PutDiagram { kind: Some(y.id.into()), title: Some(y.name.into()), ..put(b, &y.key(), serde_json::from_str(y.example).unwrap()) }).await;
         assert!(r.created && r.findings.is_empty(), "{}: {r:?}", y.key());
     }
     let all = t.all(b).await.diagrams;
@@ -129,10 +135,13 @@ async fn changes_by_key() {
     assert_eq!((r.created, r.added, r.changed, r.removed), (false, 2, 1, 0));
     let d = t.data(b, "flow").await;
     assert_eq!(d["nodes"].as_array().unwrap().iter().map(|n| n["name"].as_str().unwrap()).collect::<Vec<_>>(), ["Website", "Payments", "Log", "Database"]);
+    let r = t.put(PutDiagram { data: None, title: Some("".into()), ..put(b, "flow", json!({})) }).await;
+    assert_eq!((r.words_changed, r.changed, &*r.findings[0].code), (true, 0, "no_title"));
+    t.asha().call(UndoChange { id: r.change.unwrap() }).await.unwrap();
     // The same again is no change.
     let r = t.put(put(b, "flow", d.clone())).await;
     assert_eq!((r.change, r.added, r.changed), (None, 0, 0));
-    assert_eq!(t.changes(b).await.len(), 2);
+    assert_eq!(t.changes(b).await.iter().filter(|c| !c.undone).count(), 2);
     // Taking a part away takes its arrows along.
     let r = t.put(PutDiagram { data: None, remove: vec!["db".into()], ..put(b, "flow", json!({})) }).await;
     assert_eq!(r.removed, 2);
@@ -197,7 +206,8 @@ async fn undo_and_redo() {
     refused(t.asha().call(UndoChange { id: all[1].id }).await, "layers.not_next");
     // Back to the empty board, one step after the other. The deleted one comes back where it was moved to.
     for (i, c) in all.iter().enumerate() {
-        t.asha().call(UndoChange { id: c.id }).await.unwrap();
+        let r = t.asha().call(UndoChange { id: c.id }).await.unwrap();
+        assert_eq!((&*r.key, r.there), ("flow", i < states.len()));
         match states.len().checked_sub(i + 1) {
             Some(s) => {
                 let d = t.agent().call(GetDiagram { board: b, key: "flow".into() }).await.unwrap();

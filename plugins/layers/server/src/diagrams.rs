@@ -70,7 +70,11 @@ pub async fn draw(id: Id<Diagram>, state: &State) -> Result<Drawn> {
     slow(move || {
         let d: Drawing = layers_core::draw(&kind, &data).map_err(wrong)?;
         let svg = d.svg(&title, "", &format!("d{}", id.to_string().to_lowercase()), Paint::Roles);
-        Ok(Drawn { findings: d.findings().to_vec(), width: d.view.w, height: d.view.h, svg, words: d.words() })
+        let mut findings = d.findings().to_vec();
+        if title.is_empty() {
+            findings.push(Finding { code: "no_title", parts: vec![], text: "This diagram has no title. Give it one in `title`, so people find it on the board.".into() });
+        }
+        Ok(Drawn { findings, width: d.view.w, height: d.view.h, svg, words: d.words() })
     }).await?
 }
 pub fn row(id: Id<Diagram>, board: Id<Board>, key: &str, s: &State, d: &Drawn, version: i64, who: (UserId, String), now: i64) -> Result<DiagramRow> {
@@ -168,8 +172,9 @@ async fn put(cx: Cx, r: PutDiagram) -> Result<PutReply> {
         let drawn = draw(id, &new).await?;
         let found = findings(&drawn.findings);
         if before.as_ref() == Some(&new) {
-            return Ok(PutReply { id, created: false, added: 0, changed: 0, removed: 0, findings: found, change: None });
+            return Ok(PutReply { id, created: false, added: 0, changed: 0, removed: 0, words_changed: false, findings: found, change: None });
         }
+        let words_changed = before.as_ref().is_some_and(|s| (&s.title, &s.text) != (&new.title, &new.text));
         let counts = merge::compare(before.as_ref().map_or(&Value::Null, |s| &s.data), &new.data);
         let (key, beside, label, agent) = (r.key.clone(), r.beside.clone(), label.clone(), agent.clone());
         let done = cx.db().tx(move |tx| {
@@ -203,7 +208,7 @@ async fn put(cx: Cx, r: PutDiagram) -> Result<PutReply> {
             Ok(Some((change, now_there.is_none())))
         }).await?;
         if let Some((change, created)) = done {
-            return Ok(PutReply { id, created, added: counts.added as u32, changed: counts.changed as u32, removed: counts.removed as u32, findings: found, change: Some(change) });
+            return Ok(PutReply { id, created, added: counts.added as u32, changed: counts.changed as u32, removed: counts.removed as u32, words_changed, findings: found, change: Some(change) });
         }
     }
     Err(Error::new("layers.busy", "Others are changing this diagram all the time. Try again in a moment."))

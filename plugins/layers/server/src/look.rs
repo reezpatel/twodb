@@ -4,16 +4,37 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use layers_api::*;
 use layers_core::{TYPES, Type, board::{Placed, board_svg}, icons, png::png};
 use serde_json::{Value, json};
-use twodb_sdk::prelude::*;
+use twodb_sdk::{ContractInfo, prelude::*, schemars::{SchemaGenerator, generate::SchemaSettings}};
 
-const HOW: &str = "Call layers.guide with `kind` (and `form`) for the rules, the JSON schema and an example of a type. \
-Choose the type by what the reader must understand, not by what is easy. \
-Draw with layers.diagram.put. Never give positions: everything is placed for you. \
-Give every part a short `key`. To change a diagram send only what is different, with the same keys. \
-Put `form` into `data`, e.g. {\"form\": \"stacked\", ..}. \
-The reply has findings: things that do not look good. Correct them, then look at the result with layers.picture. \
-Keep names short, mark at most two parts as important, and rather make two diagrams than a crowded one. \
-Ids of icons come from layers.icon.search. Write longer explanations as Markdown in `text`.";
+const HOW: &str = "\
+1. Choose a type from `types` by what the reader must understand, not by what is easy. \
+2. Call layers.guide with `kind` (and `form`) for its rules, the JSON schema of `data`, and an example. \
+3. Draw with layers.diagram.put, e.g. {\"board\": \"<id>\", \"key\": \"checkout\", \"kind\": \"architecture\", \"title\": \"How checkout works\", \"data\": {..}, \
+\"text\": \"Markdown beside it\", \"label\": \"First draft\", \"agent\": \"Claude Code\"}. A form goes into `data`: {\"form\": \"stacked\", ..}. \
+Never give positions: everything is placed for you. \
+4. The reply has `findings`: what does not look good. It is checked every time, so an empty list means it looks good. Correct them, then look at it with layers.picture. \
+To change a diagram send only what is different, with the same keys. Parts are found by `key` (or `id`), arrows without one by `from` and `to`, others by `name`. \
+A new part comes after the one you sent before it, else at the end. A field with null is removed, `remove` takes parts away with their arrows, `replace` starts anew. \
+An arrow is called `from->to` if it has no key. \
+Undo with layers.change.undo and the `change` of the reply, bring it back with layers.change.redo. Older ones are in layers.change.list; `next` says which can be undone or brought back now. \
+Each diagram has its own changes. \
+Keep names short, mark at most two parts as important, and rather make two diagrams than a crowded one. Ids of icons come from layers.icon.search.";
+
+/// From the contract, so none is forgotten. Those that agents cannot call, or do not need, are left out.
+fn methods() -> Vec<MethodGuide> {
+    let settings = SchemaSettings::draft2020_12();
+    let (mut input, mut output) = (SchemaGenerator::new(settings.clone().for_deserialize()), SchemaGenerator::new(settings.for_serialize()));
+    let all: Vec<_> = Contract::METHODS.iter().filter(|m| m.public && !m.interactive && !m.stream && m.name != "layers.board.get").map(|m| (m.name, (m.schemas)(&mut input, &mut output))).collect();
+    let types = input.take_definitions(false);
+    all.into_iter().map(|(name, s)| {
+        let request = s.request.as_value();
+        let request = request["$ref"].as_str().and_then(|r| types.get(r.rsplit('/').next().unwrap_or(r))).unwrap_or(request);
+        let needed: Vec<&str> = request["required"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        let others = request["properties"].as_object().into_iter().flat_map(|p| p.keys()).filter(|k| !needed.contains(&&***k)).map(|k| format!("{k}?"));
+        let fields = needed.iter().map(|k| k.to_string()).chain(others).collect();
+        MethodGuide { method: name.into(), fields, about: request["description"].as_str().unwrap_or_default().replace('\n', " ") }
+    }).collect()
+}
 
 pub fn register(r: &mut Registrar<Layers>) {
     r.method(guide);
@@ -32,7 +53,10 @@ async fn guide(_: Cx, r: ReadGuide) -> Result<Guide> {
     };
     let kind = r.kind.map(|k| k.replace('_', "-"));
     let types = TYPES.iter().filter(|t| kind.as_ref().is_none_or(|k| t.id == k)).map(|t| TypeInfo { kind: t.id.into(), form: t.form.into(), name: t.name.into(), about: t.about.into() }).collect();
-    Ok(Guide { how: HOW.into(), types, detail })
+    if detail.is_some() {
+        return Ok(Guide { how: String::new(), methods: vec![], types, detail });
+    }
+    Ok(Guide { how: HOW.into(), methods: methods(), types, detail })
 }
 async fn search_icons(_: Cx, r: SearchIcons) -> Result<Vec<String>> {
     let most = r.most.unwrap_or(20).min(100) as usize;

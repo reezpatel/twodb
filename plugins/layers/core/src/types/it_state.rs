@@ -45,7 +45,7 @@ impl Kind for ItState {
         let of: Vec<usize> = self.systems.iter().map(|x| index(self.areas.iter().map(|a| &*a.key), &x.area)).collect();
         let c = in_columns(&of, &sizes, self.areas.len(), &ends(&self.arrows, &keys), &sizes_of(&self.arrows), p(0.0, HEAD + 8.0), self.areas.iter().map(|a| label_width(&a.name) * 1.05).fold(160.0, f64::max).min(420.0));
         for (a, (x, w)) in self.areas.iter().zip(&c.cols) {
-            area(&mut s, &a.key, Rect::new(x - 20.0, 0.0, w + 40.0, c.high + HEAD + 32.0), &a.name, None, AREA);
+            area(&mut s, &a.key, Rect::new(x - 18.0, 0.0, w + 36.0, c.high + HEAD + 32.0), &a.name, None, AREA);
         }
         draw_arrows(&mut s, &self.arrows, c.ways);
         for ((card, note), at) in cards.iter().zip(&notes).zip(&c.at) {

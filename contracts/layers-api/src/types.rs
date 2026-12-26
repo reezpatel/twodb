@@ -8,12 +8,21 @@ pub struct Change;
 
 #[data]
 pub struct Guide {
-    /// How to work with boards.
+    /// How to work with boards. Empty if a type was asked for.
     pub how: String,
+    /// All methods for agents and their fields. Empty if a type was asked for.
+    pub methods: Vec<MethodGuide>,
     /// All types, or only the one that was asked for with its forms.
     pub types: Vec<TypeInfo>,
     /// Of the type that was asked for.
     pub detail: Option<TypeGuide>,
+}
+#[data]
+pub struct MethodGuide {
+    pub method: String,
+    /// A field with `?` can be left out.
+    pub fields: Vec<String>,
+    pub about: String,
 }
 #[data]
 pub struct TypeInfo {
@@ -104,10 +113,20 @@ pub struct PutReply {
     pub added: u32,
     pub changed: u32,
     pub removed: u32,
-    /// Correct these if you can. None: it looks good.
+    /// Whether the title or the text beside it is different.
+    pub words_changed: bool,
+    /// Checked after every change. Correct these if you can. None: it looks good.
     pub findings: Vec<FindingInfo>,
     /// For `layers.change.undo`. None if nothing is different.
     pub change: Option<Id<Change>>,
+}
+/// What undoing, or bringing back, did.
+#[data]
+pub struct Swapped {
+    /// Of the diagram.
+    pub key: String,
+    /// Whether the diagram is on the board now.
+    pub there: bool,
 }
 #[data]
 pub struct Picture {
@@ -131,7 +150,7 @@ pub struct ChangeInfo {
     pub agent: String,
     pub at: i64,
     pub undone: bool,
-    /// Whether it is the next one to undo, or to bring back if it is undone.
+    /// Whether it can be undone now, or brought back if it is undone. Of each diagram only the newest can.
     pub next: bool,
 }
 #[data]

@@ -69,7 +69,7 @@ async fn list(cx: Cx, r: ListChanges) -> Result<Vec<ChangeInfo>> {
 }
 
 /// Swaps the diagram with the state on the other side of the change.
-async fn swap(cx: Cx, id: Id<Change>, undone: bool) -> Result<()> {
+async fn swap(cx: Cx, id: Id<Change>, undone: bool) -> Result<Swapped> {
     let me = cx.user()?;
     for _ in 0..TRIES {
         // The change as it is, and the version of the diagram.
@@ -91,7 +91,7 @@ async fn swap(cx: Cx, id: Id<Change>, undone: bool) -> Result<()> {
             allowed(tx, &c, undone)?;
             let old = tx.get::<DiagramRow>(&c.diagram_id)?;
             if old.as_ref().map(|d| d.version) != version {
-                return Ok(false);
+                return Ok(None);
             }
             let other = old.as_ref().map(|d| text(&diagrams::state(d)?)).transpose()?;
             let told = match (to, drawn) {
@@ -116,10 +116,10 @@ async fn swap(cx: Cx, id: Id<Change>, undone: bool) -> Result<()> {
             };
             tx.edit(&c.id, |c: &mut ChangeRow| (c.state, c.undone) = (other, !undone))?;
             live::tell(tx, c.board_id, News::Diagrams { ids: told })?;
-            Ok(true)
+            Ok(Some(Swapped { there: tx.get::<DiagramRow>(&c.diagram_id)?.is_some(), key: c.key }))
         }).await?;
-        if done {
-            return Ok(());
+        if let Some(done) = done {
+            return Ok(done);
         }
     }
     Err(Error::new("layers.busy", "Others are changing this diagram all the time. Try again in a moment."))

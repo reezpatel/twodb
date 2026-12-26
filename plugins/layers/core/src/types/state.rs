@@ -28,7 +28,7 @@ impl Kind for State {
         let mut s = Scene::default();
         let keys: Vec<&str> = self.states.iter().map(|n| &*n.key).collect();
         let texts: Vec<Stack> = self.states.iter().map(|x| stack(&[(&x.name, Look::Name, Role::Ink), (&x.detail, Look::Detail, Role::Muted)], 180.0, 2)).collect();
-        let mut spots: Vec<Spot> = texts.iter().map(|t| Spot::new(t.fit(120.0, 52.0), None)).collect();
+        let mut spots: Vec<Spot> = texts.iter().map(|t| Spot::new(t.fit(120.0, 60.0), None)).collect();
         let mut edges = edges(&self.arrows, &keys);
         // The beginning and the ends are small circles.
         let mut dots = vec![(0, true)];
