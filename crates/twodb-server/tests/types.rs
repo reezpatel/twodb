@@ -44,7 +44,6 @@ fn the_types_of_the_apps_are_up_to_date() {
         ("agent-chat/src/api", typescript::of::<worker_api::Contract>()),
         ("engage-ui/src/api", typescript::of::<engage_api::Contract>()),
         ("folio-ui/src/api", typescript::of::<folio_api::Contract>()),
-        ("layers-ui/src/api", typescript::of::<layers_api::Contract>()),
         ("keeper-ui/src/api", typescript::of::<keeper_api::Contract>()),
         ("layers-ui/src/api", typescript::of::<layers_api::Contract>()),
         ("tacktick-ui/src/api", typescript::of::<tacktick_api::Contract>()),
