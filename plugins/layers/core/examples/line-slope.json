@@ -1,0 +1,13 @@
+{
+  "form": "slope",
+  "unit": "% of teams",
+  "from": "2024",
+  "to": "2026",
+  "rows": [
+    { "key": "review", "name": "Code review", "from": 71, "to": 83 },
+    { "key": "tests", "name": "Automatic tests", "from": 58, "to": 74 },
+    { "key": "agents", "name": "Coding agents", "from": 12, "to": 66, "important": true },
+    { "key": "pair", "name": "Pair work", "from": 34, "to": 29 },
+    { "key": "docs", "name": "Design documents", "from": 47, "to": 51 }
+  ]
+}

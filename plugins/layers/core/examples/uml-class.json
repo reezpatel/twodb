@@ -1,0 +1,19 @@
+{
+  "classes": [
+    {"key": "svc", "name": "PaymentService", "methods": ["+ charge(order: Order): Receipt"]},
+    {"key": "pm", "name": "PaymentMethod", "kind": "interface", "important": true, "methods": ["+ authorize(amount: Money): Result", "+ capture(ref: String): void"]},
+    {"key": "card", "name": "Card", "fields": ["- number: String", "- expiry: Date"]},
+    {"key": "bank", "name": "BankTransfer", "fields": ["- iban: String", "- holder: String"]},
+    {"key": "order", "name": "Order", "fields": ["- id: String", "- total: Money"]},
+    {"key": "line", "name": "OrderLine", "fields": ["- sku: String", "- quantity: Int"]},
+    {"key": "cust", "name": "Customer", "fields": ["- id: String", "- email: String"]}
+  ],
+  "relations": [
+    {"from": "card", "to": "pm", "kind": "implements"},
+    {"from": "bank", "to": "pm", "kind": "implements"},
+    {"from": "svc", "to": "pm", "kind": "uses", "label": "uses"},
+    {"from": "svc", "to": "order", "kind": "association", "label": "charges"},
+    {"from": "order", "to": "line", "kind": "composition", "label": "1..*"},
+    {"from": "order", "to": "cust", "kind": "association", "label": "of 1"}
+  ]
+}

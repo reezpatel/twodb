@@ -1,0 +1,12 @@
+{
+  "unit": "k €",
+  "steps": [
+    { "key": "start", "name": "January", "value": 420, "total": true },
+    { "key": "new", "name": "New customers", "value": 96 },
+    { "key": "more", "name": "Upgrades", "value": 38 },
+    { "key": "less", "name": "Downgrades", "value": -22 },
+    { "key": "gone", "name": "Cancelled", "value": -61, "important": true },
+    { "key": "fx", "name": "Currency", "value": -7 },
+    { "key": "end", "name": "June", "value": 464, "total": true }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "lanes": [
+    {"key": "eng", "name": "Data engineer"},
+    {"key": "sci", "name": "Data scientist"},
+    {"key": "ana", "name": "Analyst"}
+  ],
+  "steps": [
+    {"key": "cap", "lane": "eng", "phase": "Ingest", "name": "Capture events", "tool": "NiFi", "input": "shop events", "output": "batch"},
+    {"key": "land", "lane": "eng", "phase": "Store", "name": "Keep raw records", "tool": "object storage", "input": "batch", "output": "raw table"},
+    {"key": "clean", "lane": "sci", "phase": "Transform", "name": "Clean and model", "tool": "Trino", "input": "raw table", "output": "trusted table", "important": true},
+    {"key": "cur", "lane": "sci", "phase": "Analyze", "name": "Choose metrics", "tool": "Trino SQL", "input": "trusted table", "output": "metrics"},
+    {"key": "pub", "lane": "ana", "phase": "Publish", "name": "Publish dashboard", "tool": "Superset", "input": "metrics", "output": "dashboard"}
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "roles": [
+    { "key": "eng", "name": "Data engineers", "code": "GRP-DATA-ENG" },
+    { "key": "ana", "name": "Analysts", "code": "GRP-ANALYTICS" },
+    { "key": "sci", "name": "Data scientists", "code": "GRP-ML" },
+    { "key": "ops", "name": "Operations", "code": "GRP-OPS" }
+  ],
+  "rows": [
+    {
+      "key": "raw",
+      "name": "Raw data",
+      "detail": "s3://lake/bronze",
+      "rights": [{ "role": "eng", "level": "write" }, { "role": "ops", "level": "admin" }]
+    },
+    {
+      "key": "clean",
+      "name": "Clean data",
+      "detail": "s3://lake/silver",
+      "rights": [
+        { "role": "eng", "level": "write" },
+        { "role": "ana", "level": "read" },
+        { "role": "sci", "level": "read" },
+        { "role": "ops", "level": "admin" }
+      ]
+    },
+    {
+      "key": "gold",
+      "name": "Ready data",
+      "detail": "s3://lake/gold",
+      "rights": [
+        { "role": "eng", "level": "write" },
+        { "role": "ana", "level": "read" },
+        { "role": "sci", "level": "read" },
+        { "role": "ops", "level": "admin" }
+      ]
+    },
+    {
+      "key": "names",
+      "name": "Names and addresses",
+      "detail": "schema pii",
+      "rights": [
+        { "role": "eng", "level": "read", "note": "masked" },
+        { "role": "sci", "level": "read", "note": "no mask", "important": true },
+        { "role": "ops", "level": "admin" }
+      ]
+    },
+    {
+      "key": "books",
+      "name": "Notebooks",
+      "detail": "jupyter",
+      "rights": [
+        { "role": "eng", "level": "write" },
+        { "role": "ana", "level": "write", "note": "own files" },
+        { "role": "sci", "level": "write", "note": "own files" },
+        { "role": "ops", "level": "admin" }
+      ]
+    },
+    {
+      "key": "jobs",
+      "name": "Jobs",
+      "detail": "airflow",
+      "rights": [{ "role": "eng", "level": "admin" }, { "role": "ana", "level": "read" }, { "role": "ops", "level": "read" }]
+    }
+  ]
+}

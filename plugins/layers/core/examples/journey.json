@@ -1,0 +1,17 @@
+{
+  "stages": [
+    { "key": "hear", "name": "Hears of it", "feeling": 0.3, "action": "Reads a post", "place": "blog" },
+    { "key": "try", "name": "Tries it", "feeling": 0.7, "action": "Opens the demo", "place": "website" },
+    { "key": "signup", "name": "Signs up", "feeling": -0.1, "action": "Creates an account", "place": "signup form", "pains": ["Too many fields"] },
+    {
+      "key": "import",
+      "name": "Imports data",
+      "feeling": -0.8,
+      "action": "Uploads a file",
+      "place": "import page",
+      "pains": ["No sample file", "Error without a reason"]
+    },
+    { "key": "first", "name": "First report", "feeling": 0.5, "action": "Sees own numbers", "place": "dashboard" },
+    { "key": "share", "name": "Shares it", "feeling": 0.9, "action": "Invites the team", "place": "dashboard" }
+  ]
+}

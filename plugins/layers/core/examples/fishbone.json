@@ -1,0 +1,10 @@
+{
+  "effect": {"name": "Checkout is slow", "detail": "p99 four times higher for 90 minutes"},
+  "groups": [
+    {"key": "dep", "name": "Deploy", "causes": [{"text": "canary was skipped"}, {"text": "config was different"}]},
+    {"key": "data", "name": "Data", "causes": [{"text": "no index on orders.created_at", "root": true}, {"text": "table 3 times larger than planned"}]},
+    {"key": "run", "name": "Runtime", "causes": [{"text": "only 20 connections"}, {"text": "pauses for garbage"}]},
+    {"key": "obs", "name": "Monitoring", "causes": [{"text": "no alert for p99"}, {"text": "chart only every 5 minutes"}]},
+    {"key": "ppl", "name": "People", "causes": [{"text": "shift changed in the middle"}]}
+  ]
+}

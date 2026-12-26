@@ -1,15 +1,5 @@
 use super::*;
-use crate::place::{self, Edge, End, Group, HEAD, Node, Plan};
 
-pub const ABOUT: &str = "Components and their connections: systems, services, networks, where data flows.";
-pub const RULES: &[&str] = &[
-    "Every box is one idea. Two things that always go together are one box.",
-    "Draw an arrow only if there really is a call or a flow. Leave out what is obvious.",
-    "Groups are for things that share a border, e.g. a network or a team.",
-    "One or two boxes or arrows are important, not more.",
-    "Icons are for cloud services and products that a reader knows. Then a tag is not needed.",
-];
-const ZONE_ICON: f64 = 20.0;
 
 /// Boxes, groups around them, and arrows. The order of the lists is kept where possible.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -44,8 +34,8 @@ struct Zone {
 }
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Part {
-    key: String,
+pub struct Part {
+    pub key: String,
     name: String,
     /// A technical line: product, port, address.
     #[serde(default)]
@@ -55,17 +45,17 @@ struct Part {
     tag: String,
     /// Such as "aws/lambda", "azure/openai", "gcp/bigquery", "logo/redis" or "general/user".
     #[serde(default)]
-    icon: Option<String>,
+    pub icon: Option<String>,
     #[serde(default)]
     kind: PartKind,
     #[serde(default)]
-    group: Option<String>,
+    pub group: Option<String>,
     #[serde(default)]
-    important: bool,
+    pub important: bool,
 }
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-enum PartKind {
+pub enum PartKind {
     #[default]
     Service,
     /// Keeps data: database, file storage, queue.
@@ -77,6 +67,15 @@ enum PartKind {
 }
 
 impl Kind for Architecture {
+    const ABOUT: &'static str = "Components and their connections: systems, services, networks, where data flows.";
+    const RULES: &'static [&'static str] = &[
+        "Every box is one idea. Two things that always go together are one box.",
+        "Draw an arrow only if there really is a call or a flow. Leave out what is obvious.",
+        "Groups are for things that share a border, e.g. a network or a team.",
+        "One or two boxes or arrows are important, not more.",
+        "Icons are for cloud services and products that a reader knows. Then a tag is not needed.",
+    ];
+
     fn check(&self) -> Result<(), Wrong> {
         many("nodes", &self.nodes, 1, 1000)?;
         many("groups", &self.groups, 0, 100)?;
@@ -126,54 +125,18 @@ impl Kind for Architecture {
             Some(i) => End::Node(i),
             None => End::Group(self.groups.iter().position(|g| g.key == k).unwrap_or_default()),
         };
-        let nodes = self.nodes.iter().zip(&cards).map(|(n, c)| {
-            let l = c.lines();
-            Node { w: l.w, h: l.h, group: group(&n.group) }
-        });
-        let plan = Plan {
-            nodes: nodes.collect(),
-            groups: self.groups.iter().map(|g| Group { parent: group(&g.group), label: label_width(&g.name) + if g.icon.is_some() { ZONE_ICON + 8.0 } else { 0.0 } }).collect(),
-            edges: self.arrows.iter().map(|a| Edge { from: end(&a.from), to: end(&a.to), label: a.label_size() }).collect(),
-            down: self.direction == Direction::Down,
-        };
-        let placed = place::place(&plan);
-        if placed.simple {
-            s.find("simple_layout", &[], format!("This is too large to be placed well, so the boxes are only in rows. Up to {} boxes and groups work, or make several diagrams.", place::MOST));
-        }
-
-        // The outer groups first, so the inner ones are on top.
-        let depth = |mut g: usize| {
-            let mut d = 0;
-            while let Some(up) = plan.groups[g].parent {
-                (g, d) = (up, d + 1);
-            }
-            d
-        };
-        let mut order: Vec<usize> = (0..self.groups.len()).collect();
-        order.sort_by_key(|g| depth(*g));
-        for i in order {
-            let (g, at) = (&self.groups[i], placed.groups[i]);
-            s.name(&g.key, &g.name);
-            s.add(&g.key, Depth::Zone, Shape::Rect { at, round: 8.0, fill: Some(Role::Ink.at(0.02)), stroke: stroke(Role::Ink.at(0.14), 0.8) });
-            let name = g.name.trim().to_uppercase();
-            let mut x = at.x + 16.0;
-            if let Some(icon) = icon(&g.icon) {
-                put_icon(&mut s, &g.key, Depth::Zone, p(x + ZONE_ICON / 2.0, at.y + HEAD / 2.0), ZONE_ICON, icon, Role::Soft);
-                x += ZONE_ICON + 8.0;
-            }
-            write(&mut s, &g.key, Depth::Zone, p(x, at.y + HEAD / 2.0 + 3.0), &name, Font::Mono, LABEL, 0.14, Role::Soft.full(), Anchor::Start);
-        }
-        for (a, (points, label)) in self.arrows.iter().zip(placed.edges) {
-            a.draw(&mut s, points, label);
-        }
-        hops(&mut s);
-        cards.iter().zip(placed.nodes).for_each(|(c, at)| c.draw(&mut s, at));
+        let spots: Vec<Spot> = self.nodes.iter().zip(&cards).map(|(n, c)| { let l = c.lines(); Spot::new((l.w, l.h), group(&n.group)) }).collect();
+        let areas: Vec<Around> = self.groups.iter().map(|g| Around { key: &g.key, name: &g.name, icon: icon(&g.icon), parent: group(&g.group), skin: AREA }).collect();
+        let edges = self.arrows.iter().map(|a| Edge { from: end(&a.from), to: end(&a.to), label: a.label_size() }).collect();
+        let laid = lay(&mut s, &spots, &areas, edges, self.direction == Direction::Down, P::default());
+        draw_arrows(&mut s, &self.arrows, laid.ways);
+        cards.iter().zip(laid.boxes).for_each(|(c, at)| c.draw(&mut s, at));
 
         let important: Vec<String> = self.nodes.iter().filter(|n| n.important).map(|n| n.key.clone()).chain(self.arrows.iter().filter(|a| a.important).map(Arrow::key)).collect();
         too_many_important(&mut s, &important.iter().map(|k| &**k).collect::<Vec<_>>());
         too_much(&mut s, "boxes", self.nodes.len(), 15);
         for (i, g) in self.groups.iter().enumerate() {
-            if !plan.nodes.iter().any(|n| n.group == Some(i)) && !plan.groups.iter().any(|o| o.parent == Some(i)) {
+            if !spots.iter().any(|n| n.group == Some(i)) && !areas.iter().any(|o| o.parent == Some(i)) {
                 s.find("empty_group", &[&g.key], format!("The group \"{}\" is empty.", g.name));
             }
         }
@@ -195,7 +158,7 @@ impl Architecture {
     }
 }
 impl Part {
-    fn card(&self) -> Card<'_> {
+    pub(super) fn card(&self) -> Card<'_> {
         let (fill, line, dash) = match self.kind {
             PartKind::Service => (Role::Raised.full(), Role::Ink.full(), ""),
             PartKind::Store => (Role::Ink.at(0.05), Role::Muted.full(), ""),

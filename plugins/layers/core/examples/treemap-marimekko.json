@@ -1,0 +1,11 @@
+{
+  "form": "marimekko",
+  "unit": "million €",
+  "parts": ["Software", "Services", "Hardware"],
+  "columns": [
+    { "name": "Germany", "values": [28, 14, 9] },
+    { "name": "France", "values": [12, 16, 6] },
+    { "name": "Spain", "values": [14, 4, 3], "important": "Software" },
+    { "name": "Poland", "values": [5, 4, 5] }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "levels": [
+    "Command",
+    "Teams",
+    "Specialists"
+  ],
+  "people": [
+    {"key": "ath", "name": "Athena", "role": "takes every request", "tag": "front", "important": true},
+    {"key": "gro", "parent": "ath", "name": "Growth", "role": "ads · numbers", "tag": "team"},
+    {"key": "con", "parent": "ath", "name": "Content", "role": "email · blog", "tag": "team"},
+    {"key": "com", "parent": "ath", "name": "Commerce", "role": "shop", "tag": "team"},
+    {"key": "sys", "parent": "ath", "name": "Systems", "role": "agents · servers", "tag": "team"},
+    {"key": "med", "parent": "gro", "name": "Media buyer", "role": "Google · Meta"},
+    {"key": "max", "parent": "gro", "name": "Maximo", "role": "offers"},
+    {"key": "ror", "parent": "con", "name": "Rory", "role": "newsletter"},
+    {"key": "por", "parent": "com", "name": "Porter", "role": "shop admin"},
+    {"key": "atl", "parent": "com", "name": "Atlas", "role": "theme · APIs"},
+    {"key": "her", "parent": "sys", "name": "Free place", "role": "servers", "open": true}
+  ]
+}

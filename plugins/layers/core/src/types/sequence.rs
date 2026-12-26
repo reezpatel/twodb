@@ -1,12 +1,5 @@
 use super::*;
 
-pub const ABOUT: &str = "Who says what to whom over time: requests and answers between people, programs or servers.";
-pub const RULES: &[&str] = &[
-    "Up to 5 actors and 12 messages are easy to read.",
-    "A \"call\" expects an answer (\"return\"). \"async\" does not.",
-    "Use a frame for \"either or\" (alt), \"maybe\" (opt) and \"again\" (loop), not separate arrows.",
-    "At most one message is important: the one that shows it worked.",
-];
 const STEP: f64 = 48.0;
 const TOP: f64 = 28.0;
 
@@ -82,6 +75,14 @@ struct Part {
 }
 
 impl Kind for Sequence {
+    const ABOUT: &'static str = "Who says what to whom over time: requests and answers between people, programs or servers.";
+    const RULES: &'static [&'static str] = &[
+        "Up to 5 actors and 12 messages are easy to read.",
+        "A \"call\" expects an answer (\"return\"). \"async\" does not.",
+        "Use a frame for \"either or\" (alt), \"maybe\" (opt) and \"again\" (loop), not separate arrows.",
+        "At most one message is important: the one that shows it worked.",
+    ];
+
     fn check(&self) -> Result<(), Wrong> {
         many("actors", &self.actors, 1, 20)?;
         many("steps", &self.steps, 1, 200)?;

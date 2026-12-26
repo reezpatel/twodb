@@ -2,13 +2,6 @@ use super::*;
 use crate::scene::n;
 use std::fmt::Write;
 
-pub const ABOUT: &str = "One object or system as solid parts, pulled apart from bottom to top: what is inside, how it is put together.";
-pub const RULES: &[&str] = &[
-    "2 to 5 parts, from the bottom to the top.",
-    "Only for things with parts one can imagine as bodies. For mere levels use a layer stack.",
-    "Parts beside each other share a level.",
-    "One part can be important.",
-];
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -141,6 +134,14 @@ fn outline(f: &Foot, z: f64) -> String {
 }
 
 impl Kind for Exploded {
+    const ABOUT: &'static str = "One object or system as solid parts, pulled apart from bottom to top: what is inside, how it is put together.";
+    const RULES: &'static [&'static str] = &[
+        "2 to 5 parts, from the bottom to the top.",
+        "Only for things with parts one can imagine as bodies. For mere levels use a layer stack.",
+        "Parts beside each other share a level.",
+        "One part can be important.",
+    ];
+
     fn check(&self) -> Result<(), Wrong> {
         many("parts", &self.parts, 1, 20)?;
         keyed("parts", self.parts.iter().map(|x| &*x.key), &mut HashSet::new())?;

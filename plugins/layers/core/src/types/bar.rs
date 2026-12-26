@@ -1,12 +1,5 @@
 use super::*;
 
-pub const ABOUT: &str = "Compares one number of several things or times, e.g. sales by month.";
-pub const RULES: &[&str] = &[
-    "Up to 8 bars. With more, group them, or use a line chart.",
-    "The axis always starts at 0.",
-    "At most one bar is important.",
-    "Use \"across\" for long names.",
-];
 const PLOT: f64 = 380.0;
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -38,6 +31,14 @@ struct One {
 }
 
 impl Kind for Bar {
+    const ABOUT: &'static str = "Compares one number of several things or times, e.g. sales by month.";
+    const RULES: &'static [&'static str] = &[
+        "Up to 8 bars. With more, group them, or use a line chart.",
+        "The axis always starts at 0.",
+        "At most one bar is important.",
+        "Use \"across\" for long names.",
+    ];
+
     fn check(&self) -> Result<(), Wrong> {
         many("bars", &self.bars, 1, 60)?;
         keyed("bars", self.bars.iter().map(|b| &*b.key), &mut HashSet::new())?;
@@ -143,14 +144,14 @@ fn ticks(values: impl Iterator<Item = f64>) -> Vec<f64> {
     let last = ((high / step - 1e-9).ceil() as i64).max(first + 1);
     (first.min(0)..=last).map(|i| i as f64 * step).collect()
 }
-fn decimals(step: f64) -> usize {
+pub(super) fn decimals(step: f64) -> usize {
     (0..12).find(|d| { let v = step * 10_f64.powi(*d as i32); (v - v.round()).abs() < 1e-6 * v.abs().max(1.0) }).unwrap_or(12)
 }
-fn own_decimals(v: f64) -> usize {
+pub(super) fn own_decimals(v: f64) -> usize {
     v.to_string().split_once('.').map_or(0, |(_, d)| d.len().min(6))
 }
 /// With a thin space between thousands, which is understood everywhere.
-fn write_number(v: f64, decimals: usize) -> String {
+pub(super) fn write_number(v: f64, decimals: usize) -> String {
     let text = format!("{:.decimals$}", v.abs());
     let (whole, rest) = text.split_once('.').map_or((&*text, None), |(a, b)| (a, Some(b)));
     let mut out = String::new();

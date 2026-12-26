@@ -1,0 +1,24 @@
+{
+  "form": "columns",
+  "lanes": [{ "key": "customer", "name": "Customer" }, { "key": "support", "name": "Support" }, { "key": "engineering", "name": "Engineering" }],
+  "steps": [
+    { "key": "report", "lane": "customer", "name": "Reports a problem", "detail": "email or chat" },
+    { "key": "sort", "lane": "support", "name": "Sorts it", "detail": "within 1 hour" },
+    { "key": "known", "lane": "support", "name": "Looks for known answers", "detail": "help center" },
+    { "key": "reproduce", "lane": "engineering", "name": "Reproduces it", "detail": "staging" },
+    { "key": "fix", "lane": "engineering", "name": "Fixes it", "detail": "pull request" },
+    { "key": "release", "lane": "engineering", "name": "Releases", "detail": "canary first" },
+    { "key": "tell", "lane": "support", "name": "Tells the customer", "detail": "with a link" },
+    { "key": "confirm", "lane": "customer", "name": "Confirms", "detail": "or opens it again" }
+  ],
+  "arrows": [
+    { "from": "report", "to": "sort", "label": "ticket" },
+    { "from": "sort", "to": "known" },
+    { "from": "known", "to": "reproduce", "label": "escalate", "important": true },
+    { "from": "reproduce", "to": "fix" },
+    { "from": "fix", "to": "release" },
+    { "from": "release", "to": "tell", "label": "note" },
+    { "from": "tell", "to": "confirm" },
+    { "from": "known", "to": "confirm", "label": "answer", "kind": "weak" }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "compartments": [
+    {"key": "cyt", "name": "Cytosol"}
+  ],
+  "species": [
+    {"key": "bcar", "name": "beta-carotene", "detail": "bcar", "compartment": "cyt", "important": true},
+    {"key": "bcry", "name": "beta-cryptoxanthin", "detail": "bcry", "compartment": "cyt"},
+    {"key": "zea", "name": "Zeaxanthin", "detail": "zea", "compartment": "cyt"},
+    {"key": "b10", "name": "beta-10-apo", "detail": "b10", "compartment": "cyt"},
+    {"key": "bio", "name": "beta-ionone", "detail": "bio", "compartment": "cyt"},
+    {"key": "oh", "name": "OH-beta-ionone", "detail": "ohbio", "compartment": "cyt"},
+    {"key": "ccd", "name": "CCD1", "detail": "enzyme", "compartment": "cyt", "kind": "simple"}
+  ],
+  "processes": [
+    {"key": "v1", "name": "v1", "compartment": "cyt", "important": true},
+    {"key": "v3", "name": "v3", "compartment": "cyt"},
+    {"key": "v6", "name": "v6", "compartment": "cyt"}
+  ],
+  "arcs": [
+    {"from": "bcar", "to": "v1"},
+    {"from": "v1", "to": "b10"},
+    {"from": "v1", "to": "bio"},
+    {"from": "bcry", "to": "v3"},
+    {"from": "v3", "to": "b10"},
+    {"from": "v3", "to": "oh"},
+    {"from": "zea", "to": "v6"},
+    {"from": "v6", "to": "oh"},
+    {"from": "ccd", "to": "v1", "kind": "modulation"}
+  ]
+}

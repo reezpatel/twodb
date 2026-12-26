@@ -1,0 +1,28 @@
+{
+  "areas": [
+    {"key": "in", "name": "Collection"},
+    {"key": "work", "name": "Processing"},
+    {"key": "out", "name": "Use"}
+  ],
+  "systems": [
+    {"key": "pos", "area": "in", "name": "Shop tills", "detail": "nightly export"},
+    {"key": "web", "area": "in", "name": "Online store", "detail": "orders"},
+    {"key": "sup", "area": "in", "name": "Price lists of suppliers", "detail": "XLSX by email", "external": true},
+    {"key": "drive", "area": "work", "name": "Shared drive", "detail": "folders by team", "problem": "no versions, files get lost"},
+    {"key": "sheet", "area": "work", "name": "Spreadsheets", "detail": "macros", "problem": "numbers are copied by hand"},
+    {"key": "db", "area": "work", "name": "Database", "detail": "stock · finance"},
+    {"key": "rep", "area": "out", "name": "Reports", "detail": "refreshed by hand"},
+    {"key": "mail", "area": "out", "name": "Weekly email", "detail": "PDF"},
+    {"key": "boss", "area": "out", "name": "Shop managers", "detail": "12 regions", "external": true}
+  ],
+  "arrows": [
+    {"from": "pos", "to": "drive", "label": "CSV"},
+    {"from": "web", "to": "drive", "label": "export"},
+    {"from": "sup", "to": "drive", "label": "XLSX"},
+    {"from": "drive", "to": "sheet", "label": "copy", "important": true},
+    {"from": "sheet", "to": "db", "label": "load"},
+    {"from": "sheet", "to": "rep", "label": "XLSX"},
+    {"from": "rep", "to": "mail", "label": "PDF"},
+    {"from": "mail", "to": "boss", "label": "email"}
+  ]
+}

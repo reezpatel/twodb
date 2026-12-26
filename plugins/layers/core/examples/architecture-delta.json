@@ -1,0 +1,20 @@
+{
+  "before": "Before: orders wait",
+  "after": "After: orders are queued",
+  "nodes": [
+    {"key": "shop", "name": "Storefront", "detail": "web"},
+    {"key": "api", "name": "Orders API", "detail": "/orders · v2", "was": "/orders · v1", "change": "changed"},
+    {"key": "old", "name": "Legacy dispatcher", "detail": "calls the worker", "change": "removed"},
+    {"key": "queue", "name": "Order queue", "detail": "durable", "change": "added"},
+    {"key": "worker", "name": "Fulfilment worker", "detail": "fulfilment:v1"},
+    {"key": "db", "name": "Orders database", "detail": "PostgreSQL"}
+  ],
+  "arrows": [
+    {"from": "shop", "to": "api", "label": "HTTPS"},
+    {"from": "api", "to": "old", "label": "calls", "change": "removed"},
+    {"from": "old", "to": "worker", "label": "starts", "change": "removed"},
+    {"from": "api", "to": "queue", "label": "puts", "change": "added"},
+    {"from": "queue", "to": "worker", "label": "takes", "change": "added"},
+    {"from": "worker", "to": "db", "label": "SQL"}
+  ]
+}

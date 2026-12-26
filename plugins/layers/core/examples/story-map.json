@@ -1,0 +1,21 @@
+{
+  "activities": [
+    { "key": "find", "name": "Find", "steps": ["Search", "Filter"] },
+    { "key": "book", "name": "Book", "steps": ["Choose dates", "Pay"] },
+    { "key": "stay", "name": "Stay", "steps": ["Arrive", "Get help"] },
+    { "key": "after", "name": "Afterwards", "steps": ["Review"] }
+  ],
+  "releases": [{ "key": "r1", "name": "Release 1" }, { "key": "r2", "name": "Release 2" }, { "key": "later", "name": "Later" }],
+  "stories": [
+    { "key": "s1", "activity": "find", "release": "r1", "name": "Search by city", "detail": "BKG-1 · 3 points" },
+    { "key": "s2", "activity": "book", "release": "r1", "name": "Pay by card", "detail": "BKG-4 · 8 points", "risk": true },
+    { "key": "s3", "activity": "book", "release": "r1", "name": "See free dates", "detail": "BKG-3 · 5 points" },
+    { "key": "s4", "activity": "stay", "release": "r1", "name": "Message to the host", "detail": "BKG-7 · 5 points" },
+    { "key": "s5", "activity": "find", "release": "r2", "name": "Search on a map", "detail": "BKG-2 · 8 points" },
+    { "key": "s6", "activity": "stay", "release": "r2", "name": "Digital key", "detail": "BKG-8 · 13 points" },
+    { "key": "s7", "activity": "after", "release": "r2", "name": "Write a review", "detail": "BKG-9 · 3 points" },
+    { "key": "s8", "activity": "find", "release": "later", "name": "Saved searches", "detail": "BKG-11 · 3 points" },
+    { "key": "s9", "activity": "book", "release": "later", "name": "Pay in parts", "detail": "BKG-12 · 8 points" },
+    { "key": "s10", "activity": "after", "release": "later", "name": "Book again", "detail": "BKG-14 · 2 points" }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "form": "bump",
+  "unit": "downloads",
+  "x": ["2021", "2022", "2023", "2024", "2025", "2026"],
+  "series": [
+    { "key": "a", "name": "Alder", "values": [900, 1000, 1010, 990, 950, 900] },
+    { "key": "b", "name": "Birch", "values": [700, 820, 900, 1000, 1100, 1250] },
+    { "key": "c", "name": "Cedar", "values": [120, 240, 500, 870, 1200, 1900], "important": true },
+    { "key": "d", "name": "Dogwood", "values": [600, 560, 520, 480, 460, 430] },
+    { "key": "e", "name": "Elm", "values": [300, 420, 480, 520, 610, 640] }
+  ]
+}

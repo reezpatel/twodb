@@ -1,0 +1,23 @@
+{
+  "form": "arc",
+  "nodes": [
+    {"key": "gw", "name": "Gateway"},
+    {"key": "auth", "name": "Auth"},
+    {"key": "cat", "name": "Catalog"},
+    {"key": "se", "name": "Search"},
+    {"key": "bill", "name": "Billing"},
+    {"key": "led", "name": "Ledger"},
+    {"key": "out", "name": "Checkout"}
+  ],
+  "arrows": [
+    {"from": "gw", "to": "se"},
+    {"from": "auth", "to": "se"},
+    {"from": "gw", "to": "auth"},
+    {"from": "auth", "to": "cat"},
+    {"from": "cat", "to": "se"},
+    {"from": "se", "to": "bill"},
+    {"from": "bill", "to": "led"},
+    {"from": "led", "to": "out"},
+    {"from": "out", "to": "auth", "label": "why?", "important": true}
+  ]
+}

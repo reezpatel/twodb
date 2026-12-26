@@ -1,0 +1,11 @@
+{
+  "unit": "errors",
+  "columns": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  "rows": [
+    { "name": "Checkout", "values": [12, 15, 11, 64, 38, 6, 4], "important": 3 },
+    { "name": "Search", "values": [8, 9, 14, 22, 12, 5, 3] },
+    { "name": "Import", "values": [20, 18, 17, 16, 19, null, null] },
+    { "name": "Login", "values": [3, 4, 2, 9, 5, 2, 1] },
+    { "name": "Emails", "values": [1, 0, 2, 3, 1, 0, 0] }
+  ]
+}

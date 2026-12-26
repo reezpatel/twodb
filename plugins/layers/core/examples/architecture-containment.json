@@ -1,0 +1,24 @@
+{
+  "form": "containment",
+  "areas": [
+    {"key": "sub", "name": "Subscription", "kind": "admin"},
+    {"key": "rg", "name": "Resource group", "kind": "admin", "group": "sub"},
+    {"key": "hub", "name": "Network: hub", "kind": "network", "group": "rg", "icon": "azure/virtual-networks"},
+    {"key": "app", "name": "Subnet: app", "kind": "network", "group": "hub"},
+    {"key": "spoke", "name": "Network: data", "kind": "network", "group": "rg", "icon": "azure/virtual-networks"},
+    {"key": "pe", "name": "Subnet: private", "kind": "network", "group": "spoke"}
+  ],
+  "nodes": [
+    {"key": "api", "name": "Checkout API", "detail": "App Service", "group": "app", "icon": "azure/app-service", "important": true},
+    {"key": "pesql", "name": "Private endpoint", "detail": "to SQL", "group": "pe", "icon": "azure/private-link"},
+    {"key": "pekv", "name": "Private endpoint", "detail": "to Key Vault", "group": "pe", "icon": "azure/private-link"},
+    {"key": "sql", "name": "SQL database", "detail": "managed", "group": "rg", "icon": "azure/sql-database", "kind": "store"},
+    {"key": "kv", "name": "Key Vault", "detail": "managed", "group": "rg", "icon": "azure/key-vaults", "kind": "store"}
+  ],
+  "arrows": [
+    {"from": "api", "to": "pesql", "label": "SQL:1433", "kind": "call"},
+    {"from": "api", "to": "pekv", "label": "HTTPS", "kind": "call"},
+    {"from": "pesql", "to": "sql", "label": "private", "kind": "weak"},
+    {"from": "pekv", "to": "kv", "label": "private", "kind": "weak"}
+  ]
+}

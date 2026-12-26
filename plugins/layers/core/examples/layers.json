@@ -1,0 +1,11 @@
+{
+  "layers": [
+    { "key": "app", "name": "Application", "detail": "HTTP, DNS, SMTP" },
+    { "key": "transport", "name": "Transport", "detail": "TCP, UDP, QUIC", "important": true },
+    { "key": "net", "name": "Internet", "detail": "IP, ICMP" },
+    { "key": "link", "name": "Link", "detail": "Ethernet, Wi-Fi" },
+    { "key": "phys", "name": "Physical", "detail": "copper, fiber, radio" }
+  ],
+  "top": "user",
+  "bottom": "hardware"
+}

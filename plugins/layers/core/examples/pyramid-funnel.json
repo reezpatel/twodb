@@ -1,0 +1,11 @@
+{
+  "form": "funnel",
+  "unit": "people",
+  "steps": [
+    { "key": "visit", "name": "Visited the page", "value": 48000 },
+    { "key": "signup", "name": "Signed up", "value": 9600 },
+    { "key": "import", "name": "Imported data", "value": 3100, "important": true },
+    { "key": "active", "name": "Active after 30 days", "value": 2200 },
+    { "key": "paid", "name": "Paid", "value": 870 }
+  ]
+}

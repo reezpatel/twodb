@@ -1,0 +1,15 @@
+{
+  "form": "route",
+  "unit": "km",
+  "places": [
+    { "key": "harbour", "name": "Harbour", "at": 0, "kind": "terminal" },
+    { "key": "market", "name": "Old Market", "at": 1.4 },
+    { "key": "hospital", "name": "Hospital", "at": 2.9 },
+    { "key": "station", "name": "Central Station", "at": 4.2, "kind": "junction", "important": true },
+    { "key": "park", "name": "City Park", "at": 5.6 },
+    { "key": "campus", "name": "Campus", "at": 7.1 },
+    { "key": "airport", "name": "Airport", "at": 19.5, "kind": "terminal" }
+  ],
+  "marks": [{ "name": "Bridge", "at": 2.2 }, { "name": "Tunnel", "at": 6.3 }, { "name": "Border of the zone", "at": 17.2, "about": true }],
+  "breaks": [{ "from": 8.5, "to": 16.0 }]
+}

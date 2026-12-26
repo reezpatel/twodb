@@ -1,0 +1,18 @@
+{
+  "levels": [
+    "Subject",
+    "Areas",
+    "Skills"
+  ],
+  "nodes": [
+    {"key": "root", "name": "Skills", "tag": "root", "important": true},
+    {"key": "des", "parent": "root", "name": "Design", "detail": "ui · visual · ux"},
+    {"key": "eng", "parent": "root", "name": "Engineering", "detail": "ship · review · test"},
+    {"key": "res", "parent": "root", "name": "Research", "detail": "investigate"},
+    {"key": "pol", "parent": "des", "name": "Polish", "detail": "align · space"},
+    {"key": "cri", "parent": "des", "name": "Critique", "detail": "hierarchy"},
+    {"key": "rev", "parent": "eng", "name": "Review", "detail": "before it lands"},
+    {"key": "ship", "parent": "eng", "name": "Ship", "detail": "merge · deploy"},
+    {"key": "inv", "parent": "res", "name": "Investigate", "detail": "root cause"}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "unit": "visitors",
+  "nodes": [
+    { "key": "search", "name": "Search" },
+    { "key": "ads", "name": "Ads" },
+    { "key": "links", "name": "Links" },
+    { "key": "home", "name": "Start page" },
+    { "key": "price", "name": "Prices" },
+    { "key": "signup", "name": "Signed up" },
+    { "key": "left", "name": "Left", "important": true }
+  ],
+  "flows": [
+    { "from": "search", "to": "home", "value": 5200 },
+    { "from": "ads", "to": "price", "value": 2600 },
+    { "from": "links", "to": "home", "value": 1400 },
+    { "from": "search", "to": "price", "value": 900 },
+    { "from": "home", "to": "price", "value": 2700 },
+    { "from": "home", "to": "left", "value": 3900, "important": true },
+    { "from": "price", "to": "signup", "value": 1500 },
+    { "from": "price", "to": "left", "value": 4700 }
+  ]
+}

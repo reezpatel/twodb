@@ -1,0 +1,20 @@
+{
+  "columns": [
+    { "key": "todo", "name": "To do" },
+    { "key": "doing", "name": "Doing", "limit": 3 },
+    { "key": "review", "name": "Review", "limit": 2 },
+    { "key": "done", "name": "Done", "done": true }
+  ],
+  "cards": [
+    { "key": "c1", "column": "todo", "name": "Export as PDF", "detail": "AVA-210" },
+    { "key": "c2", "column": "todo", "name": "Sort by date", "detail": "AVA-212" },
+    { "key": "c3", "column": "doing", "name": "Sign in with Google", "detail": "AVA-201 · Priya" },
+    { "key": "c4", "column": "doing", "name": "Faster search", "detail": "AVA-204 · waits for the index", "state": "blocked" },
+    { "key": "c5", "column": "doing", "name": "New invoice page", "detail": "AVA-206 · Tom" },
+    { "key": "c6", "column": "review", "name": "Rate limits", "detail": "AVA-198 · asked security", "state": "waiting" },
+    { "key": "c7", "column": "review", "name": "Dark mode", "detail": "AVA-199 · Mia" },
+    { "key": "c8", "column": "review", "name": "Fix time zones", "detail": "AVA-207 · Leo" },
+    { "key": "c9", "column": "done", "name": "Password reset", "detail": "AVA-190" },
+    { "key": "c10", "column": "done", "name": "Audit log", "detail": "AVA-193" }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "groups": [
+    {
+      "name": "Prepare",
+      "tasks": [
+        { "key": "scope", "name": "Agree on the scope", "start": "2026-03-02", "end": "2026-03-13" },
+        { "key": "hire", "name": "Find a designer", "start": "2026-03-09", "end": "2026-04-03" }
+      ]
+    },
+    {
+      "name": "Build",
+      "tasks": [
+        { "key": "api", "name": "API", "start": "2026-03-16", "end": "2026-04-24" },
+        { "key": "app", "name": "App", "start": "2026-03-30", "end": "2026-05-15" },
+        { "key": "import", "name": "Import of old data", "start": "2026-04-20", "end": "2026-05-22", "important": true }
+      ]
+    },
+    {
+      "name": "Launch",
+      "tasks": [
+        { "key": "beta", "name": "Beta with 20 customers", "start": "2026-05-18", "end": "2026-06-12" },
+        { "key": "launch", "name": "Launch", "start": "2026-06-16", "end": "2026-06-16" }
+      ]
+    }
+  ],
+  "today": "2026-04-22"
+}

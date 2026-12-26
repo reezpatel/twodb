@@ -1,0 +1,9 @@
+{
+  "slices": [
+    { "key": "place", "name": "Place", "command": "Place order", "event": "OrderPlaced", "view": "Open orders" },
+    { "key": "pay", "name": "Pay", "command": "Take payment", "event": "PaymentReceived", "view": "Paid orders", "important": true },
+    { "key": "pack", "name": "Pack", "command": "Pack parcel", "event": "ParcelPacked", "view": "To be shipped" },
+    { "key": "ship", "name": "Ship", "command": "Hand to carrier", "event": "ParcelShipped", "view": "Where is my parcel" },
+    { "key": "arrive", "name": "Arrive", "event": "ParcelDelivered", "view": "Order history" }
+  ]
+}

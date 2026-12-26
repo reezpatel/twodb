@@ -1,0 +1,12 @@
+{
+  "groups": [
+    {"key": "billing", "name": "Billing"}
+  ],
+  "tables": [
+    {"name": "public.order_items", "columns": [{"name": "id", "type": "uuid", "flags": ["pk"]}, {"name": "order_id", "type": "uuid", "flags": ["nn"], "references": "public.orders", "on_delete": "cascade"}, {"name": "product_id", "type": "uuid", "flags": ["nn"], "references": "public.products", "on_delete": "restrict"}, {"name": "quantity", "type": "integer", "flags": ["nn"]}]},
+    {"name": "billing.invoices", "group": "billing", "columns": [{"name": "id", "type": "uuid", "flags": ["pk"]}, {"name": "order_id", "type": "uuid", "flags": ["uq", "nn"], "references": "public.orders", "on_delete": "restrict"}, {"name": "number", "type": "text", "flags": ["uq", "nn"]}, {"name": "paid_at", "type": "timestamptz", "flags": []}]},
+    {"name": "public.orders", "important": true, "columns": [{"name": "id", "type": "uuid", "flags": ["pk"]}, {"name": "customer_id", "type": "uuid", "flags": ["nn"], "references": "public.customers", "on_delete": "restrict"}, {"name": "status", "type": "text", "flags": ["nn"]}, {"name": "total", "type": "numeric(12,2)", "flags": ["nn"]}], "indexes": ["idx_orders_customer_id", "idx_orders_status"]},
+    {"name": "public.products", "columns": [{"name": "id", "type": "uuid", "flags": ["pk"]}, {"name": "name", "type": "text", "flags": ["nn"]}, {"name": "price", "type": "numeric(12,2)", "flags": ["nn"]}]},
+    {"name": "public.customers", "columns": [{"name": "id", "type": "uuid", "flags": ["pk"]}, {"name": "email", "type": "text", "flags": ["uq", "nn"]}, {"name": "created_at", "type": "timestamptz", "flags": ["nn"]}]}
+  ]
+}

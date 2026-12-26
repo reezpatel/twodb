@@ -45,12 +45,13 @@ impl Dice {
 #[test]
 fn examples_look_good_and_stay_the_same() {
     let clouds = [("aws", include_str!("clouds/aws.json")), ("azure", include_str!("clouds/azure.json")), ("gcp", include_str!("clouds/gcp.json"))];
-    let all = TYPES.iter().map(|t| (t.id, t.id, t.name, t.example)).chain(clouds.map(|(id, data)| (id, "architecture", id, data)));
+    let all = TYPES.iter().map(|t| (t.key(), t.id, t.name, t.example)).chain(clouds.map(|(id, data)| (id.to_string(), "architecture", id, data)));
     for (id, kind, name, data) in all {
         let d = good(kind, serde_json::from_str(data).unwrap());
         assert_eq!(d.findings(), [], "{id}");
+        assert_eq!(on_each_other(&d.scene), None, "{id}");
         let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/drawings/{id}.svg"));
-        let now = d.svg(name, "", id, Paint::Theme(&THEMES[0]));
+        let now = d.svg(name, "", &id, Paint::Theme(&THEMES[0]));
         if env::var("UPDATE").is_ok() {
             fs::write(&file, &now).unwrap();
         }
@@ -141,12 +142,108 @@ fn every_icon_can_be_drawn() {
     }
 }
 
+/// Two texts of which one covers the other.
+fn on_each_other(s: &Scene) -> Option<(String, String)> {
+    let all: Vec<_> = s.items.iter().filter(|i| i.depth != Depth::Back).filter_map(|i| if let Shape::Text { text, .. } = &i.shape { Some((text, i.shape.bounds().grow(-1.0))) } else { None }).collect();
+    all.iter().enumerate().find_map(|(i, a)| all[i + 1..].iter().find(|b| a.1.meets(&b.1)).map(|b| (a.0.clone(), b.0.clone())))
+}
+
+/// `what`: 1 is texts and a little of the numbers, 2 is all but texts, 3 is everything.
+/// The example with other texts, fewer and more parts, and other numbers. Sometimes it is wrong then, like what an agent sends.
+fn change(v: &mut Value, name: &str, what: usize, d: &mut Dice) {
+    match v {
+        Value::Array(all) => {
+            while what != 1 && all.len() > 1 && d.next(6) == 0 {
+                all.remove(d.next(all.len()));
+            }
+            if what != 1 && !all.is_empty() && d.next(4) == 0 {
+                let mut more = all[d.next(all.len())].clone();
+                if let Some(k) = more.get_mut("key") {
+                    *k = json!(format!("new{}", d.next(1000)));
+                }
+                all.insert(d.next(all.len() + 1), more);
+            }
+            all.iter_mut().for_each(|v| change(v, name, what, d));
+        }
+        Value::Object(all) => {
+            for (k, v) in all.iter_mut() {
+                change(v, k, what, d);
+            }
+        }
+        Value::String(t) => {
+            let text = ["name", "detail", "text", "label", "title", "problem", "effect", "writes", "tool", "input", "output", "tag", "role", "unit", "note", "phase", "value", "low", "high", "before", "after", "version", "was"].contains(&name);
+            // These are keys in some types.
+            let text = text && !(["role", "after"].contains(&name) && t.chars().all(|c| c.is_ascii_lowercase()));
+            if what != 2 && text && d.next(3) == 0 {
+                *t = d.text();
+            }
+        }
+        Value::Bool(b) => *b ^= d.next(5) == 0,
+        Value::Number(n) if what == 1 && d.next(4) == 0 => {
+            let n = n.as_f64().unwrap();
+            let less = n * [0.8, 0.9, 1.0][d.next(3)];
+            *v = json!(if n.fract() == 0.0 { less.round() } else { less });
+        }
+        Value::Number(n) if what > 1 && d.next(4) == 0 => {
+            let n = n.as_f64().unwrap();
+            *v = [json!(0), json!(-n), json!(n * 1000.0), json!(n / 7.0), json!(n + 1.0), json!(n * 0.5)][d.next(6)].clone();
+        }
+        _ => {}
+    }
+}
+#[test]
+fn changed_examples_never_break_anything() {
+    let only = env::var("ONLY").unwrap_or_default();
+    let mut bad = vec![];
+    for t in TYPES.iter().filter(|t| t.key().contains(&only)) {
+        let mut d = Dice(17);
+        let (mut fine, mut covered, mut first) = (0, 0, None);
+        for i in 0..300 {
+            let mut data: Value = serde_json::from_str(t.example).unwrap();
+            for _ in 0..1 + d.next(3) {
+                change(&mut data, "", 1 + i % 3, &mut d);
+            }
+            let one = match draw(t.id, &data) {
+                Ok(one) => one,
+                Err(e) => {
+                    assert!(!e.why.is_empty(), "{}: {e:?}", t.key());
+                    if env::var("SAVE").is_ok() && !only.is_empty() { println!("{i} {}: {}", e.at, e.why); }
+                    continue;
+                }
+            };
+            fine += 1;
+            let text = svg(&one);
+            assert_eq!(text, svg(&good(t.id, data.clone())), "{} {i} is not the same twice", t.key());
+            assert!(!text.contains("NaN") && !text.contains("inf") && !text.contains("<b>") && !text.contains('\u{0}'), "{} {i}: {data}", t.key());
+            assert!(one.view.w < 30_000.0 && one.view.h < 30_000.0, "{} {i} is too large: {:?}", t.key(), one.view);
+            for x in &one.scene.items {
+                let at = x.shape.bounds();
+                assert!(one.view.holds(&at) && at.w >= 0.0 && at.h >= 0.0, "{} {i}: {x:?} is outside of {:?}\n{data}", t.key(), one.view);
+            }
+            if let Some(pair) = on_each_other(&one.scene).filter(|_| !one.findings().iter().any(|f| ["name_covers", "labels_meet", "label_on_box"].contains(&&*f.code))) {
+                covered += 1;
+                first.get_or_insert((i, pair, data.clone()));
+            }
+            if i % 40 == 0 {
+                assert!(png(&one.svg("T", "", "x", Paint::Theme(&THEMES[1])), 1.0, 2000).is_some(), "{} {i} has no picture", t.key());
+            }
+        }
+        if fine < 40 || covered > 0 {
+            bad.push(format!("{}: {fine} could be drawn, texts on each other in {covered}, e.g. {:?}", t.key(), first.as_ref().map(|f| (f.0, &f.1))));
+                if let (Ok(to), Some((i, _, data))) = (env::var("SAVE"), &first) {
+                    fs::write(format!("{to}/{}-{i}.json", t.key()), data.to_string()).unwrap();
+                }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 #[test]
 fn the_guide_describes_every_field() {
     for t in TYPES {
-        let text = (t.schema)().to_string();
-        assert!(!t.rules.is_empty() && !t.about.is_empty() && text.contains("properties"), "{}", t.id);
-        assert!(!text.contains("int64"), "{}: only plain numbers", t.id);
+        let text = t.schema().to_string();
+        assert!(!t.rules.is_empty() && !t.about.is_empty() && text.contains("properties"), "{}", t.key());
+        assert!(!text.contains("int64"), "{}: only plain numbers", t.key());
     }
 }
 
@@ -286,7 +383,7 @@ fn random(kind: &str, d: &mut Dice) -> Value {
 
 #[test]
 fn random_data_never_break_anything() {
-    for t in TYPES {
+    for t in ["architecture", "swimlane", "sequence", "quadrant", "bar", "exploded"].map(|k| TYPES.iter().find(|t| t.key() == k).unwrap()) {
         let mut d = Dice(7);
         for i in 0..150 {
             let data = random(t.id, &mut d);

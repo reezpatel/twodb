@@ -1,0 +1,11 @@
+{
+  "form": "stream",
+  "unit": "hours",
+  "x": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  "series": [
+    { "key": "new", "name": "New work", "values": [120, 118, 125, 110, 96, 84, 80, 92, 104, 121, 133, 140] },
+    { "key": "bugs", "name": "Bugs", "values": [40, 44, 52, 71, 96, 110, 104, 82, 60, 48, 41, 38], "important": true },
+    { "key": "support", "name": "Support", "values": [30, 31, 29, 34, 40, 46, 44, 39, 33, 31, 30, 28] },
+    { "key": "meet", "name": "Meetings", "values": [50, 48, 49, 47, 44, 41, 40, 43, 46, 49, 52, 51] }
+  ]
+}

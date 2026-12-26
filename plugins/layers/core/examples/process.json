@@ -1,0 +1,17 @@
+{
+  "lanes": [
+    {"key": "cus", "name": "Customer"},
+    {"key": "sup", "name": "Support"},
+    {"key": "wh", "name": "Warehouse"},
+    {"key": "fin", "name": "Finance"}
+  ],
+  "steps": [
+    {"key": "p", "lane": "cus", "phase": "Order", "name": "Place order", "tool": "shop", "input": "cart", "output": "order"},
+    {"key": "v", "lane": "sup", "phase": "Verify", "name": "Check order", "tool": "service desk", "input": "order", "output": "cleared order"},
+    {"key": "a", "lane": "wh", "phase": "Allocate", "name": "Reserve goods", "tool": "stock system", "input": "cleared order", "output": "pick list", "important": true},
+    {"key": "k", "lane": "wh", "phase": "Pick", "name": "Pick goods", "tool": "scanner", "input": "pick list", "output": "goods"},
+    {"key": "s", "lane": "wh", "phase": "Pack", "name": "Pack parcel", "tool": "packing table", "input": "goods", "output": "parcel"},
+    {"key": "m", "lane": "fin", "phase": "Pay", "name": "Take payment", "tool": "payments", "input": "parcel", "output": "receipt"},
+    {"key": "r", "lane": "cus", "phase": "Receive", "name": "Get parcel", "tool": "carrier", "input": "parcel"}
+  ]
+}

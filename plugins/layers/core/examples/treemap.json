@@ -1,0 +1,14 @@
+{
+  "unit": "GB",
+  "items": [
+    { "key": "video", "name": "Videos", "value": 840, "important": true },
+    { "key": "images", "name": "Images", "value": 420 },
+    { "key": "backups", "name": "Backups", "value": 310 },
+    { "key": "logs", "name": "Logs", "value": 190 },
+    { "key": "db", "name": "Database", "value": 140 },
+    { "key": "docs", "name": "Documents", "value": 75 },
+    { "key": "cache", "name": "Cache", "value": 48 },
+    { "key": "audio", "name": "Audio", "value": 36 },
+    { "key": "other", "name": "Other", "value": 21 }
+  ]
+}

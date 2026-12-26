@@ -1,0 +1,31 @@
+{
+  "form": "vertical",
+  "stages": [
+    {"key": "src", "name": "Sources"},
+    {"key": "in", "name": "Ingestion"},
+    {"key": "store", "name": "Storage"},
+    {"key": "use", "name": "Transformation"},
+    {"key": "show", "name": "Visualization"}
+  ],
+  "parts": [
+    {"key": "shop", "stage": "src", "name": "Shop", "detail": "orders", "icon": "logo/shopify", "external": true},
+    {"key": "events", "stage": "src", "name": "Events", "detail": "clicks", "external": true},
+    {"key": "nifi", "stage": "in", "name": "Kafka", "detail": "streams", "icon": "logo/kafka"},
+    {"key": "raw", "stage": "store", "name": "Object storage", "detail": "S3", "icon": "aws/s3", "important": true},
+    {"key": "wh", "stage": "store", "name": "Warehouse", "detail": "tables", "icon": "logo/postgresql"},
+    {"key": "dbt", "stage": "use", "name": "dbt", "detail": "models", "icon": "logo/dbt"},
+    {"key": "bi", "stage": "show", "name": "Grafana", "detail": "dashboards", "icon": "logo/grafana"}
+  ],
+  "arrows": [
+    {"from": "shop", "to": "nifi"},
+    {"from": "events", "to": "nifi"},
+    {"from": "nifi", "to": "raw"},
+    {"from": "raw", "to": "wh"},
+    {"from": "wh", "to": "dbt"},
+    {"from": "dbt", "to": "bi"}
+  ],
+  "bands": [
+    {"key": "orch", "name": "Orchestration", "detail": "Airflow · schedules and retries", "icon": "logo/airflow"},
+    {"key": "sec", "name": "Security", "detail": "sign-in · rights · keys", "icon": "general/shield"}
+  ]
+}

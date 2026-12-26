@@ -1,0 +1,22 @@
+{
+  "nodes": [
+    {"key": "web", "name": "web", "detail": "apps/web", "tag": "app"},
+    {"key": "admin", "name": "admin", "detail": "apps/admin", "tag": "app"},
+    {"key": "api", "name": "api", "detail": "services/api", "tag": "service"},
+    {"key": "ui", "name": "ui-kit", "detail": "packages/ui-kit", "tag": "package"},
+    {"key": "db", "name": "db", "detail": "services/db", "tag": "service"},
+    {"key": "types", "name": "shared-types", "detail": "packages/shared-types", "tag": "package", "important": true},
+    {"key": "utils", "name": "utils", "detail": "packages/utils", "tag": "package"}
+  ],
+  "arrows": [
+    {"from": "web", "to": "api"},
+    {"from": "web", "to": "ui"},
+    {"from": "admin", "to": "ui"},
+    {"from": "admin", "to": "api"},
+    {"from": "api", "to": "types"},
+    {"from": "api", "to": "db"},
+    {"from": "ui", "to": "types"},
+    {"from": "db", "to": "types"},
+    {"from": "db", "to": "utils"}
+  ]
+}

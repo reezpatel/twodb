@@ -1,0 +1,9 @@
+{
+  "levels": [
+    { "key": "e2e", "name": "End to end", "detail": "whole way of a user", "note": "12 tests" },
+    { "key": "integration", "name": "Integration", "detail": "with a real database", "note": "180 tests", "important": true },
+    { "key": "unit", "name": "Unit", "detail": "one function each", "note": "2,400 tests" },
+    { "key": "static", "name": "Types and lints", "detail": "at every key press", "note": "always on" }
+  ],
+  "axis": "slower and more expensive"
+}

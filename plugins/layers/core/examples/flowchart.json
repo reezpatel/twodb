@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {"key": "new", "name": "New task", "kind": "end"},
+    {"key": "do", "name": "Do it once by hand"},
+    {"key": "q1", "name": "Will it come again more than 3 times?", "kind": "decision"},
+    {"key": "one", "name": "Leave it", "detail": "keep doing it by hand"},
+    {"key": "q2", "name": "Useful in other projects?", "kind": "decision"},
+    {"key": "note", "name": "Write a note", "detail": "only for this project"},
+    {"key": "skill", "name": "Write a skill", "detail": "with files and tests", "kind": "end", "important": true}
+  ],
+  "arrows": [
+    {"from": "new", "to": "do"},
+    {"from": "do", "to": "q1"},
+    {"from": "q1", "to": "one", "label": "No", "kind": "weak"},
+    {"from": "q1", "to": "q2", "label": "Yes"},
+    {"from": "q2", "to": "note", "label": "No", "kind": "weak"},
+    {"from": "q2", "to": "skill", "label": "Yes", "important": true}
+  ]
+}

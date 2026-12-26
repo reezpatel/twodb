@@ -1,0 +1,26 @@
+{
+  "platform": "Data platform",
+  "parts": [
+    {"key": "crm", "side": "source", "name": "CRM", "detail": "customers", "icon": "logo/salesforce"},
+    {"key": "pos", "side": "source", "name": "Tills", "detail": "daily files"},
+    {"key": "ev", "side": "source", "name": "Events", "detail": "almost live", "icon": "logo/kafka"},
+    {"key": "st", "side": "platform", "name": "Object storage", "detail": "versions of all data", "tag": "store", "icon": "aws/s3"},
+    {"key": "q", "side": "platform", "name": "Query engine", "detail": "one SQL for everything", "tag": "sql", "important": true},
+    {"key": "bi", "side": "consumer", "name": "Dashboards", "detail": "reports", "icon": "logo/grafana"},
+    {"key": "nb", "side": "consumer", "name": "Notebooks", "detail": "Python", "icon": "logo/python"},
+    {"key": "api", "side": "consumer", "name": "Partner API", "detail": "data products"}
+  ],
+  "arrows": [
+    {"from": "crm", "to": "st", "label": "REST"},
+    {"from": "pos", "to": "st", "label": "CSV"},
+    {"from": "ev", "to": "st", "label": "events"},
+    {"from": "st", "to": "q", "label": "read"},
+    {"from": "q", "to": "bi", "label": "JDBC", "kind": "call"},
+    {"from": "q", "to": "nb", "label": "kernel", "kind": "call"},
+    {"from": "q", "to": "api", "label": "HTTPS", "kind": "call"}
+  ],
+  "shared": [
+    {"key": "id", "name": "Sign-in", "detail": "one account · groups · service accounts", "icon": "general/key"},
+    {"key": "log", "name": "Logs", "detail": "events · who did what · 90 days", "icon": "general/file-text"}
+  ]
+}

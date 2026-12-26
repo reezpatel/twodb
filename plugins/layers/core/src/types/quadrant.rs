@@ -1,11 +1,5 @@
 use super::*;
 
-pub const ABOUT: &str = "Things placed by two values, e.g. use and effort, to decide what comes first.";
-pub const RULES: &[&str] = &[
-    "x and y go from 0 to 1. Do not put anything on 0.5 exactly, or it belongs to no field.",
-    "Names of the fields are short: \"Do first\", \"Avoid\".",
-    "One thing can be important: what you would do next.",
-];
 const W: f64 = 760.0;
 const H: f64 = 440.0;
 
@@ -59,6 +53,13 @@ struct Thing {
 }
 
 impl Kind for Quadrant {
+    const ABOUT: &'static str = "Things placed by two values, e.g. use and effort, to decide what comes first.";
+    const RULES: &'static [&'static str] = &[
+        "x and y go from 0 to 1. Do not put anything on 0.5 exactly, or it belongs to no field.",
+        "Names of the fields are short: \"Do first\", \"Avoid\".",
+        "One thing can be important: what you would do next.",
+    ];
+
     fn check(&self) -> Result<(), Wrong> {
         many("items", &self.items, 1, 60)?;
         keyed("items", self.items.iter().map(|i| &*i.key), &mut HashSet::new())?;
@@ -124,46 +125,16 @@ impl Kind for Quadrant {
                 s.find("same_place", &[&b.key, &a.key], format!("\"{}\" and \"{}\" are almost in the same place. Move one of them a little.", b.name, a.name));
             }
         }
-        for (i, t) in self.items.iter().enumerate() {
-            let at = place(t);
+        for (t, at) in self.items.iter().zip(&dots) {
             s.name(&t.key, &t.name);
-            let (r, dot, font, color) = if t.important { (6.0, Role::Accent, Font::Name, Role::Ink) } else { (4.0, Role::Ink, Font::Body, Role::Muted) };
-            s.add(&t.key, Depth::Box, Shape::Circle { at, r, fill: Some(dot.full()), stroke: None });
-            let (lines, cut) = wrap(&t.name, font, TEXT, 170.0, 2);
-            let w = lines.iter().map(|l| font.width(l, TEXT, 0.0)).fold(0.0, f64::max);
-            let h = 16.0 * lines.len() as f64;
-            let away = r + 6.0;
-            // Right, left, below, above, and the same a little higher or lower.
-            let mut spots = vec![];
-            for off in [0.0, -12.0, 12.0] {
-                spots.extend([(p(at.x + away, at.y - h / 2.0 + off), Anchor::Start), (p(at.x - away - w, at.y - h / 2.0 + off), Anchor::End)]);
-            }
-            spots.extend([(p(at.x - w / 2.0, at.y + away), Anchor::Middle), (p(at.x - w / 2.0, at.y - away - h), Anchor::Middle)]);
-            let cost = |q: P| {
-                let area = Rect::new(q.x, q.y, w, h);
-                let hits = taken.iter().chain(dots.iter().enumerate().filter(|d| d.0 != i).map(|d| d.1)).filter(|o| o.meets(&area)).count();
-                hits * 10 + if Rect::new(0.0, 0.0, W, H).holds(&area) { 0 } else { 5 }
-            };
-            let (q, anchor) = *spots.iter().min_by_key(|(q, _)| cost(*q)).expect("there are eight");
-            if cost(q) >= 10 {
-                s.find("name_covers", &[&t.key], format!("There is no free place for the name \"{}\". Use a shorter name, or move it.", t.name));
-            }
-            taken.push(Rect::new(q.x, q.y, w, h));
-            let x = match anchor {
-                Anchor::Start => q.x,
-                Anchor::Middle => q.x + w / 2.0,
-                Anchor::End => q.x + w,
-            };
-            for (k, l) in lines.iter().enumerate() {
-                write(&mut s, &t.key, Depth::Front, p(x, q.y + 12.5 + 16.0 * k as f64), l, font, TEXT, 0.0, color.full(), anchor);
-            }
-            if cut {
-                s.find("text_cut", &[&t.key], format!("The name \"{}\" is too long and was cut.", t.name));
-            }
+            let (r, dot) = if t.important { (6.0, Role::Accent) } else { (4.0, Role::Ink) };
+            s.add(&t.key, Depth::Box, Shape::Circle { at: at.middle(), r, fill: Some(dot.full()), stroke: None });
             if (t.x - 0.5).abs() < 0.01 || (t.y - 0.5).abs() < 0.01 {
                 s.find("on_the_line", &[&t.key], format!("\"{}\" is on a line between two fields. Decide where it belongs.", t.name));
             }
         }
+        let names: Vec<Dot> = self.items.iter().zip(&dots).map(|(t, at)| Dot { key: &t.key, name: &t.name, at: at.middle(), r: if t.important { 6.0 } else { 4.0 }, important: t.important }).collect();
+        name_dots(&mut s, &names, Rect::new(0.0, 0.0, W, H), taken);
         let important: Vec<&str> = self.items.iter().filter(|t| t.important).map(|t| &*t.key).collect();
         too_many_important(&mut s, &important);
         too_much(&mut s, "things", self.items.len(), 12);

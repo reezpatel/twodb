@@ -1,0 +1,13 @@
+{
+  "form": "dumbbell",
+  "unit": "minutes",
+  "from": "2025",
+  "to": "2026",
+  "rows": [
+    { "key": "deploy", "name": "Deploy", "from": 42, "to": 9, "important": true },
+    { "key": "test", "name": "Run all tests", "from": 31, "to": 14 },
+    { "key": "review", "name": "First review", "from": 180, "to": 95 },
+    { "key": "onboard", "name": "New laptop", "from": 150, "to": 120 },
+    { "key": "restore", "name": "Restore a backup", "from": 65, "to": 70 }
+  ]
+}

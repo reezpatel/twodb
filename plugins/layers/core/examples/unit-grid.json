@@ -1,0 +1,8 @@
+{
+  "unit": "1% of requests",
+  "groups": [
+    { "name": "Answered by an agent", "count": 63, "important": true },
+    { "name": "Agent and a person", "count": 24 },
+    { "name": "Only a person", "count": 13 }
+  ]
+}

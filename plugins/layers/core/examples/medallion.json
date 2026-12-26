@@ -1,0 +1,38 @@
+{
+  "tiers": [
+    {
+      "key": "bronze",
+      "name": "Bronze",
+      "place": "s3://lake/bronze",
+      "facts": [{ "name": "Format", "value": "JSON" }, { "name": "Written by", "value": "Kafka Connect" }, { "name": "Kept for", "value": "90 days" }],
+      "examples": ["orders_raw", "clicks_raw"]
+    },
+    {
+      "key": "silver",
+      "name": "Silver",
+      "place": "s3://lake/silver",
+      "step": "clean and mask names",
+      "facts": [{ "name": "Format", "value": "Iceberg" }, { "name": "Written by", "value": "Spark" }, { "name": "Kept for", "value": "3 years" }],
+      "examples": ["orders", "customers"]
+    },
+    {
+      "key": "gold",
+      "name": "Gold",
+      "place": "s3://lake/gold",
+      "step": "join and sum up",
+      "facts": [{ "name": "Format", "value": "Iceberg" }, { "name": "Written by", "value": "dbt" }, { "name": "Kept for", "value": "10 years" }],
+      "examples": ["revenue_daily", "churn"],
+      "important": true
+    },
+    {
+      "key": "cold",
+      "name": "Archive",
+      "place": "s3://lake-cold",
+      "step": "after 3 years",
+      "facts": [{ "name": "Format", "value": "Parquet" }, { "name": "Written by", "value": "Lifecycle rule" }, { "name": "Kept for", "value": "forever" }],
+      "examples": ["orders_2019"],
+      "archive": true
+    }
+  ],
+  "paths": [{ "name": "SQL", "detail": "Trino" }, { "name": "Notebooks", "detail": "Jupyter" }, { "name": "Dashboards", "detail": "Superset" }]
+}

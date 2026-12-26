@@ -1,0 +1,24 @@
+{
+  "row": 32,
+  "fields": [
+    { "name": "Source port", "bits": 16 },
+    { "name": "Destination port", "bits": 16 },
+    { "name": "Sequence number", "bits": 32, "important": true },
+    { "name": "Acknowledgment number", "bits": 32 },
+    { "name": "Offset", "bits": 4 },
+    { "name": "Res.", "bits": 4 },
+    { "name": "CWR", "bits": 1 },
+    { "name": "ECE", "bits": 1 },
+    { "name": "URG", "bits": 1 },
+    { "name": "ACK", "bits": 1 },
+    { "name": "PSH", "bits": 1 },
+    { "name": "RST", "bits": 1 },
+    { "name": "SYN", "bits": 1 },
+    { "name": "FIN", "bits": 1 },
+    { "name": "Window size", "bits": 16 },
+    { "name": "Checksum", "bits": 16 },
+    { "name": "Urgent pointer", "bits": 16 },
+    { "name": "Options …", "bits": 32 },
+    { "name": "Data …", "bits": 64 }
+  ]
+}

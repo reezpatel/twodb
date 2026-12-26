@@ -1,0 +1,15 @@
+{
+  "states": [
+    {"key": "draft", "name": "Draft", "detail": "not public"},
+    {"key": "review", "name": "In review", "detail": "waits for approval"},
+    {"key": "live", "name": "Published", "detail": "on the site", "important": true},
+    {"key": "old", "name": "Archived", "detail": "hidden", "end": true}
+  ],
+  "arrows": [
+    {"from": "draft", "to": "review", "label": "submit"},
+    {"from": "review", "to": "live", "label": "approve"},
+    {"from": "review", "to": "draft", "label": "reject", "kind": "weak"},
+    {"from": "live", "to": "old", "label": "expire"},
+    {"from": "old", "to": "draft", "label": "reopen", "kind": "weak"}
+  ]
+}

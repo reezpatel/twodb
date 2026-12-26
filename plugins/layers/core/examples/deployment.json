@@ -1,0 +1,20 @@
+{
+  "zones": [
+    {"key": "edge", "name": "Edge", "icon": "logo/cloudflare"},
+    {"key": "prod", "name": "Production eu-west-1", "icon": "logo/kubernetes"},
+    {"key": "data", "name": "Data", "icon": "logo/aws"}
+  ],
+  "nodes": [
+    {"key": "cdn", "zone": "edge", "name": "Cloudflare", "tag": "cdn", "runs": [{"name": "edge-cache", "version": "v1.2"}]},
+    {"key": "ing", "zone": "prod", "name": "ingress", "tag": "pod", "copies": 2, "runs": [{"name": "nginx-ingress", "version": "v1.11"}]},
+    {"key": "app", "zone": "prod", "name": "app", "tag": "pod", "copies": 3, "important": true, "runs": [{"name": "checkout-api", "version": "v2.4.1"}, {"name": "otel-sidecar", "version": "v0.9"}]},
+    {"key": "pri", "zone": "data", "name": "Primary", "tag": "managed", "icon": "aws/rds", "runs": [{"name": "postgres", "version": "16.2"}]},
+    {"key": "sec", "zone": "data", "name": "Standby", "tag": "managed", "icon": "aws/rds", "runs": [{"name": "postgres", "version": "16.2"}]}
+  ],
+  "arrows": [
+    {"from": "cdn", "to": "ing", "label": "HTTPS:443", "kind": "call"},
+    {"from": "ing", "to": "app", "label": "HTTP:8080"},
+    {"from": "app", "to": "pri", "label": "TLS:5432"},
+    {"from": "pri", "to": "sec", "label": "WAL stream", "kind": "weak"}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "events": [
+    { "key": "idea", "date": "2023-02", "name": "First sketch", "detail": "on a train" },
+    { "key": "money", "date": "2023-09", "name": "First money", "detail": "0.8 M" },
+    { "key": "beta", "date": "2024-01-15", "name": "Beta", "detail": "40 teams" },
+    { "key": "open", "date": "2024-06-03", "name": "Open to all", "important": true },
+    { "key": "outage", "date": "2024-07-19", "name": "Outage of 9 hours", "detail": "a wrong index" },
+    { "key": "team", "date": "2025-02", "name": "20 people", "detail": "in 4 countries" },
+    { "key": "profit", "date": "2026-03", "name": "First month with profit" }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "form": "bubble",
+  "x": "effort, weeks",
+  "y": "value for users, 1 to 10",
+  "size": "requests",
+  "points": [
+    { "key": "sso", "name": "Company sign-in", "x": 6, "y": 8.6, "size": 140, "important": true },
+    { "key": "dark", "name": "Dark mode", "x": 2, "y": 4.2, "size": 95 },
+    { "key": "pdf", "name": "PDF export", "x": 3.4, "y": 6.4, "size": 60 },
+    { "key": "api", "name": "Public API", "x": 11, "y": 7.6, "size": 80 },
+    { "key": "offline", "name": "Offline use", "x": 16, "y": 6.0, "size": 45 },
+    { "key": "emoji", "name": "Emoji", "x": 1, "y": 2.2, "size": 18 },
+    { "key": "audit", "name": "Audit log", "x": 7.5, "y": 5.0, "size": 30 }
+  ]
+}

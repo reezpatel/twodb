@@ -1,0 +1,9 @@
+{
+  "steps": [
+    { "key": "frame", "name": "Frame", "detail": "What is the question?", "icon": "general/target" },
+    { "key": "research", "name": "Research", "detail": "Talk to 8 users", "icon": "general/search" },
+    { "key": "decide", "name": "Decide", "detail": "One idea, not three", "icon": "general/bulb", "important": true },
+    { "key": "build", "name": "Build", "detail": "In two weeks", "icon": "general/hammer" },
+    { "key": "measure", "name": "Measure", "detail": "Did it help?", "icon": "general/chart-bar" }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "parts": [
+    { "key": "orders", "name": "Online orders", "x": 0.62, "y": 0.95 },
+    { "key": "search", "name": "Product search", "x": 0.45, "y": 0.78 },
+    { "key": "advice", "name": "Advice by AI", "x": 0.14, "y": 0.7, "moves_to": 0.36, "important": true },
+    { "key": "catalog", "name": "Catalog", "x": 0.55, "y": 0.56 },
+    { "key": "pay", "name": "Payments", "x": 0.8, "y": 0.62 },
+    { "key": "model", "name": "Language model", "x": 0.4, "y": 0.4, "moves_to": 0.66 },
+    { "key": "db", "name": "Database", "x": 0.78, "y": 0.3 },
+    { "key": "cloud", "name": "Computing", "x": 0.93, "y": 0.1 }
+  ],
+  "links": [
+    { "from": "orders", "to": "search" },
+    { "from": "orders", "to": "pay" },
+    { "from": "orders", "to": "advice" },
+    { "from": "search", "to": "catalog" },
+    { "from": "advice", "to": "model" },
+    { "from": "advice", "to": "catalog" },
+    { "from": "catalog", "to": "db" },
+    { "from": "db", "to": "cloud" },
+    { "from": "model", "to": "cloud" }
+  ]
+}

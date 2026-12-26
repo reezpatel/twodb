@@ -1,0 +1,8 @@
+{
+  "levels": [
+    { "key": "org", "name": "Organization", "detail": "rules for all", "icon": "general/building" },
+    { "key": "project", "name": "Project", "detail": "one repository", "icon": "general/folder" },
+    { "key": "env", "name": "Environment", "detail": "staging or production", "icon": "general/server" },
+    { "key": "run", "name": "Run", "detail": "one start of the job", "important": true }
+  ]
+}

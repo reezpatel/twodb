@@ -1,0 +1,29 @@
+{
+  "unit": "requests, thousand",
+  "parts": [
+    { "key": "h0", "name": "0:00", "value": 3 },
+    { "key": "h1", "name": "1:00", "value": 2 },
+    { "key": "h2", "name": "2:00", "value": 2 },
+    { "key": "h3", "name": "3:00", "value": 1 },
+    { "key": "h4", "name": "4:00", "value": 1 },
+    { "key": "h5", "name": "5:00", "value": 2 },
+    { "key": "h6", "name": "6:00", "value": 6 },
+    { "key": "h7", "name": "7:00", "value": 14 },
+    { "key": "h8", "name": "8:00", "value": 31 },
+    { "key": "h9", "name": "9:00", "value": 44 },
+    { "key": "h10", "name": "10:00", "value": 48 },
+    { "key": "h11", "name": "11:00", "value": 42 },
+    { "key": "h12", "name": "12:00", "value": 30 },
+    { "key": "h13", "name": "13:00", "value": 38 },
+    { "key": "h14", "name": "14:00", "value": 46 },
+    { "key": "h15", "name": "15:00", "value": 49, "important": true },
+    { "key": "h16", "name": "16:00", "value": 43 },
+    { "key": "h17", "name": "17:00", "value": 33 },
+    { "key": "h18", "name": "18:00", "value": 24 },
+    { "key": "h19", "name": "19:00", "value": 18 },
+    { "key": "h20", "name": "20:00", "value": 14 },
+    { "key": "h21", "name": "21:00", "value": 10 },
+    { "key": "h22", "name": "22:00", "value": 7 },
+    { "key": "h23", "name": "23:00", "value": 4 }
+  ]
+}

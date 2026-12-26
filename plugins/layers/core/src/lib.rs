@@ -41,7 +41,7 @@ const MARGIN: f64 = 40.0;
 
 /// Draws the data of a diagram of this type. It never panics.
 pub fn draw(kind: &str, data: &Value) -> Result<Drawing, Wrong> {
-    let t = Type::find(kind).ok_or_else(|| Wrong { at: "type".into(), why: format!("There is no type \"{kind}\".") })?;
+    let t = Type::choose(kind, data)?;
     let mut scene = (t.draw)(data)?;
     findings::look(&mut scene);
     let missing: String = missing(&scene).into_iter().take(12).collect();

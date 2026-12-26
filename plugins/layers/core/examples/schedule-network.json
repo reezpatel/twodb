@@ -1,0 +1,10 @@
+{
+  "unit": "days",
+  "tasks": [
+    {"key": "a", "name": "Scope", "duration": 2},
+    {"key": "b", "name": "Build", "duration": 4, "after": ["a"]},
+    {"key": "c", "name": "Prepare texts", "duration": 3, "after": ["a"]},
+    {"key": "d", "name": "Integrate", "duration": 2, "after": ["b", "c"]},
+    {"key": "e", "name": "Release", "duration": 1, "after": ["d"]}
+  ]
+}

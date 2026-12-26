@@ -1,0 +1,32 @@
+{
+  "requirements": [
+    {
+      "key": "REQ-01",
+      "name": "Users sign in with their work account",
+      "sources": [{ "id": "SEC-4", "name": "Security policy" }],
+      "designs": [{ "id": "DES-02", "name": "OIDC sign-in" }],
+      "tests": [{ "id": "TST-11", "name": "Sign-in works" }, { "id": "TST-12", "name": "Wrong tenant fails" }]
+    },
+    {
+      "key": "REQ-02",
+      "name": "Every change is logged",
+      "sources": [{ "id": "AUD-1", "name": "Audit 2025" }, { "id": "SEC-9", "name": "Log rules" }],
+      "designs": [{ "id": "DES-05", "name": "Audit table" }],
+      "tests": [{ "id": "TST-20", "name": "Change is logged" }]
+    },
+    {
+      "key": "REQ-03",
+      "name": "Data can be restored within 4 hours",
+      "sources": [{ "id": "OPS-3", "name": "Contract" }],
+      "designs": [{ "id": "DES-08", "name": "Nightly backup" }],
+      "tests": []
+    },
+    {
+      "key": "REQ-04",
+      "name": "Pages open in less than 1 second",
+      "sources": [{ "id": "UX-2", "name": "User study" }],
+      "designs": [{ "id": "DES-09", "name": "Cache" }],
+      "tests": [{ "id": "TST-31", "name": "Load test" }]
+    }
+  ]
+}

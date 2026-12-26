@@ -1,0 +1,11 @@
+{
+  "hub": {"name": "Shared memory", "detail": "one record for all"},
+  "steps": [
+    {"key": "cap", "name": "Capture", "detail": "signals come in", "writes": "signals"},
+    {"key": "res", "name": "Research", "detail": "find evidence"},
+    {"key": "dec", "name": "Decide", "detail": "a person approves", "important": true},
+    {"key": "act", "name": "Act", "detail": "work is done", "writes": "results"},
+    {"key": "mea", "name": "Measure", "detail": "write down what came out"},
+    {"key": "lea", "name": "Learn", "detail": "better instructions"}
+  ]
+}

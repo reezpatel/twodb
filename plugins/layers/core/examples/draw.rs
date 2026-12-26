@@ -12,7 +12,7 @@ fn main() {
     fs::write(folder.join("themes.css"), css).unwrap();
     let work: Vec<(String, String, String)> = match &all[1..] {
         [kind, file] => vec![(kind.clone(), Path::new(file).file_stem().unwrap().to_string_lossy().into(), fs::read_to_string(file).unwrap())],
-        _ => TYPES.iter().map(|t| (t.id.into(), t.id.into(), t.example.into())).collect(),
+        _ => TYPES.iter().map(|t| (t.id.into(), t.key(), t.example.into())).collect(),
     };
     for (kind, name, data) in work {
         match draw(&kind, &serde_json::from_str(&data).unwrap()) {

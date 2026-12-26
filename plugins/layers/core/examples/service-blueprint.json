@@ -1,0 +1,50 @@
+{
+  "stages": [
+    {
+      "key": "find",
+      "name": "Finds us",
+      "evidence": "Search result",
+      "customer": "Reads the page",
+      "front": "Explains the price",
+      "back": "Writes the texts",
+      "support": "Web analytics"
+    },
+    {
+      "key": "sign",
+      "name": "Signs up",
+      "evidence": "Welcome email",
+      "customer": "Enters a card",
+      "front": "Asks for few fields",
+      "back": "Checks for fraud",
+      "support": "Stripe"
+    },
+    {
+      "key": "start",
+      "name": "Starts",
+      "evidence": "Empty workspace",
+      "customer": "Imports data",
+      "front": "Shows a sample",
+      "back": "Maps the columns",
+      "support": "Import queue",
+      "problem": "back"
+    },
+    {
+      "key": "ask",
+      "name": "Asks for help",
+      "evidence": "Chat window",
+      "customer": "Writes a question",
+      "front": "Answers in the chat",
+      "back": "Looks at the logs",
+      "support": "Intercom"
+    },
+    {
+      "key": "stay",
+      "name": "Stays",
+      "evidence": "Monthly report",
+      "customer": "Invites the team",
+      "front": "Shows what was saved",
+      "back": "Calculates usage",
+      "support": "Billing"
+    }
+  ]
+}

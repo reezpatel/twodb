@@ -1,0 +1,9 @@
+{
+  "axes": ["Speed", "Price", "Docs", "Security", "Support", "Ecosystem"],
+  "most": 5,
+  "series": [
+    { "key": "a", "name": "Option A", "values": [4.5, 3.0, 4.2, 4.8, 3.6, 4.0], "important": true },
+    { "key": "b", "name": "Option B", "values": [3.2, 4.6, 2.8, 3.4, 2.5, 4.7] },
+    { "key": "c", "name": "Today", "values": [2.0, 3.8, 3.0, 2.2, 4.1, 2.4] }
+  ]
+}

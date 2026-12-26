@@ -1,0 +1,9 @@
+{
+  "form": "scenarios",
+  "x": { "low": "Few rules for AI", "high": "Strict rules for AI" },
+  "y": { "low": "Costs stay high", "high": "Costs fall fast" },
+  "top_left": { "name": "Gold rush", "text": "Everybody builds. Prices fall every month. Quality is hard to judge." },
+  "top_right": { "name": "Trusted utility", "text": "A few approved providers. Cheap, checked, and a little boring.", "important": true },
+  "bottom_left": { "name": "Walled gardens", "text": "Large companies keep the best models. Others rent what is left." },
+  "bottom_right": { "name": "Slow climb", "text": "Few projects get permission. Each one is planned for years." }
+}

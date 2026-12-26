@@ -1,0 +1,13 @@
+{
+  "entities": [
+    {"key": "author", "name": "Author", "fields": [{"name": "id", "type": "uuid", "role": "id"}, {"name": "handle", "type": "text"}, {"name": "name", "type": "text"}, {"name": "site_url", "type": "text"}]},
+    {"key": "article", "name": "Article", "important": true, "fields": [{"name": "id", "type": "uuid", "role": "id"}, {"name": "title", "type": "text"}, {"name": "slug", "type": "text"}, {"name": "published_at", "type": "timestamp"}, {"name": "author_id", "type": "uuid", "role": "reference"}, {"name": "status", "type": "enum"}]},
+    {"key": "at", "name": "ArticleTag", "kind": "join", "fields": [{"name": "article_id", "type": "uuid", "role": "reference"}, {"name": "tag_id", "type": "uuid", "role": "reference"}]},
+    {"key": "tag", "name": "Tag", "fields": [{"name": "id", "type": "uuid", "role": "id"}, {"name": "slug", "type": "text"}, {"name": "name", "type": "text"}]}
+  ],
+  "relations": [
+    {"from": "author", "to": "article", "label": "writes", "from_count": "1", "to_count": "N"},
+    {"from": "article", "to": "at", "label": "has", "from_count": "1", "to_count": "N"},
+    {"from": "at", "to": "tag", "label": "names", "from_count": "N", "to_count": "1"}
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "unit": "m",
+  "width": 18,
+  "depth": 12,
+  "rooms": [
+    { "key": "desks", "name": "Desks", "detail": "12 places", "x": 0, "y": 0, "width": 10, "depth": 7, "walls": true },
+    { "key": "meet", "name": "Meeting", "detail": "8 places", "x": 10, "y": 0, "width": 8, "depth": 5, "walls": true, "important": true },
+    { "key": "kitchen", "name": "Kitchen", "x": 10, "y": 5, "width": 8, "depth": 7, "walls": true },
+    { "key": "lab", "name": "Lab", "detail": "devices", "x": 0, "y": 7, "width": 5, "depth": 5, "walls": true },
+    { "key": "lounge", "name": "Lounge", "x": 5, "y": 7, "width": 5, "depth": 5 }
+  ],
+  "things": [
+    { "x": 1, "y": 1, "width": 2, "depth": 1, "height": 0.8 },
+    { "x": 4, "y": 1, "width": 2, "depth": 1, "height": 0.8 },
+    { "x": 7, "y": 1, "width": 2, "depth": 1, "height": 0.8 },
+    { "x": 1, "y": 4, "width": 2, "depth": 1, "height": 0.8 },
+    { "x": 4, "y": 4, "width": 2, "depth": 1, "height": 0.8 },
+    { "x": 7, "y": 4, "width": 2, "depth": 1, "height": 0.8 },
+    { "x": 12, "y": 1.5, "width": 4, "depth": 2, "height": 0.8, "important": true },
+    { "x": 11, "y": 10.7, "width": 6, "depth": 1, "height": 1 },
+    { "x": 12.5, "y": 7, "width": 3, "depth": 1.4, "height": 0.8 },
+    { "x": 0.5, "y": 8, "width": 1, "depth": 3, "height": 1.8 },
+    { "x": 3, "y": 10.5, "width": 1.6, "depth": 1, "height": 0.9 },
+    { "x": 6, "y": 8, "width": 3, "depth": 1, "height": 0.5 },
+    { "x": 6, "y": 10.4, "width": 1.2, "depth": 1.2, "height": 0.4 }
+  ]
+}

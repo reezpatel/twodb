@@ -1,0 +1,18 @@
+{
+  "branches": [
+    {"key": "main", "name": "main"},
+    {"key": "rel", "name": "release/1.2"},
+    {"key": "feat", "name": "feat/billing"}
+  ],
+  "commits": [
+    {"key": "c0", "branch": "main", "name": "start"},
+    {"key": "b1", "branch": "feat", "name": "invoices", "from": "c0"},
+    {"key": "b2", "branch": "feat", "name": "tests"},
+    {"key": "m1", "branch": "main", "name": "merge", "merges": "b2"},
+    {"key": "c3", "branch": "main", "name": "docs"},
+    {"key": "r0", "branch": "rel", "name": "cut", "from": "c3"},
+    {"key": "h1", "branch": "rel", "name": "fix timeout", "important": true},
+    {"key": "t1", "branch": "rel", "tag": "v1.2.0"},
+    {"key": "m2", "branch": "main", "name": "merge back", "merges": "t1"}
+  ]
+}

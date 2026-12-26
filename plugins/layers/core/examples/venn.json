@@ -1,0 +1,13 @@
+{
+  "sets": [
+    { "key": "want", "name": "Desirable", "detail": "people want it" },
+    { "key": "can", "name": "Feasible", "detail": "we can build it" },
+    { "key": "pay", "name": "Viable", "detail": "it pays" }
+  ],
+  "shared": [
+    { "of": ["want", "can"], "name": "Hobby" },
+    { "of": ["can", "pay"], "name": "Boring" },
+    { "of": ["want", "pay"], "name": "Dream" },
+    { "of": ["want", "can", "pay"], "name": "Build this", "important": true }
+  ]
+}
