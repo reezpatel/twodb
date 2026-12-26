@@ -331,3 +331,15 @@ fn the_largest_allowed_data_work() {
     println!("200 steps with 200 arrows took {:?}", start.elapsed());
     assert!(start.elapsed().as_secs() < 10);
 }
+
+#[test]
+fn texts_of_bars_do_not_touch() {
+    let bars: Vec<_> = (0..12).map(|i| json!({ "key": format!("b{i}"), "name": format!("Name {i}"), "value": f64::from(i - 6) * 1_234_567.25 })).collect();
+    for direction in ["up", "across"] {
+        let d = good("bar", json!({ "direction": direction, "bars": bars }));
+        let texts: Vec<_> = d.scene.items.iter().filter(|i| !i.part.is_empty() && matches!(i.shape, Shape::Text { .. })).map(|i| i.shape.bounds()).collect();
+        for (i, a) in texts.iter().enumerate() {
+            assert!(texts[i + 1..].iter().all(|b| !a.meets(b)), "{direction}: {a:?}");
+        }
+    }
+}

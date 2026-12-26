@@ -8,7 +8,6 @@ pub const RULES: &[&str] = &[
 ];
 const W: f64 = 760.0;
 const H: f64 = 440.0;
-const TEXT: f64 = 11.0;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -99,9 +98,9 @@ impl Kind for Quadrant {
                 s.add("", Depth::Back, Shape::Rect { at: Rect::new(at.x, at.y, m.x, m.y), round: 0.0, fill: Some(Role::Accent.at(0.04)), stroke: None });
             }
             let (left, up) = (at.x == 0.0, at.y == 0.0);
-            let place = p(if left { 20.0 } else { W - 20.0 }, if up { 24.0 } else { H - 16.0 });
+            let place = p(if left { 20.0 } else { W - 20.0 }, if up { 26.0 } else { H - 16.0 });
             let (font, role) = if special { (Font::MonoBold, Role::Accent) } else { (Font::Mono, Role::Muted) };
-            let t = Shape::Text { at: place, text: name.trim().to_uppercase(), font, size: 9.0, spacing: 0.18, color: role.full(), anchor: if left { Anchor::Start } else { Anchor::End }, upright: false };
+            let t = Shape::Text { at: place, text: name.trim().to_uppercase(), font, size: SIDE, spacing: 0.18, color: role.full(), anchor: if left { Anchor::Start } else { Anchor::End }, upright: false };
             if !name.trim().is_empty() {
                 taken.push(t.bounds().grow(2.0));
                 s.add("", Depth::Zone, t);
@@ -111,7 +110,7 @@ impl Kind for Quadrant {
         s.line("", Depth::Wire, p(0.0, m.y), p(W, m.y), line);
         s.line("", Depth::Wire, p(m.x, 0.0), p(m.x, H), line);
         // At the ends of the lines, outside of the fields.
-        let ends = [(p(-12.0, m.y + 3.0), &self.x.low, Anchor::End), (p(W + 12.0, m.y + 3.0), &self.x.high, Anchor::Start), (p(m.x, -12.0), &self.y.high, Anchor::Middle), (p(m.x, H + 20.0), &self.y.low, Anchor::Middle)];
+        let ends = [(p(-12.0, m.y + 3.6), &self.x.low, Anchor::End), (p(W + 12.0, m.y + 3.6), &self.x.high, Anchor::Start), (p(m.x, -12.0), &self.y.high, Anchor::Middle), (p(m.x, H + 22.0), &self.y.low, Anchor::Middle)];
         for (at, t, a) in ends {
             write(&mut s, "", Depth::Zone, at, &t.trim().to_uppercase(), Font::Mono, LABEL, 0.14, Role::Muted.full(), a);
         }
@@ -130,13 +129,13 @@ impl Kind for Quadrant {
             s.name(&t.key, &t.name);
             let (r, dot, font, color) = if t.important { (6.0, Role::Accent, Font::Name, Role::Ink) } else { (4.0, Role::Ink, Font::Body, Role::Muted) };
             s.add(&t.key, Depth::Box, Shape::Circle { at, r, fill: Some(dot.full()), stroke: None });
-            let (lines, cut) = wrap(&t.name, font, TEXT, 150.0, 2);
+            let (lines, cut) = wrap(&t.name, font, TEXT, 170.0, 2);
             let w = lines.iter().map(|l| font.width(l, TEXT, 0.0)).fold(0.0, f64::max);
-            let h = 14.0 * lines.len() as f64;
+            let h = 16.0 * lines.len() as f64;
             let away = r + 6.0;
             // Right, left, below, above, and the same a little higher or lower.
             let mut spots = vec![];
-            for off in [0.0, -10.0, 10.0] {
+            for off in [0.0, -12.0, 12.0] {
                 spots.extend([(p(at.x + away, at.y - h / 2.0 + off), Anchor::Start), (p(at.x - away - w, at.y - h / 2.0 + off), Anchor::End)]);
             }
             spots.extend([(p(at.x - w / 2.0, at.y + away), Anchor::Middle), (p(at.x - w / 2.0, at.y - away - h), Anchor::Middle)]);
@@ -156,7 +155,7 @@ impl Kind for Quadrant {
                 Anchor::End => q.x + w,
             };
             for (k, l) in lines.iter().enumerate() {
-                write(&mut s, &t.key, Depth::Front, p(x, q.y + 11.0 + 14.0 * k as f64), l, font, TEXT, 0.0, color.full(), anchor);
+                write(&mut s, &t.key, Depth::Front, p(x, q.y + 12.5 + 16.0 * k as f64), l, font, TEXT, 0.0, color.full(), anchor);
             }
             if cut {
                 s.find("text_cut", &[&t.key], format!("The name \"{}\" is too long and was cut.", t.name));

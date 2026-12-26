@@ -109,7 +109,7 @@ impl Arrow {
         }
     }
     fn label_size(&self) -> Option<(f64, f64)> {
-        (!self.label.trim().is_empty()).then(|| (label_width(&self.label), 12.0))
+        (!self.label.trim().is_empty()).then(|| (label_width(&self.label), LABEL_HIGH))
     }
     fn draw(&self, s: &mut Scene, points: Vec<P>, label: Option<Rect>) {
         let (key, role) = (self.key(), self.role());
@@ -188,7 +188,21 @@ fn too_much(s: &mut Scene, what: &str, count: usize, most: usize) {
     }
 }
 
-const LABEL: f64 = 8.0;
+// The sizes of all texts. Those of diagram-design are 2 points smaller, which was too small to read.
+const TAG: f64 = 9.0;
+const LABEL: f64 = 10.0;
+const DETAIL: f64 = 11.0;
+/// Names of lanes and fields, and values.
+const SIDE: f64 = 11.0;
+const TEXT: f64 = 13.0;
+const NAME: f64 = 14.0;
+const LARGE: f64 = 18.0;
+/// From one line to the next.
+const NAME_LINE: f64 = 17.0;
+const DETAIL_LINE: f64 = 14.0;
+
+/// The height of the paper behind a label.
+const LABEL_HIGH: f64 = 14.0;
 const LABEL_SPACE: f64 = 0.08;
 fn label_width(text: &str) -> f64 {
     Font::Mono.width(&text.trim().to_uppercase(), LABEL, LABEL_SPACE).ceil() + 8.0
@@ -196,7 +210,7 @@ fn label_width(text: &str) -> f64 {
 /// In capitals on a piece of paper.
 fn put_label(s: &mut Scene, part: &str, at: Rect, text: &str, role: Role) {
     s.add_as(part, Depth::Label, What::Label, Shape::Rect { at, round: 2.0, fill: Some(Role::Paper.full()), stroke: None });
-    let place = p(at.middle().x, at.y + 9.0);
+    let place = p(at.middle().x, at.y + 10.6);
     write(s, part, Depth::Label, place, &text.trim().to_uppercase(), Font::Mono, LABEL, LABEL_SPACE, role.full(), Anchor::Middle);
 }
 #[allow(clippy::too_many_arguments)]
@@ -251,13 +265,13 @@ struct Card<'a> {
     dash: &'static str,
     important: bool,
 }
-const NAME: f64 = 12.0;
-const DETAIL: f64 = 9.0;
-const WIDEST: f64 = 176.0;
+const WIDEST: f64 = 200.0;
 struct Lines {
     name: Vec<String>,
     detail: Vec<String>,
     cut: bool,
+    /// Of all lines together.
+    high: f64,
     w: f64,
     h: f64,
 }
@@ -271,10 +285,10 @@ impl Card<'_> {
         let (detail, b) = if self.detail.trim().is_empty() { (vec![], false) } else { wrap(self.detail, Font::Mono, DETAIL, WIDEST, 2) };
         let wide = |all: &[String], f: Font, size: f64| all.iter().map(|l| f.width(l, size, 0.0)).fold(0.0, f64::max);
         let w = wide(&name, Font::Name, NAME).max(wide(&detail, Font::Mono, DETAIL)).max(tag_width(self.tag) - 8.0);
-        let top = if self.tag.trim().is_empty() { 0.0 } else { 16.0 };
-        let h = top + 32.0 + 14.0 * (name.len() - 1) as f64 + 12.0 * detail.len() as f64 + if detail.is_empty() { 0.0 } else { 4.0 };
+        let high = NAME_LINE * name.len() as f64 + if detail.is_empty() { 0.0 } else { 2.0 + DETAIL_LINE * detail.len() as f64 };
+        let h = high + if self.tag.trim().is_empty() { 20.0 } else { 38.0 };
         // Twice the half, so that the middle is on the grid as well.
-        Lines { name, detail, cut: a || b, w: grid((w + 24.0).max(112.0) / 2.0) * 2.0, h: grid(h.max(48.0) / 2.0) * 2.0 }
+        Lines { name, detail, cut: a || b, high, w: grid((w + 24.0).max(120.0) / 2.0) * 2.0, h: grid(h.max(48.0) / 2.0) * 2.0 }
     }
     fn draw(&self, s: &mut Scene, at: Rect) {
         let l = self.lines();
@@ -287,21 +301,20 @@ impl Card<'_> {
         let tagged = !self.tag.trim().is_empty();
         if tagged {
             let role = if self.important { Role::Accent } else { Role::Soft };
-            let tag = Rect::new(at.x + 8.0, at.y + 8.0, tag_width(self.tag), 12.0);
+            let tag = Rect::new(at.x + 8.0, at.y + 8.0, tag_width(self.tag), 14.0);
             s.add(k, Depth::Front, Shape::Rect { at: tag, round: 2.0, fill: None, stroke: stroke(role.at(0.4), 0.8) });
-            write(s, k, Depth::Front, p(tag.middle().x, tag.y + 8.7), &self.tag.trim().to_uppercase(), Font::Mono, 7.0, 0.08, role.full(), Anchor::Middle);
+            write(s, k, Depth::Front, p(tag.middle().x, tag.y + 10.2), &self.tag.trim().to_uppercase(), Font::Mono, TAG, 0.08, role.full(), Anchor::Middle);
         }
-        let high = 14.0 * l.name.len() as f64 + if l.detail.is_empty() { 0.0 } else { 2.0 + 12.0 * l.detail.len() as f64 };
-        let top = if tagged { at.y + 20.0 } else { at.y };
-        let mut y = top + (at.bottom() - if tagged { 4.0 } else { 0.0 } - top - high) / 2.0 + 11.0;
+        let top = if tagged { at.y + 23.0 } else { at.y };
+        let mut y = top + (at.bottom() - if tagged { 4.0 } else { 0.0 } - top - l.high) / 2.0 + 13.0;
         for t in &l.name {
             write(s, k, Depth::Front, p(m, y), t, Font::Name, NAME, 0.0, Role::Ink.full(), Anchor::Middle);
-            y += 14.0;
+            y += NAME_LINE;
         }
-        y += 1.0;
+        y -= 0.5;
         for t in &l.detail {
             write(s, k, Depth::Front, p(m, y), t, Font::Mono, DETAIL, 0.0, Role::Muted.full(), Anchor::Middle);
-            y += 12.0;
+            y += DETAIL_LINE;
         }
         if l.cut {
             s.find("text_cut", &[k], format!("The text of \"{}\" is too long for its box and was cut. Use fewer words.", self.name));
@@ -309,5 +322,5 @@ impl Card<'_> {
     }
 }
 fn tag_width(tag: &str) -> f64 {
-    if tag.trim().is_empty() { 0.0 } else { Font::Mono.width(&tag.trim().to_uppercase(), 7.0, 0.08).ceil() + 12.0 }
+    if tag.trim().is_empty() { 0.0 } else { Font::Mono.width(&tag.trim().to_uppercase(), TAG, 0.08).ceil() + 12.0 }
 }

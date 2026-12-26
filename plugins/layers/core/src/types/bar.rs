@@ -59,7 +59,12 @@ impl Kind for Bar {
         let label = |v: f64| write_number(v, decimals);
         let count = self.bars.len() as f64;
         let up = self.direction == Direction::Up;
-        let pitch = if up { (880.0 / count).clamp(44.0, 140.0) } else { 40.0 };
+        // The number at a bar must not touch the next one.
+        let value = |b: &One| write_number(b.value, own_decimals(b.value));
+        let number = |b: &One| Font::MonoBold.width(&value(b), SIDE, 0.0);
+        let pitch = if up { (880.0 / count).clamp(52.0, 140.0).max(self.bars.iter().map(number).fold(0.0, f64::max) + 12.0) } else { 40.0 };
+        // The numbers of negative bars are between the plot and the names.
+        let below_zero = self.bars.iter().filter(|b| b.value < 0.0).map(number).fold(0.0, f64::max);
         let thick = (pitch * 0.65).round();
         let long = if up { PLOT } else { 640.0 };
         // From the start of the axis.
@@ -74,14 +79,14 @@ impl Kind for Bar {
             line(&mut s, *v, Role::Ink.at(0.08), 0.8);
             let t = label(*v);
             widest = widest.max(Font::Mono.width(&t, LABEL, 0.0));
-            let (place, a) = if up { (p(-8.0, long - at(*v) + 3.0), Anchor::End) } else { (p(at(*v), total + 16.0), Anchor::Middle) };
+            let (place, a) = if up { (p(-8.0, long - at(*v) + 3.6), Anchor::End) } else { (p(at(*v), total + 18.0), Anchor::Middle) };
             write(&mut s, "", Depth::Zone, place, &t, Font::Mono, LABEL, 0.0, Role::Muted.full(), a);
         }
         line(&mut s, 0.0, Role::Ink.at(0.3), 1.0);
         let (a, b) = if up { (p(0.0, 0.0), p(0.0, long)) } else { (p(0.0, total), p(long, total)) };
         s.line("", Depth::Zone, a, b, stroke(Role::Ink.at(0.25), 1.0));
         if !self.unit.trim().is_empty() {
-            let at = if up { p(-widest - 24.0, long / 2.0) } else { p(long / 2.0, total + 36.0) };
+            let at = if up { p(-widest - 26.0, long / 2.0) } else { p(long / 2.0, total + 40.0) };
             s.add("", Depth::Zone, Shape::Text { at, text: self.unit.trim().to_uppercase(), font: Font::Mono, size: LABEL, spacing: 0.14, color: Role::Muted.full(), anchor: Anchor::Middle, upright: up });
         }
 
@@ -97,22 +102,22 @@ impl Kind for Bar {
             let m = body.middle();
             let (place, a) = match (up, below) {
                 (true, false) => (p(m.x, body.y - 8.0), Anchor::Middle),
-                (true, true) => (p(m.x, body.bottom() + 14.0), Anchor::Middle),
-                (false, false) => (p(body.right() + 8.0, m.y + 3.0), Anchor::Start),
-                (false, true) => (p(body.x - 8.0, m.y + 3.0), Anchor::End),
+                (true, true) => (p(m.x, body.bottom() + 16.0), Anchor::Middle),
+                (false, false) => (p(body.right() + 8.0, m.y + 4.0), Anchor::Start),
+                (false, true) => (p(body.x - 8.0, m.y + 4.0), Anchor::End),
             };
             // The number itself, with all its decimals.
             let font = if b.important { Font::MonoBold } else { Font::Mono };
-            write(&mut s, &b.key, Depth::Front, place, &write_number(b.value, own_decimals(b.value)), font, 9.0, 0.0, role.full(), a);
-            let (lines, cut) = if up { wrap(&b.name, Font::Name, 11.0, pitch - 8.0, 3) } else { wrap(&b.name, Font::Name, 11.0, 220.0, 2) };
+            write(&mut s, &b.key, Depth::Front, place, &value(b), font, SIDE, 0.0, role.full(), a);
+            let (lines, cut) = if up { wrap(&b.name, Font::Name, TEXT, pitch - 8.0, 3) } else { wrap(&b.name, Font::Name, TEXT, 240.0, 2) };
             for (k, l) in lines.iter().enumerate() {
                 let place = if up {
                     // Below everything, so also under the number of a negative bar.
-                    p(m.x, long + 20.0 + 13.0 * k as f64)
+                    p(m.x, long + if below_zero > 0.0 { 38.0 } else { 22.0 } + 15.0 * k as f64)
                 } else {
-                    p(-12.0, m.y + 4.0 - 6.5 * (lines.len() - 1) as f64 + 13.0 * k as f64)
+                    p(-12.0 - if below_zero > 0.0 { below_zero + 8.0 } else { 0.0 }, m.y + 4.5 - 7.5 * (lines.len() - 1) as f64 + 15.0 * k as f64)
                 };
-                write(&mut s, &b.key, Depth::Front, place, l, Font::Name, 11.0, 0.0, Role::Ink.full(), if up { Anchor::Middle } else { Anchor::End });
+                write(&mut s, &b.key, Depth::Front, place, l, Font::Name, TEXT, 0.0, Role::Ink.full(), if up { Anchor::Middle } else { Anchor::End });
             }
             if cut {
                 s.find("text_cut", &[&b.key], format!("The name \"{}\" is too long and was cut. Shorten it, or use \"across\".", b.name));

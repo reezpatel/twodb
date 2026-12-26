@@ -86,7 +86,7 @@ impl Kind for Swimlane {
                 gaps[l] = gaps[l].max(grid(w + 40.0));
             }
         }
-        let head = self.lanes.iter().map(|l| Font::Mono.width(&l.name.trim().to_uppercase(), 9.0, 0.18)).fold(80.0, f64::max);
+        let head = self.lanes.iter().map(|l| Font::Mono.width(&l.name.trim().to_uppercase(), SIDE, 0.18)).fold(80.0, f64::max);
         let head = grid(head + 32.0);
         let mut xs = vec![head + 24.0];
         for c in 0..count {
@@ -104,11 +104,11 @@ impl Kind for Swimlane {
             s.name(&l.key, &l.name);
             s.line("", Depth::Zone, p(0.0, y), p(right, y), stroke(Role::Ink.at(if i == 0 { 0.22 } else { 0.1 }), 1.0));
             let name = l.name.trim().to_uppercase();
-            write(&mut s, &l.key, Depth::Zone, p(16.0, y + high[i] / 2.0 + LANE + 3.0), &name, Font::Mono, 9.0, 0.18, Role::Muted.full(), Anchor::Start);
+            write(&mut s, &l.key, Depth::Zone, p(16.0, y + high[i] / 2.0 + LANE + 4.0), &name, Font::Mono, SIDE, 0.18, Role::Muted.full(), Anchor::Start);
             // Again farther to the right, for those who have moved the view.
             let mut x = head + 24.0 + 600.0;
             while x + 200.0 < right {
-                write(&mut s, "", Depth::Back, p(x, y + 22.0), &name, Font::Mono, 16.0, 0.18, Role::Muted.at(0.25), Anchor::Start);
+                write(&mut s, "", Depth::Back, p(x, y + 23.0), &name, Font::Mono, LARGE, 0.18, Role::Muted.at(0.25), Anchor::Start);
                 x += 600.0;
             }
         }

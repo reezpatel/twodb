@@ -244,7 +244,7 @@ impl Draw<'_> {
             let x = self.xs[from] + 4.0;
             wire(s, &m.key, vec![p(x, y - 12.0), p(x + 28.0, y - 12.0), p(x + 28.0, y + 8.0), p(x, y + 8.0)], line, head, ends);
             if !m.text.trim().is_empty() {
-                put_label(s, &m.key, Rect::new(x + 36.0, y - 8.0, w, 12.0), &m.text, role);
+                put_label(s, &m.key, Rect::new(x + 36.0, y - 9.0, w, LABEL_HIGH), &m.text, role);
             }
             self.y += 8.0;
             return;
@@ -257,7 +257,7 @@ impl Draw<'_> {
             let next = self.xs[if to > from { from + 1 } else { from - 1 }];
             let gap = (next - self.xs[from]).abs();
             let x = if w + 16.0 <= gap { (self.xs[from] + next) / 2.0 } else { (a + b) / 2.0 };
-            put_label(s, &m.key, Rect::new(x - w / 2.0, y - 18.0, w, 12.0), &m.text, role);
+            put_label(s, &m.key, Rect::new(x - w / 2.0, y - 6.0 - LABEL_HIGH, w, LABEL_HIGH), &m.text, role);
         }
         match m.kind {
             MessageKind::Call => self.open.push((to, y, from)),
@@ -280,7 +280,7 @@ impl Draw<'_> {
         let left = self.xs[*ends.iter().min().expect("a frame is never empty")] - away;
         // A text beside an actor who talks to himself needs room as well.
         let own = inside.iter().filter(|m| m.from == m.to).map(|m| self.xs[(self.actor)(&m.from)] + 40.0 + label_width(&m.text) + 12.0);
-        let whens = f.parts.iter().map(|p| left + 24.0 + Font::Mono.width(&p.when, LABEL, 0.04));
+        let whens = f.parts.iter().map(|p| left + 40.0 + Font::Mono.width(&p.when, LABEL, 0.04));
         let right = own.chain(whens).fold(self.xs[*ends.iter().max().expect("never empty")] + away, f64::max);
         let was: Vec<_> = self.open.clone();
         let mut between = vec![];
@@ -307,9 +307,9 @@ impl Draw<'_> {
         };
         s.name(&f.key, name);
         s.add(&f.key, Depth::Back, Shape::Rect { at, round: 4.0, fill: Some(Role::Ink.at(0.02)), stroke: stroke(Role::Ink.at(0.22), 1.0) });
-        let tab = Rect::new(left, top, 40.0, 16.0);
+        let tab = Rect::new(left, top, 44.0, 18.0);
         s.add(&f.key, Depth::Label, Shape::Rect { at: tab, round: 2.0, fill: Some(Role::Paper.full()), stroke: stroke(Role::Ink.at(0.22), 1.0) });
-        write(s, &f.key, Depth::Label, p(tab.middle().x, top + 11.0), name, Font::Mono, LABEL, 0.12, Role::Muted.full(), Anchor::Middle);
+        write(s, &f.key, Depth::Label, p(tab.middle().x, top + 12.6), name, Font::Mono, LABEL, 0.12, Role::Muted.full(), Anchor::Middle);
         for y in between {
             s.line(&f.key, Depth::Back, p(left + 8.0, y), p(right - 8.0, y), dashed(Role::Ink.at(0.2), 1.0, "4,3"));
         }

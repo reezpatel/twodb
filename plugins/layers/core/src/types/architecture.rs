@@ -146,7 +146,7 @@ impl Kind for Architecture {
             s.name(&g.key, &g.name);
             s.add(&g.key, Depth::Zone, Shape::Rect { at, round: 8.0, fill: Some(Role::Ink.at(0.02)), stroke: stroke(Role::Ink.at(0.14), 0.8) });
             let name = g.name.trim().to_uppercase();
-            write(&mut s, &g.key, Depth::Zone, p(at.x + 16.0, at.y + HEAD / 2.0 + 2.0), &name, Font::Mono, LABEL, 0.14, Role::Soft.full(), Anchor::Start);
+            write(&mut s, &g.key, Depth::Zone, p(at.x + 16.0, at.y + HEAD / 2.0 + 3.0), &name, Font::Mono, LABEL, 0.14, Role::Soft.full(), Anchor::Start);
         }
         for (a, (points, label)) in self.arrows.iter().zip(placed.edges) {
             a.draw(&mut s, points, label);

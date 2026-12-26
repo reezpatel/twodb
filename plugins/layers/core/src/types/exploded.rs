@@ -179,7 +179,7 @@ impl Kind for Exploded {
         let thickest = self.parts.iter().map(|b| b.height).fold(0.0, f64::max);
         let beside = (0..level.len()).map(|i| level.iter().filter(|l| **l == level[i]).count()).max().unwrap_or(1);
         // Labels of parts on one level are below each other and need room.
-        let gap = grid((largest * 0.5).max(3.0 * thickest).max(40.0 * beside as f64));
+        let gap = grid((largest * 0.5).max(3.0 * thickest).max(46.0 * beside as f64));
         let mut z = vec![0.0];
         for l in 0..level[level.len() - 1] {
             let high = (0..level.len()).filter(|i| level[*i] == l).map(|i| self.parts[i].height).fold(0.0, f64::max);
@@ -209,7 +209,7 @@ impl Kind for Exploded {
         for i in down {
             let b = &self.parts[i];
             let dot = edge(i);
-            let y = dot.y.max(last + 40.0);
+            let y = dot.y.max(last + 46.0);
             last = y;
             let role = if b.important { Role::Accent } else { Role::Ink };
             s.name(&b.key, &b.name);
@@ -223,9 +223,9 @@ impl Kind for Exploded {
                 s.line(&b.key, Depth::Front, p(x, dot.y), p(x, y), line);
                 s.line(&b.key, Depth::Front, p(x, y), p(column - 12.0, y), line);
             }
-            let y = if b.detail.trim().is_empty() { y + 5.0 } else { y - 1.0 };
-            write(&mut s, &b.key, Depth::Front, p(column, y), b.name.trim(), Font::Name, 16.0, 0.0, Role::Ink.full(), Anchor::Start);
-            write(&mut s, &b.key, Depth::Front, p(column, y + 16.0), b.detail.trim(), Font::Mono, 10.0, 0.08, if b.important { Role::Accent } else { Role::Muted }.full(), Anchor::Start);
+            let y = if b.detail.trim().is_empty() { y + 6.0 } else { y - 1.0 };
+            write(&mut s, &b.key, Depth::Front, p(column, y), b.name.trim(), Font::Name, LARGE, 0.0, Role::Ink.full(), Anchor::Start);
+            write(&mut s, &b.key, Depth::Front, p(column, y + 17.0), b.detail.trim(), Font::Mono, 12.0, 0.08, if b.important { Role::Accent } else { Role::Muted }.full(), Anchor::Start);
         }
 
         for i in 0..self.parts.len() {
