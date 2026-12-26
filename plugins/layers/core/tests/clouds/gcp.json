@@ -1,0 +1,19 @@
+{
+  "direction": "down",
+  "groups": [{ "key": "gcp", "name": "Google Cloud", "icon": "logo/gcp" }],
+  "nodes": [
+    { "key": "devices", "name": "Devices", "detail": "MQTT", "icon": "general/device-mobile", "kind": "external" },
+    { "key": "pubsub", "name": "Pub/Sub", "detail": "readings", "icon": "gcp/pubsub", "group": "gcp" },
+    { "key": "flow", "name": "Dataflow", "detail": "clean, group", "icon": "gcp/dataflow", "group": "gcp", "important": true },
+    { "key": "query", "name": "BigQuery", "detail": "history", "icon": "gcp/bigquery", "kind": "store", "group": "gcp" },
+    { "key": "files", "name": "Cloud Storage", "detail": "raw data", "icon": "gcp/cloud-storage", "kind": "store", "group": "gcp" },
+    { "key": "grafana", "name": "Grafana", "detail": "charts", "icon": "logo/grafana", "kind": "external" }
+  ],
+  "arrows": [
+    { "from": "devices", "to": "pubsub", "label": "send" },
+    { "from": "pubsub", "to": "flow", "important": true },
+    { "from": "flow", "to": "query", "label": "rows" },
+    { "from": "flow", "to": "files", "label": "files" },
+    { "from": "query", "to": "grafana", "label": "SQL", "kind": "call" }
+  ]
+}

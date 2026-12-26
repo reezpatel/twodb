@@ -1,0 +1,25 @@
+{
+  "groups": [
+    { "key": "aws", "name": "AWS", "icon": "logo/aws" },
+    { "key": "vpc", "name": "Private network", "icon": "aws/vpc", "group": "aws" }
+  ],
+  "nodes": [
+    { "key": "shopper", "name": "Shopper", "detail": "Browser", "icon": "general/user", "kind": "external" },
+    { "key": "cdn", "name": "CloudFront", "detail": "cache", "icon": "aws/cloudfront", "group": "aws" },
+    { "key": "api", "name": "API Gateway", "detail": "REST", "icon": "aws/api-gateway", "group": "aws" },
+    { "key": "orders", "name": "Orders", "detail": "Lambda", "icon": "aws/lambda", "group": "vpc", "important": true },
+    { "key": "db", "name": "DynamoDB", "detail": "orders", "icon": "aws/dynamodb", "kind": "store", "group": "vpc" },
+    { "key": "queue", "name": "SQS", "detail": "new orders", "icon": "aws/sqs", "kind": "store", "group": "vpc" },
+    { "key": "files", "name": "S3", "detail": "pictures", "icon": "aws/s3", "kind": "store", "group": "aws" },
+    { "key": "pay", "name": "Stripe", "detail": "payments", "icon": "logo/stripe", "kind": "external" }
+  ],
+  "arrows": [
+    { "from": "shopper", "to": "cdn", "label": "HTTPS", "kind": "call" },
+    { "from": "cdn", "to": "files", "label": "read" },
+    { "from": "cdn", "to": "api" },
+    { "from": "api", "to": "orders", "label": "invoke", "important": true },
+    { "from": "orders", "to": "db", "label": "write" },
+    { "from": "orders", "to": "queue", "label": "send" },
+    { "from": "orders", "to": "pay", "label": "charge", "kind": "call" }
+  ]
+}

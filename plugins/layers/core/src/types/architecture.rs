@@ -7,7 +7,9 @@ pub const RULES: &[&str] = &[
     "Draw an arrow only if there really is a call or a flow. Leave out what is obvious.",
     "Groups are for things that share a border, e.g. a network or a team.",
     "One or two boxes or arrows are important, not more.",
+    "Icons are for cloud services and products that a reader knows. Then a tag is not needed.",
 ];
+const ZONE_ICON: f64 = 20.0;
 
 /// Boxes, groups around them, and arrows. The order of the lists is kept where possible.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -33,6 +35,9 @@ enum Direction {
 struct Zone {
     key: String,
     name: String,
+    /// Such as "aws/lambda", "azure/openai", "gcp/bigquery", "logo/redis" or "general/user".
+    #[serde(default)]
+    icon: Option<String>,
     /// The key of the group around it.
     #[serde(default)]
     group: Option<String>,
@@ -48,6 +53,9 @@ struct Part {
     /// A few letters at the top, e.g. "API" or "DB".
     #[serde(default)]
     tag: String,
+    /// Such as "aws/lambda", "azure/openai", "gcp/bigquery", "logo/redis" or "general/user".
+    #[serde(default)]
+    icon: Option<String>,
     #[serde(default)]
     kind: PartKind,
     #[serde(default)]
@@ -83,6 +91,7 @@ impl Kind for Architecture {
         for (i, g) in self.groups.iter().enumerate() {
             known(format!("groups[{i}].group"), &g.group)?;
             short(&format!("groups[{i}].name"), &g.name, 60)?;
+            check_icon(|| format!("groups[{i}].icon"), &g.icon)?;
             let mut now = g.group.as_deref();
             for _ in 0..=self.groups.len() {
                 let Some(k) = now else { break };
@@ -97,6 +106,7 @@ impl Kind for Architecture {
             short(&format!("nodes[{i}].name"), &n.name, 200)?;
             short(&format!("nodes[{i}].detail"), &n.detail, 200)?;
             short(&format!("nodes[{i}].tag"), &n.tag, 12)?;
+            check_icon(|| format!("nodes[{i}].icon"), &n.icon)?;
         }
         ends.extend(groups);
         check_arrows(&self.arrows, &mut keys, &ends)?;
@@ -122,7 +132,7 @@ impl Kind for Architecture {
         });
         let plan = Plan {
             nodes: nodes.collect(),
-            groups: self.groups.iter().map(|g| Group { parent: group(&g.group), label: label_width(&g.name) }).collect(),
+            groups: self.groups.iter().map(|g| Group { parent: group(&g.group), label: label_width(&g.name) + if g.icon.is_some() { ZONE_ICON + 8.0 } else { 0.0 } }).collect(),
             edges: self.arrows.iter().map(|a| Edge { from: end(&a.from), to: end(&a.to), label: a.label_size() }).collect(),
             down: self.direction == Direction::Down,
         };
@@ -146,7 +156,12 @@ impl Kind for Architecture {
             s.name(&g.key, &g.name);
             s.add(&g.key, Depth::Zone, Shape::Rect { at, round: 8.0, fill: Some(Role::Ink.at(0.02)), stroke: stroke(Role::Ink.at(0.14), 0.8) });
             let name = g.name.trim().to_uppercase();
-            write(&mut s, &g.key, Depth::Zone, p(at.x + 16.0, at.y + HEAD / 2.0 + 3.0), &name, Font::Mono, LABEL, 0.14, Role::Soft.full(), Anchor::Start);
+            let mut x = at.x + 16.0;
+            if let Some(icon) = icon(&g.icon) {
+                put_icon(&mut s, &g.key, Depth::Zone, p(x + ZONE_ICON / 2.0, at.y + HEAD / 2.0), ZONE_ICON, icon, Role::Soft);
+                x += ZONE_ICON + 8.0;
+            }
+            write(&mut s, &g.key, Depth::Zone, p(x, at.y + HEAD / 2.0 + 3.0), &name, Font::Mono, LABEL, 0.14, Role::Soft.full(), Anchor::Start);
         }
         for (a, (points, label)) in self.arrows.iter().zip(placed.edges) {
             a.draw(&mut s, points, label);
@@ -187,6 +202,6 @@ impl Part {
             PartKind::External => (Role::Muted.at(0.1), Role::Soft.full(), ""),
             PartKind::Optional => (Role::Ink.at(0.02), Role::Ink.at(0.35), "4,3"),
         };
-        Card { key: &self.key, name: &self.name, detail: &self.detail, tag: &self.tag, fill, line, dash, important: self.important }
+        Card { key: &self.key, name: &self.name, detail: &self.detail, tag: &self.tag, fill, line, dash, icon: icon(&self.icon), important: self.important }
     }
 }

@@ -1,0 +1,20 @@
+{
+  "groups": [{ "key": "azure", "name": "Azure", "icon": "logo/azure" }],
+  "nodes": [
+    { "key": "staff", "name": "Staff", "detail": "Teams", "icon": "general/users", "kind": "external" },
+    { "key": "door", "name": "Front Door", "detail": "WAF", "icon": "azure/front-door", "group": "azure" },
+    { "key": "app", "name": "Help desk", "detail": "App Service", "icon": "azure/app-service", "group": "azure", "important": true },
+    { "key": "identity", "name": "Managed identity", "detail": "access", "icon": "azure/managed-identities", "group": "azure" },
+    { "key": "ai", "name": "Azure OpenAI", "detail": "answers", "icon": "azure/openai", "group": "azure" },
+    { "key": "cosmos", "name": "Cosmos DB", "detail": "tickets", "icon": "azure/cosmos-db", "kind": "store", "group": "azure" },
+    { "key": "bus", "name": "Service Bus", "detail": "events", "icon": "azure/service-bus", "kind": "store", "group": "azure" }
+  ],
+  "arrows": [
+    { "from": "staff", "to": "door", "label": "HTTPS", "kind": "call" },
+    { "from": "door", "to": "app" },
+    { "from": "app", "to": "identity", "label": "check" },
+    { "from": "app", "to": "ai", "label": "ask" },
+    { "from": "app", "to": "cosmos", "label": "read, write" },
+    { "from": "app", "to": "bus", "label": "publish" }
+  ]
+}

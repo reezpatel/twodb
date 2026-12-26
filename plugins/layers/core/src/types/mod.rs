@@ -1,6 +1,7 @@
 //! One file for each type.
 use crate::{
     Wrong,
+    icons::{self, Icon},
     scene::{Anchor, Depth, Head, P, Rect, Scene, Shape, What, Wire, dashed, p, stroke},
     text::{Font, wrap},
     theme::{Color, Role},
@@ -176,6 +177,23 @@ fn keyed<'a>(at: &str, all: impl Iterator<Item = &'a str>, seen: &mut HashSet<St
     }
     Ok(out)
 }
+/// An icon before a name. The guide says where to find them.
+fn check_icon(at: impl FnOnce() -> String, id: &Option<String>) -> Result<(), Wrong> {
+    let Some(id) = id.as_ref().filter(|id| icons::find(id).is_none()) else { return Ok(()) };
+    let id: String = id.chars().take(80).collect();
+    let sets: Vec<&str> = icons::SETS.iter().map(|s| s.0).collect();
+    let near = icons::near(&id);
+    let near = if near.is_empty() { String::new() } else { format!(" Do you mean {}?", near.join(", ")) };
+    Err(wrong(at(), format!("There is no icon \"{id}\".{near} Write set/name, the sets are {}.", sets.join(", "))))
+}
+fn icon(id: &Option<String>) -> Option<&'static Icon> {
+    icons::find(id.as_ref()?)
+}
+/// `size` is that of an icon with a color. Those of lines look as large if they are smaller.
+fn put_icon(s: &mut Scene, part: &str, depth: Depth, middle: P, size: f64, icon: &'static Icon, role: Role) {
+    let half = if icon.lines() { size * 0.42 } else { size / 2.0 };
+    s.add(part, depth, Shape::Icon { at: Rect::new(middle.x, middle.y, 0.0, 0.0).grow(half), icon, color: role.full() });
+}
 fn too_many_important(s: &mut Scene, keys: &[&str]) {
     if keys.len() > 2 {
         s.find("too_many_important", keys, format!("{} things are important. Then nothing stands out: choose one or two.", keys.len()));
@@ -263,14 +281,20 @@ struct Card<'a> {
     line: Color,
     /// Dashes of the border.
     dash: &'static str,
+    /// Left of the texts.
+    icon: Option<&'static Icon>,
     important: bool,
 }
 const WIDEST: f64 = 200.0;
+const ICON: f64 = 32.0;
+/// Between an icon and the texts.
+const ICON_GAP: f64 = 10.0;
 struct Lines {
     name: Vec<String>,
     detail: Vec<String>,
     cut: bool,
     /// Of all lines together.
+    wide: f64,
     high: f64,
     w: f64,
     h: f64,
@@ -284,11 +308,12 @@ impl Card<'_> {
         let (name, a) = wrap(self.name, Font::Name, NAME, WIDEST, 3);
         let (detail, b) = if self.detail.trim().is_empty() { (vec![], false) } else { wrap(self.detail, Font::Mono, DETAIL, WIDEST, 2) };
         let wide = |all: &[String], f: Font, size: f64| all.iter().map(|l| f.width(l, size, 0.0)).fold(0.0, f64::max);
-        let w = wide(&name, Font::Name, NAME).max(wide(&detail, Font::Mono, DETAIL)).max(tag_width(self.tag) - 8.0);
+        let wide = wide(&name, Font::Name, NAME).max(wide(&detail, Font::Mono, DETAIL));
+        let w = wide.max(tag_width(self.tag) - 8.0) + if self.icon.is_some() { ICON + ICON_GAP } else { 0.0 };
         let high = NAME_LINE * name.len() as f64 + if detail.is_empty() { 0.0 } else { 2.0 + DETAIL_LINE * detail.len() as f64 };
-        let h = high + if self.tag.trim().is_empty() { 20.0 } else { 38.0 };
+        let h = high.max(if self.icon.is_some() { ICON + 4.0 } else { 0.0 }) + if self.tag.trim().is_empty() { 20.0 } else { 38.0 };
         // Twice the half, so that the middle is on the grid as well.
-        Lines { name, detail, cut: a || b, high, w: grid((w + 24.0).max(120.0) / 2.0) * 2.0, h: grid(h.max(48.0) / 2.0) * 2.0 }
+        Lines { name, detail, cut: a || b, wide, high, w: grid((w + 24.0).max(120.0) / 2.0) * 2.0, h: grid(h.max(48.0) / 2.0) * 2.0 }
     }
     fn draw(&self, s: &mut Scene, at: Rect) {
         let l = self.lines();
@@ -306,14 +331,24 @@ impl Card<'_> {
             write(s, k, Depth::Front, p(tag.middle().x, tag.y + 10.2), &self.tag.trim().to_uppercase(), Font::Mono, TAG, 0.08, role.full(), Anchor::Middle);
         }
         let top = if tagged { at.y + 23.0 } else { at.y };
-        let mut y = top + (at.bottom() - if tagged { 4.0 } else { 0.0 } - top - l.high) / 2.0 + 13.0;
+        let middle = (top + at.bottom() - if tagged { 4.0 } else { 0.0 }) / 2.0;
+        let (m, anchor) = if let Some(icon) = self.icon {
+            // Icon and texts are in the middle together, and all texts begin at the same place.
+            let left = m - (l.wide + ICON + ICON_GAP) / 2.0;
+            let role = if self.important { Role::Accent } else { Role::Ink };
+            put_icon(s, k, Depth::Front, p(left + ICON / 2.0, middle), ICON, icon, role);
+            (left + ICON + ICON_GAP, Anchor::Start)
+        } else {
+            (m, Anchor::Middle)
+        };
+        let mut y = middle - l.high / 2.0 + 13.0;
         for t in &l.name {
-            write(s, k, Depth::Front, p(m, y), t, Font::Name, NAME, 0.0, Role::Ink.full(), Anchor::Middle);
+            write(s, k, Depth::Front, p(m, y), t, Font::Name, NAME, 0.0, Role::Ink.full(), anchor);
             y += NAME_LINE;
         }
         y -= 0.5;
         for t in &l.detail {
-            write(s, k, Depth::Front, p(m, y), t, Font::Mono, DETAIL, 0.0, Role::Muted.full(), Anchor::Middle);
+            write(s, k, Depth::Front, p(m, y), t, Font::Mono, DETAIL, 0.0, Role::Muted.full(), anchor);
             y += DETAIL_LINE;
         }
         if l.cut {

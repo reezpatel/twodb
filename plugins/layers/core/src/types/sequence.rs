@@ -25,6 +25,9 @@ struct Actor {
     name: String,
     #[serde(default)]
     detail: String,
+    /// Such as "aws/lambda", "azure/openai", "gcp/bigquery", "logo/redis" or "general/user".
+    #[serde(default)]
+    icon: Option<String>,
     #[serde(default)]
     important: bool,
 }
@@ -87,6 +90,7 @@ impl Kind for Sequence {
         for (i, a) in self.actors.iter().enumerate() {
             short(&format!("actors[{i}].name"), &a.name, 100)?;
             short(&format!("actors[{i}].detail"), &a.detail, 100)?;
+            check_icon(|| format!("actors[{i}].icon"), &a.icon)?;
         }
         let mut count = 0;
         check_steps("steps", &self.steps, &actors, &mut keys, 0, &mut count)
@@ -95,7 +99,7 @@ impl Kind for Sequence {
     fn draw(&self) -> Scene {
         let mut s = Scene::default();
         let actor = |k: &str| self.actors.iter().position(|a| a.key == k).unwrap_or_default();
-        let cards: Vec<Card> = self.actors.iter().map(|a| Card { key: &a.key, name: &a.name, detail: &a.detail, tag: "", fill: Role::Raised.full(), line: Role::Ink.full(), dash: "", important: a.important }).collect();
+        let cards: Vec<Card> = self.actors.iter().map(|a| Card { key: &a.key, name: &a.name, detail: &a.detail, tag: "", fill: Role::Raised.full(), line: Role::Ink.full(), dash: "", icon: icon(&a.icon), important: a.important }).collect();
         let sizes: Vec<(f64, f64)> = cards.iter().map(|c| c.lines()).map(|l| (l.w, l.h)).collect();
         let mut all = vec![];
         flat(&self.steps, &mut all);

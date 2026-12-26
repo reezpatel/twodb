@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 # ELK in Rust, for placing boxes. It is young, so only this version; a rewrite of ELK, so treat it as EPL-2.0 and leave it unchanged.
 elkrs = "=0.1.1"
+flate2 = "1"
 resvg = { version = "0.51", default-features = false, features = ["fontdb", "text"] }
 schemars.workspace = true
 serde.workspace = true

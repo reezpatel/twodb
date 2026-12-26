@@ -3953,6 +3953,7 @@ name = "layers-core"
 version = "0.1.0"
 dependencies = [
  "elkrs",
+ "flate2",
  "resvg",
  "schemars 1.2.3",
  "serde",

@@ -1,6 +1,7 @@
 //! A drawing: simple shapes in roles instead of colors, each with the part it belongs to.
 use crate::{
     Finding,
+    icons::Icon,
     text::Font,
     theme::{Color, ROLES, Role, Theme},
 };
@@ -109,6 +110,8 @@ pub enum Shape {
     Circle { at: P, r: f64, fill: Option<Color>, stroke: Option<Stroke> },
     Text { at: P, text: String, font: Font, size: f64, spacing: f64, color: Color, anchor: Anchor, upright: bool },
     Wire(Wire),
+    /// The color is for icons without colors of their own.
+    Icon { at: Rect, icon: &'static Icon, color: Color },
 }
 /// What a shape is for the [findings](crate::findings).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,7 +167,7 @@ impl Scene {
 impl Shape {
     pub fn bounds(&self) -> Rect {
         match self {
-            Shape::Rect { at, .. } | Shape::Path { at, .. } => *at,
+            Shape::Rect { at, .. } | Shape::Path { at, .. } | Shape::Icon { at, .. } => *at,
             Shape::Circle { at, r, .. } => Rect::new(at.x, at.y, 0.0, 0.0).grow(*r),
             Shape::Wire(w) => Rect::around(w.points.iter().copied()),
             Shape::Text { at, text, font, size, spacing, anchor, upright, .. } => {
@@ -313,6 +316,17 @@ pub fn svg(scene: &Scene, view: Rect, title: &str, about: &str, prefix: &str, pa
         }
         o.push_str("/></marker>");
     }
+    // Each icon once, however often it is used.
+    let mut icons: Vec<&Icon> = vec![];
+    for i in &scene.items {
+        if let Shape::Icon { icon, .. } = &i.shape
+            && !icons.contains(icon)
+        {
+            let own = format!("{prefix}-icon{}", icons.len());
+            let _ = write!(o, "<symbol id=\"{own}\" viewBox=\"{}\">{}</symbol>", icon.view, icon.body.replace('~', &format!("{own}-")));
+            icons.push(icon);
+        }
+    }
     o.push_str("</defs>");
     let _ = write!(o, "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"", n(view.x), n(view.y), n(view.w), n(view.h));
     paint.write(&mut o, "fill", Some(Role::Paper.full()));
@@ -357,6 +371,13 @@ pub fn svg(scene: &Scene, view: Rect, title: &str, about: &str, prefix: &str, pa
                 paint.stroke(&mut o, &Some(w.stroke));
                 if w.head != Head::None {
                     let _ = write!(o, " marker-end=\"url(#{})\"", id(w.stroke.color.0, w.head));
+                }
+            }
+            Shape::Icon { at, icon, color } => {
+                let which = icons.iter().position(|i| i == icon).unwrap_or_default();
+                let _ = write!(o, "<use href=\"#{prefix}-icon{which}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"", n(at.x), n(at.y), n(at.w), n(at.h));
+                if icon.body.contains("currentColor") {
+                    paint.write(&mut o, "color", Some(*color));
                 }
             }
             Shape::Text { at, text, font, size, spacing, color, anchor, upright } => {

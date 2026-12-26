@@ -35,6 +35,9 @@ struct Step {
     name: String,
     #[serde(default)]
     detail: String,
+    /// Such as "aws/lambda", "azure/openai", "gcp/bigquery", "logo/redis" or "general/user".
+    #[serde(default)]
+    icon: Option<String>,
     #[serde(default)]
     important: bool,
 }
@@ -56,6 +59,7 @@ impl Kind for Swimlane {
             }
             short(&format!("steps[{i}].name"), &x.name, 200)?;
             short(&format!("steps[{i}].detail"), &x.detail, 200)?;
+            check_icon(|| format!("steps[{i}].icon"), &x.icon)?;
         }
         check_arrows(&self.arrows, &mut keys, &steps)
     }
@@ -67,7 +71,7 @@ impl Kind for Swimlane {
         let arrows: Vec<(usize, usize)> = self.arrows.iter().map(|a| (step(&a.from), step(&a.to))).collect();
         let columns = columns(&lane, &arrows);
 
-        let cards: Vec<Card> = self.steps.iter().map(|x| Card { key: &x.key, name: &x.name, detail: &x.detail, tag: "", fill: Role::Raised.full(), line: Role::Ink.full(), dash: "", important: x.important }).collect();
+        let cards: Vec<Card> = self.steps.iter().map(|x| Card { key: &x.key, name: &x.name, detail: &x.detail, tag: "", fill: Role::Raised.full(), line: Role::Ink.full(), dash: "", icon: icon(&x.icon), important: x.important }).collect();
         let sizes: Vec<(f64, f64)> = cards.iter().map(|c| c.lines()).map(|l| (l.w, l.h)).collect();
         let count = columns.iter().max().map_or(0, |m| m + 1);
         let mut wide = vec![0.0_f64; count];
