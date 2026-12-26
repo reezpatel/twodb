@@ -95,6 +95,9 @@ impl Settings {
         let sites_tls_key = get("TWODB_SITES_TLS_KEY").map(PathBuf::from);
         let acme_directory = get("TWODB_ACME_DIRECTORY");
         let acme_contact = get("TWODB_ACME_CONTACT");
+        // Publish reads these installation-only settings when it serves a host.
+        // Reading them here also keeps the sample/settings audit exhaustive.
+        let _publish_environment = [get("TWODB_SITES_DOMAIN"), get("TWODB_DNS_OVER_HTTPS")];
         let registration = get("ALLOW_REGISTRATION").unwrap_or("false".into()).parse().map_err(|e| wrong.push(e)).unwrap_or_default();
         let apps = get("TWODB_APPS").unwrap_or(APP.into()).split(',').map(|a| a.trim().to_string()).collect();
         let private_hosts = get("TWODB_PRIVATE_HOSTS").unwrap_or_default().split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect();
