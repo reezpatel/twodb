@@ -3,6 +3,7 @@ import { canShow, codeOf, FilePreview, messageOf, useToasts } from "@twodb/app-k
 import { FileCard, IconButton, MediaViewer, PageCard, PagePicture, Text, type DrawThing, type PageBlock } from "@twodb/blocks";
 import { Download, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { DatabaseInside } from "../db/DatabaseScreen.tsx";
 import { useFolio } from "../parts/context.tsx";
 import { kindOf } from "../lib/kinds.ts";
 
@@ -13,6 +14,7 @@ export const drawBlock: DrawThing = (block, how) =>
   block.kind === "image" ? <Picture block={block} how={how} />
   : block.kind === "file" ? <File block={block} how={how} />
   : block.kind === "page" ? <LinkedPage page={block.content["page"] as string} />
+  : block.kind === "database" ? <DatabaseInside block={block} how={how} />
   : <Text variant="muted">This block cannot be shown yet.</Text>;
 
 function LinkedPage({ page }: { page: string }) {

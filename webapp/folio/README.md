@@ -13,7 +13,9 @@ Folio as a website: pages at `/folio` of a TwoDB server. The screens are in [fol
 |---|---|
 | `/folio` | The space that was open last, else the first |
 | `/folio/<space>` | The page that was open last in this space |
-| `/folio/<space>/p/<page>` | A page |
+| `/folio/<space>/p/<page>` | A page or a database |
+| `/folio/<space>/p/<page>?view=<id>&row=<id>` | One view of a database, with a row beside it. A calendar has `day=` too |
+| `/folio/<space>/all` | All pages of the space as a table |
 | `/folio/<space>/p/<page>/history?version=<id>` | What was on it before |
 | `/folio/<space>/search?text=`, `/folio/<space>/trash` | |
 | `/folio?workspace=<id>` | Opens a certain workspace. The hub links to it |

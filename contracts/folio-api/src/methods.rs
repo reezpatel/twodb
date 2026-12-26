@@ -101,6 +101,7 @@ gives!(CreatePage => PageInfo, ChangePage => PageInfo, PreviewMove => MovePrevie
 
 //== Databases
 /// Makes a page with a database that has the columns "Name" and those given here.
+/// Both have the same id. Only "All pages" has another one than its page.
 #[method("folio.database.create", public)]
 pub struct CreateDatabase { pub id: Id<Database>, pub page: CreatePage, pub columns: Vec<NewColumn> }
 #[data]

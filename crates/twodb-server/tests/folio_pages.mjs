@@ -58,7 +58,7 @@ await browser(async (b) => {
   await untilSame("a copy with what is under it", async () => (await call("folio.start")).pages.filter((p) => p.title === "A1").length, 2);
   await untilSame("beside the old one", treeOf, ["C", "B", "A", "A1", "A"]);
   await menu("C", "Use as template");
-  await press("New page from a template");
+  await press("New database or from a template");
   await press("C", "[role=menuitem]");
   await untilSame("made from it", async () => (await call("folio.start")).pages.filter((p) => p.title === "C").map((p) => p.template).sort(), [false, true]);
 

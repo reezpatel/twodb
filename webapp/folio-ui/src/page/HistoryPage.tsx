@@ -1,4 +1,4 @@
-import { AskDialog, messageOf, newId, useToasts } from "@twodb/app-kit";
+import { AskDialog, codeOf, messageOf, newId, useToasts } from "@twodb/app-kit";
 import { Button, DocumentPage, EmptyState, OpenRow, OpenRows, PageEditor, SplitView, Stack, Text, Toolbar, Spacer, type PageSource } from "@twodb/blocks";
 import { History, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -15,11 +15,11 @@ import { PageGone, useLinks } from "./PageScreen.tsx";
 
 /** `/p/<id>/history?version=..`: what was on a page before. */
 export function HistoryPage({ id }: { id: PageId }) {
-  const { tree, person, reading } = useFolio();
+  const { person } = useFolio();
   const versions = useRead("versions", "folio.version.list", { page: id });
   const [query, setQuery] = useSearchParams();
   const chosen = query.get("version") ?? undefined;
-  if (!tree.byId.has(id) && !reading) return <PageGone />;
+  if (codeOf(versions.error) === "folio.not_found") return <PageGone />;
   return (
     <SplitView
       width="sm"

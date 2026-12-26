@@ -1,8 +1,9 @@
 import { codeOf } from "@twodb/app-kit/lib";
-import type { News, PageInfo } from "../api/folio.ts";
+import type { ColumnInfo, News, PageInfo, PageText, ViewInfo } from "../api/folio.ts";
 import type { Area, Host } from "../host.ts";
 import { listen } from "./live.ts";
 import { PageStore, type PageOptions, type PageState } from "./page.ts";
+import { OneRow, Tables } from "./tables.ts";
 import { Title } from "./title.ts";
 import type { PageId } from "./tree.ts";
 
@@ -17,6 +18,12 @@ export interface OpenState {
   icon: string;
   status: PageState["status"];
   reason?: string;
+  /** What the server said about it, also for rows, which are not in the menu. */
+  page?: PageInfo;
+  path: readonly PageInfo[];
+  /** Its properties. */
+  row?: OneRow;
+  columns: readonly ColumnInfo[];
 }
 /** A page that is shown, or was shown and is not saved yet. */
 export class OpenPage {
@@ -29,6 +36,10 @@ export class OpenPage {
   private listeners = new Set<() => void>();
   private ended = false;
   private missed = false;
+  private text?: Pick<PageText, "page" | "path" | "columns">;
+  private row?: OneRow;
+  private unfollow?: () => void;
+  private later: ReturnType<typeof setTimeout> | undefined;
   readonly id: PageId;
   private all: OpenPages;
   constructor(id: PageId, all: OpenPages, info: Pick<PageInfo, "title" | "icon">) {
@@ -50,8 +61,8 @@ export class OpenPage {
       const text = await host.call("folio.page.get", { id: this.id });
       if (this.ended || this.store) return;
       this.gone = false;
-      this.title.theirs(text.page);
-      this.store = new PageStore({ host, text, onError, onNotice, ...times });
+      this.read(text);
+      this.store = new PageStore({ host, text, onError, onNotice, onText: (t) => this.read(t), ...times });
       this.store.subscribe(() => this.show());
       // Something may have come between reading and now.
       if (this.missed) this.store.news();
@@ -62,6 +73,29 @@ export class OpenPage {
     }
     this.show();
   };
+  /** What is not the text of the page. */
+  private read(text: PageText) {
+    this.title.theirs(text.page);
+    this.text = text;
+    const { tables } = this.all;
+    if (text.row && text.page.database) {
+      const table = tables.get(text.page.database);
+      table.titles = { ...table.titles, ...text.titles };
+      if (this.row && this.moved === text.page.database) this.row.patch([text.row]);
+      else {
+        this.unfollow?.();
+        this.moved = text.page.database;
+        this.row = new OneRow(text.row);
+        this.unfollow = table.follow(this.row);
+      }
+    } else this.row = undefined;
+    this.show();
+  }
+  private moved?: string;
+  /** The row may have changed. That is said after each save of the text too, so not too often. */
+  rowNews() {
+    this.later ??= setTimeout(() => ((this.later = undefined), this.news()), this.all.o.times?.pause ?? 1200);
+  }
   news(blocks?: string[]) {
     if (this.store) this.store.news(blocks);
     else if (this.error) void this.load();
@@ -78,6 +112,8 @@ export class OpenPage {
   }
   end() {
     this.ended = true;
+    clearTimeout(this.later);
+    this.unfollow?.();
     this.store?.end();
     this.title.end();
   }
@@ -85,7 +121,7 @@ export class OpenPage {
     const s = this.store?.state;
     const named = this.title.hasUnsaved();
     const status = s?.status === "unsaved" || (named && this.title.reason) ? "unsaved" : s?.status === "saving" || named ? "saving" : "saved";
-    this.state = { store: this.store, error: this.error, gone: this.gone || !!s?.gone, ...this.title.now, status, reason: status === "unsaved" ? (s?.reason ?? this.title.reason) : undefined };
+    this.state = { store: this.store, error: this.error, gone: this.gone || !!s?.gone, ...this.title.now, status, reason: status === "unsaved" ? (s?.reason ?? this.title.reason) : undefined, page: this.text?.page, path: this.text?.path ?? [], row: this.row, columns: this.text?.columns ?? [] };
     this.listeners.forEach((l) => l());
     this.all.changed(this);
   }
@@ -98,7 +134,8 @@ export interface OpenPagesOptions {
   /** The server has a new title or icon. */
   onNamed: (page: PageInfo) => void;
   onError: (e: unknown) => void;
-  onNotice: (text: string) => void;
+  onNotice: (text: string, wrong?: boolean) => void;
+  onSavedView?: (database: string, view: ViewInfo) => void;
   /** Shorter in tests. */
   times?: Pick<PageOptions, "pause" | "most" | "retry"> & { silence?: number };
 }
@@ -118,8 +155,10 @@ export class OpenPages {
   /** Files on their way, and the like. */
   private busy = new Set<string>();
   readonly o: OpenPagesOptions;
+  readonly tables: Tables;
   constructor(o: OpenPagesOptions) {
     this.o = o;
+    this.tables = new Tables({ host: o.host, onError: o.onError, onNotice: o.onNotice, onSavedView: (d, v) => o.onSavedView?.(d, v) });
   }
   subscribe = (tell: () => void) => (this.listeners.add(tell), () => void this.listeners.delete(tell));
   get = () => this.state;
@@ -136,6 +175,7 @@ export class OpenPages {
         if (this.live) return;
         this.pages.forEach((p) => p.end());
         this.pages.clear();
+        this.tables.end();
       });
     };
   }
@@ -158,14 +198,15 @@ export class OpenPages {
   }
   /** `subscribe` tells when it opens or closes. */
   find = (id: PageId) => this.pages.get(id);
-  hasUnsaved = () => this.busy.size > 0 || [...this.pages.values()].some((p) => p.hasUnsaved());
+  hasUnsaved = () => this.busy.size > 0 || this.tables.hasUnsaved() || [...this.pages.values()].some((p) => p.hasUnsaved());
   setBusy = (key: string, on: boolean) => void (on ? this.busy.add(key) : this.busy.delete(key));
   async save(): Promise<boolean> {
-    const all = await Promise.all([...this.pages.values()].map((p) => p.flush()));
+    const all = await Promise.all([this.tables.flush(), ...[...this.pages.values()].map((p) => p.flush())]);
     return all.every(Boolean) && !this.busy.size;
   }
   tryNow = () => {
     this.live?.tryNow();
+    this.tables.tryNow();
     this.pages.forEach((p) => p.tryNow());
   };
   /** The menu was read again. */
@@ -179,14 +220,21 @@ export class OpenPages {
   }
   private news(n: News) {
     if (n === "StillHere") return;
+    this.tables.news(n);
     if (n === "Ready" || n === "LoadAgain") {
       this.pages.forEach((p) => p.news());
-      return this.o.onNews(["start", "trash", "links", "versions", "found"]);
+      return this.o.onNews(["start", "trash", "links", "versions", "found", "database", "rows"]);
     }
     if (n === "Tree") return this.o.onNews(["start", "trash", "links", "found"]);
     if ("Page" in n) {
       this.pages.get(n.Page.id)?.news(n.Page.blocks);
       this.o.onNews(["links", "versions", "found"]);
+    } else if ("Database" in n) {
+      for (const p of this.pages.values()) if (p.state.page?.database === n.Database.id) p.rowNews();
+      this.o.onNews(["database", "rows"]);
+    } else if ("Rows" in n) {
+      for (const id of n.Rows.ids) this.pages.get(id)?.rowNews();
+      this.o.onNews(["rows", "found"]);
     }
   }
   /** A page tells that it has changed. */

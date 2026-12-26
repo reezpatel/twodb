@@ -7,6 +7,8 @@ export interface Upload {
   id: Id<"Attached">;
   page: PageId;
   data: File;
+  /** Column and row, if it is not in the text of the page. */
+  cell?: [string, string];
   progress: number;
   error?: string;
 }
@@ -28,10 +30,10 @@ export class Uploads {
   subscribe = (tell: () => void) => (this.listeners.add(tell), () => void this.listeners.delete(tell));
   get = () => this.state;
   /** Tells the server about a file. Only then a block can have it. */
-  async add(page: PageId, data: File): Promise<Id<"Attached">> {
+  async add(page: PageId, data: File, cell?: [string, string]): Promise<Id<"Attached">> {
     const id = newId<"Attached">();
-    const link = await this.link({ id, page, data });
-    this.put({ id, page, data, progress: 0 });
+    const link = await this.link({ id, page, data, cell });
+    this.put({ id, page, data, cell, progress: 0 });
     this.send(id, link);
     return id;
   }
@@ -45,8 +47,8 @@ export class Uploads {
     this.stop.abort();
     this.listeners.clear();
   }
-  private link = ({ id, page, data }: Pick<Upload, "id" | "page" | "data">): Promise<UploadLink> =>
-    this.host.call("folio.file.add", { id, page, name: data.name || "file", size: data.size, kind: data.type || "application/octet-stream" });
+  private link = ({ id, page, data, cell }: Pick<Upload, "id" | "page" | "data" | "cell">): Promise<UploadLink> =>
+    this.host.call("folio.file.add", { id, page, cell: cell ?? null, name: data.name || "file", size: data.size, kind: data.type || "application/octet-stream" });
   private send(id: string, link?: UploadLink) {
     this.line = this.line.then(async () => {
       const u = this.state.get(id);

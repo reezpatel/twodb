@@ -32,7 +32,7 @@ export interface Methods {
   /** One page as Markdown, one database as CSV, or everything below too, as ZIP. */
   "folio.export.start": { params: StartExport; result: null; error: never };
   "folio.export.get": { params: GetExport; result: ExportState; error: never };
-  /** Makes a page with a database that has the columns "Name" and those given here. */
+  /** Makes a page with a database that has the columns "Name" and those given here. Both have the same id. Only "All pages" has another one than its page. */
   "folio.database.create": { params: CreateDatabase; result: DatabaseInfo; error: never };
   "folio.database.get": { params: GetDatabase; result: DatabaseInfo; error: never };
   "folio.column.add": { params: AddColumn; result: ColumnInfo; error: never };
@@ -247,7 +247,7 @@ export type CopyPage = {
   rows: boolean;
 };
 
-/** Makes a page with a database that has the columns "Name" and those given here. */
+/** Makes a page with a database that has the columns "Name" and those given here. Both have the same id. Only "All pages" has another one than its page. */
 export type CreateDatabase = {
   columns: NewColumn[];
   id: Id<"Database">;

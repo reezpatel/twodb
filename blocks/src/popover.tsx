@@ -15,7 +15,7 @@ function PopoverAnchor(props: React.ComponentProps<typeof PopoverPrimitive.Ancho
 
 const popoverContentVariants = cva("z-50 rounded-lg border border-outline bg-popover text-ink shadow-xl outline-none", {
   variants: {
-    size: { sm: "w-56", md: "w-72", lg: "w-80", xl: "w-96", auto: "w-auto" },
+    size: { sm: "w-56", md: "w-72", lg: "w-80", xl: "w-96", auto: "w-auto", /** For a form, up to the width of a phone. */ wide: "w-[min(36rem,calc(100vw-1rem))]" },
     padding: { none: "p-0 overflow-hidden", sm: "p-2", md: "p-4" },
   },
   defaultVariants: { size: "md", padding: "sm" },

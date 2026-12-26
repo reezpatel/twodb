@@ -17,6 +17,7 @@ All screens of Folio, in exactly one space. They know neither the browser nor Ta
 | Folder | What |
 |---|---|
 | `src/page` | A page, its history, and what is drawn inside of a text |
+| `src/db` | Databases: their five views, columns, filters, rows, and the properties of a page |
 | `src/parts` | The menu with the tree, the menu of a page, and what all screens share |
 | `src/lib` | Everything without React, with its tests |
 | `src/api` | Generated: `UPDATE=1 cargo test -p twodb-server --test types` |
@@ -32,6 +33,16 @@ All screens of Folio, in exactly one space. They know neither the browser nor Ta
 - A page that is left stays in memory until everything is saved. If that does not work, a line at the top says so.
 
 Title and icon have no versions: the last one who writes wins.
+
+## Databases
+
+`Table` in `src/lib/table.ts` is all that is done with the rows of one database, for every screen that shows them.
+
+- A change is shown at once and saved one after the other, each cell with the value that the user saw when they began. If somebody else was faster, nothing is overwritten: both values are shown and the user chooses.
+- `RowList` in `src/lib/rows.ts` reads a list page by page. News read only the pages again that are on the screen. The row with the keyboard stays where it is, also if it does not fit the filter any more.
+- Changes of a view are saved a moment later by `ViewSaver`. Views belong to everybody.
+- Pasting is all or nothing: if one text cannot be a value, nothing is written.
+- The database of a page has the same id as the page, because `folio.page.get` does not say which database a page is. One that was made in another way cannot be opened.
 
 ## Rules
 

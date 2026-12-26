@@ -20,6 +20,7 @@ export * from "./chips-input";
 export * from "./colors";
 export * from "./columns-board";
 export * from "./copy-field";
+export * from "./data-grid";
 export * from "./dialog";
 export * from "./disclosure";
 export * from "./dropdown-menu";

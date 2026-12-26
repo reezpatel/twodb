@@ -1,18 +1,22 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { codeOf, messageOf, newId, useToasts, type Me, type Member, type Space } from "@twodb/app-kit";
+import { FormDialog, Text } from "@twodb/blocks";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import type { Overview, PageInfo } from "../api/folio.ts";
+import type { DatabaseInfo, LostProperty, Overview, PageInfo } from "../api/folio.ts";
 import type { Area, Host } from "../host.ts";
 import { compare } from "../lib/order.ts";
 import { OpenPages, setNow, type PagesState } from "../lib/pages.ts";
 import { nameOf, put, Tree, type PageId, type Target } from "../lib/tree.ts";
+import { list } from "../lib/words.ts";
 import { Uploads } from "../lib/uploads.ts";
 import { changed, START, useHost } from "./data.ts";
 
 /** What is done to pages from any place. */
 export interface PageActions {
   create: (parent: PageId | null, title?: string) => Promise<PageInfo | undefined>;
+  /** The same for one that is made in another way, such as a database. `call` gets its place. */
+  make: (id: PageId, parent: PageId | null, call: (place: string) => Promise<PageInfo>) => Promise<PageInfo | undefined>;
   /** Everything below it as well. */
   copy: (from: PageInfo, to?: { parent: PageId | null; fromTemplate: true }) => Promise<PageInfo | undefined>;
   move: (id: PageId, to: Target) => void;
@@ -35,6 +39,11 @@ interface Folio {
   /** The menu is being read, so a page that is not in it may be new. */
   reading: boolean;
   person: (id: string | undefined) => string;
+  people: readonly Member[];
+  /** The database "All pages". */
+  home: string;
+  /** Titles of pages that are not in the menu, such as rows, and every page that ever was in it. */
+  known: { titles: Map<string, string>; listed: Set<string> };
   /** Goes to an address in this space, such as `/p/<id>`. */
   go: (path: string, options?: { replace?: boolean; state?: unknown }) => void;
   /** The same for a link that can be opened in a new tab. */
@@ -94,7 +103,8 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
         },
         onNamed: (p) => patch((o) => ({ ...o, pages: o.pages.map((x) => (x.id === p.id ? p : x)) })),
         onError,
-        onNotice: (text) => toast(text),
+        onNotice: (text, wrong) => toast(text, wrong ? { tone: "error" } : undefined),
+        onSavedView: (id, view) => client.setQueryData<DatabaseInfo>(["database", "folio.database.get", { id }], (d) => d && { ...d, views: d.views.map((v) => (v.id === view.id ? view : v)) }),
       }),
   );
   const [uploads] = useState(() => new Uploads(host, (on) => pages.setBusy("files", on)));
@@ -119,6 +129,9 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
   const { named } = state;
   const tree = useMemo(() => new Tree(named.size ? start.pages.map((p) => (named.has(p.id) ? { ...p, ...named.get(p.id) } : p)) : start.pages), [start.pages, named]);
   useEffect(() => pages.read(new Map(start.pages.map((p) => [p.id, p]))), [pages, start.pages]);
+  const [known] = useState(() => ({ titles: new Map<string, string>(), listed: new Set<string>() }));
+  tree.pages.forEach((p) => known.listed.add(p.id));
+  const [losing, setLosing] = useState<Losing>();
   const stars = useMemo(() => start.favorites.toSorted((a, b) => compare(a.place, b.place) || compare(a.page, b.page)).filter((f) => tree.byId.has(f.page)), [start.favorites, tree]);
   const favorites = useMemo(() => stars.map((f) => tree.byId.get(f.page)!), [stars, tree]);
 
@@ -140,13 +153,26 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
         },
       );
     };
+    const make: PageActions["make"] = async (id, parent, call) => {
+      const page = await change(undefined, () => call(put(tree.children(parent), id).get(id)!));
+      // Rows of a database are not in the menu.
+      if (page && (!parent || tree.byId.get(parent)?.kind !== "database")) patch(with_(page));
+      else if (page) known.titles.set(page.id, page.title);
+      return page;
+    };
+    const place = (id: PageId, to: Target, agreed: number) => {
+      const places = moves(id, to);
+      return change(
+        (o) => places.reduce((all, [p, place]) => edited(p, p === id ? { place, parent: to.parent } : { place })(all), o),
+        async () => {
+          for (const [p, place] of places) await host.call("folio.page.move", { id: p, parent: to.parent, place, agreed: p === id ? agreed : 0 });
+        },
+      );
+    };
+    const isDatabase = (id: PageId | null | undefined) => !!id && tree.byId.get(id)?.kind === "database";
     return {
-      async create(parent, title = "") {
-        const id = newId<"Page">();
-        const page = await change(undefined, () => host.call("folio.page.create", { id, parent, title, icon: "", place: put(tree.children(parent), id).get(id)! }));
-        if (page) patch(with_(page));
-        return page;
-      },
+      make,
+      create: (parent, title = "") => ((id) => make(id, parent, (place) => host.call("folio.page.create", { id, parent, title, icon: "", place })))(newId<"Page">()),
       async copy(from, to) {
         const id = newId<"Page">();
         const parent = to ? to.parent : tree.parentOf(from);
@@ -157,18 +183,24 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
         const place = put(all, id, before).get(id)!;
         const page = await change(undefined, () => host.call("folio.page.copy", { from: from.id, id, parent, place, rows: true }));
         if (!page) return;
-        patch(with_(page));
+        // Rows of a database are not in the menu.
+        if (!isDatabase(parent)) patch(with_(page));
+        else known.titles.set(page.id, page.title);
         void changed(client, "start");
         return page;
       },
       move(id, to) {
-        const places = moves(id, to);
-        void change(
-          (o) => places.reduce((all, [p, place]) => edited(p, p === id ? { place, parent: to.parent } : { place })(all), o),
-          async () => {
-            for (const [p, place] of places) await host.call("folio.page.move", { id: p, parent: to.parent, place, agreed: 0 });
-          },
-        );
+        const page = tree.byId.get(id);
+        // Only there it gets other properties.
+        if (!page || page.kind === "database" || page.parent === to.parent || (!isDatabase(to.parent) && !isDatabase(page.parent))) return void place(id, to, 0);
+        const ask = async () => {
+          const found = await change(undefined, () => host.call("folio.page.preview_move", { id, parent: to.parent }));
+          if (!found) return;
+          const values = found.lost.reduce((n, l) => n + l.pages, 0);
+          if (!found.lost.length) return void place(id, to, 0);
+          setLosing({ page, lost: found.lost, run: () => (setLosing(undefined), void place(id, to, values)) });
+        };
+        void ask();
       },
       template: (p, on) => void change(edited(p.id, { template: on }), () => host.call("folio.page.change", { id: p.id, template: on })).then((done) => done && on && toast("“New page” offers it as a template now.")),
       trash(page) {
@@ -196,11 +228,26 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
       favorite: (id, on) => (on ? starred(id) : void change((o) => ({ ...o, favorites: o.favorites.filter((f) => f.page !== id) }), () => host.call("folio.favorite.set", { page: id }))),
       moveFavorite: starred,
     };
-  }, [host, client, tree, stars, change, patch, pages, toast]);
+  }, [host, client, tree, stars, change, patch, pages, toast, known]);
 
   const person = useCallback((id: string | undefined) => (id === me.user ? "You" : (people.find((p) => p.user === id)?.name ?? "Somebody")), [people, me.user]);
-  const value = useMemo((): Folio => ({ host, me, space, tree, favorites, pages, state, uploads, actions, reading, person, go, addressOf, openPage }), [host, me, space, tree, favorites, pages, state, uploads, actions, reading, person, go, addressOf, openPage]);
-  return <Context value={value}>{children}</Context>;
+  const value = useMemo((): Folio => ({ host, me, space, tree, favorites, pages, state, uploads, actions, reading, person, people, home: start.home, known, go, addressOf, openPage }), [host, me, space, tree, favorites, pages, state, uploads, actions, reading, person, people, start.home, known, go, addressOf, openPage]);
+  return (
+    <Context value={value}>
+      {children}
+      {losing ? (
+        <FormDialog open onOpenChange={() => setLosing(undefined)} title={`Move “${nameOf(losing.page)}”?`} submitLabel="Move it anyway" submitVariant="danger" onSubmit={losing.run}>
+          <Text wrap="anywhere">These properties do not exist there, so their values will be lost: {list(losing.lost.map((l) => `“${l.name}”`))}.</Text>
+          <Text variant="hint">If the other database has a property with the same name and type, its value goes along.</Text>
+        </FormDialog>
+      ) : null}
+    </Context>
+  );
+}
+interface Losing {
+  page: PageInfo;
+  lost: LostProperty[];
+  run: () => void;
 }
 /** Whether an error only says that there is no network. */
 export const isOffline = (e: unknown) => codeOf(e) === "offline";

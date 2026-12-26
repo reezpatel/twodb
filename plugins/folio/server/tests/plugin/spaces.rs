@@ -98,7 +98,7 @@ impl Side {
         let column = || NewColumn { id: Id::new(), name: "x".into(), settings: ColumnKind::Text, place: "a0".into() };
         let save = |add, edit| json!(SaveRows { database: db, add, edit, today: today.clone() });
         match method {
-            "folio.database.create" => vec![json!(CreateDatabase { id: Id::new(), page: page("x", Some(a)), columns: vec![column()] })],
+            "folio.database.create" => vec![json!(with_page(page("x", Some(a)), vec![column()]))],
             "folio.database.get" => vec![json!(GetDatabase { id: db }), json!(GetDatabase { id: self.home })],
             "folio.column.add" => vec![json!(AddColumn { database: db, column: column() })],
             "folio.column.change" => vec![json!(ChangeColumn { id: self.text_column, name: Some("x".into()), sql_name: None, place: None, settings: None })],

@@ -19,12 +19,18 @@ pub fn edit_cell(id: P, column: C, from: Option<Cell>, to: Option<Cell>) -> RowE
 pub fn page(title: &str, parent: Option<P>) -> CreatePage {
     CreatePage { id: Id::new(), parent, title: title.into(), icon: "".into(), place: "a0".into() }
 }
+/// A database has the same id as its page.
+pub fn with_page(page: CreatePage, columns: Vec<NewColumn>) -> CreateDatabase {
+    CreateDatabase { id: Id::from_bytes(page.id.to_bytes()), page, columns }
+}
 impl T {
     pub async fn database_in(&self, who: &Caller<'_>, title: &str, kinds: &[ColumnKind]) -> (D, Vec<C>) {
         let places = folio_core::order::spread(kinds.len());
         let columns: Vec<_> = kinds.iter().zip(places).enumerate().map(|(i, (k, place))| NewColumn { id: Id::new(), name: format!("Column {i}"), settings: k.clone(), place }).collect();
-        let (id, ids) = (Id::new(), columns.iter().map(|c| c.id).collect());
-        who.call(CreateDatabase { id, page: page(title, None), columns }).await.unwrap_or_else(|e| panic!("{e} {:?}", e.detail));
+        let ids = columns.iter().map(|c| c.id).collect();
+        let r = with_page(page(title, None), columns);
+        let id = r.id;
+        who.call(r).await.unwrap_or_else(|e| panic!("{e} {:?}", e.detail));
         (id, ids)
     }
     pub async fn database(&self, title: &str, kinds: &[ColumnKind]) -> (D, Vec<C>) {
@@ -121,7 +127,7 @@ pub async fn structure_fits(t: &T) {
 async fn a_database() {
     let t = T::start().await;
     let column = NewColumn { id: Id::new(), name: " Price ".into(), settings: number(), place: "a1".into() };
-    let r = CreateDatabase { id: Id::new(), page: page("Müsli 2027!", None), columns: vec![column.clone()] };
+    let r = with_page(page("Müsli 2027!", None), vec![column.clone()]);
     let d = t.asha().call(r.clone()).await.unwrap();
     assert_eq!((&*d.page.kind, &*d.page.title, d.page.database, &*d.sql_name, d.rows), ("database", "Müsli 2027!", None, "musli_2027", 0));
     assert_eq!(d.columns.iter().map(|c| (&*c.name, &*c.sql_name)).collect::<Vec<_>>(), [("Name", "name"), ("Price", "price")]);
@@ -132,7 +138,7 @@ async fn a_database() {
     assert_eq!(t.everything().await, before);
     // Names in SQL are unique in the space, and never something that SQL knows itself.
     for (title, name) in [("musli 2027", "musli_2027_2"), ("", "database"), ("2027", "database_2027"), ("json_each", "json_each_2"), ("数据", "database_2")] {
-        assert_eq!(t.asha().call(CreateDatabase { id: Id::new(), page: page(title, None), columns: vec![] }).await.unwrap().sql_name, name, "{title}");
+        assert_eq!(t.asha().call(with_page(page(title, None), vec![])).await.unwrap().sql_name, name, "{title}");
     }
     let add = |name: &str, settings: ColumnKind| AddColumn { database: d.id, column: NewColumn { id: Id::new(), name: name.into(), settings, place: "a2".into() } };
     assert_eq!(t.asha().call(add("Price", ColumnKind::Text)).await.unwrap().sql_name, "price_2");
@@ -153,7 +159,8 @@ async fn a_database() {
     refused(t.asha().call(DeleteColumn { id: title, agreed: 9 }).await, "folio.fixed");
     refused(t.asha().call(ConvertColumn { id: title, to: ColumnKind::Text, agreed: 9 }).await, "folio.fixed");
     refused(t.asha().call(PreviewColumn { id: title, step: ColumnStep::Delete }).await, "folio.fixed");
-    refused(t.asha().call(CreateDatabase { id: Id::new(), page: page("x", Some(d.page.id)), columns: vec![] }).await, "folio.value");
+    refused(t.asha().call(with_page(page("x", Some(d.page.id)), vec![])).await, "folio.value");
+    refused(t.asha().call(CreateDatabase { id: Id::new(), page: page("two ids", None), columns: vec![] }).await, "folio.value");
     structure_fits(&t).await;
     t.fits().await;
 }

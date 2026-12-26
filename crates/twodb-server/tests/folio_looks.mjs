@@ -124,6 +124,6 @@ await browser(async (b) => {
   await until("the menu closing", `!document.querySelector("[role=menu]")`);
   await t.click("the page", `(${t.row("Tool shed")}).querySelector("[data-row-open]")`);
   await until("the page instead of the tree", `document.querySelector("[aria-label=Title]")?.value === "Tool shed" && !document.querySelector("[data-slot=sidebar]").checkVisibility()`);
-  await press("All pages");
+  await press("Menu");
   await until("the tree again", `document.querySelector("[data-slot=sidebar]").checkVisibility()`);
 }, { width: 1440, strict: true, ...MOUSE });

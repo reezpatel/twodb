@@ -42,3 +42,22 @@ async fn pages_and_spaces() {
 async fn how_it_looks() {
     in_a_browser("folio_looks.mjs").await;
 }
+/// Making a database, all types of columns, changing them with undo, and the keyboard in the table.
+#[tokio::test(flavor = "multi_thread")]
+async fn databases() {
+    in_a_browser("folio_db.mjs").await;
+}
+/// Filters, order, groups, and the five views.
+#[tokio::test(flavor = "multi_thread")]
+async fn views() {
+    in_a_browser("folio_db_views.mjs").await;
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn two_people_in_a_database() {
+    in_a_browser("folio_db_two.mjs").await;
+}
+/// Wide and as on a phone, with many rows.
+#[tokio::test(flavor = "multi_thread")]
+async fn how_databases_look() {
+    in_a_browser("folio_db_looks.mjs").await;
+}

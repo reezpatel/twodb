@@ -52,6 +52,10 @@ fn create(h: &Here, r: CreateDatabase) -> Result<DatabaseInfo> {
     if h.taken(r.page.id)? {
         return Err(not_found());
     }
+    // So whoever knows the page knows the database.
+    if r.id.to_bytes() != r.page.id.to_bytes() {
+        return Err(invalid("A database has the same id as its page."));
+    }
     h.open()?;
     h.under_for_database(r.page.parent)?;
     let page = PageRow { parent_id: r.page.parent, kind: "database".into(), title, icon, place: r.page.place, ..new_page(r.page.id, h.home, h.me, now()) };

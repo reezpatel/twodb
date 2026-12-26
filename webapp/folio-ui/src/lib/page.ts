@@ -45,6 +45,8 @@ export interface PageOptions {
   onError?: (e: unknown) => void;
   /** Something that the user should know, once. */
   onNotice?: (text: string) => void;
+  /** It was read again. */
+  onText?: (text: PageText) => void;
   /** Milliseconds; shorter in tests. */
   pause?: number;
   most?: number;
@@ -384,6 +386,7 @@ export class PageStore {
 
   /** Brings the page as the server has it now together with what is only here. */
   private merge(text: PageText) {
+    this.o.onText?.(text);
     const now = this.editing.read();
     this.place(now);
     const mine = new Map(now.map((b) => [b.id, b]));

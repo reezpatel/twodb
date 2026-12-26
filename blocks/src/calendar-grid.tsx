@@ -192,7 +192,7 @@ export function MonthGrid({ days, onOpen, onDay, nouns = ["event", "events"] }: 
           const all = d.events.length;
           const some = all > fits ? d.events.slice(0, Math.max(0, fits - 1)) : d.events;
           return (
-            <div key={d.id} role="group" aria-label={d.name} className={cn("relative flex min-w-0 flex-col gap-0.5 overflow-hidden border-b border-outline p-0.5", i % 7 && "border-l", d.outside && "bg-ink/[0.03]")}>
+            <div key={d.id} data-day={d.id} role="group" aria-label={d.name} className={cn("relative flex min-w-0 flex-col gap-0.5 overflow-hidden border-b border-outline p-0.5", i % 7 && "border-l", d.outside && "bg-ink/[0.03]")}>
               <button
                 type="button"
                 aria-label={`${d.name}, ${all} ${all === 1 ? nouns[0] : nouns[1]}`}
@@ -208,7 +208,7 @@ export function MonthGrid({ days, onOpen, onDay, nouns = ["event", "events"] }: 
               </span>
               <span className="relative hidden flex-col gap-0.5 sm:flex">
                 {some.map((e) => (
-                  <button key={e.id} type="button" onClick={() => onOpen(e.id)} className={cn(eventClass, "h-[18px] px-1")} style={look(e.color, e.look)}>
+                  <button key={e.id} data-event={e.id} type="button" onClick={() => onOpen(e.id)} className={cn(eventClass, "h-[18px] px-1")} style={look(e.color, e.look)}>
                     <span className="block truncate">
                       {e.time ? <span className="text-ink/85">{e.time} </span> : null}
                       {e.title}
