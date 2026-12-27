@@ -46,7 +46,10 @@ async fn one_message_for_another_plugin() {
     let got = plugin.call(GetMail { id }).await.unwrap();
     assert_eq!((got.message, got.text), (message, "See this".into()));
     // The handler returns attachment metadata; file bytes are fetched only when opened.
-    assert_eq!(got.attachments.iter().map(|a| (&*a.name, a.file.is_some())).collect::<Vec<_>>(), [("pic.png", false), ("plan.pdf", false)]);
+    let mut files: Vec<_> = got.attachments.iter().map(|a| (&*a.name, a.file.is_some())).collect();
+    // They come in no order.
+    files.sort();
+    assert_eq!(files, [("pic.png", false), ("plan.pdf", false)]);
     refused(plugin.call(GetMail { id: Id::new() }).await, "engage.not_found");
     refused(asha.call(GetMail { id }).await, "method_not_found");
 }
