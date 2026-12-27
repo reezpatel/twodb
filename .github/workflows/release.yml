@@ -25,6 +25,8 @@ concurrency:
 env:
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_DEV_DEBUG: "0"
+  # Otherwise each image adds a file to the run that nobody needs.
+  DOCKER_BUILD_RECORD_UPLOAD: "false"
 
 jobs:
   plan:
@@ -172,7 +174,7 @@ jobs:
           tar czf "$out" -C target/release twodb-worker twodb-holder decode-acp
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.system }}
+          name: release-${{ matrix.system }}
           path: twodb-worker-*.tar.gz
           if-no-files-found: error
           retention-days: 7
@@ -251,7 +253,7 @@ jobs:
           "$tools/aapt" dump badging "$out" | grep -F "package: name='io.twodb.unpack'" | grep -F "versionName='${GITHUB_REF_NAME#v}'"
       - uses: actions/upload-artifact@v4
         with:
-          name: unpack
+          name: release-unpack
           path: unpack-*.apk
           if-no-files-found: error
           retention-days: 7
@@ -306,7 +308,7 @@ jobs:
           "$tools/apksigner" verify "$out"
       - uses: actions/upload-artifact@v4
         with:
-          name: decode
+          name: release-decode
           path: decode-*.apk
           if-no-files-found: error
           retention-days: 7
@@ -330,6 +332,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/download-artifact@v4
         with:
+          pattern: release-*
           path: files
           merge-multiple: true
       - name: Publish
