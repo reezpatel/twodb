@@ -1,0 +1,13 @@
+[package]
+name = "membrain-core"
+description = "The rules of Membrain without kernel or database: surfaces, which tools an agent may use, finding tools"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+chrono.workspace = true
+chrono-tz.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true

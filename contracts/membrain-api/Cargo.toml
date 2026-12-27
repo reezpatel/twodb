@@ -1,0 +1,12 @@
+[package]
+name = "membrain-api"
+description = "What Membrain offers: Nora, Niris and Glance"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+agent-api.workspace = true
+decode-api.workspace = true
+serde_json.workspace = true
+twodb-contract.workspace = true

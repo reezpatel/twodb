@@ -4564,6 +4564,57 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7ebb8d8732c6a6df3d8f032a82911cfc747e00efb95cc46e8d0acd5b5b88570c"
 
 [[package]]
+name = "membrain"
+version = "0.1.0"
+dependencies = [
+ "agent-core",
+ "axum",
+ "base64 0.22.1",
+ "decode",
+ "decode-api",
+ "dispatch",
+ "dispatch-api",
+ "futures-util",
+ "membrain-api",
+ "membrain-core",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "tacktick",
+ "tacktick-api",
+ "tokio",
+ "twodb-agent",
+ "twodb-contract",
+ "twodb-kernel",
+ "twodb-sdk",
+ "twodb-sdk-test",
+ "tworouter",
+ "tworouter-api",
+ "tworouter-core",
+]
+
+[[package]]
+name = "membrain-api"
+version = "0.1.0"
+dependencies = [
+ "agent-api",
+ "decode-api",
+ "serde_json",
+ "twodb-contract",
+]
+
+[[package]]
+name = "membrain-core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

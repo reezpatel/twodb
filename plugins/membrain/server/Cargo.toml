@@ -1,0 +1,35 @@
+[package]
+name = "membrain"
+description = "A personal assistant with workers and screens: the plugin on the server"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+agent-core.workspace = true
+base64 = "0.22"
+decode-api.workspace = true
+dispatch-api.workspace = true
+membrain-api.workspace = true
+membrain-core.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+twodb-agent.workspace = true
+twodb-contract.workspace = true
+twodb-sdk.workspace = true
+tworouter-api.workspace = true
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+futures-util.workspace = true
+decode.workspace = true
+dispatch.workspace = true
+tacktick.workspace = true
+tacktick-api.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt-multi-thread", "time"] }
+twodb-kernel.workspace = true
+twodb-sdk-test.workspace = true
+tworouter.workspace = true
+tworouter-core.workspace = true

@@ -66,6 +66,9 @@ twodb-mounts = { path = "crates/twodb-mounts" }
 kinetic = { path = "plugins/kinetic/server" }
 kinetic-api = { path = "contracts/kinetic-api" }
 kinetic-core = { path = "plugins/kinetic/core" }
+membrain = { path = "plugins/membrain/server" }
+membrain-api = { path = "contracts/membrain-api" }
+membrain-core = { path = "plugins/membrain/core" }
 tacktick-api = { path = "contracts/tacktick-api" }
 tacktick-client = { path = "plugins/tacktick/client" }
 tacktick-core = { path = "plugins/tacktick/core" }
