@@ -127,6 +127,8 @@ impl Kernel {
 
     async fn run_jobs(self, mut stage: watch::Receiver<Stage>) {
         let waker = self.workspaces.waker();
+        // They mostly wait for a model, so any number of them works beside the other jobs.
+        let mut agents = JoinSet::new();
         while *stage.borrow() == Stage::Work {
             let now = self.now();
             let turns = lock(&self.running.turns).clone();
@@ -150,8 +152,14 @@ impl Kernel {
                     if let Some(next) = next {
                         waker.wake(id, next);
                     }
+                    while agents.try_join_next().is_some() {}
                     if let Some(job) = job {
-                        self.run_job(&w, job, stage.clone()).await;
+                        if self.jobs.get(&(job.kind.clone(), job.plugin.clone(), job.name.clone())).is_some_and(|e| e.handler.agent) {
+                            let (kernel, stage) = (self.clone(), stage.clone());
+                            agents.spawn(async move { kernel.run_job(&w, job, stage).await });
+                        } else {
+                            self.run_job(&w, job, stage.clone()).await;
+                        }
                     }
                 }
                 Err(e) if e.code == "workspace.not_found" => {}
@@ -161,6 +169,7 @@ impl Kernel {
                 }
             }
         }
+        while agents.join_next().await.is_some() {}
     }
 
     /// Gives back what went wrong.

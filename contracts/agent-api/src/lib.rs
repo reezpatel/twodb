@@ -26,8 +26,34 @@ pub struct ChatInfo {
     pub context: Option<ContextUse>,
 }
 
+/// A plugin whose agents have conversations. One that lets apps make chats themselves uses `chat_contract!`. Another has its own methods and only names
+/// its job:
+///
+/// ```ignore
+/// #[job("example.run", agent, retry = 5, minutes = 30)]
+/// pub struct RunAgent { pub chat: Id<Chat> }
+/// agent_api::runs_agents!(RunAgent);
+/// ```
+pub trait RunsAgents: twodb_contract::ContractInfo {
+    type Run: Job<Contract = Self> + From<Id<Chat>> + Into<Id<Chat>>;
+}
+#[macro_export]
+macro_rules! runs_agents {
+    ($job:ident) => {
+        impl $crate::RunsAgents for Contract {
+            type Run = $job;
+        }
+        impl From<::twodb_contract::Id<$crate::Chat>> for $job {
+            fn from(chat: ::twodb_contract::Id<$crate::Chat>) -> Self { $job { chat } }
+        }
+        impl From<$job> for ::twodb_contract::Id<$crate::Chat> {
+            fn from(j: $job) -> Self { j.chat }
+        }
+    };
+}
+
 /// Implemented by `chat_contract!`: which method is which.
-pub trait Chats: twodb_contract::ContractInfo {
+pub trait Chats: RunsAgents {
     type List: Method<Contract = Self, Output = Vec<ChatInfo>, Error = Error>;
     type Watch: StreamMethod<Contract = Self, Item = Vec<ChatInfo>, Error = Error>;
     type Create: Method<Contract = Self, Output = ChatInfo, Error = Error> + Into<Id<Chat>>;
@@ -42,7 +68,6 @@ pub trait Chats: twodb_contract::ContractInfo {
     type Delete: Method<Contract = Self, Output = (), Error = Error> + Into<Id<Chat>>;
     type Commands: Method<Contract = Self, Output = Vec<CommandInfo>, Error = Error>;
     type Find: Method<Contract = Self, Output = Found, Error = Error> + Into<String>;
-    type Run: Job<Contract = Self> + From<Id<Chat>> + Into<Id<Chat>>;
 }
 
 /// `contract!` with the methods of a chat. See the start of this page.
@@ -74,8 +99,8 @@ macro_rules! chat_contract {
             type Delete = DeleteChat;
             type Commands = ChatCommands;
             type Find = FindForChat;
-            type Run = RunChat;
         }
+        $crate::runs_agents!(RunChat);
 
         /// The chats of this user, the last used first, at most 200.
         #[::twodb_contract::method(concat!($id, ".chat.list"), public, spaces = "none")]
@@ -132,7 +157,7 @@ macro_rules! chat_contract {
         #[::twodb_contract::method(concat!($id, ".chat.find"), public)]
         pub struct FindForChat { pub text: String }
         /// Lets the agent work until it is done, asks something, or a part of the work is over.
-        #[::twodb_contract::job(concat!($id, ".chat.run"), retry = 5, minutes = 30)]
+        #[::twodb_contract::job(concat!($id, ".chat.run"), agent, retry = 5, minutes = 30)]
         pub struct RunChat { pub chat: ::twodb_contract::Id<$crate::Chat> }
 
         $crate::__chat! {
@@ -149,10 +174,6 @@ macro_rules! chat_contract {
             into RenameChat => (::twodb_contract::Id<$crate::Chat>, String) = |q| (q.id, q.title);
             into DeleteChat => ::twodb_contract::Id<$crate::Chat> = |q| q.id;
             into FindForChat => String = |q| q.text;
-            into RunChat => ::twodb_contract::Id<$crate::Chat> = |q| q.chat;
-        }
-        impl From<::twodb_contract::Id<$crate::Chat>> for RunChat {
-            fn from(chat: ::twodb_contract::Id<$crate::Chat>) -> Self { RunChat { chat } }
         }
     };
 }

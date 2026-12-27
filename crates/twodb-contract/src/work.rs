@@ -11,6 +11,8 @@ pub trait Job: Serialize + DeserializeOwned + Send + 'static {
     const RETRY: u32;
     /// How long one try may take.
     const MINUTES: u32;
+    /// It takes no place from other jobs.
+    const AGENT: bool = false;
 
     /// Not before this time has passed.
     fn after(self, time: Duration) -> Planned<Self>

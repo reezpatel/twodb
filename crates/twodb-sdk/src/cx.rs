@@ -80,6 +80,7 @@ impl<P: PluginInfo> Cx<P> {
             admin_method: false,
             out: None,
             news: Default::default(),
+            agent: None,
             depth: c.depth,
         };
         Ok(Cx::new(context))
@@ -263,6 +264,17 @@ impl<P: PluginInfo> Cx<P> {
     {
         let context = self.next_context();
         Pieces::new(|to| context.host.clone().call(M::NAME, Box::new(request), Context { out: Some(to), ..context }))
+    }
+    /// For calls that an AI decided to make, with exactly the access of the user of this call. The other plugin sees both. See [`AsAgent`].
+    pub fn as_agent(&self) -> Result<crate::AsAgent>
+    where
+        P: Has<capability::ActAsAgent>,
+    {
+        Ok(crate::AsAgent::new(&self.context, P::MANIFEST.id, self.user()?))
+    }
+    /// The plugin whose AI made this call, or one that led to it. Not kept in jobs.
+    pub fn agent(&self) -> Option<&'static str> {
+        self.context.agent
     }
     fn next_context(&self) -> Context {
         Context { caller: Principal::Plugin(P::MANIFEST.id), depth: self.context.depth + 1, ..self.context.clone() }

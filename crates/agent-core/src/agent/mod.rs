@@ -261,6 +261,10 @@ impl Agent {
     /// Starts a turn. When this returns, the message is saved. While a turn is running: `session.busy`. A turn that was left open
     /// is ended first, as stopped. Pokes that were paused go on.
     pub async fn prompt(&self, parts: Vec<Part>) -> Result<Turn> {
+        self.prompt_from(Origin::Person, parts).await
+    }
+    /// The same for something that no person wrote.
+    pub async fn prompt_from(&self, from: Origin, parts: Vec<Part>) -> Result<Turn> {
         if parts.iter().all(|p| matches!(p, Part::Text { text } if text.trim().is_empty())) {
             return Err(Error::new("prompt.empty", "The message is empty."));
         }
@@ -274,7 +278,7 @@ impl Agent {
             if calls::is_open(&entries) {
                 items.push(Item::End { end: End::Stopped });
             }
-            items.push(Item::User { parts, from: Origin::Person });
+            items.push(Item::User { parts, from });
             entries.extend(a.save_and(items, |pokes| pokes.iter_mut().for_each(|p| p.paused = false), Some(false)).await?);
             Ok(a.launch(entries, Task::Go))
         })

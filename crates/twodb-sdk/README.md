@@ -60,7 +60,7 @@ The server has all of them.
 
 | Also on the desktop | Only on the server |
 |---|---|
-| `blob`, `bus`, `db`, `db.ddl`, `fs.workdir`, `http.fetch`, `kv`, `kv.encrypted`, `queue`, `realtime`, `sandbox.worker`, `scheduler`, `workers` | `act_as_user`, `blob.bucket`, `domains`, `fs.mount`, `http.api`, `http.inbound`, `http.public`, `kv.server`, `net.connect`, `push`, `rtc` |
+| `blob`, `bus`, `db`, `db.ddl`, `fs.workdir`, `http.fetch`, `kv`, `kv.encrypted`, `queue`, `realtime`, `sandbox.worker`, `scheduler`, `workers` | `act_as_agent`, `act_as_user`, `blob.bucket`, `domains`, `fs.mount`, `http.api`, `http.inbound`, `http.public`, `kv.server`, `net.connect`, `push`, `rtc` |
 
 The names are fixed and checked, but the features behind them are still being built.
 
@@ -93,6 +93,7 @@ A method that streams stops when its caller goes away, and waits when its caller
 | Ask other servers | `cx.http()`, see [twodb-http](../twodb-http/README.md). Needs `http.fetch` |
 | Talk to servers that are not HTTP, e.g. for mail | `cx.connect()`, see [twodb-http](../twodb-http/README.md). Needs `net.connect` |
 | Work for a user who is not there, e.g. in a schedule | `cx.as_user(user, &spaces, trace, "why").await?` gives a `cx` with exactly their access. **Take the user only from something they have agreed to.** Needs `act_as_user` |
+| Call what an AI has chosen | `cx.as_agent()?` lists the methods of all other plugins that are open to an AI, and calls one by its name with JSON. It has exactly the access of the user, and the other plugin sees `Principal::Agent`. Needs `act_as_agent` |
 | Start work that goes on if the user leaves | `cx.as_server()` gives a `cx` without a user, also for the jobs it starts. Needs `act_as_user` |
 | In which space something happened that an event tells of | `cx.row_spaces::<BoardRow>(&event.board).await?` |
 | Answer other services | `r.webhook(answer)`, for `/api/hooks/<plugin>/<workspace>/..`. Nobody has signed in, so check a secret part of the path or a signature. Needs `http.inbound` |

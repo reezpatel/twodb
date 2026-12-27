@@ -1,4 +1,4 @@
-error: unknown setting; known are: retry = 5, minutes = 10
+error: unknown setting; known are: retry = 5, minutes = 10, agent
   --> tests/wrong/job_rules.rs:14:27
    |
 14 |     #[job("example.typo", retries = 3)]

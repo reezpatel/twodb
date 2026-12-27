@@ -25,7 +25,7 @@ struct Month {
     month: String,
 }
 impl ChatAgent for Money {
-    async fn settings(cx: Cx<Self>) -> Result<Settings> {
+    async fn settings(cx: Cx<Self>, _: Id<twodb_agent::Chat>) -> Result<Settings> {
         Ok(Settings::new("claude/claude-sonnet-5", "You answer questions about the money of this household.")
             .tool(look(&cx, "spent", "What was spent in a month.", async |cx: Cx<Money>, q: Month| Ok(format!("{}: 40 euros for {}", q.month, cx.user()?)))))
     }
@@ -41,6 +41,7 @@ impl Plugin for Money {
 - **Nobody confirms anything.** What the agent must not do must not be a tool. If a step should be confirmed, say in the instructions to use `ask_user`.
 - **There are no tools for files or programs,** and there must never be: every member would have them on the server. `tests/safety.rs` of `twodb-server` looks after that.
 - **The model** is one of TwoRouter, `<connection>/<model>`. Its report shows the plugin and the user.
+- `settings` gets the chat, so each can have other tools and another model.
 - `commands` are saved prompts for `/`, `find` gives things of the plugin for `@`.
 - `remember` adds the memory that the agents of Decode have. All members can read it.
 - `ask_user`, a plan, skills and shortening are there. Sleep, pokes and sub-agents are not.
@@ -59,8 +60,23 @@ impl Plugin for Money {
 - **At a question the job ends.** The answer starts another one, so nothing runs while it waits, for days if need be.
 - **After 20 minutes** the turn is left open between two steps, and another job goes on. After 100 rounds it ends.
 - **If the server stops,** the next job goes on from the last saved step. A tool of `act` that was running is not run again; the model is told that its result is not known.
-- At most 4 agents work at the same time on the server, so that other jobs still have room. The others wait.
+- **Any number of agents works at the same time.** Their job has `agent`, so it takes no place from other jobs.
+- Only what follows the last summary is read to go on, so a conversation can be very long.
 - A chat is seen only by its owner. It is not synced to apps.
+
+## Without the methods for apps
+
+A plugin that decides itself which chats there are has its own methods and job, and calls `create_chat`, `prompt`, `open`, `stop` and the others from [`chats.rs`](src/chats.rs):
+
+```rust,ignore
+#[job("example.run", agent, retry = 5, minutes = 30)]
+pub struct RunAgent { pub chat: Id<Chat> }
+agent_api::runs_agents!(RunAgent);
+// in the plugin: twodb_agent::register_agents(r);
+```
+
+- `note_in` tells an agent something that no user wrote, e.g. that other work is over. It starts a turn.
+- `ChatAgent::changed` runs in each transaction that changes a chat, so tables of the plugin that follow from it are never behind.
 
 ## Tests
 

@@ -441,6 +441,7 @@ impl Kernel {
             admin_method: false,
             out: None,
             news: Default::default(),
+            agent: None,
             depth: 0,
         }
     }
@@ -494,7 +495,31 @@ impl Follow for Plugins {
     }
 }
 
+/// Whether an AI may call it.
+fn is_open(info: &MethodInfo) -> bool {
+    info.public && !info.stream && !info.interactive && info.only.is_none() && info.tool != twodb_sdk::ToolUse::Closed
+}
+
 impl Host for Kernel {
+    fn open_methods(&self) -> Vec<MethodInfo> {
+        let all = self.methods.values().filter(|e| is_open(&e.handler.info) && !self.workspaces.is_plugin_off(e.plugin));
+        let mut all: Vec<_> = all.map(|e| e.handler.info).collect();
+        all.sort_by_key(|m| m.name);
+        all
+    }
+    fn call_open(&self, method: &str, input: Value, context: Context) -> BoxFuture<'static, Result<Value, Error>> {
+        let (kernel, method, trace) = (self.clone(), method.to_string(), context.scope.trace);
+        async move {
+            // The same answer for all others, as for calls from outside.
+            let entry = kernel.methods.get(&*method).filter(|e| is_open(&e.handler.info));
+            let entry = entry.ok_or_else(|| Error::new("method_not_found", format!("There is no method {method:?}.")))?;
+            let request = (entry.handler.request_from_json)(input)?;
+            let work = tokio::time::timeout(kernel.time_limit, kernel.call(entry.handler.info.name, request, context)).await;
+            let reply = kernel.answer(entry, trace, work.unwrap_or_else(|_| Err(Failure::Other(too_long()))));
+            reply.and_then(|r| (entry.handler.reply_to_json)(r)).map_err(hide)
+        }
+        .boxed()
+    }
     fn call(&self, method: &'static str, request: Boxed, mut context: Context) -> BoxFuture<'static, Result<Boxed, Failure>> {
         let (methods, workspaces) = (self.methods.clone(), self.workspaces.clone());
         let work = async move {

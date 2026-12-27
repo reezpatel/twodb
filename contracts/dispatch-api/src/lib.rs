@@ -1,4 +1,5 @@
 #![doc = include_str!("../README.md")]
+// Closed to an AI (`tool = false`): the plugin whose agents may run commands offers them itself, with its own rules.
 use decode_api::WorkerRow;
 use std::collections::BTreeMap;
 use twodb_contract::prelude::*;
@@ -94,7 +95,7 @@ pub struct Machine {
     pub load: Option<Load>,
     pub seen_at: i64,
 }
-#[method("dispatch.workers.list", public, spaces = "none")]
+#[method("dispatch.workers.list", public, spaces = "none", tool = false)]
 pub struct ListMachines {}
 impl Returns for ListMachines { type Output = Vec<Machine>; type Error = Error; }
 
@@ -113,34 +114,34 @@ pub struct NewJob {
     /// How many seconds it waits for a worker that is offline. A day, if not given.
     pub wait: Option<u32>,
 }
-#[method("dispatch.job.start", public, spaces = "none")]
+#[method("dispatch.job.start", public, spaces = "none", tool = false)]
 pub struct StartJob { pub job: NewJob }
 impl Returns for StartJob { type Output = JobInfo; type Error = Error; }
 /// Starts a job and gives what [`WatchJob`] gives. If the caller goes away, the job is stopped.
-#[method("dispatch.run", public, stream, spaces = "none")]
+#[method("dispatch.run", public, stream, spaces = "none", tool = false)]
 pub struct Run { pub job: NewJob }
 impl Streams for Run { type Item = JobPiece; type Error = Error; }
 
 /// Newest first, at most 100.
-#[method("dispatch.job.list", public, spaces = "none")]
+#[method("dispatch.job.list", public, spaces = "none", tool = false)]
 pub struct ListJobs {
     pub worker: Option<Id<WorkerRow>>,
     /// Those older than this one.
     pub before: Option<Id<Job>>,
 }
 impl Returns for ListJobs { type Output = Vec<JobInfo>; type Error = Error; }
-#[method("dispatch.job.get", public, spaces = "none")]
+#[method("dispatch.job.get", public, spaces = "none", tool = false)]
 pub struct GetJob { pub id: Id<Job> }
 impl Returns for GetJob { type Output = JobInfo; type Error = Error; }
 /// All output from a place on, and what comes, until it is over.
-#[method("dispatch.job.watch", public, stream, spaces = "none")]
+#[method("dispatch.job.watch", public, stream, spaces = "none", tool = false)]
 pub struct WatchJob { pub id: Id<Job>, pub after: i64 }
 impl Streams for WatchJob { type Item = JobPiece; type Error = Error; }
 /// For its standard input. `end` closes it.
-#[method("dispatch.job.input", public, spaces = "none")]
+#[method("dispatch.job.input", public, spaces = "none", tool = false)]
 pub struct WriteJob { pub id: Id<Job>, pub text: String, pub end: bool }
 impl Returns for WriteJob { type Output = (); type Error = Error; }
-#[method("dispatch.job.stop", public, spaces = "none")]
+#[method("dispatch.job.stop", public, spaces = "none", tool = false)]
 pub struct StopJob { pub id: Id<Job> }
 impl Returns for StopJob { type Output = JobInfo; type Error = Error; }
 
@@ -151,7 +152,7 @@ pub struct JobEnded { pub id: Id<Job>, /** Which plugin asked for it, if it was 
 // ---- for workers ----
 
 /// Kept open by the worker. First comes everything that is not over, also what it has already.
-#[method("dispatch.worker.work", public, stream, spaces = "none")]
+#[method("dispatch.worker.work", public, stream, spaces = "none", tool = false)]
 pub struct Work {}
 impl Streams for Work { type Item = Order; type Error = Error; }
 #[data]
@@ -174,7 +175,7 @@ pub enum Order {
     Still,
 }
 /// Can be sent again after a lost connection.
-#[method("dispatch.worker.report", public, spaces = "none")]
+#[method("dispatch.worker.report", public, spaces = "none", tool = false)]
 pub struct Report {
     pub id: Id<Job>,
     /// How many bytes came before `data`, which is base64.
@@ -184,6 +185,6 @@ pub struct Report {
 }
 /// How much of the output is here now.
 impl Returns for Report { type Output = i64; type Error = Error; }
-#[method("dispatch.worker.load", public, spaces = "none")]
+#[method("dispatch.worker.load", public, spaces = "none", tool = false)]
 pub struct TellLoad { pub load: Load }
 impl Returns for TellLoad { type Output = (); type Error = Error; }

@@ -1,19 +1,12 @@
 //! The job. It is the only one that changes a conversation. The methods only leave in the row what they want, and start it.
 use crate::{ChatAgent, Cx, fold::{self, ended}, live::{self, News}, model::{self, Broken, Router}, rows::Now, store::{self, Kept}};
-use agent_api::{Chat, Chats, PromptPart, Status};
-use agent_core::{Agent, Agents, Ask, Asked, Event, Item, Model, Open, Part, Question, Settings, SystemClock, Turn};
+use agent_api::{Chat, PromptPart, RunsAgents, Status};
+use agent_core::{Agent, Agents, Ask, Asked, Event, Item, Model, Open, Origin, Part, Question, Settings, SystemClock, Turn};
 use async_trait::async_trait;
 use std::{sync::Arc, time::Duration};
-use tokio::{sync::{Semaphore, SemaphorePermit, broadcast}, time::{Instant, sleep_until}};
+use tokio::{sync::broadcast, time::{Instant, sleep_until}};
 use twodb_sdk::{Error, Id, Job, PluginInfo, Result};
 
-/// The kernel does 16 jobs at the same time, for all plugins. Agents must not take all of them.
-const AT_ONCE: usize = 4;
-static PLACES: Semaphore = Semaphore::const_new(AT_ONCE);
-/// Every agent on the server needs one while it works, also those that are no chat. `None`: come again later.
-pub fn place() -> Option<SemaphorePermit<'static>> {
-    PLACES.try_acquire().ok()
-}
 /// A turn that needs more goes on in another job. The job itself has 30.
 pub const PART: Duration = Duration::from_secs(20 * 60);
 /// Nobody confirms anything, so an agent that goes on for ever has to end somewhere.
@@ -36,8 +29,8 @@ impl Drop for Leash {
         self.0.leave();
     }
 }
-pub fn job<P: ChatAgent>(chat: Id<Chat>) -> twodb_sdk::Planned<<P::Contract as Chats>::Run> {
-    <P::Contract as Chats>::Run::from(chat).once(chat.to_string())
+pub fn job<P: ChatAgent>(chat: Id<Chat>) -> twodb_sdk::Planned<<P::Contract as RunsAgents>::Run> {
+    <P::Contract as RunsAgents>::Run::from(chat).once(chat.to_string())
 }
 fn told(e: agent_core::Error) -> Error {
     Error::internal(e)
@@ -46,14 +39,14 @@ fn told(e: agent_core::Error) -> Error {
 pub async fn run<P: ChatAgent>(cx: Cx<P>, chat: Id<Chat>) -> Result<()> {
     let room = live::chat(cx.scope().workspace, chat);
     // An earlier job may have been given up while its agent was still in a step.
-    let (Ok(work), Some(place)) = (room.work.clone().try_lock_owned(), place()) else {
+    let Ok(work) = room.work.clone().try_lock_owned() else {
         return cx.enqueue(job::<P>(chat).after(Duration::from_secs(1))).await;
     };
     // Of a job that was given up.
     room.void();
     // From here on every wish is heard.
     let mut news = room.listen().1;
-    let (settings, model): (Settings, Arc<dyn Model>) = match P::settings(cx.clone()).await {
+    let (settings, model): (Settings, Arc<dyn Model>) = match P::settings(cx.clone(), chat).await {
         Ok(s) => {
             let info = model::info(&cx, &s.model).await;
             (s, Arc::new(Router { cx: cx.clone(), info }))
@@ -94,7 +87,7 @@ pub async fn run<P: ChatAgent>(cx: Cx<P>, chat: Id<Chat>) -> Result<()> {
     let done = tokio::spawn({
         let agent = agent.clone();
         async move {
-            let _keep = (work, place);
+            let _keep = work;
             rounds::<P>(&cx, chat, &agent, &kept, &mut news, until).await
         }
     });
@@ -134,12 +127,12 @@ async fn rounds<P: ChatAgent>(cx: &Cx<P>, chat: Id<Chat>, agent: &Agent, kept: &
                 },
                 Open::Interrupted | Open::Sleep { .. } => agent.resume().await.map_err(told)?,
                 Open::Nothing if now.sends() => {
-                    let (ids, parts) = prompt::<P>(&now);
+                    let (ids, from, parts) = prompt::<P>(cx, &now).await?;
                     *kept.taken.lock().unwrap_or_else(|e| e.into_inner()) = ids;
-                    Some(agent.prompt(parts).await.map_err(told)?)
+                    Some(agent.prompt_from(from, parts).await.map_err(told)?)
                 }
                 Open::Nothing => {
-                    let entries = store::all(cx, chat, 0).await?;
+                    let entries = store::recent(cx, chat).await?;
                     let last = entries.iter().rev().find_map(|e| if let Item::End { end } = &e.item { Some(ended(end)) } else { None });
                     let (status, about) = last.unwrap_or((Status::New, None));
                     return kept
@@ -186,19 +179,28 @@ async fn follow<P: ChatAgent>(agent: &Agent, turn: &Turn, kept: &Kept<P>, news: 
 }
 
 /// Everything that waits becomes one message. The first part is what the user wrote, the others are only for the model.
-fn prompt<P: ChatAgent>(n: &Now) -> (Vec<String>, Vec<Part>) {
-    let mut commands: Vec<Part> = vec![];
-    let mut texts = vec![];
+async fn prompt<P: ChatAgent>(cx: &Cx<P>, n: &Now) -> Result<(Vec<String>, Origin, Vec<Part>)> {
+    let ids = n.queue.iter().map(|q| q.id.clone()).chain(n.notes.iter().map(|n| n.0.clone())).collect();
+    let notes = n.notes.iter().map(|n| n.1.clone());
+    if n.queue.is_empty() {
+        return Ok((ids, Origin::Parent, vec![Part::Text { text: notes.collect::<Vec<_>>().join("\n\n") }]));
+    }
+    let saved = P::commands(cx.clone()).await?;
+    let (mut texts, mut more) = (vec![], vec![]);
     for q in &n.queue {
         let text = as_text(&q.parts);
         let written = text.trim_start().strip_prefix('/').map(|t| t.split_once(char::is_whitespace).unwrap_or((t, "")));
-        if let Some((c, words)) = written.and_then(|(name, words)| Some((P::commands().into_iter().find(|c| c.name == name)?, words))) {
-            commands.push(Part::Text { text: format!("[The saved prompt `/{}`:]\n\n{}", c.name, agent_core::fill(&c.prompt, words.trim())) });
+        if let Some((c, words)) = written.and_then(|(name, words)| Some((saved.iter().find(|c| c.name == name)?, words))) {
+            more.push(Part::Text { text: format!("[The saved prompt `/{}`:]\n\n{}", c.name, agent_core::fill(&c.prompt, words.trim())) });
+        }
+        if q.parts.iter().any(|p| !matches!(p, PromptPart::Text { .. })) {
+            more.extend(P::attach(cx.clone(), q.parts.clone()).await?);
         }
         texts.push(text);
     }
-    let parts = std::iter::once(Part::Text { text: texts.join("\n\n") }).chain(commands).collect();
-    (n.queue.iter().map(|q| q.id.clone()).collect(), parts)
+    more.extend(notes.map(|text| Part::Text { text }));
+    let text = Part::Text { text: texts.join("\n\n") };
+    Ok((ids, Origin::Person, std::iter::once(text).chain(more).collect()))
 }
 pub fn as_text(parts: &[PromptPart]) -> String {
     let one = |p: &PromptPart| match p {

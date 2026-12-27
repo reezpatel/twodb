@@ -46,9 +46,21 @@ pub trait Request: Serialize + DeserializeOwned + Send + 'static {
     const ONLY: Option<Only>;
     /// `None`: as in the plugin's manifest.
     const SPACES: Option<Spaces>;
+    const TOOL: ToolUse = ToolUse::Changes;
     /// `input` for what is sent to the server, `output` for what comes back.
     #[doc(hidden)]
     fn schemas(input: &mut SchemaGenerator, output: &mut SchemaGenerator) -> MethodSchemas;
+}
+
+/// What an AI may do with a public method. See `Cx::as_agent`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolUse {
+    /// It cannot call it.
+    Closed,
+    /// It changes nothing.
+    Reads,
+    /// Also if nothing is said about it.
+    Changes,
 }
 
 /// Who may call a method, other than every member. It must always be the person themselves.
@@ -79,13 +91,14 @@ pub struct MethodInfo {
     pub stream: bool,
     pub only: Option<Only>,
     pub spaces: Option<Spaces>,
+    pub tool: ToolUse,
     #[doc(hidden)]
     pub schemas: fn(&mut SchemaGenerator, &mut SchemaGenerator) -> MethodSchemas,
 }
 
 impl MethodInfo {
     pub const fn of<M: Request>() -> Self {
-        MethodInfo { name: M::NAME, public: M::PUBLIC, allow_system: M::ALLOW_SYSTEM, interactive: M::INTERACTIVE, stream: M::STREAM, only: M::ONLY, spaces: M::SPACES, schemas: M::schemas }
+        MethodInfo { name: M::NAME, public: M::PUBLIC, allow_system: M::ALLOW_SYSTEM, interactive: M::INTERACTIVE, stream: M::STREAM, only: M::ONLY, spaces: M::SPACES, tool: M::TOOL, schemas: M::schemas }
     }
 }
 

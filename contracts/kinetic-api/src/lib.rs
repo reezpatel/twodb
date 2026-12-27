@@ -14,7 +14,7 @@ contract!("kinetic", methods = [
     ListApprovals, AnswerApproval,
     ListCredentials, SaveCredential, DeleteCredential,
     Export, Import, ListTemplates, SaveTemplate, DeleteTemplate,
-], jobs = [DoStep, Wake, TooLate, StopWork, Ended, Due, Tell, Clear], events = [RunEnded]);
+], jobs = [DoStep, DoAgentStep, Wake, TooLate, StopWork, Ended, Due, Tell, Clear], events = [RunEnded]);
 
 // Only names for the ids.
 #[data] pub struct Folder {}
@@ -437,6 +437,9 @@ pub struct RunEnded { pub run: Id<Run>, pub workflow: Id<Workflow>, pub state: R
 /// Does a step. If it is over already, nothing happens.
 #[job("kinetic.step", minutes = 30)]
 pub struct DoStep { pub step: Id<StepRun> }
+/// The same for one with an agent, which takes no place from other jobs.
+#[job("kinetic.agent_step", agent, minutes = 30)]
+pub struct DoAgentStep { pub step: Id<StepRun> }
 /// The time that a step waits for has come: its end, or its next try.
 #[job("kinetic.wake")]
 pub struct Wake { pub step: Id<StepRun>, pub at: i64 }

@@ -1,6 +1,6 @@
 //! From the saved conversation to the log that a screen shows. The same entries always give the same log with the same numbers, so it is not saved.
 use agent_api::{Answered, ChoiceInfo, LogEntry, LogItem, PlanStep, PromptPart, QuestionCard, QuestionField, Sender, Status, ToolCall, ToolContent, ToolState};
-use agent_core::{Answer, Call, End, Entry, Item, Output, Part, Question, StepState};
+use agent_core::{Answer, Call, End, Entry, Item, Origin, Output, Part, Question, StepState};
 use std::collections::HashMap;
 use twodb_sdk::Json;
 
@@ -12,7 +12,7 @@ pub struct Fold {
     /// The last number of the log.
     pub last: u64,
     /// Of the reply that is being worked on.
-    calls: HashMap<String, Call>,
+    pub(crate) calls: HashMap<String, Call>,
 }
 /// The ids of a reply that is still being written, if it becomes this entry. The final ones are the same.
 pub fn text_id(n: u64) -> String {
@@ -37,9 +37,9 @@ impl Fold {
     fn items(&mut self, e: &Entry, out: &mut Vec<LogItem>) {
         match &e.item {
             // Further parts are only for the model, see `parts` in run.rs.
-            Item::User { parts, .. } => {
+            Item::User { parts, from } => {
                 let text = parts.iter().find_map(|p| if let Part::Text { text } = p { Some(text.clone()) } else { None }).unwrap_or_default();
-                out.push(LogItem::User { parts: vec![PromptPart::Text { text }], from: Sender::Person { device: None } });
+                out.push(LogItem::User { parts: vec![PromptPart::Text { text }], from: if *from == Origin::Parent { Sender::Parent } else { Sender::Person { device: None } } });
             }
             Item::Reply(r) => {
                 if !r.thinking.trim().is_empty() {

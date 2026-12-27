@@ -46,7 +46,10 @@ The struct is the request itself, so there is no separate parameter type.
 | `only = "workspace_owner"` | The same, and the person must own the workspace. Otherwise `forbidden` |
 | `only = "super_admin"` | The same for a super admin, who must have signed in within the last 10 minutes |
 | `spaces = "none"` | `none`, `single` or `multi`. Replaces the plugin's own setting for this method |
+| `tool = "read"` | It changes nothing, so an AI may call it again after a crash. Without this, it counts as changing something |
+| `tool = false` | No AI can call it, e.g. because it starts programs |
 
+- **An AI finds methods by themselves:** each public one that gives one result, unless closed above. The comment above the struct is what it reads, so say there what the method does.
 - The name starts with the plugin's id. Every method must be listed in `contract!`. Both are checked while compiling.
 - The last three look at who started the chain of calls, so calling through another plugin does not get around them. Each use of an `only` or `interactive_only` method is logged.
 - User, workspace and spaces are not part of the request. They follow every call by themselves, see [Scope](#scope-and-caller).
@@ -101,6 +104,7 @@ pub struct ItemCreated {
 - **Put ids in them, not private content:** every plugin that listens gets an event.
 - They can wait for a long time, also while the server is updated. So a job or event may only get new **optional** fields. For anything else, use a new name.
 - `retry` is how often a job is tried again, `minutes` how long one try may take.
+- `agent` is for a job that mostly waits for an AI model. Any number of them runs at the same time, and they take no place from other jobs.
 
 The kernel has events too, see [`kernel`](src/kernel.rs): `SpaceCreated`, `SpaceRenamed`, `SpaceDeleting`, `SpaceDeleted`, `MemberAdded` and `MemberRemoved`.
 

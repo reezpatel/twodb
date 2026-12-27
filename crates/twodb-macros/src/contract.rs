@@ -11,7 +11,7 @@ pub fn method(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     };
     check_name(&name)?;
     let (mut public, mut allow_system, mut interactive, mut stream) = (false, false, false, false);
-    let (mut only, mut spaces) = (None, quote!(None));
+    let (mut only, mut spaces, mut tool) = (None, quote!(None), quote!(Changes));
     for s in settings {
         match &s {
             Expr::Path(p) if p.path.is_ident("public") => public = true,
@@ -34,7 +34,14 @@ pub fn method(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
                 let kind = kind.ok_or_else(|| Error::new(a.right.span(), "use \"none\", \"single\" or \"multi\""))?;
                 spaces = quote!(Some(::twodb_contract::Spaces::#kind));
             }
-            _ => return Err(Error::new(s.span(), "unknown setting; known are: public, allow_system, stream, interactive_only, only = \"..\", spaces = \"..\"")),
+            Expr::Assign(a) if matches!(&*a.left, Expr::Path(p) if p.path.is_ident("tool")) => {
+                tool = match &*a.right {
+                    Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) if s.value() == "read" => quote!(Reads),
+                    Expr::Lit(ExprLit { lit: Lit::Bool(b), .. }) if !b.value => quote!(Closed),
+                    _ => return Err(Error::new(a.right.span(), "use \"read\" if it changes nothing, or false if no AI may call it")),
+                };
+            }
+            _ => return Err(Error::new(s.span(), "unknown setting; known are: public, allow_system, stream, interactive_only, only = \"..\", spaces = \"..\", tool = \"read\" or false")),
         }
     }
     if allow_system && (interactive || only.is_some()) {
@@ -58,6 +65,7 @@ pub fn method(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
             const STREAM: bool = #stream;
             const ONLY: Option<::twodb_contract::Only> = #only;
             const SPACES: Option<::twodb_contract::Spaces> = #spaces;
+            const TOOL: ::twodb_contract::ToolUse = ::twodb_contract::ToolUse::#tool;
             fn schemas(input: &mut ::twodb_contract::schemars::SchemaGenerator, output: &mut ::twodb_contract::schemars::SchemaGenerator) -> ::twodb_contract::MethodSchemas {
                 ::twodb_contract::MethodSchemas {
                     request: input.subschema_for::<Self>(),
@@ -80,8 +88,12 @@ pub fn job(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
         return Err(Error::new(item.ident.span(), "the job needs a name: #[job(\"example.index\")]"));
     };
     check_name(&name)?;
-    let (mut retry, mut minutes) = (5u32, 10u32);
+    let (mut retry, mut minutes, mut agent) = (5u32, 10u32, false);
     for s in settings {
+        if matches!(&s, Expr::Path(p) if p.path.is_ident("agent")) {
+            agent = true;
+            continue;
+        }
         let known = match &s {
             Expr::Assign(a) => match (&*a.left, &*a.right) {
                 (Expr::Path(p), Expr::Lit(ExprLit { lit: Lit::Int(n), .. })) if p.path.is_ident("retry") => Some((&mut retry, n)),
@@ -90,7 +102,7 @@ pub fn job(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
             },
             _ => None,
         };
-        let (setting, n) = known.ok_or_else(|| Error::new(s.span(), "unknown setting; known are: retry = 5, minutes = 10"))?;
+        let (setting, n) = known.ok_or_else(|| Error::new(s.span(), "unknown setting; known are: retry = 5, minutes = 10, agent"))?;
         *setting = n.base10_parse()?;
     }
     if minutes == 0 {
@@ -107,6 +119,7 @@ pub fn job(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
             const NAME: &'static str = #name;
             const RETRY: u32 = #retry;
             const MINUTES: u32 = #minutes;
+            const AGENT: bool = #agent;
         }
         #checks
     })

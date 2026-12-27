@@ -68,6 +68,10 @@ pub trait Host: Send + Sync {
     /// The kernel's clock; test hosts may move it without sleeping in real time.
     fn now(&self) -> i64;
     fn unseal(&self, workspace: WorkspaceId, plugin: &str, key: &str, sealed: &[u8]) -> Result<Vec<u8>, Error>;
+    /// The methods an AI may call.
+    fn open_methods(&self) -> Vec<MethodInfo>;
+    /// The same as `call` for one of them, with JSON. Others do not exist here.
+    fn call_open(&self, method: &str, input: Value, context: Context) -> BoxFuture<'static, Result<Value, Error>>;
 }
 
 /// In bytes.
@@ -218,6 +222,8 @@ pub struct JobHandler {
     pub kind: JobKind,
     pub name: &'static str,
     pub minutes: u32,
+    /// It runs beside the others, as many as there are.
+    pub agent: bool,
     #[allow(clippy::type_complexity)]
     pub run: Box<dyn Fn(Context, &str) -> Result<Running, JobError> + Send + Sync>,
 }
@@ -287,6 +293,8 @@ pub struct Context {
     pub out: Option<tokio::sync::mpsc::Sender<Boxed>>,
     /// Of the open transaction.
     pub news: Untold,
+    /// The plugin whose AI decided to make this call, also for the calls that follow from it.
+    pub agent: Option<&'static str>,
     /// How many calls led to this one.
     pub depth: u32,
 }

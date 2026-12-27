@@ -130,7 +130,7 @@ impl<P: PluginInfo> Cx<P> {
 }
 
 impl<P: Plugin> Registrar<P> {
-    fn handler<T, E, F, R>(&mut self, kind: JobKind, name: &'static str, minutes: u32, f: F)
+    fn handler<T, E, F, R>(&mut self, kind: JobKind, name: &'static str, minutes: u32, agent: bool, f: F)
     where
         T: DeserializeOwned + Send + 'static,
         E: ContractError,
@@ -144,7 +144,7 @@ impl<P: Plugin> Registrar<P> {
                 Ok(Box::pin(async move { work.await.map_err(E::into_error) }) as _)
             }
         });
-        self.offer.jobs.push(JobHandler { kind, name, minutes, run });
+        self.offer.jobs.push(JobHandler { kind, name, minutes, agent, run });
     }
 
     /// Does a job of the plugin's own contract. The type of the second parameter says which.
@@ -159,7 +159,7 @@ impl<P: Plugin> Registrar<P> {
         F: Fn(Cx<P>, J) -> R + Send + Sync + 'static,
         R: Future<Output = Result<(), E>> + Send + 'static,
     {
-        self.handler(JobKind::Job, J::NAME, J::MINUTES, f)
+        self.handler(JobKind::Job, J::NAME, J::MINUTES, J::AGENT, f)
     }
 
     /// Reacts to an event of this plugin, of one in `requires`, or of the [`kernel`](crate::kernel). If
@@ -172,7 +172,7 @@ impl<P: Plugin> Registrar<P> {
         F: Fn(Cx<P>, V) -> R + Send + Sync + 'static,
         R: Future<Output = Result<(), E>> + Send + 'static,
     {
-        self.handler(JobKind::Event, V::NAME, MINUTES, f)
+        self.handler(JobKind::Event, V::NAME, MINUTES, false, f)
     }
 
     /// Runs in every workspace again and again, without a user. At least 10 seconds apart, and never
@@ -185,7 +185,7 @@ impl<P: Plugin> Registrar<P> {
         R: Future<Output = Result<(), E>> + Send + 'static,
     {
         self.offer.schedules.push((name, When::Every(time)));
-        self.handler(JobKind::Schedule, name, MINUTES, move |cx, ()| f(cx))
+        self.handler(JobKind::Schedule, name, MINUTES, false, move |cx, ()| f(cx))
     }
     /// The same at fixed times, e.g. `0 9 * * MON` for Mondays at 9:00 in the time zone of the server.
     pub fn cron<E, F, R>(&mut self, name: &'static str, times: &'static str, f: F)
@@ -196,7 +196,7 @@ impl<P: Plugin> Registrar<P> {
         R: Future<Output = Result<(), E>> + Send + 'static,
     {
         self.offer.schedules.push((name, When::Cron(times)));
-        self.handler(JobKind::Schedule, name, MINUTES, move |cx, ()| f(cx))
+        self.handler(JobKind::Schedule, name, MINUTES, false, move |cx, ()| f(cx))
     }
 
     /// Runs all the time, once in every workspace and without a user, e.g. to keep a connection open.

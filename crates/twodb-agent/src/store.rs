@@ -1,12 +1,12 @@
 //! Where `agent-core` keeps a conversation: in the tables of the plugin. Every save changes the row of the chat in the same transaction, so what is
 //! waiting, asked and shown always fits to the conversation, whenever the server stops.
-use crate::{ChatAgent, Cx, fold::{Fold, ended, text_id, thinking_id}, live::{self, Room}, missing, now, rows::{ChatRow, EntryRow, Now}};
+use crate::{Changed, ChatAgent, Cx, fold::{Fold, ended, text_id, thinking_id}, live::{self, Room}, missing, now, rows::{ChatRow, EntryRow, Now}};
 use agent_api::{Chat, ContextUse, Status};
 use agent_core::{Change, Entry, Item, Poke, Session};
 use async_trait::async_trait;
 use serde_json::{Map, Value};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::{AtomicU64, Ordering::SeqCst}};
-use twodb_sdk::{Error, Id, Result, Row};
+use twodb_sdk::{Error, Id, PluginInfo, Result, Row, Tx};
 
 pub struct Kept<P: ChatAgent> {
     cx: Cx<P>,
@@ -36,10 +36,9 @@ impl<P: ChatAgent> Kept<P> {
     pub async fn open(cx: &Cx<P>, chat: Id<Chat>, room: Arc<Room>, size: Option<u64>) -> Result<Self> {
         let user = cx.user()?;
         let list = live::list(cx.scope().workspace, P::MANIFEST.id, user);
-        let mut fold = Fold::default();
-        for e in &all(cx, chat, 0).await? {
-            fold.add(e);
-        }
+        let entries = recent(cx, chat).await?;
+        let mut fold = Fold::before(cx, chat, entries.first().map_or(1, |e| e.n)).await?;
+        entries.iter().for_each(|e| drop(fold.add(e)));
         Ok(Kept { cx: cx.clone(), chat, room, list, next: AtomicU64::new(fold.read + 1), fold: Mutex::new(fold), taken: Mutex::default(), size })
     }
     pub fn next(&self) -> u64 {
@@ -54,7 +53,8 @@ impl<P: ChatAgent> Kept<P> {
         crate::testing::step();
         self.cx.db().tx(move |tx| {
             if tx.get::<ChatRow<P::Contract>>(&id)?.is_some() {
-                tx.edit(&id, f)?;
+                let row = tx.edit(&id, f)?;
+                changed::<P>(tx, &row, &[], &[])?;
             }
             Ok::<_, Error>(())
         })
@@ -67,7 +67,13 @@ impl<P: ChatAgent> Kept<P> {
         let (chat, first, size) = (self.chat, self.next(), self.size);
         let new: Vec<Entry> = items.into_iter().zip(first..).map(|(item, n)| Entry { n, at, item }).collect();
         let mut fold = lock(&self.fold).clone();
-        new.iter().for_each(|e| drop(fold.add(e)));
+        let logs: Vec<u64> = new
+            .iter()
+            .map(|e| {
+                fold.add(e);
+                fold.last
+            })
+            .collect();
         crate::testing::step();
         let (last, taken, entries) = (fold.last as i64, std::mem::take(&mut *lock(&self.taken)), new.clone());
         self.cx
@@ -76,14 +82,15 @@ impl<P: ChatAgent> Kept<P> {
                 if tx.get::<ChatRow<P::Contract>>(&chat)?.is_none() {
                     return Err(missing());
                 }
-                for e in &entries {
-                    tx.insert(&EntryRow::<P::Contract>::new(chat, e)?)?;
+                for (e, log) in entries.iter().zip(logs) {
+                    tx.insert(&EntryRow::<P::Contract>::new(chat, e, log)?)?;
                 }
-                tx.edit(&chat, |c: &mut ChatRow<P::Contract>| {
+                let row = tx.edit(&chat, |c: &mut ChatRow<P::Contract>| {
                     (c.last, c.used) = (last, now());
                     entries.iter().for_each(|e| apply(&mut c.now.0, &e.item, &taken, size));
                 })?;
-                Ok(())
+                let there: Vec<String> = row.now.0.known.iter().filter(|k| taken.contains(k)).cloned().collect();
+                changed::<P>(tx, &row, &entries, &there)
             })
             .await?;
         crate::testing::step();
@@ -112,6 +119,7 @@ fn apply(n: &mut Now, item: &Item, taken: &[String], size: Option<u64>) {
     match item {
         Item::User { .. } => {
             n.queue.retain(|q| !taken.contains(&q.id));
+            n.notes.retain(|q| !taken.contains(&q.0));
             (n.status, n.about, n.question, n.answer) = (Some(Status::Working), None, None, None);
         }
         Item::Reply(r) => {
@@ -131,6 +139,40 @@ fn apply(n: &mut Now, item: &Item, taken: &[String], size: Option<u64>) {
         }
         _ => {}
     }
+}
+/// Tells the plugin.
+pub fn changed<P: ChatAgent>(tx: &Tx<P>, row: &ChatRow<P::Contract>, entries: &[Entry], taken: &[String]) -> Result<()> {
+    let n = &row.now.0;
+    P::changed(tx, &Changed {
+        chat: row.id, user: row.user, status: n.status.unwrap_or(Status::New), about: n.about.as_deref(), question: n.question.as_ref(), queue: &n.queue, goes_on: n.sends(),
+        last: row.last as u64, entries, taken,
+    })
+}
+type E<P> = EntryRow<<P as PluginInfo>::Contract>;
+fn of<P: ChatAgent>(chat: Id<Chat>, kind: &str) -> twodb_sdk::Query<E<P>> {
+    E::<P>::query().filter(E::<P>::CHAT.eq(chat)).filter(E::<P>::KIND.eq(kind.to_string())).order(E::<P>::N.desc())
+}
+/// All that the loop still needs: from the last summary on, with the whole message that was worked on at that time.
+pub async fn recent<P: ChatAgent>(cx: &Cx<P>, chat: Id<Chat>) -> Result<Vec<Entry>> {
+    let Some(Entry { item: Item::Summary { upto, .. }, .. }) = cx.db().first(of::<P>(chat, "summary")).await?.map(|e| e.entry()).transpose()? else { return all(cx, chat, 0).await };
+    let from = cx.db().first(of::<P>(chat, "user").filter(E::<P>::N.le(upto as i64))).await?;
+    all(cx, chat, from.map_or(0, |e| e.n as u64 - 1)).await
+}
+/// The number of the message with which the turn begins that has this entry of the log.
+pub async fn turn_at<P: ChatAgent>(cx: &Cx<P>, chat: Id<Chat>, log: u64) -> Result<u64> {
+    Ok(cx.db().first(of::<P>(chat, "user").filter(E::<P>::LOG.le(log as i64))).await?.map_or(1, |e| e.n as u64))
+}
+impl Fold {
+    /// Ready for the entry `n`, which must be the first of a turn.
+    pub async fn before<P: ChatAgent>(cx: &Cx<P>, chat: Id<Chat>, n: u64) -> Result<Fold> {
+        let old = cx.db().first(E::<P>::query().filter(E::<P>::CHAT.eq(chat)).filter(E::<P>::N.eq(n as i64 - 1))).await?;
+        Ok(old.map_or_else(Fold::default, |e| Fold { read: e.n as u64, last: e.log as u64, ..Fold::default() }))
+    }
+}
+/// Those after `after`, up to `last`.
+pub async fn between<P: ChatAgent>(cx: &Cx<P>, chat: Id<Chat>, after: u64, last: u64) -> Result<Vec<Entry>> {
+    let q = E::<P>::query().filter(E::<P>::CHAT.eq(chat)).filter(E::<P>::N.gt(after as i64)).filter(E::<P>::N.le(last as i64)).order(E::<P>::N.asc());
+    cx.db().all(q).await?.iter().map(|e| e.entry()).collect()
 }
 /// Those after `after`, in their order. The user must be allowed to see the chat.
 pub async fn all<P: ChatAgent>(cx: &Cx<P>, chat: Id<Chat>, after: u64) -> Result<Vec<Entry>> {
@@ -160,7 +202,7 @@ impl<P: ChatAgent> agent_core::Store for Kept<P> {
         Err(agent_core::Error::store("a chat is deleted with its row"))
     }
     async fn entries(&self, _: &str, after: u64) -> agent_core::Result<Vec<Entry>> {
-        all(&self.cx, self.chat, after).await.map_err(store)
+        if after > 0 { all(&self.cx, self.chat, after).await } else { recent(&self.cx, self.chat).await }.map_err(store)
     }
     async fn pokes(&self, _: &str) -> agent_core::Result<Vec<Poke>> {
         Ok(vec![])

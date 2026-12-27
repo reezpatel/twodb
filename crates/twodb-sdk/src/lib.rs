@@ -39,6 +39,7 @@
 //!     Ok(Item { id: Id::new(), title: req.title })
 //! }
 //! ```
+mod agent;
 mod bucket;
 pub mod capability;
 mod cx;
@@ -60,6 +61,7 @@ mod ticket;
 mod work;
 
 pub use crate::http::{Body, BrowserCredential, HttpReply, HttpRequest};
+pub use agent::AsAgent;
 pub use bucket::Bucket;
 pub use cx::Cx;
 pub use db::{Change, Db, Member, Tx};

@@ -74,7 +74,7 @@ pub static WAITED: LazyLock<Mutex<HashMap<UserId, u32>>> = LazyLock::new(Mutex::
 pub static JOBS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 impl ChatAgent for Money {
-    async fn settings(cx: Cx<Self>) -> Result<twodb_agent::Settings> {
+    async fn settings(cx: Cx<Self>, _: Id<Chat>) -> Result<twodb_agent::Settings> {
         JOBS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let how = HOW.lock().unwrap().get(&cx.user()?).copied().unwrap_or_default();
         if how == "fail" {
@@ -94,8 +94,8 @@ impl ChatAgent for Money {
             }));
         if how == "memory" { twodb_agent::remember(&cx, "money", s).await } else { Ok(s) }
     }
-    fn commands() -> Vec<twodb_agent::Command> {
-        vec![twodb_agent::Command { name: "month", description: "What a month cost", hint: Some("month"), prompt: "say Sum of $1" }]
+    async fn commands(_: Cx<Self>) -> Result<Vec<twodb_agent::Command>> {
+        Ok(vec![twodb_agent::Command { name: "month".into(), description: "What a month cost".into(), hint: Some("month".into()), prompt: "say Sum of $1".into() }])
     }
     async fn find(cx: Cx<Self>, text: String) -> Result<Found> {
         let all = cx.db().all(SpentRow::query()).await?;

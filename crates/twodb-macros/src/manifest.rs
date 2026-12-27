@@ -4,6 +4,7 @@ use serde::Deserialize;
 
 /// Every capability, and whether the desktop app has it. The server has all of them.
 const CAPABILITIES: &[(&str, bool)] = &[
+    ("act_as_agent", false),
     ("act_as_user", false),
     ("blob", true),
     ("blob.bucket", false),

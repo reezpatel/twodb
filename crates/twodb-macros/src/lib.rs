@@ -16,6 +16,7 @@ use proc_macro::TokenStream;
 /// | `interactive_only` | Only a person can call it: no API keys, jobs or AI |
 /// | `only = "super_admin"` | The same, and only for a super admin, or for the `workspace_owner` |
 /// | `spaces = "none"` | Overrides the plugin's setting: `none`, `single` or `multi` |
+/// | `tool = "read"` | It changes nothing, so an AI may call it again after a crash. `tool = false`: no AI can call it |
 #[proc_macro_attribute]
 pub fn method(settings: TokenStream, item: TokenStream) -> TokenStream {
     contract::method(settings.into(), item.into()).unwrap_or_else(syn::Error::into_compile_error).into()
@@ -24,6 +25,7 @@ pub fn method(settings: TokenStream, item: TokenStream) -> TokenStream {
 /// Makes a struct a job: `#[job("example.index", retry = 5, minutes = 10)]`.
 ///
 /// `retry` is how often it is tried again, `minutes` how long one try may take. These are the defaults.
+/// `agent`: it mostly waits for an AI model, so any number of them runs at the same time and takes no place from other jobs.
 /// Jobs may wait for a long time, so later versions may only add optional fields.
 #[proc_macro_attribute]
 pub fn job(settings: TokenStream, item: TokenStream) -> TokenStream {

@@ -14,7 +14,8 @@ static PLACES: Semaphore = Semaphore::const_new(SLOW);
 const MOST_STARTS: i64 = 5;
 
 pub fn register(r: &mut Registrar<Kinetic>) {
-    r.job(do_step);
+    r.job(async |cx: Cx, q: DoStep| do_step(cx, q.step, false).await);
+    r.job(async |cx: Cx, q: DoAgentStep| do_step(cx, q.step, true).await);
     r.job(wake);
     r.job(too_late);
 }
@@ -39,9 +40,8 @@ fn is_slow(d: &Does) -> bool {
 }
 
 type Begun = Option<(Box<Work>, Option<SemaphorePermit<'static>>)>;
-async fn do_step(cx: Cx, q: DoStep) -> Result<()> {
-    let id = q.step;
-    let begun: Begun = crate::db(&cx).tx(move |tx| begin(tx, id)).await?;
+async fn do_step(cx: Cx, id: Id<StepRun>, for_agents: bool) -> Result<()> {
+    let begun: Begun = crate::db(&cx).tx(move |tx| begin(tx, id, for_agents)).await?;
     // The server may have stopped after it was saved that this step waits for a machine.
     let Some((work, _place)) = begun else { return machines::look(&cx, id, None).await };
     // From here on with the access of whoever published it.
@@ -86,7 +86,7 @@ async fn do_step(cx: Cx, q: DoStep) -> Result<()> {
     }
 }
 
-fn begin(tx: &crate::Tx, id: Id<StepRun>) -> Result<Begun> {
+fn begin(tx: &crate::Tx, id: Id<StepRun>, for_agents: bool) -> Result<Begun> {
     let Some(row) = tx.get::<StepRow>(&id)?.filter(|r| ["ready", "running"].contains(&&*r.state)) else { return Ok(None) };
     if row.until.is_some_and(|u| u > tx.now()) {
         // It failed, and this is not the job for the next try.
@@ -97,9 +97,12 @@ fn begin(tx: &crate::Tx, id: Id<StepRun>) -> Result<Begun> {
         return Ok(None);
     }
     let step = step(&flow.graph, &row.step).cloned().ok_or_else(missing)?;
-    let is_agent = matches!(step.does, Does::Agent { .. });
-    let place = if is_agent || is_slow(&step.does) {
-        match if is_agent { twodb_agent::place() } else { PLACES.try_acquire().ok() } {
+    if matches!(step.does, Does::Agent { .. }) && !for_agents {
+        tx.enqueue(DoAgentStep { step: id }.once(format!("step/{id}")))?;
+        return Ok(None);
+    }
+    let place = if is_slow(&step.does) {
+        match PLACES.try_acquire().ok() {
             Some(p) => Some(p),
             None => {
                 tx.enqueue(engine::do_job(id).after(Duration::from_secs(1)))?;

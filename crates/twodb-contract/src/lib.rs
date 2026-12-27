@@ -17,7 +17,7 @@ pub use describe::{ErrorInfo, MethodSchemas};
 pub use error::{CallError, ContractError, Error, Result};
 pub use file::{File, FileId, UploadLink};
 pub use id::{Id, InvalidId};
-pub use method::{ContractInfo, Listed, Method, MethodInfo, Only, Request, Returns, Spaces, StreamMethod, Streams};
+pub use method::{ContractInfo, Listed, Method, MethodInfo, Only, Request, Returns, Spaces, StreamMethod, Streams, ToolUse};
 pub use scope::*;
 pub use sql::{ForeignLimits, ForeignReply, ForeignSql, NamedRows, SqlFunction, good_foreign_name};
 pub use search::{SearchColumn, SearchInfo, SearchText, search_words};

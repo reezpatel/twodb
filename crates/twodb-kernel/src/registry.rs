@@ -163,7 +163,7 @@ impl<H> Builder<H> {
         self.time_zone = name.into();
         self
     }
-    /// How many jobs run at the same time, over all workspaces. 8 by default.
+    /// How many jobs run at the same time, over all workspaces. 16 by default. Those with `agent` do not count.
     pub fn jobs_at_once(mut self, n: usize) -> Self {
         self.jobs_at_once = n.max(1);
         self
