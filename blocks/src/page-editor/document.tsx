@@ -99,18 +99,18 @@ export function PageTitle({ title, icon, onTitle, onIcon, onLeave, readOnly, mos
   }, [fit]);
   const pick = (next: string) => (onIcon(next), setOpen(false));
   return (
-    <div data-slot="page-title" className="mb-3 font-sans">
+    <div data-slot="page-title" className="typ-body mb-3 ">
       {readOnly ? (
-        icon ? <span aria-hidden className="mb-1 block text-4xl leading-12">{icon}</span> : null
+        icon ? <span aria-hidden className="typ-heading-1 mb-1 block leading-12">{icon}</span> : null
       ) : (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             {icon ? (
-              <button type="button" aria-label={`Icon ${icon}, change it`} className="mb-1 -ml-1 flex size-12 items-center justify-center rounded-md text-4xl leading-none outline-none hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-ion-deep">
+              <button type="button" aria-label={`Icon ${icon}, change it`} className="typ-heading-1 mb-1 -ml-1 flex size-12 items-center justify-center rounded-md leading-none outline-none hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-ion-deep">
                 {icon}
               </button>
             ) : (
-              <button type="button" className="mb-1 -ml-1.5 flex h-7 items-center gap-1.5 rounded-sm px-1.5 text-[13px] text-ink-muted outline-none hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep pointer-coarse:h-10 [&_svg]:size-4">
+              <button type="button" className="typ-body mb-1 -ml-1.5 flex h-7 items-center gap-1.5 rounded-sm px-1.5 outline-none hover:bg-ink/[0.06] focus-visible:outline-2 focus-visible:outline-ion-deep pointer-coarse:h-10 [&_svg]:size-4">
                 <SmilePlus /> Add an icon
               </button>
             )}
@@ -145,7 +145,7 @@ export function PageTitle({ title, icon, onTitle, onIcon, onLeave, readOnly, mos
             e.preventDefault();
             onLeave?.();
           }}
-          className="block w-full resize-none overflow-hidden bg-transparent text-3xl leading-10 font-bold tracking-tight text-ink outline-none placeholder:text-ink-muted"
+          className="typ-heading-1 block w-full resize-none overflow-hidden bg-transparent leading-10 tracking-tight outline-none "
         />
       </h1>
     </div>

@@ -1,7 +1,7 @@
 import * as React from "react";
 import type { EditorView } from "@tiptap/pm/view";
 import { ArrowDown, ArrowUp, Copy, GripVertical, IndentDecrease, IndentIncrease, Plus, Repeat2, Trash2 } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "../dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "../../compound/dropdown-menu";
 import { cn } from "../utils";
 import { hiddenBy } from "./behavior";
 import * as c from "./commands";
@@ -20,7 +20,7 @@ interface Drop {
   top: number;
   left: number;
 }
-const grip = "flex h-6 cursor-grab touch-none items-center justify-center rounded-[4px] text-ink-muted outline-none hover:bg-ink/10 hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-4";
+const grip = "flex h-6 cursor-grab touch-none items-center justify-center rounded-[4px] typ-hint outline-none hover:bg-ink/10 hover:typ-body focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-4";
 
 /** Beside the block under the pointer, or the one with the cursor: a menu, and a grip to drag it. */
 export function BlockHandle({ view, ground, newId, box, onProblem }: { view: EditorView; ground: Ground; newId: () => string; box: React.RefObject<HTMLDivElement | null>; onProblem?: (text: string) => void }) {
@@ -184,7 +184,7 @@ export function BlockHandle({ view, ground, newId, box, onProblem }: { view: Edi
             {node.type.name === "thing" && several === 1 ? null : (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  <Repeat2 className="size-4 text-ink-muted" /> Turn into
+                  <Repeat2 className="size-4 typ-hint" /> Turn into
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent collisionPadding={8}>
                   {KINDS.map((k) => (

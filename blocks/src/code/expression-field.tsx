@@ -7,7 +7,7 @@ import { Popover, PopoverAnchor, PopoverContent } from "../popover";
 import { cn } from "../utils";
 import { fitting, piecesOf, putPath, wordAt, type ExpressionSuggestion } from "./expression";
 
-const textVariants = cva("col-start-1 row-start-1 m-0 min-w-0 border-0 bg-transparent py-[5px] pl-3 pr-1 text-[13px] leading-5 tracking-normal", {
+const textVariants = cva("typ-body col-start-1 row-start-1 m-0 min-w-0 border-0 bg-transparent py-[5px] pl-3 pr-1 leading-5 tracking-normal", {
   variants: {
     lines: {
       one: "h-[30px] overflow-hidden whitespace-pre",
@@ -15,7 +15,7 @@ const textVariants = cva("col-start-1 row-start-1 m-0 min-w-0 border-0 bg-transp
       auto: "min-h-[30px] whitespace-pre-wrap [overflow-wrap:anywhere]",
       several: "min-h-[90px] whitespace-pre-wrap [overflow-wrap:anywhere]",
     },
-    font: { sans: "font-sans", mono: "font-mono text-xs" },
+    font: { sans: "typ-body ", mono: "typ-code  " },
   },
   defaultVariants: { lines: "one", font: "sans" },
 });
@@ -103,13 +103,13 @@ export function ExpressionField({ label, labelHidden, value, onChange, suggestio
         <div
           data-slot="expression-field"
           className={cn(
-            "grid grid-cols-[minmax(0,1fr)_auto] rounded-sm border border-outline bg-paper text-ink transition-colors has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-ion-deep",
+            "grid grid-cols-[minmax(0,1fr)_auto] rounded-sm border border-outline bg-paper typ-body transition-colors has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-ion-deep",
             error && "border-destructive has-[textarea:focus-visible]:outline-destructive",
             disabled && "pointer-events-none opacity-45",
           )}
         >
           <div ref={mirror} aria-hidden className={cn(textVariants({ lines, font }), "pointer-events-none")}>
-            {piecesOf(value).map((p, i) => (p.code ? <mark key={i} className={cn("rounded-[3px] bg-elevation-5 text-ion-deep", p.open && "text-warning")}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
+            {piecesOf(value).map((p, i) => (p.code ? <mark key={i} className={cn("rounded-[3px] bg-elevation-5 typ-info", p.open && "typ-warning")}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
             {/* So that an empty last line has its height. */}
             {"\u200b"}
           </div>
@@ -153,10 +153,10 @@ export function ExpressionField({ label, labelHidden, value, onChange, suggestio
                 look(value, e.currentTarget.selectionStart);
               }
             }}
-            className={cn(textVariants({ lines, font }), "block w-full resize-none text-transparent caret-ink outline-none selection:bg-ion-deep/30 placeholder:text-ink-muted", lines !== "one" && "overflow-hidden")}
+            className={cn(textVariants({ lines, font }), "block w-full resize-none text-transparent caret-ink outline-none selection:bg-ion-deep/30 placeholder:typ-hint", lines !== "one" && "overflow-hidden")}
           />
           {suggestions.length ? (
-            <span className="flex h-[30px] items-center pr-0.5">
+            <span role="presentation" className="flex h-[30px] items-center pr-0.5">
               <IconButton size="sm" label={`Insert a value: ${label}`} disabled={disabled} aria-expanded={open?.kind === "all"} onClick={() => (setAt(0), setOpen(open?.kind === "all" ? undefined : { kind: "all", text: "" }))}>
                 <Braces />
               </IconButton>
@@ -174,8 +174,8 @@ export function ExpressionField({ label, labelHidden, value, onChange, suggestio
         onInteractOutside={(e) => field.current?.contains(e.target as Node) && e.preventDefault()}
       >
         {open?.kind === "all" ? (
-          <label className="flex shrink-0 items-center gap-2 border-b border-outline px-3">
-            <Search aria-hidden className="size-4 text-ink-muted" />
+          <label role="presentation" className="flex shrink-0 items-center gap-2 border-b border-outline px-3">
+            <Search aria-hidden className="size-4 typ-hint" />
             <input
               role="combobox"
               aria-label="Search values"
@@ -185,7 +185,7 @@ export function ExpressionField({ label, labelHidden, value, onChange, suggestio
               placeholder="Search values"
               onChange={(e) => (setOpen({ kind: "all", text: e.target.value }), setAt(0))}
               onKeyDown={keys}
-              className="h-9 w-full bg-transparent font-sans text-[13px] text-ink outline-none placeholder:text-ink-muted"
+              className="typ-body-muted h-9 w-full bg-transparent outline-none "
             />
           </label>
         ) : null}
@@ -193,7 +193,7 @@ export function ExpressionField({ label, labelHidden, value, onChange, suggestio
           {shown.map((s, i) => (
             <Suggestion key={s.path} id={`${id}-${i}`} suggestion={s} active={i === at} onPoint={() => setAt(i)} onPick={() => insert(s.path)} />
           ))}
-          {shown.length ? null : <li className="px-2 py-1.5 font-sans text-[13px] text-ink-muted">Nothing fits</li>}
+          {shown.length ? null : <li className="typ-body-muted px-2 py-1.5 ">Nothing fits</li>}
         </ul>
       </PopoverContent>
     </Popover>
@@ -201,14 +201,14 @@ export function ExpressionField({ label, labelHidden, value, onChange, suggestio
   const below = (
     <div id={`${id}-about`} className="grid gap-1 empty:hidden">
       {preview !== undefined && !error ? (
-        <p className="flex min-w-0 gap-1.5 text-xs leading-5 text-ink-muted">
+        <p className="typ-caption flex min-w-0 gap-1.5 leading-5 ">
           <span aria-hidden>=</span>
           <span className="sr-only">Gives:</span>
-          <span className="line-clamp-3 min-w-0 font-mono whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{preview || "(empty text)"}</span>
+          <span className="typ-code line-clamp-3 min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{preview || "(empty text)"}</span>
         </p>
       ) : null}
-      {error ? <p role="alert" className="text-[13px] leading-5 text-destructive [overflow-wrap:anywhere]">{error}</p> : null}
-      {hint && !error ? <div className="text-[13px] leading-5 text-ink-muted">{hint}</div> : null}
+      {error ? <p role="alert" className="typ-danger  leading-5 [overflow-wrap:anywhere]">{error}</p> : null}
+      {hint && !error ? <div className="typ-body-muted  leading-5 ">{hint}</div> : null}
     </div>
   );
   if (labelHidden) return <div className="grid min-w-0 flex-1 gap-1">{control}{below}</div>;
@@ -225,7 +225,7 @@ export function FieldName({ name, required }: { name: string; required?: boolean
   return (
     <>
       {name}
-      {required ? <span title="Required" className="text-destructive"> *<span className="sr-only"> required</span></span> : null}
+      {required ? <span title="Required" className="typ-danger"> *<span className="sr-only"> required</span></span> : null}
     </>
   );
 }
@@ -245,13 +245,13 @@ function Suggestion({ id, suggestion: s, active, onPoint, onPick }: { id: string
       // The field keeps the keyboard.
       onPointerDown={(e) => e.preventDefault()}
       onClick={onPick}
-      className="cursor-default rounded-[6px] px-2 py-1 text-ink aria-selected:bg-ink/10"
+      className="cursor-default rounded-[6px] px-2 py-1 typ-body aria-selected:bg-ink/10"
     >
-      <span className="flex min-w-0 items-baseline gap-2">
-        <span className="min-w-0 flex-1 font-mono text-xs leading-5 [overflow-wrap:anywhere]">{s.path}</span>
-        {s.kind ? <span className="shrink-0 font-sans text-xs text-ink-muted">{s.kind}</span> : null}
+      <span role="presentation" className="flex min-w-0 items-baseline gap-2">
+        <span className="typ-code min-w-0 flex-1 leading-5 [overflow-wrap:anywhere]">{s.path}</span>
+        {s.kind ? <span className="typ-caption shrink-0 ">{s.kind}</span> : null}
       </span>
-      {s.sample ? <span className="block truncate font-sans text-xs leading-4 text-ink-muted">{s.sample}</span> : null}
+      {s.sample ? <span className="typ-caption block truncate leading-4 ">{s.sample}</span> : null}
     </li>
   );
 }

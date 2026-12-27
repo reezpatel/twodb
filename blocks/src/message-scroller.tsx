@@ -129,10 +129,10 @@ export function MessageScroller({ label, children, before, after, onStart, onEnd
           type="button"
           aria-label={news ? `To the newest messages, ${news} new` : "To the newest messages"}
           onClick={onNewest}
-          className="absolute right-4 bottom-3 z-10 flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-outline bg-popover px-2.5 font-sans text-xs text-ink shadow-lg outline-none hover:bg-elevation-5 focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-4"
+          className="typ-code absolute right-4 bottom-3 z-10 flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-outline bg-popover px-2.5 shadow-lg outline-none hover:bg-elevation-5 focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-4"
         >
           <ArrowDown aria-hidden />
-          {news ? <span aria-hidden className="rounded-full bg-info px-1.5 leading-4 text-info-foreground">{news}</span> : null}
+          {news ? <span aria-hidden className="rounded-full bg-info px-1.5 leading-4 typ-inverse">{news}</span> : null}
         </button>
       )}
     </div>

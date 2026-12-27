@@ -7,14 +7,14 @@ export const LIST_LINE_HEIGHT = 44;
 /** A row in a list: its title, and a few values at the end. Opening it is one button over all of it. */
 export function ListLine({ title, icon, values, menu, active, onOpen }: { title: string; icon?: React.ReactNode; values?: React.ReactNode; menu?: React.ReactNode; active?: boolean; onOpen: () => void }) {
   return (
-    <div data-slot="list-line" className={cn("relative flex h-full items-center gap-3 border-b border-outline px-3 font-sans text-[13px] hover:bg-ink/[0.04]", active && "bg-ion-deep/[0.07]")}>
+    <div data-slot="list-line" className={cn("typ-body relative flex h-full items-center gap-3 border-b border-outline px-3 hover:bg-ink/[0.04]", active && "bg-ion-deep/[0.07]")}>
       <button type="button" aria-label={title} aria-current={active || undefined} onClick={onOpen} className="absolute inset-0 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]" />
-      <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2 text-ink [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ink-muted">
+      <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2 typ-body [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:typ-hint">
         {icon}
-        <span className="truncate leading-5 font-medium">{title}</span>
+        <span className="typ-body-bold truncate leading-5 ">{title}</span>
       </span>
       {values ? <span className="pointer-events-none relative hidden max-w-[55%] shrink-0 items-center gap-4 overflow-hidden sm:flex [&>*]:max-w-40">{values}</span> : null}
-      {menu ? <span className="relative z-10 shrink-0">{menu}</span> : null}
+      {menu ? <span role="presentation" className="relative z-10 shrink-0">{menu}</span> : null}
     </div>
   );
 }
@@ -58,19 +58,19 @@ export function PictureCard({ title, icon, picture, values, menu, active, onOpen
     return () => look.disconnect();
   }, []);
   return (
-    <li ref={card} data-slot="picture-card" className={cn("relative flex flex-col overflow-hidden rounded-[8px] border bg-elevation-4 font-sans [contain-intrinsic-size:auto_220px] [content-visibility:auto] hover:border-stone-hatch", active ? "border-ion-deep" : "border-outline")}>
-      <span aria-hidden className="flex h-32 shrink-0 items-center justify-center bg-ink/[0.06] text-ink-muted/60 [&_svg]:size-7">
+    <li ref={card} data-slot="picture-card" className={cn("typ-body relative flex flex-col overflow-hidden rounded-[8px] border bg-elevation-4 [contain-intrinsic-size:auto_220px] [content-visibility:auto] hover:border-stone-hatch", active ? "border-ion-deep" : "border-outline")}>
+      <span aria-hidden className="flex h-32 shrink-0 items-center justify-center bg-ink/[0.06] typ-hint opacity-60 [&_svg]:size-7">
         {picture ? <img src={picture} alt="" draggable={false} className="size-full object-cover" /> : <ImageIcon />}
       </span>
       <button type="button" aria-label={title} aria-current={active || undefined} onClick={onOpen} className="absolute inset-0 rounded-[8px] outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]" />
-      <span className="pointer-events-none relative flex flex-col gap-1.5 p-2.5 text-[13px]">
-        <span className={cn("flex items-center gap-1.5 text-ink [&_svg]:size-4 [&_svg]:shrink-0", menu && "pr-7")}>
+      <span className="typ-body pointer-events-none relative flex flex-col gap-1.5 p-2.5 ">
+        <span className={cn("flex items-center gap-1.5 typ-body [&_svg]:size-4 [&_svg]:shrink-0", menu && "pr-7")}>
           {icon}
-          <span className="line-clamp-2 leading-[18px] font-medium [overflow-wrap:anywhere]">{title}</span>
+          <span className="typ-body-bold line-clamp-2 leading-[18px] [overflow-wrap:anywhere]">{title}</span>
         </span>
         {values}
       </span>
-      {menu ? <span className="absolute top-[8.4rem] right-1.5 z-10">{menu}</span> : null}
+      {menu ? <span role="presentation" className="absolute top-[8.4rem] right-1.5 z-10">{menu}</span> : null}
     </li>
   );
 }
@@ -122,7 +122,7 @@ export function DayDrag({ onDrop, nameOf, children }: { onDrop?: (id: string, da
       {children}
       {drag?.at ? <div aria-hidden className="pointer-events-none fixed z-40 border-2 border-ion-deep" style={{ left: drag.at.left, top: drag.at.top, width: drag.at.width, height: drag.at.height }} /> : null}
       {drag ? (
-        <div aria-hidden className="pointer-events-none fixed z-50 max-w-64 truncate rounded-sm border border-ion-deep bg-popover px-3 py-1.5 font-sans text-[13px] text-ink shadow-xl" style={{ left: drag.x + 10, top: drag.y + 10 }}>
+        <div aria-hidden className="typ-body pointer-events-none fixed z-50 max-w-64 truncate rounded-sm border border-ion-deep bg-popover px-3 py-1.5 shadow-xl" style={{ left: drag.x + 10, top: drag.y + 10 }}>
           {nameOf(drag.id)}
         </div>
       ) : null}
@@ -132,10 +132,10 @@ export function DayDrag({ onDrop, nameOf, children }: { onDrop?: (id: string, da
 /** One entry beside a calendar, to be dragged into it. */
 export function DragEntry({ id, title, onOpen, menu }: { id: string; title: string; onOpen: () => void; menu?: React.ReactNode }) {
   return (
-    <li data-event={id} className="relative flex min-h-9 items-center gap-1 rounded-sm border border-outline bg-elevation-4 pr-1 pl-2.5 font-sans text-[13px] text-ink hover:border-stone-hatch">
+    <li data-event={id} className="typ-body relative flex min-h-9 items-center gap-1 rounded-sm border border-outline bg-elevation-4 pr-1 pl-2.5 hover:border-stone-hatch">
       <button type="button" aria-label={title} onClick={onOpen} className="absolute inset-0 rounded-sm outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]" />
-      <span className="pointer-events-none relative min-w-0 flex-1 truncate leading-5">{title}</span>
-      {menu ? <span data-still="" className="relative z-10 shrink-0">{menu}</span> : null}
+      <span className="typ-body pointer-events-none relative min-w-0 flex-1 truncate leading-5">{title}</span>
+      {menu ? <span role="presentation" data-still="" className="relative z-10 shrink-0">{menu}</span> : null}
     </li>
   );
 }

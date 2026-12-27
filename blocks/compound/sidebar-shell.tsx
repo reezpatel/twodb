@@ -1,0 +1,56 @@
+import { PanelLeft } from "lucide-react";
+import * as React from "react";
+import { Breadcrumb, type BreadcrumbItem } from "../src/breadcrumb";
+import { IconButton } from "../src/icon-button";
+import { AppShell, AppShellBody, AppShellContent, AppShellHeader, AppShellMain } from "../src/shell";
+import { Sidebar, type SidebarProps } from "../src/sidebar";
+import { useLargeViewport } from "../src/use-large-viewport";
+
+export interface SidebarShellProps {
+  /** The menu. Whether it is open is up to the shell. */
+  sidebar: Omit<SidebarProps, "open" | "onOpenChange" | "mode" | "variant">;
+  /** Where the user is. The page itself comes last. */
+  way: BreadcrumbItem[];
+  /** At the right of the header. */
+  actions?: React.ReactNode;
+  /** On a large screen. On a small one the menu is closed at first. */
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}
+
+/** An app with a menu at the left and a header, whose first button shows and hides the menu. On a small screen the menu is above the page. */
+export function SidebarShell({ sidebar, way, actions, defaultOpen = true, children }: SidebarShellProps) {
+  const large = useLargeViewport();
+  // Two of them, so that a narrow window does not forget what was chosen in a wide one.
+  const [docked, setDocked] = React.useState(defaultOpen);
+  const [floating, setFloating] = React.useState(false);
+  const [open, setOpen] = large ? [docked, setDocked] : [floating, setFloating];
+  return (
+    <AppShell>
+      <AppShellBody>
+        <Sidebar
+          {...sidebar}
+          mode={large ? "push" : "overlay"}
+          open={open}
+          onOpenChange={setOpen}
+          onSelect={(item) => {
+            setFloating(false);
+            sidebar.onSelect?.(item);
+          }}
+        />
+        <AppShellMain>
+          <AppShellHeader bordered size="lg">
+            <IconButton label={open ? "Hide menu" : "Show menu"} aria-expanded={open} size={large ? "md" : "lg"} onClick={() => setOpen(!open)}>
+              <PanelLeft />
+            </IconButton>
+            <div className="min-w-0 flex-1">
+              <Breadcrumb items={way} />
+            </div>
+            {actions}
+          </AppShellHeader>
+          <AppShellContent>{children}</AppShellContent>
+        </AppShellMain>
+      </AppShellBody>
+    </AppShell>
+  );
+}

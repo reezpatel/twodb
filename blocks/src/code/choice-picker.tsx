@@ -75,13 +75,13 @@ export function ChoicePicker({ label, values, many = false, onPick, onClear, loa
     <Popover open={open} onOpenChange={(o) => (setOpen(o), setText(""), setAt(0))}>
       <PopoverTrigger asChild>
         <Button id={id} type="button" variant="control" size="field" width="full" align="start" disabled={disabled} aria-invalid={invalid} aria-label={`${label}: ${shown || "nothing chosen"}`} className="justify-between whitespace-normal">
-          <span className={cn("min-w-0 text-[13px] leading-5 [overflow-wrap:anywhere]", !shown && "text-ink-muted")}>{shown || "Choose"}</span>
+          <span className={cn("typ-body min-w-0 leading-5 [overflow-wrap:anywhere]", !shown && "typ-hint")}>{shown || "Choose"}</span>
           <ChevronDown aria-hidden className="opacity-60" />
         </Button>
       </PopoverTrigger>
       <PopoverContent size="auto" padding="none" aria-label={label} className="flex max-h-[min(20rem,var(--radix-popover-content-available-height))] w-[max(var(--radix-popover-trigger-width),14rem)] max-w-[calc(100vw-1rem)] flex-col">
-        <label className="flex shrink-0 items-center gap-2 border-b border-outline px-3">
-          {state.loading ? <Loader2 aria-hidden className="size-4 text-ink-muted motion-safe:animate-spin" /> : <Search aria-hidden className="size-4 text-ink-muted" />}
+        <label role="presentation" className="flex shrink-0 items-center gap-2 border-b border-outline px-3">
+          {state.loading ? <Loader2 aria-hidden className="size-4 typ-hint motion-safe:animate-spin" /> : <Search aria-hidden className="size-4 typ-hint" />}
           <input
             role="combobox"
             aria-label={`Search: ${label}`}
@@ -100,10 +100,10 @@ export function ChoicePicker({ label, values, many = false, onPick, onClear, loa
               else return;
               e.preventDefault();
             }}
-            className="h-9 w-full bg-transparent font-sans text-[13px] text-ink outline-none placeholder:text-ink-muted"
+            className="typ-body-muted h-9 w-full bg-transparent outline-none "
           />
         </label>
-        <ul id={listId} role="listbox" aria-label={label} aria-multiselectable={many || undefined} className="min-h-0 overflow-y-auto p-1 font-sans text-[13px]">
+        <ul id={listId} role="listbox" aria-label={label} aria-multiselectable={many || undefined} className="typ-body min-h-0 overflow-y-auto p-1 ">
           {rows.map((c, i) => {
             const on = c ? chosen.has(keyOf(c.value)) : !values.length;
             return (
@@ -117,11 +117,11 @@ export function ChoicePicker({ label, values, many = false, onPick, onClear, loa
                 className={cn("flex cursor-default items-start gap-2 rounded-[6px] px-2 py-1.5 leading-5", i === now && "bg-ink/10")}
               >
                 <Check aria-hidden className={cn("mt-0.5 size-4 shrink-0", !on && "invisible")} />
-                <span className={cn("min-w-0 [overflow-wrap:anywhere]", !c && "text-ink-muted")}>{c ? c.name : "Nothing"}</span>
+                <span className={cn("min-w-0 [overflow-wrap:anywhere]", !c && "typ-hint")}>{c ? c.name : "Nothing"}</span>
               </li>
             );
           })}
-          {state.failed ? <li role="alert" className="px-2 py-1.5 text-destructive">The list could not be loaded.</li> : rows.length ? null : <li className="px-2 py-1.5 text-ink-muted">{state.loading ? "Loading" : "Nothing found"}</li>}
+          {state.failed ? <li role="alert" className="px-2 py-1.5 typ-danger">The list could not be loaded.</li> : rows.length ? null : <li className="px-2 py-1.5 typ-hint">{state.loading ? "Loading" : "Nothing found"}</li>}
         </ul>
       </PopoverContent>
     </Popover>

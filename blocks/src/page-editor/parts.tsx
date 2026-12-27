@@ -6,20 +6,20 @@ import { cn } from "../utils";
 import { cleanText, isLine, plainText, type Heading, type PageBlock } from "./content";
 
 /** The emoji of a page, or a sheet if it has none. */
-export const PageIcon = ({ icon }: { icon?: string }) => (icon ? <span aria-hidden className="w-4 text-center text-[15px] leading-none">{icon}</span> : <FileText aria-hidden />);
+export const PageIcon = ({ icon }: { icon?: string }) => (icon ? <span aria-hidden className="typ-base w-4 text-center leading-none">{icon}</span> : <FileText aria-hidden />);
 
 /** The headings of a page. */
 export function TableOfContents({ headings, active, onOpen }: { headings: Heading[]; /** Which one is being read. */ active?: string; onOpen: (id: string) => void }) {
   if (!headings.length) return null;
   const least = Math.min(...headings.map((h) => h.level));
   return (
-    <nav aria-label="On this page" data-slot="table-of-contents" className="font-sans text-[13px]">
-      <h2 className="px-2 pb-1.5 text-[11px] font-medium tracking-wider text-ink-muted uppercase">On this page</h2>
+    <nav aria-label="On this page" data-slot="table-of-contents" className="typ-body  ">
+      <h2 className="typ-hint-strong px-2 pb-1.5 tracking-wider uppercase">On this page</h2>
       <ul className="flex flex-col gap-px">
         {headings.map((h) => (
           <li key={h.id}>
-            <button type="button" aria-current={h.id === active || undefined} onClick={() => onOpen(h.id)} style={{ paddingLeft: `${0.5 + (h.level - least) * 0.875}rem` }} className="w-full rounded-sm py-1 pr-2 text-left leading-4 text-ink-muted outline-none hover:bg-stone hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep aria-[current]:font-medium aria-[current]:text-ink pointer-coarse:py-2.5">
-              <span className="line-clamp-2">{h.text}</span>
+            <button type="button" aria-current={h.id === active || undefined} onClick={() => onOpen(h.id)} style={{ paddingLeft: `${0.5 + (h.level - least) * 0.875}rem` }} className="typ-body w-full rounded-sm py-1 pr-2 text-left leading-4 outline-none hover:bg-stone focus-visible:outline-2 focus-visible:outline-ion-deep aria-[current]:typ-body-bold pointer-coarse:py-2.5">
+              <span className="typ-body line-clamp-2">{h.text}</span>
             </button>
           </li>
         ))}
@@ -31,8 +31,8 @@ export function TableOfContents({ headings, active, onOpen }: { headings: Headin
 /** Below a block that somebody else has changed or deleted while it was written here. */
 export function OtherVersion({ by, theirs, titleOf, onKeep }: { by?: string; /** Without it, they deleted the block. */ theirs?: PageBlock; titleOf: (page: string) => string | undefined; onKeep: (which: "mine" | "theirs" | "both") => void }) {
   return (
-    <div role="group" aria-label="Two versions" data-slot="other-version" data-keeps="" className="my-1.5 rounded-md border border-warning/60 bg-warning/10 p-3 font-sans text-sm leading-5 whitespace-normal text-ink">
-      <p className="font-medium">{theirs ? `${by ?? "Somebody else"} has changed this too:` : `${by ?? "Somebody else"} has deleted this. Keep your text?`}</p>
+    <div role="group" aria-label="Two versions" data-slot="other-version" data-keeps="" className="typ-body my-1.5 rounded-md border border-warning/60 bg-warning/10 p-3 leading-5 whitespace-normal ">
+      <p className="typ-body-bold ">{theirs ? `${by ?? "Somebody else"} has changed this too:` : `${by ?? "Somebody else"} has deleted this. Keep your text?`}</p>
       {theirs ? <div className="mt-2 border-l-2 border-warning/60 pl-3 [overflow-wrap:anywhere] whitespace-pre-wrap">{<BlockText block={theirs} titleOf={titleOf} />}</div> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="compact" onClick={() => onKeep("mine")}>
@@ -52,15 +52,15 @@ export function OtherVersion({ by, theirs, titleOf, onKeep }: { by?: string; /**
 }
 /** The text of a block, only to read. */
 export function BlockText({ block, titleOf }: { block: PageBlock; titleOf: (page: string) => string | undefined }) {
-  if (!isLine(block.kind)) return block.kind === "code" ? <code className="font-mono text-[13px]">{plainText(block)}</code> : <>{plainText(block, (p) => titleOf(p) ?? "") || block.kind}</>;
+  if (!isLine(block.kind)) return block.kind === "code" ? <code className="typ-code  ">{plainText(block)}</code> : <>{plainText(block, (p) => titleOf(p) ?? "") || block.kind}</>;
   const pieces = cleanText(block.content["text"]);
-  if (!pieces.length) return <span className="text-ink-muted">Empty</span>;
+  if (!pieces.length) return <span className="typ-hint">Empty</span>;
   return pieces.map((p, i) => {
     if ("break" in p) return <br key={i} />;
-    if ("page" in p) return <span key={i} className="font-medium text-ion-deep">{titleOf(p.page) || "Untitled"}</span>;
+    if ("page" in p) return <span key={i} className="typ-info  ">{titleOf(p.page) || "Untitled"}</span>;
     const m = p.marks ?? [];
     return (
-      <span key={i} className={cn(m.includes("bold") && "font-semibold", m.includes("italic") && "italic", m.includes("strike") && "line-through", (m.includes("underline") || p.link) && "underline", m.includes("code") && "font-mono text-[13px]")}>
+      <span key={i} className={cn(m.includes("bold") && "typ-body-bold ", m.includes("italic") && "italic", m.includes("strike") && "line-through", (m.includes("underline") || p.link) && "underline", m.includes("code") && "typ-code  ")}>
         {p.text}
       </span>
     );
@@ -69,7 +69,7 @@ export function BlockText({ block, titleOf }: { block: PageBlock; titleOf: (page
 /** Below a block that could not be saved. */
 export function BlockProblem({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" data-keeps="" className="my-1 rounded-md bg-destructive/10 px-3 py-1.5 font-sans text-[13px] leading-5 whitespace-normal text-destructive">
+    <p role="alert" data-keeps="" className="typ-danger my-1 rounded-md bg-destructive/10 px-3 py-1.5 leading-5 whitespace-normal ">
       Not saved: {children}
     </p>
   );
@@ -137,7 +137,7 @@ export function PagePicture({ name, picture, width = 100, progress, error, onWid
           <img src={picture} alt={name} draggable={false} className={cn("block w-full rounded-md", sending && "opacity-60")} />
         </button>
       ) : (
-        <div className="flex h-32 items-center justify-center rounded-md bg-ink/[0.06] px-3 text-center font-sans text-[13px] text-ink-muted">{error ? name : "Loading the picture…"}</div>
+        <div className="typ-body-muted flex h-32 items-center justify-center rounded-md bg-ink/[0.06] px-3 text-center ">{error ? name : "Loading the picture…"}</div>
       )}
       {sending ? (
         <div role="progressbar" aria-label={`Sending ${name}`} aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} className="absolute inset-x-2 bottom-2 h-1 overflow-hidden rounded-full bg-ink/20">
@@ -145,7 +145,7 @@ export function PagePicture({ name, picture, width = 100, progress, error, onWid
         </div>
       ) : null}
       {error ? (
-        <div role="alert" className="mt-1 flex flex-wrap items-center gap-2 font-sans text-[13px] text-destructive">
+        <div role="alert" className="typ-danger mt-1 flex flex-wrap items-center gap-2 ">
           {error}
           {onRetry ? <Button size="xs" variant="secondary" onClick={onRetry}>Try again</Button> : null}
           {onRemove ? <IconButton label={`Remove ${name}`} size="sm" onClick={onRemove}><Trash2 /></IconButton> : null}
@@ -169,7 +169,7 @@ export function PagePicture({ name, picture, width = 100, progress, error, onWid
           }}
           className="absolute inset-y-0 -right-1 flex w-4 cursor-ew-resize touch-none items-center justify-center rounded-sm opacity-0 outline-none group-hover/picture:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ion-deep pointer-coarse:opacity-100"
         >
-          <span className="h-10 w-1.5 rounded-full border border-paper bg-ink/70" />
+          <span role="presentation" className="h-10 w-1.5 rounded-full border border-paper bg-ink/70" />
         </div>
       ) : null}
     </div>
@@ -178,19 +178,19 @@ export function PagePicture({ name, picture, width = 100, progress, error, onWid
 
 /** A page that takes a whole line. */
 export function PageCard({ title, icon, href, gone, onOpen }: { title: string; icon?: string; href: string; gone?: boolean; onOpen: (newTab: boolean) => void }) {
-  const look = "my-0.5 inline-flex max-w-full items-center gap-2 rounded-sm px-1.5 py-1 font-sans text-[15px] leading-5 [&_svg]:size-4 [&_svg]:shrink-0";
+  const look = "typ-base my-0.5 inline-flex max-w-full items-center gap-2 rounded-sm px-1.5 py-1 leading-5 [&_svg]:size-4 [&_svg]:shrink-0";
   const inner = (
     <>
-      {icon && !gone ? <span aria-hidden className="text-base leading-none">{icon}</span> : <FileText aria-hidden className="text-ink-muted" />}
-      <span className="truncate">{gone ? "Page that is gone" : title || "Untitled"}</span>
+      {icon && !gone ? <span aria-hidden className="typ-base  leading-none">{icon}</span> : <FileText aria-hidden className="typ-hint" />}
+      <span role="presentation" className="truncate">{gone ? "Page that is gone" : title || "Untitled"}</span>
     </>
   );
-  if (gone) return <span className={cn(look, "text-ink-muted")}>{inner}</span>;
+  if (gone) return <span className={cn(look, "typ-hint")}>{inner}</span>;
   return (
     <a
       href={href}
       data-keeps=""
-      className={cn(look, "font-medium text-ink! no-underline! outline-none hover:bg-ink/[0.06] focus-visible:outline-2 focus-visible:outline-ion-deep")}
+      className={cn(look, "typ-body-bold  typ-body! no-underline! outline-none hover:bg-ink/[0.06] focus-visible:outline-2 focus-visible:outline-ion-deep")}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();

@@ -22,7 +22,7 @@ function CopyField({ value, label }: CopyFieldProps) {
   };
   return (
     <div data-slot="copy-field" className="flex items-start gap-2 rounded-sm border border-outline bg-elevation-3 p-2">
-      <pre aria-label={label} className="min-w-0 flex-1 overflow-x-auto py-1 font-mono text-xs break-all whitespace-pre-wrap text-ink select-all">
+      <pre aria-label={label} className="typ-code min-w-0 flex-1 overflow-x-auto py-1 break-all whitespace-pre-wrap select-all">
         {value}
       </pre>
       <Button type="button" size="sm" variant="secondary" onClick={copy}>

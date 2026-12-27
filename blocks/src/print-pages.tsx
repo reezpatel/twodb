@@ -28,10 +28,10 @@ export function PrintPages({ pages, onDone }: { pages: PrintPage[]; onDone: () =
     };
   }, []);
   return createPortal(
-    <div ref={root} data-slot="print-pages" aria-hidden className="hidden bg-white font-sans text-black print:block">
+    <div ref={root} data-slot="print-pages" aria-hidden className="typ-body hidden bg-white print:block">
       {pages.map((p, i) => (
         <section key={i} className="break-after-page last:break-after-auto">
-          <h2 className="mb-3 text-lg font-semibold">{p.title}</h2>
+          <h2 className="typ-heading-4 mb-3 ">{p.title}</h2>
           <img src={p.picture} alt="" className="mx-auto max-h-[80vh] max-w-full object-contain" />
           {p.text ? <div className="mt-4">{p.text}</div> : null}
         </section>

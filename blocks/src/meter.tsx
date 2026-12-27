@@ -20,17 +20,17 @@ export interface MeterProps extends VariantProps<typeof fillVariants> {
 function Meter({ label, part, value, hint, tone }: MeterProps) {
   const percent = Math.round(Math.min(1, Math.max(0, part ?? 0)) * 100);
   return (
-    <div data-slot="meter" className="grid gap-1.5 font-sans">
-      <div className="flex items-baseline justify-between gap-3 text-[13px]">
-        <span className="truncate text-ink">{label}</span>
-        <span className="shrink-0 tabular-nums text-ink-muted">{value}</span>
+    <div data-slot="meter" className="typ-body grid gap-1.5 ">
+      <div className="typ-body flex items-baseline justify-between gap-3 ">
+        <span className="truncate typ-body">{label}</span>
+        <span className="shrink-0 tabular-nums typ-hint">{value}</span>
       </div>
       {part === undefined ? null : (
         <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-1.5 overflow-hidden rounded-full bg-ink/10">
           <div className={cn(fillVariants({ tone }))} style={{ width: `${percent}%` }} />
         </div>
       )}
-      {hint ? <span className="text-xs text-ink-muted">{hint}</span> : null}
+      {hint ? <span className="typ-caption  ">{hint}</span> : null}
     </div>
   );
 }

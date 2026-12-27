@@ -49,7 +49,7 @@ const noKeyboard = () => typeof window !== "undefined" && window.matchMedia("(po
 function Marked({ text, at }: { text: string; at?: readonly number[] }) {
   if (!at?.length) return text;
   const on = new Set(at);
-  return [...text].map((c, i) => (on.has(i) ? <b key={i} className="font-semibold text-ion-deep">{c}</b> : <React.Fragment key={i}>{c}</React.Fragment>));
+  return [...text].map((c, i) => (on.has(i) ? <b key={i} className="typ-info  ">{c}</b> : <React.Fragment key={i}>{c}</React.Fragment>));
 }
 
 /** Where one writes to an agent: a text that grows, suggestions while typing, and a line with choices and buttons. */
@@ -62,7 +62,7 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
   const [at, setAt] = React.useState(0);
   const first = suggestions[0]?.id;
   React.useEffect(() => setAt(0), [first, suggestions.length]);
-  React.useEffect(() => list.current?.children[at]?.scrollIntoView({ block: "nearest" }), [at]);
+  React.useEffect(() => void list.current?.children[at]?.scrollIntoView({ block: "nearest" }), [at]);
   React.useLayoutEffect(() => {
     const f = field.current;
     if (!f) return;
@@ -72,7 +72,7 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
   const chosen = suggestions[Math.min(at, suggestions.length - 1)];
   const open = suggestions.length > 0 || !!suggestionsNote;
   return (
-    <div data-slot="composer" className="relative rounded-[14px] border border-outline bg-elevation-4 font-sans focus-within:border-ion-deep">
+    <div data-slot="composer" className="typ-body relative rounded-[14px] border border-outline bg-elevation-4 focus-within:border-ion-deep">
       {open ? (
         <div className="absolute inset-x-0 bottom-full z-40 mb-2 overflow-hidden rounded-lg border border-outline bg-popover shadow-xl">
           <ul ref={list} id={id} role="listbox" aria-label={suggestionsLabel} className="max-h-72 overflow-y-auto p-1">
@@ -87,18 +87,18 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
                   onPick?.(s);
                 }}
                 onPointerMove={() => setAt(i)}
-                className="flex min-h-8 cursor-default items-center gap-2.5 rounded-[6px] px-2 py-1 text-[13px] text-ink aria-selected:bg-ink/10 [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:text-ink-muted"
+                className="typ-body flex min-h-8 cursor-default items-center gap-2.5 rounded-[6px] px-2 py-1 aria-selected:bg-ink/10 [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:typ-hint"
               >
                 {s.icon}
-                <span className="min-w-0 truncate">
+                <span role="presentation" className="min-w-0 truncate">
                   <Marked text={s.name} at={s.matched} />
                 </span>
-                {s.description ? <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">{s.description}</span> : null}
-                {s.badge ? <span className="ml-auto shrink-0 text-[11px] text-ink-muted">{s.badge}</span> : null}
+                {s.description ? <span className="typ-caption min-w-0 flex-1 truncate ">{s.description}</span> : null}
+                {s.badge ? <span className="typ-caption ml-auto shrink-0 ">{s.badge}</span> : null}
               </li>
             ))}
           </ul>
-          {suggestionsNote ? <p className="border-t border-outline px-3 py-1.5 text-xs text-ink-muted">{suggestionsNote}</p> : null}
+          {suggestionsNote ? <p className="typ-caption border-t border-outline px-3 py-1.5 ">{suggestionsNote}</p> : null}
         </div>
       ) : null}
       <span role="status" className="sr-only">
@@ -109,8 +109,8 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
         {line && start ? <div className="flex shrink-0 items-center">{start}</div> : null}
         <div className="relative min-w-0 flex-1">
         {hint ? (
-          <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden px-3.5 py-2.5 text-sm leading-5 whitespace-pre-wrap text-ink-muted/70">
-            <span className="invisible">{value}</span>
+          <div aria-hidden className="typ-base-muted pointer-events-none absolute inset-0 overflow-hidden px-3.5 py-2.5 leading-5 whitespace-pre-wrap ">
+            <span role="presentation" className="invisible">{value}</span>
             {hint}
           </div>
         ) : null}
@@ -148,7 +148,7 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
             e.preventDefault();
             e.stopPropagation();
           }}
-          className="relative block max-h-[33dvh] min-h-10 w-full resize-none overflow-y-auto bg-transparent px-3.5 py-2.5 text-sm leading-5 text-ink outline-none placeholder:text-ink-muted/70 pointer-coarse:text-base pointer-coarse:leading-5"
+          className="typ-base-muted relative block max-h-[33dvh] min-h-10 w-full resize-none overflow-y-auto bg-transparent px-3.5 py-2.5 leading-5 outline-none pointer-coarse:leading-5"
         />
         </div>
         {line && end ? <div className="flex shrink-0 items-center gap-1">{end}</div> : null}

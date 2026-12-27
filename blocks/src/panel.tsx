@@ -245,7 +245,7 @@ function SidePanelHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="panel-header"
-      className={cn("flex h-10 shrink-0 items-center justify-between gap-2 border-b border-outline px-3 font-sans text-[13px] font-bold text-ink", className)}
+      className={cn("typ-body-bold flex h-10 shrink-0 items-center justify-between gap-2 border-b border-outline px-3 ", className)}
       {...props}
     />
   );
@@ -258,7 +258,7 @@ function SidePanelContent({ className, ...props }: React.ComponentProps<"div">) 
 function SidePanelSection({ title, className, children, ...props }: React.ComponentProps<"div"> & { title?: string }) {
   return (
     <div data-slot="panel-section" className={cn("flex flex-col gap-1.5", className)} {...props}>
-      {title ? <div className="px-1 font-sans text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{title}</div> : null}
+      {title ? <div className="typ-hint-inverse px-1 tracking-wide uppercase">{title}</div> : null}
       {children}
     </div>
   );

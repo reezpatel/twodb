@@ -27,10 +27,10 @@ export interface RichEditorProps {
 }
 
 const text = cn(
-  "min-h-24 font-sans text-sm leading-6 break-words text-ink outline-none",
-  "[&_p]:min-h-6 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-ion-deep [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-outline [&_blockquote]:pl-3 [&_blockquote]:text-ink-muted",
-  "[&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-semibold [&_pre]:font-mono [&_pre]:text-xs [&_code]:font-mono [&_code]:text-xs",
-  "[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-ink-muted [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]",
+  "typ-body min-h-24 leading-6 break-words outline-none",
+  "[&_p]:min-h-6 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:typ-info [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-outline [&_blockquote]:pl-3 [&_blockquote]:typ-hint",
+  "[&_h1]:typ-heading-3 [&_h2]:typ-heading-4 [&_h3]:typ-heading-5 [&_pre]:typ-code [&_code]:typ-code",
+  "[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:typ-hint [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]",
 );
 
 /** Writes formatted text. What is pasted keeps only the formatting that has a button. */

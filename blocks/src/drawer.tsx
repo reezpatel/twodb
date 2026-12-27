@@ -1,0 +1,189 @@
+import * as React from "react";
+import { X } from "lucide-react";
+import { IconButton } from "./icon-button";
+import { cn } from "./utils";
+import { useScrollLock } from "./use-scroll-lock";
+
+type Side = "left" | "right" | "top" | "bottom";
+type DrawerStyle = React.CSSProperties & Record<`--drawer-${"enter" | "exit" | "mobile-enter" | "mobile-exit"}-${"x" | "y"}`, string>;
+
+export interface DrawerProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: React.ReactNode;
+  children: React.ReactNode;
+  /**
+   * `overlay` floats above the viewport and locks page scrolling. `push` joins
+   * the parent's flex layout and moves its siblings without a backdrop or lock.
+   * Put left/right push drawers directly in `AppShellBody`, and top/bottom ones
+   * in `AppShellMain`.
+   */
+  mode?: "overlay" | "push";
+  side?: Side;
+  /** Size in pixels: width at the sides, height at the top/bottom. Push mode only. */
+  size?: number;
+  /** Turn side overlays into bottom sheets on small screens. Overlay mode only. */
+  mobileSheet?: boolean;
+  className?: string;
+}
+
+const transitionDuration = 250;
+
+function transforms(side: Side, mobileSheet: boolean): DrawerStyle {
+  const axis = side === "left" || side === "right" ? "x" : "y";
+  const exit = side === "left" || side === "top" ? "-100%" : "100%";
+  return {
+    "--drawer-enter-x": "0px",
+    "--drawer-enter-y": "0px",
+    "--drawer-exit-x": axis === "x" ? exit : "0px",
+    "--drawer-exit-y": axis === "y" ? exit : "0px",
+    "--drawer-mobile-enter-x": "0px",
+    "--drawer-mobile-enter-y": "0px",
+    "--drawer-mobile-exit-x": mobileSheet ? "0px" : "var(--drawer-exit-x)",
+    "--drawer-mobile-exit-y": mobileSheet ? "100%" : "var(--drawer-exit-y)",
+  };
+}
+
+function DrawerHeader({ title, onClose }: Pick<DrawerProps, "title" | "onOpenChange"> & { onClose: () => void }) {
+  return (
+    <header className="mb-4 flex items-center justify-between gap-3">
+      <h2 className="typ-heading-4">{title}</h2>
+      <IconButton label="Close drawer" onClick={onClose}><X /></IconButton>
+    </header>
+  );
+}
+
+/** An attached panel whose changing size moves the other flex children. */
+function PushDrawer({ open, onOpenChange, title, children, side = "right", size, className }: Omit<DrawerProps, "mode" | "mobileSheet">) {
+  /** Push panels are attached regions, not modal dialogs. Escape is overlay-only. */
+  const horizontal = side === "left" || side === "right";
+  const pixels = size ?? (horizontal ? 384 : 320);
+  const label = typeof title === "string" ? title : "Drawer";
+  const dimension = horizontal ? { width: open ? pixels : 0, height: "100%" } : { width: "100%", height: open ? pixels : 0 };
+
+  return (
+    <aside
+      aria-label={label}
+      aria-hidden={open ? undefined : true}
+      inert={!open}
+      data-slot="drawer"
+      data-mode="push"
+      data-side={side}
+      data-state={open ? "open" : "closed"}
+      className={cn(
+        "relative min-h-0 min-w-0 shrink-0 overflow-hidden bg-paper transition-[width,height,opacity] duration-250 ease-out motion-reduce:transition-none motion-reduce:duration-0",
+        open ? "border-outline opacity-100" : "pointer-events-none border-0 opacity-0",
+        side === "right" && cn("border-l", !open && "border-l-0"),
+        side === "left" && cn("border-r", !open && "border-r-0"),
+        side === "top" && cn("border-b", !open && "border-b-0"),
+        side === "bottom" && cn("border-t", !open && "border-t-0"),
+        className,
+      )}
+      style={dimension}
+    >
+      <div className="flex flex-col overflow-hidden p-5" style={horizontal ? { width: pixels, height: "100%" } : { width: "100%", height: pixels }}>
+        <DrawerHeader title={title} onOpenChange={onOpenChange} onClose={() => onOpenChange(false)} />
+        <div className="min-h-0 overflow-y-auto">{children}</div>
+      </div>
+    </aside>
+  );
+}
+
+/** A modal edge panel that can become a bottom sheet on small screens. */
+function OverlayDrawer({ open, onOpenChange, title, children, side = "right", mobileSheet = true, className }: Omit<DrawerProps, "mode" | "size">) {
+  const [mounted, setMounted] = React.useState(open);
+  const [entered, setEntered] = React.useState(false);
+  const panelRef = React.useRef<HTMLElement>(null);
+  const previousFocus = React.useRef<HTMLElement | null>(null);
+
+  // Keep the panel mounted while it slides out. An open change cancels both
+  // the pending exit and the two frames used to start the enter transition.
+  React.useEffect(() => {
+    let firstFrame: number | undefined;
+    let secondFrame: number | undefined;
+    let exitTimer: number | undefined;
+
+    if (open) {
+      setMounted(true);
+      firstFrame = requestAnimationFrame(() => {
+        secondFrame = requestAnimationFrame(() => setEntered(true));
+      });
+    } else {
+      setEntered(false);
+      const instant = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      exitTimer = window.setTimeout(() => setMounted(false), instant ? 0 : transitionDuration);
+    }
+
+    return () => {
+      if (firstFrame !== undefined) cancelAnimationFrame(firstFrame);
+      if (secondFrame !== undefined) cancelAnimationFrame(secondFrame);
+      if (exitTimer !== undefined) window.clearTimeout(exitTimer);
+    };
+  }, [open]);
+
+  useScrollLock(mounted);
+
+  React.useEffect(() => {
+    if (!mounted) return;
+
+    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusFrame = requestAnimationFrame(() => {
+      const firstControl = panelRef.current?.querySelector<HTMLElement>("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])");
+      (firstControl ?? panelRef.current)?.focus({ preventScroll: true });
+    });
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onOpenChange(false);
+    };
+    document.addEventListener("keydown", close);
+
+    return () => {
+      cancelAnimationFrame(focusFrame);
+      document.removeEventListener("keydown", close);
+      previousFocus.current?.focus({ preventScroll: true });
+    };
+  }, [mounted, onOpenChange]);
+
+  if (!mounted) return null;
+
+  return (
+    <div
+      className={cn(
+        "fixed inset-0 z-50 transition-opacity duration-200 motion-reduce:transition-none motion-reduce:duration-0",
+        entered ? "opacity-100" : "pointer-events-none opacity-0",
+      )}
+      data-slot="drawer"
+      data-mode="overlay"
+      data-side={side}
+      data-state={entered ? "open" : "closed"}
+    >
+      <button type="button" aria-label="Close drawer" className="absolute inset-0 bg-ink/10 backdrop-blur-sm" onClick={() => onOpenChange(false)} />
+      <section
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === "string" ? title : "Drawer"}
+        tabIndex={-1}
+        style={transforms(side, mobileSheet)}
+        className={cn(
+          "absolute flex translate-x-(--drawer-exit-x) translate-y-(--drawer-exit-y) flex-col border-outline bg-paper p-5 shadow-2xl outline-none transition-transform duration-250 ease-out motion-reduce:transition-none motion-reduce:duration-0 max-sm:translate-x-(--drawer-mobile-exit-x) max-sm:translate-y-(--drawer-mobile-exit-y)",
+          entered && "translate-x-(--drawer-enter-x) translate-y-(--drawer-enter-y) max-sm:translate-x-(--drawer-mobile-enter-x) max-sm:translate-y-(--drawer-mobile-enter-y)",
+          side === "right" && "inset-y-0 right-0 w-[min(24rem,90vw)] border-l",
+          side === "left" && "inset-y-0 left-0 w-[min(24rem,90vw)] border-r",
+          side === "top" && "inset-x-0 top-0 max-h-[85dvh] border-b",
+          side === "bottom" && "inset-x-0 bottom-0 max-h-[85dvh] border-t",
+          mobileSheet && side !== "bottom" && "max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[85dvh] max-sm:w-full max-sm:rounded-t-xl max-sm:border-t max-sm:border-l-0 max-sm:border-r-0",
+          className,
+        )}
+      >
+        <DrawerHeader title={title} onOpenChange={onOpenChange} onClose={() => onOpenChange(false)} />
+        <div className="min-h-0 overflow-y-auto">{children}</div>
+      </section>
+    </div>
+  );
+}
+
+/** An edge drawer, either modal over the viewport or attached to an app layout. */
+export function Drawer({ mode = "overlay", ...props }: DrawerProps) {
+  return mode === "push" ? <PushDrawer {...props} /> : <OverlayDrawer {...props} />;
+}
+

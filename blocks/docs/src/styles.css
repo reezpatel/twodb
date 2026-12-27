@@ -1,0 +1,12 @@
+@import "@twodb/blocks/styles.css";
+@source ".";
+@source "../../particles";
+
+@layer components {
+  .docs-specimen-sans { @apply font-sans font-normal text-ink; }
+  .docs-specimen-mono { @apply font-mono font-normal text-ink; }
+  .docs-specimen-display { @apply text-5xl leading-none; }
+  .docs-specimen-sample { @apply text-xl leading-7; }
+  .docs-specimen-characters { @apply text-sm leading-5; }
+}
+

@@ -47,9 +47,9 @@ export function KeeperLinkRow({ title, url, note, kind = "link", tags = [], badg
       )}
     >
       {onMove ? (
-        <span aria-hidden className="mt-1 hidden text-ink-muted/50 sm:block [&_svg]:size-4"><GripVertical /></span>
+        <span aria-hidden className="mt-1 hidden typ-hint opacity-50 sm:block [&_svg]:size-4"><GripVertical /></span>
       ) : null}
-      <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-outline bg-paper text-ink-muted [&_svg]:size-4">
+      <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-outline bg-paper typ-hint [&_svg]:size-4">
         {faviconUrl && !imageFailed ? <img src={faviconUrl} alt="" className="size-5 object-contain" onError={() => setImageFailed(true)} /> : kind === "note" ? <FileText /> : <Globe />}
       </span>
       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -57,7 +57,7 @@ export function KeeperLinkRow({ title, url, note, kind = "link", tags = [], badg
           <button
             type="button"
             onClick={onOpen}
-            className="min-w-0 rounded-sm text-left font-sans text-[15px] font-medium leading-6 text-ink outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2"
+            className="typ-base min-w-0 rounded-sm text-left leading-6 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2"
           >
             {title}
           </button>

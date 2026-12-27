@@ -20,18 +20,18 @@ export function YearMap({ label, weeks, months, color }: YearMapProps) {
   }, [weeks.length]);
   const c = safeColor(color);
   return (
-    <div ref={box} role="region" aria-label="Map of the year" tabIndex={0} data-slot="year-map" className="max-w-full overflow-x-auto pb-1 font-sans outline-none focus-visible:outline-2 focus-visible:outline-ion-deep">
+    <div ref={box} role="region" aria-label="Map of the year" tabIndex={0} data-slot="year-map" className="typ-body max-w-full overflow-x-auto pb-1 outline-none focus-visible:outline-2 focus-visible:outline-ion-deep">
       <div role="img" aria-label={label} className="w-max">
         <div className="relative h-4">
           {months.map((m) => (
-            <span key={m.week} className="absolute text-[10px] leading-4 text-ink-muted" style={{ left: m.week * 13 }}>
+            <span key={m.week} className="typ-hint absolute leading-4 " style={{ left: m.week * 13 }}>
               {m.name}
             </span>
           ))}
         </div>
         <div className="flex gap-0.5">
           {weeks.map((w, i) => (
-            <span key={i} className="flex flex-col gap-0.5">
+            <span role="presentation" key={i} className="flex flex-col gap-0.5">
               {w.map((d, n) => (
                 <span
                   key={d?.id ?? n}
@@ -72,11 +72,11 @@ export function CountButton({ label, count, target, color, onAdd, size = "lg", t
       aria-label={`${label}: ${count} of ${target}`}
       disabled={!onAdd}
       onClick={onAdd}
-      className="flex shrink-0 flex-col items-center gap-1 rounded-[8px] font-sans outline-none focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:cursor-default"
+      className="typ-body flex shrink-0 flex-col items-center gap-1 rounded-[8px] outline-none focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:cursor-default"
     >
-      {top ? <span className="text-[11px] leading-4 text-ink-muted">{top}</span> : null}
+      {top ? <span className="typ-caption  leading-4 ">{top}</span> : null}
       <span
-        className={cn("flex items-center justify-center rounded-full text-ink tabular-nums", size === "lg" ? "size-12 text-[13px]" : "size-8 text-[11px]")}
+        className={cn("flex items-center justify-center rounded-full typ-body tabular-nums", size === "lg" ? "typ-body size-12 " : "typ-caption size-8 ")}
         style={{ background: `radial-gradient(closest-side, ${part >= 1 ? `color-mix(in oklab, ${c} 35%, var(--paper))` : "var(--card)"} 82%, transparent 84%), conic-gradient(${c} ${part * 360}deg, color-mix(in oklab, var(--ink) 15%, transparent) 0)` }}
       >
         {target > 1 && size === "lg" ? `${count}/${target}` : count || "–"}

@@ -33,7 +33,7 @@ interface Offer {
   put: string;
   at: number;
 }
-const LOOK = "px-3 py-2 font-mono text-[13px] leading-6 whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:2]";
+const LOOK = "typ-code px-3 py-2 leading-6 whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:2]";
 
 /** Writes a formula. It offers names and functions while one types, and marks a mistake where it is. */
 export function FormulaInput({ label, value, onChange, names, gone = [], mistake, autoFocus, onSubmit }: FormulaInputProps) {
@@ -110,14 +110,14 @@ export function FormulaInput({ label, value, onChange, names, gone = [], mistake
   const shownExample = choosing ? flat[now]?.example : undefined;
   let at = -1;
   return (
-    <div data-slot="formula-input" className="flex min-w-0 flex-col gap-2 font-sans">
+    <div data-slot="formula-input" className="typ-body flex min-w-0 flex-col gap-2 ">
       <div className={cn("relative rounded-[10px] border bg-paper focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ion-deep", wrong ? "border-destructive" : "border-outline")}>
         {/* Draws the same text, as a field cannot color a part of its own. It also gives the height. */}
-        <div aria-hidden className={cn(LOOK, "pointer-events-none min-h-20 text-ink")}>
+        <div aria-hidden className={cn(LOOK, "pointer-events-none min-h-20 typ-body")}>
           {pieces(text).map((p) => {
             const bad = mark && p.from < mark.to && p.to > mark.from;
             return (
-              <span key={p.from} data-mistake={bad ? "" : undefined} className={cn(p.is === "name" && "rounded-[3px] bg-ion/25", p.is === "text" && "text-success", p.is === "word" && "font-medium", bad && "underline decoration-destructive decoration-wavy underline-offset-4")}>
+              <span key={p.from} data-mistake={bad ? "" : undefined} className={cn(p.is === "name" && "rounded-[3px] bg-ion/25", p.is === "text" && "typ-success", p.is === "word" && "typ-body-bold ", bad && "underline decoration-destructive decoration-wavy underline-offset-4")}>
                 {text.slice(p.from, p.to)}
               </span>
             );
@@ -156,30 +156,30 @@ export function FormulaInput({ label, value, onChange, names, gone = [], mistake
           className={cn(LOOK, "absolute inset-0 size-full resize-none overflow-hidden bg-transparent text-transparent caret-ink outline-none selection:bg-ion/40 selection:text-transparent")}
         />
       </div>
-      {wrong && text.trim() ? <p id={`${id}-wrong`} role="alert" className="text-[13px] leading-5 text-destructive [overflow-wrap:anywhere]">{wrong.text}</p> : null}
+      {wrong && text.trim() ? <p id={`${id}-wrong`} role="alert" className="typ-danger  leading-5 [overflow-wrap:anywhere]">{wrong.text}</p> : null}
       <div ref={list} id={`${id}-list`} role="listbox" aria-label="Properties and functions" tabIndex={-1} className="max-h-52 overflow-y-auto rounded-[8px] border border-outline p-1">
         {(flat.length ? offers : []).map((g) => (
           <div key={g.group} role="group" aria-label={g.group}>
-            <p aria-hidden className="px-2 pt-1.5 pb-0.5 text-[11px] font-medium text-ink-muted">{g.group}</p>
+            <p aria-hidden className="typ-hint-strong px-2 pt-1.5 pb-0.5 ">{g.group}</p>
             {g.all.map((o) => {
               const i = ++at;
               return (
                 <div
                   key={o.key} id={`${id}-${i}`} data-at={i} role="option" aria-selected={choosing && i === now} aria-label={o.label} title={o.example}
                   onMouseDown={(e) => e.preventDefault()} onClick={() => take(o)}
-                  className={cn("flex cursor-default items-center gap-2 rounded-[6px] px-2 py-1 text-[13px] leading-5 text-ink hover:bg-stone pointer-coarse:py-2 [&_svg]:size-4 [&_svg]:shrink-0", choosing && i === now && "bg-stone")}
+                  className={cn("typ-body flex cursor-default items-center gap-2 rounded-[6px] px-2 py-1 leading-5 hover:bg-stone pointer-coarse:py-2 [&_svg]:size-4 [&_svg]:shrink-0", choosing && i === now && "bg-stone")}
                 >
                   {o.icon}
-                  <span className={cn("max-w-[60%] shrink-0 truncate", !o.icon && "font-mono")}>{o.label}</span>
-                  {o.about ? <span className="min-w-0 truncate text-[12px] text-ink-muted">{o.about}</span> : null}
+                  <span className={cn("max-w-[60%] shrink-0 truncate", !o.icon && "typ-code ")}>{o.label}</span>
+                  {o.about ? <span className="typ-hint min-w-0 truncate ">{o.about}</span> : null}
                 </div>
               );
             })}
           </div>
         ))}
-        {flat.length ? null : <p className="px-2 py-1 text-[13px] text-ink-muted">Nothing begins like this.</p>}
+        {flat.length ? null : <p className="typ-body-muted px-2 py-1 ">Nothing begins like this.</p>}
       </div>
-      {shownExample ? <p className="text-[12px] leading-5 text-ink-muted">Example: <code className="font-mono text-ink [overflow-wrap:anywhere]">{shownExample}</code></p> : null}
+      {shownExample ? <p className="typ-hint  leading-5 ">Example: <code className="typ-code  [overflow-wrap:anywhere]">{shownExample}</code></p> : null}
     </div>
   );
 }

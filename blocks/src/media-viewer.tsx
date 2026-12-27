@@ -52,12 +52,12 @@ export function MediaViewer({ item, title, description, onClose, onSave, onBefor
             if (e.key === "+") to(zoom * 1.5);
             if (e.key === "-") to(zoom / 1.5);
           }}
-          className="fixed inset-0 z-50 flex flex-col bg-black font-sans text-white outline-none"
+          className="typ-inverse fixed inset-0 z-50 flex flex-col bg-black outline-none"
         >
           <div className="z-10 flex shrink-0 items-center gap-2 bg-black/80 px-3 py-2">
             <div className="min-w-0 flex-1">
-              <DialogPrimitive.Title className="truncate text-sm font-medium">{title}</DialogPrimitive.Title>
-              {description ? <p className="truncate text-xs text-white/75">{description}</p> : null}
+              <DialogPrimitive.Title className="typ-body-bold truncate ">{title}</DialogPrimitive.Title>
+              {description ? <p className="typ-hint-inverse truncate ">{description}</p> : null}
             </div>
             {actions}
             {onSave ? (
@@ -91,12 +91,12 @@ export function MediaViewer({ item, title, description, onClose, onSave, onBefor
             onPointerLeave={(e) => fingers.current.delete(e.pointerId)}
           >
             {item.failed ? (
-              <p className="text-sm">This file cannot be shown.</p>
+              <p className="typ-body ">This file cannot be shown.</p>
             ) : item.kind === "video" ? (
               item.src ? (
                 <video key={item.id} src={item.src} controls autoPlay playsInline className="max-h-full max-w-full" aria-label={item.name} />
               ) : (
-                <p className="text-sm">Loading…</p>
+                <p className="typ-body ">Loading…</p>
               )
             ) : item.src || item.blurred ? (
               <img
@@ -109,18 +109,18 @@ export function MediaViewer({ item, title, description, onClose, onSave, onBefor
                 className={cn("max-h-full max-w-full object-contain", zoom > 1 ? "cursor-zoom-out" : "cursor-zoom-in transition-transform")}
               />
             ) : (
-              <p className="text-sm">Loading…</p>
+              <p className="typ-body ">Loading…</p>
             )}
           </div>
           {onBefore ? (
-            <span className="absolute top-1/2 left-2 z-10">
+            <span role="presentation" className="absolute top-1/2 left-2 z-10">
               <IconButton label="The one before" variant="overlay" size="xl" onClick={onBefore}>
                 <ChevronLeft />
               </IconButton>
             </span>
           ) : null}
           {onAfter ? (
-            <span className="absolute top-1/2 right-2 z-10">
+            <span role="presentation" className="absolute top-1/2 right-2 z-10">
               <IconButton label="The next one" variant="overlay" size="xl" onClick={onAfter}>
                 <ChevronRight />
               </IconButton>

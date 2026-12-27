@@ -17,10 +17,10 @@ function Figures({ single = false, children }: { single?: boolean; children: Rea
 }
 function Figure({ label, value, hint }: FigureProps) {
   return (
-    <div data-slot="figure" className="grid content-start gap-0.5 bg-card px-4 py-3 font-sans">
-      <dt className="text-xs text-ink-muted">{label}</dt>
-      <dd className="text-lg font-semibold tabular-nums text-ink">{value}</dd>
-      {hint ? <dd className="text-xs text-ink-muted">{hint}</dd> : null}
+    <div data-slot="figure" className="typ-body grid content-start gap-0.5 bg-card px-4 py-3 ">
+      <dt className="typ-caption  ">{label}</dt>
+      <dd className="typ-heading-4  tabular-nums ">{value}</dd>
+      {hint ? <dd className="typ-caption  ">{hint}</dd> : null}
     </div>
   );
 }

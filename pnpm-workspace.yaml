@@ -1,8 +1,6 @@
 packages:
-  - "webapp/keeper"
-  - "webapp/keeper-ui"
-  - "webapp/keeper-extension"
   - "blocks"
+  - "blocks/docs"
   - "webapp/*"
   - "apps/decode"
   - "apps/engage-mac"

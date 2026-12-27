@@ -41,7 +41,7 @@ export function Help({ onClose }: { onClose: () => void }) {
         <DialogHeader><DialogTitle>Help</DialogTitle></DialogHeader>
         <Stack>
           <Section title="How it works" level={2}>
-            <Stack gap="sm">{START.map(([word, about]) => <Text key={word}><Text as="span" weight="medium">{word}.</Text> {about}</Text>)}</Stack>
+            <Stack gap="sm">{START.map(([word, about]) => <Text key={word}><Text as="span" type="body-bold">{word}.</Text> {about}</Text>)}</Stack>
           </Section>
           {KEYS.map(([title, keys]) => (
             <Section key={title} title={title} level={2}>

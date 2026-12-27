@@ -47,7 +47,7 @@ export function ColorPicker({ value, onChange, label = "Color" }: ColorPickerPro
           onClick={() => onChange(c.value)}
           className="flex size-7 items-center justify-center rounded-full border-2 border-transparent outline-none focus-visible:outline-2 focus-visible:outline-ion-deep aria-checked:border-ink"
         >
-          <span className="size-5 rounded-full" style={{ background: c.value }} />
+          <span role="presentation" className="size-5 rounded-full" style={{ background: c.value }} />
         </button>
       ))}
     </div>
@@ -60,10 +60,10 @@ export function Tag({ color, children, onRemove, removeLabel }: { color?: string
   return (
     <span
       data-slot="tag"
-      className="inline-flex h-5 max-w-40 min-w-0 items-center gap-1 rounded-[4px] px-1.5 font-sans text-[11px] leading-none text-ink"
+      className="typ-body inline-flex h-5 max-w-40 min-w-0 items-center gap-1 rounded-[4px] px-1.5 leading-none "
       style={{ background: `color-mix(in oklab, ${c} 22%, transparent)` }}
     >
-      <span className="truncate leading-4">{children}</span>
+      <span role="presentation" className="truncate leading-4">{children}</span>
       {onRemove ? (
         <button type="button" aria-label={removeLabel ?? `Remove ${children}`} onClick={onRemove} className="-mr-0.5 size-4 shrink-0 rounded-[3px] outline-none hover:bg-ink/15 focus-visible:outline-2 focus-visible:outline-ion-deep">
           ×

@@ -6,7 +6,7 @@ import { CARD_WIDTH, cardHeight, HEAD, named, waysOf } from "./layout";
 import { STATES, StepStateIcon } from "./state";
 import type { StepCardContent } from "./types";
 
-const cardVariants = cva("relative box-border rounded-[10px] border bg-elevation-5 font-sans text-ink transition-[border-color,box-shadow]", {
+const cardVariants = cva("typ-body relative box-border rounded-[10px] border bg-elevation-5 transition-[border-color,box-shadow]", {
   variants: {
     state: {
       none: "border-ink/20",
@@ -15,7 +15,7 @@ const cardVariants = cva("relative box-border rounded-[10px] border bg-elevation
       waiting: "border-warning",
       done: "border-success",
       failed: "border-destructive",
-      skipped: "border-dashed border-ink/20 bg-elevation-3 text-ink-muted",
+      skipped: "border-dashed border-ink/20 bg-elevation-3 typ-hint",
       stopped: "border-ink/40",
     },
     /** `head` is the top of a frame: the frame has the line around it. */
@@ -51,24 +51,24 @@ export const StepCard = React.memo(function StepCard({ title, subtitle, icon, st
         <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-[7px] bg-ink/[0.06] [&_svg]:size-[18px]">
           {icon ?? <Square />}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[13px] leading-5 font-medium" title={title}>
+        <span role="presentation" className="flex min-w-0 flex-1 flex-col">
+          <span className="typ-body-bold truncate leading-5 " title={title}>
             {title}
           </span>
           {subtitle ? (
-            <span className="truncate text-xs leading-4 text-ink-muted" title={subtitle}>
+            <span className="typ-caption truncate leading-4 " title={subtitle}>
               {subtitle}
             </span>
           ) : null}
         </span>
-        <span className="flex shrink-0 flex-col items-end justify-center gap-1 text-xs leading-4 text-ink-muted">
-          <span className="flex items-center gap-1.5">
+        <span className="typ-caption flex shrink-0 flex-col items-end justify-center gap-1 leading-4 ">
+          <span role="presentation" className="flex items-center gap-1.5">
             {pinned ? <Mark label="Has pinned data" Sign={Pin} /> : null}
-            {problem ? <Mark label={problem.text} Sign={problem.stops ? CircleAlert : Info} tone={problem.stops ? "text-destructive" : "text-warning"} /> : null}
+            {problem ? <Mark label={problem.text} Sign={problem.stops ? CircleAlert : Info} tone={problem.stops ? "typ-danger" : "typ-warning"} /> : null}
             <StepStateIcon state={state} />
           </span>
           {rounds !== undefined ? (
-            <span className="flex items-center gap-1 tabular-nums" title={rounds === 1 ? "1 round" : `${rounds} rounds`}>
+            <span role="presentation" className="flex items-center gap-1 tabular-nums" title={rounds === 1 ? "1 round" : `${rounds} rounds`}>
               <Repeat aria-hidden className="size-3" />
               {rounds}
             </span>
@@ -79,8 +79,8 @@ export const StepCard = React.memo(function StepCard({ title, subtitle, icon, st
       {rows ? (
         <ul aria-label="Ways out">
           {all.map((w) => (
-            <li key={w.id ?? ""} className="relative flex h-5 items-center justify-end pr-3.5 pl-3 text-xs text-ink-muted">
-              <span className="truncate" title={w.label ?? w.id ?? undefined}>
+            <li key={w.id ?? ""} className="typ-caption relative flex h-5 items-center justify-end pr-3.5 pl-3 ">
+              <span role="presentation" className="truncate" title={w.label ?? w.id ?? undefined}>
                 {w.label ?? w.id ?? "then"}
               </span>
               {atWay?.(w.id)}
@@ -88,7 +88,7 @@ export const StepCard = React.memo(function StepCard({ title, subtitle, icon, st
           ))}
         </ul>
       ) : all[0] ? (
-        <span className="absolute inset-x-0 top-0" style={{ height: HEAD - 2 }}>
+        <span role="presentation" className="absolute inset-x-0 top-0" style={{ height: HEAD - 2 }}>
           {atWay?.(all[0].id)}
         </span>
       ) : null}
@@ -96,7 +96,7 @@ export const StepCard = React.memo(function StepCard({ title, subtitle, icon, st
   );
 });
 
-function Mark({ label, Sign, tone = "text-ink-muted" }: { label: string; Sign: typeof Pin; tone?: string }) {
+function Mark({ label, Sign, tone = "typ-hint" }: { label: string; Sign: typeof Pin; tone?: string }) {
   return (
     <span role="img" aria-label={label} title={label} className={cn("inline-flex", tone)}>
       <Sign aria-hidden className="size-4" />

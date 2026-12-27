@@ -25,7 +25,7 @@ export function Panes({ rail, list, main, side, on, bar }: PanesProps) {
     </div>
   );
   return (
-    <div data-slot="panes" className="flex h-dvh min-h-0 flex-col bg-paper text-ink">
+    <div data-slot="panes" className="flex h-dvh min-h-0 flex-col bg-paper typ-body">
       <div className="flex min-h-0 flex-1">
         {large ? rail : null}
         <main className="flex min-h-0 min-w-0 flex-1">

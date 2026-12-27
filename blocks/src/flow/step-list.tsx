@@ -74,14 +74,14 @@ export function StepList({ label, items, selected, onSelect, open = "rounds", em
     else if (r.branch.kind === "round") fold(r.id, !r.open);
     else onSelect?.(r.id);
   };
-  if (!items.length) return <p className="px-2 py-1.5 font-sans text-[13px] text-ink-muted">{emptyText}</p>;
+  if (!items.length) return <p className="typ-body-muted px-2 py-1.5 ">{emptyText}</p>;
   return (
     <div
       ref={box}
       role="tree"
       aria-label={label}
       data-slot="step-list"
-      className="flex min-w-0 flex-col gap-px font-sans text-[13px] leading-5 text-ink"
+      className="typ-body flex min-w-0 flex-col gap-px leading-5 "
       onKeyDown={(e) => {
         const r = rows.find((x) => x.id === (e.target as HTMLElement).dataset["row"]);
         if (r && (e.key === "Enter" || e.key === " ")) {
@@ -106,7 +106,7 @@ export function StepList({ label, items, selected, onSelect, open = "rounds", em
         >
           <span
             aria-hidden
-            className="flex size-5 shrink-0 items-center justify-center text-ink-muted"
+            className="flex size-5 shrink-0 items-center justify-center typ-hint"
             onClick={(e) => {
               if (r.open === undefined) return;
               e.stopPropagation();
@@ -115,7 +115,7 @@ export function StepList({ label, items, selected, onSelect, open = "rounds", em
           >
             {r.open === undefined ? null : <ChevronRight className={cn("size-3.5", r.open && "rotate-90")} />}
           </span>
-          {"more" in r ? <span className="text-ink-muted">{r.left === 1 ? "1 more round" : `${r.left.toLocaleString("en")} more rounds`}</span> : <Line branch={r.branch} now={now} />}
+          {"more" in r ? <span className="typ-hint">{r.left === 1 ? "1 more round" : `${r.left.toLocaleString("en")} more rounds`}</span> : <Line branch={r.branch} now={now} />}
         </div>
       ))}
     </div>
@@ -126,7 +126,7 @@ function Line({ branch: b, now }: { branch: StepBranch; now: number }) {
   if (b.kind === "round") {
     return (
       <>
-        <span className="min-w-0 flex-1 text-ink-muted">Round {b.round + 1}</span>
+        <span className="min-w-0 flex-1 typ-hint">Round {b.round + 1}</span>
         <Time started={b.started} ended={b.ended} state={b.state} now={now} />
       </>
     );
@@ -135,26 +135,26 @@ function Line({ branch: b, now }: { branch: StepBranch; now: number }) {
   return (
     <>
       {i.icon ? (
-        <span aria-hidden className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-ink-muted [&_svg]:size-4">
+        <span aria-hidden className="mt-0.5 flex size-4 shrink-0 items-center justify-center typ-hint [&_svg]:size-4">
           {i.icon}
         </span>
       ) : null}
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 flex-wrap gap-x-1.5">
-          <span className={cn("min-w-0 [overflow-wrap:anywhere]", i.state === "skipped" && "text-ink-muted")}>{i.name}</span>
-          {i.subtitle ? <span className="min-w-0 text-ink-muted [overflow-wrap:anywhere]">{i.subtitle}</span> : null}
+      <span role="presentation" className="flex min-w-0 flex-1 flex-col">
+        <span role="presentation" className="flex min-w-0 flex-wrap gap-x-1.5">
+          <span className={cn("min-w-0 [overflow-wrap:anywhere]", i.state === "skipped" && "typ-hint")}>{i.name}</span>
+          {i.subtitle ? <span className="min-w-0 typ-hint [overflow-wrap:anywhere]">{i.subtitle}</span> : null}
         </span>
-        {i.error ? <span className="line-clamp-3 text-xs leading-4 whitespace-pre-line text-destructive [overflow-wrap:anywhere]" title={i.error}>{i.error}</span> : null}
-        {i.about ? <span className="text-xs leading-4 text-ink-muted [overflow-wrap:anywhere]">{i.about}</span> : null}
+        {i.error ? <span className="typ-danger line-clamp-3 leading-4 whitespace-pre-line [overflow-wrap:anywhere]" title={i.error}>{i.error}</span> : null}
+        {i.about ? <span className="typ-caption  leading-4 [overflow-wrap:anywhere]">{i.about}</span> : null}
       </span>
-      {i.pinned ? <Pin role="img" aria-label="Has pinned data" className="mt-0.5 size-4 shrink-0 text-ink-muted" /> : null}
+      {i.pinned ? <Pin role="img" aria-label="Has pinned data" className="mt-0.5 size-4 shrink-0 typ-hint" /> : null}
       {i.problem ? (
-        <span role="img" aria-label={i.problem.text} title={i.problem.text} className={cn("mt-0.5 shrink-0", i.problem.stops ? "text-destructive" : "text-warning")}>
+        <span role="img" aria-label={i.problem.text} title={i.problem.text} className={cn("mt-0.5 shrink-0", i.problem.stops ? "typ-danger" : "typ-warning")}>
           {i.problem.stops ? <CircleAlert className="size-4" /> : <Info className="size-4" />}
         </span>
       ) : null}
       {i.rounds !== undefined ? (
-        <span className="flex shrink-0 items-center gap-1 text-xs leading-5 text-ink-muted tabular-nums" title={i.rounds === 1 ? "1 round" : `${i.rounds} rounds`}>
+        <span className="typ-caption flex shrink-0 items-center gap-1 leading-5 tabular-nums" title={i.rounds === 1 ? "1 round" : `${i.rounds} rounds`}>
           <Repeat aria-hidden className="size-3" />
           {i.rounds}
         </span>
@@ -167,8 +167,8 @@ function Time({ started, ended, state, now }: Pick<StepListItem, "started" | "en
   const end = ended ?? (state === "running" || state === "waiting" ? now : undefined);
   return (
     <>
-      {started && end ? <span className="shrink-0 text-xs leading-5 text-ink-muted tabular-nums">{duration(end - started)}</span> : null}
-      <span className="mt-0.5 flex shrink-0">
+      {started && end ? <span className="typ-caption shrink-0 leading-5 tabular-nums">{duration(end - started)}</span> : null}
+      <span role="presentation" className="mt-0.5 flex shrink-0">
         <StepStateIcon state={state} />
       </span>
     </>

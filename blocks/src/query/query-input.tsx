@@ -17,7 +17,7 @@ export interface QueryInputProps {
   onRun?: () => void;
   ref?: React.Ref<QueryInputHandle>;
 }
-const LOOK = "min-h-32 px-3 py-2 font-mono text-[13px] leading-6 whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:2]";
+const LOOK = "typ-code min-h-32 px-3 py-2 leading-6 whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:2]";
 const WORDS = /\b(select|from|where|join|left|inner|cross|on|using|group|order|by|having|limit|offset|as|and|or|not|in|is|null|like|between|case|when|then|else|end|with|union|all|distinct|desc|asc|exists)\b/gi;
 
 /** Writes a query. The words of SQL are bold, and a mistake is marked where it is. */
@@ -53,8 +53,8 @@ export function QueryInput({ label, value, onChange, mistake, placeholder, autoF
   return (
     <div data-slot="query-input" className="flex min-w-0 flex-col gap-1">
       <div className={cn("relative rounded-[10px] border bg-paper focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ion-deep", mistake ? "border-destructive" : "border-outline")}>
-        <div aria-hidden className={cn(LOOK, "pointer-events-none", value ? "text-ink" : "text-ink-muted")}>
-          {!value ? placeholder : at === undefined || at > value.length ? drawn(value) : <>{drawn(value.slice(0, at))}<span data-mistake="" className="bg-destructive/15 underline decoration-destructive decoration-wavy underline-offset-4">{value.slice(at, end) || " "}</span>{drawn(value.slice(end))}</>}
+        <div aria-hidden className={cn(LOOK, "pointer-events-none", value ? "typ-body" : "typ-hint")}>
+          {!value ? placeholder : at === undefined || at > value.length ? drawn(value) : <>{drawn(value.slice(0, at))}<span role="presentation" data-mistake="" className="bg-destructive/15 underline decoration-destructive decoration-wavy underline-offset-4">{value.slice(at, end) || " "}</span>{drawn(value.slice(end))}</>}
           {"\u200b"}
         </div>
         <textarea
@@ -76,7 +76,7 @@ export function QueryInput({ label, value, onChange, mistake, placeholder, autoF
           className={cn(LOOK, "absolute inset-0 size-full resize-none overflow-hidden bg-transparent text-transparent caret-ink outline-none selection:bg-ion/40 selection:text-transparent")}
         />
       </div>
-      {mistake ? <p id={id} role="alert" className="font-sans text-[13px] leading-5 text-destructive [overflow-wrap:anywhere]">{mistake.text}</p> : null}
+      {mistake ? <p id={id} role="alert" className="typ-danger  leading-5 [overflow-wrap:anywhere]">{mistake.text}</p> : null}
     </div>
   );
 }

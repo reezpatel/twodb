@@ -155,7 +155,7 @@ export function SelectedRows({ rows, more, onClear }: { rows: readonly RowInfo[]
   const [setting, setSetting] = useState(false);
   return (
     <Toolbar label="Selected rows" wrap>
-      <Text as="span" weight="medium">{count(rows.length, "row")} selected</Text>
+      <Text as="span" type="body-bold">{count(rows.length, "row")} selected</Text>
       {more ? <Text as="span" variant="hint">of those that are loaded</Text> : null}
       <Spacer />
       <Button size="compact" variant="secondary" onClick={() => setSetting(true)}>Set a property</Button>

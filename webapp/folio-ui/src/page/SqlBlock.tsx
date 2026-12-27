@@ -36,7 +36,7 @@ export function SqlBlock({ block, how }: { block: PageBlock; how: Parameters<Dra
   return (
     <Stack data-keeps="" gap="xs" role="group" aria-label={`Query ${title || "without a title"}`}>
       <Stack direction="row" gap="xs" align="center">
-        <Stack grow><Text as="span" weight="medium" truncate>{title || "Query"}</Text></Stack>
+        <Stack grow><Text as="span" type="body-bold" truncate>{title || "Query"}</Text></Stack>
         <IconButton label="Run the query again" disabled={!sql.trim() || result.isFetching} onClick={() => void result.refetch()}><RefreshCw /></IconButton>
         {edit}
       </Stack>

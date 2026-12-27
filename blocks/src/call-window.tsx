@@ -6,7 +6,7 @@ import { cn } from "./utils";
 
 const buttonVariants = cva("flex shrink-0 items-center justify-center rounded-full outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-45", {
   variants: {
-    tone: { off: "bg-white text-black hover:bg-white/85", on: "bg-white/20 text-white hover:bg-white/30", end: "bg-red-700 text-white hover:bg-red-800", answer: "bg-green-700 text-white hover:bg-green-800" },
+    tone: { off: "bg-white typ-inverse hover:bg-white/85", on: "bg-white/20 typ-inverse hover:bg-white/30", end: "bg-red-700 typ-inverse hover:bg-red-800", answer: "bg-green-700 typ-inverse hover:bg-green-800" },
     size: { md: "size-10 [&_svg]:size-5", lg: "size-14 [&_svg]:size-6" },
   },
   defaultVariants: { tone: "on", size: "lg" },
@@ -75,7 +75,7 @@ export function CallWindow({ label, title, status, quality, notice, avatar, pict
           onSmall(true);
         }
       }}
-      className={cn("fixed z-[60] flex flex-col overflow-hidden bg-neutral-950 font-sans text-white outline-none", small ? "right-3 bottom-20 h-52 w-72 max-w-[calc(100vw-1.5rem)] rounded-[14px] shadow-2xl ring-1 ring-white/20" : "inset-0")}
+      className={cn("typ-inverse fixed z-[60] flex flex-col overflow-hidden bg-neutral-950 outline-none", small ? "right-3 bottom-20 h-52 w-72 max-w-[calc(100vw-1.5rem)] rounded-[14px] shadow-2xl ring-1 ring-white/20" : "inset-0")}
     >
       <div className={cn("absolute inset-0 flex items-center justify-center", !large && "[&_[data-slot=avatar]]:opacity-90")}>{large ?? <span className={small ? "-mt-10" : "-mt-16"}>{avatar}</span>}</div>
       <header
@@ -94,8 +94,8 @@ export function CallWindow({ label, title, status, quality, notice, avatar, pict
         className={cn("relative flex items-center gap-2 bg-gradient-to-b from-black/80 to-black/40", small ? "cursor-move touch-none px-2.5 py-1.5" : "px-4 py-3")}
       >
         <div className="min-w-0 flex-1">
-          <h2 className={cn("truncate font-medium", small ? "text-[13px] leading-4" : "text-base")}>{title}</h2>
-          <p role="timer" className={cn("truncate text-white/85", small ? "text-xs leading-4" : "text-sm")}>{status}</p>
+          <h2 className={cn("typ-body-bold truncate ", small ? "typ-body  leading-4" : "typ-base ")}>{title}</h2>
+          <p role="timer" className={cn("truncate typ-inverse", small ? "typ-code  leading-4" : "typ-body ")}>{status}</p>
         </div>
         {Quality ? (
           <span role="img" aria-label={QUALITY[quality!][0]} title={QUALITY[quality!][0]} className={cn("[&_svg]:size-5", quality === "poor" && "text-red-300")}>
@@ -106,8 +106,8 @@ export function CallWindow({ label, title, status, quality, notice, avatar, pict
           {small ? <Maximize2 /> : <Minimize2 />}
         </IconButton>
       </header>
-      {notice ? <div role="status" className={cn("relative self-center rounded-full bg-black/75 px-3 py-1 text-center", small ? "mx-2 text-[11px]" : "mt-2 text-sm")}>{notice}</div> : null}
-      <span className="flex-1" />
+      {notice ? <div role="status" className={cn("relative self-center rounded-full bg-black/75 px-3 py-1 text-center", small ? "typ-caption mx-2 " : "typ-body mt-2 ")}>{notice}</div> : null}
+      <span role="presentation" className="flex-1" />
       {corner && !small ? (
         <button type="button" aria-label="Swap the two pictures" onClick={() => setSwapped(!swapped)} className="relative mr-4 mb-3 h-40 w-28 self-end overflow-hidden rounded-[10px] bg-black shadow-lg ring-1 ring-white/30 outline-none focus-visible:ring-2 focus-visible:ring-white sm:h-36 sm:w-52">
           {corner}
@@ -121,11 +121,11 @@ export function CallWindow({ label, title, status, quality, notice, avatar, pict
 /** Somebody is calling. It covers only a corner, so the page can still be used. */
 export function RingingCard({ title, about, avatar, children }: { title: string; about: string; avatar: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section role="alertdialog" aria-label={`${title}: ${about}`} data-slot="ringing-card" className="fixed inset-x-3 top-3 z-[70] flex animate-in items-center gap-3 rounded-[14px] bg-neutral-950 p-3 font-sans text-white shadow-2xl ring-1 ring-white/20 fade-in-0 slide-in-from-top-4 sm:left-auto sm:w-96">
-      <span className="motion-safe:animate-pulse">{avatar}</span>
+    <section role="alertdialog" aria-label={`${title}: ${about}`} data-slot="ringing-card" className="typ-inverse fixed inset-x-3 top-3 z-[70] flex animate-in items-center gap-3 rounded-[14px] bg-neutral-950 p-3 shadow-2xl ring-1 ring-white/20 fade-in-0 slide-in-from-top-4 sm:left-auto sm:w-96">
+      <span role="presentation" className="motion-safe:animate-pulse">{avatar}</span>
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-sm font-medium">{title}</h2>
-        <p className="truncate text-xs text-white/85">{about}</p>
+        <h2 className="typ-body-bold truncate ">{title}</h2>
+        <p className="typ-hint-inverse truncate ">{about}</p>
       </div>
       {children}
     </section>

@@ -50,7 +50,7 @@ export function ChipsInput({ label, value, onChange, chips, onChip, onSubmit, on
         {action}
       </div>
       {chips.length || end ? (
-        <div className="flex min-h-7 flex-wrap items-center gap-1.5 font-sans">
+        <div className="typ-body flex min-h-7 flex-wrap items-center gap-1.5 ">
           <ul aria-label="Understood" className="contents">
             {chips.map((c) => (
               <li key={c.id}>
@@ -64,10 +64,10 @@ export function ChipsInput({ label, value, onChange, chips, onChip, onSubmit, on
                     onChip(c.id);
                     field.current?.focus();
                   }}
-                  className="flex h-6 max-w-60 items-center gap-1 rounded-full border border-info/25 bg-info/[0.07] px-2 text-xs text-info outline-none hover:bg-info/15 focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-3 [&_svg]:shrink-0"
+                  className="typ-info flex h-6 max-w-60 items-center gap-1 rounded-full border border-info/25 bg-info/[0.07] px-2 outline-none hover:bg-info/15 focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-3 [&_svg]:shrink-0"
                 >
                   {c.icon}
-                  <span className="truncate">{c.label}</span>
+                  <span role="presentation" className="truncate">{c.label}</span>
                   <X />
                 </button>
               </li>

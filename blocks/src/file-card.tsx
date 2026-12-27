@@ -24,20 +24,20 @@ export function FileCard({ name, kind, size, progress, error, picture, onOpen, a
   const Icon = kind.startsWith("image/") ? ImageIcon : kind === "application/pdf" || kind.startsWith("text/") ? FileText : File;
   const inner = (
     <>
-      {picture ? <img src={picture} alt="" className="-my-0.5 -ml-1 size-9 shrink-0 rounded-[3px] object-cover" /> : <Icon aria-hidden className="size-4 shrink-0 text-ink-muted" />}
-      <span className="min-w-0 flex-1 text-left">
-        <span className="block truncate text-[13px] leading-4 text-ink">{name || "Without a name"}</span>
-        <span className={error ? "block truncate text-xs text-destructive" : "block text-xs text-ink-muted"}>
+      {picture ? <img src={picture} alt="" className="-my-0.5 -ml-1 size-9 shrink-0 rounded-[3px] object-cover" /> : <Icon aria-hidden className="size-4 shrink-0 typ-hint" />}
+      <span role="presentation" className="min-w-0 flex-1 text-left">
+        <span className="typ-body block truncate leading-4 ">{name || "Without a name"}</span>
+        <span className={error ? "typ-danger block truncate " : "typ-caption block "}>
           {error ?? (progress !== undefined && progress < 1 ? `${Math.round(progress * 100)}%${size === undefined ? "" : ` of ${fileSize(size)}`}` : size === undefined ? "" : fileSize(size))}
         </span>
       </span>
     </>
   );
   return (
-    <div data-slot="file-card" className="relative flex w-60 max-w-full items-center gap-1 overflow-hidden rounded-sm border border-outline bg-paper pr-1 font-sans">
+    <div data-slot="file-card" className="typ-body relative flex w-60 max-w-full items-center gap-1 overflow-hidden rounded-sm border border-outline bg-paper pr-1 ">
       {onOpen ? (
         <button type="button" aria-label={`Open ${name}`} onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5 outline-none hover:bg-stone focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]">
-          <span className="contents truncate">{inner}</span>
+          <span className="typ-body contents truncate">{inner}</span>
         </button>
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5">{inner}</div>
@@ -115,7 +115,7 @@ export function DropZone({ onFiles, label = "Drop files to attach them", childre
       }}
     >
       {children}
-      {over ? <div className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-[10px] border-2 border-dashed border-ion-deep bg-paper/90 font-sans text-sm text-ink">{label}</div> : null}
+      {over ? <div className="typ-body pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-[10px] border-2 border-dashed border-ion-deep bg-paper/90 ">{label}</div> : null}
     </div>
   );
 }

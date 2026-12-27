@@ -31,9 +31,9 @@ export function StateDot({ state, label }: StateDotProps) {
 /** What an agent does right now, while it works. */
 export function WorkingLine({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div data-slot="working-line" className="flex min-h-7 items-center gap-2.5 font-sans text-[13px] text-ink-muted">
+    <div data-slot="working-line" className="typ-body-muted flex min-h-7 items-center gap-2.5 ">
       <span aria-hidden className={dotVariants({ state: "working" })} />
-      <span className="min-w-0 flex-1 truncate">{children}</span>
+      <span role="presentation" className="min-w-0 flex-1 truncate">{children}</span>
       {actions}
     </div>
   );

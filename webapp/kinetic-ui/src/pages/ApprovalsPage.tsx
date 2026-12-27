@@ -93,7 +93,7 @@ function Answered({ approval: a }: { approval: ApprovalInfo }) {
             <Badge size="sm" tone={tone}>
               {state}
             </Badge>
-            <Text weight="medium">{a.name}</Text>
+            <Text type="body-bold">{a.name}</Text>
             <Text variant="muted">
               {a.by ? `${nameOf(a.by)}, ` : ""}
               {shows.short(a.at ?? a.asked)}

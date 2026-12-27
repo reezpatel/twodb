@@ -110,7 +110,7 @@ export function QuickAddDialog({ onClose, initialMode = "bookmark", initialBoard
               <Button type="button" size="sm" variant="outline" loading={previewing} disabled={!url.trim()} onClick={() => void loadPreview()}><Sparkles /> Preview</Button>
             </Stack>
             {previewError ? <Text role="alert" variant="danger" className="mt-2">{previewError}</Text> : null}
-            {preview ? <div className="mt-3 border-t border-outline pt-3"><Text weight="medium">{preview.suggested_title || preview.title || "No title suggested"}</Text><Text variant="caption">{preview.site_name} · {preview.final_url}</Text>{preview.suggested_title ? <Button type="button" size="sm" variant="link" className="mt-1 px-0" onClick={() => setTitle(preview.suggested_title)}>Use as my title</Button> : null}</div> : null}
+            {preview ? <div className="mt-3 border-t border-outline pt-3"><Text type="body-bold">{preview.suggested_title || preview.title || "No title suggested"}</Text><Text variant="caption">{preview.site_name} · {preview.final_url}</Text>{preview.suggested_title ? <Button type="button" size="sm" variant="link" className="mt-1 px-0" onClick={() => setTitle(preview.suggested_title)}>Use as my title</Button> : null}</div> : null}
           </div>
         ) : null}
         <Field label="Your title" hint={kind === "note" && mode === "pin" ? "Optional; the first note line is used when blank" : "Optional; fetched title or URL host is used when blank"}><Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={1024} /></Field>

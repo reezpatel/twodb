@@ -80,9 +80,9 @@ function TreeButton({ selected, icon, label, count, disabled, onClick }: { selec
       aria-current={selected ? "page" : undefined}
       disabled={disabled}
       onClick={onClick}
-      className={cn("flex min-h-11 w-full sm:min-h-9 min-w-0 items-center gap-2 rounded-md px-2 text-left font-sans text-[13px] outline-none transition-colors hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-ion-deep disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0", selected ? "bg-ink/10 font-medium text-ink" : "text-ink-muted")}
+      className={cn("typ-body flex min-h-11 w-full sm:min-h-9 min-w-0 items-center gap-2 rounded-md px-2 text-left outline-none transition-colors hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-ion-deep disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0", selected ? "typ-body-bold bg-ink/10 " : "typ-hint")}
     >
-      <span aria-hidden>{icon}</span><span className="min-w-0 flex-1 truncate">{label}</span>{count !== undefined ? <span className="text-xs tabular-nums text-ink-muted">{count}</span> : null}
+      <span aria-hidden>{icon}</span><span role="presentation" className="min-w-0 flex-1 truncate">{label}</span>{count !== undefined ? <span className="typ-caption  tabular-nums ">{count}</span> : null}
     </button>
   );
 }

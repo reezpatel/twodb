@@ -112,7 +112,7 @@ function EditRule({ of: r, position, onClose }: { of?: RuleRow; position: number
           <Select value={account} onValueChange={setAccount} options={[{ value: "", label: "All accounts" }, ...start.accounts.map((a) => ({ value: a.id, label: a.address }))]} />
         </Field>
       ) : null}
-      <Text weight="medium">If all of this is true</Text>
+      <Text type="body-bold">If all of this is true</Text>
       <Stack gap="sm">
         {conditions.map((c, i) => (
           <Stack key={i} direction="row" gap="sm" align="center">
@@ -129,7 +129,7 @@ function EditRule({ of: r, position, onClose }: { of?: RuleRow; position: number
           </Button>
         </Stack>
       </Stack>
-      <Text weight="medium">Then do this</Text>
+      <Text type="body-bold">Then do this</Text>
       <Stack gap="sm">
         {actions.map((a, i) => (
           <Stack key={i} direction="row" gap="sm" align="center">

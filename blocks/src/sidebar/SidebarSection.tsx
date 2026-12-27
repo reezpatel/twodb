@@ -111,8 +111,8 @@ function SidebarHeader({ title, logo, actions }: SidebarHeaderProps) {
   return (
     <header data-slot="business-sidebar-header" className="flex min-h-8 shrink-0 items-center justify-between gap-2 pb-2">
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        {logo ? <span className="shrink-0 [&_img]:size-6 [&_img]:rounded-md">{logo}</span> : null}
-        <span className="min-w-0 flex-1 truncate font-sans text-[13px] font-normal leading-5 text-ink">{title}</span>
+        {logo ? <span role="presentation" className="shrink-0 [&_img]:size-6 [&_img]:rounded-md">{logo}</span> : null}
+        <span className="typ-heading-6 min-w-0 flex-1 truncate leading-5">{title}</span>
       </div>
       <SidebarActions actions={actions} />
     </header>
@@ -125,7 +125,7 @@ function SidebarActions({ actions, hover = false }: { actions?: SidebarAction[];
   return (
     <span className={cn("flex shrink-0 items-center gap-1", hover && "opacity-0 transition-opacity focus-within:opacity-100 group-hover/section:opacity-100 pointer-coarse:opacity-100")}>
       {actions.map((action) => (
-        <span key={action.id ?? action.label} className="relative inline-flex">
+        <span role="presentation" key={action.id ?? action.label} className="relative inline-flex">
           <Button
             type="button"
             variant="ghost"
@@ -138,7 +138,7 @@ function SidebarActions({ actions, hover = false }: { actions?: SidebarAction[];
             {action.icon}
           </Button>
           {action.dot ? (
-            <span aria-label="Has notifications" className="pointer-events-none absolute right-0.5 top-0.5 size-1.5 rounded-full bg-primary ring-2 ring-card" />
+            <span role="presentation" aria-label="Has notifications" className="pointer-events-none absolute right-0.5 top-0.5 size-1.5 rounded-full bg-primary ring-2 ring-card" />
           ) : null}
         </span>
       ))}
@@ -222,33 +222,33 @@ function SidebarSection({
               id={labelId}
               href={href}
               onClick={onSelect}
-              className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 text-[11px] font-medium uppercase tracking-wider text-ink-muted outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep"
+              className="typ-caption-strong flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 uppercase tracking-wider outline-none focus-visible:outline-2 focus-visible:outline-ion-deep"
             >
               {icon}
-              <span className="truncate">{label}</span>
+              <span role="presentation" className="typ-caption-strong truncate">{label}</span>
             </a>
           ) : onSelect ? (
             <button
               id={labelId}
               type="button"
               onClick={onSelect}
-              className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 text-left text-[11px] font-medium uppercase tracking-wider text-ink-muted outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep"
+              className="typ-caption-strong flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 [&_svg]:stroke-1 text-left uppercase tracking-wider outline-none focus-visible:outline-2 focus-visible:outline-ion-deep"
             >
               {icon}
-              <span className="truncate">{label}</span>
+              <span role="presentation" className="typ-caption-strong truncate">{label}</span>
             </button>
           ) : (
             <h2
               id={labelId}
-              className={cn("min-w-0 flex-1 truncate px-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-muted", !collapsible && "pl-2.5")}
+              className={cn("typ-caption-strong min-w-0 flex-1 truncate px-1.5 uppercase tracking-wider ", !collapsible && "pl-2.5")}
             >
               {label}
             </h2>
           )}
-          {badge !== undefined ? <span className="text-[11px] text-ink-muted">{badge}</span> : null}
+          {badge !== undefined ? <span className="typ-caption  ">{badge}</span> : null}
           <SidebarActions actions={actions} hover={!actionsPinned} />
           {actionContent ? (
-            <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover/section:opacity-100 pointer-coarse:opacity-100">{actionContent}</span>
+            <span role="presentation" className="opacity-0 transition-opacity focus-within:opacity-100 group-hover/section:opacity-100 pointer-coarse:opacity-100">{actionContent}</span>
           ) : null}
         </div>
       ) : null}
@@ -256,7 +256,7 @@ function SidebarSection({
         <div id={`${labelId}-content`} className="flex flex-col gap-0.5">
           {loading ? <SidebarHint>{loadingContent ?? "Loading…"}</SidebarHint> : null}
           {error ? (
-            <div role="alert" className="px-2.5 py-1 text-xs text-destructive">
+            <div role="alert" className="typ-danger px-2.5 py-1 ">
               {error}
             </div>
           ) : null}
@@ -272,7 +272,7 @@ function SidebarSection({
 /** Small neutral hint used for empty groups and lightweight status text. */
 function SidebarHint({ children }: { children: ReactNode }) {
   return (
-    <div data-slot="business-sidebar-hint" className="px-2.5 py-1 text-xs text-ink-muted">
+    <div data-slot="business-sidebar-hint" className="typ-caption px-2.5 py-1 ">
       {children}
     </div>
   );

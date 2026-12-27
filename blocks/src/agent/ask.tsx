@@ -18,9 +18,9 @@ export function AskCard({ title, children, actions, onSubmit }: { title: React.R
         e.preventDefault();
         onSubmit();
       }}
-      className="flex max-h-[60dvh] min-h-0 flex-col rounded-[14px] border border-warning/60 bg-elevation-4 font-sans"
+      className="typ-body flex max-h-[60dvh] min-h-0 flex-col rounded-[14px] border border-warning/60 bg-elevation-4 "
     >
-      <h2 id={id} className="shrink-0 px-4 pt-3 text-sm font-medium text-ink">
+      <h2 id={id} className="typ-body-bold shrink-0 px-4 pt-3 ">
         {title}
       </h2>
       <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-4 py-3">{children}</div>
@@ -45,7 +45,7 @@ export interface OptionListProps {
 export function OptionList({ label, options, chosen, multiple = false, disabled = false, onChoose, children, problem }: OptionListProps) {
   return (
     <fieldset disabled={disabled} data-slot="option-list" className="flex min-w-0 flex-col gap-2 disabled:opacity-45">
-      <legend className="mb-2 text-sm text-ink [overflow-wrap:anywhere]">{label}</legend>
+      <legend className="typ-body mb-2 [overflow-wrap:anywhere]">{label}</legend>
       {options.map((o) => {
         const on = chosen.includes(o.value);
         return (
@@ -55,18 +55,18 @@ export function OptionList({ label, options, chosen, multiple = false, disabled 
             role={multiple ? "checkbox" : "radio"}
             aria-checked={on}
             onClick={() => onChoose(o.value)}
-            className={cn("flex min-h-9 w-full items-center gap-2.5 rounded-md border px-3 py-1.5 text-left text-[13px] text-ink outline-none hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-ion-deep", on ? "border-ion-deep bg-ion-deep/10" : "border-outline")}
+            className={cn("typ-body flex min-h-9 w-full items-center gap-2.5 rounded-md border px-3 py-1.5 text-left outline-none hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-ion-deep", on ? "border-ion-deep bg-ion-deep/10" : "border-outline")}
           >
-            <span aria-hidden className={cn("flex size-4 shrink-0 items-center justify-center border", multiple ? "rounded-[4px]" : "rounded-full", on ? "border-ion-deep bg-ion-deep text-paper" : "border-ink-muted")}>
+            <span aria-hidden className={cn("flex size-4 shrink-0 items-center justify-center border", multiple ? "rounded-[4px]" : "rounded-full", on ? "border-ion-deep bg-ion-deep typ-inverse" : "border-ink-muted")}>
               {on ? <Check className="size-3" /> : null}
             </span>
-            <span className="min-w-0 [overflow-wrap:anywhere]">{o.name}</span>
+            <span role="presentation" className="min-w-0 [overflow-wrap:anywhere]">{o.name}</span>
           </button>
         );
       })}
       {children}
       {problem ? (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="typ-danger  ">
           {problem}
         </p>
       ) : null}

@@ -5,7 +5,7 @@ import { cn } from "./utils";
 /** The main places of an app at the left of a wide window. On a phone, use `BottomBar` with the same items. */
 export function NavRail({ label, items, top, bottom }: { label: string; items: BottomBarItem[]; top?: React.ReactNode; bottom?: React.ReactNode }) {
   return (
-    <nav aria-label={label} data-slot="nav-rail" className="flex w-[68px] shrink-0 flex-col items-center gap-1 border-r border-outline bg-card py-3 font-sans">
+    <nav aria-label={label} data-slot="nav-rail" className="typ-body flex w-[68px] shrink-0 flex-col items-center gap-1 border-r border-outline bg-card py-3 ">
       {top}
       {items.map((i) => (
         <button
@@ -14,14 +14,14 @@ export function NavRail({ label, items, top, bottom }: { label: string; items: B
           aria-current={i.active ? "page" : undefined}
           aria-label={i.badge ? `${i.label}, ${i.badge} new` : i.label}
           onClick={i.onSelect}
-          className={cn("relative flex w-15 flex-col items-center gap-0.5 rounded-md py-1.5 text-[11px] leading-4 outline-none hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-5", i.active ? "bg-ink/10 font-medium text-ink" : "text-ink-muted")}
+          className={cn("typ-caption relative flex w-15 flex-col items-center gap-0.5 rounded-md py-1.5 leading-4 outline-none hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-5", i.active ? "typ-body-bold bg-ink/10 " : "typ-hint")}
         >
           {i.icon}
           {i.label}
-          {i.badge ? <span className="absolute top-0.5 left-[calc(50%+4px)] min-w-4 rounded-full bg-info px-1 text-center text-[10px] leading-4 text-info-foreground">{i.badge}</span> : null}
+          {i.badge ? <span className="typ-inverse absolute top-0.5 left-[calc(50%+4px)] min-w-4 rounded-full bg-info px-1 text-center leading-4 ">{i.badge}</span> : null}
         </button>
       ))}
-      <span className="flex-1" />
+      <span role="presentation" className="flex-1" />
       {bottom}
     </nav>
   );

@@ -13,6 +13,6 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["src"],
+  "include": ["src", "photons", "atoms", "elements", "compound", "particles"],
   "exclude": ["src/**/*.test.ts"]
 }

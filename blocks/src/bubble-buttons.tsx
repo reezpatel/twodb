@@ -12,7 +12,7 @@ export function BubbleButtons({ label = "Choices", children }: { label?: string;
 }
 
 const variants = cva(
-  "inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-left text-[13px] font-medium leading-5 outline-none transition-colors [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 pointer-coarse:min-h-10 [&_svg]:size-3.5 [&_svg]:shrink-0",
+  "inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-left typ-body leading-5 outline-none transition-colors [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 pointer-coarse:min-h-10 [&_svg]:size-3.5 [&_svg]:shrink-0",
   {
     variants: {
       state: {
@@ -20,7 +20,7 @@ const variants = cva(
         working: "border-outline bg-paper",
         done: "border-transparent bg-success/15",
         failed: "border-destructive/50 bg-paper hover:bg-destructive/10",
-        off: "border-outline bg-transparent text-ink-muted",
+        off: "border-outline bg-transparent typ-body",
       },
     },
   },
@@ -39,7 +39,7 @@ export function BubbleButton({ children, icon, state = "ready", about, onPress }
   return (
     <button type="button" title={about} aria-disabled={!able || undefined} aria-busy={state === "working" || undefined} data-state={state} onClick={able ? onPress : undefined} className={variants({ state })}>
       {state === "working" ? <Loader2 aria-hidden className="animate-spin motion-reduce:animate-none" /> : state === "done" ? <Check role="img" aria-label="Done" /> : state === "failed" ? <CircleAlert role="img" aria-label="Failed" /> : icon}
-      <span className="min-w-0">{children}</span>
+      <span className="typ-body min-w-0">{children}</span>
     </button>
   );
 }

@@ -10,7 +10,7 @@ import { cn } from "./utils";
 export function Table({ className, ...props }: React.ComponentProps<"table">): React.ReactElement {
   return (
     <div data-slot="table-container" className="relative w-full overflow-x-auto">
-      <table data-slot="table" className={cn("w-full caption-bottom text-sm", className)} {...props} />
+      <table data-slot="table" className={cn("typ-body w-full caption-bottom ", className)} {...props} />
     </div>
   );
 }
@@ -24,7 +24,7 @@ export function TableBody({ className, ...props }: React.ComponentProps<"tbody">
 }
 
 export function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">): React.ReactElement {
-  return <tfoot data-slot="table-footer" className={cn("border-t border-outline bg-stone font-medium [&>tr]:last:border-b-0", className)} {...props} />;
+  return <tfoot data-slot="table-footer" className={cn("typ-body-bold border-t border-outline bg-stone [&>tr]:last:border-b-0", className)} {...props} />;
 }
 
 export function TableRow({ className, ...props }: React.ComponentProps<"tr">): React.ReactElement {
@@ -37,20 +37,20 @@ export function TableRow({ className, ...props }: React.ComponentProps<"tr">): R
   );
 }
 
-export function TableHead({ className, ...props }: React.ComponentProps<"th">): React.ReactElement {
+export function TableHead({ className, align, ...props }: Omit<React.ComponentProps<"th">, "align"> & { /** `end` for numbers. */ align?: "end" }): React.ReactElement {
   return (
     <th
       data-slot="table-head"
-      className={cn("h-9 whitespace-nowrap px-2.5 text-left align-middle font-sans text-[13px] font-medium leading-none text-ink-muted", className)}
+      className={cn("typ-body-muted h-9 whitespace-nowrap px-2.5 text-left align-middle leading-none ", align && "text-right", className)}
       {...props}
     />
   );
 }
 
-export function TableCell({ className, wrap = false, ...props }: React.ComponentProps<"td"> & { /** Long text goes on in the next line. */ wrap?: boolean }): React.ReactElement {
-  return <td data-slot="table-cell" className={cn("p-2.5", wrap ? "min-w-24 align-top leading-5 [overflow-wrap:anywhere]" : "whitespace-nowrap align-middle leading-none", className)} {...props} />;
+export function TableCell({ className, wrap = false, align, ...props }: Omit<React.ComponentProps<"td">, "align"> & { /** `end` for numbers. */ align?: "end"; /** Long text goes on in the next line. */ wrap?: boolean }): React.ReactElement {
+  return <td data-slot="table-cell" className={cn("p-2.5", wrap ? "min-w-24 align-top leading-5 [overflow-wrap:anywhere]" : "whitespace-nowrap align-middle leading-none", align && "text-right tabular-nums", className)} {...props} />;
 }
 
 export function TableCaption({ className, ...props }: React.ComponentProps<"caption">): React.ReactElement {
-  return <caption data-slot="table-caption" className={cn("mt-4 text-[13px] text-ink-muted", className)} {...props} />;
+  return <caption data-slot="table-caption" className={cn("typ-body-muted mt-4 ", className)} {...props} />;
 }

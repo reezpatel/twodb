@@ -38,7 +38,7 @@ export function Floating({ at, side, gap = 6, className, children, ...props }: O
   }, [place]);
   return createPortal(
     // Not `visibility`: a field that is hidden like that cannot get the cursor when it appears.
-    <div {...props} ref={box} style={{ opacity: 0 }} className={cn("fixed z-50 max-w-[calc(100vw-1rem)] rounded-lg border border-outline bg-popover font-sans text-ink shadow-xl", className)}>
+    <div {...props} ref={box} style={{ opacity: 0 }} className={cn("typ-body fixed z-50 max-w-[calc(100vw-1rem)] rounded-lg border border-outline bg-popover shadow-xl", className)}>
       {children}
     </div>,
     document.body,
@@ -63,7 +63,7 @@ export function Options({ id, label, options, active, wide, onActive, onPick }: 
       {options.map((o, i) => (
         <React.Fragment key={o.id}>
           {o.group && o.group !== options[i - 1]?.group ? (
-            <div role="presentation" className="px-2 pt-2 pb-1 text-[11px] font-medium text-ink-muted">
+            <div role="presentation" className="typ-hint-strong px-2 pt-2 pb-1 ">
               {o.group}
             </div>
           ) : null}
@@ -76,14 +76,14 @@ export function Options({ id, label, options, active, wide, onActive, onPick }: 
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onPick(i)}
             onPointerMove={() => i !== active && onActive(i)}
-            className="flex min-h-8 cursor-default items-center gap-2 rounded-[6px] px-2 py-1 text-[13px] aria-selected:bg-ink/10 pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ink-muted"
+            className="typ-body flex min-h-8 cursor-default items-center gap-2 rounded-[6px] px-2 py-1 aria-selected:bg-ink/10 pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:typ-hint"
           >
-            {o.icon ? <span className="flex w-5 shrink-0 justify-center">{o.icon}</span> : null}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate">{o.label}</span>
-              {o.about ? <span className="block truncate text-xs text-ink-muted">{o.about}</span> : null}
+            {o.icon ? <span role="presentation" className="flex w-5 shrink-0 justify-center">{o.icon}</span> : null}
+            <span role="presentation" className="min-w-0 flex-1">
+              <span role="presentation" className="block truncate">{o.label}</span>
+              {o.about ? <span className="typ-caption block truncate ">{o.about}</span> : null}
             </span>
-            {o.keys ? <kbd className="shrink-0 font-mono text-[11px] text-ink-muted pointer-coarse:hidden">{o.keys}</kbd> : null}
+            {o.keys ? <kbd className="typ-code shrink-0 pointer-coarse:hidden">{o.keys}</kbd> : null}
           </div>
         </React.Fragment>
       ))}

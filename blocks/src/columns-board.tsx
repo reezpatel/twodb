@@ -134,7 +134,7 @@ export function ColumnsBoard({ label, columns, children, onMove, onNearEnd, name
         </Column>
       ))}
       {drag ? (
-        <div aria-hidden className="pointer-events-none fixed z-50 max-w-64 truncate rounded-sm border border-ion-deep bg-popover px-3 py-2 font-sans text-[13px] text-ink shadow-xl" style={{ left: drag.x + 8, top: drag.y + 8 }}>
+        <div aria-hidden className="typ-body pointer-events-none fixed z-50 max-w-64 truncate rounded-sm border border-ion-deep bg-popover px-3 py-2 shadow-xl" style={{ left: drag.x + 8, top: drag.y + 8 }}>
           {nameOf?.(drag.card) ?? drag.card}
         </div>
       ) : null}
@@ -162,14 +162,14 @@ const Column = React.memo(function Column({ of: c, children, onNearEnd, dragged,
   });
   return (
     <section aria-label={c.name} data-column={c.id} className={cn("flex w-[calc(100vw-3.5rem)] shrink-0 snap-center flex-col rounded-[10px] border bg-elevation-2 sm:w-72", line === undefined ? "border-outline" : "border-ion-deep")}>
-      <header className="flex min-h-11 shrink-0 items-center gap-2 px-3 py-1.5 font-sans">
+      <header className="typ-body flex min-h-11 shrink-0 items-center gap-2 px-3 py-1.5 ">
         <ColorDot color={c.color} />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-baseline gap-2">
-            <h2 className="truncate text-[13px] leading-5 font-medium text-ink">{c.name}</h2>
-            <span className="shrink-0 text-xs text-ink-muted">{c.count}</span>
+        <span role="presentation" className="min-w-0 flex-1">
+          <span role="presentation" className="flex items-baseline gap-2">
+            <h2 className="typ-body-bold truncate leading-5 ">{c.name}</h2>
+            <span className="typ-caption shrink-0 ">{c.count}</span>
           </span>
-          {c.total ? <span className="block truncate text-xs text-ink-muted">{c.total}</span> : null}
+          {c.total ? <span className="typ-caption block truncate ">{c.total}</span> : null}
         </span>
         {c.action}
       </header>
@@ -200,22 +200,22 @@ export interface BoardCardProps {
 /** A card of a `ColumnsBoard`. Opening it is one button over all of it. */
 export function BoardCard({ title, name, icon, tags, marks, end, menu, done, active, onOpen }: BoardCardProps) {
   return (
-    <div data-slot="board-card" className={cn("relative flex flex-col gap-1.5 rounded-[8px] border bg-elevation-4 p-2.5 font-sans hover:border-stone-hatch", active ? "border-ion-deep" : "border-outline")}>
+    <div data-slot="board-card" className={cn("typ-body relative flex flex-col gap-1.5 rounded-[8px] border bg-elevation-4 p-2.5 hover:border-stone-hatch", active ? "border-ion-deep" : "border-outline")}>
       <button type="button" aria-label={name ? `${name} ${title}` : title} aria-current={active || undefined} onClick={onOpen} className="absolute inset-0 rounded-[8px] outline-none focus-visible:outline-2 focus-visible:outline-ion-deep" />
-      <span className="pointer-events-none relative flex items-center gap-1.5 pr-6 text-xs text-ink-muted [&_svg]:size-3.5 [&_svg]:shrink-0">
+      <span className="typ-caption pointer-events-none relative flex items-center gap-1.5 pr-6 [&_svg]:size-3.5 [&_svg]:shrink-0">
         {icon}
         {name}
       </span>
       {menu ? (
-        <span data-still="" className="absolute top-1.5 right-1.5 z-10">
+        <span role="presentation" data-still="" className="absolute top-1.5 right-1.5 z-10">
           {menu}
         </span>
       ) : null}
-      <span className={cn("pointer-events-none relative line-clamp-3 text-[13px] leading-[18px] [overflow-wrap:anywhere]", done ? "text-ink-muted line-through" : "text-ink")}>{title}</span>
-      {tags ? <span className="pointer-events-none relative flex flex-wrap gap-1">{tags}</span> : null}
+      <span className={cn("typ-body pointer-events-none relative line-clamp-3 leading-[18px] [overflow-wrap:anywhere]", done ? "typ-hint line-through" : "typ-body")}>{title}</span>
+      {tags ? <span role="presentation" className="pointer-events-none relative flex flex-wrap gap-1">{tags}</span> : null}
       {marks || end ? (
-        <span className="pointer-events-none relative flex min-h-5 items-center gap-2 text-xs text-ink-muted">
-          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">{marks}</span>
+        <span className="typ-caption pointer-events-none relative flex min-h-5 items-center gap-2 ">
+          <span role="presentation" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">{marks}</span>
           {end}
         </span>
       ) : null}

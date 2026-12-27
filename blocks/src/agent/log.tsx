@@ -65,7 +65,7 @@ export function AgentLog({ label, children, onOlder, onEnd }: AgentLogProps) {
           type="button"
           aria-label="To the end"
           onClick={() => box.current?.scrollTo({ top: box.current.scrollHeight })}
-          className="absolute right-4 bottom-3 z-10 flex size-10 items-center justify-center rounded-full border border-outline bg-popover text-ink shadow-lg outline-none hover:bg-elevation-5 focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-4"
+          className="absolute right-4 bottom-3 z-10 flex size-10 items-center justify-center rounded-full border border-outline bg-popover typ-body shadow-lg outline-none hover:bg-elevation-5 focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-4"
         >
           <ArrowDown />
         </button>

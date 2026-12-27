@@ -89,7 +89,7 @@ export function TypedMenu({ view, ground, keys, links, more = [], onFiles }: { v
       const after = v.state.doc.textBetween(to, Math.min(to + 1, v.state.doc.resolve(to).end()));
       v.dispatch(closeHistory(v.state.tr.replaceWith(from, to, [schema.nodes["pageLink"]!.create({ page }), ...(/^[\s.,;:!?)]/.test(after) ? [] : [schema.text(" ")])]).scrollIntoView()));
     };
-    options = found.pages.map((p): Pick => ({ id: p.id, label: p.title || "Untitled", about: p.about, icon: p.icon ? <span aria-hidden className="text-base leading-none">{p.icon}</span> : <FileText />, run: (v, t) => put(v, t.from, t.to, p.id) }));
+    options = found.pages.map((p): Pick => ({ id: p.id, label: p.title || "Untitled", about: p.about, icon: p.icon ? <span aria-hidden className="typ-base  leading-none">{p.icon}</span> : <FileText />, run: (v, t) => put(v, t.from, t.to, p.id) }));
     if (links.make && wanted)
       options.push({
         id: "new", label: `New page “${wanted}”`, icon: <FilePlus />,

@@ -21,7 +21,7 @@ export interface MessageCardProps {
 /** One mail of a conversation. Closed, it is a single line. */
 export function MessageCard({ media, title, about, time, marks, snippet, open, onToggle, label, actions, children }: MessageCardProps) {
   return (
-    <article data-slot="message-card" aria-label={label} className="rounded-[10px] border border-outline bg-card font-sans">
+    <article data-slot="message-card" aria-label={label} className="typ-body rounded-[10px] border border-outline bg-card ">
       <div className="relative flex items-start gap-3 px-3 py-2.5 sm:px-4">
         {onToggle ? (
           <button
@@ -32,16 +32,16 @@ export function MessageCard({ media, title, about, time, marks, snippet, open, o
             className="absolute inset-0 rounded-[10px] outline-none hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:outline-ion-deep"
           />
         ) : null}
-        {media ? <span className="pointer-events-none relative flex">{media}</span> : null}
+        {media ? <span role="presentation" className="pointer-events-none relative flex">{media}</span> : null}
         <div className="pointer-events-none relative min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2 text-[13px] leading-5">
-            <span className="min-w-0 truncate font-medium text-ink">{title}</span>
-            <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-ink-muted [&_svg]:size-3.5">
+          <div className="typ-body flex min-w-0 items-center gap-2 leading-5">
+            <span className="typ-body-bold min-w-0 truncate ">{title}</span>
+            <span className="typ-caption ml-auto flex shrink-0 items-center gap-1.5 [&_svg]:size-3.5">
               {marks}
               {time}
             </span>
           </div>
-          <div className="truncate text-xs leading-4 text-ink-muted">{open ? about : snippet}</div>
+          <div className="typ-caption truncate leading-4 ">{open ? about : snippet}</div>
         </div>
         {open && actions ? <div className="relative flex shrink-0 items-center gap-0.5">{actions}</div> : null}
       </div>

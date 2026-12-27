@@ -3,7 +3,7 @@ import { ChevronRight, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../utils";
 import { Button } from "../button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../compound/dropdown-menu";
 import { IconButton } from "../icon-button";
 import { Input } from "../input";
 import type { SidebarItem, SidebarItemVariant } from "./types";
@@ -16,8 +16,8 @@ const sidebarRowVariants = cva("group/row relative flex min-w-0 items-start roun
       status: "min-h-9",
     },
     active: {
-      true: "bg-stone text-ink",
-      false: "text-ink-muted hover:bg-paper-grid hover:text-ink",
+      true: "bg-stone typ-body",
+      false: "typ-hint hover:bg-paper-grid hover:typ-body",
     },
     drop: {
       none: "",
@@ -162,28 +162,28 @@ function SidebarRow({
   const primaryContent = (
     <>
       {media ? (
-        <span className="flex shrink-0 self-center" data-slot="sidebar-row-media">
+        <span role="presentation" className="flex shrink-0 self-center" data-slot="sidebar-row-media">
           {media}
         </span>
       ) : null}
       {!media && icon ? (
         <span
-          className={cn("flex shrink-0 self-center text-ink-muted [&_svg]:size-4 [&_svg]:stroke-1", currentVariant === "detailed" && "mt-0.5 self-start")}
+          className={cn("flex shrink-0 self-center typ-hint [&_svg]:size-4 [&_svg]:stroke-1", currentVariant === "detailed" && "mt-0.5 self-start")}
           data-slot="sidebar-row-icon"
         >
           {icon}
         </span>
       ) : null}
-      <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className={cn("truncate text-[13px] leading-4", "font-light", active && "text-ink")}>{label}</span>
+      <span role="presentation" className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+        <span role="presentation" className="flex min-w-0 items-center gap-1.5">
+          <span className="typ-body truncate leading-4">{label}</span>
           {meta ? (
-            <span className="flex min-w-0 shrink flex-wrap items-center justify-end gap-1" data-slot="sidebar-row-meta">
+            <span role="presentation" className="flex min-w-0 shrink flex-wrap items-center justify-end gap-1" data-slot="sidebar-row-meta">
               {meta}
             </span>
           ) : null}
         </span>
-        {description ? <span className="truncate text-xs leading-4 text-ink-muted">{description}</span> : null}
+        {description ? <span className="typ-caption truncate leading-4 ">{description}</span> : null}
       </span>
     </>
   );
@@ -241,7 +241,7 @@ function SidebarRow({
       )}
     >
       <div className="flex min-w-0 flex-1 items-center" style={{ paddingLeft: `${depth * 14}px` }}>
-        {leading ? <span className="flex shrink-0 self-center">{leading}</span> : null}
+        {leading ? <span role="presentation" className="flex shrink-0 self-center">{leading}</span> : null}
         {hasChildren || onToggle ? disclosure(expanded, hasChildren, onToggle, accessibleLabel) : null}
         {href ? (
           <a {...primaryProps} href={href} aria-disabled={disabled || undefined} onClick={select}>
@@ -258,7 +258,7 @@ function SidebarRow({
             onClick={select}
             className={cn(
               primaryProps.className,
-              "h-auto min-w-0 flex-1 border-transparent bg-transparent font-normal hover:bg-transparent active:translate-y-0",
+              "typ-body h-auto min-w-0 flex-1 border-transparent bg-transparent hover:bg-transparent active:translate-y-0",
             )}
           >
             {primaryContent}
@@ -267,21 +267,21 @@ function SidebarRow({
       </div>
       <span className={cn(trailingVariants({ variant: currentVariant }), "pr-2")}>
         {shortcut ? (
-          <kbd className="hidden rounded border border-outline bg-paper px-1 py-0.5 font-mono text-[10px] text-ink-muted group-hover/row:inline-flex">
+          <kbd className="typ-code hidden rounded border border-outline bg-paper px-1 py-0.5 group-hover/row:inline-flex">
             {shortcut}
           </kbd>
         ) : null}
         {badge !== undefined && badge !== null ? (
           <span
             className={cn(
-              "min-w-4 text-center text-[11px] leading-4 text-ink-muted",
+              "typ-caption min-w-4 text-center leading-4 ",
               (actions || hasBuiltInMenu) && (visibleActions ? "hidden" : "group-hover/row:hidden group-focus-within/row:hidden"),
             )}
           >
             {badge}
           </span>
         ) : null}
-        {trailing ? <span className="flex shrink-0 items-center">{trailing}</span> : null}
+        {trailing ? <span role="presentation" className="flex shrink-0 items-center">{trailing}</span> : null}
         {actions ? (
           <span
             className={cn("items-center gap-0.5", visibleActions ? "flex" : "hidden group-hover/row:flex group-focus-within/row:flex")}

@@ -20,11 +20,11 @@ export interface EmptyStateProps extends Omit<React.ComponentProps<"div">, "titl
 function EmptyState({ icon, title, description, action, size, className, ...props }: EmptyStateProps) {
   return (
     <div data-slot="empty-state" className={cn(emptyStateVariants({ size }), className)} {...props}>
-      {icon ? <div className="text-ink-muted/60 [&_svg]:size-7">{icon}</div> : null}
-      <div role="heading" aria-level={2} className="font-sans text-sm font-medium text-ink-muted">
+      {icon ? <div className="typ-hint opacity-60 [&_svg]:size-7">{icon}</div> : null}
+      <div role="heading" aria-level={2} className="typ-hint-strong  ">
         {title}
       </div>
-      {description ? <p className="max-w-xs font-sans text-xs text-ink-muted">{description}</p> : null}
+      {description ? <p className="typ-caption max-w-xs ">{description}</p> : null}
       {action}
     </div>
   );

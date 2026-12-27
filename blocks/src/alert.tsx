@@ -4,14 +4,14 @@ import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
 import { cn } from "./utils";
 import { Button } from "./button";
 
-const alertVariants = cva("flex items-start gap-2.5 rounded-sm border border-transparent bg-elevation-2 px-3 py-2 font-sans text-[13px] font-light leading-5", {
+const alertVariants = cva("typ-body flex items-start gap-2.5 rounded-sm border border-transparent bg-elevation-2 px-3 py-2 leading-5", {
   variants: {
     tone: {
-      neutral: "border-l-[3px] border-l-stone-hatch text-ink",
-      info: "border-l-[3px] border-l-info text-info",
-      success: "border-l-[3px] border-l-success text-success",
-      warning: "border-l-[3px] border-l-warning text-warning",
-      danger: "border-l-[3px] border-l-destructive text-destructive",
+      neutral: "border-l-[3px] border-l-stone-hatch typ-body",
+      info: "border-l-[3px] border-l-info typ-info",
+      success: "border-l-[3px] border-l-success typ-success",
+      warning: "border-l-[3px] border-l-warning typ-warning",
+      danger: "border-l-[3px] border-l-destructive typ-danger",
     },
     /** Neutral hairline border around the alert (on by default; the left accent keeps the tone color). Set false to remove it. */
     bordered: { true: "", false: "" },
@@ -84,7 +84,7 @@ function Alert({ className, tone, layout, bordered = true, role, icon, action, t
         children
       ) : (
         <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          {title ? <div className="mb-0.5 font-medium text-ink">{title}</div> : null}
+          {title ? <div className="typ-body-bold mb-0.5 ">{title}</div> : null}
           {children}
         </div>
       )}

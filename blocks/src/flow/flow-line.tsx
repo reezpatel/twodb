@@ -23,15 +23,15 @@ export const LineOnCanvas = React.memo(function LineOnCanvas({ id, data, selecte
       <BaseEdge id={id} path={path} interactionWidth={18} className={cn(TONES[state], lost && "stroke-destructive [stroke-dasharray:3_4]", selected && "stroke-ion-deep stroke-[3]")} />
       {label || add ? (
         <EdgeLabelRenderer>
-          <span className="group/line pointer-events-auto absolute flex items-center gap-1" style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`, zIndex: z }}>
+          <span role="presentation" className="group/line pointer-events-auto absolute flex items-center gap-1" style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`, zIndex: z }}>
             {label ? (
               <span
                 data-line={id}
                 className={cn(
-                  "max-w-32 truncate rounded-full border bg-elevation-2 px-2 py-px font-sans text-[11px] leading-4 text-ink-muted",
-                  { idle: "border-ink/15", taken: "border-success text-success", running: "border-ion-deep text-ion-deep", skipped: "border-ink/15" }[state],
-                  lost && "border-destructive text-destructive",
-                  selected && "border-ion-deep text-ion-deep",
+                  "typ-caption max-w-32 truncate rounded-full border bg-elevation-2 px-2 py-px leading-4 ",
+                  { idle: "border-ink/15", taken: "border-success typ-success", running: "border-ion-deep typ-info", skipped: "border-ink/15" }[state],
+                  lost && "border-destructive typ-danger",
+                  selected && "border-ion-deep typ-info",
                 )}
                 title={label}
               >
@@ -46,7 +46,7 @@ export const LineOnCanvas = React.memo(function LineOnCanvas({ id, data, selecte
                 title="Add a step on this line"
                 onClick={(e) => (e.stopPropagation(), calls.addOn(id, e.currentTarget))}
                 className={cn(
-                  "nodrag nopan flex size-[18px] items-center justify-center rounded-[5px] border border-ink/25 bg-elevation-5 text-ink-muted opacity-0 transition-opacity outline-none group-hover/line:opacity-100 hover:border-ion-deep hover:text-ion-deep focus-visible:opacity-100 pointer-coarse:opacity-100",
+                  "nodrag nopan flex size-[18px] items-center justify-center rounded-[5px] border border-ink/25 bg-elevation-5 typ-hint opacity-0 transition-opacity outline-none group-hover/line:opacity-100 hover:border-ion-deep hover:typ-info focus-visible:opacity-100 pointer-coarse:opacity-100",
                   selected && "opacity-100",
                 )}
               >

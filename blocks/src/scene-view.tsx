@@ -253,7 +253,7 @@ export function SceneView({ label, scenes, colors, ground, ink, chosen, onChoose
                       title={m.label}
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={() => onMark?.(m)}
-                      className="absolute flex h-6 min-w-6 items-center justify-center rounded-full rounded-bl-none bg-ion-deep px-1.5 font-sans text-xs font-semibold text-paper shadow-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ion-deep"
+                      className="typ-hint-inverse absolute flex h-6 min-w-6 items-center justify-center rounded-full rounded-bl-none bg-ion-deep px-1.5 shadow-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ion-deep"
                       style={{ left: b.x + b.width, top: b.y, transform: `translate(-50%, -50%) scale(${scale})` }}
                     >
                       {m.count}
@@ -271,7 +271,7 @@ export function SceneView({ label, scenes, colors, ground, ink, chosen, onChoose
         <IconButton label="Smaller" onClick={() => zoomAt(0.8)}>
           <Minus />
         </IconButton>
-        <output aria-label="Size" className="w-11 text-center font-mono text-xs text-ink">
+        <output aria-label="Size" className="typ-code w-11 text-center ">
           {Math.round(view.zoom * 100)}%
         </output>
         <IconButton label="Larger" onClick={() => zoomAt(1.25)}>
@@ -341,10 +341,10 @@ function Title({ scene: s, zoom, scale, ink, on, onChoose, onSeen, onDrag, onMov
         e.preventDefault();
         e.stopPropagation();
       }}
-      className={cn("absolute origin-bottom-left rounded-[4px] px-1 py-0.5 text-left font-sans text-[13px] leading-5 font-semibold outline-none focus-visible:outline-2 focus-visible:outline-ion-deep", onMove && "cursor-move touch-none")}
+      className={cn("typ-body-bold absolute origin-bottom-left rounded-[4px] px-1 py-0.5 text-left leading-5 outline-none focus-visible:outline-2 focus-visible:outline-ion-deep", onMove && "cursor-move touch-none")}
       style={{ left: s.x, top: s.y, maxWidth: s.width / scale, color: ink, transform: `translateY(-100%) scale(${scale})` }}
     >
-      <span className="block truncate">{s.title}</span>
+      <span role="presentation" className="block truncate">{s.title}</span>
     </button>
   );
 }

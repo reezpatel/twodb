@@ -55,5 +55,5 @@ export function KeeperLinkMetadata({ resolvedTitle, description, siteName, final
   );
 }
 function Property({ name, value, mono }: { name: string; value: string; mono?: boolean }) {
-  return <div className="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-3"><dt><Text variant="caption">{name}</Text></dt><dd className="m-0"><Text variant={mono ? "mono" : "body"} wrap="anywhere">{value}</Text></dd></div>;
+  return <div className="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-3"><dt><Text variant="caption">{name}</Text></dt><dd className="typ-body m-0"><Text variant={mono ? "mono" : "body"} wrap="anywhere">{value}</Text></dd></div>;
 }

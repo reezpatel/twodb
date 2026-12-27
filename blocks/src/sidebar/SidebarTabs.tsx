@@ -30,16 +30,16 @@ function SidebarTabs({ tabs, value, onChange, iconOnly = false, label = "Sidebar
               title={accessibleLabel}
               onClick={() => onChange(tab.value)}
             >
-              <span className="relative inline-flex shrink-0 items-center [&_svg]:[stroke-width:1.2]">
+              <span role="presentation" className="relative inline-flex shrink-0 items-center [&_svg]:[stroke-width:1.2]">
                 {tab.icon}
                 {tab.badge !== undefined && iconOnly ? (
-                  <span className="absolute -right-2 -top-2 grid min-w-3.5 place-items-center rounded-full bg-primary px-0.5 text-[9px] leading-3.5 text-primary-foreground">
+                  <span className="typ-hint-inverse absolute -right-2 -top-2 grid min-w-3.5 place-items-center rounded-full bg-primary px-0.5 leading-3.5 ">
                     {tab.badge}
                   </span>
                 ) : null}
               </span>
               {!iconOnly ? tab.label : null}
-              {!iconOnly && tab.badge !== undefined ? <span className="text-[10px] text-ink-muted">{tab.badge}</span> : null}
+              {!iconOnly && tab.badge !== undefined ? <span className="typ-hint  ">{tab.badge}</span> : null}
             </Button>
           );
         })}

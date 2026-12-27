@@ -12,29 +12,30 @@ export type BadgeTone = (typeof BADGE_TONES)[number];
  * labels aren't interactive.
  */
 const badgeVariants = cva(
-  "inline-flex max-w-full items-center gap-1 border font-normal leading-none transition-colors disabled:pointer-events-none disabled:opacity-45",
+  "typ-body inline-flex max-w-full items-center gap-1 border leading-none transition-colors disabled:pointer-events-none disabled:opacity-45",
   {
     variants: {
       tone: {
-        neutral: "border-stone-hatch bg-paper text-ink-muted",
-        info: "border-info/25 bg-info/[0.07] text-info",
-        danger: "border-destructive/25 bg-destructive/[0.07] text-destructive",
-        success: "border-success/25 bg-success/[0.07] text-success",
-        warning: "border-warning/25 bg-warning/[0.07] text-warning",
-        solid: "border-ink bg-ink text-paper",
+        neutral: "border-stone-hatch bg-paper typ-body-muted",
+        info: "border-info/25 bg-info/[0.07] typ-info-body",
+        danger: "border-destructive/25 bg-destructive/[0.07] typ-danger-body",
+        success: "border-success/25 bg-success/[0.07] typ-success-body",
+        warning: "border-warning/25 bg-warning/[0.07] typ-warning-body",
+        solid: "border-ink bg-ink typ-body-bold-inverse",
       },
       size: {
-        sm: "h-6 px-2 text-xs",
-        md: "h-7 px-2.5 text-[13px]",
+        sm: "typ-hint h-5 gap-1 px-1.5 [&_svg]:size-3",
+        md: "typ-body h-6 px-2 [&_svg]:size-3",
+        lg: "typ-body h-7 px-2.5",
       },
       shape: { square: "rounded-[4px]", pill: "rounded-full" },
-      font: { sans: "font-sans", mono: "font-mono" },
+      font: { sans: "typ-body ", mono: "typ-code " },
       casing: { normal: "", upper: "uppercase tracking-wide" },
       /** `short` leaves room for what is beside it, such as a name in a toolbar. */
       width: { auto: "", short: "min-w-0 max-w-32" },
     },
     defaultVariants: {
-      tone: "neutral",
+      tone: "solid",
       size: "md",
       shape: "square",
       font: "sans",
@@ -57,7 +58,7 @@ function Badge({ className, tone = "neutral", size, shape, font, casing, width, 
           {icon}
         </span>
       ) : null}
-      <span className="min-w-0 truncate leading-normal">{children}</span>
+      <span role="presentation" className="min-w-0 truncate leading-normal">{children}</span>
     </span>
   );
 }

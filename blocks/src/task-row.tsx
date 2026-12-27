@@ -43,7 +43,7 @@ export function TaskRow({ title, name, icon, done, onDone, onSelect, selected, s
       data-slot="task-row"
       data-current={current || undefined}
       className={cn(
-        "relative flex h-full items-center gap-2.5 overflow-hidden border-b border-outline px-3 font-sans transition-colors hover:bg-ink/[0.04]",
+        "typ-body relative flex h-full items-center gap-2.5 overflow-hidden border-b border-outline px-3 transition-colors hover:bg-ink/[0.04]",
         selected && "bg-ion-deep/[0.06]",
         active && "bg-ion-deep/[0.06] shadow-[inset_0_0_0_1px_var(--ion-deep)] hover:bg-ion-deep/[0.06]",
         current && "shadow-[inset_3px_0_0_0_var(--ion-deep)]",
@@ -51,7 +51,7 @@ export function TaskRow({ title, name, icon, done, onDone, onSelect, selected, s
     >
       <button type="button" aria-label={whole} aria-current={active || undefined} onClick={onOpen} className="absolute inset-0 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]" />
       {onSelect ? (
-        <span className="relative z-10 flex">
+        <span role="presentation" className="relative z-10 flex">
           <Checkbox
             checked={!!selected}
             aria-label={`Select ${whole}`}
@@ -64,22 +64,22 @@ export function TaskRow({ title, name, icon, done, onDone, onSelect, selected, s
       ) : (
         <DoneButton name={whole} done={done} onDone={onDone} />
       )}
-      <span className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className={cn("min-w-0 flex-1 truncate text-[13px] leading-5", done ? "text-ink-muted line-through" : "text-ink")}>{title}</span>
-          <span className="flex shrink-0 items-center gap-1.5 text-xs text-ink-muted">{when}</span>
+      <span role="presentation" className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-0.5">
+        <span role="presentation" className="flex min-w-0 items-center gap-2">
+          <span className={cn("typ-body min-w-0 flex-1 truncate leading-5", done ? "typ-hint line-through" : "typ-body")}>{title}</span>
+          <span className="typ-caption flex shrink-0 items-center gap-1.5 ">{when}</span>
         </span>
         {/* What does not fit goes to a second line, which nobody sees, so nothing is cut in half. */}
-        <span className="flex h-5 min-w-0 flex-wrap content-start items-center gap-x-2 overflow-hidden text-xs text-ink-muted [&_svg]:size-3.5 [&_svg]:shrink-0">
+        <span className="typ-caption flex h-5 min-w-0 flex-wrap content-start items-center gap-x-2 overflow-hidden [&_svg]:size-3.5 [&_svg]:shrink-0">
           {icon}
-          {name ? <span className="h-5 shrink-0 leading-5">{name}</span> : null}
-          {state ? <span className="h-5 max-w-40 truncate leading-5">{state}</span> : null}
+          {name ? <span role="presentation" className="h-5 shrink-0 leading-5">{name}</span> : null}
+          {state ? <span role="presentation" className="h-5 max-w-40 truncate leading-5">{state}</span> : null}
           <span className="contents [&>*]:h-5">{marks}</span>
-          {tags ? <span className="flex min-w-0 gap-1 overflow-hidden">{tags}</span> : null}
+          {tags ? <span role="presentation" className="flex min-w-0 gap-1 overflow-hidden">{tags}</span> : null}
         </span>
       </span>
-      {end ? <span className="pointer-events-none relative flex shrink-0">{end}</span> : null}
-      {menu ? <span className="relative z-10 flex shrink-0">{menu}</span> : null}
+      {end ? <span role="presentation" className="pointer-events-none relative flex shrink-0">{end}</span> : null}
+      {menu ? <span role="presentation" className="relative z-10 flex shrink-0">{menu}</span> : null}
     </div>
   );
 }
@@ -95,7 +95,7 @@ export function DoneButton({ name, done, onDone, size = "md" }: { name: string; 
       disabled={!onDone}
       onClick={() => onDone?.(!done)}
       className={cn(
-        "relative z-10 flex shrink-0 items-center justify-center rounded-full border border-ink-muted text-transparent outline-none after:absolute after:-inset-2 hover:text-ink-muted focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none aria-checked:border-success aria-checked:bg-success aria-checked:text-success-foreground",
+        "relative z-10 flex shrink-0 items-center justify-center rounded-full border border-ink-muted text-transparent outline-none after:absolute after:-inset-2 hover:typ-body-muted focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none aria-checked:border-success aria-checked:bg-success aria-checked:typ-inverse",
         size === "sm" ? "size-4" : "size-5",
       )}
     >
@@ -107,9 +107,9 @@ export function DoneButton({ name, done, onDone, size = "md" }: { name: string; 
 /** The title of some rows in the same list. */
 export function TaskGroup({ title, count, tone = "normal" }: { title: string; count: string; tone?: "normal" | "danger" }) {
   return (
-    <div data-slot="task-group" className="flex h-full items-end gap-2 border-b border-outline px-3 pb-1.5 font-sans">
-      <h2 className={cn("truncate text-xs font-semibold", tone === "danger" ? "text-destructive" : "text-ink")}>{title}</h2>
-      <span className="shrink-0 text-xs text-ink-muted">{count}</span>
+    <div data-slot="task-group" className="typ-body flex h-full items-end gap-2 border-b border-outline px-3 pb-1.5 ">
+      <h2 className={cn("typ-caption-strong truncate ", tone === "danger" ? "typ-danger" : "typ-body")}>{title}</h2>
+      <span className="typ-caption shrink-0 ">{count}</span>
     </div>
   );
 }
@@ -117,7 +117,7 @@ export function TaskGroup({ title, count, tone = "normal" }: { title: string; co
 /** A small icon with a number or word, such as how many comments there are. */
 export function Mark({ icon, label, tone = "normal", children }: { icon: React.ReactNode; /** For those who cannot see the icon. */ label: string; tone?: "normal" | "danger" | "warning"; children?: React.ReactNode }) {
   return (
-    <span data-slot="mark" title={label} className={cn("inline-flex shrink-0 items-center gap-1 text-xs leading-4 [&_svg]:size-3.5", tone === "danger" ? "text-destructive" : tone === "warning" ? "text-warning" : "text-ink-muted")}>
+    <span data-slot="mark" title={label} className={cn("typ-code inline-flex shrink-0 items-center gap-1 leading-4 [&_svg]:size-3.5", tone === "danger" ? "typ-danger" : tone === "warning" ? "typ-warning" : "typ-hint")}>
       <span aria-hidden className="flex">
         {icon}
       </span>

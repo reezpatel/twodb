@@ -3,18 +3,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "./utils";
 
 const iconButtonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center rounded-md outline-none transition-colors focus-visible:outline-2 focus-visible:outline-ion-deep disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none",
+  "inline-flex shrink-0 items-center justify-center rounded-sm outline-none transition-colors focus-visible:outline-2 focus-visible:outline-ion-deep disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none",
   {
     variants: {
       variant: {
-        ghost: "text-ink-muted hover:bg-stone hover:text-ink",
-        danger: "text-ink-muted hover:bg-destructive/10 hover:text-destructive",
-        accent: "text-ion-deep hover:bg-stone",
-        solid: "bg-ink text-paper hover:bg-ink/90",
-        outline: "border border-outline bg-paper text-ink hover:bg-stone active:scale-90",
-        overlay: "rounded-[6px] bg-black/40 text-white backdrop-blur hover:bg-black/60 active:scale-90",
-        floating: "rounded-full bg-ink text-paper shadow-lg hover:bg-ink/90 active:scale-95",
-        scrim: "rounded-[6px] bg-paper/90 text-ink-muted hover:text-ink",
+        ghost: "typ-hint hover:bg-stone hover:typ-body",
+        danger: "typ-hint hover:bg-destructive/10 hover:typ-danger",
+        accent: "typ-info hover:bg-stone",
+        solid: "bg-ink typ-inverse hover:bg-ink/90",
+        outline: "border border-outline bg-paper typ-body hover:bg-stone active:scale-90",
+        overlay: "rounded-[6px] bg-black/40 typ-inverse backdrop-blur hover:bg-black/60 active:scale-90",
+        floating: "rounded-full bg-ink typ-inverse hover:bg-ink/90 active:scale-95",
+        scrim: "rounded-[6px] bg-paper/90 typ-hint hover:typ-body",
       },
       size: {
         sm: "size-6 [&_svg]:size-3.5",
@@ -24,7 +24,7 @@ const iconButtonVariants = cva(
         fab: "size-14 [&_svg]:size-6",
         xxl: "size-10 [&_svg]:size-5",
       },
-      active: { true: "bg-stone text-ink", false: "" },
+      active: { true: "bg-stone typ-body", false: "" },
       shape: { square: "", circle: "rounded-full" },
     },
     defaultVariants: { variant: "ghost", size: "md", active: false, shape: "square" },

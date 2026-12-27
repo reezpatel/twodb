@@ -19,7 +19,7 @@ export interface ToasterProps {
 }
 
 const toastIconVariants = cva("size-4 shrink-0", {
-  variants: { tone: { success: "text-success", error: "text-destructive", info: "text-info" } },
+  variants: { tone: { success: "typ-success", error: "typ-danger", info: "typ-info" } },
   defaultVariants: { tone: "info" },
 });
 
@@ -34,16 +34,16 @@ function Toaster({ toasts, onDismiss }: ToasterProps) {
             key={t.id}
             role={t.tone === "error" ? "alert" : "status"}
             data-tone={t.tone}
-            className="pointer-events-auto flex w-full max-w-md animate-in items-center gap-3 rounded-lg border border-outline bg-popover px-4 py-3 text-sm text-popover-foreground shadow-xl fade-in-0 slide-in-from-bottom-4"
+            className="typ-base pointer-events-auto flex w-full max-w-md animate-in items-center gap-3 rounded-lg border border-outline bg-popover px-4 py-3 shadow-xl fade-in-0 slide-in-from-bottom-4"
           >
             <Icon className={toastIconVariants({ tone: t.tone })} />
-            <span className="min-w-0 flex-1">{t.message}</span>
+            <span role="presentation" className="min-w-0 flex-1">{t.message}</span>
             {t.action ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="xs"
-                className="font-semibold text-warning hover:bg-warning/10 hover:text-warning"
+                className="typ-warning  hover:bg-warning/10 "
                 onClick={() => {
                   t.action!.run();
                   onDismiss(t.id);

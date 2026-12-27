@@ -54,7 +54,7 @@ function Ways({ id, edit, free, children }: { id: string; edit: boolean; free: s
               title={way === null ? "Add a step after this" : `Add a step for "${way}"`}
               onClick={(e) => (e.stopPropagation(), calls.addAt(id, way, e.currentTarget))}
               onDoubleClick={(e) => e.stopPropagation()}
-              className="nodrag nopan absolute top-1/2 left-[calc(100%+10px)] flex size-[18px] -translate-y-1/2 items-center justify-center rounded-[5px] border border-ink/25 bg-elevation-5 text-ink-muted outline-none hover:border-ion-deep hover:text-ion-deep focus-visible:outline-2 focus-visible:outline-ion-deep"
+              className="nodrag nopan absolute top-1/2 left-[calc(100%+10px)] flex size-[18px] -translate-y-1/2 items-center justify-center rounded-[5px] border border-ink/25 bg-elevation-5 typ-hint outline-none hover:border-ion-deep hover:typ-info focus-visible:outline-2 focus-visible:outline-ion-deep"
             >
               <Plus aria-hidden className="size-3" />
             </button>
@@ -113,7 +113,7 @@ export const NoteOnCanvas = React.memo(function NoteOnCanvas({ id, data, selecte
     if (data.writing) given.current = false;
   }, [data.writing]);
   return (
-    <div data-slot="flow-note" className={cn("size-full rounded-[8px] border border-glow bg-glow/25 font-sans text-[13px] leading-5 text-ink", selected && "ring-2 ring-ion-deep")}>
+    <div data-slot="flow-note" className={cn("typ-body size-full rounded-[8px] border border-glow bg-glow/25 leading-5 ", selected && "ring-2 ring-ion-deep")}>
       {data.edit ? (
         <NodeResizer
           isVisible={selected}
@@ -147,7 +147,7 @@ export const NoteOnCanvas = React.memo(function NoteOnCanvas({ id, data, selecte
           />
         </div>
       ) : (
-        <div className={cn("size-full overflow-y-auto p-2.5 whitespace-pre-wrap [overflow-wrap:anywhere]", selected && "nowheel")}>{text || <span className="text-ink-muted">Empty note</span>}</div>
+        <div className={cn("size-full overflow-y-auto p-2.5 whitespace-pre-wrap [overflow-wrap:anywhere]", selected && "nowheel")}>{text || <span className="typ-hint">Empty note</span>}</div>
       )}
     </div>
   );

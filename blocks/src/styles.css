@@ -9,6 +9,10 @@
 /* In a layer, so that classes win over it. */
 @import "@xyflow/react/dist/base.css" layer(components);
 @source ".";
+@source "../photons";
+@source "../atoms";
+@source "../elements";
+@source "../compound";
 
 /*
  * Isometric Lab theme — the full specification is in archived-v3/blocks/THEME.MD.
@@ -24,7 +28,7 @@
   --paper: var(--elevation-1);
   /* Elevation ramp: 1 = base canvas, 6 = highest raised surface */
   --elevation-1: #e4e4e7;
-  --elevation-2: #ebebee;
+  --elevation-2: #eeeeef;
   --elevation-3: #f2f2f4;
   --elevation-4: #f7f7f8;
   --elevation-5: #fbfbfb;
@@ -318,6 +322,43 @@
   --container-8xl: 90rem;
 }
 
+@layer components {
+  /* Semantic typography is the public API for text. Components may reference
+     these roles, but never custom text-size, font-weight, or text-color utilities. */
+  .typ-display { @apply font-sans text-4xl font-semibold tracking-tight text-ink sm:text-5xl; }
+  .typ-title { @apply font-sans text-2xl font-normal tracking-tight text-ink sm:text-3xl; }
+  h1, .typ-heading-1 { @apply font-sans text-3xl font-semibold tracking-tight text-ink; }
+  h2, .typ-heading-2 { @apply font-sans text-2xl font-semibold tracking-tight text-ink; }
+  h3, .typ-heading-3 { @apply font-sans text-xl font-medium text-ink; }
+  h4, .typ-heading-4 { @apply font-sans text-lg font-medium text-ink; }
+  h5, .typ-heading-5 { @apply font-sans text-base font-medium text-ink; }
+  h6, .typ-heading-6 { @apply font-sans text-sm font-medium text-ink; }
+  .typ-base { @apply font-sans text-[15px] font-light text-ink; }
+  .typ-base-strong { @apply font-sans text-[15px] font-normal text-ink; }
+  .typ-base-muted { @apply font-sans text-[15px] font-light text-ink-muted; }
+  .typ-body { @apply font-sans text-[13px] font-light text-ink; }
+  .typ-body-bold { @apply font-sans text-[13px] font-normal text-ink; }
+  .typ-body-bold-inverse { @apply font-sans text-[13px] font-normal text-paper; }
+  .typ-body-muted { @apply font-sans text-[13px] font-light text-ink-muted; }
+  .typ-hint { @apply font-sans text-xs font-light text-ink-muted; }
+  .typ-hint-inverse { @apply font-sans text-xs font-light text-paper; }
+  .typ-hint-strong { @apply font-sans text-sm font-medium text-ink-muted; }
+  .typ-label { @apply font-sans text-xs font-normal uppercase tracking-wide text-ink-muted; }
+  .typ-caption { @apply font-sans text-xs font-normal text-ink-muted; }
+  .typ-caption-strong { @apply font-sans text-xs font-medium text-ink-muted; }
+  .typ-code { @apply font-mono text-xs font-normal text-ink; }
+  .typ-code-strong { @apply font-mono text-xs font-semibold text-ink; }
+  .typ-inverse { @apply font-sans text-[15px] font-light text-paper; }
+  .typ-success { @apply text-sm font-normal text-success; }
+  .typ-danger { @apply text-sm font-normal text-destructive; }
+  .typ-warning { @apply text-sm font-normal text-warning; }
+  .typ-info { @apply text-sm font-normal text-info; }
+  .typ-success-body { @apply text-[13px] font-light text-success; }
+  .typ-danger-body { @apply text-[13px] font-light text-destructive; }
+  .typ-warning-body { @apply text-[13px] font-light text-warning; }
+  .typ-info-body { @apply text-[13px] font-light text-info; }
+}
+
 /* Legacy default border colour. Tailwind v4's preflight leaves borders at
    currentColor, which reads as bright ink in dark; the legacy app set
    `* { border-color: var(--border) }`. Dark only — light is untouched. */
@@ -340,6 +381,52 @@
    it, nobody sees where the keyboard is. It is outside of all layers, so it wins. */
 :focus-visible {
   --tw-outline-style: solid;
+}
+
+/* Slider: a quiet track with a raised, pill-shaped mover. */
+.slider-pill::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ink) 0 var(--slider-value), var(--elevation-3) var(--slider-value) 100%);
+}
+.slider-pill::-webkit-slider-thumb {
+  width: 18px;
+  height: 12px;
+  margin-top: -4px;
+  appearance: none;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 15%, transparent);
+}
+.slider-pill::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--elevation-3);
+}
+.slider-pill::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ink);
+}
+.slider-pill::-moz-range-thumb {
+  width: 18px;
+  height: 12px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 15%, transparent);
+}
+.slider-pill:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--ion-deep) 50%, transparent);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
+/* Indeterminate progress: a short segment moves across the segmented track. */
+@keyframes progress-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(400%); }
 }
 
 body {

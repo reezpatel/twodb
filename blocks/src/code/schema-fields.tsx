@@ -128,13 +128,13 @@ export function SchemaValue({ name, schema, required = false, parts, value, onCh
           <div className="min-w-0 flex-1">{shown}</div>
           {toggle}
         </div>
-        {error ? <p role="alert" className="leading-5 text-destructive [overflow-wrap:anywhere]">{error}</p> : hint ? <p className="leading-5 text-ink-muted">{hint}</p> : null}
+        {error ? <p role="alert" className="leading-5 typ-danger [overflow-wrap:anywhere]">{error}</p> : hint ? <p className="leading-5 typ-hint">{hint}</p> : null}
       </div>
     );
   }
   return (
     <Field role={boxed ? "group" : undefined} aria-label={boxed ? label : undefined} label={<FieldName name={label} required={required} />} htmlFor={boxed ? undefined : id} action={toggle} error={error} hint={boxed ? undefined : hint}>
-      {boxed && hint ? <p className="leading-5 text-ink-muted">{hint}</p> : null}
+      {boxed && hint ? <p className="leading-5 typ-hint">{hint}</p> : null}
       {shown}
     </Field>
   );
@@ -144,7 +144,7 @@ function ExpressionFieldRow({ bare, toggle, children }: { bare: boolean; toggle:
   return (
     <div className="flex min-w-0 flex-1 items-start gap-1">
       {children}
-      {toggle ? <span className="flex h-8 items-center">{toggle}</span> : null}
+      {toggle ? <span role="presentation" className="flex h-8 items-center">{toggle}</span> : null}
     </div>
   );
 }
@@ -227,7 +227,7 @@ function NumberControl({ id, label, value, onChange, clear, invalid, control }: 
           onChange(typeof n === "number" ? n : t);
         }}
       />
-      {typeof read === "string" && !invalid ? <p role="alert" className="leading-5 text-destructive">{read}</p> : null}
+      {typeof read === "string" && !invalid ? <p role="alert" className="leading-5 typ-danger">{read}</p> : null}
     </div>
   );
 }
@@ -235,7 +235,7 @@ function YesNo({ id, label, value, onChange, clear, invalid, schema }: ControlPr
   const { disabled } = React.useContext(FormContext);
   const usual = typeof schema.default === "boolean" ? schema.default : undefined;
   if (typeof value === "boolean" ? !clear || usual !== undefined : usual !== undefined) {
-    return <span className="flex h-8 items-center"><Switch id={id} aria-label={label} aria-invalid={invalid} disabled={disabled} checked={(value as boolean | undefined) ?? usual ?? false} onCheckedChange={onChange} /></span>;
+    return <span role="presentation" className="flex h-8 items-center"><Switch id={id} aria-label={label} aria-invalid={invalid} disabled={disabled} checked={(value as boolean | undefined) ?? usual ?? false} onCheckedChange={onChange} /></span>;
   }
   return <Pick {...{ id, label, value, onChange, clear, invalid, schema }} parts={[]} options={[{ value: true, name: "Yes" }, { value: false, name: "No" }]} />;
 }
@@ -281,7 +281,7 @@ function Optional({ value, onChange, clear, label, schema, children }: ControlPr
 function Leave({ label, onPress }: { label: string; onPress: () => void }) {
   const { disabled } = React.useContext(FormContext);
   return (
-    <button type="button" disabled={disabled} onClick={onPress} className="self-start rounded-sm text-xs leading-5 text-ink-muted underline underline-offset-2 outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep disabled:opacity-45">
+    <button type="button" disabled={disabled} onClick={onPress} className="typ-code self-start rounded-sm leading-5 underline underline-offset-2 outline-none focus-visible:outline-2 focus-visible:outline-ion-deep disabled:opacity-45">
       Leave out {label.toLowerCase()}
     </button>
   );
@@ -311,9 +311,9 @@ function List({ item, value, onChange, clear, parts, label, schema }: ControlPro
           ))}
         </ol>
       ) : null}
-      <span className="flex flex-wrap items-center gap-3">
+      <span role="presentation" className="flex flex-wrap items-center gap-3">
         {full ? null : <AddButton disabled={disabled} onPress={() => onChange([...all, startOfItem(item, root)])}>Add</AddButton>}
-        {Array.isArray(value) && !all.length && clear ? <span className="flex items-center gap-2 text-xs text-ink-muted">An empty list <Leave label={label} onPress={clear} /></span> : null}
+        {Array.isArray(value) && !all.length && clear ? <span className="typ-caption flex items-center gap-2 ">An empty list <Leave label={label} onPress={clear} /></span> : null}
       </span>
     </div>
   );
@@ -359,7 +359,7 @@ export function MapControl({ label, item, value, keys = Object.keys(value), part
                 }} />
                 <SchemaValue name={k || "Value"} schema={item} required bare parts={[...parts, k]} value={value[k]} onChange={(v) => onChange({ ...value, [k]: v === undefined ? null : v })} />
               </div>
-              <span className="flex h-8 items-center"><IconButton size="sm" variant="danger" disabled={disabled} label={`Remove ${k || "this"}`} onClick={() => onChange(setAt(value, [k], undefined) as Record<string, unknown>)}><X /></IconButton></span>
+              <span role="presentation" className="flex h-8 items-center"><IconButton size="sm" variant="danger" disabled={disabled} label={`Remove ${k || "this"}`} onClick={() => onChange(setAt(value, [k], undefined) as Record<string, unknown>)}><X /></IconButton></span>
             </li>
           ))}
         </ul>
@@ -375,7 +375,7 @@ function NameInput({ name, label, disabled, onRename }: { name: string; label: s
   return (
     <div className="grid min-w-0 content-start gap-1">
       <Input font="mono" aria-label={label} aria-invalid={twice} placeholder="Name" disabled={disabled} value={text} onChange={(e) => (setText(e.target.value), setTwice(!onRename(e.target.value)))} />
-      {twice ? <p role="alert" className="leading-5 text-destructive">There is one with this name.</p> : null}
+      {twice ? <p role="alert" className="leading-5 typ-danger">There is one with this name.</p> : null}
     </div>
   );
 }

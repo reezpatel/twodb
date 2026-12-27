@@ -86,9 +86,9 @@ function Sidebar({
           data-slot="business-sidebar-content"
           className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", contentClassName)}
         >
-          {loading ? <div className="px-2.5 py-1 text-xs text-ink-muted">{loadingContent ?? "Loading…"}</div> : null}
+          {loading ? <div className="typ-caption px-2.5 py-1 ">{loadingContent ?? "Loading…"}</div> : null}
           {error ? (
-            <div role="alert" className="px-2.5 py-1 text-xs text-destructive">
+            <div role="alert" className="typ-danger px-2.5 py-1 ">
               {error}
             </div>
           ) : null}
@@ -103,7 +103,7 @@ function Sidebar({
             />
           ))}
           {children}
-          {!loading && !error && !hasBody ? (empty ?? <div className="px-2.5 py-1 text-xs text-ink-muted">No items yet</div>) : null}
+          {!loading && !error && !hasBody ? (empty ?? <div className="typ-caption px-2.5 py-1 ">No items yet</div>) : null}
         </div>
         {footerItems.length || footer ? (
           <div data-slot="business-sidebar-footer" className="mt-auto flex shrink-0 flex-col gap-0.5 border-t border-outline/50 pt-3">

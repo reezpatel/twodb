@@ -6,11 +6,11 @@ export function Banner({ icon, children, onOpen, label, actions, tone = "neutral
   const inside = (
     <>
       {icon ? <span aria-hidden className="flex shrink-0 [&_svg]:size-4">{icon}</span> : null}
-      <span className="min-w-0 flex-1 truncate text-left">{children}</span>
+      <span role="presentation" className="min-w-0 flex-1 truncate text-left">{children}</span>
     </>
   );
   return (
-    <div data-slot="banner" role={tone === "warning" ? "status" : undefined} className={cn("flex min-h-9 shrink-0 items-center gap-1 border-b border-outline pr-2 font-sans text-[13px]", tone === "warning" ? "bg-warning text-warning-foreground" : "bg-elevation-3 text-ink")}>
+    <div data-slot="banner" role={tone === "warning" ? "status" : undefined} className={cn("typ-body flex min-h-9 shrink-0 items-center gap-1 border-b border-outline pr-2 ", tone === "warning" ? "bg-warning typ-inverse" : "bg-elevation-3 typ-body")}>
       {onOpen ? (
         <button type="button" aria-label={label} onClick={onOpen} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-4 outline-none hover:bg-ink/[0.05] focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]">
           {inside}

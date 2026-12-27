@@ -24,7 +24,7 @@ export interface MessageInputProps extends Pick<MentionAreaProps, "label" | "pla
 const noKeyboard = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse) and (hover: none)").matches;
 
 const Frame = ({ children }: { children: React.ReactNode }) => (
-  <div data-slot="message-input" className="shrink-0 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] font-sans sm:px-4">
+  <div data-slot="message-input" className="typ-body shrink-0 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4">
     <div className="rounded-[14px] border border-outline bg-elevation-4 focus-within:border-ion-deep">{children}</div>
   </div>
 );

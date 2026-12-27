@@ -1,0 +1,119 @@
+import { particles } from "@twodb/blocks/particles";
+
+export type CategoryId = "photons" | "atoms" | "elements" | "compound" | "particles";
+/** A particle has the id of its plugin. */
+export type ParticleId = "tworouter";
+export type ExampleId = ParticleId | "model-picker" | "brand-icon" | "sidebar-shell" | "ribbon-shell" | "gauge" | "tile" | "item-card" | "facts"
+  | "buttons" | "avatars" | "badges" | "colors" | "theme-preview" | "dialog" | "typography"
+  | "accordion" | "chips" | "breadcrumb" | "card" | "checkbox" | "switch" | "input" | "textarea" | "select"
+  | "fields" | "confirm-dialog" | "sidebar" | "table" | "feedback"
+  | "alert-dialog" | "multi-select" | "calendar" | "date-picker" | "date-range-picker" | "time-picker" | "date-time-picker"
+  | "pins-list" | "dashboard" | "figures" | "data-grid"
+  | "collapsible" | "drawer" | "kbd" | "progress" | "radio-group" | "tabs" | "separator" | "skeleton" | "slider" | "spinner" | "toggle-group" | "popover" | "menu" | "interactions" | "command-palette" | "ai-composer" | "sidenav" | "data-table";
+
+export interface CatalogItem {
+  id: ExampleId;
+  name: string;
+  description: string;
+  imports: string;
+  keywords: string;
+  code: string;
+}
+
+export interface CatalogCategory {
+  id: CategoryId;
+  title: string;
+  description: string;
+  items: CatalogItem[];
+}
+
+export const catalog: CatalogCategory[] = [
+  {
+    id: "photons",
+    title: "Photons",
+    description: "The foundational visual language: color tokens, themes, typefaces, semantic text roles, and typographic hierarchy.",
+    items: [
+      { id: "typography", name: "Typography", description: "Typefaces, text hierarchy, weights, and inline code.", imports: "Text, type TextRole", keywords: "text font heading body caption mono typography outfit jetbrains", code: `<h1 className="typ-heading-1">Page title</h1>\n<p className="typ-body">Body text</p>\n<p className="typ-hint">Supporting detail</p>\n<Text type="body-bold">Emphasized text</Text>` },
+      { id: "colors", name: "Colors", description: "Every Tailwind color variable, resolved value, and utility name.", imports: "ColorPicker, ColorDot, PALETTE", keywords: "color colors tokens tailwind variables palette css swatches", code: `// All component colors come from the Tailwind @theme block.\nimport "@twodb/blocks/styles.css";\n\n<div className="bg-paper text-ink border-outline">\n  <Button variant="primary">Themed action</Button>\n</div>` },
+      { id: "theme-preview", name: "Theme preview", description: "An interactive app shell, all Blocks and Layers palettes, and every active color in context.", imports: "AppShell, Sidebar, Dialog, Popover, Input, Text", keywords: "theme themes layers palette shell app preview dialog popover colors", code: `import { useState } from "react";\nimport { AppShell, Sidebar, Dialog } from "@twodb/blocks";\n\n// The docs theme switcher changes the custom properties used by every Block.\n<AppShell>\n  <Sidebar title="Workspace" items={items} />\n</AppShell>` },
+    ],
+  },
+  {
+    id: "atoms",
+    title: "Atoms",
+    description: "The basic UI vocabulary. Accessible, themeable controls with purposeful variants and no product knowledge.",
+    items: [
+      { id: "gauge", name: "Gauge", description: "How much of something is used, as a half circle.", imports: "Gauge", keywords: "gauge meter semicircle usage quota limit percent", code: '<Gauge label="Week" part={0.78} caption="used" tone="warning" />' },
+      { id: "tile", name: "Tile", description: "Stands for a thing such as a service, with an icon or its first letters.", imports: "Tile", keywords: "tile logo service provider icon", code: '<Tile name="Kilo Code" />' },
+      { id: "accordion", name: "Accordion", description: "Expandable sections for progressive disclosure.", imports: "Accordion", keywords: "accordion disclosure collapse expand", code: '<Accordion items={items} />' },
+      { id: "avatars", name: "Avatars", description: "Identity markers with sizes, shapes, tones, and presence.", imports: "Avatar", keywords: "identity avatar person presence", code: '<Avatar name="Ada Lovelace" status="online" />' },
+      { id: "badges", name: "Badges", description: "Small labels for status and metadata.", imports: "Badge", keywords: "badge label metadata", code: '<Badge tone="success">Active</Badge>' },
+      { id: "brand-icon", name: "Brand icon", description: "Logos of common providers of AI models.", imports: "BrandIcon", keywords: "brand logo icon ai provider claude openai gemini", code: '<BrandIcon brand="claude" colored />' },
+      { id: "breadcrumb", name: "Breadcrumb", description: "Links that show where the current page belongs.", imports: "Breadcrumb", keywords: "breadcrumb navigation path", code: '<Breadcrumb items={items} />' },
+      { id: "buttons", name: "Buttons", description: "Actions, icon actions, sizes, states, and segmented groups.", imports: "Button, IconButton, ButtonGroup", keywords: "action icon segmented loading", code: '<Button>Save changes</Button>' },
+      { id: "card", name: "Card", description: "A shared surface for grouping content and actions.", imports: "Card, CardHeader, CardTitle, CardContent", keywords: "card surface group", code: '<Card><CardContent>Content</CardContent></Card>' },
+      { id: "checkbox", name: "Checkbox", description: "Independent selections and binary options.", imports: "Checkbox", keywords: "checkbox selection checked", code: '<Checkbox aria-label="Remember me" />' },
+      { id: "chips", name: "Chips", description: "Compact selectable and removable tokens.", imports: "Chip", keywords: "chip token filter remove", code: '<Chip selected>Design</Chip>' },
+      { id: "dialog", name: "Dialog", description: "Accessible modal primitives for composed workflows.", imports: "Dialog, DialogContent, DialogTrigger", keywords: "dialog modal overlay", code: '<Dialog><DialogContent>Content</DialogContent></Dialog>' },
+      { id: "input", name: "Input", description: "Single-line text entry with icons, sizes, and states.", imports: "Input", keywords: "input text field", code: '<Input placeholder="you@example.com" />' },
+      { id: "collapsible", name: "Collapsible", description: "Show or hide one region of content.", imports: "Collapsible", keywords: "collapse disclosure", code: '<Collapsible><CollapsibleContent>Content</CollapsibleContent></Collapsible>' },
+      { id: "drawer", name: "Drawer", description: "An overlay drawer or an attached push panel for AppShell layouts.", imports: "Drawer", keywords: "drawer sheet side mobile attached push appshell docked", code: '<Drawer mode="push" open={open} onOpenChange={setOpen} title="Details">Content</Drawer>' },
+      { id: "kbd", name: "Kbd", description: "Keyboard keys for shortcuts and instructions.", imports: "Kbd", keywords: "kbd keyboard shortcut key", code: '<Kbd>⌘</Kbd>' },
+      { id: "progress", name: "Progress", description: "Determinate and indeterminate progress tracks.", imports: "Progress", keywords: "progress loading percentage", code: '<Progress label="Upload" value={64} />' },
+      { id: "radio-group", name: "Radio group", description: "Choose exactly one option from a related set.", imports: "RadioGroup", keywords: "radio group options choice", code: '<RadioGroup label="Schedule" options={options} />' },
+      { id: "tabs", name: "Tabs", description: "Switch between related views in the same context.", imports: "Tabs", keywords: "tabs underline pills outline", code: '<Tabs label="Views" items={items} />' },
+      { id: "separator", name: "Separator", description: "Horizontal and vertical content divisions.", imports: "Separator", keywords: "separator divider rule", code: '<Separator />' },
+      { id: "skeleton", name: "Skeleton", description: "Loading placeholders shaped like upcoming content.", imports: "Skeleton", keywords: "skeleton loading placeholder", code: '<Skeleton className="h-4 w-48" />' },
+      { id: "slider", name: "Slider", description: "Select a numeric value along a range.", imports: "Slider", keywords: "slider range numeric input", code: '<Slider label="Opacity" value={value} />' },
+      { id: "spinner", name: "Spinner", description: "A compact indicator for ongoing work.", imports: "Spinner", keywords: "spinner loading indicator", code: '<Spinner label="Loading" />' },
+      { id: "toggle-group", name: "Toggle group", description: "Single or multiple selections in a compact control.", imports: "ToggleGroup", keywords: "toggle group selection formatting", code: '<ToggleGroup label="Style" value={value} options={options} />' },
+      { id: "popover", name: "Popover", description: "Trigger-relative content with 12 placements and viewport collision handling.", imports: "Popover, PopoverContent, PopoverTrigger", keywords: "popover anchored floating placement align collision", code: '<Popover><PopoverTrigger asChild><Button>Open</Button></PopoverTrigger><PopoverContent placement="top-center">Content</PopoverContent></Popover>' },
+      { id: "select", name: "Select", description: "Choose one option from an accessible popover list.", imports: "Select", keywords: "select option dropdown", code: '<Select options={options} />' },
+      { id: "switch", name: "Switch", description: "An immediate on/off setting.", imports: "Switch", keywords: "switch toggle setting", code: '<Switch aria-label="Notifications" />' },
+      { id: "textarea", name: "Textarea", description: "Multi-line writing for notes and descriptions.", imports: "Textarea", keywords: "textarea writing notes", code: '<Textarea placeholder="Write a note…" />' },
+    ],
+  },
+  {
+    id: "elements",
+    title: "Elements",
+    description: "Composite interface patterns built from atoms. They solve a shared interaction without owning application state.",
+    items: [
+      { id: "item-card", name: "Item card", description: "One of many things in a grid, which opens. Buttons in it work by themselves.", imports: "ItemCard, ItemCardAction", keywords: "card item grid open tile list", code: '<Grid columns="cards">\n  <ItemCard title="kilo" href="/connections/kilo" media={<Tile name="Kilo Code" />} />\n</Grid>' },
+      { id: "facts", name: "Facts", description: "What is known about one thing, for a narrow column.", imports: "Facts, Fact", keywords: "facts details definition list metadata", code: '<Facts label="Details">\n  <Fact name="Address" font="mono">https://api.example.com</Fact>\n</Facts>' },
+      { id: "alert-dialog", name: "Alert dialog", description: "A blocking alert that requires an explicit response.", imports: "AlertDialog, AlertDialogContent, AlertDialogTrigger", keywords: "alert dialog confirm modal destructive", code: '<AlertDialog><AlertDialogContent>...</AlertDialogContent></AlertDialog>' },
+      { id: "multi-select", name: "Multi select", description: "Select multiple options with removable chips, search, and keyboard navigation.", imports: "MultiSelect, type MultiSelectProps", keywords: "multi select multiple tags chips combobox", code: '<MultiSelect label="Members" options={options} values={values} onToggle={onToggle} />' },
+      { id: "interactions", name: "Combobox & context menus", description: "Combobox, menu button, nested context menu, preview card, loaders, fieldset, and tooltip.", imports: "Combobox, MenuButton, ContextMenu, PreviewCard, ProgressLoader, Tooltip", keywords: "combobox context menu preview card fieldset tooltip progress", code: '<Combobox options={options} value={value} />' },
+      { id: "feedback", name: "Empty states & toast", description: "Empty states, feedback alerts, and transient toast messages.", imports: "EmptyState, Toaster", keywords: "empty toast feedback", code: '<EmptyState title="Nothing here" />' },
+      { id: "table", name: "Table & toolbar", description: "Semantic tables and grouped toolbar actions.", imports: "Table, Toolbar", keywords: "table toolbar rows", code: '<Table><TableBody>Rows</TableBody></Table>' },
+      { id: "fields", name: "Fields", description: "Label, control, hint, and validation as one form row.", imports: "Field", keywords: "form input validation", code: '<Field label="Email"><Input /></Field>' },
+    ],
+  },
+  {
+    id: "compound",
+    title: "Compound",
+    description: "Complex components for complete product scenes. Data and actions are supplied by the app, not fetched by Blocks.",
+    items: [
+      { id: "model-picker", name: "Model picker", description: "Chooses one of many models of several providers, and how much it thinks.", imports: "ModelPicker", keywords: "model picker ai provider thinking effort search select", code: '<ModelPicker groups={groups} value={model} onChange={setModel} />' },
+      { id: "ribbon-shell", name: "Ribbon shell", description: "A frame around several apps, with a thin ribbon of their icons.", imports: "RibbonShell, RibbonButton", keywords: "shell apps ribbon rail icons plugins launcher layout", code: '<RibbonShell label="Apps" items={apps}>App</RibbonShell>' },
+      { id: "sidebar-shell", name: "Sidebar shell", description: "An app with a menu, a header, and a button that shows and hides the menu.", imports: "SidebarShell", keywords: "shell app sidebar header toggle collapse menu layout", code: '<SidebarShell sidebar={sidebar} way={way}>Page</SidebarShell>' },
+      { id: "ai-composer", name: "AI composer", description: "A composer with suggestions, attachments, and send actions.", imports: "Composer", keywords: "ai composer agent message", code: '<Composer label="Message" value={value} onChange={setValue} onSend={send} />' },
+      { id: "command-palette", name: "Command palette", description: "A searchable command surface for keyboard-first workflows.", imports: "CommandPalette", keywords: "command palette keyboard search", code: '<CommandPalette open={open} onOpenChange={setOpen} items={commands} />' },
+      { id: "data-table", name: "Data table", description: "Virtualized, editable, keyboard-accessible data rows.", imports: "DataGrid", keywords: "data table grid editing", code: '<DataGrid columns={columns} lines={rows} />' },
+      { id: "menu", name: "Menu", description: "A composed action menu with labels, separators, and keyboard navigation.", imports: "DropdownMenu, DropdownMenuContent, DropdownMenuTrigger", keywords: "dropdown menu actions compound", code: '<DropdownMenu><DropdownMenuTrigger asChild><Button>Actions</Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem>Action</DropdownMenuItem></DropdownMenuContent></DropdownMenu>' },
+      { id: "sidenav", name: "Sidenav", description: "Product navigation with search and responsive sections.", imports: "Sidebar", keywords: "sidenav sidebar navigation", code: '<Sidebar title="Workspace" items={items} />' },
+    ],
+  },
+  {
+    id: "particles",
+    title: "Particles",
+    description: "Whole plugins as mock screens, one particle for each. They are for reviewing and refining how a plugin looks before the plugin itself is changed.",
+    items: particles.map((particle) => ({
+      id: particle.id as ParticleId,
+      name: particle.name,
+      description: `${particle.screens.length} screens and states with made-up data.`,
+      imports: "particles",
+      keywords: `particle plugin screens mock ${particle.screens.map((screen) => `${screen.group} ${screen.label}`).join(" ")}`,
+      code: "",
+    })),
+  },
+];

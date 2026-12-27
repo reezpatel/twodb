@@ -56,7 +56,7 @@ export function VoicePlayer({ load, loudness, millis, disabled }: VoicePlayerPro
     if (src) a.currentTime = next / 1000;
   };
   return (
-    <div data-slot="voice-player" data-state={state} className="flex w-64 max-w-full items-center gap-2 font-sans">
+    <div data-slot="voice-player" data-state={state} className="typ-body flex w-64 max-w-full items-center gap-2 ">
       <audio
         ref={audio}
         preload="none"
@@ -101,7 +101,7 @@ export function VoicePlayer({ load, loudness, millis, disabled }: VoicePlayerPro
             <span key={i} className={cn("min-w-0 flex-1 rounded-full", (i + 0.5) / bars.length <= at / millis ? "bg-ion-deep" : "bg-ink/35")} style={{ height: `${Math.max(12, b * 100)}%` }} />
           ))}
         </div>
-        <span className="text-[11px] leading-3 text-ink/75 tabular-nums">{state === "failed" ? "It cannot be played" : clock(state === "playing" || at ? at : millis)}</span>
+        <span className="typ-caption  leading-3 tabular-nums">{state === "failed" ? "It cannot be played" : clock(state === "playing" || at ? at : millis)}</span>
       </div>
       <button
         type="button"
@@ -112,7 +112,7 @@ export function VoicePlayer({ load, loudness, millis, disabled }: VoicePlayerPro
           setSpeed(next);
           if (audio.current) audio.current.playbackRate = next;
         }}
-        className="min-w-8 rounded-full bg-ink/10 px-1.5 py-0.5 text-[11px] text-ink outline-none hover:bg-ink/15 focus-visible:outline-2 focus-visible:outline-ion-deep"
+        className="typ-caption min-w-8 rounded-full bg-ink/10 px-1.5 py-0.5 outline-none hover:bg-ink/15 focus-visible:outline-2 focus-visible:outline-ion-deep"
       >
         {speed}×
       </button>
@@ -123,15 +123,15 @@ export function VoicePlayer({ load, loudness, millis, disabled }: VoicePlayerPro
 /** While something is recorded: how long, how loud, away with it, or send it. */
 export function VoiceRecording({ millis, loudness, busy, onCancel, onSend }: { millis: number; loudness: number[]; busy?: boolean; onCancel: () => void; onSend: () => void }) {
   return (
-    <div role="group" aria-label="Recording" data-slot="voice-recording" className="flex h-11 min-w-0 items-center gap-2 px-1 font-sans">
+    <div role="group" aria-label="Recording" data-slot="voice-recording" className="typ-body flex h-11 min-w-0 items-center gap-2 px-1 ">
       <IconButton label="Throw the recording away" size="lg" variant="danger" onClick={onCancel}>
         <Trash2 />
       </IconButton>
-      <Mic aria-hidden className="size-4 shrink-0 animate-pulse text-destructive motion-reduce:animate-none" />
-      <span role="timer" className="shrink-0 text-[13px] text-ink tabular-nums">{clock(millis)}</span>
+      <Mic aria-hidden className="size-4 shrink-0 animate-pulse typ-danger motion-reduce:animate-none" />
+      <span role="timer" className="typ-body shrink-0 tabular-nums">{clock(millis)}</span>
       <div aria-hidden className="flex h-7 min-w-0 flex-1 items-center justify-end gap-0.5 overflow-hidden">
         {loudness.slice(-80).map((l, i) => (
-          <span key={i} className="w-0.5 shrink-0 rounded-full bg-ink/60" style={{ height: `${Math.max(8, l * 100)}%` }} />
+          <span role="presentation" key={i} className="w-0.5 shrink-0 rounded-full bg-ink/60" style={{ height: `${Math.max(8, l * 100)}%` }} />
         ))}
       </div>
       <IconButton label="Send the recording" size="lg" variant="solid" shape="circle" disabled={busy} onClick={onSend}>

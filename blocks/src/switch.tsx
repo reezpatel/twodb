@@ -4,23 +4,20 @@ import { Switch as SwitchPrimitive } from "radix-ui";
 import { cn } from "./utils";
 
 const switchVariants = cva(
-  "peer inline-flex shrink-0 items-center rounded-full border border-outline bg-paper transition-colors outline-none data-[state=checked]:border-ink data-[state=checked]:bg-ink focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
+  "peer inline-flex shrink-0 items-center rounded-full bg-elevation-3 p-[2px] outline-none transition-colors data-[state=checked]:bg-ion-deep/80 focus-visible:outline-1 focus-visible:outline-[color-mix(in_srgb,var(--ion-deep)_50%,transparent)] focus-visible:outline-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
   {
     variants: {
-      size: {
-        sm: "h-5 w-8",
-        md: "h-6 w-10",
-      },
+      size: { sm: "h-4 w-7", md: "h-5 w-9" },
     },
     defaultVariants: { size: "md" },
   },
 );
 
-const switchThumbVariants = cva("pointer-events-none block rounded-full bg-ink transition-transform data-[state=checked]:bg-paper", {
+const switchThumbVariants = cva("pointer-events-none block h-full aspect-square rounded-full bg-elevation-6 shadow-sm transition-transform duration-150 ease-out motion-reduce:transition-none", {
   variants: {
     size: {
-      sm: "size-3 translate-x-0.5 data-[state=checked]:translate-x-[14px]",
-      md: "size-4 translate-x-0.5 data-[state=checked]:translate-x-[18px]",
+      sm: "translate-x-0 data-[state=checked]:translate-x-3",
+      md: "translate-x-0 data-[state=checked]:translate-x-4",
     },
   },
   defaultVariants: { size: "md" },

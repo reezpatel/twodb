@@ -114,7 +114,7 @@ export function EditCalendar({ of: m, onClose }: { of: Mine; onClose: () => void
       </Field>
       {canShare ? (
         <Stack gap="md">
-          <Text weight="medium">Who has it</Text>
+          <Text type="body-bold">Who has it</Text>
           <Toggle label="Everybody in the workspace" hint="Also those who join later. They can change its events." on={everybody} onChange={setEverybody} />
           {everybody ? null : (
             <Loaded of={members}>

@@ -26,7 +26,7 @@ export function FindDialog({ title, placeholder = "Search", text, onText, option
       <DialogContent size="find" aria-describedby={undefined} showClose={false}>
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <div className="flex shrink-0 items-center gap-2 border-b border-outline px-3">
-          <Search aria-hidden className="size-4 shrink-0 text-ink-muted" />
+          <Search aria-hidden className="size-4 shrink-0 typ-hint" />
           <input
             autoFocus
             role="combobox"
@@ -46,11 +46,11 @@ export function FindDialog({ title, placeholder = "Search", text, onText, option
               else return;
               e.preventDefault();
             }}
-            className="h-12 min-w-0 flex-1 bg-transparent font-sans text-[15px] text-ink outline-none placeholder:text-ink-muted"
+            className="typ-base-muted h-12 min-w-0 flex-1 bg-transparent outline-none "
           />
         </div>
         <span role="status" className="sr-only">{options.length ? `${options.length} found` : ""}</span>
-        {options.length ? <Options id={id} label={title} wide options={options} active={at} onActive={setActive} onPick={(i) => onPick(options[i]!.id, false)} /> : <div className="p-4 font-sans text-[13px] text-ink-muted">{empty}</div>}
+        {options.length ? <Options id={id} label={title} wide options={options} active={at} onActive={setActive} onPick={(i) => onPick(options[i]!.id, false)} /> : <div className="typ-body-muted p-4 ">{empty}</div>}
       </DialogContent>
     </Dialog>
   );

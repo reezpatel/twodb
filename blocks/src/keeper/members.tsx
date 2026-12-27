@@ -40,7 +40,7 @@ export function KeeperMemberPicker({ members, available, onAdd, onRemove, onTran
           {members.map((member) => (
             <li key={member.id} className="flex min-h-16 flex-wrap items-center gap-3 px-3 py-2">
               <Avatar name={member.name} size="sm" />
-              <div className="min-w-0 flex-1 basis-40"><Text as="div" weight="medium" truncate>{member.name}</Text>{member.email ? <Text variant="hint" truncate>{member.email}</Text> : null}</div>
+              <div className="min-w-0 flex-1 basis-40"><Text as="div" type="body-bold" truncate>{member.name}</Text>{member.email ? <Text variant="hint" truncate>{member.email}</Text> : null}</div>
               {member.owner ? <Badge size="sm" tone="solid" icon={<Crown />}>Owner</Badge> : null}
               {member.current ? <Badge size="sm">You</Badge> : null}
               {!member.owner && onTransfer ? <Button variant="outline" size="sm" loading={busyId === member.id} disabled={disabled} onClick={() => onTransfer(member.id)}><ShieldCheck /> Make owner</Button> : null}

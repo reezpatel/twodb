@@ -41,10 +41,10 @@ export interface ChatBubbleProps {
 
 export function ChatBubble({ side, children, meta, tone = "normal", actions }: ChatBubbleProps) {
   return (
-    <div data-slot="chat-bubble" data-side={side} data-tone={tone} className={cn("flex max-w-[85%] flex-col gap-1 font-sans sm:max-w-[70%]", side === "mine" ? "items-end self-end" : "items-start self-start")}>
+    <div data-slot="chat-bubble" data-side={side} data-tone={tone} className={cn("typ-body flex max-w-[85%] flex-col gap-1 sm:max-w-[70%]", side === "mine" ? "items-end self-end" : "items-start self-start")}>
       <div
         className={cn(
-          "rounded-[14px] border px-3 py-2 text-sm leading-5 break-words whitespace-pre-wrap text-ink [overflow-wrap:anywhere]",
+          "typ-body rounded-[14px] border px-3 py-2 leading-5 break-words whitespace-pre-wrap [overflow-wrap:anywhere]",
           side === "mine" ? "border-transparent bg-bubble" : "border-outline bg-card",
           tone === "waiting" && "border-dashed border-ink-muted/50 bg-transparent",
           tone === "failed" && "border-destructive/50 bg-destructive/5",
@@ -53,7 +53,7 @@ export function ChatBubble({ side, children, meta, tone = "normal", actions }: C
         {children}
       </div>
       {meta || actions ? (
-        <div className={cn("flex flex-wrap items-center gap-2 text-xs", tone === "failed" ? "text-destructive" : "text-ink-muted", side === "mine" && "justify-end")}>
+        <div className={cn("typ-code flex flex-wrap items-center gap-2 ", tone === "failed" ? "typ-danger" : "typ-hint", side === "mine" && "justify-end")}>
           {meta}
           {actions}
         </div>
@@ -69,7 +69,7 @@ export function ChatPicture({ src, failed, onOpen }: { src?: string; failed?: bo
       {src ? (
         <img src={src} alt="Picture" className="block max-h-80 min-h-8 max-w-full min-w-8 object-contain" />
       ) : (
-        <span className="flex h-32 w-48 max-w-full items-center justify-center bg-ink/[0.06] text-xs text-ink-muted">{failed ? "It cannot be shown" : "Loading…"}</span>
+        <span className="typ-caption flex h-32 w-48 max-w-full items-center justify-center bg-ink/[0.06] ">{failed ? "It cannot be shown" : "Loading…"}</span>
       )}
     </button>
   );
@@ -79,11 +79,11 @@ export function ChatPicture({ src, failed, onOpen }: { src?: string; failed?: bo
 export function ChatDivider({ children, tone = "normal" }: { children: React.ReactNode; tone?: "normal" | "new" }) {
   if (tone === "new")
     return (
-      <div className="my-2 flex items-center gap-3 px-5 font-sans text-xs font-medium text-ion-deep">
+      <div className="typ-info my-2 flex items-center gap-3 px-5 ">
         <span aria-hidden className="h-px flex-1 bg-ion-deep/40" />
         {children}
         <span aria-hidden className="h-px flex-1 bg-ion-deep/40" />
       </div>
     );
-  return <div className="self-center rounded-full bg-ink/[0.06] px-3 py-0.5 font-sans text-xs text-ink-muted">{children}</div>;
+  return <div className="typ-caption self-center rounded-full bg-ink/[0.06] px-3 py-0.5 ">{children}</div>;
 }

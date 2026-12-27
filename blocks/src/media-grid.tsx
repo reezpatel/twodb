@@ -32,22 +32,22 @@ function Tile({ name, kind, src, blurred, millis, progress, failed, waiting, onO
       <button type="button" disabled={!onOpen} aria-label={`${kind === "video" ? "Play" : "Open"} ${name}`} onClick={onOpen} className="absolute inset-0 flex size-full items-center justify-center outline-none focus-visible:shadow-[inset_0_0_0_3px_var(--ion-deep)]">
         {src ? <img src={src} alt="" className="size-full animate-in object-cover fade-in-0" /> : null}
         {kind === "video" && !busy && !failed ? (
-          <span className="absolute flex size-12 items-center justify-center rounded-full bg-black/60 text-white [&_svg]:size-6">
+          <span role="presentation" className="absolute flex size-12 items-center justify-center rounded-full bg-black/60 typ-inverse [&_svg]:size-6">
             <Play aria-hidden />
           </span>
         ) : null}
         {!src && (failed || waiting) ? (
-          <span className="absolute flex max-w-full flex-col items-center gap-1 rounded-md bg-black/70 px-2 py-1 text-xs text-white [&_svg]:size-4">
+          <span className="typ-hint-inverse absolute flex max-w-full flex-col items-center gap-1 rounded-md bg-black/70 px-2 py-1 [&_svg]:size-4">
             {failed ? <ImageOff aria-hidden /> : <Loader2 aria-hidden className="animate-spin" />}
             {failed ? "Not available" : "Not here yet"}
           </span>
         ) : null}
       </button>
-      {millis ? <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-sm bg-black/70 px-1.5 text-[11px] leading-4 text-white">{clock(millis)}</span> : null}
+      {millis ? <span className="typ-hint-inverse pointer-events-none absolute bottom-1.5 left-1.5 rounded-sm bg-black/70 px-1.5 leading-4 ">{clock(millis)}</span> : null}
       {busy || (failed && onRetry) ? (
-        <span className="absolute right-1.5 bottom-1.5 flex items-center gap-1 rounded-full bg-black/70 py-0.5 pr-0.5 pl-2 text-xs text-white">
+        <span className="typ-hint-inverse absolute right-1.5 bottom-1.5 flex items-center gap-1 rounded-full bg-black/70 py-0.5 pr-0.5 pl-2 ">
           {busy ? (
-            <span role="progressbar" aria-label={`Sending ${name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} className="tabular-nums">
+            <span role="progressbar" aria-label={`Sending ${name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} className="typ-body tabular-nums">
               {Math.round(progress * 100)}%
             </span>
           ) : (
@@ -87,7 +87,7 @@ export function MediaGrid({ items, onMore }: { items: (MediaTileProps & { id: st
             <Tile {...t} />
           </div>
           {i === 3 && items.length > 4 ? (
-            <button type="button" aria-label={`Show all ${items.length}`} onClick={onMore} className="absolute inset-0 flex items-center justify-center bg-black/60 text-xl font-medium text-white outline-none focus-visible:shadow-[inset_0_0_0_3px_white]">
+            <button type="button" aria-label={`Show all ${items.length}`} onClick={onMore} className="typ-inverse absolute inset-0 flex items-center justify-center bg-black/60 outline-none focus-visible:shadow-[inset_0_0_0_3px_white]">
               +{items.length - 4}
             </button>
           ) : null}

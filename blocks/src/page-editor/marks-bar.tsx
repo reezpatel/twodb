@@ -2,7 +2,7 @@ import * as React from "react";
 import type { EditorView } from "@tiptap/pm/view";
 import { Bold, ChevronDown, Code, Italic, Link as LinkIcon, Strikethrough, Underline } from "lucide-react";
 import { Button } from "../button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../compound/dropdown-menu";
 import { IconButton } from "../icon-button";
 import { Input } from "../input";
 import { useTouch } from "../use-touch";
@@ -104,7 +104,7 @@ function LinkForm({ view, ground, at }: { view: EditorView; ground: Ground; at: 
             {address.trim() || !range.current.href ? "Set" : "Remove"}
           </Button>
         </form>
-        {wrong ? <p role="alert" className="pt-1.5 text-xs text-destructive">This is no address of the web or a mail.</p> : null}
+        {wrong ? <p role="alert" className="typ-danger pt-1.5 ">This is no address of the web or a mail.</p> : null}
       </div>
     </Floating>
   );

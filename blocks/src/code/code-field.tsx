@@ -97,7 +97,7 @@ export function CodeField({ label, labelHidden, language, value, onChange, onSav
           spellCheck={false}
           value={value}
           onChange={(e) => onChange?.(e.target.value)}
-          className="block size-full min-h-9 resize-none bg-transparent py-2 pr-3 pl-10 font-mono text-xs leading-5 tracking-normal text-ink outline-none [field-sizing:content]"
+          className="typ-code block size-full min-h-9 resize-none bg-transparent py-2 pr-3 pl-10 leading-5 tracking-normal outline-none [field-sizing:content]"
         />
       )}
     </div>
@@ -112,7 +112,7 @@ export function CodeField({ label, labelHidden, language, value, onChange, onSav
       <div className={cn("grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-1", height === "fill" && "flex min-h-0 flex-col")}>
         {control}
         {help}
-        {error ? <p role="alert" className="font-sans text-[13px] leading-5 text-destructive [overflow-wrap:anywhere]">{error}</p> : hint ? <div className="font-sans text-[13px] leading-5 text-ink-muted">{hint}</div> : null}
+        {error ? <p role="alert" className="typ-danger  leading-5 [overflow-wrap:anywhere]">{error}</p> : hint ? <div className="typ-body-muted  leading-5 ">{hint}</div> : null}
       </div>
     );
   }

@@ -13,7 +13,7 @@ export function PaneHead({ title, level = 2, media, about, onBack, onClose, onTi
   const text = (
     <Stack grow>
       <Text as={level === 1 ? "h1" : "h2"} variant="heading" truncate>{title}</Text>
-      {about ? <Text as="div" variant="caption" weight="normal" truncate>{about}</Text> : null}
+      {about ? <Text as="div" type="caption" truncate>{about}</Text> : null}
     </Stack>
   );
   return (

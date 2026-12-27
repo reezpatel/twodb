@@ -35,7 +35,7 @@ export function ChatRow({ href, title, avatar, badge, time, preview, state, unre
   const isNew = unread > 0 || marked;
   const also = [unread ? `${unread} new` : marked ? "Marked as unread" : "", mentioned && "mentions you", muted && "muted", pinned && "pinned"].filter(Boolean).join(", ");
   return (
-    <div data-slot="chat-row" data-unread={isNew || undefined} className={cn("group/chat relative flex items-center gap-3 rounded-md px-2.5 py-2 font-sans hover:bg-ink/[0.05]", active && "bg-ink/10 hover:bg-ink/10")} {...press} onContextMenu={(e) => onMenu && (e.preventDefault(), onMenu())}>
+    <div data-slot="chat-row" data-unread={isNew || undefined} className={cn("typ-body group/chat relative flex items-center gap-3 rounded-md px-2.5 py-2 hover:bg-ink/[0.05]", active && "bg-ink/10 hover:bg-ink/10")} {...press} onContextMenu={(e) => onMenu && (e.preventDefault(), onMenu())}>
       <a
         href={href}
         aria-label={also ? `${title}, ${also}` : title}
@@ -47,33 +47,33 @@ export function ChatRow({ href, title, avatar, badge, time, preview, state, unre
         }}
         className="absolute inset-0 rounded-md outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]"
       />
-      <span className="pointer-events-none relative flex">{avatar}</span>
-      <span className="pointer-events-none relative flex min-w-0 flex-1 flex-col">
-        <span className="flex items-center gap-1.5">
-          <span className={cn("min-w-0 truncate text-sm leading-5 text-ink", isNew ? "font-semibold" : "font-medium")}>{title}</span>
+      <span role="presentation" className="pointer-events-none relative flex">{avatar}</span>
+      <span role="presentation" className="pointer-events-none relative flex min-w-0 flex-1 flex-col">
+        <span role="presentation" className="flex items-center gap-1.5">
+          <span className={cn("typ-body min-w-0 truncate leading-5 ", isNew ? "typ-body-bold " : "typ-body-bold ")}>{title}</span>
           {badge}
-          <span className="flex-1" />
-          {time ? <span className={cn("shrink-0 text-xs", isNew ? "font-medium text-ink" : "text-ink-muted")}>{time}</span> : null}
+          <span role="presentation" className="flex-1" />
+          {time ? <span className={cn("typ-code shrink-0 ", isNew ? "typ-body-bold  " : "typ-hint")}>{time}</span> : null}
         </span>
-        <span className="flex min-h-5 items-center gap-1 text-[13px] leading-5 text-ink-muted">
+        <span className="typ-body-muted flex min-h-5 items-center gap-1 leading-5 ">
           {state}
-          <span className={cn("min-w-0 flex-1 truncate", isNew && !muted && "text-ink")}>{preview}</span>
+          <span className={cn("min-w-0 flex-1 truncate", isNew && !muted && "typ-body")}>{preview}</span>
           <span aria-hidden className={cn("flex shrink-0 items-center gap-1 [&_svg]:size-3.5", menu && "group-hover/chat:pr-7 group-has-[[data-state=open]]/chat:pr-7 pointer-coarse:pr-0")}>
             {archived ? <Archive /> : null}
             {muted ? <BellOff /> : null}
             {pinned ? <Pin /> : null}
-            {mentioned ? <span className="flex size-5 items-center justify-center rounded-full bg-info text-info-foreground"><AtSign /></span> : null}
-            {isNew ? <span className={cn("flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-medium", muted ? "bg-ink-muted text-paper" : "bg-info text-info-foreground")}>{unread ? (unread > 999 ? "999+" : unread) : ""}</span> : null}
+            {mentioned ? <span className="flex size-5 items-center justify-center rounded-full bg-info typ-inverse"><AtSign /></span> : null}
+            {isNew ? <span className={cn("typ-hint-strong flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 ", muted ? "bg-ink-muted typ-inverse" : "bg-info typ-inverse")}>{unread ? (unread > 999 ? "999+" : unread) : ""}</span> : null}
           </span>
         </span>
       </span>
-      {menu ? <span className="absolute right-1.5 bottom-1.5 z-10 opacity-0 group-hover/chat:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 pointer-coarse:invisible">{menu}</span> : null}
+      {menu ? <span role="presentation" className="absolute right-1.5 bottom-1.5 z-10 opacity-0 group-hover/chat:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 pointer-coarse:invisible">{menu}</span> : null}
     </div>
   );
 }
 
-const chipVariants = cva("inline-flex h-7 shrink-0 items-center rounded-full border px-3 font-sans text-[13px] outline-none focus-visible:outline-2 focus-visible:outline-ion-deep", {
-  variants: { on: { true: "border-ink bg-ink text-paper", false: "border-outline bg-transparent text-ink hover:bg-ink/[0.05]" } },
+const chipVariants = cva("typ-body inline-flex h-7 shrink-0 items-center rounded-full border px-3 outline-none focus-visible:outline-2 focus-visible:outline-ion-deep", {
+  variants: { on: { true: "border-ink bg-ink typ-inverse", false: "border-outline bg-transparent typ-body hover:bg-ink/[0.05]" } },
 });
 /** A few choices in one line; one of them is on. */
 export function ChoiceChips<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {

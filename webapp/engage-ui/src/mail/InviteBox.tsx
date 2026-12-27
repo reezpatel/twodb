@@ -35,7 +35,7 @@ export function InviteBox({ of: i }: { of: Invite }) {
         <Stack direction="row" gap="md" align="center" wrap>
           <CalendarDays aria-hidden />
           <Stack grow>
-            <Text weight="medium">
+            <Text type="body-bold">
               {i.title || "Without a title"} {i.cancelled ? <Badge tone="danger" size="sm">Cancelled</Badge> : null}
             </Text>
             <Text variant="caption">

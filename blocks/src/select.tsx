@@ -22,14 +22,14 @@ export interface SelectGroup {
 export type SelectItems = Array<SelectOption | SelectGroup>;
 
 const selectTriggerVariants = cva(
-  "inline-flex min-w-0 items-center justify-between gap-2 [&>span]:min-w-0 rounded-sm border border-outline bg-paper font-sans text-ink outline-none transition-colors hover:bg-elevation-2 focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45 aria-invalid:border-destructive data-[state=open]:border-ion-deep [&_svg]:shrink-0",
+  "typ-body inline-flex min-w-0 items-center justify-between gap-2 [&>span]:min-w-0 rounded-sm border border-outline bg-elevation-4 outline-none transition-[background-color,border-color] focus-visible:outline-1 focus-visible:outline-[color-mix(in_srgb,var(--ion-deep)_50%,transparent)] focus-visible:outline-offset-1 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45 aria-invalid:border-destructive aria-invalid:focus-visible:outline-0 data-[state=open]:border-ion-deep [&_svg]:shrink-0",
   {
     variants: {
       size: {
-        sm: "h-7 px-3 text-[13px]",
-        compact: "h-8 px-2.5 text-[13px]",
-        md: "h-8 px-3 text-[13px]",
-        lg: "h-10 px-4 text-[15px]",
+        sm: "typ-body h-7 px-3 ",
+        compact: "typ-body h-8 px-2.5 ",
+        md: "typ-body h-8 px-3 ",
+        lg: "typ-base h-10 px-4 ",
       },
       span: { full: "w-full", auto: "w-auto", xs: "w-24 shrink-0", sm: "w-36 shrink-0", md: "w-40 shrink-0", lg: "w-56 shrink-0" },
     },
@@ -37,13 +37,14 @@ const selectTriggerVariants = cva(
   },
 );
 
-const selectContentVariants = cva("z-50 overflow-hidden rounded-lg border border-outline bg-popover text-ink shadow-xl outline-none", {
+const selectContentVariants = cva("z-50 overflow-hidden rounded-lg border border-outline bg-popover typ-body shadow-xl outline-none", {
   variants: { width: { trigger: "min-w-[var(--radix-select-trigger-width)]", auto: "min-w-32" } },
   defaultVariants: { width: "trigger" },
 });
 
+const selectOptionRowClass = "relative flex w-full cursor-default items-center gap-2 rounded-[6px] px-2 py-1.5 typ-body outline-none select-none transition-colors hover:bg-ink/8 focus-visible:bg-ink/8 data-[highlighted]:bg-ink/8 disabled:pointer-events-none disabled:opacity-45 [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0";
 const selectItemVariants = cva(
-  "relative flex w-full cursor-default items-center gap-2 rounded-[6px] py-1.5 ps-2 pe-8 font-sans text-[13px] outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-45 data-[highlighted]:bg-stone [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
+  "relative flex w-full cursor-default items-center gap-2 rounded-[6px] py-1.5 ps-2 pe-8 font-sans typ-body outline-none select-none transition-colors hover:bg-ink/8 data-[disabled]:pointer-events-none data-[disabled]:opacity-45 data-[highlighted]:bg-ink/8 [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
 );
 
 /** Radix can't take "" as an item value, so empty values travel as a sentinel. */
@@ -87,28 +88,28 @@ function OptionBody({ option }: { option: SelectOption }) {
   return (
     <>
       {option.icon ? (
-        <span aria-hidden className="text-ink-muted">
+        <span aria-hidden className="typ-hint">
           {option.icon}
         </span>
       ) : null}
-      <span className="grid min-w-0 gap-0.5">
-        <span className="truncate">{option.label}</span>
-        {option.description ? <span className="truncate text-xs text-ink-muted">{option.description}</span> : null}
+      <span role="presentation" className="grid min-w-0 gap-0.5">
+        <span role="presentation" className="truncate">{option.label}</span>
+        {option.description ? <span className="typ-caption truncate ">{option.description}</span> : null}
       </span>
     </>
   );
 }
 
 function TriggerValue({ option, placeholder }: { option?: SelectOption; placeholder?: string }) {
-  if (!option) return <span className="truncate text-ink-muted">{placeholder ?? ""}</span>;
+  if (!option) return <span className="truncate typ-hint">{placeholder ?? ""}</span>;
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    <span role="presentation" className="flex min-w-0 items-center gap-2">
       {option.icon ? (
-        <span aria-hidden className="text-ink-muted">
+        <span aria-hidden className="typ-hint">
           {option.icon}
         </span>
       ) : null}
-      <span className="truncate">{option.label}</span>
+      <span role="presentation" className="truncate">{option.label}</span>
     </span>
   );
 }
@@ -160,7 +161,7 @@ function Select(props: SelectProps) {
           <TriggerValue option={selected} placeholder={placeholder} />
         </SelectPrimitive.Value>
         <SelectPrimitive.Icon asChild>
-          <ChevronDown aria-hidden className="size-4 text-ink-muted" />
+          <ChevronDown aria-hidden className="size-4 typ-hint" />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
@@ -169,7 +170,7 @@ function Select(props: SelectProps) {
             {options.map((item, i) =>
               isGroup(item) ? (
                 <SelectPrimitive.Group key={item.label + i}>
-                  <SelectPrimitive.Label className="px-2 py-1.5 font-sans text-xs font-semibold tracking-wide text-ink-muted uppercase">
+                  <SelectPrimitive.Label className="typ-caption-strong px-2 py-1.5 tracking-wide uppercase">
                     {item.label}
                   </SelectPrimitive.Label>
                   {item.options.map((o) => (
@@ -191,7 +192,7 @@ function Item({ option }: { option: SelectOption }) {
   return (
     <SelectPrimitive.Item value={enc(option.value)} disabled={option.disabled} textValue={textOf(option)} className={selectItemVariants()}>
       <SelectPrimitive.ItemText asChild>
-        <span className="flex min-w-0 items-center gap-2">
+        <span role="presentation" className="flex min-w-0 items-center gap-2">
           <OptionBody option={option} />
         </span>
       </SelectPrimitive.ItemText>
@@ -303,7 +304,7 @@ function SearchableSelect({
         {...aria}
       >
         <TriggerValue option={selected} placeholder={placeholder} />
-        <ChevronDown aria-hidden className="size-4 text-ink-muted" />
+        <ChevronDown aria-hidden className="size-4 typ-hint" />
       </PopoverPrimitive.Trigger>
       {name ? <input type="hidden" name={name} value={current} /> : null}
       <PopoverPrimitive.Portal>
@@ -314,7 +315,7 @@ function SearchableSelect({
           className={cn(selectContentVariants({ width: contentWidth }), "min-w-[var(--radix-popover-trigger-width)]")}
         >
           <div className="flex items-center gap-2 border-b border-outline px-3">
-            <Search aria-hidden className="size-4 text-ink-muted" />
+            <Search aria-hidden className="size-4 typ-hint" />
             <input
               autoFocus
               value={query}
@@ -325,15 +326,15 @@ function SearchableSelect({
               onKeyDown={onKeyDown}
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
-              className="h-9 w-full bg-transparent font-sans text-[13px] text-ink outline-none placeholder:text-ink-muted"
+              className="typ-body-muted h-9 w-full bg-transparent outline-none "
             />
           </div>
           <div role="listbox" className="max-h-72 overflow-y-auto p-1">
-            {visible.length === 0 && filtered.length === 0 ? <p className="px-2 py-3 text-center font-sans text-[13px] text-ink-muted">{emptyText}</p> : null}
+            {visible.length === 0 && filtered.length === 0 ? <p className="typ-body-muted px-2 py-3 text-center ">{emptyText}</p> : null}
             {filtered.map((item, i) =>
               isGroup(item) ? (
                 <div key={item.label + i} role="group" aria-label={item.label}>
-                  <p className="px-2 py-1.5 font-sans text-xs font-semibold tracking-wide text-ink-muted uppercase">{item.label}</p>
+                  <p className="typ-caption-strong px-2 py-1.5 tracking-wide uppercase">{item.label}</p>
                   {item.options.map(row)}
                 </div>
               ) : (
@@ -347,4 +348,4 @@ function SearchableSelect({
   );
 }
 
-export { Select, selectTriggerVariants as selectVariants };
+export { Select, selectTriggerVariants, selectContentVariants, selectOptionRowClass };

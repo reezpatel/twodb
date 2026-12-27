@@ -64,13 +64,13 @@ export function CellInput({ label, type, value, replace, align, onDone, problem 
       else return;
       e.preventDefault();
     },
-    className: cn("block w-full border-0 bg-paper px-2 text-[13px] text-ink shadow-[inset_0_0_0_2px_var(--ion-deep)] outline-none aria-invalid:shadow-[inset_0_0_0_2px_var(--destructive)]", type === "lines" ? "min-h-full resize-none overflow-y-auto py-2 leading-5" : "h-full", align === "end" && "text-right"),
+    className: cn("typ-body block w-full border-0 bg-paper px-2 shadow-[inset_0_0_0_2px_var(--ion-deep)] outline-none aria-invalid:shadow-[inset_0_0_0_2px_var(--destructive)]", type === "lines" ? "min-h-full resize-none overflow-y-auto py-2 leading-5" : "h-full", align === "end" && "text-right"),
   };
   return (
     <>
       {type === "lines" ? <textarea rows={1} {...props} /> : <input type={type === "number" || type === "url" ? "text" : type} inputMode={type === "number" ? "decimal" : type === "url" ? "url" : undefined} {...props} />}
       {error ? (
-        <span id={id} role="alert" className="absolute top-full left-0 z-20 w-max max-w-64 rounded-sm border border-destructive/50 bg-popover px-2 py-1 text-xs whitespace-normal text-destructive shadow-lg">
+        <span id={id} role="alert" className="typ-danger absolute top-full left-0 z-20 w-max max-w-64 rounded-sm border border-destructive/50 bg-popover px-2 py-1 whitespace-normal shadow-lg">
           {error}
         </span>
       ) : null}
@@ -83,7 +83,7 @@ export function CellPopover({ label, value, children, onClose }: { label: string
   return (
     <Popover open onOpenChange={onClose}>
       <PopoverAnchor asChild>
-        <span className="absolute inset-0 flex min-w-0 items-center gap-1 overflow-hidden px-2 leading-5 shadow-[inset_0_0_0_2px_var(--ion-deep)]">{value}</span>
+        <span role="presentation" className="absolute inset-0 flex min-w-0 items-center gap-1 overflow-hidden px-2 leading-5 shadow-[inset_0_0_0_2px_var(--ion-deep)]">{value}</span>
       </PopoverAnchor>
       <PopoverContent aria-label={label} onCloseAutoFocus={(e) => e.preventDefault()} onKeyDown={(e) => e.stopPropagation()} collisionPadding={8}>
         {children}
@@ -142,7 +142,7 @@ export function PickList({ label, options, chosen, many, onChange, onCreate, onD
   React.useEffect(() => {
     list.current?.children[now]?.scrollIntoView({ block: "nearest" });
   }, [now]);
-  const look = "flex w-full cursor-default items-center gap-2 rounded-[6px] px-2 py-1.5 text-left font-sans text-[13px] text-ink pointer-coarse:py-2.5 [&_svg]:size-4 [&_svg]:shrink-0";
+  const look = "typ-body flex w-full cursor-default items-center gap-2 rounded-[6px] px-2 py-1.5 text-left pointer-coarse:py-2.5 [&_svg]:size-4 [&_svg]:shrink-0";
   return (
     <div data-slot="pick-list" className="flex flex-col gap-1">
       <input
@@ -165,23 +165,23 @@ export function PickList({ label, options, chosen, many, onChange, onCreate, onD
           else return;
           e.preventDefault();
         }}
-        className="h-8 w-full rounded-sm bg-ink/[0.05] px-2 font-sans text-[13px] text-ink outline-none placeholder:text-ink-muted focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]"
+        className="typ-body-muted h-8 w-full rounded-sm bg-ink/[0.05] px-2 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]"
       />
       <div ref={list} id={id} role="listbox" aria-label={label} aria-multiselectable={many || undefined} className="max-h-60 overflow-y-auto">
         {shown.map((o, i) => (
           <div key={o.id} id={`${id}-${i}`} role="option" aria-selected={chosen.includes(o.id)} aria-label={o.name} onPointerMove={() => i !== now && setAt(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(i)} className={cn(look, i === now && "bg-stone")}>
             {o.media}
-            {o.color === undefined ? <span className="min-w-0 truncate">{o.name}</span> : <Tag color={o.color}>{o.name}</Tag>}
+            {o.color === undefined ? <span role="presentation" className="min-w-0 truncate">{o.name}</span> : <Tag color={o.color}>{o.name}</Tag>}
             {chosen.includes(o.id) ? <Check aria-hidden className="ml-auto" /> : null}
           </div>
         ))}
         {create ? (
           <div id={`${id}-${shown.length}`} role="option" aria-selected={false} aria-label={`Create “${text.trim()}”`} onPointerMove={() => setAt(shown.length)} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(shown.length)} className={cn(look, now === shown.length && "bg-stone")}>
-            <Plus aria-hidden /> <span className="min-w-0 truncate">Create “{text.trim()}”</span>
+            <Plus aria-hidden /> <span role="presentation" className="min-w-0 truncate">Create “{text.trim()}”</span>
           </div>
         ) : null}
       </div>
-      {count ? null : <p className="px-2 pb-1 font-sans text-[13px] text-ink-muted">{searching ? "Looking…" : wanted ? "Nothing with this name." : "There is nothing to choose yet."}</p>}
+      {count ? null : <p className="typ-body-muted px-2 pb-1 ">{searching ? "Looking…" : wanted ? "Nothing with this name." : "There is nothing to choose yet."}</p>}
       {footer}
     </div>
   );

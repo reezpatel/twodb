@@ -42,7 +42,7 @@ export function SchemaForm({ schema, value, onChange, path = "", errors = NONE, 
   const plain = field.control.kind === "object" && (value === undefined || value === null || isObject(value));
   return (
     <FormContext.Provider value={context}>
-      <div data-slot="schema-form" className="@container flex min-w-0 flex-col gap-4 font-sans text-[13px] text-ink">
+      <div data-slot="schema-form" className="typ-body @container flex min-w-0 flex-col gap-4 ">
         {plain ? (
           <Fields schema={field.schema} rest={field.control.kind === "object" ? field.control.rest : undefined} value={isObject(value) ? value : {}} onChange={onChange} parts={parts} hidden={hidden} folded={optional === "folded"} top />
         ) : (
@@ -83,7 +83,7 @@ export function Fields({ schema, rest, value, onChange, parts, hidden = NONE, fo
   return (
     <>
       {lost.length ? (
-        <ul role="alert" className="flex flex-col gap-1 leading-5 text-destructive">
+        <ul role="alert" className="flex flex-col gap-1 leading-5 typ-danger">
           {lost.map((e, i) => <li key={i} className="[overflow-wrap:anywhere]">{e.path === own ? e.text : `${e.path}: ${e.text}`}</li>)}
         </ul>
       ) : null}
@@ -91,7 +91,7 @@ export function Fields({ schema, rest, value, onChange, parts, hidden = NONE, fo
       {more.length ? (
         first.length ? <Disclosure label={more.length === 1 ? "1 more field" : `${more.length} more fields`}><div className="flex min-w-0 flex-col gap-4">{more.map(show)}</div></Disclosure> : more.map(show)
       ) : null}
-      {!all.length && !others.length && !rest ? <p className="text-ink-muted">{top ? "It needs nothing." : "No fields."}</p> : null}
+      {!all.length && !others.length && !rest ? <p className="typ-hint">{top ? "It needs nothing." : "No fields."}</p> : null}
       {rest ? (
         <MapControl
           label="Other fields"
@@ -104,8 +104,8 @@ export function Fields({ schema, rest, value, onChange, parts, hidden = NONE, fo
       ) : others.length ? (
         <ul aria-label="Fields that are not known" className="flex flex-col gap-1 border-t border-outline pt-3">
           {others.map((k) => (
-            <li key={k} className="flex min-w-0 items-center gap-2 text-ink-muted">
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><span className="font-mono text-xs text-ink">{k}</span> is not known here. It is kept.</span>
+            <li key={k} className="flex min-w-0 items-center gap-2 typ-hint">
+              <span role="presentation" className="min-w-0 flex-1 [overflow-wrap:anywhere]"><span className="typ-code  ">{k}</span> is not known here. It is kept.</span>
               <Button type="button" size="xs" variant="outline" disabled={disabled} aria-label={`Remove ${k}`} onClick={() => onChange(setAt(value, [k], undefined) as Record<string, unknown>)}>
                 <Trash2 className="size-3" /> Remove
               </Button>
@@ -118,7 +118,7 @@ export function Fields({ schema, rest, value, onChange, parts, hidden = NONE, fo
 }
 export function AddButton({ children, onPress, disabled }: { children: React.ReactNode; onPress: () => void; disabled?: boolean }) {
   return (
-    <span className="flex">
+    <span role="presentation" className="flex">
       <Button type="button" size="xs" variant="dashed" disabled={disabled} onClick={onPress}>
         <Plus className="size-3" /> {children}
       </Button>

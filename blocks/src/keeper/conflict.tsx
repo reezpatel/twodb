@@ -19,12 +19,12 @@ export function KeeperConflictComparison({ keeper, chrome }: { keeper: KeeperCon
     <section data-slot="keeper-conflict" aria-labelledby="keeper-conflict-title" className="rounded-[10px] border border-warning/30 bg-warning/[0.04] p-4">
       <Stack gap="md">
         <Stack direction="row" gap="sm" align="start">
-          <span aria-hidden className="mt-0.5 text-warning [&_svg]:size-5"><AlertTriangle /></span>
+          <span aria-hidden className="mt-0.5 typ-warning [&_svg]:size-5"><AlertTriangle /></span>
           <div><Text as="h3" id="keeper-conflict-title" variant="heading">Compare both retained versions</Text><Text variant="caption">A choice is applied only after you explicitly submit it.</Text></div>
         </Stack>
         <div className="grid gap-3 md:grid-cols-2">
           <Version version={keeper} tone="info" />
-          <div className="relative"><span aria-hidden className="absolute top-1/2 left-1/2 z-10 hidden -translate-x-1/2 -translate-y-1/2 rounded-full border border-outline bg-paper p-2 text-ink-muted md:block [&_svg]:size-4"><ArrowLeftRight /></span><Version version={chrome} tone="warning" /></div>
+          <div className="relative"><span aria-hidden className="absolute top-1/2 left-1/2 z-10 hidden -translate-x-1/2 -translate-y-1/2 rounded-full border border-outline bg-paper p-2 typ-hint md:block [&_svg]:size-4"><ArrowLeftRight /></span><Version version={chrome} tone="warning" /></div>
         </div>
       </Stack>
     </section>
@@ -34,7 +34,7 @@ export function KeeperConflictComparison({ keeper, chrome }: { keeper: KeeperCon
 function Version({ version, tone }: { version: KeeperConflictVersion; tone: "info" | "warning" }) {
   return (
     <Card className="h-full bg-paper">
-      <CardHeader className="flex-row items-center justify-between gap-2"><CardTitle className="text-sm">{version.label}</CardTitle><Badge size="sm" tone={tone}>Retained</Badge></CardHeader>
+      <CardHeader className="flex-row items-center justify-between gap-2"><CardTitle className="typ-body ">{version.label}</CardTitle><Badge size="sm" tone={tone}>Retained</Badge></CardHeader>
       <CardContent className="grid gap-3 pt-3">
         <Property label="Title" value={version.title || "Untitled"} />
         <Property label="URL" value={version.url || "No URL"} mono />

@@ -12,17 +12,17 @@ export interface BreadcrumbItem {
 /** Where the user is, with links to what is above. */
 function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
   return (
-    <nav aria-label="Where you are" data-slot="breadcrumb" className="min-w-0 font-sans text-[13px]">
+    <nav aria-label="Where you are" data-slot="breadcrumb" className="typ-body min-w-0 ">
       <ol className="flex min-w-0 items-center gap-1">
         {items.map((item, i) => (
           <React.Fragment key={i}>
-            {i > 0 ? <ChevronRight aria-hidden className="size-3 shrink-0 text-ink-muted/60" /> : null}
+            {i > 0 ? <ChevronRight aria-hidden className="size-3 shrink-0 typ-hint opacity-60" /> : null}
             {/* What is above gives way first. */}
-            <li className="min-w-0 shrink-[20] truncate text-ink-muted last:shrink last:text-ink" aria-current={i === items.length - 1 ? "page" : undefined}>
+            <li className="typ-body min-w-0 shrink-[20] truncate last:shrink last:typ-body-bold" aria-current={i === items.length - 1 ? "page" : undefined}>
               {item.href ? (
                 <a
                   href={item.href}
-                  className="rounded-sm outline-none hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-ion-deep"
+                  className="rounded-sm outline-none hover:typ-body hover:underline focus-visible:outline-2 focus-visible:outline-ion-deep"
                   onClick={(e) => {
                     if (!item.onOpen || e.metaKey || e.ctrlKey || e.shiftKey) return;
                     e.preventDefault();

@@ -7,7 +7,7 @@ type StackTag = "div" | "section" | "header" | "footer" | "nav" | "main" | "asid
 const stackVariants = cva("", {
   variants: {
     direction: { col: "flex flex-col", row: "flex flex-row" },
-    gap: { none: "gap-0", xs: "gap-1", sm: "gap-2", md: "gap-3", lg: "gap-4", xl: "gap-6" },
+    gap: { none: "gap-0", xs: "gap-1", sm: "gap-2", md: "gap-3", lg: "gap-4", xl: "gap-6", "2xl": "gap-8", "3xl": "gap-12" },
     align: { stretch: "items-stretch", start: "items-start", center: "items-center", end: "items-end", baseline: "items-baseline" },
     justify: { start: "justify-start", center: "justify-center", end: "justify-end", between: "justify-between" },
     wrap: { true: "flex-wrap", false: "" },
@@ -54,6 +54,10 @@ const gridVariants = cva("grid", {
       "up-to-3": "grid-cols-[repeat(auto-fit,minmax(max(11rem,calc((100%-2rem)/3)),1fr))]",
       "up-to-4": "grid-cols-[repeat(auto-fit,minmax(max(9rem,calc((100%-3rem)/4)),1fr))]",
       "up-to-6": "grid-cols-[repeat(auto-fit,minmax(max(7rem,calc((100%-5rem)/6)),1fr))]",
+      /** For `ItemCard`s: as many as fit. */
+      cards: "grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))]",
+      /** What matters beside a narrow column with more about it. Below each other if there is no room. */
+      "main-side": "grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_20rem]",
       "split": "grid-cols-1 md:grid-cols-[minmax(220px,1fr)_minmax(280px,1.5fr)]",
     },
     gap: { none: "gap-0", xs: "gap-1", sm: "gap-2", md: "gap-3", lg: "gap-4", xl: "gap-6" },

@@ -4,13 +4,13 @@ import type { StepCardState } from "./types";
 
 export const STATES = {
   none: { word: "", Sign: null, tone: "" },
-  ready: { word: "Ready", Sign: CircleDashed, tone: "text-ink-muted" },
-  running: { word: "Running", Sign: Loader2, tone: "text-ion-deep" },
-  waiting: { word: "Waiting", Sign: Clock, tone: "text-warning" },
-  done: { word: "Done", Sign: Check, tone: "text-success" },
-  failed: { word: "Failed", Sign: X, tone: "text-destructive" },
-  skipped: { word: "Skipped", Sign: SkipForward, tone: "text-ink-muted" },
-  stopped: { word: "Stopped", Sign: Ban, tone: "text-ink-muted" },
+  ready: { word: "Ready", Sign: CircleDashed, tone: "typ-hint" },
+  running: { word: "Running", Sign: Loader2, tone: "typ-info" },
+  waiting: { word: "Waiting", Sign: Clock, tone: "typ-warning" },
+  done: { word: "Done", Sign: Check, tone: "typ-success" },
+  failed: { word: "Failed", Sign: X, tone: "typ-danger" },
+  skipped: { word: "Skipped", Sign: SkipForward, tone: "typ-hint" },
+  stopped: { word: "Stopped", Sign: Ban, tone: "typ-hint" },
 } as const satisfies Record<StepCardState, unknown>;
 
 /** How a step is doing. Nothing for `none`. */

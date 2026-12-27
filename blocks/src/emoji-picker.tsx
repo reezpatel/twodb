@@ -13,7 +13,7 @@ interface Emoji {
 /** The groups of Unicode. "Component" is no group for people. */
 const GROUPS: [number, string, React.ReactNode][] = [
   [0, "Smileys", <Smile />],
-  [1, "People", <span className="text-base">👋</span>],
+  [1, "People", <span className="typ-base ">👋</span>],
   [3, "Animals and nature", <Leaf />],
   [4, "Food", <Apple />],
   [5, "Travel", <Car />],
@@ -64,7 +64,7 @@ export function EmojiPicker({ onPick, recent = [] }: EmojiPickerProps) {
     else buttons[at < 0 ? 0 : Math.min(buttons.length - 1, at + by)]?.focus();
   };
   return (
-    <div ref={box} data-slot="emoji-picker" onKeyDown={step} className="flex h-80 w-[19.5rem] max-w-full flex-col font-sans">
+    <div ref={box} data-slot="emoji-picker" onKeyDown={step} className="typ-body flex h-80 w-[19.5rem] max-w-full flex-col ">
       <div className="p-2">
         <Input
           type="search"
@@ -83,21 +83,21 @@ export function EmojiPicker({ onPick, recent = [] }: EmojiPickerProps) {
       {found ? null : (
         <div className="flex shrink-0 justify-between border-b border-outline px-2 pb-1">
           {GROUPS.map(([g, name, icon]) => (
-            <button key={g} type="button" aria-label={name} title={name} disabled={!emoji} onClick={() => box.current?.querySelector(`[data-group="${name}"]`)?.scrollIntoView({ block: "start" })} className="flex size-7 items-center justify-center rounded-sm text-ink-muted outline-none hover:bg-ink/10 hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-4">
+            <button key={g} type="button" aria-label={name} title={name} disabled={!emoji} onClick={() => box.current?.querySelector(`[data-group="${name}"]`)?.scrollIntoView({ block: "start" })} className="flex size-7 items-center justify-center rounded-sm typ-hint outline-none hover:bg-ink/10 hover:typ-body focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-4">
               {icon}
             </button>
           ))}
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
-        {emoji ? null : <p className="p-2 text-[13px] text-ink-muted">{failed ? "The emoji could not be loaded." : "Loading…"}</p>}
-        {found && !found.length ? <p className="p-2 text-[13px] text-ink-muted">Nothing found</p> : null}
+        {emoji ? null : <p className="typ-body-muted p-2 ">{failed ? "The emoji could not be loaded." : "Loading…"}</p>}
+        {found && !found.length ? <p className="typ-body-muted p-2 ">Nothing found</p> : null}
         {groups.map(([name, list], n) => (
           <section key={name} data-group={name} aria-label={name} className={cn(!found && n > 1 && "[contain-intrinsic-size:auto_900px] [content-visibility:auto]")}>
-            <h2 className="px-1 pt-2 pb-1 text-xs font-medium text-ink-muted">{name}</h2>
+            <h2 className="typ-caption-strong px-1 pt-2 pb-1 ">{name}</h2>
             <div className="grid grid-cols-8">
               {list.map((e) => (
-                <button key={e.unicode} type="button" data-emoji tabIndex={-1} aria-label={e.label} title={e.label} onClick={() => onPick(e.unicode)} className="flex aspect-square items-center justify-center rounded-sm text-[22px] leading-none outline-none hover:bg-ink/10 focus-visible:bg-ink/10 focus-visible:outline-2 focus-visible:outline-ion-deep">
+                <button key={e.unicode} type="button" data-emoji tabIndex={-1} aria-label={e.label} title={e.label} onClick={() => onPick(e.unicode)} className="typ-body flex aspect-square items-center justify-center rounded-sm leading-none outline-none hover:bg-ink/10 focus-visible:bg-ink/10 focus-visible:outline-2 focus-visible:outline-ion-deep">
                   {e.unicode}
                 </button>
               ))}
@@ -114,7 +114,7 @@ export function EmojiRow({ emoji, active, onPick, more }: { emoji: string[]; act
   return (
     <div role="group" aria-label="Reactions" data-slot="emoji-row" className="flex items-center gap-0.5">
       {emoji.map((e) => (
-        <button key={e} type="button" aria-label={`React with ${e}`} aria-pressed={!!active?.includes(e)} onClick={() => onPick(e)} className={cn("flex size-9 items-center justify-center rounded-full text-xl leading-none outline-none hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-ion-deep", active?.includes(e) && "bg-ion-deep/20")}>
+        <button key={e} type="button" aria-label={`React with ${e}`} aria-pressed={!!active?.includes(e)} onClick={() => onPick(e)} className={cn("typ-heading-3 flex size-9 items-center justify-center rounded-full leading-none outline-none hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-ion-deep", active?.includes(e) && "bg-ion-deep/20")}>
           {e}
         </button>
       ))}
@@ -125,7 +125,7 @@ export function EmojiRow({ emoji, active, onPick, more }: { emoji: string[]; act
 
 /** The same as entries of a menu, in its first line. */
 export function EmojiMenuRow({ emoji, active, onPick, onMore }: { emoji: string[]; active?: string[]; onPick: (emoji: string) => void; onMore: () => void }) {
-  const look = "flex size-9 cursor-default items-center justify-center rounded-full text-xl leading-none outline-none focus:bg-ink/10 [&_svg]:size-5 [&_svg]:text-ink-muted";
+  const look = "typ-heading-3 flex size-9 cursor-default items-center justify-center rounded-full leading-none outline-none focus:bg-ink/10 [&_svg]:size-5 [&_svg]:typ-hint";
   return (
     <DropdownMenuPrimitive.Group aria-label="Reactions" data-slot="emoji-menu-row" className="mb-1 flex items-center gap-0.5 border-b border-outline pb-1">
       {emoji.map((e) => (

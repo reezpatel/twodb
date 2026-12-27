@@ -103,7 +103,7 @@ export function SelectionBar({ nodes, selected, onClear }: { nodes: NodeInfo[]; 
   const allMounts = chosen.every((node) => drive(node.drive_id)?.kind === "mount");
   const anyTrashed = chosen.some((node) => node.trashed_at !== null);
   return <Stack direction="row" align="center" gap="sm" wrap className="td-selection-bar" role="region" aria-label="Selected item actions">
-    <Text variant="body" weight="medium">{chosen.length} selected</Text><Button variant="ghost" size="compact" onClick={onClear}>Clear</Button><span className="td-selection-spacer" />
+    <Text type="body-bold">{chosen.length} selected</Text><Button variant="ghost" size="compact" onClick={onClear}>Clear</Button><span className="td-selection-spacer" />
     <Button variant="secondary" size="compact" onClick={() => setDialog({ kind: "archive", nodes: chosen })}>ZIP</Button>
     {chosen.length === 1 ? <Button variant="secondary" size="compact" disabled={!allEditable || anyTrashed} onClick={() => setDialog({ kind: "rename", node: first })}>Rename</Button> : null}
     <Button variant="secondary" size="compact" disabled={!allEditable || anyTrashed} onClick={() => setDialog({ kind: "transfer", nodes: chosen, mode: "move" })}>Move</Button>

@@ -75,7 +75,7 @@ export function MentionArea({ label, value, onChange, names, onSubmit, side = "b
         {shown.length ? `${shown.length} ${shown.length === 1 ? "person fits" : "people fit"}. Arrow keys choose, Enter takes one` : ""}
       </span>
       {shown.length ? (
-        <ul id={list} role="listbox" aria-label="People" className={cn("absolute left-0 z-50 w-64 max-w-full rounded-lg border border-outline bg-popover p-1 font-sans shadow-xl", side === "top" ? "bottom-full mb-2" : "top-full mt-1")}>
+        <ul id={list} role="listbox" aria-label="People" className={cn("typ-body absolute left-0 z-50 w-64 max-w-full rounded-lg border border-outline bg-popover p-1 shadow-xl", side === "top" ? "bottom-full mb-2" : "top-full mt-1")}>
           {shown.map((n, i) => (
             <li
               key={n}
@@ -87,7 +87,7 @@ export function MentionArea({ label, value, onChange, names, onSubmit, side = "b
                 pick(n);
               }}
               onPointerMove={() => setAt(i)}
-              className="cursor-default truncate rounded-[6px] px-2 py-1.5 text-[13px] text-ink aria-selected:bg-ink/10"
+              className="typ-body cursor-default truncate rounded-[6px] px-2 py-1.5 aria-selected:bg-ink/10"
             >
               {n}
             </li>

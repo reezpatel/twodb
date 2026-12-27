@@ -99,7 +99,7 @@ function Changing({ column, step, before, onClose, onDone }: { column: ColumnInf
     <FormDialog open onOpenChange={onClose} title={title} submitLabel={submit} submitVariant={p?.lost ? "danger" : "primary"} busy={busy} submitDisabled={!p || preview.isFetching} error={error ?? (preview.error && !p ? messageOf(preview.error) : undefined)} onSubmit={() => void run()}>
       {p ? (
         <Stack gap="sm">
-          <Text weight={p.lost ? "medium" : "normal"}>{lostText(p, step, column)}</Text>
+          <Text type={p.lost ? "body-bold" : "body"}>{lostText(p, step, column)}</Text>
           {p.examples.length && p.lost ? <Text variant="muted" wrap="anywhere">Such as: {p.examples.map((x) => `“${x}”`).join(", ")}{p.lost > p.examples.length ? ", …" : ""}</Text> : null}
           {p.other_side && (step !== "Undo" || kindOf(column.settings) === "Relation") ? <Text wrap="anywhere">Its other side goes too: the property “{p.other_side.column}” of “{p.other_side.database}”.</Text> : null}
           {p.used_by.length && step !== "Undo" ? <Text variant="muted" wrap="anywhere">Used by {list(p.used_by.map((u) => `“${u}”`))}. Views leave it out, formulas and rollups say that it is missing.</Text> : null}

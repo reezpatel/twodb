@@ -16,7 +16,7 @@ function Disclosure({ label, defaultOpen = false, children }: DisclosureProps) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-1 rounded-sm font-sans text-[13px] text-ink-muted outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep"
+        className="typ-body flex items-center gap-1 rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-ion-deep"
       >
         <ChevronRight className={open ? "size-3.5 rotate-90" : "size-3.5"} /> {label}
       </button>

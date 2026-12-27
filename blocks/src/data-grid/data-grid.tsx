@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { ChevronRight, Loader2, Maximize2, Plus } from "lucide-react";
 import { Button } from "../button";
 import { Checkbox } from "../checkbox";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../../compound/dropdown-menu";
 import { IconButton } from "../icon-button";
 import { useTouch } from "../use-touch";
 import { cn } from "../utils";
@@ -616,7 +616,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
       onCopy={(e) => onCopy(e)}
       onCut={(e) => onCopy(e, true)}
       onPaste={onPaste}
-      className={cn("relative flex min-w-0 flex-col font-sans text-[13px] text-ink outline-none", space === "fill" ? "min-h-0 flex-1" : "max-h-96")}
+      className={cn("typ-body relative flex min-w-0 flex-col outline-none", space === "fill" ? "min-h-0 flex-1" : "max-h-96")}
     >
       <div ref={box} onScroll={() => (look(), note())} className="min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-width:thin]">
         <div className="relative min-w-full" style={{ width: wide, height: HEAD + lines.length * height }}>
@@ -651,10 +651,10 @@ export function DataGrid<T>(props: DataGridProps<T>) {
                           // It opens when it is let go, as it may also be dragged.
                           onPointerDown={(e) => (e.preventDefault(), dragColumn(e, columns[i]!))}
                           onClick={() => setMenu(c.id)}
-                          className="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left text-xs font-medium text-ink-muted outline-none hover:bg-ink/[0.05] disabled:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0"
+                          className="typ-caption-strong flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left outline-none hover:bg-ink/[0.05] disabled:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0"
                         >
                           {c.icon}
-                          <span className="min-w-0 flex-1 truncate leading-5">{c.name}</span>
+                          <span role="presentation" className="min-w-0 flex-1 truncate leading-5">{c.name}</span>
                           {c.sorted ? <span aria-hidden>{c.sorted === "up" ? "↑" : "↓"}</span> : null}
                         </button>
                       </DropdownMenuTrigger>
@@ -688,7 +688,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
           <div className="flex shrink-0" style={{ width: wide }}>
             {gutter ? <div aria-hidden className="sticky left-0 z-10 shrink-0 bg-elevation-2" style={{ width: gutter }} /> : null}
             {shown.map((c, i) => (
-              <div key={c.id} role="gridcell" aria-colindex={i + own} aria-label={`Total of ${c.name}`} className={cn("flex min-w-0 shrink-0 items-center justify-end overflow-hidden px-1 text-xs", i === 0 && "sticky z-10 bg-elevation-2")} style={{ width: c.width, ...(i === 0 ? { left: gutter } : {}) }}>
+              <div key={c.id} role="gridcell" aria-colindex={i + own} aria-label={`Total of ${c.name}`} className={cn("typ-code flex min-w-0 shrink-0 items-center justify-end overflow-hidden px-1 ", i === 0 && "sticky z-10 bg-elevation-2")} style={{ width: c.width, ...(i === 0 ? { left: gutter } : {}) }}>
                 {props.totals![c.id]}
               </div>
             ))}
@@ -696,7 +696,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
         </div>
       ) : null}
       {drop ? (
-        <div aria-hidden className="pointer-events-none fixed z-50 max-w-64 truncate rounded-sm border border-ion-deep bg-popover px-3 py-1.5 text-[13px] text-ink shadow-xl" style={{ left: drop.x + 10, top: drop.y + 10 }}>
+        <div aria-hidden className="typ-body pointer-events-none fixed z-50 max-w-64 truncate rounded-sm border border-ion-deep bg-popover px-3 py-1.5 shadow-xl" style={{ left: drop.x + 10, top: drop.y + 10 }}>
           {drop.name}
         </div>
       ) : null}
@@ -741,31 +741,31 @@ const Line = React.memo(function Line(p: LineProps) {
       <div {...common} className="absolute left-0 flex min-w-full border-b border-outline bg-paper">
         <div id={whole} role="gridcell" aria-colspan={line.kind === "group" && line.totals ? 1 : more} aria-expanded={line.kind === "group" ? line.open : undefined} className={cn("sticky left-0 z-[5] flex min-w-0 shrink-0 items-center bg-paper", ring)} style={{ width: g.gutter + p.lefts[1]! }}>
           {line.kind === "group" ? (
-            <button type="button" tabIndex={-1} aria-label={`${line.label}, ${line.count}`} aria-expanded={line.open} onClick={() => now.current.onFold?.(line.key)} className="flex h-full min-w-0 flex-1 items-center gap-2 px-2 text-left font-medium outline-none hover:bg-ink/[0.04]">
-              <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-ink-muted transition-transform", line.open && "rotate-90")} />
-              <span className="flex min-w-0 truncate leading-5">{line.name ?? <span className="truncate">{line.label}</span>}</span>
-              <span className="shrink-0 text-xs font-normal text-ink-muted">{line.count}</span>
+            <button type="button" tabIndex={-1} aria-label={`${line.label}, ${line.count}`} aria-expanded={line.open} onClick={() => now.current.onFold?.(line.key)} className="typ-body-bold flex h-full min-w-0 flex-1 items-center gap-2 px-2 text-left outline-none hover:bg-ink/[0.04]">
+              <ChevronRight aria-hidden className={cn("size-4 shrink-0 typ-hint transition-transform", line.open && "rotate-90")} />
+              <span role="presentation" className="flex min-w-0 truncate leading-5">{line.name ?? <span role="presentation" className="truncate">{line.label}</span>}</span>
+              <span className="typ-caption shrink-0 ">{line.count}</span>
             </button>
           ) : line.kind === "add" ? (
-            <button type="button" tabIndex={-1} onClick={() => g.add(line.key)} className="flex h-full min-w-0 flex-1 items-center gap-2 px-3 text-left text-ink-muted outline-none hover:bg-ink/[0.04] hover:text-ink">
+            <button type="button" tabIndex={-1} onClick={() => g.add(line.key)} className="flex h-full min-w-0 flex-1 items-center gap-2 px-3 text-left typ-hint outline-none hover:bg-ink/[0.04] hover:typ-body">
               <Plus aria-hidden className="size-4 shrink-0" />
-              <span className="truncate leading-5">{line.label}</span>
+              <span role="presentation" className="truncate leading-5">{line.label}</span>
             </button>
           ) : line.problem ? (
-            <span role="alert" className="flex min-w-0 items-center gap-2 px-3 text-destructive">
-              <span className="truncate leading-5">{line.problem}</span>
+            <span role="alert" className="flex min-w-0 items-center gap-2 px-3 typ-danger">
+              <span role="presentation" className="truncate leading-5">{line.problem}</span>
               <Button size="xs" variant="secondary" onClick={() => now.current.onMore?.(line.key)}>Try again</Button>
             </span>
           ) : (
-            <span className="flex min-w-0 items-center gap-2 px-3 text-ink-muted">
-              <Loader2 aria-hidden className="size-4 shrink-0 animate-spin" /> <span className="truncate leading-5">Loading…</span>
+            <span className="flex min-w-0 items-center gap-2 px-3 typ-hint">
+              <Loader2 aria-hidden className="size-4 shrink-0 animate-spin" /> <span role="presentation" className="truncate leading-5">Loading…</span>
             </span>
           )}
         </div>
         {line.kind === "group" && line.totals
           ? p.columns.slice(1).map((c, i) => (
-              <div key={c.id} role="gridcell" aria-colindex={i + 1 + own} className="flex shrink-0 items-center justify-end overflow-hidden px-2 text-xs text-ink-muted" style={{ width: c.width }}>
-                <span className="truncate leading-5">{line.totals![c.id]}</span>
+              <div key={c.id} role="gridcell" aria-colindex={i + 1 + own} className="typ-caption flex shrink-0 items-center justify-end overflow-hidden px-2 " style={{ width: c.width }}>
+                <span role="presentation" className="truncate leading-5">{line.totals![c.id]}</span>
               </div>
             ))
           : null}
@@ -807,7 +807,7 @@ const Line = React.memo(function Line(p: LineProps) {
             {n.editor?.(row, c.id, { replace: p.replace, typed: p.typed, done: g.done })}
           </div>
         ) : (
-          <div className={cn("flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-2 leading-5", c.align === "end" && "justify-end", i === 0 && "font-medium")}>{n.cell(row, c.id)}</div>
+          <div className={cn("flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-2 leading-5", c.align === "end" && "justify-end", i === 0 && "typ-body-bold ")}>{n.cell(row, c.id)}</div>
         )}
         {i === 0 && !editing && (n.onOpen || n.actions) && !g.touch ? (
           <span className={cn("absolute inset-y-0 right-0 flex items-center gap-0.5 pr-1 pl-2 opacity-0 group-hover/line:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100", ground)}>

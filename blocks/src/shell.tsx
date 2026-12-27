@@ -6,7 +6,7 @@ import { cn } from "./utils";
  * Root shell container — a full-height column. Put `AppShellBody` as its direct child
  * (plus an optional `StatusBar` after it, spanning the full width at the very bottom).
  */
-const appShellVariants = cva("flex min-h-0 w-full flex-col overflow-hidden bg-paper text-ink", {
+const appShellVariants = cva("flex min-h-0 w-full flex-col overflow-hidden bg-paper typ-body", {
   variants: {
     height: {
       /** Fill the parent. */
@@ -37,7 +37,7 @@ function PluginSurface({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="plugin-surface"
-      className={cn("relative box-border h-[calc(100dvh-4rem)] min-h-[35rem] w-full min-w-0 font-sans tracking-normal", className)}
+      className={cn("typ-body relative box-border h-[calc(100dvh-4rem)] min-h-[35rem] w-full min-w-0 tracking-normal", className)}
       {...props}
     />
   );
@@ -52,11 +52,11 @@ function AppShellMain({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="app-shell-main" className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-paper", className)} {...props} />;
 }
 
-const appShellHeaderVariants = cva("flex shrink-0 items-center bg-paper font-sans text-[15px] font-bold text-ink", {
+const appShellHeaderVariants = cva("typ-base-strong flex shrink-0 items-center bg-paper ", {
   variants: {
     size: { md: "h-10 gap-2", lg: "h-12 gap-2 sm:gap-3", xl: "h-14 gap-2 sm:gap-3" },
     inset: { default: "px-4", wide: "px-4 sm:px-6", /** With buttons at both ends. */ compact: "px-2" },
-    weight: { bold: "font-bold", normal: "text-sm font-normal" },
+    weight: { bold: "typ-body-bold ", normal: "typ-body  " },
     bordered: { true: "border-b border-outline", false: "" },
   },
   defaultVariants: { size: "md", inset: "default", bordered: false },

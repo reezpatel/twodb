@@ -4,7 +4,10 @@
   "type": "module",
   "scripts": {
     "build": "pnpm --filter twodb-hub --filter cord --filter decode --filter engage --filter folio --filter kinetic --filter layers --filter membrain --filter keeper --filter publish --filter tacktick --filter unpack --filter twodrive build",
-    "check": "pnpm -r check"
+    "check": "pnpm -r check",
+    "blocks": "pnpm --filter @twodb/blocks-docs dev",
+    "blocks:build": "pnpm --filter @twodb/blocks-docs build",
+    "lint:typography": "pnpm --filter @twodb/blocks lint:typography"
   },
   "devDependencies": {
     "axe-core": "^4.14.1"

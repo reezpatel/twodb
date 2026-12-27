@@ -42,16 +42,16 @@ function Field({ label, htmlFor, hint, action, error, layout, size, className, c
   return (
     <div data-slot="field" className={cn(fieldVariants({ layout }), className)} {...props}>
       <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={htmlFor} className={size === "sm" ? "text-xs font-medium text-ink-muted" : undefined}>
+        <Label htmlFor={htmlFor} className={size === "sm" ? "typ-caption-strong  " : undefined}>
           {label}
         </Label>
         {action}
       </div>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
         {control}
-        {hint && !error ? <p className="text-[13px] leading-5 text-ink-muted">{hint}</p> : null}
+        {hint && !error ? <p className="typ-body-muted  leading-5 ">{hint}</p> : null}
         {error ? (
-          <p role="alert" className="text-[13px] leading-5 text-destructive">
+          <p role="alert" className="typ-danger  leading-5 ">
             {error}
           </p>
         ) : null}

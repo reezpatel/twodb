@@ -2,33 +2,38 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "./utils";
 
+/** Semantic typography roles. Prefer `type` or the equivalent `typ-*` class. */
+export const TEXT_ROLES = [
+  "display", "title", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5", "heading-6",
+  "base", "base-strong", "base-muted", "body", "body-bold", "body-bold-inverse", "body-muted", "hint", "hint-strong", "hint-inverse",
+  "label", "caption", "caption-strong", "code", "code-strong", "inverse",
+  "success", "danger", "warning", "info", "success-body", "danger-body", "warning-body", "info-body",
+] as const;
+export type TextRole = (typeof TEXT_ROLES)[number];
+const roleClass = Object.fromEntries(TEXT_ROLES.map((role) => [role, `typ-${role}`])) as Record<TextRole, string>;
+
 const textVariants = cva("", {
   variants: {
+    /** @deprecated Use `type` or the semantic typ-* class directly. */
     variant: {
-      title: "font-sans text-xl font-semibold text-ink",
-      heading: "font-sans text-[15px] font-semibold text-ink",
-      subheading: "font-sans text-sm font-medium text-ink-muted",
-      body: "font-sans text-sm text-ink",
-      muted: "font-sans text-sm text-ink-muted",
-      caption: "font-sans text-xs text-ink-muted",
-      base: "font-sans text-base text-ink",
-      tiny: "font-sans text-[11px] text-ink-muted",
-      hint: "font-sans text-xs text-ink-muted",
-      label: "font-sans text-xs font-semibold uppercase tracking-wide text-ink-muted",
-      mono: "font-mono text-xs text-ink",
-      danger: "font-sans text-sm text-destructive",
-      success: "font-sans text-sm text-success",
-    },
-    weight: {
-      light: "font-light",
-      thin: "font-thin",
-      normal: "font-normal",
-      medium: "font-medium",
-      semibold: "font-semibold",
-      bold: "font-bold",
+      title: "typ-title",
+      heading: "typ-heading-5",
+      subheading: "typ-hint-strong",
+      body: "typ-body",
+      "body-bold": "typ-body-bold",
+      "body-muted": "typ-body-muted",
+      muted: "typ-base-muted",
+      caption: "typ-caption",
+      base: "typ-base",
+      tiny: "typ-hint",
+      hint: "typ-hint",
+      label: "typ-label",
+      mono: "typ-code",
+      danger: "typ-danger",
+      success: "typ-success",
     },
     truncate: { true: "truncate", false: "" },
-    /** Breaks words that are longer than a line. */
+    /** Break words that are longer than a line. */
     wrap: { anywhere: "min-w-0 [overflow-wrap:anywhere]", normal: "" },
     align: { start: "", center: "text-center" },
     grow: { true: "min-w-0 flex-1", false: "" },
@@ -36,16 +41,24 @@ const textVariants = cva("", {
   defaultVariants: { variant: "body", truncate: false, wrap: "normal", align: "start", grow: false },
 });
 
-type TextTag = "p" | "span" | "h1" | "h2" | "h3" | "h4" | "code" | "small" | "strong" | "div";
-
-export interface TextProps extends Omit<React.HTMLAttributes<HTMLElement>, "color">, VariantProps<typeof textVariants> {
+type TextTag = "p" | "span" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "code" | "small" | "strong" | "div";
+type TextLayoutProps = Omit<VariantProps<typeof textVariants>, "variant"> & {
+  variant?: VariantProps<typeof textVariants>["variant"] | TextRole;
+};
+export interface TextProps extends Omit<React.HTMLAttributes<HTMLElement>, "color">, TextLayoutProps {
   as?: TextTag;
   ref?: React.Ref<HTMLElement>;
+  /** Semantic type class. The plain `className="typ-…"` is equivalent. */
+  type?: TextRole;
 }
 
-/** Typography primitive: pick a `variant`, optionally the element via `as`. */
-function Text({ as = "p", variant, weight, truncate, wrap, align, grow, className, ...props }: TextProps) {
-  return React.createElement(as, { "data-slot": "text", className: cn(textVariants({ variant, weight, truncate, wrap, align, grow }), className), ...props });
+/** Optional Text convenience component; the shared typ-* classes are the API. */
+function Text({ as = "p", type, variant, truncate, wrap, align, grow, className, ...props }: TextProps) {
+  return React.createElement(as, {
+    "data-slot": "text",
+    className: cn(type ? roleClass[type] : textVariants({ variant: variant as VariantProps<typeof textVariants>["variant"], truncate, wrap, align, grow }), type && textVariants({ truncate, wrap, align, grow }), className),
+    ...props,
+  });
 }
 
 export { Text, textVariants };

@@ -51,9 +51,9 @@ export function TokenInput({ id, label, tokens, onAdd, onPick, onRemove, suggest
           <span
             key={`${i} ${t.title}`}
             title={t.title}
-            className={cn("inline-flex h-6 max-w-full items-center gap-1 rounded-[4px] border px-1.5 font-sans text-xs", t.invalid ? "border-destructive/50 text-destructive" : "border-outline bg-stone text-ink")}
+            className={cn("typ-code inline-flex h-6 max-w-full items-center gap-1 rounded-[4px] border px-1.5 ", t.invalid ? "border-destructive/50 typ-danger" : "border-outline bg-stone typ-body")}
           >
-            <span className="truncate">{t.label}</span>
+            <span role="presentation" className="truncate">{t.label}</span>
             <button type="button" aria-label={`Remove ${t.label}`} onClick={() => onRemove(i)} className="flex size-5 shrink-0 items-center justify-center rounded-[3px] outline-none hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-ion-deep">
               <X className="size-3" />
             </button>
@@ -99,11 +99,11 @@ export function TokenInput({ id, label, tokens, onAdd, onPick, onRemove, suggest
             else return;
             e.preventDefault();
           }}
-          className="h-6 min-w-28 flex-1 bg-transparent font-sans text-[13px] text-ink outline-none placeholder:text-ink-muted"
+          className="typ-body-muted h-6 min-w-28 flex-1 bg-transparent outline-none "
         />
       </div>
       {shown.length ? (
-        <ul id={list} role="listbox" aria-label="Suggestions" className="absolute inset-x-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-lg border border-outline bg-popover p-1 font-sans shadow-xl">
+        <ul id={list} role="listbox" aria-label="Suggestions" className="typ-body absolute inset-x-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-lg border border-outline bg-popover p-1 shadow-xl">
           {shown.map((s, i) => (
             <li
               key={s.id}
@@ -116,10 +116,10 @@ export function TokenInput({ id, label, tokens, onAdd, onPick, onRemove, suggest
                 pick(s);
               }}
               onPointerMove={() => setAt(i)}
-              className="cursor-default rounded-[6px] px-2 py-1.5 text-[13px] leading-4 aria-selected:bg-ink/10"
+              className="typ-body cursor-default rounded-[6px] px-2 py-1.5 leading-4 aria-selected:bg-ink/10"
             >
-              <span className="block truncate text-ink">{s.label}</span>
-              {s.description ? <span className="block truncate text-xs text-ink-muted">{s.description}</span> : null}
+              <span className="block truncate typ-body">{s.label}</span>
+              {s.description ? <span className="typ-caption block truncate ">{s.description}</span> : null}
             </li>
           ))}
         </ul>
@@ -131,8 +131,8 @@ export function TokenInput({ id, label, tokens, onAdd, onPick, onRemove, suggest
 /** A line of a form without boxes, as at the top of a mail. */
 export function LineField({ label, children, end }: { label: string; children: React.ReactNode; end?: React.ReactNode }) {
   return (
-    <div data-slot="line-field" className="flex min-h-10 shrink-0 items-center gap-2 border-b border-outline px-3 font-sans">
-      <span aria-hidden className="w-14 shrink-0 text-xs text-ink-muted">{label}</span>
+    <div data-slot="line-field" className="typ-body flex min-h-10 shrink-0 items-center gap-2 border-b border-outline px-3 ">
+      <span aria-hidden className="typ-caption w-14 shrink-0 ">{label}</span>
       <div className="flex min-w-0 flex-1 items-center">{children}</div>
       {end}
     </div>

@@ -5,6 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./photons": "./photons/index.ts",
+    "./atoms": "./atoms/index.ts",
+    "./elements": "./elements/index.ts",
+    "./compound": "./compound/index.ts",
+    "./particles": "./particles/index.ts",
     "./page": "./src/page-editor/page.ts",
     "./scene.css": "./src/scene.css",
     "./styles.css": "./src/styles.css"
@@ -13,10 +18,13 @@
     "**/*.css"
   ],
   "scripts": {
-    "check": "tsc --noEmit",
-    "test": "node --test \"src/**/*.test.ts\""
+    "check": "tsc --noEmit && node scripts/lint-typography.mjs",
+    "test": "node --test \"src/**/*.test.ts\" \"scripts/**/*.test.mjs\"",
+    "lint:typography": "node scripts/lint-typography.mjs",
+    "lint:typography:warn": "node scripts/lint-typography.mjs --warn"
   },
   "dependencies": {
+    "@blobatar/react": "2.7.0",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-javascript": "^6.2.5",

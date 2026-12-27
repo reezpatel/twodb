@@ -45,7 +45,7 @@ function look(color: string, l: EventLook = "normal"): React.CSSProperties {
     ...(l === "declined" ? { textDecoration: "line-through", opacity: 0.7 } : {}),
   };
 }
-const eventClass = "overflow-hidden rounded-[4px] text-left font-sans text-[11px] leading-[14px] text-ink outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ion-deep";
+const eventClass = "typ-body overflow-hidden rounded-[4px] text-left leading-[14px] outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ion-deep";
 
 export interface TimeGridProps {
   days: GridDay[];
@@ -72,7 +72,7 @@ export function TimeGrid({ days, timed, whole, hours, now, onOpen, onNew, onDay 
   const lane = lanes(whole);
   const grid = { gridTemplateColumns: `52px repeat(${days.length}, minmax(0, 1fr))` };
   return (
-    <div data-slot="time-grid" className="flex min-h-0 flex-1 flex-col font-sans">
+    <div data-slot="time-grid" className="typ-body flex min-h-0 flex-1 flex-col ">
       <div className="grid shrink-0 border-b border-outline [scrollbar-gutter:stable] overflow-y-auto" style={grid}>
         <span />
         {days.map((d, i) => (
@@ -84,19 +84,19 @@ export function TimeGrid({ days, timed, whole, hours, now, onOpen, onNew, onDay 
             onClick={() => onDay?.(i)}
             className="flex flex-col items-center gap-0.5 py-1.5 outline-none hover:bg-ink/[0.04] focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]"
           >
-            <span className="text-[11px] text-ink-muted">{d.weekday}</span>
-            <span className={cn("flex size-7 items-center justify-center rounded-full text-sm text-ink", d.today && "bg-ink text-paper")}>{d.number}</span>
+            <span className="typ-caption  ">{d.weekday}</span>
+            <span className={cn("typ-body flex size-7 items-center justify-center rounded-full ", d.today && "bg-ink typ-inverse")}>{d.number}</span>
           </button>
         ))}
       </div>
       {whole.length ? (
         <div className="grid max-h-28 shrink-0 gap-y-0.5 overflow-y-auto border-b border-outline py-1 [scrollbar-gutter:stable]" style={grid}>
-          <span className="pr-2 text-right text-[10px] leading-5 text-ink-muted" style={{ gridColumn: 1, gridRow: 1 }}>
+          <span className="typ-hint pr-2 text-right leading-5 " style={{ gridColumn: 1, gridRow: 1 }}>
             All day
           </span>
           {whole.map((e, i) => (
             <button key={e.id} type="button" onClick={() => onOpen(e.id)} className={cn(eventClass, "mx-0.5 h-5 px-1")} style={{ ...look(e.color, e.look), gridRow: lane[i]! + 1, gridColumn: `${e.from + 2} / ${e.to + 3}` }}>
-              <span className="block truncate">{e.title}</span>
+              <span role="presentation" className="block truncate">{e.title}</span>
             </button>
           ))}
         </div>
@@ -104,7 +104,7 @@ export function TimeGrid({ days, timed, whole, hours, now, onOpen, onNew, onDay 
       <div ref={box} data-slot="time-grid-hours" className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
         <div className="relative grid" style={{ ...grid, height: 24 * HOUR }}>
           <div aria-hidden className="relative">
-            {hours.map((h, i) => (i ? <span key={h} className="absolute right-2 -translate-y-1/2 text-[10px] text-ink-muted" style={{ top: i * HOUR }}>{h}</span> : null))}
+            {hours.map((h, i) => (i ? <span key={h} className="typ-hint absolute right-2 -translate-y-1/2 " style={{ top: i * HOUR }}>{h}</span> : null))}
           </div>
           {days.map((d, i) => (
             <Day key={d.id} day={d} events={timed.filter((e) => e.day === i)} now={now?.day === i ? now.minute : undefined} onOpen={onOpen} onNew={(m) => onNew(i, m)} />
@@ -142,9 +142,9 @@ function Day({ day, events, now, onOpen, onNew }: { day: GridDay; events: TimedE
             className={cn(eventClass, "absolute px-1 py-0.5")}
             style={{ ...look(e.color, e.look), top: (e.start / 60) * HOUR + 1, height, left: `calc(${(column / of) * 100}% + 1px)`, width: `calc(${100 / of}% - 3px)` }}
           >
-            <span className="block truncate font-medium">{e.title}</span>
-            {height > 32 ? <span className="block truncate text-ink/85">{e.time}</span> : null}
-            {height > 48 && e.place ? <span className="block truncate text-ink/85">{e.place}</span> : null}
+            <span className="typ-body-bold block truncate ">{e.title}</span>
+            {height > 32 ? <span className="block truncate typ-body">{e.time}</span> : null}
+            {height > 48 && e.place ? <span className="block truncate typ-body">{e.place}</span> : null}
           </button>
         );
       })}
@@ -179,10 +179,10 @@ export function MonthGrid({ days, onOpen, onDay, nouns = ["event", "events"] }: 
     return () => o.disconnect();
   }, [weeks]);
   return (
-    <div data-slot="month-grid" className="flex min-h-0 flex-1 flex-col font-sans">
+    <div data-slot="month-grid" className="typ-body flex min-h-0 flex-1 flex-col ">
       <div aria-hidden className="grid shrink-0 grid-cols-7 border-b border-outline">
         {days.slice(0, 7).map((d) => (
-          <span key={d.id} className="py-1 text-center text-[11px] text-ink-muted">
+          <span key={d.id} className="typ-caption py-1 text-center ">
             {d.weekday}
           </span>
         ))}
@@ -200,22 +200,22 @@ export function MonthGrid({ days, onOpen, onDay, nouns = ["event", "events"] }: 
                 onClick={() => onDay(i)}
                 className="absolute inset-0 outline-none hover:bg-ink/[0.03] focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]"
               />
-              <span className={cn("pointer-events-none relative mx-auto flex size-6 shrink-0 items-center justify-center rounded-full text-xs", d.today ? "bg-ink text-paper" : d.outside ? "text-ink-muted" : "text-ink")}>{d.number}</span>
-              <span className="pointer-events-none relative flex justify-center gap-0.5 sm:hidden">
+              <span className={cn("typ-code pointer-events-none relative mx-auto flex size-6 shrink-0 items-center justify-center rounded-full ", d.today ? "bg-ink typ-inverse" : d.outside ? "typ-hint" : "typ-body")}>{d.number}</span>
+              <span role="presentation" className="pointer-events-none relative flex justify-center gap-0.5 sm:hidden">
                 {d.events.slice(0, 4).map((e) => (
-                  <span key={e.id} className="size-1.5 rounded-full" style={{ background: safeColor(e.color) }} />
+                  <span role="presentation" key={e.id} className="size-1.5 rounded-full" style={{ background: safeColor(e.color) }} />
                 ))}
               </span>
-              <span className="relative hidden flex-col gap-0.5 sm:flex">
+              <span role="presentation" className="relative hidden flex-col gap-0.5 sm:flex">
                 {some.map((e) => (
                   <button key={e.id} data-event={e.id} type="button" onClick={() => onOpen(e.id)} className={cn(eventClass, "h-[18px] px-1")} style={look(e.color, e.look)}>
-                    <span className="block truncate">
-                      {e.time ? <span className="text-ink/85">{e.time} </span> : null}
+                    <span role="presentation" className="block truncate">
+                      {e.time ? <span className="typ-body">{e.time} </span> : null}
                       {e.title}
                     </span>
                   </button>
                 ))}
-                {some.length < all ? <span className="pointer-events-none px-1 text-[11px] leading-4 text-ink-muted">{all - some.length} more</span> : null}
+                {some.length < all ? <span className="typ-caption pointer-events-none px-1 leading-4 ">{all - some.length} more</span> : null}
               </span>
             </div>
           );
@@ -234,15 +234,15 @@ export interface AgendaDay {
 /** The days with something in them, one below the other. */
 export function Agenda({ days, onOpen }: { days: AgendaDay[]; onOpen: (id: string) => void }) {
   return (
-    <div data-slot="agenda" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 font-sans">
+    <div data-slot="agenda" className="typ-body flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 ">
       {days.map((d) => (
         <section key={d.id} aria-label={d.name} className="mx-auto flex w-full max-w-3xl flex-col gap-1.5">
-          <h3 className={cn("text-[13px] font-semibold", d.today ? "text-ion-deep" : "text-ink")}>{d.name}</h3>
+          <h3 className={cn("typ-body-bold  ", d.today ? "typ-info" : "typ-body")}>{d.name}</h3>
           {d.events.map((e) => (
-            <button key={e.id} type="button" onClick={() => onOpen(e.id)} className={cn(eventClass, "flex items-baseline gap-3 px-3 py-2 text-[13px] leading-5")} style={look(e.color, e.look)}>
-              <span className="w-28 shrink-0 text-xs text-ink/85">{e.time}</span>
-              <span className="min-w-0 flex-1 truncate">{e.title}</span>
-              {e.place ? <span className="hidden max-w-40 truncate text-xs text-ink/85 sm:block">{e.place}</span> : null}
+            <button key={e.id} type="button" onClick={() => onOpen(e.id)} className={cn(eventClass, "typ-body flex items-baseline gap-3 px-3 py-2 leading-5")} style={look(e.color, e.look)}>
+              <span className="typ-code w-28 shrink-0 ">{e.time}</span>
+              <span role="presentation" className="min-w-0 flex-1 truncate">{e.title}</span>
+              {e.place ? <span className="typ-code hidden max-w-40 truncate sm:block">{e.place}</span> : null}
             </button>
           ))}
         </section>

@@ -1,11 +1,12 @@
 import * as React from "react";
+import { Blobatar } from "@blobatar/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "./utils";
 
-const avatarVariants = cva("relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-outline font-sans font-semibold text-ink select-none", {
+const avatarVariants = cva("typ-body-bold relative inline-flex shrink-0 items-center justify-center select-none", {
   variants: {
-    size: { xs: "size-5 text-[9px]", sm: "size-7 text-[11px]", md: "size-9 text-[13px]", lg: "size-12 text-base", xl: "size-16 text-xl" },
-    tone: { neutral: "bg-stone", ion: "bg-ion", tritium: "bg-tritium", transmute: "bg-transmute", materials: "bg-materials" },
+    size: { xs: "typ-hint size-5 ", sm: "typ-caption size-7 ", md: "typ-body size-9 ", lg: "typ-base size-12 ", xl: "typ-heading-3 size-16 " },
+    tone: { neutral: "", ion: "", tritium: "", transmute: "", materials: "" },
     shape: { circle: "rounded-full", square: "rounded-[8px]" },
   },
   defaultVariants: { size: "md", tone: "neutral", shape: "circle" },
@@ -38,8 +39,8 @@ export function initialsOf(name: string): string {
 function Avatar({ name, src, size, tone, shape, status, className, ...props }: AvatarProps) {
   return (
     <span data-slot="avatar" role="img" aria-label={name} className={cn(avatarVariants({ size, tone, shape }), className)} {...props}>
-      {src ? <img src={src} alt="" draggable={false} className="size-full object-cover" /> : initialsOf(name)}
-      {status ? <span aria-hidden className={statusVariants({ size, status })} /> : null}
+      {src ? <img src={src} alt="" draggable={false} className={cn("size-full object-cover", shape === "circle" ? "rounded-full" : "rounded-[8px]")} /> : <Blobatar name={name || "?"} className="size-full" alt="" />}
+      {status ? <span aria-hidden className={cn("bg-paper", statusVariants({ size, status }))}><span aria-hidden className={cn("block size-full rounded-full", status === "online" && "bg-success", status === "busy" && "bg-destructive", status === "away" && "bg-warning", status === "offline" && "bg-stone-hatch")} /></span> : null}
     </span>
   );
 }

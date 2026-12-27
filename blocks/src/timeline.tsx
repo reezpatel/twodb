@@ -42,19 +42,19 @@ export function Timeline({ label, days, parts, rows, size = "wide", onOpen }: Ti
   const all = days.length * width;
   const side = "sticky left-0 z-20 w-32 shrink-0 border-r border-outline bg-paper sm:w-56";
   return (
-    <div ref={box} role="region" aria-label={label} tabIndex={0} data-slot="timeline" className="min-h-0 flex-1 overflow-auto font-sans outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]">
+    <div ref={box} role="region" aria-label={label} tabIndex={0} data-slot="timeline" className="typ-body min-h-0 flex-1 overflow-auto outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]">
       <div className="relative min-h-full w-max min-w-full">
         <div aria-hidden className="sticky top-0 z-30 flex border-b border-outline bg-paper">
           <span className={side} />
-          <span className="relative block h-12" style={{ width: all }}>
+          <span role="presentation" className="relative block h-12" style={{ width: all }}>
             {parts.map((p, i) => (
-              <span key={p.at} className="absolute top-1 truncate pl-2 text-xs font-medium text-ink" style={{ left: p.at * width, width: ((parts[i + 1]?.at ?? days.length) - p.at) * width }}>
+              <span key={p.at} className="typ-caption-strong absolute top-1 truncate pl-2 " style={{ left: p.at * width, width: ((parts[i + 1]?.at ?? days.length) - p.at) * width }}>
                 {p.name}
               </span>
             ))}
             {days.map((d, i) =>
               size === "wide" || d.weekday ? (
-                <span key={d.id} className={cn("absolute bottom-1 rounded-sm text-center text-[11px] leading-5", d.today ? "bg-ink text-paper" : "text-ink-muted")} style={{ left: i * width + 1, width: Math.max(width, 22) - 2 }}>
+                <span key={d.id} className={cn("typ-caption absolute bottom-1 rounded-sm text-center leading-5", d.today ? "bg-ink typ-inverse" : "typ-hint")} style={{ left: i * width + 1, width: Math.max(width, 22) - 2 }}>
                   {d.number}
                 </span>
               ) : null,
@@ -67,20 +67,20 @@ export function Timeline({ label, days, parts, rows, size = "wide", onOpen }: Ti
             const c = safeColor(r.color);
             return (
               <li key={r.id} className="flex border-b border-outline/60" style={{ height: ROW }}>
-                <span className={cn(side, "flex items-center gap-2 px-3 text-[13px]")}>
-                  <span className={cn("truncate", r.look === "declined" ? "text-ink-muted line-through" : "text-ink")}>{r.title}</span>
+                <span className={cn(side, "typ-body flex items-center gap-2 px-3 ")}>
+                  <span className={cn("truncate", r.look === "declined" ? "typ-hint line-through" : "typ-body")}>{r.title}</span>
                 </span>
-                <span className="relative block" style={{ width: all }}>
+                <span role="presentation" className="relative block" style={{ width: all }}>
                   <button
                     type="button"
                     data-slot="timeline-bar"
                     aria-label={`${r.name ? `${r.name} ` : ""}${r.title}, ${r.about}`}
                     title={`${r.title}, ${r.about}`}
                     onClick={() => onOpen(r.id)}
-                    className={cn("absolute top-1.5 h-[22px] overflow-hidden px-1.5 text-left text-[11px] leading-[22px] text-ink outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ion-deep", r.from >= 0 && "rounded-l-[4px]", r.to < days.length && "rounded-r-[4px]")}
+                    className={cn("typ-caption absolute top-1.5 h-[22px] overflow-hidden px-1.5 text-left leading-[22px] outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ion-deep", r.from >= 0 && "rounded-l-[4px]", r.to < days.length && "rounded-r-[4px]")}
                     style={{ left: from * width + 1, width: Math.max((to - from + 1) * width - 2, 18), background: `color-mix(in oklab, ${c} ${r.look === "declined" ? 10 : 30}%, var(--paper))`, borderLeft: r.from >= 0 ? `3px solid ${c}` : undefined }}
                   >
-                    <span className="block truncate">{(to - from + 1) * width > 60 ? r.name : ""}</span>
+                    <span role="presentation" className="block truncate">{(to - from + 1) * width > 60 ? r.name : ""}</span>
                   </button>
                 </span>
               </li>

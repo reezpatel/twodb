@@ -35,9 +35,9 @@ export function WorkPanel({ title, onClose, state, onSubmit, children }: WorkPan
         large ? "absolute right-4 bottom-0 h-[min(680px,calc(100%-1rem))] w-[min(640px,60%)] rounded-t-[10px] border border-b-0 shadow-2xl" : "absolute inset-0",
       )}
     >
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-outline bg-card px-3 font-sans">
-        <h2 className="min-w-0 truncate text-sm font-medium text-ink">{title}</h2>
-        <span aria-live="polite" className="ml-auto truncate text-xs text-ink-muted">{state}</span>
+      <header className="typ-body flex h-11 shrink-0 items-center gap-2 border-b border-outline bg-card px-3 ">
+        <h2 className="typ-body-bold min-w-0 truncate ">{title}</h2>
+        <span aria-live="polite" className="typ-caption ml-auto truncate ">{state}</span>
         <IconButton label="Close" onClick={onClose}>
           <X />
         </IconButton>

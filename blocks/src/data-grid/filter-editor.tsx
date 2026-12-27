@@ -38,7 +38,7 @@ export const isGroup = <V,>(p: FilterCondition<V> | FilterGroup<V>): p is Filter
 /** Conditions with "and" and "or", and groups of them. */
 export function FilterEditor<V>({ deepest = 2, ...props }: FilterEditorProps<V>) {
   return (
-    <div data-slot="filter-editor" className="flex w-full min-w-0 flex-col gap-2 font-sans text-[13px] text-ink">
+    <div data-slot="filter-editor" className="typ-body flex w-full min-w-0 flex-col gap-2 ">
       <Group {...props} depth={1} deepest={deepest} />
     </div>
   );
@@ -52,7 +52,7 @@ function Group<V>(props: FilterEditorProps<V> & { depth: number; deepest: number
       {value.parts.length > 1 || depth > 1 ? (
         <div className="flex items-center gap-2">
           <Select aria-label="How many have to be true" size="sm" span="sm" value={value.all ? "all" : "any"} onValueChange={(v) => onChange({ ...value, all: v === "all" })} options={[{ value: "all", label: "All of these" }, { value: "any", label: "Any of these" }]} />
-          {onRemove ? <span className="ml-auto"><IconButton label="Remove the group" onClick={onRemove}><Trash2 /></IconButton></span> : null}
+          {onRemove ? <span role="presentation" className="ml-auto"><IconButton label="Remove the group" onClick={onRemove}><Trash2 /></IconButton></span> : null}
         </div>
       ) : null}
       {value.parts.map((p, i) => {
@@ -63,7 +63,7 @@ function Group<V>(props: FilterEditorProps<V> & { depth: number; deepest: number
           <div key={i} role="group" aria-label={`Condition ${i + 1}`} className="flex min-w-0 flex-wrap items-center gap-1.5">
             <Select aria-label="Property" size="sm" span="sm" searchable={fields.length > 10} value={p.field} onValueChange={(f) => put(i, start(f))} options={fields.map((f) => ({ value: f.id, label: f.name, icon: f.icon }))} />
             <Select aria-label="Condition" size="sm" span="sm" value={p.how} onValueChange={(h) => put(i, withHow(p, h))} options={(field?.hows ?? []).map((h) => ({ value: h.id, label: h.name }))} />
-            {control ? <span className="flex min-w-0 flex-1 basis-40 items-center gap-1.5">{control}</span> : <span className="flex-1" />}
+            {control ? <span role="presentation" className="flex min-w-0 flex-1 basis-40 items-center gap-1.5">{control}</span> : <span role="presentation" className="flex-1" />}
             <IconButton label={`Remove condition ${i + 1}`} onClick={() => put(i)}><X /></IconButton>
           </div>
         );

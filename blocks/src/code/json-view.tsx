@@ -6,7 +6,7 @@ import { IconButton } from "../icon-button";
 import { cn } from "../utils";
 import { findIn, isBox, openLevels, openTo, rowsOf, shortOf, toExpression, type JsonRow } from "./json";
 
-const viewVariants = cva("overflow-auto p-1.5 font-mono text-xs leading-5 tracking-normal", {
+const viewVariants = cva("typ-code overflow-auto p-1.5 leading-5 tracking-normal", {
   variants: { height: { auto: "", limited: "max-h-96", fill: "min-h-0 flex-1" } },
   defaultVariants: { height: "auto" },
 });
@@ -58,10 +58,10 @@ export function JsonView({ label, value, path = "", onPick, levels = 2, search =
   const go = (by: number) => found.length && setAt((Math.min(at, found.length - 1) + by + found.length) % found.length);
 
   return (
-    <div data-slot="json-view" className={cn("flex min-w-0 flex-col overflow-hidden rounded-sm border border-outline bg-elevation-3 text-ink", height === "fill" && "min-h-0 flex-1")}>
+    <div data-slot="json-view" className={cn("flex min-w-0 flex-col overflow-hidden rounded-sm border border-outline bg-elevation-3 typ-body", height === "fill" && "min-h-0 flex-1")}>
       {search && isBox(value) ? (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-outline pr-1 pl-2.5 font-sans">
-          <Search aria-hidden className="size-4 shrink-0 text-ink-muted" />
+        <div className="typ-body flex h-9 shrink-0 items-center gap-1 border-b border-outline pr-1 pl-2.5 ">
+          <Search aria-hidden className="size-4 shrink-0 typ-hint" />
           <input
             aria-label={`Search in ${label}`}
             value={text}
@@ -74,11 +74,11 @@ export function JsonView({ label, value, path = "", onPick, levels = 2, search =
               e.preventDefault();
               e.stopPropagation();
             }}
-            className="h-full min-w-0 flex-1 bg-transparent px-1 text-[13px] text-ink outline-none placeholder:text-ink-muted"
+            className="typ-body-muted h-full min-w-0 flex-1 bg-transparent px-1 outline-none "
           />
           {wanted ? (
             <>
-              <span role="status" className="shrink-0 text-xs text-ink-muted tabular-nums">
+              <span role="status" className="typ-caption shrink-0 tabular-nums">
                 {found.length ? `${Math.min(at, found.length - 1) + 1} of ${found.length === 1000 ? "1000+" : found.length}` : "Nothing"}
               </span>
               <IconButton size="sm" label="The one before" disabled={!found.length} onClick={() => go(-1)}><ChevronUp /></IconButton>
@@ -149,35 +149,35 @@ function Row({ row: r, root, reachable, found, wanted, whole, onWhole, onFocus, 
       className={cn("group/row relative flex min-w-0 items-start rounded-[5px] pr-1 outline-none hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ion-deep", found && "bg-glow/30")}
       style={{ paddingLeft: Math.min(r.depth, 12) * 14 }}
     >
-      <span aria-hidden onClick={r.count ? onFold : undefined} className="flex h-5 w-4 shrink-0 items-center justify-center text-ink-muted">
+      <span aria-hidden onClick={r.count ? onFold : undefined} className="flex h-5 w-4 shrink-0 items-center justify-center typ-hint">
         {r.count ? <ChevronRight className={cn("size-3.5", r.open && "rotate-90")} /> : null}
       </span>
       <div className={cn("min-w-0 flex-1", !lines && "flex flex-wrap gap-x-1.5")} onClick={r.count ? onFold : undefined}>
         {key ? (
-          <span className={cn("[overflow-wrap:anywhere]", r.range || typeof r.parts.at(-1) === "number" ? "text-ink-muted" : "font-medium")}>
+          <span className={cn("[overflow-wrap:anywhere]", r.range || typeof r.parts.at(-1) === "number" ? "typ-hint" : "typ-body-bold ")}>
             <Found text={key} wanted={r.range ? "" : wanted} />
-            <span className="text-ink-muted">:</span>
+            <span className="typ-hint">:</span>
           </span>
         ) : null}
         {r.count !== undefined ? (
-          r.open || r.range ? null : <span className="min-w-0 text-ink-muted [overflow-wrap:anywhere]">{Array.isArray(v) ? `[ ${shortOf(v)} ]` : `{ ${shortOf(v)} }`}</span>
+          r.open || r.range ? null : <span className="min-w-0 typ-hint [overflow-wrap:anywhere]">{Array.isArray(v) ? `[ ${shortOf(v)} ]` : `{ ${shortOf(v)} }`}</span>
         ) : typeof v === "string" ? (
-          <span className={cn("min-w-0 whitespace-pre-wrap text-success [overflow-wrap:anywhere]", lines && "mt-0.5 block border-l-2 border-success/40 pl-2")}>
+          <span className={cn("min-w-0 whitespace-pre-wrap typ-success [overflow-wrap:anywhere]", lines && "mt-0.5 block border-l-2 border-success/40 pl-2")}>
             {lines ? <Found text={words} wanted={wanted} /> : <>"<Found text={words} wanted={wanted} />{cut ? "" : '"'}</>}
             {cut ? (
-              <button type="button" tabIndex={tab} onClick={onWhole} className="ml-1 rounded-sm font-sans text-ink-muted underline underline-offset-2 outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep">
+              <button type="button" tabIndex={tab} onClick={onWhole} className="typ-body ml-1 rounded-sm underline underline-offset-2 outline-none focus-visible:outline-2 focus-visible:outline-ion-deep">
                 … show all {v.length.toLocaleString("en")} characters
               </button>
             ) : null}
           </span>
         ) : (
-          <span className={cn("[overflow-wrap:anywhere]", v === null || v === undefined ? "text-ink-muted" : "text-warning")}>
+          <span className={cn("[overflow-wrap:anywhere]", v === null || v === undefined ? "typ-hint" : "typ-warning")}>
             <Found text={String(v)} wanted={wanted} />
           </span>
         )}
       </div>
       {r.range ? null : (
-        <span className="sticky right-0 flex h-5 shrink-0 items-center gap-0.5 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100">
+        <span role="presentation" className="sticky right-0 flex h-5 shrink-0 items-center gap-0.5 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100">
           {onPick && (root || r.parts.length) ? (
             <Small label={done === "path" ? "Copied" : `Copy the path ${toExpression(root, r.parts)}`} tab={tab} onPress={() => (onPick(toExpression(root, r.parts)), setDone("path"))}>
               {done === "path" ? <Check /> : <Braces />}
@@ -197,7 +197,7 @@ function Row({ row: r, root, reachable, found, wanted, whole, onWhole, onFocus, 
 }
 function Small({ label, tab, onPress, children }: { label: string; tab: number; onPress: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} tabIndex={tab} onClick={onPress} className="flex size-5 items-center justify-center rounded-[4px] bg-elevation-4 text-ink-muted outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-3.5">
+    <button type="button" aria-label={label} title={label} tabIndex={tab} onClick={onPress} className="flex size-5 items-center justify-center rounded-[4px] bg-elevation-4 typ-hint outline-none hover:typ-body focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-3.5">
       {children}
     </button>
   );

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "../dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "../../compound/dropdown-menu";
 import { cn } from "../utils";
 
 export interface ViewTab {
@@ -29,7 +29,7 @@ export function ViewTabs({ label, tabs, active, onPick, after, actions }: ViewTa
     else if (b.right > a.right) l.scrollLeft += b.right - a.right;
   }, [active, tabs.length]);
   return (
-    <div data-slot="view-tabs" className="flex shrink-0 flex-wrap items-center gap-x-3 border-b border-outline px-2 font-sans">
+    <div data-slot="view-tabs" className="typ-body flex shrink-0 flex-wrap items-center gap-x-3 border-b border-outline px-2 ">
       <nav aria-label={label} className="flex min-w-0 flex-[1_1_12rem] items-center gap-0.5">
         <ul ref={list} className="flex min-w-0 items-stretch overflow-x-auto [scrollbar-width:none]">
           {tabs.map((t) => (
@@ -39,17 +39,17 @@ export function ViewTabs({ label, tabs, active, onPick, after, actions }: ViewTa
                 aria-current={t.id === active || undefined}
                 onClick={() => onPick(t.id)}
                 className={cn(
-                  "flex h-10 max-w-48 items-center gap-1.5 border-b-2 border-transparent px-2.5 text-[13px] leading-5 text-ink-muted outline-none hover:text-ink focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)] [&_svg]:size-4 [&_svg]:shrink-0",
-                  t.id === active && "border-ink font-medium text-ink",
+                  "typ-body flex h-10 max-w-48 items-center gap-1.5 border-b-2 border-transparent px-2.5 leading-5 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)] [&_svg]:size-4 [&_svg]:shrink-0",
+                  t.id === active && "typ-body-bold border-ink ",
                 )}
               >
                 {t.icon}
-                <span className="truncate">{t.name}</span>
+                <span role="presentation" className="truncate">{t.name}</span>
               </button>
             </li>
           ))}
         </ul>
-        <span className="flex shrink-0 items-center">{after}</span>
+        <span role="presentation" className="flex shrink-0 items-center">{after}</span>
       </nav>
       {actions ? <div className="ml-auto flex min-h-10 flex-wrap items-center gap-1">{actions}</div> : null}
     </div>
@@ -70,11 +70,11 @@ export function TotalPick({ label, value, children, options, onPick }: TotalPick
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={label} className="group/total flex h-full min-w-0 max-w-full flex-1 items-center justify-end gap-1 rounded-sm px-1 text-ink outline-none hover:bg-ink/[0.05] focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]">
+        <button type="button" aria-label={label} className="group/total flex h-full min-w-0 max-w-full flex-1 items-center justify-end gap-1 rounded-sm px-1 typ-body outline-none hover:bg-ink/[0.05] focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]">
           {children ? (
-            <span className="truncate leading-5 tabular-nums">{children}</span>
+            <span role="presentation" className="truncate leading-5 tabular-nums">{children}</span>
           ) : (
-            <span className="flex items-center gap-1 text-ink-muted opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 group-data-[state=open]/total:opacity-100 pointer-coarse:opacity-100">
+            <span className="flex items-center gap-1 typ-hint opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 group-data-[state=open]/total:opacity-100 pointer-coarse:opacity-100">
               Total <ChevronDown aria-hidden className="size-3" />
             </span>
           )}

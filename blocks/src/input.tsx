@@ -4,47 +4,47 @@ import { cn } from "./utils";
 
 const inputVariants = cva(
   [
-    "flex w-full min-w-0 rounded-sm border border-outline bg-paper text-ink outline-none transition-colors",
-    "placeholder:text-ink-muted",
-    "focus-visible:outline-2 focus-visible:outline-ion-deep focus-visible:outline-offset-2",
+    "flex w-full min-w-0 rounded-sm border border-outline bg-elevation-4 typ-body outline-none transition-[background-color,border-color]",
+    "placeholder:typ-hint",
+    "focus-visible:outline-1 focus-visible:outline-[color-mix(in_srgb,var(--ion-deep)_50%,transparent)] focus-visible:outline-offset-1",
     "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
-    "aria-invalid:border-destructive aria-invalid:focus-visible:outline-destructive",
+    "aria-invalid:border-destructive aria-invalid:focus-visible:outline-0",
   ],
   {
     variants: {
       size: {
-        xs: "h-6 px-1 text-[13px] leading-4",
-        sm: "h-7 px-2 text-xs leading-4",
-        compact: "h-8 px-2.5 text-[13px] leading-5",
-        md: "h-8 px-3 py-1 text-[13px] leading-5",
-        title: "h-8 px-0 text-[20px] leading-7 font-bold tracking-[-0.01em]",
-        lg: "h-10 px-4 text-[15px] leading-6",
-        heading: "h-auto py-0 text-2xl font-semibold leading-8 tracking-tight",
+        xs: "typ-body h-6 px-1 leading-4",
+        sm: "typ-code h-7 px-2 leading-4",
+        compact: "typ-body h-8 px-2.5 leading-5",
+        md: "typ-body h-8 px-3 py-1 leading-5",
+        title: "typ-heading-3 h-8 px-0 leading-7 tracking-[-0.01em]",
+        lg: "typ-base h-10 px-4 leading-6",
+        heading: "typ-heading-2 h-auto py-0 leading-8 tracking-tight",
       },
-      font: { sans: "font-sans", mono: "font-mono" },
+      font: { sans: "typ-body ", mono: "typ-code " },
       /** Borderless, transparent: for titles edited in place. */
       numeric: { true: "tabular-nums", false: "" },
       appearance: {
-        box: "",
+        box: "bg-elevation-4",
         bare: "border-transparent bg-transparent px-0 focus-visible:outline-0",
-        /** Bordered like `box`, but with a filled background instead of the page color. */
-        filled: "bg-elevation-3 hover:bg-elevation-4",
+        /** Explicit alias for the default lighter filled appearance. */
+        filled: "bg-elevation-4",
         /** Filled, borderless (search fields inside popovers). */
-        soft: "border-transparent bg-ink/[0.04] focus-visible:outline-0",
+        soft: "border-transparent bg-ink/[0.04] hover:bg-ink/[0.04] focus-visible:outline-0",
         /** Fills a table cell being edited in place. */
-        cell: "rounded-none border-transparent bg-paper shadow-[inset_0_0_0_2px_var(--ion-deep)] focus-visible:outline-0",
+        cell: "rounded-none border-transparent bg-paper hover:bg-paper shadow-[inset_0_0_0_2px_var(--ion-deep)] focus-visible:outline-0",
         /** Compact in-place editor drawn over a canvas node (ion border, popover surface). */
-        inline: "h-full min-h-0 border-ion-deep bg-popover px-1.5 py-0 text-xs focus-visible:outline-0",
+        inline: "typ-code h-full min-h-0 border-ion-deep bg-popover px-1.5 py-0 hover:bg-popover focus-visible:outline-0",
       },
       /** Text treatment for in-place edited values. */
-      emphasis: { normal: "", strong: "font-medium", done: "text-ink-muted line-through" },
+      emphasis: { normal: "", strong: "typ-body-bold ", done: "typ-hint line-through" },
       span: { full: "w-full", auto: "w-auto", xs: "w-24", sm: "w-40", md: "w-56", lg: "w-72" },
     },
     defaultVariants: { size: "md", font: "sans", appearance: "box", emphasis: "normal", span: "full" },
   },
 );
 
-const inputAdornmentVariants = cva("absolute inset-y-0 flex items-center text-ink-muted [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", {
+const inputAdornmentVariants = cva("absolute inset-y-0 flex items-center typ-hint [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", {
   variants: {
     side: {
       start: "pointer-events-none start-0 ps-2.5",

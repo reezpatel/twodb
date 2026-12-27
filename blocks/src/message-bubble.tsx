@@ -17,7 +17,7 @@ const STATES: Record<SentState, [string, React.ComponentType<{ className?: strin
 export function SentTicks({ state }: { state: SentState }) {
   const [label, Icon] = STATES[state];
   return (
-    <span role="img" aria-label={label} title={label} data-slot="sent-ticks" data-state={state} className={cn("inline-flex shrink-0 [&_svg]:size-3.5", state === "read" ? "text-ion-deep" : state === "failed" ? "text-destructive" : "text-current")}>
+    <span role="img" aria-label={label} title={label} data-slot="sent-ticks" data-state={state} className={cn("inline-flex shrink-0 [&_svg]:size-3.5", state === "read" ? "typ-info" : state === "failed" ? "typ-danger" : "typ-body")}>
       <Icon />
     </span>
   );
@@ -25,8 +25,8 @@ export function SentTicks({ state }: { state: SentState }) {
 
 /** A color for a name, so that people in a group are easy to tell apart. */
 export type NameTone = "ink" | "ion" | "success" | "warning" | "danger";
-const nameVariants = cva("truncate text-xs font-semibold", {
-  variants: { tone: { ink: "text-ink", ion: "text-ion-deep", success: "text-success", warning: "text-warning", danger: "text-destructive" } },
+const nameVariants = cva("typ-caption-strong truncate ", {
+  variants: { tone: { ink: "typ-body", ion: "typ-info", success: "typ-success", warning: "typ-warning", danger: "typ-danger" } },
   defaultVariants: { tone: "ink" },
 });
 
@@ -127,19 +127,19 @@ export function MessageBubble({ label, side, first, author, avatar, forwarded, i
         start.current = null;
       }}
       className={cn(
-        "group/message relative flex w-full gap-2 px-3 font-sans outline-none transition-colors duration-500 focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)] sm:px-5",
+        "typ-body group/message relative flex w-full gap-2 px-3 outline-none transition-colors duration-500 focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)] sm:px-5",
         first ? "pt-2.5" : "pt-0.5",
         mine ? "justify-end" : "justify-start",
         (marked || selected) && "bg-ion-deep/15",
         onSelect && "cursor-pointer [&_a]:pointer-events-none [&_button]:pointer-events-none",
       )}
     >
-      {avatar !== undefined ? <span className="flex w-7 shrink-0 items-start">{avatar}</span> : null}
+      {avatar !== undefined ? <span role="presentation" className="flex w-7 shrink-0 items-start">{avatar}</span> : null}
       <div style={moved ? { transform: `translateX(${moved}px)` } : undefined} className={cn("relative flex max-w-[86%] min-w-0 flex-col sm:max-w-[72%] xl:max-w-[40rem]", mine ? "items-end" : "items-start")}>
         <div
           data-slot="bubble"
           className={cn(
-            "flex max-w-full min-w-0 flex-col overflow-hidden rounded-[14px] border text-sm leading-5 text-ink",
+            "typ-body flex max-w-full min-w-0 flex-col overflow-hidden rounded-[14px] border leading-5 ",
             mine ? "border-transparent bg-bubble" : "border-outline bg-elevation-4",
             first && (mine ? "rounded-tr-[4px]" : "rounded-tl-[4px]"),
             tone === "failed" && "border-destructive/50 bg-destructive/5",
@@ -149,7 +149,7 @@ export function MessageBubble({ label, side, first, author, avatar, forwarded, i
           {author || forwarded || inThread || quote ? (
             <div className="flex min-w-0 flex-col gap-1 px-3 pt-1.5">
               {author ? (
-                <span className="flex min-w-0 items-center gap-1.5">
+                <span role="presentation" className="flex min-w-0 items-center gap-1.5">
                   {author.onOpen ? (
                     <button type="button" onClick={author.onOpen} className={cn(nameVariants({ tone: author.tone }), "rounded-[3px] outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ion-deep")}>
                       {author.name}
@@ -161,12 +161,12 @@ export function MessageBubble({ label, side, first, author, avatar, forwarded, i
                 </span>
               ) : null}
               {inThread ? (
-                <button type="button" onClick={inThread} className="flex items-center gap-1 self-start rounded-[3px] text-xs text-ink/80 underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-3.5">
+                <button type="button" onClick={inThread} className="typ-code flex items-center gap-1 self-start rounded-[3px] underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ion-deep [&_svg]:size-3.5">
                   <MessagesSquare aria-hidden /> In a thread
                 </button>
               ) : null}
               {forwarded ? (
-                <span className="flex items-center gap-1 text-xs text-ink/80 italic [&_svg]:size-3.5">
+                <span className="typ-code flex items-center gap-1 italic [&_svg]:size-3.5">
                   <Forward aria-hidden /> Forwarded
                 </span>
               ) : null}
@@ -175,9 +175,9 @@ export function MessageBubble({ label, side, first, author, avatar, forwarded, i
           ) : null}
           {media ? <div className="min-w-0 p-1" inert={!!onSelect}>{media}</div> : null}
           {children !== undefined && children !== null ? (
-            <div className={cn("min-w-0 px-3 pt-1.5", tone === "deleted" && "text-ink-muted italic", !meta && "pb-1.5")}>{children}</div>
+            <div className={cn("min-w-0 px-3 pt-1.5", tone === "deleted" && "typ-hint italic", !meta && "pb-1.5")}>{children}</div>
           ) : null}
-          {meta ? <div className="flex items-center justify-end gap-1 self-end px-3 pt-0.5 pb-1.5 text-[11px] leading-4 text-ink/75">{meta}</div> : null}
+          {meta ? <div className="typ-caption flex items-center justify-end gap-1 self-end px-3 pt-0.5 pb-1.5 leading-4 ">{meta}</div> : null}
         </div>
         {reactions ? <div className="z-[1] -mt-1.5 flex max-w-full flex-wrap gap-1 px-2">{reactions}</div> : null}
         {thread ? <div className="max-w-full pt-1">{thread}</div> : null}
@@ -204,10 +204,10 @@ export function QuoteBox({ name, tone, children, onOpen, action }: QuoteBoxProps
   const inside = (
     <>
       <span className={cn(nameVariants({ tone }), "block max-w-full")}>{name}</span>
-      <span className="line-clamp-2 text-xs leading-4 text-ink/80 [overflow-wrap:anywhere]">{children}</span>
+      <span className="typ-code line-clamp-2 leading-4 [overflow-wrap:anywhere]">{children}</span>
     </>
   );
-  const box = "min-w-0 flex-1 rounded-[8px] border-l-[3px] border-ion-deep bg-ink/[0.06] px-2.5 py-1.5 text-left font-sans";
+  const box = "typ-body min-w-0 flex-1 rounded-[8px] border-l-[3px] border-ion-deep bg-ink/[0.06] px-2.5 py-1.5 text-left ";
   return (
     <div data-slot="quote-box" className="flex min-w-0 items-center gap-1">
       {onOpen ? (
@@ -241,9 +241,9 @@ export function ReactionChip({ emoji, count, mine, names, onPress }: ReactionChi
       disabled={!onPress}
       onClick={onPress}
       data-slot="reaction-chip"
-      className={cn("flex h-6 items-center gap-1 rounded-full border px-1.5 font-sans text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-ion-deep", mine ? "border-ion-deep bg-popover shadow-[inset_0_0_0_99px_color-mix(in_oklab,var(--ion-deep)_14%,transparent)]" : "border-outline bg-popover hover:bg-elevation-5")}
+      className={cn("typ-code flex h-6 items-center gap-1 rounded-full border px-1.5 outline-none focus-visible:outline-2 focus-visible:outline-ion-deep", mine ? "border-ion-deep bg-popover shadow-[inset_0_0_0_99px_color-mix(in_oklab,var(--ion-deep)_14%,transparent)]" : "border-outline bg-popover hover:bg-elevation-5")}
     >
-      <span aria-hidden className="text-sm leading-none">{emoji}</span>
+      <span aria-hidden className="typ-body  leading-none">{emoji}</span>
       {count > 1 ? <span aria-hidden className="tabular-nums">{count}</span> : null}
     </button>
   );
@@ -256,12 +256,12 @@ export function ThreadLink({ replies, people, time, unread, onOpen }: { replies:
       type="button"
       onClick={onOpen}
       data-slot="thread-link"
-      className="flex max-w-full items-center gap-2 rounded-full border border-outline bg-elevation-3 py-0.5 pr-3 pl-1 font-sans text-xs text-ink outline-none hover:bg-elevation-5 focus-visible:outline-2 focus-visible:outline-ion-deep"
+      className="typ-code flex max-w-full items-center gap-2 rounded-full border border-outline bg-elevation-3 py-0.5 pr-3 pl-1 outline-none hover:bg-elevation-5 focus-visible:outline-2 focus-visible:outline-ion-deep"
     >
       <span aria-hidden className="flex -space-x-1.5">{people}</span>
-      <span className="font-medium whitespace-nowrap">{replies === 1 ? "1 reply" : `${replies} replies`}</span>
-      <span className="truncate text-ink-muted">{time}</span>
-      {unread ? <span className="rounded-full bg-info px-1.5 leading-4 text-info-foreground">{unread} new</span> : null}
+      <span className="typ-body-bold  whitespace-nowrap">{replies === 1 ? "1 reply" : `${replies} replies`}</span>
+      <span className="truncate typ-hint">{time}</span>
+      {unread ? <span className="rounded-full bg-info px-1.5 leading-4 typ-inverse">{unread} new</span> : null}
     </button>
   );
 }
@@ -269,12 +269,12 @@ export function ThreadLink({ replies, people, time, unread, onOpen }: { replies:
 /** Three dots that move, with who is typing. With `onOpen`, it can be pressed to see more. */
 export function TypingLine({ children, onOpen }: { children?: string; onOpen?: () => void }) {
   return (
-    <div role="status" data-slot="typing-line" className="flex h-5 shrink-0 items-center gap-1.5 px-5 font-sans text-xs text-ink-muted">
+    <div role="status" data-slot="typing-line" className="typ-caption flex h-5 shrink-0 items-center gap-1.5 px-5 ">
       {children ? (
         <>
           <span aria-hidden className="flex gap-0.5">
             {[0, 1, 2].map((i) => (
-              <span key={i} className="size-1.5 animate-bounce rounded-full bg-ink-muted motion-reduce:animate-none" style={{ animationDelay: `${i * 140}ms` }} />
+              <span role="presentation" key={i} className="size-1.5 animate-bounce rounded-full bg-ink-muted motion-reduce:animate-none" style={{ animationDelay: `${i * 140}ms` }} />
             ))}
           </span>
           {onOpen ? (
@@ -282,7 +282,7 @@ export function TypingLine({ children, onOpen }: { children?: string; onOpen?: (
               {children}
             </button>
           ) : (
-            <span className="truncate">{children}</span>
+            <span className="typ-body truncate">{children}</span>
           )}
         </>
       ) : null}

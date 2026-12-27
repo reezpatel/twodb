@@ -132,12 +132,12 @@ export function TerminalView({ label, height = "fill", onReady, onInput, onSize 
       t?.dispose();
     };
   }, []);
-  const key = "flex h-10 min-w-10 flex-1 items-center justify-center font-mono text-sm text-ink active:bg-ion aria-pressed:bg-ion";
+  const key = "typ-code flex h-10 min-w-10 flex-1 items-center justify-center active:bg-ion aria-pressed:bg-ion";
   // The keyboard of the phone stays only as long as the terminal has the focus.
   const stay = (e: React.PointerEvent) => e.preventDefault();
   return (
     <div role="group" aria-label={label} data-slot="terminal" className={cn("flex flex-col bg-elevation-3", height === "fill" ? "min-h-0 flex-1" : "h-[60dvh] overflow-hidden rounded-[10px] border border-outline")}>
-      <div className="min-h-0 flex-1 overflow-hidden p-2">{failed ? <p className="font-sans text-sm text-destructive">The terminal could not be loaded.</p> : <div ref={box} className="h-full" />}</div>
+      <div className="min-h-0 flex-1 overflow-hidden p-2">{failed ? <p className="typ-danger  ">The terminal could not be loaded.</p> : <div ref={box} className="h-full" />}</div>
       {touch && onInput && !failed ? (
         <div role="toolbar" aria-label="Keys" onPointerDown={stay} onMouseDown={(e) => e.preventDefault()} className="flex shrink-0 overflow-x-auto border-t border-outline">
           <button type="button" tabIndex={-1} aria-pressed={ctrl} className={cn(key, "min-w-12")} onClick={() => setCtrl(!ctrl)}>
