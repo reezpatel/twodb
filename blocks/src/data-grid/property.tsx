@@ -1,4 +1,6 @@
 import * as React from "react";
+import { Pencil } from "lucide-react";
+import { IconButton } from "../icon-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { cn } from "../utils";
@@ -41,15 +43,17 @@ const valueLook = "flex min-h-8 w-full min-w-0 items-center rounded-sm px-2 py-1
 /** A value that cannot be changed. */
 export const PropertyValue = ({ children }: { children?: React.ReactNode }) => <div className={valueLook}>{children ?? <span className="text-ink-muted">Empty</span>}</div>;
 /** A value that is chosen in something that opens. */
-export function PropertyButton({ label, content, children }: { label: string; content: (close: () => void) => React.ReactNode; children?: React.ReactNode }) {
+export function PropertyButton({ label, content, children, beside }: { label: string; content: (close: () => void) => React.ReactNode; children?: React.ReactNode; /** Shown before a small button, for values that can be pressed themselves. */ beside?: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
+      {beside ? <div className={cn(valueLook, "gap-1")}>{beside}<PopoverTrigger asChild><IconButton label={`Change ${label}`} size="sm"><Pencil /></IconButton></PopoverTrigger></div> : (
       <PopoverTrigger asChild>
         <button type="button" aria-label={`Change ${label}`} className={cn(valueLook, "outline-none hover:bg-ink/[0.05] focus-visible:shadow-[inset_0_0_0_2px_var(--ion-deep)]")}>
           {children ?? <span className="text-ink-muted">Empty</span>}
         </button>
       </PopoverTrigger>
+      )}
       <PopoverContent aria-label={label} collisionPadding={8}>{open ? content(() => setOpen(false)) : null}</PopoverContent>
     </Popover>
   );

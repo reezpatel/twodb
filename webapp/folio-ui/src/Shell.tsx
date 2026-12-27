@@ -1,6 +1,6 @@
-import { codeOf, HostProvider, KeysHelp, messageOf, ToastProvider, useFirstKey, useKeys, useToasts, type Me, type Shortcuts, type Space } from "@twodb/app-kit";
+import { codeOf, HostProvider, messageOf, ToastProvider, useFirstKey, useKeys, useToasts, type Me, type Space } from "@twodb/app-kit";
 import { Alert, AppShell, AppShellBody, AppShellHeader, AppShellMain, Banner, Breadcrumb, Button, EmptyState, IconButton, Page, Spacer, Stack, Text, useLargeViewport } from "@twodb/blocks";
-import { ChevronLeft, Database, FileText, Plus, Star, TriangleAlert, WifiOff } from "lucide-react";
+import { ChevronLeft, CircleHelp, Database, FileText, Plus, Star, TriangleAlert, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import type { Host } from "./host.ts";
@@ -10,6 +10,8 @@ import { HistoryPage } from "./page/HistoryPage.tsx";
 import { PageScreen } from "./page/PageScreen.tsx";
 import { FolioProvider, useFolio } from "./parts/context.tsx";
 import { useRead } from "./parts/data.ts";
+import { ExportDialogs } from "./parts/ExportDialog.tsx";
+import { Help } from "./parts/Help.tsx";
 import { Menu } from "./parts/Menu.tsx";
 import { PageDialogs, PageMenu } from "./parts/PageMenu.tsx";
 import { FindPage, SearchPage } from "./Search.tsx";
@@ -76,34 +78,14 @@ function Begin({ me, space, base, above, links = [], ended, check }: Omit<FolioP
   return (
     <FolioProvider me={me} space={space} base={base} people={people.data} start={start.data} reading={start.isFetching} onError={onError}>
       <PageDialogs>
-        <Frame above={above} links={links} base={base} />
+        <ExportDialogs>{(bar) => <Frame above={above} links={links} base={base} bar={bar} />}</ExportDialogs>
       </PageDialogs>
     </FolioProvider>
   );
 }
 
 const isMac = /Mac|iP(hone|ad|od)/.test(navigator.platform);
-const MOD = isMac ? "⌘" : "Ctrl ";
-const SHORTCUTS: Shortcuts = [
-  ["Anywhere", [[`${MOD}K`, "Find a page"], ["c", "New page"], ["/", "Search"], ["g a", "All pages"], ["g t", "Trash"], ["z", "Undo what the last message is about"], ["?", "These keys"]]],
-  ["In the menu", [["↑ ↓", "From page to page"], ["→ ←", "Show and hide what is under it"], [`${MOD}⇧↑ ${MOD}⇧↓`, "Move the page up and down"]]],
-  [
-    "In a table",
-    [
-      ["↑ ↓ ← →", "From cell to cell"], ["Enter", "Change the cell, or open the row if it cannot be changed"], ["Any letter", "Write over it"], ["Tab ⇧Tab", "Next cell, one before"], ["Esc", "Leave it as it was"], ["⇧↑ ⇧↓", "Mark several cells"],
-      [`${MOD}C ${MOD}V`, "Copy and paste cells, also from a spreadsheet"], ["Del", "Empty the cells"], ["Space", "Tick a box, or select the row"],
-    ],
-  ],
-  [
-    "In a text",
-    [
-      ["/", "Another kind of block"], ["@", "Link to a page"], ["Tab ⇧Tab", "Move in and out"], ["Esc", "Mark the whole block"], [`${MOD}⇧↑ ${MOD}⇧↓`, "Move the block"], [`${MOD}D`, "Copy the block"], [`${MOD}/`, "Menu of the block"],
-      [`${MOD}Enter`, "Tick, or open a toggle"], [`${MOD}B ${MOD}I ${MOD}U`, "Bold, italic, underlined"], [`${MOD}K`, "Link, if a text is marked"], ["Alt Enter", "Open the link at the cursor"],
-    ],
-  ],
-];
-
-function Frame({ above, links, base }: { above: ReactNode; links: NonNullable<FolioProps["links"]>; base: string }) {
+function Frame({ above, links, base, bar }: { above: ReactNode; /** At the top. */ bar: ReactNode; links: NonNullable<FolioProps["links"]>; base: string }) {
   const { state, tree, pages, actions, go, space } = useFolio();
   const large = useLargeViewport();
   const { pathname } = useLocation();
@@ -147,8 +129,9 @@ function Frame({ above, links, base }: { above: ReactNode; links: NonNullable<Fo
           {`“${nameOf(state.waiting[0])}” is not saved. Press here to see why.`}
         </Banner>
       ) : null}
+      {bar}
       <AppShellBody>
-        <Menu above={above} links={links} phone={!large} hidden={!large && !atHome} shown={shown} area={area} onSearch={() => (large ? setFinding(true) : go("/search"))} onNew={add} onNewDatabase={addDatabase} />
+        <Menu above={above} links={[{ id: "help", label: "Help", icon: <CircleHelp />, onSelect: () => setHelp(true) }, ...links]} phone={!large} hidden={!large && !atHome} shown={shown} area={area} onSearch={() => (large ? setFinding(true) : go("/search"))} onNew={add} onNewDatabase={addDatabase} />
         {!large && atHome ? null : (
           <AppShellMain>
             <AppShellHeader bordered size="lg" inset={large ? "default" : "compact"} weight="normal">
@@ -174,7 +157,7 @@ function Frame({ above, links, base }: { above: ReactNode; links: NonNullable<Fo
         )}
       </AppShellBody>
       {finding ? <FindPage onClose={() => setFinding(false)} /> : null}
-      {help ? <KeysHelp shortcuts={SHORTCUTS} onClose={() => setHelp(false)} /> : null}
+      {help ? <Help onClose={() => setHelp(false)} /> : null}
     </AppShell>
   );
 }
@@ -238,7 +221,7 @@ function Home({ onNew, onNewDatabase }: { onNew: () => void; onNewDatabase: () =
       size="fill"
       icon={<FileText />}
       title={tree.pages.length ? "Choose a page" : "No page yet"}
-      description={tree.pages.length ? "They are in the menu." : `Pages of “${space.name}” are only seen while this space is chosen.`}
+      description={tree.pages.length ? "They are in the menu." : `Make the first page of “${space.name}”. A page is for writing, a database for everything that fits in a table.`}
       action={
         <Stack direction="row" gap="sm" wrap>
           <Button onClick={onNew}>

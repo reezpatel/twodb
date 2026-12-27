@@ -1,3 +1,4 @@
+import { today } from "./rows.ts";
 import { codeOf, messageOf, newId } from "@twodb/app-kit/lib";
 import { cleanBlock, emptyLine, isEmptyBlock, sameBlock, type PageBlock, type Touched } from "@twodb/blocks/page";
 import type { BlockChange, BlockInfo, PageText } from "../api/folio.ts";
@@ -254,7 +255,7 @@ export class PageStore {
       for (let i = 0; i < 4; i++) {
         if (this.stale) {
           this.stale = false;
-          const text = await this.o.host.call("folio.page.get", { id: this.page });
+          const text = await this.o.host.call("folio.page.get", { id: this.page, today: today() });
           if (this.ended) return;
           this.merge(text);
         }

@@ -32,7 +32,7 @@ await browser(async (b) => {
   same("not into itself", await treeOf(), ["C", "B", "A", "A1"]);
   await untilSame("the server knows it", async () => { const { pages } = await call("folio.start"); const name = (i) => pages.find((p) => p.id === i)?.title ?? null; return Object.fromEntries(pages.map((p) => [p.title, name(p.parent)])); }, { A: null, C: null, B: "C", A1: "A" });
   // The same without a mouse: by the menu, and by keys.
-  await menu("B", "Move under ..");
+  await menu("B", "Move under…");
   await see("At the top");
   await key("Enter");
   await untilSame("at the top again", treeOf, ["C", "A", "A1", "B"]);

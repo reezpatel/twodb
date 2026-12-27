@@ -95,7 +95,10 @@ fn change(h: &Here, r: ChangeColumn) -> Result<ColumnInfo> {
     let place = r.place.unwrap_or_else(|| c.place.clone());
     folio_core::place(&place)?;
     let sql_name = r.sql_name.unwrap_or_else(|| c.sql_name.clone());
-    check_sql_name(&sql_name)?;
+    // An older one may be a word of SQL, which is no reason to refuse other changes.
+    if sql_name != c.sql_name {
+        check_sql_name(&sql_name)?;
+    }
     if taken(&t, Some(r.id)).contains(&sql_name) {
         return Err(invalid("Another column has this name in SQL already."));
     }

@@ -4,6 +4,7 @@ import { FileCard, IconButton, MediaViewer, PageCard, PagePicture, Text, type Dr
 import { Download, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { DatabaseInside } from "../db/DatabaseScreen.tsx";
+import { SqlBlock } from "./SqlBlock.tsx";
 import { useFolio } from "../parts/context.tsx";
 import { kindOf } from "../lib/kinds.ts";
 
@@ -15,6 +16,7 @@ export const drawBlock: DrawThing = (block, how) =>
   : block.kind === "file" ? <File block={block} how={how} />
   : block.kind === "page" ? <LinkedPage page={block.content["page"] as string} />
   : block.kind === "database" ? <DatabaseInside block={block} how={how} />
+  : block.kind === "sql" ? <SqlBlock block={block} how={how} />
   : <Text variant="muted">This block cannot be shown yet.</Text>;
 
 function LinkedPage({ page }: { page: string }) {

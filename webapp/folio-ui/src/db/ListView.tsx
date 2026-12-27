@@ -1,15 +1,15 @@
-import { messageOf } from "@twodb/app-kit";
 import { Alert, CardGrid, LIST_LINE_HEIGHT, ListLine, PageIcon, PictureCard, Stack, TaskGroup, Text, VirtualList } from "@twodb/blocks";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import type { Cell, RowInfo } from "../api/folio.ts";
 import { idsIn, kindOf } from "../lib/cells.ts";
-import { groupKey, groupName } from "../lib/filters.ts";
+import { noRows, groupKey, groupName } from "../lib/filters.ts";
 import { isShown, kindOf as kindOfFile } from "../lib/kinds.ts";
 import { shownColumns } from "../lib/views.ts";
 import { useFolio } from "../parts/context.tsx";
 import { CardValues } from "./BoardView.tsx";
 import { CellValue } from "./cells.tsx";
+import { listProblem } from "./calculated.tsx";
 import { useDb, useGroups } from "./context.tsx";
 import type { ViewProps } from "./DatabaseView.tsx";
 import { useLists, type ShownList } from "./lists.ts";
@@ -26,7 +26,7 @@ function useStep() {
 }
 const Failed = ({ lists }: { lists: ShownList[] }) => {
   const failed = lists.filter((l) => l.error);
-  return failed.length ? <Stack padding="md"><Alert tone="danger" icon action={{ label: "Try again", onClick: () => failed.forEach((l) => l.list.loadMore()) }}>{messageOf(failed[0]!.error)}</Alert></Stack> : null;
+  return failed.length ? <Stack padding="md"><Alert tone="danger" icon action={{ label: "Try again", onClick: () => failed.forEach((l) => l.list.loadMore()) }}>{listProblem(failed[0]!.error)}</Alert></Stack> : null;
 };
 export function ListView({ view, filter, opened, onOpen }: ViewProps) {
   const { columns, names, table, nameOf } = useDb();
@@ -34,6 +34,7 @@ export function ListView({ view, filter, opened, onOpen }: ViewProps) {
   const { group, sort } = view;
   const by = columns.find((c) => c.id === group?.column);
   const groups = useGroups({ filter, group, totals: [] }, !!group);
+  const slow = groups.error;
   const parts = useMemo(() => (group ? (by ? (groups.data ?? []).map((g) => ({ key: groupKey(g.value), g })) : []) : [{ key: "all", g: undefined }]), [group, by, groups.data]);
   const lists = useLists(table, useMemo(() => parts.map((p) => ({ key: p.key, asked: { filter, sort, group: p.g && group ? ([group, p.g.value ?? null] as [typeof group, Cell | null]) : null } })), [parts, filter, sort, group]));
   const values = shownColumns(view, columns).slice(1).map((s) => s.column);
@@ -47,7 +48,8 @@ export function ListView({ view, filter, opened, onOpen }: ViewProps) {
     }
     return out;
   }, [parts, by, group, names, lists]);
-  if (!lines.length || (lines.length === lists.length * (group ? 2 : 0) && !lists.length)) return <Stack padding="md"><Text variant="muted">{group && !groups.data ? "Loading…" : "Nothing fits."}</Text></Stack>;
+  if (slow && !groups.data) return <Stack padding="md"><Alert tone="danger" icon action={{ label: "Try again", onClick: () => void groups.refetch() }}>{listProblem(slow)}</Alert></Stack>;
+  if (!lines.length || (lines.length === lists.length * (group ? 2 : 0) && !lists.length)) return <Stack padding="md"><Text variant="muted">{group && !groups.data ? "Loading…" : noRows(filter)}</Text></Stack>;
   return (
     <>
       <Conflicts rows={lists.flatMap((l) => l.rows)} />
@@ -82,7 +84,7 @@ export function GalleryView({ view, filter, opened, onOpen }: ViewProps) {
   const step = useStep();
   const picture = (view.kind as { Gallery: { picture?: string | null } }).Gallery.picture ?? undefined;
   const values = shownColumns(view, columns).slice(1).map((s) => s.column).filter((c) => c.id !== picture);
-  if (list && !list.fresh && !list.rows.length && !list.error) return <Stack padding="md"><Text variant="muted">Nothing here yet.</Text></Stack>;
+  if (list && !list.fresh && !list.rows.length && !list.error) return <Stack padding="md"><Text variant="muted">{noRows(filter)}</Text></Stack>;
   return (
     <>
       <Conflicts rows={list?.rows ?? []} />
@@ -99,12 +101,7 @@ function Card({ row, picture, active, values, menu, onOpen }: { row: RowInfo; pi
   const [seen, setSeen] = useState(false);
   const column = columns.find((c) => c.id === picture && kindOf(c.settings) === "Files");
   const own = column && idsIn(row.cells[column.id]).find((f) => isShown(kindOfFile(names.file(f))));
-  // The list does not say which pictures are in a text, so the page is read. Only one that has a text, as reading would make it a page.
-  const text = useQuery({
-    queryKey: ["picture", row.id], enabled: seen && !own && !column && row.text, staleTime: 60_000,
-    queryFn: async () => ((await host.call("folio.page.get", { id: row.id })).blocks.toSorted((a, b) => (a.place < b.place ? -1 : 1)).find((b) => b.kind === "image")?.content as { file?: string } | undefined)?.file ?? null,
-  });
-  const id = own ?? text.data ?? undefined;
+  const id = column ? own : (row.picture ?? undefined);
   const file = useQuery({ queryKey: ["file", id, "small"], enabled: seen && !!id, staleTime: Infinity, queryFn: async () => host.readFile(await host.call("folio.file.link", { id: id!, image: "small" })) });
   const [address, setAddress] = useState<string>();
   useEffect(() => {

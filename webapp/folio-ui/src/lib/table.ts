@@ -66,7 +66,7 @@ export class Table {
   state: TableState = { open: 0, waiting: false, conflicts: [], at: 0 };
   readonly id: string;
   readonly o: TableOptions;
-  /** Names of files. */
+  /** Names of files, and titles of linked rows. */
   titles: Record<string, string> = {};
   private lists = new Set<Follower>();
   private line: Job[] = [];
@@ -93,11 +93,7 @@ export class Table {
     const { host, onError } = this.o;
     const l = new RowList({
       host, asked: { ...asked, database: this.id }, size, onError, saves: () => this.saves,
-      onTitles: (t) => {
-        if (Object.entries(t).every(([k, v]) => this.titles[k] === v)) return;
-        this.titles = { ...this.titles, ...t };
-        this.set({});
-      },
+      onTitles: this.know,
     });
     this.lists.add(l);
     return l;
@@ -106,6 +102,12 @@ export class Table {
     this.lists.add(f);
     return () => this.forget(f);
   }
+  /** Names that somebody has found out. */
+  know = (titles: Record<string, string>) => {
+    if (Object.entries(titles).every(([k, v]) => this.titles[k] === v)) return;
+    this.titles = { ...this.titles, ...titles };
+    this.set({});
+  };
   /** Draws again. */
   touch = () => this.set({});
   forget(l: Follower) {

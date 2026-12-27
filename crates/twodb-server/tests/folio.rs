@@ -61,3 +61,23 @@ async fn two_people_in_a_database() {
 async fn how_databases_look() {
     in_a_browser("folio_db_looks.mjs").await;
 }
+/// Relations, rollups and formulas, with two people.
+#[tokio::test(flavor = "multi_thread")]
+async fn linked_databases() {
+    in_a_browser("folio_linked.mjs").await;
+}
+/// From a new space to an export that is read again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_whole_story() {
+    in_a_browser("folio_story.mjs").await;
+}
+/// Columns with the mouse, colors, pictures, large pastes, and every kind of condition.
+#[tokio::test(flavor = "multi_thread")]
+async fn more_of_databases() {
+    in_a_browser("folio_db_more.mjs").await;
+}
+/// The dialogs for relations, formulas, queries and exports, wide and as on a phone.
+#[tokio::test(flavor = "multi_thread")]
+async fn how_the_rest_looks() {
+    in_a_browser("folio_more_looks.mjs").await;
+}

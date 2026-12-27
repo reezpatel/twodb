@@ -6,6 +6,7 @@ import { useNavigate } from "react-router";
 import type { DatabaseInfo, LostProperty, Overview, PageInfo } from "../api/folio.ts";
 import type { Area, Host } from "../host.ts";
 import { compare } from "../lib/order.ts";
+import { today } from "../lib/rows.ts";
 import { OpenPages, setNow, type PagesState } from "../lib/pages.ts";
 import { nameOf, put, Tree, type PageId, type Target } from "../lib/tree.ts";
 import { list } from "../lib/words.ts";
@@ -181,7 +182,7 @@ export function FolioProvider({ me, space, base, people, start, reading, onError
         // What is being written goes along.
         await pages.save();
         const place = put(all, id, before).get(id)!;
-        const page = await change(undefined, () => host.call("folio.page.copy", { from: from.id, id, parent, place, rows: true }));
+        const page = await change(undefined, () => host.call("folio.page.copy", { from: from.id, id, parent, place, rows: true, today: today() }));
         if (!page) return;
         // Rows of a database are not in the menu.
         if (!isDatabase(parent)) patch(with_(page));

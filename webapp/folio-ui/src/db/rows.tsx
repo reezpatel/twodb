@@ -5,7 +5,7 @@ import {
 import { ArrowDown, ArrowUp, CalendarDays, Copy, ExternalLink, FolderInput, LayoutTemplate, Link, Maximize2, MoreHorizontal, PanelRight, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Cell, NewRow, RowInfo } from "../api/folio.ts";
-import { isDay, isMade, kindOf, sameCell, textIn } from "../lib/cells.ts";
+import { isDay, isFixed, kindOf, sameCell, textIn } from "../lib/cells.ts";
 import { between, compare, spread } from "../lib/order.ts";
 import { AT_ONCE, type Change } from "../lib/table.ts";
 import { put } from "../lib/tree.ts";
@@ -167,7 +167,7 @@ export function SelectedRows({ rows, more, onClear }: { rows: readonly RowInfo[]
 }
 function SetMany({ rows, onClose }: { rows: readonly RowInfo[]; onClose: () => void }) {
   const { columns, saveMany } = useDb();
-  const all = columns.filter((c) => !isMade(kindOf(c.settings)) && !["Title", "Files"].includes(kindOf(c.settings)));
+  const all = columns.filter((c) => !isFixed(c) && !["Title", "Files"].includes(kindOf(c.settings)));
   const [column, setColumn] = useState(all[0]?.id);
   const [how, setHow] = useState("set");
   const [value, setValue] = useState<Cell>();

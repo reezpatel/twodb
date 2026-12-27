@@ -94,7 +94,7 @@ await browser(async (b) => {
   await opened("wide");
   await run("document.activeElement?.blur()");
   await keys("?");
-  await see("They work while you are not typing.");
+  await see("Keys anywhere, while you are not typing");
   await look("folio-wide-keys");
   await keys("Escape");
   await press("Space: General");

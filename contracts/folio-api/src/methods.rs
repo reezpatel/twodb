@@ -111,6 +111,11 @@ pub struct NewColumn { pub id: Id<Column>, pub name: String, pub settings: Colum
 pub struct GetDatabase { pub id: Id<Database> }
 #[data]
 pub struct DatabaseInfo { pub id: Id<Database>, pub page: PageInfo, pub sql_name: String, pub columns: Vec<ColumnInfo>, /** Can still be brought back. */ pub deleted: Vec<ColumnInfo>, pub views: Vec<ViewInfo>, pub templates: Vec<PageInfo>, pub rows: u64 }
+/// The name of a database in own SQL. Queries that use the old one have to be changed.
+///
+/// In the first day it follows the title by itself, until somebody sets it or a query on a page uses it.
+#[method("folio.database.change", public)]
+pub struct ChangeDatabase { pub id: Id<Database>, pub sql_name: String }
 #[method("folio.column.add", public)]
 pub struct AddColumn { pub database: Id<Database>, pub column: NewColumn }
 /// Never touches a value. For another type there is `folio.column.convert`.
@@ -149,7 +154,7 @@ pub struct SaveChoices { pub column: Id<Column>, pub choices: Vec<ChoiceInfo> }
 pub struct SaveView { pub database: Id<Database>, pub view: ViewInfo }
 #[method("folio.view.delete", public)]
 pub struct DeleteView { pub id: Id<View> }
-gives!(CreateDatabase => DatabaseInfo, GetDatabase => DatabaseInfo, AddColumn => ColumnInfo, ChangeColumn => ColumnInfo, PreviewColumn => ColumnPreview, ConvertColumn => ColumnInfo, DeleteColumn => (), UndoColumn => ColumnInfo, SaveChoices => ColumnInfo, SaveView => (), DeleteView => ());
+gives!(CreateDatabase => DatabaseInfo, GetDatabase => DatabaseInfo, ChangeDatabase => (), AddColumn => ColumnInfo, ChangeColumn => ColumnInfo, PreviewColumn => ColumnPreview, ConvertColumn => ColumnInfo, DeleteColumn => (), UndoColumn => ColumnInfo, SaveChoices => ColumnInfo, SaveView => (), DeleteView => ());
 
 //== Rows
 #[method("folio.row.list", public)]

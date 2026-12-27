@@ -1,4 +1,4 @@
-import { AlignLeft, CalendarDays, CheckSquare, CircleDot, Clock, Hash, History, Kanban, LayoutGrid, Link, List, Paperclip, Table2, Tags, Type, User, UserPen, Users } from "lucide-react";
+import { AlignLeft, ArrowLeftRight, CalendarDays, CheckSquare, CircleDot, Clock, Hash, History, Kanban, LayoutGrid, Link, List, Paperclip, Table2, Tags, Sigma, SquareFunction, Type, User, UserPen, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ColumnInfo, ViewKind } from "../api/folio.ts";
 import { kindOf, type KindName } from "../lib/cells.ts";
@@ -6,7 +6,7 @@ import { viewKind, type ViewName } from "../lib/views.ts";
 
 const KINDS: Partial<Record<KindName, ReactNode>> = {
   Title: <Type />, Text: <AlignLeft />, Number: <Hash />, Checkbox: <CheckSquare />, Day: <CalendarDays />, Time: <Clock />, Choice: <CircleDot />, Choices: <Tags />, People: <Users />, Link: <Link />, Files: <Paperclip />,
-  CreatedAt: <Clock />, CreatedBy: <User />, EditedAt: <History />, EditedBy: <UserPen />,
+  Relation: <ArrowLeftRight />, Rollup: <Sigma />, Formula: <SquareFunction />, CreatedAt: <Clock />, CreatedBy: <User />, EditedAt: <History />, EditedBy: <UserPen />,
 };
 export const kindIcon = (kind: KindName) => KINDS[kind] ?? <AlignLeft />;
 export const columnIcon = (c: ColumnInfo) => kindIcon(kindOf(c.settings));

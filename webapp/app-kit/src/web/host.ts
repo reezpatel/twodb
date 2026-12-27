@@ -9,7 +9,7 @@ async function known<T>(work: Promise<unknown>): Promise<T> {
   try {
     return (await work) as T;
   } catch (e) {
-    throw e instanceof ApiError ? new HostError(e.code, e.message) : e;
+    throw e instanceof ApiError ? new HostError(e.code, e.message, e.data) : e;
   }
 }
 const storageProblem = () => new HostError("offline", "The file storage cannot be reached.");

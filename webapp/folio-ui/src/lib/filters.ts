@@ -1,6 +1,6 @@
 import type { FilterCondition, FilterGroup } from "@twodb/blocks";
 import type { Cell, ColumnInfo, Filter, FilterValue, Group, RowInfo } from "../api/folio.ts";
-import { dayOfTime, hasChoices, hasPeople, idsIn, isDays, isMade, isWords, kindOf, sameCell, showDay, timeText, type KindName, type Names } from "./cells.ts";
+import { dayOfTime, hasChoices, hasPeople, idsIn, isDays, isFixed, isWords, kindOf, likeOf, sameCell, showDay, timeText, type KindName, type Names } from "./cells.ts";
 
 export type Part = FilterCondition<FilterValue>;
 export type Parts = FilterGroup<FilterValue>;
@@ -15,14 +15,14 @@ export function howsFor(kind: KindName): { id: string; name: string }[] {
     : kind === "Checkbox" ? [["is", "is"]]
     : isDays(kind) ? [["is", "is"], ["is_not", "is not"], ["less", "is before"], ["to", "is up to"], ["more", "is after"], ["from", "is from"], ...ALWAYS]
     : kind === "Choice" || kind === "CreatedBy" || kind === "EditedBy" ? [["any_of", "is any of"], ["none_of", "is none of"], ...ALWAYS]
-    : hasChoices(kind) || kind === "People" ? [["any_of", "has any of"], ["all_of", "has all of"], ["none_of", "has none of"], ["is", "is exactly"], ["is_not", "is not exactly"], ...ALWAYS]
+    : hasChoices(kind) || kind === "People" || kind === "Relation" ? [["any_of", "has any of"], ["all_of", "has all of"], ["none_of", "has none of"], ["is", "is exactly"], ["is_not", "is not exactly"], ...ALWAYS]
     : kind === "Files" ? ALWAYS
     : [];
   return all.map(([id, name]) => ({ id: id!, name: name! }));
 }
 /** One name for conditions that mean the same. */
 function oneHow(kind: KindName, how: string, value?: FilterValue | null): string {
-  if (!hasChoices(kind) && !hasPeople(kind)) return how;
+  if (!hasChoices(kind) && !hasPeople(kind) && kind !== "Relation") return how;
   const one = kind === "Choice" || kind === "CreatedBy" || kind === "EditedBy";
   const few = !value || typeof value === "string" || !("Fixed" in value) || idsIn(value.Fixed).length < 2;
   if (how === "contains" || (one && few && (how === "is" || how === "all_of"))) return "any_of";
@@ -31,7 +31,7 @@ function oneHow(kind: KindName, how: string, value?: FilterValue | null): string
 }
 export const needsValue = (how: string) => how !== "empty" && how !== "not_empty";
 export function startOf(c: ColumnInfo): Part {
-  const kind = kindOf(c.settings);
+  const kind = likeOf(c);
   return { field: c.id, how: howsFor(kind)[0]!.id, value: kind === "Checkbox" ? { Fixed: { Yes: true } } : isDays(kind) ? { FromToday: 0 } : undefined };
 }
 /** As the editor shows it. */
@@ -39,7 +39,7 @@ export function toParts(f: Filter | null | undefined, columns: readonly ColumnIn
   const part = (f: Filter): Part | Parts => {
     if ("One" in f) {
       const c = columns.find((c) => c.id === f.One.column);
-      return { field: f.One.column, how: c ? oneHow(kindOf(c.settings), f.One.how, f.One.value) : f.One.how, value: f.One.value ?? undefined };
+      return { field: f.One.column, how: c ? oneHow(likeOf(c), f.One.how, f.One.value) : f.One.how, value: f.One.value ?? undefined };
     }
     return "All" in f ? { all: true, parts: f.All.map(part) } : { all: false, parts: f.Any.map(part) };
   };
@@ -64,6 +64,8 @@ export function toFilter(g: Parts): Filter | null {
   return !all.length ? null : g.all ? { All: all } : { Any: all };
 }
 export const countOf = (f: Filter | null | undefined): number => (!f ? 0 : "One" in f ? 1 : ("All" in f ? f.All : f.Any).reduce((n, x) => n + countOf(x), 0));
+/** What is said where no row is. */
+export const noRows = (filter: Filter | null | undefined) => (filter ? "No row fits the filter or search." : "There is no row yet. Make the first one with “New”.");
 export const both = (a: Filter | null | undefined, b: Filter | null | undefined): Filter | null => (a && b ? { All: [a, b] } : (a ?? b ?? null));
 export const one = (column: string, how: string, value?: FilterValue): Filter => ({ One: { column, how, value: value ?? null } });
 
@@ -88,7 +90,8 @@ export function periodOf(day: string, by: string | null | undefined): string {
 const month = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
 export function groupName(c: ColumnInfo, by: string | null | undefined, value: Cell | null | undefined, names: Names): string {
   if (!value) return `No ${c.name}`;
-  const kind = kindOf(c.settings);
+  const kind = likeOf(c);
+  if ("Problem" in value) return value.Problem;
   if ("Yes" in value) return value.Yes ? "Checked" : "Not checked";
   if ("Number" in value) return value.Number.toLocaleString("en", { maximumFractionDigits: 6 });
   const id = idsIn(value)[0] ?? "";
@@ -98,7 +101,7 @@ export function groupName(c: ColumnInfo, by: string | null | undefined, value: C
   return id;
 }
 /** Whether rows can go into another group by hand. */
-export const canRegroup = (c: ColumnInfo) => !isMade(kindOf(c.settings));
+export const canRegroup = (c: ColumnInfo) => !isFixed(c);
 /** The cell after its row went from one group into another. With several values, only that of the old group is exchanged. */
 export function regrouped(c: ColumnInfo, by: string | null | undefined, cell: Cell | null | undefined, from: Cell | null | undefined, to: Cell | null | undefined): Cell | undefined {
   const kind = kindOf(c.settings);

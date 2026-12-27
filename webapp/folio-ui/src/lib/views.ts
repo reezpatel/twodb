@@ -1,5 +1,5 @@
 import type { ColumnInfo, ShownColumn, ViewInfo, ViewKind } from "../api/folio.ts";
-import { isDays, kindOf, titleOf, type KindName } from "./cells.ts";
+import { isDays, kindOf, likeOf, titleOf, type KindName } from "./cells.ts";
 import { compare } from "./order.ts";
 
 export type ViewName = "Table" | "Board" | "Calendar" | "List" | "Gallery";
@@ -8,7 +8,7 @@ export const viewKind = (k: ViewKind): ViewName => (typeof k === "string" ? k : 
 export const byPlace = (a: { place: string; id: string }, b: { place: string; id: string }) => compare(a.place, b.place) || compare(a.id, b.id);
 
 const WIDTHS: Partial<Record<KindName, number>> = { Title: 280, Text: 220, Checkbox: 110, Number: 130, Day: 140, Link: 200, Time: 190, CreatedAt: 190, EditedAt: 190 };
-export const usualWidth = (c: ColumnInfo) => WIDTHS[kindOf(c.settings)] ?? 170;
+export const usualWidth = (c: ColumnInfo) => WIDTHS[likeOf(c)] ?? 170;
 /** The columns that a view shows: the title first, and all of them if it does not say which. */
 export function shownColumns(view: ViewInfo, columns: readonly ColumnInfo[]): { column: ColumnInfo; width: number; total?: string }[] {
   const title = titleOf(columns);
@@ -27,7 +27,7 @@ export function newKind(name: ViewName, columns: readonly ColumnInfo[]): { kind:
     return by ? { kind: "Board", group: by.id } : { missing: "A board needs a property with choices.", column: "Choice" };
   }
   if (name === "Calendar") {
-    const by = ["Day", "Time", "CreatedAt", "EditedAt"].flatMap((k) => columns.filter((c) => kindOf(c.settings) === k))[0];
+    const by = ["Day", "Time", "CreatedAt", "EditedAt"].flatMap((k) => columns.filter((c) => likeOf(c) === k))[0];
     return by ? { kind: { Calendar: { from: by.id, to: null } } } : { missing: "A calendar needs a property with a day.", column: "Day" };
   }
   if (name === "Gallery") return { kind: { Gallery: { picture: columns.find((c) => kindOf(c.settings) === "Files")?.id ?? null } } };
@@ -39,7 +39,7 @@ export function problemOf(view: ViewInfo, columns: readonly ColumnInfo[]): strin
   if (kind === "Board" && !view.group) return "Choose the property whose values become the columns of this board.";
   if (kind !== "Calendar") return;
   const from = columns.find((c) => c.id === (view.kind as { Calendar: { from: string } }).Calendar.from);
-  return from && isDays(kindOf(from.settings)) ? undefined : "Choose the property with the day for this calendar.";
+  return from && isDays(likeOf(from)) ? undefined : "Choose the property with the day for this calendar.";
 }
 /** Name for something new that nobody has yet. */
 export function freeName(name: string, taken: readonly string[]): string {

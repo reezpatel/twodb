@@ -65,8 +65,8 @@ export function DbProvider({ id, gone, loading, children }: DbProviderProps) {
   const info = read.data;
   const names = useMemo((): Names => {
     const by = new Map(people.map((p) => [p.user as string, p.name]));
-    return { person: (i) => by.get(i) ?? "Somebody who has left", people: people.map((p) => ({ id: p.user, name: p.name })), file: (i) => table.titles[i] ?? "File" };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the names of files are in the table
+    return { person: (i) => by.get(i) ?? "Somebody who has left", people: people.map((p) => ({ id: p.user, name: p.name })), file: (i) => table.titles[i] ?? "File", row: (i) => (table.titles[i] === undefined ? "Row" : table.titles[i].trim() || "Untitled") };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the names of files and linked rows are in the table
   }, [people, table, table.titles]);
   const again = useCallback(() => changed(client, "database", "rows"), [client]);
   const tried = useCallback(
@@ -155,7 +155,7 @@ export function filterCells(f: Filter | null | undefined, columns: readonly Colu
   const c = columns.find((c) => c.id === column);
   if (!c || !value) return {};
   const kind = kindOf(c.settings);
-  const many = kind === "Choices" || kind === "People";
+  const many = kind === "Choices" || kind === "People" || kind === "Relation";
   if (value === "Me") return kind === "People" && ["is", "any_of", "all_of", "contains"].includes(how) ? { [column]: { Many: [me] } } : {};
   if ("FromToday" in value) return kind === "Day" && how === "is" ? { [column]: { Text: new Date(Date.parse(today().slice(0, 10)) + value.FromToday * 86_400_000).toISOString().slice(0, 10) } } : {};
   const ids = idsIn(value.Fixed);

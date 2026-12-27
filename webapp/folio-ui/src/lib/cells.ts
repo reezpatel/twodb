@@ -7,17 +7,28 @@ export type KindName = "Title" | "Text" | "Number" | "Checkbox" | "Day" | "Time"
 export const kindOf = (k: ColumnKind): KindName => (typeof k === "string" ? k : (Object.keys(k)[0] as KindName));
 export const KIND_NAMES: Partial<Record<KindName, string>> = {
   Title: "Title", Text: "Text", Number: "Number", Checkbox: "Check box", Day: "Day", Time: "Day and time", Choice: "Choice", Choices: "Several choices", People: "People", Link: "Link", Files: "Files",
-  CreatedAt: "Created at", CreatedBy: "Created by", EditedAt: "Edited at", EditedBy: "Edited by",
+  Relation: "Relation", Rollup: "Rollup", Formula: "Formula", CreatedAt: "Created at", CreatedBy: "Created by", EditedAt: "Edited at", EditedBy: "Edited by",
 };
 /** What a new column can be. */
-export const NEW_KINDS = ["Text", "Number", "Checkbox", "Day", "Time", "Choice", "Choices", "People", "Link", "Files", "CreatedAt", "CreatedBy", "EditedAt", "EditedBy"] as const satisfies KindName[];
-export const plainKind = (name: (typeof NEW_KINDS)[number]): ColumnKind => (name === "Number" ? { Number: { decimals: 0, unit: "" } } : name);
-export const isMade = (name: KindName) => ["CreatedAt", "CreatedBy", "EditedAt", "EditedBy", "Relation", "Rollup", "Formula"].includes(name);
+export const NEW_KINDS = ["Text", "Number", "Checkbox", "Day", "Time", "Choice", "Choices", "People", "Link", "Files", "Relation", "Rollup", "Formula", "CreatedAt", "CreatedBy", "EditedAt", "EditedBy"] as const satisfies KindName[];
+/** Those that need no settings. */
+export const plainKind = (name: Exclude<(typeof NEW_KINDS)[number], "Relation" | "Rollup" | "Formula">): ColumnKind => (name === "Number" ? { Number: { decimals: 0, unit: "" } } : name);
+/** Nobody writes in it: the server fills it in. */
+export const isMade = (name: KindName) => ["CreatedAt", "CreatedBy", "EditedAt", "EditedBy", "Rollup", "Formula"].includes(name);
+export const isCalculated = (name: KindName) => name === "Rollup" || name === "Formula";
+const GIVES: Record<string, KindName> = { text: "Text", number: "Number", checkbox: "Checkbox", day: "Day", time: "Time" };
+/** The type whose values it has, and so its filters, groups, totals and order. A rollup or formula without a result stays what it is. */
+export const likeOf = (c: ColumnInfo): KindName => ((kind) => (isCalculated(kind) ? (GIVES[c.gives ?? ""] ?? kind) : kind))(kindOf(c.settings));
+export const isFixed = (c: ColumnInfo) => isMade(kindOf(c.settings));
+/** Its cells only say why there is no result. */
+export const isBroken = (c: ColumnInfo) => isCalculated(likeOf(c));
+export const relationOf = (c: ColumnInfo | undefined) => (c && typeof c.settings === "object" && "Relation" in c.settings ? c.settings.Relation : undefined);
 export const isDays = (name: KindName) => ["Day", "Time", "CreatedAt", "EditedAt"].includes(name);
 export const hasPeople = (name: KindName) => ["People", "CreatedBy", "EditedBy"].includes(name);
 export const hasChoices = (name: KindName) => name === "Choice" || name === "Choices";
 export const isWords = (name: KindName) => ["Title", "Text", "Link"].includes(name);
-export const canSort = (c: ColumnInfo) => !["Files", "Relation", "Rollup", "Formula"].includes(kindOf(c.settings));
+export const canSort = (c: ColumnInfo) => !isBroken(c) && kindOf(c.settings) !== "Files";
+export const canGroup = (c: ColumnInfo) => canSort(c) && kindOf(c.settings) !== "Relation";
 export const titleOf = (columns: readonly ColumnInfo[]) => columns.find((c) => c.settings === "Title")!;
 
 /** What is in a cell, whatever its form. */
@@ -40,6 +51,8 @@ export interface Names {
   person: (id: string) => string;
   people: readonly { id: string; name: string }[];
   file: (id: string) => string;
+  /** The title of a linked row. */
+  row: (id: string) => string;
 }
 const two = (n: number) => String(n).padStart(2, "0");
 /** `2026-12-31T14:30`, as a field for it wants it, where this computer is. */
@@ -61,7 +74,7 @@ export function showNumber(n: number, k: ColumnKind): string {
 /** A cell in words, for reading. */
 export function show(column: ColumnInfo, cell: Cell | null | undefined, names: Names): string {
   if (!cell) return "";
-  const kind = kindOf(column.settings);
+  const kind = likeOf(column);
   if ("Problem" in cell) return cell.Problem;
   if ("Yes" in cell) return cell.Yes ? "Yes" : "No";
   if ("Number" in cell) return showNumber(cell.Number, column.settings);
@@ -70,14 +83,15 @@ export function show(column: ColumnInfo, cell: Cell | null | undefined, names: N
   if (hasChoices(kind)) return column.choices.filter((c) => idsIn(cell).includes(c.id)).map((c) => c.name).join(", ");
   if (hasPeople(kind)) return idsIn(cell).map(names.person).join(", ");
   if (kind === "Files") return idsIn(cell).map(names.file).join(", ");
+  if (kind === "Relation") return idsIn(cell).map(names.row).join(", ");
   return textIn(cell);
 }
 /** A cell as text that can be written or pasted again. */
 export function asText(column: ColumnInfo, cell: Cell | null | undefined, names: Names): string {
-  if (!cell) return kindOf(column.settings) === "Checkbox" ? "No" : "";
+  if (!cell) return likeOf(column) === "Checkbox" ? "No" : "";
   if ("Number" in cell) return String(cell.Number);
   if ("Time" in cell) return timeText(cell.Time).replace("T", " ");
-  if ("Text" in cell && kindOf(column.settings) === "Day") return cell.Text;
+  if ("Text" in cell && likeOf(column) === "Day") return cell.Text;
   return show(column, cell, names);
 }
 
@@ -114,6 +128,7 @@ export function read(column: ColumnInfo, text: string, names: Names): Read {
   const kind = kindOf(column.settings);
   const t = text.trim();
   if (isMade(kind)) return { problem: `“${column.name}” is filled in by itself.` };
+  if (kind === "Relation") return t ? { problem: `The rows of “${column.name}” are chosen in the cell.` } : {};
   if (!t) return {};
   switch (kind) {
     case "Title": return { cell: { Text: t.replace(/\s*[\r\n]+\s*/g, " ") } };
@@ -153,9 +168,10 @@ export function read(column: ColumnInfo, text: string, names: Names): Read {
 }
 
 /** What can stand below a column. */
-export const TOTALS: Record<string, string> = { count: "Rows", filled: "Filled", empty: "Empty", unique: "Different", sum: "Sum", average: "Average", smallest: "Smallest", largest: "Largest", percent_checked: "Checked" };
+export const TOTALS: Record<string, string> = { count: "Rows", filled: "Filled", empty: "Empty", unique: "Different", sum: "Sum", average: "Average", smallest: "Smallest", largest: "Largest", percent_checked: "Percent checked" };
 export function totalsFor(c: ColumnInfo): string[] {
-  const kind = kindOf(c.settings);
+  const kind = likeOf(c);
+  if (isBroken(c)) return ["count"];
   return [
     "count", "filled", "empty",
     ...(kind === "Checkbox" || kind === "Files" ? [] : ["unique"]),
@@ -164,6 +180,9 @@ export function totalsFor(c: ColumnInfo): string[] {
     ...(kind === "Checkbox" ? ["percent_checked"] : []),
   ];
 }
+/** What a rollup can make of a property of the linked rows. */
+export const rollupsFor = (c: ColumnInfo): string[] => (isBroken(c) ? [] : ["all", ...totalsFor(c)]);
+export const rollupName = (how: string, kind: KindName) => (how === "all" ? "All values" : how === "count" ? "Number of rows" : totalName(how, kind));
 export const totalName = (how: string, kind: KindName) => (isDays(kind) && how === "smallest" ? "Earliest" : isDays(kind) && how === "largest" ? "Latest" : (TOTALS[how] ?? how));
 export function showTotal(c: ColumnInfo, how: string, cell: Cell | undefined): string {
   if (!cell) return "–";

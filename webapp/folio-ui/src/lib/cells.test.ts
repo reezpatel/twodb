@@ -6,7 +6,7 @@ import { groupCells, groupName, inDays, periodOf, regrouped, toFilter, toParts, 
 import { freeName, newKind, problemOf, shownColumns } from "./views.ts";
 
 const column = (settings: ColumnKind, name = "C", id = name): ColumnInfo => ({ id, name, sql_name: "c", settings, place: "a0", undo_until: null, gives: null, choices: settings === "Choice" || settings === "Choices" ? [{ id: "x", name: "Open", color: "", place: "a0" }, { id: "y", name: "Done, really", color: "", place: "a1" }] : [] });
-const names: Names = { person: (i) => ({ a: "Asha", b: "Ben" })[i] ?? "?", people: [{ id: "a", name: "Asha" }, { id: "b", name: "Ben" }, { id: "c", name: "Ben" }], file: (i) => i + ".png" };
+const names: Names = { person: (i) => ({ a: "Asha", b: "Ben" })[i] ?? "?", people: [{ id: "a", name: "Asha" }, { id: "b", name: "Ben" }, { id: "c", name: "Ben" }], file: (i) => i + ".png", row: (i) => "Row " + i };
 
 test("the same value in another form", () => {
   assert.equal(sameCell({ Yes: false }, undefined), true);

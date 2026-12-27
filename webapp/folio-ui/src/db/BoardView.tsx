@@ -1,12 +1,13 @@
-import { messageOf, TextDialog } from "@twodb/app-kit";
+import { TextDialog } from "@twodb/app-kit";
 import { Alert, BoardCard, ColumnsBoard, IconButton, Stack, Text } from "@twodb/blocks";
 import { Plus } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import type { Cell, ColumnInfo, RowInfo } from "../api/folio.ts";
-import { hasChoices, idsIn, kindOf, showTotal, totalName } from "../lib/cells.ts";
-import { canRegroup, groupCells, groupKey, groupName, regrouped } from "../lib/filters.ts";
+import { hasChoices, idsIn, kindOf, likeOf, showTotal, totalName } from "../lib/cells.ts";
+import { noRows, canRegroup, groupCells, groupKey, groupName, regrouped } from "../lib/filters.ts";
 import { shownColumns } from "../lib/views.ts";
 import { CellValue } from "./cells.tsx";
+import { listProblem } from "./calculated.tsx";
 import { useDb, useGroups } from "./context.tsx";
 import type { ViewProps } from "./DatabaseView.tsx";
 import { useLists } from "./lists.ts";
@@ -16,13 +17,13 @@ const SIZE = 25;
 /** The values of a card, without the title and what the column says already. */
 export function CardValues({ row, columns }: { row: RowInfo; columns: readonly ColumnInfo[] }) {
   const { names } = useDb();
-  const all = columns.filter((c) => row.cells[c.id] || kindOf(c.settings) === "Checkbox").filter((c) => kindOf(c.settings) !== "Checkbox" || row.cells[c.id]);
+  const all = columns.filter((c) => row.cells[c.id] || likeOf(c) === "Checkbox").filter((c) => likeOf(c) !== "Checkbox" || row.cells[c.id]);
   if (!all.length) return null;
   return (
     <Stack as="ul" gap="xs" aria-label="Properties">
       {all.map((c) => (
         <Stack key={c.id} as="li" direction="row" gap="xs" align="center" title={c.name}>
-          {kindOf(c.settings) === "Checkbox" ? <><CellValue still column={c} cell={row.cells[c.id]} /><Text as="span" variant="caption" truncate>{c.name}</Text></> : <CellValue still column={c} cell={row.cells[c.id]} wrap={["Choices", "People"].includes(kindOf(c.settings)) || undefined} key={names.people.length} />}
+          {likeOf(c) === "Checkbox" ? <><CellValue still column={c} cell={row.cells[c.id]} /><Text as="span" variant="caption" truncate>{c.name}</Text></> : <CellValue still column={c} cell={row.cells[c.id]} wrap={["Choices", "People", "Relation"].includes(likeOf(c)) || undefined} key={names.people.length} />}
         </Stack>
       ))}
     </Stack>
@@ -70,12 +71,12 @@ export function BoardView({ view, filter, cells: fits, opened, onOpen }: ViewPro
   };
   const nearEnd = useCallback((key: string) => lists.find((l) => l.key === key)?.list.loadMore(), [lists]);
   const failed = groups.error ?? lists.find((l) => l.error)?.error;
-  if (groups.data && !groups.data.length) return <Stack padding="md"><Text variant="muted">Nothing fits.</Text></Stack>;
+  if (groups.data && !groups.data.length) return <Stack padding="md"><Text variant="muted">{noRows(filter)}</Text></Stack>;
   return (
     <>
       <Conflicts rows={lists.flatMap((l) => l.rows)} />
       {failed ? (
-        <Stack padding="md"><Alert tone="danger" icon action={{ label: "Try again", onClick: () => (void groups.refetch(), lists.forEach((l) => l.error && l.list.loadMore())) }}>{messageOf(failed)}</Alert></Stack>
+        <Stack padding="md"><Alert tone="danger" icon action={{ label: "Try again", onClick: () => (void groups.refetch(), lists.forEach((l) => l.error && l.list.loadMore())) }}>{listProblem(failed)}</Alert></Stack>
       ) : null}
       <ColumnsBoard
         label={view.name}
@@ -89,7 +90,7 @@ export function BoardView({ view, filter, cells: fits, opened, onOpen }: ViewPro
             name: p.name,
             color: (hasChoices(kindOf(by.settings)) && by.choices.find((c) => c.id === idsIn(p.g.value)[0])?.color) || "#71717a",
             count: p.g.rows.toLocaleString("en"),
-            total: totals.length ? totals.map((t) => ((c) => `${totalName(t.total, kindOf(c.settings))} ${c.name}: ${showTotal(c, t.total, p.g.totals[c.id])}`)(columns.find((c) => c.id === t.column)!)).join(", ") : undefined,
+            total: totals.length ? totals.map((t) => ((c) => `${totalName(t.total, likeOf(c))} ${c.name}: ${showTotal(c, t.total, p.g.totals[c.id])}`)(columns.find((c) => c.id === t.column)!)).join(", ") : undefined,
             cards: l?.rows.map((r) => `${p.key} ${r.id}`) ?? [],
             action: may ? <IconButton label={`New row in ${p.name}`} onClick={() => setAdding({ key: p.key, name: p.name, value: p.g.value ?? null })}><Plus /></IconButton> : null,
             footer: !l || l.fresh ? <Text variant="caption">Loading…</Text> : l.more ? <Text variant="caption">Loading more…</Text> : l.rows.length ? null : <Text variant="caption">Nothing here</Text>,

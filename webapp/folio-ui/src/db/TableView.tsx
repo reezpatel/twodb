@@ -1,14 +1,15 @@
 import { AskDialog, useToasts } from "@twodb/app-kit";
-import { DataGrid, IconButton, tiled, TotalPick, type DataGridHandle, type GridColumn, type GridEditing, type GridLine } from "@twodb/blocks";
+import { Alert, DataGrid, IconButton, Stack, tiled, TotalPick, type DataGridHandle, type GridColumn, type GridEditing, type GridLine } from "@twodb/blocks";
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "react";
 import type { Cell, ColumnInfo, RowInfo } from "../api/folio.ts";
-import { asText, cellOf, idsIn, isMade, kindOf, read, showTotal, totalName, totalsFor } from "../lib/cells.ts";
+import { asText, cellOf, idsIn, isFixed, kindOf, likeOf, read, showTotal, totalName, totalsFor } from "../lib/cells.ts";
 import { canRegroup, groupCells, groupKey, groupName, regrouped } from "../lib/filters.ts";
 import type { Change } from "../lib/table.ts";
 import { shownColumns, toShown } from "../lib/views.ts";
 import { count } from "../lib/words.ts";
 import { CellEditor, CellValue } from "./cells.tsx";
+import { listProblem } from "./calculated.tsx";
 import { ColumnMenu } from "./columns.tsx";
 import { useDb, useGroups } from "./context.tsx";
 import { columnIcon } from "./icons.tsx";
@@ -69,7 +70,7 @@ export function TableView({ view, filter, cells: fits, opened, onOpen, inside, r
       }
       const l = byKey.get(key);
       for (const row of l?.rows ?? []) out.push({ kind: "row", key: lineKey(key, row.id), row: of(key, row) });
-      if (!l || l.more || l.error) out.push({ kind: "more", key: `more ${key}`, problem: l?.error ? "The rows could not be read." : undefined });
+      if (!l || l.more || l.error) out.push({ kind: "more", key: `more ${key}`, problem: l?.error ? listProblem(l.error) : undefined });
       else if (mayAdd) out.push({ kind: "add", key: `add ${key}`, label: isHome ? "New page" : "New row" });
     }
     return out;
@@ -154,13 +155,13 @@ export function TableView({ view, filter, cells: fits, opened, onOpen, inside, r
     let wrong = "";
     for (const [r, line] of all.entries())
       into.forEach((c, i) => {
-        if (isMade(kindOf(c.settings))) return;
+        if (isFixed(c)) return;
         const got = read(c, line[i]!, names);
         if ("problem" in got) wrong ||= `Row ${r + 1}, “${c.name}”: ${got.problem}.`;
         else got.missing?.forEach((m) => missing.set(c, (missing.get(c) ?? new Set()).add(m)));
       });
     if (wrong) return void toast(`Nothing was pasted. ${wrong}`, { tone: "error" });
-    if (into.every((c) => isMade(kindOf(c.settings)))) return;
+    if (into.every((c) => isFixed(c))) return;
     const cellCount = all.length * into.length;
     const run = async () => {
       const made = new Map<string, Map<string, string>>();
@@ -174,7 +175,7 @@ export function TableView({ view, filter, cells: fits, opened, onOpen, inside, r
         if ("problem" in got) return undefined;
         return got.missing ? cellOf(kindOf(c.settings), [...idsIn(got.cell), ...got.missing.map((m) => made.get(c.id)!.get(m)!)]) : got.cell;
       };
-      const writable = into.map((c, i) => ({ c, i })).filter(({ c }) => !isMade(kindOf(c.settings)));
+      const writable = into.map((c, i) => ({ c, i })).filter(({ c }) => !isFixed(c));
       const changes = all.slice(0, rows.length).flatMap((line, r) => writable.map(({ c, i }): Change => ({ row: rows[r]!.id, column: c.id, from: rows[r]!.cells[c.id], to: value(c, line[i]!) })));
       const news = all.slice(rows.length).map((line) => Object.fromEntries(Object.entries({ ...cellsFor(part), ...Object.fromEntries(writable.map(({ c, i }) => [c.id, value(c, line[i]!)])) }).filter((e): e is [string, Cell] => !!e[1])));
       if (!news.length) return void (await saveMany(changes, `${count(changes.length, "cell")} pasted.`));
@@ -195,9 +196,9 @@ export function TableView({ view, filter, cells: fits, opened, onOpen, inside, r
   const gridColumns = useMemo(
     () =>
       shown.map(({ column: c, width }): GridColumn => {
-        const kind = kindOf(c.settings);
+        const kind = likeOf(c);
         const sorted = sort.find((s) => s.column === c.id);
-        return { id: c.id, name: c.name, icon: columnIcon(c), width, align: kind === "Number" ? "end" : "start", readOnly: isMade(kind), toggles: kind === "Checkbox", sorted: sorted && (sorted.down ? "down" : "up"), menu: () => <ColumnMenu column={c} view={view} /> };
+        return { id: c.id, name: c.name, icon: columnIcon(c), width, align: kind === "Number" ? "end" : "start", readOnly: isFixed(c), toggles: kind === "Checkbox" && !isFixed(c), sorted: sorted && (sorted.down ? "down" : "up"), menu: () => <ColumnMenu column={c} view={view} /> };
       }),
     [shown, sort, view],
   );
@@ -212,16 +213,17 @@ export function TableView({ view, filter, cells: fits, opened, onOpen, inside, r
     <TotalPick
       label={`Total of ${c.name}`}
       value={how ?? ""}
-      options={[{ value: "", label: "No total" }, ...totalsFor(c).map((t) => ({ value: t, label: totalName(t, kindOf(c.settings)) }))]}
+      options={[{ value: "", label: "No total" }, ...totalsFor(c).map((t) => ({ value: t, label: totalName(t, likeOf(c)) }))]}
       onPick={(t) => setView(view.id, { columns: toShown(shown.map((s) => (s.column.id === c.id ? { ...s, total: t || undefined } : s))) })}
     >
-      {how ? `${totalName(how, kindOf(c.settings))} ${showTotal(c, how, whole.data?.[0]?.totals[c.id])}` : undefined}
+      {how ? `${totalName(how, likeOf(c))} ${showTotal(c, how, whole.data?.[0]?.totals[c.id])}` : undefined}
     </TotalPick>
   );
   const waiting = !!group && !groups.data;
   return (
     <>
       <Conflicts rows={lists.flatMap((l: ShownList) => l.rows)} />
+      {groups.error || whole.error ? <Stack padding="sm"><Alert tone="danger" icon action={{ label: "Try again", onClick: () => (void whole.refetch(), group && void groups.refetch()) }}>{listProblem(groups.error ?? whole.error)}</Alert></Stack> : null}
       {rowsSelected.length ? <SelectedRows rows={rowsSelected} more={lists.some((l) => l.more)} onClear={() => setSelected(new Set())} /> : null}
       <DataGrid<Of>
         ref={grid}

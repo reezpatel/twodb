@@ -433,11 +433,19 @@ pub fn sql_name(name: &str, other: &str, taken: &BTreeSet<String>) -> String {
     }
     (2..).map(|i| format!("{first}_{i}")).find(free).unwrap_or_default()
 }
+/// Words of SQL that are no names without quotes. Somebody who presses or types such a name would only get a mistake.
+const WORDS: &[&str] = &[
+    "add", "all", "alter", "always", "and", "as", "autoincrement", "between", "case", "cast", "check", "collate", "commit", "constraint", "create",
+    "current_date", "current_time", "current_timestamp", "default", "deferrable", "delete", "distinct", "drop", "else", "escape", "except", "exists",
+    "false", "filter", "foreign", "from", "generated", "group", "having", "in", "index", "insert", "intersect", "into", "is", "isnull", "join",
+    "limit", "materialized", "not", "nothing", "notnull", "null", "oid", "on", "or", "order", "over", "primary", "raise", "references", "returning",
+    "rowid", "select", "set", "table", "then", "to", "transaction", "true", "union", "unique", "update", "using", "values", "when", "where", "window",
+];
 /// One that a user has chosen.
 pub fn check_sql_name(name: &str) -> Result<()> {
     let good = name.starts_with(|c: char| c.is_ascii_lowercase()) && name.len() <= 60 && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') && !name.contains("__");
     // These are in each view and in those for several values.
-    if good && !["id", "row", "other", "value"].contains(&name) && twodb_contract::good_foreign_name(name) {
+    if good && !["id", "row", "other", "value"].contains(&name)&& !WORDS.contains(&name) && twodb_contract::good_foreign_name(name) {
         Ok(())
     } else {
         Err(folio_core::invalid("A name in SQL has only small letters, digits and _, starts with a letter, and is not one that SQL needs itself."))

@@ -1,14 +1,15 @@
-import { addDays, addMonths, messageOf, startOfWeek } from "@twodb/app-kit";
+import { addDays, addMonths, startOfWeek } from "@twodb/app-kit";
 import { Alert, AsideList, Button, ButtonGroup, DayDrag, Dialog, DialogContent, DialogHeader, DialogTitle, DragEntry, IconButton, MonthGrid, OpenRow, OpenRows, Spacer, Stack, Text, Toolbar, useLargeViewport } from "@twodb/blocks";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { Cell, RowInfo } from "../api/folio.ts";
-import { hasChoices, idsIn, isDay, isMade, kindOf, showTime } from "../lib/cells.ts";
+import { hasChoices, idsIn, isDay, isFixed, kindOf, likeOf, showTime } from "../lib/cells.ts";
 import { both, dayIn, inDays, onDay, one } from "../lib/filters.ts";
 import { thisDay } from "../lib/rows.ts";
 import type { Change } from "../lib/table.ts";
 import { count } from "../lib/words.ts";
+import { listProblem } from "./calculated.tsx";
 import { useDb, useGroups } from "./context.tsx";
 import type { ViewProps } from "./DatabaseView.tsx";
 import { useLists } from "./lists.ts";
@@ -32,8 +33,8 @@ export function CalendarView({ view, filter, cells: fits, opened, onOpen, inside
   const go = (d: string) => (inside ? setOwn(d) : setQuery((q) => ((n) => (d === today ? n.delete("day") : n.set("day", d), n))(new URLSearchParams(q)), { replace: true }));
   const { from, to } = (view.kind as { Calendar: { from: string; to?: string | null } }).Calendar;
   const [c, end] = [columns.find((x) => x.id === from)!, columns.find((x) => x.id === to)];
-  const kind = kindOf(c.settings);
-  const may = !isMade(kind);
+  const kind = likeOf(c);
+  const may = !isFixed(c);
   const days = useMemo(() => {
     if (week) return Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(day, 1), i));
     const first = startOfWeek(day.slice(0, 8) + "01", 1);
@@ -74,7 +75,7 @@ export function CalendarView({ view, filter, cells: fits, opened, onOpen, inside
     if (!r || !may || old === to) return;
     const changes: Change[] = [{ row: r.id, column: from, from: r.cells[from], to: onDay(kind, r.cells[from], to) }];
     // As long as before.
-    const last = end && !isMade(kindOf(end.settings)) && old ? dayIn(r, end.id) : undefined;
+    const last = end && !isFixed(end) && old ? dayIn(r, end.id) : undefined;
     if (end && last && old) changes.push({ row: r.id, column: end.id, from: r.cells[end.id], to: onDay(kindOf(end.settings), r.cells[end.id], addDays(to, (Date.parse(last) - Date.parse(old)) / 86_400_000)) });
     void table.save(changes).then(() => table.news());
   };
@@ -108,7 +109,7 @@ export function CalendarView({ view, filter, cells: fits, opened, onOpen, inside
         </ButtonGroup>
         {no ? <Button size="compact" variant={aside ? "selectedHighlight" : "quiet"} aria-expanded={aside} onClick={() => setAside(!aside)}>Without a day {no.toLocaleString("en")}</Button> : null}
       </Toolbar>
-      {error ? <Stack padding="md"><Alert tone="danger" icon action={{ label: "Try again", onClick: () => (here?.list.loadMore(), without?.list.loadMore()) }}>{messageOf(error)}</Alert></Stack> : null}
+      {error ? <Stack padding="md"><Alert tone="danger" icon action={{ label: "Try again", onClick: () => (here?.list.loadMore(), without?.list.loadMore()) }}>{listProblem(error)}</Alert></Stack> : null}
       <DayDrag onDrop={may ? move : undefined} nameOf={(id) => ((r) => (r ? nameOf(r) : ""))(byId.get(id))}>
         <MonthGrid
           nouns={["row", "rows"]}

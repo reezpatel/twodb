@@ -1,10 +1,11 @@
 import { useToasts } from "@twodb/app-kit";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, FindDialog, IconButton, PageIcon } from "@twodb/blocks";
-import { ArrowDown, ArrowUp, Copy, CornerDownRight, ExternalLink, FilePlus, FolderInput, History, LayoutTemplate, Link, MoreHorizontal, Star, StarOff, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, CornerDownRight, ExternalLink, FileDown, FilePlus, FolderInput, History, LayoutTemplate, Link, MoreHorizontal, Star, StarOff, Trash2 } from "lucide-react";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { PageInfo } from "../api/folio.ts";
 import { nameOf, stepped, type PageId } from "../lib/tree.ts";
 import { useFolio } from "./context.tsx";
+import { useExport } from "./ExportDialog.tsx";
 
 const Moving = createContext<(id: PageId) => void>(() => {});
 
@@ -34,7 +35,7 @@ function MoveDialog({ id, onClose }: { id: PageId; onClose: () => void }) {
   return (
     <FindDialog
       title={`Move “${nameOf(page)}” under`}
-      placeholder={`Move “${nameOf(page)}” under ..`}
+      placeholder={`Move “${nameOf(page)}” under…`}
       text={text}
       onText={setText}
       options={options}
@@ -95,6 +96,7 @@ function Entries({ page, shown, inFavorites }: { page: PageInfo; shown?: PageId;
   const { tree, favorites, actions, addressOf, openPage, go } = useFolio();
   const move = useContext(Moving);
   const trash = useTrash();
+  const exportIt = useExport();
   const { toast } = useToasts();
   const { id } = page;
   const starred = favorites.some((f) => f.id === id);
@@ -127,7 +129,7 @@ function Entries({ page, shown, inFavorites }: { page: PageInfo; shown?: PageId;
         <ArrowDown /> Move down
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => move(id)}>
-        <FolderInput /> Move under ..
+        <FolderInput /> Move under…
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => void actions.copy(page).then((p) => p && toast(`“${nameOf(page)}” was copied.`, { action: { label: "Open", run: () => openPage(p.id), undoes: false } }))}>
         <Copy /> Make a copy
@@ -141,6 +143,9 @@ function Entries({ page, shown, inFavorites }: { page: PageInfo; shown?: PageId;
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(addressOf(id)).then(() => toast("The link was copied."), () => toast("The browser does not allow copying.", { tone: "error" }))}>
         <Link /> Copy link
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => exportIt({ page })}>
+        <FileDown /> Export
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => go(`/p/${id}/history`)}>
         <History /> History

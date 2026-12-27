@@ -3,6 +3,7 @@ import type { ColumnInfo, News, PageInfo, PageText, ViewInfo } from "../api/foli
 import type { Area, Host } from "../host.ts";
 import { listen } from "./live.ts";
 import { PageStore, type PageOptions, type PageState } from "./page.ts";
+import { today } from "./rows.ts";
 import { OneRow, Tables } from "./tables.ts";
 import { Title } from "./title.ts";
 import type { PageId } from "./tree.ts";
@@ -58,7 +59,7 @@ export class OpenPage {
     this.error = undefined;
     this.show();
     try {
-      const text = await host.call("folio.page.get", { id: this.id });
+      const text = await host.call("folio.page.get", { id: this.id, today: today() });
       if (this.ended || this.store) return;
       this.gone = false;
       this.read(text);
@@ -80,7 +81,7 @@ export class OpenPage {
     const { tables } = this.all;
     if (text.row && text.page.database) {
       const table = tables.get(text.page.database);
-      table.titles = { ...table.titles, ...text.titles };
+      table.know(text.titles);
       if (this.row && this.moved === text.page.database) this.row.patch([text.row]);
       else {
         this.unfollow?.();

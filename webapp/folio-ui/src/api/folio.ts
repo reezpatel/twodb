@@ -35,6 +35,8 @@ export interface Methods {
   /** Makes a page with a database that has the columns "Name" and those given here. Both have the same id. Only "All pages" has another one than its page. */
   "folio.database.create": { params: CreateDatabase; result: DatabaseInfo; error: never };
   "folio.database.get": { params: GetDatabase; result: DatabaseInfo; error: never };
+  /** The name of a database in own SQL. Queries that use the old one have to be changed. In the first day it follows the title by itself, until somebody sets it or a query on a page uses it. */
+  "folio.database.change": { params: ChangeDatabase; result: null; error: never };
   "folio.column.add": { params: AddColumn; result: ColumnInfo; error: never };
   /** Never touches a value. For another type there is `folio.column.convert`. */
   "folio.column.change": { params: ChangeColumn; result: ColumnInfo; error: never };
@@ -161,6 +163,12 @@ export type ChangeColumn = {
   place?: string | null;
   settings?: (ColumnKind | null);
   sql_name?: string | null;
+};
+
+/** The name of a database in own SQL. Queries that use the old one have to be changed. In the first day it follows the title by itself, until somebody sets it or a query on a page uses it. */
+export type ChangeDatabase = {
+  id: Id<"Database">;
+  sql_name: string;
 };
 
 export type ChangePage = {

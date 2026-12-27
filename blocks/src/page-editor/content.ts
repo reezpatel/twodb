@@ -117,6 +117,7 @@ export const sameBlock = (a: PageBlock, b: PageBlock) => a === b || (a.depth ===
 export function plainText(b: { kind: string; content: Record<string, unknown> }, titleOf: (page: string) => string = () => ""): string {
   if (b.kind === "code") return String(b.content["code"] ?? "");
   if (b.kind === "page") return titleOf(String(b.content["page"]));
+  if (b.kind === "sql") return String(b.content["sql"] ?? "");
   if (b.kind === "image" || b.kind === "file") return String(b.content["name"] ?? "");
   return cleanText(b.content["text"]).map((p) => ("text" in p ? p.text : "page" in p ? titleOf(p.page) : "\n")).join("");
 }

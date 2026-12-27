@@ -1,42 +1,47 @@
 import { useQuery } from "@tanstack/react-query";
 import { codeOf, messageOf, newId, useToasts } from "@twodb/app-kit";
 import {
-  Alert, Button, ColorDot, ColorPicker, Dialog, DialogContent, DialogHeader, DialogTitle, DropdownMenuItem, DropdownMenuSeparator, Field, FormDialog, IconButton, Input, moved, Popover, PopoverContent, PopoverTrigger, Row, Rows, Select, Stack, Text,
+  Alert, Button, ColorDot, ColorPicker, Dialog, DialogContent, DialogHeader, DialogTitle, DropdownMenuItem, DropdownMenuSeparator, Disclosure, Field, FormDialog, IconButton, Input, moved, Popover, PopoverContent, PopoverTrigger, Row, Rows, Select, Stack, Text,
 } from "@twodb/blocks";
 import { ArrowDown, ArrowDownAZ, ArrowLeft, ArrowRight, ArrowUp, ArrowUpAZ, EyeOff, Pencil, Plus, RotateCcw, Rows3, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import type { ChoiceInfo, ColumnInfo, ColumnKind, ColumnPreview, ColumnStep, ViewInfo } from "../api/folio.ts";
-import { canSort, hasChoices, idsIn, KIND_NAMES, kindOf, NEW_KINDS, plainKind, type KindName } from "../lib/cells.ts";
+import { canGroup, canSort, hasChoices, idsIn, isCalculated, isDays, KIND_NAMES, kindOf, likeOf, NEW_KINDS, plainKind, relationOf, type KindName } from "../lib/cells.ts";
 import { between, spread } from "../lib/order.ts";
 import { today } from "../lib/rows.ts";
 import { byPlace, freeName, shownColumns, toShown } from "../lib/views.ts";
 import { count, daysLeft, list } from "../lib/words.ts";
 import { put } from "../lib/tree.ts";
 import { useFolio } from "../parts/context.tsx";
+import { FormulaField, RelationFields, RollupFields, type Links, type Rolls } from "./calculated.tsx";
 import { nextColor, useDb } from "./context.tsx";
 import { columnIcon, kindIcon } from "./icons.tsx";
+import { useDatabaseName } from "./relations.tsx";
 
 /** What a dialog is about. */
 export type Asking =
   | { is: "add"; kind?: KindName; /** Shows it there, behind this column. */ view?: ViewInfo; behind?: string; done?: (column: ColumnInfo) => void }
   | { is: "change"; column: ColumnInfo }
   | { is: "delete" | "undo"; column: ColumnInfo }
-  | { is: "deleted" };
+  | { is: "deleted" }
+  | { is: "sql" };
 
 export function ColumnDialogs({ asking, onClose }: { asking?: Asking; onClose: () => void }) {
   if (!asking) return null;
   if (asking.is === "deleted") return <DeletedColumns onClose={onClose} />;
+  if (asking.is === "sql") return <DatabaseInSql onClose={onClose} />;
   if (asking.is === "add") return <ColumnDialog asking={asking} onClose={onClose} />;
   if (asking.is === "change") return <ColumnDialog column={asking.column} onClose={onClose} />;
   return <Changing column={asking.column} step={asking.is === "delete" ? "Delete" : "Undo"} onClose={onClose} onDone={onClose} />;
 }
 
 //== What is lost
-const NOUN: Partial<Record<KindName, string>> = { Number: "a number", Day: "a day", Time: "a time", Link: "an address", Checkbox: "yes or no" };
+const NOUN: Partial<Record<KindName, string>> = { Number: "a number", Day: "a day", Time: "a time", Link: "an address", Checkbox: "yes or no", Relation: "the titles of rows there" };
 export function lostText(p: ColumnPreview, step: ColumnStep, column: ColumnInfo): string {
   if (step === "Undo") return p.lost ? `${count(p.lost, "value")} ${p.lost === 1 ? "was" : "were"} written since the change and will be lost.` : "Nothing will be lost.";
+  if (isCalculated(kindOf(column.settings))) return step === "Delete" ? "Its results will be gone. They can be calculated again." : isCalculated(kindOf(step.Convert)) ? "It is calculated anew in each row." : "Its results are not kept. The property starts empty.";
   if (!p.lost) return step === "Delete" ? "No row has a value here." : p.filled ? `All ${count(p.filled, "value")} can be kept.` : "There are no values yet, so nothing is lost.";
-  if (step === "Delete") return `${count(p.lost, "value")} will be gone.`;
+  if (step === "Delete") return kindOf(column.settings) === "Relation" ? `The links of ${count(p.lost, "row")} will be gone. The rows themselves stay.` : `${count(p.lost, "value")} will be gone.`;
   const to = kindOf(step.Convert);
   const from = kindOf(column.settings);
   const of = `${p.lost.toLocaleString("en")} of ${count(p.filled, "value")}`;
@@ -95,8 +100,9 @@ function Changing({ column, step, before, onClose, onDone }: { column: ColumnInf
       {p ? (
         <Stack gap="sm">
           <Text weight={p.lost ? "medium" : "normal"}>{lostText(p, step, column)}</Text>
-          {p.examples.length && p.lost ? <Text variant="muted" wrap="anywhere">Such as: {p.examples.map((x) => `“${x}”`).join(", ")}{p.lost > p.examples.length ? ", .." : ""}</Text> : null}
-          {p.used_by.length && step !== "Undo" ? <Text variant="muted" wrap="anywhere">Used by {p.used_by.length === 1 ? "the view" : "the views"} {list(p.used_by.map((u) => `“${u}”`))}.</Text> : null}
+          {p.examples.length && p.lost ? <Text variant="muted" wrap="anywhere">Such as: {p.examples.map((x) => `“${x}”`).join(", ")}{p.lost > p.examples.length ? ", …" : ""}</Text> : null}
+          {p.other_side && (step !== "Undo" || kindOf(column.settings) === "Relation") ? <Text wrap="anywhere">Its other side goes too: the property “{p.other_side.column}” of “{p.other_side.database}”.</Text> : null}
+          {p.used_by.length && step !== "Undo" ? <Text variant="muted" wrap="anywhere">Used by {list(p.used_by.map((u) => `“${u}”`))}. Views leave it out, formulas and rollups say that it is missing.</Text> : null}
           {step === "Undo" ? null : <Text variant="hint">{p.filled ? "Rows in the trash count too, as they can come back. " : ""}You can undo this for 30 days, in the menu of the property{step === "Delete" ? " or under “Deleted properties”" : ""}.</Text>}
         </Stack>
       ) : preview.error ? null : (
@@ -142,25 +148,42 @@ interface Draft {
   decimals: string;
   unit: string;
   choices: ChoiceInfo[];
+  links: Links;
+  rolls: Rolls;
+  text: string;
+  sqlName: string;
 }
 const draftOf = (c: ColumnInfo): Draft => {
   const n = typeof c.settings === "object" && "Number" in c.settings ? c.settings.Number : undefined;
-  return { name: c.name, kind: kindOf(c.settings), decimals: String(n?.decimals ?? 0), unit: n?.unit ?? "", choices: c.choices.toSorted(byPlace) };
+  const [relation, rollup, formula] = [relationOf(c), typeof c.settings === "object" && "Rollup" in c.settings ? c.settings.Rollup : undefined, typeof c.settings === "object" && "Formula" in c.settings ? c.settings.Formula : undefined];
+  return { ...empty(kindOf(c.settings)), name: c.name, decimals: String(n?.decimals ?? 0), unit: n?.unit ?? "", choices: c.choices.toSorted(byPlace), sqlName: c.sql_name, ...(relation ? { links: { ...relation } } : {}), ...(rollup ? { rolls: { ...rollup } } : {}), ...(formula ? { text: formula.text } : {}) };
 };
-const settingsOf = (d: Draft): ColumnKind => (d.kind === "Title" ? "Title" : d.kind === "Number" ? { Number: { decimals: Number(d.decimals), unit: d.unit.trim() } } : plainKind(d.kind as (typeof NEW_KINDS)[number]));
+const empty = (kind: KindName): Draft => ({ name: "", kind, decimals: "0", unit: "", choices: [], links: { database: "", one: false, other: newId<"Column">() }, rolls: { relation: "", column: "", how: "" }, text: "", sqlName: "" });
+const settingsOf = (d: Draft): ColumnKind =>
+  d.kind === "Title" ? "Title"
+  : d.kind === "Number" ? { Number: { decimals: Number(d.decimals), unit: d.unit.trim() } }
+  : d.kind === "Relation" ? { Relation: { database: d.links.database, other: d.links.other, one: d.links.one } }
+  : d.kind === "Rollup" ? { Rollup: { ...d.rolls } }
+  : d.kind === "Formula" ? { Formula: { text: d.text } }
+  : plainKind(d.kind);
+/** Something has to be chosen first. */
+const isUnfinished = (d: Draft) => (d.kind === "Relation" ? !d.links.database : d.kind === "Rollup" ? !d.rolls.relation || !d.rolls.column || !d.rolls.how : d.kind === "Formula" ? !d.text.trim() : false);
 
 function ColumnDialog({ column, asking, onClose }: { column?: ColumnInfo; asking?: Extract<Asking, { is: "add" }>; onClose: () => void }) {
   const { host, pages } = useFolio();
   const { id, columns, again, setView } = useDb();
-  const [start] = useState<Draft>(() => (column ? draftOf(column) : { name: "", kind: asking?.kind ?? "Text", decimals: "0", unit: "", choices: [] }));
+  const [start] = useState<Draft>(() => (column ? draftOf(column) : empty(asking?.kind ?? "Text")));
   const [d, setD] = useState(start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [step, setStep] = useState<"convert" | ChoiceInfo[]>();
   const set = (part: Partial<Draft>) => setD((old) => ({ ...old, ...part }));
   const others = columns.filter((c) => c.id !== column?.id).map((c) => c.name);
-  const name = d.name.trim() || (column ? "" : freeName(KIND_NAMES[d.kind]!, others));
+  const nameOfDatabase = useDatabaseName();
+  const usual = d.kind === "Relation" && d.links.database ? nameOfDatabase(d.links.database) : KIND_NAMES[d.kind]!;
+  const name = d.name.trim() || (column ? "" : freeName(usual, others));
   const settings = settingsOf(d);
+  const sqlName = d.sqlName.trim().toLowerCase();
   const converts = !!column && d.kind !== start.kind;
   const withChoices = hasChoices(d.kind) && (!column || (hasChoices(start.kind) && !converts));
 
@@ -175,7 +198,7 @@ function ColumnDialog({ column, asking, onClose }: { column?: ColumnInfo; asking
   };
   const saveRest = async () => {
     const same = JSON.stringify(settings) === JSON.stringify(settingsOf(start));
-    if (column && (name !== start.name || (!same && !converts))) await host.call("folio.column.change", { id: column.id, name, settings: same || converts ? null : settings });
+    if (column && (name !== start.name || sqlName !== start.sqlName || (!same && !converts))) await host.call("folio.column.change", { id: column.id, name, sql_name: sqlName === start.sqlName ? null : sqlName, settings: same || converts ? null : settings });
     await saveChoices();
   };
   const save = async () => {
@@ -197,7 +220,9 @@ function ColumnDialog({ column, asking, onClose }: { column?: ColumnInfo; asking
         if (view && (view.columns.length || asking.behind)) {
           const all = shownColumns(view, columns);
           const at = all.findIndex((s) => s.column.id === asking.behind);
-          setView(view.id, { columns: toShown(all.toSpliced(at < 0 ? all.length : at + 1, 0, { column: made, width: 0 })) });
+          // Linked with itself, a database has got the other side too.
+          const other = d.kind === "Relation" && d.links.database === id ? (await host.call("folio.database.get", { id })).columns.find((c) => c.id === d.links.other) : undefined;
+          setView(view.id, { columns: toShown(all.toSpliced(at < 0 ? all.length : at + 1, 0, ...[made, ...(other ? [other] : [])].map((column) => ({ column, width: 0 })))) });
         }
         asking?.done?.(made);
       }
@@ -209,12 +234,12 @@ function ColumnDialog({ column, asking, onClose }: { column?: ColumnInfo; asking
     }
     setBusy(false);
   };
-  if (step === "convert") return <Changing column={column!} step={{ Convert: settings }} before={name !== start.name ? () => host.call("folio.column.change", { id: column!.id, name }) : undefined} onClose={() => setStep(undefined)} onDone={onClose} />;
+  if (step === "convert") return <Changing column={column!} step={{ Convert: settings }} before={name !== start.name || sqlName !== start.sqlName ? () => host.call("folio.column.change", { id: column!.id, name, sql_name: sqlName === start.sqlName ? null : sqlName }) : undefined} onClose={() => setStep(undefined)} onDone={onClose} />;
   if (step) return <GoneChoices column={column!} gone={step} onClose={() => setStep(undefined)} onAgree={() => save()} busy={busy} error={error} />;
   return (
-    <FormDialog open onOpenChange={onClose} title={column ? `Property “${column.name}”` : "New property"} submitLabel={column ? (converts ? "Next" : "Save") : "Add"} busy={busy} submitDisabled={!name} error={error} onSubmit={() => void save()}>
+    <FormDialog open size={d.kind === "Formula" ? "lg" : undefined} onOpenChange={onClose} title={column ? `Property “${column.name}”` : "New property"} submitLabel={column ? (converts ? "Next" : "Save") : "Add"} busy={busy} submitDisabled={!name || isUnfinished(d)} error={error} onSubmit={() => void save()}>
       <Field label="Name">
-        <Input value={d.name} placeholder={column ? undefined : name} maxLength={200} autoFocus onChange={(e) => set({ name: e.target.value })} />
+        <Input value={d.name} placeholder={column ? undefined : name} maxLength={200} autoFocus={d.kind !== "Formula" || !column} onChange={(e) => set({ name: e.target.value })} />
       </Field>
       {d.kind === "Title" ? null : (
         <Field label="Type" hint={converts ? "In the next step you see what happens to the values." : undefined}>
@@ -235,7 +260,45 @@ function ColumnDialog({ column, asking, onClose }: { column?: ColumnInfo; asking
           </Stack>
         </Stack>
       ) : null}
+      {d.kind === "Relation" ? <RelationFields isNew={!column || converts} value={d.links} onChange={(links) => set({ links })} /> : null}
+      {d.kind === "Rollup" ? <RollupFields value={d.rolls} onChange={(rolls) => set({ rolls })} /> : null}
+      {d.kind === "Formula" ? <FormulaField value={d.text} column={column} onChange={(text) => set({ text })} onSubmit={() => name && !isUnfinished(d) && !busy && void save()} /> : null}
       {withChoices ? <ChoicesEditor choices={d.choices} onChange={(choices) => set({ choices })} /> : null}
+      {column ? (
+        <Disclosure label="For own SQL">
+          <Field label="Name in SQL" hint="It stays when the property gets another name. Queries that use the old one have to be changed.">
+            <Input value={d.sqlName} maxLength={60} spellCheck={false} autoCapitalize="off" onChange={(e) => set({ sqlName: e.target.value })} />
+          </Field>
+        </Disclosure>
+      ) : null}
+    </FormDialog>
+  );
+}
+/** What the database is called in own SQL. */
+function DatabaseInSql({ onClose }: { onClose: () => void }) {
+  const { host, pages } = useFolio();
+  const { id, info, again } = useDb();
+  const [name, setName] = useState(info.sql_name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const save = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await host.call("folio.database.change", { id, sql_name: name.trim().toLowerCase() });
+      await again();
+      onClose();
+    } catch (e) {
+      pages.o.onError(e);
+      setError(messageOf(e));
+    }
+    setBusy(false);
+  };
+  return (
+    <FormDialog open onOpenChange={onClose} title="Name in SQL" submitLabel="Save" busy={busy} submitDisabled={!name.trim()} error={error} onSubmit={() => void save()}>
+      <Field label="Name in SQL" hint="Queries that use the old name have to be changed.">
+        <Input value={name} maxLength={60} autoFocus spellCheck={false} autoCapitalize="off" onChange={(e) => setName(e.target.value)} />
+      </Field>
     </FormDialog>
   );
 }
@@ -338,7 +401,7 @@ export function ColumnMenu({ column, view }: { column: ColumnInfo; /** In a tabl
           {sorted && !sorted.down ? null : <DropdownMenuItem onSelect={() => sort(false)}><ArrowDownAZ /> Sort up</DropdownMenuItem>}
           {sorted?.down ? null : <DropdownMenuItem onSelect={() => sort(true)}><ArrowUpAZ /> Sort down</DropdownMenuItem>}
           {sorted ? <DropdownMenuItem onSelect={() => setView(view.id, { sort: view.sort.slice(1) })}><X /> Do not sort by it</DropdownMenuItem> : null}
-          {view.group?.column === column.id ? (
+          {!canGroup(column) ? null : view.group?.column === column.id ? (
             <DropdownMenuItem onSelect={() => setView(view.id, { group: null })}><Rows3 /> Do not group by it</DropdownMenuItem>
           ) : (
             <DropdownMenuItem onSelect={() => setView(view.id, { group: groupBy(column) })}><Rows3 /> Group by it</DropdownMenuItem>
@@ -365,4 +428,4 @@ export function ColumnMenu({ column, view }: { column: ColumnInfo; /** In a tabl
   );
 }
 /** Days are grouped by month at first, as there may be many. */
-export const groupBy = (c: ColumnInfo) => ({ column: c.id, by: ["Day", "Time", "CreatedAt", "EditedAt"].includes(kindOf(c.settings)) ? "month" : null, hide_empty: false });
+export const groupBy = (c: ColumnInfo) => ({ column: c.id, by: isDays(likeOf(c)) ? "month" : null, hide_empty: false });

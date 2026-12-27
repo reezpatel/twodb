@@ -4,19 +4,21 @@ import {
 import { ArrowDown, ArrowUp, ListFilter, Plus, Rows3, SlidersHorizontal, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import type { Cell, ColumnInfo, Filter, FilterValue, ViewInfo } from "../api/folio.ts";
-import { canSort, cellOf, hasChoices, hasPeople, idsIn, isDay, isDays, kindOf, readLink, readNumber, readTime, textIn, timeText, type KindName } from "../lib/cells.ts";
+import { canGroup, canSort, cellOf, hasChoices, hasPeople, idsIn, isDay, isDays, likeOf, readLink, readNumber, readTime, relationOf, textIn, timeText, type KindName } from "../lib/cells.ts";
 import { countOf, howsFor, startOf, toFilter, toParts } from "../lib/filters.ts";
 import { shownColumns, toShown, viewKind } from "../lib/views.ts";
 import { useDb } from "./context.tsx";
 import { groupBy } from "./columns.tsx";
 import { columnIcon } from "./icons.tsx";
+import { DraftRows } from "./relations.tsx";
 
 /** A value that belongs to no row, such as in a filter. `undefined` while it is none. */
 export function DraftValue({ column, value, onChange, label = "Value", many }: { column: ColumnInfo; value: Cell | undefined; onChange: (value: Cell | undefined) => void; label?: string; /** Several, also if a cell of this type has one. */ many?: boolean }) {
   const { names } = useDb();
-  const kind = kindOf(column.settings);
+  const kind = likeOf(column);
   const shown = !value ? "" : "Number" in value ? String(value.Number) : "Time" in value ? timeText(value.Time) : textIn(value);
   const [text, setText] = useState(shown);
+  if (kind === "Relation") return <DraftRows many={!!many || !relationOf(column)?.one} column={column} value={value} onChange={onChange} label={label} />;
   if (kind === "Checkbox") return <Select aria-label={label} size="sm" value={value && "Yes" in value && value.Yes ? "yes" : "no"} onValueChange={(v) => onChange({ Yes: v === "yes" })} options={[{ value: "yes", label: "Checked" }, { value: "no", label: "Not checked" }]} />;
   if (hasChoices(kind) || hasPeople(kind)) {
     const options = hasChoices(kind) ? column.choices.map((c) => ({ value: c.id as string, label: c.name })) : names.people.map((p) => ({ value: p.id, label: p.name }));
@@ -42,7 +44,7 @@ export function DraftValue({ column, value, onChange, label = "Value", many }: {
 }
 /** The value of a condition. */
 function ConditionValue({ part, column, onChange }: { part: FilterCondition<FilterValue>; column: ColumnInfo; onChange: (v: FilterValue | undefined) => void }) {
-  const kind = kindOf(column.settings);
+  const kind = likeOf(column);
   const v = part.value;
   const fixed = v && typeof v === "object" && "Fixed" in v ? v.Fixed : undefined;
   if (part.how === "empty" || part.how === "not_empty") return null;
@@ -101,7 +103,7 @@ function Conditions({ filter, onChange }: { filter: Filter | null; onChange: (f:
   const { columns } = useDb();
   // What is not finished yet stays here, and is not saved.
   const [parts, setParts] = useState<FilterGroup<FilterValue>>(() => toParts(filter, columns));
-  const fields = useMemo((): FilterField[] => columns.flatMap((c) => ((hows) => (hows.length ? [{ id: c.id, name: c.name, icon: columnIcon(c), hows }] : []))(howsFor(kindOf(c.settings)))), [columns]);
+  const fields = useMemo((): FilterField[] => columns.flatMap((c) => ((hows) => (hows.length ? [{ id: c.id, name: c.name, icon: columnIcon(c), hows }] : []))(howsFor(likeOf(c)))), [columns]);
   const of = (id: string) => columns.find((c) => c.id === id);
   return (
     <Stack gap="sm">
@@ -112,7 +114,7 @@ function Conditions({ filter, onChange }: { filter: Filter | null; onChange: (f:
         onChange={(next) => (setParts(next), onChange(toFilter(next)))}
         start={(f) => startOf(of(f)!)}
         withHow={(c, how) => ({ ...c, how })}
-        valueOf={(c, change) => ((column) => (column ? <ConditionValue key={`${c.field} ${kindOf(column.settings)}`} part={c} column={column} onChange={change} /> : null))(of(c.field))}
+        valueOf={(c, change) => ((column) => (column ? <ConditionValue key={`${c.field} ${likeOf(column)}`} part={c} column={column} onChange={change} /> : null))(of(c.field))}
       />
     </Stack>
   );
@@ -162,15 +164,15 @@ export function GroupPanel({ view }: { view: ViewInfo }) {
             <Select
               aria-label="Group by" size="sm" value={group?.column ?? ""} placeholder="Choose"
               onValueChange={(id) => setView(view.id, { group: id ? groupBy(columns.find((x) => x.id === id)!) : null })}
-              options={[...(board ? [] : [{ value: "", label: "Nothing" }]), ...columns.filter(canSort).map((x) => ({ value: x.id as string, label: x.name, icon: columnIcon(x) }))]}
+              options={[...(board ? [] : [{ value: "", label: "Nothing" }]), ...columns.filter(canGroup).map((x) => ({ value: x.id as string, label: x.name, icon: columnIcon(x) }))]}
             />
           </Stack>
-          {group && c && isDays(kindOf(c.settings)) ? (
+          {group && c && isDays(likeOf(c)) ? (
             <ButtonGroup aria-label="By" width="full">
               {PERIODS.map(([by, name]) => <Button key={by} size="compact" variant={(group.by ?? "day") === by ? "selectedHighlight" : "outline"} aria-pressed={(group.by ?? "day") === by} onClick={() => setView(view.id, { group: { ...group, by } })}>{name}</Button>)}
             </ButtonGroup>
           ) : null}
-          {group && c && (hasChoices(kindOf(c.settings)) || kindOf(c.settings) === "Checkbox") ? (
+          {group && c && (hasChoices(likeOf(c)) || likeOf(c) === "Checkbox") ? (
             <CheckRows label="Groups"><CheckRow whole label="Hide groups without rows" done={group.hide_empty} onDone={(hide_empty) => setView(view.id, { group: { ...group, hide_empty } })}>Hide groups without rows</CheckRow></CheckRows>
           ) : null}
         </Stack>
@@ -182,7 +184,7 @@ export function GroupPanel({ view }: { view: ViewInfo }) {
 export function PropertiesPanel({ view }: { view: ViewInfo }) {
   const { columns, info, setView, ask } = useDb();
   const shown = shownColumns(view, columns);
-  const pick = (names: KindName[]) => columns.filter((c) => names.includes(kindOf(c.settings))).map((c) => ({ value: c.id as string, label: c.name }));
+  const pick = (names: KindName[]) => columns.filter((c) => names.includes(likeOf(c))).map((c) => ({ value: c.id as string, label: c.name }));
   const calendar = typeof view.kind === "object" && "Calendar" in view.kind ? view.kind.Calendar : undefined;
   const gallery = typeof view.kind === "object" && "Gallery" in view.kind ? view.kind.Gallery : undefined;
   const DAYS: KindName[] = ["Day", "Time", "CreatedAt", "EditedAt"];

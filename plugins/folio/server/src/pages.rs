@@ -100,9 +100,11 @@ fn change(h: &Here, r: ChangePage) -> Result<PageInfo> {
     }
     let new = h.tx.edit(&old.id, |p: &mut PageRow| (p.title, p.icon, p.template, p.edited_by, p.edited_at) = (title, icon, template, me, now))?;
     let Some(database) = old.database_id else {
+        let d = h.database_on(old.id)?;
+        crate::databases::follow_title(h, &d, &old, &new.title)?;
         h.tell(News::Tree)?;
         // Its page is also in `DatabaseInfo`.
-        h.tell(News::Database { id: h.database_on(old.id)?.id })?;
+        h.tell(News::Database { id: d.id })?;
         return Ok(info(&new));
     };
     let t = h.any_table(database)?;

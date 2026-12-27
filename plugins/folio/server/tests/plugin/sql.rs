@@ -181,7 +181,10 @@ async fn names_and_mistakes() {
     assert_eq!(t.plain("SELECT count(*) FROM tasks_who").await, json!([[0.0]]));
     // Names that SQL itself has.
     let (order, c) = t.database("Order", &[ColumnKind::Text]).await;
-    t.asha().call(ChangeColumn { id: c[0], name: None, sql_name: Some("select".into()), place: None, settings: None }).await.unwrap();
+    // They are not given any more, but would still work.
+    refused(t.asha().call(ChangeColumn { id: c[0], name: None, sql_name: Some("select".into()), place: None, settings: None }).await, "folio.value");
+    assert_eq!(t.sql_name(order).await, "order_2");
+    t.sql(&format!("UPDATE folio__column SET sql_name = 'select' WHERE id = '{}'; UPDATE folio__database SET sql_name = 'order' WHERE id = '{order}'", c[0])).await;
     t.fill(order, c[0], &[text("x")]).await;
     assert_eq!(t.plain("SELECT \"select\" FROM \"order\"").await, json!([["x"]]));
     assert_eq!(t.plain("SELECT o.* FROM [order] o").await[0][2], json!("x"));

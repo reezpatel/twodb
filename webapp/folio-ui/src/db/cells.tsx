@@ -1,25 +1,28 @@
 import { messageOf, useToasts } from "@twodb/app-kit";
 import {
-  Button, CellInput, CellPopover, Checkbox, CheckValue, FileValues, IconButton, LinkValue, PeopleValues, PickList, PropertyButton, PropertyInput, PropertyValue, Row, Rows, Stack, TagValues, Text, TextValue, type GridEditing, type GridMove,
+  Button, CellInput, CellPopover, Checkbox, CheckValue, FileValues, IconButton, LinkValue, PeopleValues, PickList, PropertyButton, PropertyInput, PropertyValue, ProblemValue, Row, Rows, RowValues, Stack, TagValues, Text, TextValue, type GridEditing, type GridMove,
 } from "@twodb/blocks";
 import { Download, Pencil, Plus, X } from "lucide-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { Cell, ColumnInfo, RowInfo } from "../api/folio.ts";
-import { cellOf, hasChoices, hasPeople, idsIn, isMade, kindOf, read, readLink, sameCell, show, textIn, timeText } from "../lib/cells.ts";
+import { cellOf, hasChoices, hasPeople, idsIn, isMade, kindOf, likeOf, read, readLink, sameCell, show, textIn, timeText } from "../lib/cells.ts";
 import { MOST_BYTES } from "../lib/uploads.ts";
 import { useFolio } from "../parts/context.tsx";
 import { useDb } from "./context.tsx";
+import { LinkedRows } from "./relations.tsx";
 
 /** A value to look at. `wrap`: on several lines if there is room for them. `still`: on something that is pressed as a whole, so links are only text. */
 export function CellValue({ column, cell, wrap, still }: { column: ColumnInfo; cell: Cell | undefined; wrap?: boolean; still?: boolean }) {
   const { names } = useDb();
-  const kind = kindOf(column.settings);
+  const { addressOf, openPage } = useFolio();
+  const kind = likeOf(column);
+  if (cell && "Problem" in cell) return <ProblemValue wrap={wrap}>{cell.Problem}</ProblemValue>;
   if (kind === "Checkbox") return <CheckValue checked={!!cell && "Yes" in cell && cell.Yes} />;
   if (!cell) return null;
-  if ("Problem" in cell) return <TextValue tone="quiet">{cell.Problem}</TextValue>;
   if (hasChoices(kind)) return <TagValues wrap={wrap} tags={column.choices.filter((c) => idsIn(cell).includes(c.id))} />;
   if (hasPeople(kind)) return <PeopleValues wrap={wrap} names={idsIn(cell).map(names.person)} />;
   if (kind === "Files") return <FileValues wrap={wrap} names={idsIn(cell).map(names.file)} />;
+  if (kind === "Relation") return <RowValues wrap={wrap} rows={idsIn(cell).map((id) => ({ id, title: names.row(id), href: still ? undefined : addressOf(id) }))} onOpen={openPage} />;
   if (kind === "Link" && !still) {
     const address = readLink(textIn(cell));
     if (address) return <LinkValue address={address} />;
@@ -157,8 +160,8 @@ export function CellEditor({ row, column, editing }: { row: RowInfo; column: Col
       />
     );
   return (
-    <CellPopover label={column.name} onClose={() => editing.done()}>
-      {kind === "Files" ? <FilesOf row={row} column={column} /> : <Choosing row={row} column={column} typed={editing.typed} onDone={editing.done} />}
+    <CellPopover label={column.name} value={<CellValue still column={column} cell={row.cells[column.id]} />} onClose={() => editing.done()}>
+      {kind === "Files" ? <FilesOf row={row} column={column} /> : kind === "Relation" ? <LinkedRows row={row} column={column} typed={editing.typed} onDone={editing.done} /> : <Choosing row={row} column={column} typed={editing.typed} onDone={editing.done} />}
     </CellPopover>
   );
 }
@@ -170,7 +173,7 @@ export function PropertyField({ row, column, onDirty }: { row: RowInfo; column: 
   const { problem, save } = useWritten(row, column, writing);
   const cell = row.cells[column.id];
   const value = cell && !sameCell(cell, undefined) ? <CellValue column={column} cell={cell} wrap /> : undefined;
-  if (isMade(kind)) return <PropertyValue>{value}</PropertyValue>;
+  if (isMade(kind)) return <PropertyValue>{likeOf(column) === "Checkbox" && !(cell && "Problem" in cell) ? <CellValue column={column} cell={cell} /> : value}</PropertyValue>;
   if (kind === "Checkbox")
     return (
       <PropertyValue>
@@ -180,7 +183,7 @@ export function PropertyField({ row, column, onDirty }: { row: RowInfo; column: 
   const input = INPUTS[kind];
   if (input) return <PropertyInput label={column.name} type={input} value={fieldText(cell)} problem={problem} onSave={save} onDirty={(on) => (setWriting(on), onDirty?.(on))} />;
   return (
-    <PropertyButton label={column.name} content={(close) => (kind === "Files" ? <FilesOf row={row} column={column} /> : <Choosing row={row} column={column} onDone={close} />)}>
+    <PropertyButton label={column.name} beside={kind === "Relation" ? value : undefined} content={(close) => (kind === "Files" ? <FilesOf row={row} column={column} /> : kind === "Relation" ? <LinkedRows row={row} column={column} onDone={close} /> : <Choosing row={row} column={column} onDone={close} />)}>
       {value}
     </PropertyButton>
   );

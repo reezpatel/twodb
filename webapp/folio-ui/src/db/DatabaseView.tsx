@@ -2,15 +2,16 @@ import { AskDialog, newId, TextDialog, useSettled, useToasts } from "@twodb/app-
 import {
   Alert, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Dialog, DialogContent, DialogHeader, DialogTitle, IconButton, Input, Row, Rows, Stack, Text, ViewTabs,
 } from "@twodb/blocks";
-import { ArrowLeft, ArrowRight, ChevronDown, Copy, LayoutTemplate, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Code, Copy, FileDown, LayoutTemplate, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import type { Cell, Filter, ViewInfo } from "../api/folio.ts";
-import { kindOf, isWords } from "../lib/cells.ts";
+import { kindOf, isWords, likeOf } from "../lib/cells.ts";
 import { both, one } from "../lib/filters.ts";
 import { between } from "../lib/order.ts";
 import { put, nameOf as pageName } from "../lib/tree.ts";
 import { freeName, newKind, problemOf, viewKind, VIEWS, type ViewName } from "../lib/views.ts";
 import { useFolio } from "../parts/context.tsx";
+import { useExport } from "../parts/ExportDialog.tsx";
 import { BoardView } from "./BoardView.tsx";
 import { CalendarView } from "./CalendarView.tsx";
 import { groupBy } from "./columns.tsx";
@@ -43,8 +44,9 @@ export interface DatabaseViewProps {
 }
 /** A database in one of its views, with everything to change it. */
 export function DatabaseView({ view: wanted, onView, opened, onOpen, inside }: DatabaseViewProps) {
-  const { views, columns, info, ask } = useDb();
+  const { views, columns, info, ask, isHome, id } = useDb();
   const { me, openPage } = useFolio();
+  const exportIt = useExport();
   const act = useRowActions();
   const view = views.find((v) => v.id === wanted) ?? views[0]!;
   const [typed, setTyped] = useState("");
@@ -53,7 +55,7 @@ export function DatabaseView({ view: wanted, onView, opened, onOpen, inside }: D
   const [templates, setTemplates] = useState(false);
   const words = useSettled(typed.trim(), 250);
   const table = useRef<{ add: (from?: string) => void }>(null);
-  const search = useMemo((): Filter | null => (words ? { Any: columns.filter((c) => isWords(kindOf(c.settings))).slice(0, 30).map((c) => one(c.id, "contains", { Fixed: { Text: words } })) } : null), [words, columns]);
+  const search = useMemo((): Filter | null => (words ? { Any: columns.filter((c) => isWords(likeOf(c)) && kindOf(c.settings) !== "Rollup").slice(0, 30).map((c) => one(c.id, "contains", { Fixed: { Text: words } })) } : null), [words, columns]);
   const filter = useMemo(() => both(view.filter, search), [view.filter, search]);
   const cells = useMemo(() => filterCells(view.filter, columns, me.user), [view.filter, columns, me.user]);
   const kind = viewKind(view.kind);
@@ -90,6 +92,9 @@ export function DatabaseView({ view: wanted, onView, opened, onOpen, inside }: D
                 <DropdownMenuItem onSelect={() => setTemplates(true)}><LayoutTemplate /> Templates for rows</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => ask({ is: "deleted" })}><Trash2 /> Deleted properties</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setTrash(true)}><Trash2 /> Deleted rows</DropdownMenuItem>
+                {isHome ? null : <DropdownMenuItem onSelect={() => ask({ is: "sql" })}><Code /> Name in SQL</DropdownMenuItem>}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => exportIt({ page: info.page, name: isHome ? "All pages" : undefined, database: id, view: view.id })}><FileDown /> Export</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <Stack direction="row" gap="none">
@@ -129,14 +134,14 @@ function Templates({ onClose, onOpen }: { onClose: () => void; onOpen: (page: st
     <Dialog open onOpenChange={onClose}>
       <DialogContent scroll="body">
         <DialogHeader><DialogTitle>Templates for rows</DialogTitle></DialogHeader>
-        <Text variant="hint">A new row gets the text and the values of its template.</Text>
+        <Text variant="hint">A new row gets the text and the values of its template. In its title and text, {"{{today}}"} becomes the day and {"{{me}}"} your name.</Text>
         {info.templates.length ? (
           <Rows>
             {info.templates.map((t) => (
               <Row key={t.id} title={pageName(t)} actions={<><Button size="compact" variant="secondary" aria-label={`Edit ${pageName(t)}`} onClick={() => onOpen(t.id)}>Edit</Button><IconButton label={`Delete ${pageName(t)}`} onClick={() => void act.trash([t.id])}><Trash2 /></IconButton></>} />
             ))}
           </Rows>
-        ) : <Text variant="muted">There is none yet.</Text>}
+        ) : <Text variant="muted">There is no template yet. Make one for rows that begin with the same text or values.</Text>}
         <Stack direction="row"><Button size="compact" variant="secondary" onClick={() => void act.template().then((id) => id && onOpen(id))}><Plus /> New template</Button></Stack>
       </DialogContent>
     </Dialog>

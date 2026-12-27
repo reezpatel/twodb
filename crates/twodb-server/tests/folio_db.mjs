@@ -46,11 +46,11 @@ await browser(async (b) => {
   await newColumn("Changed", "Edited at");
   await newColumn("Changer", "Edited by");
   same("all types", (await info(d)).columns.map((c) => (typeof c.settings === "string" ? c.settings : Object.keys(c.settings)[0])).sort(), ["Checkbox", "Choice", "Choices", "CreatedAt", "CreatedBy", "Day", "EditedAt", "EditedBy", "Files", "Link", "Number", "People", "Text", "Time", "Title"]);
-  // What comes later is not offered.
+  // Those of other rows and calculated ones are offered too; folio_linked.mjs makes them.
   await press("New property");
   await press("Type", "[role=combobox]");
   await until("the types", `!!document.querySelector("[role=listbox]")`);
-  same("types", (await run(`[...document.querySelectorAll("[role=option]")].map((o) => o.innerText.trim())`)).filter((n) => /relation|rollup|formula|sql/i.test(n)), []);
+  same("types", (await run(`[...document.querySelectorAll("[role=option]")].map((o) => o.innerText.trim())`)).filter((n) => /relation|rollup|formula|sql/i.test(n)), ["Relation", "Rollup", "Formula"]);
   await key("Escape");
   await wait(150);
   await key("Escape");

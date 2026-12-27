@@ -1,9 +1,12 @@
 export class ApiError extends Error {
   /** Never changes, e.g. `session.ended`. */
   readonly code: string;
-  constructor(code: string, message: string) {
+  /** More about it, such as where a mistake is. */
+  readonly data?: unknown;
+  constructor(code: string, message: string, data?: unknown) {
     super(message);
     this.code = code;
+    this.data = data;
   }
 }
 export const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : undefined);
@@ -57,7 +60,7 @@ export async function risky<T>(work: () => Promise<T>): Promise<T> {
 export function rpc(method: string, params: unknown, scope?: { workspace: string; spaces?: string[] }): Promise<unknown> {
   return risky(async () => {
     const { error, result } = (await send("rpc", { jsonrpc: "2.0", id: 1, method, params, scope })).body;
-    if (error) throw new ApiError(error.data?.code ?? "internal", error.message);
+    if (error) throw new ApiError(error.data?.code ?? "internal", error.message, error.data?.data);
     return result;
   });
 }

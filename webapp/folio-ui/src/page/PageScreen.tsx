@@ -3,7 +3,7 @@ import {
   Alert, BlockProblem, Button, DocumentPage, EmptyState, OpenRow, OpenRows, OtherVersion, PageEditor, PageIcon, PageTitle, Section, Stack, TableOfContents, Text,
   type Heading, type PageEditorHandle, type MoreBlock, type PageLinks,
 } from "@twodb/blocks";
-import { FileQuestion, Table2 } from "lucide-react";
+import { DatabaseZap, FileQuestion, Table2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { useLocation } from "react-router";
 import { newId } from "@twodb/app-kit";
@@ -18,6 +18,7 @@ import { MOST_BYTES } from "../lib/uploads.ts";
 import { useFolio } from "../parts/context.tsx";
 import { useRead } from "../parts/data.ts";
 import { drawBlock } from "./draw.tsx";
+import { SqlDialog, type OwnSql } from "./SqlBlock.tsx";
 
 /** One page. For another one, give another `key`. */
 export function PageScreen({ id, beside }: { id: PageId; /** Beside its table. */ beside?: boolean }) {
@@ -150,11 +151,16 @@ function Written({ page, store }: { page: OpenPage; store: PageStore }) {
   // A new page begins with its name.
   useFresh(field);
   const [picking, setPicking] = useState<{ give: (id?: string) => void }>();
+  const [asking, setAsking] = useState<{ give: (own?: OwnSql) => void }>();
   const more = useMemo(
     (): MoreBlock[] => [
       {
         id: "database", label: "Database", words: "table board calendar rows", icon: <Table2 />,
         make: () => new Promise((give) => setPicking({ give: (d) => (setPicking(undefined), give(d ? { kind: "database", content: { database: d } } : undefined)) })),
+      },
+      {
+        id: "sql", label: "Query", words: "sql select own result report", icon: <DatabaseZap />,
+        make: () => new Promise((give) => setAsking({ give: (own) => (setAsking(undefined), give(own ? { kind: "sql", content: { ...own } } : undefined)) })),
       },
     ],
     [],
@@ -195,6 +201,7 @@ function Written({ page, store }: { page: OpenPage; store: PageStore }) {
     >
       <Stack inset="handles">
         <PageTitle ref={field} title={title} icon={icon} readOnly={readOnly} most={1000} onTitle={(t) => page.title.set({ title: t })} onIcon={(i) => page.title.set({ icon: i })} onLeave={() => editor.current?.focus("start")} />
+        {(tree.byId.get(id) ?? info)?.template ? <Alert tone="info">This is a template. In the title and text of what is made from it, {"{{today}}"} becomes the day, such as 2026-12-31, and {"{{me}}"} the name of who makes it.</Alert> : null}
         {row && info?.database ? (
           <DbProvider id={info.database} gone={null}>
             <Properties row={row} readOnly={readOnly} />
@@ -224,6 +231,7 @@ function Written({ page, store }: { page: OpenPage; store: PageStore }) {
         <LinkedFrom id={id} />
       </Stack>
       {picking ? <PickDatabase page={id} onPick={picking.give} onClose={() => picking.give()} /> : null}
+      {asking ? <SqlDialog start={{ sql: "", title: "" }} onSave={asking.give} onClose={() => asking.give()} /> : null}
     </DocumentPage>
   );
 }

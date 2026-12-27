@@ -128,6 +128,7 @@ impl Side {
         let save = |add, edit| json!(SaveRows { database: db, add, edit, today: today.clone() });
         match method {
             "folio.database.create" => vec![json!(with_page(page("x", Some(a)), vec![column()])), json!(with_page(page("x", Some(a)), vec![new_column(relation(Id::new()))]))],
+            "folio.database.change" => vec![json!(ChangeDatabase { id: db, sql_name: "other_name".into() })],
             "folio.database.get" => vec![json!(GetDatabase { id: db }), json!(GetDatabase { id: self.home })],
             "folio.column.add" => [column()].into_iter().chain(kinds().map(new_column)).map(|column| json!(AddColumn { database: db, column })).collect(),
             "folio.column.change" => vec![json!(ChangeColumn { id: self.text_column, name: Some("x".into()), sql_name: None, place: None, settings: None }), change(self.relation, ColumnKind::Relation { database: self.projects, other: self.back, one: true }), change(self.formula, formula()), change(self.rollup, rollup("average"))],

@@ -79,11 +79,11 @@ export function CellInput({ label, type, value, replace, align, onDone, problem 
 }
 
 /** An editor that is larger than its cell, such as a list of choices. */
-export function CellPopover({ label, children, onClose }: { label: string; children: React.ReactNode; onClose: () => void }) {
+export function CellPopover({ label, value, children, onClose }: { label: string; /** Shown in the cell meanwhile. */ value?: React.ReactNode; children: React.ReactNode; onClose: () => void }) {
   return (
     <Popover open onOpenChange={onClose}>
       <PopoverAnchor asChild>
-        <span className="absolute inset-0 shadow-[inset_0_0_0_2px_var(--ion-deep)]" />
+        <span className="absolute inset-0 flex min-w-0 items-center gap-1 overflow-hidden px-2 leading-5 shadow-[inset_0_0_0_2px_var(--ion-deep)]">{value}</span>
       </PopoverAnchor>
       <PopoverContent aria-label={label} onCloseAutoFocus={(e) => e.preventDefault()} onKeyDown={(e) => e.stopPropagation()} collisionPadding={8}>
         {children}
@@ -111,17 +111,22 @@ export interface PickListProps {
   onDone?: (then?: GridMove) => void;
   /** What was typed already. */
   typed?: string;
+  /** The options are found somewhere else: `options` are those that fit. */
+  onSearch?: (text: string) => void;
+  /** Others are being looked for. */
+  searching?: boolean;
   /** Below the list, such as a button to change the options. */
   footer?: React.ReactNode;
 }
 /** Choosing from a list by typing, with the arrow keys, or by pressing. */
-export function PickList({ label, options, chosen, many, onChange, onCreate, onDone, typed = "", footer }: PickListProps) {
+export function PickList({ label, options, chosen, many, onChange, onCreate, onDone, typed = "", onSearch, searching, footer }: PickListProps) {
   const id = React.useId();
   const [text, setText] = React.useState(typed);
   const [at, setAt] = React.useState(0);
   const wanted = text.trim().toLowerCase();
-  const shown = options.filter((o) => o.name.toLowerCase().includes(wanted)).slice(0, 200);
-  const create = !!onCreate && !!wanted && !options.some((o) => o.name.toLowerCase() === wanted);
+  const shown = onSearch ? options : options.filter((o) => o.name.toLowerCase().includes(wanted)).slice(0, 200);
+  const write = (t: string) => (setText(t), setAt(0), onSearch?.(t.trim()));
+  const create = !!onCreate && !!wanted && !searching && !options.some((o) => o.name.toLowerCase() === wanted);
   const count = shown.length + (create ? 1 : 0);
   const now = Math.min(at, count - 1);
   const choose = (i: number) => {
@@ -129,7 +134,7 @@ export function PickList({ label, options, chosen, many, onChange, onCreate, onD
     if (!o) {
       if (create) onCreate(text.trim());
     } else onChange(chosen.includes(o.id) ? chosen.filter((c) => c !== o.id) : many ? [...chosen, o.id] : [o.id]);
-    setText("");
+    write("");
     if (!many) onDone?.();
   };
   const list = React.useRef<HTMLDivElement>(null);
@@ -149,7 +154,7 @@ export function PickList({ label, options, chosen, many, onChange, onCreate, onD
         autoFocus
         value={text}
         placeholder={onCreate ? "Search, or name a new one" : "Search"}
-        onChange={(e) => (setText(e.target.value), setAt(0))}
+        onChange={(e) => write(e.target.value)}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === "ArrowDown") setAt(Math.min(now + 1, count - 1));
@@ -176,7 +181,7 @@ export function PickList({ label, options, chosen, many, onChange, onCreate, onD
           </div>
         ) : null}
       </div>
-      {count ? null : <p className="px-2 pb-1 font-sans text-[13px] text-ink-muted">Nothing with this name.</p>}
+      {count ? null : <p className="px-2 pb-1 font-sans text-[13px] text-ink-muted">{searching ? "Looking…" : wanted ? "Nothing with this name." : "There is nothing to choose yet."}</p>}
       {footer}
     </div>
   );

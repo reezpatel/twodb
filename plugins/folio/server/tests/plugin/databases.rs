@@ -250,3 +250,44 @@ async fn views() {
     refused(t.asha().call(DeleteView { id: all[1].id }).await, "folio.not_found");
 }
 
+
+#[tokio::test]
+async fn names_in_sql() {
+    let t = T::start().await;
+    let (db, _) = t.database("", &[]).await;
+    let other = t.database("Shops", &[]).await.0;
+    let id = t.info(db).await.page.id;
+    let title = async |title: &str| {
+        t.asha().call(ChangePage { id, title: Some(title.into()), icon: None, template: None }).await.unwrap();
+        t.info(db).await.sql_name
+    };
+    let name = |id, name: &str| ChangeDatabase { id, sql_name: name.into() };
+    assert_eq!(t.info(db).await.sql_name, "database");
+    // While it is typed.
+    for (typed, sql) in [("Bo", "bo"), ("Books", "books"), ("", "database"), ("Shops", "shops_2"), ("Books 2", "books_2")] { assert_eq!(title(typed).await, sql); }
+    // A query uses it, so it stays.
+    let page = t.page("Queries", None).await;
+    versions(&t.write(page, vec![add(&block("sql", "a0", json!({ "sql": "SELECT count(*) FROM Books_2", "title": "" })))]).await);
+    assert_eq!(title("Novels").await, "books_2");
+    for bad in ["shops", "all_pages", "", "Books", "a__b", "sqlite_x", "select"] { refused(t.asha().call(name(db, bad)).await, "folio.value"); }
+    refused(t.asha().call(name(t.asha().call(Start {}).await.unwrap().home, "pages")).await, "folio.fixed");
+    for _ in 0..2 { t.asha().call(name(db, "novels")).await.unwrap(); }
+    assert_eq!(t.info(db).await.sql_name, "novels");
+    t.asha().call(RunSql { sql: "SELECT count(*) FROM novels".into(), today: "2026-12-31".into() }).await.unwrap();
+    // Common names that are words of SQL can be used as they are offered.
+    for word in ["Order", "Group", "From", "To", "Index", "Values", "Table", "Left", "Key", "Date", "Window", "Row"] {
+        let (db, _) = t.database(word, &[]).await;
+        let c = t.asha().call(AddColumn { database: db, column: NewColumn { id: Id::new(), name: word.into(), settings: ColumnKind::Text, place: "a1".into() } }).await.unwrap().sql_name;
+        let d = t.info(db).await.sql_name;
+        t.asha().call(RunSql { sql: format!("SELECT {c}, t.{c} FROM {d} t WHERE {c} = 'x' GROUP BY {c} ORDER BY {c}"), today: "2026-12-31".into() }).await.unwrap_or_else(|e| panic!("{word}, {d}.{c}: {e} {:?}", e.detail));
+    }
+    // Set by somebody, so it stays too.
+    t.asha().call(name(other, "stores")).await.unwrap();
+    t.asha().call(ChangePage { id: t.info(other).await.page.id, title: Some("Markets".into()), icon: None, template: None }).await.unwrap();
+    assert_eq!(t.info(other).await.sql_name, "stores");
+    // And after a day.
+    let (old, _) = t.database("", &[]).await;
+    t.sql(&format!("UPDATE folio__page SET created_at = created_at - 90000000 WHERE id = '{old}'")).await;
+    t.asha().call(ChangePage { id: t.info(old).await.page.id, title: Some("Late".into()), icon: None, template: None }).await.unwrap();
+    assert_eq!(t.info(old).await.sql_name, "database");
+}

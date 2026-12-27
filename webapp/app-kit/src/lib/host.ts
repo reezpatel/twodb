@@ -46,9 +46,12 @@ export interface Host<M extends MethodsOf<M>, A extends string> {
 export class HostError extends Error {
   /** Never changes, e.g. `engage.draft_changed`. `offline` if the server cannot be reached. */
   readonly code: string;
-  constructor(code: string, message: string) {
+  /** More about it, such as where a mistake is. */
+  readonly data?: unknown;
+  constructor(code: string, message: string, data?: unknown) {
     super(message);
     this.code = code;
+    this.data = data;
   }
 }
 export const codeOf = (e: unknown) => (e instanceof HostError ? e.code : undefined);

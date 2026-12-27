@@ -3,7 +3,15 @@ import { id } from "./folio_tools.mjs";
 
 /** `t` are the tools of Folio of one window. */
 export function dbTools(b, t) {
-  const { run, js, cdp, key, write, click, press, until, untilSame, call, choose, wait } = t;
+  const { run, js, cdp, key, write, click, press, until, untilSame, call, wait } = t;
+  /** From a list that opens. What a formula offers is always there and no such list. */
+  const choose = async (list, option) => {
+    const open = `[...document.querySelectorAll("[role=listbox]")].some((l) => l.getAttribute("aria-label") !== "Properties and functions")`;
+    await press(list, "[role=combobox]");
+    await until(`the list "${list}"`, open);
+    await press(option, "[role=option]");
+    await until("the list closing", `!(${open})`);
+  };
   const grid = `document.querySelector("[data-slot=data-grid]")`;
   const line = (row) => `[...document.querySelectorAll("[data-slot=data-grid] [data-line]")].find((l) => l.querySelector("[role=rowheader]") && (l.querySelector("[role=rowheader] > div")?.innerText.trim() || "Untitled") === ${js(row)})`;
   const columnId = (name) => `document.querySelector('[data-slot=data-grid] [aria-label="${name}, column"]').closest("[data-column]").dataset.column`;
@@ -67,7 +75,7 @@ export function dbTools(b, t) {
     return { id: db, ids, pick, rows: Object.fromEntries(list.slice(0, 500).map((r, i) => [names[i], r.id])), view: got.views[0].id };
   };
   const openDb = async (d, more = "") => {
-    await b.open(`/folio/${await run("location.pathname.split('/')[2]")}/p/${d}${more}`);
+    await t.open(`/folio/${await run("location.pathname.split('/')[2]")}/p/${d}${more}`);
     await until("the database", `!!document.querySelector("[data-slot=view-tabs]")`);
   };
   const pasteInto = (text) => t.paste({ "text/plain": text });
@@ -75,5 +83,5 @@ export function dbTools(b, t) {
   const toast = (text) => until(`the message ${text}`, `document.body.innerText.includes(${js(text)})`);
   /** The button in the message with this text, as there may be several messages. */
   const undo = (text) => click(`Undo of ${text}`, `[...document.querySelectorAll("button")].find((b) => { if (b.textContent.trim() !== "Undo" || b.closest("[role=dialog]")) return false; let e = b; while (e.parentElement && [...e.parentElement.querySelectorAll("button")].filter((x) => x.textContent.trim() === "Undo").length === 1) e = e.parentElement; return e.innerText.includes(${js(text)}); })`);
-  return { ...t, rowId: id, undo, grid, line, cell, table, tableIs, twice, put, newColumn, columnMenu, noDialog, info, rows, save, made, openDb, pasteInto, copied, toast };
+  return { ...t, choose, rowId: id, undo, grid, line, cell, table, tableIs, twice, put, newColumn, columnMenu, noDialog, info, rows, save, made, openDb, pasteInto, copied, toast };
 }

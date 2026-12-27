@@ -1,9 +1,9 @@
 //! Databases and their views.
 use crate::{Cx, Folio, calc, here::*, links, store, table::*, tables::*};
 use folio_api::*;
-use folio_core::{block::FillIn, cell, invalid, limit, not_found, now, view};
+use folio_core::{DAY, block::FillIn, cell, invalid, limit, not_found, now, view};
 use std::collections::{BTreeMap, BTreeSet};
-use twodb_sdk::prelude::*;
+use twodb_sdk::{ColumnValue, prelude::*};
 
 const VIEWS: usize = 100;
 /// So many templates are listed.
@@ -17,6 +17,7 @@ pub fn register(r: &mut Registrar<Folio>) {
         let home = home_of(space(&cx)?);
         cx.read(move |q| get(q, home, r.id)).await
     });
+    r.method(async |cx: Cx, r: ChangeDatabase| run(&cx, move |h| change(h, r)).await);
     r.method(async |cx: Cx, r: SaveView| run(&cx, move |h| save_view(h, r)).await);
     r.method(async |cx: Cx, r: DeleteView| run(&cx, move |h| delete_view(h, r.id)).await);
 }
@@ -45,9 +46,44 @@ pub fn shown_views(q: &impl Reads, t: &Table, columns: &mut [folio_core::query::
 
 /// Names of databases for own SQL are unique in a space.
 pub fn free_sql_name(h: &Here, name: &str) -> Result<String> {
-    let all = h.tx.runtime().query("SELECT d.sql_name FROM folio__database d JOIN folio__page p ON p.id = d.page_id WHERE p.home_id = ?1", &[text(h.home)])?;
-    let taken = all.into_iter().map(|r| Values::of(r).next()).collect::<Result<BTreeSet<String>>>()?;
-    Ok(sql_name(name, "database", &taken))
+    Ok(sql_name(name, "database", &taken(h, None)?))
+}
+/// The names of all databases of the space, also of those in the trash.
+fn taken(h: &Here, but: Option<Id<Database>>) -> Result<BTreeSet<String>> {
+    let sql = "SELECT d.sql_name FROM folio__database d JOIN folio__page p ON p.id = d.page_id WHERE p.home_id = ?1 AND d.id IS NOT ?2";
+    h.tx.runtime().query(sql, &[text(h.home), but.to_value()])?.into_iter().map(|r| Values::of(r).next()).collect()
+}
+fn change(h: &Here, r: ChangeDatabase) -> Result<()> {
+    let t = h.own_table(r.id)?;
+    if t.is_home {
+        return Err(fixed());
+    }
+    check_sql_name(&r.sql_name)?;
+    if taken(h, Some(t.id))?.contains(&r.sql_name) {
+        return Err(invalid("Another database has this name in SQL already."));
+    }
+    if t.sql_name == r.sql_name {
+        return Ok(());
+    }
+    h.tx.edit(&t.id, |d: &mut DatabaseRow| d.sql_name = r.sql_name)?;
+    h.tell(News::Database { id: t.id })
+}
+/// A new database has no title yet, and that is saved while it is typed. So its name in SQL follows for a day, unless somebody has set it
+/// or a query on a page uses it.
+pub fn follow_title(h: &Here, d: &DatabaseRow, old: &PageRow, title: &str) -> Result<()> {
+    if old.title == title || now() - old.created_at > DAY {
+        return Ok(());
+    }
+    let taken = taken(h, Some(d.id))?;
+    if d.sql_name != sql_name(&old.title, "database", &taken) {
+        return Ok(());
+    }
+    let used = "SELECT 1 FROM folio__block b JOIN folio__page p ON p.id = b.page_id WHERE p.home_id = ?1 AND b.kind = 'sql' AND instr(lower(b.content), ?2) LIMIT 1";
+    if !h.tx.runtime().query(used, &[text(h.home), text(&d.sql_name)])?.is_empty() {
+        return Ok(());
+    }
+    let new = sql_name(title, "database", &taken);
+    h.tx.edit(&d.id, |d: &mut DatabaseRow| d.sql_name = new).map(drop)
 }
 
 fn create(h: &Here, r: CreateDatabase) -> Result<DatabaseInfo> {
