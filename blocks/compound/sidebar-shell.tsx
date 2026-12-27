@@ -34,7 +34,8 @@ export function SidebarShell({ sidebar, way, actions, defaultOpen = true, childr
           open={open}
           onOpenChange={setOpen}
           onSelect={(item) => {
-            setFloating(false);
+            // One with others below it may only show them.
+            if (!item.children?.length) setFloating(false);
             sidebar.onSelect?.(item);
           }}
         />

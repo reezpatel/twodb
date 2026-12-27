@@ -7,6 +7,10 @@ const dotVariants = cva("inline-block size-2 shrink-0 rounded-full", {
       new: "border border-ink-muted",
       working: "bg-ion-deep motion-safe:animate-pulse",
       waiting: "bg-warning",
+      /** Somebody has to answer. */
+      input: "bg-info",
+      /** The model did not answer and is asked again. */
+      retrying: "bg-warning",
       sleeping: "border-2 border-ion-deep",
       done: "bg-success",
       /** Finished, and looked at. */

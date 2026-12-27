@@ -1,0 +1,107 @@
+import { Archive, Ellipsis, Folder, FolderOpen, Plus, Settings } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, IconButton, SidebarShell, Stack, Text, type BreadcrumbItem, type SidebarItem } from "../../src";
+import { open } from "../particle";
+import { Toasts } from "../parts/toasts";
+import { sessions } from "./mock";
+import { SessionDialog, SessionMenu } from "./session-menu";
+import { isGone, markerOf, workerOf } from "./show";
+import type { Session } from "./types";
+
+/** One for each directory. The same name on another machine is another one. The one used last comes first. */
+function directories(all: Session[]) {
+  const by = new Map<string, Session[]>();
+  for (const s of [...all].sort((a, b) => b.used - a.used)) {
+    const key = `${s.worker}/${s.folder}`;
+    by.set(key, [...(by.get(key) ?? []), s]);
+  }
+  return [...by];
+}
+
+export interface ShellProps {
+  /** The path of the entry in the menu. */
+  active: string;
+  way: BreadcrumbItem[];
+  actions?: ReactNode;
+  /** Nothing was started yet. */
+  empty?: boolean;
+  children: ReactNode;
+}
+/** Decode as an app of its own, with its own menu. The hub is around it and has the choice of the workspace. */
+export function Shell({ active, way, actions, empty = false, children }: ShellProps) {
+  const listed = empty ? [] : sessions.filter((s) => !s.parent && !s.archived && s.status !== "new");
+  const [closed, setClosed] = useState<string[]>([]);
+  const toggle = (id: string) => setClosed(closed.includes(id) ? closed.filter((c) => c !== id) : [...closed, id]);
+  /** The session whose menu is open, and the one with a dialog. */
+  const [menu, setMenu] = useState<string>();
+  const [asked, setAsked] = useState<{ of: Session; dialog: "rename" | "delete" }>();
+  const items = directories(listed).map(([id, all]): SidebarItem => {
+    const isOpen = !closed.includes(id);
+    return {
+      id,
+      label: all[0]!.folder,
+      icon: isOpen ? <FolderOpen /> : <Folder />,
+      meta: <Text as="span" variant="caption">{workerOf(all[0]!).name}{isGone(all[0]!) ? ", not reachable" : ""}</Text>,
+      // Nothing that waits is hidden in a closed one.
+      trailing: isOpen ? null : markerOf(...all),
+      expanded: isOpen,
+      onExpandedChange: () => toggle(id),
+      children: all.map((s) => {
+        const marker = markerOf(s);
+        return {
+          id: `/decode/s/${s.id}`,
+          label: s.title,
+          // Under the pointer, the menu takes the place of it.
+          badge: marker || s.queue?.length ? (
+            <Stack direction="row" gap="xs" align="center" justify="end">
+              {s.queue?.length}
+              {marker}
+            </Stack>
+          ) : undefined,
+          // It stays while its menu is open, also if the pointer is in the menu.
+          actionsPinned: menu === s.id,
+          actions: (
+            <DropdownMenu open={menu === s.id} onOpenChange={(on) => setMenu(on ? s.id : undefined)}>
+              <DropdownMenuTrigger asChild>
+                <IconButton label={`Menu of ${s.title}`} size="sm">
+                  <Ellipsis />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <SessionMenu of={s} onDialog={(dialog) => setAsked({ of: s, dialog })} />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ),
+        };
+      }),
+    };
+  });
+  return (
+    <Toasts>
+      <SidebarShell
+        sidebar={{
+          title: "Decode",
+          defaultWidth: 280,
+          toolbar: (
+            <Button size="sm" variant="secondary" width="full" onClick={() => open("/decode")}>
+              <Plus /> New session
+            </Button>
+          ),
+          items,
+          empty: "No sessions yet",
+          footerItems: [
+            { id: "/decode/archive", label: "Archive", icon: <Archive /> },
+            { id: "/decode/settings", label: "Settings", icon: <Settings /> },
+          ],
+          activeId: active,
+          onSelect: (item) => (item.children ? toggle(item.id) : open(item.id)),
+        }}
+        way={[{ label: "Decode", href: "#/decode" }, ...way]}
+        actions={actions}
+      >
+        {children}
+      </SidebarShell>
+      {asked ? <SessionDialog {...asked} onClose={() => setAsked(undefined)} /> : null}
+    </Toasts>
+  );
+}

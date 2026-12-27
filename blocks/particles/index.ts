@@ -4,7 +4,8 @@
  */
 import type { Particle } from "./particle";
 import { twoRouter } from "./tworouter";
+import { decode } from "./decode";
 import { publish } from "./publish";
 
 export type { Particle, ParticleScreen } from "./particle";
-export const particles: Particle[] = [twoRouter, publish];
+export const particles: Particle[] = [twoRouter, decode, publish];

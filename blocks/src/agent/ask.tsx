@@ -2,9 +2,14 @@ import * as React from "react";
 import { Check } from "lucide-react";
 import { cn } from "../utils";
 
-/** Takes the place of the input while somebody has to answer. */
+/** Takes the place of the input while somebody has to answer. Only what is between the title and the buttons scrolls. For one question after the other, give each its own `title`. */
 export function AskCard({ title, children, actions, onSubmit }: { title: React.ReactNode; children: React.ReactNode; actions: React.ReactNode; onSubmit: () => void }) {
   const id = React.useId();
+  const body = React.useRef<HTMLDivElement>(null);
+  // The next question begins at its start.
+  React.useLayoutEffect(() => {
+    if (body.current) body.current.scrollTop = 0;
+  }, [title]);
   return (
     <form
       data-slot="ask-card"
@@ -23,7 +28,7 @@ export function AskCard({ title, children, actions, onSubmit }: { title: React.R
       <h2 id={id} className="typ-body-bold shrink-0 px-4 pt-3 ">
         {title}
       </h2>
-      <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-4 py-3">{children}</div>
+      <div ref={body} data-slot="ask-card-body" className="flex max-h-[min(40dvh,22rem)] min-h-0 min-w-0 flex-col gap-5 overflow-x-hidden overflow-y-auto px-4 py-3">{children}</div>
       <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-outline px-3 py-2">{actions}</footer>
     </form>
   );
