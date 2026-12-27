@@ -57,6 +57,8 @@ export function tools(b, own = "tacktick-workspace") {
       if (point && last && point.x === last.x && point.y === last.y) return clickAt(point);
       last = point;
       await wait(40);
+      // On a slow computer nothing may have been drawn meanwhile, so it only seems to stand still. A page in the background draws nothing.
+      await run("new Promise((ok) => { setTimeout(ok, 500); requestAnimationFrame(() => requestAnimationFrame(ok)); })").catch(() => undefined);
     }
     throw new Error(`${what} cannot be pressed: ${await run(`(() => { const e = ${expression}; const r = e?.getBoundingClientRect(); return e ? "something covers it: " + document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.outerHTML.slice(0, 200) : "it is not there. " + tops().map((t) => t.innerText).join(" -- ").slice(0, 1200); })()`)}`);
   };

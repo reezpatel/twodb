@@ -332,12 +332,18 @@ export interface MapControlProps {
 export function MapControl({ label, item, value, keys = Object.keys(value), parts, onChange }: MapControlProps) {
   const { root, disabled } = React.useContext(FormContext);
   const box = React.useRef<HTMLUListElement>(null);
+  const added = React.useRef(false);
   const add = () => {
     let n = "";
     for (let i = 1; Object.hasOwn(value, n); i++) n = `name_${i}`;
+    added.current = true;
     onChange({ ...value, [n]: startOfItem(item, root) });
-    requestAnimationFrame(() => box.current?.querySelector<HTMLElement>("li:last-child input")?.focus());
   };
+  // As soon as it is there. Later it could take the keyboard away from a field that somebody already writes in.
+  React.useLayoutEffect(() => {
+    if (added.current) box.current?.querySelector<HTMLElement>("li:last-child input")?.focus();
+    added.current = false;
+  }, [keys.length]);
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {keys.length ? (
