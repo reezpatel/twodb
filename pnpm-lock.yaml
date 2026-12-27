@@ -1370,6 +1370,9 @@ importers:
       '@twodb/blocks':
         specifier: workspace:*
         version: link:../../blocks
+      '@twodb/publish-ui':
+        specifier: workspace:*
+        version: link:../publish-ui
       '@twodb/session':
         specifier: workspace:*
         version: link:../twodb-session

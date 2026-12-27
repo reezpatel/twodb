@@ -106,7 +106,7 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
     label: "Publish",
     about: "Static websites on your own domain",
     icon: <Globe2 />,
-    pages: [{ path: "", site: "/publish", label: "Sites", about: "Deployments, previews, domains and analytics", icon: <Globe2 /> }],
+    pages: [{ path: "/publish", label: "Websites", about: "Deployments, previews, domains and analytics", icon: <Globe2 /> }],
   },
   {
     id: "tacktick",

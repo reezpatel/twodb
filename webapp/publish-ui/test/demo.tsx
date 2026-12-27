@@ -91,5 +91,5 @@ const host = {
 // Render the real shell and pages against deterministic typed view models.
 const query = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
 createRoot(document.getElementById("root")!).render(
-  <QueryClientProvider client={query}><HashRouter><HostProvider host={host}><ToastProvider><PublishFixture value={{ host, client, me: { is_owner: true, name: "Avery Stone", super_admin: false } as never, spaces: [{ id: space, name: "Product" }], allSpaces: [{ id: space, name: "Product" }] }} /></ToastProvider></HostProvider></HashRouter></QueryClientProvider>,
+  <QueryClientProvider client={query}><HashRouter><HostProvider host={host}><ToastProvider><PublishFixture value={{ host, client, base: "", me: { is_owner: true, name: "Avery Stone", super_admin: false } as never, spaces: [{ id: space, name: "Product" }], allSpaces: [{ id: space, name: "Product" }] }} /></ToastProvider></HostProvider></HashRouter></QueryClientProvider>,
 );

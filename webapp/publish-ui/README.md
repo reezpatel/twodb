@@ -1,10 +1,10 @@
 # @twodb/publish-ui
 
-Standalone online Publish management UI. It contains every screen, the typed Publish RPC facade, local folder/ZIP processing, and a stateful development mock. It does not contain a CLI or server-side ZIP endpoint.
+Publish management UI inside the hub. It contains every screen, the typed Publish RPC facade, local folder/ZIP processing, and a stateful development mock. It does not contain a CLI or server-side ZIP endpoint.
 
 ## Integration
 
-`Publish` expects the same environment as Unpack/Engage: app-kit `HostProvider`-compatible host, `Me`, selected `Space[]`, a React Router, and a TanStack `QueryClientProvider`. `createPublishClient(host)` is the only API surface screens use. The website package uses `startWebsite` with multi-space selection.
+`PublishHub` is the hub content component. It creates an app-kit web host, loads every space in the current workspace, and provides the hub base to `Publish`. `createPublishClient(host)` is the only API surface screens use. `Publish` also accepts an explicit host and spaces for isolated tests.
 
 The mock is explicitly exported for development/tests:
 
@@ -17,7 +17,7 @@ It is memory-only and never persists source files, manifests, signed links, or c
 
 ## Screens and routes
 
-The app-kit basename is `/publish`, so these are full public management routes:
+The hub route is `/w/:workspace/publish`; these relative routes follow that base. The legacy `/publish` entry preserves the same suffix and explicit space scope:
 
 | Route | Screen |
 |---|---|
@@ -46,7 +46,7 @@ Opaque site IDs intentionally require `?space=`. A bare or out-of-selection link
 
 ## DTO/API assumptions for `contracts/publish-api`
 
-The method names and semantics follow `plan/plugins/publish/06-methods.md`. Until generated Rust TypeScript is available, `api/client.ts` and `types.ts` are the central hand-written contract. Important envelope decisions to preserve or deliberately migrate together:
+The typed facade and its raw-server adapter are the contract boundary for the screens. Important envelope decisions to preserve or deliberately migrate together:
 
 1. IDs and timestamps are strings and epoch milliseconds. All single-site params flatten `SiteRef` to `{ site, space }`; the host also scopes the RPC to that one space. `move_space` uses both source and target spaces.
 2. `sites.list` returns `Page<SiteListItem>`; `sites.get/create` return `SiteDetails`. `SiteListItem` has current live/last release projections, host list, storage/egress, failure/domain health and revisions, but no full release/channel/domain arrays.
@@ -69,3 +69,7 @@ If generated contract names differ, update `types.ts`/`api/client.ts` and the mo
 pnpm --dir webapp/publish-ui check
 pnpm --dir webapp/publish-ui test
 ```
+
+## Hub integration
+
+`src/hub.ts` registers `main:content:publish` through app-kit `hubPlugin` (react-pluggable). The hub owns the ribbon and workspace. `PublishHub` loads all of that workspace's spaces, and `Shell` keeps internal routes below its supplied base. Existing `/publish` addresses are forwarded by `../publish`.

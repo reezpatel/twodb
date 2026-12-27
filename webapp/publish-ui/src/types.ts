@@ -1,4 +1,4 @@
-import type { Host as AppHost, Id, Shared, SpaceId, UploadLink } from "@twodb/app-kit/lib";
+import type { Host as AppHost, Id, Space, Shared, SpaceId, UploadLink } from "@twodb/app-kit/lib";
 import type { Methods as PublishMethods } from "./api/client.ts";
 
 export type { Id, SpaceId, UploadLink };
@@ -412,7 +412,7 @@ export interface PromotionResult {
   rollback: boolean;
 }
 
-export type Methods = Shared & PublishMethods;
+export type Methods = Shared & { "kernel.spaces": { params: Record<string, never>; result: Space[] } } & PublishMethods;
 export type Area = "sites" | "deploys" | "releases" | "channels" | "config" | "domains" | "usage";
 export const AREAS: Area[] = ["sites", "deploys", "releases", "channels", "config", "domains", "usage"];
 export type Host = AppHost<Methods, Area>;

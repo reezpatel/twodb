@@ -9,7 +9,7 @@ import { cn } from "./utils";
 
 export function Table({ className, ...props }: React.ComponentProps<"table">): React.ReactElement {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div data-slot="table-container" tabIndex={0} className="relative w-full overflow-x-auto">
       <table data-slot="table" className={cn("typ-body w-full caption-bottom ", className)} {...props} />
     </div>
   );

@@ -13,7 +13,7 @@ import type { SiteScreenProps } from "./props.ts";
 const PAGE_LABEL = "Site settings";
 
 export function SettingsPage({ ref, siteQuery }: SiteScreenProps) {
-  const { client, me, spaces } = usePublish();
+  const { client, me, spaces, base } = usePublish();
   const refresh = useRefresh();
   const navigate = useNavigate();
   const [renaming, setRenaming] = useState(false);
@@ -39,8 +39,8 @@ export function SettingsPage({ ref, siteQuery }: SiteScreenProps) {
     await client.sites.moveSpace({ ...ref, target_space: target, expected_revision: site.site.route_revision });
     setMoveOpen(false);
     // A moved site requires the target space in scope; do not keep issuing source-space calls.
-    if (spaces.some((s) => s.id === target)) navigate(`/sites/${site.site.id}?space=${encodeURIComponent(target)}`, { replace: true });
-    else navigate("/", { replace: true });
+    if (spaces.some((s) => s.id === target)) navigate(`${base}/sites/${site.site.id}?space=${encodeURIComponent(target)}`, { replace: true });
+    else navigate(base || "/", { replace: true });
   });
   const toggle = () => run(async () => {
     await client.sites.setEnabled({ ...ref, enabled: site.site.status !== "active", expected_revision: site.site.route_revision });
@@ -50,7 +50,7 @@ export function SettingsPage({ ref, siteQuery }: SiteScreenProps) {
     await client.sites.delete({ ...ref, name: typed, expected_revision: site.site.route_revision });
     setDeleteOpen(false); setTyped(""); await siteQuery.refetch();
   });
-  const retry = () => run(async () => { await client.sites.retryCleanup(ref); navigate("/", { replace: true }); });
+  const retry = () => run(async () => { await client.sites.retryCleanup(ref); navigate(base || "/", { replace: true }); });
   return <PublishPage label={PAGE_LABEL}>
     <PublishPageHeader title="Site settings" description="Ownership boundaries, immutable addressing and deliberate lifecycle actions. Server permission checks apply to browser and API callers alike." />
       {error ? <Alert tone="danger" icon title="Settings were not changed">{messageOf(error)}</Alert> : null}

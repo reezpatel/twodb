@@ -78,9 +78,23 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await see("Copy it now");
   await press("Close", "button:not([data-slot=dialog-close-x])");
 
+  // Publish is a plugin inside the same hub. Its old standalone address keeps working.
+  const workspace = await run("location.pathname.match(/^\\/w\\/([^/]+)/)?.[1]");
+  if (!workspace) throw new Error("the current workspace was not found");
+  await open("/publish?workspace=" + workspace);
+  await at(`/w/${workspace}/publish`);
+  await see("Ship a folder. Get a fast, reliable home on the web.");
+  await until("Publish owns its breadcrumb", `document.querySelector('[aria-label="Where you are"]')?.innerText.replace(/\\s+/g, " ") === "Publish Websites"`);
+  await until("Publish is active in the ribbon", `document.querySelector('[aria-label="Apps"] [aria-current]')?.getAttribute("aria-label") === "Publish"`);
+  await see("Give your next idea a home");
+  await press("New site");
+  await see("One home for every version of your static build.");
+  await press("Cancel");
+  await picture("publish-empty");
+
   // TwoRouter: an account at a provider.
-  await press("Your workspaces", "aside button");
-  await press(`Open TwoRouter in ${mine}`);
+  await press("Home", "[aria-label=\"Apps\"] a");
+  await press("TwoRouter", "[aria-label=\"Apps\"] a");
   await see("No connections yet");
   await until("the way at the top", `document.querySelector('[aria-label="Where you are"]').innerText.replace(/\\s+/g, " ") === "TwoRouter Connections"`);
   await until("the title", `document.title.startsWith("Connections · TwoRouter")`);

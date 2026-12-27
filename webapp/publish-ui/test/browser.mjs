@@ -116,7 +116,7 @@ try {
   };
   const base = "/sites/site-northstar?space=space-product";
   const routes = [
-    ["/", "Your websites, beautifully served"], [base, "Northstar documentation"],
+    ["/", "Ship a folder. Get a fast, reliable home on the web."], [base, "Northstar documentation"],
     ["/sites/site-northstar/deploy?space=space-product", "Deploy a finished build"],
     ["/sites/site-northstar/releases?space=space-product", "Immutable releases"],
     ["/sites/site-northstar/releases/release-12?space=space-product", "Release #12"],
@@ -135,8 +135,8 @@ try {
       assert.equal(await evaluate("document.body.innerText.includes('We couldn’t load this view')"), false, `${route}: no load error`);
       if (route === base || route.endsWith("/settings?space=space-product") || route === "/") await screenshot(`${width}-${route === "/" ? "overview" : route.includes("settings") ? "settings" : "dashboard"}`);
       if (width === 390 && route !== "/") {
-        assert.equal(await evaluate("document.querySelector('[aria-label=\"Site sections\"]') !== null"), true, `${route}: mobile site navigation`);
-        await click("More");
+        assert.equal(await evaluate("document.querySelector('[aria-label=\"Choose site section\"]') !== null"), true, `${route}: mobile site navigation`);
+        await click("Choose site section");
         assert.equal(await evaluate("[...document.querySelectorAll('[role=dialog] button')].filter(b => b.getClientRects().length).length >= 8"), true, `${route}: all eight mobile sections`);
         await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }, sessionId);
         await pause(100);
@@ -155,7 +155,7 @@ try {
   assert.match(await evaluate("location.hash"), /space=space-product/, "Release filter preserves space");
 
   await open(base, 390, 844);
-  await click("More");
+  await click("Choose site section");
   await click("Configuration");
   assert.match(await evaluate("location.hash"), /\/config\?space=space-product$/, "Mobile More opens Configuration and preserves space");
   assert.match(await evaluate("location.hash"), /space=space-product/, "Mobile More preserves space");

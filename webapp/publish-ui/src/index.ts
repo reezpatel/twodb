@@ -1,3 +1,4 @@
+export { publish } from "./hub.ts";
 export { Publish, type PublishProps } from "./Shell.tsx";
 export { PublishProvider, usePublish } from "./context.tsx";
 export { createPublishClient, type PublishClient, type Methods as PublishMethods } from "./api/client.ts";

@@ -2,7 +2,7 @@ import { particles } from "@twodb/blocks/particles";
 
 export type CategoryId = "photons" | "atoms" | "elements" | "compound" | "particles";
 /** A particle has the id of its plugin. */
-export type ParticleId = "tworouter";
+export type ParticleId = "tworouter" | "publish";
 export type ExampleId = ParticleId | "model-picker" | "brand-icon" | "sidebar-shell" | "ribbon-shell" | "gauge" | "tile" | "item-card" | "facts"
   | "buttons" | "avatars" | "badges" | "colors" | "theme-preview" | "dialog" | "typography"
   | "accordion" | "chips" | "breadcrumb" | "card" | "checkbox" | "switch" | "input" | "textarea" | "select"
