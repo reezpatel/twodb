@@ -42,7 +42,8 @@ await browser(async (b) => {
   await fill("Comment", "Please add a cache here");
   await press("Comment", "button[data-slot=button]");
   await has("1 open comment on API");
-  same("the field is empty", await value("Comment"), "");
+  // The list can know it a moment before the field does.
+  await untilSame("the field is empty", () => value("Comment"), "");
   const [comment] = await call("layers.comment.list", { board });
   same("on the server", [comment.key, comment.part, comment.part_name, comment.text], ["checkout", "api", "API", "Please add a cache here"]);
   // What is typed is kept if something else is looked at.
