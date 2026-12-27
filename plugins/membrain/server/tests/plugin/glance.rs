@@ -37,7 +37,7 @@ async fn made_and_changed() {
     assert_eq!(t.look(s.id).await.0.revision, 2);
     // Nobody else sees it.
     assert_eq!(code(t.hear("ben", OpenSurface { surface: s.id }).await), "membrain.not_found");
-    assert_eq!(code(t.who("ben").call(Act { id: Id::new(), surface: s.id, name: "x".into(), context: Json(json!({})) }).await), "membrain.not_found");
+    assert_eq!(code(t.who("ben").call(Act { id: Id::new(), surface: s.id, name: "x".into(), context: Json(json!({})), entered: None }).await), "membrain.not_found");
     assert!(t.who("ben").call(Present { surface: s.id, pinned: Some(true), archived: None }).await.is_err());
     t.asha().call(Present { surface: s.id, pinned: Some(true), archived: Some(true) }).await.unwrap();
     assert!(t.surfaces().await.is_empty());
@@ -57,7 +57,7 @@ async fn a_control_for_the_agent() {
     let t = T::new().await;
     t.say(&format!("{}\nsay ok", simple("Nora's"))).await;
     let s = t.surfaces().await[0].id;
-    let act = |id, name: &str| Act { id, surface: s, name: name.into(), context: Json(json!({ "n": 7 })) };
+    let act = |id, name: &str| Act { id, surface: s, name: name.into(), context: Json(json!({ "n": 7 })), entered: None };
     assert_eq!(code(t.asha().call(act(Id::new(), "other")).await), "membrain.glance.stale");
     let id = Id::new();
     for _ in 0..2 {
@@ -75,7 +75,7 @@ async fn a_control_for_the_agent() {
     t.say(&format!("{}\nsay ok", call("spawn_niri", json!({ "name": "Maker", "task": format!("{}\nsay done", simple("Of the Niri")), "reply": false })))).await;
     let s = t.surfaces().await.into_iter().find(|s| s.niri.is_some()).unwrap();
     let before = t.messages().await.len();
-    t.asha().call(Act { id: Id::new(), surface: s.id, name: "go".into(), context: Json(json!({})) }).await.unwrap();
+    t.asha().call(Act { id: Id::new(), surface: s.id, name: "go".into(), context: Json(json!({})), entered: None }).await.unwrap();
     t.jobs().await;
     assert_eq!(t.messages().await.len(), before);
     let log = serde_json::to_string(&t.hear("asha", OpenNiri { niri: s.niri.unwrap().id.parse().unwrap(), after: 0, most: None }).await.unwrap()).unwrap();
@@ -100,36 +100,59 @@ async fn a_control_for_a_plugin() {
     };
     t.say(&format!("{}\nsay ok", make("tacktick.board.create"))).await;
     let s = t.surfaces().await[0].id;
-    let asked_before = asked("Since your last turn").len();
+    let asked_before = asked("the user pressed \\\"add\\\"").len();
     let (id, before) = (Id::new(), t.messages().await.len());
     for _ in 0..2 {
         // Whatever the app sends besides, it changes neither the method nor the rest of the input.
-        t.asha().call(Act { id, surface: s, name: "add".into(), context: Json(json!({ "title": "From a button", "prefix": "XX", "tool": "tacktick.board.delete" })) }).await.unwrap();
+        t.asha().call(Act { id, surface: s, name: "add".into(), context: Json(json!({ "title": "From a button", "prefix": "XX", "tool": "tacktick.board.delete" })), entered: None }).await.unwrap();
     }
     t.jobs().await;
     let (info, _, data, p) = t.look(s).await;
     assert_eq!((p.len(), p[0].state, p[0].agent, &p[0].error), (1, PressState::Done, false, &None));
     assert_eq!((&data["made"]["board"]["name"], &data["made"]["board"]["prefix"], info.revision), (&json!("From a button"), &json!("ZZ"), 2));
     // No model was asked, and Nora hears of it the next time.
-    assert_eq!((t.messages().await.len(), asked("Since your last turn").len()), (before, asked_before));
+    assert_eq!((t.messages().await.len(), asked("the user pressed \\\"add\\\"").len()), (before, asked_before));
     t.say("say well").await;
     let q = asked("the user pressed \\\"add\\\"");
     assert!(q.last().is_some_and(|q| q.to_string().contains("tacktick.board.create")));
     // The same prefix again: the error is that of the plugin, and the surface stays.
-    t.asha().call(Act { id: Id::new(), surface: s, name: "add".into(), context: Json(json!({ "title": "Again" })) }).await.unwrap();
+    t.asha().call(Act { id: Id::new(), surface: s, name: "add".into(), context: Json(json!({ "title": "Again" })), entered: None }).await.unwrap();
     t.jobs().await;
     let (info, _, _, p) = t.look(s).await;
     assert_eq!((p[1].state, info.revision), (PressState::Failed, 2));
     assert!(p[1].error.is_some());
     // Closed since then.
     t.preference(|p| p.closed_tools = vec!["tacktick.*".into()]).await;
-    t.asha().call(Act { id: Id::new(), surface: s, name: "add".into(), context: Json(json!({ "title": "Closed" })) }).await.unwrap();
+    t.asha().call(Act { id: Id::new(), surface: s, name: "add".into(), context: Json(json!({ "title": "Closed" })), entered: None }).await.unwrap();
     t.jobs().await;
     assert_eq!(t.look(s).await.3[2].error.as_deref(), Some("This is not possible any more."));
     let all = t.say(&make("tacktick.board.create")).await;
     assert!(all[0].text.contains("you may not use it"), "{}", all[0].text);
     let all = t.say(&make("dispatch.job.start")).await;
     assert!(all[0].text.contains("There is no method"), "{}", all[0].text);
+}
+
+#[tokio::test]
+async fn a_box_stays_ticked() {
+    let t = T::new().await;
+    let tick = |to: &str| json!({ "id": to, "component": "CheckBox", "label": to, "value": { "@path": format!("/{to}") }, "action": { "event": { "name": to } } });
+    let make = surface(
+        "Boxes",
+        json!([{ "id": "root", "component": "Column", "children": ["good", "bad", "mine"] }, tick("good"), tick("bad"), tick("mine")]),
+        json!({ "good": false, "bad": false, "mine": false }),
+        json!([{ "name": "good", "tool": "tacktick.start", "input": {} }, { "name": "bad", "tool": "tacktick.board.create", "input": { "name": "", "prefix": "", "mode": "task" } }]),
+    );
+    t.say(&format!("{make}\nsay ok")).await;
+    let s = t.surfaces().await[0].id;
+    let tick = async |name: &str, path: &str, value: Value| t.asha().call(Act { id: Id::new(), surface: s, name: name.into(), context: Json(json!({})), entered: Some(Entered { path: path.into(), value: Json(value) }) }).await;
+    for name in ["good", "bad", "mine"] {
+        tick(name, &format!("/{name}"), json!(true)).await.unwrap();
+    }
+    t.jobs().await;
+    // What could not be done is not shown as done.
+    assert_eq!(t.look(s).await.2, json!({ "good": true, "bad": false, "mine": true }));
+    assert_eq!(code(tick("mine", "/", json!({})).await), "membrain.wrong");
+    assert_eq!(code(tick("mine", "/", json!(1)).await), "membrain.wrong");
 }
 
 #[tokio::test]

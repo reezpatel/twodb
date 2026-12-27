@@ -1,4 +1,4 @@
-import { Bookmark, Bot, Boxes, Building2, CalendarDays, ChartColumn, CircleCheckBig, Contact, FileText, Folder, Globe2, House, KeyRound, Mail, MessageSquare, MessagesSquare, PackageOpen, Plug, Repeat, Route as RouteIcon, ScrollText, Server, Settings, SquareKanban, Users, Workflow, Zap } from "lucide-react";
+import { Bookmark, Bot, Boxes, Building2, CalendarDays, ChartColumn, CircleCheckBig, Contact, FileText, Folder, Globe2, House, KeyRound, LayoutDashboard, Mail, MessageSquare, MessagesSquare, PackageOpen, Plug, Repeat, Route as RouteIcon, ScrollText, Server, Settings, Sparkles, SquareKanban, Users, Workflow, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -88,6 +88,16 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
     pages: [
       { path: "", site: "/keeper", label: "Boards", about: "Curated links and notes", icon: <Bookmark /> },
       { path: "", site: "/keeper/bookmarks", label: "Bookmarks", about: "Your private library and Chrome sync", icon: <Bookmark /> },
+    ],
+  },
+  {
+    id: "membrain",
+    label: "Membrain",
+    about: "Your assistant, her workers and their screens",
+    icon: <Sparkles />,
+    pages: [
+      { path: "", site: "/membrain", label: "Nora", about: "Your private assistant for everything in the workspace", icon: <Sparkles /> },
+      { path: "", site: "/membrain/glance", label: "Glance", about: "Small screens that she made for you", icon: <LayoutDashboard /> },
     ],
   },
   {

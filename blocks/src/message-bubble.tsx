@@ -266,8 +266,8 @@ export function ThreadLink({ replies, people, time, unread, onOpen }: { replies:
   );
 }
 
-/** Three dots that move, with who is typing. */
-export function TypingLine({ children }: { children?: string }) {
+/** Three dots that move, with who is typing. With `onOpen`, it can be pressed to see more. */
+export function TypingLine({ children, onOpen }: { children?: string; onOpen?: () => void }) {
   return (
     <div role="status" data-slot="typing-line" className="flex h-5 shrink-0 items-center gap-1.5 px-5 font-sans text-xs text-ink-muted">
       {children ? (
@@ -277,7 +277,13 @@ export function TypingLine({ children }: { children?: string }) {
               <span key={i} className="size-1.5 animate-bounce rounded-full bg-ink-muted motion-reduce:animate-none" style={{ animationDelay: `${i * 140}ms` }} />
             ))}
           </span>
-          <span className="truncate">{children}</span>
+          {onOpen ? (
+            <button type="button" onClick={onOpen} className="min-w-0 truncate rounded-[3px] outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ion-deep">
+              {children}
+            </button>
+          ) : (
+            <span className="truncate">{children}</span>
+          )}
         </>
       ) : null}
     </div>

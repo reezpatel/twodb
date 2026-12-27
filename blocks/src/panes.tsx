@@ -5,7 +5,8 @@ import { cn } from "./utils";
 export interface PanesProps {
   /** At the very left of a wide window. */
   rail: React.ReactNode;
-  list: React.ReactNode;
+  /** Without it, the main part has all the room. */
+  list?: React.ReactNode;
   main?: React.ReactNode;
   /** Beside the main part. In a window that is not very wide, it takes the place of the list. */
   side?: React.ReactNode;
@@ -28,7 +29,7 @@ export function Panes({ rail, list, main, side, on, bar }: PanesProps) {
       <div className="flex min-h-0 flex-1">
         {large ? rail : null}
         <main className="flex min-h-0 min-w-0 flex-1">
-          {pane("list", cn("w-[20rem] shrink-0 border-r border-outline xl:w-[22rem]", side ? "hidden xl:flex" : "flex"), list)}
+          {list === undefined ? null : pane("list", cn("w-[20rem] shrink-0 border-r border-outline xl:w-[22rem]", side ? "hidden xl:flex" : "flex"), list)}
           {main !== undefined ? pane("main", "flex flex-1", main) : null}
           {side ? pane("side", "flex w-[clamp(22rem,34%,30rem)] shrink-0 border-l border-outline", side) : null}
         </main>

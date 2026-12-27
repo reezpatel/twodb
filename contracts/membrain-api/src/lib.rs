@@ -358,8 +358,19 @@ pub struct PressInfo {
 }
 /// Somebody used a control. What it does was saved with the surface; the values are only for its places.
 #[method("membrain.glance.act", public, spaces = "none", tool = false)]
-pub struct Act { /** Made by the app */ pub id: Id<Pressed>, pub surface: Id<Surface>, pub name: String, pub context: Json<Value> }
+pub struct Act {
+    /// Made by the app.
+    pub id: Id<Pressed>,
+    pub surface: Id<Surface>,
+    pub name: String,
+    pub context: Json<Value>,
+    /// What a box or a choice was changed to. It stays so if it worked.
+    pub entered: Option<Entered>,
+}
 impl Returns for Act { type Output = (); type Error = Error; }
+/// A value in the data of a surface.
+#[data]
+pub struct Entered { /** Like `/tickets/0/done` */ pub path: String, pub value: Json<Value> }
 /// Only for the list of the user. None leaves it as it is.
 #[method("membrain.glance.present", public, spaces = "none", tool = false)]
 pub struct Present { pub surface: Id<Surface>, pub pinned: Option<bool>, pub archived: Option<bool> }

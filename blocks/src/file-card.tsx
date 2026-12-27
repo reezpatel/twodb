@@ -56,11 +56,13 @@ export interface FilePickerProps {
   onFiles: (files: File[]) => void;
   /** Takes a picture with the camera of the phone. Elsewhere pictures are chosen. */
   camera?: boolean;
+  /** Which kinds are offered, such as `image/png,image/jpeg`. */
+  accept?: string;
   /** The button that opens it. */
   children: (open: () => void) => React.ReactNode;
 }
 /** Lets the user choose files. */
-export function FilePicker({ onFiles, camera = false, children }: FilePickerProps) {
+export function FilePicker({ onFiles, camera = false, accept, children }: FilePickerProps) {
   const input = React.useRef<HTMLInputElement>(null);
   return (
     <>
@@ -68,7 +70,7 @@ export function FilePicker({ onFiles, camera = false, children }: FilePickerProp
         ref={input}
         type="file"
         multiple={!camera}
-        accept={camera ? "image/*" : undefined}
+        accept={camera ? "image/*" : accept}
         capture={camera ? "environment" : undefined}
         hidden
         aria-label={camera ? "Picture" : "Files"}

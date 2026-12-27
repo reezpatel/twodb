@@ -184,7 +184,7 @@ function Question({ row }: { row: RowOf<"question"> }) {
         ? card.text
         : card.fields.map((f) => (
             <Stack key={f.id} gap="xs">
-              <Text variant="caption">{f.text || card.text}</Text>
+              <Text weight="medium">{f.text || card.text}</Text>
               <Text>{answered ? (answerText(f, answered.answers) ?? "Skipped") : "–"}</Text>
             </Stack>
           ))}

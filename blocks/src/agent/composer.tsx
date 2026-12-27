@@ -37,6 +37,8 @@ export interface ComposerProps {
   /** Below the text: choices at the left, buttons at the right. */
   start?: React.ReactNode;
   end?: React.ReactNode;
+  /** `line`: `start` and `end` are beside the text, as in a messenger. */
+  layout?: "box" | "line";
   autoFocus?: boolean;
   inputRef?: React.RefObject<HTMLTextAreaElement | null>;
 }
@@ -51,7 +53,8 @@ function Marked({ text, at }: { text: string; at?: readonly number[] }) {
 }
 
 /** Where one writes to an agent: a text that grows, suggestions while typing, and a line with choices and buttons. */
-export function Composer({ label, placeholder, value, onChange, onCursor, onSend, onEscape, onFiles, suggestions = [], suggestionsLabel = "Suggestions", suggestionsNote, onPick, onCloseSuggestions, hint, above, start, end, autoFocus, inputRef }: ComposerProps) {
+export function Composer({ label, placeholder, value, onChange, onCursor, onSend, onEscape, onFiles, suggestions = [], suggestionsLabel = "Suggestions", suggestionsNote, onPick, onCloseSuggestions, hint, above, start, end, layout = "box", autoFocus, inputRef }: ComposerProps) {
+  const line = layout === "line";
   const id = React.useId();
   const own = React.useRef<HTMLTextAreaElement>(null);
   const field = inputRef ?? own;
@@ -102,7 +105,9 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
         {suggestions.length ? `${suggestions.length} suggestions. Arrow keys choose, Enter takes one` : ""}
       </span>
       {above ? <div className="flex flex-col gap-2 border-b border-outline p-2">{above}</div> : null}
-      <div className="relative">
+      <div className={line ? "flex items-end gap-1 p-1" : undefined}>
+        {line && start ? <div className="flex shrink-0 items-center">{start}</div> : null}
+        <div className="relative min-w-0 flex-1">
         {hint ? (
           <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden px-3.5 py-2.5 text-sm leading-5 whitespace-pre-wrap text-ink-muted/70">
             <span className="invisible">{value}</span>
@@ -145,8 +150,10 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
           }}
           className="relative block max-h-[33dvh] min-h-10 w-full resize-none overflow-y-auto bg-transparent px-3.5 py-2.5 text-sm leading-5 text-ink outline-none placeholder:text-ink-muted/70 pointer-coarse:text-base pointer-coarse:leading-5"
         />
+        </div>
+        {line && end ? <div className="flex shrink-0 items-center gap-1">{end}</div> : null}
       </div>
-      {start || end ? (
+      {!line && (start || end) ? (
         <div className="flex flex-wrap items-center gap-1 px-1.5 pb-1.5">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{start}</div>
           <div className="flex shrink-0 items-center gap-1">{end}</div>
@@ -156,7 +163,7 @@ export function Composer({ label, placeholder, value, onChange, onCursor, onSend
   );
 }
 
-/** At the bottom of a chat, as wide as its messages. */
-export function ComposerPlace({ children }: { children: React.ReactNode }) {
-  return <div data-slot="composer-place" className={cn("mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-2 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]")}>{children}</div>;
+/** At the bottom of a chat, as wide as its messages: those of an agent are in a column, those of a messenger take all the room with `wide`. */
+export function ComposerPlace({ wide = false, children }: { wide?: boolean; children: React.ReactNode }) {
+  return <div data-slot="composer-place" className={cn("mx-auto flex w-full shrink-0 flex-col gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]", wide ? "px-2 sm:px-4" : "max-w-3xl px-4")}>{children}</div>;
 }

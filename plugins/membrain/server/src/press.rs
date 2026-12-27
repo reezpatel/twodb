@@ -36,6 +36,7 @@ pub async fn press(cx: Cx, q: Press) -> Result<()> {
                 Does::Call { tool, input } => {
                     let row = PressRow {
                         id: q.id, user_id: user, message_id: Some(m.id), button: q.button, surface_id: None, niri_id: None, name: b.info.text.clone(), tool: Some(tool.clone()), input: input.clone(), spaces: Json(b.spaces.clone()),
+                        entered: Json(None),
                         result: None, state: text_of(PressState::Working), error: None, started: false, told: false, at: tx.now(),
                     };
                     tx.insert(&row)?;
@@ -99,9 +100,11 @@ async fn run(cx: Cx, q: RunPress) -> Result<()> {
     cx.db()
         .tx(move |tx| match done {
             Ok(v) => {
-                let why = match (p.surface_id, p.result) {
+                let entered = p.entered.0.map(|e| (e.path, e.value.0));
+                let data: Vec<_> = entered.into_iter().chain(p.result.map(|path| (path, v))).collect();
+                let why = match p.surface_id {
                     // It was done, whether its result can be shown or not.
-                    (Some(s), Some(path)) => glance::edit(tx, s, Update { data: vec![(path, v)], ..Update::default() }).err(),
+                    Some(s) if !data.is_empty() => glance::edit(tx, s, Update { data, ..Update::default() }).err(),
                     _ => None,
                 };
                 finish(tx, id, PressState::Done, why.map(|e| format!("It was done, but the result cannot be shown: {}", e.message)))

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { cn } from "./utils";
 
 export interface FigureProps {
   label: string;
@@ -6,10 +7,10 @@ export interface FigureProps {
   hint?: React.ReactNode;
 }
 
-/** A few numbers next to each other. */
-function Figures({ children }: { children: React.ReactNode }) {
+/** A few numbers next to each other, or one with `single`. */
+function Figures({ single = false, children }: { single?: boolean; children: React.ReactNode }) {
   return (
-    <dl data-slot="figures" className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-outline bg-outline md:grid-cols-4">
+    <dl data-slot="figures" className={cn("grid gap-px overflow-hidden rounded-[10px] border border-outline bg-outline", !single && "grid-cols-2 md:grid-cols-4")}>
       {children}
     </dl>
   );

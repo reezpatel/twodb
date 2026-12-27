@@ -18,6 +18,8 @@ mod subagents;
 pub mod testing;
 mod tool;
 
+#[doc(hidden)]
+pub use async_trait::async_trait;
 pub use agent::{Agent, Agents, AgentsBuilder, Exchange, Limits, Open, Settings, Skill, SubAgent, Turn};
 pub use clock::{Clock, SystemClock};
 pub use error::{Error, Result};

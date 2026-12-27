@@ -6,6 +6,8 @@ use tworouter_core::{Provider, Registry, Settings};
 
 /// Everything it was asked, of all tests.
 pub static ASKED: LazyLock<Mutex<Vec<Value>>> = LazyLock::new(Mutex::default);
+/// Scripts for sentences, so that a test in a browser can talk as people do.
+pub static SCRIPTS: LazyLock<Mutex<std::collections::HashMap<String, String>>> = LazyLock::new(Mutex::default);
 /// Those with this text in the last message.
 pub fn asked(text: &str) -> Vec<Value> {
     ASKED.lock().unwrap().iter().filter(|v| last_message(v).to_string().contains(text)).cloned().collect()
@@ -13,15 +15,18 @@ pub fn asked(text: &str) -> Vec<Value> {
 pub fn last_message(v: &Value) -> &Value {
     &v["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "user").unwrap()["content"]
 }
+/// What the user wrote, or the saved prompt that it names, which comes behind it.
 fn text_of(content: &Value) -> String {
-    content.as_str().map(String::from).unwrap_or_else(|| content[0]["text"].as_str().unwrap().into())
+    let Some(parts) = content.as_array() else { return content.as_str().unwrap().into() };
+    let texts = || parts.iter().filter_map(|p| p["text"].as_str());
+    texts().find(|t| t.starts_with("[The saved prompt")).or(texts().next()).unwrap().into()
 }
 /// The first id in it.
 fn id_in(text: &str) -> &str {
     text.split(|c: char| !c.is_ascii_alphanumeric()).find(|w| w.len() == 26 && w.starts_with('0')).unwrap_or_default()
 }
 
-/// `say x`, `both x` (text and a call), `think x`, `ask x`, `call <tool> <input>`, `slow`, `fail`, `empty`. In these, `$id` is the first id in the last
+/// `say x`, `both x` (text and a call), `think x`, `ask x`, `call <tool> <input>`, `slow`, `wait 500` (milliseconds, and a call), `fail`, `empty`. In these, `$id` is the first id in the last
 /// result. After the script it says `ok: <last result>`.
 async fn provider(r: Request) -> Response {
     let (head, body) = r.into_parts();
@@ -36,6 +41,8 @@ async fn provider(r: Request) -> Response {
     let text = text_of(&all[from]["content"]);
     // What comes from the program has a line above it.
     let text = text.rsplit("]\n\n").next().unwrap();
+    let known = SCRIPTS.lock().unwrap().get(text.trim()).cloned();
+    let text = known.as_deref().unwrap_or(text);
     let round = all[from..].iter().filter(|m| m["role"] == "assistant").count();
     let last = all.last().unwrap();
     let result = if last["role"] == "tool" { last["content"].as_str().unwrap_or_default() } else { "" };
@@ -47,7 +54,7 @@ async fn provider(r: Request) -> Response {
         piece(json!({ "tool_calls": [{ "index": 0, "id": format!("c{from}-{round}"), "function": { "name": tool, "arguments": input } }] }))
     };
     let said = match word {
-        "say" => piece(json!({ "content": rest })),
+        "say" => piece(json!({ "content": rest.replace("\\n", "\n") })),
         "think" => piece(json!({ "reasoning_content": rest })) + &piece(json!({ "content": "Thought." })),
         "both" => piece(json!({ "content": "Let me look." })) + &call(rest),
         "call" => call(rest),
@@ -56,6 +63,10 @@ async fn provider(r: Request) -> Response {
         "slow" => {
             tokio::time::sleep(Duration::from_secs(1)).await;
             piece(json!({ "content": "at last" }))
+        }
+        "wait" => {
+            tokio::time::sleep(Duration::from_millis(rest.parse().unwrap())).await;
+            piece(json!({ "reasoning_content": "It takes a while." })) + &call("search_tools {\"query\":\"tickets\"}")
         }
         "fail" => return reply(400, "application/json", json!({ "error": { "message": "I do not like this." } }).to_string().into()),
         _ => piece(json!({ "content": format!("ok: {line}") })),

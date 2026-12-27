@@ -47,8 +47,8 @@ export function TableHead({ className, ...props }: React.ComponentProps<"th">): 
   );
 }
 
-export function TableCell({ className, ...props }: React.ComponentProps<"td">): React.ReactElement {
-  return <td data-slot="table-cell" className={cn("whitespace-nowrap p-2.5 align-middle leading-none", className)} {...props} />;
+export function TableCell({ className, wrap = false, ...props }: React.ComponentProps<"td"> & { /** Long text goes on in the next line. */ wrap?: boolean }): React.ReactElement {
+  return <td data-slot="table-cell" className={cn("p-2.5", wrap ? "min-w-24 align-top leading-5 [overflow-wrap:anywhere]" : "whitespace-nowrap align-middle leading-none", className)} {...props} />;
 }
 
 export function TableCaption({ className, ...props }: React.ComponentProps<"caption">): React.ReactElement {

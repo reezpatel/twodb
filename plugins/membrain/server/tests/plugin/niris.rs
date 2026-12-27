@@ -148,3 +148,38 @@ async fn many_at_once() {
     stop.send(()).unwrap();
     running.await.unwrap();
 }
+
+/// A server that stops in the middle of the work of many loses nothing and says nothing twice.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stop_in_the_middle() {
+    let t = T::new().await;
+    const MANY: usize = 40;
+    let run = || {
+        let kernel = t.k.kernel().clone();
+        tokio::spawn(async move { kernel.run(std::future::pending()).await })
+    };
+    let work = run();
+    let spawns: Vec<_> = (0..MANY).map(|i| spawn(&format!("Of many {i}"), &format!("wait 600\nwait 600\nsay result {i}."), false, json!({}))).collect();
+    let began = std::time::Instant::now();
+    t.say_as("asha", &(spawns.join("\n") + "\nsay all began")).await;
+    let working = async || t.niris().await.iter().filter(|n| n.status == Status::Working).count();
+    while t.niris().await.len() < MANY {
+        assert!(began.elapsed() < Duration::from_secs(60));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(working().await > 16, "more than other jobs may be at once");
+    work.abort();
+    let _ = work.await;
+    let _work = run();
+    while t.niris().await.iter().any(|n| n.status != Status::Done) {
+        assert!(began.elapsed() < Duration::from_secs(120), "{:?}", t.niris().await.iter().map(|n| (n.name.clone(), n.status)).collect::<Vec<_>>());
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let all = t.niris().await;
+    assert_eq!(all.len(), MANY);
+    for n in &all {
+        let i = n.name.rsplit(' ').next().unwrap();
+        assert_eq!(n.result.as_deref(), Some(&*format!("result {i}.")));
+    }
+    assert_eq!(t.messages().await.iter().filter(|m| m.text == "all began").count(), 1);
+}

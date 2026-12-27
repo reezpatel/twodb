@@ -16,6 +16,8 @@ export interface MarkdownProps {
   me?: (id: string) => boolean;
   /** With `chat`: makes a mention a button. */
   onMention?: (id: string) => void;
+  /** With `onMention`: whether there is something to open. Without it, there always is. */
+  opens?: (id: string) => boolean;
   /** `lg` for a few emoji alone. */
   size?: "md" | "lg";
   /** Of the largest headings: one below the title above the text. */
@@ -40,16 +42,16 @@ class Chat extends Tokenizer {
  * Text with Markdown that somebody else may have written. HTML in it is shown as text, pictures are only links, and links
  * open in a new window.
  */
-export function Markdown({ children, mention, dialect = "full", me, onMention, size = "md", level = 4 }: MarkdownProps) {
+export function Markdown({ children, mention, dialect = "full", me, onMention, opens, size = "md", level = 4 }: MarkdownProps) {
   const chat = dialect === "chat";
   const tokens = React.useMemo(() => withLevels(new Lexer({ gfm: true, breaks: true, ...(chat && { tokenizer: new Chat() }) }).lex(children)), [children, chat]);
   return (
     <div data-slot="markdown" className={cn("flex min-w-0 flex-col font-sans text-ink [overflow-wrap:anywhere]", size === "lg" ? "text-4xl leading-tight" : chat ? "text-sm leading-5" : "text-sm leading-6", chat ? "gap-1.5 whitespace-pre-wrap" : "gap-2")}>
-      {blocks(tokens, { mention, chat, me, onMention, level })}
+      {blocks(tokens, { mention, chat, me, onMention, opens, level })}
     </div>
   );
 }
-interface How extends Pick<MarkdownProps, "mention" | "me" | "onMention"> {
+interface How extends Pick<MarkdownProps, "mention" | "me" | "onMention" | "opens"> {
   chat: boolean;
   level: number;
 }
@@ -166,14 +168,14 @@ function piece(token: Token, how: How): React.ReactNode {
 /** Plain words, in which people can be mentioned. */
 function words(text: string, how: How): React.ReactNode {
   const plain = withoutEntities(text);
-  const { mention, me, onMention } = how;
+  const { mention, me, onMention, opens } = how;
   if (!mention || !plain.includes("@")) return plain;
   if (how.chat)
     return plain.split(/<@([0-9A-Za-z]{26}|all)>/).map((part, i) => {
       const name = i % 2 ? mention(part) : undefined;
       if (name === undefined) return i % 2 ? `<@${part}>` : part;
       const look = cn("rounded-[3px] px-1 font-medium", me?.(part) ? "bg-info text-info-foreground" : "bg-ion-deep/15");
-      return onMention && part !== "all" ? (
+      return onMention && part !== "all" && opens?.(part) !== false ? (
         <button key={i} type="button" data-slot="mention" onClick={() => onMention(part)} className={cn(look, "outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ion-deep")}>
           @{name}
         </button>

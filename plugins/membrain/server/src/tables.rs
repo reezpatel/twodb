@@ -145,6 +145,8 @@ pub struct PressRow {
     pub tool: Option<String>,
     pub input: Json<Value>,
     pub spaces: Json<Vec<SpaceId>>,
+    /// What the control was changed to, for the data of the surface.
+    pub entered: Json<Option<Entered>>,
     /// Where the result goes in the data of the surface.
     pub result: Option<String>,
     pub state: String,

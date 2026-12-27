@@ -53,6 +53,7 @@ sites! {
     FolioSite: "folio", "Folio", "../../webapp/folio/dist", Nothing;
     KineticSite: "kinetic", "Kinetic", "../../webapp/kinetic/dist", Notices;
     LayersSite: "layers", "Layers", "../../webapp/layers/dist", Nothing;
+    MembrainSite: "membrain", "Membrain", "../../webapp/membrain/dist", Notices;
     KeeperSite: "keeper", "Keeper", "../../webapp/keeper/dist", Images;
     PublishSite: "publish", "Publish", "../../webapp/publish/dist", Nothing;
     Tacktick: "tacktick", "Tacktick", "../../webapp/tacktick/dist", Nothing;

@@ -157,7 +157,7 @@ export function Write({ chat, host, draft, actions, offline, onStop }: WriteProp
       <Composer
         inputRef={field}
         label="Message"
-        placeholder={busy ? "Write the next message. It waits until the agent is done" : "Write a message, / for commands, @ for files"}
+        placeholder={busy ? "Write the next message. It waits until the agent is done" : `Write a message, / for commands${host.find ? ", @ for files" : ""}`}
         value={text}
         onChange={(t, at) => {
           changeDraft(id, { text: t });

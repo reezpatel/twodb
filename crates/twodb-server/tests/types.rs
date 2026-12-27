@@ -30,7 +30,7 @@ fn the_types_of_the_hub_are_up_to_date() {
     let contracts: Vec<_> = twodb_server::plugins(Kernel::server())
         .contracts()
         .into_iter()
-        .filter(|c| !["cord", "decode", "engage", "folio", "kinetic", "layers", "keeper", "tacktick", "unpack", "twodrive"].contains(&c.id))
+        .filter(|c| !["cord", "decode", "engage", "folio", "kinetic", "layers", "membrain", "keeper", "tacktick", "unpack", "twodrive"].contains(&c.id))
         .collect();
     up_to_date("twodb-hub/src/api", typescript::files(&contracts));
 }
@@ -46,6 +46,7 @@ fn the_types_of_the_apps_are_up_to_date() {
         ("folio-ui/src/api", typescript::of::<folio_api::Contract>()),
         ("kinetic-ui/src/api", typescript::of::<kinetic_api::Contract>()),
         ("layers-ui/src/api", typescript::of::<layers_api::Contract>()),
+        ("membrain-ui/src/api", typescript::of::<membrain_api::Contract>()),
         ("keeper-ui/src/api", typescript::of::<keeper_api::Contract>()),
         ("tacktick-ui/src/api", typescript::of::<tacktick_api::Contract>()),
         ("unpack-ui/src/api", typescript::of::<unpack_api::Contract>()),

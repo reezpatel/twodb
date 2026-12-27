@@ -1,7 +1,7 @@
 //! The surfaces as the user sees them.
 use crate::{Cx, Membrain, Tx, chat_of, error, missing, niris, press, read_text, tables::*, text_of, wrong};
 use membrain_api::*;
-use membrain_core::surface::{LARGEST, Update};
+use membrain_core::surface::{LARGEST, Update, get};
 use std::time::Duration;
 use twodb_sdk::{Job, prelude::*};
 
@@ -116,9 +116,13 @@ async fn act(cx: Cx, q: Act) -> Result<()> {
                 Some(a) => a.spaces.iter().map(|s| s.parse().map_err(Error::internal)).collect::<Result<_>>()?,
                 None => s.spaces.0.clone(),
             };
+            let entered = q.entered.filter(|e| get(&b.data, &e.path) != Some(&e.value.0));
+            if entered.as_ref().is_some_and(|e| e.value.0.is_object() || e.value.0.to_string().len() > 4000) {
+                return Err(wrong("This value cannot be saved."));
+            }
             let row = PressRow {
                 id: q.id, user_id: user, message_id: None, button: 0, surface_id: Some(s.id), niri_id: s.niri_id, name: q.name.clone(), tool: bound.map(|a| a.tool.clone()),
-                input: Json(input.unwrap_or_else(|| q.context.0.clone())), spaces: Json(spaces), result: bound.and_then(|a| a.result.clone()), state: text_of(PressState::Working), error: None, started: false,
+                input: Json(input.unwrap_or_else(|| q.context.0.clone())), spaces: Json(spaces), entered: Json(entered.clone()), result: bound.and_then(|a| a.result.clone()), state: text_of(PressState::Working), error: None, started: false,
                 told: bound.is_none(), at: tx.now(),
             };
             tx.insert(&row)?;
@@ -126,6 +130,9 @@ async fn act(cx: Cx, q: Act) -> Result<()> {
             if row.tool.is_some() {
                 tx.enqueue(RunPress { id: q.id }.once(q.id.to_string()))?;
                 return Ok(None);
+            }
+            if let Some(e) = entered {
+                edit(tx, s.id, Update { data: vec![(e.path, e.value.0)], ..Update::default() })?;
             }
             let chat = chat_of(user, s.niri_id);
             if s.niri_id.is_none() {

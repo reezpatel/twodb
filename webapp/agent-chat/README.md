@@ -8,6 +8,7 @@ The window for a chat with an agent: what it does, its questions, and where one 
 
 - In Decode, a worker is the host. For a chat in a plugin, see [`twodb-agent`](../../crates/twodb-agent), `pluginChat("money", id, calls)` makes one.
 - `host` must stay the same object for the same chat. For another chat, give another `key`.
+- `Steps` shows a part of a log, such as one turn, only to look at. `Ask` is the form for questions alone.
 - `readOnly` is for sub-agents. `hasDraft()` says whether something was written and not sent.
 
 | Folder | What |
