@@ -55,6 +55,10 @@ async fn coming_in() {
     p.insert(&incoming(&l, BOB, now() - 2 * DAY, "Long ago"), &[]);
     synced(&mut p).await;
     assert_eq!(inbox(&asha, "inbox").await, ["BANK: Your code is 482913. Never share it.*", &format!("{BOB}: Hello there*")]);
+    let plugin = t.k.as_user("asha").inside();
+    assert_eq!(plugin.call(GetSms { id: one.id }).await.unwrap(), one);
+    refused(plugin.call(GetSms { id: Id::new() }).await, "engage.not_found");
+    refused(asha.call(GetSms { id: one.id }).await, "method_not_found");
     let o = asha.call(Start {}).await.unwrap();
     assert_eq!((o.lines.len(), o.unread.iter().map(|u| u.count).collect::<Vec<_>>()), (1, vec![2]));
     let codes = asha.call(threads("codes")).await.unwrap();

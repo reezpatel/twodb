@@ -3,6 +3,7 @@
 mod common;
 mod made_up;
 use made_up::{Engage, in_a_browser};
+use twodb_contract::ContractInfo;
 use twodb_kernel::Kernel;
 
 /// The website is only there while the plugin is, and brings rules of its own.
@@ -30,5 +31,6 @@ async fn mail_and_writing() {
 #[test]
 fn the_made_up_plugin_has_the_contract() {
     let contracts = Kernel::server().plugin::<Engage>().contracts();
-    assert_eq!(contracts[0].methods.len(), 64);
+    let expected = engage_api::Contract::METHODS.len();
+    assert_eq!(contracts[0].methods.len(), expected);
 }

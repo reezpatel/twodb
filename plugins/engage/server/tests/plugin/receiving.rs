@@ -35,6 +35,23 @@ fn rule(field: Field, has: &str, actions: Vec<Action>) -> RuleRow {
 }
 
 #[tokio::test]
+async fn one_message_for_another_plugin() {
+    let t = T::start().await;
+    let (asha, me) = (t.asha(), address("asha"));
+    t.account(&asha, &me).await;
+    t.mail(&me, 1, with_file("plugin-mail", &me, "plan.pdf", b"content")).await;
+    let message = t.thread(&asha, "A file").await.messages.remove(0);
+    let id = message.id;
+    let plugin = t.k.as_user("asha").inside();
+    let got = plugin.call(GetMail { id }).await.unwrap();
+    assert_eq!((got.message, got.text), (message, "See this".into()));
+    // The handler returns attachment metadata; file bytes are fetched only when opened.
+    assert_eq!(got.attachments.iter().map(|a| (&*a.name, a.file.is_some())).collect::<Vec<_>>(), [("pic.png", false), ("plan.pdf", false)]);
+    refused(plugin.call(GetMail { id: Id::new() }).await, "engage.not_found");
+    refused(asha.call(GetMail { id }).await, "method_not_found");
+}
+
+#[tokio::test]
 async fn conversations() {
     let t = T::start().await;
     let (asha, me) = (t.asha(), address("asha"));

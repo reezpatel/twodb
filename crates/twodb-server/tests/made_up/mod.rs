@@ -103,6 +103,13 @@ fn mail(r: &mut Registrar<Engage>) {
         Ok(ThreadPage { threads, next })
     });
     r.method(async |cx: Cx<Engage>, q: GetThread| open(&cx)?.details(q.id, q.older_texts).ok_or_else(missing));
+    r.method(async |cx: Cx<Engage>, q: GetMail| {
+        let w = open(&cx)?;
+        let message = w.messages.iter().find(|m| m.id == q.id).cloned().ok_or_else(missing)?;
+        let text = w.messages.iter().find(|m| m.id == q.id).map(|m| m.snippet.clone()).unwrap_or_default();
+        let attachments = w.attachments.iter().filter(|a| a.message_id == q.id).cloned().collect();
+        Ok(Mail { message, text, attachments })
+    });
     r.method(async |cx: Cx<Engage>, q: ChangeThreads| {
         slowly().await;
         let once = std::mem::take(&mut open(&cx)?.slow_once);
@@ -563,6 +570,7 @@ fn people(r: &mut Registrar<Engage>) {
 }
 
 fn sms(r: &mut Registrar<Engage>) {
+    r.method(async |cx: Cx<Engage>, q: GetSms| open(&cx)?.sms.iter().find(|s| s.id == q.id).cloned().ok_or_else(missing));
     r.method(async |cx: Cx<Engage>, q: ListSmsThreads| {
         let w = open(&cx)?;
         let mut all = w.sms_threads.clone();
