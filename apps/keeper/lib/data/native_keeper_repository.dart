@@ -235,21 +235,6 @@ class NativeKeeperRepository implements KeeperRepository {
   }
 
   @override
-  Future<void> movePin(
-    String boardId,
-    String pinId,
-    String? sectionId,
-    int position,
-  ) async {
-    await _call<dynamic>('movePinWithinBoard', {
-      'boardId': boardId,
-      'pinId': pinId,
-      'sectionId': sectionId,
-      'place': {'position': position},
-    });
-  }
-
-  @override
   Future<void> moveOrCopyPin(
     String boardId,
     String pinId,

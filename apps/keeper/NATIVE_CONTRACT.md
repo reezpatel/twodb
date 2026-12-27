@@ -62,7 +62,7 @@ All models use the Dart field names in `lib/models.dart`. `snapshot` returns:
 summary, boards, sections, pins, folders, bookmarks, profiles, pending
 ```
 
-Snapshots must include only the current user's private library and visible boards, with archived/deleted rows included for the corresponding UI views. Native watch/change notifications cause another bounded snapshot/search request. Search is `searchLocal(query,page,scope,boardId?,folderId?,tag?)`, maximum 50 results/page.
+Pin snapshots include `createdAt`, and never `position` or the retired synced `place` column. Boards and search ties use newest `createdAt` first. Snapshots must include only the current user's private library and visible boards, with archived/deleted rows included for the corresponding UI views. Native watch/change notifications cause another bounded snapshot/search request. Search is `searchLocal(query,page,scope,boardId?,folderId?,tag?)`, maximum 50 results/page.
 
 | Dart method | Native operation / notable payload |
 |---|---|
@@ -74,7 +74,7 @@ Snapshots must include only the current user's private library and visible board
 | `createSection` | `createSection(boardId,name)` |
 | `createPin` / `createBookmark` | Quick Add fields (`id?,url,title,note,tags,destination,folderId?,boardId?,sectionId?`); stable draft id reused idempotently |
 | `savePin` / `saveBookmark` | `savePin/saveBookmark(id,changedFields)`; only changed user fields, never fetched projections |
-| `movePin` | `movePinWithinBoard(boardId,pinId,sectionId,place:{position})` |
+| Section change | `movePinWithinBoard(boardId,pinId,sectionId)`; preserves `createdAt`, no position/order argument |
 | `moveOrCopyPin` | `moveOrCopyPin(sourceKey:[boardId,pinId],destinationBoard,sectionId,move)` |
 | `archivePin` | `archivePin(key:[boardId,pinId],archived)` |
 | `createFolder` / `moveFolder` | `createFolder(name,parentId)` / `moveFolder(id,newParent)` |

@@ -1,6 +1,6 @@
 # Keeper web UI
 
-Production React UI for `/keeper`: private bookmarks/folders/tags, ordered link-and-note boards, membership and atomic ownership transfer, Chrome profiles/issues, Deleted recovery, import/export, and settings.
+Production React UI for `/keeper`: private bookmarks/folders/tags, newest-first link-and-note boards, membership and atomic ownership transfer, Chrome profiles/issues, Deleted recovery, import/export, and settings.
 
 ## Structure and ownership
 
@@ -9,7 +9,7 @@ Production React UI for `/keeper`: private bookmarks/folders/tags, ordered link-
 - `src/types.ts`: generated wire-type re-exports plus narrow UI/view-model types and the replaceable `KeeperData` application port.
 - `src/data.ts`: production online adapter. It uses `keeper.data` for the access-filtered snapshot, `keeper.edit` for checked web transactions, and the named Keeper RPCs for special operations. There is no browser database or second sync protocol.
 - `src/pages`, `src/parts`, `src/Shell.tsx`: responsive compositions/routes. Styling uses `@twodb/blocks` variants and tokens.
-- `blocks/src/keeper`: reusable board card, ordered link row, folder tree, member picker, read-only link metadata, conflict comparison, and transfer status blocks.
+- `blocks/src/keeper`: reusable board card, chronological link row, folder tree, member picker, read-only link metadata, conflict comparison, and transfer status blocks.
 - `src/demo`: realistic in-memory fixtures and adapter for explicit development/test use only.
 
 ## Routes
@@ -32,7 +32,7 @@ Special methods used directly include:
 - `keeper.profile.roots/revoke`, `keeper.browser.issue.resolve`
 - shared `kernel.me` and `kernel.members`
 
-`keeper.edit` operations are typed from the generated `EditOperation` union: `SaveSection`, `SavePin`, `OrderPin`, `ArchivePin`, `SaveFolder`, `ArchiveFolder`, `SaveBookmark`, `OrderBookmark`, `ArchiveBookmark`. Cross-board pin move remains create-destination plus archive-source through `keeper.pin.to_board`. Order UI intents are resolved against current snapshot rows to `twodb-order` fractional `place` strings before sending.
+`keeper.edit` operations are typed from the generated `EditOperation` union: `SaveSection`, `SavePin`, `ArchivePin`, `SaveFolder`, `ArchiveFolder`, `SaveBookmark`, `OrderBookmark`, `ArchiveBookmark`. Pins have no position or reorder RPC; every board/filter view uses `created_at` descending, then id ascending. Editing does not change that position. Cross-board pin move remains create-destination plus archive-source through `keeper.pin.to_board`, without a destination place. Bookmark, folder, section and board order intents still resolve to `twodb-order` fractional `place` strings.
 
 `LinkTarget` uses the generated Rust enum wire form (`{ Bookmark: { id } }` and `{ Pin: { board, id } }`). Open Graph assets are requested only for saved rows with `has_image`; the signed URL is converted to a page-local object URL through `Host.readFile`, then revoked. Unsaved Quick Add preview is safe text only.
 

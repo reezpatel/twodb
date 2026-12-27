@@ -26,29 +26,30 @@ Future<KeeperController> readyController(
 }
 
 void main() {
-  testWidgets('wide layout shows ordered boards and list/detail navigation', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1440, 1000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final controller = await readyController(tester);
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(testApp(controller));
-    await tester.pumpAndSettle();
-    expect(find.text('Product research'), findsWidgets);
-    expect(find.text('Read next'), findsOneWidget);
-    expect(
-      find.text('Ordered list · drag pins or use their Move menu'),
-      findsOneWidget,
-    );
-    expect(find.text('Grid'), findsNothing);
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(
-      find.text('PREVIEW · volatile UI data · no persistence or sync'),
-      findsOneWidget,
-    );
-  });
+  testWidgets(
+    'wide layout shows newest-first boards and list/detail navigation',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final controller = await readyController(tester);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(testApp(controller));
+      await tester.pumpAndSettle();
+      expect(find.text('Product research'), findsWidgets);
+      expect(find.text('Read next'), findsOneWidget);
+      expect(
+        find.text('Newest pins first · grouped by section'),
+        findsOneWidget,
+      );
+      expect(find.text('Grid'), findsNothing);
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(
+        find.text('PREVIEW · volatile UI data · no persistence or sync'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets(
     'phone layout uses bottom navigation and opens board from directory',

@@ -123,7 +123,6 @@ export interface KeeperData {
   createSection(board: BoardId, id: SectionId, name: string): Promise<void>;
   createPin(board: BoardId, id: PinId, values: PinValues): Promise<PinRow>;
   savePin(board: BoardId, id: PinId, values: PinPatch): Promise<void>;
-  orderPin(board: BoardId, id: PinId, section: SectionId | null, place: OrderedPlace): Promise<void>;
   movePin(board: BoardId, id: PinId, destination: BoardId, destinationId: PinId, section: SectionId | null, move: boolean): Promise<PinRow>;
   archivePin(board: BoardId, id: PinId, archived: boolean): Promise<void>;
   changeMembers(board: BoardId, add: UserId[], remove: UserId[]): Promise<BoardMemberRow[]>;

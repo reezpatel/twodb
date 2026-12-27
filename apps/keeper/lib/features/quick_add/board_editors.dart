@@ -437,8 +437,13 @@ Future<void> showMovePin(
                 try {
                   if (sectionOnly && boardId == pin.boardId) {
                     await controller.action(
-                      (repository) =>
-                          repository.movePin(pin.boardId, pin.id, sectionId, 0),
+                      (repository) => repository.moveOrCopyPin(
+                        pin.boardId,
+                        pin.id,
+                        pin.boardId,
+                        sectionId,
+                        move: true,
+                      ),
                     );
                   } else {
                     await controller.action(

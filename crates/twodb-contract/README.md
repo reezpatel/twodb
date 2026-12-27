@@ -127,6 +127,8 @@ pub struct ItemRow {
 
 In the database this is `example__item`. A synced table belongs in the contract and must be listed in `contract!`, because apps need it too. A table without `sync` stays on the server and belongs in the plugin.
 
+A retired non-id, last-write-wins field can be marked `#[storage]`. It stays in the additive db-sync wire/storage schema so old device databases keep working, but it is omitted from the Rust struct, typed queries, JSON and generated API schemas. This is for genuinely unused fields, not hiding data that is still read or written.
+
 | Setting | Meaning |
 |---|---|
 | `visible` | **Required.** Who can see the rows, see below |

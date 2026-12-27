@@ -115,7 +115,7 @@ pub fn search(s: &impl Rows, r: Search) -> Result<SearchPage> {
     if let Some(board) = r.board {
         crate::checks::board_of(s, board)?;
     }
-    let mut found = Vec::<((u8, String), String, SearchResult)>::new();
+    let mut found = Vec::<((u8, String), i64, String, SearchResult)>::new();
     if r.scope != "pins" {
         for b in s.all(BookmarkRow::query().filter(BookmarkRow::ARCHIVED.eq(false)))? {
             let links = s.all(BookmarkTagLinkRow::query().filter(BookmarkTagLinkRow::BOOKMARK_ID.eq(b.id)))?;
@@ -126,7 +126,7 @@ pub fn search(s: &impl Rows, r: Search) -> Result<SearchPage> {
                 }
             }
             if let Some(rank) = score(display_title(&b.title, &b.resolved_title, &b.url), &b.url, &b.note, &tags, &query) {
-                found.push((rank, format!("b:{}", b.id), SearchResult::Bookmark(b)));
+                found.push((rank, b.created_at, format!("b:{}", b.id), SearchResult::Bookmark(b)));
             }
         }
     }
@@ -151,15 +151,16 @@ pub fn search(s: &impl Rows, r: Search) -> Result<SearchPage> {
             if let Some(rank) = score(display_title(&p.title, &p.resolved_title, &p.url), &p.url, &p.note, &names, &query) {
                 found.push((
                     rank,
+                    p.created_at,
                     format!("p:{}:{}", p.board_id, p.id),
                     SearchResult::Pin(PinInfo { pin: p, board_name: board.name, tags: ids }),
                 ));
             }
         }
     }
-    found.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    found.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(&a.1)).then_with(|| a.2.cmp(&b.2)));
     let total = found.len();
-    let results = found.into_iter().skip(at).take(count).map(|(_, _, result)| result).collect();
+    let results = found.into_iter().skip(at).take(count).map(|(_, _, _, result)| result).collect();
     Ok(SearchPage { results, next: next(at, total, count) })
 }
 

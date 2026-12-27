@@ -1,7 +1,9 @@
 use crate::contract::snake;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::{Error, Expr, ExprLit, Fields, Ident, ItemStruct, Lit, LitStr, Result, Token, parse::Parser, punctuated::Punctuated, spanned::Spanned};
+use syn::{
+    Error, Expr, ExprLit, Fields, Ident, ItemStruct, Lit, LitStr, Result, Token, parse::Parser, punctuated::Punctuated, spanned::Spanned,
+};
 
 pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     let mut item: ItemStruct = syn::parse2(item)?;
@@ -21,16 +23,23 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
             _ => return Err(Error::new(s.span(), KNOWN)),
         }
     }
-    let visible = visible.ok_or_else(|| Error::new(item.ident.span(), "say who can see the rows: #[table(visible = \"workspace\")]; also possible: owner, members(..), parent(..), server"))?;
+    let visible = visible.ok_or_else(|| {
+        Error::new(
+            item.ident.span(),
+            "say who can see the rows: #[table(visible = \"workspace\")]; also possible: owner, members(..), parent(..), server",
+        )
+    })?;
     let Fields::Named(fields) = &mut item.fields else {
         return Err(Error::new(item.ident.span(), "a table needs fields with names"));
     };
     let has_ids = fields.named.iter().any(|f| f.attrs.iter().any(|a| a.path().is_ident("id")));
     let (mut names, mut types, mut infos, mut keys, mut checks) = (vec![], vec![], vec![], vec![], vec![]);
     let mut consts = vec![];
+    let mut storage_infos = vec![];
     for f in &mut fields.named {
         let (name, ty) = (f.ident.clone().expect("named"), f.ty.clone());
         let (mut id, mut index, mut merge) = (name == "id", false, format_ident!("Last"));
+        let storage = f.attrs.iter().any(|a| a.path().is_ident("storage"));
         for a in &f.attrs {
             if a.path().is_ident("id") {
                 id = true;
@@ -46,18 +55,23 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
                 };
             }
         }
-        f.attrs.retain(|a| !["id", "index", "merge"].iter().any(|n| a.path().is_ident(n)));
+        f.attrs.retain(|a| !["id", "index", "merge", "storage"].iter().any(|n| a.path().is_ident(n)));
+        if storage && (!sync || id || merge != "Last") {
+            return Err(Error::new(name.span(), "#[storage] is only for a retired, non-id, last-write-wins column of a sync table"));
+        }
         let text = name.to_string();
         let constant = Ident::new(&text.to_uppercase(), name.span());
         if merge != "Last" {
             checks.push(quote!(let _: ::twodb_contract::Column<Row, i64> = Row::#constant;));
         }
-        if id {
+        if id && !storage {
             keys.push((name.clone(), ty.clone()));
         }
         let vis = &f.vis;
-        consts.push(quote!(#vis const #constant: ::twodb_contract::Column<Self, #ty> = ::twodb_contract::Column::new(#text);));
-        infos.push(quote!(::twodb_contract::ColumnInfo {
+        if !storage {
+            consts.push(quote!(#vis const #constant: ::twodb_contract::Column<Self, #ty> = ::twodb_contract::Column::new(#text);));
+        }
+        let info = quote!(::twodb_contract::ColumnInfo {
             name: #text,
             kind: <#ty as ::twodb_contract::ColumnValue>::KIND,
             nullable: <#ty as ::twodb_contract::ColumnValue>::NULLABLE,
@@ -65,9 +79,16 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
             merge: ::twodb_contract::Merge::#merge,
             index: #index,
             file: <#ty as ::twodb_contract::ColumnValue>::FILE,
-        }));
-        names.push(name);
-        types.push(ty);
+        });
+        if storage {
+            storage_infos.push(info);
+        } else {
+            infos.push(info);
+        }
+        if !storage {
+            names.push(name);
+            types.push(ty);
+        }
     }
     if keys.is_empty() || keys.len() > 3 {
         let hint = if has_ids { "at most 3 columns can be #[id]" } else { "a table needs a column `id`, or 2 to 3 columns marked #[id]" };
@@ -88,8 +109,12 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     let window_info = match &window {
         Some(w) => {
             let text = w.value();
-            let parts = text.split_once(',').and_then(|(c, d)| Some((c.trim().to_string(), d.trim().strip_suffix("days")?.trim().parse::<u32>().ok().filter(|d| (1..=36500).contains(d))?)));
-            let (name, days) = parts.ok_or_else(|| Error::new(w.span(), "write the column with the time and how long apps keep a row: window = \"created_at, 90 days\""))?;
+            let parts = text.split_once(',').and_then(|(c, d)| {
+                Some((c.trim().to_string(), d.trim().strip_suffix("days")?.trim().parse::<u32>().ok().filter(|d| (1..=36500).contains(d))?))
+            });
+            let (name, days) = parts.ok_or_else(|| {
+                Error::new(w.span(), "write the column with the time and how long apps keep a row: window = \"created_at, 90 days\"")
+            })?;
             if !sync || visible.value().trim_start().starts_with("parent") {
                 return Err(Error::new(w.span(), "only a table with `sync` and without a parent can have a window"));
             }
@@ -121,7 +146,9 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     let rule = match visible.parse::<Expr>().map_err(|_| bad())? {
         Expr::Path(p) if p.path.is_ident("workspace") => quote!(Workspace),
         Expr::Path(p) if p.path.is_ident("server") && !sync => quote!(Server),
-        Expr::Path(p) if p.path.is_ident("server") => return Err(Error::new(visible.span(), "a synced table cannot be for the server only")),
+        Expr::Path(p) if p.path.is_ident("server") => {
+            return Err(Error::new(visible.span(), "a synced table cannot be for the server only"));
+        }
         Expr::Path(p) if p.path.is_ident("owner") => {
             if owner.is_none() {
                 return Err(Error::new(visible.span(), "say which column has the user: owner = \"user_id\""));
@@ -133,7 +160,9 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
                 Some(Expr::Path(p)) => p.path.get_ident().map(|n| Ident::new(&n.to_string(), visible.span())),
                 _ => None,
             };
-            let (Expr::Path(kind), Some(other), Some(theirs), 2) = (&*call.func, part(0), part(1), call.args.len()) else { return Err(bad()) };
+            let (Expr::Path(kind), Some(other), Some(theirs), 2) = (&*call.func, part(0), part(1), call.args.len()) else {
+                return Err(bad());
+            };
             let info = info_of(&other);
             let text = theirs.to_string();
             if kind.path.is_ident("members") {
@@ -159,6 +188,10 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
         return Err(Error::new(item.ident.span(), "a table with `spaces` needs a single column `id`"));
     }
     let ident = &item.ident;
+    if let Fields::Named(fields) = &mut item.fields {
+        fields.named =
+            std::mem::take(&mut fields.named).into_iter().filter(|f| f.ident.as_ref().is_some_and(|name| names.contains(name))).collect();
+    }
     let name = snake(ident.to_string().strip_suffix("Row").unwrap_or(&ident.to_string()));
     let (key_names, key_types): (Vec<_>, Vec<_>) = keys.into_iter().unzip();
     let (key_type, key) = match &key_types[..] {
@@ -193,6 +226,7 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
                     sync: #sync,
                     window: #window_info,
                     indexes: &[#(&[#(#index_infos),*]),*],
+                    storage: &[#(#storage_infos),*],
                     schema: |g| g.subschema_for::<Self>(),
                 }
             }
@@ -211,4 +245,4 @@ pub fn table(settings: TokenStream, item: TokenStream) -> Result<TokenStream> {
     })
 }
 
-const KNOWN: &str = "unknown setting; known are: sync, spaces, visible = \"..\", owner = \"..\", window = \"..\", index = \"..\"";
+const KNOWN: &str = "unknown setting; known are: sync, spaces, visible = \"..\", owner = \"..\", window = \"..\", index = \"..\"; retired fields use #[storage]";

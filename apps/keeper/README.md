@@ -1,11 +1,11 @@
 # Keeper
 
-One Flutter app for macOS and Android: private bookmarks, ordered pin boards, unified local search, Deleted recovery, browser-sync diagnostics, and explicit pending/offline state.
+One Flutter app for macOS and Android: private bookmarks, newest-first pin boards, unified local search, Deleted recovery, browser-sync diagnostics, and explicit pending/offline state.
 
 ## What is implemented
 
 - Shared responsive Material UI: Mac/wide sidebar and list/detail panes; Android bottom Boards/Bookmarks/Search navigation, prominent Add, and More for Browser sync/Deleted/Settings.
-- Boards use **one simple ordered list** (D-25): sections, drag ordering, button alternatives, move/copy between boards/sections, details/edit, archive, explicit membership, and ownership-transfer UI. No grid, canvas, masonry, or layout selector exists.
+- Boards use one simple list with sections, ordered by `created_at` descending and then id ascending. There is no manual pin position or reorder operation. Moving/copying between boards and changing sections remain supported; a cross-board move/copy is a new pin. Editing does not move a pin. No grid, canvas, masonry, or layout selector exists.
 - Private library: expandable folder tree, All/Unsorted, recursive folder filtering, search/tags/sort, move/reorder/archive, full details and fetched-metadata separation.
 - Repository-backed unified search with debounce and stale-response protection, scope/board/folder/tag filters, and bounded pages.
 - Quick Add with explicit bookmark-vs-pin destination, notes/tags/folders/sections, URL validation, Android Share/deep-link prefill, and Mac global quick-add/deep-link scaffolding. External links require confirmation.
@@ -28,7 +28,7 @@ keeper_close_service(service) -> JSON envelope
 keeper_free_string(pointer)  // macOS C ABI
 ```
 
-Android expects `libkeeper_client.so`; macOS expects `libkeeper_client.dylib` in `Contents/Frameworks`. Operation names follow the plan's typed `keeper-client` interface (`snapshot`, `searchLocal`, `createBoard`, `createPin`, `saveBookmark`, `movePinWithinBoard`, `restoreDeleted`, `syncNow`, and related operations). No SQL, network protocol, SQLite database, or second outbox is implemented in Dart.
+Android expects `libkeeper_client.so`; macOS expects `libkeeper_client.dylib` in `Contents/Frameworks`. Operation names follow the plan's typed `keeper-client` interface (`snapshot`, `searchLocal`, `createBoard`, `createPin`, `saveBookmark`, `movePinWithinBoard` (section only), `restoreDeleted`, `syncNow`, and related operations). No SQL, network protocol, SQLite database, or second outbox is implemented in Dart.
 
 If the library is absent, the host returns `bridge.unavailable`; the UI explains the problem and does not create content. **Preview UI with volatile sample data** is a separate opt-in action, permanently labelled, and cannot persist or sync. It is also used by widget tests.
 

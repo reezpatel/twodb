@@ -1,8 +1,14 @@
 //! Creates the tables of the kernel and of all plugins, and changes them when they have grown.
-use crate::{push, jobs::{self, Schedule}, search};
+use crate::{
+    jobs::{self, Schedule},
+    push, search,
+};
 use db_sync::{Schema, Table, Type};
 use rusqlite::{Connection, OptionalExtension};
-use std::{collections::{HashMap, HashSet}, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    time::Duration,
+};
 use twodb_contract::{ColumnInfo, Kind, Merge, SearchInfo, SqlFunction, TableInfo, Visible};
 
 /// `0` is never true, so every edit from a device is refused.
@@ -40,7 +46,8 @@ pub fn app_schema(contracts: &[(&str, &[fn() -> TableInfo])]) -> Schema {
 }
 /// Later versions have higher numbers.
 pub fn version_number(version: &str) -> u64 {
-    let mut parts = version.split(['-', '+']).next().unwrap_or_default().split('.').map(|p| p.parse::<u64>().unwrap_or(0).min((1 << 20) - 1));
+    let mut parts =
+        version.split(['-', '+']).next().unwrap_or_default().split('.').map(|p| p.parse::<u64>().unwrap_or(0).min((1 << 20) - 1));
     let mut part = || parts.next().unwrap_or(0);
     part() << 40 | part() << 20 | part()
 }
@@ -61,7 +68,7 @@ impl Tables {
         for t in synced().filter(|t| !is_child(t)).chain(synced().filter(is_child)) {
             let name = t.full_name();
             let mut table = Table::new(&name, &t.id_columns().collect::<Vec<_>>());
-            for c in t.columns.iter().filter(|c| !c.id) {
+            for c in t.columns.iter().chain(t.storage).filter(|c| !c.id) {
                 table = add(table, c);
             }
             table = match t.visible {
@@ -91,7 +98,11 @@ impl Tables {
             let (version, minimum) = self.versions.get(t.plugin).copied().unwrap_or_default();
             schema = schema.table(table.version(version).minimum(minimum));
             if t.spaces {
-                schema = schema.table(Table::new(&t.space_table(), &["item", "space"]).parent(&name, "item").rule("EXISTS(SELECT 1 FROM kernel__space s WHERE s.id = r.space)"));
+                schema = schema.table(
+                    Table::new(&t.space_table(), &["item", "space"])
+                        .parent(&name, "item")
+                        .rule("EXISTS(SELECT 1 FROM kernel__space s WHERE s.id = r.space)"),
+                );
             }
         }
         schema
@@ -135,7 +146,8 @@ impl Tables {
             }
             if done < steps.len() {
                 // Without triggers, the searches do not notice what it does.
-                outdated.extend(self.searches.iter().filter(|s| s.table.plugin == *plugin && s.uses_server_table()).map(|s| s.index_name()));
+                outdated
+                    .extend(self.searches.iter().filter(|s| s.table.plugin == *plugin && s.uses_server_table()).map(|s| s.index_name()));
             }
             for sql in &steps[done..] {
                 tx.execute_batch(sql).map_err(|e| format!("migration of {plugin}: {sql}: {e}"))?;
@@ -145,7 +157,10 @@ impl Tables {
         for t in self.tables.iter().filter(|t| !t.sync) {
             create_or_extend(&tx, t)?;
             if t.spaces {
-                tx.execute_batch(&format!("CREATE TABLE IF NOT EXISTS {}(item TEXT, space TEXT, PRIMARY KEY(item, space)) STRICT, WITHOUT ROWID", t.space_table()))?;
+                tx.execute_batch(&format!(
+                    "CREATE TABLE IF NOT EXISTS {}(item TEXT, space TEXT, PRIMARY KEY(item, space)) STRICT, WITHOUT ROWID",
+                    t.space_table()
+                ))?;
             }
         }
         let mut wanted = HashSet::new();
@@ -251,15 +266,21 @@ fn follow_files(c: &Connection, t: &TableInfo) -> Result<(), Fail> {
         let (old, new) = (t.file_place_sql("OLD", f), t.file_place_sql("NEW", f));
         // A pending file can be promoted within its own row in the same statement. Ownership
         // cannot be taken from another row or from a column which did not already own it.
-        let move_within_row = t.file_columns().map(|other| {
-            let place = t.file_place_sql("OLD", other);
-            format!("OLD.{other} = excluded.id AND _kernel_file.place = {place}")
-        }).collect::<Vec<_>>().join(" OR ");
-        let acquire = |previous: &str| format!(
-            "INSERT INTO _kernel_file(id, plugin, place) SELECT NEW.{f}, '{plugin}', {new} WHERE coalesce(NEW.{f}, '') <> ''
+        let move_within_row = t
+            .file_columns()
+            .map(|other| {
+                let place = t.file_place_sql("OLD", other);
+                format!("OLD.{other} = excluded.id AND _kernel_file.place = {place}")
+            })
+            .collect::<Vec<_>>()
+            .join(" OR ");
+        let acquire = |previous: &str| {
+            format!(
+                "INSERT INTO _kernel_file(id, plugin, place) SELECT NEW.{f}, '{plugin}', {new} WHERE coalesce(NEW.{f}, '') <> ''
              ON CONFLICT(id) DO UPDATE SET deleted = NULL, place = excluded.place
                WHERE place = excluded.place{previous};"
-        );
+            )
+        };
         let take = acquire("");
         let transfer = acquire(&format!(" OR ({move_within_row})"));
         c.execute_batch(&format!(
@@ -284,7 +305,9 @@ fn extras(c: &Connection, t: &TableInfo, wanted: &mut HashSet<String>) -> Result
         Ok::<_, Fail>(())
     };
     let cascade = |parent: &str, child: &str, column: &str| {
-        c.execute_batch(&format!("CREATE TRIGGER _kernel_{child}_cascade AFTER DELETE ON {parent} BEGIN DELETE FROM {child} WHERE {column} = OLD.id; END"))
+        c.execute_batch(&format!(
+            "CREATE TRIGGER _kernel_{child}_cascade AFTER DELETE ON {parent} BEGIN DELETE FROM {child} WHERE {column} = OLD.id; END"
+        ))
     };
     // An index over several columns also serves for the first one.
     let covered = |column: &str| t.indexes.iter().any(|i| i[0] == column);

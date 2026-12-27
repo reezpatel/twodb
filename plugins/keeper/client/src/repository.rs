@@ -302,6 +302,28 @@ impl LocalRows<'_> {
         rows.map(|r| r.map_err(sql_error).and_then(|value| decode_row::<R>(&value))).collect()
     }
 
+    fn write_first(&self, board: &BoardRow, owner: &BoardMemberRow) -> Result<()> {
+        // Both rows are present before their cross-row checks run. Any failure rolls back the
+        // enclosing Repository::write transaction, including both rows and their outbox entries.
+        self.write_row(board)?;
+        self.write_row(owner)?;
+        BoardRow::check(self, None, Some(board))?;
+        BoardMemberRow::check(self, None, Some(owner))
+    }
+    fn write_row<R: Table>(&self, row: &R) -> Result<()> {
+        let table = R::info().full_name();
+        let key = key_text(&row.key());
+        let value = values_json(row.values())?;
+        self.db.execute("INSERT INTO keeper_row(workspace,owner,kind,key,value,updated_at) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(workspace,kind,key) DO UPDATE SET owner=excluded.owner,value=excluded.value,updated_at=excluded.updated_at", params![self.binding.workspace.to_string(),self.binding.user.to_string(),table,key,value,keeper_core::now()]).map_err(sql_error)?;
+        self.db
+            .execute(
+                "INSERT INTO keeper_outbox(workspace,kind,key,value) VALUES(?1,?2,?3,?4)",
+                params![self.binding.workspace.to_string(), table, key, values_json(row.values())?],
+            )
+            .map_err(sql_error)?;
+        Ok(())
+    }
+
     fn write<R: Table>(&self, old: Option<R>, new: Option<R>) -> Result<()> {
         R::check(self, old.as_ref(), new.as_ref())?;
         let row = new.as_ref().or(old.as_ref()).ok_or_else(keeper_core::not_found)?;
@@ -408,8 +430,17 @@ fn all_local<R: Table>(rows: &LocalRows<'_>, query: Query<R>) -> Result<Vec<R>> 
 
 impl Changes for LocalEdit<'_> {
     fn insert_first_board(&self, board: &BoardRow, owner: &BoardMemberRow) -> Result<()> {
-        self.rows.write(None, Some(board.clone()))?;
-        self.rows.write(None, Some(owner.clone()))
+        if self.user()? != owner.user_id
+            || board.owner_id != owner.user_id
+            || board.created_by != owner.user_id
+            || board.id != owner.board_id
+            || owner.added_by != owner.user_id
+            || owner.added_at <= 0
+        {
+            return Err(keeper_core::error("keeper.not_member", "Only the creator can add the first owner membership."));
+        }
+        // Both rows are checked as a pair. Ordinary writes still use visibility-filtered reads.
+        self.rows.write_first(board, owner)
     }
     fn insert<R: Table>(&self, row: &R) -> Result<()> {
         if self.rows.get::<R>(&row.key())?.is_some() {
@@ -460,7 +491,14 @@ fn visible<R: Table>(s: &LocalRows<'_>, row: &R) -> Result<bool> {
 }
 
 fn board_visible(s: &LocalRows<'_>, board: &str) -> Result<bool> {
-    Ok(s.db.query_row("SELECT 1 FROM keeper_row WHERE workspace=?1 AND kind='keeper__board_member' AND json_extract(value,'$[0]')=?2 AND json_extract(value,'$[1]')=?3", params![s.binding.workspace.to_string(),board,s.binding.user.to_string()], |_| Ok(())).optional().map_err(sql_error)?.is_some())
+    let columns = BoardMemberRow::info().columns;
+    let board_at = columns.iter().position(|c| c.name == "board_id").ok_or_else(|| Error::internal("Keeper board id column is missing"))?;
+    let user_at =
+        columns.iter().position(|c| c.name == "user_id").ok_or_else(|| Error::internal("Keeper member user column is missing"))?;
+    Ok(s.db.query_row(
+        &format!("SELECT 1 FROM keeper_row WHERE workspace=?1 AND kind='keeper__board_member' AND json_extract(value,'$[{board_at}]')=?2 AND json_extract(value,'$[{user_at}]')=?3"),
+        params![s.binding.workspace.to_string(), board, s.binding.user.to_string()], |_| Ok(()),
+    ).optional().map_err(sql_error)?.is_some())
 }
 
 fn to_sql(value: Value) -> rusqlite::types::Value {

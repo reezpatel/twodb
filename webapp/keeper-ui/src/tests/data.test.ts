@@ -44,16 +44,20 @@ test("bookmark edits use keeper.edit with current server projection retained", a
   assert.deepEqual(operation.tags, ["design"]);
 });
 
-test("ordering sends stable row identity and an explicit place intent", async () => {
+test("pin edits preserve created_at and send no place or ordering operation", async () => {
   const { host, calls } = recordingHost();
-  const snapshot = (await keeperData(host).board("board-reading" as never))!;
-  snapshot.items.find((p) => p.id === "pin-local-first")!.place = "a0";
-  snapshot.items.find((p) => p.id === "pin-offline")!.place = "a1";
-  await keeperData(host).orderPin("board-reading" as never, "pin-local-first" as never, null, { after: "pin-offline" as never });
-  assert.equal(calls.at(-1)!.method, "keeper.edit");
-  const operation = (calls.at(-1)!.params as { operation: { OrderPin: { board: string; pin: string; section: string | null; place: string } } }).operation.OrderPin;
-  assert.deepEqual(operation, { board: "board-reading", pin: "pin-local-first", section: null, place: "a2" });
-  assert.ok(operation.place > "a1", "emitted place sorts after the requested anchor");
+  const before = (await keeperData(host).board("board-reading" as never))!.items.find((p) => p.id === "pin-local-first")!;
+  await keeperData(host).savePin("board-reading" as never, before.id, { title: "Edited without moving" });
+  const operation = (calls.at(-1)!.params as { operation: { SavePin: { pin: Record<string, unknown>; tags: string[] } } }).operation.SavePin;
+  assert.equal(operation.pin.created_at, before.created_at);
+  assert.equal("place" in operation.pin, false);
+  assert.equal("OrderPin" in (calls.at(-1)!.params as { operation: object }).operation, false);
+});
+
+test("moving a pin to a board has no destination place", async () => {
+  const { host, calls } = recordingHost();
+  await keeperData(host).movePin("board-reading" as never, "pin-local-first" as never, "board-product" as never, "pin-moved" as never, null, false);
+  assert.deepEqual(calls.at(-1)!.params, { source_board: "board-reading", source_pin: "pin-local-first", destination_board: "board-product", destination_pin: "pin-moved", section: null, move: false });
 });
 
 test("restore defaults to previous location but an explicit Unsorted choice stays distinct", async () => {

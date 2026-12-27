@@ -60,8 +60,7 @@ export function keeperData(host: Host): KeeperData {
       if (values.kind === "note") {
         const now = Date.now();
         const me = (await host.call("kernel.me", {})).user;
-        const current = details(await snapshot(), board);
-        const pin: PinRow = { board_id: board, id, kind: "note", url: "", title: values.title, note: values.note, section_id: values.section, place: placeForIntent(current.items.filter((item) => !item.archived && item.section_id === values.section), {}), pinned_by: me, created_at: now, archived: false, resolved_title: "", resolved_description: "", site_name: "", fetch_state: "unsupported", fetched_at: null, has_favicon: false, has_image: false, health_state: "unchecked", health_at: null, final_url: "" };
+        const pin: PinRow = { board_id: board, id, kind: "note", url: "", title: values.title, note: values.note, section_id: values.section, pinned_by: me, created_at: now, archived: false, resolved_title: "", resolved_description: "", site_name: "", fetch_state: "unsupported", fetched_at: null, has_favicon: false, has_image: false, health_state: "unchecked", health_at: null, final_url: "" };
         await edit({ SavePin: { pin, tags: values.tags } });
         return (await snapshot()).boards.find((item) => item.summary.board.id === board)?.items.find((item) => item.id === id) ?? pin;
       }
@@ -74,16 +73,9 @@ export function keeperData(host: Host): KeeperData {
       const tags = values.tags ?? current.pin_tags.filter((l) => l.pin_id === id).map((l) => current.tags.find((t) => t.id === l.tag_id)?.name).filter((n): n is string => !!n);
       await edit({ SavePin: { pin: { ...pin, title: values.title ?? pin.title, url: values.url ?? pin.url, note: values.note ?? pin.note, section_id: values.section_id === undefined ? pin.section_id : values.section_id }, tags } });
     },
-    async orderPin(board, id, section, place) {
-      const current = details(await snapshot(), board);
-      // Board positions form one ordered list. A section is a label on a pin,
-      // not a separate ordering domain, so global anchors must remain visible
-      // even when the pin crosses a section boundary.
-      const rows = current.items.filter((pin) => !pin.archived && pin.id !== id).sort(byPlace);
-      await edit({ OrderPin: { board, pin: id, section, place: placeForIntent(rows, place) } });
-    },
-    async movePin(source_board, source_pin, destination_board, destination_pin, section, move) { const current = details(await snapshot(), destination_board);
-      return host.call("keeper.pin.to_board", { source_board, source_pin, destination_board, destination_pin, section, place: placeForIntent(current.items.filter((item) => !item.archived && item.section_id === section), {}), move }) as Promise<PinRow>; },
+
+    async movePin(source_board, source_pin, destination_board, destination_pin, section, move) {
+      return host.call("keeper.pin.to_board", { source_board, source_pin, destination_board, destination_pin, section, move }) as Promise<PinRow>; },
     async archivePin(board, pin, archived) { await edit({ ArchivePin: { board, pin, archived } }); },
     async changeMembers(board, add, remove) { return host.call("keeper.board.members", { board, add, remove }); },
     async transferBoard(board, expected_owner, to, remove_old_owner) { return host.call("keeper.board.transfer", { board, expected_owner, to, remove_old_owner }); },

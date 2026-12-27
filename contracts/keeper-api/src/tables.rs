@@ -52,7 +52,7 @@ pub struct BoardTagRow {
     pub color: String,
 }
 
-#[table(sync, visible = "parent(BoardRow, board_id)", index = "board_id, section_id, place", index = "board_id, archived, place")]
+#[table(sync, visible = "parent(BoardRow, board_id)", index = "board_id, section_id, created_at", index = "board_id, archived, created_at")]
 pub struct PinRow {
     #[id]
     pub board_id: Id<BoardRow>,
@@ -64,6 +64,8 @@ pub struct PinRow {
     pub title: String,
     pub note: String,
     pub section_id: Option<Id<BoardSectionRow>>,
+    /// Retired sync wire field. Never a public pin property or an ordering rule.
+    #[storage]
     pub place: String,
     /// Set by the server; clients cannot pin as another user.
     pub pinned_by: UserId,

@@ -88,6 +88,20 @@ void main() {
       },
     );
 
+    test('pin edits retain createdAt and have no manual position', () async {
+      final repository = PreviewKeeperRepository();
+      final before = (await repository.snapshot()).pins.firstWhere(
+        (row) => row.id == 'pin-1',
+      );
+      expect(before.createdAt, isNotNull);
+      await repository.savePin('pin-1', title: 'Changed without reordering');
+      final after = (await repository.snapshot()).pins.firstWhere(
+        (row) => row.id == 'pin-1',
+      );
+      expect(after.createdAt, before.createdAt);
+      await repository.close();
+    });
+
     test('pin edit can atomically clear URL into a note pin', () async {
       final repository = PreviewKeeperRepository();
       await repository.savePin(

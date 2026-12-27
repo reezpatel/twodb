@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canMoveFolder, descendantsOf, filterBookmarks, folderPath, folderTree, placeAround, reorderIds } from "../domain.ts";
+import { canMoveFolder, descendantsOf, filterBookmarks, folderPath, folderTree, reorderIds, filterPins } from "../domain.ts";
 import { createDemoState } from "../demo/fixtures.ts";
 import type { BookmarkQuery } from "../types.ts";
 
@@ -47,18 +47,9 @@ test("bookmark search covers title, URL, note and private tags; duplicates survi
 test("ordered place intent moves earlier/later without a client-side success shortcut", () => {
   const rows = [{ id: "a", place: "a0" }, { id: "b", place: "a1" }, { id: "c", place: "a2" }];
   assert.deepEqual(reorderIds(rows, "b", -1).map((r) => r.id), ["b", "a", "c"]);
-  assert.deepEqual(placeAround(rows, "b", -1), { before: "a" });
-  assert.deepEqual(placeAround(rows, "b", 1), { after: "c" });
-  assert.deepEqual(placeAround(rows, "a", -1), { before: "a" });
-  assert.deepEqual(placeAround(rows, "a", 1), { after: "b" });
   assert.deepEqual(reorderIds(rows, "a", -1), rows);
 });
 
-test("an adjacent section with the same place is still reorderable", () => {
-  const rows = [{ id: "research", place: "a0" }, { id: "reference", place: "a1" }];
-  assert.deepEqual(placeAround(rows, "research", 1), { after: "reference" });
-  assert.deepEqual(placeAround(rows, "reference", -1), { before: "research" });
-});
 
 
 test("fractional order matches twodb-order boundaries and refuses stale anchors", async () => {
@@ -74,4 +65,19 @@ test("fractional order matches twodb-order boundaries and refuses stale anchors"
   assert.equal(placeForIntent(rows, { before: "b" }), middle);
   assert.throws(() => placeForIntent(rows, { after: "missing" }), /no longer/);
   assert.throws(() => placeBetween("a2", "a0"), /order changed/);
+});
+
+test("pins use newest creation time and a stable id tie-breaker, regardless of legacy storage order", () => {
+  const state = createDemoState();
+  const board = state.boards.find((b) => b.board.id === "board-product")!;
+  const [first, second, third] = board.items;
+  board.items = [first!, second!, third!].reverse();
+  const filter = { text: "", section: "all", tag: "", kind: "all" as const, archived: false };
+  assert.deepEqual(filterPins(board, filter).map((p) => p.id), ["pin-note", "pin-research", "pin-accessibility"]);
+  const original = filterPins(board, filter).map((p) => p.id);
+  board.items.find((p) => p.id === "pin-accessibility")!.title = "Edited without moving";
+  assert.deepEqual(filterPins(board, filter).map((p) => p.id), original);
+  first!.created_at = second!.created_at;
+  const expected = [first!, second!].sort((a, b) => a.id.localeCompare(b.id)).map((p) => p.id);
+  assert.deepEqual(filterPins(board, filter).slice(1).map((p) => p.id), expected);
 });

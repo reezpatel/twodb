@@ -9,7 +9,7 @@ It has two deliberately explicit APIs:
   with `keeper_client::settings` so every Keeper table is registered.
 * **`Repository` / `Bridge`**: a synchronous portable SQLite repository and stable JSON C ABI.
   It is durable and workspace/user isolated, supports offline CRUD, query, archive/restore and
-  reorder through the same `keeper-core` rules as the hub. **It does not contain a network
+  change sections and bookmark order through the same `keeper-core` rules as the hub. Pins are sorted by immutable creation time; no pin reorder API exists. **It does not contain a network
   transport.** `Repository::sync` and bridge `sync` return `keeper.sync_unsupported`; server-only
   methods do the same. There is no demo-data fallback.
 

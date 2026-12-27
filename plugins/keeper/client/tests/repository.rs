@@ -72,6 +72,55 @@ fn repository_persists_isolates_and_authenticates() {
 }
 
 #[test]
+fn repository_orders_pins_by_creation_time_without_legacy_place() {
+    let store = Repository::in_memory(binding("secret")).unwrap();
+    store.set_workspace_members(&[store.user()]).unwrap();
+    let board = store
+        .write(|s| {
+            mutations::create_board(
+                s,
+                CreateBoard { id: Id::new(), description: String::new(), name: "Reading".into(), kind: "private".into(), members: vec![] },
+            )
+        })
+        .unwrap();
+    let make = |title: &str, created_at| {
+        store
+            .write(|s| {
+                let pin = PinRow {
+                    board_id: board.board.id,
+                    id: Id::new(),
+                    kind: "link".into(),
+                    url: "https://example.com".into(),
+                    title: title.into(),
+                    note: String::new(),
+                    section_id: None,
+                    pinned_by: store.user(),
+                    created_at,
+                    archived: false,
+                    resolved_title: String::new(),
+                    resolved_description: String::new(),
+                    site_name: String::new(),
+                    fetch_state: "pending".into(),
+                    fetched_at: None,
+                    has_favicon: false,
+                    has_image: false,
+                    health_state: "unchecked".into(),
+                    health_at: None,
+                    final_url: String::new(),
+                };
+                s.insert(&pin)?;
+                Ok(pin)
+            })
+            .unwrap()
+    };
+    let older = make("Older", 1000);
+    let newer = make("Newer", 2000);
+    let data = store.read(|s| mutations::data(s, Data {})).unwrap();
+    assert_eq!(data.boards[0].items.iter().map(|p| p.id).collect::<Vec<_>>(), vec![newer.id, older.id]);
+    assert_eq!(serde_json::to_value(&newer).unwrap().get("place"), None);
+}
+
+#[test]
 fn repository_get_does_not_disclose_private_rows() {
     let path = tempfile::tempdir().unwrap();
     let path = path.path().join("keeper.sqlite");

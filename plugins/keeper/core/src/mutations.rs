@@ -157,7 +157,7 @@ pub fn data(s: &impl Rows, _: Data) -> Result<KeeperData> {
         let id = membership.board_id;
         boards.push(BoardDetails {
             summary: summary(s, id)?,
-            items: s.all(PinRow::query().filter(PinRow::BOARD_ID.eq(id)))?,
+            items: s.all(PinRow::query().filter(PinRow::BOARD_ID.eq(id)).order(PinRow::CREATED_AT.desc()).order(PinRow::ID.asc()))?,
             tags: s.all(BoardTagRow::query().filter(BoardTagRow::BOARD_ID.eq(id)))?,
             pin_tags: s.all(PinTagRow::query().filter(PinTagRow::BOARD_ID.eq(id)))?,
         });
@@ -287,8 +287,6 @@ pub fn add_pin(s: &impl Changes, r: AddPin) -> Result<PinRow> {
         return Ok(old);
     }
     let p = crate::checks::Projection::pending();
-    let existing = s.all(PinRow::query().filter(PinRow::BOARD_ID.eq(r.board)).filter(PinRow::SECTION_ID.eq(r.section)))?;
-    let place = next_place(&existing, |row| &row.place);
     let pin = PinRow {
         board_id: r.board,
         id: r.id,
@@ -297,7 +295,6 @@ pub fn add_pin(s: &impl Changes, r: AddPin) -> Result<PinRow> {
         title: r.title,
         note: r.note,
         section_id: r.section,
-        place,
         pinned_by: user,
         created_at: now(),
         archived: false,
@@ -378,7 +375,6 @@ pub fn move_pin(s: &impl Changes, r: MovePin) -> Result<PinRow> {
         board_id: r.destination_board,
         id: r.destination_pin,
         section_id: r.section,
-        place: r.place,
         pinned_by: s.user()?,
         created_at: now(),
         archived: false,
@@ -518,18 +514,6 @@ pub fn edit(s: &impl Changes, r: Edit) -> Result<()> {
                 s.insert(&pin)?;
             }
             replace_pin_tags(s, key.0, key.1, &tags)
-        }
-        EditOperation::OrderPin { board, pin, section, place } => {
-            active_board(s, board)?;
-            let old = s.get::<PinRow>(&(board, pin))?.ok_or_else(not_found)?;
-            if old.archived {
-                return Err(invalid("Restore the pin before moving it."));
-            }
-            s.edit(&(board, pin), |p: &mut PinRow| {
-                p.section_id = section;
-                p.place = place;
-            })
-            .map(drop)
         }
         EditOperation::ArchivePin { board, pin, archived } => {
             if !archived {

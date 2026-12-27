@@ -472,13 +472,6 @@ export type EditOperation = ({
     tags: string[];
   };
 } | {
-  OrderPin: {
-    board: Id<"BoardRow">;
-    pin: Id<"PinRow">;
-    place: string;
-    section?: Id<"BoardSectionRow"> | null;
-  };
-} | {
   ArchivePin: {
     archived: boolean;
     board: Id<"BoardRow">;
@@ -627,8 +620,6 @@ export type MovePin = {
   destination_pin: Id<"PinRow">;
   /** False: only copies it. */
   move: boolean;
-  /** Where it is in its list. Sorted as text: `a0`, then `a1`, and `a0V` is between them. */
-  place: string;
   section?: Id<"BoardSectionRow"> | null;
   source_board: Id<"BoardRow">;
   source_pin: Id<"PinRow">;
@@ -665,7 +656,6 @@ export type PinRow = {
   note: string;
   /** Set by the server; clients cannot pin as another user. */
   pinned_by: Id<"User">;
-  place: string;
   resolved_description: string;
   resolved_title: string;
   section_id: Id<"BoardSectionRow"> | null;
@@ -691,7 +681,6 @@ export type PinRowInput = {
   note: string;
   /** Set by the server; clients cannot pin as another user. */
   pinned_by: Id<"User">;
-  place: string;
   resolved_description: string;
   resolved_title: string;
   section_id?: Id<"BoardSectionRow"> | null;

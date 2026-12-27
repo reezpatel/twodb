@@ -76,8 +76,8 @@ fn offline_bookmark(id: Id<BookmarkRow>, owner: twodb_sdk::UserId) -> BookmarkRo
         url: "https://example.com/private".into(),
         title: "private".into(),
         note: String::new(),
-        place: "a0".into(),
         source: "manual".into(),
+        place: "a0".into(),
         created_at: at(),
         added_at: at(),
         archived: false,
@@ -547,11 +547,41 @@ async fn web_edit_enforces_sync_rules_and_private_data_isolation() {
     .unwrap();
     refused(
         asha.call(Edit {
-            operation: EditOperation::OrderPin { board: board_id, pin: pin.id, section: Some(foreign_section), place: "b0".into() },
+            operation: EditOperation::SavePin {
+                pin: PinRow { section_id: Some(foreign_section), ..pin.clone() },
+                tags: vec!["private".into()],
+            },
         })
         .await,
         "keeper.not_found",
     );
+    let own_section = Id::new();
+    asha.call(Edit {
+        operation: EditOperation::SaveSection {
+            row: BoardSectionRow { board_id, id: own_section, name: "References".into(), place: "a0".into(), archived: false },
+        },
+    })
+    .await
+    .unwrap();
+    asha.call(Edit {
+        operation: EditOperation::SavePin { pin: PinRow { section_id: Some(own_section), ..pin.clone() }, tags: vec!["private".into()] },
+    })
+    .await
+    .unwrap();
+    let moved = asha
+        .call(Data {})
+        .await
+        .unwrap()
+        .boards
+        .into_iter()
+        .find(|b| b.summary.board.id == board_id)
+        .unwrap()
+        .items
+        .into_iter()
+        .find(|p| p.id == pin.id)
+        .unwrap();
+    assert_eq!(moved.section_id, Some(own_section));
+    assert_eq!(moved.created_at, pin.created_at, "section edits do not reorder a pin");
 
     let mut forged = pin.clone();
     forged.pinned_by = user("bob");

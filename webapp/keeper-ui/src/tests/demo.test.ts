@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createDemoData } from "../demo/data.ts";
 import { createDemoState } from "../demo/fixtures.ts";
-import { byPlace } from "../domain.ts";
+import { filterPins } from "../domain.ts";
 import type { BoardId, BookmarkId, FolderId, PinId, UserId } from "../types.ts";
 
 test("demo adapter is fully testable and keeps bookmarks/pins independent", async () => {
@@ -29,23 +29,26 @@ test("demo board membership enforces owner transfer ordering and stale-owner con
   await assert.rejects(() => data.transferBoard(id, owner, "user-noah" as UserId, false), /owner changed/);
 });
 
-test("demo pin order changes only after awaited adapter mutation", async () => {
+test("demo new pins are first and editing does not move them", async () => {
   const data = createDemoData();
   const id = "board-reading" as BoardId;
-  const before = (await data.board(id))!.items.map((p) => p.id);
-  await data.orderPin(id, before[1]!, null, { before: before[0]! });
-  const after = (await data.board(id))!.items.filter((p) => !p.archived).sort(byPlace).map((p) => p.id);
-  assert.deepEqual(after, [before[1], before[0]]);
+  const filter = { text: "", section: "all", tag: "", kind: "all" as const, archived: false };
+  const newest = await data.createPin(id, "pin-newest" as PinId, { kind: "note", url: "", title: "Newest note", note: "Created now", section: null, tags: [] });
+  assert.equal(filterPins((await data.board(id))!, filter)[0]!.id, newest.id);
+  await data.savePin(id, newest.id, { title: "Edited newest note" });
+  assert.equal(filterPins((await data.board(id))!, filter)[0]!.id, newest.id);
+  assert.equal((await data.board(id))!.items.find((p) => p.id === newest.id)!.created_at, newest.created_at);
 });
 
-test("demo section moves retain the requested global order", async () => {
+test("demo section changes retain creation time", async () => {
   const data = createDemoData();
   const id = "board-product" as BoardId;
-  const before = (await data.board(id))!.items;
-  await data.orderPin(id, before[0]!.id, before[1]!.section_id, { after: before[1]!.id });
-  const after = (await data.board(id))!;
-  assert.deepEqual(after.items.filter((p) => !p.archived).sort(byPlace).map((p) => p.id), [before[1]!.id, before[0]!.id, before[2]!.id]);
-  assert.equal(after.items[0]!.section_id, before[1]!.section_id);
+  const before = (await data.board(id))!.items.find((p) => p.id === "pin-note")!;
+  const section = (await data.board(id))!.sections[0]!.id;
+  await data.savePin(id, before.id, { section_id: section });
+  const after = (await data.board(id))!.items.find((p) => p.id === before.id)!;
+  assert.equal(after.section_id, section);
+  assert.equal(after.created_at, before.created_at);
 });
 
 test("demo recovery validates original destination and restores independent rows", async () => {

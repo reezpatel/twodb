@@ -481,13 +481,6 @@ export type EditOperation = ({
     tags: string[];
   };
 } | {
-  OrderPin: {
-    board: KeeperId<"Board">;
-    pin: KeeperId<"Pin">;
-    place: string;
-    section?: KeeperId<"BoardSection"> | null;
-  };
-} | {
   ArchivePin: {
     archived: boolean;
     board: KeeperId<"Board">;
@@ -636,8 +629,6 @@ export type MovePin = {
   destination_pin: KeeperId<"Pin">;
   /** False: only copies it. */
   move: boolean;
-  /** Where it is in its list. Sorted as text: `a0`, then `a1`, and `a0V` is between them. */
-  place: string;
   section?: KeeperId<"BoardSection"> | null;
   source_board: KeeperId<"Board">;
   source_pin: KeeperId<"Pin">;
@@ -674,7 +665,6 @@ export type PinRow = {
   note: string;
   /** Set by the server; clients cannot pin as another user. */
   pinned_by: KeeperId<"User">;
-  place: string;
   resolved_description: string;
   resolved_title: string;
   section_id: KeeperId<"BoardSection"> | null;
@@ -700,7 +690,6 @@ export type PinRowInput = {
   note: string;
   /** Set by the server; clients cannot pin as another user. */
   pinned_by: KeeperId<"User">;
-  place: string;
   resolved_description: string;
   resolved_title: string;
   section_id?: KeeperId<"BoardSection"> | null;

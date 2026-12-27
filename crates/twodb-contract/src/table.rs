@@ -84,6 +84,9 @@ pub struct TableInfo {
     pub window: Option<(&'static str, u32)>,
     /// Each has several columns, in this order. Those of one column are in `columns`.
     pub indexes: &'static [&'static [&'static str]],
+    /// Retired synced columns remain in the wire/storage schema, never in the Rust row or its JSON.
+    /// This lets existing encrypted device databases open without a destructive migration.
+    pub storage: &'static [ColumnInfo],
     /// Of a row.
     #[doc(hidden)]
     pub schema: fn(&mut schemars::SchemaGenerator) -> schemars::Schema,
@@ -112,7 +115,11 @@ impl TableInfo {
             Visible::Owner => format!("{row}.{} = ?1", self.owner.unwrap_or_default()),
             Visible::Members { members, theirs, own } => {
                 let m = members();
-                format!("EXISTS(SELECT 1 FROM {} m WHERE m.{theirs} = {row}.{own} AND m.{} = ?1)", m.full_name(), m.owner.unwrap_or_default())
+                format!(
+                    "EXISTS(SELECT 1 FROM {} m WHERE m.{theirs} = {row}.{own} AND m.{} = ?1)",
+                    m.full_name(),
+                    m.owner.unwrap_or_default()
+                )
             }
             Visible::Parent { parent, own } => {
                 let (p, up) = (parent(), format!("{row}p"));
@@ -148,7 +155,10 @@ impl TableInfo {
 }
 
 /// A type that can be a column.
-#[diagnostic::on_unimplemented(message = "`{Self}` cannot be a column", note = "possible are String, bool, i64, i32, u32, f64, Vec<u8>, Id<..>, FileId, Option of these, and Json<..> for your own #[data] types")]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be a column",
+    note = "possible are String, bool, i64, i32, u32, f64, Vec<u8>, Id<..>, FileId, Option of these, and Json<..> for your own #[data] types"
+)]
 pub trait ColumnValue: Sized {
     const KIND: Kind;
     const NULLABLE: bool = false;
@@ -264,7 +274,10 @@ impl<T: Serialize + DeserializeOwned + Default> ColumnValue for Json<T> {
 }
 
 /// The id of a row: an `Id`, or several columns together.
-#[diagnostic::on_unimplemented(message = "`{Self}` cannot be the id of a row", note = "use `Id<..>`; only an id of several columns may also contain `String`")]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be the id of a row",
+    note = "use `Id<..>`; only an id of several columns may also contain `String`"
+)]
 pub trait Key: Send + 'static {
     fn values(&self) -> Vec<Value>;
 }
@@ -306,14 +319,20 @@ pub trait Row: Clone + Send + 'static {
 }
 
 /// A table with `sync`.
-#[diagnostic::on_unimplemented(message = "`{Self}` has no `sync`", note = "only synced tables belong in `contract!`; register others with r.table::<{Self}>()")]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no `sync`",
+    note = "only synced tables belong in `contract!`; register others with r.table::<{Self}>()"
+)]
 pub trait Synced: Row {}
 /// A table without `sync`.
 #[diagnostic::on_unimplemented(message = "`{Self}` is synced", note = "synced tables come from `contract!`; they are not registered")]
 pub trait ServerOnly: Row {}
 
 /// The tables named in `contract!`.
-#[diagnostic::on_unimplemented(message = "`{Self}` is not listed in `contract!`", note = "add it: contract!(\"..\", tables = [{Self}, ..])")]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not listed in `contract!`",
+    note = "add it: contract!(\"..\", tables = [{Self}, ..])"
+)]
 pub trait ListedTable {}
 #[doc(hidden)]
 pub const fn listed_table<T: ListedTable>() {}
@@ -390,7 +409,11 @@ impl<R, T: ColumnValue> Column<R, T> {
             };
             if let Some(list) = values.iter().map(one).collect::<Option<Vec<_>>>() {
                 let list = Value::Text(serde_json::Value::from(list).to_string());
-                return Filter { sql: format!("r.{} IN (SELECT value FROM json_each(?))", self.name), values: vec![list], row: PhantomData };
+                return Filter {
+                    sql: format!("r.{} IN (SELECT value FROM json_each(?))", self.name),
+                    values: vec![list],
+                    row: PhantomData,
+                };
             }
         }
         Filter { sql: format!("r.{} IN ({})", self.name, vec!["?"; values.len()].join(",")), values, row: PhantomData }

@@ -100,9 +100,10 @@ class PreviewKeeperRepository implements KeeperRepository {
         position: 0,
       ),
     ];
-    _pins = const [
+    _pins = [
       Pin(
         id: 'pin-1',
+        createdAt: DateTime.fromMillisecondsSinceEpoch(1700000060000),
         boardId: 'research',
         sectionId: 'now',
         title: 'Designing calm software',
@@ -117,6 +118,7 @@ class PreviewKeeperRepository implements KeeperRepository {
       ),
       Pin(
         id: 'pin-2',
+        createdAt: DateTime.fromMillisecondsSinceEpoch(1700000120000),
         boardId: 'research',
         sectionId: 'now',
         title: 'Offline is a feature, not an error state',
@@ -128,6 +130,7 @@ class PreviewKeeperRepository implements KeeperRepository {
       ),
       Pin(
         id: 'pin-3',
+        createdAt: DateTime.fromMillisecondsSinceEpoch(1700000180000),
         boardId: 'research',
         sectionId: 'later',
         title: 'Questions for the next research session',
@@ -137,6 +140,7 @@ class PreviewKeeperRepository implements KeeperRepository {
       ),
       Pin(
         id: 'pin-4',
+        createdAt: DateTime.fromMillisecondsSinceEpoch(1700000240000),
         boardId: 'design',
         sectionId: 'interfaces',
         title: 'Accessible target sizes',
@@ -148,6 +152,7 @@ class PreviewKeeperRepository implements KeeperRepository {
       ),
       Pin(
         id: 'pin-5',
+        createdAt: DateTime.fromMillisecondsSinceEpoch(1700000300000),
         boardId: 'design',
         sectionId: 'type',
         title: 'A practical guide to readable type',
@@ -157,6 +162,7 @@ class PreviewKeeperRepository implements KeeperRepository {
       ),
       Pin(
         id: 'pin-6',
+        createdAt: DateTime.fromMillisecondsSinceEpoch(1700000360000),
         boardId: 'weekend',
         sectionId: 'places',
         title: 'Coastal botanical garden',
@@ -588,13 +594,7 @@ class PreviewKeeperRepository implements KeeperRepository {
         metadata: draft.url.isEmpty
             ? MetadataState.unknown
             : MetadataState.pending,
-        position: _pins
-            .where(
-              (row) =>
-                  row.boardId == draft.boardId &&
-                  row.sectionId == draft.sectionId,
-            )
-            .length,
+        createdAt: DateTime.now(),
       ),
     ];
     _pending = [
@@ -635,43 +635,9 @@ class PreviewKeeperRepository implements KeeperRepository {
                 : pin.url,
             note: note ?? pin.note,
             tags: tags ?? pin.tags,
-            position: pin.position,
+            createdAt: pin.createdAt,
             delivery: DeliveryState.localPending,
             metadata: changeUrl ? MetadataState.pending : pin.metadata,
-            fetchedTitle: pin.fetchedTitle,
-            fetchedDescription: pin.fetchedDescription,
-            siteName: pin.siteName,
-            archived: pin.archived,
-            deletedAt: pin.deletedAt,
-            previousSectionId: pin.previousSectionId,
-          )
-        else
-          pin,
-    ];
-    _notify();
-  }
-
-  @override
-  Future<void> movePin(
-    String boardId,
-    String pinId,
-    String? sectionId,
-    int position,
-  ) async {
-    _pins = [
-      for (final pin in _pins)
-        if (pin.id == pinId)
-          Pin(
-            id: pin.id,
-            boardId: pin.boardId,
-            sectionId: sectionId,
-            title: pin.title,
-            url: pin.url,
-            note: pin.note,
-            tags: pin.tags,
-            position: position,
-            delivery: DeliveryState.localPending,
-            metadata: pin.metadata,
             fetchedTitle: pin.fetchedTitle,
             fetchedDescription: pin.fetchedDescription,
             siteName: pin.siteName,
@@ -744,7 +710,7 @@ class PreviewKeeperRepository implements KeeperRepository {
             url: pin.url,
             note: pin.note,
             tags: pin.tags,
-            position: pin.position,
+            createdAt: pin.createdAt,
             delivery: pin.delivery,
             metadata: pin.metadata,
             fetchedTitle: pin.fetchedTitle,
@@ -968,7 +934,7 @@ class PreviewKeeperRepository implements KeeperRepository {
             url: pin.url,
             note: pin.note,
             tags: pin.tags,
-            position: pin.position,
+            createdAt: pin.createdAt,
             delivery: pin.delivery,
             metadata: pin.metadata,
             deletedAt: DateTime.now(),

@@ -76,7 +76,7 @@ class BoardDirectory extends StatelessWidget {
           child: Text(
             showArchived
                 ? 'Archived boards can be restored by any member.'
-                : 'Private collections and shared spaces, kept in one ordered list.',
+                : 'Private collections and shared spaces, with newest pins first.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -244,7 +244,12 @@ class _BoardContentState extends State<BoardContent> {
                       .contains(_query)),
         )
         .toList();
-    result.sort((a, b) => a.position.compareTo(b.position));
+    result.sort((a, b) {
+      final time = (b.createdAt?.millisecondsSinceEpoch ?? 0).compareTo(
+        a.createdAt?.millisecondsSinceEpoch ?? 0,
+      );
+      return time != 0 ? time : a.id.compareTo(b.id);
+    });
     return result;
   }
 
@@ -272,7 +277,7 @@ class _BoardContentState extends State<BoardContent> {
       if (_query.isNotEmpty && pins.isEmpty) return;
       items.add(_BoardListItem.header(id, title, pins.length));
       for (var index = 0; index < pins.length; index++)
-        items.add(_BoardListItem.pin(pins[index], index, pins.length));
+        items.add(_BoardListItem.pin(pins[index]));
     }
 
     addSection(null, 'Unsectioned');
@@ -447,7 +452,7 @@ class _BoardContentState extends State<BoardContent> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Ordered list · drag pins or use their Move menu',
+                'Newest pins first · grouped by section',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -463,7 +468,7 @@ class _BoardContentState extends State<BoardContent> {
                       ? 'A place for useful things'
                       : 'No matching pins',
                   message: _query.isEmpty
-                      ? 'Add a link or note. Everything stays in a simple ordered list, grouped only by sections.'
+                      ? 'Add a link or note. New pins appear first in their section.'
                       : 'Try another title, URL, note, or tag.',
                   action: _query.isEmpty && !board.archived
                       ? FilledButton.icon(
@@ -483,11 +488,12 @@ class _BoardContentState extends State<BoardContent> {
                         onAcceptWithDetails: (details) {
                           final operation = details.data.boardId == board.id
                               ? (KeeperRepository repository) =>
-                                    repository.movePin(
-                                      board.id,
+                                    repository.moveOrCopyPin(
+                                      details.data.boardId,
                                       details.data.id,
+                                      board.id,
                                       item.sectionId,
-                                      0,
+                                      move: true,
                                     )
                               : (KeeperRepository repository) =>
                                     repository.moveOrCopyPin(
@@ -551,36 +557,7 @@ class _BoardContentState extends State<BoardContent> {
                     }
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: _PinRow(
-                        pin: item.pin!,
-                        index: item.index,
-                        count: item.count,
-                        onMove: (delta) {
-                          final pins = _pinsIn(
-                            controller.snapshot,
-                            board.id,
-                            item.pin!.sectionId,
-                          );
-                          final destination = (item.index + delta).clamp(
-                            0,
-                            pins.length - 1,
-                          );
-                          if (destination == item.index) return;
-                          runKeeperAction(
-                            context,
-                            controller,
-                            (c) => c.action(
-                              (r) => r.movePin(
-                                board.id,
-                                item.pin!.id,
-                                item.pin!.sectionId,
-                                destination,
-                              ),
-                            ),
-                            success: 'Pin reordered.',
-                          );
-                        },
-                      ),
+                      child: _PinRow(pin: item.pin!),
                     );
                   },
                 ),
@@ -595,30 +572,17 @@ class _BoardContentState extends State<BoardContent> {
 }
 
 class _BoardListItem {
-  _BoardListItem.header(this.sectionId, this.title, this.count)
-    : pin = null,
-      index = 0;
-  _BoardListItem.pin(this.pin, this.index, this.count)
-    : sectionId = null,
-      title = '';
+  _BoardListItem.header(this.sectionId, this.title, this.count) : pin = null;
+  _BoardListItem.pin(this.pin) : sectionId = null, title = '', count = 0;
   final String? sectionId;
   final String title;
   final int count;
   final Pin? pin;
-  final int index;
 }
 
 class _PinRow extends StatelessWidget {
-  const _PinRow({
-    required this.pin,
-    required this.index,
-    required this.count,
-    required this.onMove,
-  });
+  const _PinRow({required this.pin});
   final Pin pin;
-  final int index;
-  final int count;
-  final ValueChanged<int> onMove;
   @override
   Widget build(BuildContext context) {
     final controller = context.read<KeeperController>();
@@ -687,8 +651,6 @@ class _PinRow extends StatelessWidget {
               PopupMenuButton<String>(
                 tooltip: 'Actions for ${pin.title}',
                 onSelected: (value) {
-                  if (value == 'up') onMove(-1);
-                  if (value == 'down') onMove(1);
                   if (value == 'details')
                     Navigator.push(
                       context,
@@ -740,22 +702,6 @@ class _PinRow extends StatelessWidget {
                   ),
                   const PopupMenuItem(value: 'edit', child: Text('Edit pin')),
                   const PopupMenuDivider(),
-                  PopupMenuItem(
-                    value: 'up',
-                    enabled: index > 0,
-                    child: const ListTile(
-                      leading: Icon(Icons.arrow_upward),
-                      title: Text('Move up'),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'down',
-                    enabled: index < count - 1,
-                    child: const ListTile(
-                      leading: Icon(Icons.arrow_downward),
-                      title: Text('Move down'),
-                    ),
-                  ),
                   const PopupMenuItem(
                     value: 'section',
                     child: Text('Move to section…'),
@@ -781,40 +727,6 @@ class _PinRow extends StatelessWidget {
         ),
       ),
     );
-    return DragTarget<Pin>(
-      onAcceptWithDetails: (details) {
-        if (details.data.id != pin.id)
-          runKeeperAction(
-            context,
-            controller,
-            (c) => c.action(
-              (r) =>
-                  r.movePin(pin.boardId, details.data.id, pin.sectionId, index),
-            ),
-            success: 'Pin reordered.',
-          );
-      },
-      builder: (context, candidate, _) => LongPressDraggable<Pin>(
-        data: pin,
-        feedback: Material(
-          elevation: 8,
-          borderRadius: BorderRadius.circular(16),
-          child: SizedBox(
-            width: 340,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(pin.title),
-            ),
-          ),
-        ),
-        childWhenDragging: Opacity(opacity: .35, child: card),
-        child: Semantics(
-          container: true,
-          label:
-              '${pin.title}. Pin ${index + 1} of $count. Open actions to reorder without dragging.',
-          child: card,
-        ),
-      ),
-    );
+    return card;
   }
 }

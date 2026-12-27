@@ -213,6 +213,10 @@ pub fn never() -> Waits {
     Waits { after_edit: long, in_front: long, behind: None, after_failure: long }
 }
 impl Phone {
+    /// Test-only: opens the encrypted database to inject an old column value.
+    pub fn database_key(&self, home: Id<twodb_client::Home>) -> String {
+        self.secrets.get(&format!("twodb.{home}.database")).unwrap().unwrap()
+    }
     pub fn new() -> Phone {
         Phone { folder: tempfile::tempdir().unwrap(), secrets: Arc::new(MemorySecrets::default()) }
     }

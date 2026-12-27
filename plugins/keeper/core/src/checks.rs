@@ -248,7 +248,6 @@ fn pin(s: &impl Rows, c: Change<PinRow>) -> Result<()> {
     one_of(&new.kind, &["link", "note"], "The pin kind")?;
     bounded(&new.title, 2048, "The pin title")?;
     bounded(&new.note, MAX_TEXT, "The pin note")?;
-    fixed_place(&new.place)?;
     if new.kind == "link" {
         url::normalize(&new.url)?;
     } else if !new.url.is_empty() {

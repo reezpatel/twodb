@@ -85,6 +85,10 @@ export function fullTime(at: number | null | undefined): string {
   return at ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(at) : "Not yet";
 }
 
+export function byCreatedAt<T extends { created_at: number; id: string }>(a: T, b: T): number {
+  return b.created_at - a.created_at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
 export function byPlace<T extends { place: string; id: string }>(a: T, b: T): number {
   // Fractional indexes are ordered as UTF-8 bytes by Rust and SQLite. Locale
   // collation can reverse their relative case order (for example Zz vs a0).
@@ -206,7 +210,7 @@ export function filterPins(board: BoardDetails, filter: PinFilter): PinRow[] {
     if (filter.tag && !pinTags(pin, board).some((tag) => tag.id === filter.tag)) return false;
     const haystack = [pin.title, pin.resolved_title, pin.url, pin.note, ...pinTags(pin, board).map((tag) => tag.name)].join("\n").toLocaleLowerCase();
     return words.every((word) => haystack.includes(word));
-  }).sort(byPlace);
+  }).sort(byCreatedAt);
 }
 
 export function reorderIds<T extends { id: string }>(rows: T[], id: string, direction: -1 | 1): T[] {
@@ -216,29 +220,6 @@ export function reorderIds<T extends { id: string }>(rows: T[], id: string, dire
   const next = [...rows];
   [next[index], next[destination]] = [next[destination]!, next[index]!];
   return next;
-}
-
-export function placeAround<T extends { id: string; place: string }>(rows: T[], id: string, direction: -1 | 1): { before?: T["id"]; after?: T["id"] } {
-  const index = rows.findIndex((row) => row.id === id);
-  if (index < 0) return {};
-  const target = index + direction;
-  const intent = target < 0 ? { before: rows[0]?.id } : target >= rows.length ? { after: rows.at(-1)?.id } : direction < 0 ? { before: rows[target]!.id } : { after: rows[target]!.id };
-  // A visible adjacent row can already have the place the ordinary before/after
-  // algorithm would choose (for example, equal places across sections). Probe
-  // its farther neighbour so a boundary is never a silent no-op.
-  if (intent.before) {
-    const at = rows.findIndex((row) => row.id === intent.before);
-    const next = placeBetween(rows[at - 1]?.place, rows[at]?.place);
-    if (next !== rows[index]?.place) return intent;
-    if (at > 0) return { before: rows[at - 1]!.id };
-  }
-  if (intent.after) {
-    const at = rows.findIndex((row) => row.id === intent.after);
-    const next = placeBetween(rows[at]?.place, rows[at + 1]?.place);
-    if (next !== rows[index]?.place) return intent;
-    if (at + 1 < rows.length) return { after: rows[at + 1]!.id };
-  }
-  return intent;
 }
 
 export function activeSections(board: BoardDetails): BoardSectionRow[] { return board.sections.filter((section) => !section.archived).sort(byPlace); }

@@ -111,8 +111,6 @@ pub struct MovePin {
     /// A new id for the copy, which the caller chooses.
     pub destination_pin: Id<PinRow>,
     pub section: Option<Id<BoardSectionRow>>,
-    /// Where it is in its list. Sorted as text: `a0`, then `a1`, and `a0V` is between them.
-    pub place: String,
     /// False: only copies it.
     pub r#move: bool,
 }
@@ -610,7 +608,6 @@ impl Returns for Edit {
 pub enum EditOperation {
     SaveSection { row: BoardSectionRow },
     SavePin { pin: PinRow, tags: Vec<String> },
-    OrderPin { board: Id<BoardRow>, pin: Id<PinRow>, section: Option<Id<BoardSectionRow>>, place: String },
     ArchivePin { board: Id<BoardRow>, pin: Id<PinRow>, archived: bool },
     SaveFolder { row: BookmarkFolderRow },
     ArchiveFolder { id: Id<BookmarkFolderRow>, archived: bool, restore_parent: Option<Id<BookmarkFolderRow>> },

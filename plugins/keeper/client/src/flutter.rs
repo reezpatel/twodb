@@ -82,7 +82,7 @@ pub fn snapshot(k: &Keeper, _options: &LocalOptions) -> Result<Json> {
         .collect();
     let pins: Vec<_> = data.boards.iter().flat_map(|b| b.items.iter().map(|pin| {
         let tags = b.pin_tags.iter().filter(|link| link.pin_id == pin.id).filter_map(|link| b.tags.iter().find(|tag| tag.id == link.tag_id)).map(|tag| tag.name.clone()).collect::<Vec<_>>();
-        json!({ "id": pin.id, "boardId": pin.board_id, "sectionId": pin.section_id, "title": if pin.title.is_empty() { pin.resolved_title.clone() } else { pin.title.clone() }, "url": (pin.kind == "link").then_some(pin.url.clone()), "note": pin.note, "tags": tags, "position": pin.place, "delivery": delivery, "metadata": metadata(&pin.fetch_state), "hasFavicon": pin.has_favicon, "hasImage": pin.has_image, "fetchedTitle": pin.resolved_title, "fetchedDescription": pin.resolved_description, "siteName": pin.site_name, "archived": pin.archived, "deletedAt": pin.archived.then_some(pin.created_at), "previousSectionId": pin.section_id })
+        json!({ "id": pin.id, "boardId": pin.board_id, "sectionId": pin.section_id, "title": if pin.title.is_empty() { pin.resolved_title.clone() } else { pin.title.clone() }, "url": (pin.kind == "link").then_some(pin.url.clone()), "note": pin.note, "tags": tags, "createdAt": pin.created_at, "delivery": delivery, "metadata": metadata(&pin.fetch_state), "hasFavicon": pin.has_favicon, "hasImage": pin.has_image, "fetchedTitle": pin.resolved_title, "fetchedDescription": pin.resolved_description, "siteName": pin.site_name, "archived": pin.archived, "deletedAt": pin.archived.then_some(pin.created_at), "previousSectionId": pin.section_id })
     })).collect();
     let folders: Vec<_> = data.folders.iter().map(|f| json!({ "id": f.id, "name": f.name, "parentId": f.parent_id, "position": f.place, "archived": f.archived, "deletedAt": f.archived.then_some(f.created_at), "previousParentId": f.previous_parent_id })).collect();
     let bookmarks: Vec<_> = data.bookmarks.iter().map(|b| {
@@ -95,8 +95,12 @@ pub fn snapshot(k: &Keeper, _options: &LocalOptions) -> Result<Json> {
         json!({ "id": p.id, "name": p.name, "paired": p.revoked_at.is_none(), "roots": roots, "trackedNodes": data.nodes.iter().filter(|node| node.profile_id == p.id && node.present).count(), "lastSync": p.last_seen_at, "pending": issues.len(), "issues": issues, "lastError": Json::Null })
     }).collect();
     let mut pending = if state.unsent {
-        vec![json!({ "id": "workspace-outbox", "title": "Local changes waiting to sync", "kind": "edit", "createdAt": state.last_sync.unwrap_or_else(now), "attempts": 0, "error": state.problem.as_ref().map(|e| &e.message), "workspaceBound": true })]
-    } else { vec![] };
+        vec![
+            json!({ "id": "workspace-outbox", "title": "Local changes waiting to sync", "kind": "edit", "createdAt": state.last_sync.unwrap_or_else(now), "attempts": 0, "error": state.problem.as_ref().map(|e| &e.message), "workspaceBound": true }),
+        ]
+    } else {
+        vec![]
+    };
     for refused in w.refused()? {
         pending.push(json!({ "id": format!("refused-{}", refused.id), "title": format!("An edit to {} was refused", refused.at.table.trim_start_matches("keeper__").replace('_', " ")), "kind": "edit", "createdAt": refused.time, "attempts": 1, "error": refused.message, "workspaceBound": true }));
     }
@@ -141,8 +145,12 @@ pub fn search(k: &Keeper, args: &Json) -> Result<Json> {
         let mut candidate = candidate;
         let mut seen = std::collections::BTreeSet::new();
         while let Some(current) = candidate {
-            if current == root { return Ok(true) }
-            if !seen.insert(current) { return Ok(false) }
+            if current == root {
+                return Ok(true);
+            }
+            if !seen.insert(current) {
+                return Ok(false);
+            }
             candidate = data.folders.iter().find(|row| row.id == current).and_then(|row| row.parent_id);
         }
         Ok(false)
@@ -151,13 +159,23 @@ pub fn search(k: &Keeper, args: &Json) -> Result<Json> {
     for row in result.results {
         match row {
             SearchResult::Bookmark(b) => {
-                let tags = data.links.iter().filter(|link| link.bookmark_id == b.id).filter_map(|link| data.tags.iter().find(|tag| tag.id == link.tag_id)).map(|tag| tag.name.clone()).collect::<Vec<_>>();
+                let tags = data
+                    .links
+                    .iter()
+                    .filter(|link| link.bookmark_id == b.id)
+                    .filter_map(|link| data.tags.iter().find(|tag| tag.id == link.tag_id))
+                    .map(|tag| tag.name.clone())
+                    .collect::<Vec<_>>();
                 if in_folder(b.folder_id)? && tag.as_ref().is_none_or(|wanted| tags.iter().any(|tag| tag.to_lowercase() == *wanted)) {
                     out.push(json!({ "id": b.id, "title": if b.title.is_empty() { b.resolved_title } else { b.title }, "subtitle": b.url, "kind": "bookmarks", "containerId": b.folder_id, "url": b.url, "tags": tags }));
                 }
             }
             SearchResult::Pin(info) => {
-                let tags = info.tags.into_iter().filter_map(|id| data.boards.iter().flat_map(|b| &b.tags).find(|tag| tag.id == id).map(|tag| tag.name.clone())).collect::<Vec<_>>();
+                let tags = info
+                    .tags
+                    .into_iter()
+                    .filter_map(|id| data.boards.iter().flat_map(|b| &b.tags).find(|tag| tag.id == id).map(|tag| tag.name.clone()))
+                    .collect::<Vec<_>>();
                 if tag.as_ref().is_none_or(|wanted| tags.iter().any(|tag| tag.to_lowercase() == *wanted)) {
                     out.push(json!({ "id": info.pin.id, "title": if info.pin.title.is_empty() { info.pin.resolved_title } else { info.pin.title }, "subtitle": info.board_name, "kind": "boards", "containerId": info.pin.board_id, "url": (info.pin.kind == "link").then_some(info.pin.url), "tags": tags }));
                 }
@@ -169,7 +187,13 @@ pub fn search(k: &Keeper, args: &Json) -> Result<Json> {
 
 pub fn create_board(k: &Keeper, args: &Json) -> Result<Json> {
     let id = Id::new();
-    runtime().block_on(k.create_board(CreateBoard { id, description: args["description"].as_str().unwrap_or_default().into(), name: text(args, "name")?, kind: "private".into(), members: vec![] }))?;
+    runtime().block_on(k.create_board(CreateBoard {
+        id,
+        description: args["description"].as_str().unwrap_or_default().into(),
+        name: text(args, "name")?,
+        kind: "private".into(),
+        members: vec![],
+    }))?;
     Ok(json!(id))
 }
 pub fn save_board(k: &Keeper, args: &Json) -> Result<Json> {
@@ -252,10 +276,6 @@ pub fn create_pin(k: &Keeper, args: &Json) -> Result<Json> {
     let title = args["title"].as_str().unwrap_or_default().into();
     let section = optional_id(args, "sectionId")?;
     if args["destination"].as_str() == Some("pin") && url.is_empty() {
-        let data = data(k)?;
-        let current = data.boards.iter().find(|board_data| board_data.summary.board.id == board).ok_or_else(keeper_core::not_found)?;
-        let existing: Vec<_> = current.items.iter().filter(|pin| !pin.archived && pin.section_id == section).cloned().collect();
-        let place = mutations::next_place(&existing, |pin| &pin.place);
         let pin = PinRow {
             board_id: board,
             id,
@@ -264,7 +284,6 @@ pub fn create_pin(k: &Keeper, args: &Json) -> Result<Json> {
             title,
             note: args["note"].as_str().unwrap_or_default().into(),
             section_id: section,
-            place,
             pinned_by: k.workspace().home().user,
             created_at: now(),
             archived: false,
@@ -335,14 +354,15 @@ pub fn move_pin(k: &Keeper, args: &Json) -> Result<Json> {
     let section = optional_id(args, "sectionId")?;
     let data = data(k)?;
     let current = data.boards.iter().find(|b| b.summary.board.id == board).ok_or_else(keeper_core::not_found)?;
-    let position = args["place"]["position"].as_i64().unwrap_or(i64::MAX);
-    let mut others: Vec<_> = current.items.iter().filter(|p| p.id != pin && p.section_id == section && !p.archived).collect();
-    others.sort_by(|a, b| a.place.cmp(&b.place).then_with(|| a.id.cmp(&b.id)));
-    let at = if position == i64::MAX { others.len() } else { (position.max(0) as usize).min(others.len()) };
-    let place =
-        twodb_order::between(others.get(at.wrapping_sub(1)).filter(|_| at > 0).map(|p| &*p.place), others.get(at).map(|p| &*p.place))
-            .ok_or_else(|| keeper_core::invalid("The list needs to be compacted before reordering."))?;
-    edit(k, EditOperation::OrderPin { board, pin, section, place })?;
+    let mut row = current.items.iter().find(|p| p.id == pin).cloned().ok_or_else(keeper_core::not_found)?;
+    row.section_id = section;
+    let tags = current
+        .pin_tags
+        .iter()
+        .filter(|link| link.pin_id == pin)
+        .filter_map(|link| current.tags.iter().find(|tag| tag.id == link.tag_id).map(|tag| tag.name.clone()))
+        .collect();
+    edit(k, EditOperation::SavePin { pin: row, tags })?;
     Ok(Json::Null)
 }
 pub fn move_or_copy_pin(k: &Keeper, args: &Json) -> Result<Json> {
@@ -355,9 +375,6 @@ pub fn move_or_copy_pin(k: &Keeper, args: &Json) -> Result<Json> {
     let destination_board = id(args, "destinationBoard")?;
     let destination_pin = Id::new();
     let section = optional_id(args, "sectionId")?;
-    let data = data(k)?;
-    let current = data.boards.iter().find(|b| b.summary.board.id == destination_board).ok_or_else(keeper_core::not_found)?;
-    let place = mutations::next_place(&current.items.iter().filter(|p| p.section_id == section).cloned().collect::<Vec<_>>(), |p| &p.place);
     Ok(json!(
         runtime()
             .block_on(k.move_pin(MovePin {
@@ -366,7 +383,6 @@ pub fn move_or_copy_pin(k: &Keeper, args: &Json) -> Result<Json> {
                 destination_board,
                 destination_pin,
                 section,
-                place,
                 r#move: args["move"].as_bool().unwrap_or(false)
             }))?
             .id

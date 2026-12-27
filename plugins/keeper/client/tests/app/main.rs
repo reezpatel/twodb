@@ -2,7 +2,7 @@ mod common;
 use common::*;
 use keeper_api::*;
 use serde_json::json;
-use twodb_contract::{Id, Row};
+use twodb_contract::{ContractInfo, Id, Row, UserId};
 
 #[tokio::test]
 async fn native_local_writes_search_and_real_sync() {
@@ -10,7 +10,13 @@ async fn native_local_writes_search_and_real_sync() {
     let device = Device::new(&running, &running.asha).await;
     let board_id = Id::new();
     let created = device
-        .create_board(CreateBoard { id: board_id, description: String::new(), name: "Offline board".into(), kind: "private".into(), members: vec![] })
+        .create_board(CreateBoard {
+            id: board_id,
+            description: String::new(),
+            name: "Offline board".into(),
+            kind: "private".into(),
+            members: vec![],
+        })
         .await
         .unwrap();
     assert_eq!(created.members.len(), 1);
@@ -72,18 +78,32 @@ async fn encrypted_share_drafts_survive_restart_and_confirm_without_cross_worksp
     let running = start().await;
     let phone = Phone::new();
     let first = Device::on(&phone, &running, &running.asha).await;
-    let id = keeper_client::save_intake(first.workspace(), &json!({
-        "stableId": "share-1", "url": "https://example.com/private?token=redacted",
-        "title": "Private shared title", "note": "Keep the whole draft", "destination": "bookmark"
-    })).unwrap();
+    let id = keeper_client::save_intake(
+        first.workspace(),
+        &json!({
+            "stableId": "share-1", "url": "https://example.com/private?token=redacted",
+            "title": "Private shared title", "note": "Keep the whole draft", "destination": "bookmark"
+        }),
+    )
+    .unwrap();
     assert_eq!(id, "share-1");
-    keeper_client::save_intake(first.workspace(), &json!({
-        "stableId": "share-1", "url": "https://example.com/private?token=redacted",
-        "title": "Private shared title", "note": "Keep the whole draft", "destination": "bookmark"
-    })).unwrap();
-    refused(keeper_client::save_intake(first.workspace(), &json!({
-        "stableId": "share-1", "url": "https://example.com/changed", "destination": "bookmark"
-    })), "keeper.id_conflict");
+    keeper_client::save_intake(
+        first.workspace(),
+        &json!({
+            "stableId": "share-1", "url": "https://example.com/private?token=redacted",
+            "title": "Private shared title", "note": "Keep the whole draft", "destination": "bookmark"
+        }),
+    )
+    .unwrap();
+    refused(
+        keeper_client::save_intake(
+            first.workspace(),
+            &json!({
+                "stableId": "share-1", "url": "https://example.com/changed", "destination": "bookmark"
+            }),
+        ),
+        "keeper.id_conflict",
+    );
     assert_eq!(keeper_client::intake_drafts(first.workspace()).unwrap().len(), 1);
     let home = first.workspace().home().clone();
     let folder = phone.folder.path().join(home.id.to_string()).join("files");
@@ -103,5 +123,216 @@ async fn encrypted_share_drafts_survive_restart_and_confirm_without_cross_worksp
     keeper_client::confirm_intake(reopened.workspace(), Some("share-1")).unwrap();
     assert!(keeper_client::intake_drafts(reopened.workspace()).unwrap().is_empty());
     refused(keeper_client::confirm_intake(reopened.workspace(), Some("share-1")), "keeper.intake_missing");
+    drop(reopened);
+}
+
+#[derive(Clone)]
+struct LegacyPin {
+    pin: PinRow,
+    place: &'static str,
+}
+const fn legacy_column<T: twodb_contract::ColumnValue>(name: &'static str, id: bool) -> twodb_contract::ColumnInfo {
+    twodb_contract::ColumnInfo {
+        name,
+        kind: T::KIND,
+        nullable: T::NULLABLE,
+        id,
+        merge: twodb_contract::Merge::Last,
+        index: false,
+        file: false,
+    }
+}
+fn legacy_pin_info() -> twodb_contract::TableInfo {
+    use twodb_contract::Id;
+    static COLUMNS: &[twodb_contract::ColumnInfo] = &[
+        legacy_column::<Id<BoardRow>>("board_id", true),
+        legacy_column::<Id<PinRow>>("id", true),
+        legacy_column::<String>("kind", false),
+        legacy_column::<String>("url", false),
+        legacy_column::<String>("title", false),
+        legacy_column::<String>("note", false),
+        legacy_column::<Option<Id<BoardSectionRow>>>("section_id", false),
+        legacy_column::<String>("place", false),
+        legacy_column::<UserId>("pinned_by", false),
+        legacy_column::<i64>("created_at", false),
+        legacy_column::<bool>("archived", false),
+        legacy_column::<String>("resolved_title", false),
+        legacy_column::<String>("resolved_description", false),
+        legacy_column::<String>("site_name", false),
+        legacy_column::<String>("fetch_state", false),
+        legacy_column::<Option<i64>>("fetched_at", false),
+        legacy_column::<bool>("has_favicon", false),
+        legacy_column::<bool>("has_image", false),
+        legacy_column::<String>("health_state", false),
+        legacy_column::<Option<i64>>("health_at", false),
+        legacy_column::<String>("final_url", false),
+    ];
+    let mut info = PinRow::info();
+    info.columns = COLUMNS;
+    info.storage = &[];
+    info
+}
+impl Row for LegacyPin {
+    type Contract = Contract;
+    type Key = <PinRow as Row>::Key;
+    fn info() -> twodb_contract::TableInfo {
+        legacy_pin_info()
+    }
+    fn key(&self) -> Self::Key {
+        self.pin.key()
+    }
+    fn values(&self) -> Vec<twodb_contract::Value> {
+        let json = serde_json::to_value(&self.pin).unwrap();
+        legacy_pin_info()
+            .columns
+            .iter()
+            .map(|column| {
+                let value = json.get(column.name).unwrap_or(&serde_json::Value::String(self.place.into())).clone();
+                match (column.kind, value) {
+                    (_, serde_json::Value::Null) => twodb_contract::Value::Null,
+                    (twodb_contract::Kind::Integer, serde_json::Value::Bool(v)) => twodb_contract::Value::Integer(i64::from(v)),
+                    (twodb_contract::Kind::Integer, serde_json::Value::Number(v)) => twodb_contract::Value::Integer(v.as_i64().unwrap()),
+                    (_, serde_json::Value::String(v)) => twodb_contract::Value::Text(v),
+                    other => panic!("unexpected test value: {other:?}"),
+                }
+            })
+            .collect()
+    }
+    fn from_values(_: Vec<twodb_contract::Value>) -> twodb_contract::Result<Self> {
+        unreachable!("only the old app's writes are needed")
+    }
+}
+
+#[tokio::test]
+async fn old_pin_place_syncs_without_becoming_public_or_controlling_order() {
+    let t = twodb_sdk_test::TestKernel::start(|k| k.plugin::<keeper::Keeper>()).await;
+    let caller = t.as_user("asha");
+    let board = Id::new();
+    caller
+        .call(CreateBoard { id: board, description: String::new(), name: "Chronological".into(), kind: "private".into(), members: vec![] })
+        .await
+        .unwrap();
+    let mut tables = Contract::TABLES.to_vec();
+    tables[Contract::TABLES.iter().position(|table| table().name == "pin").unwrap()] = legacy_pin_info;
+    let mut old = t.device_with("asha", Contract::VERSION, &tables).await;
+    old.sync().await;
+    let make = |url: &str, title: &str, at| PinRow {
+        board_id: board,
+        id: Id::new(),
+        kind: "link".into(),
+        url: url.into(),
+        title: title.into(),
+        note: String::new(),
+        section_id: None,
+        pinned_by: twodb_sdk_test::user("asha"),
+        created_at: at,
+        archived: false,
+        resolved_title: String::new(),
+        resolved_description: String::new(),
+        site_name: String::new(),
+        fetch_state: "pending".into(),
+        fetched_at: None,
+        has_favicon: false,
+        has_image: false,
+        health_state: "unchecked".into(),
+        health_at: None,
+        final_url: String::new(),
+    };
+    let older = make("https://example.com/older", "Older", 1_000);
+    let newer = make("https://example.com/newer", "Newer", 2_000);
+    old.insert(&LegacyPin { pin: older.clone(), place: "zzzz" }, &[]);
+    old.insert(&LegacyPin { pin: newer.clone(), place: "a0" }, &[]);
+    let report = old.sync().await;
+    assert!(report.refused.is_empty(), "old app must still sync: {report:?}");
+    let data = caller.call(Data {}).await.unwrap();
+    let rows = &data.boards.iter().find(|b| b.summary.board.id == board).unwrap().items;
+    assert_eq!(rows.iter().map(|p| p.id).collect::<Vec<_>>(), vec![newer.id, older.id]);
+    assert_eq!(serde_json::to_value(&older).unwrap().get("place"), None);
+    assert_eq!(PinRow::info().storage.iter().map(|c| c.name).collect::<Vec<_>>(), vec!["place"]);
+    assert!(PinRow::info().columns.iter().all(|c| c.name != "place"));
+    let mut current = t.device::<Contract>("asha").await;
+    current.sync().await;
+    assert_eq!(current.all::<PinRow>().len(), 2);
+    assert!(matches!(current.get("SELECT place FROM keeper__pin ORDER BY created_at DESC LIMIT 1").as_str(), "a0"));
+    let found =
+        caller.call(Search { text: String::new(), scope: "pins".into(), board: Some(board), after: None, count: 100 }).await.unwrap();
+    assert_eq!(
+        found
+            .results
+            .into_iter()
+            .map(|r| match r {
+                SearchResult::Pin(p) => p.pin.id,
+                _ => unreachable!(),
+            })
+            .collect::<Vec<_>>(),
+        vec![newer.id, older.id]
+    );
+}
+
+#[tokio::test]
+async fn encrypted_pin_database_reopens_with_its_retired_place_column() {
+    let running = start().await;
+    let phone = Phone::new();
+    let device = Device::on(&phone, &running, &running.asha).await;
+    let board = Id::new();
+    device
+        .create_board(CreateBoard { id: board, description: String::new(), name: "Reopen".into(), kind: "private".into(), members: vec![] })
+        .await
+        .unwrap();
+    let pin = device
+        .add_pin(AddPin {
+            board,
+            id: Id::new(),
+            url: "https://example.com/older".into(),
+            title: "Older".into(),
+            note: String::new(),
+            section: None,
+            tags: vec![],
+        })
+        .await
+        .unwrap();
+    device.sync().await;
+    let home = device.workspace().home().clone();
+    drop(device);
+    let key = phone.database_key(home.id);
+    let database = rusqlite::Connection::open(phone.folder.path().join(home.id.to_string()).join("data.db")).unwrap();
+    database.execute_batch(&format!("PRAGMA key = \"x'{key}'\"")).unwrap();
+    // Test-only raw SQL connection: the ordinary device supplies all these functions.
+    for name in ["_sync_on", "_sync_now", "_sync_sender", "_sync_author", "_sync_batch", "_sync_base"] {
+        database
+            .create_scalar_function(
+                name,
+                0,
+                rusqlite::functions::FunctionFlags::SQLITE_UTF8 | rusqlite::functions::FunctionFlags::SQLITE_INNOCUOUS,
+                |_| Ok(1_i64),
+            )
+            .unwrap();
+    }
+    database
+        .create_scalar_function(
+            "_sync_since",
+            1,
+            rusqlite::functions::FunctionFlags::SQLITE_UTF8 | rusqlite::functions::FunctionFlags::SQLITE_INNOCUOUS,
+            |_| Ok(0_i64),
+        )
+        .unwrap();
+    database
+        .execute("UPDATE keeper__pin SET place = 'zzzz' WHERE board_id = ?1 AND id = ?2", [board.to_string(), pin.id.to_string()])
+        .unwrap();
+    let stored: String = database.query_row("SELECT name FROM _sync_schema WHERE name = 'place'", [], |r| r.get(0)).unwrap();
+    assert_eq!(stored, "place");
+    drop(database);
+    let reopened = phone.reopen().await;
+    let data = reopened.data().await.unwrap();
+    let saved = data.boards.iter().find(|b| b.summary.board.id == board).unwrap().items.iter().find(|p| p.id == pin.id).unwrap().clone();
+    assert_eq!(saved.created_at, pin.created_at);
+    assert_eq!(serde_json::to_value(&saved).unwrap().get("place"), None);
+    reopened
+        .edit(Edit {
+            operation: EditOperation::SavePin { pin: PinRow { title: "Edited without reordering".into(), ..saved }, tags: vec![] },
+        })
+        .await
+        .unwrap();
+    reopened.sync().await;
     drop(reopened);
 }

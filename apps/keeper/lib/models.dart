@@ -181,7 +181,7 @@ class Pin {
     this.url,
     this.note = '',
     this.tags = const [],
-    this.position = 0,
+    this.createdAt,
     this.delivery = DeliveryState.synced,
     this.metadata = MetadataState.unknown,
     this.fetchedTitle,
@@ -200,7 +200,7 @@ class Pin {
   final String? url;
   final String note;
   final List<String> tags;
-  final int position;
+  final DateTime? createdAt;
   final DeliveryState delivery;
   final MetadataState metadata;
   final String? fetchedTitle;
@@ -221,7 +221,7 @@ class Pin {
     url: json['url'] as String?,
     note: stringValue(json['note']),
     tags: stringsValue(json['tags']),
-    position: intValue(json['position']),
+    createdAt: dateValue(json['createdAt']),
     delivery:
         DeliveryState.values.asNameMap()[stringValue(json['delivery'])] ??
         DeliveryState.synced,

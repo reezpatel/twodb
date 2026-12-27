@@ -46,12 +46,6 @@ abstract interface class KeeperRepository {
     String? note,
     List<String>? tags,
   });
-  Future<void> movePin(
-    String boardId,
-    String pinId,
-    String? sectionId,
-    int position,
-  );
   Future<void> moveOrCopyPin(
     String boardId,
     String pinId,

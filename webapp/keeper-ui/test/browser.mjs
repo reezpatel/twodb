@@ -131,19 +131,16 @@ try {
   await checkAxe('Quick add interaction result');
 
   await open("/boards/board-product", 1440, 1000);
-  await waitFor(`document.querySelector('[data-slot="keeper-link-row"] button')`, 'ordered pin rows');
-  const before = await evaluate(`[...document.querySelectorAll('[data-slot="keeper-link-row"]')].map(row => row.querySelector('button, a')?.textContent || row.textContent || '')`);
-  const moved = await evaluate(`(() => {
-    const button = [...document.querySelectorAll('button[aria-label]')].find(b => b.getAttribute('aria-label') === 'Move ARIA Authoring Practices later' && !b.disabled);
-    if (!button) return { available: [...document.querySelectorAll('button[aria-label]')].map(b => b.getAttribute('aria-label')) };
-    button.click(); return { moved: true };
-  })()`);
-  assert.equal(moved?.moved, true, `An accessible reorder action is available: ${JSON.stringify(moved)}`);
-  const expected = ["Design systems, from foundations to governance", "Interview prompts", "ARIA Authoring Practices"];
-  await waitFor(`JSON.stringify([...document.querySelectorAll('[data-slot="keeper-link-row"]')].map(row => row.querySelector('button, a')?.textContent || row.textContent || '')) === ${JSON.stringify(JSON.stringify(expected))}`, 'reordered pin titles');
-  const after = await evaluate(`[...document.querySelectorAll('[data-slot="keeper-link-row"]')].map(row => row.querySelector('button, a')?.textContent || row.textContent || '')`);
-  assert.deepEqual(after, expected, 'Keyboard-accessible reorder changes the ordered list');
-  console.log("Quick add keyboard flow and accessible board reorder passed.");
+  await waitFor(`document.querySelector('[data-slot="keeper-link-row"] button')`, 'automatic pin rows');
+  const titles = () => `[...document.querySelectorAll('[data-slot="keeper-link-row"]')].map(row => row.querySelector('button, a')?.textContent || row.textContent || '')`;
+  const before = await evaluate(titles());
+  assert.deepEqual(before, ["Interview prompts", "Design systems, from foundations to governance", "ARIA Authoring Practices"], 'Pins are newest first');
+  const manual = await evaluate(`({
+    arrows: [...document.querySelectorAll('button[aria-label]')].filter(b => /^Move .* (earlier|later)$/.test(b.getAttribute('aria-label'))).length,
+    draggable: [...document.querySelectorAll('[data-slot="keeper-link-row"]')].filter(row => row.draggable || row.querySelector('[draggable="true"]')).length
+  })`);
+  assert.deepEqual(manual, { arrows: 0, draggable: 0 }, 'No pin reorder controls remain');
+  console.log("Quick add keyboard flow and automatic newest-first pin order passed.");
   console.log(`Chromium + axe passed ${routes.length} routes at 1440px and 390px; no horizontal overflow or runtime exceptions.`);
 } finally {
   socket?.close();

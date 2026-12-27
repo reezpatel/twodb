@@ -19,7 +19,7 @@ export function BoardsPage() {
   const boards = (start.data?.boards ?? []).filter((item) => item.board.archived === archived);
   return (
     <Page width="wide" padding="lg" className="mx-auto">
-      <PageHeader title={archived ? "Archived boards" : "Boards with a point of view"} description="One ordered list per board. Private means only the owner; shared means explicit full-access members." actions={<Button onClick={() => setCreating(true)}><FolderPlus /> New board</Button>} />
+      <PageHeader title={archived ? "Archived boards" : "Boards with a point of view"} description="Boards with sections, newest pins first. Private means only the owner; shared means explicit full-access members." actions={<Button onClick={() => setCreating(true)}><FolderPlus /> New board</Button>} />
       <Stack gap="md">
         <Stack direction="row" align="center" justify="between" gap="sm" wrap>
           <div role="group" aria-label="Board archive filter" className="flex gap-1 rounded-md border border-outline bg-card p-1"><Button size="sm" variant={!archived ? "selectedHighlight" : "ghost"} onClick={() => setParams({})}><LayoutList /> Active</Button><Button size="sm" variant={archived ? "selectedHighlight" : "ghost"} onClick={() => setParams({ archived: "1" })}><Archive /> Archived</Button></div>

@@ -1,5 +1,5 @@
 //! The tables. They belong to the plugin that has the chat, so they are made for its contract `C`.
-use agent_api::{Chat, RunsAgents, ContextUse, QuestionCard, Queued, Status};
+use agent_api::{Chat, ContextUse, QuestionCard, Queued, RunsAgents, Status};
 use agent_core::{Answer, Item};
 use serde::{Deserialize, Serialize};
 use std::marker::PhantomData;
@@ -49,8 +49,16 @@ impl<C> ChatRow<C> {
     pub fn info(self) -> agent_api::ChatInfo {
         let n = self.now.0;
         agent_api::ChatInfo {
-            id: self.id, title: self.title, status: n.status.unwrap_or(Status::New), about: n.about, created: self.created, used: self.used, last: self.last as u64, seen: self.seen as u64,
-            queue: n.queue, context: n.context,
+            id: self.id,
+            title: self.title,
+            status: n.status.unwrap_or(Status::New),
+            about: n.about,
+            created: self.created,
+            used: self.used,
+            last: self.last as u64,
+            seen: self.seen as u64,
+            queue: n.queue,
+            context: n.context,
         }
     }
 }
@@ -86,7 +94,16 @@ impl<C> EntryRow<C> {
             Item::End { .. } => "end",
             _ => "",
         };
-        Ok(EntryRow { id: Id::derived("agent.entry", &format!("{chat}/{}", e.n)), chat, n: e.n as i64, at: e.at, item, kind: kind.into(), log: log as i64, of: PhantomData })
+        Ok(EntryRow {
+            id: Id::derived("agent.entry", &format!("{chat}/{}", e.n)),
+            chat,
+            n: e.n as i64,
+            at: e.at,
+            item,
+            kind: kind.into(),
+            log: log as i64,
+            of: PhantomData,
+        })
     }
     pub fn entry(&self) -> Result<agent_core::Entry> {
         let item: Item = serde_json::from_str(&self.item).map_err(Error::internal)?;
@@ -115,7 +132,7 @@ macro_rules! row {
             fn info() -> TableInfo {
                 const COLUMNS: &[ColumnInfo] = &[$(column::<$ty>(stringify!($field), is_id(stringify!($field)), $index)),*];
                 TableInfo {
-                    plugin: C::ID, name: $name, columns: COLUMNS, visible: $visible, owner: $owner, spaces: false, sync: false, window: None, indexes: $indexes, schema: |g| g.subschema_for::<()>(),
+                    plugin: C::ID, name: $name, columns: COLUMNS, visible: $visible, owner: $owner, spaces: false, sync: false, window: None, indexes: $indexes, storage: &[], schema: |g| g.subschema_for::<()>(),
                 }
             }
             fn key(&self) -> Self::Key {

@@ -1,5 +1,5 @@
 import { HostError, newId } from "@twodb/app-kit/lib";
-import { byPlace, checkedName, checkedNote, checkedTags, checkedTitle, checkedUrl, descendantsOf, placeForIntent } from "../domain.ts";
+import { checkedName, checkedNote, checkedTags, checkedTitle, checkedUrl, descendantsOf } from "../domain.ts";
 import type { BoardId, BookmarkId, ImportStatus, KeeperData } from "../types.ts";
 import { createDemoState, demoDeleted, demoOverview, summaryOf, type DemoState } from "./fixtures.ts";
 
@@ -53,7 +53,7 @@ export function createDemoData(options: { latency?: number; initial?: DemoState 
     async createPin(boardId, id, values) {
       await wait(); const found = board(boardId);
       if (found.board.archived) throw new HostError("keeper.board_archived", "Restore the board before adding pins.");
-      const pin = { board_id: boardId, id, kind: values.kind, url: values.kind === "link" ? checkedUrl(values.url) : "", title: checkedTitle(values.title), note: checkedNote(values.note), section_id: values.section, place: found.items.length.toString(), pinned_by: state.preference.owner_id, created_at: Date.now(), archived: false, resolved_title: "", resolved_description: "", site_name: "", fetch_state: values.kind === "link" ? "pending" as const : "unsupported" as const, fetched_at: null, has_favicon: false, has_image: false, health_state: "unchecked" as const, health_at: null, final_url: "" };
+      const pin = { board_id: boardId, id, kind: values.kind, url: values.kind === "link" ? checkedUrl(values.url) : "", title: checkedTitle(values.title), note: checkedNote(values.note), section_id: values.section, pinned_by: state.preference.owner_id, created_at: Date.now(), archived: false, resolved_title: "", resolved_description: "", site_name: "", fetch_state: values.kind === "link" ? "pending" as const : "unsupported" as const, fetched_at: null, has_favicon: false, has_image: false, health_state: "unchecked" as const, health_at: null, final_url: "" };
       found.items.push(pin);
       const names = ensureTags(values.tags);
       for (const tag of names) {
@@ -79,19 +79,10 @@ export function createDemoData(options: { latency?: number; initial?: DemoState 
         }
       }
     },
-    async orderPin(boardId, id, section, place) {
-      await wait(); const found = board(boardId); const pin = found.items.find((p) => p.id === id);
-      if (!pin) throw new HostError("keeper.not_found", "Pin not found.");
-      // Positions are global to Keeper's one ordered list; section membership
-      // does not constrain where the checked fractional position may go.
-      const others = found.items.filter((p) => p.id !== id && !p.archived).sort(byPlace);
-      pin.place = placeForIntent(others, place);
-      pin.section_id = section;
-    },
     async movePin(sourceBoard, sourcePin, destinationBoard, destinationPin, section, move) {
       await wait(); const source = board(sourceBoard); const pin = source.items.find((p) => p.id === sourcePin);
       if (!pin) throw new HostError("keeper.not_found", "Pin not found.");
-      const copy = { ...pin, board_id: destinationBoard, id: destinationPin, section_id: section, place: board(destinationBoard).items.length.toString(), created_at: Date.now(), archived: false };
+      const copy = { ...pin, board_id: destinationBoard, id: destinationPin, section_id: section, created_at: Date.now(), archived: false };
       board(destinationBoard).items.push(copy);
       if (move) pin.archived = true;
       return copy;
