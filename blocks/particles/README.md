@@ -7,6 +7,7 @@ Open them in the docs: `pnpm blocks`, then <http://localhost:5174/#tworouter>. E
 | Particle | Stands for |
 |---|---|
 | `tworouter` | `webapp/tworouter-ui`, inside the ribbon of the hub, which is not shown here |
+| `decode` | `webapp/decode-ui`: sessions by folder, a session with its tools and plan, a new session, archive, settings |
 | `publish` | `webapp/publish-ui`: websites, deployment, immutable releases, previews, configuration, domains, usage, and settings |
 
 A particle shows the whole plugin with its own menu. **The hub is not part of it**, nor the thin bar with the icons of all apps that it will show beside each plugin. The workspace is chosen in the hub too, so a particle has no picker for it. `parts` has what particles share, such as messages and loading.

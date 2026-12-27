@@ -1,4 +1,4 @@
-import { Bookmark, Bot, Boxes, Building2, CalendarDays, CircleCheckBig, Contact, FileText, Folder, Globe2, House, KeyRound, LayoutDashboard, Mail, MessagesSquare, PackageOpen, Plug, Repeat, ScrollText, Server, Settings, Sparkles, SquareKanban, Users, Workflow, Zap } from "lucide-react";
+import { Bookmark, Boxes, Building2, CalendarDays, CircleCheckBig, Contact, FileText, Folder, Globe2, House, KeyRound, LayoutDashboard, Mail, MessagesSquare, PackageOpen, Plug, Repeat, ScrollText, Server, Settings, Sparkles, SquareKanban, Users, Workflow, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -28,16 +28,6 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
     about: "Chats and calls with the members of the workspace",
     icon: <MessagesSquare />,
     pages: [{ path: "", site: "/cord", label: "Chats", about: "Messages, groups and calls", icon: <MessagesSquare /> }],
-  },
-  {
-    id: "decode",
-    label: "Decode",
-    about: "Coding agents on your machines",
-    icon: <Bot />,
-    pages: [
-      { path: "", site: "/decode", label: "Sessions", about: "Agents that work on your machines", icon: <Bot /> },
-      { path: "", site: "/decode/settings", label: "Shared settings", about: "Instructions, prompts, skills and MCP servers for all agents", icon: <Settings /> },
-    ],
   },
   {
     id: "dispatch",

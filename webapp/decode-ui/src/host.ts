@@ -55,6 +55,10 @@ export interface DecodeHost {
   onOpen?(go: (path: string) => void): () => void;
   /** The number beside the name or icon of the app. */
   badge?(count: number): void;
+  /** What the window is called. */
+  title?(page: string, count: number): void;
+  /** Of the server, for the command that signs in a worker. */
+  server?: string;
   /** Name of this device, to show who answered. */
   device: string;
 }

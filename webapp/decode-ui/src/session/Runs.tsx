@@ -1,12 +1,12 @@
 import type { RunInfo } from "@twodb/agent-chat/api";
-import { clock } from "@twodb/agent-chat";
 import { codeOf, messageOf } from "@twodb/app-kit";
 import { Alert, Button, EmptyState, Field, FormDialog, IconButton, Input, OpenRow, OpenRows, Stack, StateDot, TerminalView, Text, Toolbar, Spacer, type TerminalControl } from "@twodb/blocks";
-import { ArrowLeft, Play, Plus, RotateCw, Square, SquareTerminal, Trash2 } from "lucide-react";
+import { ArrowLeft, Play, RotateCw, Square, SquareTerminal, Trash2 } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import type { Worker } from "../lib/worker.ts";
 import { useAgain, useAsk, useDo } from "../parts/context.tsx";
-import type { PanelProps } from "./SessionPage.tsx";
+import { ago } from "../parts/show.tsx";
+import { Panel, type PanelProps } from "./Panel.tsx";
 
 const words = (r: RunInfo) => (r.state.state === "running" ? "Running" : r.state.state === "lost" ? "Lost when the machine was started again" : r.state.code === 0 ? "Ended" : r.state.code === null ? "Stopped" : `Failed with ${r.state.code}`);
 const dot = (r: RunInfo) => (r.state.state === "running" ? "working" : r.state.state === "ended" && r.state.code === 0 ? "seen" : r.state.state === "ended" && r.state.code !== null ? "failed" : "stopped");
@@ -43,20 +43,20 @@ export function RunsPanel({ worker, session }: PanelProps) {
       </Stack>
     );
   return (
-    <Stack grow scroll="y" padding="md" gap="md">
+    <Panel title="Terminals and jobs">
       <Stack direction="row" gap="sm">
-        <Button onClick={() => doIt(worker.call("worker.run.open_terminal", { session: id, folder, columns: 80, rows: 24 }), started)}>
-          <Plus /> Terminal
+        <Button size="sm" variant="secondary" onClick={() => doIt(worker.call("worker.run.open_terminal", { session: id, folder, columns: 80, rows: 24 }), started)}>
+          <SquareTerminal /> New terminal
         </Button>
-        <Button variant="secondary" onClick={() => setJob("")}>
-          <Play /> Job
+        <Button size="sm" variant="secondary" onClick={() => setJob("")}>
+          <Play /> Start a job
         </Button>
       </Stack>
       {all.error ? <Alert tone="danger">{messageOf(all.error)}</Alert> : null}
       {all.data?.length ? (
         <OpenRows label="Terminals and jobs">
           {all.data.map((r) => (
-            <OpenRow key={r.id} title={r.title || r.command} description={`${r.terminal ? "Terminal" : "Job"} · ${words(r)}`} media={<StateDot state={dot(r)} label={words(r)} />} time={clock(r.started)} onOpen={() => setOpen(r.id)} />
+            <OpenRow key={r.id} title={r.title || r.command} description={`${r.terminal ? "Terminal" : "Job"} · ${words(r)}`} media={<StateDot state={dot(r)} label={words(r)} />} time={ago(r.started)} onOpen={() => setOpen(r.id)} />
           ))}
         </OpenRows>
       ) : all.data ? (
@@ -69,7 +69,7 @@ export function RunsPanel({ worker, session }: PanelProps) {
           </Field>
         </FormDialog>
       ) : null}
-    </Stack>
+    </Panel>
   );
 }
 

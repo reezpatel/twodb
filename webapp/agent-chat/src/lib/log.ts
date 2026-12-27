@@ -12,6 +12,8 @@ export type Row = { key: string; at: number } & (
   | { type: "question"; card: QuestionCard; answered?: { answers: Answered[]; by: string | null }; over: boolean }
   | { type: "child"; session: string; title: string }
   | { type: "shortened" }
+  /** The agent has made its plan or changed it. */
+  | { type: "plan"; done: number; of: number }
   | { type: "note"; text: string; warning: boolean }
   | { type: "pull_request"; url: string; linked: boolean }
   | { type: "end"; status: Status; why: string | null }
@@ -141,7 +143,11 @@ export class Rows {
         return;
       }
       case "plan":
-        return void (this.plan = item.steps);
+        this.plan = item.steps;
+        if (!item.steps.length) return;
+        // Several changes without anything between them are one.
+        if (this.rows.at(-1)?.type === "plan") this.rows.pop();
+        return this.push({ key, at, type: "plan", done: item.steps.filter((s) => s.state === "completed").length, of: item.steps.length });
       case "question":
         this.closeQuestion();
         this.open = `question ${item.question}`;

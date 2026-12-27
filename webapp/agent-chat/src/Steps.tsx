@@ -19,7 +19,7 @@ export function Steps({ label, host, working, about, above }: StepsProps) {
   const log = useMemo(() => new Log(host), [host]);
   const { rows, plan, ready, offline, error, deleted } = useSyncExternalStore(log.watch, log.now);
   const actions = useMemo<RowActions>(() => ({ openPage: host.openPage }), [host]);
-  const items = useMemo(() => grouped(rows), [rows]);
+  const items = useMemo(() => grouped(rows.filter((r) => r.type !== "plan")), [rows]);
   const question = openQuestion(rows);
   const thought = rows.some((r) => r.type === "thinking" && r.text.trim());
   return (

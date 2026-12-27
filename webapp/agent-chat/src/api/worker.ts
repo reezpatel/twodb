@@ -768,6 +768,8 @@ export type SessionInfo = {
   pokes: number;
   /** Messages that wait until the agent is free. */
   queue: Queued[];
+  /** The model did not answer, or broke off, and is asked again. Missing from older workers. */
+  retrying: boolean;
   /** The last number that the user saw, on any device. */
   seen: number;
   status: Status;

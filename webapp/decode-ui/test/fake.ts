@@ -25,7 +25,7 @@ export class FakeWorker {
   }
   add(over: Partial<SessionInfo> & { id: string }, ...log: LogItem[]) {
     const options: OptionInfo[] = [{ id: "model", name: "Model", category: "model", value: "a", choices: [{ value: "a", name: "Opus" }, { value: "b", name: "GPT-OSS" }] }];
-    this.sessions.set(over.id, { parent: null, agent: "decode", folder: "/home/me/twodb", title: "", status: "new", about: null, until: null, created: now, used: now, last: log.length, seen: 0, archived: false, queue: [], options, context: { used: 48_200, size: 200_000, cost: 0.42 }, pokes: 0, next_poke: null, jobs: 0, ...over });
+    this.sessions.set(over.id, { parent: null, agent: "decode", folder: "/home/me/twodb", title: "", status: "new", about: null, until: null, retrying: false, created: now, used: now, last: log.length, seen: 0, archived: false, queue: [], options, context: { used: 48_200, size: 200_000, cost: 0.42 }, pokes: 0, next_poke: null, jobs: 0, ...over });
     this.logs.set(over.id, log);
     this.say(over.id);
   }
@@ -99,6 +99,7 @@ export class FakeWorker {
     };
   }
 
+  folders = [{ path: "/home/me/twodb", name: "twodb", git: true, missing: false }, { path: "/home/me/infra", name: "infra", git: true, missing: false }];
   /** What is still to be told of installing the editor. */
   editor: Params[] = [];
   private answer(method: string, p: Params): unknown {
@@ -109,16 +110,25 @@ export class FakeWorker {
       case "agent.list":
         return [{ id: "decode", name: "Decode", ready: true, version: "0.1.0", problem: null }, { id: "claude", name: "Claude Code", ready: false, version: null, problem: "Install Node 22 or newer." }] satisfies AgentInfo[];
       case "folder.list":
-        return [{ path: "/home/me/twodb", name: "twodb", git: true, missing: false }, { path: "/home/me/infra", name: "infra", git: true, missing: false }];
+        return this.folders;
       case "folder.browse":
-        return { path: p["path"] ?? "/home/me", parent: "/home", folders: ["infra", "notes", "twodb"] };
+      {
+        const path = (p["path"] ?? "~").replace(/^~/, "/home/me");
+        if (path.includes("missing")) throw problem("worker.path_wrong", `${path}: There is no such folder.`);
+        return { path, parent: "/home", folders: path === "/home/me" ? ["infra", "notes", "twodb"] : [] };
+      }
       case "folder.add":
-        return { path: p["path"], name: "notes", git: false, missing: false };
+        {
+        const added = { path: p["path"], name: p["path"].split("/").at(-1), git: false, missing: false };
+        this.folders.push(added);
+        return added;
+      }
       case "editor.prepare":
         // Each time it is asked, it is a step further.
         return this.editor.shift() ?? { ready: true, got: 0, size: 0 };
       case "session.create":
         this.add({ id: "s" + (this.sessions.size + 1), agent: p["agent"], folder: p["folder"] });
+        for (const [option, value] of p["options"] ?? []) this.answer("worker.session.set_option", { session: "s" + this.sessions.size, option, value });
         return [...this.sessions.values()].at(-1);
       case "session.list":
         return [...this.sessions.values()].filter((s) => p["archived"] || !s.archived);
@@ -237,6 +247,7 @@ export function example(w: FakeWorker) {
   );
   w.add({ id: "busy", title: "Build the worker", status: "working", about: "Runs `cargo build`", folder: "/home/me/infra" }, { type: "user", from: person, parts: [{ type: "text", text: "Build it" }] }, { type: "plan", steps: [{ text: "Read the plan", state: "completed" }, { text: "Write the parts", state: "in_progress" }, { text: "Test them", state: "pending" }] }, tool("b1", "execute", "Runs `cargo build`", { state: "running", input: { command: "cargo build" } }));
   w.add({ id: "sleeps", title: "Wait for the build", status: "sleeping", about: "Until the build is over", until: now + 600_000 }, { type: "user", from: person, parts: [{ type: "text", text: "Wait" }] });
+  w.add({ id: "retries", title: "Move the board", status: "working", about: "Asks the model again", retrying: true, until: now + 60_000 }, { type: "user", from: person, parts: [{ type: "text", text: "Move it" }] });
   w.add({ id: "broken", title: "A long and very long title that does not fit into the list at the side of the window", status: "failed", about: "The model cannot be reached", seen: 9 }, { type: "user", from: person, parts: [{ type: "text", text: "Go" }] }, { type: "end", status: "failed", why: "The model cannot be reached" });
   w.add({ id: "old", title: "From long ago", status: "done", archived: true, seen: 9 }, { type: "user", from: person, parts: [{ type: "text", text: "Old" }] });
 }

@@ -171,12 +171,13 @@ try {
 
   // The worker is there, and an agent on it.
   await app.js(`location.pathname`);
-  await app.tap("Menu");
+  await app.tap("Show menu");
   await app.tap("New session");
-  await app.sees("Folder");
+  await app.sees("Browse…");
   await app.tap("Agent", "[role=combobox]");
   await app.tap("Odd");
   await app.picture("3-new");
+  await app.type("[data-slot=composer] textarea", "say Hello from the machine");
   await app.tap("Start");
   await wait("the session", () => app.js(`location.pathname.startsWith("/s/")`));
   const session = await app.js("location.pathname");
@@ -185,7 +186,6 @@ try {
     await app.tap("Send");
     await wait("the message being sent", () => app.js(`document.querySelector("[data-slot=composer] textarea").value === ""`), 50);
   };
-  await say("say Hello from the machine");
   await app.sees("Hello from the machine");
   await app.picture("4-chat");
   step("a session with an agent");
@@ -200,9 +200,9 @@ try {
   await please("write now");
   sh(`am start -W -n ${APP}/.MainActivity`);
   app = await inApp();
-  await wait("the list", async () => (await app.text()).includes("Choose a session") || (await app.js(`location.pathname`)).startsWith("/s/"));
+  await wait("the list", async () => (await app.text()).includes("New session") || (await app.js(`location.pathname`)).startsWith("/s/"));
   if (!(await app.js("location.pathname")).startsWith("/s/")) {
-    await app.tap("Show the sessions");
+    await app.tap("Show menu");
     await app.tap("say Hello from the machine");
   }
   await app.sees("After the break");
@@ -222,7 +222,7 @@ try {
 
   // A terminal, with the keys that the keyboard does not have.
   await app.js(`history.pushState({}, "", ${JSON.stringify(session + "/runs")}), dispatchEvent(new PopStateEvent("popstate", { state: {} }))`);
-  await app.tap("Terminal", "main button");
+  await app.tap("New terminal");
   await wait("the keys", () => app.js(`!!document.querySelector("[role=toolbar][aria-label=Keys]")`));
   const screenOf = () => app.js(`document.querySelector(".xterm-rows").innerText`);
   await app.type(".xterm-helper-textarea", "echo $((40+2))x; sleep 100\n");
@@ -293,7 +293,7 @@ try {
   sh(`am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Look-at-this' -n ${APP}/.MainActivity`);
   await app.sees("Choose the session for a text");
   await app.picture("8-given");
-  await app.tap("Show the sessions");
+  await app.tap("Show menu");
   await app.tap("say Hello from the machine");
   await wait("the text", () => app.js(`document.querySelector("[data-slot=composer] textarea")?.value.includes("Look-at-this")`));
   await app.js(`(() => { const e = document.querySelector("[data-slot=composer] textarea"); e.focus(); e.select(); document.execCommand("delete"); })()`);
@@ -304,7 +304,7 @@ try {
   const row = await wait("the picture", () => sh("content query --uri content://media/external/images/media --projection _id:_display_name").match(/_id=(\d+), _display_name=decode-shared/)?.[1]);
   sh(`am start -a android.intent.action.SEND -t image/png -d content://media/external/images/media/${row} --eu android.intent.extra.STREAM content://media/external/images/media/${row} --grant-read-uri-permission -n ${APP}/.MainActivity`);
   await app.sees("Choose the session for decode-shared.png");
-  await app.tap("Show the sessions");
+  await app.tap("Show menu");
   await app.tap("say Hello from the machine");
   await app.sees("decode-shared.png");
   await app.tap("Send");
@@ -329,7 +329,7 @@ try {
   // Back goes one page back, and leaves the app only at the start.
   await app.js(`location.pathname`);
   const before = await app.js("location.pathname");
-  await app.tap("Menu");
+  await app.tap("Show menu");
   await app.tap("Settings");
   await app.sees("Account");
   await app.picture("10-settings");
@@ -338,7 +338,7 @@ try {
   await wait("the page before", async () => (await app.js("location.pathname")) === before, 50);
   step("back");
 
-  await app.tap("Menu");
+  await app.tap("Show menu");
   await app.tap("Settings");
   await app.tap("Account");
   await app.tap("Sign out of");

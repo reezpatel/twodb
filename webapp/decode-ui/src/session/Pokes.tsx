@@ -1,10 +1,11 @@
 import type { PokeWhen } from "@twodb/agent-chat/api";
 import { messageOf } from "@twodb/app-kit";
-import { Alert, Badge, Button, EmptyState, Field, FormDialog, IconButton, Input, Row, Rows, Select, Stack, Text, Textarea } from "@twodb/blocks";
+import { Alert, Button, Chip, EmptyState, Field, FormDialog, IconButton, Input, Row, Rows, Select, Stack, Text, Textarea } from "@twodb/blocks";
 import { Bell, Pause, Play, Plus, Trash2, Zap } from "lucide-react";
 import { useState } from "react";
 import { useAgain, useAsk, useDo } from "../parts/context.tsx";
-import type { PanelProps } from "./SessionPage.tsx";
+import { time } from "../parts/show.tsx";
+import { Panel, type PanelProps } from "./Panel.tsx";
 
 /** Messages that come to the agent by themselves. */
 export function PokesPanel({ worker, session }: PanelProps) {
@@ -14,7 +15,7 @@ export function PokesPanel({ worker, session }: PanelProps) {
   const [add, setAdd] = useState(false);
   const change = (id: string, change: "now" | "pause" | "resume" | "delete") => doIt(worker.call("worker.session.change_poke", { session: session.id, id, change }), () => void again(worker, "worker.session.pokes"));
   return (
-    <Stack grow scroll="y" padding="md" gap="md">
+    <Panel title="Pokes">
       <Text variant="hint">A poke wakes the agent with a message: later, again and again, or when something has happened. Stop pauses all of them.</Text>
       {pokes.error ? <Alert tone="danger">{messageOf(pokes.error)}</Alert> : null}
       {pokes.data?.length ? (
@@ -23,8 +24,8 @@ export function PokesPanel({ worker, session }: PanelProps) {
             <Row
               key={p.id}
               title={p.prompt}
-              badges={p.paused ? <Badge size="sm" tone="warning">Paused</Badge> : null}
-              description={`${p.when} · ${p.done} of ${p.times}${p.next && !p.paused ? ` · next ${new Date(p.next).toLocaleString()}` : ""}`}
+              badges={p.paused ? <Chip readOnly size="sm" tone="warning">Paused</Chip> : null}
+              description={`${p.when} · ${p.done} of ${p.times}${p.next && !p.paused ? ` · next ${time(p.next)}` : ""}`}
               actions={
                 <>
                   <IconButton label="Give it now" onClick={() => change(p.id, "now")}><Zap /></IconButton>
@@ -39,12 +40,12 @@ export function PokesPanel({ worker, session }: PanelProps) {
         <EmptyState size="sm" icon={<Bell />} title="No pokes" />
       ) : null}
       <Stack direction="row">
-        <Button onClick={() => setAdd(true)}>
+        <Button size="sm" variant="secondary" onClick={() => setAdd(true)}>
           <Plus /> New poke
         </Button>
       </Stack>
       {add ? <NewPoke worker={worker} session={session} onClose={() => setAdd(false)} /> : null}
-    </Stack>
+    </Panel>
   );
 }
 

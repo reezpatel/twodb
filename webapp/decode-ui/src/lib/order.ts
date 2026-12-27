@@ -9,22 +9,35 @@ export interface Placed {
 }
 export const isUnseen = (s: Pick<SessionInfo, "status" | "last" | "seen">) => (s.status === "done" || s.status === "failed") && s.last > s.seen;
 
-export type Section = "waiting" | "working" | "unseen" | "rest";
-export const SECTIONS: Record<Section, string> = { waiting: "Waiting for you", working: "Working", unseen: "Not seen yet", rest: "Earlier" };
-export function sectionOf(p: Placed): Section {
-  const { status } = p.session;
-  if (status === "waiting") return "waiting";
-  if (status === "working" || status === "sleeping") return "working";
-  return isUnseen(p.session) ? "unseen" : "rest";
+/** One for each folder that is used. The same name on another machine is another one. The one used last comes first. */
+export function directories(all: readonly Placed[]): { id: string; worker: string; folder: string; sessions: Placed[] }[] {
+  const by = new Map<string, { id: string; worker: string; folder: string; sessions: Placed[] }>();
+  // Sub-agents are not in the list; they are below their parent.
+  for (const p of all.filter((p) => !p.session.parent && !p.session.archived).sort((a, b) => b.session.used - a.session.used)) {
+    const id = `${p.worker} ${p.session.folder}`;
+    const old = by.get(id);
+    if (old) old.sessions.push(p);
+    else by.set(id, { id, worker: p.worker, folder: p.session.folder, sessions: [p] });
+  }
+  return [...by.values()];
 }
-/** Sub-agents are not in the list; they are below their parent. */
-export function inSections(all: readonly Placed[]): { section: Section; sessions: Placed[] }[] {
-  const by: Record<Section, Placed[]> = { waiting: [], working: [], unseen: [], rest: [] };
-  for (const p of all) if (!p.session.parent && !p.session.archived) by[sectionOf(p)].push(p);
-  return (Object.keys(SECTIONS) as Section[]).flatMap((section) => (by[section].length ? [{ section, sessions: by[section].sort((a, b) => b.session.used - a.session.used) }] : []));
+/** The most urgent first, for a folder that is closed. */
+const STATES = ["input", "failed", "stopped", "unseen", "retrying", "working", "sleeping", "new", "done"] as const;
+export type State = (typeof STATES)[number];
+export function stateOf(s: Pick<SessionInfo, "status" | "last" | "seen" | "retrying">): State {
+  if (s.status === "waiting") return "input";
+  if (s.status === "working" && s.retrying) return "retrying";
+  return s.status === "done" && isUnseen(s) ? "unseen" : s.status;
 }
+export const mostUrgent = (all: readonly Placed[]): State | undefined => all.map((p) => stateOf(p.session)).sort((a, b) => STATES.indexOf(a) - STATES.indexOf(b))[0];
+
 /** What needs the user: the number beside the icon. */
-export const needsUser = (all: readonly Placed[]) => all.filter((p) => !p.session.parent && ["waiting", "unseen"].includes(sectionOf(p))).length;
+export const needsUser = (all: readonly Placed[]) => waitingForUser(all).length;
+/** Questions first. */
+export const waitingForUser = (all: readonly Placed[]) =>
+  all
+    .filter((p) => !p.session.parent && !p.session.archived && (p.session.status === "waiting" || isUnseen(p.session)))
+    .sort((a, b) => Number(b.session.status === "waiting") - Number(a.session.status === "waiting") || b.session.used - a.session.used);
 
 const TOLD: Partial<Record<Status, string>> = { waiting: "Has a question", done: "Is done", failed: "Failed" };
 /** What to tell the user about a change, if anything. */

@@ -1,29 +1,26 @@
-import { addToDraft, Chat, stateOf, type AppAction } from "@twodb/agent-chat";
+import { addToDraft, Chat, Log, type AppAction } from "@twodb/agent-chat";
 import type { SessionInfo } from "@twodb/agent-chat/api";
-import { AskDialog, TextDialog, useToasts } from "@twodb/app-kit";
-import {
-  AppShellHeader, Badge, Button, ButtonGroup, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, EmptyState, IconButton, Spacer, SplitView, Stack, StateDot, Text, useLargeViewport,
-} from "@twodb/blocks";
-import { Archive, ArrowLeft, Bell, CodeXml, Ellipsis, GitCompare, History, NotebookPen, Pencil, ScanSearch, SquareTerminal, Trash2, Unplug } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { giveToDecode, useGiven } from "../parts/given.ts";
-import { useNavigate, useParams } from "react-router";
+import { AppShellBody, Button, Drawer, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, EmptyState, IconButton, PlanSteps, Progress, SidePanel, SidePanelHeader, Stack, Tabs, Text, useLargeViewport } from "@twodb/blocks";
+import { Bell, CodeXml, Ellipsis, GitCompare, History, NotebookPen, PanelRight, ScanSearch, SquareTerminal, Unplug, X } from "lucide-react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useParams } from "react-router";
 import { nameOf, shortPath } from "../lib/order.ts";
 import type { Worker } from "../lib/worker.ts";
-import { childrenOf, sessionPath, useDecode, useDo, useWorker, useWorkerState } from "../parts/context.tsx";
+import { sessionPath, useDecode, useGo, useWorker, useWorkerState } from "../parts/context.tsx";
+import { giveToDecode, useGiven } from "../parts/given.ts";
+import { StatusChip } from "../parts/show.tsx";
 import { ChangesPanel } from "./Changes.tsx";
 import { CheckpointsPanel } from "./Checkpoints.tsx";
 import { EditorPanel } from "./Editor.tsx";
 import { InspectorPanel } from "./Inspector.tsx";
 import { NotesPanel } from "./Notes.tsx";
+import type { PanelProps } from "./Panel.tsx";
 import { PokesPanel } from "./Pokes.tsx";
 import { RunsPanel } from "./Runs.tsx";
+import { SessionDialog, SessionMenu, type SessionAsk } from "./session-menu.tsx";
 
-export interface PanelProps {
-  worker: Worker;
-  session: SessionInfo;
-}
 interface Part {
+  id: string;
   name: string;
   icon: ReactNode;
   /** Only where programs can run. */
@@ -32,185 +29,158 @@ interface Part {
   own?: boolean;
   /** Only where the program around the screens can show one. */
   editor?: boolean;
-  panel: (p: PanelProps) => ReactNode;
+  View: (p: PanelProps) => ReactNode;
 }
-const PARTS: Record<string, Part> = {
-  changes: { name: "Changes", icon: <GitCompare />, panel: ChangesPanel },
-  runs: { name: "Terminal and jobs", icon: <SquareTerminal />, commands: true, panel: RunsPanel },
-  editor: { name: "Editor", icon: <CodeXml />, commands: true, editor: true, panel: EditorPanel },
-  pokes: { name: "Pokes", icon: <Bell />, panel: PokesPanel },
-  checkpoints: { name: "Checkpoints", icon: <History />, panel: CheckpointsPanel },
-  notes: { name: "Notes", icon: <NotebookPen />, panel: NotesPanel },
-  inspector: { name: "Inspector", icon: <ScanSearch />, own: true, panel: InspectorPanel },
-};
+const PARTS: Part[] = [
+  { id: "changes", name: "Changes", icon: <GitCompare size={16} />, View: ChangesPanel },
+  { id: "runs", name: "Terminal", icon: <SquareTerminal size={16} />, commands: true, View: RunsPanel },
+  { id: "editor", name: "Editor", icon: <CodeXml size={16} />, commands: true, editor: true, View: EditorPanel },
+  { id: "pokes", name: "Pokes", icon: <Bell size={16} />, View: PokesPanel },
+  { id: "checkpoints", name: "Checkpoints", icon: <History size={16} />, View: CheckpointsPanel },
+  { id: "notes", name: "Notes", icon: <NotebookPen size={16} />, View: NotesPanel },
+  { id: "inspector", name: "Inspector", icon: <ScanSearch size={16} />, own: true, View: InspectorPanel },
+];
+/** Beside the tools: what the agent wants to do. It has a drawer of its own in the same place. */
+const PLAN = "plan";
 
-const NONE = () => null;
-
-export function SessionPage({ menu }: { menu: ReactNode }) {
-  const { worker: id, session: sid, part } = useParams();
-  const worker = useWorker(id);
-  const { others } = useDecode();
-  if (!worker) return <Missing menu={menu} title={others.some((o) => o.id === id) ? "This worker cannot be reached from here" : "This worker is not in the list any more"} />;
-  return <Of key={`${id} ${sid}`} worker={worker} id={sid!} part={part} menu={menu} />;
-}
-function Missing({ menu, title, action }: { menu: ReactNode; title: string; action?: ReactNode }) {
+/** For the header of the app. */
+export function SessionActions({ worker, session: s, part }: PanelProps & { part?: string }) {
+  const large = useLargeViewport();
+  const go = useGo();
+  const { link } = useWorkerState(worker);
+  const [ask, setAsk] = useState<SessionAsk>();
+  const tools = !!part && part !== PLAN;
   return (
     <>
-      <AppShellHeader bordered size="lg">
-        {menu}
-      </AppShellHeader>
-      <Stack as="main" grow fill>
-        <EmptyState size="fill" icon={<Unplug />} title={title} action={action} />
-      </Stack>
+      {large ? <StatusChip of={s} gone={link !== "open"} /> : null}
+      <IconButton label={tools ? "Hide the tools" : "Show the tools"} aria-expanded={tools} size={large ? "md" : "lg"} onClick={() => go(sessionPath(worker.place.id, s.id, tools ? "" : "changes"), { replace: !!part })}>
+        <PanelRight />
+      </IconButton>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton label="More" size={large ? "md" : "lg"}>
+            <Ellipsis />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <SessionMenu worker={worker} of={s} open onAsk={setAsk} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {ask ? <SessionDialog worker={worker} of={s} open ask={ask} onClose={() => setAsk(undefined)} /> : null}
     </>
   );
 }
 
-function Of({ worker, id, part, menu }: { worker: Worker; id: string; part?: string; menu: ReactNode }) {
-  const state = useWorkerState(worker);
-  const { sessions, host: around } = useDecode();
-  const session = state.sessions.get(id);
-  const navigate = useNavigate();
-  const doIt = useDo();
-  const { toast } = useToasts();
+/** The chat, and at the right the tools for its folder. */
+export function SessionPage() {
+  const { worker: id, session, part } = useParams();
+  const worker = useWorker(id);
+  const { others, connecting } = useDecode();
+  if (worker) return <Of key={`${id} ${session}`} worker={worker} id={session!} part={part} />;
+  if (connecting) return <EmptyState size="fill" title="Connecting…" />;
+  return <EmptyState size="fill" icon={<Unplug />} title={others.some((o) => o.id === id) ? "This worker cannot be reached from here" : "This worker is not in the list any more"} />;
+}
+function Of({ worker, id, part }: { worker: Worker; id: string; part?: string }) {
+  const { sessions, link } = useWorkerState(worker);
+  const go = useGo();
+  const session = sessions.get(id);
+  if (session) return <Open worker={worker} session={session} part={part} />;
+  if (link === "open") return <EmptyState size="fill" icon={<Unplug />} title="This session does not exist any more" action={<Button onClick={() => go("")}>Start a new one</Button>} />;
+  return <EmptyState size="fill" icon={<Unplug />} title={link === "lost" ? "The worker cannot be reached" : "Connecting…"} action={link === "lost" ? <Button onClick={worker.again}>Try again</Button> : undefined} />;
+}
+
+function Open({ worker, session, part }: { worker: Worker; session: SessionInfo; part?: string }) {
+  const { id } = session;
+  const { link, info } = useWorkerState(worker);
+  const { host: around } = useDecode();
+  const go = useGo();
   const large = useLargeViewport();
-  const [dialog, setDialog] = useState<"rename" | "delete">();
   const host = useMemo(() => worker.chat(id), [worker, id]);
-  const commands = state.info?.commands ?? worker.place.commands;
-  const own = session?.agent === "decode";
-  const parts = Object.entries(PARTS).filter(([, p]) => (!p.commands || commands) && (!p.own || own) && (!p.editor || around.openEditor));
-  const open = parts.find(([k]) => k === part);
-  const Panel = open?.[1].panel ?? NONE;
-  const go = (to?: string) => void navigate(sessionPath(worker.place.id, id, to), { replace: !!part });
+  const log = useMemo(() => new Log(host), [host]);
+  const commands = info?.commands ?? worker.place.commands;
+  const parts = PARTS.filter((p) => (!p.commands || commands) && (!p.own || session.agent === "decode") && (!p.editor || around.openEditor));
+  const open = parts.find((p) => p.id === part);
+  const show = (to?: string) => go(sessionPath(worker.place.id, id, to), { replace: !!part });
   const actions = useMemo<AppAction[]>(
     () => [
-      { name: "new", description: "Starts a new session", run: () => void navigate("/new") },
-      ...(commands ? [{ name: "terminal", description: "Opens the terminal", run: () => void navigate(sessionPath(worker.place.id, id, "runs")) }] : []),
-      { name: "changes", description: "Shows what was changed in the folder", run: () => void navigate(sessionPath(worker.place.id, id, "changes")) },
+      { name: "new", description: "Starts a new session", run: () => go("") },
+      ...(commands ? [{ name: "terminal", description: "Opens the terminal", run: () => go(sessionPath(worker.place.id, id, "runs")) }] : []),
+      { name: "changes", description: "Shows what was changed in the folder", run: () => go(sessionPath(worker.place.id, id, "changes")) },
     ],
-    [navigate, worker, id, commands],
+    [go, worker, id, commands],
   );
+  const onChat = useMemo(() => (chat: string) => go(sessionPath(worker.place.id, chat)), [go, worker]);
+  const onPlan = useMemo(() => () => go(sessionPath(worker.place.id, id, PLAN)), [go, worker, id]);
+
   const given = useGiven();
   // Only what was there when the user came here. A session that was open already was not chosen for it.
   const [came] = useState(given);
-  const takes = !!given && given === came && !!session && !session.parent && state.link === "open";
+  const takes = !!given && given === came && !session.parent && link === "open";
   useEffect(() => {
     if (!takes || !given) return;
     giveToDecode(undefined);
     addToDraft(id, host, given);
   }, [takes, given, id, host]);
-  if (!session) return state.link === "open" ? <Missing menu={menu} title="This session does not exist any more" /> : <Missing menu={menu} title={state.link === "lost" ? "The worker cannot be reached" : "Connecting…"} action={state.link === "lost" ? <Button onClick={worker.again}>Try again</Button> : undefined} />;
 
-  const children = childrenOf(sessions, worker.place.id, id);
-  const dot = stateOf(session);
-  const title = session.title || "New session";
-  const chat = (
-    <Stack grow fill>
-      <Chat
-        chat={session}
-        host={host}
-        actions={actions}
-        readOnly={!!session.parent}
-        onChat={(c) => void navigate(sessionPath(worker.place.id, c))}
-        empty={<EmptyState title={`Works in ${nameOf(session.folder)}`} description={`${shortPath(session.folder, state.info?.home)} on ${worker.place.name}`} />}
-      />
-    </Stack>
-  );
   return (
-    <>
-      <AppShellHeader bordered size="lg">
-        {menu}
-        {session.parent ? (
-          <IconButton label="Back to the agent above" onClick={() => void navigate(sessionPath(worker.place.id, session.parent!))}>
-            <ArrowLeft />
-          </IconButton>
-        ) : null}
-        <StateDot {...(state.link === "open" ? dot : { state: "gone", label: "The worker cannot be reached" })} />
-        <Stack>
-          <Text as="h1" variant="heading" truncate>
-            {title}
-          </Text>
-          {large ? (
-            <Text as="span" variant="caption" truncate>
-              {nameOf(session.folder)} · {worker.place.name}
-            </Text>
-          ) : null}
-        </Stack>
-        {children.length && large ? <Badge size="sm">{children.length === 1 ? "1 sub-agent" : `${children.length} sub-agents`}</Badge> : null}
-        <Spacer />
-        {large ? (
-          <ButtonGroup>
-            {parts.map(([k, p]) => (
-              <Button key={k} variant={part === k ? "selectedHighlight" : "secondary"} size="iconMd" aria-label={p.name} title={p.name} aria-pressed={part === k} onClick={() => go(part === k ? undefined : k)}>
-                {p.icon}
-              </Button>
-            ))}
-          </ButtonGroup>
-        ) : null}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton label="More" size="lg">
-              <Ellipsis />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {large
-              ? null
-              : parts.map(([k, p]) => (
-                  <DropdownMenuItem key={k} onSelect={() => go(k)}>
-                    {p.icon} {p.name}
-                  </DropdownMenuItem>
-                ))}
-            {large ? null : <DropdownMenuSeparator />}
-            <DropdownMenuItem onSelect={() => setDialog("rename")}>
-              <Pencil /> Rename
-            </DropdownMenuItem>
-            {session.parent ? null : (
-              <DropdownMenuItem
-                onSelect={() =>
-                  doIt(worker.call("worker.session.archive", { session: id, archived: !session.archived }), () => {
-                    if (session.archived) return;
-                    toast("Archived", { action: { label: "Undo", run: () => doIt(worker.call("worker.session.archive", { session: id, archived: false })) } });
-                    void navigate("/");
-                  })
-                }
-              >
-                <Archive /> {session.archived ? "Take out of the archive" : "Archive"}
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem variant="destructive" onSelect={() => setDialog("delete")}>
-              <Trash2 /> Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </AppShellHeader>
-      <Stack as="main" grow fill>
-      <SplitView
-        width="rest"
-        list={chat}
-        detail={
-          open ? (
-            <Stack fill grow>
-              <AppShellHeader bordered size="md">
-                <Text as="h2" variant="heading" truncate grow>
-                  {open[1].name}
-                </Text>
-                <Button variant="quiet" size="sm" onClick={() => go()}>
-                  Close
-                </Button>
-              </AppShellHeader>
-              <Panel key={open[0]} worker={worker} session={session} />
-            </Stack>
-          ) : undefined
-        }
-      />
+    <AppShellBody>
+      <Stack grow fill inert={!large && !!open}>
+        <Chat
+          chat={session}
+          host={host}
+          log={log}
+          actions={actions}
+          readOnly={!!session.parent}
+          onChat={onChat}
+          onPlan={onPlan}
+          empty={<EmptyState title={`Works in ${nameOf(session.folder)}`} description={`${shortPath(session.folder, info?.home)} on ${worker.place.name}`} />}
+        />
       </Stack>
-      {dialog === "rename" ? <TextDialog title="Rename the session" label="Name" submit="Rename" start={session.title} areas={[]} run={(t) => worker.call("worker.session.rename", { session: id, title: t })} onClose={() => setDialog(undefined)} /> : null}
-      {dialog === "delete" ? (
-        <AskDialog title="Delete this session?" submit="Delete" areas={[]} run={() => worker.call("worker.session.delete", { session: id }).then(() => void navigate(session.parent ? sessionPath(worker.place.id, session.parent) : "/", { replace: true }))} onClose={() => setDialog(undefined)}>
-          The conversation, its notes, jobs and sub-agents are deleted. The files in the folder stay as they are. This cannot be undone.
-        </AskDialog>
-      ) : null}
-    </>
+      {/* On a phone it is over the chat, with all of the width. */}
+      <SidePanel variant="fixed" mode={large ? "push" : "overlay"} open={!!open} onOpenChange={() => show()} defaultWidth={Math.min(520, Math.max(380, Math.round(window.innerWidth * 0.36)))} minWidth={380} maxWidth={760} maxOverlayWidth={window.innerWidth} aria-label="Tools" resizeLabel="Resize the tools">
+        {open ? (
+          <>
+            <SidePanelHeader>
+              <Tabs
+                label="Tools"
+                value={open.id}
+                onValueChange={show}
+                items={parts.map((p) => ({
+                  value: p.id,
+                  label: (
+                    <Stack title={p.name}>
+                      {p.icon}
+                      <span className="sr-only">{p.name}</span>
+                    </Stack>
+                  ),
+                }))}
+              />
+              <IconButton label="Hide the tools" onClick={() => show()}>
+                <X />
+              </IconButton>
+            </SidePanelHeader>
+            <open.View key={open.id} worker={worker} session={session} />
+          </>
+        ) : null}
+      </SidePanel>
+      <Plan log={log} open={part === PLAN} large={large} onOpen={(on) => show(on ? PLAN : undefined)} />
+    </AppShellBody>
+  );
+}
+
+/** It pushes the chat aside, and floats over it where there is no room. */
+function Plan({ log, open, large, onOpen }: { log: Log; open: boolean; large: boolean; onOpen: (on: boolean) => void }) {
+  const { plan } = useSyncExternalStore(log.watch, log.now);
+  if (!plan.length) return null;
+  const done = plan.filter((p) => p.state === "completed").length;
+  const text = `${done} of ${plan.length} done`;
+  return (
+    <Drawer mode={large ? "push" : "overlay"} size={340} title="Plan" open={open} onOpenChange={onOpen}>
+      <Stack gap="md">
+        <Text variant="caption">{text}</Text>
+        <Progress label={text} value={(done / plan.length) * 100} />
+        <PlanSteps steps={plan} />
+      </Stack>
+    </Drawer>
   );
 }

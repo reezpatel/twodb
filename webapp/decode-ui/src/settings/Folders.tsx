@@ -26,7 +26,7 @@ export function FoldersPage() {
               description={`${f.folder.path} on ${worker(f.folder.worker_id)}`}
               actions={
                 <>
-                  <Select aria-label={`Space of ${f.folder.name}`} size="sm" span="sm" value={f.space} onValueChange={(space) => move.run({ id: f.folder.id, space: space as FolderInfo["space"] })} options={spaces.map((s) => ({ value: s.id, label: s.name }))} />
+                  <Select aria-label={`Space of ${f.folder.name}`} size="sm" span="xs" value={f.space} onValueChange={(space) => move.run({ id: f.folder.id, space: space as FolderInfo["space"] })} options={spaces.map((s) => ({ value: s.id, label: s.name }))} />
                   <IconButton label={`Rename ${f.folder.name}`} onClick={() => setRename(f)}><Pencil /></IconButton>
                   <IconButton label={`Remove ${f.folder.name}`} variant="danger" onClick={() => setRemove(f)}><Trash2 /></IconButton>
                 </>

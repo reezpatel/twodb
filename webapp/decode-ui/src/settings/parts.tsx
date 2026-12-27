@@ -1,7 +1,8 @@
 import { AskDialog, messageOf, newId, useHubOrNever } from "./use.ts";
-import { Badge, EmptyState, FormDialog, IconButton, PageHeader, Row, Rows, Button, Stack } from "@twodb/blocks";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Button, Chip, EmptyState, FormDialog, Grid, ItemCard, PageHeader, Stack, Tile } from "@twodb/blocks";
+import { Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useLocation, useSearchParams } from "react-router";
 import type { Shared, SharedId } from "../api/decode.ts";
 import { useAction } from "../parts/data.ts";
 
@@ -18,7 +19,8 @@ export interface ListPageProps<T extends Item> {
   icon: ReactNode;
   items: readonly T[];
   describe: (t: T) => ReactNode;
-  badges?: (t: T) => ReactNode;
+  /** Such as that something is missing. */
+  badge?: (t: T) => ReactNode;
   /** An empty one, without the id. */
   fresh: Omit<T, "id">;
   /** Whether it can be saved. */
@@ -28,55 +30,78 @@ export interface ListPageProps<T extends Item> {
   /** The fields of the dialog. */
   edit: (t: T, set: (change: Partial<T>) => void, isNew: boolean) => ReactNode;
   size?: "md" | "lg" | "xl";
-  /** More buttons for one, such as its files. */
-  more?: (t: T) => ReactNode;
+  /** For one that is there already: what has a dialog of its own, such as its files. `ready`: nothing in this one is left to save. */
+  more?: (t: T, ready: boolean) => ReactNode;
 }
-/** A list of something that the workspace shares: add, change and delete. */
+const NEW = "new";
+/** Cards of something that the workspace shares. A card opens its dialog, which is also in the address. */
 export function ListPage<T extends Item>(p: ListPageProps<T>) {
-  const { host, names } = useHubOrNever();
-  const [open, setOpen] = useState<{ item: T; isNew: boolean }>();
+  const { host, whoOf } = useHubOrNever();
+  const { pathname } = useLocation();
+  const [query, setQuery] = useSearchParams();
   const [remove, setRemove] = useState<T>();
+  const show = (item?: string) => setQuery(item ? { item } : {}, { replace: true });
+  const item = query.get("item");
+  const open = p.items.find((t) => t.id === item);
   const sorted = [...p.items].sort((a, b) => a.name.localeCompare(b.name));
+  const add = <Button size="sm" variant="secondary" onClick={() => show(NEW)}>New {p.one}</Button>;
   return (
     <>
-      <PageHeader title={p.title} description={p.about} actions={<Button onClick={() => setOpen({ item: { ...p.fresh, id: newId() } as T, isNew: true })}><Plus /> New {p.one}</Button>} />
+      <PageHeader title={p.title} description={p.about} actions={sorted.length ? add : null} />
       {sorted.length ? (
-        <Rows>
-          {sorted.map((t) => (
-            <Row
-              key={t.id}
-              title={t.name}
-              badges={<>{t.enabled === false ? <Badge size="sm">Off</Badge> : null}{p.badges?.(t)}</>}
-              description={<Stack><span>{p.describe(t)}</span><span>{names(t)}</span></Stack>}
-              actions={
-                <>
-                  {p.more?.(t)}
-                  <IconButton label={`Edit ${t.name}`} onClick={() => setOpen({ item: t, isNew: false })}><Pencil /></IconButton>
-                  <IconButton label={`Delete ${t.name}`} variant="danger" onClick={() => setRemove(t)}><Trash2 /></IconButton>
-                </>
-              }
-            />
-          ))}
-        </Rows>
+        <Grid columns="cards" gap="lg">
+          {sorted.map((t) => {
+            const { by, at } = whoOf(t);
+            return (
+              <ItemCard
+                key={t.id}
+                media={<Tile name={t.name} icon={p.icon} />}
+                title={t.name}
+                href={`${pathname}?item=${t.id}`}
+                onOpen={() => show(t.id)}
+                description={p.describe(t)}
+                badge={t.enabled === false ? <Chip readOnly dot size="sm">Off</Chip> : p.badge?.(t)}
+                footer={
+                  <>
+                    <span role="presentation">{by}</span>
+                    <span role="presentation">{at}</span>
+                  </>
+                }
+              />
+            );
+          })}
+        </Grid>
       ) : (
-        <EmptyState icon={p.icon} title={`No ${p.title.toLowerCase()} yet`} />
+        <EmptyState icon={p.icon} title={`No ${p.title.replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase())} yet`} action={add} />
       )}
-      {open ? <Edit key={open.item.id} of={p} item={open.item} isNew={open.isNew} onClose={() => setOpen(undefined)} /> : null}
       {remove ? (
         <AskDialog title={`Delete “${remove.name}”?`} submit="Delete" areas={["shared"]} run={() => host.call("decode.shared.delete", { item: p.toId(remove) })} done="Deleted" onClose={() => setRemove(undefined)}>
           It is gone for all members and on all workers.
         </AskDialog>
+      ) : open || item === NEW ? (
+        <Edit key={item} of={p} item={open} onClose={() => show()} onDelete={() => (setRemove(open), show())} />
       ) : null}
     </>
   );
 }
-function Edit<T extends Item>({ of, item, isNew, onClose }: { of: ListPageProps<T>; item: T; isNew: boolean; onClose: () => void }) {
+function Edit<T extends Item>({ of, item, onClose, onDelete }: { of: ListPageProps<T>; item?: T; onClose: () => void; onDelete: () => void }) {
   const { host } = useHubOrNever();
-  const [t, setT] = useState(item);
+  const [t, setT] = useState<T>(() => item ?? ({ ...of.fresh, id: newId() } as unknown as T));
+  const [changed, setChanged] = useState(false);
   const save = useAction(() => host.call("decode.shared.save", { item: of.toShared(t) }), ["shared"]);
+  const set = (change: Partial<T>) => {
+    setChanged(true);
+    setT((old) => ({ ...old, ...change }));
+  };
   return (
-    <FormDialog open size={of.size ?? "lg"} onOpenChange={onClose} title={`${isNew ? "New" : "Edit"} ${of.one}`} submitLabel={isNew ? "Create" : "Save"} submitDisabled={!of.good(t)} busy={save.isPending} error={save.error && messageOf(save.error)} onSubmit={() => save.mutate(undefined, { onSuccess: onClose })}>
-      {of.edit(t, (change) => setT((old) => ({ ...old, ...change })), isNew)}
+    <FormDialog open size={of.size ?? "lg"} onOpenChange={onClose} title={item ? `Edit ${item.name}` : `New ${of.one}`} submitLabel={item ? "Save" : "Create"} submitDisabled={!of.good(t)} busy={save.isPending} error={save.error && messageOf(save.error)} onSubmit={() => save.mutate(undefined, { onSuccess: onClose })}>
+      {of.edit(t, set, !item)}
+      {item ? of.more?.(item, !changed) : null}
+      {item ? (
+        <Stack direction="row">
+          <Button type="button" size="sm" variant="outlineDanger" onClick={onDelete}><Trash2 /> Delete</Button>
+        </Stack>
+      ) : null}
     </FormDialog>
   );
 }

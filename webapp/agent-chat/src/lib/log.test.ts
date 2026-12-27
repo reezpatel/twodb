@@ -32,6 +32,15 @@ test("live text is replaced by the final one, in the order of the log", () => {
   r.live("m3", false, "z");
   assert.deepEqual(view(r).slice(3), ["yz…"]);
 });
+test("a changed plan is told where it happened, but not twice in a row", () => {
+  const r = new Rows();
+  const plan = (...done: boolean[]): LogItem => ({ type: "plan", steps: done.map((d, i) => ({ text: `${i}`, state: d ? "completed" : "pending" })) });
+  assert(r.add(entries(1, user("a"), plan(false, false), plan(true, false))));
+  r.live("m1", false, "x");
+  assert(r.add(entries(4, plan(true, true), text("m1", "xy"), plan())));
+  assert.deepEqual(r.rows.map((x) => (x.type === "plan" ? `${x.done} of ${x.of}` : x.type)), ["user", "1 of 2", "2 of 2", "text"]);
+  assert.deepEqual(r.plan, []);
+});
 test("numbers count once, and a missing one is noticed", () => {
   const r = new Rows();
   assert(r.add(entries(5, text("a", "1"), text("b", "2"))));

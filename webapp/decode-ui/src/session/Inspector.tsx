@@ -3,7 +3,8 @@ import { Alert, EmptyState, IconButton, OpenRow, OpenRows, Output, Spacer, Stack
 import { ArrowLeft, ScanSearch } from "lucide-react";
 import { useState } from "react";
 import { useAsk } from "../parts/context.tsx";
-import type { PanelProps } from "./SessionPage.tsx";
+import { time } from "../parts/show.tsx";
+import { Panel, type PanelProps } from "./Panel.tsx";
 
 type Entry = Record<string, unknown>;
 const text = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
@@ -15,7 +16,7 @@ export function InspectorPanel({ worker, session }: PanelProps) {
   if (open) return <One worker={worker} session={session} id={open} onClose={() => setOpen(undefined)} />;
   const rows = (all.data ?? []) as Entry[];
   return (
-    <Stack grow scroll="y" padding="md" gap="md">
+    <Panel title="Inspector">
       <Text variant="hint">Everything that was sent to the model and what came back, kept for 3 days on the worker. It can contain secrets from files.</Text>
       {all.error ? <Alert tone="danger">{messageOf(all.error)}</Alert> : null}
       {rows.length ? (
@@ -23,13 +24,13 @@ export function InspectorPanel({ worker, session }: PanelProps) {
           {rows.map((r, i) => {
             const id = text(r["id"]) || String(i);
             const more = Object.entries(r).filter(([k, v]) => !["id", "at"].includes(k) && text(v)).map(([k, v]) => `${k.replaceAll("_", " ")} ${text(v)}`);
-            return <OpenRow key={id} title={typeof r["at"] === "number" ? new Date(r["at"]).toLocaleString() : `Request ${i + 1}`} description={more.join(" · ")} onOpen={() => setOpen(id)} />;
+            return <OpenRow key={id} title={typeof r["at"] === "number" ? time(r["at"]) : `Request ${i + 1}`} description={more.join(" · ")} onOpen={() => setOpen(id)} />;
           })}
         </OpenRows>
       ) : all.data ? (
         <EmptyState size="sm" icon={<ScanSearch />} title="Nothing was sent to the model yet" />
       ) : null}
-    </Stack>
+    </Panel>
   );
 }
 function One({ worker, session, id, onClose }: PanelProps & { id: string; onClose: () => void }) {

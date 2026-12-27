@@ -22,7 +22,11 @@ export function SkillsPage() {
         icon={<WandSparkles />}
         items={shared!.skills}
         describe={(s) => s.description}
-        more={(s) => <IconButton label={`Files of ${s.name}`} onClick={() => setFiles(s.id)}><Files /></IconButton>}
+        more={(s, ready) => (
+          <Field label="Files" hint={ready ? "They lie beside SKILL.md on every worker." : "Save your changes first."}>
+            <Button type="button" variant="secondary" disabled={!ready} onClick={() => setFiles(s.id)}><Files /> Show the files</Button>
+          </Field>
+        )}
         fresh={{ edited_at: 0, edited_by: me!.user, name: "", description: "", text: "", enabled: true }}
         good={(s) => goodName(s.name) && !!s.description.trim()}
         toShared={(row) => ({ Skill: { row } })}

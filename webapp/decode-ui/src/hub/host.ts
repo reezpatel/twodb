@@ -1,7 +1,7 @@
 import { HostError, type SpaceId } from "@twodb/app-kit/lib";
 import { onOpened, webHost, webPush } from "@twodb/app-kit/web";
 import { ApiError, codeOf, risky, send } from "@twodb/session";
-import type { Area, DecodeHost, HubMethods, Line } from "@twodb/decode-ui";
+import type { Area, DecodeHost, HubMethods, Line } from "../host.ts";
 
 const AREAS: Area[] = ["shared", "memory"];
 
@@ -43,7 +43,8 @@ export function decodeHost(workspace: string, spaces: SpaceId[]): DecodeHost {
         return address as string;
       }),
     openPage: (address) => void window.open(address, "_blank", "noopener,noreferrer"),
-    badge: (n) => void (document.title = `${n ? `(${n}) ` : ""}Decode`),
+    title: (page, n) => void (document.title = `${n ? `(${n}) ` : ""}${page} · Decode · TwoDB`),
+    server: location.host,
     push: { state: () => known(push.state()), ask: () => known(push.ask()), stop: () => known(push.stop()) },
     onOpen: (go) => onOpened("decode", workspace, go),
     notify(title, body, open) {

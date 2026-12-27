@@ -20,16 +20,31 @@ interface Decode {
   others: readonly WorkerPlace[];
   /** All sessions of all workers. */
   sessions: readonly Placed[];
+  /** Without those in folders of a space that is not selected. Folders that the hub does not know are always there. */
+  shown: readonly Placed[];
   /** Not all workers were tried yet, so there may be more sessions. */
   connecting: boolean;
+  /** Workers without a connection at the moment. */
+  lost: ReadonlySet<string>;
+  /** What all addresses begin with. */
+  base: string;
+  /** What needs the user. */
+  count: number;
 }
 const Context = createContext<Decode | null>(null);
 export const useDecode = () => useContext(Context)!;
 
+/** Goes to a page of Decode, such as `/settings`. */
+export function useGo() {
+  const { base } = useDecode();
+  const navigate = useNavigate();
+  return useCallback((path: string, more?: { replace?: boolean }) => void navigate(base + path || "/", more), [base, navigate]);
+}
 export const sessionPath = (worker: string, session: string, part = "") => `/s/${encodeURIComponent(worker)}/${encodeURIComponent(session)}${part && `/${part}`}`;
 
-export function DecodeProvider({ host, me, spaces, shared, children }: Pick<Decode, "host" | "me" | "spaces" | "shared"> & { children: ReactNode }) {
-  const navigate = useNavigate();
+export function DecodeProvider({ host, me, spaces, shared, base, children }: Pick<Decode, "host" | "me" | "spaces" | "shared" | "base"> & { children: ReactNode }) {
+  const router = useNavigate();
+  const navigate = useCallback((path: string) => void router(base + path), [router, base]);
   const all = useMemo(() => {
     const own = host.own.map((w) => ({ place: w, here: true }));
     const known = new Set(host.own.map((w) => w.id));
@@ -81,9 +96,14 @@ export function DecodeProvider({ host, me, spaces, shared, children }: Pick<Deco
 
   // Addresses for notifications change, so the server is told again each time.
   useEffect(() => void host.push?.state().catch(() => {}), [host]);
-  useEffect(() => host.onOpen?.((path) => void navigate(path)), [host, navigate]);
+  useEffect(() => host.onOpen?.((path) => navigate(path)), [host, navigate]);
 
-  const count = needsUser(sessions);
+  const shown = useMemo(() => {
+    const hidden = new Set(shared?.folders.filter((f) => spaces.length && !spaces.some((s) => s.id === f.space)).map((f) => `${f.folder.worker_id} ${f.folder.path}`));
+    return sessions.filter((p) => !hidden.has(`${p.worker} ${p.session.folder}`));
+  }, [sessions, shared?.folders, spaces]);
+  const lost = useMemo(() => new Set((workers ?? NO_WORKERS).filter((_, i) => states[i]!.link === "lost").map((w) => w.place.id)), [workers, states]);
+  const count = needsUser(shown);
   useEffect(() => host.badge?.(count), [host, count]);
   useEffect(() => {
     const ends = (workers ?? NO_WORKERS).map((w) =>
@@ -91,13 +111,13 @@ export function DecodeProvider({ host, me, spaces, shared, children }: Pick<Deco
         const n = noticeOf(now, before);
         const path = sessionPath(w.place.id, now.id);
         // The one that is open in front is seen anyway.
-        if (n && !(document.hasFocus() && decodeURI(location.pathname).includes(decodeURI(path)))) host.notify?.(n.title, n.text, () => void navigate(path));
+        if (n && !(document.hasFocus() && decodeURI(location.pathname).includes(decodeURI(path)))) host.notify?.(n.title, n.text, () => navigate(path));
       }),
     );
     return () => ends.forEach((e) => e());
   }, [workers, host, navigate]);
 
-  const value = useMemo<Decode>(() => ({ host, me, spaces, shared, connecting, workers: workers ?? NO_WORKERS, others: all.filter((w) => !w.here).map((w) => w.place), sessions }), [host, me, spaces, shared, connecting, workers, all, sessions]);
+  const value = useMemo<Decode>(() => ({ host, me, spaces, shared, base, count, lost, shown, connecting, workers: workers ?? NO_WORKERS, others: all.filter((w) => !w.here).map((w) => w.place), sessions }), [host, me, spaces, shared, base, count, lost, shown, connecting, workers, all, sessions]);
   return <Context value={value}>{children}</Context>;
 }
 

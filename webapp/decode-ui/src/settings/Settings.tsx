@@ -1,11 +1,13 @@
-import { EmptyState, OpenRow, OpenRows, Page, PageHeader, Stack } from "@twodb/blocks";
+import { EmptyState, Grid, ItemCard, Page, PageHeader, Tile } from "@twodb/blocks";
 import { Bot, Brain, FileText, FolderCog, Laptop, MessageSquareText, Plug, Settings as Sign, SlidersHorizontal, WandSparkles } from "lucide-react";
-import type { ReactNode } from "react";
-import { useNavigate, useParams } from "react-router";
-import { useDecode } from "../parts/context.tsx";
+import { useMemo, type ReactNode } from "react";
+import { useParams } from "react-router";
+import type { Overview } from "../api/decode.ts";
+import { useDecode, useGo } from "../parts/context.tsx";
+import { ago, many } from "../parts/show.tsx";
 import { FoldersPage } from "./Folders.tsx";
 import { InstructionsPage } from "./Instructions.tsx";
-import { McpServersPage } from "./McpServers.tsx";
+import { McpServersPage, wanted } from "./McpServers.tsx";
 import { MemoryPage } from "./Memory.tsx";
 import { PromptsPage } from "./Prompts.tsx";
 import { SkillsPage } from "./Skills.tsx";
@@ -19,39 +21,58 @@ export interface SettingsPage {
   about: string;
   icon: ReactNode;
   page: () => ReactNode;
+  /** With cards beside each other. */
+  wide?: boolean;
+  /** Below it on its card. */
+  sum?: string;
 }
-const PAGES: Record<string, SettingsPage> = {
-  you: { name: "You", about: "Away mode, notifications", icon: <SlidersHorizontal />, page: YouPage },
-  workers: { name: "Workers", about: "Machines on which agents work", icon: <Laptop />, page: WorkersPage },
-  folders: { name: "Folders", about: "Their names and spaces", icon: <FolderCog />, page: FoldersPage },
-  instructions: { name: "Instructions", about: "What every agent is told", icon: <FileText />, page: InstructionsPage },
-  prompts: { name: "Prompts", about: "Messages to use again, written as /name", icon: <MessageSquareText />, page: PromptsPage },
-  skills: { name: "Skills", about: "Instructions that agents load when they need them", icon: <WandSparkles />, page: SkillsPage },
-  servers: { name: "MCP servers", about: "Tools from other programs", icon: <Plug />, page: McpServersPage },
-  agents: { name: "Sub-agents", about: "Agents that another one can start", icon: <Bot />, page: SubagentsPage },
-  memory: { name: "Memory", about: "What agents remember", icon: <Brain />, page: MemoryPage },
+const PAGES: Record<string, Omit<SettingsPage, "sum"> & { sum: (all: Overview) => string }> = {
+  you: { name: "You", about: "Away mode and notifications", icon: <SlidersHorizontal />, page: YouPage, sum: (o) => (o.preference.away ? "Away" : "Only for you") },
+  workers: { name: "Workers", about: "Machines on which agents work", icon: <Laptop />, page: WorkersPage, wide: true, sum: (o) => many(o.workers.length, "machine") },
+  folders: { name: "Folders", about: "Their names and spaces", icon: <FolderCog />, page: FoldersPage, sum: (o) => many(o.folders.length, "folder") },
+  instructions: { name: "Instructions", about: "What every agent is told", icon: <FileText />, page: InstructionsPage, sum: (o) => (o.instruction?.edited_at ? `Changed ${ago(o.instruction.edited_at)}` : "Nothing was written yet") },
+  prompts: { name: "Prompts", about: "Messages to use again, as /name", icon: <MessageSquareText />, page: PromptsPage, wide: true, sum: (o) => many(o.prompts.length, "prompt") },
+  skills: { name: "Skills", about: "Loaded by agents when they need them", icon: <WandSparkles />, page: SkillsPage, wide: true, sum: (o) => many(o.skills.length, "skill") },
+  servers: {
+    name: "MCP servers",
+    about: "Tools from other programs",
+    icon: <Plug />,
+    page: McpServersPage,
+    wide: true,
+    sum: ({ mcp_servers: all }) => {
+      const missing = all.filter((s) => s.enabled && wanted(s).some((n) => !s.secrets.includes(n))).length;
+      return many(all.length, "server") + (missing ? `, ${missing} without a secret` : "");
+    },
+  },
+  agents: { name: "Sub-agents", about: "Agents that another one can start", icon: <Bot />, page: SubagentsPage, wide: true, sum: (o) => many(o.subagents.length, "sub-agent") },
+  memory: { name: "Memory", about: "What agents remember", icon: <Brain />, page: MemoryPage, sum: () => "For all agents, folders and sessions" },
 };
 
-/** `more`: pages of the program around the screens, by their id. */
-export function Settings({ more = {} }: { more?: Record<string, SettingsPage> }) {
-  const { page } = useParams();
+/** All pages by their id. `more`: those of the program around the screens. */
+export function usePages(more?: Record<string, SettingsPage>): Record<string, SettingsPage> {
   const { shared } = useDecode();
-  const navigate = useNavigate();
-  // Without the hub, nothing is shared.
-  const pages = { ...more, ...(shared ? PAGES : { workers: PAGES.workers! }) };
+  return useMemo(() => {
+    // Without the hub, nothing is shared.
+    const { workers } = PAGES;
+    const own = shared ? Object.entries(PAGES).map(([id, p]) => [id, { ...p, sum: p.sum(shared) }] as const) : [["workers", { ...workers!, sum: undefined }] as const];
+    return { ...more, ...Object.fromEntries(own) };
+  }, [more, shared]);
+}
+export function Settings({ pages }: { pages: Record<string, SettingsPage> }) {
+  const { page } = useParams();
+  const { shared, base } = useDecode();
+  const go = useGo();
   const it = page ? pages[page] : undefined;
-  if (it) return <Page as="div" width="narrow"><it.page /></Page>;
+  if (it) return <Page as="div" width={it.wide ? "wide" : "narrow"}><it.page /></Page>;
   if (page) return <EmptyState size="fill" icon={<Sign />} title="There is no such page" />;
   return (
-    <Page as="div" width="narrow">
-      <PageHeader title="Settings" description={shared ? "Instructions, prompts, skills, servers, sub-agents and memory are shared by all members of the workspace and used on all of their machines." : undefined} />
-      <Stack>
-        <OpenRows label="Settings">
-          {Object.entries(pages).map(([id, p]) => (
-            <OpenRow key={id} title={p.name} description={p.about} media={p.icon} onOpen={() => void navigate(`/settings/${id}`)} />
-          ))}
-        </OpenRows>
-      </Stack>
+    <Page as="div" width="wide">
+      <PageHeader title="Settings" description={shared ? "All but “You” is shared by the members of the workspace and used on all of their machines." : undefined} />
+      <Grid columns="cards" gap="lg">
+        {Object.entries(pages).map(([id, p]) => (
+          <ItemCard key={id} media={<Tile name={p.name} icon={p.icon} />} title={p.name} href={`${base}/settings/${id}`} onOpen={() => go(`/settings/${id}`)} description={p.about} footer={p.sum} />
+        ))}
+      </Grid>
     </Page>
   );
 }

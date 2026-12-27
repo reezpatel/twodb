@@ -3,7 +3,7 @@ import { Alert, Button, Meter, Spacer, Stack, Text, Toolbar, WebFrame } from "@t
 import { ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useDecode } from "../parts/context.tsx";
-import type { PanelProps } from "./SessionPage.tsx";
+import type { PanelProps } from "./Panel.tsx";
 
 const mb = (n: number) => Math.round(n / 1e6);
 const EVERY = 700;

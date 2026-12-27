@@ -16,8 +16,9 @@ export function span(ms: number): string {
   const h = Math.floor(m / 60);
   return h < 24 ? `${h} h${m % 60 ? ` ${m % 60} min` : ""}` : `${Math.floor(h / 24)} d${h % 24 ? ` ${h % 24} h` : ""}`;
 }
-const short = (n: number) => (n < 1000 ? String(n) : n < 100_000 ? `${(n / 1000).toFixed(1)}k` : n < 1_000_000 ? `${Math.round(n / 1000)}k` : `${(n / 1_000_000).toFixed(1)}M`);
-export const contextText = (c: ContextUse) => `${short(c.used)} of ${short(c.size)}${c.cost ? ` · $${c.cost.toFixed(2)}` : ""}`;
+const count = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
+const short = (n: number) => count.format(n);
+export const contextText = (c: ContextUse) => `${c.size ? `${Math.round((c.used / c.size) * 100)}% of ${short(c.size)}` : short(c.used)}${c.cost ? ` · $${c.cost.toFixed(2)}` : ""}`;
 export const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 /** Who answers the calls of a chat. */
 export const reached = (host: { machine?: boolean }) => (host.machine === false ? "The server" : "The worker");

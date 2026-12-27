@@ -41,6 +41,9 @@ pub struct SessionInfo {
     pub about: Option<String>,
     /// When it goes on by itself: the end of a sleep, or of the pause before the model is asked again.
     pub until: Option<i64>,
+    /// The model did not answer, or broke off, and is asked again. Missing from older workers.
+    #[serde(default)]
+    pub retrying: bool,
     pub created: i64,
     pub used: i64,
     /// The last number in the log.

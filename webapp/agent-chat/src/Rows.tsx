@@ -9,6 +9,8 @@ export interface RowActions {
   onChat?: (id: string) => void;
   /** Shows a file. */
   onFile?: (path: string) => void;
+  /** Shows the plan. */
+  onPlan?: () => void;
   openPage: (address: string) => void;
 }
 
@@ -52,6 +54,20 @@ export const RowView = memo(function RowView({ row, actions }: { row: Row; actio
       return <ChildStep title={row.title} onOpen={actions.onChat && (() => actions.onChat!(row.session))} />;
     case "shortened":
       return <LogNote>The conversation was shortened for the model. Everything can still be read here.</LogNote>;
+    case "plan":
+      return (
+        <LogNote
+          actions={
+            actions.onPlan ? (
+              <Button variant="link" size="xs" onClick={actions.onPlan}>
+                Show plan
+              </Button>
+            ) : undefined
+          }
+        >
+          Plan updated, {row.done} of {row.of} done
+        </LogNote>
+      );
     case "note":
       return <LogNote tone={row.warning ? "warning" : "normal"}>{row.text}</LogNote>;
     case "pull_request":

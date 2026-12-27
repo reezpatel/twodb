@@ -1,6 +1,6 @@
 import { AskDialog, Loaded, messageOf } from "@twodb/app-kit";
-import { Badge, Button, EmptyState, Field, FormDialog, IconButton, Input, PageHeader, Row, Rows, Stack, Text, Textarea } from "@twodb/blocks";
-import { Brain, Pencil, Plus, Trash2 } from "lucide-react";
+import { Button, Card, CardContent, Chip, EmptyState, Field, FormDialog, IconButton, Input, PageHeader, Row, Rows, Stack, Text, Textarea } from "@twodb/blocks";
+import { Brain, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { MemoryInfo, MemoryOf } from "../api/decode.ts";
 import { useAction, useRead } from "../parts/data.ts";
@@ -17,7 +17,7 @@ export function MemoryPage() {
   const [remove, setRemove] = useState<MemoryInfo>();
   return (
     <>
-      <PageHeader title="Memory" description="What agents remember. All agents of the workspace read what is for everybody; the rest belongs to a folder name or to an agent of a plugin." actions={<Button onClick={() => setOpen("new")}><Plus /> New entry</Button>} />
+      <PageHeader title="Memory" description="What agents remember. All agents of the workspace read what is for everybody; the rest belongs to a folder name or to an agent of a plugin." actions={<Button size="sm" variant="secondary" onClick={() => setOpen("new")}>New entry</Button>} />
       <Stack gap="md">
         <Input aria-label="Search" placeholder="Search in titles" value={find} onChange={(e) => setFind(e.target.value)} />
         <Loaded of={all}>
@@ -29,7 +29,7 @@ export function MemoryPage() {
                   <Row
                     key={keyOf(m)}
                     title={m.title}
-                    badges={<Badge size="sm">{ofText(m.of)}</Badge>}
+                    badges={<Chip readOnly size="sm">{ofText(m.of)}</Chip>}
                     description={names(m)}
                     actions={
                       <>
@@ -41,7 +41,7 @@ export function MemoryPage() {
                 ))}
               </Rows>
             ) : (
-              <EmptyState icon={<Brain />} title={find ? "Nothing fits" : "Nothing is remembered yet"} />
+              <Card><CardContent><EmptyState size="sm" icon={<Brain />} title={find ? "Nothing fits" : "Nothing is remembered yet"} /></CardContent></Card>
             );
           }}
         </Loaded>

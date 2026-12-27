@@ -31,13 +31,14 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(open(event.notification.data ?? {}));
 });
 async function open({ workspace, worker, session }) {
-  const page = idOf(worker) && idOf(session) ? `/s/${worker}/${session}` : "/";
+  const page = idOf(worker) && idOf(session) ? `/s/${worker}/${session}` : "";
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-  const found = windows.filter((w) => /^\/decode(\/|$)/.test(new URL(w.url).pathname)).sort((a, b) => Number(b.focused) - Number(a.focused))[0];
+  const found = windows.filter((w) => /^\/w\/[^/]+\/decode(\/|$)/.test(new URL(w.url).pathname)).sort((a, b) => Number(b.focused) - Number(a.focused))[0];
   if (found) {
     // It goes there without loading anew, so nothing that is being written gets lost.
-    found.postMessage({ open: page, workspace });
+    found.postMessage({ open: page || "/", workspace });
     return found.focus().catch(() => {});
   }
-  await self.clients.openWindow(`/decode${page}${idOf(workspace) ? `?workspace=${workspace}` : ""}`);
+  // Without a workspace, the old address finds one.
+  await self.clients.openWindow(idOf(workspace) ? `/w/${workspace}/decode${page}` : `/decode${page}`);
 }

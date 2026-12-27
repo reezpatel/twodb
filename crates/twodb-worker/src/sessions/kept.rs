@@ -20,6 +20,8 @@ pub struct Kept {
     pub status: Status,
     pub about: Option<String>,
     pub until: Option<i64>,
+    #[serde(default)]
+    pub retrying: bool,
 
     /// Its id at the agent.
     pub remote: Option<String>,
@@ -74,14 +76,14 @@ impl Kept {
     pub fn new(id: String, agent: String, folder: String, now: i64) -> Self {
         Kept {
             id, agent, folder, parent: None, title: String::new(), titled: false, created: now, used: now, last: 0, seen: 0, archived: false, status: Status::New,
-            about: None, until: None, remote: None, ours: false, upto: 0, turn: None, turns: 0, queue: vec![], device: None, hold: false, question: None, given: None, ready: vec![], told: vec![], options: vec![], mode_apart: false,
+            about: None, until: None, retrying: false, remote: None, ours: false, upto: 0, turn: None, turns: 0, queue: vec![], device: None, hold: false, question: None, given: None, ready: vec![], told: vec![], options: vec![], mode_apart: false,
             chosen: vec![], context: None, theirs: vec![], pokes: vec![], notes: 0,
         }
     }
     pub fn info(&self, jobs: u32) -> SessionInfo {
         SessionInfo {
             id: self.id.clone(), parent: self.parent.clone(), agent: self.agent.clone(), folder: self.folder.clone(), title: self.title.clone(), status: self.status,
-            about: self.about.clone(), until: self.until, created: self.created, used: self.used, last: self.last, seen: self.seen, archived: self.archived,
+            about: self.about.clone(), until: self.until, retrying: self.retrying, created: self.created, used: self.used, last: self.last, seen: self.seen, archived: self.archived,
             queue: self.queue.clone(), options: self.options.clone(), context: self.context.clone(), pokes: self.all_pokes().count() as u32,
             next_poke: self.all_pokes().filter_map(time).min(), jobs,
         }
@@ -90,7 +92,7 @@ impl Kept {
         self.theirs.iter().chain(&self.pokes)
     }
     pub fn set(&mut self, status: Status, about: Option<String>) {
-        (self.status, self.about, self.until) = (status, about, None);
+        (self.status, self.about, self.until, self.retrying) = (status, about, None, false);
     }
     /// Some agents leave the mode out here.
     pub fn set_options(&mut self, mut new: Vec<OptionInfo>) {

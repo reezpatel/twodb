@@ -3,11 +3,11 @@ import test from "node:test";
 import type { SessionInfo } from "@twodb/agent-chat/api";
 import { HostError } from "@twodb/app-kit/lib";
 import type { Line } from "../host.ts";
-import { inSections, needsUser, noticeOf } from "./order.ts";
+import { directories, mostUrgent, needsUser, noticeOf } from "./order.ts";
 import { Worker } from "./worker.ts";
 import { Wire } from "./wire.ts";
 
-const session = (id: string, over: Partial<SessionInfo> = {}): SessionInfo => ({ id, parent: null, agent: "decode", folder: "/p", title: id, status: "new", about: null, until: null, created: 0, used: 0, last: 0, seen: 0, archived: false, queue: [], options: [], context: null, pokes: 0, next_poke: null, jobs: 0, ...over });
+const session = (id: string, over: Partial<SessionInfo> = {}): SessionInfo => ({ id, parent: null, agent: "decode", folder: "/p", title: id, status: "new", about: null, until: null, retrying: false, created: 0, used: 0, last: 0, seen: 0, archived: false, queue: [], options: [], context: null, pokes: 0, next_poke: null, jobs: 0, ...over });
 
 /** The other end of a line. `answer` gets each request. */
 function fake(answer: (m: { id: number; method: string; params: any }, say: (o: object) => void) => void) {
@@ -170,8 +170,13 @@ test("the order of the list", () => {
     p(session("sleeps", { status: "sleeping" })),
     p(session("away", { status: "waiting", archived: true })),
   ];
-  assert.deepEqual(inSections(all).map((s) => [s.section, ...s.sessions.map((x) => x.session.id)]), [["waiting", "asks later", "asks"], ["working", "sleeps"], ["unseen", "new"], ["rest", "old"]]);
-  assert.equal(needsUser(all.slice(0, 5)), 3);
+  const other = [{ ...p(session("there", { used: 5 })), worker: "v" }, p(session("infra", { used: 20, folder: "/infra", status: "failed" }))];
+  assert.deepEqual(directories([...all, ...other]).map((d) => [d.id, ...d.sessions.map((x) => x.session.id)]), [["w /infra", "infra"], ["w /p", "old", "asks later", "new", "asks", "sleeps"], ["v /p", "there"]]);
+  assert.equal(needsUser(all), 3);
+  assert.equal(mostUrgent(all), "input");
+  assert.equal(mostUrgent(all.slice(0, 2)), "unseen");
+  assert.equal(mostUrgent([p(session("r", { status: "working", retrying: true })), p(session("w", { status: "working" }))]), "retrying");
+  assert.equal(mostUrgent([]), undefined);
 });
 test("what the user is told", () => {
   const done = session("a", { status: "done", last: 5, seen: 2, about: null });

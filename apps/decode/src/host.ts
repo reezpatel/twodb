@@ -1,6 +1,6 @@
 import { HostError, type SpaceId } from "@twodb/app-kit/lib";
 import type { Area, DecodeHost, HubHost, WorkerPlace } from "@twodb/decode-ui";
-import { ask, connect, on } from "./native.ts";
+import { ask, connect, on, type Home } from "./native.ts";
 
 const none = () => Promise.reject(new HostError("unsupported", "Decode has no files here."));
 
@@ -23,7 +23,8 @@ function hubHost(home: string, spaces: SpaceId[]): HubHost {
 }
 
 /** `home`: a workspace on this device. `own`: the worker of this machine, with its id in the list of the hub if it is there. */
-export function appHost(home: string | undefined, spaces: SpaceId[], own: WorkerPlace | undefined, device: string): DecodeHost {
+export function appHost(at: Home | undefined, spaces: SpaceId[], own: WorkerPlace | undefined, device: string): DecodeHost {
+  const home = at?.id;
   return {
     hub: home ? hubHost(home, spaces) : undefined,
     own: own ? [own] : [],
@@ -34,6 +35,7 @@ export function appHost(home: string | undefined, spaces: SpaceId[], own: Worker
     // A click brings the app to the front, where the session is at the top of the list. The system does not say which one it was.
     notify: (title, text) => void ask("notify", { title, text }).catch(() => {}),
     badge: (count) => void ask("badge", { count }).catch(() => {}),
+    server: at?.server.replace(/^https?:\/\//, ""),
     device,
   };
 }

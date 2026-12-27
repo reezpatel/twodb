@@ -11,6 +11,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",
     "@twodb/blocks": "workspace:*",
+    "@twodb/decode-ui": "workspace:*",
     "@twodb/app-kit": "workspace:*",
     "@twodb/session": "workspace:*",
     "@twodb/tworouter-ui": "workspace:*",

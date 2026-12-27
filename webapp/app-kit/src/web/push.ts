@@ -14,11 +14,11 @@ export type PushState = "on" | "off" | "refused";
 type Methods = Pick<Kernel.Methods, "kernel.push.key" | "kernel.push.add" | "kernel.push.remove">;
 const worker = () => ("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
 
-/** `public/sw.js` of the website of this plugin. */
+/** `public/sw.js` of the website of this plugin. Pages inside of the hub use it too, although they are not below its address. */
+const register = (plugin: string) => worker()!.register(`/${plugin}/sw.js`, { scope: `/${plugin}/`, updateViaCache: "none" });
 export function startWorker(plugin: string) {
-  void worker()
-    ?.register(`/${plugin}/sw.js`, { scope: `/${plugin}/`, updateViaCache: "none" })
-    .catch(() => {
+  if (worker())
+    void register(plugin).catch(() => {
       // Such as in a private window. The website works without it.
     });
 }
@@ -46,7 +46,13 @@ export function webPush(plugin: string, workspace: string): Push {
         return codeOf(e) === "push.address";
       },
     ));
-  const manager = async () => (await worker()!.ready).pushManager;
+  /** `ready` would never come for a page of the hub. */
+  const manager = async () => {
+    const r = await register(plugin);
+    const next = r.installing ?? r.waiting;
+    if (!r.active && next) await new Promise<void>((ok) => next.addEventListener("statechange", () => (r.active || next.state === "redundant") && ok()));
+    return r.pushManager;
+  };
   const tell = async (s: PushSubscription) => {
     const { p256dh, auth } = s.toJSON().keys ?? {};
     await host.call("kernel.push.add", { plugin, address: s.endpoint, public: p256dh!, secret: auth! });

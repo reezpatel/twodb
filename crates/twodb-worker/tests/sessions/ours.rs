@@ -236,8 +236,9 @@ async fn a_reply_that_breaks_off() {
             }
         }
     };
-    soon("the end", seen).await;
-    assert!(void);
+    let (_, again) = tokio::join!(soon("the end", seen), until(&s, &id, "asked again", |i| i.retrying));
+    assert!(void && again.status == Status::Working);
+    assert!(!until(&s, &id, "done", |i| i.status == Status::Done).await.retrying);
     let all = told(&s, &id).await;
     assert!(all[1].contains("The model is asked again") && all.len() == 4, "{all:?}");
     assert_eq!(all[2..], ["text Whole.", "end Done"]);

@@ -134,7 +134,7 @@ function Screens({ home, me, spaces, above, sync, device, onAdd }: { home?: Home
   const inHub = s?.hub.home && me && s.hub.home.workspace === me.workspace ? s.hub.home.worker : undefined;
   const own = useMemo<WorkerPlace | undefined>(() => (s ? { id: inHub ?? s.info.id, name: s.info.name, commands: s.info.commands } : undefined), [inHub, s?.info.id, s?.info.name, s?.info.commands]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = spaces.map((x) => x.id).join(" ");
-  const host = useMemo(() => appHost(home?.id, key.split(" ").filter(Boolean) as SpaceId[], own, device.name), [home?.id, key, own, device.name]);
+  const host = useMemo(() => appHost(home, key.split(" ").filter(Boolean) as SpaceId[], own, device.name), [home?.id, key, own, device.name]);
   const pages: Record<string, SettingsPage> = {
     ...(device.phone ? {} : { machine: { name: "This machine", about: "The worker that belongs to this app", icon: <Laptop />, page: () => <MachinePage home={home} me={me} /> } }),
     account: { name: "Account", about: home ? `${home.user}, ${home.server}` : "Not signed in to TwoDB", icon: <CircleUser />, page: () => <AccountPage home={home} onAdd={onAdd} /> },

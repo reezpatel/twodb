@@ -109,7 +109,7 @@ try {
   await sees("as Asha");
   await click("Settings");
   await click("Workers");
-  await until("two workers", () => js("return document.querySelectorAll('[aria-label=Connected]').length === 2"));
+  await until("two workers", () => js("return (document.body.innerText.match(/^Connected$/gm) ?? []).length === 2"));
   await picture("3-workers");
   step("signed in, two workers");
 
@@ -145,7 +145,7 @@ try {
   await click("Settings");
   await click("Workers");
   await pause(2000);
-  await until("still two", () => js("return document.querySelectorAll('[aria-label=Connected]').length === 2"));
+  await until("still two", () => js("return (document.body.innerText.match(/^Connected$/gm) ?? []).length === 2"));
   step("the worker of this machine is signed in");
 
   await click("Settings");
@@ -164,9 +164,9 @@ try {
   await sees("from-elsewhere");
   await click("Settings");
   await click("Workers");
-  await until("one is away", () => js("return document.querySelectorAll('[aria-label=Connected]').length === 1"));
+  await until("one is away", () => js("return (document.body.innerText.match(/^Connected$/gm) ?? []).length === 1"));
   await please("worker on");
-  await until("both", () => js("return document.querySelectorAll('[aria-label=Connected]').length === 2"));
+  await until("both", () => js("return (document.body.innerText.match(/^Connected$/gm) ?? []).length === 2"));
   step("started again");
 
   const csp = await js("const s = []; addEventListener('securitypolicyviolation', (e) => s.push(e.blockedURI)); return fetch('https://example.com').then(() => 'reached', () => 'blocked')");

@@ -1,5 +1,5 @@
 import { messageOf } from "@twodb/app-kit/lib";
-import { AgentLog, Alert, Button, ComposerPlace, Disclosure, DropZone, EmptyState, LogNote, PlanSteps, Text, WorkingLine } from "@twodb/blocks";
+import { AgentLog, Alert, Button, ComposerPlace, Disclosure, DropZone, EmptyState, LogNote, PlanSteps, Stack, Text, WorkingLine } from "@twodb/blocks";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Ask } from "./Ask.tsx";
 import { addFiles, draftOf, grouped, Log, openQuestion, watchDrafts, type AppAction, type ChatHost, type ChatInfo } from "./lib/index.ts";
@@ -18,20 +18,24 @@ export interface ChatProps {
   onFile?: (path: string) => void;
   /** Nothing can be written, such as to a sub-agent. */
   readOnly?: boolean;
+  /** Shows the plan somewhere else. The chat then only says when it has changed. */
+  onPlan?: () => void;
+  /** Of the same `host`, if something else follows it too. */
+  log?: Log;
   /** While nothing was written yet. */
   empty?: ReactNode;
 }
 const NONE: readonly AppAction[] = [];
 
 /** The chat with an agent: what it does, its questions, and where one writes to it. */
-export function Chat({ chat, host, actions = NONE, onChat, onFile, readOnly = false, empty }: ChatProps) {
-  const log = useMemo(() => new Log(host), [host]);
+export function Chat({ chat, host, actions = NONE, onChat, onFile, onPlan, log: given, readOnly = false, empty }: ChatProps) {
+  const log = useMemo(() => given ?? new Log(host), [given, host]);
   const shown = useSyncExternalStore(log.watch, log.now);
   const draft = useSyncExternalStore(watchDrafts, () => draftOf(chat.id));
   const [error, setError] = useState<string>();
   const { rows, plan, last } = shown;
-  const rowActions = useMemo<RowActions>(() => ({ onChat, onFile, openPage: host.openPage }), [host, onChat, onFile]);
-  const items = useMemo(() => grouped(rows), [rows]);
+  const rowActions = useMemo<RowActions>(() => ({ onChat, onFile, onPlan, openPage: host.openPage }), [host, onChat, onFile, onPlan]);
+  const items = useMemo(() => grouped(onPlan ? rows : rows.filter((r) => r.type !== "plan")), [rows, onPlan]);
   const question = openQuestion(rows);
   const stop = () => void host.stop().then(() => setError(undefined), (e) => setError(messageOf(e)));
 
@@ -71,7 +75,7 @@ export function Chat({ chat, host, actions = NONE, onChat, onFile, readOnly = fa
       <ComposerPlace>
         {shown.offline && rows.length ? <Alert tone="warning">{shown.error ?? `${reached(host)} cannot be reached. This is what was seen last; it connects again by itself.`}</Alert> : null}
         {error ? <Alert tone="danger">{error}</Alert> : null}
-        {plan.some((s) => s.state !== "completed") ? (
+        {!onPlan && plan.some((s) => s.state !== "completed") ? (
           <Disclosure label={`Plan: ${plan.filter((s) => s.state === "completed").length} of ${plan.length} done`} defaultOpen>
             <PlanSteps steps={plan} />
           </Disclosure>
@@ -81,10 +85,11 @@ export function Chat({ chat, host, actions = NONE, onChat, onFile, readOnly = fa
         ) : (
           <Write chat={chat} host={host} draft={draft} actions={actions} offline={shown.offline} onStop={stop} />
         )}
-        {readOnly && working ? (
-          <Button variant="outlineDanger" onClick={stop}>
-            Stop
-          </Button>
+        {readOnly ? (
+          <Stack direction="row" gap="sm" align="center">
+            <Text variant="hint" grow>This is a sub-agent. Only the agent above writes to it.</Text>
+            {working ? <Button variant="outlineDanger" size="sm" onClick={stop}>Stop</Button> : null}
+          </Stack>
         ) : null}
       </ComposerPlace>
     </>

@@ -1,6 +1,8 @@
 //! The hub: the website of the server, for signing in and managing it. It is built from
 //! `webapp/twodb-hub` and is part of the program. Debug builds read it from that folder instead.
+use crate::Server;
 use axum::{
+    extract::State,
     http::{HeaderValue, Method, StatusCode, Uri, header},
     response::{IntoResponse, Response},
 };
@@ -12,18 +14,14 @@ use rust_embed::{EmbeddedFile, RustEmbed};
 struct Files;
 
 const NOT_BUILT: &str = "This server was built without its website. Build webapp/twodb-hub first.";
-/// Styles may be inline, as the components set some themselves. Scripts may not.
-const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; \
-                      base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-
 pub(crate) fn is_built() -> bool {
     Files::get("index.html").is_some()
 }
 
 /// Every address that is no file shows the start page, which then looks at the address.
-pub(crate) async fn file(method: Method, uri: Uri) -> Response {
+pub(crate) async fn file(State(s): State<Server>, method: Method, uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
-    answer(&method, path, Files::get, HeaderValue::from_static(POLICY)).unwrap_or_else(|| (StatusCode::NOT_FOUND, NOT_BUILT).into_response())
+    answer(&method, path, Files::get, s.0.hub_policy.clone()).unwrap_or_else(|| (StatusCode::NOT_FOUND, NOT_BUILT).into_response())
 }
 
 /// A file of a website, or its start page. None if the website was not built.

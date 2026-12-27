@@ -1,7 +1,7 @@
 import { codeOf, messageOf } from "@twodb/app-kit";
 import { Alert, Stack, Text, Textarea } from "@twodb/blocks";
 import { useEffect, useRef, useState } from "react";
-import type { PanelProps } from "./SessionPage.tsx";
+import type { PanelProps } from "./Panel.tsx";
 import { useAsk } from "../parts/context.tsx";
 import { setUnsaved } from "../parts/unsaved.ts";
 
@@ -41,6 +41,7 @@ export function NotesPanel({ worker, session }: PanelProps) {
   useEffect(() => () => void (last.current !== undefined && now.current(last.current)), []);
   return (
     <Stack fill grow padding="md" gap="sm">
+      <Text as="h2" variant="heading">Notes</Text>
       <Text variant="hint">Only for you. The agent never gets them.</Text>
       {state === "changed" ? (
         <Alert tone="warning" action={{ label: "Save mine", onClick: () => void save(text!, true) }}>

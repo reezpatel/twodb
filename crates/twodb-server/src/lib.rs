@@ -39,7 +39,9 @@ struct Inner {
     public_cookie_secure: bool,
     behind_proxy: bool,
     page: Arc<SignInPage>,
-    /// For the pages of all plugins.
+    /// For the hub. Plugins inside of it send files to the storage, and Decode shows editors.
+    hub_policy: axum::http::HeaderValue,
+    /// For the pages of all other plugins.
     site_policy: axum::http::HeaderValue,
     image_policy: axum::http::HeaderValue,
     file_policy: axum::http::HeaderValue,
@@ -83,6 +85,7 @@ impl Server {
         let editors = s.editor_url.map(|e| editors::Editors::new(&e, &s.public_url)).transpose().map_err(one)?;
         let storage = s.s3.as_ref().map(|c| c.public_endpoint.as_deref().unwrap_or(&c.endpoint));
         let site_policy = sites::policy(storage);
+        let hub_policy = sites::policy_with_editor(&site_policy, editors.as_ref().map(|e| &*e.address));
         let image_policy = sites::policy_with_images(&site_policy);
         let file_policy = sites::policy_with_files(&site_policy, storage);
         if let Some(config) = s.s3 {
@@ -127,6 +130,7 @@ impl Server {
             public_url: s.public_url.trim_end_matches('/').to_string(),
             behind_proxy: s.behind_proxy,
             page: Arc::new(page),
+            hub_policy,
             site_policy,
             image_policy,
             file_policy,

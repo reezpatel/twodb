@@ -7,3 +7,4 @@ export * from "./log.ts";
 export * from "./plugin.ts";
 export * from "./questions.ts";
 export * from "./tools.ts";
+export * from "./options.ts";

@@ -1,12 +1,13 @@
 import { diffLines } from "@twodb/agent-chat";
 import type { BothSides, ChangedFile, PullRequestInfo } from "@twodb/agent-chat/api";
 import { messageOf } from "@twodb/app-kit";
-import { Alert, Badge, Button, Checkbox, DiffView, EmptyState, Field, FormDialog, IconButton, Input, LineCount, Row, Rows, Section, Stack, Text, Textarea } from "@twodb/blocks";
+import { Alert, Button, Checkbox, Chip, DiffView, EmptyState, Field, FormDialog, IconButton, Input, LineCount, Row, Rows, Section, Spacer, Stack, Text, Textarea } from "@twodb/blocks";
 import { ExternalLink, GitCompare, GitPullRequest, Plus, RefreshCw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { Worker } from "../lib/worker.ts";
+import { nameOf } from "../lib/order.ts";
 import { useAgain, useAsk, useDecode, useDo, useWorkerState } from "../parts/context.tsx";
-import type { PanelProps } from "./SessionPage.tsx";
+import { Panel, type PanelProps } from "./Panel.tsx";
 
 const STATES: Record<ChangedFile["state"], [string, "success" | "neutral" | "danger" | "info" | "warning"]> = { new: ["New", "info"], changed: ["Changed", "neutral"], deleted: ["Deleted", "danger"], moved: ["Moved", "neutral"], conflict: ["Conflict", "warning"] };
 const count = (f: ChangedFile) => (f.added === null || f.removed === null ? undefined : { added: f.added, removed: f.removed });
@@ -16,7 +17,7 @@ export function FileRows({ files }: { files: readonly ChangedFile[] }) {
     <Rows>
       {files.map((f) => {
         const n = count(f);
-        return <Row key={f.path} title={f.path} badges={<Badge size="sm" tone={STATES[f.state]?.[1]}>{STATES[f.state]?.[0] ?? f.state}</Badge>} description={f.from ? `Before: ${f.from}` : undefined} actions={n ? <LineCount {...n} /> : null} />;
+        return <Row key={f.path} title={f.path} badges={<Chip readOnly size="sm" tone={STATES[f.state]?.[1]}>{STATES[f.state]?.[0] ?? f.state}</Chip>} description={f.from ? `Before: ${f.from}` : undefined} actions={n ? <LineCount {...n} /> : null} />;
       })}
     </Rows>
   );
@@ -43,26 +44,30 @@ export function ChangesPanel({ worker, session }: PanelProps) {
   if (!d) return <Stack padding="md">{changes.error ? <Alert tone="info">{messageOf(changes.error)}</Alert> : <Text variant="muted">Loading…</Text>}</Stack>;
   const chosen = d.files.filter((f) => !out.has(f.path));
   return (
-    <Stack grow scroll="y" padding="md" gap="md">
-      <Stack direction="row" gap="sm" align="center" wrap>
-        <Text variant="mono">{d.branch ?? "No branch"}</Text>
-        {d.ahead ? <Badge size="sm">{d.ahead === 1 ? "1 commit" : `${d.ahead} commits`} not pushed</Badge> : null}
-        {d.behind ? <Badge size="sm" tone="warning">{d.behind} behind</Badge> : null}
+    <Panel title="Changes">
+      <Stack direction="row" gap="sm" align="center">
+        <Text variant="mono" truncate>{d.branch ?? "No branch"}</Text>
+        {d.ahead ? <Chip readOnly size="sm">{d.ahead === 1 ? "1 commit" : `${d.ahead} commits`} not pushed</Chip> : null}
+        {d.behind ? <Chip readOnly size="sm" tone="warning">{d.behind} behind</Chip> : null}
+        <Spacer />
         <IconButton label="Read again" onClick={() => void refresh()}>
           <RefreshCw />
         </IconButton>
       </Stack>
       {d.cut ? <Alert tone="info">There are more changed files than are shown here.</Alert> : null}
       {d.files.length ? (
-        <Stack gap="sm">
+        <Stack gap="xs">
           {d.files.map((f) => (
             <Stack key={f.path} gap="xs">
               <Stack direction="row" gap="sm" align="center">
                 {commands ? <Checkbox aria-label={`Commit ${f.path}`} checked={!out.has(f.path)} onCheckedChange={(on) => setOut((o) => { const n = new Set(o); if (on) n.delete(f.path); else n.add(f.path); return n; })} /> : null}
-                <Button variant="subtle" size="field" width="fit" align="start" aria-expanded={open === f.path} onClick={() => setOpen(open === f.path ? undefined : f.path)}>
-                  <Text as="span" variant="mono" truncate>{f.from ? `${f.from} → ${f.path}` : f.path}</Text>
-                </Button>
-                <Badge size="sm" tone={STATES[f.state]?.[1]}>{STATES[f.state]?.[0] ?? f.state}</Badge>
+                <Stack grow>
+                  <Button variant="subtle" size="field" width="full" align="start" title={f.path} aria-label={f.path} aria-expanded={open === f.path} onClick={() => setOpen(open === f.path ? undefined : f.path)}>
+                    <Text as="span" variant="mono" truncate>{nameOf(f.path)}</Text>
+                    <Text as="span" variant="hint" truncate>{f.from ? `before ${f.from}` : f.path.split("/").slice(0, -1).join("/")}</Text>
+                  </Button>
+                </Stack>
+                {f.state === "changed" ? null : <Chip readOnly size="sm" tone={STATES[f.state]?.[1]}>{STATES[f.state]?.[0] ?? f.state}</Chip>}
                 {count(f) ? <LineCount {...count(f)!} /> : null}
               </Stack>
               {open === f.path ? <OneFile worker={worker} folder={folder} path={f.path} /> : null}
@@ -74,10 +79,11 @@ export function ChangesPanel({ worker, session }: PanelProps) {
       )}
       {commands ? (
         <Stack direction="row" gap="sm">
-          <Button disabled={!chosen.length} onClick={() => setCommit(true)}>
+          <Button size="sm" disabled={!chosen.length} onClick={() => setCommit(true)}>
             {chosen.length === d.files.length ? "Commit all" : `Commit ${chosen.length}`}
           </Button>
           <Button
+            size="sm"
             variant="secondary"
             loading={pushing}
             disabled={d.ahead === 0 || !d.branch}
@@ -94,7 +100,7 @@ export function ChangesPanel({ worker, session }: PanelProps) {
       )}
       {commands ? <PullRequests worker={worker} session={session} /> : null}
       {commit ? <CommitDialog worker={worker} folder={folder} files={chosen} onClose={() => setCommit(false)} onDone={() => (setCommit(false), setOut(new Set()), void refresh())} /> : null}
-    </Stack>
+    </Panel>
   );
 }
 
@@ -159,8 +165,8 @@ function PullRequests({ worker, session }: PanelProps) {
               title={p.title ?? p.url}
               badges={
                 <>
-                  {p.state ? <Badge size="sm">{p.state}</Badge> : null}
-                  {p.checks ? <Badge size="sm" tone={CHECKS[p.checks]}>Checks {p.checks}</Badge> : null}
+                  {p.state ? <Chip readOnly size="sm">{p.state}</Chip> : null}
+                  {p.checks ? <Chip readOnly size="sm" tone={CHECKS[p.checks]}>Checks {p.checks}</Chip> : null}
                 </>
               }
               description={about(p)}

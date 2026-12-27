@@ -4,8 +4,9 @@ import { Alert, Button, EmptyState, FormDialog, Row, Rows, Stack, Text } from "@
 import { History, Plus } from "lucide-react";
 import { useState } from "react";
 import { useAgain, useAsk, useDecode, useDo } from "../parts/context.tsx";
+import { time } from "../parts/show.tsx";
 import { FileRows } from "./Changes.tsx";
-import type { PanelProps } from "./SessionPage.tsx";
+import { Panel, type PanelProps } from "./Panel.tsx";
 
 export function CheckpointsPanel({ worker, session }: PanelProps) {
   const { folder } = session;
@@ -14,7 +15,7 @@ export function CheckpointsPanel({ worker, session }: PanelProps) {
   const doIt = useDo();
   const [back, setBack] = useState<CheckpointInfo>();
   return (
-    <Stack grow scroll="y" padding="md" gap="md">
+    <Panel title="Checkpoints">
       <Text variant="hint">The files of the folder, saved before each message. Going back changes only the files, not the conversation.</Text>
       {all.error ? <Alert tone="info">{messageOf(all.error)}</Alert> : null}
       {all.data?.length ? (
@@ -23,7 +24,7 @@ export function CheckpointsPanel({ worker, session }: PanelProps) {
             <Row
               key={c.id}
               title={c.about || "Checkpoint"}
-              description={`${new Date(c.at).toLocaleString()}${c.session && c.session !== session.id ? " · another session" : ""}`}
+              description={`${time(c.at)}${c.session && c.session !== session.id ? " · another session" : ""}`}
               actions={<Button variant="secondary" size="sm" onClick={() => setBack(c)}>Go back</Button>}
             />
           ))}
@@ -33,13 +34,13 @@ export function CheckpointsPanel({ worker, session }: PanelProps) {
       ) : null}
       {all.error ? null : (
         <Stack direction="row">
-          <Button onClick={() => doIt(worker.call("worker.checkpoint.add", { folder, about: "By hand" }), () => void again(worker, "worker.checkpoint.list"))}>
+          <Button size="sm" variant="secondary" onClick={() => doIt(worker.call("worker.checkpoint.add", { folder, about: "By hand" }), () => void again(worker, "worker.checkpoint.list"))}>
             <Plus /> Save the files now
           </Button>
         </Stack>
       )}
       {back ? <GoBack worker={worker} session={session} to={back} onClose={() => setBack(undefined)} /> : null}
-    </Stack>
+    </Panel>
   );
 }
 

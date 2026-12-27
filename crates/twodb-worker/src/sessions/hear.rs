@@ -317,6 +317,11 @@ impl Hearing {
     }
 
     async fn update(&mut self, id: &str, u: SessionUpdate) {
+        // The model answers again. Changes of older tools do not say so.
+        let answers = matches!(u, SessionUpdate::AgentMessageChunk(_) | SessionUpdate::AgentThoughtChunk(_) | SessionUpdate::ToolCall(_));
+        if answers && self.a.view.kept(id).is_some_and(|k| k.retrying) {
+            self.state(id, |k| k.retrying = false).await;
+        }
         let Some(e) = self.ears.get_mut(id) else { return };
         let history = e.history;
         use SessionUpdate::*;
@@ -413,6 +418,7 @@ impl Hearing {
                 if let Some(v) = say::mark(&n.meta, "void") {
                     let names = |key: &str| v[key].as_array().into_iter().flatten().filter_map(|m| m.as_str().map(str::to_owned)).collect::<Vec<_>>();
                     self.void(id, &names("messages"), &names("toolCalls"));
+                    self.state(id, |k| k.retrying = k.status == Status::Working).await;
                 }
                 let warning = n.severity != NoticeSeverity::Info;
                 let text = n.description.map_or(n.title.clone(), |d| format!("{}\n{d}", n.title));

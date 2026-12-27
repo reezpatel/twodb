@@ -3,6 +3,7 @@ import test from "node:test";
 import type { CommandInfo, QuestionField } from "../api/worker.ts";
 import { DIFF, filter, mentionOf, offers, partsOf, typing, writtenOf } from "./compose.ts";
 import { answersOf, choose, NOTHING, problemOf, write } from "./questions.ts";
+import { choicesOf, groupsOf } from "./options.ts";
 import { countOf, diffLines, grouped, plainOutput } from "./tools.ts";
 import type { Row } from "./log.ts";
 
@@ -92,4 +93,14 @@ test("calls that only look are put together", () => {
   const t = (key: string, kind: string, state = "done") => ({ key, at: 0, type: "tool", output: "", call: { kind, state } }) as unknown as Row;
   const g = grouped([t("1", "read"), t("2", "search"), t("3", "read"), t("4", "edit"), t("5", "read"), t("6", "read"), t("7", "read", "running")]);
   assert.deepEqual(g.map((x) => x.key), ["group 1", "4", "5", "6", "7"]);
+});
+
+test("the model and how much it thinks are chosen together", () => {
+  const option = (id: string, category: string | null, ...values: string[]) => ({ id, name: id, category, value: values[0]!, choices: values.map((v) => ({ value: v, name: v })) });
+  const all = [option("model", "model", "claude/opus", "codex/gpt/5", "own"), option("effort", "thinking", "default", "high"), option("mode", "mode", "a", "b"), option("one", null, "x")];
+  const { model, thinking, others } = choicesOf(all);
+  assert.deepEqual([model?.id, thinking?.id, others.map((o) => o.id)], ["model", "effort", ["mode"]]);
+  assert.deepEqual(groupsOf(model!, thinking).map((g) => [g.label, g.models[0]!.id, g.models[0]!.label, g.models[0]!.efforts]), [["claude", "claude/opus", "opus", ["high"]], ["codex", "codex/gpt/5", "gpt/5", ["high"]], ["model", "own", "own", ["high"]]]);
+  // Without a word for "as usual" the picker could not go back to it.
+  assert.deepEqual(choicesOf([all[0]!, option("t", "thinking", "low", "high")]).others.map((o) => o.id), ["t"]);
 });

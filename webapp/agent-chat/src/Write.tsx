@@ -1,9 +1,9 @@
 import { codeOf, messageOf, newId } from "@twodb/app-kit/lib";
-import { Alert, Button, Composer, FileCard, FilePicker, IconButton, Select, Stack, Text, useTouch, type ComposerOffer } from "@twodb/blocks";
+import { Alert, Button, Composer, FileCard, FilePicker, IconButton, ModelPicker, Select, Stack, Text, useTouch, type ComposerOffer } from "@twodb/blocks";
 import { ArrowUp, Camera, File, Folder, GitCompare, MessageSquareText, Paperclip, Pencil, Square, SquareSlash, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CommandInfo, Found } from "./api/worker.ts";
-import { addFiles, changeDraft, commandOf, DIFF, draftOf, filter, mentionOf, offers, partsOf, typing, writtenOf, type AppAction, type ChatHost, type ChatInfo, type Draft, type NewFile } from "./lib/index.ts";
+import { addFiles, changeDraft, commandOf, DIFF, draftOf, filter, mentionOf, offers, partsOf, typing, writtenOf, type AppAction, type ChatHost, type ChatInfo, type Draft, type NewFile, choicesOf, groupsOf, USUAL } from "./lib/index.ts";
 import { PromptText } from "./Rows.tsx";
 import { contextText, reached } from "./words.ts";
 
@@ -15,9 +15,15 @@ export interface WriteProps {
   actions: readonly AppAction[];
   offline: boolean;
   onStop: () => void;
+  /** Instead of the usual words. */
+  placeholder?: string;
+  sendLabel?: string;
+  /** Not yet, such as while something else has to be chosen first. */
+  blocked?: boolean;
+  autoFocus?: boolean;
 }
 
-export function Write({ chat, host, draft, actions, offline, onStop }: WriteProps) {
+export function Write({ chat, host, draft, actions, offline, onStop, placeholder, sendLabel, blocked = false, autoFocus }: WriteProps) {
   const { id } = chat;
   const { text, mentions, files } = draft;
   const field = useRef<HTMLTextAreaElement>(null);
@@ -91,7 +97,7 @@ export function Write({ chat, host, draft, actions, offline, onStop }: WriteProp
 
   /** The same id as long as the message is the same, so sending it again after a lost connection does not send it twice. */
   const message = useRef<{ of: string; id: string }>(undefined);
-  const ready = files.every((f) => f.part) && (text.trim() !== "" || files.length > 0);
+  const ready = !blocked && files.every((f) => f.part) && (text.trim() !== "" || files.length > 0);
   const send = async () => {
     if (sending || !ready) return;
     const own = commandOf(text) && all.find((o) => o.group === "app" && `/${o.name}` === text.trim());
@@ -118,7 +124,7 @@ export function Write({ chat, host, draft, actions, offline, onStop }: WriteProp
     }
   };
   const act = (work: Promise<unknown>) => void work.then(() => setError(undefined), (e) => setError(messageOf(e)));
-  const models = chat.options.filter((o) => o.choices.length > 1);
+  const { model, thinking, others } = choicesOf(chat.options);
 
   return (
     <Stack gap="sm">
@@ -157,7 +163,8 @@ export function Write({ chat, host, draft, actions, offline, onStop }: WriteProp
       <Composer
         inputRef={field}
         label="Message"
-        placeholder={busy ? "Write the next message. It waits until the agent is done" : `Write a message, / for commands${host.find ? ", @ for files" : ""}`}
+        autoFocus={autoFocus}
+        placeholder={placeholder ?? (busy ? "Write the next message. It waits until the agent is done" : `Write a message, / for commands${host.find ? ", @ for files" : ""}`)}
         value={text}
         onChange={(t, at) => {
           changeDraft(id, { text: t });
@@ -220,7 +227,18 @@ export function Write({ chat, host, draft, actions, offline, onStop }: WriteProp
                 )}
               </FilePicker>
             ) : null}
-            {models.map((o) => (
+            {model ? (
+              <ModelPicker
+                size="sm"
+                span="auto"
+                groups={groupsOf(model, thinking)}
+                value={model.value}
+                onChange={(v) => act(host.setOption(model.id, v))}
+                effort={thinking?.value === USUAL ? "" : thinking?.choices.find((c) => c.value === thinking.value)?.name}
+                onEffortChange={thinking && ((name) => act(host.setOption(thinking.id, thinking.choices.find((c) => c.name === name)?.value ?? USUAL)))}
+              />
+            ) : null}
+            {others.map((o) => (
               <Select key={o.id} aria-label={o.name} size="compact" span="auto" contentWidth="auto" searchable={o.choices.length > 8} value={o.value} onValueChange={(v) => act(host.setOption(o.id, v))} options={o.choices.map((c) => ({ value: c.value, label: c.name }))} />
             ))}
             {chat.context ? (
@@ -237,7 +255,7 @@ export function Write({ chat, host, draft, actions, offline, onStop }: WriteProp
                 <Square />
               </IconButton>
             ) : null}
-            <Button aria-label={draft.changing ? "Save the message" : busy ? "Send after this" : "Send"} size="iconMd" disabled={!ready || offline} loading={sending} onClick={() => void send()}>
+            <Button aria-label={sendLabel ?? (draft.changing ? "Save the message" : busy ? "Send after this" : "Send")} size="iconMd" disabled={!ready || offline} loading={sending} onClick={() => void send()}>
               <ArrowUp />
             </Button>
           </>
