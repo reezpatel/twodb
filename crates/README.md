@@ -65,3 +65,5 @@ plugins/<id>/
 ```sh
 cargo test --workspace
 ```
+
+On GitHub, a push to main and a release run only the tests of what has changed, and build only that. `python3 .github/affected.py --explain <commit> <base>` shows what it takes. If a test reads files of another crate, tell it at the top of that program.
