@@ -24,6 +24,8 @@ pnpm --filter @twodb/decode-app mac
 
 This also builds `twodb-worker`, `twodb-holder` and `decode-acp` and puts them into the app, and checks that it needs nothing that is only on this machine.
 
+A release publishes it as `decode-X.Y.Z-aarch64-darwin.zip`, for Macs with Apple silicon, some time after the rest.
+
 It is not signed by Apple. So on another Mac it has to be allowed once in the system settings, under Privacy & Security, and after an update the Mac asks once whether it may use its keys.
 
 ## On Android

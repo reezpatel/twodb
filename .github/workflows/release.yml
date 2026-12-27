@@ -3,7 +3,7 @@ name: Release
 # A push to main tests what it affects. A tag vX.Y.Z tests and builds what has changed since the last release, and publishes
 # - ghcr.io/<owner>/twodb-server:X.Y.Z and twodb-worker:X.Y.Z, always. If nothing of it has changed, it is the image of that release.
 # - only if they have changed, beside the release: decode-X.Y.Z.apk, unpack-X.Y.Z.apk (both signed, ARM64),
-#   twodb-worker-X.Y.Z-<system>.tar.gz for Linux and Mac.
+#   twodb-worker-X.Y.Z-<system>.tar.gz for Linux and Mac, decode-X.Y.Z-aarch64-darwin.zip (the app for the Mac, with its worker).
 # `affected.py` says what a change affects. It is built while the tests run, but published only after they passed.
 # Started by hand, it tests everything and publishes nothing.
 # Never publish it as ghcr.io/<owner>/twodb: the old server pulls that by itself.
@@ -39,6 +39,7 @@ jobs:
       build: ${{ steps.plan.outputs.build }}
       images: ${{ steps.plan.outputs.images }}
       last: ${{ steps.plan.outputs.last }}
+      mac: ${{ steps.plan.outputs.mac }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,7 +54,7 @@ jobs:
           set -euo pipefail
           # The first line "<name> <commit>" with a commit that is part of this one.
           part() { while read -r name sha; do if git merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then echo "$name $sha"; break; fi; done; }
-          tested=; release=; version=; worker=
+          tested=; release=; version=; worker=; mac=
           if [ "$EVENT" = push ]; then
             # What passed: runs of main, and releases, which are only made after the tests.
             gh release list --limit 50 --json tagName,isDraft -q '.[] | select(.isDraft | not) | .tagName' | while read -r tag; do
@@ -68,16 +69,24 @@ jobs:
               if gh release view "$tag" --json assets -q '.assets[].name' | grep -q 'worker.*darwin'; then echo "$tag $sha"; fi
             done < <(head -n 15 releases) > workers
             read -r _ worker <<< "$(part < workers)" || true
+            # And the last one with the app for the Mac.
+            while read -r tag sha; do
+              if gh release view "$tag" --json assets -q '.assets[].name' | grep -q '^decode.*darwin'; then echo "$tag $sha"; fi
+            done < <(head -n 15 releases) > macs
+            read -r _ mac <<< "$(part < macs)" || true
           fi
           python3 .github/affected.py HEAD $tested > tests.json
           python3 .github/affected.py HEAD $release > build.json
           python3 .github/affected.py HEAD $worker > worker.json
+          python3 .github/affected.py HEAD $mac > mac.json
           build='[]'; if [ "$GITHUB_REF_TYPE" = tag ] && [ "$EVENT" = push ]; then build=$(jq -c --slurpfile w worker.json '.build + [$w[0].build[] | select(. == "worker")] | unique' build.json); fi
           {
             echo "tests=$(jq -c .tests tests.json)"
             echo "build=$build"
             echo "images=$(jq -c '[{ part: "server", file: "Dockerfile" }, { part: "worker", file: "crates/twodb-worker/docker/Dockerfile" }] | map(select(.part | IN($b[])))' --argjson b "$build" -n)"
             echo "last=${version#v}"
+            # The app has the worker in it.
+            echo "mac=$(jq -c '.build | any(. == "decode" or . == "worker")' mac.json)"
           } >> "$GITHUB_OUTPUT"
           {
             echo "Tests, compared with ${tested:-nothing}: $(jq -r .why tests.json)"
@@ -365,26 +374,41 @@ jobs:
             gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --title "$GITHUB_REF_NAME" --notes ""
           fi
 
-  # Sometimes GitHub has no Mac for a long time. So this one adds its file later, and nothing waits for it. If it fails, the
-  # next release builds the worker again for all systems. `gh run rerun <id> --failed` tries it once more.
-  worker-mac:
+  # Sometimes GitHub has no Mac for a long time. So this one adds its files later, and nothing waits for it. If it fails, the
+  # next release builds them again. `gh run rerun <id> --failed` tries it once more.
+  mac:
     needs: [plan, publish]
-    if: needs.publish.result == 'success' && !cancelled() && contains(fromJSON(needs.plan.outputs.build), 'worker')
+    if: needs.publish.result == 'success' && !cancelled() && (needs.plan.outputs.mac == 'true' || contains(fromJSON(needs.plan.outputs.build), 'worker'))
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: cargo build --release --locked -p twodb-worker -p twodb-holder -p decode-acp
+      - run: pnpm install --frozen-lockfile
+      # The three programs of the worker, and the app with them. Not the .dmg: it needs the Finder.
+      - run: pnpm --filter @twodb/decode-app mac --bundles app --config "{\"version\":\"${GITHUB_REF_NAME#v}\"}"
       - name: Pack
         run: |
           set -euo pipefail
-          out="twodb-worker-${GITHUB_REF_NAME#v}-aarch64-darwin.tar.gz"
-          for p in twodb-worker twodb-holder decode-acp; do "target/release/$p" --version; done
-          tar czf "$out" -C target/release twodb-worker twodb-holder decode-acp
+          version="${GITHUB_REF_NAME#v}"; made=target/aarch64-apple-darwin/release
+          for p in twodb-worker twodb-holder decode-acp; do "$made/$p" --version; done
+          tar czf "twodb-worker-$version-aarch64-darwin.tar.gz" -C "$made" twodb-worker twodb-holder decode-acp
+          ditto -c -k --keepParent "$made/bundle/macos/Decode.app" "decode-$version-aarch64-darwin.zip"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" twodb-worker-*.tar.gz --clobber
+          WORKER: ${{ contains(fromJSON(needs.plan.outputs.build), 'worker') }}
+        run: |
+          set -euo pipefail
+          files=(decode-*-aarch64-darwin.zip)
+          # Only if the programs for Linux are there too.
+          if [ "$WORKER" = true ]; then files+=(twodb-worker-*-aarch64-darwin.tar.gz); fi
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
