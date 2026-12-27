@@ -136,12 +136,21 @@ async fn copies_files_and_templates() {
     t.asha().call(SaveTemplate { id: tp, from: id, name: "Mine".into(), description: String::new() }).await.unwrap();
     let all = t.who("ben").call(ListTemplates {}).await.unwrap();
     assert!(all.iter().any(|t| t.id == tp && t.needs.len() == 2));
-    // Each of ours can be opened, and has nothing wrong but what has to be chosen.
-    for tpl in &all {
-        let w = t.who("ben").call(CreateWorkflow { id: Id::new(), name: tpl.name.clone(), folder: None, template: Some(tpl.id) }).await.unwrap();
-        assert!(!w.graph.steps.is_empty());
-    }
     t.asha().call(DeleteTemplate { id: tp }).await.unwrap();
+}
+/// Each of ours can be opened, and has nothing wrong but what has to be chosen.
+#[tokio::test]
+async fn templates_of_ours() {
+    let t = T::with(true).await;
+    let all = t.asha().call(ListTemplates {}).await.unwrap();
+    assert!(all.len() >= 5);
+    for tpl in &all {
+        let w = t.asha().call(CreateWorkflow { id: Id::new(), name: tpl.name.clone(), folder: None, template: Some(tpl.id) }).await.unwrap();
+        assert!(!w.graph.steps.is_empty());
+        let chosen = ["model", "input.board", "input.chat"];
+        let wrong: Vec<_> = w.problems.iter().filter(|p| !p.field.as_deref().is_some_and(|f| chosen.contains(&f))).collect();
+        assert!(wrong.is_empty(), "{}: {wrong:?}", tpl.name);
+    }
 }
 
 #[tokio::test]

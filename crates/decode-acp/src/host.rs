@@ -60,7 +60,7 @@ impl Machine {
         let tools = self.tools(&folder)?;
         let reach = Reach { only: (!self.commands).then(|| folder.clone()) };
         let rules = Rules { holder: self.holder.clone(), folder: folder.clone(), programs: self.commands, private: self.commands, near: self.settings.near_servers.clone(), tools: tools.clone() };
-        let servers = Servers::start(self.servers(o, &folder, &reach, &mut notes), &rules, &mut notes).await;
+        let servers = mcp::start(self.servers(o, &folder, &reach, &mut notes), rules, &mut notes).await;
 
         let own_home = std::env::home_dir().filter(|_| self.commands);
         let places = Places::new(&folder, own_home, &reach, &self.settings);

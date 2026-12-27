@@ -7,7 +7,7 @@ use twodb_contract::prelude::*;
 contract!(
     "decode",
     methods = [
-        Start, SaveShared, DeleteShared, SkillFiles, SaveSkillFile, DeleteSkillFile, SetSecret, ServerSecrets, SavePreference,
+        Start, SaveShared, DeleteShared, SkillFiles, SaveSkillFile, DeleteSkillFile, SetSecret, ServerSecrets, SecretsForPlugin, SavePreference,
         ListMemories, ReadMemory, SaveMemory, DeleteMemory,
         RegisterWorker, NotifyOwner, RenameWorker, RemoveWorker, RenameFolder, MoveFolder, RemoveFolder, CreateTicket, CheckTicket, Machines
     ],

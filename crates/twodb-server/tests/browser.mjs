@@ -197,6 +197,9 @@ export async function browser(test, { width = 1280, strict = false, args = [] } 
             const r = e.getBoundingClientRect();
             if (r.bottom < 0 || r.top > innerHeight || !r.width) continue;
             const name = e.getAttribute("aria-label") ?? e.textContent;
+            // Beside the seen part of a canvas, which can be moved.
+            const canvas = e.closest(".react-flow")?.getBoundingClientRect();
+            if (canvas && (r.left < canvas.left || r.right > canvas.right || r.top < canvas.top || r.bottom > canvas.bottom)) continue;
             // Columns of a board and the days of a timeline are beside the page, and can be scrolled there.
             let slides = false;
             for (let p = e.parentElement; p && !slides; p = p.parentElement) slides = /auto|scroll/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth + 1;

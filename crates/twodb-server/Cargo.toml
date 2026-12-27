@@ -18,6 +18,7 @@ decode-api.workspace = true
 dispatch.workspace = true
 engage.workspace = true
 folio.workspace = true
+kinetic.workspace = true
 layers.workspace = true
 keeper.workspace = true
 futures-util = { workspace = true, features = ["sink"] }
@@ -52,6 +53,7 @@ worker-client.workspace = true
 
 [dev-dependencies]
 folio-api.workspace = true
+kinetic-api.workspace = true
 layers-api.workspace = true
 keeper-api.workspace = true
 twodb-push.workspace = true

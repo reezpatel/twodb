@@ -58,7 +58,7 @@ export function tools(b, own = "tacktick-workspace") {
       last = point;
       await wait(40);
     }
-    throw new Error(`${what} cannot be pressed: ${await run(`(() => { const e = ${expression}; return e ? "something covers it" : "it is not there. " + tops().map((t) => t.innerText).join(" -- ").slice(0, 1200); })()`)}`);
+    throw new Error(`${what} cannot be pressed: ${await run(`(() => { const e = ${expression}; const r = e?.getBoundingClientRect(); return e ? "something covers it: " + document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.outerHTML.slice(0, 200) : "it is not there. " + tops().map((t) => t.innerText).join(" -- ").slice(0, 1200); })()`)}`);
   };
   const press = (name, what = PRESS) => click(`"${name}"`, `byName(${js(what)}, ${js(name)})`);
   /** From a list that opens. */

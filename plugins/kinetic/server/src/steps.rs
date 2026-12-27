@@ -1,5 +1,5 @@
 //! Does the steps, each in a job of its own.
-use crate::{Cx, HOUR, Kinetic, MINUTE, SECOND, engine::{self, Fail, Flow, Outcome, Waits}, error, list, missing, tables::*, web, world::{self, World}};
+use crate::{Cx, HOUR, Kinetic, MINUTE, SECOND, agent, ask, engine::{self, Fail, Flow, Outcome, Waits}, error, list, machines, missing, tables::*, web, world::{self, World}};
 use kinetic_api::*;
 use kinetic_core::{flow::{self, Have}, step, times, words::{self, Around}};
 use serde_json::{Value, json};
@@ -8,7 +8,7 @@ use tokio::sync::{Semaphore, SemaphorePermit};
 use twodb_sdk::prelude::*;
 
 /// Of those that wait for others, so they never take all jobs of the server.
-const SLOW: usize = 6;
+const SLOW: usize = 4;
 static PLACES: Semaphore = Semaphore::const_new(SLOW);
 /// So often the server may stop in the same step.
 const MOST_STARTS: i64 = 5;
@@ -42,7 +42,8 @@ type Begun = Option<(Box<Work>, Option<SemaphorePermit<'static>>)>;
 async fn do_step(cx: Cx, q: DoStep) -> Result<()> {
     let id = q.step;
     let begun: Begun = crate::db(&cx).tx(move |tx| begin(tx, id)).await?;
-    let Some((work, _place)) = begun else { return Ok(()) };
+    // The server may have stopped after it was saved that this step waits for a machine.
+    let Some((work, _place)) = begun else { return machines::look(&cx, id, None).await };
     // From here on with the access of whoever published it.
     let run = &work.flow.run;
     let theirs = match cx.as_user(run.run_as, &work.spaces, run.trace.parse().map_err(Error::internal)?, "a step of a workflow").await {
@@ -61,10 +62,28 @@ async fn do_step(cx: Cx, q: DoStep) -> Result<()> {
         match &mut outcome {
             Outcome::Done { output, .. } => web::hide(output, &secrets),
             Outcome::Failed(f) => f.text = web::hidden(&f.text, &secrets),
-            Outcome::Waits(_) => {}
+            Outcome::Waits(_) | Outcome::GoesOn => {}
         }
     }
-    crate::db(&cx).tx(move |tx| engine::finish(tx, id, input, outcome)).await.map(drop)
+    let job = if let Outcome::Waits(w) = &outcome { w.job.clone() } else { None };
+    let mine = (work.row.tries, work.row.starts);
+    let saved = crate::db(&cx)
+        .tx(move |tx| {
+            // It was started once more while this one still worked. Then only the newer one counts.
+            if tx.get::<StepRow>(&id)?.is_some_and(|r| (r.tries, r.starts) != mine) {
+                return Ok(None);
+            }
+            engine::finish(tx, id, input, outcome).map(Some)
+        })
+        .await?;
+    let Some(saved) = saved else { return Ok(()) };
+    match job {
+        // It can be over before it was saved that somebody waits for it.
+        Some(_) if saved => machines::look(&cx, id, None).await,
+        // The run was stopped while the job was started.
+        Some(job) => machines::stop(&theirs, job.parse().map_err(Error::internal)?).await,
+        None => Ok(()),
+    }
 }
 
 fn begin(tx: &crate::Tx, id: Id<StepRun>) -> Result<Begun> {
@@ -78,10 +97,11 @@ fn begin(tx: &crate::Tx, id: Id<StepRun>) -> Result<Begun> {
         return Ok(None);
     }
     let step = step(&flow.graph, &row.step).cloned().ok_or_else(missing)?;
-    let place = if is_slow(&step.does) {
-        match PLACES.try_acquire() {
-            Ok(p) => Some(p),
-            Err(_) => {
+    let is_agent = matches!(step.does, Does::Agent { .. });
+    let place = if is_agent || is_slow(&step.does) {
+        match if is_agent { twodb_agent::place() } else { PLACES.try_acquire().ok() } {
+            Some(p) => Some(p),
+            None => {
                 tx.enqueue(engine::do_job(id).after(Duration::from_secs(1)))?;
                 return Ok(None);
             }
@@ -90,13 +110,17 @@ fn begin(tx: &crate::Tx, id: Id<StepRun>) -> Result<Begun> {
         None
     };
     if row.starts >= MOST_STARTS {
-        engine::finish(tx, id, None, Outcome::Failed(Fail::for_good("The server stopped while it did this step, again and again.")))?;
+        engine::finish(tx, id, None, Outcome::Failed(Fail::for_good("The server or the machine stopped while it did this step, again and again.")))?;
         return Ok(None);
     }
     let now = tx.now();
     let row = tx.edit(&id, |r: &mut StepRow| {
         (r.state, r.starts, r.until) = ("running".into(), r.starts + 1, None);
         r.started_at.get_or_insert(now);
+        if matches!(step.does, Does::Code { .. } | Does::Command { .. }) && r.job.is_none() {
+            // Known before it starts, so that a second try after a stop of the server finds it.
+            r.job = Some(machines::job_id(r));
+        }
     })?;
     let texts = serde_json::to_string(&step.does).map_err(Error::internal)?;
     let world = world::of(tx, &flow, &step, &row.round, false, &texts)?;
@@ -224,7 +248,9 @@ async fn kind(cx: &Cx, w: &Work, around: &Around, input: &mut Option<Value>, sec
             if wait { Ok(Outcome::Waits(Box::new(Waits { about: "another workflow".into(), child: Some(run.id), until, ..Waits::default() }))) } else { done(json!({ "run": run.id })) }
         }
         Does::Fail { text } => Err(wrong(words::text(text, around).map_err(wrong)?)),
-        Does::Ask { .. } | Does::Agent { .. } | Does::Code { .. } | Does::Command { .. } => Err(wrong("This kind of step does not work yet.".into())),
+        Does::Code { .. } | Does::Command { .. } => machines::start(cx, w, around, input, secrets).await,
+        Does::Ask { model, prompt, answer } => ask::ask(cx, w, model, &words::text(prompt, around).map_err(wrong)?, answer.as_ref().map(|a| &a.0), input).await,
+        Does::Agent { .. } => agent::work(cx, w, around, input).await,
     }
 }
 fn call(tx: &crate::Tx, id: Id<Run>, workflow: Id<Workflow>, row: &StepRow, input: Value, wait: bool) -> Result<Option<RunRow>> {
@@ -248,10 +274,11 @@ fn call(tx: &crate::Tx, id: Id<Run>, workflow: Id<Workflow>, row: &StepRow, inpu
 
 /// The time has come that a step waits for.
 async fn wake(cx: Cx, q: Wake) -> Result<()> {
-    crate::db(&cx).tx(move |tx| time_is_over(tx, q.step, q.at)).await
+    crate::db(&cx).tx(move |tx| time_is_over(tx, q.step, q.at)).await?;
+    machines::look(&cx, q.step, Some(q.at)).await
 }
 pub fn time_is_over(tx: &crate::Tx, id: Id<StepRun>, at: i64) -> Result<()> {
-    let Some(row) = tx.get::<StepRow>(&id)?.filter(|r| r.state == "waiting" && r.until == Some(at) && at <= tx.now()) else { return Ok(()) };
+    let Some(row) = tx.get::<StepRow>(&id)?.filter(|r| r.state == "waiting" && r.job.is_none() && r.until == Some(at) && at <= tx.now()) else { return Ok(()) };
     let flow = engine::load(tx, row.run_id)?;
     let Some(s) = step(&flow.graph, &row.step) else { return Ok(()) };
     let late = |output| Outcome::Done { way: Some("late".into()), output };

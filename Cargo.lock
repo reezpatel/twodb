@@ -154,6 +154,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-mcp"
+version = "0.1.0"
+dependencies = [
+ "agent-core",
+ "async-trait",
+ "base64 0.22.1",
+ "futures-util",
+ "reqwest",
+ "rmcp",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+]
+
+[[package]]
 name = "agent-tools"
 version = "0.1.0"
 dependencies = [
@@ -1403,15 +1418,14 @@ version = "0.1.0"
 dependencies = [
  "agent-acp",
  "agent-core",
+ "agent-mcp",
  "agent-tools",
  "async-trait",
- "base64 0.22.1",
  "chrono",
  "chrono-tz",
  "iana-time-zone",
  "lexopt",
  "reqwest",
- "rmcp",
  "rusqlite",
  "rustix",
  "serde",
@@ -4220,6 +4234,9 @@ dependencies = [
 name = "kinetic"
 version = "0.1.0"
 dependencies = [
+ "agent-core",
+ "agent-mcp",
+ "async-trait",
  "base64 0.22.1",
  "cord",
  "cord-api",
@@ -4227,6 +4244,7 @@ dependencies = [
  "decode-api",
  "dispatch",
  "dispatch-api",
+ "engage",
  "engage-api",
  "futures-util",
  "getrandom 0.3.4",
@@ -4241,12 +4259,14 @@ dependencies = [
  "tacktick",
  "tacktick-api",
  "tokio",
+ "twodb-agent",
  "twodb-contract",
  "twodb-kernel",
  "twodb-sdk",
  "twodb-sdk-test",
  "tworouter",
  "tworouter-api",
+ "tworouter-core",
 ]
 
 [[package]]
@@ -4254,6 +4274,7 @@ name = "kinetic-api"
 version = "0.1.0"
 dependencies = [
  "decode-api",
+ "dispatch-api",
  "serde_json",
  "twodb-contract",
 ]
@@ -7816,6 +7837,8 @@ dependencies = [
  "futures-util",
  "keeper",
  "keeper-api",
+ "kinetic",
+ "kinetic-api",
  "layers",
  "layers-api",
  "publish",

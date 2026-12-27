@@ -13,6 +13,8 @@ mod tools;
 pub use agent_api::{Chat, ChatInfo, Chats, Found, FoundFile};
 pub use agent_core::{self, Settings, Skill};
 pub use methods::register;
+pub use model::{Router, info as model_info};
+pub use run::place;
 #[doc(hidden)]
 pub use rows::{ChatRow, EntryRow};
 pub use tools::{act, look, remember};

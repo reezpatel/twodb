@@ -1,4 +1,4 @@
-import { Bookmark, Bot, Boxes, Building2, CalendarDays, ChartColumn, Contact, FileText, Folder, Globe2, House, KeyRound, Mail, MessageSquare, MessagesSquare, PackageOpen, Plug, Repeat, Route as RouteIcon, ScrollText, Server, Settings, SquareKanban, Users, Workflow } from "lucide-react";
+import { Bookmark, Bot, Boxes, Building2, CalendarDays, ChartColumn, CircleCheckBig, Contact, FileText, Folder, Globe2, House, KeyRound, Mail, MessageSquare, MessagesSquare, PackageOpen, Plug, Repeat, Route as RouteIcon, ScrollText, Server, Settings, SquareKanban, Users, Workflow, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
@@ -62,6 +62,16 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
     about: "Pages for notes and documents",
     icon: <FileText />,
     pages: [{ path: "", site: "/folio", label: "Pages", about: "Written alone or together, space by space", icon: <FileText /> }],
+  },
+  {
+    id: "kinetic",
+    label: "Kinetic",
+    about: "Workflows that run by themselves",
+    icon: <Zap />,
+    pages: [
+      { path: "", site: "/kinetic", label: "Workflows", about: "What runs by schedule, by event or when something calls", icon: <Zap /> },
+      { path: "", site: "/kinetic/approvals", label: "Approvals", about: "Workflows that wait for a decision", icon: <CircleCheckBig /> },
+    ],
   },
   {
     id: "layers",

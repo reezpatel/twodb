@@ -73,6 +73,10 @@ where
     Action { name, plugin: plugin_of(name), title, about, input, gives: schema::<O>(), reads_only: false, safe: false, choices: BTreeMap::new(), run }
 }
 impl Action {
+    /// Those with a list to choose from.
+    pub fn fields(&self) -> Vec<&'static str> {
+        self.choices.keys().copied().collect()
+    }
     fn reads_only(self) -> Self {
         Action { reads_only: true, safe: true, ..self }
     }
@@ -198,7 +202,7 @@ async fn catalog(cx: Cx, _: Catalog) -> Result<CatalogInfo> {
     Ok(CatalogInfo { events: events.collect(), actions: actions.collect() })
 }
 
-async fn choices(cx: Cx, q: Choices) -> Result<Vec<Choice>> {
+pub async fn choices(cx: Cx, q: Choices) -> Result<Vec<Choice>> {
     let mut all = match action_of(&q.action) {
         Some(a) if cx.has_plugin(a.plugin) => match a.choices.get(&*q.field) {
             Some(pick) => pick(cx, q.input.0).await?,

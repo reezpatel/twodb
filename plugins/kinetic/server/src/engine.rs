@@ -41,7 +41,9 @@ impl Fail {
 }
 impl From<Error> for Fail {
     fn from(e: Error) -> Self {
-        let again = !["forbidden", "not_found", "invalid_params", "user_inactive"].contains(&&*e.code);
+        let for_good = ["forbidden", "not_found", "invalid_params", "user_inactive"];
+        let model = ["invalid_request", "context_length_exceeded", "unsupported_parameter", "model_not_found", "provider_sign_in_required"];
+        let again = !for_good.contains(&&*e.code) && !e.code.strip_prefix("tworouter.").is_some_and(|c| model.contains(&c));
         Fail { text: e.message.into_owned(), again, pause: None }
     }
 }
@@ -50,6 +52,8 @@ impl From<Error> for Fail {
 pub enum Outcome {
     Done { way: Option<String>, output: Value },
     Failed(Fail),
+    /// An agent that goes on in another job.
+    GoesOn,
     /// Something else ends it: an answer, an event, a time.
     Waits(Box<Waits>),
 }
@@ -252,6 +256,15 @@ pub fn put(tx: &Tx, f: &mut Flow, id: Id<StepRun>, which: &str, value: Value) ->
     Ok(Ok(size as u32))
 }
 
+/// What a step says about its work. One for which there is no place is no reason to fail.
+pub fn put_log(tx: &Tx, id: Id<StepRun>, log: Value) -> Result<()> {
+    let mut f = load(tx, tx.get::<StepRow>(&id)?.ok_or_else(missing)?.run_id)?;
+    if put(tx, &mut f, id, "log", log)?.is_ok() {
+        save(tx, &f)?;
+    }
+    Ok(())
+}
+
 fn have(row: &StepRow) -> Have {
     match &*row.state {
         "done" | "failed" => Have::Left(row.way.clone()),
@@ -422,6 +435,10 @@ fn fail(tx: &Tx, f: &mut Flow, row: StepRow, e: Fail) -> Result<Vec<Level>> {
             (r.state, r.about, r.event, r.job, r.child_id) = ("ready".into(), None, None, None, None);
             (r.tries, r.starts, r.error, r.until) = (r.tries + 1, 0, Some(text), Some(until));
         })?;
+        // An agent begins anew.
+        for a in tx.all(AgentRow::query().filter(AgentRow::STEP_ID.eq(row.id)))? {
+            tx.delete::<AgentRow>(&(a.step_id, a.n))?;
+        }
         tx.enqueue(do_job(row.id).after(Duration::from_millis(pause as u64)))?;
         news_step(tx, f, &row)?;
         return Ok(vec![]);
@@ -464,6 +481,9 @@ fn stop_step(tx: &Tx, f: &Flow, row: StepRow) -> Result<()> {
         // It must not wake this one up.
         tx.edit(&run.id, |r: &mut RunRow| r.parent_id = None)?;
         end(tx, &mut load(tx, child)?, RunState::Stopped, None, Some("The run that started it was stopped.".into()))?;
+    }
+    if let Some(job) = &row.job {
+        tx.enqueue(StopWork { job: job.parse().map_err(Error::internal)?, user: f.run.run_as })?;
     }
     news_step(tx, f, &row)
 }
@@ -529,6 +549,11 @@ pub fn finish(tx: &Tx, id: Id<StepRun>, input: Option<Value>, outcome: Outcome) 
         Outcome::Done { way, output } => done(tx, &mut f, row, way, output)?,
         Outcome::Failed(e) => fail(tx, &mut f, row, e)?,
         Outcome::Waits(w) => waits(tx, &mut f, row, *w)?,
+        Outcome::GoesOn => {
+            tx.edit(&id, |r: &mut StepRow| (r.state, r.starts) = ("ready".into(), 0))?;
+            tx.enqueue(do_job(id))?;
+            vec![]
+        }
     };
     advance(tx, &mut f, levels)?;
     Ok(true)

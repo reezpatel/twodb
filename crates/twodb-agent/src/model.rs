@@ -1,20 +1,20 @@
 //! The models of TwoRouter, called directly: no key and no HTTP. Its report shows the plugin and the user.
-use crate::{ChatAgent, Cx};
+use crate::Cx;
 use agent_core::{Model, ModelError, ModelInfo, ModelRequest, ModelStream, OpenAi, Problem, Replies};
 use async_trait::async_trait;
 use futures_util::{StreamExt, stream};
 use std::time::Duration;
-use twodb_sdk::{CallError, Error};
+use twodb_sdk::{CallError, Error, Plugin, Requires};
 
 /// Some models think for minutes without a word.
 const SILENCE: Duration = Duration::from_secs(300);
 
-pub struct Router<P: ChatAgent> {
+pub struct Router<P: Plugin> {
     pub cx: Cx<P>,
     pub info: Option<ModelInfo>,
 }
 /// What is known about a model as `Settings::model` names it: `<connection>/<model>`, the name of a connection, or only the model.
-pub async fn info<P: ChatAgent>(cx: &Cx<P>, model: &str) -> Option<ModelInfo> {
+pub async fn info<P: Plugin + Requires<tworouter_api::Contract>>(cx: &Cx<P>, model: &str) -> Option<ModelInfo> {
     let all = cx.call(tworouter_api::AllModels).await.ok()?;
     let found = all.iter().find(|m| m.id == model).or_else(|| all.iter().find(|m| m.model.id == model))?;
     let m = &found.model;
@@ -22,7 +22,7 @@ pub async fn info<P: ChatAgent>(cx: &Cx<P>, model: &str) -> Option<ModelInfo> {
 }
 
 #[async_trait]
-impl<P: ChatAgent> Model for Router<P> {
+impl<P: Plugin + Requires<tworouter_api::Contract>> Model for Router<P> {
     async fn stream(&self, r: ModelRequest) -> Result<ModelStream, ModelError> {
         let body = OpenAi::plain_body(&r, self.info.as_ref().is_none_or(|i| i.sees_images));
         let pieces = self.cx.stream(tworouter_api::Chat { body });

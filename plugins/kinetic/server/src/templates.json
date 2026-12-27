@@ -1,1 +1,615 @@
-[]
+[
+ {
+  "id": "mails-to-tickets",
+  "name": "Mails become tickets",
+  "description": "A model decides whether a mail needs work, and writes the ticket.",
+  "graph": {
+   "triggers": [
+    {
+     "id": "start",
+     "x": 0,
+     "y": 0,
+     "on": {
+      "kind": "event",
+      "event": "engage.mail_received",
+      "when": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "id": "sort",
+     "name": "sort",
+     "inside": null,
+     "x": 320,
+     "y": 0,
+     "does": {
+      "kind": "ask",
+      "model": "",
+      "prompt": "Does this mail ask us to do something? Mails from machines, advertising and thanks do not.\n\nFrom: {{ trigger.message.sender.address }}\nSubject: {{ trigger.message.subject }}\n\n{{ trigger.text | truncate(20000) }}",
+      "answer": {
+       "type": "object",
+       "properties": {
+        "needs_work": {
+         "type": "boolean",
+         "description": "Somebody has to do something"
+        },
+        "title": {
+         "type": "string",
+         "description": "Of the ticket, up to ten words"
+        },
+        "summary": {
+         "type": "string",
+         "description": "What has to be done, in a few sentences"
+        }
+       },
+       "required": [
+        "needs_work",
+        "title",
+        "summary"
+       ]
+      }
+     },
+     "time_limit": null,
+     "tries": 2,
+     "if_failed": "stop"
+    },
+    {
+     "id": "needed",
+     "name": "needed",
+     "inside": null,
+     "x": 640,
+     "y": 0,
+     "does": {
+      "kind": "if",
+      "test": "{{ steps.sort.needs_work }}"
+     },
+     "time_limit": null,
+     "tries": 0,
+     "if_failed": "stop"
+    },
+    {
+     "id": "ticket",
+     "name": "ticket",
+     "inside": null,
+     "x": 960,
+     "y": 0,
+     "does": {
+      "kind": "action",
+      "action": "tacktick.ticket.create",
+      "input": {
+       "board": "",
+       "title": "{{ steps.sort.title }}",
+       "description": "{{ steps.sort.summary }}\n\nFrom {{ trigger.message.sender.address }}: {{ trigger.message.subject }}"
+      }
+     },
+     "time_limit": null,
+     "tries": 0,
+     "if_failed": "stop"
+    }
+   ],
+   "lines": [
+    {
+     "from": "start",
+     "way": null,
+     "to": "sort"
+    },
+    {
+     "from": "sort",
+     "way": null,
+     "to": "needed"
+    },
+    {
+     "from": "needed",
+     "way": "true",
+     "to": "ticket"
+    }
+   ],
+   "notes": [
+    {
+     "id": "note",
+     "text": "Choose a model and a board. Every mail asks the model once, so a condition in the trigger saves money.",
+     "x": 0,
+     "y": -170,
+     "w": 420,
+     "h": 110
+    }
+   ]
+  },
+  "rules": {
+   "machine": null,
+   "machine_wait": 3600,
+   "at_once": 3,
+   "too_many": "wait",
+   "time_limit": 86400,
+   "if_failed": {
+    "push": [],
+    "chat": null
+   },
+   "keep": 30
+  },
+  "needs": [
+   {
+    "step": "sort",
+    "what": "model",
+    "name": ""
+   },
+   {
+    "step": "ticket",
+    "what": "board",
+    "name": ""
+   }
+  ]
+ },
+ {
+  "id": "due-tickets",
+  "name": "What is due today",
+  "description": "On working days in the morning, a message with the tickets that are due.",
+  "graph": {
+   "triggers": [
+    {
+     "id": "start",
+     "x": 0,
+     "y": 0,
+     "on": {
+      "kind": "schedule",
+      "cron": "0 9 * * 1-5",
+      "zone": "UTC",
+      "late": "skip"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "id": "find",
+     "name": "find",
+     "inside": null,
+     "x": 320,
+     "y": 0,
+     "does": {
+      "kind": "action",
+      "action": "tacktick.ticket.list",
+      "input": {
+       "due_until": "{{ now | format_time('%Y-%m-%d', 'UTC') }}"
+      }
+     },
+     "time_limit": null,
+     "tries": 3,
+     "if_failed": "stop"
+    },
+    {
+     "id": "any",
+     "name": "any",
+     "inside": null,
+     "x": 640,
+     "y": 0,
+     "does": {
+      "kind": "if",
+      "test": "{{ steps.find.tickets | length > 0 }}"
+     },
+     "time_limit": null,
+     "tries": 0,
+     "if_failed": "stop"
+    },
+    {
+     "id": "tell",
+     "name": "tell",
+     "inside": null,
+     "x": 960,
+     "y": 0,
+     "does": {
+      "kind": "action",
+      "action": "cord.post",
+      "input": {
+       "chat": "",
+       "text": "Due today or before: {{ steps.find.tickets | map(attribute='ticket.title') | join(', ') }}"
+      }
+     },
+     "time_limit": null,
+     "tries": 0,
+     "if_failed": "stop"
+    }
+   ],
+   "lines": [
+    {
+     "from": "start",
+     "way": null,
+     "to": "find"
+    },
+    {
+     "from": "find",
+     "way": null,
+     "to": "any"
+    },
+    {
+     "from": "any",
+     "way": "true",
+     "to": "tell"
+    }
+   ],
+   "notes": [
+    {
+     "id": "note",
+     "text": "Choose a chat. The time zone is in the trigger and in the step \"find\".",
+     "x": 0,
+     "y": -170,
+     "w": 420,
+     "h": 110
+    }
+   ]
+  },
+  "rules": {
+   "machine": null,
+   "machine_wait": 3600,
+   "at_once": 1,
+   "too_many": "wait",
+   "time_limit": 86400,
+   "if_failed": {
+    "push": [],
+    "chat": null
+   },
+   "keep": 30
+  },
+  "needs": [
+   {
+    "step": "tell",
+    "what": "chat",
+    "name": ""
+   }
+  ]
+ },
+ {
+  "id": "website-is-up",
+  "name": "Is the website there?",
+  "description": "Looks every five minutes, and writes in a chat if it does not answer.",
+  "graph": {
+   "triggers": [
+    {
+     "id": "start",
+     "x": 0,
+     "y": 0,
+     "on": {
+      "kind": "schedule",
+      "cron": "*/5 * * * *",
+      "zone": "UTC",
+      "late": "skip"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "id": "look",
+     "name": "look",
+     "inside": null,
+     "x": 320,
+     "y": 0,
+     "does": {
+      "kind": "http",
+      "method": "GET",
+      "url": "https://example.com",
+      "headers": {},
+      "query": {},
+      "body": null,
+      "credential": null,
+      "any_status": false
+     },
+     "time_limit": 20,
+     "tries": 2,
+     "if_failed": "other_way"
+    },
+    {
+     "id": "tell",
+     "name": "tell",
+     "inside": null,
+     "x": 640,
+     "y": 60,
+     "does": {
+      "kind": "action",
+      "action": "cord.post",
+      "input": {
+       "chat": "",
+       "text": "https://example.com does not answer."
+      }
+     },
+     "time_limit": null,
+     "tries": 0,
+     "if_failed": "stop"
+    }
+   ],
+   "lines": [
+    {
+     "from": "start",
+     "way": null,
+     "to": "look"
+    },
+    {
+     "from": "look",
+     "way": "failed",
+     "to": "tell"
+    }
+   ],
+   "notes": [
+    {
+     "id": "note",
+     "text": "Put in your address, and choose a chat. It is tried three times before it counts as down.",
+     "x": 0,
+     "y": -170,
+     "w": 420,
+     "h": 110
+    }
+   ]
+  },
+  "rules": {
+   "machine": null,
+   "machine_wait": 3600,
+   "at_once": 1,
+   "too_many": "leave_out",
+   "time_limit": 600,
+   "if_failed": {
+    "push": [],
+    "chat": null
+   },
+   "keep": 7
+  },
+  "needs": [
+   {
+    "step": "tell",
+    "what": "chat",
+    "name": ""
+   }
+  ]
+ },
+ {
+  "id": "ask-first",
+  "name": "Ask before something happens",
+  "description": "Another service calls, somebody approves, then the answer goes back.",
+  "graph": {
+   "triggers": [
+    {
+     "id": "start",
+     "x": 0,
+     "y": 0,
+     "on": {
+      "kind": "webhook",
+      "signed": null,
+      "once_by": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "id": "ask",
+     "name": "ask",
+     "inside": null,
+     "x": 320,
+     "y": 0,
+     "does": {
+      "kind": "approval",
+      "text": "**{{ trigger.body.title }}**\n\n{{ trigger.body.text | default('') }}",
+      "tell": [],
+      "seconds": 172800
+     },
+     "time_limit": null,
+     "tries": 0,
+     "if_failed": "stop"
+    },
+    {
+     "id": "yes",
+     "name": "yes",
+     "inside": null,
+     "x": 640,
+     "y": -40,
+     "does": {
+      "kind": "http",
+      "method": "POST",
+      "url": "{{ trigger.body.answer_to }}",
+      "headers": {},
+      "query": {},
+      "body": {
+       "approved": true,
+       "note": "{{ steps.ask.note }}"
+      },
+      "credential": null,
+      "any_status": false
+     },
+     "time_limit": null,
+     "tries": 3,
+     "if_failed": "stop"
+    },
+    {
+     "id": "no",
+     "name": "no",
+     "inside": null,
+     "x": 640,
+     "y": 100,
+     "does": {
+      "kind": "http",
+      "method": "POST",
+      "url": "{{ trigger.body.answer_to }}",
+      "headers": {},
+      "query": {},
+      "body": {
+       "approved": false
+      },
+      "credential": null,
+      "any_status": false
+     },
+     "time_limit": null,
+     "tries": 3,
+     "if_failed": "stop"
+    }
+   ],
+   "lines": [
+    {
+     "from": "start",
+     "way": null,
+     "to": "ask"
+    },
+    {
+     "from": "ask",
+     "way": null,
+     "to": "yes"
+    },
+    {
+     "from": "ask",
+     "way": "rejected",
+     "to": "no"
+    },
+    {
+     "from": "ask",
+     "way": "late",
+     "to": "no"
+    }
+   ],
+   "notes": [
+    {
+     "id": "note",
+     "text": "The other service sends title, text and answer_to as JSON. After two days without an answer it counts as a no.",
+     "x": 0,
+     "y": -170,
+     "w": 420,
+     "h": 110
+    }
+   ]
+  },
+  "rules": {
+   "machine": null,
+   "machine_wait": 3600,
+   "at_once": 20,
+   "too_many": "wait",
+   "time_limit": 259200,
+   "if_failed": {
+    "push": [],
+    "chat": null
+   },
+   "keep": 30
+  },
+  "needs": []
+ },
+ {
+  "id": "weekly-report",
+  "name": "Report of the week",
+  "description": "On Friday an agent reads the tickets and writes what was done.",
+  "graph": {
+   "triggers": [
+    {
+     "id": "start",
+     "x": 0,
+     "y": 0,
+     "on": {
+      "kind": "schedule",
+      "cron": "0 15 * * 5",
+      "zone": "UTC",
+      "late": "skip"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "id": "write",
+     "name": "write",
+     "inside": null,
+     "x": 320,
+     "y": 0,
+     "does": {
+      "kind": "agent",
+      "model": "",
+      "instructions": "Write simply and briefly, in Markdown. Only tell what is in the tickets.",
+      "prompt": "Find the tickets that changed in the last seven days; today is {{ now | format_time('%Y-%m-%d', 'UTC') }}. Write a report: what was finished, what is being worked on, what is stuck. Not more than 200 words.",
+      "answer": {
+       "type": "object",
+       "properties": {
+        "report": {
+         "type": "string",
+         "description": "The report, in Markdown"
+        }
+       },
+       "required": [
+        "report"
+       ]
+      },
+      "tools": {
+       "actions": [
+        "tacktick.ticket.list",
+        "tacktick.ticket.get"
+       ],
+       "mcp_servers": [],
+       "skills": [],
+       "commands": false,
+       "machine": null,
+       "folder": ""
+      },
+      "rounds": 30
+     },
+     "time_limit": null,
+     "tries": 1,
+     "if_failed": "stop"
+    },
+    {
+     "id": "send",
+     "name": "send",
+     "inside": null,
+     "x": 640,
+     "y": 0,
+     "does": {
+      "kind": "action",
+      "action": "cord.post",
+      "input": {
+       "chat": "",
+       "text": "{{ steps.write.report }}"
+      }
+     },
+     "time_limit": null,
+     "tries": 0,
+     "if_failed": "stop"
+    }
+   ],
+   "lines": [
+    {
+     "from": "start",
+     "way": null,
+     "to": "write"
+    },
+    {
+     "from": "write",
+     "way": null,
+     "to": "send"
+    }
+   ],
+   "notes": [
+    {
+     "id": "note",
+     "text": "Choose a model and a chat. The agent can only read tickets.",
+     "x": 0,
+     "y": -170,
+     "w": 420,
+     "h": 110
+    }
+   ]
+  },
+  "rules": {
+   "machine": null,
+   "machine_wait": 3600,
+   "at_once": 1,
+   "too_many": "wait",
+   "time_limit": 86400,
+   "if_failed": {
+    "push": [],
+    "chat": null
+   },
+   "keep": 30
+  },
+  "needs": [
+   {
+    "step": "write",
+    "what": "model",
+    "name": ""
+   },
+   {
+    "step": "send",
+    "what": "chat",
+    "name": ""
+   }
+  ]
+ }
+]

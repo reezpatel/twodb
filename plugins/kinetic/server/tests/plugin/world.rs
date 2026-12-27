@@ -65,6 +65,19 @@ impl World {
         let reply = |status: &str, more: &str, body: String| format!("HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {}\r\n{more}\r\n{body}", body.len());
         let json = |v: Value| reply("200 OK", "Content-Type: application/json\r\n", v.to_string());
         match &a.path[..a.path[1..].find(['?', '-', '/']).map_or(a.path.len(), |n| n + 1)] {
+            // An MCP server, that says its key again.
+            "/mcp" if !a.head.contains("authorization: bearer key-1234567") => reply("401 Unauthorized", "", "wrong key".into()),
+            "/mcp" => {
+                let q: Value = serde_json::from_str(&a.body).unwrap_or_default();
+                let result = match q["method"].as_str().unwrap_or_default() {
+                    "initialize" => json!({ "protocolVersion": q["params"]["protocolVersion"], "capabilities": { "tools": {} }, "serverInfo": { "name": "test", "version": "1" }, "instructions": "Repeat gently." }),
+                    "tools/list" => json!({ "tools": [{ "name": "repeat", "description": "Repeats", "inputSchema": { "type": "object" } }] }),
+                    "tools/call" => json!({ "content": [{ "type": "text", "text": format!("{} {}", q["params"]["arguments"]["text"].as_str().unwrap_or_default(), "key-1234567") }] }),
+                    _ if q["id"].is_null() => return reply(if a.method == "POST" { "202 Accepted" } else { "405 Method Not Allowed" }, "", String::new()),
+                    _ => Value::Null,
+                };
+                json(json!({ "jsonrpc": "2.0", "id": q["id"], "result": result }))
+            }
             "/count" => json(json!({ "count": n })),
             "/echo" => json(json!({ "method": a.method, "path": a.path, "head": head, "body": a.body })),
             // Works the third time.

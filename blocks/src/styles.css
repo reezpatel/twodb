@@ -6,6 +6,8 @@
 @import "@fontsource-variable/jetbrains-mono/wght.css";
 @import "@fontsource-variable/jetbrains-mono/wght-italic.css";
 @import "@xterm/xterm/css/xterm.css";
+/* In a layer, so that classes win over it. */
+@import "@xyflow/react/dist/base.css" layer(components);
 @source ".";
 
 /*
@@ -72,7 +74,7 @@
 
   --destructive: #b32834;
   --destructive-foreground: #f2efe8;
-  --success: #2f6e48;
+  --success: #2b6742;
   --success-foreground: #f2efe8;
   --warning: #80520c;
   --warning-foreground: #f2efe8;

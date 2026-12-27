@@ -22,9 +22,10 @@ struct Note<'a> {
     title: &'a str,
     body: &'a str,
     page: &'a str,
+    workspace: WorkspaceId,
 }
 async fn tell(cx: Cx, q: Tell) -> Result<()> {
-    let note = Note { title: &q.title, body: &q.body, page: &q.page };
+    let note = Note { title: &q.title, body: &q.body, page: &q.page, workspace: cx.scope().workspace };
     for user in q.to {
         cx.push(user, Push::new(&note).urgent().replaces(q.page.clone())).await?;
     }
@@ -142,7 +143,9 @@ async fn look(cx: Cx) -> Result<()> {
                 }
             }
             for s in tx.all(StepRow::query().filter(StepRow::STATE.eq("waiting".to_string())).filter(StepRow::UNTIL.lt(now - 5 * MINUTE)))? {
-                if let Some(at) = s.until {
+                if let Some(at) = s.until.filter(|_| s.job.is_some()) {
+                    tx.enqueue(Wake { step: s.id, at })?;
+                } else if let Some(at) = s.until {
                     steps::time_is_over(tx, s.id, at)?;
                 }
             }

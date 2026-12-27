@@ -3,7 +3,7 @@ mod common;
 use agent_core::{Output, Tool, ToolCx};
 use agent_tools::{ToolSettings, Tools};
 use common::{mcp, *};
-use decode_acp::mcp::{Rules, Servers, config};
+use decode_acp::mcp::{self as own, Rules, Servers, config};
 use serde_json::{Map, Value, json};
 use std::{fs, path::PathBuf, sync::{Arc, Mutex}, time::{Duration, Instant}};
 use tokio_util::sync::CancellationToken;
@@ -32,7 +32,7 @@ impl Bench {
     async fn start(&mut self, all: &[(&str, Value)]) {
         let all: Map<String, Value> = all.iter().map(|(n, v)| (n.to_string(), v.clone())).collect();
         let servers = config::servers(&all, "x", Some(&|_| None), &mut self.notes);
-        self.servers = Servers::start(servers, &self.rules, &mut self.notes).await;
+        self.servers = own::start(servers, self.rules.clone(), &mut self.notes).await;
     }
     async fn roles(&mut self, roles: &[&str]) {
         let dir = self.temp.path().to_owned();

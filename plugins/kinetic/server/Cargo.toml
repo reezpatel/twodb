@@ -6,6 +6,9 @@ version.workspace = true
 publish = false
 
 [dependencies]
+agent-core.workspace = true
+agent-mcp.workspace = true
+async-trait = "0.1"
 base64 = "0.22"
 cord-api.workspace = true
 decode-api.workspace = true
@@ -23,6 +26,7 @@ serde_json.workspace = true
 sha2.workspace = true
 tacktick-api.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+twodb-agent.workspace = true
 twodb-contract.workspace = true
 twodb-sdk.workspace = true
 tworouter-api.workspace = true
@@ -31,8 +35,10 @@ tworouter-api.workspace = true
 cord.workspace = true
 decode.workspace = true
 dispatch.workspace = true
+engage.workspace = true
 tacktick.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt-multi-thread", "time"] }
 twodb-kernel.workspace = true
 twodb-sdk-test.workspace = true
 tworouter.workspace = true
+tworouter-core.workspace = true

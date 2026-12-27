@@ -3,7 +3,7 @@ use decode_api::WorkerRow;
 use std::collections::BTreeMap;
 use twodb_contract::prelude::*;
 
-contract!("dispatch", methods = [ListMachines, Run, StartJob, ListJobs, GetJob, WatchJob, WriteJob, StopJob, Work, Report, TellLoad], tables = []);
+contract!("dispatch", methods = [ListMachines, Run, StartJob, ListJobs, GetJob, WatchJob, WriteJob, StopJob, Work, Report, TellLoad], events = [JobEnded], tables = []);
 
 /// What the key of a worker may call here. Never anything that starts a job: agents can reach that key.
 pub const WORKER_CALLS: [&str; 3] = ["dispatch.worker.work", "dispatch.worker.report", "dispatch.worker.load"];
@@ -143,6 +143,10 @@ impl Returns for WriteJob { type Output = (); type Error = Error; }
 #[method("dispatch.job.stop", public, spaces = "none")]
 pub struct StopJob { pub id: Id<Job> }
 impl Returns for StopJob { type Output = JobInfo; type Error = Error; }
+
+/// A job is over, however it ended. Everything else about it is only for those who may see it.
+#[event("dispatch.job_ended")]
+pub struct JobEnded { pub id: Id<Job>, /** Which plugin asked for it, if it was one */ pub plugin: Option<String> }
 
 // ---- for workers ----
 

@@ -22,7 +22,10 @@ pub fn register(r: &mut Registrar<Kinetic>) {
     r.method(delete);
     r.method(async |cx: Cx, q: CheckDraft| {
         let here = Here::new(&cx);
-        cx.db().tx(move |tx| problems(tx, &here, &get(tx, q.id)?.graph.0)).await
+        cx.db().tx(move |tx| {
+            let w = get(tx, q.id)?;
+            problems(tx, &here, &w.graph.0, &w.rules.0)
+        }).await
     });
     r.method(publish);
     r.method(set_active);
@@ -85,7 +88,7 @@ pub fn news(tx: &Tx, w: &WorkflowRow) -> Result<WorkflowInfo> {
     Ok(i)
 }
 /// Also what only the database knows.
-pub fn problems(tx: &Tx, here: &Here, g: &Graph) -> Result<Vec<Problem>> {
+pub fn problems(tx: &Tx, here: &Here, g: &Graph, rules: &Rules) -> Result<Vec<Problem>> {
     let mut all = check::check(g, here);
     let mut add = |id: &str, field: &str, text: String| all.push(Problem { step: Some(id.into()), field: Some(field.into()), text, stops: true });
     let mut credential = |id: &str, field: &str, c: Id<Credential>, plain: bool| -> Result<()> {
@@ -115,6 +118,18 @@ pub fn problems(tx: &Tx, here: &Here, g: &Graph) -> Result<Vec<Problem>> {
             _ => {}
         }
     }
+    if rules.machine.is_none() {
+        for s in &g.steps {
+            let field = match &s.does {
+                Does::Code { machine: None, .. } | Does::Command { machine: None, .. } => Some("machine"),
+                Does::Agent { tools: AgentTools { commands: true, machine: None, .. }, .. } => Some("tools.machine"),
+                _ => None,
+            };
+            if let Some(field) = field {
+                all.push(Problem { step: Some(s.id.clone()), field: Some(field.into()), text: "Choose a machine, here or for the whole workflow.".into(), stops: true });
+            }
+        }
+    }
     for s in &g.steps {
         if let Does::Workflow { workflow, .. } = &s.does {
             match tx.get::<WorkflowRow>(workflow)?.filter(|w| !w.deleted) {
@@ -129,7 +144,7 @@ pub fn problems(tx: &Tx, here: &Here, g: &Graph) -> Result<Vec<Problem>> {
 pub fn details(tx: &Tx, here: &Here, w: &WorkflowRow) -> Result<WorkflowDetails> {
     let pins = tx.all(PinRow::query().all_spaces().filter(PinRow::WORKFLOW_ID.eq(w.id)))?;
     Ok(WorkflowDetails {
-        info: info(tx, w)?, graph: w.graph.0.clone(), rules: w.rules.0.clone(), revision: w.revision, problems: problems(tx, here, &w.graph.0)?,
+        info: info(tx, w)?, graph: w.graph.0.clone(), rules: w.rules.0.clone(), revision: w.revision, problems: problems(tx, here, &w.graph.0, &w.rules.0)?,
         pins: pins.into_iter().map(|p| Pin { step: p.step, value: p.value, by: p.pinned_by, at: p.pinned_at }).collect(), webhooks: triggers::addresses(tx, w.id, &w.graph.0)?,
     })
 }
@@ -277,7 +292,7 @@ async fn save(cx: Cx, q: SaveDraft) -> Result<Saved> {
     cx.db()
         .tx(move |tx| {
             let w = draft(tx, user, q.id, q.revision, q.graph, q.rules)?;
-            Ok(Saved { revision: w.revision, problems: problems(tx, &here, &w.graph.0)? })
+            Ok(Saved { revision: w.revision, problems: problems(tx, &here, &w.graph.0, &w.rules.0)? })
         })
         .await
 }
@@ -292,7 +307,7 @@ async fn restore(cx: Cx, q: RestoreVersion) -> Result<Saved> {
             if same {
                 tx.edit(&w.id, |w: &mut WorkflowRow| w.version_revision = w.revision)?;
             }
-            Ok(Saved { revision: w.revision, problems: problems(tx, &here, &w.graph.0)? })
+            Ok(Saved { revision: w.revision, problems: problems(tx, &here, &w.graph.0, &w.rules.0)? })
         })
         .await
 }
@@ -351,7 +366,7 @@ async fn publish(cx: Cx, q: Publish) -> Result<WorkflowInfo> {
                 let by = json!({ "by": w.edited_by, "at": w.edited_at, "revision": w.revision });
                 return Err(Error { data: Some(by), ..error("kinetic.changed_meanwhile", "Somebody has changed this workflow meanwhile.") });
             }
-            let stops: Vec<_> = problems(tx, &here, &w.graph.0)?.into_iter().filter(|p| p.stops).collect();
+            let stops: Vec<_> = problems(tx, &here, &w.graph.0, &w.rules.0)?.into_iter().filter(|p| p.stops).collect();
             if !stops.is_empty() {
                 return Err(Error { data: Some(json!({ "problems": stops })), ..error("kinetic.has_problems", "This workflow has problems that have to be solved first.") });
             }

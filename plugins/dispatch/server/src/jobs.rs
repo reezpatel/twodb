@@ -48,11 +48,13 @@ pub fn end(tx: &Tx, id: Id<Job>, state: JobState) -> Result<JobRow> {
         tx.delete::<InputRow>(&i.id)?;
     }
     tx.encrypted_kv().delete(&env_key(id))?;
-    tx.edit(&id, |j: &mut JobRow| {
+    let j = tx.edit(&id, |j: &mut JobRow| {
         j.state = Json(state);
         j.over = true;
         j.ended = Some(now());
-    })
+    })?;
+    tx.emit(JobEnded { id, plugin: j.plugin.clone() })?;
+    Ok(j)
 }
 
 async fn machines(cx: Cx, _: ListMachines) -> Result<Vec<Machine>> {

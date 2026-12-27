@@ -17,6 +17,8 @@ COPY webapp/engage/package.json webapp/engage/
 COPY webapp/engage-ui/package.json webapp/engage-ui/
 COPY webapp/folio/package.json webapp/folio/
 COPY webapp/folio-ui/package.json webapp/folio-ui/
+COPY webapp/kinetic/package.json webapp/kinetic/
+COPY webapp/kinetic-ui/package.json webapp/kinetic-ui/
 COPY webapp/layers/package.json webapp/layers/
 COPY webapp/layers-ui/package.json webapp/layers-ui/
 COPY webapp/publish/package.json webapp/publish/
@@ -48,6 +50,7 @@ COPY --from=hub /app/webapp/cord/dist webapp/cord/dist
 COPY --from=hub /app/webapp/decode/dist webapp/decode/dist
 COPY --from=hub /app/webapp/engage/dist webapp/engage/dist
 COPY --from=hub /app/webapp/folio/dist webapp/folio/dist
+COPY --from=hub /app/webapp/kinetic/dist webapp/kinetic/dist
 COPY --from=hub /app/webapp/layers/dist webapp/layers/dist
 COPY --from=hub /app/webapp/publish/dist webapp/publish/dist
 COPY --from=hub /app/webapp/keeper/dist webapp/keeper/dist

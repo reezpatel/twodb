@@ -8,15 +8,14 @@ publish = false
 [dependencies]
 agent-acp.workspace = true
 agent-core.workspace = true
+agent-mcp.workspace = true
 agent-tools.workspace = true
 async-trait = "0.1"
-base64 = "0.22"
 chrono.workspace = true
 chrono-tz.workspace = true
 iana-time-zone = "0.1"
 lexopt = "0.3"
 reqwest = { workspace = true, features = ["rustls"] }
-rmcp = { version = "3.17", default-features = false, features = ["client", "transport-async-rw", "transport-streamable-http-client-reqwest"] }
 rusqlite.workspace = true
 rustix = { version = "1", features = ["event", "fs", "process"] }
 serde.workspace = true

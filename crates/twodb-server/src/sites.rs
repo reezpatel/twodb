@@ -23,6 +23,8 @@ pub(crate) struct Site {
 #[derive(PartialEq)]
 enum More {
     Nothing,
+    /// It has a service worker for notices.
+    Notices,
     /// It shows the editors of workers in a frame.
     Editor,
     /// It can be installed and has a service worker. It plays recordings and videos, uses camera and microphone, and reaches the
@@ -49,6 +51,7 @@ sites! {
     DecodeSite: "decode", "Decode", "../../webapp/decode/dist", Editor;
     Engage: "engage", "Engage", "../../webapp/engage/dist", Nothing;
     FolioSite: "folio", "Folio", "../../webapp/folio/dist", Nothing;
+    KineticSite: "kinetic", "Kinetic", "../../webapp/kinetic/dist", Notices;
     LayersSite: "layers", "Layers", "../../webapp/layers/dist", Nothing;
     KeeperSite: "keeper", "Keeper", "../../webapp/keeper/dist", Images;
     PublishSite: "publish", "Publish", "../../webapp/publish/dist", Nothing;
@@ -98,6 +101,10 @@ fn policy_with_calls(rules: &HeaderValue, calls: Option<&str>) -> HeaderValue {
         .expect("only letters that are allowed in a header")
 }
 
+fn policy_with_notices(rules: &HeaderValue) -> HeaderValue {
+    format!("{}; worker-src 'self'", rules.to_str().unwrap_or_default()).parse().expect("only letters that are allowed in a header")
+}
+
 fn policy_with_editor(rules: &HeaderValue, editor: Option<&str>) -> HeaderValue {
     let Some(at) = editor.and_then(origin) else { return rules.clone() };
     rules
@@ -135,6 +142,7 @@ fn file(s: &Server, site: &Site, method: &Method, uri: &Uri) -> Response {
     let (rules, devices) = match site.more {
         More::Images => (s.0.image_policy.clone(), "camera=(), microphone=(), display-capture=()"),
         More::Nothing => (s.0.site_policy.clone(), "camera=(), microphone=(), display-capture=()"),
+        More::Notices => (policy_with_notices(&s.0.site_policy), "camera=(), microphone=(), display-capture=()"),
         More::Editor => (
             policy_with_editor(&s.0.site_policy, s.0.editors.as_ref().map(|e| &*e.address)),
             "camera=(), microphone=(), display-capture=()",

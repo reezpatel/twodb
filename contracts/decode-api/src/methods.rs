@@ -71,6 +71,10 @@ impl Returns for SetSecret { type Output = (); type Error = Error; }
 #[method("decode.mcp_server.secrets", public, spaces = "none")]
 pub struct ServerSecrets { pub server: Id<McpServerRow> }
 impl Returns for ServerSecrets { type Output = BTreeMap<String, String>; type Error = Error; }
+/// The same for a plugin of the server whose agent uses this server, e.g. Kinetic. It must not show them to anybody.
+#[method("decode.mcp_server.secrets_for_plugin", spaces = "none")]
+pub struct SecretsForPlugin { pub server: Id<McpServerRow> }
+impl Returns for SecretsForPlugin { type Output = BTreeMap<String, String>; type Error = Error; }
 
 #[method("decode.preference.save", public, interactive_only, spaces = "none")]
 pub struct SavePreference { pub away: bool }

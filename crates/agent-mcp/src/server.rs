@@ -1,6 +1,5 @@
 //! One server: started when it is needed, and started again if it ended.
-use super::{Rules, http, output::output};
-use agent_acp::{McpHow, McpServer};
+use super::{Client, How, NewServer, Process, Shorten, Started, output::output};
 use agent_core::{Output, ToolCx};
 use reqwest::header::{HeaderName, HeaderValue};
 use rmcp::{
@@ -12,16 +11,10 @@ use rmcp::{
 };
 use std::{
     collections::{HashMap, VecDeque},
-    process::Stdio,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
-use tokio::{
-    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader},
-    process::{Child, Command},
-    sync::Mutex as Slow,
-};
-use tokio_util::task::AbortOnDropHandle;
+use tokio::sync::Mutex as Slow;
 
 /// A tool may say nothing for so long. News about its progress count.
 const SILENCE: Duration = Duration::from_secs(600);
@@ -65,9 +58,10 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 pub struct Server {
     pub name: String,
-    how: McpHow,
-    secrets: Secrets,
-    rules: Rules,
+    how: How,
+    secrets: Vec<String>,
+    client: Client,
+    shorten: Shorten,
     now: Slow<Now>,
 }
 #[derive(Default)]
@@ -79,16 +73,14 @@ struct Live {
     service: Slow<Option<RunningService<RoleClient, Handler>>>,
     peer: Peer<RoleClient>,
     listeners: Listeners,
-    child: Slow<Option<Child>>,
-    /// Reads what it writes to its error output.
-    _errors: Option<AbortOnDropHandle<()>>,
+    process: Slow<Option<Box<dyn Process>>>,
 }
 
-#[derive(Clone, Default)]
-struct Handler(Listeners);
+#[derive(Clone)]
+struct Handler(Listeners, Client);
 impl ClientHandler for Handler {
     fn get_info(&self) -> ClientConfig {
-        ClientConfig::new(ClientCapabilities::default(), Implementation::new("decode-acp", env!("CARGO_PKG_VERSION")))
+        ClientConfig::new(ClientCapabilities::default(), Implementation::new(self.1.name, self.1.version))
     }
     async fn on_progress(&self, p: ProgressNotificationParam, _: NotificationContext<RoleClient>) {
         let of = p.total.map(|t| format!("/{t}")).unwrap_or_default();
@@ -98,8 +90,8 @@ impl ClientHandler for Handler {
 }
 
 impl Server {
-    pub fn new(s: McpServer, rules: Rules) -> Self {
-        Server { name: s.name, secrets: Secrets::of(&s.how), how: s.how, rules, now: Slow::default() }
+    pub fn new(s: NewServer, client: Client, shorten: Shorten) -> Self {
+        Server { name: s.name, secrets: s.secrets, how: s.how, client, shorten, now: Slow::default() }
     }
     /// Starts it and gives its tools, and what it says about their use.
     pub async fn first(&self, within: Duration) -> Result<(Vec<Tool>, String), String> {
@@ -153,7 +145,7 @@ impl Server {
         match done {
             Ok(ServerResult::CallToolResult(r)) => {
                 let mut out = output(r);
-                out.text = self.rules.tools.shorten(&cx.session, &cx.call, out.text).await;
+                out.text = (self.shorten)(cx, out.text).await;
                 Ok(out)
             }
             Ok(_) => Err(format!("The MCP server `{}` gave an answer that is not known here.", self.name)),
@@ -198,62 +190,45 @@ impl Server {
         which.end().await;
     }
     async fn start(&self) -> Result<Live, String> {
-        let handler = Handler::default();
+        let handler = Handler(Listeners::default(), self.client);
         let listeners = handler.0.clone();
-        let (service, child, errors) = match &self.how {
-            McpHow::Program { command, args, env } => {
-                let mut c = Command::new(&self.rules.holder);
-                c.args(["hold", "--"]).arg(command).args(args).envs(env.iter().map(|(k, v)| (k, v))).current_dir(&self.rules.folder);
-                // Without a kill on drop: `hold` ends by itself, and cleans up.
-                let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("it cannot be started: {e}"))?;
-                let (Some(out), Some(to), Some(err)) = (child.stdout.take(), child.stdin.take(), child.stderr.take()) else {
-                    return Err("it has no input or output".into());
-                };
-                let last = Arc::new(Mutex::new(String::new()));
-                let errors = AbortOnDropHandle::new(tokio::spawn(log(self.name.clone(), self.secrets.clone(), err, last.clone())));
+        let (service, process) = match &self.how {
+            How::Program(p) => {
+                let Started { out, to, mut process } = p.start().await?;
                 match handler.serve(AsyncRwTransport::new_client(out, to)).await {
-                    Ok(s) => (s, Some(child), Some(errors)),
+                    Ok(s) => (s, Some(process)),
                     Err(e) => {
-                        // Its last words may still be on the way.
-                        let _ = tokio::time::timeout(Duration::from_millis(300), errors).await;
-                        let last = lock(&last).clone();
+                        let last = process.last_words().await;
                         let why = if last.is_empty() { self.clean(&e.to_string()) } else { self.clean(&last) };
                         return Err(format!("it does not speak MCP: {why}"));
                     }
                 }
             }
-            McpHow::Http { url, headers } => {
-                let transport = StreamableHttpClientTransport::with_client(http::client(url, self.rules.may_be_private(url))?, config(url, headers)?);
+            How::Http { client, url, headers } => {
+                let transport = StreamableHttpClientTransport::with_client(client.clone(), config(url, headers)?);
                 let service = handler.serve(transport).await.map_err(|e| format!("it does not answer: {}", self.clean(&innermost(&e))))?;
-                (service, None, None)
+                (service, None)
             }
         };
-        Ok(Live { peer: service.peer().clone(), service: Slow::new(Some(service)), listeners, child: Slow::new(child), _errors: errors })
+        Ok(Live { peer: service.peer().clone(), service: Slow::new(Some(service)), listeners, process: Slow::new(process) })
     }
     fn said(&self, e: &ServiceError) -> String {
         self.clean(&innermost(e))
     }
     fn clean(&self, text: &str) -> String {
-        let short: String = self.secrets.hide(text).trim().chars().take(1000).collect();
+        let short: String = hide(&self.secrets, text).trim().chars().take(1000).collect();
         short.trim_end_matches('.').to_owned()
     }
 }
 /// What must not be in a text from outside, as those go to the model, the user and the log.
-#[derive(Clone)]
-struct Secrets(Arc<Vec<String>>);
-impl Secrets {
-    fn of(how: &McpHow) -> Self {
-        let all: Vec<&str> = match how {
-            McpHow::Program { env, .. } => env.iter().map(|(_, v)| v.as_str()).collect(),
-            // `Bearer abc`: also without the first word.
-            McpHow::Http { url, headers } => headers.iter().flat_map(|(_, v)| [v.as_str(), v.rsplit(' ').next().unwrap_or(v)]).chain([url.as_str()]).collect(),
-        };
-        // Short ones are no keys, and would tear holes into every text.
-        Secrets(Arc::new(all.into_iter().filter(|s| s.len() >= 6).map(Into::into).collect()))
-    }
-    fn hide(&self, text: &str) -> String {
-        self.0.iter().fold(text.to_owned(), |t, s| t.replace(s, "[secret]"))
-    }
+pub fn hide(secrets: &[String], text: &str) -> String {
+    // Short ones are no keys, and would tear holes into every text.
+    secrets.iter().filter(|s| s.len() >= 6).fold(text.to_owned(), |t, s| t.replace(&**s, "[secret]"))
+}
+/// The keys in the headers and the address of a server.
+pub fn secrets_of(url: &str, headers: &[(String, String)]) -> Vec<String> {
+    // `Bearer abc`: also without the first word.
+    headers.iter().flat_map(|(_, v)| [v.as_str(), v.rsplit(' ').next().unwrap_or(v)]).chain([url]).map(Into::into).collect()
 }
 /// The one that says what happened.
 fn innermost(e: &dyn std::error::Error) -> String {
@@ -277,8 +252,8 @@ impl Live {
             // This closes its input.
             let _ = s.close_with_timeout(END).await;
         }
-        if let Some(mut child) = self.child.lock().await.take() {
-            let _ = tokio::time::timeout(END, child.wait()).await;
+        if let Some(mut process) = self.process.lock().await.take() {
+            process.end().await;
         }
     }
 }
@@ -293,28 +268,6 @@ fn config(url: &str, headers: &[(String, String)]) -> Result<StreamableHttpClien
         all.insert(n, v);
     }
     Ok(StreamableHttpClientTransportConfig::with_uri(url).custom_headers(all))
-}
-
-/// Into our own log. The last lines are kept, for an error.
-async fn log(name: String, secrets: Secrets, from: impl AsyncRead + Unpin, last: Arc<Mutex<String>>) {
-    let mut lines = BufReader::new(from);
-    let mut line = vec![];
-    loop {
-        line.clear();
-        // A line without an end must not fill the memory.
-        match (&mut lines).take(16 << 10).read_until(b'\n', &mut line).await {
-            Ok(n) if n > 0 => {}
-            _ => return,
-        }
-        let text = secrets.hide(String::from_utf8_lossy(&line).trim_end());
-        if !text.is_empty() {
-            tracing::info!(server = name, "{text}");
-            let mut last = lock(&last);
-            let from = last.len().saturating_sub(500);
-            let from = (from..=last.len()).find(|i| last.is_char_boundary(*i)).unwrap_or(0);
-            *last = format!("{} {text}", &last[from..]).trim().to_owned();
-        }
-    }
 }
 
 #[cfg(test)]

@@ -3,13 +3,17 @@ use crate::{ChatAgent, Cx, fold::{self, ended}, live::{self, News}, model::{self
 use agent_api::{Chat, Chats, PromptPart, Status};
 use agent_core::{Agent, Agents, Ask, Asked, Event, Item, Model, Open, Part, Question, Settings, SystemClock, Turn};
 use async_trait::async_trait;
-use std::{sync::{Arc, LazyLock}, time::Duration};
-use tokio::{sync::{Semaphore, broadcast}, time::{Instant, sleep_until}};
+use std::{sync::Arc, time::Duration};
+use tokio::{sync::{Semaphore, SemaphorePermit, broadcast}, time::{Instant, sleep_until}};
 use twodb_sdk::{Error, Id, Job, PluginInfo, Result};
 
-/// The kernel does 8 jobs at the same time, for all plugins. Chats must not take all of them.
+/// The kernel does 16 jobs at the same time, for all plugins. Agents must not take all of them.
 const AT_ONCE: usize = 4;
-static PLACES: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(AT_ONCE)));
+static PLACES: Semaphore = Semaphore::const_new(AT_ONCE);
+/// Every agent on the server needs one while it works, also those that are no chat. `None`: come again later.
+pub fn place() -> Option<SemaphorePermit<'static>> {
+    PLACES.try_acquire().ok()
+}
 /// A turn that needs more goes on in another job. The job itself has 30.
 pub const PART: Duration = Duration::from_secs(20 * 60);
 /// Nobody confirms anything, so an agent that goes on for ever has to end somewhere.
@@ -42,7 +46,7 @@ fn told(e: agent_core::Error) -> Error {
 pub async fn run<P: ChatAgent>(cx: Cx<P>, chat: Id<Chat>) -> Result<()> {
     let room = live::chat(cx.scope().workspace, chat);
     // An earlier job may have been given up while its agent was still in a step.
-    let (Ok(work), Ok(place)) = (room.work.clone().try_lock_owned(), PLACES.clone().try_acquire_owned()) else {
+    let (Ok(work), Some(place)) = (room.work.clone().try_lock_owned(), place()) else {
         return cx.enqueue(job::<P>(chat).after(Duration::from_secs(1))).await;
     };
     // Of a job that was given up.

@@ -11,6 +11,7 @@ version = "0.1.0"
 agent-acp = { path = "crates/agent-acp" }
 agent-api = { path = "contracts/agent-api" }
 agent-core = { path = "crates/agent-core" }
+agent-mcp = { path = "crates/agent-mcp" }
 agent-tools = { path = "crates/agent-tools" }
 cord = { path = "plugins/cord/server" }
 cord-api = { path = "contracts/cord-api" }

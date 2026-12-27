@@ -89,7 +89,7 @@ impl<H> Builder<H> {
             time_zone: "UTC".into(),
             acme_directory: None,
             acme_contact: None,
-            jobs_at_once: 8,
+            jobs_at_once: 16,
             record_events: false,
             record_pushes: false,
             contact: "https://localhost".into(),

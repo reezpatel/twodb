@@ -1,10 +1,13 @@
 //! The whole plugin with the real ones around it, and a small server that others would be.
 mod access;
+mod ai;
 mod editing;
 mod events;
+mod machines;
 mod requests;
 mod restarts;
 mod runs;
+mod speed;
 mod world;
 
 use kinetic::Kinetic;
@@ -21,8 +24,13 @@ pub struct T {
 }
 impl T {
     pub async fn new() -> T {
+        T::with(false).await
+    }
+    pub async fn with(engage: bool) -> T {
         let world = World::new().await;
+        std::sync::LazyLock::force(&ai::FAKE);
         let k = TestKernel::start(|k| {
+            let k = if engage { k.plugin::<engage::Engage>() } else { k };
             k.private_hosts(vec!["127.0.0.1".into(), "localhost".into()])
                 .plugin::<tworouter::TwoRouter>()
                 .plugin::<decode::Decode>()

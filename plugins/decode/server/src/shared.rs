@@ -16,6 +16,7 @@ pub fn register(r: &mut Registrar<Decode>) {
     r.method(async |cx: Cx, q: DeleteSkillFile| cx.db().delete::<SkillFileRow>((q.skill, q.path)).await);
     r.method(set_secret);
     r.method(secrets);
+    r.method(secrets_for_plugin);
     r.method(save_preference);
 }
 
@@ -120,6 +121,16 @@ async fn set_secret(cx: Cx, q: SetSecret) -> Result<()> {
             let names = all.into_keys().collect();
             // Also with the same names: workers ask again when the time has changed.
             tx.edit(&q.server, |s: &mut McpServerRow| (s.secrets, s.edited_by, s.edited_at) = (Json(names), user, now().max(s.edited_at + 1))).map(drop)
+        })
+        .await
+}
+async fn secrets_for_plugin(cx: Cx, q: SecretsForPlugin) -> Result<Secrets> {
+    let (Principal::Plugin(plugin), user) = (cx.caller(), cx.user()?) else { return Err(error("forbidden", "Only a plugin can read secrets this way.")) };
+    info!(plugin, %user, server = %q.server, "a plugin reads the secrets of an MCP server");
+    cx.db()
+        .tx(move |tx| {
+            tx.get::<McpServerRow>(&q.server)?.ok_or_else(missing)?;
+            Ok(tx.encrypted_kv().get::<Secrets>(&place(q.server))?.map(Secret::into_revealed).unwrap_or_default())
         })
         .await
 }

@@ -1,8 +1,11 @@
 #![doc = include_str!("../README.md")]
+mod agent;
 mod approvals;
+mod ask;
 mod credentials;
 mod engine;
 mod list;
+mod machines;
 mod packages;
 mod runs;
 mod steps;
@@ -43,6 +46,7 @@ impl Plugin for Kinetic {
         workflows::register(r);
         runs::register(r);
         steps::register(r);
+        machines::register(r);
         triggers::register(r);
         approvals::register(r);
         credentials::register(r);

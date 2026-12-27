@@ -8,9 +8,12 @@ Runs the workflows of a workspace. [What it offers](../../../contracts/kinetic-a
 | `steps` | Does each step in a job of its own |
 | `triggers` | Events, schedules, webhooks |
 | `list` | Events and actions of the other plugins |
+| `machines` | Code and commands, as jobs of Dispatch. `start.mjs` runs the code there |
+| `ask`, `agent` | A question to a model, and an agent with tools. Both go through TwoRouter |
 | `web`, `credentials` | The HTTP step, and what it signs in with |
 | `workflows`, `runs`, `approvals`, `packages` | Methods |
 | `upkeep` | Notices, cleaning up, finding what was lost |
+| `templates.json` | Templates that come with Kinetic. A test opens each of them |
 
 ## How a run goes on
 
@@ -18,6 +21,9 @@ Runs the workflows of a workspace. [What it offers](../../../contracts/kinetic-a
 - Rows have ids made from run, step and round. A second one is not possible.
 - If the server stops in a step, the step is done again. What it creates elsewhere gets an id made from the step, so it is there once.
 - Waiting needs no job: an answer, an event or a time wakes the step.
+
+- Work on a machine is a job of Dispatch. The step sleeps until `dispatch.job_ended` comes, so a restart of the server does not matter.
+- An agent saves everything it does before the next thing begins. After a restart it goes on there. A call without a result is not repeated: the model is told that it is unknown.
 
 ## Whose access
 

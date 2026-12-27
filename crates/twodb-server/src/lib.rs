@@ -63,7 +63,7 @@ fn detail(e: twodb_contract::Error) -> String {
 
 /// All plugins of the server program.
 pub fn plugins(k: Builder<host::Server>) -> Builder<host::Server> {
-    k.plugin::<tworouter::TwoRouter>().plugin::<::engage::Engage>().plugin::<tacktick::Tacktick>().plugin::<cord::Cord>().plugin::<decode::Decode>().plugin::<dispatch::Dispatch>().plugin::<unpack::Unpack>().plugin::<folio::Folio>().plugin::<layers::Layers>().plugin::<keeper::Keeper>().plugin::<publish::Publish>().plugin::<twodrive::TwoDrive>()
+    k.plugin::<tworouter::TwoRouter>().plugin::<::engage::Engage>().plugin::<tacktick::Tacktick>().plugin::<cord::Cord>().plugin::<decode::Decode>().plugin::<dispatch::Dispatch>().plugin::<unpack::Unpack>().plugin::<folio::Folio>().plugin::<kinetic::Kinetic>().plugin::<layers::Layers>().plugin::<keeper::Keeper>().plugin::<publish::Publish>().plugin::<twodrive::TwoDrive>()
 }
 
 impl Server {

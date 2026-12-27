@@ -14,7 +14,7 @@ contract!("kinetic", methods = [
     ListApprovals, AnswerApproval,
     ListCredentials, SaveCredential, DeleteCredential,
     Export, Import, ListTemplates, SaveTemplate, DeleteTemplate,
-], jobs = [DoStep, Wake, TooLate, Ended, Due, Tell, Clear], events = [RunEnded]);
+], jobs = [DoStep, Wake, TooLate, StopWork, Ended, Due, Tell, Clear], events = [RunEnded]);
 
 // Only names for the ids.
 #[data] pub struct Folder {}
@@ -443,6 +443,9 @@ pub struct Wake { pub step: Id<StepRun>, pub at: i64 }
 /// The time limit of a run is over.
 #[job("kinetic.too_late")]
 pub struct TooLate { pub run: Id<Run> }
+/// Stops the job of a step on its machine.
+#[job("kinetic.stop_work")]
+pub struct StopWork { pub job: Id<dispatch_api::Job>, pub user: UserId }
 /// A run is over: the next one can begin, and people are told about failures.
 #[job("kinetic.ended", minutes = 5)]
 pub struct Ended { pub run: Id<Run> }

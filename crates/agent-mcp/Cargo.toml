@@ -1,0 +1,17 @@
+[package]
+name = "agent-mcp"
+description = "Tools of MCP servers for agent-core"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+agent-core.workspace = true
+async-trait = "0.1"
+base64 = "0.22"
+futures-util.workspace = true
+reqwest = { workspace = true, features = ["rustls"] }
+rmcp = { version = "3.17", default-features = false, features = ["client", "transport-async-rw", "transport-streamable-http-client-reqwest"] }
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "rt", "sync", "time"] }
