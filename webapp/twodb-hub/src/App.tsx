@@ -13,10 +13,8 @@ import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { SignInPage } from "./pages/SignInPage.tsx";
 import { SpacesPage } from "./pages/SpacesPage.tsx";
 import { WorkspacesPage } from "./pages/WorkspacesPage.tsx";
-import { ConnectionPage } from "./tworouter/ConnectionPage.tsx";
-import { ConnectionsPage } from "./tworouter/ConnectionsPage.tsx";
-import { TryPage } from "./tworouter/TryPage.tsx";
-import { UsagePage } from "./tworouter/UsagePage.tsx";
+import { Frame } from "./parts/Frame.tsx";
+import { PluginPage } from "./parts/PluginPage.tsx";
 import { AdminOnly, Shell, Workspace } from "./parts/Shell.tsx";
 
 export function App() {
@@ -24,34 +22,31 @@ export function App() {
     <Routes>
       <Route path="/sign-in" element={<SignInPage />} />
       <Route element={<Shell />}>
-        <Route index element={<Navigate to="/workspaces" replace />} />
-        <Route path="workspaces" element={<WorkspacesPage />} />
-        <Route path="w/:workspace" element={<Workspace />}>
-          <Route index element={<HomePage />} />
-          <Route path="spaces" element={<SpacesPage />} />
-          <Route path="members" element={<MembersPage />} />
-          <Route path="keys" element={<KeysPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="dispatch">
-            <Route index element={<JobsPage />} />
-            <Route path="jobs/:job" element={<JobPage />} />
+        <Route path="w/:workspace/:plugin/*" element={<PluginPage />} />
+        <Route element={<Frame />}>
+          <Route index element={<Navigate to="/workspaces" replace />} />
+          <Route path="workspaces" element={<WorkspacesPage />} />
+          <Route path="w/:workspace" element={<Workspace />}>
+            <Route index element={<HomePage />} />
+            <Route path="spaces" element={<SpacesPage />} />
+            <Route path="members" element={<MembersPage />} />
+            <Route path="keys" element={<KeysPage />} />
+            <Route path="settings" element={<SettingsPage />} />
+            <Route path="dispatch">
+              <Route index element={<JobsPage />} />
+              <Route path="jobs/:job" element={<JobPage />} />
+            </Route>
           </Route>
-          <Route path="tworouter">
-            <Route index element={<ConnectionsPage />} />
-            <Route path="connections/:connection" element={<ConnectionPage />} />
-            <Route path="usage" element={<UsagePage />} />
-            <Route path="try" element={<TryPage />} />
+          <Route path="account" element={<AccountPage />} />
+          <Route path="admin" element={<AdminOnly />}>
+            <Route index element={<Navigate to="users" replace />} />
+            <Route path="users" element={<AdminUsers />} />
+            <Route path="workspaces" element={<AdminWorkspaces />} />
+            <Route path="plugins" element={<AdminPlugins />} />
+            <Route path="log" element={<AdminLog />} />
           </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
-        <Route path="account" element={<AccountPage />} />
-        <Route path="admin" element={<AdminOnly />}>
-          <Route index element={<Navigate to="users" replace />} />
-          <Route path="users" element={<AdminUsers />} />
-          <Route path="workspaces" element={<AdminWorkspaces />} />
-          <Route path="plugins" element={<AdminPlugins />} />
-          <Route path="log" element={<AdminLog />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
   );

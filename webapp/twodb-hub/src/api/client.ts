@@ -1,9 +1,8 @@
 import { ApiError, rpc } from "@twodb/session";
 import type { Methods as Dispatch } from "./dispatch.ts";
 import type { Methods as Kernel } from "./kernel.ts";
-import type { Methods as TwoRouter } from "./tworouter.ts";
 
-export type Methods = Kernel & TwoRouter & Dispatch;
+export type Methods = Kernel & Dispatch;
 /** Those that send their result piece by piece. */
 type Streams = { [K in keyof Methods]: Methods[K] extends { piece: unknown } ? K : never }[keyof Methods];
 export type Calls = Exclude<keyof Methods, Streams>;
@@ -16,7 +15,7 @@ export { ApiError, auth, codeOf, messageOf, risky } from "@twodb/session";
 
 /** A method of the server. `workspace` is needed for all but `kernel.account` and `kernel.admin`. */
 export function call<K extends Calls>(method: K, params: Methods[K]["params"], workspace?: WorkspaceId): Promise<Methods[K]["result"]> {
-  return rpc(method, params, workspace && { workspace });
+  return rpc(method, params, workspace && { workspace }) as Promise<Methods[K]["result"]>;
 }
 
 /** Reads a method piece by piece. Ending `signal` stops it at the server too. */

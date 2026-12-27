@@ -11,7 +11,9 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",
     "@twodb/blocks": "workspace:*",
+    "@twodb/app-kit": "workspace:*",
     "@twodb/session": "workspace:*",
+    "@twodb/tworouter-ui": "workspace:*",
     "lucide-react": "^1.29.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

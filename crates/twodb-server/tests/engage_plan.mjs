@@ -40,7 +40,8 @@ await browser(async (b) => {
 
   // The hub leads to all that works, and SMS is nowhere without a phone.
   await see("Contacts");
-  await press("Calendar", "aside button, aside a");
+  await press("Home", '[aria-label="Apps"] a');
+  await press("Open Calendar");
   await at("/engage/calendar");
   await until("the menu", `${find} !!named("aside button", "Contacts")`);
   same("no SMS yet", await run(`${find} !!named("aside button", "SMS")`), false);

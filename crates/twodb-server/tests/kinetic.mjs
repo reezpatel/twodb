@@ -20,7 +20,7 @@ await browser(async (b) => {
   await signUp();
 
   // From the hub to the first workflow.
-  await press("Workflows", "aside button, aside a");
+  await press("Kinetic", '[aria-label="Apps"] a');
   await at("/kinetic");
   await see("No workflow yet");
   await look("kinetic-empty");

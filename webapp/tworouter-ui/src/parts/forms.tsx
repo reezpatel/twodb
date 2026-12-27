@@ -1,14 +1,16 @@
 import { Alert, Button, Field, FormDialog, Input, Select, Stack, Text } from "@twodb/blocks";
 import { ExternalLink } from "lucide-react";
-import { useState } from "react";
-import { call, messageOf, type WorkspaceId } from "../api/client.ts";
+import { useState, type ReactNode } from "react";
+import { messageOf } from "@twodb/app-kit";
 import type { Connection, ProviderInfo, Saved, SignInStarted } from "../api/tworouter.ts";
-import { useAction } from "../parts/data.ts";
+import { useAction, useHost, type Area } from "../host.ts";
+import { ProviderIcon } from "./show.tsx";
 
 interface Common {
-  workspace: WorkspaceId;
   onClose: () => void;
 }
+/** A new or changed account can have other models and quotas. */
+const AREAS: Area[] = ["connections", "models", "quotas"];
 const nameHint = "Stands before the model, e.g. name/model. Letters, digits, dots, - and _.";
 const free = (id: string, taken: string[]) => {
   for (let i = 1; ; i++) {
@@ -18,10 +20,10 @@ const free = (id: string, taken: string[]) => {
 };
 
 /** Adds an account. What is asked depends on the provider. */
-export function AddConnection({ workspace, onClose, providers, taken, done }: Common & { providers: ProviderInfo[]; taken: string[]; done: (saved: Saved) => void }) {
+export function AddConnection({ onClose, providers, taken, done }: Common & { providers: ProviderInfo[]; taken: string[]; done: (saved: Saved) => void }) {
   const [id, setId] = useState("");
   const p = providers.find((p) => p.id === id);
-  const option = (p: ProviderInfo) => ({ value: p.id, label: p.label });
+  const option = (p: ProviderInfo) => ({ value: p.id, label: p.label, icon: <ProviderIcon id={p.id} /> });
   const groups = [
     { label: "With a subscription", options: providers.filter((p) => p.signs_in).map(option) },
     { label: "With an API key", options: providers.filter((p) => !p.signs_in).map(option) },
@@ -38,22 +40,24 @@ export function AddConnection({ workspace, onClose, providers, taken, done }: Co
         {provider}
       </FormDialog>
     );
-  if (p.signs_in) return <SignIn key={id} {...{ workspace, onClose, provider: p, done, name }} choose={provider} />;
-  return <KeyForm key={id} {...{ workspace, onClose, provider: p, done, name }} choose={provider} />;
+  if (p.signs_in) return <SignIn key={id} {...{ onClose, provider: p, done, name }} choose={provider} />;
+  return <KeyForm key={id} {...{ onClose, provider: p, done, name }} choose={provider} />;
 }
 
 /** For a new account with a key, or to change an old one. */
-export function KeyForm({ workspace, onClose, provider: p, choose, name: start, old, done }: Common & { provider: ProviderInfo; choose?: React.ReactNode; name: string; old?: Connection; done?: (saved: Saved) => void }) {
+export function KeyForm({ onClose, provider: p, choose, name: start, old, done }: Common & { provider: ProviderInfo; choose?: ReactNode; name: string; old?: Connection; done?: (saved: Saved) => void }) {
   const [name, setName] = useState(old?.name ?? start);
   const [url, setUrl] = useState(old?.base_url ?? "");
   const [fields, setFields] = useState<Record<string, string>>(old ? { ...old.fields } : {});
+  const host = useHost();
   const save = useAction(
     () => {
       const base_url = p.signs_in ? null : url;
       return old
-        ? call("tworouter.connections.update", { id: old.id, name, fields, base_url }, workspace)
-        : call("tworouter.connections.create", { name, provider: p.id, fields, base_url }, workspace);
+        ? host.call("tworouter.connections.update", { id: old.id, name, fields, base_url })
+        : host.call("tworouter.connections.create", { name, provider: p.id, fields, base_url });
     },
+    AREAS,
     (saved) => done?.(saved),
   );
   const moved = !!old && url.trim().replace(/\/+$/, "") !== old.base_url;
@@ -89,13 +93,15 @@ export function KeyForm({ workspace, onClose, provider: p, choose, name: start, 
 }
 
 /** Signs in with a subscription. It ends on a page that does not load, and its address is pasted here. */
-export function SignIn({ workspace, onClose, provider: p, choose, name: start, old, done }: Common & { provider: ProviderInfo; choose?: React.ReactNode; name?: string; old?: Connection; done?: (saved: Saved) => void }) {
+export function SignIn({ onClose, provider: p, choose, name: start, old, done }: Common & { provider: ProviderInfo; choose?: ReactNode; name?: string; old?: Connection; done?: (saved: Saved) => void }) {
   const [name, setName] = useState(start ?? "");
   const [address, setAddress] = useState("");
   const [flow, setFlow] = useState<SignInStarted>();
-  const begin = useAction(() => call("tworouter.sign_in.start", { provider: p.id, connection: old?.id ?? null }, workspace), setFlow);
+  const host = useHost();
+  const begin = useAction(() => host.call("tworouter.sign_in.start", { provider: p.id, connection: old?.id ?? null }), [], setFlow);
   const finish = useAction(
-    () => call("tworouter.sign_in.finish", { id: flow!.id, address, name: old ? null : name }, workspace),
+    () => host.call("tworouter.sign_in.finish", { id: flow!.id, address, name: old ? null : name }),
+    AREAS,
     (saved) => done?.(saved),
   );
   const problem = begin.error ?? finish.error;

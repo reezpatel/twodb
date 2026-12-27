@@ -16,7 +16,7 @@ await browser(async (b) => {
   await signUp();
 
   // From the hub, and the first board.
-  await press("Today", "aside button, aside a");
+  await press("Tacktick", '[aria-label="Apps"] a');
   await at("/tacktick/today");
   await see("No board yet");
   await press("New board", "main button");

@@ -82,17 +82,21 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Your workspaces", "aside button");
   await press(`Open TwoRouter in ${mine}`);
   await see("No connections yet");
-  await until("the way at the top", `document.querySelector('[aria-label="Where you are"]').innerText.replace(/\\s+/g, " ") === ${JSON.stringify(mine + " TwoRouter Connections")}`);
+  await until("the way at the top", `document.querySelector('[aria-label="Where you are"]').innerText.replace(/\\s+/g, " ") === "TwoRouter Connections"`);
   await until("the title", `document.title.startsWith("Connections · TwoRouter")`);
-  await press(mine, "nav a");
+  const ribbon = '[aria-label="Apps"] a';
+  await until("the open app in the ribbon", `document.querySelector('[aria-label="Apps"] [aria-current]').getAttribute("aria-label") === "TwoRouter"`);
+  await press("Home", ribbon);
   await see("Everything in this workspace.");
   await picture("home");
-  await press("Open Usage");
+  await press("TwoRouter", ribbon);
+  await see("No connections yet");
+  await press("Usage", "aside button");
   await see("Days are in UTC");
-  await press("TwoRouter", "nav a");
+  await press("TwoRouter", '[aria-label="Where you are"] a');
   await see("No connections yet");
   await picture("router-empty");
-  await press("Add");
+  await press("Add connection");
   await choose("Choose a provider", "Other server with the API of OpenAI");
   await type("Name", "my models");
   await type("Address", MODELS);
@@ -105,6 +109,10 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await see("Not tested");
   await see("model-000");
   await see("And 20 more");
+  await press("Connections", '[aria-label="Where you are"] a');
+  await see("Nobody has tried it yet.");
+  await picture("router-connections");
+  await press("mine", "article a");
   await press("Make model-000 the default");
   await until("the star", `!!document.querySelector('[aria-label="model-000 is the default"]')`);
   await press("Test");
@@ -119,11 +127,11 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await run(`(() => { const i = document.querySelector('[aria-label="Search models"]'); i.focus(); })()`);
   await cdp("Input.insertText", { text: "model-119" });
   await see("model-119");
-  await gone("model-000");
+  await until("the others leaving the table", `!document.querySelector("table").innerText.includes("model-000")`);
   await picture("router-connection");
 
   // Chatting with it.
-  await press("Use it");
+  await press("Use it", "aside button");
   await see("/api/x/tworouter/v1");
   await type("Message", "hello");
   await press("Send");
@@ -135,17 +143,16 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await see("0 1 2 3 4");
   await press("Stop");
   await until("the end", `${find} (() => { const l = [...document.querySelectorAll("button")]; return l.some((b) => b.textContent.trim() === "Send"); })()`);
-  await press("Usage");
-  await see("Latest requests");
-  await see("mine/model-000");
-  await see("Stopped");
+  await press("Usage", "aside button");
+  await see("Who and what");
+  await see("model-000");
   await see("$0.0082");
   await picture("router-usage");
 
   // A subscription, as far as it goes without one.
-  await press("Connections");
+  await press("Connections", "aside button");
   await see("120 models");
-  await press("Add");
+  await press("Add connection");
   await choose("Choose a provider", "Claude Code");
   await see("All members of the workspace can use this subscription");
   await press("Next");
@@ -157,7 +164,8 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await see("belongs to another sign-in");
   await picture("router-sign-in");
   await press("Cancel");
-  await press("Open mine", "a");
+  await press("mine", "article a");
+  await press("More");
   await press("Delete connection");
   await press("Delete");
   await see("No connections yet");
@@ -182,6 +190,7 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await see("The device is signed in.");
   await picture("account");
   await press("Your workspaces", "aside button");
+  await until("Home in the ribbon", `document.querySelector('[aria-label="Apps"] [aria-current]').getAttribute("aria-label") === "Home"`);
   await press("New workspace");
   await type("Name", "Family");
   await press("Create");
@@ -206,8 +215,16 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Open TwoRouter in Family");
   await see("No connections yet");
   const family = await run("location.pathname");
-  await choose("Workspace", mine, "Workspace");
+  await press("Workspace: Family");
+  await press(mine, "[role=menuitemradio]");
   await until("the same page there", `location.pathname !== ${JSON.stringify(family)} && location.pathname.endsWith("/tworouter")`);
+  await see("No connections yet");
+  // Also one that does not exist, and an app that is not there.
+  await open(family + "/connections/wrong");
+  await see("There is no such connection");
+  await open(family.replace("tworouter", "nothing"));
+  await see("There is no such app here");
+  await press("Home", ribbon);
   await press("Your workspaces", "aside button");
   await press("Members of Family");
 
@@ -258,7 +275,8 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await press("Leave");
   await at("/workspaces");
   await gone("Family");
-  await press("Sign out");
+  await press("Your account");
+  await press("Sign out", "[role=menuitem]");
   await see("Sign in to TwoDB");
 
   // The recovery code, and back to where it began.
@@ -319,12 +337,21 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await picture("phone-account");
   await press("Account", "[role=menuitem]");
   await see("Ways to sign in");
-  await press("Menu");
+  await press("Show menu");
   await picture("phone-menu");
-  await press("Connections", "aside button");
-  await see("No connections yet");
+  await press("Your workspaces", "aside button");
   await until("the menu closing", `!!document.querySelector("aside[inert]")`);
-  await press("Add");
+  await press("TwoRouter", ribbon);
+  await see("No connections yet");
+  await until("the open app in sight", `(() => { const r = document.querySelector('[aria-label="Apps"] [aria-current]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()`);
+  await picture("phone-router");
+  await press("Show menu");
+  await press("Usage", "aside button");
+  await see("Days are in UTC");
+  await press("Show menu");
+  await press("Connections", "aside button");
+  await until("the menu closing", `!!document.querySelector("aside[inert]")`);
+  await press("Add connection");
   // The browser sends no keys to a page that is shown as on a phone.
   await until("the field", `${find} !!named("[role=combobox]", "Choose a provider")`);
   await run(`(() => { ${find} named("[role=combobox]", "Choose a provider").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse" })); })()`);
@@ -333,7 +360,8 @@ await browser(async ({ find, cdp, run, until, see, gone, press, type, key, choos
   await until("OpenAI being chosen", `${find} !!named("[role=combobox]", "OpenAI")`);
   await picture("phone-router-add");
   await press("Cancel");
-  await press("Menu");
+  await press("Home", ribbon);
+  await press("Show menu");
   await press("Users", "aside button");
   await see("Everybody with an account");
   await until("the menu closing", `!!document.querySelector("aside[inert]")`);

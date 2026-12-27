@@ -44,7 +44,7 @@ await browser(async (b) => {
   await signUp();
 
   // From the hub. Without a model, she says what is missing.
-  await press("Nora", "aside button, aside a");
+  await press("Membrain", '[aria-label="Apps"] a');
   await at("/membrain");
   await see("Write to Nora");
   await see("Nora has no model yet");

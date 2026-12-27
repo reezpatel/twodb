@@ -72,5 +72,6 @@ tacktick-api.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "process"] }
 tokio-tungstenite = "0.29"
+tworouter-api.workspace = true
 tworouter-core.workspace = true
 worker-api.workspace = true

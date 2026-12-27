@@ -5,6 +5,7 @@ WORKDIR /app
 RUN npm install -g pnpm@12.9.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY blocks/package.json blocks/
+COPY blocks/docs/package.json blocks/docs/
 COPY apps/decode/package.json apps/decode/
 COPY apps/engage-mac/package.json apps/engage-mac/
 COPY webapp/agent-chat/package.json webapp/agent-chat/
@@ -33,6 +34,7 @@ COPY webapp/tacktick-ui/package.json webapp/tacktick-ui/
 COPY webapp/unpack/package.json webapp/unpack/
 COPY webapp/unpack-ui/package.json webapp/unpack-ui/
 COPY webapp/twodb-hub/package.json webapp/twodb-hub/
+COPY webapp/tworouter-ui/package.json webapp/tworouter-ui/
 COPY webapp/twodb-session/package.json webapp/twodb-session/
 COPY webapp/twodrive/package.json webapp/twodrive/
 COPY webapp/twodrive-ui/package.json webapp/twodrive-ui/

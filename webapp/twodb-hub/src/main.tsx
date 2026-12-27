@@ -1,9 +1,11 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { PluginProvider } from "@twodb/app-kit/hub";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { codeOf } from "./api/client.ts";
 import { App } from "./App.tsx";
+import { store } from "./parts/plugins.ts";
 import { ToastProvider } from "./parts/toasts.tsx";
 import "./styles.css";
 
@@ -23,7 +25,9 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={client}>
       <BrowserRouter>
         <ToastProvider>
-          <App />
+          <PluginProvider pluginStore={store}>
+            <App />
+          </PluginProvider>
         </ToastProvider>
       </BrowserRouter>
     </QueryClientProvider>

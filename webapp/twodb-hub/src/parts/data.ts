@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useOutletContext } from "react-router";
+import { useLocation, useOutletContext } from "react-router";
 import { call, messageOf, type Calls, type Methods, type WorkspaceId } from "../api/client.ts";
 import type { AccountInfo, MeInfo } from "../api/kernel.ts";
 import { useToast } from "./toasts.tsx";
@@ -32,6 +32,12 @@ export function useQuickAction<T, R = unknown>(run: (input: T) => Promise<R>, do
 export const useAccount = () => useOutletContext<{ account: AccountInfo }>().account;
 /** The open workspace. */
 export const useHere = () => useOutletContext<{ account: AccountInfo; me: MeInfo }>();
+
+/** The open workspace. On pages that belong to none, the one that opens first. */
+export function useHereId({ workspaces }: AccountInfo): WorkspaceId | undefined {
+  const asked = useLocation().pathname.match(/^\/w\/([^/]+)/)?.[1];
+  return (workspaces.find((w) => w.id === asked) ?? workspaces.find((w) => w.is_default) ?? workspaces[0])?.id;
+}
 
 export const date = (ms: number) => new Date(ms).toLocaleDateString(undefined, { dateStyle: "medium" });
 export const time = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

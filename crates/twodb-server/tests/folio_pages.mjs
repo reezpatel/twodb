@@ -7,7 +7,7 @@ await browser(async (b) => {
   const { cdp, run, until, see, gone, wait, same, untilSame, press, has, hasNot, call, key, keys, write, saved, isSaved, untilSaved, newPage, go, treeOf, row, menu, dragTo, box, never, js } = t;
   await t.signUp();
   // From the hub.
-  await press("Pages", "aside button, aside a");
+  await press("Folio", '[aria-label="Apps"] a');
   await until("the space in the address", `/^\\/folio\\/[0-9A-Z]{26}$/.test(location.pathname)`);
   await see("No page yet");
   const work = await run(`location.pathname.split("/")[2]`);

@@ -16,7 +16,7 @@ await browser(
     await t.signUp();
 
     // From the hub to Engage and back.
-    await press("Mail", "aside button, aside a");
+    await press("Engage", '[aria-label="Apps"] a');
     await at("/engage/mail/inbox");
     await listed("Garden plan");
     await press("TwoDB", "aside button");

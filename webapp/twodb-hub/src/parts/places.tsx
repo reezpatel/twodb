@@ -1,7 +1,8 @@
-import { Bookmark, Bot, Boxes, Building2, CalendarDays, ChartColumn, CircleCheckBig, Contact, FileText, Folder, Globe2, House, KeyRound, LayoutDashboard, Mail, MessageSquare, MessagesSquare, PackageOpen, Plug, Repeat, Route as RouteIcon, ScrollText, Server, Settings, Sparkles, SquareKanban, Users, Workflow, Zap } from "lucide-react";
+import { Bookmark, Bot, Boxes, Building2, CalendarDays, CircleCheckBig, Contact, FileText, Folder, Globe2, House, KeyRound, LayoutDashboard, Mail, MessagesSquare, PackageOpen, Plug, Repeat, ScrollText, Server, Settings, Sparkles, SquareKanban, Users, Workflow, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkspaceId } from "../api/client.ts";
 import type { PluginInfo } from "../api/kernel.ts";
+import { inHub } from "./plugins.ts";
 
 /** A page in the menu. `path` follows the address of the workspace, or is a whole one for the server. */
 export interface Place {
@@ -19,7 +20,7 @@ export const inWorkspace: Place[] = [
   { path: "/keys", label: "API keys", about: "Access for scripts", icon: <KeyRound /> },
   { path: "/settings", label: "Settings", about: "Name and more", icon: <Settings /> },
 ];
-/** Plugins with screens, in the hub or on a website of their own. The first page of each opens it. */
+/** Plugins with screens, in the hub or on a website of their own. The ribbon shows all of them; the first page of each opens it. */
 export const apps: { id: string; label: string; about: string; icon: ReactNode; pages: Place[] }[] = [
   {
     id: "cord",
@@ -131,17 +132,8 @@ export const apps: { id: string; label: string; about: string; icon: ReactNode; 
     icon: <Folder />,
     pages: [{ path: "", site: "/twodrive", label: "Files", about: "My Files, shared drives, mounts and public links", icon: <Folder /> }],
   },
-  {
-    id: "tworouter",
-    label: "TwoRouter",
-    about: "One API for all your AI providers",
-    icon: <RouteIcon />,
-    pages: [
-      { path: "/tworouter", label: "Connections", about: "Accounts at AI providers", icon: <RouteIcon /> },
-      { path: "/tworouter/usage", label: "Usage", about: "Requests, tokens and cost", icon: <ChartColumn /> },
-      { path: "/tworouter/try", label: "Use it", about: "Address for programs, and a chat", icon: <MessageSquare /> },
-    ],
-  },
+  // Those inside the hub say themselves what they are.
+  ...inHub.map(({ id, label, about, icon }) => ({ id, label, about, icon, pages: [{ path: `/${id}`, label, about, icon }] })),
 ];
 export const forAdmins: Place[] = [
   { path: "/admin/users", label: "Users", about: "", icon: <Users /> },
@@ -155,7 +147,7 @@ export const placeIn = (workspace: WorkspaceId, p: Pick<Place, "path" | "site">)
 export const isSite = (to: string) => apps.some((a) => a.pages.some((p) => p.site && to.split(/[/?#]/)[1] === p.site.split("/")[1]));
 export const appsOf = (plugins?: PluginInfo[]) => apps.filter((a) => plugins?.some((p) => p.id === a.id && p.enabled));
 /** Pages without a place of their own belong to the one above. */
-export const placeOf = (pathname: string) => pathname.replace(/\/(connections|jobs)\/.*/, "").replace(/\/+$/, "");
+export const placeOf = (pathname: string) => pathname.replace(/\/jobs\/.*/, "").replace(/\/+$/, "");
 
 /** The way to a page, for the top of the screen. */
 export function wayTo(pathname: string, workspaces: { id: string; name: string }[]): { label: string; href?: string }[] {

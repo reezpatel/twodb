@@ -8,7 +8,7 @@ One API for many AI providers. A workspace adds its accounts, with an API key or
 | [`core`](core/README.md) | Providers, formats, sign-in, quotas. Knows neither the kernel nor a database |
 | `server` | The plugin: accounts, usage, `/v1/..` |
 
-Its screens are in the [hub](../../webapp/twodb-hub/README.md), under each workspace.
+Its screens are in [`webapp/tworouter-ui`](../../webapp/tworouter-ui/README.md), and open inside the [hub](../../webapp/twodb-hub/README.md).
 
 ## For programs
 
