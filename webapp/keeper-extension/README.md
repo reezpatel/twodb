@@ -48,7 +48,7 @@ Each Chrome profile/installation has its own installation id, server profile, ma
 
 Required permissions are exactly:
 
-- `bookmarks`, `storage`, `alarms`, `contextMenus`, `tabs`
+- `bookmarks`, `storage`, `alarms`, `contextMenus`, `sidePanel`, `tabs`
 
 `identity`, history, cookies, downloads, scripting, content scripts, and required broad host access are not requested. `optional_host_permissions` contains match patterns needed by Chrome's runtime permission request API; the worker requests only the saved validated hub origin and its API client only connects to that origin. CSP permits only local scripts/styles. Search results and titles render as React text, not HTML. The `tabs` permission is used only for explicit active-tab capture/opening.
 
